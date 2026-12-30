@@ -1,4 +1,4 @@
-// Each screen of the port in WebKitGTK beside the same one of Electron 0.74.0, on the same screen with the same board.
+// Each screen of the port in its real window beside the same one of Electron 0.74.0, on the same screen with the same board.
 //
 //   node scripts/port-box/window-look.mjs <the port's program> <a folder for pictures>
 //
@@ -87,10 +87,10 @@ async function shoot(name) {
   return taken;
 }
 
-const [original, port] = [await shoot('electron'), await shoot('webkit')];
+const [original, port] = [await shoot('electron'), await shoot('port')];
 const rows = [];
 for (const what of original.filter((one) => port.includes(one))) {
-  const [left, right] = ['electron', 'webkit'].map((name) => path.join(output, `${name}-${what}.png`));
+  const [left, right] = ['electron', 'port'].map((name) => path.join(output, `${name}-${what}.png`));
   // Letters are drawn by another library, so a shade is no difference.
   const { stderr } = spawnSync('compare', ['-metric', 'AE', '-fuzz', '25%', left, right, 'null:'], { encoding: 'utf8' });
   spawnSync('convert', [left, right, '+append', path.join(output, `both-${what}.png`)]);

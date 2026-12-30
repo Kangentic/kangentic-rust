@@ -8,7 +8,8 @@
  *
  * It runs on a new data folder of its own, with a project inside its test folder. An agent starts in the test container
  * only, so the last word is for `node scripts/port-box.mjs window installed`, and the agent is the mock of the specs.
- * Everywhere else the task moves without one, and the script says that it left the terminal out.
+ * Everywhere else the task moves without one, and the script says that it left the terminal and the Browser pane out: a task
+ * offers its pane only while its agent runs. `drive-panes.mjs` opens panes without one.
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -95,9 +96,11 @@ try {
   await open();
   say('started');
 
-  // The folder of a project is picked in a dialog of the system. This is what the page asks once it is picked.
-  const { id: projectId } = await app.ask('project:openByPath', { path: project });
-  await app.press(`[data-testid="project-row-${projectId}"]`);
+  // The folder of a project is picked in a dialog of the system. This is what the page asks once it is picked. The page did not
+  // ask here, so it knows nothing of it until it opens again.
+  await app.ask('project:openByPath', { path: project });
+  await close();
+  await open();
   await isProjectOpen();
   await app.page.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7 && !document.querySelector('[data-task-id]'), undefined, { what: 'its empty board' });
   say('opened a project');
@@ -110,15 +113,17 @@ try {
   await app.press(`[data-task-id="${task}"]`);
   await app.there(withAgent ? `${WINDOW} .xterm` : WINDOW);
   await app.picture(path.join(pictures, 'task.png'));
-  say(withAgent ? 'its agent runs, and its window shows the terminal' : 'left out: the terminal. No agent may start here');
+  say(withAgent ? 'its agent runs, and its window shows the terminal' : 'left out: the terminal and the Browser pane. No agent may start here');
 
-  await app.press('[data-testid="browser-toggle"]');
-  await app.press('[data-testid="browser-empty-state-input"]');
-  await app.write(address);
-  await app.page.press(KEYS.Enter);
-  await paneShows();
-  await app.picture(path.join(pictures, 'pane.png'));
-  say('opened a page in its Browser pane');
+  if (withAgent) {
+    await app.press('[data-testid="browser-toggle"]');
+    await app.press('[data-testid="browser-empty-state-input"]');
+    await app.write(address);
+    await app.page.press(KEYS.Enter);
+    await paneShows();
+    await app.picture(path.join(pictures, 'pane.png'));
+    say('opened a page in its Browser pane');
+  }
 
   await openTaskSettings();
   assert.equal(await prioritySwitch(), 'true');
@@ -152,8 +157,10 @@ try {
   if (withAgent) await agentRuns(task);
   if (await app.page.evaluate((wanted) => !document.querySelector(wanted), WINDOW)) await app.press(`[data-task-id="${task}"]`);
   await app.there(WINDOW);
-  if (await app.page.evaluate((wanted) => !document.querySelector(wanted), PANE)) await app.press('[data-testid="browser-toggle"]');
-  await paneShows();
+  if (withAgent) {
+    if (await app.page.evaluate((wanted) => !document.querySelector(wanted), PANE)) await app.press('[data-testid="browser-toggle"]');
+    await paneShows();
+  }
   await app.picture(path.join(pictures, 'again.png'));
 
   if (withAgent) {
@@ -171,7 +178,7 @@ try {
   }
 
   await close();
-  say(`quit, started again, and found the project, the task, the setting${withAgent ? ', the agent' : ''} and the page`);
+  say(`quit, started again, and found the project, the task${withAgent ? ', the setting, the agent and the page' : ' and the setting'}`);
   passed = true;
 } catch (error) {
   if (app) await app.picture(path.join(pictures, 'failed.png')).catch(() => {});

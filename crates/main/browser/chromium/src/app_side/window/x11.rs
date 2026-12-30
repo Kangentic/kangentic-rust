@@ -3,6 +3,8 @@
 //! These calls go over a connection of their own, beside the one of GTK. A window of one connection can be the
 //! child of a window of another.
 
+mod frames;
+
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -21,6 +23,7 @@ use x11rb::protocol::xproto::{
 use x11rb::rust_connection::RustConnection;
 use x11rb::{CURRENT_TIME, NONE};
 
+use self::frames::Frames;
 use super::super::desk::lock;
 use super::{Host, HostWindows, parts_around};
 
@@ -31,6 +34,7 @@ struct Display {
     /// Who hears that a window is gone, also when it went with the window around it.
     gone: Arc<Mutex<HashMap<Window, Gone>>>,
     screen: Screen,
+    frames: Arc<Frames>,
     /// The window around every pane that is not in one of the app's. It is never shown.
     parked: Cell<Option<Window>>,
 }
@@ -63,11 +67,11 @@ fn display() -> Result<Rc<Display>, PaneError> {
     if let Some(display) = DISPLAY.with(|display| display.borrow().clone()) {
         return Ok(display);
     }
-    let (connection, screen) = x11rb::connect(None).map_err(|error| system_error(&error))?;
+    let (connection, number) = x11rb::connect(None).map_err(|error| system_error(&error))?;
     let screen = connection
         .setup()
         .roots
-        .get(screen)
+        .get(number)
         .cloned()
         .ok_or(PaneError::Unavailable)?;
     let known = connection
@@ -78,9 +82,12 @@ fn display() -> Result<Rc<Display>, PaneError> {
     }
     let connection = Arc::new(connection);
     let gone: Arc<Mutex<HashMap<Window, Gone>>> = Arc::default();
+    let frames = Arc::new(Frames::new(Arc::clone(&connection), number)?);
     let (events, listeners) = (Arc::clone(&connection), Arc::clone(&gone));
+    let of_events = Arc::clone(&frames);
     thread::spawn(move || {
         while let Ok(event) = events.wait_for_event() {
+            of_events.hear(&event);
             if let Event::DestroyNotify(event) = event {
                 let gone = lock(&listeners).remove(&event.window);
                 if let Some(gone) = gone {
@@ -93,6 +100,7 @@ fn display() -> Result<Rc<Display>, PaneError> {
         connection,
         gone,
         screen,
+        frames,
         parked: Cell::new(None),
     });
     DISPLAY.with(|known| *known.borrow_mut() = Some(Rc::clone(&display)));
@@ -113,6 +121,15 @@ fn place(value: i32) -> i16 {
 
 fn length(value: i32) -> u16 {
     u16::try_from(value.max(1)).unwrap_or(u16::MAX)
+}
+
+fn area(area: &Rect) -> Rectangle {
+    Rectangle {
+        x: place(area.x),
+        y: place(area.y),
+        width: length(area.width),
+        height: length(area.height),
+    }
 }
 
 /// One without a size lies where its window has nothing to show.
@@ -220,6 +237,7 @@ impl HostWindows for X11Windows {
         let (Ok(display), Ok(window)) = (display(), window_of(host.0)) else {
             return;
         };
+        display.frames.remove(window);
         if let Ok(destroyed) = display.connection.destroy_window(window) {
             // One that is already gone is an error that needs nothing done.
             let _ = destroyed.check();
@@ -233,14 +251,32 @@ impl HostWindows for X11Windows {
             .y(i32::from(y))
             .width(u32::from(length(bounds.width)))
             .height(u32::from(length(bounds.height)));
-        display()?.change(host, &change)
+        let display = display()?;
+        display.change(host, &change)?;
+        display.frames.fit(window_of(host.0)?, bounds)
     }
 
     fn raise(&self, host: Host) -> Result<(), PaneError> {
-        display()?.change(
+        let display = display()?;
+        display.change(
             host,
             &ConfigureWindowAux::new().stack_mode(StackMode::ABOVE),
-        )
+        )?;
+        display.frames.stay_in_front();
+        Ok(())
+    }
+
+    fn frame(
+        &self,
+        host: Host,
+        bounds: Rect,
+        areas: &[(bool, Rect)],
+        scale: f64,
+    ) -> Result<(), PaneError> {
+        let display = display()?;
+        display
+            .frames
+            .set_areas(window_of(host.0)?, bounds, areas, scale)
     }
 
     fn show(&self, host: Host, is_shown: bool) {
@@ -288,12 +324,6 @@ impl HostWindows for X11Windows {
             let whole = shape::mask(&**connection, SO::SET, SK::BOUNDING, window, 0, 0, NONE);
             return whole.map_err(no_answer)?.check().map_err(refused);
         }
-        let area = |area: &Rect| Rectangle {
-            x: place(area.x),
-            y: place(area.y),
-            width: length(area.width),
-            height: length(area.height),
-        };
         // In one step. The page would show over the app's menu between two. What is outside the shape gets no mouse
         // either.
         let parts: Vec<_> = parts_around(bounds, holes).iter().map(area).collect();

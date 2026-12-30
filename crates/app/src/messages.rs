@@ -169,26 +169,6 @@ impl Request for StopCore {
     type Answer = ();
 }
 
-/// The files that a person dropped on the page or pasted into it. Only the page on Linux asks for them.
-#[cfg(any(target_family = "wasm", target_os = "linux"))]
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct Given {
-    pub files: Vec<GivenFile>,
-    /// What was copied beside them.
-    pub text: String,
-}
-
-#[cfg(any(target_family = "wasm", target_os = "linux"))]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct GivenFile {
-    pub name: String,
-    pub path: String,
-    /// Empty for a kind that the system does not know, as in the original.
-    pub media_type: String,
-    pub size: u64,
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

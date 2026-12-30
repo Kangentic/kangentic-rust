@@ -25,8 +25,8 @@ export function freePort() {
   });
 }
 
-/** Where Tauri has the port's own page. */
-const PORT_PAGE = 'http://tauri.localhost/';
+/** Where the port has its own page. */
+export const PORT_PAGE = 'http://tauri.localhost/';
 
 /** The page of the program's window. In the port a browser pane is a page of the same browser. */
 export function pageOfProgram(targets) {

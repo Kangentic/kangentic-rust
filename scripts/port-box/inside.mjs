@@ -2,7 +2,8 @@
 //
 //   packages         fetches what Cargo and npm need. The only one that has a network. With `tests-only` it leaves out the browsers and the
 //                    program for SSH hosts, which no test with #[ignore] starts. With `played` it fetches only what plays the end to end
-//                    files, for a run whose programs come from outside, and with `npm` the npm packages alone. A computer of GitHub runs
+//                    files, for a run whose programs come from outside, with `npm` the npm packages alone, and with
+//                    `package` all but the browsers. A computer of GitHub runs
 //                    these two itself while it loads the image (scripts/port-ci/beside.mjs), and the container then finds them done
 //   test [crate]     compiles, and runs the tests that carry no #[ignore]
 //   ignored [crate]  runs the tests that carry #[ignore]: they start agents, listen on every address or end processes
@@ -315,10 +316,6 @@ async function whenChanged(name, file, work) {
   return true;
 }
 
-/** Tauri's bundler, in the folder where `crates/app/src/place.rs` looks for the tools. */
-const TOOLS_HOME = '/box/work/data';
-const BUNDLER = ['install', 'tauri-cli', '--version', '2.13.1', '--locked', '--root', `${TOOLS_HOME}/kangentic-port/tools`];
-
 async function packages(extra) {
   const works = async (program, ...args) => (await shown(program, args)).status === 0;
   const npm = () => whenChanged('node-modules', 'package-lock.json', () => works('npm', 'ci', '--no-audit', '--no-fund'));
@@ -329,14 +326,12 @@ async function packages(extra) {
   if (!await npm()) return 1;
   if (extra === 'tests-only') return 0;
   // It passes over a browser that is there, so a new name in this list needs no new lock file.
-  if (!await works('npx', 'playwright', 'install', 'chromium', 'webkit')) return 1;
+  if (extra !== 'package' && !await works('npx', 'playwright', 'install', 'chromium', 'webkit')) return 1;
   // What the app puts on an SSH host. It comes from src/, which never changes, and from Node's own server.
   const hasHostProgram = await whenChanged('host-program', path.join('scripts', 'build-host.mjs'), () => (
     works(process.execPath, path.join('scripts', 'build-host.mjs'), '--arch', 'x64')
   ));
-  if (!hasHostProgram) return 1;
-  if (extra === 'bundler' && !await works('cargo', ...BUNDLER)) return 1;
-  return 0;
+  return hasHostProgram ? 0 : 1;
 }
 
 /**
@@ -345,16 +340,27 @@ async function packages(extra) {
  */
 export const IN_PARTS = { CARGO_PROFILE_SHIP_LTO: 'thin', CARGO_PROFILE_SHIP_CODEGEN_UNITS: '16' };
 
+/** Where the packages lie for every part that takes them. They are compiled in a folder of their own (setup-package.sh). */
+const PACKAGES = path.join(ROOT, 'target', 'ship', 'bundle');
+
 async function packageFiles() {
   // Those of an earlier commit would be delivered when this run makes none.
-  fs.rmSync(path.join(ROOT, 'target', 'ship', 'bundle'), { recursive: true, force: true });
+  fs.rmSync(path.join(ROOT, 'target', 'ship'), { recursive: true, force: true });
   takeScreens();
+  if (!await unpackChromium()) return 1;
+  // They are made where the page is, and the package keeps them for whoever reads a report.
+  const number = fs.readFileSync('/box/in/screens/page-number.txt', 'utf8').trim();
+  const names = path.join(process.env.CARGO_TARGET_DIR, 'page-names');
+  fs.mkdirSync(names, { recursive: true });
+  fs.copyFileSync('/box/in/page-names.wasm', path.join(names, `${number}.wasm`));
   const { status, text } = await shown('cargo', ['run', '--offline', '--locked', '-p', 'kangentic-app', '--', 'package', '--built-screens'], {
-    ...CHROMIUM, ...IN_PARTS, XDG_DATA_HOME: TOOLS_HOME, CARGO_NET_OFFLINE: 'true',
+    ...CHROMIUM, ...IN_PARTS, CARGO_NET_OFFLINE: 'true',
   });
   const out = '/box/out/packages';
+  const built = path.join(process.env.CARGO_TARGET_DIR, 'ship', 'bundle');
+  if (status === 0) fs.cpSync(built, PACKAGES, { recursive: true });
   const made = ['deb', 'rpm'].flatMap((kind) => {
-    const folder = path.join(ROOT, 'target', 'ship', 'bundle', kind);
+    const folder = path.join(PACKAGES, kind);
     return fs.existsSync(folder) ? fs.readdirSync(folder).filter((name) => name.endsWith(`.${kind}`)).map((name) => path.join(folder, name)) : [];
   });
   fs.mkdirSync(out, { recursive: true });
@@ -460,7 +466,7 @@ function takeScreens() {
   fs.rmSync(screens, { recursive: true, force: true });
   fs.cpSync('/box/in/screens', screens, { recursive: true });
   for (const profile of ['debug', 'release']) {
-    const viewer = path.join(ROOT, 'target', profile, 'artifact-viewer');
+    const viewer = path.join(process.env.CARGO_TARGET_DIR ?? path.join(ROOT, 'target'), profile, 'artifact-viewer');
     fs.rmSync(viewer, { recursive: true, force: true });
     fs.cpSync('/box/in/viewer', viewer, { recursive: true });
   }
@@ -522,8 +528,15 @@ async function buildPort(words, extra = []) {
   return status === 0;
 }
 
-/** Chromium's files. `node scripts/port-box/chromium.mjs` unpacks them into the volume, so that has to run once before. */
+/** Chromium's files in the volume. */
 const CHROMIUM = { CEF_PATH: '/box/work/chromium' };
+
+/** Unpacks the archive that port-box.mjs handed in, unless its files are there already. */
+async function unpackChromium() {
+  const { status } = await shown(process.execPath, [path.join('scripts', 'port-chromium.mjs'), 'get', 'linux_x86_64', '--from', '/box/in'], CHROMIUM);
+  if (status !== 0) write(['Chromium could not be unpacked.']);
+  return status === 0;
+}
 
 /** What a part of the window mode needs beside its script. */
 async function buildForWindow(part) {
@@ -536,23 +549,25 @@ async function buildForWindow(part) {
   }
   const { OPTIMIZED_PARTS } = await import('./window.mjs');
   const profile = OPTIMIZED_PARTS.includes(part) ? ['--release'] : [];
-  if (!await buildPort([], profile)) return false;
+  if (!await unpackChromium() || !await buildPort([], profile)) return false;
   const helper = await shown('cargo', ['build', '--offline', '--locked', '-p', 'kangentic-chromium-pane', '--features', 'engine', '--bin', 'kangentic-chromium', ...profile], CHROMIUM);
   if (helper.status !== 0) write(['The program with Chromium did not compile.']);
   return helper.status === 0;
 }
 
 /** One after the other in one turn of the container, so the program is built once for all of them. */
-async function windowParts(...parts) {
+async function windowParts(...words) {
+  const switches = words.filter((word) => word.startsWith('--'));
+  const parts = words.filter((word) => !word.startsWith('--'));
   let worst = 0;
-  for (const part of parts.length > 0 ? parts : ['drive']) worst = Math.max(worst, await windowPart(part));
+  for (const part of parts.length > 0 ? parts : ['drive']) worst = Math.max(worst, await windowPart(part, switches));
   return worst;
 }
 
-async function windowPart(part) {
+async function windowPart(part, switches = []) {
   if (!await buildForWindow(part)) return 2;
   const { status, text } = await shown('xvfb-run', [
-    '-a', '-s', '-screen 0 1920x1200x24', 'dbus-run-session', '--', process.execPath, path.join('scripts', 'port-box', 'window.mjs'), part,
+    '-a', '-s', '-screen 0 1920x1200x24', 'dbus-run-session', '--', process.execPath, path.join('scripts', 'port-box', 'window.mjs'), part, ...switches,
   ]);
   write([`== window ${part}: ${status === 0 ? 'passed' : 'FAILED'}`, text]);
   return status ?? 2;

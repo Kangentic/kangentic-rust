@@ -49,7 +49,7 @@ export function neededFor(list) {
 
 /**
  * Whether a program holds this folder in its bytes. C code on Windows also writes its file names with two bytes a letter, and Windows
- * does not tell large letters from small ones.
+ * does not tell large letters from small ones. A longer name is another one: `/root_wrapper.rs` is in no `/root`.
  */
 export function namesFolder(bytes, folder) {
   const isWindows = /^[a-z]:/i.test(folder);
@@ -57,7 +57,14 @@ export function namesFolder(bytes, folder) {
   const plain = (buffer) => (isWindows ? buffer.toString('latin1').toLowerCase() : buffer);
   const program = plain(bytes);
   const spellings = [folder, folder.replaceAll('\\', '/'), folder.replaceAll('\\', '\\\\')];
-  return spellings.some((text) => ['utf8', 'utf16le'].some((encoding) => program.includes(plain(Buffer.from(text, encoding)))));
+  return spellings.some((text) => ['utf8', 'utf16le'].some((encoding) => {
+    const wanted = plain(Buffer.from(text, encoding));
+    for (let at = program.indexOf(wanted); at >= 0; at = program.indexOf(wanted, at + 1)) {
+      const next = program.slice(at + wanted.length, at + wanted.length + 1).toString('latin1');
+      if (!/[\w.-]/.test(next)) return true;
+    }
+    return false;
+  }));
 }
 
 /** People install these programs, and a home folder has the name of a person in it. */

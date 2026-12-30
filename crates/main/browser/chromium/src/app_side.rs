@@ -19,13 +19,13 @@ use kangentic_browser_pane::{
 };
 use kangentic_shared_domain::missing_file::{is_not_found, remove_tree};
 
-use desk::Line;
+use desk::{First, Line};
 #[cfg(all(target_os = "macos", feature = "engine"))]
 pub(crate) use desk::{Helper, Launcher, Said};
 #[cfg(all(target_os = "macos", feature = "engine"))]
 pub(crate) use window::{Host, HostWindows, parts_around};
 
-use crate::{CHROMIUM, plain_path};
+use crate::{CHROMIUM, OwnPage, plain_path};
 
 /// How long a browser that ended may still hold its files.
 const FILES_LIMIT: Duration = Duration::from_secs(10);
@@ -83,6 +83,25 @@ impl ChromiumPanes {
     }
 }
 
+impl ChromiumPanes {
+    pub(crate) fn keep_warm(&self) {
+        self.line.post(desk::Desk::keep_warm);
+    }
+
+    pub(crate) fn open_own(
+        &self,
+        profile: &ProfileName,
+        setup: PaneSetup,
+        page: OwnPage,
+    ) -> Reply<Arc<dyn Pane>> {
+        let (to, answer) = reply();
+        let profile = profile.clone();
+        self.line
+            .post(move |desk| desk.create(profile, setup, First::Own(page), to));
+        answer
+    }
+}
+
 /// Remove a folder, waiting for a browser that has just ended to let go of it. One that is not there is
 /// not an error.
 fn remove_folder(folder: &Path) -> Result<(), PaneError> {
@@ -114,7 +133,7 @@ impl PaneSystem for ChromiumPanes {
         let (to, answer) = reply();
         let profile = profile.clone();
         self.line
-            .post(move |desk| desk.create(profile, setup, None, to));
+            .post(move |desk| desk.create(profile, setup, First::Nothing, to));
         answer
     }
 

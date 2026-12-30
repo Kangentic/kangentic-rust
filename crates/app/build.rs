@@ -64,6 +64,18 @@ fn open_for_its_time(path: &Path) -> io::Result<File> {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo::rerun-if-changed=build.rs");
+    // Who draws the window: our own Chromium (`own_browser`) or WebKit (`webkit`). Else it is WebView2. On macOS Chromium lies in
+    // the app's bundle, which only a package has.
+    println!("cargo::rustc-check-cfg=cfg(own_browser, webkit)");
+    let drawn_by = match env::var("CARGO_CFG_TARGET_OS").as_deref() {
+        Ok("linux") => "own_browser",
+        Ok("macos") if env::var_os("CARGO_FEATURE_CHROMIUM_IN_APP").is_some() => "own_browser",
+        Ok("macos") => "webkit",
+        _ => "",
+    };
+    if !drawn_by.is_empty() {
+        println!("cargo::rustc-cfg={drawn_by}");
+    }
     // The page has no Tauri in it.
     if env::var("CARGO_CFG_TARGET_FAMILY").is_ok_and(|family| family == "wasm") {
         return Ok(());
@@ -114,9 +126,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "window_close",
         "window_drag",
         "file_path",
-        "given_files",
-        "given_file",
-        "page_paste",
         "clipboard_read",
         "clipboard_write",
         "font_families",

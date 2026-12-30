@@ -1,8 +1,5 @@
-// The programs that the gate for the app's screens on Linux compares, each on a home of its own with the same board:
-//
-//   electron   Electron 0.74.0
-//   webkit     the port as a person gets it, in WebKitGTK
-//   chromium   the port's page and core in Playwright's Chromium (crates/port-tools/box-window). It tells a slow WebKit from a slow port
+// The programs that the checks of the window compare on Linux, each on a home of its own with the same board: Electron 0.74.0
+// and the port in its real window.
 //
 // For window-speed.mjs and window-look.mjs, in the container only.
 import { execFileSync, spawn } from 'node:child_process';
@@ -10,19 +7,13 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
-import { chromium } from 'playwright';
 import { attachToPage, freePort, sleep } from '../port-bench/cdp.mjs';
 import { waitForBoard } from '../port-bench/page-probes.mjs';
 import { buildEnvironment, homeFolders, SCREEN, withoutNews } from '../port-bench/programs.mjs';
 import { copyHome, fillBoard, makeHome } from '../port-bench/seed.mjs';
-import { openWebKitWindow } from '../port-bench/webdriver.mjs';
-import { boxPageScript } from '../port-spec/box-page.mjs';
-import { isTestBox, startBoxWindow } from '../port-spec/box.mjs';
+import { chromiumEnded, openLinuxWindow } from '../port-bench/linux-window.mjs';
+import { isTestBox } from '../port-spec/box.mjs';
 import { buildOriginalProgram } from '../port-spec/programs.mjs';
-import { startServer } from '../port-spec/serve.mjs';
-
-/** The window of every home (settings of seed.mjs). */
-const PORT = { width: 1600, height: 1000 };
 
 /** The hand outside of the page: X11 gives its keys and its mouse to every program alike. */
 export const x = (...words) => execFileSync('xdotool', words.map(String), { encoding: 'utf8' }).trim();
@@ -50,26 +41,12 @@ export async function boardOf({ page, spawnedAt }, count) {
   return board;
 }
 
-/** Any page as the helpers want it. */
-const pageOf = (evaluate) => ({
-  evaluate,
-  async waitFor(work, argument, { timeoutMs = 15_000, what = 'the page', everyMs = 50 } = {}) {
-    const deadline = Date.now() + timeoutMs;
-    while (Date.now() < deadline) {
-      const value = await evaluate(work, argument);
-      if (value) return value;
-      await sleep(everyMs);
-    }
-    throw new Error(`waited ${timeoutMs} ms for ${what}`);
-  },
-});
-
-/** Fills the board with Electron, and gives the three programs and what a home for one takes. */
+/** Fills the board with Electron, and gives the programs and what a home for one takes. */
 export async function openPrograms({ root: ROOT, executable, output, cards: CARDS }) {
   if (!isTestBox()) throw new Error('These programs start in the test container only: node scripts/port-box.mjs window');
   const packageVersion = (file) => JSON.parse(fs.readFileSync(path.join(ROOT, file), 'utf8')).version;
   /** Started from a bare entry file, the original takes Electron's version for its own. */
-  const VERSIONS = { electron: packageVersion('node_modules/electron/package.json'), webkit: packageVersion('package.json'), chromium: packageVersion('package.json') };
+  const VERSIONS = { electron: packageVersion('node_modules/electron/package.json'), port: packageVersion('package.json') };
 
   const stopCore = (env) => execFileSync(executable, ['stop'], { env, stdio: 'ignore', timeout: 20_000 });
 
@@ -93,40 +70,21 @@ export async function openPrograms({ root: ROOT, executable, output, cards: CARD
       };
     },
 
-    async webkit(home, env, log) {
-      const opened = await openWebKitWindow({ executable, env, cwd: homeFolders(home).project, log });
+    async port(home, env, log) {
+      const opened = await openLinuxWindow({ executable, env, cwd: homeFolders(home).project, log, withWebGL: true });
       return {
         page: opened.page,
         spawnedAt: opened.spawnedAt,
         async close() {
-          const ended = opened.ended();
-          await opened.page.evaluate(() => { setTimeout(() => window.__TAURI__.core.invoke('window_close'), 0); });
-          if (await Promise.race([ended, sleep(15_000).then(() => 'late')]) === 'late') opened.kill();
+          opened.page.evaluate(() => { setTimeout(() => window.__TAURI__.core.invoke('window_close'), 0); }).catch(() => undefined);
+          if (await Promise.race([opened.ended(), sleep(15_000).then(() => 'late')]) === 'late') {
+            console.log('  the window of the port did not close');
+            opened.kill();
+          }
           stopCore(env);
-        },
-      };
-    },
-
-    async chromium(home, env) {
-      const spawnedAt = Date.now();
-      const window = await startBoxWindow(executable, env);
-      const server = await startServer({ folder: path.join(ROOT, 'crates', 'app', 'screens') });
-      const browser = await chromium.launch({
-        headless: false, args: ['--no-sandbox', `--window-size=${PORT.width},${PORT.height + 90}`, '--window-position=60,20'],
-      });
-      const context = await browser.newContext({ viewport: null });
-      await context.exposeBinding('__portBoxClose', () => undefined);
-      await context.addInitScript(boxPageScript(window.port));
-      const page = await context.newPage();
-      await page.goto(`http://localhost:${server.port}/`);
-      return {
-        page: pageOf((work, argument) => page.evaluate(work, argument)),
-        spawnedAt,
-        async close() {
-          await browser.close();
-          await server.close();
-          window.end();
-          stopCore(env);
+          // The next start finds the browser's folder in use as long as this one is in it.
+          const took = await chromiumEnded();
+          if (took > 100) console.log(`  our Chromium ended ${took} ms after its window`);
         },
       };
     },
@@ -138,7 +96,7 @@ export async function openPrograms({ root: ROOT, executable, output, cards: CARD
   fs.writeFileSync(agent, `#!/bin/sh\nexec '${process.execPath}' '${path.join(ROOT, 'scripts', 'port-bench', 'mock-terminal-agent.js')}' "$@"\n`, { mode: 0o755 });
 
   const template = path.join(work, 'template');
-  makeHome(template, { agent });
+  makeHome(template, { agent, mostAgents: 80 });
   withoutNews(template, VERSIONS.electron);
   const log = fs.openSync(path.join(output, 'seed.log'), 'a');
   const seeding = await programs.electron(template, buildEnvironment(template), log);

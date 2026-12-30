@@ -28,7 +28,7 @@ import { findWaitingWindow } from '../../scripts/port-bench/programs.mjs';
 import {
   askToClose, commandLineOf, endProcesses, foregroundPid, hasShownWindow, identify, readProcesses, sendToWindow, windowsOf,
 } from '../../scripts/port-bench/system.mjs';
-import { processesOf } from '../../scripts/port-bench/webdriver.mjs';
+import { processesOf } from '../../scripts/port-bench/linux-window.mjs';
 
 const isLinux = process.platform === 'linux';
 const program = path.resolve(process.argv[2] ?? fileURLToPath(new URL(`../../target/debug/kangentic-app${isLinux ? '' : '.exe'}`, import.meta.url)));
@@ -197,15 +197,19 @@ async function aBrokenListOfProjectsAsks() {
   const environment = environmentOf(broken);
   const started = startAlone(environment);
   try {
-    const [question] = await until('the question', () => {
-      const found = namesOfWindows();
-      return found.length > 0 && found;
-    }, 30_000);
+    // The window of the app has a longer name.
+    const question = await until('the question', () => namesOfWindows().find(({ name }) => name === 'Kangentic'), 30_000).catch((error) => {
+      pictureOfTheScreen('no-question.png');
+      throw new Error(`${error.message}. It said "${started.said.trim()}", ended with ${started.code} and showed ${JSON.stringify(namesOfWindows())}`);
+    });
     await sleep(1_000);
     pictureOfTheScreen('broken-database.png');
     assert.deepEqual(fs.readFileSync(file), junk, 'the file waits for the answer');
     execFileSync('xdotool', ['windowactivate', '--sync', question.id, 'key', 'Escape']);
-    await until('the program to end', () => started.code !== null);
+    await until('the program to end', () => started.code !== null).catch((error) => {
+      pictureOfTheScreen('after-quit.png');
+      throw new Error(`${error.message}. It said "${started.said.trim()}", and showed ${JSON.stringify(namesOfWindows())}`);
+    });
     assert.deepEqual(fs.readFileSync(file), junk, 'the file is as it was');
     say(`a broken list of the projects asked ("${question.name}"), and Quit left the file alone`);
   } finally {

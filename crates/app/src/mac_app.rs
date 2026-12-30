@@ -11,10 +11,10 @@ use objc2_app_kit::{
     NSWorkspaceWillSleepNotification,
 };
 use objc2_foundation::{NSDistributedNotificationCenter, ns_string};
-use tauri::menu::{Menu, MenuBuilder, Submenu, SubmenuBuilder};
-use tauri::{AppHandle, Manager as _, RunEvent, Wry};
 
 use crate::pages::{MAIN, Pages};
+use crate::shell::menu::{Menu, MenuBuilder, Submenu, SubmenuBuilder};
+use crate::shell::{AppHandle, Manager as _, RunEvent, Wry};
 use crate::window_messages::{SystemEvent, SystemTold};
 
 /// Without it Tauri gives the app a menu of its own, whose Cmd+W closes the window. In the original that key is the app's.

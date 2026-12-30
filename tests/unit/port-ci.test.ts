@@ -1082,6 +1082,8 @@ describe('what the computers of GitHub get', () => {
     const packages = linuxPackages(setup);
     expect(packages.length).toBeGreaterThan(5);
     expect(packages.filter((name: string) => !/^[a-z0-9][a-z0-9.+-]+$/.test(name))).toEqual([]);
+    // The packages people install come from the compiler that everything was tested with.
+    expect(rustVersion(read('scripts/port-box/setup-package.sh'))).toBe(rustVersion(setup));
     expect(() => rustVersion('')).toThrow();
     expect(() => linuxPackages('')).toThrow();
   });
@@ -1101,7 +1103,6 @@ describe('what the computers of GitHub get', () => {
     expect(read('scripts/port-box/setup.sh')).toContain(`\nLLVM_COV=${LLVM_COV_VERSION}\n`);
     // Another version refuses the page. So whoever takes a new one of the library changes it, with its hash.
     expect(read('Cargo.lock')).toContain(`name = "wasm-bindgen"\nversion = "${BINDGEN_VERSION}"`);
-    expect(read('scripts/port-box/inside.mjs')).toContain(`'tauri-cli', '--version', '${BUNDLER_VERSION}'`);
     expect(read('crates/app/src/package.rs')).toContain(`TAURI_VERSION: &str = "${BUNDLER_VERSION}"`);
     for (const { sha256 } of [...Object.values(SCCACHE), ...Object.values(BUNDLER), LLVM_COV, BINARYEN, BINDGEN]) expect(sha256).toMatch(/^[0-9a-f]{64}$/);
   });

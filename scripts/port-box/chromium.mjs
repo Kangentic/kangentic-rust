@@ -9,15 +9,14 @@
 // leave pictures of what a person sees there.
 // The files of `media` and `electron` need an ffmpeg on this computer. No check makes a sound.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { containers, takeSources } from '../port-box.mjs';
+import { changedFiles, containers, imageOf, takeSources } from '../port-box.mjs';
 import { archiveIn, readPin, toolsFolder } from '../port-chromium.mjs';
 import { memoryGate } from '../port-memory.mjs';
-import { BASE, NAME, openDocker } from './docker.mjs';
+import { NAME, openDocker } from './docker.mjs';
 import { openMachine } from './machine.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -48,11 +47,9 @@ async function main() {
   });
   const whyNot = docker.whyNot();
   if (whyNot) throw new Error(whyNot);
-  if (git('status', '--porcelain', '--untracked-files=no') !== '') throw new Error('port-box: commit first. The container gets the last commit');
+  if (changedFiles() !== '') throw new Error('port-box: commit first. The container gets the last commit');
   const commit = git('rev-parse', 'HEAD');
-  const setup = fs.readFileSync(path.join(ROOT, 'scripts', 'port-box', 'setup.sh'), 'utf8').replaceAll('\r\n', '\n');
-  // As port-box.mjs names it.
-  const image = `${NAME}:${createHash('sha256').update(BASE).update(setup).digest('hex').slice(0, 12)}`;
+  const { image } = imageOf('test');
   if (!docker.hasImage(image)) throw new Error('port-box: there is no image yet. node scripts/port-box.mjs test chromium-pane makes it');
 
   const { version, archives } = readPin();

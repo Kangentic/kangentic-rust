@@ -90,21 +90,20 @@ if [ "$what" = fetch ]; then
     apt-get remove -y -qq "$name" > /dev/null
     check_gone
     apt-get install -y -qq --no-install-recommends \
-      ca-certificates curl git xz-utils procps xvfb xauth dbus openbox x11-utils xdotool webkit2gtk-driver > /dev/null
+      ca-certificates curl git xz-utils procps xvfb xauth dbus openbox x11-utils xdotool > /dev/null
   else
     dnf remove -y -q --setopt=clean_requirements_on_remove=False "$name" > /dev/null
     check_gone
-    # The driver by its file, because it has no package of its own here.
     dnf install -y -q --setopt=install_weak_deps=False \
       ca-certificates curl git xz tar procps-ng util-linux xorg-x11-server-Xvfb xorg-x11-xauth dbus-daemon openbox \
-      xwininfo xdotool /usr/bin/WebKitWebDriver > /dev/null
+      xwininfo xdotool > /dev/null
   fi
   curl -fsSL --retry 3 "https://nodejs.org/dist/v$NODE/node-v$NODE-linux-x64.tar.xz" -o /tmp/node.tar.xz
   echo "$NODE_SHA256  /tmp/node.tar.xz" | sha256sum --check --quiet
   tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 --no-same-owner
   useradd --create-home --shell /bin/bash dev
   install -d -o dev -g dev /box/work
-  # scripts/port-spec/box.mjs looks for it, before it lets a script drive a window.
+  # scripts/port-spec/box.mjs looks for it, before it lets a script drive a window, and so does the browser of the app.
   echo 'The container of `port-box.mjs install`.' > /etc/kangentic-port-box-install
   rm -rf /tmp/*
   exit 0

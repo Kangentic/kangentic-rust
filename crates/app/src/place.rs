@@ -175,7 +175,7 @@ pub fn comparable(path: &Path) -> PathBuf {
 }
 
 /// A number that is the folder's own.
-#[cfg(target_os = "macos")]
+#[cfg(webkit)]
 pub fn number_of(folder: &Path) -> [u8; 16] {
     let digest = Sha256::digest(folder.to_string_lossy().as_bytes());
     std::array::from_fn(|index| digest[index])

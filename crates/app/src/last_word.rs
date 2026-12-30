@@ -13,10 +13,10 @@ use std::sync::{Arc, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use kangentic_core_link::Request;
-use tauri::{Manager as _, State, WebviewWindow, WindowEvent};
 
 use crate::messages::AskBuild;
 use crate::pages::Pages;
+use crate::shell::{Manager as _, State, WebviewWindow, WindowEvent};
 
 /// The page hears `beforeunload` once more when the window goes, and what it sends then is lost, and the same.
 /// Messages leave the page after the listeners have run, so `window_left` waits for the next turn.

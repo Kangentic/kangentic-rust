@@ -1,6 +1,8 @@
 //! The child window of the app that a pane's page fills. Hiding, cutting and moving a pane all act on this
 //! window. The page is never told it is hidden, so an agent can still drive it and get pictures of it.
 
+#[cfg(any(target_os = "linux", test))]
+mod frame;
 #[cfg(windows)]
 mod win32;
 #[cfg(target_os = "linux")]
@@ -37,6 +39,18 @@ pub(crate) trait HostWindows: Send + Sync {
     /// Show the window everywhere except under these holes, measured from its own corner. The holes also let the
     /// mouse through.
     fn cut(&self, host: Host, bounds: Rect, holes: &[Rect]) -> Result<(), PaneError>;
+    /// The app's own page fills this window, and draws the title bar of the one around it. The window moves by these
+    /// areas in the page's own pixels, and not by one that begins with a no. Windows does not need it: WebView2
+    /// draws the app's page there.
+    fn frame(
+        &self,
+        _host: Host,
+        _bounds: Rect,
+        _areas: &[(bool, Rect)],
+        _scale: f64,
+    ) -> Result<(), PaneError> {
+        Ok(())
+    }
 }
 
 /// The windows of this computer.
@@ -115,6 +129,27 @@ pub(super) fn holes_in_pane(pane: Rect, holes: &[Rect]) -> Vec<Rect> {
         .collect()
 }
 
+/// What is left of an area without this part of it, as areas that do not overlap.
+#[cfg(any(
+    target_os = "linux",
+    all(target_os = "macos", feature = "engine"),
+    test
+))]
+fn rest_of(area: Rect, taken: Rect) -> Vec<Rect> {
+    let Some(cut) = area.overlap(taken) else {
+        return vec![area];
+    };
+    let (right, bottom) = (area.x + area.width, area.y + area.height);
+    let (cut_right, cut_bottom) = (cut.x + cut.width, cut.y + cut.height);
+    let around = [
+        Rect::new(area.x, area.y, area.width, cut.y - area.y),
+        Rect::new(area.x, cut_bottom, area.width, bottom - cut_bottom),
+        Rect::new(area.x, cut.y, cut.x - area.x, cut.height),
+        Rect::new(cut_right, cut.y, right - cut_right, cut.height),
+    ];
+    around.into_iter().filter(|part| !part.is_empty()).collect()
+}
+
 /// What is left of a pane with holes in it, as rectangles that do not overlap, measured like the holes from the
 /// pane's own corner.
 #[cfg(any(
@@ -125,23 +160,8 @@ pub(super) fn holes_in_pane(pane: Rect, holes: &[Rect]) -> Vec<Rect> {
 pub(crate) fn parts_around(pane: Rect, holes: &[Rect]) -> Vec<Rect> {
     let mut parts = vec![Rect::new(0, 0, pane.width, pane.height)];
     for hole in holes {
-        parts = parts
-            .into_iter()
-            .flat_map(|part| match part.overlap(*hole) {
-                None => vec![part],
-                Some(cut) => {
-                    let (right, bottom) = (part.x + part.width, part.y + part.height);
-                    let (cut_right, cut_bottom) = (cut.x + cut.width, cut.y + cut.height);
-                    vec![
-                        Rect::new(part.x, part.y, part.width, cut.y - part.y),
-                        Rect::new(part.x, cut_bottom, part.width, bottom - cut_bottom),
-                        Rect::new(part.x, cut.y, cut.x - part.x, cut.height),
-                        Rect::new(cut_right, cut.y, right - cut_right, cut.height),
-                    ]
-                }
-            })
-            .filter(|part| !part.is_empty())
-            .collect();
+        let before = parts.into_iter();
+        parts = before.flat_map(|part| rest_of(part, *hole)).collect();
     }
     parts
 }

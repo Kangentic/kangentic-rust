@@ -26,7 +26,7 @@ code: where things are, how they are built, and what to follow when you add to t
 ## Prerequisites
 
 - **Rust** 1.93 or newer through `rustup`, with the target `wasm32-unknown-unknown` for the page.
-- **Windows:** the C++ build tools of Visual Studio. **macOS:** the Xcode Command Line Tools. **Linux:** the development packages of WebKitGTK 4.1.
+- **Windows:** the C++ build tools of Visual Studio. **macOS:** the Xcode Command Line Tools. **Linux:** the development packages of GTK 3 and of WebKitGTK 4.1. Tauri's crates compile against the second, and the app does not load it.
 - **Git** 2.26 or newer, which the app needs too, for its worktrees.
 - **Node.js** 22.14 or newer, or 24, with `npm install`. The app does not run on Node. The scripts, the tests of the original and `package` do.
 - `dx` and Tailwind come from the app's own commands, which say how. Never use a `dx` from the path.
@@ -38,6 +38,14 @@ node scripts/port-preview.mjs --live
 ```
 
 That opens the window with live updates, and stays in the terminal until you close it. In a worktree below `.kangentic/worktrees/`, `preview` opens it on copies of the worktree's repository.
+
+On Linux the window is drawn by `kangentic-chromium`, which is not built with the rest. Build it once first, and again when `crates/main/browser/chromium` changed.
+`CEF_PATH` is what the first command prints:
+
+```bash
+node scripts/port-chromium.mjs get
+CEF_PATH=<folder> cargo build -p kangentic-chromium-pane --features engine --bin kangentic-chromium
+```
 
 ## Project structure
 
@@ -54,7 +62,7 @@ That opens the window with live updates, and stays in the terminal until you clo
 | `crates/main/db` | `database` (schema and opening) and `repositories` (one for each table) |
 | `crates/main/git` | `core` (every git call) and `worktrees` |
 | `crates/main/ipc` | The handlers of the messages: `handlers`, `helpers`, `task-handlers`, `session-handlers` |
-| `crates/main/browser` | The Browser pane: `pane`, `pane-link`, `sessions` (cookies), `cdp` (the driver) and `chromium` (the program that draws it on Linux and macOS) |
+| `crates/main/browser` | The Browser pane: `pane`, `pane-link`, `sessions` (cookies), `cdp` (the driver) and `chromium` (the program that draws it on Linux and macOS). `app-window` puts the whole app into that Chromium on Linux |
 | `crates/main/remote` | Projects on an SSH host: `hosts`, `link`, and `host-program`, which runs there |
 | `crates/main/retrieval` | Search and the Knowledge Graph: `index`, `worker`, `embedder` |
 | `crates/main/` (the rest) | One crate for each subsystem: `boards`, `pr`, `automations`, `workflows`, `mobile-bridge`, `config`, `accounts`, `artifacts`, `transcription`, `startup` and more |
@@ -416,6 +424,6 @@ inside the program. Beside it are:
 | `speech/` and `search/` | The libraries of dictation and of search by meaning. Each has its own build of `onnxruntime` under one file name, so neither may lie beside the program, where Windows would give it to whoever asks first. A Mac with Intel has no `search/`, because there is no such library for it |
 | `conpty/` (Windows) | Microsoft's newer console. Its two files are a pair |
 | `spawn-helper` (macOS) | Starts a shell with the exception ports of the app taken out |
-| `chromium/` (Linux) | The program that draws the Browser pane, with Chromium. macOS has it as a framework in the bundle |
+| `chromium/` (Linux) | The program that draws the window and the Browser pane, with Chromium. macOS has it as a framework in the bundle |
 
 What the installers do, and what is signed, is in [Packaging and security](../platforms/packaging-and-security.md) and [Deployment](../releases/deployment.md).

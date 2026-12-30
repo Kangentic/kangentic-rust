@@ -9,10 +9,10 @@ use kangentic_startup::windows::{
     ImageMenuAction, ImageMenuEntry, TextMenuAction, TextMenuEntry, TextMenuPage, image_menu,
     text_menu,
 };
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
-use tauri::{AppHandle, Manager as _, WebviewWindow};
 
 use crate::menu_click::MenuClick;
+use crate::shell::menu::{Menu, MenuItem, PredefinedMenuItem};
+use crate::shell::{AppHandle, Manager as _, WebviewWindow};
 use crate::window_calls::KeptClipboard;
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
@@ -92,7 +92,9 @@ fn paste(page: &WebviewWindow) -> tauri::Result<()> {
     })
 }
 
-#[cfg(not(windows))]
+#[cfg(own_browser)]
+use crate::own_browser::paste;
+#[cfg(webkit)]
 use crate::webkit::paste;
 
 /// `nativeImage.createFromDataURL`. None for an address that is no picture in itself.
@@ -171,9 +173,9 @@ fn show(page: &WebviewWindow, click: MenuClick) -> Result<(), Error> {
 mod for_tools {
     use std::sync::{Arc, Mutex, PoisonError};
 
+    use crate::shell::menu::Menu;
+    use crate::shell::{Manager as _, WebviewWindow, Wry};
     use jiff::Timestamp;
-    use tauri::menu::Menu;
-    use tauri::{Manager as _, WebviewWindow, Wry};
 
     use super::Error;
     use crate::pages::Pages;

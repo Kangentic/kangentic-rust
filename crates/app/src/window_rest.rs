@@ -3,12 +3,13 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use tauri::{WebviewWindow, WindowEvent};
 use webview2_com::Microsoft::Web::WebView2::Win32::{
     COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
     ICoreWebView2_19, ICoreWebView2Controller,
 };
 use windows::core::{Interface as _, Result};
+
+use crate::shell::{WebviewWindow, WindowEvent};
 
 /// From now on, for as long as the window is there.
 pub fn rest_while_minimized(window: &WebviewWindow) {

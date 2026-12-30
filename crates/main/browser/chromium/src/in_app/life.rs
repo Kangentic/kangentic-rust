@@ -353,6 +353,7 @@ mod tests {
             url: None,
             user_agent: None,
             start_scripts: Vec::new(),
+            own: None,
         };
         let clear = ToHelper::ClearProfile {
             clear: 5,

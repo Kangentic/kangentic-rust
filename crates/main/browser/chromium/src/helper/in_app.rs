@@ -9,7 +9,9 @@ use std::thread;
 
 use cef::*;
 
-use super::{HelperApp, Ready, Said, Work, asks, on_ui, page, path_text, say_to, settings, system};
+use super::{
+    HelperApp, Ready, Said, Work, asks, on_ui, own, page, path_text, say_to, settings, system,
+};
 use crate::app_side;
 use crate::in_app::bundle::{self, Bundle};
 use crate::link::{ToApp, ToHelper};
@@ -41,6 +43,9 @@ pub(crate) fn hang_up() {
 pub(crate) fn hear(message: ToHelper, body: Vec<u8>) {
     match message {
         ToHelper::Answer { ask, answer } => asks::answered(ask, answer),
+        ToHelper::File { file, head } => {
+            own::file_given(file, head.map(|head| (head, body)));
+        }
         message => on_ui(move || page::handle(message, body)),
     }
 }

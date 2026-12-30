@@ -1,22 +1,22 @@
-//! `force-prefers-no-reduced-motion` of the original on macOS: the app's movement never follows the system. Chromium takes
-//! a switch for that and GTK a setting. `WKWebView` has neither, so there the page answers its own question with no.
+//! `force-prefers-no-reduced-motion` of the original where WebKit draws the page: the app's movement never follows the
+//! system. Chromium takes a switch for that. `WKWebView` has none, so there the page answers its own question with no.
 
 use js_sys::{Array, Function, Reflect};
 use kangentic_ui_common::page::{self, Listener};
 use wasm_bindgen::prelude::Closure;
 use wasm_bindgen::{JsCast as _, JsValue};
 
+use super::title_bar_drag::is_webkit;
 use crate::window_arguments::{computer, window_arguments};
 
 const REDUCED: &str = "(prefers-reduced-motion: reduce)";
 const NOT_REDUCED: &str = "(prefers-reduced-motion: no-preference)";
 const NEVER: &str = "not all";
 
-/// Hears new style files for as long as what comes back is kept. None on the other systems.
+/// Hears new style files for as long as what comes back is kept. None in another browser.
 pub fn keep_moving() -> Option<Listener> {
-    let arguments = window_arguments();
-    let (platform, _) = computer(&arguments)?;
-    if platform != "darwin" {
+    computer(&window_arguments())?;
+    if !is_webkit() {
         return None;
     }
     let window = page::window()?;

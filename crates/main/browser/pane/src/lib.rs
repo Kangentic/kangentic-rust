@@ -23,6 +23,7 @@ mod protocol;
 #[cfg(any(windows, test))]
 mod queue;
 mod reply;
+mod scroll_bars;
 #[cfg(any(windows, test))]
 mod turns;
 mod unavailable;
@@ -49,6 +50,7 @@ pub use pane::{
 pub use profile::{ProfileName, ProfileNameRefused};
 pub use protocol::{Answer, CdpEvent, CdpEventSender, CdpEvents, RawCdpEvent, cdp_events};
 pub use reply::{Reply, ReplyTo, reply};
+pub use scroll_bars::scroll_bars_back;
 pub use unavailable::UnavailablePanes;
 #[cfg(windows)]
 pub use windows::{AppBrowser, PageWork, WithPage, own_page};

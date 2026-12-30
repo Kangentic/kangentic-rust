@@ -32,7 +32,7 @@ and opens only projects in the `test-projects` folder of its data folder. Agents
 - **Git 2.26 or later** for worktrees. Run `git --version` to check.
 - **Windows:** the WebView2 runtime. Windows 11 has it, and the installer downloads it where it is missing.
 - **macOS 13 (Ventura) or later.** Nobody has run the app on a Mac yet.
-- **Linux:** WebKitGTK 2.52 or later, and glibc 2.38 or later when the package was built on Ubuntu 24.04. Ubuntu 24.04 with its updates has both. Ubuntu 22.04 and Debian 12 do not.
+- **Linux:** Ubuntu 22.04, Debian 12 or anything newer, when the package was built on Ubuntu 22.04. One built on Ubuntu 24.04 needs glibc 2.38, which those two do not have. A desktop with Wayland needs XWayland.
 
 The app needs no Node.js, and neither do the hooks it gives your agents. Some agent CLIs need Node themselves.
 

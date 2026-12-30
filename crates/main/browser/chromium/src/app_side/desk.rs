@@ -28,7 +28,11 @@ use super::devtools::{self, Message};
 use super::pane::{ChromiumPane, Fate, HeldPopup};
 use super::window::{Host, HostWindows, holes_in_pane};
 use super::{folder_of, remove_folder};
-use crate::link::{Answer, AskId, NewPage, PaneId, PopupStart, Question, ToApp, ToHelper};
+use crate::link::{
+    Answer, AskId, FileHead, FileId, NewOwnPage, NewPage, PaneId, PopupStart, Question, TitleArea,
+    ToApp, ToHelper,
+};
+use crate::own_page::{OwnFile, OwnPage, OwnPageClient, Speaker};
 
 /// How long a browser with no page stays. WebView2 leaves its own running for about as long.
 const IDLE_LIMIT: Duration = Duration::from_millis(1000);
@@ -108,19 +112,30 @@ struct LivePane {
     /// Counts the changes of the two above.
     moves: u64,
     waiting: HashMap<u64, ReplyTo<String>>,
+    /// What goes to the page once the command of this number is answered, before anybody hears the answer.
+    afterwards: HashMap<u64, Vec<u8>>,
     subscriptions: HashMap<u64, (HashSet<Arc<str>>, CdpEventSender)>,
     downloads: Vec<PathBuf>,
     /// Who hears that the pane is there, and whether it is shown then.
     opening: Option<(ReplyTo<Arc<dyn Pane>>, bool)>,
     /// The pane whose page opened this one, while the app has not taken it.
     held_by: Option<PaneId>,
+    /// The app's end, for the app's own page.
+    own: Option<Arc<dyn OwnPageClient>>,
 }
 
 struct Making {
     profile: ProfileName,
     setup: PaneSetup,
-    url: Option<String>,
+    first: First,
     to: ReplyTo<Arc<dyn Pane>>,
+}
+
+/// What a new pane shows first.
+pub(super) enum First {
+    Nothing,
+    Link(String),
+    Own(OwnPage),
 }
 
 /// A profile whose data is being cleared by the helper.
@@ -145,10 +160,13 @@ pub(super) struct Desk {
     panes: HashMap<PaneId, LivePane>,
     /// The windows of closed panes, until Chromium is out of them.
     leaving: HashMap<PaneId, Host>,
+    /// Who waits until Chromium is out of the window of a page of the app's own.
+    left: HashMap<PaneId, ReplyTo<()>>,
     clearing: HashMap<u64, Clearing>,
     /// Profiles being deleted, with what waits for the end of it.
     held: HashMap<ProfileName, Vec<Job>>,
     idle_since: Option<Instant>,
+    keeps_warm: bool,
 }
 
 pub(super) fn start(
@@ -170,9 +188,11 @@ pub(super) fn start(
         making: HashMap::new(),
         panes: HashMap::new(),
         leaving: HashMap::new(),
+        left: HashMap::new(),
         clearing: HashMap::new(),
         held: HashMap::new(),
         idle_since: None,
+        keeps_warm: false,
     };
     thread::spawn(move || desk.run(&jobs));
     line
@@ -241,7 +261,8 @@ impl Desk {
 
     /// A browser that nothing uses ends after a moment.
     fn look_idle(&mut self) {
-        let is_idle = matches!(self.browser, Browser::Running { .. })
+        let is_idle = !self.keeps_warm
+            && matches!(self.browser, Browser::Running { .. })
             && self.making.is_empty()
             && self.panes.is_empty()
             && self.clearing.is_empty();
@@ -249,6 +270,11 @@ impl Desk {
             Some(since) if is_idle => Some(since),
             _ => is_idle.then(Instant::now),
         };
+    }
+
+    pub(super) fn keep_warm(&mut self) {
+        self.keeps_warm = true;
+        self.with_browser(|_| true, |_, _| {});
     }
 
     fn next_id(&mut self) -> u64 {
@@ -337,6 +363,9 @@ impl Desk {
                     if let Some(message) = devtools::read(&body) {
                         line.post(move |desk| desk.devtools(generation, pane, message));
                     }
+                }
+                Said::Message(ToApp::Called { pane }, body) => {
+                    line.post(move |desk| desk.called(generation, pane, &body));
                 }
                 Said::Message(message, _) => line.post(move |desk| desk.heard(generation, message)),
                 Said::Ended { exit_code } => {
@@ -429,6 +458,9 @@ impl Desk {
         for host in std::mem::take(&mut self.leaving).into_values() {
             self.on_window(move |windows| windows.destroy(host));
         }
+        for to in std::mem::take(&mut self.left).into_values() {
+            self.answer_last(to);
+        }
         // The ones that wait for the next browser go on.
         let cut_off = self.clearings(|clearing| clearing.by == Some(generation));
         for clear in cut_off {
@@ -467,11 +499,11 @@ impl Desk {
         &mut self,
         profile: ProfileName,
         setup: PaneSetup,
-        url: Option<String>,
+        first: First,
         to: ReplyTo<Arc<dyn Pane>>,
     ) {
         if let Some(waiting) = self.held.get_mut(&profile) {
-            waiting.push(Box::new(move |desk| desk.create(profile, setup, url, to)));
+            waiting.push(Box::new(move |desk| desk.create(profile, setup, first, to)));
             return;
         }
         let pane = self.next_id();
@@ -481,7 +513,7 @@ impl Desk {
             Making {
                 profile,
                 setup,
-                url,
+                first,
                 to,
             },
         );
@@ -500,6 +532,7 @@ impl Desk {
                 line.post(move |desk| {
                     desk.close(pane, &PaneError::Closed);
                     desk.leaving.remove(&pane);
+                    desk.answer_left(pane);
                 });
             }
         })
@@ -518,18 +551,31 @@ impl Desk {
             Err(error) => return making.to.send(Err(error)),
         };
         let place = making.setup.place;
+        let (url, own, client) = match making.first {
+            First::Nothing => (None, None, None),
+            First::Link(url) => (Some(url), None, None),
+            First::Own(page) => {
+                let own = NewOwnPage {
+                    bridge: page.bridge,
+                    background: page.background,
+                };
+                (Some(page.url), Some(own), Some(page.client))
+            }
+        };
         let page = NewPage {
             pane,
             folder: folder_of(&making.profile),
             window: host.0,
             width: place.bounds.width,
             height: place.bounds.height,
-            url: making.url,
+            url,
             user_agent: making.setup.user_agent,
             start_scripts: making.setup.start_scripts,
+            own,
         };
         let live = LivePane {
             opening: Some((making.to, place.is_shown)),
+            own: client,
             ..LivePane::new(
                 making.profile,
                 Client::App(making.setup.client),
@@ -640,6 +686,24 @@ impl Desk {
             .collect();
         for popup in popups {
             self.close(popup, &PaneError::Closed);
+        }
+    }
+
+    /// Close a pane for its owner. A page of the app's own fills its window, which waits until Chromium is out of it:
+    /// Chromium does not notice a window that goes with the one around it, and would hold its files five seconds longer.
+    pub(super) fn close_and_answer(&mut self, pane: PaneId, to: ReplyTo<()>) {
+        let is_own = self.panes.get(&pane).is_some_and(|live| live.own.is_some());
+        self.close(pane, &PaneError::Closed);
+        if is_own && matches!(self.browser, Browser::Running { .. }) {
+            self.left.insert(pane, to);
+        } else {
+            self.answer_last(to);
+        }
+    }
+
+    fn answer_left(&mut self, pane: PaneId) {
+        if let Some(to) = self.left.remove(&pane) {
+            self.answer_last(to);
         }
     }
 
@@ -826,11 +890,19 @@ impl Desk {
 
     // ---- DevTools ----
 
-    pub(super) fn send(&mut self, pane: PaneId, id: u64, command: &[u8], to: ReplyTo<String>) {
+    pub(super) fn send(
+        &mut self,
+        pane: PaneId,
+        id: u64,
+        command: &[u8],
+        then: Option<Vec<u8>>,
+        to: ReplyTo<String>,
+    ) {
         let Some(live) = self.panes.get_mut(&pane) else {
             return to.send(Err(PaneError::Closed));
         };
         live.waiting.insert(id, to);
+        live.afterwards.extend(then.map(|then| (id, then)));
         self.tell_helper_with(&ToHelper::DevTools { pane }, command);
     }
 
@@ -869,7 +941,11 @@ impl Desk {
         match message {
             Message::Answer { id, answer } => {
                 // One that comes after a crash was answered already.
-                if let Some(to) = live.waiting.remove(&id) {
+                let to = live.waiting.remove(&id);
+                if let Some(then) = live.afterwards.remove(&id) {
+                    self.tell_helper_with(&ToHelper::DevTools { pane }, &then);
+                }
+                if let Some(to) = to {
                     to.send(answer);
                 }
             }
@@ -887,6 +963,79 @@ impl Desk {
         }
     }
 
+    // ---- The app's own page ----
+
+    fn called(&mut self, generation: u64, pane: PaneId, body: &[u8]) {
+        if !self.is_running(generation) {
+            return;
+        }
+        let own = self.panes.get(&pane).and_then(|live| live.own.clone());
+        if let (Some(own), Ok(text)) = (own, std::str::from_utf8(body)) {
+            own.called(text, &self.speaker(pane));
+        }
+    }
+
+    fn speaker(&self, pane: PaneId) -> Speaker {
+        let line = self.line.clone();
+        Speaker(Arc::new(move |word, is_text, body| {
+            if let Some(line) = line.upgrade() {
+                line.post(move |desk| {
+                    let say = ToHelper::Say {
+                        pane,
+                        word,
+                        is_text,
+                    };
+                    desk.tell_helper_with(&say, &body);
+                });
+            }
+        }))
+    }
+
+    /// On a thread of its own, because the file can still be on its way out of the program.
+    fn give_file(&self, generation: u64, file: FileId, path: String) {
+        // Every page of the app has the same files.
+        let own = self.panes.values().find_map(|live| live.own.clone());
+        let line = self.line.clone();
+        thread::spawn(move || {
+            let given = own.and_then(|own| own.file(&path));
+            let Some(line) = line.upgrade() else { return };
+            line.post(move |desk| {
+                if !desk.is_running(generation) {
+                    return;
+                }
+                let (head, bytes) = match given {
+                    Some(OwnFile {
+                        mime_type,
+                        headers,
+                        bytes,
+                    }) => (Some(FileHead { mime_type, headers }), bytes),
+                    None => (None, Vec::new()),
+                };
+                desk.tell_helper_with(&ToHelper::File { file, head }, &bytes);
+            });
+        });
+    }
+
+    /// The window moves by these areas of its page.
+    fn title_bar(&self, pane: PaneId, areas: &[TitleArea], scale: f64) {
+        let Some(live) = self.panes.get(&pane).filter(|live| live.own.is_some()) else {
+            return;
+        };
+        let (host, bounds) = (live.host, live.bounds);
+        let area = |area: &TitleArea| {
+            let place = Rect::new(area.x, area.y, area.width, area.height);
+            (area.moves, place)
+        };
+        let areas: Vec<_> = areas.iter().map(area).collect();
+        self.on_window(move |windows| {
+            if let Err(error) = windows.frame(host, bounds, &areas, scale) {
+                eprintln!(
+                    "kangentic-chromium-pane: the title bar does not move the window: {error}"
+                );
+            }
+        });
+    }
+
     // ---- What the helper says ----
 
     fn heard(&mut self, generation: u64, message: ToApp) {
@@ -901,6 +1050,7 @@ impl Desk {
                     self.on_window(move |windows| windows.destroy(host));
                 }
             }
+            self.answer_left(pane);
             return;
         }
         if let ToApp::Cleared { clear, error } = message {
@@ -940,7 +1090,18 @@ impl Desk {
                 pane,
                 question,
             } => self.asked(generation, ask, pane, question),
-            ToApp::Gone { .. } | ToApp::Cleared { .. } | ToApp::DevTools { .. } => {}
+            ToApp::File { file, path } => self.give_file(generation, file, path),
+            ToApp::TitleBar { pane, areas, scale } => self.title_bar(pane, &areas, scale),
+            ToApp::Dragged { pane, files } => {
+                let own = self.panes.get(&pane).and_then(|live| live.own.as_ref());
+                if let Some(own) = own {
+                    own.dragged(files);
+                }
+            }
+            ToApp::Gone { .. }
+            | ToApp::Called { .. }
+            | ToApp::Cleared { .. }
+            | ToApp::DevTools { .. } => {}
         }
     }
 
@@ -1146,7 +1307,7 @@ impl Desk {
         to: ReplyTo<Arc<dyn Pane>>,
     ) {
         match self.panes.get(&opener).map(|pane| pane.profile.clone()) {
-            Some(profile) => self.create(profile, setup, Some(url), to),
+            Some(profile) => self.create(profile, setup, First::Link(url), to),
             None => to.send(Err(PaneError::Closed)),
         }
     }
@@ -1363,10 +1524,12 @@ impl LivePane {
             holes: Vec::new(),
             moves: 0,
             waiting: HashMap::new(),
+            afterwards: HashMap::new(),
             subscriptions: HashMap::new(),
             downloads: Vec::new(),
             opening: None,
             held_by: None,
+            own: None,
         }
     }
 

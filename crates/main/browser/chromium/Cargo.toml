@@ -78,7 +78,7 @@ features = [
 kangentic-crash-reports = { workspace = true, optional = true }
 kangentic-run-guard = { workspace = true, optional = true }
 # X11 without a C library, so without unsafe code here.
-x11rb = { version = "0.14", features = ["shape"] }
+x11rb = { version = "0.14", features = ["cursor", "shape", "xinput"] }
 
 # Chromium runs inside the app there, and its view is a child of the app's window.
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -110,7 +110,7 @@ tokio.workspace = true
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 raw-window-handle.workspace = true
 tauri = { workspace = true, features = ["test", "wry", "x11"] }
-x11rb = { version = "0.14", features = ["shape", "xtest"] }
+x11rb = { version = "0.14", features = ["cursor", "shape", "xinput", "xtest"] }
 
 [target.'cfg(windows)'.dev-dependencies]
 tauri = { workspace = true, features = ["test", "wry"] }

@@ -634,7 +634,7 @@ fn the_tools_for_developers_are_behind_their_feature() {
 }
 
 /// What a debug build does in another way than a release, and why that is no tool for developers.
-const DEBUG_BUILDS_DIFFER: [(&str, &str); 13] = [
+const DEBUG_BUILDS_DIFFER: [(&str, &str); 14] = [
     ("app/src/core/app_program.rs", "whether the app is packaged"),
     (
         "app/src/core/dictation.rs",
@@ -644,6 +644,10 @@ const DEBUG_BUILDS_DIFFER: [(&str, &str); 13] = [
     ("app/src/core/passes.rs", "whether the app is packaged"),
     ("app/src/core/search.rs", "whether the app is packaged"),
     ("app/src/main.rs", "a release opens no console"),
+    (
+        "main/browser/app-window/src/window.rs",
+        "Tauri asks a runtime for the browser's own tools in a debug build alone",
+    ),
     (
         "main/crash-reports/src/release.rs",
         "whether the app is packaged",

@@ -22,13 +22,16 @@ mod in_app;
 mod link;
 #[cfg(any(feature = "engine", test))]
 mod loads;
+mod own_page;
 #[cfg(any(feature = "engine", test))]
 mod rights;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use kangentic_browser_pane::{PaneSystem, WindowThread};
+use kangentic_browser_pane::{Pane, PaneSetup, PaneSystem, ProfileName, Reply, WindowThread};
+
+pub use own_page::{OWN_ORIGIN, OwnFile, OwnPage, OwnPageClient, Speaker, Word, origin_of};
 
 /// The file name of the program that holds Chromium. It lies beside the app's own. On Windows it is a copy of
 /// Chromium's `bootstrap.exe` with the name of this crate's DLL, which it loads.
@@ -94,6 +97,39 @@ pub fn chromium_panes_with(
     ))
 }
 
+/// The Chromium that draws the app's own page and its panes. It starts at once and stays.
+pub struct AppChromium(Arc<app_side::ChromiumPanes>);
+
+impl AppChromium {
+    #[must_use]
+    pub fn start(
+        thread: Arc<dyn WindowThread>,
+        data_dir: PathBuf,
+        helper: PathBuf,
+        without_graphics_card: bool,
+    ) -> Self {
+        let panes = app_side::ChromiumPanes::new(thread, data_dir, helper, without_graphics_card);
+        panes.keep_warm();
+        Self(Arc::new(panes))
+    }
+
+    #[must_use]
+    pub fn panes(&self) -> Arc<dyn PaneSystem> {
+        Arc::clone(&self.0) as Arc<dyn PaneSystem>
+    }
+
+    /// Open the app's own page. Its profile is for no pane.
+    #[must_use]
+    pub fn open(
+        &self,
+        profile: &ProfileName,
+        setup: PaneSetup,
+        page: OwnPage,
+    ) -> Reply<Arc<dyn Pane>> {
+        self.0.open_own(profile, setup, page)
+    }
+}
+
 /// The app ends, so its Chromium does. Call it on the main thread when the app's loop is over (Tauri's
 /// `RunEvent::Exit`), after [`PaneSystem::shut_down`] if there was time for that. It takes two seconds at most, and
 /// nothing when no pane was ever open. No pane opens after it.
@@ -118,7 +154,60 @@ pub(crate) fn plain_path(path: &Path) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
+    use kangentic_browser_pane::{PaneClient, PaneEvent, Place, Rect, WindowHandle};
+
     use super::*;
+
+    struct AtOnce;
+
+    impl WindowThread for AtOnce {
+        fn run(&self, work: Box<dyn FnOnce() + Send>) {
+            work();
+        }
+    }
+
+    struct Nobody;
+
+    impl PaneClient for Nobody {
+        fn event(&self, _: PaneEvent) {}
+    }
+
+    impl OwnPageClient for Nobody {
+        fn file(&self, _: &str) -> Option<OwnFile> {
+            None
+        }
+        fn called(&self, _: &str, _: &Speaker) {}
+        fn dragged(&self, _: Vec<PathBuf>) {}
+    }
+
+    // runs-here: the program it would start is not there, and no window has this number.
+    #[cfg(not(target_os = "macos"))]
+    #[tokio::test]
+    async fn an_app_without_its_browser_hears_that_and_does_not_wait() {
+        let data = tempfile::tempdir().unwrap();
+        let (folder, helper) = (data.path().join("panes"), data.path().join("none"));
+        let chromium = AppChromium::start(Arc::new(AtOnce), folder, helper, false);
+        let setup = PaneSetup {
+            place: Place {
+                window: WindowHandle(0),
+                bounds: Rect::new(0, 0, 40, 30),
+                is_shown: false,
+            },
+            client: Arc::new(Nobody),
+            user_agent: None,
+            start_scripts: Vec::new(),
+            shows_dialogs: false,
+        };
+        let page = OwnPage {
+            url: OWN_ORIGIN.to_owned(),
+            bridge: String::new(),
+            background: None,
+            client: Arc::new(Nobody),
+        };
+        let profile = ProfileName::from_jar("kng-app").unwrap();
+        assert!(chromium.open(&profile, setup, page).await.is_err());
+        assert_eq!(chromium.panes().processes().await, Ok(Vec::new()));
+    }
 
     #[test]
     fn a_resolved_path_is_written_the_plain_way() {

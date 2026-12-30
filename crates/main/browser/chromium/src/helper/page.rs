@@ -12,9 +12,10 @@ use cef::*;
 use kangentic_browser_pane::PaneEvent;
 use serde_json::{Value, json};
 
-use super::{asks, client, on_ui, on_ui_after, path_text, say, say_with, system};
+use super::{asks, client, on_ui, on_ui_after, own, path_text, say, say_with, system};
 use crate::link::{NewPage, PaneId, ToApp, ToHelper};
 use crate::loads::Loads;
+use crate::own_page::origin_of;
 
 /// The helper's own DevTools commands count from here. The app's count from 1 for each pane.
 const OWN_COMMANDS: i32 = 1_000_000_000;
@@ -22,6 +23,9 @@ const OWN_COMMANDS: i32 = 1_000_000_000;
 const CLEARS: PaneId = 1 << 63;
 /// What stays open longer than this when the app wants everything closed is left to Chromium's own end.
 const CLOSE_LIMIT_MS: i64 = 5000;
+/// The same when the app has ended without a word. Its windows went with it, so no page can close as it should.
+#[cfg(not(target_os = "macos"))]
+const ALONE_LIMIT_MS: i64 = 1000;
 /// How long a page that closes may take to leave its document, which a page that hangs never does.
 const LEAVE_LIMIT_MS: i64 = 2000;
 
@@ -35,6 +39,8 @@ pub(super) struct Page {
     is_blank: bool,
     /// It began with one. A popup does not.
     began_blank: bool,
+    /// Only the app's own page has it. That one begins with its address and not with a blank one.
+    own: Option<Own>,
     early: Vec<(ToHelper, Vec<u8>)>,
     pub(super) loads: Loads,
     pub(super) history: (bool, bool),
@@ -56,6 +62,14 @@ pub(super) struct Page {
     /// For a page that clears a profile: the answers it still waits for, and the first that was an error.
     clears: usize,
     clear_error: Option<String>,
+}
+
+/// What the app's own page has beside the rest.
+pub(super) struct Own {
+    pub(super) bridge: String,
+    /// It stays there.
+    pub(super) origin: String,
+    background: Option<[u8; 3]>,
 }
 
 /// A file on its way to the path the app gave.
@@ -83,6 +97,16 @@ thread_local! {
 /// Read or change a page. `work` must not call Chromium.
 pub(super) fn with<T>(pane: PaneId, work: impl FnOnce(&mut Page) -> T) -> Option<T> {
     PAGES.with(|pages| pages.borrow_mut().get_mut(&pane).map(work))
+}
+
+pub(super) fn is_own(pane: PaneId) -> bool {
+    with(pane, |page| page.own.is_some()) == Some(true)
+}
+
+/// Whether the address is of the app's own page, and this is that page.
+pub(super) fn is_at_home(pane: PaneId, url: &str) -> bool {
+    let is_home = |own: &Own| own.origin == origin_of(url);
+    with(pane, |page| page.own.as_ref().is_some_and(is_home)) == Some(true)
 }
 
 pub(super) fn tell(pane: PaneId, event: PaneEvent) {
@@ -130,7 +154,7 @@ pub(super) fn handle(message: ToHelper, body: Vec<u8>) {
     let pane = match &message {
         ToHelper::Create(_) | ToHelper::ClearProfile { .. } => None,
         ToHelper::Quit => return quit(),
-        ToHelper::Start { .. } | ToHelper::Answer { .. } => return,
+        ToHelper::Start { .. } | ToHelper::Answer { .. } | ToHelper::File { .. } => return,
         ToHelper::Size { pane, .. }
         | ToHelper::Moved { pane }
         | ToHelper::Focus { pane }
@@ -144,6 +168,7 @@ pub(super) fn handle(message: ToHelper, body: Vec<u8>) {
         | ToHelper::Forward { pane }
         | ToHelper::Zoom { pane, .. }
         | ToHelper::Mute { pane, .. }
+        | ToHelper::Say { pane, .. }
         | ToHelper::UserAgent { pane, .. } => Some(*pane),
     };
     match (pane, message) {
@@ -185,7 +210,11 @@ fn act(pane: PaneId, message: ToHelper, body: &[u8]) {
         }
         // The app hid the pane meanwhile. The keyboard would be in a page nobody sees.
         ToHelper::Focus { .. } if !system::is_shown(host.window_handle()) => {}
-        ToHelper::Focus { .. } => host.set_focus(1),
+        ToHelper::Focus { .. } => {
+            host.set_focus(1);
+            #[cfg(target_os = "linux")]
+            system::give_keyboard(pane, host.window_handle());
+        }
         ToHelper::Close { .. } => close(pane),
         ToHelper::DevTools { .. } => {
             listen_to_devtools(pane, &host);
@@ -210,6 +239,7 @@ fn act(pane: PaneId, message: ToHelper, body: &[u8]) {
             apply_zoom(pane);
         }
         ToHelper::Mute { is_muted, .. } => host.set_audio_muted(i32::from(is_muted)),
+        ToHelper::Say { word, is_text, .. } => own::said(pane, &browser, word, is_text, body),
         ToHelper::UserAgent { user_agent, .. } => {
             let params = json!({"userAgent": user_agent});
             with(pane, |page| page.user_agent = Some(user_agent));
@@ -335,7 +365,8 @@ pub(super) fn devtools(pane: PaneId, message: &[u8]) {
 
 // ---- Pages that come and go ----
 
-fn profile(folder: &str) -> Option<RequestContext> {
+/// With `is_apps` it is the profile of the app's own pages.
+fn profile(folder: &str, is_apps: bool) -> Option<RequestContext> {
     if let Some(profile) = PROFILES.with(|profiles| profiles.borrow().get(folder).cloned()) {
         return Some(profile);
     }
@@ -343,6 +374,9 @@ fn profile(folder: &str) -> Option<RequestContext> {
         .and_then(|_| DATA_DIR.with(|data_dir| data_dir.borrow().clone()))?;
     let settings = RequestContextSettings {
         cache_path: path_text(&root.join(folder)),
+        // Chromium reads the cookies before it takes a file from us, and on Linux they wait until the keyring is open. The
+        // app has none, and its board does not wait for a password.
+        cookieable_schemes_exclude_defaults: i32::from(is_apps),
         ..Default::default()
     };
     let profile = request_context_create_context(Some(&settings), None)?;
@@ -363,13 +397,18 @@ pub(super) fn set_data_dir(data_dir: PathBuf) {
 }
 
 /// What a page's renderer needs to know before the first script runs.
-pub(super) fn for_renderer(start_scripts: &[String]) -> Option<DictionaryValue> {
+pub(super) fn for_renderer(start_scripts: &[String], own: Option<&Own>) -> Option<DictionaryValue> {
     let list = list_value_create()?;
     for (index, script) in start_scripts.iter().enumerate() {
         list.set_string(index, Some(&script.as_str().into()));
     }
     let info = dictionary_value_create()?;
     info.set_list(Some(&"scripts".into()), Some(&mut list.clone()));
+    if let Some(own) = own {
+        for (name, value) in [("bridge", &own.bridge), ("origin", &own.origin)] {
+            info.set_string(Some(&name.into()), Some(&value.as_str().into()));
+        }
+    }
     Some(info)
 }
 
@@ -391,9 +430,17 @@ pub(super) fn window_info(window: isize, width: i32, height: i32) -> Option<Wind
 
 fn create(new: NewPage) {
     let pane = new.pane;
+    let is_own = new.own.is_some();
+    let origin = new.url.as_deref().map(origin_of).unwrap_or_default();
+    let own = new.own.map(|own| Own {
+        bridge: own.bridge,
+        origin: origin.to_owned(),
+        background: own.background,
+    });
     let page = Page {
-        is_blank: true,
-        began_blank: true,
+        is_blank: !is_own,
+        began_blank: !is_own,
+        own,
         start_scripts: new.start_scripts.clone(),
         zoom: 1.0,
         ..Default::default()
@@ -403,12 +450,15 @@ fn create(new: NewPage) {
     if let Some(user_agent) = new.user_agent {
         early.push((ToHelper::UserAgent { pane, user_agent }, Vec::new()));
     }
-    if let Some(url) = new.url {
+    let mut first = Some("about:blank".to_owned());
+    if is_own {
+        first = new.url;
+    } else if let Some(url) = new.url {
         early.push((ToHelper::Navigate { pane, url }, Vec::new()));
     }
     with(pane, |page| page.early = early);
     let size = (new.width, new.height);
-    open(pane, &new.folder, new.window, size, &new.start_scripts);
+    open(pane, &new.folder, new.window, size, first.as_deref());
 }
 
 /// A page Chromium is about to make, whoever asked for it.
@@ -428,18 +478,30 @@ pub(super) fn add_popup(pane: PaneId, start_scripts: Vec<String>, user_agent: Op
     add(pane, page);
 }
 
-fn open(
-    pane: PaneId,
-    folder: &str,
-    window: isize,
-    (width, height): (i32, i32),
-    start_scripts: &[String],
-) {
+fn open(pane: PaneId, folder: &str, window: isize, (width, height): (i32, i32), url: Option<&str>) {
     let is_ending = IS_ENDING.with(|is_ending| *is_ending.borrow());
-    let url = with(pane, |page| page.is_blank)
-        .unwrap_or(false)
-        .then(|| CefString::from("about:blank"));
-    let mut profile = if is_ending { None } else { profile(folder) };
+    let url = url.map(CefString::from);
+    let mut profile = if is_ending {
+        None
+    } else {
+        profile(folder, is_own(pane))
+    };
+    let known = with(pane, |page| {
+        let own = page.own.as_ref();
+        let background = own.and_then(|own| own.background);
+        (for_renderer(&page.start_scripts, own), background)
+    });
+    let (mut for_renderer, background) = known.unwrap_or_default();
+    if let Some(profile) = profile.as_ref().filter(|_| is_own(pane)) {
+        own::give_files(profile);
+    }
+    let settings = BrowserSettings {
+        // Zero stands for the color of the whole browser.
+        background_color: background.map_or(0, |[red, green, blue]| {
+            u32::from_be_bytes([255, red, green, blue])
+        }),
+        ..Default::default()
+    };
     let info = window_info(window, width, height);
     let made = profile.is_some()
         && info.is_some()
@@ -447,8 +509,8 @@ fn open(
             info.as_ref(),
             Some(&mut client::PageClient::new(pane)),
             url.as_ref(),
-            Some(&BrowserSettings::default()),
-            for_renderer(start_scripts).as_mut(),
+            Some(&settings),
+            for_renderer.as_mut(),
             profile.as_mut(),
         ) == 1;
     if !made {
@@ -507,6 +569,10 @@ fn ready(pane: PaneId) {
     let early = with(pane, |page| std::mem::take(&mut page.early));
     if let Some(host) = host(pane) {
         system::made(host.window_handle());
+        #[cfg(target_os = "linux")]
+        if is_own(pane) {
+            system::watch_around(host.window_handle());
+        }
     }
     say(ToApp::Created { pane });
     for (message, body) in early.unwrap_or_default() {
@@ -595,7 +661,14 @@ pub(super) fn gone(pane: PaneId) {
     look_ended();
 }
 
-/// The app is done with the browser, or gone.
+/// The app is gone.
+#[cfg(not(target_os = "macos"))]
+pub(super) fn quit_alone() {
+    quit();
+    on_ui_after(ALONE_LIMIT_MS, || system::end(system::run_number()));
+}
+
+/// The app is done with the browser.
 pub(super) fn quit() {
     IS_ENDING.with(|is_ending| *is_ending.borrow_mut() = true);
     let panes: Vec<PaneId> = PAGES.with(|pages| pages.borrow().keys().copied().collect());
@@ -661,7 +734,7 @@ fn clear_profile(clear: u64, folder: String, window: isize) {
         ..Default::default()
     };
     add(pane, page);
-    open(pane, &folder, window, (200, 200), &[]);
+    open(pane, &folder, window, (200, 200), None);
 }
 
 fn start_clearing(pane: PaneId) {

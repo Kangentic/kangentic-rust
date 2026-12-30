@@ -10,7 +10,7 @@ use std::ffi::c_void;
 use kangentic_browser_pane::{PaneError, Rect, WindowHandle};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::AnyObject;
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message as _, define_class, msg_send};
 use objc2_app_kit::{
     NSApplication, NSAutoresizingMaskOptions, NSBackingStoreType, NSEvent, NSResponder, NSView,
     NSWindow, NSWindowOrderingMode, NSWindowStyleMask,
@@ -22,7 +22,7 @@ use objc2_quartz_core::CAShapeLayer;
 
 use super::engine;
 use crate::app_side::{Host, HostWindows, parts_around};
-use crate::in_app::points::{Area, Around};
+use crate::in_app::points::{Area, Around, moves_window};
 
 /// Tells that a view is gone, whoever let go of it.
 struct Gone(Option<Box<dyn FnOnce() + Send>>);
@@ -41,6 +41,8 @@ struct Pane {
     takes_input: Cell<bool>,
     /// In the view's own points. A click in one goes to what is under the pane.
     holes: RefCell<Vec<Area>>,
+    /// Where the app's own page has its title bar, in the page's pixels. A pane has none.
+    title: RefCell<Vec<(bool, Rect)>>,
     _gone: Gone,
 }
 
@@ -57,20 +59,46 @@ define_class!(
         fn hit_test(&self, point: NSPoint) -> Option<Retained<NSView>> {
             if self.lets_through(point) {
                 None
+            } else if self.is_title(point) {
+                // The press comes to this view then, and not to the page.
+                Some(Retained::into_super(self.retain()))
             } else {
                 // SAFETY: the method of `NSView`, with the arguments the system gave.
                 unsafe { msg_send![super(self), hitTest: point] }
+            }
+        }
+
+        /// Only a press on the title bar comes here.
+        #[unsafe(method(mouseDown:))]
+        fn mouse_down(&self, event: &NSEvent) {
+            let Some(window) = self.window() else { return };
+            if event.clickCount() == 2 {
+                window.performZoom(None);
+            } else {
+                window.performWindowDragWithEvent(event);
             }
         }
     }
 );
 
 impl PaneView {
-    /// Whether the mouse goes to what is under the pane. The point is one of the view around it.
-    fn lets_through(&self, point: NSPoint) -> bool {
+    /// A point of the view around this one, in this view's own.
+    fn own_point(&self, point: NSPoint) -> NSPoint {
         // SAFETY: the view around this one holds it, and lives as long as this call.
         let around = unsafe { self.superview() };
-        let own = self.convertPoint_fromView(point, around.as_deref());
+        self.convertPoint_fromView(point, around.as_deref())
+    }
+
+    /// Whether the app's page has its title bar at this point of the view around it. The page counts from the top.
+    fn is_title(&self, point: NSPoint) -> bool {
+        let own = self.own_point(point);
+        let from_top = self.bounds().size.height - own.y;
+        moves_window(&self.ivars().title.borrow(), own.x, from_top)
+    }
+
+    /// Whether the mouse goes to what is under the pane. The point is one of the view around it.
+    fn lets_through(&self, point: NSPoint) -> bool {
+        let own = self.own_point(point);
         let pane = self.ivars();
         !pane.is_shown.get()
             || !pane.takes_input.get()
@@ -190,9 +218,14 @@ fn release_keyboard(view: &NSView) {
     // SAFETY: the view around this one holds it, and lives as long as this call.
     let beside = unsafe { view.superview() }.map(|around| around.subviews());
     let page = beside.and_then(|beside| {
-        beside
-            .iter()
-            .find(|view| view.downcast_ref::<PaneView>().is_none() && view.acceptsFirstResponder())
+        let is_pane = |view: &Retained<NSView>| view.downcast_ref::<PaneView>().is_some();
+        // The page of WebKit is a view beside the panes. Our own is in the lowest of them.
+        let page = beside.iter();
+        let page = page.filter(|view| !is_pane(view) && view.acceptsFirstResponder());
+        let lowest = beside.iter().find(is_pane);
+        let lowest = lowest.filter(|lowest| !std::ptr::eq(&raw const **lowest, view));
+        let own = lowest.and_then(|lowest| lowest.subviews().firstObject());
+        page.chain(own).next()
     });
     window.makeFirstResponder(page.as_deref().map(|page| -> &NSResponder { page }));
 }
@@ -215,6 +248,7 @@ impl HostWindows for Views {
             is_shown: Cell::new(false),
             takes_input: Cell::new(true),
             holes: RefCell::default(),
+            title: RefCell::default(),
             _gone: Gone(Some(gone)),
         });
         // SAFETY: the method of `NSView` that makes one, with a plain value.
@@ -319,6 +353,12 @@ impl HostWindows for Views {
         });
         // SAFETY: the mask is new, so it is in no other layer.
         unsafe { layer.setMask(mask.as_deref().map(|mask| &**mask)) };
+        Ok(())
+    }
+
+    /// The system has the edges itself. A point of the screen is one of the page's pixels, so the scale has no part in it.
+    fn frame(&self, host: Host, _: Rect, areas: &[(bool, Rect)], _: f64) -> Result<(), PaneError> {
+        areas.clone_into(&mut known(host)?.ivars().title.borrow_mut());
         Ok(())
     }
 }

@@ -42,9 +42,9 @@ devtools = [
     "kangentic-library-features/tests",
     "tauri/test",
 ]
-# Chromium inside the app, on macOS alone. `package` turns it on. Off, so nobody who builds the workspace downloads
-# Chromium, and an app outside of a bundle has no use for it.
-chromium-in-app = ["kangentic-chromium-pane/engine"]
+# Chromium inside the app, on macOS alone, for the panes and the app's own pages. `package` turns it on. Off, so nobody who
+# builds the workspace downloads Chromium. An app outside of a bundle has no Chromium, and WebKit draws its window.
+chromium-in-app = ["dep:kangentic-app-window", "kangentic-chromium-pane/engine"]
 
 # One package, two programs. Built for the computer it is the window. Built for wasm it is the page in it.
 [dependencies]
@@ -215,6 +215,9 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 uuid.workspace = true
 
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+tauri = { workspace = true, features = ["wry"] }
+
 [target.'cfg(windows)'.dependencies]
 # The versions of Tauri. Handles of another one do not fit its own.
 webview2-com.workspace = true
@@ -244,14 +247,16 @@ libc.workspace = true
 notify-rust = "4.19"
 
 [target.'cfg(target_os = "linux")'.dependencies]
-# The versions of Tauri. They tell that a page has crashed, draw a picture of it, and give the files of a drop.
+# The version of Tauri.
 gtk = "0.19"
+kangentic-app-window.workspace = true
 kangentic-chromium-pane.workspace = true
-webkit2gtk = { version = "3", features = ["v2_38"] }
+libc.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # The versions of Tauri.
 block2 = "0.6"
+kangentic-app-window = { workspace = true, optional = true }
 kangentic-chromium-pane.workspace = true
 objc2.workspace = true
 objc2-app-kit.workspace = true

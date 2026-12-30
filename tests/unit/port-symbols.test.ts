@@ -87,6 +87,15 @@ describe('port-symbols builder', () => {
     // Elsewhere two names that differ in case are two folders.
     write('app.exe', '/home/Dev/a.c');
     expect(() => checkBuilder(folder, list, '/home/dev')).not.toThrow();
+    // A longer name is another folder, and the right one can come after it.
+    write('app.exe', 'src/root_wrapper.rs /root.rs /root-2/a.c');
+    expect(() => checkBuilder(folder, list, '/root')).not.toThrow();
+    for (const text of ['src/root_wrapper.rs /root/a.c', 'the home is /root', '/root\0']) {
+      write('app.exe', text);
+      expect(() => checkBuilder(folder, list, '/root'), text).toThrow('written into');
+    }
+    write('app.exe', `${home}eloper\\a.c`, 'utf16le');
+    expect(() => checkBuilder(folder, list, home)).not.toThrow();
   });
 });
 

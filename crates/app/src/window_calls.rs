@@ -1,6 +1,8 @@
 //! Does what the core asks of the window's program (`window_messages.rs`): dialogs, the clipboard, notices, other
 //! programs, and the windows themselves.
 
+#[cfg(target_os = "linux")]
+mod gtk_message_box;
 #[cfg(windows)]
 mod message_box;
 mod system;
@@ -19,12 +21,11 @@ use global_hotkey::hotkey::HotKey;
 use image::{ImageFormat, RgbaImage};
 use kangentic_core_link::Topic;
 use rfd::AsyncFileDialog;
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::window::{ProgressBarState, ProgressBarStatus};
-use tauri::{AppHandle, Manager, State, Theme, UserAttentionType, WebviewWindow};
 use tokio::sync::oneshot;
 
 #[cfg(all(windows, feature = "devtools"))]
@@ -35,6 +36,7 @@ use crate::core::stop_core;
 use crate::displays::{desks, place_of_window, put_at};
 use crate::pages::{Pages, color};
 use crate::place::original_program;
+use crate::shell::{AppHandle, Manager, State, Theme, UserAttentionType, Webview, WebviewWindow};
 use crate::window_messages::KeepOneReady;
 use crate::window_messages::{
     OpenAsks, PickPath, ShownMessage, Standing, WindowAct, WindowAnswer, WindowAsk, WindowAsks,
@@ -104,12 +106,12 @@ impl KeptClipboard {
     }
 
     /// Empty when something else was copied, as in a page of Chromium.
-    #[cfg(not(windows))]
+    #[cfg(webkit)]
     pub fn read_text(&self) -> String {
         self.with(Clipboard::get_text).unwrap_or_default()
     }
 
-    #[cfg(not(windows))]
+    #[cfg(webkit)]
     pub fn write_text(&self, text: String) -> Result<(), arboard::Error> {
         self.with(|clipboard| clipboard.set_text(text))
     }
@@ -420,7 +422,7 @@ impl WindowCalls {
             WindowAct::Flash => window.request_user_attention(Some(UserAttentionType::Critical)),
             WindowAct::StopFlashing => window.request_user_attention(None),
             WindowAct::LeaveFullScreen => window.set_fullscreen(false),
-            WindowAct::FocusPage => AsRef::<tauri::Webview>::as_ref(&window).set_focus(),
+            WindowAct::FocusPage => AsRef::<Webview>::as_ref(&window).set_focus(),
         }?;
         json(())
     }
@@ -453,6 +455,13 @@ impl WindowCalls {
     }
 
     /// What the script gives, or what its promise ends with.
+    #[cfg(own_browser)]
+    async fn run_script(&self, page: Option<u32>, script: String) -> Done {
+        crate::own_browser::run_script(&self.window(page)?, script).await
+    }
+
+    /// What the script gives, or what its promise ends with.
+    #[cfg(not(own_browser))]
     async fn run_script(&self, page: Option<u32>, script: String) -> Done {
         let window = self.window(page)?;
         let (tell, told) = oneshot::channel();
@@ -494,7 +503,25 @@ pub async fn show_message(
             tokio::task::spawn_blocking(move || message_box::show(Some(parent), &message));
         Ok(showing.await??)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    {
+        let (tell, told) = oneshot::channel();
+        let over = window.clone();
+        window.set_enabled(false)?;
+        let shown = app.run_on_main_thread(move || {
+            if let Ok(over) = over.gtk_window() {
+                gtk_message_box::show(&over, message, move |button| {
+                    let _ = tell.send(button);
+                });
+            }
+        });
+        let pressed = told.await;
+        // Fails only when the window is gone, and the box with it.
+        let _ = window.set_enabled(true);
+        shown?;
+        Ok(pressed?)
+    }
+    #[cfg(target_os = "macos")]
     {
         let last = message.buttons.last().cloned();
         let showing = on_main(app, move || message_box(&window, message)).await?;
@@ -511,7 +538,7 @@ fn json(value: impl Serialize) -> Done {
     Ok(serde_json::to_value(value)?)
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 fn message_box(
     window: &WebviewWindow,
     message: ShownMessage,

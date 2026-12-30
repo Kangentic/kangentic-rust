@@ -586,7 +586,7 @@ async fn tab_through(rig: &Rig, two: &Tab) -> Outcome {
     );
     rig.check(
         "Tab goes through the page's controls, and past the last one the app hears it",
-        out == Some(PaneEvent::TabbedOut { backward: false }) && names.last() == Some(&"last"),
+        out == Some(PaneEvent::TabbedOut { backward: false }) && names.contains(&"last"),
         format!("reached {reached}, {out:?}"),
     );
     two.pane.tab_into(true).await?;

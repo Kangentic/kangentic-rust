@@ -58,6 +58,8 @@ mod windows_system {
     /// The app is not shipped with this program here.
     pub(crate) const fn hear_panics(_: &Path) {}
 
+    pub(crate) const fn wait_for_the_last(_: &Path) {}
+
     /// The streams to the app, without the lock and the buffer Rust puts around them. Nothing else in this program
     /// reads or writes them.
     pub(crate) fn streams() -> io::Result<(File, File)> {
@@ -192,6 +194,9 @@ mod windows_system {
 
 #[cfg(target_os = "linux")]
 mod linux_system {
+    mod drops;
+
+    use std::cell::RefCell;
     use std::fs::File;
     use std::io;
     use std::os::fd::{AsFd, OwnedFd};
@@ -199,15 +204,17 @@ mod linux_system {
     use std::sync::OnceLock;
     use std::sync::mpsc::Receiver;
     use std::thread;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     use cef::sys;
     use kangentic_crash_reports::{Hook, ProgramName};
     use kangentic_run_guard::{RunGuard, TestBox};
     use x11rb::connection::Connection;
     use x11rb::protocol::Event;
+    use x11rb::protocol::xinput::{self, ConnectionExt as _, Device, XIEventMask};
     use x11rb::protocol::xproto::{
-        ChangeWindowAttributesAux, ConfigureWindowAux, ConnectionExt, EventMask, MapState, Window,
+        ChangeWindowAttributesAux, ConfigureWindowAux, ConnectionExt, EventMask, InputFocus,
+        MapState, Window,
     };
     use x11rb::rust_connection::RustConnection;
 
@@ -234,6 +241,30 @@ mod linux_system {
         {
             hook.listen();
         }
+    }
+
+    /// How long the browser of the app's last run may take to end.
+    const LAST_LIMIT: Duration = Duration::from_secs(10);
+
+    /// Chromium starts on no folder that another one still has. The app can be back before its last browser has ended, as
+    /// after a crash of it.
+    pub(crate) fn wait_for_the_last(data_dir: &Path) {
+        let end = Instant::now() + LAST_LIMIT;
+        while is_held(data_dir) && Instant::now() < end {
+            thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    /// Whether a program of this name has the folder. Chromium writes `<computer>-<process>` into a link there, and a link
+    /// that a crash left behind can name a process that is another program by now.
+    fn is_held(data_dir: &Path) -> bool {
+        let name = |process: &str| std::fs::read(format!("/proc/{process}/comm")).ok();
+        let holder = std::fs::read_link(data_dir.join("SingletonLock")).ok();
+        let holder = holder.as_deref().and_then(Path::to_str);
+        let process = holder.and_then(|holder| holder.rsplit('-').next());
+        process
+            .and_then(name)
+            .is_some_and(|holder| name("self") == Some(holder))
     }
 
     /// The streams to the app, without the lock and the buffer Rust puts around them. Nothing else in this program
@@ -298,7 +329,100 @@ mod linux_system {
         answer.recv_timeout(limit).ok()
     }
 
-    /// Hear when the keyboard comes to this window and what is in it, and when it leaves.
+    /// The windows around this one, without the screen's own.
+    fn around(window: Window) -> Vec<Window> {
+        let mut found = Vec::new();
+        let mut next = Some(window);
+        while let Some(tree) = next.and_then(|window| {
+            let tree = display()?.query_tree(window).ok()?.reply().ok()?;
+            (tree.parent != tree.root && tree.parent > 1).then_some(tree)
+        }) {
+            found.push(tree.parent);
+            next = Some(tree.parent);
+        }
+        found
+    }
+
+    /// The window that has the keyboard, and those around it up to the screen's own.
+    fn holders() -> Vec<Window> {
+        let Some(display) = display() else {
+            return Vec::new();
+        };
+        let mut found = Vec::new();
+        let mut next = display
+            .get_input_focus()
+            .ok()
+            .and_then(|focus| Some(focus.reply().ok()?.focus));
+        // 0 and 1 stand for nobody and for whichever window has the mouse.
+        while let Some(holder) = next.filter(|holder| *holder > 1) {
+            found.push(holder);
+            next = display
+                .query_tree(holder)
+                .ok()
+                .and_then(|tree| Some(tree.reply().ok()?.parent));
+        }
+        found
+    }
+
+    /// A window manager gives the keyboard to the app's window at each press. One of the pages takes it from there.
+    pub(crate) fn watch_around(window: sys::cef_window_handle_t) {
+        let change = ChangeWindowAttributesAux::new().event_mask(EventMask::FOCUS_CHANGE);
+        let Some(display) = display() else { return };
+        for window in around(native(window)) {
+            // It fails for a window that is gone, and that one gets no keyboard.
+            let _ = display
+                .change_window_attributes(window, &change)
+                .map(|changed| changed.check());
+        }
+        // It may have the keyboard already.
+        on_ui(tell_focus);
+    }
+
+    thread_local! {
+        /// The pages that somebody pressed or that the app gave the keyboard, the latest last.
+        static LATEST: RefCell<Vec<PaneId>> = const { RefCell::new(Vec::new()) };
+    }
+
+    fn note(pane: PaneId) {
+        LATEST.with(|latest| {
+            let mut latest = latest.borrow_mut();
+            latest.retain(|known| *known != pane && page::with(*known, |_| ()).is_some());
+            latest.push(pane);
+        });
+    }
+
+    /// The app wants the keyboard in this page. While another program has it, the page only gets it once the app's window
+    /// does.
+    pub(crate) fn give_keyboard(pane: PaneId, window: sys::cef_window_handle_t) {
+        note(pane);
+        let window_of_app = around(native(window));
+        if holders()
+            .iter()
+            .any(|holder| window_of_app.contains(holder))
+        {
+            take_keyboard(pane, window);
+        }
+    }
+
+    /// Chromium asks the window manager for the keyboard, which does not know a window inside another one.
+    fn take_keyboard(pane: PaneId, window: sys::cef_window_handle_t) {
+        let Some(display) = display() else { return };
+        note(pane);
+        let mut holder = native(window);
+        while let Some(inner) = display
+            .query_tree(holder)
+            .ok()
+            .and_then(|tree| tree.reply().ok()?.children.last().copied())
+        {
+            holder = inner;
+        }
+        // It fails for a page that is gone or out of sight, and nobody types into that one.
+        let _ = display
+            .set_input_focus(InputFocus::PARENT, holder, x11rb::CURRENT_TIME)
+            .map(|given| given.check());
+    }
+
+    /// Hear when the keyboard comes to this window and what is in it, and when it leaves. And take what is dropped on it.
     pub(crate) fn made(window: sys::cef_window_handle_t) {
         let change = ChangeWindowAttributesAux::new().event_mask(EventMask::FOCUS_CHANGE);
         if let Some(display) = display() {
@@ -306,38 +430,124 @@ mod linux_system {
             let _ = display
                 .change_window_attributes(native(window), &change)
                 .map(|changed| changed.check());
+            drops::stand_before(display, &around(native(window)));
         }
+    }
+
+    /// Hear of each press of a person's mouse, wherever it is. What an agent presses in a page is none.
+    fn watch_presses(display: &RustConnection) -> Option<()> {
+        display.xinput_xi_query_version(2, 2).ok()?.reply().ok()?;
+        let presses = xinput::EventMask {
+            deviceid: Device::ALL_MASTER.into(),
+            mask: vec![XIEventMask::RAW_BUTTON_PRESS],
+        };
+        for screen in &display.setup().roots {
+            display
+                .xinput_xi_select_events(screen.root, std::slice::from_ref(&presses))
+                .ok()?
+                .check()
+                .ok()?;
+        }
+        Some(())
     }
 
     /// Chromium only tells when a page gets the keyboard, and not when it loses it.
     pub(crate) fn watch_focus() {
+        /// The numbers from here on are the wheel's.
+        const WHEEL: u32 = 4;
         let Some(display) = display() else { return };
+        // A screen without XInput 2.2 tells of no press. Then the page that had the keyboard last keeps it.
+        let _ = watch_presses(display);
         thread::spawn(move || {
             while let Ok(event) = display.wait_for_event() {
-                if matches!(event, Event::FocusIn(_) | Event::FocusOut(_)) {
-                    on_ui(tell_focus);
+                match event {
+                    Event::FocusIn(_) | Event::FocusOut(_) => on_ui(tell_focus),
+                    Event::XinputRawButtonPress(press) if press.detail < WHEEL => on_ui(pressed),
+                    Event::ClientMessage(message) => on_ui(move || drops::heard(&message)),
+                    _ => {}
                 }
             }
         });
     }
 
-    fn tell_focus() {
-        let Some(display) = display() else { return };
-        let mut holders = Vec::new();
-        let mut next = display
-            .get_input_focus()
-            .ok()
-            .and_then(|focus| Some(focus.reply().ok()?.focus));
-        // 0 and 1 stand for nobody and for whichever window has the mouse.
-        while let Some(holder) = next.filter(|holder| *holder > 1) {
-            holders.push(holder);
-            next = display
-                .query_tree(holder)
-                .ok()
-                .and_then(|tree| Some(tree.reply().ok()?.parent));
+    /// Somebody pressed the mouse. The page under it takes the keyboard, and what lies over a page is none.
+    fn pressed() {
+        let windows = page::all_windows();
+        let under = |window: Window| {
+            let pointer = display()?.query_pointer(window).ok()?.reply().ok()?;
+            Some(pointer.child).filter(|child| *child != x11rb::NONE)
+        };
+        let screens = display().map(|display| &display.setup().roots);
+        for screen in screens.into_iter().flatten() {
+            let mut next = under(screen.root);
+            while let Some(window) = next {
+                let page = windows.iter().find(|(_, page)| native(*page) == window);
+                if let Some((pane, page)) = page {
+                    return take_keyboard(*pane, *page);
+                }
+                next = under(window);
+            }
         }
-        for (pane, window) in page::all_windows() {
-            page::set_focus(pane, holders.contains(&native(window)));
+    }
+
+    /// Whether a window around this one has the keyboard, or the hidden one that GTK keeps beside the page for it.
+    fn is_beside(holders: &[Window], window: Window) -> bool {
+        let around = around(window);
+        holders.iter().take(2).any(|holder| around.contains(holder)) && !holders.contains(&window)
+    }
+
+    fn tell_focus() {
+        let holders = holders();
+        let windows = page::all_windows();
+        let beside: Vec<PaneId> = windows
+            .iter()
+            .filter(|(_, window)| is_beside(&holders, native(*window)))
+            .filter(|(pane, window)| page::is_own(*pane) || is_shown(*window))
+            .map(|(pane, _)| *pane)
+            .collect();
+        let own = beside.iter().copied().find(|pane| page::is_own(*pane));
+        // The app's window has it. The page that had it last takes it, and else the app's own.
+        let takes = own.map(|own| LATEST.with(|latest| latest_of(&latest.borrow(), &beside, own)));
+        for (pane, window) in windows {
+            if takes == Some(pane) {
+                take_keyboard(pane, window);
+            } else {
+                page::set_focus(pane, holders.contains(&native(window)));
+            }
+        }
+    }
+
+    fn latest_of(latest: &[PaneId], beside: &[PaneId], own: PaneId) -> PaneId {
+        let mut latest = latest.iter().rev().copied();
+        latest.find(|pane| beside.contains(pane)).unwrap_or(own)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::{is_held, latest_of};
+
+        #[test]
+        fn a_folder_is_held_by_a_browser_that_runs_and_by_no_link_of_an_old_one() {
+            let folder = tempfile::tempdir().unwrap();
+            assert!(!is_held(folder.path()));
+            let lock = folder.path().join("SingletonLock");
+            // This test has its own name. Process 1 has another one, and the last number is nobody's.
+            for (process, held) in [(std::process::id(), true), (1, false), (u32::MAX, false)] {
+                std::os::unix::fs::symlink(format!("my-computer-{process}"), &lock).unwrap();
+                assert_eq!(is_held(folder.path()), held, "{process}");
+                std::fs::remove_file(&lock).unwrap();
+            }
+        }
+
+        #[test]
+        fn the_page_that_had_the_keyboard_last_gets_it_back() {
+            const OWN: u64 = 1;
+            assert_eq!(latest_of(&[], &[OWN, 2], OWN), OWN);
+            assert_eq!(latest_of(&[OWN, 2], &[OWN, 2], OWN), 2);
+            assert_eq!(latest_of(&[2, OWN], &[OWN, 2], OWN), OWN);
+            // One that is hidden, or in another window, does not.
+            assert_eq!(latest_of(&[OWN, 3, 2], &[OWN, 3], OWN), 3);
+            assert_eq!(latest_of(&[2], &[OWN, 3], OWN), OWN);
         }
     }
 }

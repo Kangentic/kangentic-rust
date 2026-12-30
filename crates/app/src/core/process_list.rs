@@ -14,13 +14,8 @@ use kangentic_shared_types::{
 };
 use sysinfo::{Pid, Process, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
-/// The browser's own programs, which Tauri starts on Windows and on Linux.
-const BROWSER_PROGRAMS: [&str; 4] = [
-    "msedgewebview2",
-    "WebKitWebProcess",
-    "WebKitNetworkProcess",
-    "WebKitGPUProcess",
-];
+/// The program of the browser that draws the app, on Windows and on Linux. All its processes run from the one file.
+const BROWSER_PROGRAMS: [&str; 2] = ["msedgewebview2", "kangentic-chromium"];
 
 /// Remembers the last look, because the use of the processor is counted from there.
 #[derive(Default)]
@@ -68,24 +63,25 @@ fn kind_of(
     program: Option<&str>,
     arguments: &[String],
 ) -> (&'static str, Option<String>) {
+    // Chromium writes the words of a page's process anew on Linux, as one text with spaces in it.
     let value_of = |name: &str| {
         arguments
             .iter()
+            .flat_map(|argument| argument.split(' '))
             .find_map(|argument| argument.strip_prefix(name).map(str::to_owned))
     };
     if is_core {
         return ("Browser", None);
     }
     match program {
-        Some("msedgewebview2") => match value_of("--type=").as_deref() {
-            Some("renderer") => ("Tab", None),
-            Some("gpu-process") => ("GPU", None),
-            Some("utility") => ("Utility", value_of("--utility-sub-type=")),
-            other => ("Utility", Some(other.unwrap_or("browser").to_owned())),
-        },
-        Some("WebKitWebProcess") => ("Tab", None),
-        Some("WebKitGPUProcess") => ("GPU", None),
-        Some("WebKitNetworkProcess") => ("Utility", program.map(str::to_owned)),
+        Some(program) if BROWSER_PROGRAMS.contains(&program) => {
+            match value_of("--type=").as_deref() {
+                Some("renderer") => ("Tab", None),
+                Some("gpu-process") => ("GPU", None),
+                Some("utility") => ("Utility", value_of("--utility-sub-type=")),
+                other => ("Utility", Some(other.unwrap_or("browser").to_owned())),
+            }
+        }
         // A program of the app's own. The window's has no word after its name, or an option.
         _ => {
             let word = arguments.get(1).filter(|word| !word.starts_with('-'));
@@ -253,15 +249,24 @@ mod tests {
                 .collect();
             kind_of(false, Some(program), &arguments)
         };
-        let browser = "msedgewebview2";
         assert_eq!(kind_of(true, Some("app"), &[]), ("Browser", None));
-        assert_eq!(kind(browser, &["x", "--type=renderer"]), ("Tab", None));
-        assert_eq!(kind(browser, &["x", "--type=gpu-process"]), ("GPU", None));
-        let network = kind(
-            browser,
-            &["x", "--type=utility", "--utility-sub-type=network"],
-        );
-        assert_eq!(network, ("Utility", Some("network".to_owned())));
+        for browser in BROWSER_PROGRAMS {
+            assert_eq!(kind(browser, &["x", "--type=renderer"]), ("Tab", None));
+            assert_eq!(
+                kind(browser, &["/my app/x --type=renderer --lang=en"]),
+                ("Tab", None)
+            );
+            assert_eq!(kind(browser, &["x", "--type=gpu-process"]), ("GPU", None));
+            let network = kind(
+                browser,
+                &["x", "--type=utility", "--utility-sub-type=network"],
+            );
+            assert_eq!(network, ("Utility", Some("network".to_owned())));
+            assert_eq!(
+                kind(browser, &["x"]),
+                ("Utility", Some("browser".to_owned()))
+            );
+        }
         assert_eq!(
             kind("app", &["app", "terminals"]).1.as_deref(),
             Some("terminals")

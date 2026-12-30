@@ -1,6 +1,6 @@
 // What the system does with the port's window on Linux: its title bar, its edges, its menu, files from other programs, a
-// picture of the page, the microphone, and movement. WebKitWebDriver only speaks to the page, so the hand here is xdotool's, which the
-// window cannot tell from a person's.
+// picture of the page, the microphone, and movement. The debugging protocol only speaks to the page, so the hand here is xdotool's,
+// which the window cannot tell from a person's.
 //
 //   node scripts/port-box/window-system.mjs <the program> <a folder for pictures>
 //
@@ -8,11 +8,13 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { sleep } from '../port-bench/cdp.mjs';
-import { openWebKitWindow, processesOf } from '../port-bench/webdriver.mjs';
+import { KEYS } from '../port-bench/app-window.mjs';
+import { openLinuxWindow, processesOf } from '../port-bench/linux-window.mjs';
 
 const [program, pictures] = process.argv.slice(2).map((place) => path.resolve(place));
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'window-system-'));
@@ -67,7 +69,7 @@ const sent = [];
 
 /**
  * A sound server with one microphone, which plays a tone. The container has no sound of its own. As on every desktop it
- * has an output too, and be it one that nobody hears: an `AudioContext` plays into one, and WebKit waits for it without a limit.
+ * has an output too, and be it one that nobody hears: an `AudioContext` plays into one.
  * The tone goes through an output, whose sound the microphone takes. `module-sine-source` is no stand-in for a real one: it gives
  * two seconds at once, whatever a program asks for, and a program has room for 0.4 s.
  */
@@ -90,11 +92,9 @@ let waylandGuests = 0;
 const wayland = net.createServer((guest) => { waylandGuests += 1; guest.on('error', () => {}); guest.destroy(); });
 await new Promise((resolve) => { wayland.listen(waylandSocket, resolve); });
 wayland.unref();
-const env = { ...process.env, WAYLAND_DISPLAY: waylandSocket, XDG_SESSION_TYPE: 'wayland', KANGENTIC_DATA_DIR: data, XDG_CONFIG_HOME: settings, PULSE_SERVER: `unix:${soundServer}`,
-  // One file for each process, to see where a sound that never starts has stopped.
-  GST_DEBUG: '2,pulse*:4,webkit*:4', GST_DEBUG_NO_COLOR: '1', GST_DEBUG_FILE: path.join(pictures, 'gstreamer-%p.log') };
+const env = { ...process.env, WAYLAND_DISPLAY: waylandSocket, XDG_SESSION_TYPE: 'wayland', KANGENTIC_DATA_DIR: data, XDG_CONFIG_HOME: settings, PULSE_SERVER: `unix:${soundServer}` };
 
-const opened = await openWebKitWindow({ executable: program, env });
+const opened = await openLinuxWindow({ executable: program, env });
 const { page } = opened;
 await page.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the board' });
 await until('the window of X11', () => execFileSync('xdotool', ['search', '--name', 'Kangentic Port'], { encoding: 'utf8' }).trim() !== '');
@@ -162,22 +162,44 @@ await check('nothing of the window goes to what it starts', () => {
   const [core] = copies.flatMap((copy) => processesOf(fs.realpathSync(copy), ([word]) => word === 'core'));
   assert.ok(core, 'there is a core');
   const names = fs.readFileSync(`/proc/${core.pid}/environ`, 'utf8').split('\0').map((entry) => entry.split('=')[0]);
-  // The driver itself sets that one.
-  const isOurs = (name) => /^(GDK_|WEBKIT_)/.test(name) && name !== 'WEBKIT_INSPECTOR_SERVER';
-  assert.deepEqual(names.filter(isOurs), []);
+  assert.deepEqual(names.filter((name) => /^(GDK_|GTK_|WEBKIT_)/.test(name)), []);
 });
 
-await check('without a graphics card WebKit draws on the processor', () => {
-  assert.ok(!fs.existsSync('/dev/dri'), 'there is no card');
-  const pages = fs.readdirSync('/proc').filter((name) => /^\d+$/.test(name)).filter((pid) => {
-    try {
-      return fs.readFileSync(`/proc/${pid}/comm`, 'utf8').startsWith('WebKitWebProces');
-    } catch {
-      return false;
-    }
+/** The processes of our Chromium, with their words. */
+const browserProcesses = () => fs.readdirSync('/proc').filter((name) => /^\d+$/.test(name)).flatMap((pid) => {
+  try {
+    // By the program and not by the first word, which is `/proc/self/exe` for some.
+    if (path.basename(fs.readlinkSync(`/proc/${pid}/exe`)) !== 'kangentic-chromium') return [];
+    // Those that draw a page have their words written down anew, with a space between them.
+    return [{ pid: Number(pid), words: fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').split(/[\0 ]/) }];
+  } catch {
+    return [];
+  }
+});
+
+await check('our own Chromium draws the page, and no other browser is there', () => {
+  assert.ok(browserProcesses().some(({ words }) => words.includes('--type=renderer')), 'the page has a process');
+  const names = fs.readdirSync('/proc').filter((name) => /^\d+$/.test(name)).map((pid) => {
+    try { return fs.readFileSync(`/proc/${pid}/comm`, 'utf8').trim(); } catch { return ''; }
   });
-  assert.equal(pages.length, 1);
-  assert.match(fs.readFileSync(`/proc/${pages[0]}/environ`, 'utf8'), /WEBKIT_DISABLE_COMPOSITING_MODE=no-graphics-card/);
+  assert.deepEqual(names.filter((name) => name.startsWith('WebKit')), []);
+});
+
+await check('nothing listens for the page but the port of this check', () => {
+  // Another program could reach whatever does, and type into a terminal through it.
+  const listening = new Map(['tcp', 'tcp6'].flatMap((kind) => fs.readFileSync(`/proc/net/${kind}`, 'utf8').trim().split('\n').slice(1))
+    .map((line) => line.trim().split(/\s+/)).filter(([, , , state]) => state === '0A')
+    .map(([, local, , , , , , , , inode]) => [`socket:[${inode}]`, Number.parseInt(local.split(':').at(-1), 16)]));
+  const portsOf = (pid) => fs.readdirSync(`/proc/${pid}/fd`).flatMap((name) => {
+    try { return listening.get(fs.readlinkSync(`/proc/${pid}/fd/${name}`)) ?? []; } catch { return []; }
+  });
+  const ports = new Set([opened.pid, ...browserProcesses().map(({ pid }) => pid)].flatMap(portsOf));
+  assert.deepEqual([...ports], [opened.port]);
+});
+
+await check('without a graphics card the page gets no WebGL, as in 0.74.0', async () => {
+  assert.ok(!fs.existsSync('/dev/dri'), 'there is no card');
+  assert.equal(await page.evaluate(() => document.createElement('canvas').getContext('webgl2')), null);
 });
 
 await check('the title bar moves the window', async () => {
@@ -319,7 +341,7 @@ await check('a button that is disabled says why under the mouse', async () => {
     throw new Error(`${error.message}: ${JSON.stringify({ ...state, tip: await tip() })}`, { cause: error });
   } finally {
     x('mousemove', at.x, at.y + 200);
-    await page.press({ key: 'Escape' });
+    await page.press(KEYS.Escape);
     await sleep(300);
     await press('[data-testid="view-toggle-board"]');
   }
@@ -345,7 +367,7 @@ const openSettings = async (tab) => {
 };
 const closeSettings = async () => {
   for (let more = 0; more < 3 && await page.evaluate(() => Boolean(document.querySelector('[data-testid="settings-panel"]'))); more += 1) {
-    await page.press({ key: 'Escape' });
+    await page.press(KEYS.Escape);
     await sleep(400);
   }
 };
@@ -417,7 +439,6 @@ await check('the buttons at the side of the mouse reach the page as in Chromium'
     assert.deepEqual([all[0], all.at(-1)], [`down ${own} ${held}`, `up ${own} 0`], all.join(', '));
     const moves = all.slice(1, -1);
     assert.ok(moves.length > 0 && moves.every((one) => one.startsWith('move ') && one.endsWith(` ${held}`)), all.join(', '));
-    // GTK tells of the second press of a double click twice.
     await page.evaluate(() => { window.sides.length = 0; });
     x('click', '--repeat', 2, '--delay', 80, button);
     await sleep(500);
@@ -457,6 +478,9 @@ await check('the arrow down opens the prompts and stands on the first one', asyn
   await until('the button again', async () => await focused() === 'board-prompts-picker');
 });
 await check('the arrow keys mark the row they reach, also after the mouse', withHeard(async () => {
+  // The button still has the mark of the keys from before, and Chromium hands it on. So the mouse takes the focus first.
+  const elsewhere = await onScreen('input[placeholder="Search board..."]');
+  x('mousemove', elsewhere.x, elsewhere.y, 'click', 1);
   const picker = await onScreen('[data-testid="board-prompts-picker"]');
   x('mousemove', picker.x, picker.y, 'click', 1);
   const row = () => page.evaluate(() => ({ name: document.activeElement?.dataset.testid ?? '', isMarked: document.activeElement?.matches(':focus-visible') }));
@@ -524,6 +548,21 @@ await check('a pull on an edge selects no text, and neither does a button', with
   assert.ok(during, 'the page keeps its text from being selected during the pull');
   assert.deepEqual(after, { body: '', selected: '', button: 'none' });
 }));
+await check('a press takes the keyboard from no page that has it', async () => {
+  const at = await onScreen('input[placeholder="Search board..."]');
+  x('mousemove', at.x, at.y, 'click', 1);
+  await sleep(500);
+  // A field that saves when it is left, and a drag that ends then, both hear this.
+  await page.evaluate(() => {
+    window.timesLeft = 0;
+    window.addEventListener('blur', () => { window.timesLeft += 1; }, true);
+  });
+  for (let press = 0; press < 10; press += 1) {
+    x('click', 1);
+    await sleep(100);
+  }
+  assert.equal(await page.evaluate(() => window.timesLeft), 0);
+});
 await check('the Command Terminal follows each pull on its edge', withHeard(async () => {
   const width = () => page.evaluate(() => document.querySelector('[data-testid="command-terminal-panel"]')?.getBoundingClientRect().width ?? 0);
   const edge = () => onScreen('[data-testid="command-terminal-panel-resize-e"]');
@@ -565,7 +604,27 @@ await check('Paste of the menu puts the text in', async () => {
   x('key', 'Return');
   await until('the text', () => page.evaluate((wanted) => document.querySelector(wanted).value === 'from another program', field));
   await page.evaluate((wanted) => document.querySelector(wanted).select(), field);
-  await page.press({ key: 'Backspace' });
+  await page.press({ key: 'Backspace', code: 'Backspace', keyCode: 8 });
+});
+
+await check('letters of another keyboard arrive, those of AltGr and of a dead key too', async () => {
+  const field = 'input[placeholder="Search board..."]';
+  const value = () => page.evaluate((wanted) => document.querySelector(wanted).value, field);
+  // Changed while the app runs, as a person does it.
+  execFileSync('setxkbmap', ['de']);
+  try {
+    const at = await onScreen(field);
+    x('mousemove', at.x, at.y, 'click', 1);
+    await sleep(300);
+    x('key', '--delay', '60', 'udiaeresis', 'at', 'EuroSign', 'dead_acute', 'e');
+    await until('the letters', async () => await value() === 'ü@€é').catch(async (error) => {
+      throw new Error(`${error.message}, but ${JSON.stringify(await value())}`, { cause: error });
+    });
+  } finally {
+    execFileSync('setxkbmap', ['us']);
+    await page.evaluate((wanted) => document.querySelector(wanted).select(), field);
+    await page.press({ key: 'Backspace', code: 'Backspace', keyCode: 8 });
+  }
 });
 
 await check('a large photo that is pasted into a new task is made smaller', async () => {
@@ -594,7 +653,7 @@ await check('a large photo that is pasted into a new task is made smaller', asyn
     assert.ok(seen.type === 'image/webp' || seen.type === 'image/jpeg', seen.type);
     return `${given} bytes to ${seen.size}, ${seen.type}, ${seen.name}`;
   } finally {
-    await page.press({ key: 'Escape' });
+    await page.press(KEYS.Escape);
     await sleep(500);
     // A dialog with something in it asks first.
     await page.evaluate(() => [...document.querySelectorAll('button')].find((one) => one.textContent.trim() === 'Discard')?.click());
@@ -617,7 +676,7 @@ const listen = () => page.evaluate(() => {
         window.given.push({ kind });
         return;
       }
-      const asked = { name: file.name, size: file.size, isPasted: kind === 'paste' };
+      const asked = { name: file.name, size: file.size, modified: file.lastModified, isPasted: kind === 'paste' };
       Promise.all([file.text(), file.kangenticPath ?? window.__TAURI__.core.invoke('file_path', asked)])
         .then(([text, where]) => window.given.push({ kind, name: file.name, type: file.type, text, where }));
       // The screens read a file this way.
@@ -692,7 +751,7 @@ await check('the page reads and writes the clipboard by itself', async () => {
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'from the page é');
 });
 
-await check('WebKit makes a picture smaller, and says what kind it wrote', async () => {
+await check('the page makes a picture smaller, and says what kind it wrote', async () => {
   // A pasted picture that is too large goes this way, and so do two pictures that are compared. A .bmp that is dropped on a
   // terminal is copied as PNG, because the agents do not read it. This one is a single red pixel.
   const bmp = [0x42, 0x4d, 58, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0, 40, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 24, 0, 0, 0, 0, 0, 4, 0, 0, 0,
@@ -779,8 +838,65 @@ await check('a click on a notice brings the window back', async () => {
   dunst('close-all');
 });
 
-// Last, because a sound that never starts can hold the whole page. The driver answers for the person here, so what
-// `pages.rs` says to WebKit's question is not asked.
+await check('the keyboard goes to the page that was pressed last, a Browser pane too', async () => {
+  const site = http.createServer((request, response) => {
+    response.setHeader('content-type', 'text/html');
+    response.end('<title>typed</title><body style="margin:0"><textarea style="width:100%;height:200px"></textarea>');
+  });
+  await new Promise((resolve) => { site.listen(0, '127.0.0.1', resolve); });
+  const ask = async (name, params) => JSON.parse(await page.evaluate(
+    ([asked, given]) => window.__TAURI__.core.invoke('core_request', { name: asked, params: JSON.stringify(given) }), [name, params],
+  ) ?? 'null');
+  const key = 11;
+  const run = (script) => ask('pane.run', { key, script });
+  const inPane = () => run('document.querySelector("textarea")?.value');
+  const search = 'input[placeholder="Search board..."]';
+  const inPage = () => page.evaluate((field) => document.querySelector(field).value, search);
+  try {
+    const src = `http://127.0.0.1:${site.address().port}/`;
+    const { pane } = await ask('pane.open', { key, src, partition: 'persist:kng-keys', allowsPopups: false, hearsFrames: false });
+    await until('the page of the pane', async () => await run('document.title') === 'typed');
+    const bounds = { x: 300, y: 300, width: 500, height: 300 };
+    await page.evaluate((params) => window.__TAURI__.core.invoke('pane_place', params), { pane, place: { bounds, cuts: [], isShown: true, takesInput: true } });
+    await sleep(500);
+    const typeIn = async (at, letters) => {
+      x('mousemove', at.x, at.y, 'click', 1);
+      await sleep(300);
+      x('type', '--delay', '30', letters);
+    };
+    const place = placeOf(window);
+    const ofPane = { x: place.x + bounds.x + 100, y: place.y + bounds.y + 60 };
+    await typeIn(ofPane, 'one');
+    await until('the letters in the pane', async () => await inPane() === 'one').catch(async (error) => {
+      throw new Error(`${error.message}: ${JSON.stringify({ pane: await inPane(), page: await inPage() })}`, { cause: error });
+    });
+    await typeIn(await onScreen(search), 'two');
+    await until('the letters in the search', async () => await inPage() === 'two');
+    // Back from another program, the page that had the keyboard last has it again.
+    await typeIn(ofPane, 'x');
+    await until('the letter in the pane', async () => (await inPane()).length === 4);
+    x('windowminimize', window);
+    await until('a minimized window', isMinimized);
+    x('windowmap', window, 'windowactivate', window);
+    await until('the window to come back', () => !isMinimized());
+    await sleep(500);
+    x('type', '--delay', '30', 'yz');
+    await until('the next letters in the pane', async () => (await inPane()).length === 6).catch(async (error) => {
+      throw new Error(`${error.message}: ${JSON.stringify({ pane: await inPane(), page: await inPage() })}`, { cause: error });
+    });
+    assert.equal(await inPage(), 'two');
+  } finally {
+    await ask('pane.act', { key, act: 'close' }).catch(() => {});
+    site.close();
+    const field = await onScreen(search);
+    x('mousemove', field.x, field.y, 'click', 1);
+    x('key', 'ctrl+a');
+    x('key', 'BackSpace');
+    await until('an empty search', async () => await inPage() === '').catch(() => {});
+  }
+});
+
+// Last, because a sound that never starts can hold the whole page.
 await check('the page hears the microphone', async () => {
   /** One step in the page, which keeps what it made in `window.hearing`. */
   const step = async (name, work, argument) => {
@@ -824,31 +940,31 @@ await check('the page hears the microphone', async () => {
     window.hearing.stream.getTracks().forEach((track) => track.stop());
     return window.hearing.context.close();
   });
-  // The made-up sound has a clock of its own, which was 1.4% fast on a busy computer. A wrong sample rate is 8% off at least.
-  assert.ok(heard.frames === 100 && heard.gaps.length === 0 && Math.abs(heard.tone - TONE) <= TONE * 0.03, JSON.stringify(heard));
+  // The made-up sound has a clock of its own, which was 3.2% fast on a busy computer. A wrong sample rate is 8% off at least.
+  assert.ok(heard.frames === 100 && heard.gaps.length === 0 && Math.abs(heard.tone - TONE) <= TONE * 0.05, JSON.stringify(heard));
   return `${heard.tone} Hz from "${label}"`;
 });
 
 execFileSync('import', ['-window', 'root', path.join(pictures, 'screen.png')]);
 const ended = opened.ended();
+const lastBrowser = browserProcesses().map(({ pid }) => pid);
 // A page that hangs never answers. The check of the end says so.
 page.evaluate(() => { setTimeout(() => window.__TAURI__.core.invoke('window_close'), 0); }).catch(() => {});
 if (await Promise.race([ended, sleep(15_000).then(() => 'still there')]) !== 0) {
   failed.push('the window closes');
   opened.kill();
 }
+/** How long the browser of that window stayed. The next window opens meanwhile, on the same data. */
+const browserStayed = (async () => {
+  const since = Date.now();
+  while (Date.now() - since < 15_000 && browserProcesses().some(({ pid }) => lastBrowser.includes(pid))) await sleep(20);
+  return Date.now() - since;
+})();
 
 await check('a page that crashed comes back', async () => {
-  // Without a driver, which loses its page together with the page's process.
+  // As a person has it, with nothing that holds on to the page.
   const again = spawn(program, [], { env, stdio: 'inherit' });
-  const pagesOf = () => fs.readdirSync('/proc').filter((name) => /^\d+$/.test(name)).filter((name) => {
-    try {
-      const [, parent] = fs.readFileSync(`/proc/${name}/stat`, 'utf8').split(') ')[1].split(' ');
-      return Number(parent) === again.pid && fs.readFileSync(`/proc/${name}/cmdline`, 'utf8').includes('WebKitWebProcess');
-    } catch {
-      return false;
-    }
-  });
+  const pagesOf = () => browserProcesses().filter(({ words }) => words.includes('--type=renderer')).map(({ pid }) => pid);
   /** How many colors the window shows. A page that is gone is one gray. */
   const colors = (name) => {
     const shown = x('search', '--name', 'Kangentic Port').split('\n').at(-1);
@@ -865,13 +981,82 @@ await check('a page that crashed comes back', async () => {
   };
   try {
     await showsABoard('before-crash.png');
-    const [page] = pagesOf();
-    assert.ok(page, 'the page has a process');
-    process.kill(Number(page), 'SIGKILL');
-    await until('another process for the page', () => pagesOf().some((pid) => pid !== page));
+    // One can be a spare that shows nothing yet.
+    const before = pagesOf();
+    assert.ok(before.length > 0, 'the page has a process');
+    // One that somebody ends stays away, as in 0.74.0. This one fails by itself. V8 swallows the first SIGSEGV that comes
+    // from outside. The pages have no sandbox here, so the system would first write their memory down for seconds.
+    for (const pid of before) {
+      fs.writeFileSync(`/proc/${pid}/coredump_filter`, '0');
+      process.kill(pid, 'SIGABRT');
+    }
+    await until('another process for the page', () => pagesOf().some((pid) => !before.includes(pid)));
     await showsABoard('after-crash.png');
   } finally {
     again.kill();
+  }
+});
+
+await check('the browser ends soon after its window', async () => {
+  const took = await browserStayed;
+  assert.ok(took < 3000, `${took} ms`);
+  return `${took} ms`;
+});
+
+/** A window on a desktop that wants everything larger, with a home of its own. */
+const onDesktop = async (name, wanted) => {
+  const own = { ...env, ...wanted, KANGENTIC_DATA_DIR: path.join(home, `data-${name}`) };
+  fs.mkdirSync(own.KANGENTIC_DATA_DIR);
+  fs.copyFileSync(path.join(data, 'config.json'), path.join(own.KANGENTIC_DATA_DIR, 'config.json'));
+  const larger = await openLinuxWindow({ executable: program, env: own });
+  try {
+    await larger.page.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the board' });
+    const { width, height } = placeOf(x('search', '--name', 'Kangentic Port').split('\n').at(-1));
+    const seen = await larger.page.evaluate(async () => {
+      const context = new AudioContext();
+      await new Promise((resolve) => { setTimeout(resolve, 500); });
+      return { scale: devicePixelRatio, wide: innerWidth, high: innerHeight, sound: context.state };
+    });
+    return { ...seen, width, height };
+  } finally {
+    larger.kill();
+    execFileSync(program, ['stop'], { env: own });
+  }
+};
+const resources = (text) => execFileSync('xprop', ['-root', '-f', 'RESOURCE_MANAGER', '8s', '-set', 'RESOURCE_MANAGER', text]);
+
+await check('the page is as large as the desktop wants it, and may play a sound without a click', async () => {
+  const plain = await onDesktop('plain', {});
+  resources('Xft.dpi:\t144\n');
+  const text = await onDesktop('text', {});
+  resources('Xft.dpi:\t96\n');
+  const double = await onDesktop('double', { GDK_SCALE: '2' });
+  console.log(`  ${JSON.stringify({ plain, text, double })}`);
+  for (const { scale, wide, width, sound } of [plain, text, double]) {
+    assert.ok(Math.abs(wide * scale - width) <= 2, 'the page fills the window');
+    assert.equal(sound, 'running');
+  }
+  assert.deepEqual([plain.scale, text.scale, double.scale], [1, 1.5, 2]);
+  // The window keeps its place on the screen, and is never smaller than 964 by 600 of the page's own pixels.
+  // Chromium rounds a part of a pixel either way.
+  for (const [{ wide, high }, [asWide, asHigh]] of [[plain, [1500, 900]], [text, [1000, 600]], [double, [964, 600]]]) {
+    assert.ok(Math.abs(wide - asWide) <= 1 && Math.abs(high - asHigh) <= 1, `${wide} by ${high} and not ${asWide} by ${asHigh}`);
+  }
+});
+
+await check('the board does not wait for the password of a keyring', async () => {
+  // Another person's desktop, whose keyring is still closed. The first program that wants a secret has it asked for.
+  const own = path.join(home, 'locked');
+  fs.mkdirSync(own, { mode: 0o700 });
+  const wanted = { HOME: own, XDG_RUNTIME_DIR: own, XDG_DATA_HOME: own, XDG_CACHE_HOME: own };
+  const started = execFileSync('dbus-daemon', ['--session', '--fork', '--print-address=1', '--print-pid=1'], { env: { ...env, ...wanted }, encoding: 'utf8' });
+  const [address, bus] = started.trim().split('\n');
+  try {
+    await onDesktop('locked', { ...wanted, DBUS_SESSION_BUS_ADDRESS: address });
+    const names = execFileSync('dbus-send', [`--bus=${address}`, '--print-reply', '--dest=org.freedesktop.DBus', '/', 'org.freedesktop.DBus.ListNames'], { encoding: 'utf8' });
+    assert.ok(names.includes('org.gnome.keyring.SystemPrompter'), `nobody asks for a password: ${names}`);
+  } finally {
+    process.kill(Number(bus));
   }
 });
 

@@ -9,8 +9,11 @@
 
 mod asks;
 mod client;
+#[cfg(target_os = "linux")]
+mod driven;
 #[cfg(target_os = "macos")]
 pub(crate) mod in_app;
+mod own;
 mod page;
 mod renderer;
 mod system;
@@ -117,10 +120,14 @@ fn read_all(mut input: impl Read) {
     while let Ok(Some((message, body))) = link::read::<ToHelper>(&mut input) {
         match message {
             ToHelper::Answer { ask, answer } => asks::answered(ask, answer),
+            ToHelper::File { file, head } => {
+                own::file_given(file, head.map(|head| (head, body)));
+            }
             message => on_ui(move || page::handle(message, body)),
         }
     }
-    on_ui(page::quit);
+    own::let_go();
+    on_ui(page::quit_alone);
 }
 
 /// What to do once Chromium can make pages. Missing in Chromium's other processes.
@@ -219,6 +226,11 @@ fn set_switches(command_line: &CommandLine) {
     ] {
         command_line.append_switch(Some(&switch.into()));
     }
+    // As in Electron. The app's own sounds come without a click too.
+    command_line.append_switch_with_value(
+        Some(&"autoplay-policy".into()),
+        Some(&"no-user-gesture-required".into()),
+    );
     let features = [
         // With this one or `RenderDocument`, a page of the same site that waits to load holds back
         // `Runtime.terminateExecution`, so a page that hangs could only leave for another site.
@@ -237,13 +249,26 @@ fn set_switches(command_line: &CommandLine) {
         Some(&"disable-features".into()),
         Some(&features.as_str().into()),
     );
+    #[cfg(target_os = "linux")]
+    if driven::has_webgl() {
+        command_line.append_switch(Some(&"enable-unsafe-swiftshader".into()));
+    }
     for (switch, value) in system::SWITCHES {
         command_line.append_switch_with_value(Some(&switch.into()), Some(&value.into()));
     }
 }
 
+/// Where the tests drive the pages from.
+fn debugging_port() -> Option<i32> {
+    #[cfg(target_os = "linux")]
+    return driven::debugging_port();
+    #[cfg(not(target_os = "linux"))]
+    None
+}
+
 fn settings(data_dir: &Path, is_sandboxed: bool) -> Settings {
     Settings {
+        remote_debugging_port: debugging_port().unwrap_or_default(),
         no_sandbox: i32::from(!is_sandboxed),
         root_cache_path: path_text(data_dir),
         log_severity: LogSeverity::DISABLE,
@@ -261,13 +286,12 @@ fn path_text(path: &Path) -> CefString {
 /// Run the browser until the app lets go of it, or do the work of one of Chromium's other processes.
 ///
 /// # Safety
-/// `sandbox` is null, or what Chromium's own starter program hands over on Windows.
+/// `sandbox` is null, or what Chromium's own starter program hands over on Windows. `arguments` are those of this program.
 #[cfg(not(target_os = "macos"))]
 #[must_use]
-pub unsafe fn run(sandbox: *mut c_void) -> i32 {
+pub unsafe fn run(sandbox: *mut c_void, arguments: &args::Args) -> i32 {
     // Chromium's functions answer for the version these bindings were made for.
     let _ = api_hash(sys::CEF_API_VERSION_LAST, 0);
-    let arguments = args::Args::new();
     let ready = Ready::default();
     let mut app = HelperApp::new(Arc::clone(&ready), false);
     let code = execute_process(
@@ -288,6 +312,7 @@ pub unsafe fn run(sandbox: *mut c_void) -> i32 {
         _ => return 2,
     };
     system::hear_panics(&data_dir);
+    system::wait_for_the_last(&data_dir);
     *ready.lock().unwrap_or_else(PoisonError::into_inner) = Some(Box::new(move || {
         thread::spawn(move || read_all(from_app));
     }));
@@ -319,7 +344,7 @@ pub unsafe fn run(sandbox: *mut c_void) -> i32 {
 /// Nothing is asked of the caller. It is unsafe only to be the same function everywhere.
 #[cfg(target_os = "macos")]
 #[must_use]
-pub unsafe fn run(_sandbox: *mut c_void) -> i32 {
+pub unsafe fn run(_sandbox: *mut c_void, _: &args::Args) -> i32 {
     in_app::other_process()
 }
 
@@ -335,5 +360,5 @@ unsafe extern "C" fn RunWinMain(
     _version: *const c_void,
 ) -> i32 {
     // SAFETY: the starter made it for this call.
-    unsafe { run(sandbox) }
+    unsafe { run(sandbox, &args::Args::new()) }
 }

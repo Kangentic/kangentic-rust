@@ -405,41 +405,14 @@ mod tests {
         }
     }
 
-    /// Tauri's bundler does not keep the mode of a file in a deb, so a script gives the sandbox its own.
+    /// `package/linux.rs` gives it its mode by this place.
     #[test]
-    fn the_sandbox_of_chromium_is_where_the_installer_makes_it_roots() {
-        let script = include_str!("../installer/sandbox-of-chromium.sh");
-        let program = Path::new("/usr/bin/kangentic-app");
-        let place = folder(program, "linux")
-            .join(CHROMIUM_FOLDER)
-            .join("chrome-sandbox");
-        let place = place.display().to_string().replace('\\', "/");
-        assert!(script.contains(&format!("sandbox={place}\n")), "{place}");
+    fn the_sandbox_of_chromium_is_in_the_folder_of_chromium_on_linux_alone() {
         assert!(places("linux").contains(&"/app/chromium/chrome-sandbox".to_owned()));
         assert!(
             !places("windows")
                 .iter()
                 .any(|place| place.contains("chromium"))
-        );
-        let settings = include_str!("../tauri.linux.conf.json");
-        assert_eq!(
-            settings.matches("installer/sandbox-of-chromium.sh").count(),
-            2
-        );
-    }
-
-    /// The deb owns its folders itself. The rpm owns only the first one, so a script takes the others away.
-    #[test]
-    fn the_rpm_takes_its_own_folders_away() {
-        let script = include_str!("../installer/folders-of-the-rpm.sh");
-        let place = folder(Path::new("/usr/bin/kangentic-app"), "linux");
-        let place = place.display().to_string().replace('\\', "/");
-        assert!(script.contains(&format!("folder={place}\n")), "{place}");
-        let settings: serde_json::Value =
-            serde_json::from_str(include_str!("../tauri.linux.conf.json")).unwrap();
-        assert_eq!(
-            settings["bundle"]["linux"]["rpm"]["postRemoveScript"],
-            "installer/folders-of-the-rpm.sh"
         );
     }
 

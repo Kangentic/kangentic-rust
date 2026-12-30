@@ -10,8 +10,8 @@ use kangentic_browser_pane::{
 };
 
 use super::page::{self, tell, with};
-use super::{asks, owned, path_text, text};
-use crate::link::{Answer, PaneId, PopupStart, Question};
+use super::{asks, owned, path_text, say, text};
+use crate::link::{Answer, PaneId, PopupStart, Question, TitleArea, ToApp};
 use crate::loads::navigation_error;
 use crate::rights::prompt_kinds;
 
@@ -29,6 +29,10 @@ wrap_client! {
         }
         fn download_handler(&self) -> Option<DownloadHandler> {
             Some(Downloads::new(self.pane))
+        }
+        /// A page of a pane has no title bar and tells the app of no file.
+        fn drag_handler(&self) -> Option<DragHandler> {
+            page::is_own(self.pane).then(|| Drags::new(self.pane))
         }
         fn focus_handler(&self) -> Option<FocusHandler> {
             Some(Focus::new(self.pane))
@@ -54,12 +58,18 @@ wrap_client! {
         fn on_process_message_received(
             &self,
             _browser: Option<&mut Browser>,
-            _frame: Option<&mut Frame>,
+            frame: Option<&mut Frame>,
             _source_process: ProcessId,
             message: Option<&mut ProcessMessage>,
         ) -> i32 {
-            if message.is_none_or(|message| owned(&message.name()) != super::renderer::DOM_READY) {
-                return 0;
+            let Some(message) = message else { return 0 };
+            match owned(&message.name()).as_str() {
+                super::own::CALLED => {
+                    super::own::called(self.pane, frame, message);
+                    return 1;
+                }
+                super::renderer::DOM_READY => {}
+                _ => return 0,
             }
             // The blank document a pane starts with says it too, and its word can come late.
             if with(self.pane, |page| page.loads.has_page()) == Some(true) {
@@ -96,6 +106,51 @@ wrap_dev_tools_message_observer! {
         fn on_dev_tools_message(&self, _browser: Option<&mut Browser>, message: Option<&[u8]>) -> i32 {
             page::devtools(self.pane, message.unwrap_or_default());
             1
+        }
+    }
+}
+
+wrap_drag_handler! {
+    struct Drags {
+        pane: PaneId,
+    }
+
+    impl DragHandler {
+        fn on_drag_enter(
+            &self,
+            _browser: Option<&mut Browser>,
+            drag_data: Option<&mut DragData>,
+            _mask: DragOperationsMask,
+        ) -> i32 {
+            let mut paths = CefStringList::new();
+            if let Some(data) = drag_data {
+                data.file_paths(Some(&mut paths));
+            }
+            let files: Vec<_> = paths.into_iter().map(Into::into).collect();
+            if !files.is_empty() {
+                say(ToApp::Dragged { pane: self.pane, files });
+            }
+            0
+        }
+
+        fn on_draggable_regions_changed(
+            &self,
+            _browser: Option<&mut Browser>,
+            frame: Option<&mut Frame>,
+            regions: Option<&[DraggableRegion]>,
+        ) {
+            if frame.is_none_or(|frame| frame.is_main() == 0) {
+                return;
+            }
+            let areas = regions.unwrap_or_default().iter().map(|region| TitleArea {
+                moves: region.draggable != 0,
+                x: region.bounds.x,
+                y: region.bounds.y,
+                width: region.bounds.width,
+                height: region.bounds.height,
+            });
+            let scale = display_get_primary().map_or(1.0, |display| display.device_scale_factor());
+            say(ToApp::TitleBar { pane: self.pane, areas: areas.collect(), scale: scale.into() });
         }
     }
 }
@@ -165,7 +220,7 @@ wrap_life_span_handler! {
                 return 1;
             };
             if let Some(extra_info) = extra_info {
-                *extra_info = page::for_renderer(&start_scripts);
+                *extra_info = page::for_renderer(&start_scripts, None);
             }
             if let Some(window_info) = window_info {
                 *window_info = info;
@@ -213,12 +268,18 @@ wrap_request_handler! {
                 return 0;
             }
             let (url, is_redirect) = (owned(&request.url()), is_redirect != 0);
-            let question = Question::Navigation {
-                url: url.clone(),
-                is_user_initiated: user_gesture != 0,
-                is_redirect,
+            // The app's own page stays at its address, and nobody has to be asked for that.
+            let is_allowed = if page::is_own(self.pane) {
+                page::is_at_home(self.pane, &url)
+            } else {
+                let question = Question::Navigation {
+                    url: url.clone(),
+                    is_user_initiated: user_gesture != 0,
+                    is_redirect,
+                };
+                asks::now(self.pane, question) == Answer::Yes
             };
-            if asks::now(self.pane, question) == Answer::Yes {
+            if is_allowed {
                 if let Some(event) = with(self.pane, |page| page.loads.start(&url, is_redirect)) {
                     tell(self.pane, event);
                 }
@@ -466,7 +527,16 @@ wrap_focus_handler! {
         }
 
         /// A page that loads does not take the keyboard. Only the user and the app give it.
-        fn on_set_focus(&self, _browser: Option<&mut Browser>, source: FocusSource) -> i32 {
+        fn on_set_focus(&self, browser: Option<&mut Browser>, source: FocusSource) -> i32 {
+            #[cfg(target_os = "linux")]
+            if source != FocusSource::NAVIGATION
+                && page::is_own(self.pane)
+                && let Some(host) = browser.and_then(|browser| browser.host())
+            {
+                super::system::give_keyboard(self.pane, host.window_handle());
+            }
+            #[cfg(not(target_os = "linux"))]
+            let _ = browser;
             i32::from(source == FocusSource::NAVIGATION)
         }
     }
@@ -521,7 +591,8 @@ fn has_no_number(event: &KeyEvent) -> bool {
 
 fn is_taken(pane: PaneId, event: &KeyEvent, is_an_agents: bool) -> bool {
     // An agent's key is the page's.
-    if event.type_ != KeyEventType::RAWKEYDOWN || is_an_agents {
+    let is_the_apps = page::is_own(pane);
+    if event.type_ != KeyEventType::RAWKEYDOWN || is_an_agents || is_the_apps {
         return false;
     }
     let key = KeyPress {
@@ -535,10 +606,13 @@ fn is_taken(pane: PaneId, event: &KeyEvent, is_an_agents: bool) -> bool {
     can_be_shortcut(&key) && asks::now(pane, Question::Key(key)) == Answer::Yes
 }
 
-/// Whether the app wants to hear of a key. One that only types goes to the page unasked, as WebView2 has it, so
-/// typing waits for nobody.
+/// Whether the app wants to hear of a key. One that only types goes to the page unasked, and so do Backspace, Tab and
+/// Enter, as WebView2 has it. So typing waits for nobody.
 fn can_be_shortcut(key: &KeyPress) -> bool {
-    let types = matches!(key.virtual_key, 0x20 | 0x30..=0x5A | 0x60..=0x6F | 0xBA..=0xE2);
+    let types = matches!(
+        key.virtual_key,
+        0x08 | 0x09 | 0x0D | 0x20 | 0x30..=0x5A | 0x60..=0x6F | 0xBA..=0xE2
+    );
     key.control || key.alt || key.meta || !types
 }
 

@@ -17,7 +17,7 @@ pub use quietly::{keeping_the_keyboard, let_another_program_come_to_the_front};
 /// `showInactive`, which the window library does not have.
 #[cfg(windows)]
 mod quietly {
-    use tauri::WebviewWindow;
+    use crate::shell::WebviewWindow;
     use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
     use windows::Win32::System::Threading::GetCurrentThreadId;
     use windows::Win32::UI::WindowsAndMessaging::{
@@ -99,8 +99,8 @@ mod quietly {
 mod on_windows {
     use std::sync::{Mutex, PoisonError};
 
+    use crate::shell::WebviewWindow;
     use serde_json::{Value, json};
-    use tauri::WebviewWindow;
     use tokio::sync::{mpsc, oneshot};
     use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
     use windows::Data::Xml::Dom::XmlDocument;
@@ -238,15 +238,17 @@ mod on_windows {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(own_browser)]
+pub use crate::own_browser::capture;
+#[cfg(webkit)]
 pub use crate::webkit::capture;
 #[cfg(not(windows))]
 pub use elsewhere::{keeping_the_keyboard, let_another_program_come_to_the_front, show_notice};
 
 #[cfg(not(windows))]
 mod elsewhere {
+    use crate::shell::WebviewWindow;
     use notify_rust::{Notification, NotificationResponse};
-    use tauri::WebviewWindow;
 
     use super::{Error, NoticeEnd, ShownNotice};
     use crate::window::TITLE;

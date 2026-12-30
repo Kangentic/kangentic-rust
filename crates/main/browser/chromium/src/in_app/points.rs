@@ -49,9 +49,32 @@ impl Area {
     }
 }
 
+/// Whether a press there moves the window. The page draws the title bar and names these areas in its own order, each with
+/// whether it moves. The last one at the point counts. A point here is one of the page's own pixels.
+pub(crate) fn moves_window(areas: &[(bool, Rect)], x: f64, y: f64) -> bool {
+    let is_in = |start: i32, length: i32, at: f64| {
+        (f64::from(start)..f64::from(start) + f64::from(length)).contains(&at)
+    };
+    let has = |area: &Rect| is_in(area.x, area.width, x) && is_in(area.y, area.height, y);
+    let last = areas.iter().rev().find(|(_, area)| has(area));
+    last.is_some_and(|(moves, _)| *moves)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_title_bar_moves_the_window_and_a_button_in_it_does_not() {
+        let bar = (true, Rect::new(0, 0, 500, 20));
+        let button = (false, Rect::new(100, 0, 50, 20));
+        let name = (true, Rect::new(110, 5, 10, 5));
+        let at = |x, y| moves_window(&[bar, button, name], x, y);
+        assert!(at(0.0, 0.0) && at(99.5, 19.5) && at(150.0, 10.0));
+        assert!(!at(100.0, 1.0) && !at(10.0, 20.0) && !at(500.0, 1.0));
+        assert!(at(115.0, 6.0), "a later area counts again");
+        assert!(!moves_window(&[], 1.0, 1.0));
+    }
 
     const fn area(x: f64, y: f64, width: f64, height: f64) -> Area {
         Area {

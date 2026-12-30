@@ -14,7 +14,7 @@
 //
 // The checks of the pane with these files: scripts/port-box/chromium.mjs. To take a new version: `newest`,
 // then `pin`, commit, play those checks, and build the packages with `node scripts/port-box.mjs package`. The package takes
-// the files the checks unpacked, so never skip them. Look once a week and before each release: the pane opens any page, and
+// the same archive and asks for no check, so never skip them. Look once a week and before each release: the pane opens any page, and
 // a stable version came about every four days in late 2026, and any of them can fix a hole.
 //
 // A version of another line needs another `cef` crate first: change its number in crates/main/browser/chromium/Cargo.toml and

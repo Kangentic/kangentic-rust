@@ -815,8 +815,8 @@ mod tests {
     fn a_checkout_builds_every_program_that_the_app_ships() {
         for system in ["windows", "macos", "linux"] {
             for file in shipped::list(system, "x86_64") {
-                // Only `package` builds that one. It needs Chromium, which nobody has to download for a preview. A pane of
-                // a checkout on Linux works once somebody built it with the feature `engine`.
+                // Only `package` builds that one, because it needs Chromium. For a checkout on Linux somebody builds it by hand
+                // once, and has no window before (docs/contributing/developer-guide.md).
                 if let shipped::Source::Built(name) = file.from
                     && name != shipped::CHROMIUM_PROGRAM
                 {

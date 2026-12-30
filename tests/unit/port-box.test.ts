@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BASE, INSTALL_BASES, NAME, PLACES, WAITING, createArguments, isAlive, limits, openDocker, ownName, volumeOf } from '../../scripts/port-box/docker.mjs';
+import { BASE, INSTALL_BASES, NAME, PACKAGE_BASE, PLACES, WAITING, createArguments, isAlive, limits, openDocker, ownName, volumeOf } from '../../scripts/port-box/docker.mjs';
 import { memoryOf, openMachine } from '../../scripts/port-box/machine.mjs';
-import { builtPages, builtPrograms, containers, freeNeeded, insideCommand, installContainers, isMeasurement, keptImage, readArguments, shell, takeSources } from '../../scripts/port-box.mjs';
+import { builtPages, builtPrograms, containers, freeNeeded, imageOf, insideCommand, installContainers, isMeasurement, keptImage, pageNamesOf, readArguments, shell, takeSources } from '../../scripts/port-box.mjs';
 import {
   EVERY_TEST, failedTests, featuresOfStep, gitOf, groupNumbers, hasIgnored, ignoredSteps, lastOfEach, LEFT_OUT, listedTests, mutantArguments, mutantsStatus, noticedBy, notPlayed, passedTests, specsStatus, takePrograms, testSteps, testsOfPart, whatBroke, whatFailed,
 } from '../../scripts/port-box/inside.mjs';
@@ -137,6 +137,22 @@ describe('the container of port-box', () => {
     expect(() => builtPages({ PORT_BOX_PAGES: 'made' }, (page: unknown) => page === pages.screens)).toThrow(/has no viewer/);
   });
 
+  it('hands a package the names that belong to its page', () => {
+    const names = pageNamesOf('screens', (file: string) => (file === path.join('screens', 'page-number.txt') ? '15637eef\n' : ''));
+    expect(names.split(path.sep).slice(-3)).toEqual(['target', 'page-names', '15637eef.wasm']);
+    const files = { setup: 'setup', bundle: 'bundle', head: 'head', found: 'found', screens: 'page', viewer: 'viewer page' };
+    const taken = (pageNames?: string) => containers({ image: 'image', commit: 'a'.repeat(40), wishes: readArguments(['package']), files: { ...files, pageNames } }).play.takes;
+    expect(taken(names)).toContainEqual([names, '/box/in/page-names.wasm']);
+    expect(taken()).toHaveLength(taken(names).length - 1);
+  });
+
+  it('hands in the archive of Chromium under its own name, by which the container finds it', () => {
+    const files = { setup: 'setup', bundle: 'bundle', head: 'head', found: 'found', chromium: path.join('archives', 'cef_binary_1.tar.bz2') };
+    for (const what of ['package', 'window']) {
+      expect(containers({ image: 'image', commit: 'a'.repeat(40), wishes: readArguments([what]), files }).play.takes).toContainEqual([files.chromium, '/box/in/cef_binary_1.tar.bz2']);
+    }
+  });
+
   it('takes programs that were built elsewhere for the usual end to end files only, and with the pages that belong to them', () => {
     const there = { PORT_BOX_PROGRAMS: 'made', PORT_BOX_PAGES: 'pages' };
     const taken = (words: string[], environment: Record<string, string> = there, exists = () => true) => builtPrograms(readArguments(words), environment, exists);
@@ -189,7 +205,7 @@ describe('the container of port-box', () => {
   });
 
   it('tries a package as root with the rights that takes, and with no volume and no network', () => {
-    const asked = installContainers({ kind: 'rpm', image: IMAGE, files: { script: 'script', input: 'input' } });
+    const asked = installContainers({ system: 'fedora', image: IMAGE, files: { script: 'script', input: 'input' } });
     const args = createArguments(asked.play);
     expect(valueOf(args, '--user')).toBe('root');
     expect(valueOf(args, '--cap-drop')).toBe('ALL');
@@ -198,7 +214,22 @@ describe('the container of port-box', () => {
     // The image of a run that failed has the scripts of that run.
     expect(asked.play.takes).toEqual([['script', '/install.sh'], ['input/in', '/box']]);
     expect(asked.fetch.image).toMatch(/^fedora@sha256:[0-9a-f]{64}$/);
-    expect(INSTALL_BASES.deb).toBe(BASE);
+    // Both package managers are asked for by the kind of the package.
+    expect(asked.fetch.command).toEqual(['bash', '/install.sh', 'fetch', 'rpm']);
+    for (const { base } of Object.values(INSTALL_BASES)) expect(base).toMatch(/^[a-z]+@sha256:[0-9a-f]{64}$/);
+  });
+
+  it('builds the packages on the oldest system they are installed on, in an image of their own', () => {
+    const read = (name: string) => `made by ${name}\r\n`;
+    const [packages, tests] = [imageOf('package', read), imageOf('test', read)];
+    expect([packages.base, tests.base]).toEqual([PACKAGE_BASE, BASE]);
+    expect([packages.setup, tests.setup]).toEqual(['made by setup-package.sh\n', 'made by setup.sh\n']);
+    expect(packages.image).not.toBe(tests.image);
+    for (const { image } of [packages, tests]) expect(ownName(image)).toBe(image);
+    expect(INSTALL_BASES['ubuntu-22.04'].base).toBe(PACKAGE_BASE);
+    const asked = containers({ ...packages, commit: 'a'.repeat(40), wishes: readArguments(['package']), files: {} });
+    expect(asked.setup.image).toBe(PACKAGE_BASE);
+    expect(asked.packages.command.at(-1)).toContain("'packages' 'package'");
   });
 
   it('has a network only when it is asked for', () => {
@@ -467,8 +498,10 @@ describe('port-box.mjs', () => {
     expect(readArguments(['tools', 'phone'])).toEqual({ what: 'tools', inside: ['phone'] });
     expect(readArguments(['shell'])).toEqual({ what: 'shell', inside: [] });
     expect(readArguments(['package'])).toEqual({ what: 'package', inside: [] });
-    expect(readArguments(['install'])).toEqual({ what: 'install', inside: ['deb', 'rpm'] });
-    expect(readArguments(['install', 'rpm']).inside).toEqual(['rpm']);
+    expect(readArguments(['install'])).toEqual({ what: 'install', inside: ['ubuntu-22.04', 'debian-12', 'ubuntu-24.04', 'fedora'] });
+    expect(readArguments(['install', 'deb']).inside).toEqual(['ubuntu-22.04', 'debian-12', 'ubuntu-24.04']);
+    expect(readArguments(['install', 'rpm']).inside).toEqual(['fedora']);
+    expect(readArguments(['install', 'debian-12']).inside).toEqual(['debian-12']);
     expect(readArguments(['image', 'dist/image.tar'])).toEqual({ what: 'image', inside: [], file: 'dist/image.tar' });
     expect(readArguments(['ignored'])).toEqual({ what: 'ignored', inside: [] });
     expect(readArguments(['bench'])).toEqual({ what: 'bench', inside: [], profiles: false });
@@ -488,10 +521,9 @@ describe('port-box.mjs', () => {
     expect(readArguments(['mutants', 'git-core', '--shard=3/20', '--re=replace a::b']).inside).toEqual(['git-core', '--shard=3/20', '--re=replace a::b']);
     expect(() => readArguments(['shell', '--devtools'])).toThrow('port-box: ');
     expect(() => readArguments(['ignored', 'pty-host', '--devtools'])).toThrow('is for the app');
-    expect(readArguments(['window'])).toEqual({ what: 'window', inside: [], hasOldestWebKit: false });
-    expect(readArguments(['window', 'drive', '--oldest-webkit'])).toEqual({ what: 'window', inside: ['drive'], hasOldestWebKit: true });
-    expect(readArguments(['window', 'system', 'speed'])).toEqual({ what: 'window', inside: ['system', 'speed'], hasOldestWebKit: false });
-    for (const wrong of [['mutants'], ['mutants', 'git-core', '--shard=20/20'], ['mutants', 'git-core', '--shard=1'], ['mutants', 'git-core', '--re='], ['mutants', '--shard=0/2'], ['test', '--re=a'], ['mutants', 'run-guard', '/etc/passwd'], ['lines', 'a', 'b'], ['specs', '--oldest-git'], ['install', 'dmg'], ['package', 'deb'], ['window', 'no-such-part'], ['specs', '--oldest-webkit'], [], ['ignored', 'a', 'b'], ['ignored', '1/2', 'a'], ['test', '1/2'], ['ignored', '--original'], ['tests'], ['test', '--ignored'], ['test', 'a', '--include-ignored'], ['test', 'a', 'b'], ['test', '--original'], ['specs', '--vm'], ['bench', 'many'], ['bench', '8', '20'], ['bench', '--devtools'], ['bench', '--rounds=0'], ['specs', '--rounds=3'], ['tools', '--original'], ['specs', '--screens', '--small']]) {
+    expect(readArguments(['window'])).toEqual({ what: 'window', inside: [] });
+    expect(readArguments(['window', 'system', 'speed', '--rounds=5'])).toEqual({ what: 'window', inside: ['system', 'speed', '--rounds=5'] });
+    for (const wrong of [['mutants'], ['mutants', 'git-core', '--shard=20/20'], ['mutants', 'git-core', '--shard=1'], ['mutants', 'git-core', '--re='], ['mutants', '--shard=0/2'], ['test', '--re=a'], ['mutants', 'run-guard', '/etc/passwd'], ['lines', 'a', 'b'], ['specs', '--oldest-git'], ['install', 'dmg'], ['package', 'deb'], ['window', 'no-such-part'], ['window', '--oldest-git'], [], ['ignored', 'a', 'b'], ['ignored', '1/2', 'a'], ['test', '1/2'], ['ignored', '--original'], ['tests'], ['test', '--ignored'], ['test', 'a', '--include-ignored'], ['test', 'a', 'b'], ['test', '--original'], ['specs', '--vm'], ['bench', 'many'], ['bench', '8', '20'], ['bench', '--devtools'], ['bench', '--rounds=0'], ['specs', '--rounds=3'], ['tools', '--original'], ['specs', '--screens', '--small']]) {
       expect(() => readArguments(wrong)).toThrow('port-box: ');
     }
   });
@@ -525,7 +557,7 @@ describe('port-box.mjs', () => {
     const fetches = (...words: string[]) => containers({ image: IMAGE, commit: 'a'.repeat(40), wishes: readArguments(words), files }).packages.command.at(-1);
     for (const words of [['ignored'], ['ignored', '1/2']]) expect(fetches(...words)).toMatch(/inside\.mjs 'packages' 'tests-only'$/);
     for (const words of [['test'], ['lines'], ['specs'], ['tools'], ['shell']]) expect(fetches(...words)).toMatch(/inside\.mjs 'packages'$/);
-    expect(fetches('package')).toMatch(/inside\.mjs 'packages' 'bundler'$/);
+    expect(fetches('package')).toMatch(/inside\.mjs 'packages' 'package'$/);
   });
 
   it('fetches only what plays the files when the programs come from outside, and takes the checkout that is there', () => {
@@ -558,12 +590,11 @@ describe('port-box.mjs', () => {
     fs.rmSync(folder, { recursive: true, force: true });
   });
 
-  it('makes the image with the oldest WebKit by the same script, and brings the pictures of a window out', () => {
-    const asked = (...words: string[]) => containers({ image: IMAGE, commit: 'a'.repeat(40), wishes: readArguments(['window', ...words]), files: { ...files, pictures: 'pictures' } });
-    expect(asked().setup.command).toEqual(['bash', '/setup.sh']);
-    expect(asked('--oldest-webkit').setup.command).toEqual(['bash', '/setup.sh', 'oldest']);
-    expect(valueOf(createArguments(asked().play), '--network')).toBe('none');
-    expect(asked().play.gives).toContainEqual(['/box/out/window', 'pictures']);
+  it('brings the pictures of a window out', () => {
+    const asked = containers({ image: IMAGE, commit: 'a'.repeat(40), wishes: readArguments(['window']), files: { ...files, pictures: 'pictures' } });
+    expect(asked.setup.command).toEqual(['bash', '/setup.sh']);
+    expect(valueOf(createArguments(asked.play), '--network')).toBe('none');
+    expect(asked.play.gives).toContainEqual(['/box/out/window', 'pictures']);
   });
 
   it('gives the ladder of agents the page and no network, and refuses it outside of the container', () => {

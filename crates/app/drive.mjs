@@ -2,7 +2,7 @@
  * Drives the app's real window: ten tasks, one through every column, the backlog, seven pages of the rail, a change
  * of project, two restarts, and a board of 300 tasks before all of its cards are drawn. It does not open Find and Terminal. A terminal needs a session, and those run only in
  * the test container: `node scripts/port-box.mjs specs check-agents` draws one there and types into it.
- * On Linux the window is WebKitGTK, and `node scripts/port-box.mjs window` runs this in the container.
+ * On Linux `node scripts/port-box.mjs window` runs this in the container.
  *
  *   cargo run -p kangentic-app -- screens
  *   cargo build -p kangentic-app
@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { stopAtTheEnd } from '../../scripts/port-bench/app-window.mjs';
 import { attachToPage, freePort, sleep } from '../../scripts/port-bench/cdp.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
-import { openWebKitWindow } from '../../scripts/port-bench/webdriver.mjs';
+import { openLinuxWindow } from '../../scripts/port-bench/linux-window.mjs';
 
 const checkout = fileURLToPath(new URL('../..', import.meta.url));
 const name = process.platform === 'win32' ? 'kangentic-app.exe' : 'kangentic-app';
@@ -77,18 +77,6 @@ function watchPresses() {
   }).observe(document, { subtree: true, childList: true });
 }
 
-/** On Linux. What the page throws is written down by the page itself, because its driver passes none of it on. */
-async function openWebKit() {
-  const opened = await openWebKitWindow({ executable: program, env });
-  const page = opened.page;
-  await page.evaluate(() => {
-    window.thrownLog = [];
-    window.addEventListener('error', ({ error, message }) => window.thrownLog.push(String(error?.stack ?? message)));
-    window.addEventListener('unhandledrejection', ({ reason }) => window.thrownLog.push(String(reason?.stack ?? reason)));
-  });
-  return { window: { ended: opened.ended, kill: opened.kill }, page, thrown: [] };
-}
-
 /**
  * Runs in the page from its first moment. A large board draws the cards that fit first, and a press outside of a column
  * is answered before the others follow (`first_cards.rs` of `ui-board`). So a press in every frame keeps it half drawn.
@@ -108,12 +96,8 @@ function holdTheRest() {
 /** Opens the window. One that shows no page is ended here, because nothing else knows of it. */
 async function open({ early = watchPresses } = {}) {
   const started = performance.now();
-  if (process.platform === 'linux') {
-    app = await openWebKit();
-    await app.page.evaluate(early);
-  } else {
-    await openWebView2(early);
-  }
+  const { window: opened, page: shown } = process.platform === 'linux' ? await openLinux() : await openWebView2();
+  await listenTo(opened, shown, early);
   const { page } = app;
   await page.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the board' });
   // The browser can drop a press that comes before it has drawn the page once, and the elements are there earlier.
@@ -124,7 +108,12 @@ async function open({ early = watchPresses } = {}) {
   return app;
 }
 
-async function openWebView2(early) {
+async function openLinux() {
+  const { page, ended, kill } = await openLinuxWindow({ executable: program, env });
+  return { window: { ended, kill }, page };
+}
+
+async function openWebView2() {
   const port = await freePort();
   const window = spawn(program, [], {
     env: {
@@ -139,6 +128,11 @@ async function openWebView2(early) {
       window.kill();
       throw error;
     });
+  return { window, page };
+}
+
+/** Hears what the page throws and says, from here on. */
+async function listenTo(window, page, early) {
   app = { window, page, thrown: [] };
   page.socket.on('message', (text) => {
     const message = JSON.parse(text.toString());
@@ -161,10 +155,9 @@ async function openWebView2(early) {
 
 /** Closes the window as its cross does, and waits until its process has ended. */
 async function close({ window, page, thrown }) {
-  if (window.ended) thrown.push(...await page.evaluate(() => window.thrownLog));
   const ended = window.ended?.() ?? window.exitCode ?? new Promise((resolve) => window.once('exit', resolve));
   const asked = performance.now();
-  // The cross asks the core, and this is what the core asks. WebKit closes no window for a script.
+  // The cross asks the core, and this is what the core asks. A script closes a window only on Windows.
   await page.evaluate(() => { setTimeout(() => (window.chrome?.webview ? window.close() : window.__TAURI__.core.invoke('window_close')), 0); });
   const code = await Promise.race([ended, sleep(15_000).then(() => 'still there')]);
   page.close();
@@ -197,7 +190,7 @@ const press = async (page, selector) => page.click(await center(page, selector))
 /** Scrolls until this is in view, as the Done column is not after a start. */
 const bringIn = (page, selector) => page.evaluate((wanted) => document.querySelector(wanted).scrollIntoView({ behavior: 'instant', inline: 'center' }), selector);
 const gone = (page, selector) => page.waitFor((wanted) => !document.querySelector(wanted), selector, { what: `${selector} to go` });
-const write = (page, text) => page.insertText?.(text) ?? page.send('Input.insertText', { text });
+const write = (page, text) => page.send('Input.insertText', { text });
 const idOf = (page, title) => page.waitFor(
   (wanted) => [...document.querySelectorAll('[data-task-id]')].find((card) => card.innerText.split('\n')[0] === wanted)?.dataset.taskId,
   title, { what: `the card ${title}` },
@@ -318,9 +311,7 @@ const KEYS = {
 };
 
 async function picture(page, file, clip) {
-  const bytes = page.screenshot
-    ? await page.screenshot()
-    : (await page.send('Page.captureScreenshot', { format: 'png', ...(clip && { clip: { ...clip, scale: 1 } }) })).data;
+  const { data: bytes } = await page.send('Page.captureScreenshot', { format: 'png', ...(clip && { clip: { ...clip, scale: 1 } }) });
   if (file) fs.writeFileSync(path.resolve(pictures, file), Buffer.from(bytes, 'base64'));
   return bytes;
 }
@@ -382,13 +373,9 @@ const allCards = (page, count) => page.waitFor((wanted) => document.querySelecto
 /** The columns as they are drawn, without the numbers that count up in each drawing. */
 const markup = (page) => page.evaluate(() => document.querySelector('[data-board-lanes]').outerHTML.replace(/(id|describedby|controls)="[^"]*"/g, '$1=""'));
 
-/** The driver of WebKit runs nothing in a page before it is there, so on Linux the large board fills while it is used. */
-const CAN_HOLD = process.platform !== 'linux';
-
-/** Opens the large board, and keeps it half drawn where that can be done. */
+/** Opens the large board, and keeps it half drawn. */
 async function openHalfDrawn(expected) {
-  const { page } = await open(CAN_HOLD ? { early: holdTheRest } : {});
-  if (!CAN_HOLD) return page;
+  const { page } = await open({ early: holdTheRest });
   // The first cards after the first drawing can come before the first press that is heard.
   await sleep(500);
   const shown = await cardIds(page);
@@ -571,7 +558,7 @@ try {
   const LIST = '[data-swimlane-name="To Do"] [data-swimlane-task-list]';
   page = await openHalfDrawn(large);
   const { x, y } = await center(page, LIST);
-  if (CAN_HOLD) await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY: 300 });
+  await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY: 300 });
   await allCards(page, 300);
   assert.deepEqual(await cardIds(page), large, 'every card in its order');
   const last = await page.evaluate((selector) => {
@@ -582,7 +569,7 @@ try {
   }, LIST);
   assert.deepEqual(last, { id: large['To Do'].at(-1), isInView: true }, 'the end of the column');
   await close(app);
-  say(`scrolled a ${CAN_HOLD ? 'half drawn ' : ''}board of 300 tasks: every card was there at once`);
+  say(`scrolled a half drawn board of 300 tasks: every card was there at once`);
 
   page = await openHalfDrawn(large);
   await press(page, 'input[placeholder="Search board..."]');

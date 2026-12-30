@@ -15,25 +15,25 @@ use kangentic_core_link::Request as _;
 use kangentic_run_guard::RunGuard;
 #[cfg(not(target_os = "macos"))]
 use raw_window_handle::{HasWindowHandle as _, RawWindowHandle};
-use tauri::{AppHandle, State, WebviewWindow};
 
 use crate::pages::{Opening, Pages, page_of};
 use crate::pane_messages::{PagePanePlace, PagePaneTint, PixelRect};
+use crate::shell::{AppHandle, State, WebviewWindow};
 use crate::window_messages::PanesSaid;
 
 /// The folder of the browser that draws the app, in the data folder. Live updates have the same one, because the core
 /// looks in it for what the panes have kept, and does not know which of the two opened the window.
 pub const BROWSER_FOLDER: &str = "browser";
 
-/// The folder of the browser that draws the panes. On Windows it is the app's own.
-const PANES_FOLDER: &str = if cfg!(windows) {
+/// The folder of the browser that draws the panes, and the app too but where WebKit does.
+pub const PANES_FOLDER: &str = if cfg!(windows) {
     BROWSER_FOLDER
 } else {
     "panes"
 };
 
-/// The panes of a window. This is the one function that names their browser: on Windows the app's own, and elsewhere our
-/// Chromium. On macOS that is in this program, and on Linux in one that lies with the app's other files.
+/// The panes of a window. They are in the browser that draws the app: WebView2 on Windows and our Chromium on Linux, which
+/// is a program that lies with the app's other files. On macOS it is in this program, and without a bundle WebKit draws the app.
 fn panes_of(
     opening: &Opening,
     guard: &RunGuard,
@@ -44,8 +44,15 @@ fn panes_of(
         let _ = guard;
         opening.app_browser.panes(thread)
     }
-    #[cfg(not(windows))]
-    chromium_panes(guard, thread, opening.without_graphics_card)
+    #[cfg(webkit)]
+    {
+        chromium_panes(guard, thread, opening.without_graphics_card)
+    }
+    #[cfg(own_browser)]
+    {
+        let _ = (guard, thread);
+        Arc::clone(&opening.panes)
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -286,8 +293,8 @@ fn rect(place: PixelRect) -> Rect {
 /// The page of the main window, for the tools for developers. WebView2 alone lets its owner drive a page like this.
 #[cfg(all(windows, feature = "devtools"))]
 fn own_pages(app: &AppHandle) -> kangentic_browser_pane_link::OwnPages {
+    use crate::shell::Manager as _;
     use kangentic_browser_pane::{PaneError, Reply, WithPage, own_page};
-    use tauri::Manager as _;
 
     let app = app.clone();
     let with_page: WithPage = Arc::new(move |work| {
