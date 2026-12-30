@@ -4,7 +4,7 @@
 //! of the app's windows. It draws all the same, but as fast as the browser likes: a pane has no frame rate to
 //! set.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use kangentic_artifact_viewer::bridge::guest::guest_page_script;
@@ -411,16 +411,26 @@ fn listen_in(pane: &dyn Pane, session: Option<&str>) {
     }
 }
 
-/// The address that a frame should have shown, when it shows the browser's own error page.
-fn missed_address(tree: &Value) -> Option<String> {
-    let missed = tree["frameTree"]["frame"]["unreachableUrl"].as_str();
-    missed.map(str::to_owned)
+/// The address of the browser's own error page, as a page's requests name it.
+const ERROR_PAGE: &str = "chrome-error://";
+
+/// The addresses that the frames of a tree should have shown, where they show the browser's own error page.
+fn missed_addresses(tree: &Value) -> Vec<String> {
+    let missed = tree["frame"]["unreachableUrl"].as_str();
+    let children = tree["childFrames"].as_array().into_iter().flatten();
+    missed
+        .map(str::to_owned)
+        .into_iter()
+        .chain(children.flat_map(missed_addresses))
+        .collect()
 }
 
 /// Calls `listener` for each document that did not load in a frame of the page.
 ///
-/// A frame that the rules of its own page forbid asks for nothing, so no request of it fails. The browser gives
-/// its error page a target of its own, and that one names the address. One that a server refused can be told twice.
+/// A frame that the rules of its own page forbid asks for nothing, so no request of it fails. The tree of frames
+/// names its address. It is read when the browser's error page gets a target of its own, and when the error page
+/// asks for its pictures, because in a sandboxed frame it stays in that frame's target. One that a server refused
+/// can be told more than once.
 async fn watch_frames(
     pane: &dyn Pane,
     events: Reply<CdpEvents>,
@@ -429,7 +439,8 @@ async fn watch_frames(
 ) {
     let Ok(mut events) = events.await else { return };
     let mut asked: HashMap<String, String> = HashMap::new();
-    let mut trees = JoinSet::new();
+    let mut error_pages = HashSet::new();
+    let mut trees: JoinSet<Result<Value, PaneError>> = JoinSet::new();
     let tell = |url: &str, error: &str| {
         guarded("[browser-pane] a frame listener", || {
             listener(FailedFrame { url, error });
@@ -439,10 +450,10 @@ async fn watch_frames(
         let event = tokio::select! {
             event = events.recv() => event,
             Some(tree) = trees.join_next() => {
-                if let Ok(Ok(tree)) = tree
-                    && let Some(url) = missed_address(&tree)
-                {
-                    tell(&url, "net::ERR_FAILED");
+                if let Ok(Ok(tree)) = tree {
+                    for url in missed_addresses(&tree["frameTree"]) {
+                        tell(&url, "net::ERR_FAILED");
+                    }
                 }
                 continue;
             }
@@ -457,6 +468,11 @@ async fn watch_frames(
         } else if &*event.method == "Network.loadingFailed" {
             if let Some(url) = asked.remove(&request) {
                 tell(&url, &text(&event.params["errorText"]));
+            }
+        } else if text(&event.params["documentURL"]).starts_with(ERROR_PAGE) {
+            if error_pages.insert(text(&event.params["loaderId"])) {
+                let session = event.session.as_deref();
+                trees.spawn(pane.send(session, "Page.getFrameTree", json!({})));
             }
         } else if event.params["type"] == "Document" && event.params["frameId"] != main_frame {
             asked.insert(request, text(&event.params["request"]["url"]));
