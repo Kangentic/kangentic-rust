@@ -27,18 +27,6 @@ let page: Page;
 /** The mock's config with Shrink empty columns on, written before the app loads. */
 const SHRINK_EMPTY_COLUMNS_ON = 'window.__mockPreConfigure(function (state) { state.config.shrinkEmptyColumns = true; });';
 
-test.beforeAll(async () => {
-  const result = await launchPage({ beforeLoad: (target) => target.addInitScript(SHRINK_EMPTY_COLUMNS_ON) });
-  browser = result.browser;
-  page = result.page;
-  await createProject(page, PROJECT_NAME, '/tmp/collapse-test');
-  await waitForBoard(page);
-});
-
-test.afterAll(async () => {
-  await browser?.close();
-});
-
 const lane = (name: string): Locator => page.locator(`[data-testid="swimlane"][data-swimlane-name="${name}"]`);
 const strip = (name: string): Locator => page.locator(`[data-testid="swimlane"][data-swimlane-name="${name}"][data-collapsed]`);
 const wrapper = (name: string): Locator => page.locator('[data-lane-wrapper]').filter({ has: lane(name) });
@@ -103,6 +91,18 @@ async function dragCardTo(taskTitle: string, targetColumn: string): Promise<void
 }
 
 test.describe('Board columns: shrink and collapse', () => {
+  test.beforeAll(async () => {
+    const result = await launchPage({ beforeLoad: (target) => target.addInitScript(SHRINK_EMPTY_COLUMNS_ON) });
+    browser = result.browser;
+    page = result.page;
+    await createProject(page, PROJECT_NAME, '/tmp/collapse-test');
+    await waitForBoard(page);
+  });
+
+  test.afterAll(async () => {
+    await browser?.close();
+  });
+
   test('an empty column is narrower than one with a task, and keeps its whole name', async () => {
     await createTask(page, `Fits ${runId}`);
     await expect(lane('To Do').locator(`text=Fits ${runId}`)).toBeVisible();
@@ -290,10 +290,9 @@ test.describe('Board columns: shrink and collapse', () => {
       if (index === sampled.targetIndex) return;
       const low = Math.min(beforeWidth, sampled.after[index]) - tolerancePx;
       const high = Math.max(beforeWidth, sampled.after[index]) + tolerancePx;
-      for (const frame of sampled.frames) {
-        expect(frame[index], `column ${index} mid-motion`).toBeGreaterThanOrEqual(low);
-        expect(frame[index], `column ${index} mid-motion`).toBeLessThanOrEqual(high);
-      }
+      const widths = sampled.frames.map((frame) => frame[index]);
+      expect(Math.min(...widths), `column ${index} mid-motion`).toBeGreaterThanOrEqual(low);
+      expect(Math.max(...widths), `column ${index} mid-motion`).toBeLessThanOrEqual(high);
     });
     await expand('To Do');
   });

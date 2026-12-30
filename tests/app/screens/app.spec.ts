@@ -7,28 +7,73 @@ const runId = Date.now();
 let browser: Browser;
 let page: Page;
 
-test.beforeAll(async () => {
+// Each case opens a page of its own, so that one that fails takes no other with it.
+test.beforeEach(async () => {
   const result = await launchPage();
   browser = result.browser;
   page = result.page;
 });
 
-test.afterAll(async () => {
+test.afterEach(async () => {
   await browser?.close();
 });
 
-/** Dismiss any open dialogs, then ensure the board is visible */
-async function ensureBoardVisible() {
-  await page.keyboard.press('Escape');
-  await page.locator('.fixed input[placeholder="Task title"], .fixed textarea, [data-testid="task-detail-dialog"]')
-    .waitFor({ state: 'hidden', timeout: 2000 }).catch(() => {});
+/** Makes a project and waits until it is the open one. The board of the project before it looks the same. */
+async function addProject(name: string) {
+  await createProject(page, name);
+  await page.locator(`[role="button"][data-active="true"]:has-text("${name}")`).waitFor({ state: 'visible', timeout: 5000 });
+}
 
-  const backlog = page.locator('[data-swimlane-name="To Do"]');
-  if (await backlog.isVisible().catch(() => false)) return;
+async function openBoard() {
+  await addProject(PROJECT_NAME);
+}
 
-  const projectBtn = page.locator(`[role="button"]:has-text("${PROJECT_NAME}")`).first();
-  await projectBtn.click();
-  await waitForBoard(page);
+/** Three projects. The newest is the first in the list. */
+async function addThreeProjects() {
+  for (const name of ['Alpha', 'Beta', 'Gamma']) await addProject(name);
+}
+
+/** Drags the first project over the lower part of the second one. */
+async function dragFirstProjectDown() {
+  const projectItems = page.locator('[role="button"]:has(.truncate.font-medium)');
+  const firstItem = projectItems.nth(0);
+  const secondItem = projectItems.nth(1);
+
+  const firstBox = await firstItem.boundingBox();
+  const secondBox = await secondItem.boundingBox();
+  if (!firstBox || !secondBox) throw new Error('Could not get bounding boxes');
+
+  const startX = firstBox.x + firstBox.width / 2;
+  const startY = firstBox.y + firstBox.height / 2;
+  // Drop at the bottom edge of the second item
+  const endX = secondBox.x + secondBox.width / 2;
+  const endY = secondBox.y + secondBox.height * 0.75;
+
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+
+  // @dnd-kit PointerSensor requires movement >= 5px to activate
+  await page.mouse.move(startX, startY + 10, { steps: 3 });
+  // Intentional fixed wait (sidebar drag activation): the project sidebar
+  // DragOverlay renders a plain div with no stable class to poll. We cannot
+  // use .drag-overlay (that is only emitted by the board DndContext). 150ms
+  // is the minimum budget for the PointerSensor to fire and React to render
+  // the drag overlay before we continue the move.
+  // The wait is between two steps of a mouse that stands for a hand.
+  await page.waitForTimeout(150);
+
+  // Move to target position in small steps
+  await page.mouse.move(endX, endY, { steps: 15 });
+
+  await page.mouse.up();
+}
+
+/** A second project beside the first one, open and with two tasks. */
+async function openDoomedProject(name: string) {
+  await openBoard();
+  await addProject(name);
+  await createTask(page, `Task A ${runId}`);
+  await createTask(page, `Task B ${runId}`);
 }
 
 /** Click a task card by title (within the board, not any dialog) */
@@ -96,7 +141,7 @@ test.describe('Project Management', () => {
   });
 
   test('default swimlanes are created', async () => {
-    await ensureBoardVisible();
+    await openBoard();
     await expect(page.locator('[data-swimlane-name="To Do"]')).toBeVisible();
     await expect(page.locator('[data-swimlane-name="Planning"]')).toBeVisible();
     await expect(page.locator('[data-swimlane-name="Executing"]')).toBeVisible();
@@ -107,12 +152,14 @@ test.describe('Project Management', () => {
   });
 
   test('project appears in sidebar', async () => {
+    await createProject(page, PROJECT_NAME);
     await expect(
       page.locator(`[role="button"]:has-text("${PROJECT_NAME}")`).first(),
     ).toBeVisible();
   });
 
   test('status bar shows session and task counts after project open', async () => {
+    await openBoard();
     await expect(page.locator('[data-testid="session-count"]')).toBeVisible();
     await expect(page.locator('[data-testid="task-count"]')).toBeVisible();
   });
@@ -120,7 +167,7 @@ test.describe('Project Management', () => {
 
 test.describe('Task CRUD', () => {
   test.beforeEach(async () => {
-    await ensureBoardVisible();
+    await openBoard();
   });
 
   test('can create a task in To Do', async () => {
@@ -138,6 +185,7 @@ test.describe('Task CRUD', () => {
   });
 
   test('can open task detail dialog', async () => {
+    await createTask(page, 'Test Task Alpha');
     await taskCard('Test Task Alpha').click();
     // The task detail is now a window (not a modal). Scope to the task-detail-dialog
     // test id to avoid any other fixed/input elements from the board.
@@ -155,6 +203,7 @@ test.describe('Task CRUD', () => {
   });
 
   test('can edit task title and description', async () => {
+    await createTask(page, 'Test Task Alpha');
     await taskCard('Test Task Alpha').click();
     // The task detail is now a window. Scope to data-testid="task-detail-dialog".
     const detailDialog = page.locator('[data-testid="task-detail-dialog"]');
@@ -287,7 +336,7 @@ test.describe('Task CRUD', () => {
 
 test.describe('Column Management', () => {
   test.beforeEach(async () => {
-    await ensureBoardVisible();
+    await openBoard();
   });
 
   test('clicking column header opens board manager dialog with that tab active', async () => {
@@ -317,10 +366,11 @@ test.describe('Column Management', () => {
 
 test.describe('Session & Column Details', () => {
   test.beforeEach(async () => {
-    await ensureBoardVisible();
+    await openBoard();
   });
 
   test('task detail dialog shows no session state', async () => {
+    await createTask(page, 'Updated Task Alpha');
     await taskCard('Updated Task Alpha').click();
     // The task detail is now a window - scope to data-testid="task-detail-dialog".
     const detailDialog = page.locator('[data-testid="task-detail-dialog"]');
@@ -351,6 +401,7 @@ test.describe('Session & Column Details', () => {
   });
 
   test('tasks in To Do have no branch info', async () => {
+    await createTask(page, 'Updated Task Alpha');
     await taskCard('Updated Task Alpha').click();
     // The task detail is now a window - scope to data-testid="task-detail-dialog".
     const detailDialog = page.locator('[data-testid="task-detail-dialog"]');
@@ -365,22 +416,18 @@ test.describe('Session & Column Details', () => {
 
 test.describe('Worktree Title Bar', () => {
   test('no worktree badge for normal project path', async () => {
-    // The project created earlier has a normal path (/mock/projects/...)
+    // Its project has a normal path (/mock/projects/...)
+    await openBoard();
     await expect(page.locator('text=(worktree)')).not.toBeVisible();
   });
 
   test('worktree badge appears for worktree project path', async () => {
+    await openBoard();
     // Create a project whose path contains .kangentic/worktrees/
     await page.evaluate(() => {
       (window as any).__mockFolderPath = '/mock/project/.kangentic/worktrees/my-feature-abc12345';
     });
-    // Use the welcome button if sidebar is not visible, otherwise use the dropdown
-    const welcomeButton = page.locator('[data-testid="welcome-open-project"]');
-    if (await welcomeButton.isVisible()) {
-      await welcomeButton.click();
-    } else {
-      await clickAddProject(page);
-    }
+    await clickAddProject(page);
     await dismissOnboardingChecklist(page);
     await waitForBoard(page);
 
@@ -391,9 +438,7 @@ test.describe('Worktree Title Bar', () => {
 test.describe('Project Deletion', () => {
   test('deleting active project clears board and removes from sidebar', async () => {
     const name = `DelTest ${runId}`;
-    await createProject(page, name);
-    await createTask(page, `Task A ${runId}`);
-    await createTask(page, `Task B ${runId}`);
+    await openDoomedProject(name);
 
     // Sanity: tasks and board visible
     await expect(taskCard(`Task A ${runId}`)).toBeVisible();
@@ -421,8 +466,14 @@ test.describe('Project Deletion', () => {
   });
 
   test('new project after deletion loads clean state (no cross-project bleed)', async () => {
-    const name = `PostDel ${runId}`;
-    await createProject(page, name);
+    const deleted = `DelTest ${runId}`;
+    await openDoomedProject(deleted);
+    await page.locator(`[role="button"]:has-text("${deleted}")`).click({ button: 'right' });
+    await page.locator('.fixed.bg-surface-raised').locator('text=Delete').click();
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    await page.locator(`[role="button"]:has-text("${deleted}")`).waitFor({ state: 'hidden', timeout: 5000 });
+
+    await addProject(`PostDel ${runId}`);
 
     // Default swimlanes present
     await expect(page.locator('[data-swimlane-name="To Do"]')).toBeVisible();
@@ -440,6 +491,8 @@ test.describe('Project Deletion', () => {
 
   test('cancel delete preserves project and board', async () => {
     const name = `PostDel ${runId}`;
+    await addProject(name);
+    await createTask(page, `Fresh Task ${runId}`);
 
     // Try to delete (via context menu) but cancel
     const projectRow = page.locator(`[role="button"]:has-text("${name}")`);
@@ -463,19 +516,7 @@ test.describe('Project Deletion', () => {
 
 test.describe('Project Reorder', () => {
   test('new project appears at top of sidebar (position 0)', async () => {
-    // Clean slate: remove all pre-existing projects so only Alpha/Beta/Gamma remain
-    await page.evaluate(async () => {
-      const projects = await window.electronAPI.projects.list();
-      for (const project of projects) {
-        await window.electronAPI.projects.delete(project.id);
-      }
-    });
-    await page.reload();
-    await page.waitForSelector('text=Kangentic', { timeout: 15000 });
-
-    await createProject(page, 'Alpha');
-    await createProject(page, 'Beta');
-    await createProject(page, 'Gamma');
+    await addThreeProjects();
 
     // Gamma was created last, should be at the top (position 0)
     const projectButtons = page.locator('[role="button"]:has(.truncate.font-medium)');
@@ -487,6 +528,7 @@ test.describe('Project Reorder', () => {
   });
 
   test('order persists after re-fetch via loadProjects', async () => {
+    await addThreeProjects();
     // Force a fresh load from the mock backend
     await page.evaluate(async () => {
       const store = (window as any).__zustandStores?.project;
@@ -514,7 +556,8 @@ test.describe('Project Reorder', () => {
   });
 
   test('drag project down reorders sidebar', async () => {
-    // Start from Alpha, Beta, Gamma: the earlier tests leave Gamma, Beta, Alpha. The mock's
+    await addThreeProjects();
+    // Start from Alpha, Beta, Gamma: the list is Gamma, Beta, Alpha. The mock's
     // reorder is covered in tests/unit/mock-electron-api-projects.test.ts; here it only sets up
     // the order, which the project store then re-reads into the sidebar.
     await page.evaluate(async () => {
@@ -529,36 +572,7 @@ test.describe('Project Reorder', () => {
     await expect(projectItems.locator('.truncate.font-medium')).toHaveText(['Alpha', 'Beta', 'Gamma']);
 
     // Drag Alpha (top) down past Beta to get: Beta, Alpha, Gamma
-    const firstItem = projectItems.nth(0);
-    const secondItem = projectItems.nth(1);
-
-    const firstBox = await firstItem.boundingBox();
-    const secondBox = await secondItem.boundingBox();
-    if (!firstBox || !secondBox) throw new Error('Could not get bounding boxes');
-
-    const startX = firstBox.x + firstBox.width / 2;
-    const startY = firstBox.y + firstBox.height / 2;
-    // Drop at the bottom edge of the second item
-    const endX = secondBox.x + secondBox.width / 2;
-    const endY = secondBox.y + secondBox.height * 0.75;
-
-    await page.mouse.move(startX, startY);
-    await page.mouse.down();
-
-    // @dnd-kit PointerSensor requires movement >= 5px to activate
-    await page.mouse.move(startX, startY + 10, { steps: 3 });
-    // Intentional fixed wait (sidebar drag activation): the project sidebar
-    // DragOverlay renders a plain div with no stable class to poll. We cannot
-    // use .drag-overlay (that is only emitted by the board DndContext). 150ms
-    // is the minimum budget for the PointerSensor to fire and React to render
-    // the drag overlay before we continue the move.
-    // The wait is between two steps of a mouse that stands for a hand.
-    await page.waitForTimeout(150);
-
-    // Move to target position in small steps
-    await page.mouse.move(endX, endY, { steps: 15 });
-
-    await page.mouse.up();
+    await dragFirstProjectDown();
 
     // After drag, poll until the sidebar order has updated. allTextContents()
     // is a snapshot - it does not retry on its own, so we must poll explicitly.
@@ -574,6 +588,12 @@ test.describe('Project Reorder', () => {
   });
 
   test('drag reorder persists to backend', async () => {
+    await addThreeProjects();
+    await dragFirstProjectDown();
+    await page.waitForFunction(() => {
+      const name = document.querySelector('[role="button"] .truncate.font-medium');
+      return name !== null && name.textContent !== 'Gamma';
+    }, undefined, { timeout: 3000 });
     // Verify the backend positions match the current sidebar order
     const sidebar = page.locator('.bg-surface-raised').first();
     const sidebarNames = await sidebar

@@ -447,11 +447,9 @@ fn others_stay_in_span() {
         let after = seen.after[index];
         let low = before.min(after) - TOLERANCE;
         let high = before.max(after) + TOLERANCE;
-        for frame in &seen.frames {
-            let width = frame[index];
-            assert!(width >= low, "column {index} mid-motion: {width} < {low}");
-            assert!(width <= high, "column {index} mid-motion: {width} > {high}");
-        }
+        let (least, most) = span(seen.frames.iter().map(|frame| frame[index]));
+        assert!(least >= low, "column {index} mid-motion: {least} < {low}");
+        assert!(most <= high, "column {index} mid-motion: {most} > {high}");
     }
     expand(&page, "To Do");
 }

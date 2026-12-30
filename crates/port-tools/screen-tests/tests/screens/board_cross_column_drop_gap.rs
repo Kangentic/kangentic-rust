@@ -569,21 +569,22 @@ fn no_jump_after_the_drop() {
         frames.iter().any(|frame| frame.landed),
         "no frame shows the card in Planning"
     );
-    for frame in &frames {
-        for (index, (top, (_, before))) in frame.tops.iter().zip(&parted).enumerate() {
-            let moved = top - before;
-            assert!(
-                moved.abs() <= 2.0,
-                "card {index} moved {moved} px in a frame after the drop"
-            );
-        }
-        if frame.landed {
-            assert!(
-                !frame.is_slot_visible,
-                "the slot was there beside the card that had landed"
-            );
-        }
+    for (index, (_, before)) in parted.iter().enumerate() {
+        let moves = frames
+            .iter()
+            .map(|frame| (frame.tops[index] - before).abs());
+        let most = moves.fold(0.0, f64::max);
+        assert!(
+            most <= 2.0,
+            "card {index} moved {most} px in a frame after the drop"
+        );
     }
+    assert!(
+        !frames
+            .iter()
+            .any(|frame| frame.landed && frame.is_slot_visible),
+        "the slot was there beside the card that had landed"
+    );
     expect_order(&page, "Planning", &LANDED_SECOND);
 }
 

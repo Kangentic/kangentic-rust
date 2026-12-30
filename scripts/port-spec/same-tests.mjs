@@ -172,6 +172,56 @@ const EXPLAINED = [
     'an agent open_pane push, hosting and its side effects > an agent\'s parked window does not mark the user as having opened a task',
     'a pane that an agent opens comes up as if the user had opened it',
   ],
+  [
+    'ui/app.rs',
+    'App Launch > status bar exists',
+    'the status bar is not drawn',
+  ],
+  [
+    'ui/app.rs',
+    'Worktree Title Bar > no worktree badge for normal project path',
+    'each project lies in a worktree',
+  ],
+  [
+    'ui/app.rs',
+    'Project Reorder > drag reorder persists to backend',
+    'the core forgets the order of the projects',
+  ],
+  [
+    'ui/archived_lazy_load.rs',
+    'archive lazy-load > board hydrates the preview, not the full archive',
+    'the board asks for the whole archive',
+  ],
+  [
+    'ui/archived_lazy_load.rs',
+    'archive lazy-load > opening a finished task older than the preview loads it and opens its window',
+    'the whole archive has only the newest tasks',
+  ],
+  [
+    'ui/artifacts_pop_out_saved_view.rs',
+    'Popping a task out of its Artifacts view > a window opened with no artifact in its params opens on the place the task last saved',
+    'no task has a saved view',
+  ],
+  [
+    'ui/artifacts_pop_out_saved_view.rs',
+    'Popping a task out of its Artifacts view > a task popped out from its terminal opens on the terminal, with the Artifacts view closed, though its saved view names an artifact',
+    'each saved view has Artifacts open',
+  ],
+  [
+    'ui/artifacts_pop_out_saved_view.rs',
+    'Popping a task out of its Artifacts view > a To Do task popped out from its edit form opens on the form, with the Artifacts view closed, though its saved view names an artifact',
+    'each saved view has Artifacts open',
+  ],
+  [
+    'ui/artifacts_view.rs',
+    'Artifacts view > main\'s ask to open Artifacts settings opens Settings on the Artifacts tab',
+    'no push of the core arrives',
+  ],
+  [
+    'ui/board_collapse.rs',
+    'Board columns: filter, completed count and neighbouring strips > with the setting at its default, an empty column keeps the width of one with a task',
+    'empty columns always shrink',
+  ],
 ].map(([spec, text, what]) => ({ spec, broken: NO_BREAK, text, why: `played on a page where ${what}. Both files fail in it, where it looks at that` }));
 
 /** Why a difference is none between the cases, or nothing. */

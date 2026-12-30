@@ -163,6 +163,25 @@ impl Expect<'_> {
         self.check(&Check::ContainsText(text.into()));
     }
 
+    /// Some of the elements have these texts in them, in this order.
+    #[track_caller]
+    pub fn to_contain_texts(&self, texts: &[&str]) {
+        count("toContainText");
+        let read = || {
+            self.locator.evaluate_all(
+                r"(all) => all.map((one) => (one.textContent ?? '').replace(/\s+/g, ' ').trim())",
+            )
+        };
+        uncounted(|| {
+            poll(read).timeout(self.limit).until(|seen| {
+                let mut left = seen.as_array().into_iter().flatten();
+                texts.iter().all(|text| {
+                    left.any(|seen| seen.as_str().is_some_and(|seen| seen.contains(*text)))
+                }) != self.is_not
+            });
+        });
+    }
+
     /// The text of each element, in their order.
     #[track_caller]
     pub fn to_have_texts(&self, texts: &[&str]) {

@@ -28,16 +28,16 @@ test.describe.configure({ mode: 'parallel' });
 let browser: Browser;
 let page: Page;
 
-test.beforeAll(async () => {
+async function openSharedPage(): Promise<void> {
   const result = await launchPage();
   browser = result.browser;
   page = result.page;
   await createProject(page, `Announcements Test ${Date.now()}`);
-});
+}
 
-test.afterAll(async () => {
+async function closeSharedPage(): Promise<void> {
   await browser?.close();
-});
+}
 
 function makeAnnouncement(overrides: Partial<Announcement> & { id: string }): Announcement {
   return {
@@ -112,6 +112,9 @@ async function closeAnnouncementsPage(): Promise<void> {
 }
 
 test.describe('Announcements page, opened from News', () => {
+  test.beforeAll(openSharedPage);
+  test.afterAll(closeSharedPage);
+
   test('a pushed announcement shows only as the News badge, with nothing drawn above the toolbar', async () => {
     const announcement = makeAnnouncement({ id: `badge-only-${Date.now()}` });
     await fireAnnouncements([announcement]);
@@ -216,6 +219,9 @@ test.describe('Announcements page, opened from News', () => {
 });
 
 test.describe('Announcements page and the News item', () => {
+  test.beforeAll(openSharedPage);
+  test.afterAll(closeSharedPage);
+
   test('News badges unread entries, the latest reads when the page shows it, and an Earlier card reads when opened', async () => {
     const stamp = Date.now();
     const latest = makeAnnouncement({ id: `news-latest-${stamp}`, title: 'The latest one' });

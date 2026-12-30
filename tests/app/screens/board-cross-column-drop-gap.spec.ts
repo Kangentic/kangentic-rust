@@ -598,12 +598,11 @@ test('frame-sampled: the drop hands the gap to the landed card with no card jump
     const frames = await sampling;
 
     expect(frames.some((frame) => frame.landed)).toBe(true);
-    for (const frame of frames) {
-      frame.tops.forEach((top, index) => {
-        expect(Math.abs(top - parted[index].y), `card ${index} moved ${top - parted[index].y}px in a frame after the drop`).toBeLessThanOrEqual(2);
-      });
-      if (frame.landed) expect(frame.slotVisible).toBe(false);
-    }
+    parted.forEach((before, index) => {
+      const moves = frames.map((frame) => Math.abs(frame.tops[index] - before.y));
+      expect(Math.max(...moves), `how far card ${index} moved in a frame after the drop`).toBeLessThanOrEqual(2);
+    });
+    expect(frames.some((frame) => frame.landed && frame.slotVisible)).toBe(false);
     await expect.poll(() => laneOrder(page, 'Planning'), { timeout: 3000 })
       .toEqual([PLANNING_IDS[0], MOVER_ID, PLANNING_IDS[1], PLANNING_IDS[2]]);
   } finally {
