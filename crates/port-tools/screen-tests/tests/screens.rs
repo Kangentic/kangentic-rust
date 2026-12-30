@@ -353,9 +353,21 @@ mod terminal_tab_marks;
 mod terminal_webgl_retry;
 mod terminal_webgl_subpixel_font;
 mod terminal_webgl_unavailable;
+mod theme_swatch_grid;
+mod toast_behavior;
+mod toast_click_through;
 mod todo_reset_no_ghost_session;
 mod todo_stale_exited_row_opens_edit;
+mod toggle_card;
+mod toolbar_collapse_remeasure;
+mod toolbar_narrow_window;
+mod tooltip;
+mod tooltip_behaviour;
+mod trello_import;
+mod turn_retrying_activity_log;
 mod unarchive_task_optimistic;
+mod updates_page;
+mod use_value_pulse_reset_key;
 mod view_toggle_no_cross_fade;
 mod window_drag_free_move;
 mod workflow_agent_prompt_setting;
@@ -1078,6 +1090,9 @@ pub const FILES: &[(&str, &File)] = &[
         "terminal_webgl_unavailable",
         &terminal_webgl_unavailable::FILE,
     ),
+    ("theme_swatch_grid", &theme_swatch_grid::FILE),
+    ("toast_behavior", &toast_behavior::FILE),
+    ("toast_click_through", &toast_click_through::FILE),
     (
         "todo_reset_no_ghost_session",
         &todo_reset_no_ghost_session::FILE,
@@ -1086,9 +1101,27 @@ pub const FILES: &[(&str, &File)] = &[
         "todo_stale_exited_row_opens_edit",
         &todo_stale_exited_row_opens_edit::FILE,
     ),
+    ("toggle_card", &toggle_card::FILE),
+    (
+        "toolbar_collapse_remeasure",
+        &toolbar_collapse_remeasure::FILE,
+    ),
+    ("toolbar_narrow_window", &toolbar_narrow_window::FILE),
+    ("tooltip", &tooltip::FILE),
+    ("tooltip_behaviour", &tooltip_behaviour::FILE),
+    ("trello_import", &trello_import::FILE),
+    (
+        "turn_retrying_activity_log",
+        &turn_retrying_activity_log::FILE,
+    ),
     (
         "unarchive_task_optimistic",
         &unarchive_task_optimistic::FILE,
+    ),
+    ("updates_page", &updates_page::FILE),
+    (
+        "use_value_pulse_reset_key",
+        &use_value_pulse_reset_key::FILE,
     ),
     (
         "view_toggle_no_cross_fade",
