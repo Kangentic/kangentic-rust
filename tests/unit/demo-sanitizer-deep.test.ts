@@ -1,7 +1,6 @@
 /**
- * sanitizeDeep (scripts/lib/demo-sanitizer.js) is the walk both transcript writers run before
- * the leak check: capture-agent-scrollback.js --transcript-out at record time, and
- * scripts/backfill-demo-transcripts.mjs for a recording already on disk. A transcript carries the
+ * sanitizeDeep (scripts/lib/demo-sanitizer.js) is the walk that capture-agent-scrollback.js
+ * --transcript-out runs before the leak check. A transcript carries the
  * identity in tool inputs, tool results, and file paths the agent quotes, at any depth, so the
  * walk has to reach every string. The rewrite itself is buildSanitizer's and is driven by the
  * recording machine's own home and user name, so it is stood in for here by a fake that rewrites

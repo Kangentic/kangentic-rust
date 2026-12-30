@@ -70,7 +70,7 @@ describe('demo transcripts behind the conversation viewer', () => {
   it('has a file for every marked manifest entry, and marks every file', () => {
     const marked = readManifest().captures.filter((entry) => entry.transcript).map((entry) => entry.file).sort();
     const onDisk = fs.readdirSync(TRANSCRIPTS_DIR).filter((name) => name.endsWith('.json')).sort();
-    expect(onDisk, 'run node scripts/backfill-demo-transcripts.mjs, or drop the stale file').toEqual(marked);
+    expect(onDisk, 'record the session again with node scripts/capture-demo-sessions.mjs, or drop the stale file').toEqual(marked);
   });
 
   it('is read by the build and served by the seed', () => {
@@ -107,7 +107,7 @@ describe('demo transcripts behind the conversation viewer', () => {
       // transcripts/base.json is deliberately never written.
 
       expect(() => loadDemoTranscripts(temporaryFixturesDir as string)).toThrow(
-        /sess-test-missing-transcript.*not on disk.*backfill-demo-transcripts\.mjs/,
+        /sess-test-missing-transcript.*not on disk.*capture-demo-sessions\.mjs --only base"/,
       );
     });
   });

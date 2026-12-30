@@ -2,7 +2,7 @@
  * Drive a running `/preview` through its inspection bridge: the port the preview announces in
  * `.kangentic/preview.lock`, and `/eval`, which runs an expression in the preview's renderer and
  * awaits a promise it returns. For the scripts that measure or capture what the shipped app does by
- * driving it rather than importing main's pipeline (scripts/capture-demo-knowledge-graph.mjs, the
+ * driving it rather than importing main's pipeline (scripts/lib/demo-mcp-capture.mjs, the
  * Ask eval harness).
  */
 import fs from 'node:fs';

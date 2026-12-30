@@ -52,7 +52,7 @@ export const DEMO_COMPLETED_TASK_ID = 'task-cw-done-deploy';
 /** The task's Completed Tasks row. It fails loudly without its recorded run, since there is nothing to split. */
 function recordedSummary(): DemoArchivedSummary {
   const found = DEMO_ARCHIVED_SUMMARIES.find((candidate) => candidate.taskId === DEMO_COMPLETED_TASK_ID);
-  if (!found || !DEMO_ARCHIVED_RUNS[DEMO_COMPLETED_TASK_ID]) throw new Error(`${DEMO_COMPLETED_TASK_ID} has no recorded run; re-run scripts/capture-demo-archived-runs.mjs`);
+  if (!found || !DEMO_ARCHIVED_RUNS[DEMO_COMPLETED_TASK_ID]) throw new Error(`${DEMO_COMPLETED_TASK_ID} has no recorded run in fixtures/demo/archived/runs.json`);
   return found;
 }
 

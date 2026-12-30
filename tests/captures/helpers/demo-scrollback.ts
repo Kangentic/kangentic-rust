@@ -644,11 +644,11 @@ export function loadDemoTranscripts(fixturesDir: string = DEMO_FIXTURES_DIR): Re
     if (!entry.transcript) continue;
     const transcriptPath = path.join(fixturesDir, 'transcripts', entry.file);
     if (!fs.existsSync(transcriptPath)) {
-      throw new Error(`${entry.sessionId}: the manifest marks its transcript but ${transcriptPath} is not on disk. Run "node scripts/backfill-demo-transcripts.mjs"`);
+      throw new Error(`${entry.sessionId}: the manifest marks its transcript but ${transcriptPath} is not on disk. Record the session again with "node scripts/capture-demo-sessions.mjs --only ${entry.file.replace(/\.json$/, '')}"`);
     }
     const parsed = JSON.parse(fs.readFileSync(transcriptPath, 'utf-8')) as { entries?: unknown };
     if (!Array.isArray(parsed.entries) || parsed.entries.length === 0) {
-      throw new Error(`${transcriptPath} carries no entries; re-run "node scripts/backfill-demo-transcripts.mjs --force"`);
+      throw new Error(`${transcriptPath} carries no entries; record the session again with "node scripts/capture-demo-sessions.mjs --only ${entry.file.replace(/\.json$/, '')}"`);
     }
     transcripts[entry.sessionId] = parsed.entries as TranscriptEntry[];
   }

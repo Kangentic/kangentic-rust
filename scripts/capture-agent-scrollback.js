@@ -70,9 +70,9 @@
  *
  * The agent's own transcript is read once at the end for the board card's message trail, which the
  * terminal bytes cannot supply. A failure there is reported but never loses the recording; CI
- * refuses an undocumented empty trail, and backfill-demo-message-trails.mjs re-derives one. A
- * transcript file that fails to derive is reported the same way, and the web build refuses to
- * seed a session the manifest marks without one; backfill-demo-transcripts.mjs re-derives it.
+ * refuses an undocumented empty trail. A transcript file that fails to derive is reported the same
+ * way, and the web build refuses to seed a session the manifest marks without one. Both are mended
+ * by recording the session again.
  *
  * Trust is pre-seeded for claude, codex, gemini, qwen, copilot, and cursor using the files each CLI
  * reads, so the first frame is the task and not a trust dialog. Every CLI must already be logged in.
@@ -81,10 +81,8 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-// Shared with scripts/backfill-demo-message-trails.mjs, which writes into recordings already on
-// disk and must rewrite identity exactly the way a record-time write does.
 const { buildSanitizer, forwardSlash, sanitizeDeep } = require('./lib/demo-sanitizer');
-// Shared with scripts/capture-demo-archived-runs.mjs, which starts the same CLIs headless.
+// Shared with scripts/lib/demo-mcp-capture.mjs, which starts the same CLIs headless.
 const { toSpawnable, childAgentEnv } = require('./lib/spawnable');
 
 function parseArgs(argv) {
@@ -994,7 +992,7 @@ async function main() {
         // Validate into a local first, and adopt it only once every entry has passed. Assigning
         // messageTrail before the check would leave a half-validated trail in place when
         // assertClean throws, and the catch below would then write the leaking entry to disk while
-        // reporting an empty one. backfill-demo-message-trails.mjs validates in this same order.
+        // reporting an empty one.
         const sanitized = derived.map((entry) => ({ ...entry, text: sanitizer.apply(entry.text) }));
         for (const entry of sanitized) sanitizer.assertClean(entry.text, `message trail at ${entry.t} ms`);
         messageTrail = sanitized;
@@ -1003,7 +1001,7 @@ async function main() {
     } catch (error) {
       // Never lose an expensive capture over this. The recording itself is intact, and
       // tests/unit/demo-message-trail-seeded.test.ts refuses an undocumented empty trail in CI, so
-      // a silent gap cannot survive. Re-derive with scripts/backfill-demo-message-trails.mjs.
+      // a silent gap cannot survive. Record the session again.
       console.error(`[capture] message trail: FAILED, writing an empty one. ${error.message}`);
       transcript = null;
     }
@@ -1030,7 +1028,7 @@ async function main() {
       writeTranscript(options.transcriptOut, { sessionOptions: options, capturedAt, durationMs, entries, sanitizer });
     } else {
       // The web build refuses to seed a session the manifest marks without its transcript file,
-      // so this cannot ship silently; scripts/backfill-demo-transcripts.mjs re-derives it.
+      // so this cannot ship silently. Record the session again.
       console.error(`[capture] transcript: FAILED, nothing written to ${options.transcriptOut}`);
     }
   }
@@ -1096,9 +1094,7 @@ async function main() {
 /**
  * The agent's transcript as the conversation viewer reads it, sanitized whole: main's own parser
  * produced the entries, so the shape is the desktop's, and the identity rewrite runs over every
- * string in them (tool inputs and results quote absolute paths). Shared with
- * scripts/backfill-demo-transcripts.mjs, which writes the same file for a recording already on
- * disk; keep the two in step.
+ * string in them (tool inputs and results quote absolute paths).
  */
 function writeTranscript(outPath, { sessionOptions, capturedAt, durationMs, entries, sanitizer }) {
   const sanitized = sanitizeDeep(entries, sanitizer);

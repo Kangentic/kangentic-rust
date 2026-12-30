@@ -1,5 +1,5 @@
 /**
- * The sample install's identity rewrite, shared by every writer of a demo recording.
+ * The sample install's identity rewrite, for every writer of a demo recording.
  *
  * The recording machine is somebody's actual computer, so a capture's bytes carry their home
  * directory, user name, and host name. This turns that identity into the sample install's
@@ -7,10 +7,8 @@
  * writer proceed when a personal marker survives. tests/unit/demo-fixtures-sanitized.test.ts is
  * the CI backstop for the same property.
  *
- * It lives here rather than inside capture-agent-scrollback.js because two writers need it: the
- * capture script at record time, and scripts/backfill-demo-message-trails.mjs, which adds
- * assistant prose to recordings already on disk. Assistant prose quotes absolute paths routinely,
- * so a backfill that skipped this would reintroduce exactly what the capture script refuses.
+ * It lives here rather than inside capture-agent-scrollback.js because the other writers
+ * (demo-mcp-capture.mjs, capture-demo-sessions.mjs) need it too.
  */
 const os = require('node:os');
 const path = require('node:path');

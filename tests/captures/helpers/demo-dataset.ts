@@ -771,7 +771,7 @@ export function findDemoSession(sessionId: string): DemoSession | undefined {
 }
 
 /**
- * One archived task's last run, as scripts/capture-demo-archived-runs.mjs recorded it: a real
+ * One archived task's last run, as it was recorded in October 2026: a real
  * headless Claude Code run of the task's prompt in its own clone of the repo, measured with main's
  * own transcript parsers and the run's own cost and duration (fixtures/demo/archived/runs.json).
  */
@@ -1087,8 +1087,8 @@ export const DEMO_DICTATION_RECORDING: DemoDictationRecording = dictationRecordi
 // ---------------------------------------------------------------- the Knowledge Graph
 /**
  * The Knowledge Graph the sample install's conversations make, built by main's own pipeline (index,
- * embed, lay out, cluster, name) on the machine that recorded them, and read back out by
- * scripts/capture-demo-knowledge-graph.mjs into fixtures/demo/graph/knowledge-graph.json. Nothing in it is
+ * embed, lay out, cluster, name) on the machine that recorded them, and read back out
+ * into fixtures/demo/graph/knowledge-graph.json. Nothing in it is
  * placed or named by hand. A node carries what the pipeline computed (its place, size, regions,
  * and the agent name main resolved); its title, model, cost and times are joined from the rows
  * below when the seed runs, as main's `documentMetadata` joins the same rows on the desktop, so a
@@ -1159,7 +1159,7 @@ export const DEMO_KNOWLEDGE_GRAPH_NODE_TOTAL = Object.values(DEMO_KNOWLEDGE_GRAP
  *
  * The committed maps predate Granite R2 as the default and carry bge-base's tag
  * (`DEMO_KNOWLEDGE_GRAPH.modelTag`). Nothing a visitor sees reads the tag, so the frame stays
- * consistent; `node scripts/capture-demo-knowledge-graph.mjs` re-embeds them with the default.
+ * consistent. The conversations are gone, so nobody can embed them again.
  */
 export const DEMO_KNOWLEDGE_GRAPH_CONFIG = { ...DEFAULT_CONFIG.knowledgeGraph, enabled: true };
 
@@ -1446,7 +1446,7 @@ export function buildDemoPreConfig(options: {
   if (DEMO_ARCHIVED_TASKS_WITHOUT_RUN.length > 0) {
     throw new Error(
       `[demo] no recorded run for ${DEMO_ARCHIVED_TASKS_WITHOUT_RUN.length} archived task(s), first ${DEMO_ARCHIVED_TASKS_WITHOUT_RUN[0]}: `
-      + 'run "node scripts/capture-demo-archived-runs.mjs"',
+      + 'it belongs in tests/captures/fixtures/demo/archived/runs.json (demo/README.md, "What made its data once")',
     );
   }
   return `

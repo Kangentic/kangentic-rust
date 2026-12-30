@@ -4,7 +4,7 @@
  * so the CLI is resolved through PATH and a shim is wrapped in its interpreter.
  *
  * Shared by scripts/capture-agent-scrollback.js (a recording in a PTY) and
- * scripts/capture-demo-archived-runs.mjs (a headless run), with the environment both runs get.
+ * scripts/lib/demo-mcp-capture.mjs (a headless run), with the environment both runs get.
  */
 const { execFileSync } = require('node:child_process');
 
