@@ -837,10 +837,11 @@ test.describe('agent monitor', () => {
 
       const peek = page.locator('[data-session-id="sess-command-terminal"] [data-testid="monitor-card-peek"]');
       await page.evaluate(() => window.__mockFireMonitorPeek({
-        'sess-command-terminal': ['oldest line', 'middle line', 'newest line'],
+        'sess-command-terminal': ['line that is too old', 'oldest line', 'middle line', 'newest line'],
       }));
 
       await expect(peek).toContainText('newest line');
+      await expect(peek).not.toContainText('line that is too old');
       // Three at the default density, which is the board card's clamp.
       await expect(peek).toHaveAttribute('data-rows', '3');
       await expect(peek).toContainText('oldest line');

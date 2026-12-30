@@ -21,6 +21,8 @@ pub struct Setup {
     pub link_click_target: Option<&'static str>,
     /// The user's own keys, by the names of the app's list.
     pub hotkey_overrides: Option<Value>,
+    /// A script that runs after the mock and before the app.
+    pub before_load: Option<&'static str>,
 }
 
 impl Setup {
@@ -37,6 +39,7 @@ impl Setup {
             browser_enabled: None,
             link_click_target: None,
             hotkey_overrides: None,
+            before_load: None,
         }
     }
 }
@@ -61,7 +64,9 @@ pub fn launch_with_transient(how: &Open, setup: &Setup) -> Page {
         format!("window.__mockConfigOverrides = {overrides};")
     });
     let first: Vec<&str> = keys.iter().map(String::as_str).collect();
-    let page = open_app_after(how, &first, &[&seed]);
+    let mut scripts = vec![seed.as_str()];
+    scripts.extend(setup.before_load);
+    let page = open_app_after(how, &first, &scripts);
     page.locator(r#"[data-swimlane-name="To Do"]"#)
         .wait_visible(15_000);
     page

@@ -9,13 +9,10 @@
  *    click on its card. Red: remove `setDetailTaskId(null)` from
  *    `mountParkedDetailWindow`; the click is read as "no change" and the window
  *    stays parked.
- * 2. With the task's Browser popped out, or the in-app Agent Monitor showing its
- *    detail, the push mounts no board window. Red for the pop-out: report it as
- *    false in `hostPane` and a parked window appears. The Monitor case cannot see
- *    that fault, because the parked window reaper closes such a window at once.
- *    The Rust test `the_bridges_of_the_board`
- *    (crates/renderer/window-manager/tests/recorded/bridges.rs) plays that push
- *    on the port and notes every write of a window store.
+ * 2. With the task's Browser popped out, the push mounts no board window. Red:
+ *    report it as false in `hostPane` and a parked window appears. That a window
+ *    of the Agent Monitor counts too is held by `the_bridges_of_the_board`
+ *    (crates/renderer/window-manager/tests/recorded/bridges.rs).
  * 3. An agent's parked window does not tick the "user has opened a task"
  *    onboarding step; the user's own open does. Red: count dormant windows in
  *    AppLayout's `taskDetailWindowOpen`.
@@ -23,7 +20,7 @@
  * Every test launches its own page, so nothing leaks between tests.
  */
 import { test, expect, type Page } from '@playwright/test';
-import { PROJECT_ID, launch, boardCard, openMonitor, sessionIdOf, byTestId } from './monitor-writes-seed';
+import { PROJECT_ID, launch, boardCard } from './monitor-writes-seed';
 
 test.describe.configure({ mode: 'parallel' });
 
@@ -134,21 +131,6 @@ test.describe('an agent open_pane push, hosting and its side effects', () => {
       }, [PROJECT_ID, TASK_A]);
       await emitAgentOpen(page, TASK_A);
       // The flag is set before the host is resolved, so once it shows the host decision has run.
-      await expect.poll(() => browserOpenFlag(page, TASK_A), { timeout: 5000 }).toBe(true);
-      await flushRenderEffects(page);
-      await expect(page.locator('#window-layer-root [data-testid^="window-frame-"]')).toHaveCount(0);
-    } finally {
-      await browser.close();
-    }
-  });
-
-  test('a push mounts no board window while the Agent Monitor shows the task\'s detail', async () => {
-    const { browser, page } = await launch(SEED, BROWSER_ENABLED);
-    try {
-      await openMonitor(page);
-      await byTestId(page, 'monitor-page').locator(`[data-session-id="${sessionIdOf(TASK_A)}"] [data-testid="monitor-card-title"]`).click();
-      await expect(page.locator('#monitor-detail-layer-root [data-testid^="window-frame-"]')).toHaveCount(1);
-      await emitAgentOpen(page, TASK_A);
       await expect.poll(() => browserOpenFlag(page, TASK_A), { timeout: 5000 }).toBe(true);
       await flushRenderEffects(page);
       await expect(page.locator('#window-layer-root [data-testid^="window-frame-"]')).toHaveCount(0);
