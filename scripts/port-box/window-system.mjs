@@ -97,8 +97,16 @@ const env = { ...process.env, WAYLAND_DISPLAY: waylandSocket, XDG_SESSION_TYPE: 
 const opened = await openLinuxWindow({ executable: program, env });
 const { page } = opened;
 await page.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the board' });
-await until('the window of X11', () => execFileSync('xdotool', ['search', '--name', 'Kangentic Port'], { encoding: 'utf8' }).trim() !== '');
-const window = x('search', '--name', 'Kangentic Port').split('\n').at(-1);
+/** The app's window, once it is there. xdotool fails when there is none, and when any window goes while it looks at them all. */
+async function windowOfTheApp() {
+  let found = '';
+  await until('the window of X11', () => {
+    try { found = x('search', '--name', 'Kangentic Port').split('\n').at(-1); } catch { return false; }
+    return found !== '';
+  });
+  return found;
+}
+const window = await windowOfTheApp();
 /** The middle of an element, or a part of it, on the screen, once it stands still. A panel slides in. */
 async function onScreen(selector, share = 0.5) {
   const read = () => page.waitFor(({ wanted, part }) => {
@@ -996,8 +1004,8 @@ await check('a page that crashed comes back', async () => {
   const again = spawn(program, [], { env, stdio: 'inherit' });
   const pagesOf = () => browserProcesses().filter(({ words }) => words.includes('--type=renderer')).map(({ pid }) => pid);
   /** How many colors the window shows. A page that is gone is one gray. */
-  const colors = (name) => {
-    const shown = x('search', '--name', 'Kangentic Port').split('\n').at(-1);
+  const colors = async (name) => {
+    const shown = await windowOfTheApp();
     const file = path.join(pictures, name);
     execFileSync('import', ['-window', shown, file]);
     return Number(execFileSync('identify', ['-format', '%k', file], { encoding: 'utf8' }));
@@ -1005,7 +1013,7 @@ await check('a page that crashed comes back', async () => {
   const showsABoard = async (name) => {
     for (let turn = 0; turn < 60; turn += 1) {
       await sleep(500);
-      try { if (colors(name) > 200) return; } catch { /* There is no window yet. */ }
+      try { if (await colors(name) > 200) return; } catch { /* There is no window yet. */ }
     }
     throw new Error('no board within 30 s');
   };
@@ -1023,11 +1031,11 @@ await check('a page that crashed comes back', async () => {
     await until('another process for the page', () => pagesOf().some((pid) => !before.includes(pid)));
     await showsABoard('after-crash.png');
     // The picture could be the last one of the page that is gone. Only a page that runs opens the panel.
-    x('windowactivate', x('search', '--name', 'Kangentic Port').split('\n').at(-1));
+    x('windowactivate', await windowOfTheApp());
     await sleep(500);
     x('key', 'ctrl+shift+p');
-    await until('the Command Terminal', () => {
-      colors('after-key.png');
+    await until('the Command Terminal', async () => {
+      await colors('after-key.png');
       const pictureOf = (name) => path.join(pictures, name);
       const compared = spawnSync('compare', ['-metric', 'AE', pictureOf('after-crash.png'), pictureOf('after-key.png'), 'null:'], { encoding: 'utf8' });
       return Number.parseFloat(compared.stderr) > 20_000;
@@ -1051,7 +1059,7 @@ const onDesktop = async (name, wanted) => {
   const larger = await openLinuxWindow({ executable: program, env: own });
   try {
     await larger.page.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the board' });
-    const { width, height } = placeOf(x('search', '--name', 'Kangentic Port').split('\n').at(-1));
+    const { width, height } = placeOf(await windowOfTheApp());
     const seen = await larger.page.evaluate(async () => {
       const context = new AudioContext();
       await new Promise((resolve) => { setTimeout(resolve, 500); });
