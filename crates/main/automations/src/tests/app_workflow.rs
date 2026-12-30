@@ -3,14 +3,15 @@
 use std::future::Future;
 use std::pin::pin;
 use std::rc::Rc;
-use std::task::{Context, Waker};
+use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
 use indexmap::IndexMap;
 use kangentic_shared_types::{Session, SessionResumer};
+use kangentic_workflows::turn_app::EndedTaskTurn;
 use kangentic_workflows::{
     HeldMove, HeldMoveKind, RecoveryTarget, RecoveryVerdict, RowConditionAnswer, RowMove,
-    StepPlace, WorkflowStepVerdict,
+    StepOutcome, StepPlace, WorkflowStepVerdict,
 };
 use serde_json::json;
 
@@ -20,7 +21,7 @@ use super::runner;
 use super::workflow_app::Boards;
 use crate::abort::AbortController;
 use crate::condition_prompt::ConditionAnswer;
-use crate::turn_end::TurnEndWorkflow;
+use crate::turn_end::{TurnEndWorkflow, TurnStep};
 use crate::workflows::{AppWorkflow, connect_workflows, row_answers};
 
 /// A task of a running workflow and one of a paused workflow.
@@ -93,6 +94,47 @@ fn a_step_hears_each_rows_answer_under_that_row() {
     assert_eq!(taken.len(), 2);
     assert_eq!(taken["clean"], expected(false, Some("Two findings.")));
     assert_eq!(taken["built"], expected(true, None));
+}
+
+/// The step of a workflow that is paused is nobody's to judge, whatever its agent said.
+#[test]
+fn the_turn_of_a_running_workflow_is_judged_by_what_its_agent_said() {
+    let boards = boards();
+    boards.sql("a", "UPDATE tasks SET session_id = 'resting'");
+    let layer = AppWorkflow(Rc::clone(&boards.workflows));
+    let judged = |title: &str| {
+        let task = boards.task("a", title);
+        let signal = AbortController::new();
+        let step = TurnStep {
+            turn: EndedTaskTurn {
+                session_id: "resting".to_owned(),
+                task_id: task.id,
+                project_id: "a".to_owned(),
+                agent_session_id: None,
+                isolated_swimlane_id: None,
+                turn_started_at: None,
+                work_serial: 1.0,
+                transcript_anchor: None,
+            },
+            column_id: task.swimlane_id,
+            signal: signal.signal().clone(),
+            agent_reply: Box::pin(async { Some("Needs owner: Which color?".to_owned()) }),
+            accept_held: false,
+            released_move: None,
+            row_condition_answers: Some(IndexMap::new()),
+        };
+        let mut context = Context::from_waker(Waker::noop());
+        match pin!(layer.run_step(step)).poll(&mut context) {
+            Poll::Ready(judged) => judged.unwrap(),
+            Poll::Pending => panic!("nothing here takes time"),
+        }
+    };
+    let StepOutcome::Judged(result) = judged("Runs") else {
+        panic!("the turn was not judged");
+    };
+    assert_eq!(result.verdict, WorkflowStepVerdict::Waiting);
+    assert_eq!(result.reason.as_deref(), Some("Which color?"));
+    assert!(matches!(judged("Waits"), StepOutcome::Dropped));
 }
 
 /// The workflows plan a recovery and the passes run it.

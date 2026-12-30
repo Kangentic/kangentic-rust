@@ -77,3 +77,23 @@ pub fn modified_ms(stat: &FileStat) -> f64 {
     let rest = stat.modified_ns.rem_euclid(NS_PER_SECOND);
     (seconds as f64).mul_add(1000.0, rest as f64 / 1_000_000.0)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A disk that is no system's says why it refuses without a number.
+    #[test]
+    fn a_refusal_without_a_number_is_judged_by_its_kind() {
+        for kind in [
+            ErrorKind::PermissionDenied,
+            ErrorKind::ResourceBusy,
+            ErrorKind::DirectoryNotEmpty,
+        ] {
+            assert!(may_pass(&kind.into()), "{kind}");
+        }
+        for kind in [ErrorKind::NotFound, ErrorKind::NotADirectory] {
+            assert!(!may_pass(&kind.into()), "{kind}");
+        }
+    }
+}

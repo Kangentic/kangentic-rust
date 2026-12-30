@@ -73,7 +73,7 @@ use tokio::sync::Notify;
 use self::anchors::{IdlePosition, OpenTurn};
 use self::grids::RepaintRestore;
 use self::launches::OutputCheck;
-use self::link::Link;
+pub(crate) use self::link::Link;
 use self::outside::NoSettler;
 use self::spawning::{InFlightSpawn, QueuedStart};
 use crate::events::{EventKind, Events, ManagerEvent, Subscription};

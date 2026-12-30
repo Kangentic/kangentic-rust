@@ -37,6 +37,7 @@ use kangentic_pty_host::client::PtyHostClient;
 use kangentic_pty_host::report::{PtyHostReports, ReportParts};
 use kangentic_pty_lifecycle::Platform;
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
+use kangentic_pty_lifecycle::lifecycle::session_id_manager::SessionIdHost as _;
 use kangentic_pty_lifecycle::main_thread::SessionFiles;
 use kangentic_pty_lifecycle::readers::wsl_hook_inbox::{
     HookBridges, HookEvent, PlanApproval, PlanApprovalQuestion, WslHooks,
@@ -61,8 +62,9 @@ use self::looks::Looks;
 use crate::agent::SessionAgent;
 use crate::events::Subscription;
 use crate::manager::{
-    AccountHome, CommandSettings, DataTapHold, DistroReaper, ManagerParts, RESTING_GRID_DELAY,
-    ReapOptions, RebuildCommand, RemoteAdoption, SessionManager, StartInput, TaskFoldersOnDisk,
+    AccountHome, CommandSettings, DataTapHold, DistroReaper, Link, ManagerParts,
+    RESTING_GRID_DELAY, ReapOptions, RebuildCommand, RemoteAdoption, SessionManager, StartInput,
+    TaskFoldersOnDisk,
 };
 use crate::reports::history_view::HistoryViewReports;
 use crate::reports::launch::{LaunchParts, LaunchReporter, LaunchRetryOutcome, describe_timeout};
@@ -1003,6 +1005,48 @@ fn an_agent_is_followed_through_its_own_files() {
 #[test]
 fn a_session_id_that_is_late_or_never_comes_is_looked_into() {
     assert_all_play("manager-late-ids", Platform::Linux);
+}
+
+/// The recorded stories of an agent that started with no prompt. A look for its conversation asks this before it takes
+/// that of another session.
+#[test]
+fn a_session_had_a_prompt_once_somebody_typed_or_the_agent_told_of_one() {
+    let name = "manager-late-ids";
+    let mut told = Vec::new();
+    for (case, recorded) in super::load(name).iter().zip(outputs_of(name)) {
+        let raw: Value = case.argument(0);
+        let start = &raw["steps"][0][1];
+        if raw["agent"]["idAtFirstPrompt"] != true || start["openingPrompt"] != "none" {
+            continue;
+        }
+        let story: Story = case.argument(0);
+        let is_before_the_wait = |step: &&Step| step.name() != "wait";
+        let steps: Vec<&Step> = story.steps.iter().take_while(is_before_the_wait).collect();
+        let (starts, prompts) = steps.split_at(2);
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .start_paused(true)
+            .build()
+            .unwrap();
+        LocalSet::new().block_on(&runtime, async {
+            let trace = serde_json::from_value(recorded["engine"].clone()).unwrap();
+            let player = Player::new(&story, case.argument(1), Platform::Linux, trace).await;
+            let link = Link(Rc::downgrade(&player.manager));
+            let session = start["id"].as_str().unwrap();
+            for step in starts {
+                player.take(step).await;
+            }
+            assert!(!link.may_have_been_prompted(session));
+            let mut is_prompted = false;
+            for step in prompts {
+                player.take(step).await;
+                is_prompted = true;
+            }
+            assert_eq!(link.may_have_been_prompted(session), is_prompted);
+            told.push(is_prompted);
+        });
+    }
+    assert_eq!(told, [false, true, true, true]);
 }
 
 #[test]

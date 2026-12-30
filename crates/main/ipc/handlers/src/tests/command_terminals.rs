@@ -55,7 +55,7 @@ use crate::command_terminals::{
     StartAgainOptions, StartCommandTerminalInput, TerminalRestartEnd,
 };
 use crate::register_all::messages as handlers;
-use kangentic_port_fixtures::Log;
+use kangentic_port_fixtures::{Case, Log};
 
 #[derive(Deserialize)]
 struct TerminalWorld {
@@ -632,6 +632,79 @@ fn drive(bench: &Rc<Bench>, app: &App, step: &[Value]) {
         }));
     }
     bench.settle();
+}
+
+/// A terminal whose host cannot say what it runs is not brought back: its conversation could go on there.
+// runs-here: every agent, terminal and host is a fake that writes down what it was asked.
+#[test]
+fn a_lost_terminal_that_nobody_can_hold_is_left_out_of_the_restore() {
+    let (world, steps) = case_with("command-terminal-restores", |step| step[0] == "lose");
+    let bench = Bench::new();
+    let app = app(&bench, world, Platform::Linux);
+    for step in steps.iter().take_while(|step| step[0] != "lose") {
+        drive(&bench, &app, step);
+    }
+    let unreadable = json!({ "$throws": "The projects cannot be read" });
+    app.fake.now_answers("remote-ids", unreadable);
+    let log = Log::listen();
+
+    let lost = steps.iter().find(|step| step[0] == "lose").unwrap();
+    drive(&bench, &app, lost);
+
+    assert!(app.lost.borrow().is_empty());
+    let said = [
+        "could not be held for its restore",
+        "The projects cannot be read",
+    ];
+    log.assert_says(&said, &[]);
+}
+
+/// Its agent moved the conversation on, and nobody can say whether a terminal of the host has the one it moved to.
+// runs-here: every agent, terminal and host is a fake that writes down what it was asked.
+#[test]
+fn a_conversation_that_moved_where_nobody_can_look_starts_no_terminal_and_can_be_tried_again() {
+    let moved = |case: &Case| {
+        case.argument::<Value>(0)
+            .to_string()
+            .contains("background-of")
+    };
+    let case = cases("command-terminal-resumes").into_iter().find(moved);
+    let case = case.unwrap();
+    let bench = Bench::new();
+    let app = app(&bench, case.argument(0), Platform::Linux);
+    let unreadable = json!({ "$throws": "The projects cannot be read" });
+    // The first look is for the conversation that was asked for.
+    let looks = json!({ "$each": [null, unreadable, null] });
+    app.fake.now_answers("remote-ids", looks);
+    let resume = &case.argument::<Vec<Vec<Value>>>(1)[0];
+    let asked_for = resume[1]["resumeAgentSessionId"].clone();
+    app.fake.now_answers("background-of", asked_for.clone());
+    let started = |step: &[Value]| {
+        let Answer::Later(work) = call(&app, "start", &Values::of(&step[1..])) else {
+            panic!("a start takes time");
+        };
+        let answer = Rc::<RefCell<Option<Result<Value, String>>>>::default();
+        let told = answer.clone();
+        bench.spawn(Box::pin(async move {
+            told.replace(Some(work.await.map_err(|error| error.to_string())));
+        }));
+        bench.settle();
+        let answer = answer.take();
+        let events = bench.events();
+        let mut spawns = events.iter().filter(|event| event[0] == "spawn");
+        let conversation = spawns
+            .next()
+            .map(|event| event[1]["agentSessionId"].clone());
+        (answer.unwrap(), conversation)
+    };
+
+    let refused = Err("The projects cannot be read".to_owned());
+    assert_eq!(started(resume), (refused, None));
+    let (again, conversation) = started(resume);
+    assert!(again.is_ok(), "{again:?}");
+    let moved_to = "bbbbbbbb-0000-4000-8000-000000000002";
+    assert_ne!(asked_for, moved_to);
+    assert_eq!(conversation, Some(json!(moved_to)));
 }
 
 /// An update of a host's program hands each terminal back the login to start on.
