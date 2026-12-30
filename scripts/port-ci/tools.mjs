@@ -109,6 +109,29 @@ async function fetched({ url, sha256 }) {
   return bytes;
 }
 
+/** What makes the program of the web demo smaller. `dx` fetches the same version when it builds a small page, and the demo's build takes it from there. */
+export const BINARYEN_VERSION = '129';
+export const BINARYEN = {
+  url: `https://github.com/WebAssembly/binaryen/releases/download/version_${BINARYEN_VERSION}/binaryen-version_${BINARYEN_VERSION}-x86_64-linux.tar.gz`,
+  sha256: '50b9fa62b9abea752da92ec57e0c555fee578760cd237c40107957715d2976ba',
+};
+
+/** Puts it where demo/build-files.mts looks. */
+export async function fetchOptimizer(environment = process.env) {
+  if (process.platform !== 'linux') throw new Error('This one is for Linux. Here `cargo run -p kangentic-app -- screens --small` makes dx fetch it.');
+  const tools = path.join(environment.DX_HOME || path.join(environment.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), '.dx'), 'tools');
+  const folder = path.join(tools, `binaryen-${BINARYEN_VERSION}`);
+  const program = path.join(folder, 'bin', 'wasm-opt');
+  if (fs.existsSync(program)) return program;
+  fs.mkdirSync(folder, { recursive: true });
+  const packed = path.join(folder, 'binaryen.tar.gz');
+  fs.writeFileSync(packed, await fetched(BINARYEN));
+  const { status } = spawnSync('tar', ['-xzf', packed, '-C', folder, '--strip-components=1'], { stdio: 'inherit' });
+  fs.rmSync(packed);
+  if (status !== 0 || !fs.existsSync(program)) throw new Error('wasm-opt could not be unpacked');
+  return program;
+}
+
 export async function fetchTools(environment = process.env) {
   if (process.platform !== 'linux') throw new Error('The page is built on Linux in the workflow. Here `cargo run -p kangentic-app -- screens` says how to get the tools.');
   const data = environment.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share');

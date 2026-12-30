@@ -38,6 +38,7 @@
 //   node scripts/port-ci.mjs drop-unused       takes out of its folder what this job did not use, before that is saved
 //   node scripts/port-ci.mjs rust              installs the compiler that the test container has
 //   node scripts/port-ci.mjs tools             fetches what builds the page, on Linux
+//   node scripts/port-ci.mjs optimizer         fetches what makes the program of the web demo smaller, on Linux
 //   node scripts/port-ci.mjs packages          prints the Linux packages that the test container has too
 //   node scripts/port-ci.mjs install-packages  installs them, from the cache when they are there
 //   node scripts/port-ci.mjs keep-packages     fetches them for the cache
@@ -72,7 +73,7 @@ import { CANVAS_FILE, programShards, readSeconds, screenShards, writeSeconds } f
 import {
   APP, buildEnvironment, checkSteps, CLIPPY_PARTS, clippyOf, clippySteps, cratesIn, cratesInPart, cratesOf, namedCrates, recordingSteps, testSteps, TOOLS_GROUP, toolsSteps,
 } from './port-ci/steps.mjs';
-import { fetchBundler, fetchLineCounter, fetchSccache, fetchTools } from './port-ci/tools.mjs';
+import { fetchBundler, fetchLineCounter, fetchOptimizer, fetchSccache, fetchTools } from './port-ci/tools.mjs';
 import { IN_PARTS } from './port-box/inside.mjs';
 import { changedHere, cratesToCount, look } from './port-lines.mjs';
 import { parseShardArgument } from './ui-shard-plan.mjs';
@@ -470,6 +471,10 @@ async function main() {
     console.log(`The tools are in ${await fetchTools()}`);
     return 0;
   }
+  if (job === 'optimizer') {
+    console.log(`The optimizer is ${await fetchOptimizer()}`);
+    return 0;
+  }
   if (job === 'seconds') {
     console.log(`${writeSeconds(ROOT, words)} files`);
     return 0;
@@ -478,7 +483,7 @@ async function main() {
     console.log(desktopMerge(ROOT));
     return 0;
   }
-  if (!Object.hasOwn(JOBS, job)) throw new Error(`port-ci: use ${[...Object.keys(JOBS), 'end-to-end', 'electron-end-to-end', 'breaks', 'desktop', 'chosen', 'sccache', 'drop-unused', 'rust', 'tools', 'packages', 'install-packages', 'keep-packages', 'seconds'].join(', ')}`);
+  if (!Object.hasOwn(JOBS, job)) throw new Error(`port-ci: use ${[...Object.keys(JOBS), 'end-to-end', 'electron-end-to-end', 'breaks', 'desktop', 'chosen', 'sccache', 'drop-unused', 'rust', 'tools', 'optimizer', 'packages', 'install-packages', 'keep-packages', 'seconds'].join(', ')}`);
   console.log(`== ${computerLine(ROOT)}`);
   const meter = openMeter(ROOT);
   // What the first job of the workflow chose. Nothing there is all of them.

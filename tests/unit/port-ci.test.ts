@@ -18,7 +18,7 @@ import { CANVAS_FILE, isLeftOutCaseByCase, programShards, programSpecs, screenSh
 import { buildEnvironment, checkSteps, clippySteps, cratesIn, cratesInPart, cratesOf, GROUPS, groupOf, groupsOf, namedCrates, partOf, PROGRAMS, recordingSteps, testSteps, TOOLS_GROUP } from '../../scripts/port-ci/steps.mjs';
 import { addedLines, chooseFiles, judge as judgeBreaks } from '../../scripts/port-ci/mutants.mjs';
 import { decide, WHOLE_RUNS } from '../../scripts/port-ci/may-ship.mjs';
-import { BUNDLER, BUNDLER_VERSION, DX_VERSION, LLVM_COV, LLVM_COV_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
+import { BINARYEN, BUNDLER, BUNDLER_VERSION, DX_VERSION, LLVM_COV, LLVM_COV_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
 import { hasIgnored, LEFT_OUT, testsOfPart } from '../../scripts/port-box/inside.mjs';
 import { EMPTY_PAGE } from '../../scripts/port-spec/build-page.mjs';
 import { allSpecs, readGroups, readLeftOut, specsNamed } from '../../scripts/port-spec/files.mjs';
@@ -970,6 +970,12 @@ describe('what the computers of GitHub get', () => {
     expect(() => linuxPackages('')).toThrow();
   });
 
+  it('is the Node of the test container, but for the frozen app', () => {
+    const inContainer = /^NODE=(.+)$/m.exec(read('scripts/port-box/setup.sh'))![1];
+    expect(setupAction).toContain(`\n    default: ${inContainer}\n`);
+    expect(workflows.join('').match(/^ +node: .+$/gm)).toEqual([expect.stringMatching(/node: 24\.\d+\.\d+$/)]);
+  });
+
   it('are the page tools that the app asks for', () => {
     const live = read('crates/app/src/live.rs');
     expect(live).toContain(`const DX_VERSION: &str = "${DX_VERSION}";`);
@@ -979,7 +985,7 @@ describe('what the computers of GitHub get', () => {
     expect(read('scripts/port-box/setup.sh')).toContain(`\nLLVM_COV=${LLVM_COV_VERSION}\n`);
     expect(read('scripts/port-box/inside.mjs')).toContain(`'tauri-cli', '--version', '${BUNDLER_VERSION}'`);
     expect(read('crates/app/src/package.rs')).toContain(`TAURI_VERSION: &str = "${BUNDLER_VERSION}"`);
-    for (const { sha256 } of [...Object.values(SCCACHE), ...Object.values(BUNDLER), LLVM_COV]) expect(sha256).toMatch(/^[0-9a-f]{64}$/);
+    for (const { sha256 } of [...Object.values(SCCACHE), ...Object.values(BUNDLER), LLVM_COV, BINARYEN]) expect(sha256).toMatch(/^[0-9a-f]{64}$/);
   });
 });
 

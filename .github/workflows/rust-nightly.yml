@@ -166,8 +166,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Some of them read the commit that the port began at.
+          fetch-depth: 0
       - name: Set up
         uses: ./.github/actions/rust-setup
+        with:
+          # On Linux 24.15 does not say that it may not read a folder, and then hears nothing of the others. 0.74.0 had a newer one.
+          node: 24.24.0
       - name: Test
         run: npx vitest run tests/unit --shard=${{ matrix.part }}/3
 
@@ -234,6 +240,8 @@ jobs:
           packages: 'true'
           page-tools: 'true'
           browser: 'true'
+      - name: Get what makes the program smaller
+        run: node scripts/port-ci.mjs optimizer
       - name: Build
         run: npm run build:demo
       - name: Test
