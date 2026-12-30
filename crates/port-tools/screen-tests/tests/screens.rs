@@ -1,6 +1,17 @@
 //! The files of tests, in the order of the alphabet. A new one gets two lines here.
 use crate::runner::File;
 
+mod activity_debug_overlay;
+mod activity_log_first_frame;
+mod activity_marks;
+mod activity_marks_gaps;
+mod add_project_flow;
+mod add_remote_project;
+mod agent_auth_warning;
+mod agent_driven_invalidation;
+mod agent_monitor;
+mod agent_open_pane_focus;
+mod agent_open_pane_hosting;
 mod asana_auth;
 mod board_config;
 mod board_draws_what_shows_rust_only;
@@ -27,6 +38,20 @@ mod workflow_agent_prompt_setting;
 mod workflows_page_reconcile;
 
 pub const FILES: &[(&str, &File)] = &[
+    ("activity_debug_overlay", &activity_debug_overlay::FILE),
+    ("activity_log_first_frame", &activity_log_first_frame::FILE),
+    ("activity_marks", &activity_marks::FILE),
+    ("activity_marks_gaps", &activity_marks_gaps::FILE),
+    ("add_project_flow", &add_project_flow::FILE),
+    ("add_remote_project", &add_remote_project::FILE),
+    ("agent_auth_warning", &agent_auth_warning::FILE),
+    (
+        "agent_driven_invalidation",
+        &agent_driven_invalidation::FILE,
+    ),
+    ("agent_monitor", &agent_monitor::FILE),
+    ("agent_open_pane_focus", &agent_open_pane_focus::FILE),
+    ("agent_open_pane_hosting", &agent_open_pane_hosting::FILE),
     ("asana_auth", &asana_auth::FILE),
     ("board_config", &board_config::FILE),
     (
