@@ -146,6 +146,12 @@ const EXPLAINED = [
     text: 'only the old one fails: diffViewMode: in-diff toggle persists across panel reopen > default is split; switching to inline persists after panel reopen',
     why: 'The old one ends with an Escape that closes the window for the case after it, on the same page. Each new case has a page of its own. The other case still closes the window so.',
   },
+  {
+    spec: 'ui/command_terminal_browser.rs',
+    broken: NO_BREAK,
+    text: 'Command Terminal Browser pane > a Browser pop-out of a Command Terminal owner mounts the pane and registers under the owner key',
+    why: 'It touches nothing. With the pane under another owner in the app, both files failed as they waited for the page in it.',
+  },
 ];
 
 /** Why a difference is none between the cases, or nothing. */

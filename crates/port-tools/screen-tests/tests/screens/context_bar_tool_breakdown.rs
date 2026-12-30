@@ -133,6 +133,14 @@ impl Bar {
         }
     }
 
+    /// And the table does not open by itself.
+    #[track_caller]
+    fn closed() -> Self {
+        let bar = Self::open();
+        expect(&bar.popover).to_have_count(0);
+        bar
+    }
+
     /// The agent says how many calls it has made.
     #[track_caller]
     fn say(&self, calls: u32) {
@@ -270,7 +278,7 @@ impl Bar {
 }
 
 fn opens() {
-    let bar = Bar::open();
+    let bar = Bar::closed();
     bar.say(42);
     bar.click_and_wait();
     expect(&bar.popover).to_be_visible();
@@ -278,14 +286,14 @@ fn opens() {
 
 /// The name of the button takes the place of its text for a screen reader, so the number has to be in it.
 fn count_in_the_name() {
-    let bar = Bar::open();
+    let bar = Bar::closed();
     bar.say(42);
     expect(&bar.button).to_be_visible();
     expect(&bar.button).to_have_accessible_name("Tool calls: 42");
 }
 
 fn without_calls() {
-    let bar = Bar::open();
+    let bar = Bar::closed();
     bar.say(42);
     bar.click_and_wait();
     expect(&bar.popover).to_contain_text("No tool calls yet");
@@ -293,7 +301,7 @@ fn without_calls() {
 }
 
 fn with_calls() {
-    let bar = Bar::open();
+    let bar = Bar::closed();
     let mut bash = tool("Bash", 12, 6_000);
     bash["interruptedCount"] = json!(1);
     let rows = json!([bash, tool("Read", 8, 800), tool("Edit", 5, 1_200)]);
@@ -309,7 +317,7 @@ fn with_calls() {
 }
 
 fn closes_by_escape() {
-    let bar = Bar::open();
+    let bar = Bar::closed();
     bar.say(42);
     bar.click_and_wait();
     // Not by the keyboard, because a terminal that has it would get the key first.
@@ -320,7 +328,7 @@ fn closes_by_escape() {
 }
 
 fn closes_by_a_click_outside() {
-    let bar = Bar::open();
+    let bar = Bar::closed();
     bar.say(42);
     bar.click_and_wait();
     bar.page.mouse_click(10.0, 10.0);
@@ -328,7 +336,7 @@ fn closes_by_a_click_outside() {
 }
 
 fn closes_by_its_button() {
-    let bar = Bar::open();
+    let bar = Bar::closed();
     bar.say(42);
     bar.click_and_wait();
     // The button is no place outside. If it were, this click would close the table and open it again.
@@ -338,7 +346,7 @@ fn closes_by_its_button() {
 
 /// The table takes its place while it is empty and low. It has to grow away from the button, not over it.
 fn late_rows() {
-    let bar = Bar::open();
+    let bar = Bar::closed();
     bar.answer_late(&tools(12));
     bar.say(42);
     bar.click();
@@ -347,7 +355,7 @@ fn late_rows() {
 }
 
 fn most_calls_first() {
-    let bar = Bar::open();
+    let bar = Bar::closed();
     let rows = json!([
         tool("Bash", 3, 90_000),
         tool("Read", 40, 9_000),
@@ -360,7 +368,7 @@ fn most_calls_first() {
 }
 
 fn column_of_tokens() {
-    let bar = Bar::open();
+    let bar = Bar::closed();
     let rows = json!([tool("Read", 4, 1_200), tool("Bash", 2, 3_000)]);
     bar.answer(&rows, &json!({ "Read": 12_400 }));
     bar.say(42);
@@ -374,7 +382,7 @@ fn column_of_tokens() {
 /// A session that was resumed counts from 0 again. The core adds the runs before it to the number and to the rows, and the second
 /// answer has the tokens of all runs.
 fn resumed_session() {
-    let bar = Bar::open();
+    let bar = Bar::closed();
     let mut read = tool("Read", 26, 4_400);
     read["resultTokens"] = json!(57_900);
     bar.answer(&json!([read, tool("Grep", 25, 5_800)]), &Value::Null);
@@ -404,7 +412,7 @@ fn resumed_session() {
 }
 
 fn sorted_column_goes() {
-    let bar = Bar::open();
+    let bar = Bar::closed();
     let tokens = json!({ "Read": 12_400 });
     let rows = json!([tool("Read", 4, 1_200), tool("Bash", 9, 3_000)]);
     bar.answer(&rows, &tokens);
@@ -434,7 +442,7 @@ fn sorted_column_goes() {
 /// The tokens are asked for a second time, with this answer. It does not say that those from before are wrong, so they stay.
 #[track_caller]
 fn expect_tokens_stay_after(second_answer: &Value) {
-    let bar = Bar::open();
+    let bar = Bar::closed();
     let rows = json!([tool("Read", 4, 1_200), tool("Bash", 2, 3_000)]);
     bar.answer(&rows, &json!({ "Read": 12_400 }));
     bar.say(42);
@@ -464,7 +472,7 @@ fn new_tokens_fail() {
 }
 
 fn asks_nothing_while_closed() {
-    let bar = Bar::open();
+    let bar = Bar::closed();
     bar.page.evaluate(
         "() => {
           window.__breakdownReads = 0;

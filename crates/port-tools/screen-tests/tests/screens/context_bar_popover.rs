@@ -95,7 +95,9 @@ impl Bar {
 
     #[track_caller]
     fn with_opus() -> Self {
-        Self::open(&OneAgent::default(), OPUS, "xhigh")
+        let bar = Self::open(&OneAgent::default(), OPUS, "xhigh");
+        expect_no_list(&bar.page);
+        bar
     }
 
     #[track_caller]
@@ -164,6 +166,13 @@ impl Bar {
     }
 }
 
+/// Neither list opens by itself.
+#[track_caller]
+fn expect_no_list(page: &Page) {
+    expect(&page.get_by_test_id("context-bar-model-popover")).to_have_count(0);
+    expect(&page.get_by_test_id("context-bar-effort-popover")).to_have_count(0);
+}
+
 /// Makes the window so low that this much room is left above a button of the bar, and waits until the button is there. The panel is too
 /// high for the window at first, and a click on a button that moves can miss it.
 #[track_caller]
@@ -185,6 +194,7 @@ fn lists_the_models() {
     expect(&context_bar(&page)).timeout(10_000).to_be_visible();
     let model = json!({ "id": OPUS.0, "displayName": OPUS.1, "effort": "xhigh" });
     update_usage(&page, &usage(&model));
+    expect_no_list(&page);
 
     let button = page.get_by_test_id("context-bar-model-trigger");
     expect(&button).to_be_visible();
@@ -223,6 +233,7 @@ fn picks_an_effort() {
 
 fn back_to_the_column() {
     let bar = Bar::open(&OneAgent::default(), ("sonnet", "Sonnet"), "high");
+    expect_no_list(&bar.page);
     bar.set_model_of("tasks", "sonnet");
     // Without a model of the column the row is not there.
     bar.set_model_of("swimlanes", "opus");
