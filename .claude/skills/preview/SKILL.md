@@ -135,7 +135,7 @@ A program that does not build leaves the running one alone. Do it only for the p
   command. The log has it in its first lines. Never watch with `cargo run`: that keeps the program in the build folder running, and then
   Windows lets no build replace it.
 - It takes 2 to 7 GB of memory while it runs, so stop it when nobody looks at it any more.
-- A line `[page] The page waits:` in the log is no failure. The start needs 12 to 15 GB for a minute or two, so previews take turns with it and wait
+- A line `[page] The page waits:` in the log is no failure. The start needs some 12 GB for a minute or two, so previews take turns with it and wait
   until 20 GB are free, for at most 10 minutes. It goes on by itself.
 
 ## Agents and terminals
