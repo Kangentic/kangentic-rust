@@ -641,6 +641,8 @@ async function checkEnds() {
  * It has a project to work in and starts no agent: without the job of a preview nothing may.
  */
 async function checkMerges() {
+  // The data folder is removed at the end, so it is never one that the shell names for another app.
+  delete process.env.KANGENTIC_DATA_DIR;
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'merges-check-'));
   const app = { folder: path.join(root, 'app') };
   try {
@@ -665,9 +667,7 @@ async function openLive(app) {
   app.output = '';
   app.code = undefined;
   const browser = `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=${app.debugging}`;
-  // The folder is removed at the end, so it is never one that the shell names for another app.
-  const { KANGENTIC_DATA_DIR: _, ...env } = process.env;
-  const child = spawn(process.execPath, [commandOf(app.folder), '--live', '--unfocused', '--env', browser], { cwd: app.folder, env });
+  const child = spawn(process.execPath, [commandOf(app.folder), '--live', '--unfocused', '--env', browser], { cwd: app.folder });
   for (const stream of [child.stdout, child.stderr]) stream.on('data', (text) => { app.output += text; });
   app.ended = once(child, 'close').then(([code]) => { app.code = code; return code; });
   await until('the app to say its number', () => app.code !== undefined || /PID: +\d+/.test(app.output), FIRST_PAGE_MS);
