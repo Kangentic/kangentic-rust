@@ -7,6 +7,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::app::{computed_color, create_project, launch_page, run_id};
+use crate::counted::present;
 use crate::expect::{expect, poll};
 use crate::locator::{Find, Locator, Role};
 use crate::page::Page;
@@ -119,11 +120,11 @@ fn cancel(dialog: &Locator) {
 
 fn height() {
     on_shared_page(|page| {
-        let control = group(page).bounding_box();
+        let control = present(group(page).try_bounding_box(), "row of choices");
         let dialog = open_column(page, "To Do");
         let select = dialog.locator("select").first();
         expect(&select).to_be_visible();
-        let select = select.bounding_box();
+        let select = present(select.try_bounding_box(), "select");
         // A lost padding or a fixed height moves it by 4 pixels or more. What is less comes from the fonts.
         let apart = (control.height - select.height).abs();
         assert!(apart <= 1.5, "{} against {}", control.height, select.height);

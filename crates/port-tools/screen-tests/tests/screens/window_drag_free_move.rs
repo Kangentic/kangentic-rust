@@ -295,6 +295,7 @@ fn nudge() {
     );
 
     let by = (BUDGET * 0.4).round();
+    let (x, y) = windows.grab_point();
     windows.drag((x, y), (x + by, y + by), 12);
     windows.expect_states("floating", "floating", false);
 }
@@ -383,10 +384,8 @@ fn re_anchor() {
     let jump = (BUDGET * 0.83).round();
     let under = (BUDGET * 0.42).round();
     let over = (BUDGET * 1.5).round();
-    assert!(
-        jump + under > BUDGET && under < BUDGET,
-        "the two ways would not differ"
-    );
+    assert!(jump + under > BUDGET, "the two ways would not differ");
+    assert!(under < BUDGET, "the two ways would not differ");
 
     // The other window lies under the end of both ways, so that a missing dock comes from the budget.
     let start = x - area.x + jump;
