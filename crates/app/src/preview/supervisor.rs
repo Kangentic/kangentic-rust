@@ -275,7 +275,7 @@ impl Stop {
             while !files.stop().exists() {
                 thread::sleep(LOOK_FOR_STOP);
             }
-            let why = fs::read_to_string(files.stop()).unwrap_or_default();
+            let why = why_it_stops(|| fs::read_to_string(files.stop()).unwrap_or_default());
             leaves.store(why.trim() == FOR_WORKTREE_REMOVAL, Ordering::Relaxed);
             say_stopping(&files);
             heard.store(true, Ordering::Relaxed);
@@ -293,6 +293,16 @@ impl Stop {
     fn is_worktree_leaving(&self) -> bool {
         self.worktree_leaves.load(Ordering::Relaxed)
     }
+}
+
+/// The file is there a moment before its word is in it, so an empty one is read once more.
+fn why_it_stops(mut read: impl FnMut() -> String) -> String {
+    let why = read();
+    if !why.is_empty() {
+        return why;
+    }
+    thread::sleep(LOOK_AGAIN);
+    read()
 }
 
 /// `process.on('SIGINT')` and the two others of `dev.js`. Without them the builders, which lead process groups of their own,
@@ -1071,6 +1081,18 @@ mod tests {
             thread::sleep(Duration::from_millis(20));
         }
         stop
+    }
+
+    #[test]
+    fn a_stop_that_is_still_being_written_is_read_once_more() {
+        let mut reads = ["", FOR_WORKTREE_REMOVAL].into_iter();
+        let why = why_it_stops(|| reads.next().unwrap().to_owned());
+        assert_eq!(why, FOR_WORKTREE_REMOVAL);
+        let mut reads = ["1767000000000"].into_iter();
+        assert_eq!(
+            why_it_stops(|| reads.next().unwrap().to_owned()),
+            "1767000000000"
+        );
     }
 
     #[test]
