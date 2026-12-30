@@ -116,18 +116,6 @@ export function countProblems(old, now) {
  * old file. An entry goes with the old file.
  */
 const EXPLAINED = [
-  {
-    spec: 'ui/command_terminal.rs',
-    broken: NO_BREAK,
-    text: 'Command Terminal > Restart restore > nothing came back: the panel stays hidden, starts nothing, and forgets it was showing',
-    why: 'It touches nothing. With an app that kept the panel as open, both files failed as they waited for the app to forget it.',
-  },
-  {
-    spec: 'ui/command_terminal.rs',
-    broken: NO_BREAK,
-    text: 'Command Terminal > Open in new window > a window whose project has since been removed says so, and starts no terminal',
-    why: 'It touches nothing. With another text in that window, both files failed at the text.',
-  },
   // Enter sends the form on this page, so the page loads again a moment later. Whether a case has looked by then is chance: in other plays
   // both files fail it.
   ...[
