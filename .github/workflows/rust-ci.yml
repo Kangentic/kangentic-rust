@@ -117,7 +117,7 @@ jobs:
         run: node scripts/port-ci.mjs desktop
 
   lint:
-    name: Lint (Clippy, ${{ matrix.part }})
+    name: Lint ${{ matrix.part == 'page' && 'UI' || 'App' }}
     needs: [plan]
     if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"lint"') }}
     runs-on: ubuntu-24.04
@@ -141,7 +141,7 @@ jobs:
           CRATES: ${{ needs.plan.outputs.crates }}
 
   unit-tests-linux:
-    name: Linux Unit (${{ matrix.group }}${{ matrix.part != '1/1' && format(' {0}', matrix.part) || '' }})
+    name: Linux Unit Test (${{ matrix.number }}/4)
     needs: [plan]
     if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"unit-tests-linux"') }}
     runs-on: ubuntu-24.04
@@ -152,12 +152,16 @@ jobs:
         include:
           - group: core
             part: 1/2
+            number: 1
           - group: core
             part: 2/2
+            number: 2
           - group: screens
             part: 1/1
+            number: 3
           - group: tools
             part: 1/1
+            number: 4
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -168,13 +172,13 @@ jobs:
           packages: 'true'
           libraries: ubuntu-24.04
           ours: ubuntu-24.04
-      - name: Test
+      - name: Test (${{ matrix.group }} ${{ matrix.part }})
         run: node scripts/port-ci.mjs tests ${{ matrix.group }} ${{ matrix.part }}
         env:
           CRATES: ${{ needs.plan.outputs.crates }}
 
   unit-tests-windows:
-    name: Windows Unit (${{ matrix.group }}${{ matrix.part != '1/1' && format(' {0}', matrix.part) || '' }})
+    name: Windows Unit Test (${{ matrix.number }}/10)
     needs: [plan]
     if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"unit-tests-windows"') }}
     runs-on: windows-2025
@@ -186,24 +190,34 @@ jobs:
         include:
           - group: core
             part: 1/5
+            number: 1
           - group: core
             part: 2/5
+            number: 2
           - group: core
             part: 3/5
+            number: 3
           - group: core
             part: 4/5
+            number: 4
           - group: core
             part: 5/5
+            number: 5
           - group: screens
             part: 1/4
+            number: 6
           - group: screens
             part: 2/4
+            number: 7
           - group: screens
             part: 3/4
+            number: 8
           - group: screens
             part: 4/4
+            number: 9
           - group: tools
             part: 1/1
+            number: 10
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -214,7 +228,7 @@ jobs:
           packages: 'true'
           libraries: windows-2025
           ours: windows-2025
-      - name: Test
+      - name: Test (${{ matrix.group }} ${{ matrix.part }})
         run: node scripts/port-ci.mjs tests ${{ matrix.group }} ${{ matrix.part }}
         env:
           CRATES: ${{ needs.plan.outputs.crates }}
@@ -222,7 +236,7 @@ jobs:
   # Code for macOS that no other job here compiles. A pull request plays it only when a changed file has some, because the account has 5 of
   # these computers. It builds no program. The tests run there each night, in rust-nightly.yml.
   macos-check:
-    name: macOS Check
+    name: macOS Compile
     needs: [plan]
     if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"macos-check"') }}
     runs-on: macos-15
@@ -438,7 +452,7 @@ jobs:
 
   # What starts agents or ends processes. The guards of the app let that happen in this container only, on GitHub as anywhere else.
   agent-tests:
-    name: Agent Test (${{ matrix.part }}/3)
+    name: Integration Test (${{ matrix.part }}/3)
     needs: [plan]
     if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"agent-tests"') }}
     runs-on: ubuntu-24.04

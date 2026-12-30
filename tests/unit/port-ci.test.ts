@@ -504,6 +504,10 @@ describe('the groups of crates', () => {
         expect(parts.map(([, index]) => Number(index)), `${system} ${group}`).toEqual(Array.from({ length: Number(parts[0]?.[2] ?? 1) }, (_, index) => index + 1));
         expect(new Set(parts.map((one) => one[2])).size).toBe(1);
       }
+      // The names on GitHub count through all groups.
+      const numbers = [...body.matchAll(/^ {12}number: (\d+)$/gm)].map(([, number]) => Number(number));
+      expect(numbers, id).toEqual(Array.from(played, (_, index) => index + 1));
+      expect(body, id).toContain(`matrix.number }}/${played.length})\n`);
     }
     expect(() => cratesIn('app', CRATES)).toThrow(/There are screens, core/);
   });
