@@ -126,6 +126,7 @@ impl Number {
     pub(crate) fn inside(self) {}
 }
 impl<T: Into<f64>> From<T> for Number { fn from(value: T) -> Self { Self(value.into()) } }
+impl From<u16> for Port {}
 impl<'a> Iterator for &'a mut parts::Number<'a> where for<'b> &'b str: Sized { type Item = u8; }
 impl Run<dyn for<'a> Fn(&'a str)> { pub fn run(&self) {} }
 pub trait Clock { fn now(&self) -> u64; }
@@ -145,6 +146,7 @@ pub mod inner { pub struct Deep; }
             "Struct Number",
             "Fn Number::get",
             "Impl Number::From<T>",
+            "Impl Port::From<u16>",
             "Impl Number::Iterator",
             "Fn Run::run",
             "Trait Clock",
@@ -153,6 +155,55 @@ pub mod inner { pub struct Deep; }
             "Struct Deep",
         ]
     );
+}
+
+#[test]
+fn prints_all_of_a_value_with_braces_and_of_a_type_that_is_never_closed() {
+    for (source, name) in [
+        ("pub const ORIGIN: Point = Point { x: 0 };", "ORIGIN"),
+        ("pub struct Open {", "Open"),
+    ] {
+        assert_eq!(show(source, name), source);
+    }
+}
+
+#[test]
+fn a_member_with_no_semicolon_takes_nothing_past_the_end_of_its_block() {
+    for (source, shown) in [
+        (
+            "impl A { pub const B: u8 = 1 }\npub struct C;",
+            "pub const B: u8 = 1",
+        ),
+        (
+            "pub mod a { pub const B: u8 = 1 }\npub struct C;",
+            "pub const B: u8 = 1",
+        ),
+        (
+            "pub trait A { const B: u8 = 1 }\npub struct C;",
+            "const B: u8 = 1",
+        ),
+    ] {
+        assert_eq!(show(source, "B"), shown, "{source}");
+    }
+}
+
+#[test]
+fn an_item_behind_something_else_on_its_line_is_still_listed() {
+    let source = "extern \"C\" { fn hidden(); } pub struct Kept;\nnoted!(one); pub struct Next;";
+    assert_eq!(names(source), ["Struct Kept", "Struct Next"]);
+}
+
+#[test]
+fn a_macro_in_parentheses_declares_no_item() {
+    let source = "quiet!(\n    pub struct Hidden;\n);\npub struct After;";
+    assert_eq!(names(source), ["Struct After"]);
+}
+
+#[test]
+fn says_in_which_line_an_item_is() {
+    let file = File::read("pub struct First;\n\npub struct Third;");
+    let lines: Vec<usize> = file.items.iter().map(|item| file.line_of(item)).collect();
+    assert_eq!(lines, [1, 3]);
 }
 
 #[test]

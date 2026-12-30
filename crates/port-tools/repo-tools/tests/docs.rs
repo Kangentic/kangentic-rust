@@ -1,6 +1,7 @@
 //! Each rule gets a page that breaks it, so a rule that stops matching fails here and does not pass on every page.
 
 use std::fs;
+use std::path::Path;
 use std::process::Command;
 
 use indexmap::IndexMap;
@@ -118,6 +119,10 @@ fn allows_a_path_that_is_there() {
         // One of the reader, and one of another program.
         "Write `src/app.ts` in your project.",
         "Goose has it in `crates/goose/src/cli.rs`.",
+        "Goose has it in `crates/goose-mcp/src/lib.rs`.",
+        "OpenCode has it in `packages/opencode/src/tool/read.ts`.",
+        // A path inside an address of another site.
+        "See https://example.com/crates/gone.rs.",
         "In 0.74.0 this was\n`src/main/git/diff.ts`.",
     ] {
         assert_eq!(found("paths", text), Vec::<String>::new(), "{text}");
@@ -134,6 +139,9 @@ fn refuses_a_path_that_is_gone_or_of_the_electron_app() {
             "gone.rs is not there",
         ),
         ("See `crates/main/hg/*.rs`.", "is not there"),
+        // The two packages of this repo are not of another project.
+        ("See `packages/protocol/src/gone.ts`.", "is not there"),
+        ("See `packages/launcher/bin/gone.js`.", "is not there"),
         ("See `gone.rs`.", "no file is called gone.rs"),
         ("See `src/main/git/diff.ts`.", of_electron),
         ("See `diff.ts`.", of_electron),
@@ -248,6 +256,25 @@ fn names_allows_one_of_the_rust_code_in_either_spelling_and_one_of_another_progr
 }
 
 #[test]
+fn names_knows_the_rust_spelling_of_a_name_also_with_capitals_in_a_row() {
+    let (_, check) = RULES.iter().find(|(name, _)| *name == "names").unwrap();
+    for (written, in_rust) in [
+        ("readDiff", "read_diff"),
+        ("showPR", "show_pr"),
+        ("readHTMLFile", "read_html_file"),
+    ] {
+        let facts = Facts {
+            words: [in_rust.to_owned()].into(),
+            electron_names: [written.to_owned()].into(),
+            ..facts()
+        };
+        let text = format!("It has `{written}`.");
+        let page = Page::read("docs/architecture/page.md", &text, &[]);
+        assert_eq!(check(&[page], &facts), Vec::<String>::new(), "{written}");
+    }
+}
+
+#[test]
 fn knows_a_name_from_a_sentence_a_word_and_a_value() {
     let reader = NameReader::default();
     for (code, name) in [
@@ -307,6 +334,12 @@ fn settings_refuses_a_key_that_is_none() {
     let with_a_row = format!("{ROWS}| `agent.gone` | x |\n");
     finds(&found_on(APP_CONFIG, "settings", &with_a_row), &wrong);
     finds(&found("settings", "Set `agent.gone`."), &wrong);
+    // A row of the settings page names a setting, also when the code has its last word.
+    let row_of_a_call = format!("{ROWS}| `agent.spawn` | x |\n");
+    finds(
+        &found_on(APP_CONFIG, "settings", &row_of_a_call),
+        &["there is no setting agent.spawn"],
+    );
     // The keys below `agent.cliPaths` are the user's own, and the last one is a call.
     let good = "Set `agent.idle`, `agent.cliPaths.claude`, or press `agent.login`. It calls `agent.spawn`.";
     finds(&found("settings", good), &[]);
@@ -326,6 +359,13 @@ fn tabs_refuses_one_that_is_none() {
     finds(
         &found("tabs", "Open Settings > Gone."),
         &["no tab \"Gone\""],
+    );
+    // At the end of a line a name can go on, and it still has to begin the name of a tab.
+    finds(&found("tabs", "Open Settings > Gone"), &["no tab \"Gone\""]);
+    // Half a name with more behind it on the line is no tab.
+    finds(
+        &found("tabs", "Open Settings > Knowledge."),
+        &["no tab \"Knowledge\""],
     );
 }
 
@@ -404,6 +444,9 @@ fn tables_wants_each_table_and_column_and_refuses_one_that_is_none() {
     );
     let without_title = tasks.replace("| title | TEXT |\n", "") + &rows;
     finds(&on(&without_title), &["tasks.title is missing"]);
+    // The next heading is not a part of the table's section.
+    let named_below = tasks.replace("| title | TEXT |\n", "") + "\n## Who sets the title\n" + &rows;
+    finds(&on(&named_below), &["tasks.title is missing"]);
     let with_a_column = format!("{tasks}| gone | TEXT |\n{rows}");
     finds(
         &on(&with_a_column),
@@ -428,6 +471,13 @@ fn code_refuses_a_page_that_is_gone_and_an_address_of_the_website_but_not_in_a_t
     finds(&rust(file, "// docs/settings/app-config.md says why."), &[]);
     let gone = "// docs/settings/gone.md says why.";
     finds(&rust(file, gone), &["docs/settings/gone.md is not there"]);
+    let guide = "// docs/user-guide/gone.md says how.";
+    finds(
+        &rust(file, guide),
+        &["docs/user-guide/gone.md is not there"],
+    );
+    // A folder that the pages do not have could be the reader's own.
+    finds(&rust(file, "// Writes docs/notes/plan.md."), &[]);
     let address = "const HELP: &str = \"https://kangentic.com/help/\";";
     finds(&rust(file, address), &["docs_links.rs"]);
     finds(&rust("crates/main/git/tests/pages.rs", gone), &[]);
@@ -478,6 +528,7 @@ fn takes_the_columns_of_a_table_the_ones_that_were_added_later_and_no_constraint
     , later TEXT DEFAULT NULL, UNIQUE (id, kind));
 
 CREATE TABLE \"sent\" (id TEXT);
+CREATE TABLE moved (steps INTEGER DEFAULT -1, since TEXT);
 CREATE INDEX idx ON tasks(id);
 CREATE VIRTUAL TABLE words USING fts5(
       text,
@@ -486,6 +537,7 @@ CREATE VIRTUAL TABLE words USING fts5(
     let wanted = [
         ("tasks".to_owned(), set(&["id", "kind", "later"])),
         ("sent".to_owned(), set(&["id"])),
+        ("moved".to_owned(), set(&["steps", "since"])),
         ("words".to_owned(), set(&["text"])),
     ];
     assert_eq!(tables_of(schema), IndexMap::from(wanted));
@@ -558,29 +610,93 @@ const CHECKOUT: [(&str, &str); 14] = [
     ),
 ];
 
-// runs-here: it starts only git and this program, in a repository of its own.
-#[test]
-fn ends_with_1_for_each_thing_it_finds_and_for_a_list_that_came_out_empty() {
+fn put_in(root: &Path, place: &str, text: &str) {
+    let path = root.join(place);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, text).unwrap();
+}
+
+/// A repository of its own with the files of `CHECKOUT`, none of them committed.
+fn made_checkout() -> tempfile::TempDir {
     let root = tempfile::tempdir().unwrap();
-    let put = |place: &str, text: &str| {
-        let path = root.path().join(place);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, text).unwrap();
-    };
     for (place, text) in CHECKOUT {
-        put(place, text);
+        put_in(root.path(), place, text);
     }
-    fs::create_dir_all(root.path().join("crates/port-tools/repo-tools")).unwrap();
-    put(
-        "docs/contributing/developer-guide.md",
-        "# Guide\n\n## The tests of the original\n",
-    );
     let init = without_own_settings(&mut Command::new("git"))
         .args(["init", "-q"])
         .current_dir(root.path())
         .status()
         .unwrap();
     assert!(init.success());
+    root
+}
+
+// runs-here: it starts only git, in a repository of its own.
+#[test]
+fn reads_each_list_from_its_own_files_and_takes_no_word_from_others() {
+    let root = made_checkout();
+    for (place, text) in [
+        ("crates/one/src/code.rs", "let spawn_agent = 2x1 + q + 12;"),
+        ("crates/one/schema.sql", "word_of_schema"),
+        ("scripts/tool.mjs", "word_of_script"),
+        ("scripts/tool.ts", "const nameOfScript = 1;"),
+        ("src/main/view.tsx", "const nameOfView = 1;"),
+        // None of the following is Rust code, a script of ours or code of the Electron app.
+        ("crates/one/notes.md", "word_of_notes"),
+        ("crates/one/fixtures/seed.sql", "word_of_fixture"),
+        ("scripts/list.txt", "word_of_list"),
+        ("web/loose.js", "word_of_loose_script"),
+        ("tools/loose.rs", "word_of_loose_rust"),
+        ("src/main/notes.md", "const nameOfNotes = 1;"),
+        // The check's own lists and tests have names that are no code of the app.
+        (
+            "crates/port-tools/repo-tools/src/docs/lists.rs",
+            "word_of_the_check",
+        ),
+        (
+            "crates/port-tools/repo-tools/tests/docs.rs",
+            "word_of_its_test",
+        ),
+    ] {
+        put_in(root.path(), place, text);
+    }
+    let (facts, rust) = Facts::read(root.path()).unwrap();
+
+    for word in ["spawn_agent", "x1", "word_of_schema", "word_of_script"] {
+        assert!(facts.words.contains(word), "{word} is missing");
+    }
+    for word in [
+        "q",
+        "12",
+        "word_of_notes",
+        "word_of_fixture",
+        "word_of_list",
+        "word_of_loose_script",
+        "word_of_loose_rust",
+        "word_of_the_check",
+        "word_of_its_test",
+    ] {
+        assert!(!facts.words.contains(word), "{word} is no word of ours");
+    }
+    assert!(facts.electron_names.contains("nameOfView"));
+    for name in ["nameOfScript", "nameOfNotes"] {
+        assert!(!facts.electron_names.contains(name), "{name}");
+    }
+    let is_read = |path: &str| rust.iter().any(|file| file.path == path);
+    assert!(is_read("crates/one/src/code.rs"));
+    assert!(!is_read("crates/one/notes.md") && !is_read("tools/loose.rs"));
+}
+
+// runs-here: it starts only git and this program, in a repository of its own.
+#[test]
+fn ends_with_1_for_each_thing_it_finds_and_for_a_list_that_came_out_empty() {
+    let root = made_checkout();
+    let put = |place: &str, text: &str| put_in(root.path(), place, text);
+    fs::create_dir_all(root.path().join("crates/port-tools/repo-tools")).unwrap();
+    put(
+        "docs/contributing/developer-guide.md",
+        "# Guide\n\n## The tests of the original\n",
+    );
     let docs = |words: &[&str]| {
         let mut command = Command::new(PROGRAM);
         command.arg("docs").args(words).current_dir(root.path());
