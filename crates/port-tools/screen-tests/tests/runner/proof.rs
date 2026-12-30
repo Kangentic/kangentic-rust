@@ -139,7 +139,7 @@ fn counts() {
         assert_eq!(poll(|| 1).until(|seen| *seen == 1), 1);
     });
     // Counting goes on after a wait.
-    assert_eq!(1, 1);
+    assert_eq!(turn, 3);
 }
 
 fn folder() -> PathBuf {
