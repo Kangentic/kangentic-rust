@@ -44,6 +44,11 @@ pub(crate) enum ToHelper {
     Focus {
         pane: PaneId,
     },
+    /// Nobody sees the page, so it draws nothing.
+    Rest {
+        pane: PaneId,
+        rests: bool,
+    },
     Close {
         pane: PaneId,
     },

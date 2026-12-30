@@ -577,8 +577,13 @@ fn happened<T: UserEvent>(
     };
     match (event, page) {
         // Windows makes a minimized window a few pixels large. An agent works in a page like that, and it is not laid out twice.
-        (Happened::Resized(size), Some(page)) if !is_minimized() => {
-            page.fill(size.width, size.height)
+        // The size comes first, so that a page that is back draws in it at once.
+        (Happened::Resized(size), Some(page)) => {
+            let is_minimized = is_minimized();
+            if !is_minimized {
+                page.fill(size.width, size.height);
+            }
+            page.rest(is_minimized);
         }
         (Happened::Focused(true), Some(page)) if has_no_keyboard() => {
             // A page that is gone needs no keyboard.

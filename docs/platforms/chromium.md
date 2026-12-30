@@ -44,6 +44,15 @@ window, puts a page of Chromium into it, and answers what Tauri asks. The rest o
   cookies, except in a preview, whose server learns from one which build the page runs.
 - **The sandbox is on.** On Windows CEF gives it only to a program that its own `bootstrap.exe` started, which is why that file ships.
 
+## A minimized window
+
+On Windows a page of the app rests while its window is minimized, as in 0.74.0. The browser hides the page's own window (`rest` in `helper/system.rs`). The page then
+hears that it is hidden and draws nothing, and its scripts go on. Browser panes keep drawing, because an agent may work in them. So do the pages of a window that opens in the
+background, such as a preview (`keep_drawing` in `crates/main/browser/app-window/src/page.rs`).
+
+A window that is only covered by others draws on, and there 0.74.0 stopped. Hiding the page then would leave the window blank in the task switcher and for a moment each time it is uncovered.
+Chromium cannot say by itself that the page is covered: it looks at top windows alone, and the page's window lies inside the app's.
+
 ## The side buttons of the mouse
 
 Chromium goes back or forward by itself when a page leaves the release of a side button unhandled. The app takes that step too (the back and forward of a Browser
