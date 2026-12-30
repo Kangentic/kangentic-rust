@@ -360,7 +360,7 @@
    "seconds": 189.1,
    "tests": 55
   },
-  "ui/asana-auth.spec.ts": {
+  "ui/asana_auth.rs": {
    "seconds": 23.7,
    "tests": 7
   },
@@ -416,7 +416,7 @@
    "seconds": 10.7,
    "tests": 4
   },
-  "ui/board-config.spec.ts": {
+  "ui/board_config.rs": {
    "seconds": 3.6,
    "tests": 2
   },
@@ -440,7 +440,7 @@
    "seconds": 21.1,
    "tests": 12
   },
-  "ui/board-gaps-projects.spec.ts": {
+  "ui/board_gaps_projects.rs": {
    "seconds": 16.4,
    "tests": 8
   },
@@ -688,7 +688,7 @@
    "seconds": 15,
    "tests": 4
   },
-  "ui/combobox-current-row-check.spec.ts": {
+  "ui/combobox_current_row_check.rs": {
    "seconds": 16.4,
    "tests": 5
   },
@@ -844,7 +844,7 @@
    "seconds": 4.5,
    "tests": 4
   },
-  "ui/cycle-shortcuts.spec.ts": {
+  "ui/cycle_shortcuts.rs": {
    "seconds": 37.3,
    "tests": 17
   },
@@ -892,7 +892,7 @@
    "seconds": 34.9,
    "tests": 18
   },
-  "ui/dictation-settings-search.spec.ts": {
+  "ui/dictation_settings_search.rs": {
    "seconds": 9,
    "tests": 4
   },
@@ -968,7 +968,7 @@
    "seconds": 64.9,
    "tests": 17
   },
-  "ui/git-hold-prompt-setting.spec.ts": {
+  "ui/git_hold_prompt_setting.rs": {
    "seconds": 11.5,
    "tests": 5
   },
@@ -1236,7 +1236,7 @@
    "seconds": 39,
    "tests": 16
   },
-  "ui/project-sidebar-search.spec.ts": {
+  "ui/project_sidebar_search.rs": {
    "seconds": 11.7,
    "tests": 6
   },
@@ -1272,7 +1272,7 @@
    "seconds": 31.3,
    "tests": 18
   },
-  "ui/segmented-control.spec.ts": {
+  "ui/segmented_control.rs": {
    "seconds": 9.5,
    "tests": 10
   },
@@ -1320,7 +1320,7 @@
    "seconds": 54.4,
    "tests": 63
   },
-  "ui/settings-pausing-agents.spec.ts": {
+  "ui/settings_pausing_agents.rs": {
    "seconds": 15.7,
    "tests": 6
   },
@@ -1336,7 +1336,7 @@
    "seconds": 3,
    "tests": 3
   },
-  "ui/settings-stay-awake.spec.ts": {
+  "ui/settings_stay_awake.rs": {
    "seconds": 3.6,
    "tests": 2
   },
@@ -1716,7 +1716,7 @@
    "seconds": 7.2,
    "tests": 3
   },
-  "ui/view-toggle-no-cross-fade.spec.ts": {
+  "ui/view_toggle_no_cross_fade.rs": {
    "seconds": 5.4,
    "tests": 3
   },
@@ -1732,7 +1732,7 @@
    "seconds": 21.4,
    "tests": 21
   },
-  "ui/window-drag-free-move.spec.ts": {
+  "ui/window_drag_free_move.rs": {
    "seconds": 14.8,
    "tests": 8
   },
@@ -1764,7 +1764,7 @@
    "seconds": 55.4,
    "tests": 33
   },
-  "ui/workflow-agent-prompt-setting.spec.ts": {
+  "ui/workflow_agent_prompt_setting.rs": {
    "seconds": 11.4,
    "tests": 4
   },
