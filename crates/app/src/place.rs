@@ -164,6 +164,15 @@ fn checkout_of(program: &Path, is_file: impl Fn(&Path) -> bool) -> Option<PathBu
         .map(Path::to_path_buf)
 }
 
+/// The project whose worktree this checkout is.
+pub fn project_of(worktree: &Path) -> Option<PathBuf> {
+    let worktrees = worktree.parent()?;
+    let kangentic = worktrees.parent()?;
+    let is = |folder: &Path, name: &str| folder.file_name().is_some_and(|found| found == name);
+    (is(worktrees, "worktrees") && is(kangentic, ".kangentic"))
+        .then(|| kangentic.parent().map(Path::to_owned))?
+}
+
 /// Two of these are equal when they name one file. Windows gives one path in more than one case.
 pub fn comparable(path: &Path) -> PathBuf {
     let path = crate::core::plain_path(path);
@@ -276,6 +285,15 @@ mod tests {
             Some(outer)
         );
         assert_eq!(found(root().join("elsewhere").join("app")), None);
+    }
+
+    #[test]
+    fn a_worktree_belongs_to_a_project() {
+        let project = Path::new("repo");
+        let worktree = project.join(".kangentic").join("worktrees").join("7");
+        assert_eq!(project_of(&worktree).as_deref(), Some(project));
+        assert_eq!(project_of(project), None);
+        assert_eq!(project_of(&project.join("worktrees").join("7")), None);
     }
 
     /// Makes what a person can make on this system without being an administrator.

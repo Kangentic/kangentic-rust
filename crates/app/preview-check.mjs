@@ -20,7 +20,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { attachToPage, freePort, sleep } from '../../scripts/port-bench/cdp.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
-import { colorsInTheMiddle, foregroundPid, minimizeWindows, placeWindow, readProcesses, restoreWithoutFocus, sendToWindow, sendWindowsToBack, windowStatesOf } from '../../scripts/port-bench/system.mjs';
+import { colorsInTheMiddle, foregroundPid, minimizeWindows, placeWindow, readProcesses, restoreWithoutFocus, sendToWindow, sendWindowsToBack, titleOf, windowStatesOf } from '../../scripts/port-bench/system.mjs';
+import { testProjectName } from '../../scripts/port-bench/test-project.mjs';
 // The original's own, which the app of a task reads and writes.
 import exitRecords from '../../scripts/preview-exit-record.js';
 
@@ -116,7 +117,30 @@ async function isOutOfTheWay(preview, when) {
   say(`${when} the window is minimized and does not have the keyboard`);
 }
 
-async function stop(preview, files = () => runIn(preview.folder, '--stop')) {
+/** Says which task a worktree is of, as `/preview` does, for as long as `work` takes. What stood there before stands there again after it. */
+async function ofTask(folder, task, work) {
+  const file = path.join(ownOf(folder), 'task-of-preview.json');
+  const before = fs.existsSync(file) ? fs.readFileSync(file) : null;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  try {
+    fs.writeFileSync(file, JSON.stringify(task));
+    await work();
+  } finally {
+    if (before) fs.writeFileSync(file, before);
+    else fs.rmSync(file, { force: true });
+  }
+}
+
+/** The title bar and the taskbar name the task. While the page is an earlier one, the taskbar says that behind the name. */
+async function isNamed(preview, name, when) {
+  const titles = windowStatesOf(preview.window).filter((window) => window.isVisible && window.hasTitle).map(({ handle }) => titleOf(handle));
+  assert.ok(titles.length > 0, `${when}: the window has a title`);
+  for (const title of titles) assert.equal(title.replace(/ \(earlier page, [^()]+\)$/, ''), name, when);
+  await preview.page.waitFor((wanted) => [...document.querySelectorAll('span.rounded-full.whitespace-nowrap')].some((pill) => pill.textContent === wanted), name, { timeoutMs: FIRST_PAGE_MS, what: `the title bar to name the task ${when}` });
+  say(`${when} the taskbar says "${titles.join('" and "')}", and the title bar names the same task`);
+}
+
+async function stop(preview, files =() => runIn(preview.folder, '--stop')) {
   const asked = performance.now();
   preview.page.close();
   const answer = await files();
@@ -233,11 +257,21 @@ async function checkTools(preview, when) {
   return pid;
 }
 
-async function checkBoard() {
+/** A title with all that a shell or a page could take for something else. */
+const AWKWARD = `Größe "x" & 'y' für $HOME, \`ls\`, %PATH% \\ <b> 日本`;
+const OF_TASK = { number: Number(path.basename(checkout)) || 1007, title: AWKWARD };
+const ITS_NAME = `#${OF_TASK.number} - ${AWKWARD}`;
+
+function checkBoard() {
+  return ofTask(checkout, OF_TASK, playBoard);
+}
+
+async function playBoard() {
   const preview = await open();
   const { page } = preview;
   await isOutOfTheWay(preview, 'after the start');
   await toTheFirstBoard(page);
+  await isNamed(preview, ITS_NAME, 'after the start');
   await page.waitFor(() => /Project 1[^]*Project 2|project-1[^]*project-2/.test(document.body.innerText), undefined, { what: 'the two projects' });
   say('the board of the first of two projects is there');
   assert.ok(await page.evaluate(() => !!document.querySelector('[data-testid="dev-test-harness"]')), 'the test buttons are there');
@@ -256,6 +290,7 @@ async function checkBoard() {
 
   const core = await checkTools(preview, 'after the start');
   await checkNewCore(preview);
+  await isNamed(preview, ITS_NAME, 'with a new core');
   assert.notEqual(await checkTools(preview, 'with a new core'), core, 'the tools follow the core');
   const { ask: askNewCore } = await toolsOf(preview);
   // The panel is folded in a new window.
@@ -268,6 +303,7 @@ async function checkBoard() {
   await until('the builder of the page', () => /takes live updates now|window loads it|The page is built/.test(fs.readFileSync(preview.log, 'utf8')), 1_200_000);
   await restart(preview, 'a restart from inside the app');
   await isOutOfTheWay(preview, 'after the restart');
+  await isNamed(preview, ITS_NAME, 'after the restart');
   assert.doesNotMatch(fs.readFileSync(preview.log, 'utf8'), /did not build/, 'the program was built before the restart');
   await checkFailedBuild(preview);
 
@@ -556,6 +592,11 @@ async function checkTwo(root) {
   execFileSync('git', ['clone', '--quiet', '--shared', checkout, other]);
   say('another worktree is there, in which nothing was ever built');
 
+  // The folder of the other one goes at the end, and its file with it.
+  await ofTask(checkout, OF_TASK, () => ofTask(other, { number: 2008, title: 'Another task' }, () => playTwo(other)));
+}
+
+async function playTwo(other) {
   // Both to their end, or one that opens late would be left behind by the failure of the other.
   const opened = await Promise.allSettled([checkout, other].map((folder) => openIn(folder, '--fresh')));
   const failed = opened.find(({ status }) => status === 'rejected');
@@ -565,6 +606,8 @@ async function checkTwo(root) {
   assert.notEqual(dataOf(first), dataOf(second));
   await isOutOfTheWay(first, 'beside another one');
   await isOutOfTheWay(second, 'in the other worktree');
+  await isNamed(first, ITS_NAME, 'beside another one');
+  await isNamed(second, '#2008 - Another task', 'in the other worktree');
   for (const preview of [first, second]) noteChildren(preview);
   await stop(second);
   await sleep(1000);
@@ -727,7 +770,7 @@ async function playMerges(root, app) {
   const took = (since) => `${((performance.now() - since) / 1000).toFixed(1)} s`;
 
   await openLive(app);
-  const project = path.join(app.data, 'test-projects', 'daily');
+  const project = path.join(app.data, 'test-projects', testProjectName('merges-check'));
   execFileSync('git', ['init', '--quiet', project]);
   git(project, 'commit', '--quiet', '--allow-empty', '-m', 'first');
   await app.page.waitFor(() => !!window.__TAURI__?.core, undefined, { timeoutMs: FIRST_PAGE_MS, what: 'the page' });

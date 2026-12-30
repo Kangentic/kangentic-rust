@@ -21,10 +21,11 @@ import { stopAtTheEnd } from '../../scripts/port-bench/app-window.mjs';
 import { attachToPage, freePort, sleep } from '../../scripts/port-bench/cdp.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
 import { foregroundPid } from '../../scripts/port-bench/system.mjs';
+import { firstProject } from '../../scripts/port-bench/test-project.mjs';
 
 const program = path.resolve(process.argv[2] ?? fileURLToPath(new URL('../../target/debug/kangentic-app.exe', import.meta.url)));
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'drive-windows-'));
-const env = { ...process.env, KANGENTIC_DATA_DIR: path.join(home, 'data') };
+const env = { ...process.env, ...firstProject(), KANGENTIC_DATA_DIR: path.join(home, 'data') };
 fs.mkdirSync(env.KANGENTIC_DATA_DIR);
 let passed = false;
 const settings = path.join(env.KANGENTIC_DATA_DIR, 'config.json');

@@ -10,6 +10,7 @@ import path from 'node:path';
 import { attachToPage, freePort, sleep } from './cdp.mjs';
 import { openLinuxWindow } from './linux-window.mjs';
 import { commandLineOf, endProcesses, executableOf, identify, programProcesses, readProcesses } from './system.mjs';
+import { firstProject } from './test-project.mjs';
 
 const LONGEST_START_MS = 60_000;
 const LONGEST_END_MS = 15_000;
@@ -21,9 +22,9 @@ export const KEYS = {
   Escape: { key: 'Escape', code: 'Escape', keyCode: 27 },
 };
 
-/** What a program gets to run with data of its own, and to reach no server. */
+/** What a program gets to run with data of its own, with a project that says whose window it is, and to reach no server. */
 export const environmentOf = (data) => ({
-  ...process.env, KANGENTIC_DATA_DIR: data, KANGENTIC_TELEMETRY: '0', KANGENTIC_ERROR_REPORTING: '0', KANGENTIC_ANNOUNCEMENTS_URL: 'http://127.0.0.1:9/',
+  ...process.env, ...firstProject(), KANGENTIC_DATA_DIR: data, KANGENTIC_TELEMETRY: '0', KANGENTIC_ERROR_REPORTING: '0', KANGENTIC_ANNOUNCEMENTS_URL: 'http://127.0.0.1:9/',
 });
 
 /** The environment of a program on Windows whose page answers on this port. */

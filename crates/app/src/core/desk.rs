@@ -56,6 +56,10 @@ use crate::window_panes::panes_without_windows;
 /// The folder and the name of the project the first start makes.
 const TEST_PROJECT: (&str, &str) = ("test-project", "Test project");
 
+/// Names both, for a script that opens a window. The windows of several tasks can be open at once, and the name of the
+/// project tells them apart (`scripts/port-bench/test-project.mjs`).
+const TEST_PROJECT_IS: &str = "KANGENTIC_TEST_PROJECT";
+
 #[derive(Debug, thiserror::Error)]
 pub enum DeskError {
     #[error(transparent)]
@@ -317,7 +321,8 @@ impl Desk {
         if last.is_some() || std::env::var("NODE_ENV").is_ok_and(|mode| mode == "test") {
             return Ok(last);
         }
-        let input = test_project(self.databases.paths())?;
+        let named = std::env::var(TEST_PROJECT_IS).ok();
+        let input = test_project(self.databases.paths(), named.as_deref())?;
         self.projects(|projects| projects.create(&input)).map(Some)
     }
 
@@ -372,9 +377,10 @@ fn now_ms() -> f64 {
     since.map_or(0.0, |since| (since.as_secs_f64() * 1000.0).floor())
 }
 
-fn test_project(paths: &AppPaths) -> Result<ProjectCreateInput> {
-    let (folder, name) = TEST_PROJECT;
-    // Asked before the folder is made, and links in it are gone from the answer.
+fn test_project(paths: &AppPaths, named: Option<&str>) -> Result<ProjectCreateInput> {
+    let named = named.filter(|name| !name.is_empty());
+    let (folder, name) = named.map_or(TEST_PROJECT, |name| (name, name));
+    // Asked before the folder is made, and links in it are gone from the answer. A name that leads elsewhere is refused.
     let folder = paths.check_project(&paths.guard().test_projects_dir().join(folder))?;
     std::fs::create_dir_all(&folder)?;
     Ok(ProjectCreateInput {
@@ -386,4 +392,30 @@ fn test_project(paths: &AppPaths) -> Result<ProjectCreateInput> {
         default_model: None,
         default_effort: None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // runs-here: it makes folders in a temporary one.
+    #[test]
+    fn a_script_names_the_test_project() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(&folder.path().join("data")).unwrap();
+        let paths = app_paths(&guard).unwrap();
+        for (named, name, inside) in [
+            (None, "Test project", "test-project"),
+            (Some(""), "Test project", "test-project"),
+            (Some("drive-145"), "drive-145", "drive-145"),
+        ] {
+            let made = test_project(&paths, named).unwrap();
+            assert_eq!(made.name, name);
+            let path = Path::new(&made.path);
+            assert!(path.is_dir() && path.ends_with(inside), "{}", made.path);
+        }
+        let elsewhere = test_project(&paths, Some("../elsewhere"));
+        assert!(matches!(elsewhere, Err(DeskError::Refused(_))));
+        assert!(!guard.data_dir().join("elsewhere").exists());
+    }
 }

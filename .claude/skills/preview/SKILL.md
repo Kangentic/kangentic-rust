@@ -1,7 +1,7 @@
 ---
 name: preview
 description: Open the Rust app from this worktree with live updates, in the background. With --electron it opens the original
-allowed-tools: Bash(cargo:*), Bash(node:*), Bash(npm:*)
+allowed-tools: Bash(cargo:*), Bash(node:*), Bash(npm:*), Read, Write, mcp__kangentic__kangentic_get_current_task
 argument-hint: "[--fresh] [--real-agents] [--no-watch] [--env KEY=VALUE]... | --status [--wait] | --restart | --stop | --electron [--terminal]"
 ---
 
@@ -17,11 +17,21 @@ worktree. A task's own preview is the one it means without a name.
 
 ## Instructions
 
+Before you open a preview, say which task it is of. The title bar and the taskbar then show `#164 - Its title`, and the user can tell several previews apart.
+Not for `--electron`, `--status`, `--restart` or `--stop`.
+
+- Call `kangentic_get_current_task` (load it with ToolSearch when you do not have it). Take the number behind the `#`, not the id, and the title.
+- Write `.kangentic/task-of-preview.json` in the worktree with the Write tool: `{"number":164,"title":"Its title"}`. In JSON a `"` in the title is `\"`
+  and a `\` is `\\`. Never write it with a shell command, because a title can hold what a shell acts on. When the file is there, read it first, and leave
+  it when it says the same.
+- Without the tool, or when it finds no task, go on without the file. The preview then shows the name of the worktree's folder, such as `#164`.
+- Never look the title up in a database or a data folder of the app.
+
 1. Run `node scripts/port-preview.mjs`, with `--fresh` when the user passed it, and with every `--env KEY=VALUE` they passed,
    word for word. Add `--real-agents` only by the rule under "Agents and terminals" below. It takes seconds, because it starts a program that an
    earlier preview kept. With none on this computer yet, Cargo builds one first, which takes minutes, so give the call a long timeout.
 2. Report the output: the port, the log file, the PID, and a `Watch:` command. The window opens a second or two later, and the board is there
-   within about ten. It can show the page of an earlier build at first. Its title says so then, and it changes to the new page by itself.
+   within about ten. It can show the page of an earlier build at first. Its title says so behind the name of the task then, and it changes to the new page by itself.
    Before you look at your own code in it, run `node scripts/port-preview.mjs --status --wait`.
 3. If the command fails, report the error and stop. When it names a tool that is missing, it also prints how to get it.
 4. Unless the user passed `--no-watch`, or the launcher reported `PID: unknown` (the watcher would exit `1` at once), run the
@@ -166,4 +176,4 @@ commands are other ones:
 
 ## Allowed tools
 
-`Bash` for the commands, one for each call, from the worktree. The `kangentic_devtools_*` tools to look and act.
+`Bash` for the commands, one for each call, from the worktree. `kangentic_get_current_task`, `Read` and `Write` for the file that names the task. The `kangentic_devtools_*` tools to look and act.

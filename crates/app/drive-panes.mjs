@@ -26,6 +26,7 @@ import { attachToPage, freePort, sleep } from '../../scripts/port-bench/cdp.mjs'
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
 import { foregroundPid, shownInside } from '../../scripts/port-bench/system.mjs';
 import { openLinuxWindow } from '../../scripts/port-bench/linux-window.mjs';
+import { firstProject } from '../../scripts/port-bench/test-project.mjs';
 import { shownOfSize } from '../../scripts/port-bench/x11.mjs';
 import { isInstallBox } from '../../scripts/port-spec/box.mjs';
 
@@ -34,7 +35,7 @@ const words = process.argv.slice(2);
 const withoutCard = words.includes('--without-graphics-card');
 const program = path.resolve(words.find((word) => !word.startsWith('--')) ?? fileURLToPath(new URL(`../../target/debug/kangentic-app${isLinux ? '' : '.exe'}`, import.meta.url)));
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'drive-panes-'));
-const env = { ...process.env, KANGENTIC_DATA_DIR: path.join(home, 'data') };
+const env = { ...process.env, ...firstProject(), KANGENTIC_DATA_DIR: path.join(home, 'data') };
 fs.mkdirSync(env.KANGENTIC_DATA_DIR);
 if (withoutCard) fs.writeFileSync(path.join(env.KANGENTIC_DATA_DIR, 'config.json'), JSON.stringify({ graphicsAccelerationEnabled: false }));
 let passed = false;
