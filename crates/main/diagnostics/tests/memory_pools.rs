@@ -2,11 +2,10 @@
 #![cfg(all(target_os = "linux", target_env = "gnu"))]
 #![expect(clippy::unwrap_used, reason = "a test stops where it goes wrong")]
 
-#[path = "../src/diagnostics/memory_pools.rs"]
-mod memory_pools;
-
 use std::sync::{Arc, Barrier};
 use std::thread;
+
+use kangentic_diagnostics::memory_pools;
 
 /// The room the allocator takes for a pool, which begins at a multiple of its size.
 const POOL: usize = 64 * 1024 * 1024;

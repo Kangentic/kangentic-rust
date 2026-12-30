@@ -86,7 +86,7 @@ pub fn run(
 ) -> std::result::Result<ExitCode, ProgramError> {
     startup::from_app::hand_in(from_app);
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
-    let shares_pools = diagnostics::memory_pools::share_memory_pools();
+    let shares_pools = kangentic_diagnostics::memory_pools::share_memory_pools();
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .worker_threads(2)

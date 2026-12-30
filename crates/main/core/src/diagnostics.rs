@@ -2,8 +2,6 @@
 //! details.
 
 pub mod memory_census;
-#[cfg(all(target_os = "linux", target_env = "gnu"))]
-pub mod memory_pools;
 pub mod stretches;
 
 use std::path::Path;
