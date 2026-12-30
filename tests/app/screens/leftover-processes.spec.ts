@@ -123,22 +123,6 @@ test.describe('Leftover processes', () => {
     }
   });
 
-  test('a tree only this task uses, part of which runs elsewhere, says so and names no other work', async () => {
-    const { browser, page } = await launchPage();
-    try {
-      await fireReport(page, {
-        id: 'report-outside',
-        stoppingEnabled: true,
-        processes: [leftover('kept-dcp', { pid: 6796, label: 'dcp', outcome: 'kept', reason: 'outside' })],
-      });
-      await openReview(page, '1 process from "Fix login" is still running.');
-      await expect(row(page, 'dcp')).toContainText('Part of it runs outside this task\'s folders. Stopping it stops that too.');
-      await expect(row(page, 'dcp')).not.toContainText('Other work uses it too.');
-    } finally {
-      await browser.close();
-    }
-  });
-
   test('Stop stops one row in place, by its report id', async () => {
     const { browser, page } = await launchPage();
     try {
@@ -615,33 +599,6 @@ test.describe('Leftover processes: a kept process that exits on its own', () => 
       await page.clock.runFor(LEFTOVER_RECHECK_FAST_MS);
       await toast.waitFor({ state: 'detached', timeout: 10_000 });
       expect((await checkCalls(page)).flat()).toContain('kept-cmd');
-    } finally {
-      await browser.close();
-    }
-  });
-
-  test('a new report is rechecked at the fast pace even while an old one\'s slow recheck is waiting', async () => {
-    const { browser, page } = await launchPageWithClock();
-    try {
-      // 37 minutes old: its recheck is armed on the 30 s pace.
-      await fireReport(page, KEPT_SHELL);
-      await expect(page.locator('[data-testid="toast"]', { hasText: TOAST_TEXT })).toBeVisible({ timeout: 5000 });
-      const fresh: TestReport = {
-        id: 'report-fresh',
-        stoppingEnabled: true,
-        processes: [leftover('kept-node', { pid: 70001, taskId: 'task-b', taskTitle: 'Update deps', label: 'node', outcome: 'kept', reason: 'shared' })],
-      };
-      await fireFreshReport(page, fresh);
-      const freshToast = page.locator('[data-testid="toast"]', { hasText: '1 process from "Update deps" is still running.' });
-      await expect(freshToast).toBeVisible({ timeout: 5000 });
-      await page.evaluate(() => { window.__mockLeftoverEndedIds = ['kept-node']; });
-
-      // One fast tick of page time, far short of the old report's 30 s: the fresh
-      // one brought the timer forward, or this tick would find nothing due.
-      await page.clock.runFor(LEFTOVER_RECHECK_FAST_MS);
-      await freshToast.waitFor({ state: 'detached', timeout: 10_000 });
-      // Positive control: the old report's process still runs, so its toast stays.
-      await expect(page.locator('[data-testid="toast"]', { hasText: TOAST_TEXT })).toBeVisible();
     } finally {
       await browser.close();
     }

@@ -171,47 +171,6 @@ async function launchWithState(preConfigScript: string): Promise<{ browser: Brow
 }
 
 test.describe('Project Session Scope', () => {
-  test('terminal panel only shows current project sessions', async () => {
-    const { browser, page } = await launchWithState(twoProjectPreConfig());
-
-    try {
-      await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
-
-      // Project A is active -- should see alpha-task tab, not beta-task
-      const alphaTab = page.locator('button:has-text("alpha-task")');
-      const betaTab = page.locator('button:has-text("beta-task")');
-
-      await expect(alphaTab).toBeVisible();
-      await expect(betaTab).not.toBeVisible();
-    } finally {
-      await browser.close();
-    }
-  });
-
-  test('switching projects updates terminal panel to new project sessions', async () => {
-    const { browser, page } = await launchWithState(twoProjectPreConfig());
-
-    try {
-      await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
-
-      // Project A active -- alpha-task visible
-      await expect(page.locator('button:has-text("alpha-task")')).toBeVisible();
-
-      // Switch to Project B via sidebar. The toBeVisible assertion below
-      // self-retries until the store updates - no fixed wait needed.
-      await page.locator('[role="button"]:has-text("Project Beta")').click();
-
-      // Now beta-task should be visible, alpha-task hidden
-      const betaTab = page.locator('button:has-text("beta-task")');
-      const alphaTab = page.locator('button:has-text("alpha-task")');
-
-      await expect(betaTab).toBeVisible({ timeout: 3000 });
-      await expect(alphaTab).not.toBeVisible();
-    } finally {
-      await browser.close();
-    }
-  });
-
   test('status bar counts and dashboard live cost scope to the current project', async () => {
     const { browser, page } = await launchWithState(twoProjectPreConfig({ withUsage: true }));
 
@@ -392,7 +351,9 @@ test.describe('Project Session Scope', () => {
       const alphaRow = page.locator('[role="button"]:has-text("Project Alpha")');
       await expect(alphaRow.locator('svg.text-active').first()).toBeVisible();
       await expect(alphaRow.locator('svg.text-attention').first()).toBeVisible();
-      await expect(alphaRow.getByTestId('sidebar-activity-counts')).toHaveAttribute('aria-label', '1 idle, 1 thinking');
+      const countsWrapper = alphaRow.getByTestId('sidebar-activity-counts');
+      await expect(countsWrapper).toBeVisible();
+      await expect(countsWrapper).toHaveAttribute('aria-label', '1 idle, 1 thinking');
     } finally {
       await browser.close();
     }
@@ -588,58 +549,15 @@ test.describe('Project Session Scope', () => {
     }
   });
 
-  test('aria-label on counts wrapper surfaces idle and thinking totals', async () => {
-    // The outer <span> produced by SidebarActivityCounts carries an aria-label
-    // of the form "{N} idle" or "{N} idle, {M} thinking" for screen-reader parity.
-    // This test uses a project with 1 idle + 1 thinking session to exercise the
-    // compound label path.
-    const preConfig = twoProjectPreConfig() + `
-      window.__mockPreConfigure(function (state) {
-        var ts = new Date().toISOString();
-        state.sessions.push({
-          id: 'sess-aria-think-1',
-          taskId: 'task-aria-think-1',
-          projectId: '${PROJECT_A_ID}',
-          pid: 5001,
-          status: 'running',
-          shell: 'bash',
-          cwd: '/mock/project-alpha',
-          startedAt: ts,
-          exitCode: null,
-        });
-        state.activityCache['sess-aria-think-1'] = 'thinking';
-      });
-    `;
-    const { browser, page } = await launchWithState(preConfig);
-
-    try {
-      await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
-
-      // Project Alpha: 1 idle (base) + 1 thinking (added above).
-      // SidebarActivityCounts renders idle first then thinking in the label.
-      const alphaRow = page.locator('[role="button"]:has-text("Project Alpha")');
-
-      // The outer wrapper span with aria-label is NOT aria-hidden (the inner pairs are).
-      // Targeted by its own testid rather than by DOM position: the row carries other
-      // aria-labelled controls (the kebab, the Command Terminal indicator), so a
-      // positional `[aria-label]` lookup silently re-points whenever the row's layout
-      // changes.
-      const countsWrapper = alphaRow.locator('[data-testid="sidebar-activity-counts"]');
-      await expect(countsWrapper).toBeVisible();
-      await expect(countsWrapper).toHaveAttribute('aria-label', /1 idle.*1 thinking|1 thinking.*1 idle/);
-    } finally {
-      await browser.close();
-    }
-  });
-
   test('sessions persist across project switch and reappear when switching back', async () => {
     const { browser, page } = await launchWithState(twoProjectPreConfig());
 
     try {
       await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
 
-      // Project A -- alpha-task visible
+      // Project A -- alpha-task visible, beta-task not
       await expect(page.locator('button:has-text("alpha-task")')).toBeVisible();
+      await expect(page.locator('button:has-text("beta-task")')).not.toBeVisible();
 
       // Switch to Project B. toBeVisible self-retries - no fixed wait needed.
       await page.locator('[role="button"]:has-text("Project Beta")').click();

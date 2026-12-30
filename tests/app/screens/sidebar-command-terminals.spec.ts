@@ -176,25 +176,21 @@ test.describe('Sidebar Command Terminal indicator', () => {
       // The digit prints even at 1, so this reads as an icon+digit pair matching the
       // agent counts beside it rather than a lone glyph missing its number.
       await expect(indicator).toHaveText('1');
-      await expect(indicator.locator(`[data-testid="project-terminal-icon-${PROJECT_A_ID}"]`)).toBeVisible();
+      const icon = indicator.locator(`[data-testid="project-terminal-icon-${PROJECT_A_ID}"]`);
+      await expect(icon).toBeVisible();
+      // The tone is amber when a terminal needs the user.
+      await expect(indicator).toHaveAttribute('data-activity', 'idle');
+      await expect(indicator.locator('svg.text-attention')).toHaveCount(1);
+      // CommandTerminalIcon defaults to 20, and the row passes 16.
+      await expect(icon).toHaveAttribute('width', '16');
+      await expect(icon).toHaveAttribute('height', '16');
+      // labelFor's singular noun and "needs you" wording.
+      await expect(indicator).toHaveAttribute('aria-label', /1 Command Terminal running \(needs you\)/);
+      await expect(indicator).toHaveAccessibleDescription(/1 Command Terminal running \(needs you\)/);
 
       const twoIndicator = page.locator(`[data-testid="project-terminals-${PROJECT_B_ID}"]`);
       await expect(twoIndicator).toHaveAttribute('data-count', '2');
       await expect(twoIndicator).toHaveText('2');
-    } finally {
-      await browser.close();
-    }
-  });
-
-  test('tone is amber when a terminal needs the user', async () => {
-    const { browser, page } = await launchWithState(preConfig({
-      terminals: [{ project: PROJECT_A_ID, id: 'ct-a1', activity: 'idle' }],
-    }));
-
-    try {
-      const indicator = page.locator(`[data-testid="project-terminals-${PROJECT_A_ID}"]`);
-      await expect(indicator).toHaveAttribute('data-activity', 'idle');
-      await expect(indicator.locator('svg.text-attention')).toHaveCount(1);
     } finally {
       await browser.close();
     }
@@ -228,6 +224,10 @@ test.describe('Sidebar Command Terminal indicator', () => {
       const indicator = page.locator(`[data-testid="project-terminals-${PROJECT_A_ID}"]`);
       await expect(indicator).toBeVisible();
       await expect(indicator).toHaveAttribute('data-activity', 'rest');
+      // "idle" is this app's word for "needs you", so a resting terminal must not say it.
+      await expect(indicator).toHaveAttribute('aria-label', /1 Command Terminal running \(resting\)/);
+      const ariaLabel = await indicator.getAttribute('aria-label');
+      expect(ariaLabel).not.toContain('idle');
     } finally {
       await browser.close();
     }
@@ -321,6 +321,9 @@ test.describe('Sidebar Command Terminal indicator', () => {
     }));
 
     try {
+      await page.evaluate(() => {
+        window.electronAPI.projects.__openCalls.length = 0;
+      });
       await page.locator(`[data-testid="project-terminals-${PROJECT_B_ID}"]`).click();
 
       await expect.poll(async () => {
@@ -329,6 +332,10 @@ test.describe('Sidebar Command Terminal indicator', () => {
           return project?.id ?? null;
         });
       }, { timeout: 5000 }).toBe(PROJECT_B_ID);
+
+      // Without the stopPropagation guard the click bubbles to the row, which opens the project a second time.
+      const openCalls = await page.evaluate(() => window.electronAPI.projects.__openCalls as string[]);
+      expect(openCalls).toEqual([PROJECT_B_ID]);
 
       // Add terminal renders only while the panel is open with a terminal in it, so
       // its presence is the cheap signal that the panel reopened on the new project.
@@ -356,53 +363,10 @@ test.describe('Sidebar Command Terminal indicator', () => {
         return project?.id ?? null;
       });
       expect(currentProjectId).toBe(PROJECT_A_ID);
-    } finally {
-      await browser.close();
-    }
-  });
 
-  test('clicking the indicator does not trigger the row rename or context menu', async () => {
-    // The row is a dnd-kit sortable with its own onClick; the indicator has to
-    // stop propagation or a click would also re-select the row.
-    const { browser, page } = await launchWithState(preConfig({
-      terminals: [{ project: PROJECT_A_ID, id: 'ct-a1', activity: 'idle' }],
-    }));
-
-    try {
-      await page.locator(`[data-testid="project-terminals-${PROJECT_A_ID}"]`).click();
+      // The click must not reach the row either.
       await expect(page.locator('[data-testid="project-context-menu"]')).toHaveCount(0);
       await expect(page.locator(`[data-testid="project-terminals-${PROJECT_A_ID}"]`)).toBeVisible();
-    } finally {
-      await browser.close();
-    }
-  });
-
-  test('clicking a background project\'s indicator calls openProject exactly once', async () => {
-    // Pins the stopPropagation guard on the indicator's onClick/onPointerDown.
-    // ProjectListItem's row has onSelect={openProject}; without the guard, a
-    // click on the indicator bubbles to the row (which calls openProject once)
-    // AND runs handleOpenCommandTerminals (which calls openProject again for a
-    // background project), firing two concurrent opens instead of one.
-    const { browser, page } = await launchWithState(preConfig({
-      terminals: [{ project: PROJECT_B_ID, id: 'ct-b1', activity: 'idle' }],
-    }));
-
-    try {
-      await page.evaluate(() => {
-        window.electronAPI.projects.__openCalls.length = 0;
-      });
-
-      await page.locator(`[data-testid="project-terminals-${PROJECT_B_ID}"]`).click();
-
-      await expect.poll(async () => {
-        return page.evaluate(async () => {
-          const project = await window.electronAPI.projects.getCurrent();
-          return project?.id ?? null;
-        });
-      }, { timeout: 5000 }).toBe(PROJECT_B_ID);
-
-      const openCalls = await page.evaluate(() => window.electronAPI.projects.__openCalls as string[]);
-      expect(openCalls).toEqual([PROJECT_B_ID]);
     } finally {
       await browser.close();
     }
@@ -457,39 +421,6 @@ test.describe('Sidebar Command Terminal indicator', () => {
     }
   });
 
-  test('the sidebar renders the terminal icon at 16px, not the icon\'s default 20px', async () => {
-    // CommandTerminalIcon defaults size to 20; the sidebar passes size={16}
-    // explicitly. Pins that the prop is actually threaded through rather than
-    // the icon silently rendering at the default, and that it stays in step with
-    // SidebarActivityCounts' row size so the three indicators keep forming one
-    // tabular column.
-    const { browser, page } = await launchWithState(preConfig({
-      terminals: [{ project: PROJECT_A_ID, id: 'ct-a1', activity: 'idle' }],
-    }));
-
-    try {
-      const icon = page.locator(`[data-testid="project-terminal-icon-${PROJECT_A_ID}"]`);
-      await expect(icon).toHaveAttribute('width', '16');
-      await expect(icon).toHaveAttribute('height', '16');
-    } finally {
-      await browser.close();
-    }
-  });
-
-  test('labelFor pins the singular noun and "needs you" wording for a lone idle terminal', async () => {
-    const { browser, page } = await launchWithState(preConfig({
-      terminals: [{ project: PROJECT_A_ID, id: 'ct-a1', activity: 'idle' }],
-    }));
-
-    try {
-      const indicator = page.locator(`[data-testid="project-terminals-${PROJECT_A_ID}"]`);
-      await expect(indicator).toHaveAttribute('aria-label', /1 Command Terminal running \(needs you\)/);
-      await expect(indicator).toHaveAccessibleDescription(/1 Command Terminal running \(needs you\)/);
-    } finally {
-      await browser.close();
-    }
-  });
-
   test('labelFor pins the plural noun and "working" wording for two thinking terminals', async () => {
     const { browser, page } = await launchWithState(preConfig({
       terminals: [
@@ -501,24 +432,6 @@ test.describe('Sidebar Command Terminal indicator', () => {
     try {
       const indicator = page.locator(`[data-testid="project-terminals-${PROJECT_A_ID}"]`);
       await expect(indicator).toHaveAttribute('aria-label', /2 Command Terminals running \(working\)/);
-    } finally {
-      await browser.close();
-    }
-  });
-
-  test('labelFor says "resting", never "idle", for a terminal with no activity yet (red-green for FIX A)', async () => {
-    // FIX A: the rest branch used to render the word "idle", which is this
-    // app's word for "needs you". A lone resting terminal must not read as
-    // needing the user. This fails if the rest branch regresses to "idle".
-    const { browser, page } = await launchWithState(preConfig({
-      terminals: [{ project: PROJECT_A_ID, id: 'ct-a1' }],
-    }));
-
-    try {
-      const indicator = page.locator(`[data-testid="project-terminals-${PROJECT_A_ID}"]`);
-      await expect(indicator).toHaveAttribute('aria-label', /1 Command Terminal running \(resting\)/);
-      const ariaLabel = await indicator.getAttribute('aria-label');
-      expect(ariaLabel).not.toContain('idle');
     } finally {
       await browser.close();
     }

@@ -33,6 +33,12 @@ test.describe('Project Sidebar Actions', () => {
     await expect(sidebar.locator('button[aria-label="Open in file explorer"]')).toHaveCount(0);
     await expect(sidebar.locator('button[aria-label="Project settings"]')).toHaveCount(0);
     await expect(sidebar.locator('button[aria-label="Delete project"]')).toHaveCount(0);
+
+    // The menu's button shows without the mouse on the active row:
+    // isActive ? 'opacity-100 ...' : 'opacity-0 group-hover:opacity-100 ...'
+    const overflowButton = row.locator('[data-testid^="project-menu-"]');
+    await expect(overflowButton).toHaveClass(/opacity-100/);
+    await expect(overflowButton).not.toHaveClass(/opacity-0/);
   });
 
   test('context menu shows core actions without groups', async () => {
@@ -52,29 +58,17 @@ test.describe('Project Sidebar Actions', () => {
     await expect(contextMenu.locator('text=Move to')).toBeHidden();
   });
 
-  test('context menu Rename triggers inline editing', async () => {
-    // Right-click and select Rename
-    await page.locator('.truncate.font-medium:text("TestProject")').first().click({ button: 'right' });
-    const contextMenu = page.locator('.fixed.bg-surface-raised');
-    await contextMenu.locator('text=Rename').click();
-
-    // Context menu should close
-    await expect(contextMenu).toBeHidden();
-
-    // Inline rename input should appear with current name
-    const sidebar = page.locator('.bg-surface-raised').first();
-    const renameInput = sidebar.locator('input.border-accent');
-    await expect(renameInput).toBeVisible();
-    await expect(renameInput).toHaveValue('TestProject');
-  });
-
   test('inline rename saves on Enter', async () => {
     // Trigger rename
     await page.locator('.truncate.font-medium:text("TestProject")').first().click({ button: 'right' });
     await page.locator('.fixed.bg-surface-raised').locator('text=Rename').click();
 
+    // Context menu should close, and the input should have the current name
+    await expect(page.locator('.fixed.bg-surface-raised')).toBeHidden();
     const sidebar = page.locator('.bg-surface-raised').first();
     const renameInput = sidebar.locator('input.border-accent');
+    await expect(renameInput).toBeVisible();
+    await expect(renameInput).toHaveValue('TestProject');
     await renameInput.fill('RenamedProject');
     await renameInput.press('Enter');
 
@@ -222,23 +216,6 @@ test.describe('Project Sidebar Actions', () => {
     await expect(page.locator('[data-swimlane-name="To Do"]')).toBeVisible();
   });
 
-  test('overflow button on the active project row has opacity-100 class (always visible)', async () => {
-    const sidebar = page.locator('.bg-surface-raised').first();
-    // TestProject is the active project after creation.
-    const activeRow = sidebar.locator('[role="button"]:has-text("TestProject")').first();
-    await activeRow.waitFor({ state: 'visible', timeout: 5000 });
-
-    // Confirm the row is actually the selected one
-    await expect(activeRow).toHaveAttribute('data-active', 'true');
-
-    const overflowButton = activeRow.locator('[data-testid^="project-menu-"]');
-    // Source: isActive ? 'opacity-100 ...' : 'opacity-0 group-hover:opacity-100 ...'
-    // The active-row button carries opacity-100 explicitly in its className.
-    await expect(overflowButton).toHaveClass(/opacity-100/);
-    // And the inactive-row fallback opacity-0 class is NOT present
-    await expect(overflowButton).not.toHaveClass(/opacity-0/);
-  });
-
   test('overflow button on the active row opens the same context menu as right-click', async () => {
     const sidebar = page.locator('.bg-surface-raised').first();
     const row = sidebar.locator('[role="button"]:has-text("TestProject")').first();
@@ -273,6 +250,8 @@ test.describe('Project Relocation', () => {
     await page.locator('.fixed.bg-surface-raised').locator('text=Project Settings').click();
     await page.locator('h2:has-text("Settings")').waitFor({ state: 'visible', timeout: 3000 });
     await page.getByRole('button', { name: 'General', exact: true }).click();
+    await expect(page.getByTestId('project-location-path')).toHaveText('/mock/projects/TestProject');
+    await expect(page.getByTestId('project-location-move')).toBeVisible();
     await page.getByTestId('project-location-move').click();
 
     // Confirm dialog shows both the old and the computed new path. Scope to the
@@ -292,17 +271,6 @@ test.describe('Project Relocation', () => {
     await expect(page.locator('.truncate.font-medium:text("TestProject")').first()).toBeVisible();
     await searchInput.fill('/mock/projects/');
     await expect(page.locator('.truncate.font-medium:text("TestProject")')).toHaveCount(0);
-  });
-
-  test('settings General tab shows the location and a Move button', async () => {
-    await page.locator('.truncate.font-medium:text("TestProject")').first().click({ button: 'right' });
-    await page.locator('.fixed.bg-surface-raised').locator('text=Project Settings').click();
-    await page.locator('h2:has-text("Settings")').waitFor({ state: 'visible', timeout: 3000 });
-
-    await page.getByRole('button', { name: 'General', exact: true }).click();
-
-    await expect(page.getByTestId('project-location-path')).toHaveText('/mock/projects/TestProject');
-    await expect(page.getByTestId('project-location-move')).toBeVisible();
   });
 
   test('missing-path push shows the Project Folder Not Found dialog', async () => {
