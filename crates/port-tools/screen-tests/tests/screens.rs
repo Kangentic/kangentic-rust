@@ -326,6 +326,19 @@ mod task_window_gaps;
 mod task_window_write_then_close;
 mod task_worktree_refusal_toast;
 mod template_text_field;
+mod terminal_arrival_focus;
+mod terminal_arrival_focus_hidden;
+mod terminal_canvas_font;
+mod terminal_ctrl_c_interrupt;
+mod terminal_dispose_mouse_tracking;
+mod terminal_find_bar;
+mod terminal_gaps;
+mod terminal_held_grid_conform;
+mod terminal_host_file_place;
+mod terminal_image_paste_reference;
+mod terminal_init_timing_trace;
+mod terminal_link_click;
+mod terminal_link_task_window;
 mod todo_reset_no_ghost_session;
 mod todo_stale_exited_row_opens_edit;
 mod unarchive_task_optimistic;
@@ -984,6 +997,40 @@ pub const FILES: &[(&str, &File)] = &[
         &task_worktree_refusal_toast::FILE,
     ),
     ("template_text_field", &template_text_field::FILE),
+    ("terminal_arrival_focus", &terminal_arrival_focus::FILE),
+    (
+        "terminal_arrival_focus_hidden",
+        &terminal_arrival_focus_hidden::FILE,
+    ),
+    ("terminal_canvas_font", &terminal_canvas_font::FILE),
+    (
+        "terminal_ctrl_c_interrupt",
+        &terminal_ctrl_c_interrupt::FILE,
+    ),
+    (
+        "terminal_dispose_mouse_tracking",
+        &terminal_dispose_mouse_tracking::FILE,
+    ),
+    ("terminal_find_bar", &terminal_find_bar::FILE),
+    ("terminal_gaps", &terminal_gaps::FILE),
+    (
+        "terminal_held_grid_conform",
+        &terminal_held_grid_conform::FILE,
+    ),
+    ("terminal_host_file_place", &terminal_host_file_place::FILE),
+    (
+        "terminal_image_paste_reference",
+        &terminal_image_paste_reference::FILE,
+    ),
+    (
+        "terminal_init_timing_trace",
+        &terminal_init_timing_trace::FILE,
+    ),
+    ("terminal_link_click", &terminal_link_click::FILE),
+    (
+        "terminal_link_task_window",
+        &terminal_link_task_window::FILE,
+    ),
     (
         "todo_reset_no_ghost_session",
         &todo_reset_no_ghost_session::FILE,
