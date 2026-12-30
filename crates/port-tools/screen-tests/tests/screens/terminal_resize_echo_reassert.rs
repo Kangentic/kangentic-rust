@@ -267,7 +267,7 @@ fn repairs_the_screen() {
     // Once, and its own size. To take the wrong one would also end the difference.
     poll(|| owner.asked())
         .timeout(10_000)
-        .to_be([owner.size.clone()]);
+        .to_be(std::slice::from_ref(&owner.size));
     poll(|| text(&owner.dialog))
         .timeout(10_000)
         .until(|text| text.contains(REPAIRED_SCREEN));
@@ -287,7 +287,7 @@ fn while_it_loads() {
     // The first wrong size is mended as always, and the terminal then loads until the test lets it go on.
     owner.say_size(owner.size.cols + 80, WRONG_ROWS);
     poll(|| owner.screen_reads()).until(|reads| *reads > reads_before);
-    assert_eq!(owner.asked(), [owner.size.clone()]);
+    assert_eq!(owner.asked(), std::slice::from_ref(&owner.size));
 
     let wrong = owner.size.cols + 40;
     owner.say_size(wrong, WRONG_ROWS);
@@ -378,7 +378,7 @@ fn asks_only_so_often() {
     let decisions = owner.decisions();
     let capped = decisions.iter().filter(|why| *why == "attempt-cap").count();
     assert_eq!(capped, 2, "{decisions:?}");
-    poll(|| owner.asked()).to_be([owner.size.clone()]);
+    poll(|| owner.asked()).to_be(std::slice::from_ref(&owner.size));
 }
 
 /// The core refuses while a phone has the terminal in a small size. Then the window leaves it alone for a while, whatever sizes come.
@@ -394,7 +394,7 @@ fn refused() {
     owner.say_size(owner.size.cols + 80, WRONG_ROWS);
     poll(|| refusals().len()).to_be(1_usize);
     let asked = owner.asked();
-    assert_eq!(asked, [owner.size.clone()]);
+    assert_eq!(asked, std::slice::from_ref(&owner.size));
     let its_size = json!({ "cols": asked[0].cols, "rows": asked[0].rows });
     assert_eq!(refusals(), [its_size]);
     // There is nothing to load, because the terminal has the size of the phone still.
