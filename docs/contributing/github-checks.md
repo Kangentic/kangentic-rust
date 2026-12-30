@@ -115,8 +115,10 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
   and plays its tests each time. A break that no test noticed is a notice at the job and no failure. `node scripts/port-box.mjs mutants <crate>`
   does it for any crate.
 - **`Electron`** plays the frozen app's own unit tests, and the shared specs of `tests/app/` on that app. Its code never changes, and the specs, the
-  helpers and the packages do. A spec that no longer tells what 0.74.0 does fails only here.
-- **`Web Demo`** builds the demo of the website and plays its tests in a browser. It puts nothing online.
+  helpers and the packages do. A spec that no longer tells what 0.74.0 does fails only here. The unit tests get a newer Node than all other
+  jobs, because on Linux an older one hears no change beside a folder it may not read.
+- **`Web Demo`** builds the demo of the website and plays its tests in a browser. It puts nothing online. The job fetches `wasm-opt` first,
+  by its hash.
 
 ## The installers
 

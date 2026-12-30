@@ -26,12 +26,13 @@
 // the compiler: rustup component add llvm-tools. A branch of a condition is counted only by the nightly compiler, so this counts lines.
 //
 // Tests with #[ignore] never run here (AGENTS.md).
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { toolsFolder } from './port-chromium.mjs';
+import { cratesOf, examplesToBuild } from './port-ci/steps.mjs';
 import { asRanges, changedLines, codeOfApp, fromRanges, functionsIn, joinRuns, readLcov, withoutListed } from './port-lines-code.mjs';
 import { memoryGate } from './port-memory.mjs';
 import { readCrates } from './port-safety.mjs';
@@ -146,6 +147,20 @@ function works(command, args, environment = {}, { shows = true } = {}) {
   return { status, text: stdout ?? '' };
 }
 
+/** The same, and it gives back all of what it shows. */
+function shownAndKept(command, args, environment) {
+  return new Promise((done, fail) => {
+    const child = spawn(command, args, { cwd: ROOT, env: { ...process.env, ...environment }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    let text = '';
+    for (const [stream, out] of [[child.stdout, process.stdout], [child.stderr, process.stderr]]) {
+      stream.setEncoding('utf8');
+      stream.on('data', (piece) => { text += piece; out.write(piece); });
+    }
+    child.on('error', fail);
+    child.on('close', (status) => done({ status, text }));
+  });
+}
+
 function countersOf(build) {
   const own = path.join(toolsFolder(), 'bin', executable('cargo-llvm-cov'));
   const tool = fs.existsSync(own) ? own : executable('cargo-llvm-cov');
@@ -171,9 +186,9 @@ function numbersTool(name) {
 
 /**
  * Builds and runs the tests of the crates, or of all, and keeps what they saw as `name`. `forTests` goes to the test programs. The
- * answer is whether all tests passed, and the file.
+ * answer is whether all tests passed, what they said, and the file.
  */
-export function measure({ crates = [], name = process.platform, features = [], forTests = [], environment = {}, offline = false, build = crates.length === 0 ? BUILD : path.join(ROOT, 'target') } = {}) {
+export async function measure({ crates = [], name = process.platform, features = [], forTests = [], environment = {}, offline = false, build = crates.length === 0 ? BUILD : path.join(ROOT, 'target') } = {}) {
   const [profdata, cov] = ['llvm-profdata', 'llvm-cov'].map(numbersTool);
   const counters = { ...countersOf(build), ...environment };
   const { packages } = JSON.parse(execFileSync('cargo', ['metadata', '--no-deps', '--format-version', '1', ...(offline ? ['--offline'] : [])], { cwd: ROOT, encoding: 'utf8', maxBuffer: MOST_OUTPUT }));
@@ -181,9 +196,7 @@ export function measure({ crates = [], name = process.platform, features = [], f
   if (chosen.length < crates.length) throw new Error(`port-lines: not every one of these is a crate: ${crates.join(' ')}`);
   const selected = crates.length === 0 ? ['--workspace'] : chosen.flatMap((one) => ['-p', one.name]);
   const options = [...(offline ? ['--offline', '--locked'] : []), ...features];
-  // The examples of a screen crate are pages, and a test never starts one.
-  const examples = chosen.filter((one) => !one.dependencies.some((dependency) => ['dioxus', 'kangentic-ui-kit'].includes(dependency.name)))
-    .flatMap((one) => one.targets.filter((target) => target.kind.includes('example') && !target['required-features']).map((target) => target.name));
+  const examples = examplesToBuild(cratesOf(chosen, ROOT));
   // Taken before the tests run, because a file may change meanwhile.
   const names = new Set(chosen.map(({ name: crate }) => crate));
   const all = readCrates(ROOT);
@@ -204,7 +217,7 @@ export function measure({ crates = [], name = process.platform, features = [], f
     programs.push(...programsOf(text));
   }
   const started = Date.now();
-  const { status } = works('cargo', ['test', ...options, ...selected, '--tests', '--no-fail-fast', ...(forTests.length > 0 ? ['--', ...forTests] : [])], counters);
+  const { status, text: said } = await shownAndKept('cargo', ['test', ...options, ...selected, '--tests', '--no-fail-fast', ...(forTests.length > 0 ? ['--', ...forTests] : [])], counters);
   console.log(`== tests with counters: ${status === 0 ? 'passed' : 'FAILED'} in ${Math.round((Date.now() - started) / 1000)} s`);
   // Rust ends such a program with ExitProcess there, and the counters are written only at a normal end.
   if (status !== 0 && process.platform === 'win32') console.log('== a program with a failed test leaves no counters on Windows, so its lines count as not run. Mend it and run its crate again');
@@ -231,7 +244,7 @@ export function measure({ crates = [], name = process.platform, features = [], f
   const commit = execFileSync('git', ['-C', ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
   fs.writeFileSync(file, `${JSON.stringify({ name, commit, at: new Date().toISOString(), files: joined })}\n`);
   console.log(`== kept in ${path.relative(ROOT, file)}: ${Object.keys(joined).length} files, from ${programs.length} programs`);
-  return { passed: status === 0, file };
+  return { passed: status === 0, said, file };
 }
 
 /** What is known of the code as it is now. */
@@ -328,8 +341,8 @@ export function changedHere(base) {
   return changed;
 }
 
-function main([what, ...rest]) {
-  if (what === 'run') return measure({ crates: rest }).passed ? 0 : 1;
+async function main([what, ...rest]) {
+  if (what === 'run') return (await measure({ crates: rest })).passed ? 0 : 1;
   if (what === '--clean') {
     fs.rmSync(BUILD, { recursive: true, force: true });
     return 0;
@@ -383,7 +396,7 @@ function main([what, ...rest]) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    process.exitCode = main(process.argv.slice(2));
+    process.exitCode = await main(process.argv.slice(2));
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 2;

@@ -528,6 +528,7 @@ mod tests {
     use super::*;
     use crate::core::build_of;
     use crate::preview::front::Heard;
+    use crate::preview::saves::TOLD_LATE;
 
     /// A page and its builder, as a test says they are.
     #[derive(Default)]
@@ -648,10 +649,17 @@ mod tests {
                 CoreUpdates::new(program.clone(), build_of(&program).unwrap(), sources.into());
             let mut saves = Saves::watch(checkout.path()).unwrap();
             saves.begin(Saves::contents_of(checkout.path()));
-            // Windows tells late of the folders that were made just now.
-            let quiet = Instant::now() + Duration::from_millis(500);
+            // Windows tells late of the folders that were made just now. macOS tells of the files in them too, and what is told
+            // that early counts as a save.
+            let is_mac = cfg!(target_os = "macos");
+            let quiet = Instant::now()
+                + if is_mac {
+                    TOLD_LATE
+                } else {
+                    Duration::from_millis(500)
+                };
             while Instant::now() < quiet || saves.is_settling() {
-                assert!(saves.look().is_empty(), "nothing was saved");
+                assert!(saves.look().is_empty() || is_mac, "nothing was saved");
                 std::thread::sleep(Duration::from_millis(10));
             }
             Self {

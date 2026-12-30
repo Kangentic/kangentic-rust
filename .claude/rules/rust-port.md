@@ -114,7 +114,8 @@ The error, unsafe and trait rules follow Microsoft's
 ## Enforcement (self-maintaining)
 
 - **Script:** `node scripts/port-check.mjs` runs format, clippy, the tests of every crate the branch
-  touches, the recordings and the coverage claims. After a pass it looks only at what changed since, a rebase
+  touches, the recordings and the coverage claims. No job of a pull request or of the night asks the Electron code whether a recording is
+  still what it answers, so this script in Code Review is the place that does. After a pass it looks only at what changed since, a rebase
   included. Write reports and commit while it runs. A crate you edit meanwhile is looked at next time. Code Review
   adds `--own`, for the changed crates alone, and GitHub checks all others for the pull request. Executing runs only the format, `cargo check --tests` and the
   tests it wrote or changed. Keep your turn open while it, or any long command, runs in the background: when
