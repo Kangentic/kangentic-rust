@@ -375,6 +375,8 @@ test('a column grip lifts its column from Tab-placed focus only', async () => {
     // is a press, so it closes the tip too, and ONE Escape is the in-gesture cancel:
     // a tip left up would take that Escape and leave the column lifted.
     await focusByKeyboard(page, PLANNING_COLUMN_GRIP);
+    // Focus may scroll the board, and a scroll closes a tip that has just come.
+    await twoFrames(page);
     const tip = page.locator('[data-tooltip]');
     await expect(tip).toHaveText('Drag to reorder');
     await liftGripWithSpace(page, PLANNING_COLUMN_GRIP);
