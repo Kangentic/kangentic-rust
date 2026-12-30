@@ -10,54 +10,33 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use kangentic_agent_claude::claude::cheap_start::{ENVIRONMENT, PROGRAM};
+use kangentic_agent_claude::claude::cheap_start::ENVIRONMENT;
 use kangentic_agent_common::shared::inherited_session::is_of_a_session;
 
 use super::data::TASK_TAG;
-use crate::core::{home_folder, plain_path};
+use crate::core::{PreviewAgents, REAL, WHICH, home_folder, mock_agent, plain_path};
 
-/// Only the supervisor sets it. Any other value means the mock agent.
-const WHICH: &str = "KANGENTIC_PREVIEW_AGENTS";
-const REAL: &str = "real";
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PreviewAgents {
-    Mock,
-    Real,
-}
-
-impl PreviewAgents {
-    /// What the supervisor picked for this program.
-    pub fn here() -> Self {
-        if std::env::var_os(WHICH).is_some_and(|which| which == REAL) {
-            Self::Real
-        } else {
-            Self::Mock
-        }
+/// Gives the window what its agents need. Its core, the terminals and the agents have it from there.
+pub fn give(agents: PreviewAgents, window: &mut Command, data: &Path) {
+    without_the_session(window);
+    window.env_remove(TASK_TAG);
+    if let Some(path) = std::env::var_os("PATH").and_then(|path| without_the_store(&path)) {
+        window.env("PATH", path);
     }
-
-    /// Gives the window what its agents need. Its core, the terminals and the agents have it from there.
-    pub fn give(self, window: &mut Command, data: &Path) {
-        without_the_session(window);
-        window.env_remove(TASK_TAG);
-        if let Some(path) = std::env::var_os("PATH").and_then(|path| without_the_store(&path)) {
-            window.env("PATH", path);
+    match agents {
+        PreviewAgents::Real => {
+            window.env(WHICH, REAL).envs(ENVIRONMENT);
         }
-        match self {
-            Self::Real => {
-                window.env(WHICH, REAL).envs(ENVIRONMENT);
-            }
-            Self::Mock => {
-                // So neither the mock agent nor a real one that somebody types in a terminal finds the user's.
-                window.env("CLAUDE_CONFIG_DIR", settings_folder(data));
-                // It stays on the screen, works on each message and keeps its conversation, as a real one.
-                window.envs([
-                    ("MOCK_CLAUDE_TUI_REPAINT", "1"),
-                    ("MOCK_CLAUDE_TURN_END", "1"),
-                    ("MOCK_CLAUDE_TURN_ON_INPUT", "1"),
-                    ("MOCK_CLAUDE_TRANSCRIPT_FOLDER", "w"),
-                ]);
-            }
+        PreviewAgents::Mock => {
+            // So neither the mock agent nor a real one that somebody types in a terminal finds the user's.
+            window.env("CLAUDE_CONFIG_DIR", settings_folder(data));
+            // It stays on the screen, works on each message and keeps its conversation, as a real one.
+            window.envs([
+                ("MOCK_CLAUDE_TUI_REPAINT", "1"),
+                ("MOCK_CLAUDE_TURN_END", "1"),
+                ("MOCK_CLAUDE_TURN_ON_INPUT", "1"),
+                ("MOCK_CLAUDE_TRANSCRIPT_FOLDER", "w"),
+            ]);
         }
     }
 }
@@ -91,14 +70,6 @@ fn without_the_store(path: &OsStr) -> Option<OsString> {
 /// `~/.claude` of the mock agent.
 fn settings_folder(data: &Path) -> PathBuf {
     Path::new(&home_folder(data)).join(".claude")
-}
-
-/// The program of the mock agent, in the data of a preview.
-pub fn mock_agent(data: &Path) -> PathBuf {
-    let ending = if cfg!(windows) { ".cmd" } else { "" };
-    plain_path(data)
-        .join("mock-agent")
-        .join(format!("{PROGRAM}{ending}"))
 }
 
 /// Writes it. On Windows it has the shape of the wrapper that the original's tests use, which the app knows how to read.
@@ -174,7 +145,7 @@ mod tests {
     fn a_window_knows_its_agent_and_not_the_task_it_was_opened_from() {
         let data = Path::new("data");
         let mut mock = Command::new("window");
-        PreviewAgents::Mock.give(&mut mock, data);
+        give(PreviewAgents::Mock, &mut mock, data);
         let mock = changes(&mock);
         assert_eq!(mock[TASK_TAG], None);
         assert!(!mock.contains_key(WHICH) || mock[WHICH].is_none());
@@ -182,7 +153,7 @@ mod tests {
         assert_eq!(mock["CLAUDE_CONFIG_DIR"].as_deref(), config.to_str());
 
         let mut real = Command::new("window");
-        PreviewAgents::Real.give(&mut real, data);
+        give(PreviewAgents::Real, &mut real, data);
         let real = changes(&real);
         assert_eq!(real[WHICH].as_deref(), Some(REAL));
         assert!(real.get("CLAUDE_CONFIG_DIR").is_none_or(Option::is_none));

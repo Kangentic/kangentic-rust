@@ -556,7 +556,7 @@ async fn a_folder_that_the_start_names_opens_once_a_retry_opens_the_database() {
     let folder = guard.test_projects_dir().join("named by the start");
     std::fs::create_dir(&folder).unwrap();
     let path = folder.display().to_string();
-    crate::window::open_project(&window, path.clone()).await;
+    crate::core::open_project(&window, path.clone()).await;
     let file = guard.data_dir().join("index.db");
     let mend = || std::fs::write(&file, &good).unwrap();
     answered_until(&window, 0, WindowAct::Reload, mend).await;
@@ -572,7 +572,7 @@ async fn a_named_folder_that_does_not_open_after_a_retry_leaves_the_last_project
     let (_folder, guard) = data_of_a_test();
     let (core, window, good) = core_with_a_broken_database(&guard, "").await;
     let gone = guard.test_projects_dir().join("not there");
-    crate::window::open_project(&window, gone.display().to_string()).await;
+    crate::core::open_project(&window, gone.display().to_string()).await;
     let file = guard.data_dir().join("index.db");
     let mend = || std::fs::write(&file, &good).unwrap();
     answered_until(&window, 0, WindowAct::Reload, mend).await;
@@ -663,7 +663,7 @@ async fn a_start_that_names_a_folder_shows_its_project_first() {
     let folder = Path::new(&last.path).with_file_name("named by the start");
     std::fs::create_dir(&folder).unwrap();
     let path = folder.display().to_string();
-    crate::window::open_project(&window, path.clone()).await;
+    crate::core::open_project(&window, path.clone()).await;
     // Without a word of the window the services start after 5 s, and the folder must not wait for them. The program writes
     // this file when it starts.
     assert!(!guard.data_dir().join("analytics-run.json").exists());
@@ -674,7 +674,7 @@ async fn a_start_that_names_a_folder_shows_its_project_first() {
     window.request(&BoardCanBeUsed {}).await.unwrap();
     window.request(&crash_notice::Take {}).await.unwrap();
     let gone = folder.with_file_name("gone").display().to_string();
-    crate::window::open_project(&window, gone).await;
+    crate::core::open_project(&window, gone).await;
     assert_eq!(current().await.id, named.id);
     let _ = window.request(&StopCore {}).await;
     core.await.unwrap().unwrap();

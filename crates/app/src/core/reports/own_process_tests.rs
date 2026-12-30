@@ -38,6 +38,8 @@ use super::super::tools::report_start_failure;
 use super::*;
 use stand_in::StandIn;
 
+use super::super::from_app::{FromApp, hand_in};
+
 /// Set in the program that plays one test. It names the data folder.
 const PLAYED_IN: &str = "KANGENTIC_TEST_REPORTS_IN";
 /// Stands for whatever belongs to the user.
@@ -700,6 +702,45 @@ async fn a_server_that_says_nothing_does_not_hold_up_the_end() {
     next.start(None);
     next.flush(IN_TIME);
     assert_eq!(server.requests().len(), 1);
+}
+
+// runs-here: it starts only this test program again, which ends by itself
+#[tokio::test(flavor = "multi_thread")]
+async fn a_report_has_the_number_of_the_page_that_the_app_handed_in() {
+    const NUMBER: &str = "0123456789abcdef0123456789abcdef";
+
+    if env::var_os(PLAYED_IN).is_some() {
+        hand_in(FromApp {
+            page_number: Some(NUMBER),
+            ..FromApp::default()
+        });
+    }
+    let Some(played) = alone("a_report_has_the_number_of_the_page_that_the_app_handed_in") else {
+        return;
+    };
+    played.reports.publish();
+    page_failed(PageFailed {
+        error: CaughtError {
+            name: Some("DrawError".to_owned()),
+            message: "Handled render failure: DrawError".to_owned(),
+            stack: Some(
+                "DrawError
+    at go (http://127.0.0.1/app.wasm:wasm-function[12]:0x1f)"
+                    .to_owned(),
+            ),
+            ..CaughtError::default()
+        },
+        tags: tagged("render").tags,
+        contexts: HandledErrorContexts::new(),
+        fingerprint: None,
+    });
+    let arrived = played.arrived();
+    let page = &arrived[0]["debug_meta"]["images"][0];
+    assert_eq!(
+        page["debug_id"].as_str().unwrap().replace('-', ""),
+        NUMBER,
+        "{arrived:?}"
+    );
 }
 
 #[test]

@@ -31,8 +31,8 @@ use kangentic_pty_output::process_tag::tag::parse_wsl_shell_spec;
 use kangentic_remote_link::error::RemoteError;
 use kangentic_shared_domain::utils::quote_cmd_executable;
 
+use super::preview_agents::PreviewAgents;
 use super::programs::{OnlyGit, never_started, not_permitted};
-use crate::preview::PreviewAgents;
 
 /// So many real agents run at once.
 const REAL_AT_ONCE: usize = 2;

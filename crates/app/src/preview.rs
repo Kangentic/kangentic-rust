@@ -50,7 +50,6 @@ use std::process::ExitCode;
 
 use kangentic_program::ProgramError;
 
-pub use self::agents::{PreviewAgents, mock_agent};
 pub use self::data::{SWEEPER, TRASH};
 pub use self::files::{is_alive, shared_folder, turn_to_start_if_free};
 pub use self::kept_page::{Kept as KeptPages, is_code};
@@ -63,6 +62,7 @@ pub use self::window::{
     EPHEMERAL_ARGUMENT, OPEN_ELSEWHERE, OfTheCore, WINDOW, hear_the_supervisor, show_minimized,
     task_of_window, task_title_argument,
 };
+pub use crate::core::PreviewAgents;
 
 use crate::error::AppError;
 use crate::place::{Place, checkout_around};

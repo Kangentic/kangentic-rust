@@ -10,3 +10,8 @@ pub mod popups;
 pub mod seat;
 pub mod shown;
 pub mod windows;
+mod without_windows;
+
+#[cfg(not(windows))]
+pub use self::without_windows::chromium_panes;
+pub use self::without_windows::{BROWSER_FOLDER, PANES_FOLDER, panes_without_windows};

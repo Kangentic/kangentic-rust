@@ -22,9 +22,9 @@ use super::app_program::previewed_worktree;
 use super::developer::Developer;
 use super::may_start::MayStart;
 use super::paths::plain;
+use super::preview_agents::{PreviewAgents, mock_agent};
 use super::preview_programs::PreviewPrograms;
 use super::programs::OnlyGit;
-use crate::preview::{PreviewAgents, mock_agent};
 
 /// See the module. A copy is the same one.
 #[derive(Clone)]
