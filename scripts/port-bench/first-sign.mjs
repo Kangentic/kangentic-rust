@@ -7,7 +7,8 @@
 //   --out <folder>     where the list goes
 //
 // The time runs from the browser's own stamp of the press to the frame after the one in which something changed: the
-// markup, or the look of what was pressed. Goal: two frames.
+// markup, or the look of what was pressed. Goal: two frames. A text that also changes while nobody presses, such as a
+// clock or a number that is asked for again and again, is no sign.
 //
 // The page has played agents. A message that would open a dialog, start a program, reach the network or take something
 // away for good never leaves the page and is never answered, so what shows is what somebody sees while it runs.
@@ -43,14 +44,16 @@ const HELD_BACK = [
 ].join('|');
 /** A sign that takes longer than this counts as none. */
 const LONGEST_MS = 1500;
+/** The slowest text that changes by itself does so this often: the state of the Knowledge graph in the settings. */
+const TICK_MS = 1700;
 /** Every answer comes a little after two frames on a busy computer. */
 const SLOW_FRAMES = 2.5;
 
 /** Runs in the page: holds messages back, and watches for the first change after a press. */
-function installWatch({ harmless, heldBack, longestMs }) {
+function installWatch({ harmless, heldBack, longestMs, ticking }) {
   const { core } = window.__TAURI__;
   const ask = core.invoke;
-  const watch = { held: [], pressedAt: null, sign: null, shownAt: null, isArmed: false, presses: 0 };
+  const watch = { held: [], pressedAt: null, sign: null, shownAt: null, isArmed: false, presses: 0, ticking: new Set(ticking) };
   window.__firstSign = watch;
   const isHeld = new RegExp(heldBack);
   core.invoke = (command, members, ...rest) => {
@@ -75,10 +78,17 @@ function installWatch({ harmless, heldBack, longestMs }) {
     if (change.type === 'attributes' && /^(aria-describedby|id|tabindex|data-dioxus.*)$/.test(change.attributeName)) return false;
     return !isTip(change.target);
   };
+  /** Where a text is, by names that are the same after the page was loaded again. */
+  const placeOf = ({ target }) => {
+    const parent = target.parentElement;
+    return `${parent?.closest('[data-testid]')?.getAttribute('data-testid')} ${parent?.nodeName} ${parent?.getAttribute('class')}`;
+  };
+  const isText = ({ type }) => type === 'characterData';
   const note = (sign) => { watch.sign ??= { sign, at: performance.now() }; };
   new MutationObserver((changes) => {
+    if (watch.pressedAt === null) for (const change of changes.filter(isText)) watch.ticking.add(placeOf(change));
     if (watch.pressedAt === null || watch.sign) return;
-    const change = changes.find(isSeen);
+    const change = changes.find((one) => isSeen(one) && !(isText(one) && watch.ticking.has(placeOf(one))));
     if (change) note(`${change.type}${change.attributeName ? ` ${change.attributeName}` : ''} of ${change.target.getAttribute?.('data-testid') ?? change.target.nodeName}`);
   }).observe(document, { attributes: true, childList: true, characterData: true, subtree: true });
   for (const type of ['pointerdown', 'keydown']) {
@@ -140,6 +150,12 @@ function armOn({ mark }) {
   return true;
 }
 
+/** Ends the watch of the last press, and names the texts that changed with no press since the page was loaded. */
+function readTicking() {
+  window.__firstSign.pressedAt = null;
+  return [...window.__firstSign.ticking];
+}
+
 function readWatch() {
   const { pressedAt, shownAt, sign, held } = window.__firstSign;
   return { milliseconds: shownAt === null ? null : shownAt - pressedAt, arrived: pressedAt !== null, sign: sign?.sign ?? null, held };
@@ -179,7 +195,8 @@ const rows = [];
 
 for (const [place, program] of programs.entries()) {
   await inPlayedWindow({ program, home: freshHome(), seeded, hostProgram: null, logFile }, async ({ page, screen, refreshMs, startAgents, taskIds }) => {
-    const install = () => page.evaluate(installWatch, { harmless: HARMLESS_COMMANDS, heldBack: HELD_BACK, longestMs: LONGEST_MS });
+    let ticking = [];
+    const install = () => page.evaluate(installWatch, { harmless: HARMLESS_COMMANDS, heldBack: HELD_BACK, longestMs: LONGEST_MS, ticking });
     const waitForCards = () => page.waitFor((card) => document.querySelectorAll(card).length > 50, screen.card, { what: 'the board', timeoutMs: 60_000 });
     await install();
     const clickFirst = async (selector) => {
@@ -212,6 +229,8 @@ for (const [place, program] of programs.entries()) {
     for (const one of SCREENS.filter(({ name }) => wanted.length === 0 || wanted.some((part) => name.includes(part)))) {
       try {
         await enter(one);
+        await sleep(TICK_MS);
+        ticking = await page.evaluate(readTicking);
       } catch (error) {
         console.log(`${one.name}: not reached, ${error.message}`);
         continue;

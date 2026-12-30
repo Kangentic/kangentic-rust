@@ -51,13 +51,18 @@ export function installClock({ holdMs }) {
       )));
   };
 
-  clock.arm = ({ event, shown }) => {
+  clock.arm = ({ event, shown, sooner }) => {
     clock.turn += 1;
     const { turn } = clock;
     if (clock.isShown(shown)) return false;
-    Object.assign(clock, { waitsFor: event, pressedAt: null, shownAt: null, lastChangeAt: null, lastChanged: null });
+    Object.assign(clock, { waitsFor: event, pressedAt: null, shownAt: null, soonerAt: null, lastChangeAt: null, lastChanged: null });
+    let hasSooner = false;
     const look = () => {
       if (clock.turn !== turn) return;
+      if (sooner && !hasSooner && clock.pressedAt !== null && clock.isShown(sooner)) {
+        hasSooner = true;
+        requestAnimationFrame((now) => { clock.soonerAt = now; });
+      }
       if (clock.pressedAt !== null && clock.isShown(shown)) requestAnimationFrame((now) => { clock.shownAt = now; });
       else requestAnimationFrame(look);
     };
@@ -71,10 +76,10 @@ function armClock(input) {
 }
 
 function readClock() {
-  const { pressedAt, shownAt, lastChangeAt, lastChanged } = window.__portActions;
+  const { pressedAt, shownAt, soonerAt, lastChangeAt, lastChanged } = window.__portActions;
   if (shownAt === null) return null;
   const element = lastChanged?.nodeType === Node.ELEMENT_NODE ? lastChanged : lastChanged?.parentElement;
-  return { pressedAt, shownAt, lastChangeAt, lastChanged: element?.closest('[data-testid]')?.dataset.testid ?? element?.nodeName ?? null };
+  return { pressedAt, shownAt, soonerAt, lastChangeAt, lastChanged: element?.closest('[data-testid]')?.dataset.testid ?? element?.nodeName ?? null };
 }
 
 function describeShown(shown) {
@@ -119,9 +124,9 @@ export async function clickOn(page, selector, button = 'left') {
 
 export const ESCAPE = { key: 'Escape', code: 'Escape', keyCode: 27 };
 
-/** Time from the page event `event` that `press` causes until `shown` holds. */
-export async function timePress(page, event, shown, press, timeoutMs = SHOWN_TIMEOUT_MS) {
-  if (!await page.evaluate(armClock, { event, shown })) throw new Error(`the page showed the result before the press: ${JSON.stringify(shown)}`);
+/** Time from the page event `event` that `press` causes until `shown` holds. `sooner` is a part of it that has a time of its own. */
+export async function timePress(page, event, shown, press, timeoutMs = SHOWN_TIMEOUT_MS, sooner = null) {
+  if (!await page.evaluate(armClock, { event, shown, sooner })) throw new Error(`the page showed the result before the press: ${JSON.stringify(shown)}`);
   await press();
   let read;
   try {
@@ -133,6 +138,7 @@ export async function timePress(page, event, shown, press, timeoutMs = SHOWN_TIM
   const { lastChangeAt, lastChanged } = await page.evaluate(readClock);
   return {
     value: read.shownAt - read.pressedAt,
+    soonerMs: read.soonerAt === null ? null : read.soonerAt - read.pressedAt,
     /** When the page last changed. Far behind `value`, the condition may have met only a part of the result. */
     settledMs: (lastChangeAt ?? read.shownAt) - read.pressedAt,
     lastChanged,
@@ -142,14 +148,14 @@ export async function timePress(page, event, shown, press, timeoutMs = SHOWN_TIM
 }
 
 /** Click an element, and time until `shown` holds. The pointer rests on it first, as a hand does. */
-export async function timeClick(page, selector, shown, timeoutMs) {
+export async function timeClick(page, selector, shown, timeoutMs, sooner) {
   const place = await findPlace(page, selector);
   await page.mouse('mouseMoved', place);
   await sleep(150);
   return timePress(page, 'pointerdown', shown, async () => {
     // Sent together, so the release does not wait for a page that is busy with the press.
     await Promise.all([page.mouse('mousePressed', place, 1), page.mouse('mouseReleased', place)]);
-  }, timeoutMs);
+  }, timeoutMs, sooner);
 }
 
 /** Press a key, and time until `shown` holds. */
