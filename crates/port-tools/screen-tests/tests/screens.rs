@@ -339,6 +339,20 @@ mod terminal_image_paste_reference;
 mod terminal_init_timing_trace;
 mod terminal_link_click;
 mod terminal_link_task_window;
+mod terminal_no_flash_on_switch;
+mod terminal_osc52_copy;
+mod terminal_panel_collapsed_focus;
+mod terminal_panel_gaps;
+mod terminal_panel_hidden_webgl;
+mod terminal_panel_reveal;
+mod terminal_query_replies;
+mod terminal_replay_veil;
+mod terminal_reset;
+mod terminal_resize_echo_reassert;
+mod terminal_tab_marks;
+mod terminal_webgl_retry;
+mod terminal_webgl_subpixel_font;
+mod terminal_webgl_unavailable;
 mod todo_reset_no_ghost_session;
 mod todo_stale_exited_row_opens_edit;
 mod unarchive_task_optimistic;
@@ -346,6 +360,7 @@ mod view_toggle_no_cross_fade;
 mod window_drag_free_move;
 mod workflow_agent_prompt_setting;
 mod workflows_page_reconcile;
+mod write_batcher_integration;
 
 pub const FILES: &[(&str, &File)] = &[
     ("activity_debug_overlay", &activity_debug_overlay::FILE),
@@ -1032,6 +1047,38 @@ pub const FILES: &[(&str, &File)] = &[
         &terminal_link_task_window::FILE,
     ),
     (
+        "terminal_no_flash_on_switch",
+        &terminal_no_flash_on_switch::FILE,
+    ),
+    ("terminal_osc52_copy", &terminal_osc52_copy::FILE),
+    (
+        "terminal_panel_collapsed_focus",
+        &terminal_panel_collapsed_focus::FILE,
+    ),
+    ("terminal_panel_gaps", &terminal_panel_gaps::FILE),
+    (
+        "terminal_panel_hidden_webgl",
+        &terminal_panel_hidden_webgl::FILE,
+    ),
+    ("terminal_panel_reveal", &terminal_panel_reveal::FILE),
+    ("terminal_query_replies", &terminal_query_replies::FILE),
+    ("terminal_replay_veil", &terminal_replay_veil::FILE),
+    ("terminal_reset", &terminal_reset::FILE),
+    (
+        "terminal_resize_echo_reassert",
+        &terminal_resize_echo_reassert::FILE,
+    ),
+    ("terminal_tab_marks", &terminal_tab_marks::FILE),
+    ("terminal_webgl_retry", &terminal_webgl_retry::FILE),
+    (
+        "terminal_webgl_subpixel_font",
+        &terminal_webgl_subpixel_font::FILE,
+    ),
+    (
+        "terminal_webgl_unavailable",
+        &terminal_webgl_unavailable::FILE,
+    ),
+    (
         "todo_reset_no_ghost_session",
         &todo_reset_no_ghost_session::FILE,
     ),
@@ -1053,4 +1100,8 @@ pub const FILES: &[(&str, &File)] = &[
         &workflow_agent_prompt_setting::FILE,
     ),
     ("workflows_page_reconcile", &workflows_page_reconcile::FILE),
+    (
+        "write_batcher_integration",
+        &write_batcher_integration::FILE,
+    ),
 ];
