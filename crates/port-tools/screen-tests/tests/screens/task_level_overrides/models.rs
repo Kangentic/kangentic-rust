@@ -3,8 +3,8 @@
 use serde_json::{Value, json};
 
 use super::{
-    MODEL, MODEL_OPTION, assert_has, box_of, confirm_discard, create, discard, field, open,
-    open_override, open_with, shut_list, texts_of, title, wait_until_shut,
+    MODEL, MODEL_OPTION, assert_has, box_of, create, field, open, open_override, open_with,
+    shut_list, texts_of, title, wait_until_shut,
 };
 use crate::app::settle_frames;
 use crate::expect::{expect, poll};
@@ -60,7 +60,6 @@ pub fn one_row_per_model() {
     expect(&page.locator(OLDER_TOGGLE)).to_have_text(pattern(r"Older versions \(2\)", ""));
     expect(&page.locator(DATED)).to_have_count(0);
     expect(&page.locator(r#"[data-model-id="claude-opus-4-7"]"#)).to_have_count(0);
-    discard(&page);
 }
 
 /// The field shows the name, and the task gets the id that the agent's program takes.
@@ -127,7 +126,6 @@ pub fn search_opens_older_versions() {
     expect(&dated).to_have_texts(&["Haiku 4.5 · 2025-10-01"]);
     dated.click();
     expect(&model).to_have_value("Haiku 4.5 · 2025-10-01");
-    confirm_discard(&page);
 }
 
 pub fn search_by_the_shown_name() {
@@ -143,7 +141,6 @@ pub fn search_by_the_shown_name() {
     // What was typed is the name too, so the field alone does not say that the click has worked.
     wait_until_shut(&page, MODEL);
     expect(&model).to_have_value("Opus 4.7");
-    confirm_discard(&page);
 }
 
 pub fn older_version_is_the_value() {
@@ -157,9 +154,6 @@ pub fn older_version_is_the_value() {
     model.click();
     expect(&page.locator(OLDER_TOGGLE)).to_be_visible();
     expect(&page.locator(OPUS_4_7)).to_be_visible();
-    title(&page).click();
-    wait_until_shut(&page, MODEL);
-    confirm_discard(&page);
 }
 
 pub fn name_stays_as_the_list_opens() {
@@ -173,9 +167,6 @@ pub fn name_stays_as_the_list_opens() {
     model.click();
     expect(&model).to_have_value("Haiku 4.5");
     expect(&page.locator(MODEL_OPTION).first()).to_be_visible();
-    title(&page).click();
-    wait_until_shut(&page, MODEL);
-    confirm_discard(&page);
 }
 
 pub fn rescan_once() {
@@ -240,7 +231,6 @@ pub fn learned_context_windows() {
     expect(&badge(&page, "opus")).to_have_text("1M");
     expect(&badge(&page, "sonnet")).to_have_text("200K");
     expect(&badge(&page, "haiku")).to_have_count(0);
-    discard(&page);
 }
 
 pub fn no_badge_beside_the_chip() {
@@ -253,7 +243,6 @@ pub fn no_badge_beside_the_chip() {
     expect(&opus.locator(LARGE_CONTEXT_CHIP)).to_have_count(1);
     expect(&badge(&page, "claude-opus-4-8")).to_have_count(0);
     expect(&badge(&page, "claude-haiku-4-5")).to_have_text("200K");
-    discard(&page);
 }
 
 pub fn badge_of_an_older_version() {
@@ -265,5 +254,4 @@ pub fn badge_of_an_older_version() {
     expect(&page.locator(r#"[data-model-id="claude-opus-4-7"]"#)).to_have_count(0);
     page.locator(OLDER_TOGGLE).click();
     expect(&badge(&page, "claude-opus-4-7")).to_have_text("200K");
-    discard(&page);
 }

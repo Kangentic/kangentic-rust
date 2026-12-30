@@ -10,6 +10,7 @@ import {
   fireSessionData,
   gotoVite,
   launchWithTransientTerminal,
+  letAnyCloseFinish,
   openTransientCommandTerminal,
   TERMINAL_TEXT_LAUNCH_ARGS,
   waitForViteReady,
@@ -735,6 +736,8 @@ test('in a task window, Escape closes the bar and leaves the window open', async
     // terminal hands Escape to the window.
     await page.keyboard.press('Escape');
     await expect(findBar(page)).toHaveCount(0);
+    // A window that closes too is still there for a moment.
+    await letAnyCloseFinish(page);
     await expect(page.locator('[data-testid="task-detail-dialog"]')).toBeVisible();
     expect(await writtenToSession(page, sessionId)).not.toContain('\x1b');
 

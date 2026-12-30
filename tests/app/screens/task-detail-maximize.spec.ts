@@ -1255,25 +1255,18 @@ test.describe('Task Detail: a resize whose release went unseen', () => {
 });
 
 test.describe('Task Detail: maximize / restore', () => {
-  // These six tests share one page. The file runs in parallel mode, and hooks at file level would
-  // boot and close that page once per chunk of parallel tests, most of which never use it. Scoping
-  // the hooks here and running the group in order boots it once.
-  test.describe.configure({ mode: 'default' });
-
   let browser: Browser;
   let page: Page;
 
-  test.beforeAll(async () => {
+  // A page for each case, so that a window one of them left open covers nothing in the next.
+  test.beforeEach(async () => {
     const result = await launchWithState(preConfig);
     browser = result.browser;
     page = result.page;
     await page.locator('[data-swimlane-name="Code Review"]').waitFor({ state: 'visible', timeout: 10000 });
   });
 
-  test.afterAll(async () => {
-    // Closing a Chromium that has run a terminal can take longer than the project's 15 s hook budget on
-    // a starved runner, and a hook timeout fails whichever test ran last in the worker.
-    test.setTimeout(45000);
+  test.afterEach(async () => {
     await browser?.close();
   });
 

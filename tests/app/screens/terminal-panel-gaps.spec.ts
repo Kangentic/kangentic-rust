@@ -122,6 +122,8 @@ test('a drag of the panel edge tells the program its new size once, and folding 
   await page.mouse.move(handle.x + 300, handle.y + handle.height / 2);
   await page.mouse.down();
   await page.mouse.move(handle.x + 300, handle.y - 200, { steps: 25 });
+  // Let go in the same moment, the last piece of the drag would slide, and the terminal tell each size on the way.
+  await expect.poll(async () => (await heights(page)).panel).toBeGreaterThan(398);
   await page.mouse.up();
   await expect.poll(count).toBeGreaterThan(before);
   const afterDrag = await settledCount();

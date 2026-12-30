@@ -2,9 +2,8 @@
 use serde_json::json;
 
 use super::{
-    EFFORT, MODEL, OPTION, assert_has, choose, choose_model, clear_button, confirm_discard,
-    discard, field, launch, open, open_card, open_override, override_card, save, stored, title,
-    window,
+    EFFORT, MODEL, OPTION, assert_has, choose, choose_model, clear_button, confirm_discard, field,
+    launch, open, open_card, open_override, override_card, save, stored, title, window,
 };
 use crate::app::open_settings;
 use crate::expect::expect;
@@ -34,7 +33,6 @@ pub fn typed_text_is_no_value() {
 
     title(&page).click();
     expect_empty(&effort);
-    discard(&page);
 }
 
 pub fn enter_in_the_field() {
@@ -46,7 +44,6 @@ pub fn enter_in_the_field() {
     effort.press("Enter");
     expect(&page.locator(OPTION)).to_have_count(0);
     expect_empty(&effort);
-    discard(&page);
 }
 
 pub fn enter_on_an_option() {
@@ -59,7 +56,6 @@ pub fn enter_on_an_option() {
     page.press("Enter");
     expect(&effort).to_have_value("low");
     expect(&page.locator(OPTION)).to_have_count(0);
-    confirm_discard(&page);
 }
 
 #[track_caller]
@@ -105,7 +101,6 @@ pub fn muted_without_defaults() {
     open_override(&page);
     expect_placeholders(&page, [MODEL, EFFORT], ["Agent default"; 2]);
     assert_muted(&page, [MODEL, EFFORT]);
-    discard(&page);
 }
 
 pub fn muted_with_defaults() {

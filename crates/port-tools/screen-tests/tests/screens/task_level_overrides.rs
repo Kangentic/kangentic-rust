@@ -348,26 +348,12 @@ fn confirm_discard(page: &Page) {
     title(page).wait_hidden(2_000);
 }
 
-/// The same when a list may still be open, which takes the first Escape. The arrow says whether one is. The list itself still shows for a
-/// moment after it was closed.
-#[track_caller]
-fn discard(page: &Page) {
-    let arrow = page
-        .locator(r#"button[aria-label="Close dropdown"]"#)
-        .first();
-    if arrow.is_visible() {
-        page.press("Escape");
-        expect(&arrow).timeout(2_000).to_be_hidden();
-    }
-    confirm_discard(page);
-}
-
 /// Waits until a field's list is shut. An Escape before that closes the list and nothing else.
 #[track_caller]
 fn wait_until_shut(page: &Page, id: &str) {
     box_of(page, id)
-        .locator(r#"button[aria-label="Open dropdown"]"#)
-        .wait_visible(5_000);
+        .locator(r#"button[aria-label="Close dropdown"]"#)
+        .wait_hidden(5_000);
 }
 
 #[track_caller]

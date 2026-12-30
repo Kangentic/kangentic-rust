@@ -183,11 +183,32 @@ fn wait_for_pointer_on(trigger: &Locator) {
 /// Takes the pointer to a place near the upper left corner of an element, once the element stands still and nothing covers it.
 #[track_caller]
 fn hover_corner(trigger: &Locator, distance: f64) {
-    trigger.hover();
-    let area = trigger.bounding_box();
-    trigger
-        .page()
-        .mouse_move(area.x + distance, area.y + distance);
+    trigger.scroll_into_view();
+    let place = trigger.evaluate_with(
+        "async (element, distance) => {
+          const end = performance.now() + 3000;
+          const places = ['end', 'center', 'start'];
+          let last = null;
+          while (performance.now() < end) {
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+            const { x, y } = element.getBoundingClientRect();
+            const isStill = last?.x === x && last.y === y;
+            last = { x, y };
+            if (!isStill) continue;
+            if (element.contains(document.elementFromPoint(x + distance, y + distance))) return last;
+            // Something lies over it here, so it goes to another place of what scrolls.
+            const side = places.shift();
+            places.push(side);
+            element.scrollIntoView({ block: side, inline: side });
+          }
+          const { x, y, width, height } = element.getBoundingClientRect();
+          const cover = document.elementFromPoint(x + distance, y + distance)?.outerHTML.slice(0, 200);
+          throw new Error(`At ${[x, y, width, height]} lies ${cover}`);
+        }",
+        distance,
+    );
+    let at = |side: &str| place[side].as_f64().expect("a place") + distance;
+    trigger.page().mouse_move(at("x"), at("y"));
 }
 
 /// Marks an element, to see later that it is still the same one.
