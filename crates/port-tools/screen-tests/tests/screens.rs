@@ -30,7 +30,17 @@ mod attachment_open_failure;
 mod auto_name_from_prompt;
 mod automation_run_again_toast;
 mod automation_user_message_unsupported;
+mod backlog;
+mod backlog_dialog_ux;
+mod backlog_list_columns;
+mod backlog_mcp_push;
+mod base_ref_picker;
+mod bitbucket_connect;
+mod board_collapse;
 mod board_config;
+mod board_config_save_refusals;
+mod board_cross_column_drop_gap;
+mod board_drag_skips_card_content;
 mod board_draws_what_shows_rust_only;
 mod board_gaps_projects;
 mod browser_page_rust_only;
@@ -102,7 +112,26 @@ pub const FILES: &[(&str, &File)] = &[
         "automation_user_message_unsupported",
         &automation_user_message_unsupported::FILE,
     ),
+    ("backlog", &backlog::FILE),
+    ("backlog_dialog_ux", &backlog_dialog_ux::FILE),
+    ("backlog_list_columns", &backlog_list_columns::FILE),
+    ("backlog_mcp_push", &backlog_mcp_push::FILE),
+    ("base_ref_picker", &base_ref_picker::FILE),
+    ("bitbucket_connect", &bitbucket_connect::FILE),
+    ("board_collapse", &board_collapse::FILE),
     ("board_config", &board_config::FILE),
+    (
+        "board_config_save_refusals",
+        &board_config_save_refusals::FILE,
+    ),
+    (
+        "board_cross_column_drop_gap",
+        &board_cross_column_drop_gap::FILE,
+    ),
+    (
+        "board_drag_skips_card_content",
+        &board_drag_skips_card_content::FILE,
+    ),
     (
         "board_draws_what_shows_rust_only",
         &board_draws_what_shows_rust_only::FILE,
