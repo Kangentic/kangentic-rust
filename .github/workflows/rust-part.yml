@@ -8,14 +8,14 @@ on:
       run:
         description: 'What to run'
         type: choice
-        options: [crates, screens, container, end-to-end, proof]
+        options: [crates, screens, container, end-to-end, proof, window]
         default: crates
       names:
         description: 'Crates or files, with a space between them. Crates and screens need at least one, and so does a proof. For the others nothing is all'
         type: string
         default: ''
       system:
-        description: 'For crates: where'
+        description: 'For crates and the window: where'
         type: choice
         options: [both, linux, windows]
         default: both
@@ -51,7 +51,7 @@ jobs:
   # The names come in as variables and never as text of a command.
   linux:
     name: Chosen part (Linux ${{ matrix.part }})
-    if: inputs.run != 'proof' && (inputs.run != 'crates' || inputs.system != 'windows')
+    if: inputs.run != 'proof' && inputs.run != 'window' && (inputs.run != 'crates' || inputs.system != 'windows')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -82,6 +82,54 @@ jobs:
           image: ${{ inputs.run == 'container' || inputs.run == 'end-to-end' }}
       - run: node scripts/port-ci.mjs chosen
 
+  # The app's real window with the ready-made Chromium, in the test container. `package` as the name builds the deb and the rpm in place of it,
+  # and installs and opens each on the systems it is for. Nothing else opens a window: the other jobs play pages and programs.
+  window:
+    name: Chosen part (Linux window)
+    if: inputs.run == 'window' && inputs.system != 'windows'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      PARTS: ${{ inputs.names }}
+      PORT_BOX_PROCESSORS: 4
+      PORT_BOX_MEMORY: 12g
+      PORT_BOX_FREE: 0
+      PORT_BOX_JOBS: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          # The container sees this folder.
+          persist-credentials: false
+      # A package is compiled on an older system, so it takes nothing that was compiled on this one.
+      - uses: ./.github/actions/rust-setup
+        with:
+          rust: 'true'
+          packages: 'true'
+          page-tools: 'true'
+          image: 'true'
+          libraries: ${{ inputs.names != 'package' && 'ubuntu-24.04' || '' }}
+          ours: ${{ inputs.names != 'package' && 'ubuntu-24.04' || '' }}
+      - run: node scripts/port-box/chromium.mjs lint basics
+        if: inputs.names != 'package' && !startsWith(inputs.names, 'speed')
+      - run: node scripts/port-box.mjs window $PARTS
+        if: ${{ !cancelled() && inputs.names != 'package' }}
+      - run: node scripts/port-box.mjs package
+        if: inputs.names == 'package'
+      - run: node scripts/port-box.mjs install
+        if: inputs.names == 'package'
+      - run: node scripts/port-box.mjs window installed
+        if: ${{ !cancelled() && inputs.names == 'package' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: window
+          path: |
+            dist/port-box
+            dist/port-chromium
+          retention-days: 3
+          overwrite: true
+
   windows:
     name: Chosen part (Windows ${{ matrix.part }})
     if: inputs.run == 'crates' && inputs.system != 'linux'
@@ -104,6 +152,65 @@ jobs:
           libraries: windows-2025
           ours: windows-2025
       - run: node scripts/port-ci.mjs chosen
+
+  # The same window on Windows, on the desktop of the computer itself. The page is the same on every system, and what builds it is
+  # fetched for Linux only.
+  window-page:
+    name: Page of the window
+    if: inputs.run == 'window' && inputs.system != 'linux' && inputs.names != 'package'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/rust-setup
+        with:
+          npm: 'false'
+          rust: 'true'
+          packages: 'true'
+          libraries: ubuntu-24.04
+          ours: pages
+          page-tools: 'true'
+      - run: cargo run -p kangentic-app -- screens
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: window-page
+          path: |
+            crates/app/screens
+            target/debug/artifact-viewer
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
+
+  window-windows:
+    name: Chosen part (Windows window)
+    needs: [window-page]
+    runs-on: windows-2025
+    timeout-minutes: 90
+    env:
+      PARTS: ${{ inputs.names }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/rust-setup
+        with:
+          rust: 'true'
+          packages: 'true'
+          libraries: windows-2025
+          ours: windows-2025
+          chromium: 'true'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: window-page
+          path: .
+      # PowerShell would hand all names over as one word.
+      - run: node scripts/port-ci.mjs window $PARTS
+        shell: bash
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: window-windows
+          path: dist/port-ci/window
+          retention-days: 3
+          overwrite: true
 
   # Which lines are new comes from Git, so it takes no names. Our crates are compiled with counters here, and the jobs above without.
   new-lines:

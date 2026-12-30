@@ -25,6 +25,9 @@ inputs:
   image:
     description: "'true' for a job that plays the test container. Its image comes from main."
     default: 'false'
+  chromium:
+    description: "'true' for a job on Windows that builds the app's browser. Chromium's archive comes from main."
+    default: 'false'
   page-tools:
     description: "'true' for a job that builds a page."
     default: 'false'
@@ -109,6 +112,13 @@ runs:
       if: inputs.ours != ''
       shell: bash
       run: node scripts/port-ci.mjs sccache
+    # Where port-chromium.mjs looks for it. Without it that script gets it from the project.
+    - name: Chromium's archive
+      if: inputs.chromium == 'true' && runner.os == 'Windows'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/AppData/Local/kangentic-port/tools/cef/archives
+        key: chromium-windows-${{ hashFiles('crates/main/browser/chromium/chromium.json') }}
     - name: Image of the test container
       if: inputs.image == 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

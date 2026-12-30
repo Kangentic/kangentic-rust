@@ -7,9 +7,10 @@ run-name: ${{ inputs.id && format('Nightly ({0})', inputs.id) || '' }}
 #
 # It breaks code that landed in the last day, to see whether a test notices. And it plays the Electron app's tests on that app: its code is
 # frozen, but the specs, the test helpers and the packages are not. The parts that stand in for a library play their tests in a page only
-# here. Last, the web demo is built and opened in a browser.
+# here. The web demo is built and opened in a browser. The app's real window is opened on Windows, with all that is played in it. Last, it
+# looks whether the Chromium we ship is behind: the app opens any page, so a fix of Chromium has to be noticed within days.
 #
-# It costs two of the five macOS computers of the account and 16 others, at an hour when nobody waits for one.
+# It costs two of the five macOS computers of the account and 20 others, at an hour when nobody waits for one.
 on:
   schedule:
     - cron: '53 3 * * *'
@@ -271,3 +272,76 @@ jobs:
         run: npm run build:demo
       - name: Test
         run: npm run test:demo -- --fail-on-flaky-tests
+
+  # The same two jobs as in rust-part.yml, for `main`. Only here somebody notices when the real window breaks, because no pull request opens it.
+  window-page:
+    name: Page of the Window
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up
+        uses: ./.github/actions/rust-setup
+        with:
+          npm: 'false'
+          rust: 'true'
+          packages: 'true'
+          libraries: ubuntu-24.04
+          ours: pages
+          page-tools: 'true'
+      - name: Build
+        run: cargo run -p kangentic-app -- screens
+      - name: Keep the page
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: window-page
+          path: |
+            crates/app/screens
+            target/debug/artifact-viewer
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
+
+  window-windows:
+    name: Window (Windows)
+    needs: [window-page]
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up
+        uses: ./.github/actions/rust-setup
+        with:
+          rust: 'true'
+          packages: 'true'
+          libraries: windows-2025
+          ours: windows-2025
+          chromium: 'true'
+      - name: Get the page
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: window-page
+          path: .
+      - name: Test
+        run: node scripts/port-ci.mjs window
+      - name: Keep the pictures
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: window-windows
+          path: dist/port-ci/window
+          retention-days: 3
+          overwrite: true
+
+  # Red when a newer Chromium has been out for more than seven days. No installer for users is built then, because that asks for a green night.
+  chromium-age:
+    name: Chromium Age
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Compare with the newest
+        run: node scripts/port-chromium.mjs newest --at-most 7
