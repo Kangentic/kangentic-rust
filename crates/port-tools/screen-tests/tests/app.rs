@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 use crate::locator::Find;
 use crate::page::{Open, Page};
+pub use crate::steps::page_now;
 use crate::steps::{from_script, root};
 
 /// The window most tests use.
