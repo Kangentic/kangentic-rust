@@ -1,10 +1,11 @@
 // Links the rows of tests/app/tests-plan.json with the tests that prove them, for port-tests-plan.mjs.
 //
 // A test in a row is `crates/<place>/<file>.rs#<name of the function>`, or `tests/app/<file>.spec.ts#<title>` for one that drives the
-// app, or `crates/libraries/<part>/tests/page/<file>.spec.ts#<title>` for the page of one of our own parts. A program that checks the
-// real window or browser is `<file>#<the sentence it says>`. All are read as text, so nothing has to be built.
+// app, or `crates/libraries/<part>/tests/page/<file>.spec.ts#<title>` for the page of one of our own parts. A screen test in Rust is
+// `crates/port-tools/screen-tests/tests/screens/<file>.rs#<title>`, with or without its group. A program that checks the real window or browser is `<file>#<the sentence it says>`. All are read as text, so nothing has to be built.
 import path from 'node:path';
 import { blank } from './port-safety.mjs';
+import { casesIn, RUST_SCREENS } from './port-spec/rust-screens.mjs';
 
 /** The levels whose rows need a test. */
 export const HELD_LEVELS = ['logic', 'crate', 'markup', 'container', 'screen', 'whole-program'];
@@ -75,6 +76,11 @@ function says(text, sentence) {
   return false;
 }
 
+/** The titles of a screen test in Rust: each whole name, and what is left of it without its groups. */
+export function titlesOfRust(text) {
+  return casesIn(text).flatMap((name) => name.split(' > ').map((_, index, parts) => parts.slice(index).join(' > ')));
+}
+
 /** Whether a row still names each test it had and has the same failures, and so only says that a test shows less than was thought. */
 function onlyAdmits(row, before) {
   const isSame = JSON.stringify(row.failures) === JSON.stringify(before.failures);
@@ -100,6 +106,8 @@ export function problemsOfTests(rows, tests, { titles = () => undefined, textOf 
       const [file, name] = [test.slice(0, test.indexOf('#')), test.slice(test.indexOf('#') + 1)];
       if (/^(tests\/app|crates\/libraries\/[^/]+\/tests\/page)\/.+\.spec\.ts#./.test(test)) {
         if (!titles(file)?.includes(name)) say(`there is no test ${test}`);
+      } else if (file.startsWith(`${RUST_SCREENS}/`)) {
+        if (!titlesOfRust(textOf(file) ?? '').includes(name)) say(`there is no test ${test}`);
       } else if (CHECKED_BY_PROGRAMS.includes(row.level) && /^(crates|scripts|port)\/[^#]+\.((mjs|sh)#\S|rs#\S+\s)/.test(test)) {
         if (!says(textOf(file) ?? '', name)) say(`no check says ${test}`);
       } else if (!/^crates\/.+\.rs#\w+$/.test(test)) say(`${test} is not written as crates/<place>/<file>.rs#<name>`);
