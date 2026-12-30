@@ -239,6 +239,10 @@ fn tab_and_escape() {
     expect(&menu).to_contain_text("DescriptionEditor.tsx");
     page.press("Tab");
     expect(&text).to_have_value("@src/renderer/components/DescriptionEditor.tsx ");
+
+    // The window is still there with its text, so it asks before it goes.
+    page.locator(r#"button:has-text("Cancel")"#).click();
+    page.locator(r#"button:has-text("Discard")"#).click();
 }
 
 fn in_the_backlog() {

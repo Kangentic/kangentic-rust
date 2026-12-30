@@ -18,7 +18,6 @@ import { test, expect } from '@playwright/test';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import path from 'node:path';
 import { settleFrames, waitForViteReady, gotoVite, APP_WINDOW_FLOOR } from './helpers';
-import { APP_LOADS_FROM_BUNDLE } from './dev-server';
 
 test.describe.configure({ mode: 'parallel' });
 
@@ -378,35 +377,6 @@ async function openKnowledgeGraph(page: Page): Promise<void> {
 }
 
 test.describe('knowledge graph', () => {
-  /**
-   * Compile the board and the graph body on the Vite dev server once per worker, before any
-   * test here starts its 15s budget. The body is a lazy chunk that only this file asks for.
-   * When this file opened a CI shard, all three workers made that cold compile at once, on top
-   * of the board's, and each worker's first test ran out of time on a 4-vCPU runner. The same
-   * tests passed in about 7s on retry, once warm. Which tests land first moves with shard
-   * assignment, so the compile is paid here, under its own budget, rather than by whichever
-   * test happens to run first.
-   */
-  test.beforeAll(async () => {
-    // CI serves a static bundle with nothing to compile, so there is nothing to warm.
-    if (APP_LOADS_FROM_BUNDLE) return;
-    test.setTimeout(60_000);
-    await waitForViteReady(VITE_URL);
-    const browser = await chromium.launch({ headless: true });
-    try {
-      const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
-      const page = await context.newPage();
-      await page.addInitScript({ path: MOCK_SCRIPT });
-      await page.addInitScript(snapshotScript({ projection: projectionLiteral(12) }));
-      await gotoVite(page, VITE_URL);
-      await page.waitForSelector('text=Kangentic', { timeout: 50_000 });
-      await page.locator('[data-testid="knowledge-graph-button"]').click();
-      await page.locator('[data-testid="knowledge-graph-search-input"]').waitFor({ state: 'visible', timeout: 50_000 });
-    } finally {
-      await browser.close();
-    }
-  });
-
   // One boot for the Index panel on the 20-node map. Each step keeps the title of the test it came
   // from. The collapsed-by-default reads run first, because the first step opens the panel.
   test('the Index panel: collapsed by default, then reconciled counts, a searchable deleted transcript, and its flyout side', async () => {

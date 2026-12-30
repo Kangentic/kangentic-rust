@@ -164,6 +164,87 @@ const EXPLAINED = [
     text: 'Command Terminal > Open in new window > a window whose project has since been removed says so, and starts no terminal',
     why: 'It touches nothing. With another text in that window, both files failed at the text.',
   },
+  // Enter sends the form on this page, so the page loads again a moment later. Whether a case has looked by then is chance: in other plays
+  // both files fail it.
+  ...[
+    'knowledge graph > a follow-up carries the chat, and the earlier rows collapse',
+    'knowledge graph > sends a question to Settings > Knowledge Graph when no answering agent is chosen, and keeps it',
+    'knowledge graph > treats a chosen agent that cannot answer as not chosen',
+    'knowledge graph > offers an answering effort that starts at the recommended level and clears with the agent',
+    "knowledge graph > offers the chosen model's own effort levels for an agent that reports them per model",
+    'knowledge graph > the detached window names where the answering agent is chosen, instead of opening a panel it lacks',
+  ].flatMap((name) => ['old', 'new'].map((which) => ({
+    spec: 'ui/knowledge_graph.rs',
+    broken: 'nobody can stop an event',
+    text: `only the ${which} one fails: ${name}`,
+    why: 'the page loads again after Enter, and it is chance whether the case has looked by then',
+  }))),
+  {
+    spec: 'ui/display_language.rs',
+    broken: NO_BREAK,
+    text: 'Settings > Language > sits last in the Core tier, right after Notifications, with the Languages icon',
+    why: 'It touches nothing. With Language and Notifications the other way round in the app, both files failed at the same claim.',
+  },
+  {
+    spec: 'ui/display_language.rs',
+    broken: NO_BREAK,
+    text: 'the first-launch language suggestion > raises nothing when there is no language to offer',
+    why: 'It touches nothing. With an app that offered a language without being told of one, both files failed at the same claim.',
+  },
+  {
+    spec: 'ui/conversation_viewer.rs',
+    broken: NO_BREAK,
+    text: "Conversation Viewer > the conversation always spans a task's entire lifecycle, regardless of which of its sessions is opened",
+    why: 'It touches nothing. With other words in the lines between two sessions, both files failed at the same claim.',
+  },
+  {
+    spec: 'ui/conversation_viewer.rs',
+    broken: NO_BREAK,
+    text: 'Conversation Viewer > a session divider reads in the display language, and an unknown divider text renders as it arrived',
+    why: 'It touches nothing. With other words in the lines between two sessions, both files failed at the same claim.',
+  },
+  {
+    spec: 'ui/conversation_viewer.rs',
+    broken: NO_BREAK,
+    text: 'Conversation Viewer > live-polling continues past the anchor session going suspended, once a new session for the same task is live',
+    why: 'It touches nothing. With an app that threw the news of a live conversation away, both files failed at the same claim.',
+  },
+  {
+    spec: 'ui/conversation_viewer.rs',
+    broken: NO_BREAK,
+    text: 'Conversation Viewer > a live poll answered with a delta appends the new turn and keeps the rows it already drew',
+    why: 'It touches nothing. With an app that threw the news of a live conversation away, both files failed at the same claim.',
+  },
+  {
+    spec: 'ui/conversation_viewer.rs',
+    broken: NO_BREAK,
+    text: 'Conversation Viewer > a turn that comes between two others in a live conversation moves the later one down, and no row covers another',
+    why: 'It touches nothing. With an app that threw the news of a live conversation away, both files failed at the same claim.',
+  },
+  {
+    spec: 'ui/conversation_viewer.rs',
+    broken: NO_BREAK,
+    text: 'Conversation Viewer > a search hit that anchors on a leading slash-command turn scrolls to the content after it, not the command',
+    why: 'It touches nothing. With an app that never went to the hit, both files failed at the same claim.',
+  },
+  {
+    spec: 'ui/conversation_route_tabs.rs',
+    broken: NO_BREAK,
+    text: 'Conversation window Route tabs > a Route of one column shows no tab row, the window as it always was',
+    why: 'It touches nothing. With an app that always drew the tabs, both files failed at the same claim.',
+  },
+  {
+    spec: 'ui/conversation_route_tabs.rs',
+    broken: NO_BREAK,
+    text: 'Conversation window Route tabs > a first route read that fails shows the whole conversation with no tab row',
+    why: 'It touches nothing. With an app that always drew the tabs, both files failed at the same claim.',
+  },
+  {
+    spec: 'ui/conversation_window_workspace_restore.rs',
+    broken: NO_BREAK,
+    text: 'conversation window persistence across a project switch > clearing the conversation signal directly (no project switch) leaves the window open',
+    why: 'It touches nothing. With an app that closed the window when the name was taken back, both files failed at the same claim.',
+  },
 ];
 
 /** Why a difference is none between the cases, or nothing. */
