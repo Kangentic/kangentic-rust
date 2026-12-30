@@ -99,18 +99,12 @@ impl RustwrightBrowser {
 
 /// The sessions of a page and of its frames of other sites. The page itself may not have seen the last events yet.
 fn frames_of(page: &PageInner) -> PageEventStreamState {
-    let came_and_went = |event: &Value| {
-        event["method"]
-            .as_str()
-            .is_some_and(|method| method.starts_with("Target."))
-    };
-    let events: Vec<Value> = {
+    let events = {
         let log = page.browser.client.event_log.lock().unwrap();
-        let kept = log.iter_since(0).map(|(_, event)| event);
-        kept.filter(|event| came_and_went(event)).cloned().collect()
+        log.target_transitions()
     };
     let mut frames = PageEventStreamState::for_page(page);
-    for event in &events {
+    for (_, event) in &events {
         frames.apply_target_transition(event, &page.session_id);
     }
     frames
