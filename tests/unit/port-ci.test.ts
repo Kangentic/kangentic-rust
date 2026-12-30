@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,7 +19,7 @@ import { CANVAS_FILE, isLeftOutCaseByCase, programShards, programSpecs, screenSh
 import { buildEnvironment, checkSteps, clippySteps, cratesIn, cratesInPart, cratesOf, GROUPS, groupOf, groupsOf, namedCrates, partOf, PROGRAMS, recordingSteps, testSteps, TOOLS_GROUP } from '../../scripts/port-ci/steps.mjs';
 import { addedLines, callsBrowser, chooseFiles, judge as judgeBreaks, shareOfNight } from '../../scripts/port-ci/mutants.mjs';
 import { decide, WHOLE_RUNS } from '../../scripts/port-ci/may-ship.mjs';
-import { BINARYEN, BINDGEN, BINDGEN_VERSION, BUNDLER, BUNDLER_VERSION, ChangedFile, DX_VERSION, LLVM_COV, LLVM_COV_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
+import { BINARYEN, BINDGEN, BINDGEN_VERSION, BUNDLER, BUNDLER_VERSION, ChangedFile, DX_VERSION, fetched, LLVM_COV, LLVM_COV_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
 import { readArguments as readBoxArguments } from '../../scripts/port-box.mjs';
 import { hasIgnored, LEFT_OUT, testsOfPart } from '../../scripts/port-box/inside.mjs';
 import { EMPTY_PAGE } from '../../scripts/port-spec/build-page.mjs';
@@ -147,6 +148,31 @@ describe('the answers of the compiler', () => {
     expect(works.environment).toMatch(/^RUSTC_WRAPPER=.*\nPORT_CI_SCCACHE=sccache\n/);
     fs.rmSync(folder, { recursive: true, force: true });
   }, 60_000);
+
+  it('come with a second and a third try, but never as another file', async () => {
+    const good = { url: 'https://example.com/tool', sha256: createHash('sha256').update('the tool').digest('hex') };
+    const asking = (answers: (Response | Error)[]) => {
+      const said: string[] = [];
+      let asked = 0;
+      const ask = async (): Promise<Response> => {
+        const answer = answers[asked];
+        asked += 1;
+        if (answer instanceof Error) throw answer;
+        return answer;
+      };
+      return { came: fetched(good, { ask, pause: 0, say: (text: string) => said.push(text) }), said, count: () => asked };
+    };
+    const broken = asking([new Error('the line broke'), new Response('', { status: 503 }), new Response('the tool')]);
+    expect(String(await broken.came)).toBe('the tool');
+    expect(broken.said).toEqual(['https://example.com/tool, try 1 of 3: the line broke', 'https://example.com/tool, try 2 of 3: it answered 503']);
+
+    const gone = asking([new Error('one'), new Error('two'), new Error('three'), new Response('the tool')]);
+    await expect(gone.came).rejects.toThrow('did not come in 3 tries: three');
+
+    const other = asking([new Response('another file'), new Response('the tool')]);
+    await expect(other.came).rejects.toThrow(ChangedFile);
+    expect(other.count()).toBe(1);
+  });
 
   it('are looked through before each save', () => {
     const saves = cacheJobs.filter(({ body }) => /cache\/save@[\s\S]*path: dist\/port-ci\/sccache/.test(body));
