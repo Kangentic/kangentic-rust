@@ -11,7 +11,7 @@ import { casesIn, isRust } from './rust-screens.mjs';
 
 const REPOSITORY = 'Kangentic/kangentic-rust';
 /** The name of `.github/workflows/rust-part.yml`, and of the artifact that its last job keeps. */
-export const WORKFLOW = 'Rust app, one part';
+export const WORKFLOW = 'Manual Run';
 export const ARTIFACT = 'proof';
 export const LIST = 'list.json';
 
