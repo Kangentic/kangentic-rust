@@ -308,7 +308,8 @@ The run plays three things:
 - **What each case looks at.** It counts the assertions of each kind, old against new: each of Playwright's that ask the page by its name,
   `poll`, `toPass`, and all that compare a value as one kind. `assert!` is such a value. `present` stands for `expect(x).not.toBeNull()`. One
   `assert!` with two conditions counts once, so write two. What runs inside a poll or a `toPass`, and what is made once for a whole file, is
-  not counted.
+  not counted. A `beforeEach` and an `afterEach` count in each case. In a loop each turn counts. Where the number of turns changes from play to play,
+  join the claims into one in the old file first, and write the same in Rust.
 - **Seven pages that are broken on purpose.** Both files have to fail the same cases on each.
 
 The last job, `Proof, list`, has the answer: which files are proven, which differ and in what, and the cases that no break makes fail. Look at
