@@ -457,13 +457,13 @@ the one test first.
 | Job | The whole job here | One test |
 | --- | --- | --- |
 | Format, Licenses, Docs | `node scripts/port-ci.mjs checks` | `npx vitest run tests/unit/<file>.test.ts` |
-| Lint (Clippy, part) | `node scripts/port-ci.mjs clippy` | `cargo clippy -p <crate> --all-targets -- -D warnings` |
-| Linux Unit, Windows Unit (group part) | `node scripts/port-ci.mjs tests <group>` | `cargo test -p <crate> <name>` |
+| Lint App, Lint UI | `node scripts/port-ci.mjs clippy` | `cargo clippy -p <crate> --all-targets -- -D warnings` |
+| Linux Unit Test, Windows Unit Test (n/m), its step names the group | `node scripts/port-ci.mjs tests <group>` | `cargo test -p <crate> <name>` |
 | Build UI (for UI tests) | `node scripts/port-spec.mjs <file>` builds it | |
 | Build Tests (for UI tests) | `cargo check --tests -p kangentic-screen-tests` | |
 | Build App, Build UI (for E2E tests) | `cargo run -p kangentic-app -- screens` | |
 | UI Test (n/m) | `node scripts/port-spec.mjs <files> --devtools --again` | `node scripts/port-spec.mjs <file> --devtools --again` |
-| Agent Test (n/m), E2E Test (n/m) | `node scripts/port-box.mjs ignored`, or `specs` | the same with a crate or a file |
+| Integration Test (n/m), E2E Test (n/m) | `node scripts/port-box.mjs ignored`, or `specs` | the same with a crate or a file |
 
 - **Without `--again` a screen file that was played before is not played,** and its old result is shown.
 - **It fails on Linux only:** `node scripts/port-box.mjs test <crate>` compiles it on Linux in the container.

@@ -50,14 +50,14 @@ The file says where a job runs and what it waits for. What the job does is one c
 |---|---|---|
 | Plan | `node scripts/port-ci/plan.mjs` | |
 | Format, Licenses, Docs | `node scripts/port-ci.mjs checks`, and by night `desktop` | |
-| Lint, for the programs and for the page | `node scripts/port-ci.mjs clippy programs`, or `page` | |
-| Linux Unit and Windows Unit, three groups in parts | `node scripts/port-ci.mjs tests core 1/5`, or `screens` or `tools` | |
-| macOS Check | `node scripts/port-ci.mjs macos` | |
+| Lint App and Lint UI | `node scripts/port-ci.mjs clippy programs`, or `page` | |
+| Linux Unit Test and Windows Unit Test, in parts | `node scripts/port-ci.mjs tests core 1/5`, or `screens` or `tools` | |
+| macOS Compile | `node scripts/port-ci.mjs macos` | |
 | Build UI (for UI tests) | `node scripts/port-ci.mjs page` | |
 | Build Tests (for UI tests) | `node scripts/port-ci.mjs screen-program` | |
 | Build App (for E2E tests) | `node scripts/port-ci.mjs programs`, and `original` when `main` has none | |
 | Build UI (for E2E tests) | `node scripts/port-ci.mjs app-pages`, which is `app-page` and `canvas-page` at once | |
-| Agent Test, in the container, in three parts | `node scripts/port-box.mjs ignored 1/3` | |
+| Integration Test, in the container, in three parts | `node scripts/port-box.mjs ignored 1/3` | |
 | UI Test, in parts | `node scripts/port-ci.mjs screens 1/12` | the UI test page, the program of the tests in Rust and the app pages |
 | E2E Test, in parts | `node scripts/port-ci.mjs end-to-end 1/8` | the app and the app pages |
 | Rust app | `node scripts/port-ci/gate.mjs` | all |
@@ -65,6 +65,7 @@ The file says where a job runs and what it waits for. What the job does is one c
 `page`, `app-page`, `programs` and `canvas-page` need Linux, because their tools are fetched for Linux. On another system `node scripts/port-spec.mjs <file>`
 and `cargo run -p kangentic-app -- screens` build the same pages.
 
+- **A part has a number, and its test step says what it plays.** `Windows Unit Test (6/10)` has the step `Test (screens 1/4)`.
 - **`Rust app` is the one check a merge needs.** It asks each job how it ended. A job that `Plan` asked for and that was skipped
   is red, because GitHub itself counts a skipped job as passed. Keep the name: the skills and `scripts/tested-tree.mjs` look for it.
 - **A step that fails does not hide the next one.** Each job ends on the names of the tests that failed, and says
@@ -76,7 +77,7 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
   recordings, on both systems. `port-check.mjs` in Code Review looks before that whether a recording is what the Electron code says, and so does
   a run of some `crates` by hand on Windows. A recording that changes after Code Review is not compared again by itself:
   `node scripts/port-record.mjs <record.ts> --check` does it.
-- **`macOS Check` compiles and builds no program.** A pull request plays it when a changed file has a condition that is true on a Mac, when a
+- **`macOS Compile` compiles and builds no program.** A pull request plays it when a changed file has a condition that is true on a Mac, when a
   library changed, and when the job itself did. The account has five of these computers. The tests run there each night, without
   those that start agents, and no merge waits for them.
 - **The merge with the desktop repo is tried by night and never fails.** The log names the files in conflict, for the day of that merge.
@@ -108,7 +109,7 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
 
 `rust-nightly.yml` runs on `main` once a night and by hand. No merge waits for it.
 
-- **`macOS Unit`** plays the tests of `core` and `screens` on a Mac.
+- **`macOS Unit Test`** plays the tests of `core` and `screens` on a Mac.
 - **`Lines`** counts which lines the tests run. The container counts Linux, with the tests that start agents, and a second job counts Windows,
   because each system compiles lines that the other does not. The last job joins both line by line and fails when the share is below `LEAST_SHARE` in
   `scripts/port-lines.mjs`, or when one of the two counts is missing or from another commit. A line in `tests/app/lines-not-run.json` counts as run. The

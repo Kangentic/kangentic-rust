@@ -36,13 +36,17 @@ env:
 jobs:
   # The tests that start no agent and open no window, as everywhere outside the test container.
   unit-tests-macos:
-    name: macOS Unit (${{ matrix.group }})
+    name: macOS Unit Test (${{ matrix.number }}/2)
     runs-on: macos-15
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        group: [core, screens]
+        include:
+          - group: core
+            number: 1
+          - group: screens
+            number: 2
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -50,7 +54,7 @@ jobs:
         uses: ./.github/actions/rust-setup
         with:
           rust: 'true'
-      - name: Test
+      - name: Test (${{ matrix.group }})
         run: node scripts/port-ci.mjs tests ${{ matrix.group }}
 
   # With counters every crate is compiled anew, so no cache helps. The container plays the tests that start agents too.
@@ -174,7 +178,7 @@ jobs:
         run: node scripts/port-ci.mjs own-parts
 
   electron-unit-tests:
-    name: Electron Unit (${{ matrix.part }}/3)
+    name: Electron Unit Test (${{ matrix.part }}/3)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
