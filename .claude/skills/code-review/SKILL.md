@@ -19,7 +19,7 @@ Review what this branch adds, fix what holds up, commit, and end on the verdict 
 
 ## 1. See the change
 
-1. Start `node scripts/port-check.mjs <base> --own` with `run_in_background`, because a first build can pass the 10 minutes a foreground call gets. Keep your turn open until it has ended, here and in the last run: when memory is short, Claude Code stops the background commands of a session whose turn has ended. Wait with `node scripts/port-wait.mjs target/port-check.log "^Rust checks:" 10 --new`, and again after ten minutes. Read its result before step 3. A step it reports as failed is a Critical finding, and a run that was cut off is no result.
+1. Start `node scripts/port-check.mjs <base> --own` with `run_in_background`, because a first build can pass the 10 minutes a foreground call gets. Keep your turn open until it has ended, here and in the last run: when memory is short, Claude Code stops the background commands of a session whose turn has ended. Wait with `node scripts/port-wait.mjs target/port-check.log "^Rust checks:" 10 --new`, and again after ten minutes. Read its result before step 3. It is also the only check that a changed recording is still what the Electron code answers. A step it reports as failed is a Critical finding, and a run that was cut off is no result.
    **When it ends on `Rust checks: the crates on GitHub`,** the branch changed too much for this computer. It played the short steps here and printed the
    command for the rest. Do Steps 1 to 3 of `.claude/skills/run-on-github/SKILL.md` with that command, in the background, and read the code meanwhile.
    Read the file and do the steps. Do not invoke the skill. A red job is a Critical finding too. GitHub sees commits only, so name in the report what was open.

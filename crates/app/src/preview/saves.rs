@@ -17,7 +17,7 @@ use super::kept_page::{MADE_BY_A_TOOL, OF_ALL, add_all_in, name_in, read_content
 const SETTLES: Duration = Duration::from_millis(300);
 
 /// The system can tell of a save this long after it. It takes some milliseconds.
-const TOLD_LATE: Duration = Duration::from_secs(1);
+pub(super) const TOLD_LATE: Duration = Duration::from_secs(1);
 
 const CRATES: &str = "crates";
 /// Holds one file of `OF_ALL`. Not every checkout has it.

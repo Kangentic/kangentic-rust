@@ -300,6 +300,8 @@ function write(lines) {
   fs.appendFileSync(RESULTS, `${lines.join('\n')}\n`);
 }
 
+const why = (label, text) => whyItFailed([{ label, text }], { most: 400, log: 'what the script printed' });
+
 /** Runs the work only when `file` is not what it was the last time it worked. */
 async function whenChanged(name, file, work) {
   const mark = path.join('/box/work', `${name}.sha256`);
@@ -345,7 +347,7 @@ async function packageFiles() {
   // Those of an earlier commit would be delivered when this run makes none.
   fs.rmSync(path.join(ROOT, 'target', 'ship', 'bundle'), { recursive: true, force: true });
   takeScreens();
-  const { status } = await shown('cargo', ['run', '--offline', '--locked', '-p', 'kangentic-app', '--', 'package', '--built-screens'], {
+  const { status, text } = await shown('cargo', ['run', '--offline', '--locked', '-p', 'kangentic-app', '--', 'package', '--built-screens'], {
     ...CHROMIUM, ...IN_PARTS, XDG_DATA_HOME: TOOLS_HOME, CARGO_NET_OFFLINE: 'true',
   });
   const out = '/box/out/packages';
@@ -361,7 +363,10 @@ async function packageFiles() {
     const { PACKAGED_COMMIT } = await import('./window.mjs');
     fs.writeFileSync(path.join(ROOT, PACKAGED_COMMIT), execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim());
   }
-  write([...made.map((file) => `${path.basename(file)}: ${fs.statSync(file).size} bytes`), `Packages: ${isWhole ? 'passed' : 'failed'}`]);
+  write([
+    ...(isWhole ? [] : why('package', text)),
+    ...made.map((file) => `${path.basename(file)}: ${fs.statSync(file).size} bytes`), `Packages: ${isWhole ? 'passed' : 'failed'}`,
+  ]);
   return isWhole ? 0 : status || 1;
 }
 
@@ -386,9 +391,12 @@ function ignored(...words) {
 }
 
 const lines = (...crates) => withEveryTest('lines', async (environment) => {
-  const { passed, file } = await measure({ crates, name: 'linux', forTests: EVERY_TEST, environment, offline: true });
+  const { passed, said, file } = await measure({ crates, name: 'linux', forTests: EVERY_TEST, environment, offline: true });
   fs.copyFileSync(file, '/box/out/lines.json');
-  write([`Lines: measured, and the tests ${passed ? 'passed' : 'FAILED'}`]);
+  write([
+    ...(passed ? [] : [...failedTests(said).map((name) => `failed  ${name}`), ...why('tests with counters', said)]),
+    `Lines: measured, and the tests ${passed ? 'passed' : 'FAILED'}`,
+  ]);
   return passed ? 0 : 1;
 });
 
@@ -438,7 +446,7 @@ async function play(title, stepsOf, words, { namesPassed = false, environment } 
     // Every step after it would stop at the same errors.
     if (status !== 0 && label === 'compile') break;
   }
-  write(whyItFailed(failures, { most: 400, log: 'what the script printed' }));
+  write(failures.flatMap(({ label, text }) => why(label, text)));
   const verdict = `${title}: ${failures.length > 0 ? 'failed' : 'passed'}`;
   write(['', verdict]);
   console.log(verdict);
