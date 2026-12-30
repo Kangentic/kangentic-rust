@@ -5,6 +5,8 @@ mod agents;
 mod app_thread;
 #[path = "../../../automations/src/tests/bench.rs"]
 mod bench;
+#[path = "../../task-handlers/src/tests/cleanup_world.rs"]
+mod cleanup_world;
 mod closing;
 mod conversations;
 mod counts;
@@ -13,6 +15,7 @@ mod counts;
 mod desk;
 mod dictation;
 mod dictation_parts;
+mod ended_tasks;
 #[expect(dead_code, reason = "other crates use more of it")]
 #[path = "../../../agent/launch/tests/recordings/fake_disk.rs"]
 mod fake_disk;
