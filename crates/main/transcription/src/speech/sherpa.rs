@@ -366,6 +366,26 @@ mod tests {
         );
     }
 
+    /// Each system has the one that is named here, and it has no function of sherpa's.
+    #[test]
+    fn another_library_is_refused() {
+        let other = if cfg!(windows) {
+            let system = std::env::var_os("SystemRoot").unwrap();
+            Path::new(&system).join("System32").join("version.dll")
+        } else if cfg!(target_os = "macos") {
+            PathBuf::from("/usr/lib/libSystem.B.dylib")
+        } else {
+            PathBuf::from("libc.so.6")
+        };
+        // The same as for a file that is not there, so this shows that it is.
+        assert!(crate::library_file::open_with_neighbors(&other).is_ok());
+        let opened = ffi::open(&other).map(drop);
+        assert!(
+            matches!(opened, Err(SpeechLibraryError::Open(_))),
+            "{opened:?}"
+        );
+    }
+
     #[test]
     fn a_result_that_is_not_json_is_an_error_and_not_an_empty_text() {
         let read = |json: &CStr| {
