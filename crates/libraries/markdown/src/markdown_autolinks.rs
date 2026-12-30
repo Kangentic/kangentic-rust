@@ -44,15 +44,41 @@ fn pattern(source: &str) -> Regex {
 }
 
 /// The text in pieces, with each address in it as a link. `open_brackets` are open before the text.
+///
+/// A pattern takes some milliseconds to make in a page, and most texts have no address. So one is made only for a text
+/// that holds what each of its finds has in it.
 pub(crate) fn link_addresses(text: &str, open_brackets: usize) -> Vec<Piece> {
-    let mut pieces = vec![Piece::Text(text.to_owned())];
-    let passes: [(&Regex, Replace); 5] = [
-        (&PLAIN_HOST, find_plain_host),
-        (&URL, find_url),
-        (&XMPP, find_xmpp),
-        (&MAILTO, find_mailto),
-        (&EMAIL, find_email),
+    let has_protocol = text.contains("://");
+    let has_mail = text.contains('@');
+    let passes: [(bool, &LazyLock<Regex>, Replace); 5] = [
+        (has_protocol, &PLAIN_HOST, find_plain_host),
+        (has_protocol || has_www(text), &URL, find_url),
+        (has_mail && text.contains("xmpp:"), &XMPP, find_xmpp),
+        (has_mail && text.contains("mailto:"), &MAILTO, find_mailto),
+        (has_mail, &EMAIL, find_email),
     ];
+    let passes = passes.into_iter().filter(|(can_find, ..)| *can_find);
+    link_with(
+        text,
+        open_brackets,
+        passes.map(|(_, regex, replace)| (&**regex, replace)),
+    )
+}
+
+/// Whether the text has a "www", large letters or small ones.
+fn has_www(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    bytes
+        .windows(3)
+        .any(|three| three.eq_ignore_ascii_case(b"www"))
+}
+
+fn link_with<'regex>(
+    text: &str,
+    open_brackets: usize,
+    passes: impl IntoIterator<Item = (&'regex Regex, Replace)>,
+) -> Vec<Piece> {
+    let mut pieces = vec![Piece::Text(text.to_owned())];
     for (regex, replace) in passes {
         let mut open = open_brackets;
         let split = |piece| {
@@ -297,4 +323,61 @@ pub(crate) fn is_space(character: char) -> bool {
 pub(crate) fn is_punctuation(character: char) -> bool {
     let mut buffer = [0; 4];
     character.len_utf16() == 1 && PUNCTUATION.is_match(character.encode_utf8(&mut buffer))
+}
+
+#[cfg(all(test, not(target_family = "wasm")))]
+mod tests {
+    use proptest::prelude::*;
+
+    use super::*;
+
+    /// With every pattern, whatever the text holds.
+    fn link_with_all(text: &str, open_brackets: usize) -> Vec<Piece> {
+        let passes: [(&Regex, Replace); 5] = [
+            (&PLAIN_HOST, find_plain_host),
+            (&URL, find_url),
+            (&XMPP, find_xmpp),
+            (&MAILTO, find_mailto),
+            (&EMAIL, find_email),
+        ];
+        link_with(text, open_brackets, passes)
+    }
+
+    #[test]
+    fn each_pattern_is_used_when_its_address_is_there() {
+        for (text, url) in [
+            ("see HTTP://box/a", "HTTP://box/a"),
+            ("see \"https://a.example\"", "https://a.example"),
+            ("see (WwW.a.example)", "http://WwW.a.example"),
+            ("[xmpp:a@b.example/c", "xmpp:a@b.example/c"),
+            ("[mailto:a@b.example", "mailto:a@b.example"),
+            ("see a@b.example", "mailto:a@b.example"),
+        ] {
+            let pieces = link_addresses(text, 0);
+            let found = pieces.iter().find_map(|piece| match piece {
+                Piece::Link { url, .. } => Some(url.as_str()),
+                Piece::Text(_) => None,
+            });
+            assert_eq!(found, Some(url), "{text}");
+        }
+    }
+
+    proptest! {
+        #[test]
+        fn a_pattern_left_out_would_have_found_nothing(
+            parts in proptest::collection::vec(
+                prop_oneof![
+                    Just("http://"), Just("HTTPS://"), Just("://"), Just("www."), Just("wWw"), Just("ww"),
+                    Just("xmpp:"), Just("mailto:"), Just("Mailto:"), Just("@"), Just("."), Just("a.example"),
+                    Just("box"), Just("b1"), Just("["), Just("]"), Just("("), Just(")"), Just(" "), Just("_"),
+                    Just("/c"), Just("\u{e9}"), Just("\n"),
+                ],
+                0..12,
+            ),
+            open_brackets in 0_usize..2,
+        ) {
+            let text = parts.concat();
+            prop_assert_eq!(link_addresses(&text, open_brackets), link_with_all(&text, open_brackets));
+        }
+    }
 }
