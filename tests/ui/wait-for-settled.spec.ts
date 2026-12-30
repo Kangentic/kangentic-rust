@@ -2,7 +2,7 @@
  * `waitForSettled` (tests/captures/helpers/scene-page.ts) holds a scene's `settle` elements to a
  * poster-worthy standard: at least one shown (opacity above zero), and no rect or opacity among
  * them changing for 500 ms AND 10 animation frames, or it throws after `timeoutMs`, naming the
- * no-GPU card when the page shows it. Only its success path runs in tests/demo/static-demo.spec.ts,
+ * no-GPU card when the page shows it. Only its success path runs in the demo's tests,
  * where a scene that never settles would fail the whole smoke run, so the failure path is pinned
  * here.
  *

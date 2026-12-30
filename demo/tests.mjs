@@ -3,8 +3,10 @@
  *
  *   <words>                plays the files with one of these words in their name
  *   --rust, --typescript   plays one kind alone
+ *   --workers=<n>          how many play at once, at most 3. Without it 3 on GitHub and 1 here
  *   --list                 prints the names of the cases and plays none
  *   --fail-on-flaky-tests  goes on to Playwright. A case in Rust is played once, so it cannot pass at the second try
+ *   --shard=<n>/<total>    goes on to Playwright, and the first part plays those in Rust
  *
  * Those in Rust are in `crates/port-tools/screen-tests/tests/demo/`. The others are the specs in `tests/demo/` that have not moved yet,
  * and Playwright plays them. Both look at the build that `npm run build:demo` made, or at the folder in `KANGENTIC_DEMO_DIST`.
@@ -49,14 +51,18 @@ async function writeData(folder) {
 }
 
 /** The program and what it needs to know. The same for each play, so that a script which plays often builds once. */
-export async function prepareRust() {
-  const folder = path.join(ROOT, 'test-results', 'demo-rust');
+export async function prepareRust(name = 'demo-rust') {
+  const folder = path.join(ROOT, 'test-results', name);
   fs.mkdirSync(folder, { recursive: true });
-  return { program: rustProgram(ROOT, 'demo'), data: await writeData(folder), folder };
+  const built = rustProgram(ROOT, 'demo');
+  // A copy of its own, because another build, or whoever clears the build folder, can take the first one away in a run of hours.
+  const program = path.join(folder, path.basename(built));
+  fs.copyFileSync(built, program);
+  return { program, data: await writeData(folder), folder };
 }
 
 function run(prepared, environment) {
-  return spawnSync(prepared.program, [], {
+  const ended = spawnSync(prepared.program, [], {
     cwd: ROOT,
     encoding: 'utf8',
     windowsHide: true,
@@ -72,6 +78,8 @@ function run(prepared, environment) {
       ...environment,
     },
   });
+  if (ended.error) throw new Error(`The program of the demo tests did not start: ${ended.error.message}`);
+  return ended;
 }
 
 /** The names of the cases in Rust, by file. */
@@ -105,20 +113,27 @@ export function playRust(prepared, files, { build, workers }) {
   return new Map(fs.readFileSync(results, 'utf8').trim().split('\n').map((line) => JSON.parse(line)).map(({ spec, cases }) => [spec, cases]));
 }
 
+const OPTIONS = /^--(?:rust|typescript|list|fail-on-flaky-tests|workers=[123]|shard=\d+\/\d+)$/;
+
 async function main(given) {
+  const unknown = given.find((argument) => argument.startsWith('--') && !OPTIONS.test(argument));
+  if (unknown) throw new Error(`There is no option ${unknown}. The head of demo/tests.mjs has them all`);
+  const shard = given.find((argument) => argument.startsWith('--shard='));
   const words = given.filter((argument) => !argument.startsWith('--'));
   const isChosen = (name) => words.length === 0 || words.some((word) => name.replaceAll('_', '-').includes(word.replaceAll('_', '-')));
   const all = demoTests();
-  const rust = given.includes('--typescript') ? [] : all.rust.filter(isChosen);
+  const rust = given.includes('--typescript') || (shard && !shard.startsWith('--shard=1/')) ? [] : all.rust.filter(isChosen);
   const typescript = given.includes('--rust') ? [] : all.typescript.filter(isChosen);
   if (rust.length + typescript.length === 0) throw new Error(`No file of the demo tests has one of: ${words.join(', ')}`);
+  const asked = given.find((argument) => argument.startsWith('--workers='))?.slice('--workers='.length);
+  const workers = Number(asked ?? (process.env.CI ? 3 : 1));
   let hasFailed = false;
   if (rust.length > 0) {
     const prepared = await prepareRust();
     if (given.includes('--list')) {
       for (const [file, names] of listRust(prepared)) if (rust.includes(file)) for (const name of names) console.log(`${file} > ${name}`);
     } else {
-      const played = playRust(prepared, rust, { build: demoDistDir(ROOT), workers: process.env.CI ? 3 : 1 });
+      const played = playRust(prepared, rust, { build: demoDistDir(ROOT), workers });
       for (const file of rust) {
         const cases = played.get(file) ?? [];
         // A file without a line was never played to its end.
@@ -133,9 +148,9 @@ async function main(given) {
     }
   }
   if (typescript.length > 0) {
-    const forwarded = given.filter((argument) => ['--list', '--fail-on-flaky-tests'].includes(argument));
+    const forwarded = given.filter((argument) => argument === shard || ['--list', '--fail-on-flaky-tests'].includes(argument));
     const { status } = spawnSync(process.execPath, [
-      path.join(ROOT, 'node_modules', 'playwright', 'cli.js'), 'test', '--config', path.join('demo', 'playwright.config.ts'), '--project=demo', ...forwarded, ...typescript,
+      path.join(ROOT, 'node_modules', 'playwright', 'cli.js'), 'test', '--config', path.join('demo', 'playwright.config.ts'), '--project=demo', `--workers=${workers}`, ...forwarded, ...typescript,
     ], { cwd: ROOT, stdio: 'inherit', windowsHide: true });
     if (status !== 0) hasFailed = true;
   }

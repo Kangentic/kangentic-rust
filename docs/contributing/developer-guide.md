@@ -330,19 +330,20 @@ npx playwright test --project=electron
   excerpt. The pure matching predicate is unit-tested in `tests/unit/e2e-janitor.test.ts`; the
   janitor reuses the scan and kill primitives from `src/main/git/zombie-reaper.ts`.
 
-#### Demo smoke (`tests/demo/`)
+#### Demo smoke (`crates/port-tools/screen-tests/tests/demo/` and `tests/demo/`)
 
 ```bash
 npm run build:demo
 npm run test:demo
 ```
 
-- **Runner:** Playwright with headless Chromium and the settings in `demo/playwright.config.ts`, one worker
-  locally and three on CI (the project is `fullyParallel`), against `dist/demo/` served by `demo/static-server.mjs` from `beforeAll`
-  (deliberately not a `webServer` entry, which would start for every project filter and break the
-  UI tier whenever the build is absent)
-- **What it asserts:** every scene in the registry reaches its `ready` element (the loop
-  iterates `SCENES`, so a new entry is covered with no test change), a held gesture through the
+- **Runner:** `demo/tests.mjs`, over the finished build in `dist/demo/`, one worker locally and three on GitHub (`--workers=3`). It starts
+  the test program in Rust, which has the page, the runner and the assertions of the screen tests and a server of its own for each case.
+  `tests/demo/data.ts` hands it the scenes and the sample install as JSON. Three specs are left in `tests/demo/` and play with Playwright: the
+  budgets of memory and download, the page's clock, and esbuild as the judge of minified scripts. `-- <words>` picks files, and `-- --rust` or
+  `-- --typescript` one kind
+- **What it asserts:** every scene in the registry reaches its `ready` element (the list
+  is `SCENES`, so a new entry is covered with no test change), a held gesture through the
   pose its still plays, and, where it names a `focus`, that element is a real region rather than
   nothing, an empty box, or the whole frame; every choreography finishes a cycle under `loop=1`
   back at rest, a scene that ends its story on a `cut` puts its edit back only behind the landed
@@ -358,7 +359,8 @@ npm run test:demo
   scene shows the error card, a `state=` blob naming only part of a nested config block is
   refused, the console stays clean, and boot makes no request off the serving
   origin
-- **Build required** before running. No workflow of this repo builds this page or plays these tests, so they run by hand.
+- **Build required** before running. The `Web Demo` job of `rust-nightly.yml` builds the page and plays these tests each night. No pull
+  request does, so play them by hand after a change of `demo/`.
 - **Type check:** the root `tsconfig.json` covers only `src/` and `packages/protocol/src/`, so
   `npm run typecheck` chains `npm run typecheck:src` (the root program) and
   `npm run typecheck:demo`, a second program (`tsconfig.demo.json`)

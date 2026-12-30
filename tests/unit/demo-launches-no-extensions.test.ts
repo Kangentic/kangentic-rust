@@ -30,7 +30,6 @@ const KNOWN_LAUNCH_SITES = [
   'tests/captures/features/walkthrough.capture.ts',
   'demo/measure.mjs',
   'demo/weight-read.mjs',
-  'tests/demo/static-demo.spec.ts',
   'scripts/capture-demo-sessions.mjs',
   'scripts/lib/demo-artifact-send.mjs',
   'scripts/hmr-guest-probe.mjs',

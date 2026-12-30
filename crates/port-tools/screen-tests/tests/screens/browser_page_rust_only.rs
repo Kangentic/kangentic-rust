@@ -24,6 +24,7 @@ pub const FILE: File = File::free(&[
         "tells what the page says and what it did not catch",
         console_and_errors,
     ),
+    ("hears a frame of another site", far_frame),
     ("a page that has gone is heard to its end", gone_page),
     ("a page listens while others close", others_close),
     ("hears the events of the protocol", protocol_events),
@@ -122,6 +123,10 @@ fn moving_element() {
 
 fn console_and_errors() {
     page::tells_what_the_page_says_and_what_it_did_not_catch(&plain_browser());
+}
+
+fn far_frame() {
+    page::hears_a_frame_of_another_site(&plain_browser());
 }
 
 fn gone_page() {

@@ -6,6 +6,7 @@ paths:
   - demo/**
   - tests/captures/**
   - tests/demo/**
+  - crates/port-tools/screen-tests/tests/demo/**
   - scripts/lib/demo-*.mjs
   - scripts/lib/font-cmap.mjs
   - scripts/cut-demo-fonts.mjs
@@ -335,7 +336,7 @@ protect holds as it did. Read them with this in mind:
   `demo/boot.js` stops removing that prefix before the renderer mounts. Every frame shares one
   origin, so a key one frame wrote was read by the next (`artifacts-canvas` failed every other
   boot on its stored canvas tool). Runs via `npm run test:unit`. In the demo tier
-  (`npm run test:demo`), `static-demo.spec.ts` boots each Artifacts scene that stores a canvas tool
+  (`npm run test:demo`), `artifacts.rs` boots each Artifacts scene that stores a canvas tool
   twice in one browser.
 - **Test (mechanical, CI):** `tests/unit/demo-browser-send-seeded.test.ts` fails when a browser
   send the manifest lists is missing or not whole (no paste, Enter sooner than the paste engine
@@ -354,7 +355,7 @@ protect holds as it did. Read them with this in mind:
   when the send a scene plays is not indexed or does not rest on the frame before its paste, and
   when the Send input the recording keeps does not match its own paste through
   `sendsRecordedNotes`, or a changed note does. Runs via `npm run test:unit`.
-  `static-demo.spec.ts` holds `artifacts-canvas` to a box on the search field and status chips at
+  `artifacts.rs` holds `artifacts-canvas` to a box on the search field and status chips at
   1280, 1600, 2000 and 2560 wide, a Select click that marks the element under it, a Send that
   lands v2, another note refused with its notes kept, and Copy writing the board's picture.
 - **Test (mechanical, CI):** `tests/unit/demo-workflow-request-seeded.test.ts` fails when the
@@ -433,9 +434,10 @@ protect holds as it did. Read them with this in mind:
   move it to (`src/shared/workflows/workflow-route.ts`), every scene to a declared motion, and a workflow
   whose agent the matrix recorded to the plan that recording saved (its `workflow-plans/` file),
   shown by a scene that names a Workflow agent. Runs via `npm run test:unit`.
-- **Test (behavior, CI):** `tests/demo/static-demo.spec.ts` boots EVERY bootable scene in the
-  registry from a static server (the loop iterates `SCENES`, so a new entry is covered with no
-  test change, and a stale deep marker for a retired scene fails) and asserts its `ready` element
+- **Test (behavior, CI):** the demo's tests in Rust, one file per subject in
+  `crates/port-tools/screen-tests/tests/demo/screens/`, boot EVERY bootable scene in the
+  registry from a static server (`demo/tests.mjs` hands them `SCENES`, so a new entry is covered with no
+  test change, and a stale deep marker for a retired scene fails) and assert its `ready` element
   visible and, where the scene names a `focus`, that the element exists and covers a real region
   of the frame (not empty, not the whole frame: the Quick Find scenes once named the palette's
   full-frame backdrop, which crops to nothing) and that each selector in it matches exactly one
@@ -498,17 +500,18 @@ protect holds as it did. Read them with this in mind:
   must draw in a 3D context: no no-GPU card, island labels placed by a drawn frame, and named
   region pills. Its maps are fetched once, by the frame that opens the graph, and never by a board
   frame. A scene-only row's script loads once, on the frame that names the row and never on a
-  board, and a frame whose row script fails to load shows the error card naming the row. The tier
-  runs as two shards behind the `demo` gate in `.github/workflows/ci.yml` and again, unsharded,
-  inside `.github/workflows/deploy-demo.yml` before the Pages deploy. The spec starts its static
-  server from a worker fixture and never a file-level `beforeAll`, which would fix the shard cut
-  at the file's midpoint (`tests/unit/ui-shard-plan.test.ts`).
-- **Test (behavior, CI):** `tests/demo/site-embed.spec.ts` boots every scene with a choreography
+  board, and a frame whose row script fails to load shows the error card naming the row. The `Web Demo`
+  job of `.github/workflows/rust-nightly.yml` builds the page and plays the tier each night. A case has a
+  server of its own, which holds an answer back or leaves a file out where the case asks for it.
+- **Test (behavior):** two specs are left in TypeScript beside the budget below. `tests/demo/minified-scripts.spec.ts` asks esbuild
+  whether the scripts ahead of the program are minified. `tests/demo/page-clock.spec.ts` moves the page's clock on, and goes to
+  Rust when `browser-page` has one.
+- **Test (behavior, CI):** `site_embed.rs` boots every scene with a choreography
   in a frame shaped like kangentic.com's (its `sandbox`, `credentialless`, `referrerpolicy` and
   `allow="focus-without-user-activation"`, on a host on another site, held at opacity 0.01 until
   ready), as an `inert` looping inline figure at 1600 by 1000 and as the full size dialog at 2560
   by 1251, and fails on a frame that does not post `kangentic-demo-ready`. A boot plays the
-  choreography up to its pose, and the cycle after ready is `static-demo.spec.ts`'s to check. It
+  choreography up to its pose, and the cycle after ready is `choreography.rs`'s to check. It
   runs on Playwright's Chromium, ahead of Chrome stable, so a Chrome change that breaks a scene on
   the site fails before a release whatever Chromium the desktop ships. It boots `artifacts-canvas`
   with its board files held 1.5 seconds (v0.73.1's frame-fraction drag fails that), and once

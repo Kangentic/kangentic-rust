@@ -10,7 +10,7 @@
  * (never offered that same hold again on a later resize at the same natural grid).
  *
  * No test drove this before: the demo tier's "a held terminal reporting its conformed grid is not
- * a resize" case (tests/demo/static-demo.spec.ts) only exercises the LANDED path, because
+ * a resize" case (`terminal_grids.rs` of the demo's tests) only exercises the LANDED path, because
  * demo-layout-choice.test.ts already proves the seed's held-grid prediction matches what the real
  * conform lands on for the fonts that test covers. So the decline branch is a genuine safety net
  * that the demo tier never trips, and the three-way guard (landed / superseded / genuinely

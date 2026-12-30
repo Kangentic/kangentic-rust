@@ -85,9 +85,9 @@ Use for: anything that touches a real PTY, real IPC, real session lifecycle, rea
 - Always uses mock CLI fixtures (mock-claude / mock-codex / mock-gemini)
 - Examples: `session-resume.spec.ts`, `terminal-rendering.spec.ts`
 
-### `tests/demo/` (Playwright against the built web bundle)
+### `crates/port-tools/screen-tests/tests/demo/` and `tests/demo/` (the built web demo in a browser)
 
-Use for: what only the built web bundle proves. Run `npm run build:demo`, then `npm run test:demo`. See `.claude/rules/web-demo-parity.md`.
+Use for: what only the built web bundle proves. Run `npm run build:demo`, then `npm run test:demo`, which plays both. A new case is Rust. See `.claude/rules/web-demo-parity.md`.
 
 ### Workers
 
