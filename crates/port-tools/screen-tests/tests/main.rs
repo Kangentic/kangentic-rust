@@ -10,10 +10,6 @@
 
 mod app;
 mod artifacts;
-#[expect(
-    dead_code,
-    reason = "files that are still in TypeScript need more of it than those here"
-)]
 mod board;
 mod browser_pane;
 mod diff_editor;

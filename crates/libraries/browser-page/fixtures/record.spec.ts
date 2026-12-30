@@ -220,12 +220,14 @@ const REQUESTS: string[][] = [
   ['ask /there', 'tell /there'], ['fulfill /a 200 text/plain some words', 'ask /a', 'tell /a', 'ask /b', 'tell /b'], ['fulfill /a 404 text/plain ', 'ask /a', 'tell /a'], ['fulfill /a 500 application/json {"a":"\u00e9"}', 'ask /a', 'tell /a'],
   ['abort /a', 'ask /a', 'tell /a', 'ask /b', 'tell /b'], ['hold /a', 'ask /a', 'ask /b', 'tell /b', 'waits /a', 'continue', 'tell /a'], ['hold /a', 'ask /a', 'refuse', 'tell /a'],
   // The one that was added last answers, and the one before it again when that is gone. Without any, the server does.
-  ['fulfill /a 200 text/plain first', 'fulfill /a 200 text/plain second', 'ask /a', 'tell /a', 'unroute', 'ask /a', 'tell /a', 'unroute', 'ask /a', 'tell /a'], ['hold /a', 'ask /a', 'held', 'unroute', 'tell /a'],
+  ['fulfill /a 200 text/plain first', 'fulfill /a 200 text/plain second', 'ask /a', 'tell /a', 'unroute', 'ask /a', 'tell /a', 'unroute', 'ask /a', 'tell /a',
+    'fulfill /a 200 text/plain third', 'fulfill /a 200 text/plain fourth', 'unroute_first', 'ask /a', 'tell /a'], ['hold /a', 'ask /a', 'held', 'unroute', 'tell /a'],
   // A page itself, what it loads, and an address the server sends on to.
   ['fulfill /page 200 text/html <title>ours</title><script src="/script"></script><img src="/picture">', 'fulfill /script 200 text/javascript window.ran = 7', 'heard', 'load /page', 'tell page', 'heard'],
   ['fulfill /there 200 text/plain ours', 'ask /moved', 'tell /moved', 'ask /there', 'tell /there'], ['heard', 'ask /a', 'tell /a', 'post /b', 'tell /b', 'ask data:,words', 'tell data:,words', 'heard'],
-  // What the browser keeps is asked for again while somebody answers, and once more when nobody does.
-  ['ask /kept', 'tell /kept', 'fulfill /kept 200 text/plain ours', 'ask /kept', 'tell /kept'],
+  // What the browser keeps is asked for again while somebody answers, and comes from the browser when nobody does any more. Only this row
+  // asks for it, because the server counts.
+  ['ask /kept', 'tell /kept', 'fulfill /kept 200 text/plain ours', 'ask /kept', 'tell /kept', 'unroute', 'ask /kept', 'tell /kept'],
 ];
 
 async function write(page: Page, one: Fill) {
@@ -303,9 +305,11 @@ async function timed(page: Page, steps: string[]) {
 
 /** Says its own path to whoever asks. */
 function serve(): Promise<{ address: string; server: http.Server }> {
+  let kept = 0;
   const server = http.createServer((asked, answer) => {
     if (asked.url === '/moved') return void answer.writeHead(302, { location: '/there' }).end();
-    answer.writeHead(200, { 'content-type': 'text/html', 'cache-control': asked.url === '/kept' ? 'max-age=600' : 'no-store' }).end(`server ${asked.method} ${asked.url}`);
+    const time = asked.url === '/kept' ? ` for the time ${(kept += 1)}` : '';
+    answer.writeHead(200, { 'content-type': 'text/html', 'cache-control': time ? 'max-age=600' : 'no-store' }).end(`server ${asked.method} ${asked.url}${time}`);
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ address: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, server })));
 }
@@ -328,7 +332,7 @@ async function asked(page: Page, address: string, steps: string[]) {
     };
     const run: Record<string, () => Promise<unknown>> = {
       fulfill: () => route((one) => one.fulfill({ status: Number(status), contentType: type, body: rest.join(' ') })), abort: () => route((one) => one.abort()), hold: () => route((one) => held.push(one)),
-      unroute: () => page.unroute(routes.pop()!), held: isHeld,
+      unroute: () => page.unroute(routes.pop()!), unroute_first: () => page.unroute(routes.shift()!), held: isHeld,
       continue: async () => { await isHeld(); await held.pop()?.continue(); }, refuse: async () => { await isHeld(); await held.pop()?.abort(); },
       load: () => page.goto(address + where), ask: () => page.evaluate((url) => { (window as unknown as { ask: (url: string) => void }).ask(url); }, where),
       post: () => page.evaluate((url) => { (window as unknown as { ask: (url: string, how: RequestInit) => void }).ask(url, { method: 'POST' }); }, where),

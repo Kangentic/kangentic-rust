@@ -3,7 +3,7 @@
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::app::{WINDOW, fill, open_app, open_settings};
+use crate::app::{WINDOW, close_settings, fill, open_app, open_settings};
 use crate::expect::{expect, poll};
 use crate::locator::{Find, Locator, Role};
 use crate::page::{Open, Page};
@@ -77,13 +77,6 @@ fn open_task_tab(page: &Page) {
     page.get_by_test_id("settings-tab-list")
         .get_by_role(&Role::exactly("button", "Task"))
         .click();
-}
-
-#[track_caller]
-fn close_settings(page: &Page) {
-    page.press("Escape");
-    page.locator(r#"h2:has-text("Settings")"#)
-        .wait_hidden(2_000);
 }
 
 /// The two keys as they are saved. One that was never saved is not in the answer.

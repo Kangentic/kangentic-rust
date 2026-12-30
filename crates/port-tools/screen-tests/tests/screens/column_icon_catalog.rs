@@ -42,6 +42,7 @@ pub const FILE: File = File::free(&[
 const VERIFY: &str = "Verify";
 
 /// Two projects with the usual columns, changed where `lanes` says so. Tells whether the page has asked for the file with all icons.
+/// The Rust app has them in its program and never asks. When some requests were lost, this counts as asked.
 #[track_caller]
 fn launch(lanes: &Value) -> (Page, Arc<AtomicBool>) {
     launch_with(lanes, "")
@@ -62,7 +63,7 @@ fn launch_with(lanes: &Value, more: &str) -> (Page, Arc<AtomicBool>) {
     let is_asked = Arc::new(AtomicBool::new(false));
     let ear = Arc::clone(&is_asked);
     page.on_request(move |request| {
-        if request.url.contains("/icon-catalog") {
+        if request.method.is_empty() || request.url.contains("/icon-catalog") {
             ear.store(true, Ordering::Relaxed);
         }
     });
@@ -128,7 +129,9 @@ fn open_other_project(page: &Page) {
 /// The other project is the first to need an icon outside the usual few, and needs it only for the button of its shortcut.
 fn shortcut_pill() {
     let shortcut = include_str!("seeds/column_icon_catalog_shortcut.js");
-    let (page, _) = launch_with(&json!([]), shortcut);
+    let (page, is_asked) = launch_with(&json!([]), shortcut);
+    // With all icons there already, the switch would show nothing of how it waits for them.
+    assert!(!is_asked.load(Ordering::Relaxed));
     open_other_project(&page);
     // The shortcuts come to the store with their icons.
     poll(|| page.evaluate("() => window.__zustandStores.board.getState().shortcuts.length"))

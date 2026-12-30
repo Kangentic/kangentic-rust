@@ -1,6 +1,6 @@
 //! The list of files in the Changes panel, as a tree or flat and in each order. Without these a user cannot find a file among many
 //! changed ones, or Escape over the menu of orders closes the whole task window.
-use crate::app::{fill, launch_seeded, settle_frames};
+use crate::app::{fill, launch_seeded, let_it_settle};
 use crate::expect::{expect, poll};
 use crate::locator::{Find, Locator};
 use crate::page::Page;
@@ -95,20 +95,6 @@ fn row_order(page: &Page) -> Vec<String> {
 #[track_caller]
 fn expect_order(page: &Page, paths: [&str; 3]) {
     poll(|| row_order(page)).to_be(paths);
-}
-
-/// Waits until what was just asked for is drawn, and no animation that has an end still runs.
-#[track_caller]
-fn let_it_settle(page: &Page) {
-    settle_frames(page, 2);
-    let running = || {
-        page.evaluate(
-            "() => document.getAnimations().filter((animation) => animation.playState === 'running'
-              && animation.effect?.getComputedTiming().iterations !== Infinity).length",
-        )
-    };
-    poll(running).to_be(0);
-    settle_frames(page, 2);
 }
 
 fn sorts_by_extension() {

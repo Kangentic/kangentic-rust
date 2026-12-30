@@ -18,10 +18,12 @@ page.expect("css=.toast", &Check::Visible, false, limit)??;
 - **It sends nothing.** The engine can tell its makers that it was started. That part is a feature that is off here, and a test holds it.
 - **A function gets the window of its element.** In a frame `window` and `document` are the frame's own. A place is always one on the whole page.
 - **Two frames for one name are an error,** also for a count, where Playwright takes the first of them.
-- **`page.clock()` stops and moves the time of a page:** its date, its timers and its frames. It is Playwright's own clock, `src/clock.js`. A frame
-  that was there before it was installed keeps its time.
+- **`page.clock()` stops and moves the time of a page:** its date, its timers and its frames. It is Playwright's own clock, `src/clock.js`. It has to
+  be installed first. A frame that was there before keeps its time, and one that is loaded later hears of no step after its own start. Playwright
+  moves all frames.
 - **`page.route(..)` answers in place of a server,** and `page.on_request(..)` hears what is asked for. A frame of another site has a process of
-  its own, and its requests are not heard.
+  its own, and its requests are not heard. An answer says the type and the length of its content and nothing else, so a page of another address may not read
+  it. Playwright adds the headers that allow it.
 - **It has no** dialogs and no uploads yet.
 
 ## Playwright is the judge

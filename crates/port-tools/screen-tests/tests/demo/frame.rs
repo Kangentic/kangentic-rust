@@ -4,6 +4,7 @@ use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use kangentic_browser_page::Request;
 use serde_json::{Value, json};
 
 use crate::expect::{expect, poll};
@@ -70,19 +71,23 @@ pub type Wishes<'a> = &'a [(&'a str, &'a str)];
 /// The addresses that a page asked for.
 pub struct Requests {
     page: Page,
-    all: Arc<Mutex<Vec<String>>>,
+    all: Arc<Mutex<Vec<Request>>>,
 }
 
 impl Requests {
-    /// Those with these words in them, so far.
+    /// Those with these words in them, so far. It fails when some were lost, because one of them could have the words.
     #[track_caller]
     pub fn containing(&self, words: &str) -> Vec<String> {
         let heard = self.page.engine().hear_out(Duration::from_secs(10));
         must("what the page asked for", heard);
         let all = self.all.lock().unwrap_or_else(PoisonError::into_inner);
+        // In place of what was lost comes one without a method, and its address says so.
+        if let Some(lost) = all.iter().find(|request| request.method.is_empty()) {
+            panic!("{}", lost.url);
+        }
         all.iter()
-            .filter(|address| address.contains(words))
-            .cloned()
+            .filter(|request| request.url.contains(words))
+            .map(|request| request.url.clone())
             .collect()
     }
 }
@@ -139,11 +144,11 @@ impl Demo {
     /// Keeps what the page asks for from now on.
     #[track_caller]
     pub fn requests(&self) -> Requests {
-        let all = Arc::<Mutex<Vec<String>>>::default();
+        let all = Arc::<Mutex<Vec<Request>>>::default();
         let heard = Arc::clone(&all);
         let ears = self.page.engine().on_request(move |request| {
             let mut all = heard.lock().unwrap_or_else(PoisonError::into_inner);
-            all.push(request.url.clone());
+            all.push(request.clone());
         });
         must("the ears for requests", ears);
         Requests {

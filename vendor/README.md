@@ -28,6 +28,7 @@ The core of [Rustwright](https://github.com/Skyvern-AI/rustwright), a browser en
   - A look into a frame of a busy page waits as long as it was told to, not 250 ms.
   - An element counts as still only after two frames that were drawn. No timer ends that wait, so a click in a window that draws none runs into
     its limit, as in Playwright. The way an element is scrolled into view changes only after a try that scrolled it.
+    Playwright changes it with each try, also with one that found the element moving.
   - The report of its use to its makers is a feature, `telemetry`. We build without it.
   - So is `tls`, for a browser on another computer. With it, our programs would come to a second library for encryption.
 - **What holds it:** the tests of `crates/libraries/browser-page` ask it 6,214 questions that Playwright has answered.

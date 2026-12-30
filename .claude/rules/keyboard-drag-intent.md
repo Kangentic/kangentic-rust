@@ -94,7 +94,7 @@ field of the same dialog drops it.
   classification). Runs in CI via `npm run test:unit`. The overlay pins read CSS and JSX as text,
   so a transform arriving through a utility class on the measured div is invisible to them; the
   ArrowRight UI case below is the guard for that, and it is red against the old geometry.
-- **Test (behavior):** `tests/app/screens/board-keyboard-drag-intent.spec.ts` presses, drags and releases a
+- **Test (behavior):** `crates/port-tools/screen-tests/tests/screens/board_keyboard_drag_intent.rs` presses, drags and releases a
   card so the mouse leaves it focused, then presses Space and Enter: no `.drag-overlay`. It also
   pins that Tab-placed focus still picks up, that Escape and Space end that drag, that a pointer
   press anywhere cancels it, that a script focus into a terminal cancels it and the terminal keeps
@@ -125,7 +125,7 @@ field of the same dialog drops it.
 The seven `DndContext` sites that sort by keyboard (`useBoardDragDrop`, `useBacklogDragDrop`,
 `ColumnRail`, `AutomationsPane`, `PrioritiesPopover`, `ShortcutsTab`, `BoardPromptsTab`), the sensor module, and the
 board's `DragOverlay`. The sidebar's project list (`useSidebarDragDrop`) is the one pointer-only
-site, for the reason above. Escape is pinned by `tests/app/screens/board-keyboard-drag-intent.spec.ts`
+site, for the reason above. Escape is pinned by `crates/port-tools/screen-tests/tests/screens/board_keyboard_drag_intent.rs`
 against a `BaseDialog` (Board Manager): the lift cancels, the dialog stays open, and the next
 Escape closes it. The settings panel (Shortcuts) and a capture-phase popover (Priorities) share
 that document-capture ordering and were checked live, but no test pins them: their row grips

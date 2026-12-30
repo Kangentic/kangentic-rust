@@ -4,7 +4,7 @@ use kangentic_browser_page::Media;
 use serde_json::{Value, json};
 
 use crate::app::{
-    WINDOW, computed_color, fill, load_app, mock_page, open_app, page_now, settle_frames,
+    WINDOW, computed_color, fill, let_it_settle, load_app, mock_page, open_app, page_now,
 };
 use crate::expect::{expect, poll};
 use crate::locator::{Click, Find, Locator, Role, pattern};
@@ -527,20 +527,6 @@ fn expect_saved(page: &Page, tasks: &[&str]) {
         )
     };
     poll(saved).timeout(10_000).to_be(json!(tasks));
-}
-
-/// Waits until what was just asked for is drawn, and no animation that has an end still runs.
-#[track_caller]
-fn let_it_settle(page: &Page) {
-    settle_frames(page, 2);
-    let running = || {
-        page.evaluate(
-            "() => document.getAnimations().filter((animation) => animation.playState === 'running'
-              && animation.effect?.getComputedTiming().iterations !== Infinity).length",
-        )
-    };
-    poll(running).to_be(0);
-    settle_frames(page, 2);
 }
 
 /// The title of the first card can be cut, so its tip has all of it.

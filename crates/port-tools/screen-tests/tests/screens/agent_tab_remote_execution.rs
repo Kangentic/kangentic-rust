@@ -1,6 +1,6 @@
 //! Without these a user cannot set up an agent that runs on a server: the fields do not come with Remote, they show for an agent that
 //! cannot do it, or Test connection does not say whether and why it failed.
-use crate::app::{create_project, launch_page, open_settings};
+use crate::app::{close_settings, create_project, launch_page, open_settings};
 use crate::expect::expect;
 use crate::locator::{Find, Locator, Role, pattern};
 use crate::page::Page;
@@ -81,13 +81,6 @@ fn open_opencode() -> Page {
     let page = launch_page();
     open_agent_tab(&page, "opencode");
     page
-}
-
-#[track_caller]
-fn close_settings(page: &Page) {
-    page.press("Escape");
-    page.locator(r#"h2:has-text("Settings")"#)
-        .wait_hidden(2_000);
 }
 
 /// Chooses `local` or `remote` for OpenCode.

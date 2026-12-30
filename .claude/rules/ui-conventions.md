@@ -240,7 +240,7 @@ chrome unless these are stated.
   branch rests on, and fails on a new one. The five files that had the shape before the rule are
   listed there by count, unclassified, and the list only shrinks. It drives its detector over
   known-bad source. It cannot see a selected state kept in a lookup table or built from several
-  expressions, so those are review's. `tests/app/screens/app-rail.spec.ts` hovers an unlit rail item and
+  expressions, so those are review's. `crates/port-tools/screen-tests/tests/screens/app_rail.rs` hovers an unlit rail item and
   asserts its settled look differs from the lit item's. Runs in CI via `npm run test:unit`.
 - **Test (no CircleDashed):** `tests/unit/no-circle-dashed.test.ts` reads every renderer `.ts` and
   `.tsx` and fails on a `lucide-react` import of `CircleDashed` (or its `Icon` and `Lucide`

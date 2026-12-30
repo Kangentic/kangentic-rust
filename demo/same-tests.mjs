@@ -19,7 +19,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compareBroken, differentNames, unnoticedLines } from '../scripts/port-spec/same-tests.mjs';
+import { compareBroken, differentNames } from '../scripts/port-spec/same-tests.mjs';
 import { demoTests, listRust, playRust, prepareRust } from './tests.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -70,6 +70,12 @@ const LOOKS_AT_NO_PAGE = /^the registry carries |^every deep marker names a scen
 export function notPlayed(pair, wanted, before, after) {
   return [[pair.old, before], [pair.new, after]].flatMap(([file, played]) => wanted
     .filter((name) => !played.get(file)?.some((one) => one.name === name)).map((name) => `${file} has no answer for: ${name}`));
+}
+
+/** The cases that no broken build made fail, by file, and how many that are. It also says when there is none. */
+function unnoticedLines(unnoticed, total) {
+  const lines = [...unnoticed].flatMap(([spec, names]) => [...names].map((name) => `No break was noticed by ${spec}: ${name}`));
+  return [...lines, `Cases that no break makes fail: ${lines.length} of ${total}`];
 }
 
 /** The old and the new file that a word names. */

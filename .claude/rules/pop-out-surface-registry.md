@@ -215,7 +215,7 @@ pop-outs, and do not conflate the two layers.
   `canPrewarm`, and when a `prewarm` kind needs a webview or has no renderer `prewarm` step.
   `tests/unit/pop-out-read-descriptor.test.ts` pins the live read and fails a renderer file
   outside `read-descriptor.ts` that asks the preload which window it is.
-  `tests/app/screens/changes-file-popout.spec.ts` boots a page as a warm shell, adopts it and sees the
+  `crates/port-tools/screen-tests/tests/screens/changes_file_popout.rs` boots a page as a warm shell, adopts it and sees the
   diff, pins the Changes panel's ask and its withdrawal, and holds a seeded window's own read to
   see the seed drawn first and replaced after. That case also fails when the adopted window
   commits its loading spinner before the pane. `tests/unit/diff-content.test.ts` pins what the

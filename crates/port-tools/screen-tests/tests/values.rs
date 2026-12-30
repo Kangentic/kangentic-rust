@@ -32,6 +32,7 @@ pub fn assert_matches(seen: &Value, wanted: &Value) {
 }
 
 /// Assertions that go on after one that did not hold, so that a failure tells all of them. This is `expect.soft`.
+#[must_use = "nothing fails before `end`"]
 #[derive(Default)]
 pub struct Soft(Vec<String>);
 

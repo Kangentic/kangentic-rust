@@ -102,7 +102,7 @@ measurements, and the upstream geometry history live in
   agent ring, and the envelope's 18 x 16 box, as the guard against a silent upstream reshape.
   Runs in CI via `npm run test:unit`.
 - **Test (render):** `tests/unit/activity-mark-render.test.ts` covers the injected markup and the
-  motion classes. `tests/app/screens/activity-marks.spec.ts` covers the rendered marks.
+  motion classes. `crates/port-tools/screen-tests/tests/screens/activity_marks.rs` covers the rendered marks.
 - **Test (clicks):** `tests/app/screens/command-terminal.spec.ts` covers both hazard variants, a mark flip
   and an element-type swap, with red-green mouse-level tests, but only for `StopButtonIcon`. The
   other adoptions ride on the shared component.

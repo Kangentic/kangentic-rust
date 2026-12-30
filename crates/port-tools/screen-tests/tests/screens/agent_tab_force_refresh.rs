@@ -2,7 +2,7 @@
 //! that it is missing, and a path typed for one project must not change all others.
 use serde_json::Value;
 
-use crate::app::{create_project, launch_page, open_settings};
+use crate::app::{close_settings, create_project, launch_page, open_settings};
 use crate::expect::poll;
 use crate::locator::{Find, Role};
 use crate::page::Page;
@@ -66,13 +66,6 @@ fn questions(page: &Page) -> Vec<bool> {
 fn open_agent_tab(page: &Page) {
     open_settings(page);
     page.get_by_role(&Role::exactly("button", "Agent")).click();
-}
-
-#[track_caller]
-fn close_settings(page: &Page) {
-    page.press("Escape");
-    page.locator(r#"h2:has-text("Settings")"#)
-        .wait_hidden(2_000);
 }
 
 fn button_looks_anew() {

@@ -4,6 +4,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
+pub use crate::board::wait_for_sessions;
+use crate::expect::poll;
 use crate::locator::Find;
 use crate::page::{Open, Page};
 pub use crate::steps::page_now;
@@ -116,21 +118,18 @@ pub fn open_settings(page: &Page) {
 }
 
 #[track_caller]
+pub fn close_settings(page: &Page) {
+    page.press("Escape");
+    page.locator(r#"h2:has-text("Settings")"#)
+        .wait_hidden(3_000);
+}
+
+#[track_caller]
 pub fn wait_for_board(page: &Page) {
     page.locator(r#"[data-swimlane-name="To Do"]"#)
         .wait_visible(15_000);
     page.locator(r#"[data-swimlane-name="Planning"]"#)
         .wait_visible(5_000);
-}
-
-/// Waits until the page has asked the core for the sessions. What a test tells of one before that is lost.
-#[track_caller]
-pub fn wait_for_sessions(page: &Page) {
-    page.wait_for_function(
-        "() => window.__zustandStores?.session?.getState().sessionsHydrated === true",
-        Value::Null,
-        15_000,
-    );
 }
 
 /// Makes a project the way a user does. The folder's name becomes its name.
@@ -223,4 +222,18 @@ pub fn mark_first_output(page: &Page, session: &str) {
         "(id) => { window.__zustandStores.session.getState().markFirstOutput(id); }",
         session,
     );
+}
+
+/// Waits until what was just asked for is drawn, and no animation that has an end still runs.
+#[track_caller]
+pub fn let_it_settle(page: &Page) {
+    settle_frames(page, 2);
+    let running = || {
+        page.evaluate(
+            "() => document.getAnimations().filter((animation) => animation.playState === 'running'
+              && animation.effect?.getComputedTiming().iterations !== Infinity).length",
+        )
+    };
+    poll(running).to_be(0);
+    settle_frames(page, 2);
 }

@@ -5770,12 +5770,12 @@
 {"steps":["abort /a","ask /a","tell /a","ask /b","tell /b"],"ends":["TypeError",[200,"OK","text/html","server GET /b"]]},
 {"steps":["hold /a","ask /a","ask /b","tell /b","waits /a","continue","tell /a"],"ends":[[200,"OK","text/html","server GET /b"],"nothing yet",[200,"OK","text/html","server GET /a"]]},
 {"steps":["hold /a","ask /a","refuse","tell /a"],"ends":["TypeError"]},
-{"steps":["fulfill /a 200 text/plain first","fulfill /a 200 text/plain second","ask /a","tell /a","unroute","ask /a","tell /a","unroute","ask /a","tell /a"],"ends":[[200,"OK","text/plain","second"],[200,"OK","text/plain","first"],[200,"OK","text/html","server GET /a"]]},
+{"steps":["fulfill /a 200 text/plain first","fulfill /a 200 text/plain second","ask /a","tell /a","unroute","ask /a","tell /a","unroute","ask /a","tell /a","fulfill /a 200 text/plain third","fulfill /a 200 text/plain fourth","unroute_first","ask /a","tell /a"],"ends":[[200,"OK","text/plain","second"],[200,"OK","text/plain","first"],[200,"OK","text/html","server GET /a"],[200,"OK","text/plain","fourth"]]},
 {"steps":["hold /a","ask /a","held","unroute","tell /a"],"ends":[[200,"OK","text/html","server GET /a"]]},
 {"steps":["fulfill /page 200 text/html <title>ours</title><script src=\"/script\"></script><img src=\"/picture\">","fulfill /script 200 text/javascript window.ran = 7","heard","load /page","tell page","heard"],"ends":[[],["ours",7],["GET /page document","GET /picture image","GET /script script"]]},
 {"steps":["fulfill /there 200 text/plain ours","ask /moved","tell /moved","ask /there","tell /there"],"ends":[[200,"OK","text/html","server GET /there"],[200,"OK","text/plain","ours"]]},
 {"steps":["heard","ask /a","tell /a","post /b","tell /b","ask data:,words","tell data:,words","heard"],"ends":[[],[200,"OK","text/html","server GET /a"],[200,"OK","text/html","server POST /b"],[200,"OK","text/plain;charset=US-ASCII","words"],["GET /a fetch","POST /b fetch"]]},
-{"steps":["ask /kept","tell /kept","fulfill /kept 200 text/plain ours","ask /kept","tell /kept"],"ends":[[200,"OK","text/html","server GET /kept"],[200,"OK","text/plain","ours"]]}
+{"steps":["ask /kept","tell /kept","fulfill /kept 200 text/plain ours","ask /kept","tell /kept","unroute","ask /kept","tell /kept"],"ends":[[200,"OK","text/html","server GET /kept for the time 1"],[200,"OK","text/plain","ours"],[200,"OK","text/html","server GET /kept for the time 1"]]}
 ],
 "screen": [
 {"at":0,"name":"Minimize","description":""},

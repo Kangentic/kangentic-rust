@@ -3,7 +3,9 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::app::{create_project, fill, launch_page, launch_seeded, open_settings, run_id};
+use crate::app::{
+    close_settings, create_project, fill, launch_page, launch_seeded, open_settings, run_id,
+};
 use crate::expect::{expect, poll};
 use crate::locator::{Find, Locator, Role, pattern};
 use crate::page::Page;
@@ -154,13 +156,6 @@ fn close_page(page: &Page) {
         page.get_by_test_id("app-rail-projects").click();
     }
     expect(&announcements_page(page)).to_have_count(0);
-}
-
-#[track_caller]
-fn close_settings(page: &Page) {
-    page.press("Escape");
-    page.locator(r#"h2:has-text("Settings")"#)
-        .wait_hidden(3_000);
 }
 
 /// Forgets which announcements the page has told the core to mark as read.
