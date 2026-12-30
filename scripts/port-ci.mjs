@@ -74,7 +74,7 @@ import { CANVAS_FILE, programShards, readSeconds, screenShards, writeSeconds } f
 import {
   APP, buildEnvironment, checkSteps, CLIPPY_PARTS, clippyOf, clippySteps, cratesIn, cratesInPart, cratesOf, namedCrates, recordingSteps, testSteps, TOOLS_GROUP, toolsSteps,
 } from './port-ci/steps.mjs';
-import { fetchBindgen, fetchBundler, fetchLineCounter, fetchOptimizer, fetchSccache, fetchTools } from './port-ci/tools.mjs';
+import { ChangedFile, fetchBindgen, fetchBundler, fetchLineCounter, fetchOptimizer, fetchSccache, fetchTools } from './port-ci/tools.mjs';
 import { IN_PARTS } from './port-box/inside.mjs';
 import { changedHere, cratesToCount, look } from './port-lines.mjs';
 import { HELD } from './port-own-parts.mjs';
@@ -382,16 +382,32 @@ const KEPT_PACKAGES = path.join(CI_FOLDER, 'packages');
 /**
  * What a compiler answered is kept in a folder, which the cache of GitHub holds as one entry. A job that takes two entries has both in
  * it, and sccache throws out what is above its size.
+ *
+ * It only makes a build faster. So a job without it compiles everything, says so, and is not red for that. The job that saves the
+ * folder on main is: `ours` and `drop-unused` fail there.
  */
-async function startSccache() {
-  const program = await fetchSccache(path.join(CI_FOLDER, 'bin'));
+export async function startSccache({ fetchProgram = fetchSccache, start = startServer, environmentFile = process.env.GITHUB_ENV, say = console.log } = {}) {
+  const withoutIt = (why) => {
+    say(`::warning title=The compiler cache::This job compiles everything, because ${why}`);
+    return 0;
+  };
+  let program;
+  try {
+    program = await fetchProgram(path.join(CI_FOLDER, 'bin'));
+  } catch (error) {
+    if (error instanceof ChangedFile) throw error;
+    return withoutIt(`sccache did not come: ${error instanceof Error ? error.message.split('\n')[0] : error}`);
+  }
   const environment = { RUSTC_WRAPPER: makeFront(ROOT), PORT_CI_SCCACHE: program, SCCACHE_DIR: path.join(CI_FOLDER, 'sccache'), SCCACHE_CACHE_SIZE: '4G', SCCACHE_IDLE_TIMEOUT: '0', PORT_CI_SINCE: String(Date.now()) };
-  if (process.env.GITHUB_ENV) fs.appendFileSync(process.env.GITHUB_ENV, Object.entries(environment).map(([name, value]) => `${name}=${value}\n`).join(''));
   // Before any build, because the first one would wait for whatever keeps its output open.
-  const { status } = spawnSync(program, ['--start-server'], { stdio: 'ignore', env: { ...process.env, ...environment } });
-  console.log(`sccache ${status === 0 ? 'runs' : 'did not start'}: ${program}`);
-  return status === 0 ? 0 : 1;
+  const status = start(program, environment);
+  if (status !== 0) return withoutIt(`sccache did not start (${status})`);
+  if (environmentFile) fs.appendFileSync(environmentFile, Object.entries(environment).map(([name, value]) => `${name}=${value}\n`).join(''));
+  say(`sccache runs: ${program}`);
+  return 0;
 }
+
+const startServer = (program, environment) => spawnSync(program, ['--start-server'], { stdio: 'ignore', env: { ...process.env, ...environment } }).status;
 
 function dropOldAnswers() {
   const { kept, dropped } = dropUnused(path.join(CI_FOLDER, 'sccache'), Number(process.env.PORT_CI_SINCE));

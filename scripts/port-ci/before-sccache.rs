@@ -11,6 +11,8 @@
 //! that it finds first. `sccache` takes `dx` for a compiler that it does not know, and stops. So this program starts `dx` without
 //! `sccache`, and lies in the first folder of `PATH` as `rustc` too, where it puts `sccache` before the real one.
 //!
+//! `sccache` ends with an error when its server is gone. Then the compiler is started without it, so a build only takes longer.
+//!
 //! `scripts/port-ci/before-sccache.mjs` compiles it. `PORT_CI_SCCACHE` is the program that keeps the answers.
 
 use std::ffi::OsString;
@@ -71,6 +73,7 @@ fn main() -> ExitCode {
             command.env_remove(name);
         }
     }
+    command.env("SCCACHE_IGNORE_SERVER_IO_ERROR", "1");
     match command.status() {
         Ok(status) if status.success() => ExitCode::SUCCESS,
         Ok(_) => ExitCode::FAILURE,
