@@ -1464,7 +1464,7 @@
    "seconds": 3.9,
    "tests": 3
   },
-  "ui/task-detail-maximize.spec.ts": {
+  "ui/task_detail_maximize.rs": {
    "seconds": 81.1,
    "tests": 28
   },
@@ -1504,7 +1504,7 @@
    "seconds": 20.7,
    "tests": 11
   },
-  "ui/task-level-overrides.spec.ts": {
+  "ui/task_level_overrides.rs": {
    "seconds": 54.1,
    "tests": 55
   },
@@ -1524,7 +1524,7 @@
    "seconds": 1.6,
    "tests": 1
   },
-  "ui/task-resume-on-open.spec.ts": {
+  "ui/task_resume_on_open.rs": {
    "seconds": 13.3,
    "tests": 9
   },
@@ -1560,7 +1560,7 @@
    "seconds": 3.8,
    "tests": 2
   },
-  "ui/terminal-find-bar.spec.ts": {
+  "ui/terminal_find_bar.rs": {
    "seconds": 84.4,
    "tests": 33
   },
@@ -1604,7 +1604,7 @@
    "seconds": 1.8,
    "tests": 1
   },
-  "ui/terminal-panel-gaps.spec.ts": {
+  "ui/terminal_panel_gaps.rs": {
    "seconds": 26.1,
    "tests": 11
   },
@@ -1644,7 +1644,7 @@
    "seconds": 4.2,
    "tests": 2
   },
-  "ui/terminal-webgl-unavailable.spec.ts": {
+  "ui/terminal_webgl_unavailable.rs": {
    "seconds": 1,
    "tests": 1
   },
@@ -1664,7 +1664,7 @@
    "seconds": 2.3,
    "tests": 1
   },
-  "ui/todo-stale-exited-row-opens-edit.spec.ts": {
+  "ui/todo_stale_exited_row_opens_edit.rs": {
    "seconds": 6.3,
    "tests": 4
   },
@@ -1680,7 +1680,7 @@
    "seconds": 46,
    "tests": 20
   },
-  "ui/tooltip-behaviour.spec.ts": {
+  "ui/tooltip_behaviour.rs": {
    "seconds": 64.5,
    "tests": 20
   },
@@ -1744,7 +1744,7 @@
    "seconds": 7,
    "tests": 4
   },
-  "ui/window-no-entrance-animation-on-restore.spec.ts": {
+  "ui/window_no_entrance_animation_on_restore.rs": {
    "seconds": 3.3,
    "tests": 2
   },

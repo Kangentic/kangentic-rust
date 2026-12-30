@@ -61,91 +61,91 @@
     "proof": "With a plain wait of 3 seconds in place of the one for `window.__monaco`, in a copy of the file that was not kept, the case passed. `spoken_words_are_typed_replaced_and_sent` in crates/port-tools/running-agent/tests/running_agent/dictated.rs has the way into a running agent."
   },
   {
-    "file": "ui/task-detail-maximize.spec.ts",
+    "file": "ui/task_detail_maximize.rs",
     "case": "Task Detail: the terminal through a maximize > maximize shows at once with the terminal holding its frame, then the new one: one PTY resize",
     "page": "ship",
     "reason": "It reads the terminal's lines through `window.__kangenticTerminalGridRows`, which only a development page has. The page of the specs is built as the app that ships.",
     "proof": "The recording `terminal-frame-hold` in crates/renderer/app/tests/recorded/terminal_pane.rs has a layout that lands, the one size that is sent for it, and what stays on screen until the program has painted."
   },
   {
-    "file": "ui/task-detail-maximize.spec.ts",
+    "file": "ui/task_detail_maximize.rs",
     "case": "Task Detail: the terminal through a maximize > an agent whose finished frame lands 130 ms after the resize ends the hold on that frame, drawn whole",
     "page": "ship",
     "reason": "It reads the terminal's lines through `window.__kangenticTerminalGridRows`, which only a development page has. The page of the specs is built as the app that ships.",
     "proof": "The recording `terminal-frame-hold` in crates/renderer/app/tests/recorded/terminal_pane.rs has a frame that comes 100 ms after the size, whole between its marks, and ends the hold."
   },
   {
-    "file": "ui/task-detail-maximize.spec.ts",
+    "file": "ui/task_detail_maximize.rs",
     "case": "Task Detail: the terminal through a maximize > a terminal whose box grows draws no old text in it until the agent's frame is in",
     "page": "ship",
     "reason": "It reads the terminal's lines through `window.__kangenticTerminalGridRows`, which only a development page has. The page of the specs is built as the app that ships.",
     "proof": "The recording `terminal-frame-hold` in crates/renderer/app/tests/recorded/terminal_pane.rs has a pane that grows and what is shown in it until the frame is in."
   },
   {
-    "file": "ui/task-detail-maximize.spec.ts",
+    "file": "ui/task_detail_maximize.rs",
     "case": "Task Detail: the terminal through a maximize > a terminal whose box shrinks keeps its bottom rows, the input box, where the agent's frame puts them",
     "page": "ship",
     "reason": "It reads the terminal's lines through `window.__kangenticTerminalGridRows`, which only a development page has. The page of the specs is built as the app that ships.",
     "proof": "The recording `terminal-frame-hold` in crates/renderer/app/tests/recorded/terminal_pane.rs has a pane that shrinks, and where its rows stand meanwhile."
   },
   {
-    "file": "ui/task-detail-maximize.spec.ts",
+    "file": "ui/task_detail_maximize.rs",
     "case": "Task Detail: the terminal through a maximize > a frame in a box that grew fades in, and one in a box that shrank does not, with Animations on",
     "page": "ship",
     "reason": "It reads the terminal's lines through `window.__kangenticTerminalGridRows`, which only a development page has. The page of the specs is built as the app that ships.",
     "proof": "The recording `terminal-frame-hold` in crates/renderer/app/tests/recorded/terminal_pane.rs has both, with the 80 ms of the fade for the pane that grew."
   },
   {
-    "file": "ui/task-detail-maximize.spec.ts",
+    "file": "ui/task_detail_maximize.rs",
     "case": "Task Detail: the terminal through a maximize > output that never stops still ends the hold by the cap, and every byte of it is drawn",
     "page": "ship",
     "reason": "It reads the terminal's lines through `window.__kangenticTerminalGridRows`, which only a development page has. The page of the specs is built as the app that ships.",
     "proof": "The recording `terminal-frame-hold` in crates/renderer/app/tests/recorded/terminal_pane.rs has 200,000 characters that come during a hold, and the end of its time."
   },
   {
-    "file": "ui/task-detail-maximize.spec.ts",
+    "file": "ui/task_detail_maximize.rs",
     "case": "Task Detail: the terminal through a maximize > when main refuses the terminal, the repaint wait is released at the answer and the hold ends",
     "page": "ship",
     "reason": "It reads the terminal's lines through `window.__kangenticTerminalGridRows`, which only a development page has. The page of the specs is built as the app that ships.",
     "proof": "The recording `terminal-frame-hold` in crates/renderer/app/tests/recorded/terminal_pane.rs has a size that is refused."
   },
   {
-    "file": "ui/task-detail-maximize.spec.ts",
+    "file": "ui/task_detail_maximize.rs",
     "case": "Task Detail: the terminal through a maximize > when main keeps another grid for the terminal, the repaint wait is released at the answer and the hold ends",
     "page": "ship",
     "reason": "It reads the terminal's lines through `window.__kangenticTerminalGridRows`, which only a development page has. The page of the specs is built as the app that ships.",
     "proof": "The recording `terminal-frame-hold` in crates/renderer/app/tests/recorded/terminal_pane.rs has an answer that keeps another size."
   },
   {
-    "file": "ui/task-detail-maximize.spec.ts",
+    "file": "ui/task_detail_maximize.rs",
     "case": "Task Detail: the terminal through a maximize > a pty-resized echo during a frame hold is skipped: the hold sends its grid once and nothing re-asserts",
     "page": "ship",
     "reason": "It reads the terminal's lines through `window.__kangenticTerminalGridRows`, which only a development page has. The page of the specs is built as the app that ships.",
     "proof": "The recording `terminal-frame-hold` in crates/renderer/app/tests/recorded/terminal_pane.rs has a word of another size that comes during a hold."
   },
   {
-    "file": "ui/task-detail-maximize.spec.ts",
+    "file": "ui/task_detail_maximize.rs",
     "case": "Task Detail: the terminal through a maximize > dropping a window on the screen edge snaps it as a layout change: its terminal holds its frame until it repaints",
     "page": "ship",
     "reason": "It reads the terminal's lines through `window.__kangenticTerminalGridRows`, which only a development page has. The page of the specs is built as the app that ships.",
     "proof": "The recording `window-drag` in crates/renderer/window-manager/tests/recorded/gestures.rs has the drop on each edge as a layout change, and `terminal-frame-hold` in crates/renderer/app has what a terminal does during one."
   },
   {
-    "file": "ui/task-detail-maximize.spec.ts",
+    "file": "ui/task_detail_maximize.rs",
     "case": "Task Detail: the terminal through a maximize > a terminal still under its launch overlay does not hold a frame through a maximize",
     "page": "ship",
     "reason": "It reads the log of the terminal through `window.__kangenticTerminalTrace`, which only a development page has. The page of the specs is built as the app that ships.",
     "proof": "The recording `terminal-frame-hold` in crates/renderer/app/tests/recorded/terminal_pane.rs has a layout that lands while the output is still kept from the pane."
   },
   {
-    "file": "ui/task-detail-maximize.spec.ts",
+    "file": "ui/task_detail_maximize.rs",
     "case": "Task Detail: the terminal through a maximize > a terminal still replaying its scrollback does not hold a frame through a maximize",
     "page": "ship",
     "reason": "It reads the log of the terminal through `window.__kangenticTerminalTrace`, which only a development page has. The page of the specs is built as the app that ships.",
     "proof": "The recording `terminal-frame-hold` in crates/renderer/app/tests/recorded/terminal_pane.rs has a layout that lands before the first screen has come."
   },
   {
-    "file": "ui/task-detail-maximize.spec.ts",
+    "file": "ui/task_detail_maximize.rs",
     "case": "Task Detail: a resize whose release went unseen > a tiled group's outer edge drag ends where it stood once the pointer shows its button up, and the edge takes the next drag",
     "page": "ship",
     "reason": "It reads the log of the terminal through `window.__kangenticTerminalTrace`, which only a development page has. The page of the specs is built as the app that ships.",

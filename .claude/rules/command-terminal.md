@@ -534,12 +534,12 @@ alternatives live in [docs/architecture/renderer/command-terminal.md](../../docs
   each terminal holding its frame and then drawing the new one, with one PTY resize per terminal,
   that a held terminal's output is drawn when the hold ends, that a swap preview holds and sends
   one resize per step, and that a click right after Expand reaches the layout on screen;
-  `task-detail-maximize.spec.ts` pins that a box that grows shows no old text and fades its new
+  `task_detail_maximize.rs` pins that a box that grows shows no old text and fades its new
   frame in, and one that shrinks keeps its input box on screen in every frame with no frame
   painted hidden, and `tests/unit/manager-resize-gate.test.ts` pins the resize the gate holds to
   the end of a gesture and the gesture it closes when no owner saw the release, and that a
   release's late look spares a gesture the same pointer opened after it. The unseen-release
-  case in `task-detail-maximize.spec.ts` and the seam cases in `command_terminal.rs` drive it
+  case in `task_detail_maximize.rs` and the seam cases in `command_terminal.rs` drive it
   in the real app.
 - **Test (history and resume):** `tests/unit/command-terminal-history.test.ts` (the rows, the
   touched filter, the owned-id skip, no row limit, the bounded checks, rename and remove and their

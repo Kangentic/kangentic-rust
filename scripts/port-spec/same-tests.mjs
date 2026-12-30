@@ -117,60 +117,6 @@ export function countProblems(old, now) {
  */
 const EXPLAINED = [
   {
-    spec: 'ui/terminal_panel_gaps.rs',
-    broken: NO_BREAK,
-    text: 'a panel switched off in the settings is not there at start, and the board takes its place',
-    why: 'It touches nothing. With settings that always say the panel is shown, both files failed at the panel that should not be there.',
-  },
-  {
-    spec: 'ui/task_resume_on_open.rs',
-    broken: NO_BREAK,
-    text: 'Opening a task asks main to resume it > an agent opening the task does not ask',
-    why: 'It looks at what the page asked the core. On a page that asks for one more task with each window, both files failed at this list.',
-  },
-  {
-    spec: 'ui/task_resume_on_open.rs',
-    broken: NO_BREAK,
-    text: 'Opening a task asks main to resume it > a first switch to a project asks for the windows its saved layout brings back',
-    why: 'It looks at what the page asked the core. On a page that asks for one more task with each window, both files failed at this list.',
-  },
-  {
-    spec: 'ui/task_resume_on_open.rs',
-    broken: NO_BREAK,
-    text: 'Opening a task asks main to resume it > the window a launch restores does not ask',
-    why: 'It looks at what the page asked the core. On a page that asks for one more task with each window, both files failed at this list.',
-  },
-  {
-    spec: 'ui/terminal_canvas_font.rs',
-    broken: NO_BREAK,
-    text: 'the canvas takes the size, the weight and the slant each letter is drawn with',
-    why: 'It looks at the fonts of a canvas. With a canvas that makes 10 pixels of every size, both files failed at the sizes.',
-  },
-  {
-    spec: 'ui/terminal_webgl_unavailable.rs',
-    broken: NO_BREAK,
-    text: 'a terminal mounts on the DOM renderer with no retry when the status says WebGL is off',
-    why: 'It touches nothing. With a status that says WebGL is there, both files failed, because the terminal was drawn with it.',
-  },
-  {
-    spec: 'ui/todo_stale_exited_row_opens_edit.rs',
-    broken: NO_BREAK,
-    text: 'A To Do task is sessionless in the renderer > a To Do task with a lingering spawn-progress label shows no launch overlay',
-    why: 'It moves the task through the store. With a move that never arrives, both files failed at the cover that stayed.',
-  },
-  {
-    spec: 'ui/window_no_entrance_animation_on_restore.rs',
-    broken: NO_BREAK,
-    text: 'task-detail window entrance animation suppression on restore > a restored window carries the skip-enter flag and paints flat (no overlay-content-in)',
-    why: 'It opens the window through the store. Without the flag both files failed at the flag, and with the class of the entrance at the class.',
-  },
-  {
-    spec: 'ui/window_no_entrance_animation_on_restore.rs',
-    broken: NO_BREAK,
-    text: 'task-detail window entrance animation suppression on restore > a freshly opened TERMINAL window also paints flat (fit correctness beats motion)',
-    why: 'It opens the window through the store. Without the flag both files failed at the flag.',
-  },
-  {
     spec: 'ui/toolbar_narrow_window.rs',
     broken: NO_BREAK,
     text: 'Chrome rows at the 964x600 floor > the status bar holds at the floor',
