@@ -54,7 +54,9 @@ CEF_PATH=<folder> cargo build -p kangentic-chromium-pane --features engine --bin
 
 | Folder | What is in it |
 |---|---|
-| `crates/app` | The program: the window (`src/window.rs`), the page that holds all screens (`src/screen/`), the core process (`src/core/`), the terminal host (`src/terminal_host.rs`), and the commands such as `preview` and `package` |
+| `crates/app` | The program: the window (`src/window.rs`), the page that holds all screens (`src/screen/`), the terminal host (`src/terminal_host.rs`), and the commands such as `preview` and `package` |
+| `crates/main/core` | The core process, which connects all of `crates/main` and answers the page |
+| `crates/main/program` | What every process of the program knows of itself: its data folder, its kind of build, how it writes a failure down |
 | `crates/main/agent` | `common` (what every agent shares), `core`, `launch` (starting an agent), one crate for each agent in `adapters/`, `bridge` (the hook program `agent-hook`), `commands` (what the MCP tools do) and `mcp-http` (the MCP server) |
 | `crates/main/pty` | `host` (the terminals and their processes), `output` (the output pipeline), `screen-grid`, `sessions` (the registry) and `lifecycle` (start, suspend, end) |
 | `crates/main/activity-engine` | `engine` (the state of an agent) and `tracking` (what feeds it) |
@@ -68,7 +70,7 @@ CEF_PATH=<folder> cargo build -p kangentic-chromium-pane --features engine --bin
 | `crates/main/` (the rest) | One crate for each subsystem: `boards`, `pr`, `automations`, `workflows`, `mobile-bridge`, `config`, `accounts`, `artifacts`, `transcription`, `startup` and more |
 | `crates/renderer` | The screens: `kit` (the look, icons, the way to the core), `components/` (one crate for each part of the app), `stores/`, `hooks`, `utils/`, `window-manager`, `pop-out` |
 | `crates/libraries` | What stands in for a JavaScript library: the terminal's view, dragging, the diff editor, charts, Markdown, the flow canvas, the MCP server. None knows anything of the app |
-| `crates/shared` | What the core and the page both use: `types` (messages, settings, rows), `domain` (rules with no input or output), `content`, `core-link` (the way between the two), `i18n` |
+| `crates/shared` | What the core and the page both use: `types` (messages, settings, rows), `domain` (rules with no input or output), `content`, `core-link` (the way between the two), `app-link` (what the page, the window and the core of the app say to each other), `i18n` |
 | `crates/protocol` | What the phone and the desktop say to each other |
 | `crates/artifact-viewer` | The table of all messages, and the page that shows a saved artifact |
 | `crates/devtools` | The inspection server and its tools, in development builds only |

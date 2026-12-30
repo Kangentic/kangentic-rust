@@ -31,6 +31,7 @@ test proves. Porting one piece, step by step, is `.claude/skills/port-module/SKI
 - **Related code lies together.** A subject has the same name in `main`, `renderer` and the app. What one place uses
   lies in that place, with its tests. What several use moves to the nearest folder they share. No new file goes into a folder
   named for nothing, such as `helpers` or `utils`, when it has a subject.
+- **The app's crate stays small:** `crates/app` starts the program and holds its window, `crates/main/core` connects the parts, and a subject's code lies in its own crate.
 - A module is `name.rs`, never `name/mod.rs`, and a line has 100 characters.
 - Every crate has `[lints] workspace = true`, and names its originals under `[package.metadata.port]`.
   Nowhere else: a comment in new code says what the code does, for somebody who never saw the Electron app.
@@ -144,6 +145,7 @@ The error, unsafe and trait rules follow Microsoft's
 - **Script:** `node scripts/port-check-features.mjs`, a step of it when a `Cargo.toml`, `Cargo.lock` or that script changed, fails when a library comes to other
   features in one of our crates than in another, and when the lists of `library-features` are out of date. It works out what Cargo would do,
   for Windows, Linux and the page, and builds nothing. macOS is not looked at.
+- **Script:** `node scripts/port-crate-size.mjs`, a step of it too, fails when one of those two crates has more lines than its limit there.
 - **Script:** `node scripts/port-dropped.mjs`, a step of it too, fails on a failure that is dropped without a reason. It cannot tell whether
   the reason is true, so `/code-review` reads it. Clippy's own lints for this read no comment, so they are not used.
 - **Lints:** `[workspace.lints]` in the root `Cargo.toml` denies `unwrap`, `expect`, `panic!`, `todo!`,

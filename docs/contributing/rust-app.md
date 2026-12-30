@@ -33,9 +33,21 @@ sources:
 ---
 # Working on the Rust app
 
-The Rust app is in `crates/`. `crates/app` is the program: the window, the page with every screen, and the core
-process behind it. The [developer guide](developer-guide.md) has the crates, the conventions and the environment
-variables. This page is about running the app and trying a change.
+The Rust app is in `crates/`. `crates/app` is the program: the window, and the page with every screen. The [developer guide](developer-guide.md)
+has the crates, the conventions and the environment variables. This page is about running the app and trying a change.
+
+Four crates hold the program together. They are apart because the compiler keeps a whole crate in memory at once, and `cargo test` compiles
+it twice at the same time.
+
+| Crate | What belongs in it |
+|---|---|
+| `crates/app` | What starts the program and holds its window, the page's root, and the commands for developers such as `preview` and `package` |
+| `crates/main/core` | The core process: it opens the databases, hands each part what it needs and answers the page. Its folders have the names of `crates/main` |
+| `crates/main/program` | What every process of the program knows of itself: where its data lies, whether it is a shipped build, the names of its helper programs, and how a failure is written down |
+| `crates/shared/app-link` | What the page, the window and the core say to each other, and the list of what may run before the board can be used |
+
+Code of one subject goes into the crate of that subject, not into these. `node scripts/port-crate-size.mjs` fails when one of the first two
+grows past its limit, and `--count` shows the lines of every crate.
 
 ## From a clean checkout to a preview
 
