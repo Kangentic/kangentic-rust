@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::test_support::{
-    FakeWorktrees, FaultyDisk, LONG_ENOUGH, Log, Programs, Repository, fake_worktrees,
+    FakeWorktrees, FaultyDisk, LONG_ENOUGH, Log, Programs, Repository, branch_of, fake_worktrees,
     fake_worktrees_starting, git_in, origin_waits_until,
 };
 use futures_util::FutureExt;
@@ -1175,7 +1175,7 @@ async fn a_claim_that_is_called_off_during_the_fetch_leaves_the_spare_for_the_ne
         ..fixture.claim_of()
     };
     let call_off = async {
-        while git_in(&fixture.path_of(&spare), &["branch", "--show-current"]).trim() != BRANCH {
+        while branch_of(&fixture.path_of(&spare)).as_deref() != Some(BRANCH) {
             tokio::time::sleep(std::time::Duration::from_millis(5)).await;
         }
         signal.cancel();
@@ -1405,7 +1405,7 @@ async fn a_spare_that_cannot_be_given_back_goes() {
         ..fixture.claim_of()
     };
     let call_off = async {
-        while git_in(&fixture.path_of(&spare), &["branch", "--show-current"]).trim() != BRANCH {
+        while branch_of(&fixture.path_of(&spare)).as_deref() != Some(BRANCH) {
             tokio::time::sleep(std::time::Duration::from_millis(5)).await;
         }
         signal.cancel();
