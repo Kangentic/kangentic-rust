@@ -317,6 +317,18 @@ mod task_detail_update_from_base;
 mod task_detail_view_state_persistence;
 mod task_issue_links;
 mod task_level_overrides;
+mod task_menu_session_toggle;
+mod task_menu_session_toggle_hosts;
+mod task_move_revert_on_spawn_failure;
+mod task_priority_field;
+mod task_resume_on_open;
+mod task_window_gaps;
+mod task_window_write_then_close;
+mod task_worktree_refusal_toast;
+mod template_text_field;
+mod todo_reset_no_ghost_session;
+mod todo_stale_exited_row_opens_edit;
+mod unarchive_task_optimistic;
 mod view_toggle_no_cross_fade;
 mod window_drag_free_move;
 mod workflow_agent_prompt_setting;
@@ -951,6 +963,39 @@ pub const FILES: &[(&str, &File)] = &[
     ),
     ("task_issue_links", &task_issue_links::FILE),
     ("task_level_overrides", &task_level_overrides::FILE),
+    ("task_menu_session_toggle", &task_menu_session_toggle::FILE),
+    (
+        "task_menu_session_toggle_hosts",
+        &task_menu_session_toggle_hosts::FILE,
+    ),
+    (
+        "task_move_revert_on_spawn_failure",
+        &task_move_revert_on_spawn_failure::FILE,
+    ),
+    ("task_priority_field", &task_priority_field::FILE),
+    ("task_resume_on_open", &task_resume_on_open::FILE),
+    ("task_window_gaps", &task_window_gaps::FILE),
+    (
+        "task_window_write_then_close",
+        &task_window_write_then_close::FILE,
+    ),
+    (
+        "task_worktree_refusal_toast",
+        &task_worktree_refusal_toast::FILE,
+    ),
+    ("template_text_field", &template_text_field::FILE),
+    (
+        "todo_reset_no_ghost_session",
+        &todo_reset_no_ghost_session::FILE,
+    ),
+    (
+        "todo_stale_exited_row_opens_edit",
+        &todo_stale_exited_row_opens_edit::FILE,
+    ),
+    (
+        "unarchive_task_optimistic",
+        &unarchive_task_optimistic::FILE,
+    ),
     (
         "view_toggle_no_cross_fade",
         &view_toggle_no_cross_fade::FILE,
