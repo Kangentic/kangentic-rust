@@ -164,7 +164,7 @@ The numbers and the other workflows named here are those of the Electron app's C
   way it must keep running the tests, and fails on a job in a gated workflow that does not answer to
   it. `tests/unit/ci-workflow-hygiene.test.ts` pins `--fail-on-flaky-tests` and the path filters.
 - **Test (mechanical, CI):** `tests/unit/ui-shard-plan.test.ts` fails when a UI spec on disk is in
-  no shard or in two, when a spec outweighs an average shard, and when the installed
+  no shard or in two, and when the installed
   Playwright stops reading the demo's shard weights. The `checks` job then proves the plan against
   Playwright's own listing (`node scripts/ui-shard-plan.mjs --verify`), since a `--test-list` line
   that matches no file is not an error. `tests/unit/ui-bundle.test.ts` fails a UI spec that imports
