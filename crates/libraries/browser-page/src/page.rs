@@ -203,6 +203,12 @@ impl Page {
         Ok(self.engine.send_command(method, params, COMMAND)?)
     }
 
+    /// Sends a command once for each of these parameters, in their order, and waits for the answers only after all are sent. The way to the
+    /// browser and back can take longer than a quick press of a button.
+    pub fn send_together(&self, method: &str, params: Vec<Value>) -> Result<Vec<Value>> {
+        Ok(self.engine.send_commands(method, params, COMMAND)?)
+    }
+
     /// Hands each line that the page writes to its console to the listener: its kind, such as `error`, and its words. The lines of its
     /// frames are among them, also of those of another site.
     pub fn on_console(&self, listener: impl Fn(&str, &str) + Send + 'static) -> Result<()> {

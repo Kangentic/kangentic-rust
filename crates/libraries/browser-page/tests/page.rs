@@ -315,6 +315,28 @@ pub fn hears_what_the_page_asks_for(browser: &Browser) {
     assert_eq!(*asked, wanted);
 }
 
+/// The first command gets its answer only when the second one has been carried out.
+pub fn sends_commands_without_waiting_in_between(browser: &Browser) {
+    let page = open(browser, "");
+    let run =
+        |script: &str| json!({ "expression": script, "awaitPromise": true, "returnByValue": true });
+    let answers = page.send_together(
+        "Runtime.evaluate",
+        vec![
+            run("new Promise((resolve) => { window.go = resolve; })"),
+            run("go('gone'); 'second'"),
+        ],
+    );
+    let answers = answers.expect("both answers");
+    let words: Vec<&Value> = answers
+        .iter()
+        .map(|answer| &answer["result"]["value"])
+        .collect();
+    assert_eq!(words, ["gone", "second"]);
+    page.send_together("No.suchCommand", vec![json!({})])
+        .expect_err("a command that the browser does not know");
+}
+
 pub fn loads_pages_with_the_scripts_that_come_first(browser: &Browser) {
     let page = open(browser, "");
     page.add_init_script("window.order = ['first'];")
