@@ -102,9 +102,10 @@ async fn a_phone_sees_what_a_task_would_lose_and_what_its_pull_request_needs() {
     fill_repository(&folder);
     let task = desktop.create("work", "To Do").await;
     let checkout = desktop.give_worktree(&task, &folder).await;
+    std::fs::write(checkout.join("changed.txt"), "kept\n").unwrap();
+    git_messages::git(&checkout, &["commit", "-q", "-a", "-m", "kept"]);
     std::fs::write(checkout.join("changed.txt"), "three\n").unwrap();
     std::fs::write(checkout.join("new.txt"), "new\n").unwrap();
-    git_messages::git(&checkout, &["commit", "-q", "--allow-empty", "-m", "kept"]);
 
     let checkout = checkout.display().to_string();
     let branch = LocalBranch {
