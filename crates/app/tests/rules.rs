@@ -997,10 +997,7 @@ fn sorted<T: Ord>(mut list: Vec<T>) -> Vec<T> {
 /// version, so nothing unchecked is installed. What comes in its place has to show here how it checks the signer.
 #[test]
 fn nothing_installs_a_new_version() {
-    let engine = (
-        "main/core/src/startup/news.rs".to_owned(),
-        "NoFeed".to_owned(),
-    );
+    let engine = ("main/startup/src/news.rs".to_owned(), "NoFeed".to_owned());
     assert_eq!(stand_for("UpdateEngine", &all_sources()), [engine]);
 }
 

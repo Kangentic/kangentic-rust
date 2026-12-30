@@ -584,9 +584,14 @@ impl EventLoop for Rules {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
+    use std::cell::Cell;
+    use std::sync::Mutex;
+
     use indexmap::IndexMap;
     use kangentic_activity_tracking::{SystemClock, Timers};
+    use kangentic_analytics::analytics::caught::Caught;
+    use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
     use kangentic_automations::app::{StoppedTasks, TaskStop};
     use kangentic_core_link::{Role, Services, Update, Window, claim};
     use kangentic_db_repositories::{AutomationRunRepository, WorkflowTask};
@@ -600,6 +605,7 @@ mod tests {
     use crate::agent::no_agents::NoAgents;
     use crate::artifacts::design_app::gone::gone;
     use crate::messages::AppPushes;
+    use crate::shared::Facts;
     use crate::window::desktop::PageNumbers;
 
     #[derive(Default)]
@@ -715,8 +721,9 @@ mod tests {
         assert_eq!(*heard.borrow(), expected);
     }
 
+    /// Writes down each start that failed before it had a terminal.
     #[derive(Default)]
-    struct Launches(RefCell<Vec<String>>);
+    pub struct Launches(pub RefCell<Vec<String>>);
 
     impl LaunchReports for Launches {
         fn preflight(&self, failure: PreflightFailure<'_>) {
@@ -778,5 +785,54 @@ mod tests {
             names.join(", ")
         );
         assert_eq!(known.rejection(planned("nobody")).await, Some(expected));
+    }
+
+    #[derive(Default)]
+    struct Kept(Mutex<Vec<String>>);
+
+    impl ErrorReports for Kept {
+        fn report_handled_error(&self, _: &Caught, details: ReportDetails) -> bool {
+            let words = ["source", "stage"].map(|name| details.tags[name].clone());
+            self.0.lock().unwrap().push(words.join(" "));
+            true
+        }
+
+        fn is_shutting_down(&self) -> bool {
+            false
+        }
+    }
+
+    #[test]
+    fn a_failure_of_the_engine_is_reported_with_the_step_it_failed_in() {
+        let kept = Arc::new(Kept::default());
+        let reports = EngineReports {
+            reports: Rc::new(ChokepointReports::new(kept.clone(), Rc::new(Facts))),
+            launches: Rc::new(Launches::default()),
+        };
+        for stage in ["pass", "settle"] {
+            reports.report(&WorkflowError::App("no room".into()), stage);
+        }
+        let expected = ["workflow_engine pass", "workflow_engine settle"];
+        assert_eq!(*kept.0.lock().unwrap(), expected);
+    }
+
+    /// A pass over a long board would hold every message until its end.
+    // runs-here: it makes the parts that know the agents, and starts none of them.
+    #[tokio::test]
+    async fn the_engine_lets_other_work_run_between_two_turns() {
+        let gone = gone().await;
+        let board_files = Rc::new(gone.desk.board_files.clone());
+        let rules = Rules {
+            profiles: Rc::new(ProfilesOfBoardFiles(board_files)),
+            started: Instant::now(),
+        };
+        let others_ran = async {
+            let ran = Rc::new(Cell::new(false));
+            let runs = Rc::clone(&ran);
+            tokio::task::spawn_local(async move { runs.set(true) });
+            rules.next_turn().await;
+            ran.get()
+        };
+        assert!(LocalSet::new().run_until(others_ran).await);
     }
 }

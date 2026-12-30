@@ -155,7 +155,7 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
         "the sign-in page of a board, in the user's browser after a click",
     ),
     (
-        "main/core/src/boards/issue_links.rs",
+        "main/ipc/handlers/src/issue_links.rs",
         1,
         "a read for the titles of issues, after the project opened",
     ),

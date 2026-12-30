@@ -2,7 +2,8 @@
 //! What is expected is what the original's handlers do in an app with no agent.
 
 use kangentic_artifact_viewer::bridge::messages::{
-    board_config, leftover_processes, monitor, notifications, task_detail_ownership, workflows,
+    analytics, board_config, leftover_processes, monitor, notifications, task_detail_ownership,
+    workflows,
 };
 use kangentic_shared_types::{LeftoverStopOutcome, TaskDetailDestination, TaskDetailHost};
 
@@ -228,4 +229,23 @@ async fn a_window_that_is_gone_shows_no_task_any_more() {
         }
     };
     desktop.with_window(works).await;
+}
+
+/// The page gets its answers, and there is no id by which anybody could tell this install.
+#[tokio::test]
+async fn what_a_page_counts_is_taken_and_nobody_has_an_id() {
+    let desktop = start();
+    let failed = json!({ "message": "it broke", "context": null });
+    desktop
+        .send::<analytics::TrackRendererError>(failed)
+        .await
+        .unwrap();
+    let used = json!({ "feature": "browser_pane" });
+    desktop
+        .send::<analytics::TrackFeatureUsed>(used)
+        .await
+        .unwrap();
+    let id = desktop.send::<analytics::GetClientId>(json!({})).await;
+    assert_eq!(id.unwrap(), None);
+    desktop.desk.finish().await;
 }

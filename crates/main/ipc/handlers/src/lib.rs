@@ -23,6 +23,7 @@ mod detached;
 pub mod git_stats_capture;
 pub mod i18n;
 pub mod ipc_context;
+pub mod issue_links;
 pub mod main_thread;
 pub mod message_failures;
 pub mod nothing_yet;

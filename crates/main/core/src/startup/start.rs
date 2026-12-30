@@ -314,6 +314,37 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_copy_whose_place_is_taken_by_a_folder_leaves_no_part() {
+        let home = tempfile::tempdir().unwrap();
+        let (this, folder) = (home.path().join("app"), home.path().join("core"));
+        fs::write(&this, "one").unwrap();
+        let place = format!("{COPY}1{}", env::consts::EXE_SUFFIX);
+        fs::create_dir_all(folder.join(&place).join("inside")).unwrap();
+        copy_of(&this, "1", &folder, "part-1").unwrap_err();
+        assert_eq!(names(&folder), [place]);
+    }
+
+    /// Any other core than a preview's opens the last project by itself.
+    // runs-here: It copies a file in a temp folder and says how a core would start. Nothing starts.
+    #[test]
+    fn a_core_carries_on_only_with_what_its_window_was_started_with() {
+        let home = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(home.path()).unwrap();
+        let this = home.path().join("app");
+        fs::write(&this, "one").unwrap();
+        for (launch, expected) in [(vec![], vec![]), (vec!["a"], vec!["a", CARRIES_ON])] {
+            let launch = launch.into_iter().map(str::to_owned).collect();
+            let core = CoreProgram::of(&this, &guard, launch).unwrap();
+            assert_eq!(core.build, build_of(&this).unwrap());
+            assert_eq!(fs::read_to_string(&core.program).unwrap(), "one");
+            let is_copy = core.program.starts_with(guard.data_dir().join("core"));
+            assert_eq!(is_copy, runs_from_copies());
+            assert_eq!(core.copied_from.is_some(), is_copy);
+            assert_eq!(core.that_carries_on().launch, expected);
+        }
+    }
+
     // runs-here: No program has this name in the new folder, so nothing starts.
     #[test]
     fn a_core_starts_in_a_data_folder_that_was_not_there() {

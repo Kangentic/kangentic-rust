@@ -1,7 +1,7 @@
 //! The boards that issues come from, and the sign-ins to them.
 //!
-//! `gh` and `az` count as not installed outside the test container. `import_scripts.rs` runs a project's own script and
-//! opens the browser for a sign-in.
+//! `gh` and `az` count as not installed outside the test container. `import_scripts.rs` knows the shell for a project's
+//! own script and opens the browser for a sign-in.
 
 use std::sync::Arc;
 
@@ -9,6 +9,7 @@ use kangentic_boards_asana::{AsanaAdapter, AsanaClient, AsanaConnection};
 use kangentic_boards_azure_devops::AzureDevOpsAdapter;
 use kangentic_boards_bitbucket::{BitbucketAdapter, BitbucketConnection};
 use kangentic_boards_gitlab::{GitLabAdapter, GitLabConnection};
+use kangentic_boards_import_script::ScriptsHere;
 use kangentic_boards_jira::{JiraAccounts, JiraAdapter, JiraConnection};
 use kangentic_boards_linear::{LinearClient, LinearConnection};
 use kangentic_boards_registry::board_registry::BoardRegistry;
@@ -20,11 +21,11 @@ use kangentic_boards_trello::{TrelloClient, TrelloConnection};
 use kangentic_ipc_handlers::register_all::messages::BoardConnections;
 use kangentic_run_guard::RunGuard;
 use kangentic_shared_types::ExternalSource;
+use kangentic_startup::files::OwnFiles;
 
-use super::import_scripts::{ScriptsHere, UsersBrowser};
+use super::import_scripts::UsersBrowser;
 use crate::git::ServiceClients;
 use crate::remote::hosts::HostsLater;
-use crate::startup::own_files::OwnFiles;
 
 /// Every board, how the links to them are read, and the sign-ins.
 pub struct Imports {

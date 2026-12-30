@@ -213,11 +213,13 @@ impl TerminalConversations for OwnerWords {
 
 #[cfg(test)]
 mod tests {
+    use kangentic_analytics::analytics::caught::Caught;
     use kangentic_retrieval_index::calls::CallError;
     use serde_json::json;
 
     use super::*;
     use crate::artifacts::design_app::gone::{Gone, gone};
+    use crate::log::tests::logged;
 
     fn session(project_id: &str) -> Session {
         serde_json::from_value(json!({
@@ -257,6 +259,19 @@ mod tests {
         assert_eq!(words.transcript_path("session"), None);
         assert_eq!(words.project_name(&project.id), Some(project.name.clone()));
         assert_eq!(words.project_name("unknown"), None);
+    }
+
+    // runs-here: it makes the parts that know the agents, and starts none of them.
+    #[tokio::test]
+    async fn a_yes_that_cannot_be_looked_for_is_reported_once() {
+        let words = OwnerWords::new(&gone().await.app);
+        let lines = logged(|| {
+            for _ in 0..2 {
+                words.report(Caught::named("Error", "it broke").into());
+            }
+        });
+        assert_eq!(lines.matches("[report]").count(), 1, "{lines}");
+        assert!(lines.contains("owner_approval"), "{lines}");
     }
 
     // runs-here: it makes the parts that know the agents, and starts none of them.

@@ -14,7 +14,10 @@ use super::original::until_written;
 use super::*;
 use kangentic_workflows::app::Projects;
 
+use crate::log::tests::hears;
+use crate::messages::AppStarted;
 use crate::shared::AppProjects;
+use crate::startup::app_program::is_played;
 
 impl Desktop {
     async fn current(&self) -> Project {
@@ -676,6 +679,55 @@ async fn a_start_whose_last_project_is_refused_does_not_load_the_page_again() {
     let pushes = &desktop.desk.pushes;
     assert!(!pushes.take_unread());
     assert!(pushes.state().read(|started| started.trouble.is_some()));
+}
+
+/// The page shows its board already, so only the log says it.
+#[tokio::test]
+async fn a_project_that_is_lost_before_the_services_start_is_logged() {
+    let desktop = start_without(services::OPEN_PROJECT);
+    let (heard, lines) = hears();
+    let lose = |desk: &Desk| {
+        // For as long as the thread of this core lives.
+        std::mem::forget(tracing::subscriber::set_default(heard));
+        let sql = "UPDATE projects SET path = '/elsewhere'";
+        desk.databases.global()?.execute_batch(sql).unwrap();
+        Ok(())
+    };
+    desktop.desk.ask(lose).await.unwrap();
+    desktop.desk.start_service(services::OPEN_PROJECT);
+    desktop.desk.ask(|_: &Desk| Ok(())).await.unwrap();
+    let lines = lines.lock().unwrap();
+    let why = "[start] the project did not open: ";
+    assert!(lines.contains(why), "{lines}");
+}
+
+/// The original's own tests start the app without a project.
+// runs-here: it starts only this test program again, which ends by itself
+#[tokio::test]
+async fn a_start_as_the_originals_tests_do_it_opens_no_project() {
+    if !is_played() {
+        // The variable is of the whole program, so another one plays this.
+        let (_, module) = module_path!().split_once("::").unwrap();
+        let name = "a_start_as_the_originals_tests_do_it_opens_no_project";
+        let ended = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([&format!("{module}::{name}"), "--exact", "--nocapture"])
+            .env("NODE_ENV", "test")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&ended.stdout);
+        assert!(
+            ended.status.success() && said.contains("1 passed"),
+            "{said}"
+        );
+        return;
+    }
+    let desktop = start();
+    let none = desktop
+        .send::<project_messages::GetCurrent>(json!({}))
+        .await;
+    assert_eq!(none.unwrap(), None);
+    let trouble = |started: &AppStarted| started.trouble.clone();
+    assert_eq!(desktop.desk.pushes.state().read(trouble), None);
 }
 
 #[tokio::test]

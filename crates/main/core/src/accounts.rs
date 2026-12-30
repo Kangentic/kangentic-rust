@@ -345,3 +345,15 @@ impl KeyFilePicker for Desktop {
         Box::pin(async move { Ok(chosen.await?.into_iter().next()) })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The number goes to the log as sessions that run as another account now.
+    #[test]
+    fn without_agents_no_session_follows_an_account() {
+        let nobody = NoAccountSessions::default();
+        assert_eq!(nobody.repoint_account("home", "other"), 0);
+    }
+}

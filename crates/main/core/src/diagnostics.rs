@@ -289,7 +289,7 @@ impl UsageCounts for NoUsage {
 }
 
 /// The windows, for the details of a task.
-struct DetailWindows(Desktop);
+pub struct DetailWindows(pub Desktop);
 
 impl DetailWindows {
     fn window(&self, page: Number) -> Option<OneWindow> {
@@ -345,5 +345,49 @@ impl DetailPages for DetailWindows {
         if let Some(window) = self.window(page) {
             window.focus();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use tokio::sync::mpsc::error::TryRecvError;
+
+    use super::*;
+    use crate::artifacts::design_app::gone::{Gone, gone};
+
+    // runs-here: it makes the parts that know the agents, and starts none of them.
+    #[tokio::test]
+    async fn the_monitor_is_told_why_a_project_cannot_be_read() {
+        let gone = gone().await;
+        let Gone { desk, shared, .. } = &gone;
+        let (projects, id) = (&shared.projects, gone.project.id.as_str());
+        drop(Databases::get(projects, id).unwrap());
+        desk.databases.close_project(id);
+        let folder = gone.guard.data_dir().join("projects");
+        let no_database = "no database ".repeat(400);
+        std::fs::write(folder.join(format!("{id}.db")), no_database).unwrap();
+        for failed in [
+            MonitorProjects::columns(projects, id).err(),
+            MonitorProjects::task(projects, id, "task").err(),
+            MonitorProjects::session_record(projects, id, "session").err(),
+            MonitorProjects::workflow(projects, id, "workflow").err(),
+        ] {
+            let why = failed.unwrap().to_string();
+            assert!(why.contains("not a database"), "{why}");
+        }
+
+        let moves = "UPDATE projects SET path = '/elsewhere'";
+        let global = desk.databases.global().unwrap();
+        global.execute_batch(moves).unwrap();
+        let refused = MonitorProjects::project(projects, id).unwrap_err();
+        let why = Projects::get(projects, id).unwrap_err();
+        assert_eq!(refused.to_string(), why.to_string());
+    }
+
+    /// Whoever waits for a sign of an agent hears that none will come.
+    #[test]
+    fn without_agents_the_signals_of_the_sessions_are_over() {
+        let mut signals = MonitorSessions::signals(&NoAgents);
+        assert_eq!(signals.try_recv(), Err(TryRecvError::Disconnected));
     }
 }

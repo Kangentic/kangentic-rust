@@ -9,6 +9,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_artifacts::service::LocalArtifacts;
 use kangentic_boards_gitlab::GitLabAccounts;
+use kangentic_boards_import_script::{ScriptsHere, UsersShell};
 use kangentic_boards_registry::board_registry::BoardRegistry;
 use kangentic_config::databases::Databases;
 use kangentic_database::SystemStamps;
@@ -45,12 +46,13 @@ use serde_json::Value;
 use crate::agent::spawns::StartSide;
 use crate::agent::starting::Starting;
 use crate::artifacts::local_artifacts;
-use crate::boards::import_scripts::{ScriptsHere, UsersBrowser};
+use crate::boards::import_scripts::UsersBrowser;
 use crate::boards::imports::Imports;
 use crate::browser::panes::outside::DraftsOfPanes;
 use crate::desk::Desk;
 use crate::git::GitSide;
 use crate::pty::live_sessions::SessionsAfar;
+use crate::pty::spawn_helper::spawn_helper;
 use crate::shared::{OnTheDesk, Shared};
 
 /// The board and what a task leaves behind, made once for the whole app.
@@ -83,7 +85,8 @@ impl BoardSide {
         (starting, sessions): (&Starting, Option<SessionsAfar>),
     ) -> io::Result<Self> {
         let scripts = ScriptsHere {
-            sessions,
+            shells: sessions.map(|sessions| Arc::new(sessions) as Arc<dyn UsersShell>),
+            spawn_helper,
             off_main: Arc::clone(&starting.off_main),
         };
         let browser = UsersBrowser(desk.window.clone());

@@ -269,6 +269,30 @@ async fn an_agent_links_a_pull_request_and_an_issue_to_a_task() {
     );
 }
 
+/// The owner's yes is read from the session that the address ends with, and none runs here.
+// runs-here: it listens on 127.0.0.1 alone, and the only process is git, in a temp folder
+#[tokio::test]
+async fn an_agent_whose_session_is_not_there_has_no_yes_of_the_owner() {
+    let desktop = start();
+    let project = desktop.project_path().await;
+    let folder = Path::new(&project);
+    fill_repository(folder);
+    let mut agent = Agent::of(&desktop).await;
+    agent.path += "/made-up";
+    let task = desktop.create("The lid", "Planning").await;
+    let checkout = desktop.give_worktree(&task, folder).await;
+    std::fs::write(checkout.join("lid.txt"), "round\n").unwrap();
+    git(&checkout, &["add", "lid.txt"]);
+    let back = json!({ "taskId": task.id, "column": "To Do" });
+    let (told, _) = agent.call("kangentic_move_task", back).await;
+    let words = "has running work: 1 uncommitted file.";
+    assert!(told.contains(words), "{told}");
+    let rule = json!({ "action": "add", "rule": "Use one accent color", "summary": "One color" });
+    let (told, _) = agent.call("kangentic_design_guide", rule).await;
+    assert!(told.contains("This session has neither."), "{told}");
+    assert_eq!(desktop.titles("Planning").await, ["The lid"]);
+}
+
 /// Two agents that got one port would each take the other's page for their own.
 // runs-here: it listens on 127.0.0.1 alone, and starts no process
 #[tokio::test]

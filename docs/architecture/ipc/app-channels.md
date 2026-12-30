@@ -284,7 +284,7 @@ The app sends no usage analytics, which 0.74.0 did. It sends error reports only 
 ## Updater (6 channels)
 | Channel | Pattern | Purpose |
 |---------|---------|---------|
-| `updater:getStatus` | invoke | The updater's current `UpdateStatus` (phase, version, notes, release date, waiting count, blocked reason, `passwordRequired`, `supported`), read by the page at boot and after a live update. The app does not update itself yet, so it answers `supported: false` (`NoFeed` in `crates/main/core/src/startup/news.rs`) |
+| `updater:getStatus` | invoke | The updater's current `UpdateStatus` (phase, version, notes, release date, waiting count, blocked reason, `passwordRequired`, `supported`), read by the page at boot and after a live update. The app does not update itself yet, so it answers `supported: false` (`NoFeed` in `crates/main/startup/src/news.rs`) |
 | `updater:check` | invoke | Check now. Resolves once the check settles; the outcome arrives on `updater:status`. A check the user asks for always runs; a wake, unlock or network check within a minute of the last one does not |
 | `updater:install` | invoke | Restart into the downloaded update: at once when no local agent works, else status `waiting` until every one is at a safe point through a short settle |
 | `updater:cancelInstall` | invoke | Stop a waiting Restart to update; the status goes back to `ready` |

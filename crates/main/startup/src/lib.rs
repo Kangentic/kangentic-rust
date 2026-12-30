@@ -29,6 +29,7 @@ macro_rules! steps {
 
 pub mod announcements;
 pub mod files;
+pub mod news;
 pub mod program;
 pub mod quit;
 pub mod relaunch;

@@ -6,6 +6,8 @@ use kangentic_artifact_viewer::bridge::messages::{
     announcements, crash_notice, gpu_health, language, updater,
 };
 use kangentic_core_link::Follower;
+use kangentic_diagnostics::host_memory::{HostMemoryOptions, LowMemorySpells};
+use kangentic_diagnostics::process_list::ProcessesOfTheApp;
 use kangentic_shared_types::{CrashNoticeKind, CrashRecordKind, UpdatePhase, ipc};
 
 use super::*;
@@ -13,6 +15,7 @@ use crate::messages::PageFailed;
 use crate::page_logged::{
     PageLogged, give_seen_by_core, give_window_kind, take_seen_by_core, take_window_kind,
 };
+use crate::startup::app_program::app_here;
 use crate::window_messages::{
     BrowserProcess, ProcessGone, SecondStart, Standing, SystemEvent, SystemTold, WindowAct,
     WindowAnswer, WindowAsks, WindowCall, WindowStands,
@@ -604,4 +607,27 @@ async fn a_start_that_names_a_folder_shows_its_project_first() {
     crate::open_project(&window, gone).await;
     assert_eq!(current().await.id, named.id);
     stop(&window, core).await;
+}
+
+/// A crash is told with the memory of the last look, because then is no moment to look again.
+// runs-here: it only reads how much memory this computer has
+#[tokio::test]
+async fn the_program_has_the_last_look_at_the_memory_and_none_before_it() {
+    let (_folder, guard) = data_of_a_test();
+    let records = Records::new(&guard, Handle::current());
+    let desk = DeskThread::start_with(&guard, Handle::current(), &records).unwrap();
+    let last = |_: &Desk| Ok(app_here().unwrap().last_memory_sample());
+    assert_eq!(desk.ask(last).await.unwrap(), None);
+    let options = HostMemoryOptions {
+        processes: Arc::new(ProcessesOfTheApp::default()),
+        live_session_count: Box::new(|| None),
+        on_spell_start: Box::new(|_| {}),
+        on_sample: Box::new(|_| {}),
+    };
+    let memory = &records.host_memory;
+    memory.tick(&mut LowMemorySpells::default(), &options);
+    let sample = memory.last_sample();
+    assert!(sample.is_some());
+    assert_eq!(desk.ask(last).await.unwrap(), sample);
+    desk.finish().await;
 }

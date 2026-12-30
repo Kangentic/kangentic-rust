@@ -81,11 +81,12 @@ use super::git::NoUsage;
 use super::outside::Log;
 use super::pushes::Pushes;
 use super::shared::{AppProjects, Found, OnTheDesk, OpenNow, Shared, ShownEverywhere};
+use kangentic_ipc_handlers::issue_links::issue_titles;
 use kangentic_ipc_task_handlers::session_pause::{PauseOptions, SessionPauses};
 use kangentic_shared_types::SuspendedBy;
 
 use super::agent::agents::AgentSide;
-use super::boards::issue_links::{IssueHost, issue_titles};
+use super::boards::issue_links::issue_host;
 use super::ipc::session_messages::{pauses, task_sessions};
 use super::transition_engine::parts::Sides;
 
@@ -406,10 +407,7 @@ fn parts(
             spares,
             board: desk.board_files.clone(),
             settings: desk.configs.clone(),
-            issue_titles: issue_titles(
-                IssueHost::new(desk, git, board),
-                Arc::clone(&desk.databases),
-            ),
+            issue_titles: issue_titles(issue_host(desk, git, board), Arc::clone(&desk.databases)),
             replays: replays(calls),
         }),
         terminals: Rc::clone(&agents.terminal_restores),

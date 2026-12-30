@@ -236,6 +236,8 @@ fn only_git(programs: &OnlyGit) -> ProgramLookup {
 
 #[cfg(test)]
 mod tests {
+    use kangentic_agent_common::process::{ChildEvent, SpawnOptions};
+
     use super::*;
 
     /// Every Claude of the user has the same `.claude.json` open.
@@ -254,6 +256,7 @@ mod tests {
 
         let mock = see(PreviewAgents::Mock);
         assert_eq!(mock.home, "own");
+        assert_eq!((mock.environment)()["USERPROFILE"], "own");
         assert!(
             (mock.look_up)(cheap_start::PROGRAM.to_owned())
                 .await
@@ -280,5 +283,20 @@ mod tests {
         assert_eq!(left.len(), 1, "{left:?}");
         assert_eq!(seen["PATH"], "of-the-user");
         assert_eq!(seen["USERPROFILE"], "own");
+    }
+
+    // runs-here: it asks for a program that a preview refuses, so none starts.
+    #[tokio::test]
+    async fn the_host_of_a_preview_starts_no_program_but_its_own() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(&folder.path().join("data")).unwrap();
+        let programs = programs_of_host(&guard, PreviewAgents::Mock, folder.path(), None);
+        let mut child = programs.spawn("node", &[], &SpawnOptions::default());
+        let first = child.events.recv().await;
+        let Some(ChildEvent::Failed(error)) = first else {
+            panic!("it started: {first:?}");
+        };
+        let why = "a preview starts only Git, shells and its own agent";
+        assert!(error.message.contains(why), "{}", error.message);
     }
 }

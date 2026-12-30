@@ -151,3 +151,21 @@ async fn a_host_keeps_what_the_user_changed_until_it_is_deleted() {
     table.delete(&host.id).unwrap();
     assert_eq!(table.get_by_id(&host.id).unwrap(), None);
 }
+
+/// The projects of a host that is taken for one that is not there would have nowhere to run.
+// runs-here: no host is asked, and the only process is git, in a temp folder
+#[tokio::test]
+async fn a_table_of_hosts_that_cannot_be_read_is_an_error_and_not_empty() {
+    let desktop = start();
+    let lost = |desk: &Desk| {
+        let sql = "ALTER TABLE ssh_hosts RENAME TO elsewhere";
+        desk.databases.global()?.execute_batch(sql).unwrap();
+        Ok(HostTable(AppProjects::new(desk)))
+    };
+    let table = desktop.desk.ask(lost).await.unwrap();
+    let errors = [table.list().unwrap_err(), table.get_by_id("h").unwrap_err()];
+    for error in errors {
+        let error = error.to_string();
+        assert!(error.contains("no such table: ssh_hosts"), "{error}");
+    }
+}

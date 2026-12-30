@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use kangentic_artifact_viewer::bridge::messages::browser::{
-    ClosePaneByUser, EnsureJar, RegisterPane, UnregisterPane,
+    ClosePaneByUser, EnsureJar, NavigatePopOut, OnNavigateRequest, RegisterPane, UnregisterPane,
 };
 use kangentic_artifact_viewer::bridge::messages::pop_out as pop_out_messages;
 use kangentic_browser_pane::*;
@@ -21,6 +21,7 @@ use kangentic_shared_types::{Number, PopOutDescriptor, PopOutTaskParams, ipc};
 
 use super::tool_server_asked::Agent;
 use super::*;
+use crate::messages::PageHears;
 use crate::pane_messages::{
     ActOnPane, ExpectPane, LoadInPane, OnPane, OpenPane, OpenedPane, PageAct, PaneOwner, PaneTells,
 };
@@ -1189,6 +1190,42 @@ async fn a_page_that_lives_on_loads_only_a_link_that_somebody_clicked() {
     let back = opens_at(&app.window, 2, Some(link)).await;
     assert_eq!((there.guest, back.guest), (first.guest, first.guest));
     until("it loads the link", || addresses() == [SITE, link]).await;
+    app.end().await;
+}
+
+/// Nothing listens in a page that loads, so a link that was sent at once would be lost.
+// runs-here: the core is a task of this test, and the only process is git, in a temp folder
+#[tokio::test(flavor = "multi_thread")]
+async fn a_link_for_a_window_that_still_loads_waits_until_its_page_hears() {
+    let app = App::start().await;
+    let (page, beside) = app.pop_out().await;
+    let (page, what) = (Some(page), Happened::StartedLoading);
+    let loads = WindowHappened { page, what };
+    app.window.request(&loads).await.unwrap();
+    // Until the desk has heard it.
+    let current = project_messages::GetCurrent {};
+    app.window.request(&current).await.unwrap();
+    let mut pushes = beside.follow::<AppPushes>().await.unwrap();
+    let link = NavigatePopOut {
+        project_id: PROJECT.to_owned(),
+        owner_key: TASK.to_owned(),
+        url: SITE.to_owned(),
+    };
+    assert!(app.window.request(&link).await.unwrap());
+    let mut told = std::pin::pin!(async {
+        loop {
+            if let Update::Change { change, .. } = pushes.next().await.unwrap()
+                && let Some(told) = SentPush::read::<OnNavigateRequest>(&change)
+            {
+                break (told.owner_key, told.url);
+            }
+        }
+    });
+    let early = tokio::time::timeout(Duration::from_millis(200), told.as_mut()).await;
+    assert!(early.is_err(), "its page does not hear yet: {early:?}");
+    beside.request(&PageHears {}).await.unwrap();
+    let told = tokio::time::timeout(Duration::from_secs(30), told).await;
+    assert_eq!(told.unwrap(), (TASK.to_owned(), SITE.to_owned()));
     app.end().await;
 }
 
