@@ -4680,7 +4680,7 @@
     "function": "end_held_tree",
     "kind": "other-system",
     "most": 5,
-    "reason": "Only Windows ends a tree by holding it. ends_a_tree_it_holds_and_says_so plays it there."
+    "reason": "It ends a tree only for a program inside a preview's job on Windows, and a test program is in none. `cargo run -p kangentic-run-guard --example prove-fence` ends one there. says_as_taskkill_that_a_process_is_not_there_or_may_not_be_ended has the refusals."
   },
   {
     "file": "crates/main/agent/common/src/process/system.rs",
