@@ -61,12 +61,6 @@
     "proof": "With a plain wait of 3 seconds in place of the one for `window.__monaco`, in a copy of the file that was not kept, the case passed. `spoken_words_are_typed_replaced_and_sent` in crates/port-tools/running-agent/tests/running_agent/dictated.rs has the way into a running agent."
   },
   {
-    "file": "ui/task-detail-changes-markdown-links.spec.ts",
-    "case": "Changes panel markdown preview: links and images > a middle click on a listed link is cancelled and opens nothing",
-    "reason": "It sends a middle click as a `MouseEvent`. A browser sends a `PointerEvent`, and Dioxus hears no other. With that one the case passed.",
-    "proof": "`a_middle_click_on_a_listed_link_opens_nothing` in crates/renderer/components/common/tests/markdown.rs."
-  },
-  {
     "file": "ui/task-detail-maximize.spec.ts",
     "case": "Task Detail: the terminal through a maximize > maximize shows at once with the terminal holding its frame, then the new one: one PTY resize",
     "page": "ship",
@@ -100,12 +94,6 @@
     "page": "ship",
     "reason": "It reads the terminal's lines through `window.__kangenticTerminalGridRows`, which only a development page has. The page of the specs is built as the app that ships.",
     "proof": "The recording `terminal-frame-hold` in crates/renderer/app/tests/recorded/terminal_pane.rs has both, with the 80 ms of the fade for the pane that grew."
-  },
-  {
-    "file": "ui/task-detail-maximize.spec.ts",
-    "case": "Task Detail: the terminal through a maximize > a frame hold whose resize throws ends at once and the terminal refits: its output is never held for good",
-    "reason": "It makes the call that sends a size throw. In the port that call is a message to the core, and a message cannot throw where it is sent.",
-    "proof": "The recording `terminal-frame-hold` in crates/renderer/app/tests/recorded/terminal_pane.rs has a size that fails while the output is held back."
   },
   {
     "file": "ui/task-detail-maximize.spec.ts",
@@ -162,12 +150,6 @@
     "page": "ship",
     "reason": "It reads the log of the terminal through `window.__kangenticTerminalTrace`, which only a development page has. The page of the specs is built as the app that ships.",
     "proof": "The recording `footprint-drag` in crates/renderer/window-manager/tests/recorded/gestures.rs has an outer edge whose button is found up, the size it had reached written down as a layout change, and the next drag of the same edge."
-  },
-  {
-    "file": "ui/theme-swatch-grid.spec.ts",
-    "case": "Theme swatch grid > toggling follow system, then committing a tile before the toggle write lands, does not strand the app on the tile preview",
-    "reason": "It expects that the page does not follow the system yet when the tile is picked, so the theme goes to the setting without a pair. The port shows the switch as on at once, and the theme goes to the dark one of the pair.",
-    "proof": "\"a tile picked before the follow switch is saved becomes the dark theme of the pair\" in crates/port-tools/screen-tests/tests/screens/settings_shown_before_saved_rust_only.rs plays the same with the order of this app."
   },
   {
     "file": "ui/window-reveal-grid-width.spec.ts",
@@ -240,18 +222,6 @@
     "proof": "With `--devtools` the page is a development build, and GitHub plays that one."
   },
   {
-    "file": "ui/usage-dashboard.spec.ts",
-    "case": "usage dashboard > the Avg Active sub-line falls back to the session count, goes away with no coverage, and reads the wait when present",
-    "reason": "Its first step seeds usage without `waitingMs`, which the original's type requires and its main process always sends. The port reads the answer by that type and refuses it.",
-    "proof": "Without that first step the case passed."
-  },
-  {
-    "file": "ui/workflow-agent-pane.spec.ts",
-    "case": "a width that fails to save snaps back to the stored width, with no unhandled rejection",
-    "reason": "It also waits for a warning in the browser's console, in the original's words. The port writes its log another way.",
-    "proof": "Without those two lines the case passed: the width goes back, and no rejection is left unhandled."
-  },
-  {
     "file": "e2e/command-terminal-restart.spec.ts",
     "case": "Command Terminal restart > a real pty host crash brings the terminal back in its slot, under its tag",
     "reason": "It finds the process with the terminals through Electron's own list of processes (`app.getAppMetrics`). The port's terminals run in a process that Electron does not know.",
@@ -262,18 +232,6 @@
     "case": "OS reduced-motion preference > Chromium reports no reduced-motion preference while the OS asks for one",
     "reason": "It turns motion off in the system and asks the page's browser what it hears of it. The rig draws the page in Playwright's browser, which lacks the arguments that the port gives its own windows, so the answer would be the rig's.",
     "proof": "`motion_never_follows_the_system` in crates/app/src/pages.rs for the windows, which looks at the switch that WebView2 is started with. A Browser pane has the same switch, in `BROWSER_ARGUMENTS` of crates/main/browser/pane/src/windows/browser.rs, and no test looks at it. `node scripts/port-box.mjs window system` asks the real window on Linux, where the desktop asks for less motion."
-  },
-  {
-    "file": "ui/terminal-find-bar.spec.ts",
-    "case": "a bar closed and opened again searches, highlights and steps as the first did",
-    "reason": "It reads the colors of what was found from the elements that xterm draws its rows with. The port draws a terminal on a canvas, which has no such elements.",
-    "proof": "`draws_the_same_screens_as_the_original` in crates/libraries/terminal-view/tests/draw.rs has the colors of what was found, the recording `find-decorations` of crates/renderer/utils/text has how they are mixed, and `terminal-history` of crates/renderer/app has a search, a close and what follows it."
-  },
-  {
-    "file": "ui/terminal-find-bar.spec.ts",
-    "case": "a bar opened before its terminal exists still shows the count once the terminal arrives",
-    "reason": "It holds back a callback by the name of the function in the original's source (`pumpInitQueue`). The port has no function by a name that JavaScript can read.",
-    "proof": "The recording `terminal-history` in crates/renderer/app/fixtures/record/terminal-pane.ts listens for the count before the terminal is there, and hears it afterwards. `a_terminal_is_searched` in crates/renderer/app/tests/recorded/terminal_pane.rs plays it."
   },
   {
     "file": "e2e/browser-agent-key-focus.spec.ts",

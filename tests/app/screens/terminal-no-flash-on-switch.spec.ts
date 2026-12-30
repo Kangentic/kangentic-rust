@@ -724,7 +724,8 @@ test.describe('terminal panel - no-session hold', () => {
         await expect.poll(async () => (await userPanelWrites(page)).length).toBeGreaterThan(0);
         // The toggle's updater may run twice under StrictMode, so count the writes instead of pinning one.
         collapseWrites = await userPanelWrites(page);
-        for (const write of collapseWrites) expect(write).toEqual({ terminal: { panelCollapsed: true } });
+        const collapse = JSON.stringify({ terminal: { panelCollapsed: true } });
+        expect(collapseWrites.filter((write) => JSON.stringify(write) !== collapse)).toEqual([]);
         await expect
           .poll(async () => Math.abs((await panelHeight(page)) - COLLAPSED_STRIP_HEIGHT), { timeout: 5000 })
           .toBeLessThanOrEqual(HEIGHT_TOLERANCE_PX);

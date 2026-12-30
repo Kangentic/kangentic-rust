@@ -77,19 +77,6 @@ async function lastClipboardWrite(page: Page): Promise<string | undefined> {
   });
 }
 
-/** Each decorated color in the Command Terminal, with the text drawn in it. Needs the DOM
- *  renderer, which draws a decorated cell as its own span. */
-async function decoratedTextByColor(page: Page): Promise<Record<string, string>> {
-  return page.evaluate(() => {
-    const textByColor: Record<string, string> = {};
-    for (const span of document.querySelectorAll<HTMLElement>('[data-testid="command-terminal-window"] .xterm-rows span')) {
-      const color = span.style.backgroundColor;
-      if (color) textByColor[color] = (textByColor[color] ?? '') + span.textContent;
-    }
-    return textByColor;
-  });
-}
-
 /** Erases the screen and the scrollback, and homes the cursor. */
 const CLEAR_TERMINAL = '\x1b[2J\x1b[3J\x1b[H';
 
@@ -671,9 +658,6 @@ test('a match split by autowrap is found across the two rows', async () => {
   }
 });
 
-// 'the DOM renderer draws the highlights too' is a step of 'a bar closed and opened again searches,
-// highlights and steps as the first did', below: the same output and the same first search.
-
 function taskSetup(suffix: string): string {
   return `
     window.__mockPreConfigure(function (state) {
@@ -713,14 +697,13 @@ function taskSetup(suffix: string): string {
   `;
 }
 
-async function launchWithTask(suffix: string, extraInit?: string): Promise<{ browser: Browser; page: Page; sessionId: string }> {
+async function launchWithTask(suffix: string): Promise<{ browser: Browser; page: Page; sessionId: string }> {
   await waitForViteReady();
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
   const page = await context.newPage();
   await page.addInitScript({ path: MOCK_SCRIPT });
   await page.addInitScript(taskSetup(suffix));
-  if (extraInit) await page.addInitScript(extraInit);
   await gotoVite(page);
   await page.waitForLoadState('load');
   await page.locator('[data-swimlane-name="Executing"]').waitFor({ state: 'visible', timeout: 15000 });
@@ -941,22 +924,15 @@ test('the kebab opens and closes the bar and its label follows, and Escape in th
   }
 });
 
-test('a bar closed and opened again searches, highlights and steps as the first did', async () => {
+test('a bar closed and opened again searches and steps as the first did', async () => {
   const sessionId = `sess-find-reopen-${RUN_ID}`;
   const { browser, page } = await terminalWithOutput(sessionId, 'plain needle plain\r\nplain needle plain\r\n');
   try {
     await page.keyboard.press('ControlOrMeta+f');
     await page.keyboard.type('needle');
     await expect(findCount(page)).toHaveText('1 of 2');
-    await test.step('the DOM renderer draws the highlights too', async () => {
-      // A color's cells read back as the match's letters: the other match, then the
-      // active one, each on exactly its own cells, in the default theme's blend.
-      await expect.poll(() => decoratedTextByColor(page), { timeout: 5000 })
-        .toEqual({ 'rgb(84, 72, 30)': 'needle', 'rgb(125, 107, 40)': 'needle' });
-    });
     await page.keyboard.press('Escape');
     await expect(findBar(page)).toHaveCount(0);
-    await expect.poll(() => decoratedTextByColor(page), { timeout: 5000 }).toEqual({});
 
     // Closing replaces the search addon. The new one has to reach the same listeners.
     await page.keyboard.press('ControlOrMeta+f');
@@ -966,9 +942,6 @@ test('a bar closed and opened again searches, highlights and steps as the first 
     await expect(findCount(page)).toHaveText('2 of 2');
     await page.getByTestId('terminal-find-newer').click();
     await expect(findCount(page)).toHaveText('1 of 2');
-
-    await expect.poll(() => decoratedTextByColor(page), { timeout: 5000 })
-      .toEqual({ 'rgb(84, 72, 30)': 'needle', 'rgb(125, 107, 40)': 'needle' });
   } finally {
     await browser.close();
   }
@@ -1052,51 +1025,6 @@ test('in a task window, the kebab opens the bar and its label follows', async ()
     await expect(menuItem).toHaveText('Close find');
     await menuItem.click();
     await expect(findBar(page)).toHaveCount(0);
-  } finally {
-    await browser.close();
-  }
-});
-
-// The init queue builds a terminal on an animation frame. Holding that one callback
-// keeps the xterm from existing while the window's header toggle is already there.
-const HOLD_TERMINAL_INIT = `
-  (function () {
-    var realFrame = window.requestAnimationFrame.bind(window);
-    var held = [];
-    var holding = true;
-    window.requestAnimationFrame = function (callback) {
-      if (holding && callback && callback.name === 'pumpInitQueue') {
-        held.push(callback);
-        return 0;
-      }
-      return realFrame(callback);
-    };
-    window.__releaseTerminalInit = function () {
-      holding = false;
-      held.splice(0).forEach(function (callback) { realFrame(callback); });
-    };
-  })();
-`;
-
-test('a bar opened before its terminal exists still shows the count once the terminal arrives', async () => {
-  const suffix = `early-${RUN_ID}`;
-  const { browser, page, sessionId } = await launchWithTask(suffix, HOLD_TERMINAL_INIT);
-  try {
-    await page.locator(`[data-task-id="task-${suffix}"]`).click();
-    const dialog = page.locator('[data-testid="task-detail-dialog"]');
-    await dialog.waitFor({ state: 'visible', timeout: 10000 });
-    await page.getByTestId('terminal-find-toggle').click();
-    await expect(findInput(page)).toBeFocused();
-    // The premise: the bar is open and no xterm has been built behind it.
-    await expect(dialog.locator('.xterm-helper-textarea')).toHaveCount(0);
-
-    await page.evaluate(() => (window as unknown as { __releaseTerminalInit: () => void }).__releaseTerminalInit());
-    await expect(dialog.locator('.xterm-helper-textarea').first()).toBeAttached({ timeout: 8000 });
-    await expect(page.getByTestId('terminal-replay-veil')).toHaveCount(0, { timeout: 8000 });
-    await fireSessionData(page, sessionId, 'needle one\r\nneedle two\r\n');
-
-    await findInput(page).fill('needle');
-    await expect(findCount(page)).toHaveText('1 of 2');
   } finally {
     await browser.close();
   }

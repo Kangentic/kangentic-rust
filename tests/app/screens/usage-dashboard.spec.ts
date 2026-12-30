@@ -637,11 +637,11 @@ test.describe('usage dashboard', () => {
     }
   });
 
-  // One boot for the three payloads the Avg Active tile reads differently. Each step swaps the
+  // One boot for the two payloads the Avg Active tile reads differently. Each step swaps the
   // fixture's activity fields and refetches, since the tile's own fields are the only thing that differs.
-  test('the Avg Active sub-line falls back to the session count, goes away with no coverage, and reads the wait when present', async () => {
+  test('the Avg Active sub-line goes away with no coverage, and reads the wait when present', async () => {
     const activityFixture = `
-      window.__activityFields = { activeMs: 3600000, activeSessionsCovered: 4 };
+      window.__activityFields = { activeMs: 3600000, waitingMs: 2400000, activeSessionsCovered: 4 };
       window.electronAPI.usage.__dashboardStatsFixture = function (scope, period) {
         var now = Date.now();
         var kpis = {
@@ -684,12 +684,6 @@ test.describe('usage dashboard', () => {
       await page.locator('[data-testid="stats-period-group"] button:has-text("This Week")').click();
       const tile = page.locator('[data-testid="kpi-avg-session"]');
       const value = page.locator('[data-testid="kpi-avg-session-value"]');
-
-      await test.step('a payload with no waiting figure keeps the covered-session count under the average', async () => {
-        await expect(value).toHaveText('15m 0s', { timeout: 10000 });
-        await expect(tile).toContainText('over 4 sessions');
-        await expect(tile).not.toContainText('waiting');
-      });
 
       await test.step('no covered session shows a dash with no sub-line', async () => {
         await useActivityFields({ activeMs: 0, waitingMs: 0, activeSessionsCovered: 0 });

@@ -227,42 +227,28 @@ test.describe('Terminal init-timing renderer trace', () => {
         `init-timing count (${initTimingEvents.length}) did not match mount count (${mountEvents.length}). `
         + `trace: ${JSON.stringify(events)}`,
       ).toBe(mountEvents.length);
-      for (const entry of initTimingEvents) {
-        expect(entry.detail?.branch, 'a session-backed mount must report the session branch').toBe('session');
-      }
+      const otherBranches = initTimingEvents.filter((entry) => entry.detail?.branch !== 'session');
+      expect(otherBranches, 'a session-backed mount must report the session branch').toEqual([]);
 
       // INVARIANT 2: payload consistency, checked on every init-timing entry
       // this mount produced.
       const NUMERIC_KEYS = [
         'constructMs', 'webglMs', 'fitMs', 'reusableMs', 'syncTotalMs', 'startedAtMs', 'endedAtMs',
       ] as const;
-      for (const entry of initTimingEvents) {
-        for (const key of NUMERIC_KEYS) {
-          const value = entry.detail?.[key];
-          expect(typeof value, `${key} missing or not a number: ${JSON.stringify(entry.detail)}`).toBe('number');
-          expect(Number.isFinite(value as number), `${key} is not finite: ${JSON.stringify(entry.detail)}`).toBe(true);
-        }
-        const constructMs = entry.detail?.constructMs as number;
-        const webglMs = entry.detail?.webglMs as number;
-        const reusableMs = entry.detail?.reusableMs as number;
+      const wrongTimes = initTimingEvents.filter((entry) => {
+        const numbers = NUMERIC_KEYS.map((key) => entry.detail?.[key]);
+        if (!numbers.every((value) => Number.isFinite(value))) return true;
+        const { constructMs, webglMs, reusableMs, startedAtMs } = entry.detail as Record<string, number>;
         // Tolerance, never exact equality: constructMs/webglMs/reusableMs are
         // each rounded to 0.1ms independently, so the sum can drift from the
         // reported field by up to one rounding unit (worst case is exactly
         // 0.1ms; 0.11 gives float slack over that, no more).
-        expect(
-          Math.abs(reusableMs - (constructMs + webglMs)),
-          `reusableMs (${reusableMs}) should be constructMs + webglMs (${constructMs + webglMs}) within a rounding unit`,
-        ).toBeLessThanOrEqual(0.11);
-        // The clock domain the code's own comment calls load-bearing for the
-        // LoAF join: performance.now() is page-relative and stays well under
-        // 1e11 for any realistic session; Date.now() is ~1.7e12. A swap from
-        // one clock to the other fails this loudly instead of silently
-        // breaking the join.
-        expect(
-          entry.detail?.startedAtMs as number,
-          'startedAtMs looks like a Date.now() epoch, not performance.now() - the LoAF join would silently break',
-        ).toBeLessThan(1e11);
-      }
+        if (Math.abs(reusableMs - (constructMs + webglMs)) > 0.11) return true;
+        // performance.now() is page-relative and stays well under 1e11, while
+        // Date.now() is ~1.7e12, which would break the join with the LoAF.
+        return startedAtMs >= 1e11;
+      });
+      expect(wrongTimes, 'every time is a number, and they fit together').toEqual([]);
 
       // INVARIANT 3: syncTotalMs excludes the async replay write - the ring
       // must record init-timing BEFORE replay-write, for the SAME mount. A
@@ -285,23 +271,16 @@ test.describe('Terminal init-timing renderer trace', () => {
         if (event === 'mount') mountIndices.push(index);
       });
       let sawAnyReplayWrite = false;
+      const outOfOrder: string[][] = [];
       mountIndices.forEach((segmentStart, cycleIndex) => {
         const segmentEnd = cycleIndex + 1 < mountIndices.length ? mountIndices[cycleIndex + 1] : events.length;
         const segment = events.slice(segmentStart, segmentEnd);
         const initTimingAt = segment.indexOf(INIT_TIMING_EVENT);
-        expect(
-          initTimingAt,
-          `mount cycle at ring index ${segmentStart} produced no init-timing. segment: ${JSON.stringify(segment)}`,
-        ).toBeGreaterThan(-1);
         const replayWriteAt = segment.indexOf('replay-write');
-        if (replayWriteAt === -1) return;
-        sawAnyReplayWrite = true;
-        expect(
-          initTimingAt,
-          `mount cycle at ring index ${segmentStart}: init-timing (segment offset ${initTimingAt}) must precede `
-          + `replay-write (segment offset ${replayWriteAt}). segment: ${JSON.stringify(segment)}`,
-        ).toBeLessThan(replayWriteAt);
+        if (replayWriteAt !== -1) sawAnyReplayWrite = true;
+        if (initTimingAt === -1 || (replayWriteAt !== -1 && initTimingAt >= replayWriteAt)) outOfOrder.push(segment);
       });
+      expect(outOfOrder, 'every mount notes its times, and before its replay is written').toEqual([]);
       expect(
         sawAnyReplayWrite,
         `no mount cycle produced a replay-write, so ordering was never checked. trace: ${JSON.stringify(events)}`,

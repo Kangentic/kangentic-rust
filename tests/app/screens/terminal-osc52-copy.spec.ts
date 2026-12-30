@@ -150,7 +150,7 @@ test.describe('terminal OSC 52 copy', () => {
 
       const calls = await page.evaluate(() => window.electronAPI.clipboard.__writeTextCalls as string[]);
       expect(calls.length).toBeGreaterThan(0);
-      for (const value of calls) expect(value).toBe('copied-via-osc52');
+      expect(calls.filter((value) => value !== 'copied-via-osc52')).toEqual([]);
     } finally {
       await browser.close();
     }

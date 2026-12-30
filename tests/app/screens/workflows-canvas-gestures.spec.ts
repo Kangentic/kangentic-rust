@@ -755,11 +755,11 @@ test.describe('Workflows canvas gestures', () => {
       expect(near(dropped.x, held.x) && near(dropped.y, held.y)).toBe(true);
       // Never drawn back in its slot on the way: every place it was given is the drop's.
       const seen = await page.evaluate(() => (window as unknown as { __droppedTransforms: string[] }).__droppedTransforms);
-      for (const transform of seen) {
+      const elsewhere = seen.filter((transform) => {
         const place = parseTranslate(transform);
-        expect(place, transform).not.toBeNull();
-        expect(near(place!.x, held.x) && near(place!.y, held.y), transform).toBe(true);
-      }
+        return !place || !near(place.x, held.x) || !near(place.y, held.y);
+      });
+      expect(elsewhere).toEqual([]);
     } finally {
       await browser.close();
     }
