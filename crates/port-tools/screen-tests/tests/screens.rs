@@ -204,6 +204,9 @@ mod linear_import;
 mod mcp_connection_row;
 mod mobile_devices_settings;
 mod model_picker_aliases;
+mod monitor_card_priority;
+mod monitor_confirm_and_detail_writes;
+mod monitor_writes_reach_board;
 mod move_stale_reload_no_lane_flash;
 mod move_to_done_archives;
 mod move_to_done_completion_store;
@@ -234,16 +237,27 @@ mod settings_accounts;
 mod settings_accounts_flows;
 mod settings_accounts_own_login;
 mod settings_artifacts;
+mod settings_drawer_chrome;
+mod settings_panel;
+mod settings_panel_scroll;
 mod settings_pausing_agents;
+mod settings_project_target;
+mod settings_shortcuts;
+mod settings_shown_before_saved_rust_only;
 mod settings_stay_awake;
+mod settings_tab_rail;
 mod sidebar_divider;
 mod sidebar_paused_count;
 mod ssh_host_removal_next_project;
 mod ssh_settings;
 mod status_bar_agent_not_found;
 mod stop_script_setting;
+mod task_activity_indicators;
+mod task_card_agent_trail;
 mod task_card_context_window;
 mod task_card_display_id;
+mod task_card_priority;
+mod task_create_hotkey;
 mod view_toggle_no_cross_fade;
 mod window_drag_free_move;
 mod workflow_agent_prompt_setting;
@@ -621,6 +635,15 @@ pub const FILES: &[(&str, &File)] = &[
     ("mcp_connection_row", &mcp_connection_row::FILE),
     ("mobile_devices_settings", &mobile_devices_settings::FILE),
     ("model_picker_aliases", &model_picker_aliases::FILE),
+    ("monitor_card_priority", &monitor_card_priority::FILE),
+    (
+        "monitor_confirm_and_detail_writes",
+        &monitor_confirm_and_detail_writes::FILE,
+    ),
+    (
+        "monitor_writes_reach_board",
+        &monitor_writes_reach_board::FILE,
+    ),
     (
         "move_stale_reload_no_lane_flash",
         &move_stale_reload_no_lane_flash::FILE,
@@ -690,8 +713,18 @@ pub const FILES: &[(&str, &File)] = &[
         &settings_accounts_own_login::FILE,
     ),
     ("settings_artifacts", &settings_artifacts::FILE),
+    ("settings_drawer_chrome", &settings_drawer_chrome::FILE),
+    ("settings_panel", &settings_panel::FILE),
+    ("settings_panel_scroll", &settings_panel_scroll::FILE),
     ("settings_pausing_agents", &settings_pausing_agents::FILE),
+    ("settings_project_target", &settings_project_target::FILE),
+    ("settings_shortcuts", &settings_shortcuts::FILE),
+    (
+        "settings_shown_before_saved_rust_only",
+        &settings_shown_before_saved_rust_only::FILE,
+    ),
     ("settings_stay_awake", &settings_stay_awake::FILE),
+    ("settings_tab_rail", &settings_tab_rail::FILE),
     ("sidebar_divider", &sidebar_divider::FILE),
     ("sidebar_paused_count", &sidebar_paused_count::FILE),
     (
@@ -704,8 +737,12 @@ pub const FILES: &[(&str, &File)] = &[
         &status_bar_agent_not_found::FILE,
     ),
     ("stop_script_setting", &stop_script_setting::FILE),
+    ("task_activity_indicators", &task_activity_indicators::FILE),
+    ("task_card_agent_trail", &task_card_agent_trail::FILE),
     ("task_card_context_window", &task_card_context_window::FILE),
     ("task_card_display_id", &task_card_display_id::FILE),
+    ("task_card_priority", &task_card_priority::FILE),
+    ("task_create_hotkey", &task_create_hotkey::FILE),
     (
         "view_toggle_no_cross_fade",
         &view_toggle_no_cross_fade::FILE,

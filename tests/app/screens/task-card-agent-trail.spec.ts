@@ -271,11 +271,55 @@ test.afterAll(async () => {
 });
 
 test.describe('cardPreview: agent message trail on the board card', () => {
-  test('a running task with no trail yet prints its description', async () => {
-    const card = page.locator(`[data-task-id="${RUNNING_TASK_ID}"]`);
-    await expect(card).toBeVisible();
-    await expect(card.getByTestId('task-card-description')).toHaveText(RUNNING_DESCRIPTION);
-    await expect(card.getByTestId('task-card-trail')).toHaveCount(0);
+  test('a card prints its description with no trail yet, with no session, and once its session is paused or has exited', async () => {
+    await test.step('a running task with no trail yet', async () => {
+      const card = page.locator(`[data-task-id="${RUNNING_TASK_ID}"]`);
+      await expect(card).toBeVisible();
+      await expect(card.getByTestId('task-card-description')).toHaveText(RUNNING_DESCRIPTION);
+      await expect(card.getByTestId('task-card-trail')).toHaveCount(0);
+    });
+
+    await test.step('a task with no session', async () => {
+      const card = page.locator(`[data-task-id="${IDLE_TASK_ID}"]`);
+      await expect(card.getByTestId('task-card-description')).toHaveText(IDLE_DESCRIPTION);
+      await expect(card.getByTestId('task-card-trail')).toHaveCount(0);
+    });
+
+    await test.step('a paused session, whose trail is still in the store', async () => {
+      // The whole reason the live gate exists. The trail IS there (main retains it
+      // past a pause), and the store has it, so this is not a "no trail" case
+      // wearing a disguise: assert the store holds it, then assert the card does
+      // not print it. Without the gate this card showed PAUSED_TRAIL_LINE with no
+      // activity mark and no progress bar to say an agent wrote it.
+      const held = await page.evaluate((sessionId) => {
+        const stores = (window as unknown as {
+          __zustandStores?: {
+            session: { getState: () => { sessionMessageTrails: Record<string, { text: string }[]> } };
+          };
+        }).__zustandStores;
+        return stores?.session.getState().sessionMessageTrails[sessionId]?.map((entry) => entry.text) ?? [];
+      }, PAUSED_SESSION_ID);
+      expect(held).toContain(PAUSED_TRAIL_LINE);
+
+      const card = page.locator(`[data-task-id="${PAUSED_TASK_ID}"]`);
+      await expect(card).toBeVisible();
+      await expect(card.getByTestId('task-card-trail')).toHaveCount(0);
+      await expect(card.getByTestId('task-card-description')).toHaveText(PAUSED_DESCRIPTION);
+    });
+
+    await test.step('the compact Done card, whose session has exited', async () => {
+      const doneSwimlane = page.locator('[data-swimlane-name="Done"]');
+      await expect(doneSwimlane).toBeVisible({ timeout: 10000 });
+
+      const compactCard = page.locator(`[data-task-id="${COMPACT_TASK_ID}"]`);
+      // compact-title is rendered only by the `if (compact)` branch.
+      await expect(compactCard.getByTestId('compact-title')).toBeVisible({ timeout: 5000 });
+      await expect(compactCard.getByTestId('task-card-trail')).toHaveCount(0);
+      await expect(compactCard.getByTestId('task-card-description')).toBeVisible();
+      // The trail it would have printed, so this cannot pass by the trail simply
+      // being absent from the store.
+      await expect(compactCard).not.toContainText(COMPACT_LINE);
+    });
   });
 
   test('a pushed trail takes the slot with the newest message wrapped to three lines, and updates live', async () => {
@@ -340,12 +384,6 @@ test.describe('cardPreview: agent message trail on the board card', () => {
     await expect(trail).toHaveAttribute('data-mode', 'latest');
   });
 
-  test('a task with no session keeps its description', async () => {
-    const card = page.locator(`[data-task-id="${IDLE_TASK_ID}"]`);
-    await expect(card.getByTestId('task-card-description')).toHaveText(IDLE_DESCRIPTION);
-    await expect(card.getByTestId('task-card-trail')).toHaveCount(0);
-  });
-
   test('flipping Card Preview to the description swaps the slot with no reload, and back', async () => {
     const card = page.locator(`[data-task-id="${RUNNING_TASK_ID}"]`);
     await expect(card.getByTestId('task-card-trail')).toBeVisible();
@@ -388,42 +426,6 @@ test.describe('cardPreview: agent message trail on the board card', () => {
     await updateConfig(page, { cardDensity: 'default' });
     await expect(trail).toHaveAttribute('data-lines', '3');
     await expect(trailLines(trail)).toHaveClass(/line-clamp-3/);
-  });
-
-  test('a paused session keeps its trail in the store but the card falls back to its description', async () => {
-    // The whole reason the live gate exists. The trail IS there (main retains it
-    // past a pause), and the store has it, so this is not a "no trail" case
-    // wearing a disguise: assert the store holds it, then assert the card does
-    // not print it. Without the gate this card showed PAUSED_TRAIL_LINE with no
-    // activity mark and no progress bar to say an agent wrote it.
-    const held = await page.evaluate((sessionId) => {
-      const stores = (window as unknown as {
-        __zustandStores?: {
-          session: { getState: () => { sessionMessageTrails: Record<string, { text: string }[]> } };
-        };
-      }).__zustandStores;
-      return stores?.session.getState().sessionMessageTrails[sessionId]?.map((entry) => entry.text) ?? [];
-    }, PAUSED_SESSION_ID);
-    expect(held).toContain(PAUSED_TRAIL_LINE);
-
-    const card = page.locator(`[data-task-id="${PAUSED_TASK_ID}"]`);
-    await expect(card).toBeVisible();
-    await expect(card.getByTestId('task-card-trail')).toHaveCount(0);
-    await expect(card.getByTestId('task-card-description')).toHaveText(PAUSED_DESCRIPTION);
-  });
-
-  test('the compact Done card falls back too, since its session has exited', async () => {
-    const doneSwimlane = page.locator('[data-swimlane-name="Done"]');
-    await expect(doneSwimlane).toBeVisible({ timeout: 10000 });
-
-    const compactCard = page.locator(`[data-task-id="${COMPACT_TASK_ID}"]`);
-    // compact-title is rendered only by the `if (compact)` branch.
-    await expect(compactCard.getByTestId('compact-title')).toBeVisible({ timeout: 5000 });
-    await expect(compactCard.getByTestId('task-card-trail')).toHaveCount(0);
-    await expect(compactCard.getByTestId('task-card-description')).toBeVisible();
-    // The trail it would have printed, so this cannot pass by the trail simply
-    // being absent from the store.
-    await expect(compactCard).not.toContainText(COMPACT_LINE);
   });
 
   test('a live trail renders in the terminal well, and the description never does', async () => {

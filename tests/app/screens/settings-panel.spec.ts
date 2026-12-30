@@ -89,30 +89,161 @@ test.describe('Settings Panel', () => {
     await expect(tabList.getByText('Advanced', { exact: true })).toBeVisible();
     await expect(tabList.getByText('Other', { exact: true })).toBeVisible();
 
+    // The gear stays lit while the panel is open, and the board stays behind it.
+    await expect(page.locator('[data-testid="settings-button"]')).toHaveClass(/bg-surface-hover/);
+    await expect(page.locator('[data-swimlane-name="To Do"]')).toBeAttached();
+    await expect(page.locator('[data-swimlane-name="Planning"]')).toBeAttached();
+    await expect(page.getByTestId('settings-search')).toBeVisible();
+    // The SYSTEM header above the tab already says it applies to all projects,
+    // so the tab carries no tip that repeats it.
+    await expect(page.getByRole('button', { name: 'Behavior' })).toHaveAccessibleDescription('');
+
     await closeSettings();
   });
 
-  test('shows Theme tab with the swatch grid', async () => {
+  /** Opens a tab from the list on the left. */
+  async function openTab(name: string) {
+    await page.getByTestId('settings-tab-list').getByRole('button', { name, exact: true }).click();
+  }
+
+  test('each project tab shows its settings', async () => {
     await openSettings();
-    await page.getByRole('button', { name: 'Theme', exact: true }).click();
-    // The row's testid, not its copy: the description is product text that changes.
-    await expect(page.getByTestId('setting-row-theme')).toBeVisible();
-    await expect(page.getByTestId('theme-grid')).toBeVisible();
+    await test.step('Theme', async () => {
+      await openTab('Theme');
+      // The row's testid, not its copy: the description is product text that changes.
+      await expect(page.getByTestId('setting-row-theme')).toBeVisible();
+      await expect(page.getByTestId('theme-grid')).toBeVisible();
+    });
+    await test.step('Git', async () => {
+      await openTab('Git');
+      await expect(page.getByRole('switch', { name: 'Worktrees' })).toBeVisible();
+      await expect(page.getByText('Default base branch', { exact: true })).toBeVisible();
+    });
+    await test.step('Agent', async () => {
+      await openTab('Agent');
+      await expect(page.getByText('Claude Code Path')).toBeVisible();
+      // The mock returns { found: true }, so the refresh button's tip only repeats
+      // its name and adds no "not found" description.
+      const reDetectButton = page.getByRole('button', { name: 'Re-detect agent', exact: true });
+      await expect(reDetectButton).toBeVisible();
+      await expect(reDetectButton).toHaveAccessibleDescription('');
+      // Permission mode is a Combobox (input + dropdown, not a native <select>):
+      // open it and read the option rows.
+      await page.locator('input[data-testid="agent-permission-mode"]').click();
+      const texts = await page.locator('[data-combobox-option]').allTextContents();
+      expect(texts).toEqual([
+        'Plan (Read-Only)',
+        "Don't Ask (Deny Unless Allowed)",
+        'Default (Allowlist)',
+        'Accept Edits',
+        'Auto (Classifier)',
+        'Bypass (Unsafe)',
+      ]);
+    });
+    // The open menu consumes the first Escape itself, and closeSettings() presses again for the panel.
     await closeSettings();
   });
 
-  // The analytics ID is what a user quotes to ask for their analytics data to be
-  // deleted, so the Privacy tab has to show main's id (the mock's fixed one).
-  test('shows the analytics ID on the Privacy tab', async () => {
+  test('each system tab shows its settings', async () => {
     await openSettings();
-    await page.getByRole('button', { name: 'Privacy' }).click();
-    await expect(page.getByTestId('privacy-analytics-id')).toHaveText('3f9a6c2e8b1d4f7a9e0c5b2d6a8f1e4c');
-    await expect(page.getByTestId('privacy-analytics-id-copy')).toBeVisible();
-    // The user-facing words: the tile heading and the Copy button's accessible name.
-    // exact keeps the heading from matching the description's lowercase "analytics ID".
-    await expect(page.getByTestId('settings-panel').getByText('Analytics ID', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Copy analytics ID' })).toBeVisible();
-    await expect(page.getByTestId('privacy-analytics-id-copy')).toHaveAccessibleName('Copy analytics ID');
+    // The analytics ID is what a user quotes to ask for their analytics data to be
+    // deleted, so the Privacy tab has to show main's id (the mock's fixed one).
+    await test.step('Privacy', async () => {
+      await openTab('Privacy');
+      await expect(page.getByTestId('privacy-analytics-id')).toHaveText('3f9a6c2e8b1d4f7a9e0c5b2d6a8f1e4c');
+      await expect(page.getByTestId('privacy-analytics-id-copy')).toBeVisible();
+      // The user-facing words: the tile heading and the Copy button's accessible name.
+      // exact keeps the heading from matching the description's lowercase "analytics ID".
+      await expect(page.getByTestId('settings-panel').getByText('Analytics ID', { exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Copy analytics ID' })).toBeVisible();
+      await expect(page.getByTestId('privacy-analytics-id-copy')).toHaveAccessibleName('Copy analytics ID');
+    });
+    await test.step('Behavior', async () => {
+      await openTab('Behavior');
+      // The Queue/Reject overflow choice was removed: Reject was never read, so a
+      // request past the cap always queued.
+      await expect(page.getByText('When max sessions are reached', { exact: true })).toHaveCount(0);
+      await expect(page.locator('text=Auto-Focus Idle Sessions')).toBeVisible();
+      await expect(page.locator('text=Auto-Resume Agents on Restart')).toBeVisible();
+      await expect(page.locator('text=Close on Outside Click')).toBeVisible();
+      await expect(page.locator('text=Restore Window Position')).toBeVisible();
+    });
+    await test.step('Board', async () => {
+      await openTab('Board');
+      await expect(page.getByText('Column width', { exact: true })).toBeVisible();
+      await expect(page.getByRole('region', { name: 'kangentic.json' })).toBeVisible();
+      await expect(page.getByRole('switch', { name: 'Auto-apply changes', exact: true })).toBeVisible();
+      await expect(page.getByText('Terminal panel', { exact: true })).toBeVisible();
+      await expect(page.getByText('Status bar', { exact: true })).toBeVisible();
+      // Animations is app-wide and lives on the Performance tab. Asserted absent
+      // here as well as present there, so a half-done move fails on one side.
+      await expect(page.getByTestId('setting-row-animationsEnabled')).toHaveCount(0);
+    });
+    await test.step('Performance', async () => {
+      await openTab('Performance');
+      await expect(page.getByTestId('setting-row-graphicsAccelerationEnabled')).toBeVisible();
+      await expect(page.getByTestId('setting-row-animationsEnabled')).toBeVisible();
+      // The callout is for an install Kangentic downgraded itself. This fixture
+      // is a normal one, so it must stay quiet.
+      await expect(page.getByTestId('graphics-acceleration-notice')).toHaveCount(0);
+    });
+    await test.step('Task', async () => {
+      await openTab('Task');
+      await expect(page.locator('text=Card Density')).toBeVisible();
+      await expect(page.locator('text=Card Preview')).toBeVisible();
+      await expect(page.getByTestId('card-preview-choice').getByRole('radio', { name: 'Latest' })).toHaveAttribute('aria-checked', 'true');
+      await expect(page.locator('text=Ticket Numbers')).toBeVisible();
+      // Priority, then Labels, under Ticket numbers, both on by default.
+      await expect(page.getByTestId('setting-row-showTaskPriority')).toHaveAttribute('aria-checked', 'true');
+      await expect(page.getByTestId('setting-row-showTaskLabels')).toHaveAttribute('aria-checked', 'true');
+      await expect(page.getByText('Context Bar')).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Context bar', exact: true })).toBeVisible();
+      await expect(page.getByRole('switch', { name: 'Rate limits', exact: true })).toBeVisible();
+      // The row's description sits behind its info icon.
+      await expect(page.getByRole('button', { name: 'About Rate limits', exact: true })).toHaveAccessibleDescription(/^Claude 5h \/ weekly quota bars/);
+    });
+    // diff-view-mode-preference has the one row of this tab that is not here.
+    await test.step('Changes', async () => {
+      await openTab('Changes');
+      await expect(page.locator('text=Default Diff Scope')).toBeVisible();
+      await expect(page.locator('text=Ignore Whitespace')).toBeVisible();
+      await expect(page.locator('text=Collapse Unchanged Regions')).toBeVisible();
+      await expect(page.locator('text=File Sort')).toBeVisible();
+      await expect(page.locator('text=Flat File List')).toBeVisible();
+    });
+    await test.step('Notifications', async () => {
+      await openTab('Notifications');
+      // Event rows under Toast, Desktop and Sound headings
+      await expect(page.getByText('Agent Idle')).toBeVisible();
+      await expect(page.getByText('Agent Crash')).toBeVisible();
+      await expect(page.getByText('Plan Complete')).toBeVisible();
+      // Workflow complete defaults to both channels, as the app's own defaults do.
+      await expect(page.getByTestId('notify-channel-onWorkflowComplete-toast')).toHaveAttribute('aria-checked', 'true');
+      await expect(page.getByTestId('notify-channel-onWorkflowComplete-desktop')).toHaveAttribute('aria-checked', 'true');
+      await expect(page.getByText('Maximum toasts on screen')).toBeVisible();
+      await expect(page.getByText('How long toasts appear, in seconds')).toBeVisible();
+    });
+    await test.step('Terminal', async () => {
+      await openTab('Terminal');
+      await expect(page.getByTestId('setting-row-terminal.shell')).toBeVisible();
+      await expect(page.getByText('Font size', { exact: true })).toBeVisible();
+      await expect(page.getByText('Font family', { exact: true })).toBeVisible();
+      await expect(page.getByText('Cursor style', { exact: true })).toBeVisible();
+      // Two rows that were removed. Pinned so that a re-added one is caught.
+      await expect(page.getByText('Word delete on Backspace')).toHaveCount(0);
+      await expect(page.locator('[data-testid="setting-row-terminal.scrollbackLines"]')).toHaveCount(0);
+
+      const colorsRow = page.locator('[data-testid="setting-row-terminal.colors"]');
+      await expect(colorsRow.getByTestId('terminal-color-swatch-background')).toBeVisible();
+      await expect(colorsRow.getByTestId('terminal-color-swatch-foreground')).toBeVisible();
+      await expect(colorsRow.getByTestId('terminal-color-swatch-cursor')).toBeVisible();
+      // Opening a swatch shows the shared color picker popover.
+      await colorsRow.getByTestId('terminal-color-swatch-background').click();
+      await expect(page.getByRole('button', { name: 'Custom color', exact: true })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('button', { name: 'Custom color', exact: true })).toHaveCount(0);
+      await expect(colorsRow.getByTestId('terminal-colors-reset-all')).toBeVisible();
+    });
     await closeSettings();
   });
 
@@ -168,134 +299,6 @@ test.describe('Settings Panel', () => {
         delete (navigator as unknown as { clipboard?: unknown }).clipboard;
       });
     }
-  });
-
-  test('shows Agent section with CLI Path', async () => {
-    await openSettings();
-    await page.getByRole('button', { name: 'Agent', exact: true }).click();
-    await expect(page.getByText('Claude Code Path')).toBeVisible();
-    await closeSettings();
-  });
-
-  test('shows Behavior section with session toggles', async () => {
-    await openSettings();
-    await page.getByRole('button', { name: 'Behavior' }).click();
-    // The agent cap left Behavior for Performance > Agent queue;
-    // settings_pausing_agents.rs asserts it is gone from here.
-    // The Queue/Reject overflow choice was removed: Reject was never read, so a
-    // request past the cap always queued.
-    await expect(page.getByText('When max sessions are reached', { exact: true })).toHaveCount(0);
-    await expect(page.locator('text=Auto-Focus Idle Sessions')).toBeVisible();
-    await expect(page.locator('text=Auto-Resume Agents on Restart')).toBeVisible();
-    // The idle timer left Behavior for Performance > Pausing agents;
-    // settings_pausing_agents.rs asserts it is gone from here.
-    // Windows section: task-window light-dismiss + app window position restore,
-    // merged from the old separate Task Windows / App Window sections.
-    await expect(page.locator('text=Close on Outside Click')).toBeVisible();
-    await expect(page.locator('text=Restore Window Position')).toBeVisible();
-    await closeSettings();
-  });
-
-  test('shows Board tab with width and config sync settings, and no longer Animations', async () => {
-    await openSettings();
-    await page.getByTestId('settings-tab-list').getByRole('button', { name: 'Board', exact: true }).click();
-    await expect(page.getByText('Column width', { exact: true })).toBeVisible();
-    // The kangentic.json card: moved here from Behavior - it is board data
-    // reconciliation, not session/window behavior. The card is named for the
-    // file, so the row under it is just "Auto-apply changes".
-    await expect(page.getByRole('region', { name: 'kangentic.json' })).toBeVisible();
-    await expect(page.getByRole('switch', { name: 'Auto-apply changes', exact: true })).toBeVisible();
-    await expect(page.getByText('Terminal panel', { exact: true })).toBeVisible();
-    await expect(page.getByText('Status bar', { exact: true })).toBeVisible();
-    // Animations LEFT for the Performance tab: it toggles .no-motion on <html>,
-    // so it is app-wide rendering and never was board chrome. Asserted absent
-    // here as well as present there, so a half-done move fails on one side.
-    await expect(page.getByTestId('setting-row-animationsEnabled')).toHaveCount(0);
-    await closeSettings();
-  });
-
-  test('shows Performance tab with graphics acceleration and the Animations row moved from Board', async () => {
-    await openSettings();
-    await page.getByTestId('settings-tab-list').getByRole('button', { name: 'Performance' }).click();
-    await expect(page.getByTestId('setting-row-graphicsAccelerationEnabled')).toBeVisible();
-    await expect(page.getByTestId('setting-row-animationsEnabled')).toBeVisible();
-    // The callout is for an install Kangentic downgraded itself. This fixture
-    // is a normal one, so it must stay quiet.
-    await expect(page.getByTestId('graphics-acceleration-notice')).toHaveCount(0);
-    await closeSettings();
-  });
-
-  test('shows Task tab with card density, card preview, ticket numbers, and context bar settings', async () => {
-    await openSettings();
-    await page.getByTestId('settings-tab-list').getByRole('button', { name: 'Task', exact: true }).click();
-    await expect(page.locator('text=Card Density')).toBeVisible();
-    // Card Preview choice (cardPreview) - goes RED if its row is removed from
-    // TaskTab.tsx, while leaving all other assertions green.
-    await expect(page.locator('text=Card Preview')).toBeVisible();
-    await expect(page.getByTestId('card-preview-choice').getByRole('radio', { name: 'Latest' })).toHaveAttribute('aria-checked', 'true');
-    // Ticket Numbers toggle row (showTaskNumbers) - goes RED if its CardToggleRow is
-    // removed from TaskTab.tsx, while leaving all other assertions green.
-    await expect(page.locator('text=Ticket Numbers')).toBeVisible();
-    // Priority, then Labels, under Ticket numbers (#1146), both on by default.
-    await expect(page.getByTestId('setting-row-showTaskPriority')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByTestId('setting-row-showTaskLabels')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByText('Context Bar')).toBeVisible();
-    await closeSettings();
-  });
-
-  test('shows Changes tab with diff scope, whitespace, collapse, sort, and flat-list settings', async () => {
-    // diffViewMode itself is exercised end-to-end (including that the Changes
-    // tab mounts and drives the shared config key) by
-    // diff-view-mode-preference.spec.ts. This test's unique value is the other
-    // five rows on ChangesTab.tsx, which had no render-level assertion of their
-    // own before (only the sidebar tab BUTTON's visibility was checked).
-    await openSettings();
-    await page.getByTestId('settings-tab-list').getByRole('button', { name: 'Changes' }).click();
-    await expect(page.locator('text=Default Diff Scope')).toBeVisible();
-    await expect(page.locator('text=Ignore Whitespace')).toBeVisible();
-    // Collapse Unchanged Regions toggle row - goes RED if the CardToggleRow
-    // is removed from ChangesTab.tsx, while leaving all other assertions green.
-    await expect(page.locator('text=Collapse Unchanged Regions')).toBeVisible();
-    await expect(page.locator('text=File Sort')).toBeVisible();
-    await expect(page.locator('text=Flat File List')).toBeVisible();
-    await closeSettings();
-  });
-
-  test('Terminal tab Terminal Colors offers customizable background, foreground, and cursor swatches', async () => {
-    await openSettings();
-    await page.getByRole('button', { name: 'Terminal', exact: true }).click();
-
-    const colorsRow = page.locator('[data-testid="setting-row-terminal.colors"]');
-    await expect(colorsRow.getByTestId('terminal-color-swatch-background')).toBeVisible();
-    await expect(colorsRow.getByTestId('terminal-color-swatch-foreground')).toBeVisible();
-    await expect(colorsRow.getByTestId('terminal-color-swatch-cursor')).toBeVisible();
-
-    // Opening a swatch shows the shared color picker popover.
-    await colorsRow.getByTestId('terminal-color-swatch-background').click();
-    await expect(page.getByRole('button', { name: 'Custom color', exact: true })).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('button', { name: 'Custom color', exact: true })).toHaveCount(0);
-
-    await expect(colorsRow.getByTestId('terminal-colors-reset-all')).toBeVisible();
-
-    await closeSettings();
-  });
-
-  test('shows Notifications tab with event grid and delivery settings', async () => {
-    await openSettings();
-    await page.getByRole('button', { name: 'Notifications' }).click();
-    // Event rows under Toast, Desktop and Sound headings
-    await expect(page.getByText('Agent Idle')).toBeVisible();
-    await expect(page.getByText('Agent Crash')).toBeVisible();
-    await expect(page.getByText('Plan Complete')).toBeVisible();
-    // Workflow complete defaults to both channels, as the app's own defaults
-    // do. The mock's config once lacked the key, so the row read Off here.
-    await expect(page.getByTestId('notify-channel-onWorkflowComplete-toast')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByTestId('notify-channel-onWorkflowComplete-desktop')).toHaveAttribute('aria-checked', 'true');
-    // Delivery settings
-    await expect(page.getByText('Maximum toasts on screen')).toBeVisible();
-    await expect(page.getByText('How long toasts appear, in seconds')).toBeVisible();
-    await closeSettings();
   });
 
   test('Agent Crash notification switches write to notifications.desktop/toasts.onAgentCrash in global config, not the project override', async () => {
@@ -372,28 +375,6 @@ test.describe('Settings Panel', () => {
     await closeSettings();
   });
 
-  test('shows Terminal tab with shell, font size, font family, and cursor style', async () => {
-    // Terminal is a SYSTEM (global-only) tab: these fields no longer save to
-    // the project override, they save to global config.
-    await openSettings();
-    await page.getByRole('button', { name: 'Terminal', exact: true }).click();
-
-    await expect(page.getByTestId('setting-row-terminal.shell')).toBeVisible();
-    await expect(page.getByText('Font size', { exact: true })).toBeVisible();
-    await expect(page.getByText('Font family', { exact: true })).toBeVisible();
-    await expect(page.getByText('Cursor style', { exact: true })).toBeVisible();
-    // Word delete on Backspace was removed: Ctrl+Backspace already deletes the
-    // previous word. Pinned by label so a re-added row is caught.
-    await expect(page.getByText('Word delete on Backspace')).toHaveCount(0);
-    // Scrollback Lines was removed (the live xterm scrollback cap is now a
-    // fixed internal constant, TERMINAL_SCROLLBACK_LINES in useTerminal.ts,
-    // not a user setting). Pin the row's absence by testid so a re-added
-    // row or registry entry is caught even if the label text changes.
-    await expect(page.locator('[data-testid="setting-row-terminal.scrollbackLines"]')).toHaveCount(0);
-
-    await closeSettings();
-  });
-
   test('Terminal tab font size writes to global config, not the project override', async () => {
     // terminal.fontSize (and shell/fontFamily/cursorStyle) moved
     // from project-overridable to global-only. This pins the actual write
@@ -454,40 +435,6 @@ test.describe('Settings Panel', () => {
     return (globalConfig as { terminal: { fontSize: number } }).terminal.fontSize;
   }
 
-  test('Terminal tab font size never commits a value below its range while one is typed', async () => {
-    // Typing "12" passes through "1". The field used to commit every keystroke,
-    // so every mounted terminal ran at 1px for a moment, which crashes xterm's
-    // WebGL renderer (DESKTOP-1J/1K) and refits every PTY. fill() would set "12"
-    // in one step and skip the "1", so this types it.
-    await openSettings();
-    await page.getByRole('button', { name: 'Terminal', exact: true }).click();
-    await recordFontSizeWrites();
-
-    try {
-      const fontSizeInput = page.locator('[data-testid="setting-row-terminal.fontSize"] input');
-      await fontSizeInput.click();
-      await fontSizeInput.press('ControlOrMeta+a');
-      await fontSizeInput.pressSequentially('12');
-      // The field shows what was typed, mid-entry included.
-      await expect(fontSizeInput).toHaveValue('12');
-      await fontSizeInput.blur();
-
-      await expect.poll(readGlobalFontSize, { timeout: 3000 }).toBe(12);
-      const writes = await readFontSizeWrites();
-      // Positive control: the typing did write, so the check below is not vacuous.
-      expect(writes).toContain(12);
-      expect(writes.filter((fontSize) => fontSize < 8)).toEqual([]);
-
-      // Restore so later tests are unaffected.
-      await fontSizeInput.fill('14');
-      await fontSizeInput.blur();
-      await expect.poll(readGlobalFontSize, { timeout: 3000 }).toBe(14);
-    } finally {
-      await page.evaluate(() => (window as unknown as { __restoreConfigSet: () => void }).__restoreConfigSet());
-      await closeSettings();
-    }
-  });
-
   test('Terminal tab font size never commits a value above its range while one is typed', async () => {
     // Typing "100" passes through "10", which is in range, and then reaches
     // "100", which is not. Typing "40" is out of range at both keystrokes.
@@ -531,45 +478,6 @@ test.describe('Settings Panel', () => {
       await fontSizeInput.fill('14');
       await fontSizeInput.blur();
       await expect.poll(readGlobalFontSize, { timeout: 3000 }).toBe(14);
-    } finally {
-      await page.evaluate(() => (window as unknown as { __restoreConfigSet: () => void }).__restoreConfigSet());
-      await closeSettings();
-    }
-  });
-
-  test('Terminal tab font size restores the committed value on blur after an out-of-range or empty entry', async () => {
-    // The draft shows what was typed while the field is focused, even when it
-    // was rejected. Blur drops the draft so the field shows the real setting
-    // again. Goes RED if `onBlur={() => setDraft(null)}` is removed from
-    // FontSizeField.
-    await openSettings();
-    await page.getByRole('button', { name: 'Terminal', exact: true }).click();
-    await recordFontSizeWrites();
-
-    try {
-      const fontSizeInput = page.locator('[data-testid="setting-row-terminal.fontSize"] input');
-      await expect(fontSizeInput).toHaveValue('14');
-
-      // Out of range: shown while typed, not written, replaced on blur.
-      await fontSizeInput.click();
-      await fontSizeInput.press('ControlOrMeta+a');
-      await fontSizeInput.pressSequentially('5');
-      await expect(fontSizeInput).toHaveValue('5');
-      expect(await readFontSizeWrites()).toEqual([]);
-      await fontSizeInput.blur();
-      await expect(fontSizeInput).toHaveValue('14');
-      expect(await readGlobalFontSize()).toBe(14);
-
-      // Cleared to empty: shown empty while focused, not written, replaced on blur.
-      await fontSizeInput.click();
-      await fontSizeInput.press('ControlOrMeta+a');
-      await fontSizeInput.press('Backspace');
-      await expect(fontSizeInput).toHaveValue('');
-      expect(await readFontSizeWrites()).toEqual([]);
-      await fontSizeInput.blur();
-      await expect(fontSizeInput).toHaveValue('14');
-      expect(await readGlobalFontSize()).toBe(14);
-      expect(await readFontSizeWrites()).toEqual([]);
     } finally {
       await page.evaluate(() => (window as unknown as { __restoreConfigSet: () => void }).__restoreConfigSet());
       await closeSettings();
@@ -620,337 +528,6 @@ test.describe('Settings Panel', () => {
       await fontSizeInput.pressSequentially('16');
       await expect.poll(readGlobalFontSize, { timeout: 3000 }).toBe(16);
       await expect(fontSizeInput).toHaveValue('16');
-    } finally {
-      // Restore so later tests are unaffected.
-      await fontSizeInput.fill('14');
-      await fontSizeInput.blur();
-      await expect.poll(readGlobalFontSize, { timeout: 3000 }).toBe(14);
-      await closeSettings();
-    }
-  });
-
-  /**
-   * Holds every terminal.fontSize config.set until the test releases it, so the test
-   * decides when each round trip lands. The store's `updateConfig` is not optimistic:
-   * it awaits config.set and then refreshes, so the field's `value` prop moves only
-   * after a release. A held call has not touched the mock config yet.
-   */
-  async function holdFontSizeWrites() {
-    await page.evaluate(() => {
-      const configApi = window.electronAPI.config as unknown as { set: (partial: unknown) => Promise<unknown> };
-      const originalSet = configApi.set;
-      const heldSets: Array<{ fontSize: number; released: boolean; release: () => Promise<void> }> = [];
-      const holder = window as unknown as {
-        __heldFontSizeSets: typeof heldSets;
-        __restoreConfigSet: () => void;
-      };
-      holder.__heldFontSizeSets = heldSets;
-      holder.__restoreConfigSet = () => { configApi.set = originalSet; };
-      configApi.set = (partial: unknown) => {
-        const fontSize = (partial as { terminal?: { fontSize?: unknown } } | null)?.terminal?.fontSize;
-        if (typeof fontSize !== 'number') return originalSet(partial);
-        return new Promise((resolve, reject) => {
-          const held = {
-            fontSize,
-            released: false,
-            release: () => {
-              held.released = true;
-              return originalSet(partial).then(resolve, reject);
-            },
-          };
-          heldSets.push(held);
-        });
-      };
-    });
-  }
-
-  async function readHeldFontSizes() {
-    return page.evaluate(() => (window as unknown as { __heldFontSizeSets: Array<{ fontSize: number }> })
-      .__heldFontSizeSets.map((held) => held.fontSize));
-  }
-
-  /** Lands one held set (it writes the mock config and resolves the store's await). */
-  async function releaseHeldFontSizeSet(index: number) {
-    await page.evaluate((heldIndex) => (window as unknown as {
-      __heldFontSizeSets: Array<{ release: () => Promise<void> }>;
-    }).__heldFontSizeSets[heldIndex].release(), index);
-  }
-
-  /** The font size the renderer's config store holds, which is what the field's value prop reads. */
-  async function readStoreFontSize() {
-    return page.evaluate(() => (window as unknown as {
-      __zustandStores: { config: { getState: () => { globalConfig: { terminal: { fontSize: number } } } } };
-    }).__zustandStores.config.getState().globalConfig.terminal.fontSize);
-  }
-
-  /** Waits two frames, so a store change has been rendered before the field is read. */
-  async function waitForRender() {
-    await page.evaluate(() => new Promise<void>((resolve) => {
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-    }));
-  }
-
-  /** Lands anything still held, then puts the real config.set back. */
-  async function releaseAndRestoreConfigSet() {
-    await page.evaluate(async () => {
-      const holder = window as unknown as {
-        __heldFontSizeSets: Array<{ released: boolean; release: () => Promise<void> }>;
-        __restoreConfigSet: () => void;
-      };
-      for (const held of holder.__heldFontSizeSets) {
-        if (!held.released) await held.release();
-      }
-      holder.__restoreConfigSet();
-    });
-  }
-
-  test('Terminal tab font size keeps its draft while the store steps through several in-flight commits', async () => {
-    // The store reaches each commit one round trip at a time. With 10 and 16 both
-    // in flight, the store landing on 10 must not drop the "16" the user typed,
-    // or the field flashes "10" under the cursor. Goes RED if FontSizeField tracks
-    // only the latest commit (a single-slot pending value) instead of the list.
-    await openSettings();
-    await page.getByRole('button', { name: 'Terminal', exact: true }).click();
-    await holdFontSizeWrites();
-
-    const fontSizeInput = page.locator('[data-testid="setting-row-terminal.fontSize"] input');
-    try {
-      await expect(fontSizeInput).toHaveValue('14');
-      await fontSizeInput.click();
-      await fontSizeInput.press('ControlOrMeta+a');
-      // "1" is out of range and writes nothing, "10" commits and is held.
-      await fontSizeInput.pressSequentially('10');
-      await expect.poll(readHeldFontSizes).toEqual([10]);
-      // Backspace leaves "1": rejected, and the held 10 stays in flight.
-      await fontSizeInput.press('Backspace');
-      await expect(fontSizeInput).toHaveValue('1');
-      await expect(fontSizeInput).toHaveAttribute('aria-invalid', 'true');
-      await fontSizeInput.pressSequentially('6');
-      await expect(fontSizeInput).toHaveValue('16');
-      await expect.poll(readHeldFontSizes).toEqual([10, 16]);
-      // Nothing has landed, so the store still holds the starting value.
-      expect(await readStoreFontSize()).toBe(14);
-
-      // The first commit lands and the store moves to 10, a value the draft did not type last.
-      await releaseHeldFontSizeSet(0);
-      await expect.poll(readStoreFontSize, { timeout: 3000 }).toBe(10);
-      await waitForRender();
-      await expect(fontSizeInput).toHaveValue('16');
-      await expect(fontSizeInput).toBeFocused();
-
-      // The second lands and the store catches up to what is on screen.
-      await releaseHeldFontSizeSet(1);
-      await expect.poll(readStoreFontSize, { timeout: 3000 }).toBe(16);
-      await expect.poll(readGlobalFontSize, { timeout: 3000 }).toBe(16);
-      await waitForRender();
-      await expect(fontSizeInput).toHaveValue('16');
-      await expect(fontSizeInput).toHaveAttribute('aria-invalid', 'false');
-    } finally {
-      await releaseAndRestoreConfigSet();
-      // Restore so later tests are unaffected.
-      await fontSizeInput.fill('14');
-      await fontSizeInput.blur();
-      await expect.poll(readGlobalFontSize, { timeout: 3000 }).toBe(14);
-      await closeSettings();
-    }
-  });
-
-  test('Terminal tab font size keeps a commit in flight across a rejected keystroke', async () => {
-    // "10" commits and is still in flight when "100" is typed and rejected. When the
-    // held commit lands, the draft must survive it: the rejected "100" stays on
-    // screen and marked invalid while focused, and blur puts back the committed 10.
-    // Goes RED if a rejected keystroke clears the pending commits.
-    await openSettings();
-    await page.getByRole('button', { name: 'Terminal', exact: true }).click();
-    await holdFontSizeWrites();
-
-    const fontSizeInput = page.locator('[data-testid="setting-row-terminal.fontSize"] input');
-    try {
-      await expect(fontSizeInput).toHaveValue('14');
-      await fontSizeInput.click();
-      await fontSizeInput.press('ControlOrMeta+a');
-      await fontSizeInput.pressSequentially('10');
-      await expect.poll(readHeldFontSizes).toEqual([10]);
-      await fontSizeInput.pressSequentially('0');
-      await expect(fontSizeInput).toHaveValue('100');
-      await expect(fontSizeInput).toHaveAttribute('aria-invalid', 'true');
-      // The rejected "100" wrote nothing.
-      expect(await readHeldFontSizes()).toEqual([10]);
-
-      await releaseHeldFontSizeSet(0);
-      await expect.poll(readStoreFontSize, { timeout: 3000 }).toBe(10);
-      await waitForRender();
-      await expect(fontSizeInput).toHaveValue('100');
-      await expect(fontSizeInput).toHaveAttribute('aria-invalid', 'true');
-      await expect(fontSizeInput).toBeFocused();
-
-      await fontSizeInput.blur();
-      await expect(fontSizeInput).toHaveValue('10');
-      expect(await readGlobalFontSize()).toBe(10);
-    } finally {
-      await releaseAndRestoreConfigSet();
-      // Restore so later tests are unaffected.
-      await fontSizeInput.fill('14');
-      await fontSizeInput.blur();
-      await expect.poll(readGlobalFontSize, { timeout: 3000 }).toBe(14);
-      await closeSettings();
-    }
-  });
-
-  test('Terminal tab font size drops commits the store has already passed, so a later outside change to one is not hidden', async () => {
-    // 10 and 16 are both in flight and the store lands on each in turn. The next
-    // keystroke re-slices the pending list, which drops the settled 10. When the
-    // setting then moves to 10 from outside, 10 is no longer one of the draft's own
-    // values, so the field must show it. Goes RED if the settled values are kept
-    // (`const stillPending = inFlight`): 10 still matches, and the stale "160"
-    // stays on screen, marked invalid.
-    await openSettings();
-    await page.getByRole('button', { name: 'Terminal', exact: true }).click();
-    await holdFontSizeWrites();
-
-    const fontSizeInput = page.locator('[data-testid="setting-row-terminal.fontSize"] input');
-    try {
-      await expect(fontSizeInput).toHaveValue('14');
-      await fontSizeInput.click();
-      await fontSizeInput.press('ControlOrMeta+a');
-      await fontSizeInput.pressSequentially('10');
-      await expect.poll(readHeldFontSizes).toEqual([10]);
-      await fontSizeInput.press('Backspace');
-      await fontSizeInput.pressSequentially('6');
-      await expect(fontSizeInput).toHaveValue('16');
-      await expect.poll(readHeldFontSizes).toEqual([10, 16]);
-
-      // Both land, in order, so the store ends on 16 with 10 behind it.
-      await releaseHeldFontSizeSet(0);
-      await expect.poll(readStoreFontSize, { timeout: 3000 }).toBe(10);
-      await releaseHeldFontSizeSet(1);
-      await expect.poll(readStoreFontSize, { timeout: 3000 }).toBe(16);
-      await waitForRender();
-      await expect(fontSizeInput).toHaveValue('16');
-
-      // A rejected keystroke re-slices the pending list against the store's 16.
-      await fontSizeInput.pressSequentially('0');
-      await expect(fontSizeInput).toHaveValue('160');
-      await expect(fontSizeInput).toHaveAttribute('aria-invalid', 'true');
-
-      // The setting moves to 10 from outside. Nothing is held any more, so the
-      // real config.set goes back before the store is driven.
-      await releaseAndRestoreConfigSet();
-      await page.evaluate(async () => {
-        const stores = (window as unknown as {
-          __zustandStores: { config: { getState: () => { updateConfig: (partial: { terminal: { fontSize: number } }) => Promise<unknown> } } };
-        }).__zustandStores;
-        await stores.config.getState().updateConfig({ terminal: { fontSize: 10 } });
-      });
-      await expect.poll(readStoreFontSize, { timeout: 3000 }).toBe(10);
-      await expect(fontSizeInput).toHaveValue('10');
-      await expect(fontSizeInput).toHaveAttribute('aria-invalid', 'false');
-      await expect(page.getByTestId('terminal-font-size-range')).toHaveCount(0);
-      await expect(fontSizeInput).toBeFocused();
-    } finally {
-      await releaseAndRestoreConfigSet();
-      // Restore so later tests are unaffected.
-      await fontSizeInput.fill('14');
-      await fontSizeInput.blur();
-      await expect.poll(readGlobalFontSize, { timeout: 3000 }).toBe(14);
-      await closeSettings();
-    }
-  });
-
-  test('Terminal tab font size rejects 7 and 33 and commits 8 and 32, the edges of its range', async () => {
-    // The range is 8 to 32 inclusive. Goes RED if the lower bound becomes `>`
-    // (8 stops committing) or the upper bound becomes `<` (32 stops committing).
-    // Typing "33" and "32" both pass through "3", which is below the range and
-    // writes nothing, so the writes list shows only the final value.
-    await openSettings();
-    await page.getByRole('button', { name: 'Terminal', exact: true }).click();
-    await recordFontSizeWrites();
-
-    const fontSizeInput = page.locator('[data-testid="setting-row-terminal.fontSize"] input');
-    const rangeMessage = page.getByTestId('terminal-font-size-range');
-    const clearRecordedWrites = () => page.evaluate(() => {
-      (window as unknown as { __fontSizeWrites: number[] }).__fontSizeWrites.length = 0;
-    });
-    const typeReplacing = async (text: string) => {
-      await fontSizeInput.click();
-      await fontSizeInput.press('ControlOrMeta+a');
-      await fontSizeInput.pressSequentially(text);
-      await expect(fontSizeInput).toHaveValue(text);
-    };
-
-    try {
-      await expect(fontSizeInput).toHaveValue('14');
-
-      // One under and one over: shown and marked while focused, never written,
-      // and blur puts back the committed 14.
-      for (const rejected of ['7', '33']) {
-        await clearRecordedWrites();
-        await typeReplacing(rejected);
-        await expect(fontSizeInput).toHaveAttribute('aria-invalid', 'true');
-        await expect(rangeMessage).toHaveText('Use 8 to 32.');
-        expect(await readFontSizeWrites()).toEqual([]);
-        await fontSizeInput.blur();
-        await expect(fontSizeInput).toHaveValue('14');
-        expect(await readGlobalFontSize()).toBe(14);
-        expect(await readFontSizeWrites()).toEqual([]);
-      }
-
-      // Both edges commit, and are not marked invalid.
-      for (const accepted of [8, 32]) {
-        await clearRecordedWrites();
-        await typeReplacing(String(accepted));
-        await expect.poll(readGlobalFontSize, { timeout: 3000 }).toBe(accepted);
-        await expect(fontSizeInput).toHaveAttribute('aria-invalid', 'false');
-        await expect(rangeMessage).toHaveCount(0);
-        expect(await readFontSizeWrites()).toEqual([accepted]);
-        await fontSizeInput.blur();
-        await expect(fontSizeInput).toHaveValue(String(accepted));
-      }
-    } finally {
-      await page.evaluate(() => (window as unknown as { __restoreConfigSet: () => void }).__restoreConfigSet());
-      // Restore so later tests are unaffected.
-      await fontSizeInput.fill('14');
-      await fontSizeInput.blur();
-      await expect.poll(readGlobalFontSize, { timeout: 3000 }).toBe(14);
-      await closeSettings();
-    }
-  });
-
-  test('Terminal tab font size does not bring a rejected draft back when the setting returns to the value it was typed against', async () => {
-    // The draft is dropped, not merely hidden, once the store moves to a value it
-    // neither saw nor committed. Kept, "5" would reappear (marked invalid) the
-    // moment the setting came back to 14. Goes RED if the
-    // `if (draft !== null && liveDraft === null) setDraft(null)` line is removed.
-    await openSettings();
-    await page.getByRole('button', { name: 'Terminal', exact: true }).click();
-
-    const fontSizeInput = page.locator('[data-testid="setting-row-terminal.fontSize"] input');
-    const setFontSizeFromOutside = (fontSize: number) => page.evaluate(async (nextFontSize) => {
-      const stores = (window as unknown as {
-        __zustandStores: { config: { getState: () => { updateConfig: (partial: { terminal: { fontSize: number } }) => Promise<unknown> } } };
-      }).__zustandStores;
-      await stores.config.getState().updateConfig({ terminal: { fontSize: nextFontSize } });
-    }, fontSize);
-
-    try {
-      await expect(fontSizeInput).toHaveValue('14');
-      await fontSizeInput.click();
-      await fontSizeInput.press('ControlOrMeta+a');
-      await fontSizeInput.pressSequentially('5');
-      await expect(fontSizeInput).toHaveValue('5');
-      await expect(fontSizeInput).toHaveAttribute('aria-invalid', 'true');
-
-      // Still focused, the setting moves away from the value the draft saw.
-      await setFontSizeFromOutside(18);
-      await expect(fontSizeInput).toHaveValue('18');
-      await expect(fontSizeInput).toHaveAttribute('aria-invalid', 'false');
-
-      // And back to it. The old draft must not match 14 again.
-      await setFontSizeFromOutside(14);
-      await expect(fontSizeInput).toHaveValue('14');
-      await expect(fontSizeInput).toHaveAttribute('aria-invalid', 'false');
-      await expect(page.getByTestId('terminal-font-size-range')).toHaveCount(0);
-      await expect(fontSizeInput).toBeFocused();
     } finally {
       // Restore so later tests are unaffected.
       await fontSizeInput.fill('14');
@@ -1156,26 +733,6 @@ test.describe('Settings Panel', () => {
     await closeSettings();
   });
 
-  test('Task tab Context Bar section exposes Rate Limits toggle', async () => {
-    await openSettings();
-    await page.getByTestId('settings-tab-list').getByRole('button', { name: 'Task', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Context bar', exact: true })).toBeVisible();
-    await expect(page.getByRole('switch', { name: 'Rate limits', exact: true })).toBeVisible();
-    // The row's description sits behind its info icon.
-    await expect(page.getByRole('button', { name: 'About Rate limits', exact: true })).toHaveAccessibleDescription(/^Claude 5h \/ weekly quota bars/);
-    await closeSettings();
-  });
-
-  test('shows Git tab with worktree and branch settings', async () => {
-    await openSettings();
-    await page.getByRole('button', { name: 'Git' }).click();
-
-    await expect(page.getByRole('switch', { name: 'Worktrees' })).toBeVisible();
-    await expect(page.getByText('Default base branch', { exact: true })).toBeVisible();
-
-    await closeSettings();
-  });
-
   test('toggling Auto-refresh PRs persists git.prAutoRefresh to the project override', async () => {
     // DEFAULT_CONFIG.git.prAutoRefresh is true (src/shared/types.ts).
     // Project creation seeds a full overridable-settings snapshot (see
@@ -1215,90 +772,12 @@ test.describe('Settings Panel', () => {
     await closeSettings();
   });
 
-  test('toggling Count merge bypass as ready persists git.prBypassCountsAsReady to the project override', async () => {
-    // The mirror of the branch-policies test above for the sibling row, with
-    // the default flipped: DEFAULT_CONFIG.git.prBypassCountsAsReady is TRUE
-    // (src/shared/types.ts), so the seeded project override carries an
-    // explicit `true` and the switch starts checked. The write goes through
-    // updateProject -> the project override; the seeded override always wins
-    // the merge over a global write, so a wrong scope fails the aria-checked
-    // assertion here as well as the getProjectOverrides() poll.
-    await openSettings();
-    await page.getByRole('button', { name: 'Git' }).click();
-
-    const toggle = page.getByRole('switch', { name: 'Count merge bypass as ready' });
-    await expect(toggle).toHaveAttribute('aria-checked', 'true');
-
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-checked', 'false');
-    await expect.poll(async () => {
-      const overrides = await page.evaluate(() => window.electronAPI.config.getProjectOverrides());
-      return (overrides as { git?: { prBypassCountsAsReady?: boolean } } | null)?.git?.prBypassCountsAsReady;
-    }, { timeout: 3000 }).toBe(false);
-
-    // Restore so later tests in this shared-page file are unaffected.
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-checked', 'true');
-    await expect.poll(async () => {
-      const overrides = await page.evaluate(() => window.electronAPI.config.getProjectOverrides());
-      return (overrides as { git?: { prBypassCountsAsReady?: boolean } } | null)?.git?.prBypassCountsAsReady;
-    }, { timeout: 3000 }).toBe(true);
-
-    await closeSettings();
-  });
-
   test('Escape key closes panel', async () => {
     await openSettings();
     await expect(page.locator('h2:has-text("Settings")')).toBeVisible();
 
     await page.keyboard.press('Escape');
     await page.locator('h2:has-text("Settings")').waitFor({ state: 'hidden', timeout: 2000 });
-  });
-
-  test('settings gear shows active state when panel is open', async () => {
-    const gearButton = page.locator('[data-testid="settings-button"]');
-
-    await gearButton.click();
-    await page.locator('h2:has-text("Settings")').waitFor({ state: 'visible', timeout: 3000 });
-    await expect(gearButton).toHaveClass(/bg-surface-hover/);
-
-    await closeSettings();
-  });
-
-  test('CLI path status indicator appears after panel opens', async () => {
-    await openSettings();
-    await page.getByRole('button', { name: 'Agent', exact: true }).click();
-    // The mock returns { found: true }, so the refresh button's tip only repeats
-    // its name and adds no "not found" description.
-    const reDetectButton = page.getByRole('button', { name: 'Re-detect agent', exact: true });
-    await expect(reDetectButton).toBeVisible();
-    await expect(reDetectButton).toHaveAccessibleDescription('');
-    await closeSettings();
-  });
-
-  test('permission mode dropdown shows agent-specific modes for Claude Code', async () => {
-    await openSettings();
-    await page.getByRole('button', { name: 'Agent', exact: true }).click();
-
-    // Permission mode is a Combobox (input + dropdown, not a native <select>):
-    // open it and read the option rows.
-    const permInput = page.locator('input[data-testid="agent-permission-mode"]');
-    await permInput.click();
-    const texts = await page.locator('[data-combobox-option]').allTextContents();
-
-    expect(texts).toEqual([
-      'Plan (Read-Only)',
-      "Don't Ask (Deny Unless Allowed)",
-      'Default (Allowlist)',
-      'Accept Edits',
-      'Auto (Classifier)',
-      'Bypass (Unsafe)',
-    ]);
-
-    // The open Combobox menu consumes the first Escape itself (see
-    // combobox-escape-layering.spec.ts); closeSettings() below presses once
-    // for the menu and again for the panel, so no separate close is needed.
-    await closeSettings();
   });
 
   test('permission mode dropdown shows Kimi-specific modes after switching to Kimi agent', async () => {
@@ -1345,58 +824,6 @@ test.describe('Settings Panel', () => {
       await page.locator('[data-testid="project-default-agent-option-claude"]').click();
       await closeSettings();
     }
-  });
-
-  test('permission mode dropdown shows OpenCode-specific modes after switching to OpenCode agent', async () => {
-    await openSettings();
-    await page.getByRole('button', { name: 'Agent', exact: true }).click();
-
-    // Switch default agent to OpenCode via the Default Agent combobox.
-    const agentInput = page.locator('input[data-testid="project-default-agent"]');
-    await agentInput.click();
-    await page.locator('[data-testid="project-default-agent-option-opencode"]').click();
-
-    // Cleanup MUST run even if the assertions below throw - otherwise a
-    // failing assertion would leak the OpenCode-default into subsequent tests
-    // and produce confusing cascading failures. try/finally is the only
-    // way to guarantee restoration in Playwright tests that mutate shared
-    // app state (this test fixture uses module-scoped page + beforeAll).
-    try {
-      const permRow = page.locator('div:has(> input[data-testid="agent-permission-mode"])');
-      const permInput = page.locator('input[data-testid="agent-permission-mode"]');
-
-      // OpenCode exposes its own modes: Plan, its default agent, Build, and
-      // Build with `--auto`. Verify exact order and no extras.
-      await expect.poll(async () => {
-        await permInput.click();
-        const texts = await page.locator('[data-combobox-option]').allTextContents();
-        // Close via the chevron toggle, not Escape - see the Kimi test above.
-        await permRow.locator('button[aria-label="Close dropdown"]').click();
-        return texts;
-      }, { timeout: 3000 }).toEqual([
-        'Plan',
-        'Default Agent',
-        'Build',
-        'Build (Auto-approve)',
-      ]);
-
-      // The OpenCode adapter declares "acceptEdits" as its defaultPermission.
-      // After switching the agent, the permission mode should be set to
-      // "acceptEdits" - shown here as its label (see the Kimi test above).
-      await expect(permInput).toHaveValue('Build');
-    } finally {
-      // Restore to Claude so later tests are unaffected.
-      await agentInput.click();
-      await page.locator('[data-testid="project-default-agent-option-claude"]').click();
-      await closeSettings();
-    }
-  });
-
-  test('board remains visible behind settings panel', async () => {
-    await openSettings();
-    await expect(page.locator('[data-swimlane-name="To Do"]')).toBeAttached();
-    await expect(page.locator('[data-swimlane-name="Planning"]')).toBeAttached();
-    await closeSettings();
   });
 
   test('shows MCP Server tab with toggle, grouped tools list, and how it works', async () => {
@@ -1596,15 +1023,6 @@ test.describe('Settings Panel', () => {
     );
     expect(resolvesToBody).toBe(true);
 
-    // Reset to General so later tests start from a known tab.
-    await page.getByRole('button', { name: 'General', exact: true }).click();
-    await closeSettings();
-  });
-
-  test('an MCP Server group chevron turns with the rotate property its transition covers', async () => {
-    await openSettings();
-    await page.getByTestId('settings-tab-mcpServer').click();
-
     // Tailwind 4's `rotate-180` sets the CSS `rotate` property, not `transform`,
     // so the chevron only animates if `.card-group-chevron` transitions `rotate`.
     // The durations are not asserted: `.no-motion` and reduced motion zero them
@@ -1714,21 +1132,6 @@ test.describe('Settings Panel', () => {
     await page.getByRole('button', { name: 'General', exact: true }).click();
     await closeSettings();
   });
-
-  test('reopens to the last viewed tab after closing', async () => {
-    await openSettings();
-    await page.getByRole('button', { name: 'Git', exact: true }).click();
-    await expect(page.getByRole('switch', { name: 'Worktrees' })).toBeVisible();
-    await closeSettings();
-
-    // Reopening returns to Git, not the first tab.
-    await openSettings();
-    await expect(page.getByRole('switch', { name: 'Worktrees' })).toBeVisible();
-
-    // Reset to General so later tests start from a known tab.
-    await page.getByRole('button', { name: 'General', exact: true }).click();
-    await closeSettings();
-  });
 });
 
 test.describe('Project Settings via Sidebar', () => {
@@ -1740,18 +1143,9 @@ test.describe('Project Settings via Sidebar', () => {
     const settingsItem = page.locator('.fixed.bg-surface-raised').locator('text=Project Settings');
     await expect(settingsItem).toBeVisible();
     await settingsItem.click();
-    await page.locator('h2:has-text("Settings")').waitFor({ state: 'visible', timeout: 3000 });
-
-    await expect(page.locator('h2:has-text("Settings")')).toBeVisible();
-
-    await closeSettings();
-  });
-
-  test('shows all tabs including per-project and shared settings', async () => {
-    const projectRow = page.locator('[role="button"]').filter({ hasText: 'Settings Test' }).first();
-    await projectRow.click({ button: 'right' });
-    await page.locator('.fixed.bg-surface-raised').locator('text=Project Settings').click();
-    await page.locator('h2:has-text("Settings")').waitFor({ state: 'visible', timeout: 3000 });
+    const header = page.locator('h2:has-text("Settings")');
+    await header.waitFor({ state: 'visible', timeout: 3000 });
+    await expect(header).toBeVisible();
 
     // All tabs visible (no separate project panel with fewer tabs)
     await expect(page.getByRole('button', { name: 'General' })).toBeVisible();
@@ -1766,125 +1160,66 @@ test.describe('Project Settings via Sidebar', () => {
     await page.getByRole('button', { name: 'Agent', exact: true }).click();
     await expect(page.getByText('Claude Code Path')).toBeVisible();
 
+    // The search works from here too.
+    const searchInput = page.getByTestId('settings-search');
+    await expect(searchInput).toBeVisible();
+    await searchInput.fill('worktree');
+    await expect(page.getByRole('switch', { name: 'Worktrees' })).toBeVisible();
+
+    // Escape clears the search, and the next one closes the panel.
     await closeSettings();
-  });
-
-  test('Escape closes settings', async () => {
-    const projectRow = page.locator('[role="button"]').filter({ hasText: 'Settings Test' }).first();
-    await projectRow.click({ button: 'right' });
-    await page.locator('.fixed.bg-surface-raised').locator('text=Project Settings').click();
-    await page.locator('h2:has-text("Settings")').waitFor({ state: 'visible', timeout: 3000 });
-
-    const header = page.locator('h2:has-text("Settings")');
-    await expect(header).toBeVisible();
-
-    await page.keyboard.press('Escape');
-    await header.waitFor({ state: 'hidden', timeout: 2000 });
     await expect(header).not.toBeVisible({ timeout: 2000 });
   });
 });
 
-test.describe('Settings Tab Tips', () => {
-  // The SYSTEM header above the tab already says it applies to all projects,
-  // so the tab carries no tip that repeats it.
-  test('a System tab has no tip', async () => {
-    await openSettings();
-    const behaviorTab = page.getByRole('button', { name: 'Behavior' });
-    await expect(behaviorTab).toHaveAccessibleDescription('');
-    await closeSettings();
-  });
-});
-
 test.describe('Settings Search', () => {
-  test('search bar is visible in Settings', async () => {
-    await openSettings();
-    await expect(page.getByTestId('settings-search')).toBeVisible();
-    await closeSettings();
-  });
-
-  test('searching "font" shows Font Size and Font Family from Terminal tab', async () => {
+  test('each search shows the settings it finds and nothing else', async () => {
     await openSettings();
     const searchInput = page.getByTestId('settings-search');
-    await searchInput.fill('font');
-
-    // Should show Terminal tab group header and font settings
-    await expect(page.getByText('Font size', { exact: true })).toBeVisible();
-    await expect(page.getByText('Font family', { exact: true })).toBeVisible();
-
-    // Should NOT show unrelated settings like Theme
-    await expect(page.getByTestId('setting-row-theme')).not.toBeVisible();
-
-    await closeSettings();
-  });
-
-  test('searching "context bar" shows context bar toggles', async () => {
-    await openSettings();
-    const searchInput = page.getByTestId('settings-search');
-    await searchInput.fill('context bar');
-
-    // Context bar toggles should be visible
-    await expect(page.getByTestId('setting-row-contextBar.showShell')).toBeVisible();
-    await expect(page.getByTestId('setting-row-contextBar.showVersion')).toBeVisible();
-    await expect(page.getByTestId('setting-row-contextBar.showProgressBar')).toBeVisible();
-
-    await closeSettings();
-  });
-
-  test('searching "theme" shows appearance theme setting', async () => {
-    await openSettings();
-    const searchInput = page.getByTestId('settings-search');
-    await searchInput.fill('theme');
-
-    await expect(page.getByTestId('setting-row-theme')).toBeVisible();
-
-    // Should NOT show terminal settings
-    await expect(page.getByTestId('setting-row-terminal.fontSize')).toHaveCount(0);
-
-    await closeSettings();
-  });
-
-  test('searching a theme name finds the Theme picker', async () => {
-    await openSettings();
-    const searchInput = page.getByTestId('settings-search');
-    await searchInput.fill('peach');
-
-    // Every theme's name is a keyword on the Theme row, so the row is the one hit.
-    await expect(page.getByTestId('setting-row-theme')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Theme 1' })).toBeVisible();
-    await expect(page.getByTestId('setting-row-terminal.fontSize')).toHaveCount(0);
-
-    await closeSettings();
-  });
-
-  test('searching "worktree" shows git worktree settings', async () => {
-    await openSettings();
-    const searchInput = page.getByTestId('settings-search');
-    await searchInput.fill('worktree');
-
-    await expect(page.getByRole('switch', { name: 'Worktrees' })).toBeVisible();
-    await expect(page.getByText('Auto-cleanup')).toBeVisible();
-
-    await closeSettings();
-  });
-
-  test('searching nonsense shows empty state', async () => {
-    await openSettings();
-    const searchInput = page.getByTestId('settings-search');
-    await searchInput.fill('xyznonexistent');
-
-    await expect(page.getByText('No settings found')).toBeVisible();
-
-    await closeSettings();
-  });
-
-  test('searching "backspace" finds no setting now that Word delete on Backspace is removed', async () => {
-    await openSettings();
-    const searchInput = page.getByTestId('settings-search');
-    await searchInput.fill('backspace');
-
-    await expect(page.getByText('No settings found')).toBeVisible();
-    await expect(page.getByText('Word delete on Backspace')).toHaveCount(0);
-
+    // No two searches in a row have the same answer, so none is taken for the one before.
+    await test.step('font: the Terminal tab', async () => {
+      await searchInput.fill('font');
+      await expect(page.getByText('Font size', { exact: true })).toBeVisible();
+      await expect(page.getByText('Font family', { exact: true })).toBeVisible();
+      await expect(page.getByTestId('setting-row-theme')).not.toBeVisible();
+    });
+    await test.step('theme: the Theme tab, and the tabs without a match are dimmed', async () => {
+      await searchInput.fill('theme');
+      await expect(page.getByTestId('setting-row-theme')).toBeVisible();
+      await expect(page.getByTestId('setting-row-terminal.fontSize')).toHaveCount(0);
+      // The tab label is a searchable field, so every row on the tab matches "theme".
+      const themeTab = page.getByRole('button', { name: 'Theme 2' });
+      await expect(themeTab).not.toHaveClass(/opacity-40/);
+      await expect(themeTab.getByTestId('settings-search-count-theme')).toHaveText('2');
+      await expect(page.getByRole('button', { name: 'General', exact: true })).toHaveClass(/opacity-40/);
+      await expect(page.getByRole('button', { name: 'Terminal', exact: true }).first()).toHaveClass(/opacity-40/);
+    });
+    await test.step('peach: every theme name is a keyword on the Theme row, so the row is the one hit', async () => {
+      await searchInput.fill('peach');
+      await expect(page.getByTestId('setting-row-theme')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Theme 1' })).toBeVisible();
+      await expect(page.getByTestId('setting-row-terminal.fontSize')).toHaveCount(0);
+    });
+    await test.step('context bar: its toggles', async () => {
+      await searchInput.fill('context bar');
+      await expect(page.getByTestId('setting-row-contextBar.showShell')).toBeVisible();
+      await expect(page.getByTestId('setting-row-contextBar.showVersion')).toBeVisible();
+      await expect(page.getByTestId('setting-row-contextBar.showProgressBar')).toBeVisible();
+    });
+    await test.step('nonsense: the empty state', async () => {
+      await searchInput.fill('xyznonexistent');
+      await expect(page.getByText('No settings found')).toBeVisible();
+    });
+    await test.step('worktree: the Git tab', async () => {
+      await searchInput.fill('worktree');
+      await expect(page.getByRole('switch', { name: 'Worktrees' })).toBeVisible();
+      await expect(page.getByText('Auto-cleanup')).toBeVisible();
+    });
+    await test.step('backspace: nothing, since Word delete on Backspace is removed', async () => {
+      await searchInput.fill('backspace');
+      await expect(page.getByText('No settings found')).toBeVisible();
+      await expect(page.getByText('Word delete on Backspace')).toHaveCount(0);
+    });
     await closeSettings();
   });
 
@@ -1917,44 +1252,6 @@ test.describe('Settings Search', () => {
     await expect(page.locator('h2:has-text("Settings")')).toBeVisible();
 
     // Second Escape closes panel
-    await closeSettings();
-  });
-
-  test('zero-match tabs are dimmed during search', async () => {
-    await openSettings();
-    const searchInput = page.getByTestId('settings-search');
-    await searchInput.fill('theme');
-
-    // Theme sidebar tab should have a match count badge (name includes count): the
-    // tab label is a searchable field, so every row on the tab matches "theme".
-    const themeTab = page.getByRole('button', { name: 'Theme 2' });
-    await expect(themeTab).not.toHaveClass(/opacity-40/);
-    await expect(themeTab.getByTestId('settings-search-count-theme')).toHaveText('2');
-
-    // General sidebar tab should be dimmed (no matches for "theme" - it only
-    // holds Project Location now that Theme is its own tab).
-    const generalTab = page.getByRole('button', { name: 'General', exact: true });
-    await expect(generalTab).toHaveClass(/opacity-40/);
-
-    // Terminal sidebar tab should be dimmed (no matches for "theme")
-    const terminalTab = page.getByRole('button', { name: 'Terminal', exact: true }).first();
-    await expect(terminalTab).toHaveClass(/opacity-40/);
-
-    await closeSettings();
-  });
-
-  test('search works from sidebar gear icon', async () => {
-    const projectRow = page.locator('[role="button"]').filter({ hasText: 'Settings Test' }).first();
-    await projectRow.click({ button: 'right' });
-    await page.locator('.fixed.bg-surface-raised').locator('text=Project Settings').click();
-    await page.locator('h2:has-text("Settings")').waitFor({ state: 'visible', timeout: 3000 });
-
-    const searchInput = page.getByTestId('settings-search');
-    await expect(searchInput).toBeVisible();
-
-    await searchInput.fill('worktree');
-    await expect(page.getByRole('switch', { name: 'Worktrees' })).toBeVisible();
-
     await closeSettings();
   });
 });
