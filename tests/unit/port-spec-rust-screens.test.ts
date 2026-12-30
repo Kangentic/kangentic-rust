@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { chosenSpecs, otherCases, readArguments } from '../../scripts/port-spec.mjs';
 import { allSpecs, fileOf, isRustOnly, specOf, specsForTexts, specsNamed } from '../../scripts/port-spec/files.mjs';
 import { listCases, openResults } from '../../scripts/port-spec/results.mjs';
-import { casesIn, chromiumProgram, isRust, RUST_SCREENS, rustTextKey } from '../../scripts/port-spec/rust-screens.mjs';
+import { casesIn, chromiumProgram, isRust, partsOf, RUST_SCREENS, rustTextKey } from '../../scripts/port-spec/rust-screens.mjs';
 import { joined, listLines, pairOf, runProblem, versionsOf, whyItStays, WORKFLOW } from '../../scripts/port-spec/proof.mjs';
 import {
   BREAKS, cannotProve, compareBroken, countProblems, COUNTS, differentNames, explained, judge, moveProven, namesInLists, NO_BREAK, readArguments as readProofArguments, renamed, roundProblems,
@@ -57,6 +57,7 @@ describe('screen tests in Rust', () => {
     expect(casesIn(FILE.replace('free', 'in_order'))).toHaveLength(2);
     expect(casesIn('pub const FILE: File = File::free(&[(\n    "one [alone]",\n    alone,\n)]);\n')).toEqual(['one [alone]']);
     expect(casesIn('pub const FILE: File = File::free(&[("short", short)]);\n')).toEqual(['short']);
+    expect(casesIn('pub const FILE: File = File::free(&[("in a part", part::inner::short)]);\n')).toEqual(['in a part']);
     expect(casesIn('fn main() {}')).toEqual([]);
   });
 
@@ -117,6 +118,27 @@ describe('screen tests in Rust', () => {
       expect(rustTextKey(folder, own), name).not.toBe(before);
     }
     expect(rustTextKey(folder, path.join(folder, 'gone.rs'))).toBeNull();
+  });
+
+  it('knows the parts of a file, and the other files that one of them takes something from', () => {
+    const own = write(`${RUST_SCREENS}/toast.rs`, 'mod inner;\n');
+    write(`${RUST_SCREENS}/toast/inner.rs`, 'use super::super::board::open;\nuse super::words;\n');
+    write(`${RUST_SCREENS}/toast/inner/deep.rs`, '');
+    write(`${RUST_SCREENS}/board.rs`, 'use super::toast::inner;\n');
+    write(`${RUST_SCREENS}/board/card.rs`, '');
+    write(`${RUST_SCREENS}/other.rs`, '');
+    write(`${RUST_SCREENS}/seeds/board.js`, '1');
+    const parts = partsOf(folder, 'toast');
+    expect(parts.toSorted()).toEqual(['board.rs', 'board/card.rs', 'toast.rs', 'toast/inner.rs', 'toast/inner/deep.rs'].map((name) => `${RUST_SCREENS}/${name}`));
+    write(`${RUST_SCREENS}/../page.rs`, 'one');
+    for (const name of [...parts, `${RUST_SCREENS}/seeds/board.js`]) {
+      const before = rustTextKey(folder, own);
+      write(name, `${fs.readFileSync(path.join(folder, name), 'utf8')}// more\n`);
+      expect(rustTextKey(folder, own), name).not.toBe(before);
+    }
+    const before = rustTextKey(folder, own);
+    write(`${RUST_SCREENS}/other.rs`, '// more\n');
+    expect(rustTextKey(folder, own)).toBe(before);
   });
 
   it('counts a file as played only while its seed is the one it was played with', () => {
