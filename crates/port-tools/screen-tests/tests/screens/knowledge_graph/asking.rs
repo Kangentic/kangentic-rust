@@ -769,7 +769,7 @@ pub fn row_opens_at_the_passage() {
     graph.part("chat-ticket").click();
     poll(opened).to_be(at_the_passage.clone());
 
-    // Another press brings the window to the front, and opens no second one. The window may lie over the row, so no mouse can press it.
+    // Another press opens no second window. The open one may lie over the row, so no mouse can press it.
     row.dispatch_event("click", &json!({}));
     settle_frames(&graph.page, 2);
     assert_eq!(opened(), at_the_passage);

@@ -469,9 +469,12 @@ impl Locator {
         serde_json::from_value(texts).expect("a list of texts")
     }
 
-    /// Scrolls until it is in view. One that is in view stays where it is.
+    /// Scrolls until it is in view. One that is in view stays where it is, and one that is not drawn yet is waited for.
     #[track_caller]
     pub fn scroll_into_view(&self) {
+        self.must("visible", |page, selector, limit| {
+            page.wait_for_selector(selector, "visible", true, limit)
+        });
         self.evaluate("(element) => { element.scrollIntoViewIfNeeded(); }");
     }
 

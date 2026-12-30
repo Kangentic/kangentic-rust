@@ -145,7 +145,7 @@ pub fn reply_beside_an_evaluation() {
     board.save();
     let saved = board.saved("Executing", "Ready ping");
     assert_eq!(saved["final_line"], "Ready for *");
-    assert_eq!(saved["condition"], Value::Null);
+    assert_eq!(saved.get("condition"), Some(&Value::Null));
 }
 
 pub fn reply_waits_for_a_turn_end() {
@@ -188,8 +188,8 @@ pub fn reply_waits_for_a_turn_end() {
     board.save();
     let saved = board.saved("Executing", "Verdict ping");
     assert_eq!(saved["trigger"], "enter");
-    assert_eq!(saved["final_line"], Value::Null);
-    assert_eq!(saved["condition"], Value::Null);
+    assert_eq!(saved.get("final_line"), Some(&Value::Null));
+    assert_eq!(saved.get("condition"), Some(&Value::Null));
 }
 
 pub fn patterns_as_in_a_text_editor() {

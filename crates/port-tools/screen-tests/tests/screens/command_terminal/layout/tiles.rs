@@ -602,10 +602,10 @@ pub fn shrinking_with_an_uneven_seam() {
         "() => { window.__recording = false; return window.__dragFrames; }",
         (),
     );
-    // No terminal grows while the panel shrinks. One claim, because how many frames are painted depends on the computer.
+    // No terminal grows or comes while the panel shrinks. One claim, because how many frames are painted depends on the computer.
     let has_grown = |pair: &&[Vec<f64>]| {
         let mut widths = pair[1].iter().zip(&pair[0]);
-        widths.any(|(width, before)| *width > before + 1.0)
+        pair[1].len() > pair[0].len() || widths.any(|(width, before)| *width > before + 1.0)
     };
     let grown: Vec<&[Vec<f64>]> = frames.windows(2).filter(has_grown).collect();
     assert!(grown.is_empty(), "widths before and after: {grown:?}");

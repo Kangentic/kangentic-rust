@@ -161,11 +161,13 @@ pub fn record_layout_change(page: &Page, scope: &str, act: impl FnOnce()) -> Rec
         let (is_over, taken) = (&is_over, &taken);
         // The browser sends the next frame only when it hears that this one has arrived, and a listener must not ask it anything.
         threads.spawn(move || {
-            while !is_over.load(Ordering::Relaxed) {
+            loop {
+                // What was sent before the end is still taken, so this asks before it waits.
+                let is_last = is_over.load(Ordering::Relaxed);
                 let event = match frames.recv_timeout(Duration::from_millis(20)) {
                     Ok(event) => event,
-                    Err(RecvTimeoutError::Timeout) => continue,
-                    Err(RecvTimeoutError::Disconnected) => break,
+                    Err(RecvTimeoutError::Timeout) if !is_last => continue,
+                    Err(_) => break,
                 };
                 taken
                     .lock()
