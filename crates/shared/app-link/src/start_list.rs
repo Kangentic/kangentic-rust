@@ -152,7 +152,7 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
     (
         "main/core/src/boards/import_scripts.rs",
         1,
-        "the sign-in page of a board, in the user's browser after a click",
+        "the wait for the shell that an import runs the script of a project in, after a question",
     ),
     (
         "main/ipc/handlers/src/issue_links.rs",
