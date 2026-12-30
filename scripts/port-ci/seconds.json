@@ -732,7 +732,7 @@
    "seconds": 2.8,
    "tests": 1
   },
-  "ui/command-terminal.spec.ts": {
+  "ui/command_terminal.rs": {
    "seconds": 290.9,
    "tests": 158
   },
@@ -788,7 +788,7 @@
    "seconds": 1.2,
    "tests": 1
   },
-  "ui/controls-have-names.spec.ts": {
+  "ui/controls_have_names.rs": {
    "seconds": 14.2,
    "tests": 4
   },
@@ -840,7 +840,7 @@
    "seconds": 8,
    "tests": 1
   },
-  "ui/cursor-context-bar.spec.ts": {
+  "ui/cursor_context_bar.rs": {
    "seconds": 4.5,
    "tests": 4
   },
@@ -876,19 +876,19 @@
    "seconds": 7,
    "tests": 9
   },
-  "ui/dictation-mouse-hold.spec.ts": {
+  "ui/dictation_mouse_hold.rs": {
    "seconds": 20.8,
    "tests": 11
   },
-  "ui/dictation-note-input.spec.ts": {
+  "ui/dictation_note_input.rs": {
    "seconds": 96.6,
    "tests": 47
   },
-  "ui/dictation-pop-out.spec.ts": {
+  "ui/dictation_pop_out.rs": {
    "seconds": 21.7,
    "tests": 12
   },
-  "ui/dictation-settings-models.spec.ts": {
+  "ui/dictation_settings_models.rs": {
    "seconds": 34.9,
    "tests": 18
   },
@@ -896,11 +896,11 @@
    "seconds": 9,
    "tests": 4
   },
-  "ui/dictation-stop-failure.spec.ts": {
+  "ui/dictation_stop_failure.rs": {
    "seconds": 2,
    "tests": 1
   },
-  "ui/dictation-tap-window.spec.ts": {
+  "ui/dictation_tap_window.rs": {
    "seconds": 7.5,
    "tests": 4
   },
@@ -932,7 +932,7 @@
    "seconds": 23.3,
    "tests": 17
   },
-  "ui/done-card-labels.spec.ts": {
+  "ui/done_card_labels.rs": {
    "seconds": 7.5,
    "tests": 2
   },
@@ -948,7 +948,7 @@
    "seconds": 1.6,
    "tests": 2
   },
-  "ui/edit-automation-condition-list.spec.ts": {
+  "ui/edit_automation_condition_list.rs": {
    "seconds": 27,
    "tests": 9
   },
@@ -960,11 +960,11 @@
    "seconds": 43.6,
    "tests": 24
   },
-  "ui/feature-usage-telemetry.spec.ts": {
+  "ui/feature_usage_telemetry.rs": {
    "seconds": 11.7,
    "tests": 7
   },
-  "ui/git-actions-dialogs.spec.ts": {
+  "ui/git_actions_dialogs.rs": {
    "seconds": 64.9,
    "tests": 17
   },
@@ -972,15 +972,15 @@
    "seconds": 11.5,
    "tests": 5
   },
-  "ui/git-pull-pull-request.spec.ts": {
+  "ui/git_pull_pull_request.rs": {
    "seconds": 2.6,
    "tests": 2
   },
-  "ui/git-state-and-actions.spec.ts": {
+  "ui/git_state_and_actions.rs": {
    "seconds": 75.5,
    "tests": 26
   },
-  "ui/gitlab-import.spec.ts": {
+  "ui/gitlab_import.rs": {
    "seconds": 29,
    "tests": 14
   },
@@ -1008,23 +1008,23 @@
    "seconds": 16.7,
    "tests": 11
   },
-  "ui/image-compression.spec.ts": {
+  "ui/image_compression.rs": {
    "seconds": 4.3,
    "tests": 3
   },
-  "ui/import-connect-dialog.spec.ts": {
+  "ui/import_connect_dialog.rs": {
    "seconds": 21.5,
    "tests": 9
   },
-  "ui/import-filter.spec.ts": {
+  "ui/import_filter.rs": {
    "seconds": 70.6,
    "tests": 24
   },
-  "ui/import-sources.spec.ts": {
+  "ui/import_sources.rs": {
    "seconds": 25.4,
    "tests": 9
   },
-  "ui/jira-import.spec.ts": {
+  "ui/jira_import.rs": {
    "seconds": 90.4,
    "tests": 36
   },
