@@ -236,11 +236,19 @@ mod tests {
         "app/src/first_link.rs",
     ];
 
-    /// What starts work for the core and lies in the crate of its subject.
-    const OF_THE_CORE_ELSEWHERE: [&str; 3] = [
+    /// Work of the core that lies in the crate of its subject.
+    const OF_THE_CORE_ELSEWHERE: [&str; 11] = [
         "main/agent/common/src/elsewhere.rs",
         "main/agent/core/src/agent_ahead.rs",
+        "main/diagnostics/src/memory_pools.rs",
+        "main/diagnostics/src/process_list.rs",
+        "main/git/core/src/repository_config.rs",
+        "main/ipc/handlers/src/captures.rs",
+        "main/ipc/handlers/src/message_failures.rs",
+        "main/ipc/handlers/src/nothing_yet.rs",
+        "main/ipc/handlers/src/reported_starts.rs",
         "main/pty/lifecycle/src/wsl.rs",
+        "main/workflows/src/workflow_plan.rs",
     ];
 
     /// What starts work, or another program.
@@ -317,7 +325,12 @@ mod tests {
     fn nothing_else_starts_work_of_its_own() {
         let mut found = Vec::new();
         let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        for folder in ["app/src/", "main/core/src/", "main/program/src/"] {
+        for folder in [
+            "app/src/",
+            "main/core/src/",
+            "main/program/src/",
+            "shared/app-link/src/",
+        ] {
             count_starts(&crates.join(folder), folder, &mut found);
         }
         for name in OF_THE_CORE_ELSEWHERE {

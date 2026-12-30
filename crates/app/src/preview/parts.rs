@@ -75,13 +75,15 @@ const OF_THE_APP: [(&str, RunBy); 49] = [
 
 /// What the window has from other crates and lives by. Of the others it takes single functions and types, which seldom change,
 /// so a change there counts for the core.
-const OF_THE_WINDOW: [&str; 12] = [
+const OF_THE_WINDOW: [&str; 13] = [
     // `page_logged.rs` and `start_list.rs` beside these are the core's.
     "crates/shared/app-link/src/dev",
     "crates/shared/app-link/src/messages",
     "crates/shared/app-link/src/pane_messages",
     "crates/shared/app-link/src/window_arguments",
     "crates/shared/app-link/src/window_messages",
+    // The panes of a window without WebView2.
+    "crates/main/core/src/browser/panes/without_windows",
     // And `windows.rs`.
     "crates/main/startup/src/windows",
     "crates/main/browser/app-window/",
@@ -266,6 +268,10 @@ mod tests {
         for (name, by) in [
             ("crates/main/core/src/startup/quit.rs", Core),
             ("crates/main/core/src/lib.rs", Core),
+            (
+                "crates/main/core/src/browser/panes/without_windows.rs",
+                Window,
+            ),
             ("crates/app/src/preview.rs", Preview),
             ("crates/main/core/src/tests/one.rs", Nobody),
             ("crates/app/src/window_calls/system.rs", Window),

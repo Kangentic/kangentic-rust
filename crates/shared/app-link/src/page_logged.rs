@@ -1,5 +1,5 @@
-//! The one message of the page that the `lib.rs` of `crates/app` does not take, because the original's tests have no core to log to. And what goes with
-//! an error that nobody caught.
+//! The one message of the page that the `lib.rs` of `crates/app` does not take, because the original's
+//! tests have no core to log to. And what goes with an error that nobody caught.
 
 use kangentic_core_link::Request;
 use kangentic_shared_types::{CrashRecord, SeenByCore};

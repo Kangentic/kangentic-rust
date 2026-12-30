@@ -59,7 +59,7 @@ pub use crate::dictation::become_dictation_worker;
 pub use crate::paths::plain as plain_path;
 pub use crate::reports::check_address;
 pub use crate::retrieval::workers::{become_embed_worker, become_search_worker};
-pub use crate::startup::app_program::{CARRIES_ON, facts, is_played};
+pub use crate::startup::app_program::{CARRIES_ON, is_played};
 pub use crate::startup::from_app::{AsksThePreview, BrowserArguments, FromApp};
 pub use crate::startup::start::{
     COPY, CoreProgram, answers_as, build_of, copy_of, copy_with_time, find_core, open_project,

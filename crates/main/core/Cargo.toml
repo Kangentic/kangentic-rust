@@ -137,9 +137,6 @@ uuid.workspace = true
 [target.'cfg(windows)'.dependencies]
 windows.workspace = true
 
-[target.'cfg(unix)'.dependencies]
-libc.workspace = true
-
 [target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
 kangentic-chromium-pane.workspace = true
 

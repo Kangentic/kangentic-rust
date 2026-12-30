@@ -148,8 +148,9 @@ when none does, so a new crate needs no entry. The third group, `tools`, is the 
 compiles what it tests: with the caches that is less work than one job that compiles everything and hands gigabytes of test programs to
 the others. The matrix of the workflow says into how many parts a group is cut. Linux has five jobs: two for `core`, two for `screens` and one for `tools`.
 Windows has ten, because it links slower: five, four and one. The cut goes by the seconds in
-`scripts/port-ci/seconds.json`, plus a few for linking each program. The app has 160
-seconds more, because it is compiled when all others are. On Windows that makes it a part of its own.
+`scripts/port-ci/seconds.json`, plus a few for linking each program. The app has 160 seconds more and its core 140, because each is
+compiled when all it is built from is. A crate with `doctest = false`, such as the core, is left out of the tests in the docs, which would
+compile it once more.
 
 ## What the end to end parts get ready
 

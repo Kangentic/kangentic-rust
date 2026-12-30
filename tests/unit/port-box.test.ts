@@ -7,7 +7,7 @@ import { BASE, INSTALL_BASES, NAME, PACKAGE_BASE, PLACES, WAITING, createArgumen
 import { memoryOf, openMachine } from '../../scripts/port-box/machine.mjs';
 import { builtPages, builtPrograms, containers, freeNeeded, imageOf, insideCommand, installContainers, isMeasurement, keptImage, pageNamesOf, readArguments, shell, takeSources } from '../../scripts/port-box.mjs';
 import {
-  EVERY_TEST, failedTests, featuresOfStep, gitOf, groupNumbers, hasIgnored, ignoredSteps, lastOfEach, LEFT_OUT, listedTests, mutantArguments, mutantsStatus, noticedBy, notPlayed, passedTests, specsStatus, takePrograms, testSteps, testsOfPart, whatBroke, whatFailed,
+  EVERY_TEST, failedTests, featuresOfStep, gitOf, groupNumbers, hasIgnored, ignoredSteps, lastOfEach, LEFT_OUT, listedTests, mutantArguments, mutantsStatus, noticedBy, notPlayed, passedTests, programArguments, specsStatus, takePrograms, testSteps, testsOfPart, whatBroke, whatFailed,
 } from '../../scripts/port-box/inside.mjs';
 import { openSshServer, serverSettings } from '../../scripts/port-box/sshd.mjs';
 import { boxEnvironment, isInstallBox, isTestBox } from '../../scripts/port-spec/box.mjs';
@@ -759,6 +759,22 @@ describe('the steps inside', () => {
   it('fail on a break nobody noticed, also when another one never ended', () => {
     expect([mutantsStatus(0, 0), mutantsStatus(3, 0)]).toEqual([0, 0]);
     expect([mutantsStatus(2, 1), mutantsStatus(3, 1), mutantsStatus(4, 0), mutantsStatus(null, 0)]).toEqual([2, 2, 4, 2]);
+  });
+
+  it('build the programs of the port, with the tools for developers when they are asked for', () => {
+    expect(programArguments([])).toEqual(expect.arrayContaining(['build', '--locked', 'kangentic-app', 'kangentic-box-window']));
+    expect(programArguments([])).not.toContain('--features');
+    const words = programArguments(['--devtools'], ['--release']);
+    expect(words[words.indexOf('--features') + 1]).toBe('kangentic-app/devtools');
+    expect(words.at(-1)).toBe('--release');
+  });
+
+  it('do not compile a crate for tests in its docs when it says that it has none', () => {
+    const plain = { ...crate('kangentic-core'), targets: [{ kind: ['lib'], name: 'core', doctest: false }] };
+    const documented = { ...crate('kangentic-other'), targets: [{ kind: ['lib'], name: 'other', doctest: true }] };
+    expect(testSteps([plain, documented], undefined).at(-1)!.args).toEqual(['test', '-p', 'kangentic-other', '--doc', '--no-fail-fast']);
+    expect(testSteps([plain], undefined).at(-1)!.label).toBe('tests');
+    expect(testSteps([documented], undefined).at(-1)!.args).toContain('--workspace');
   });
 
   it('play one crate by its folder or its name', () => {

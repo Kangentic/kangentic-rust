@@ -5781,7 +5781,6 @@ dependencies = [
  "kangentic-transition-engine-session-startup",
  "kangentic-usage-stats",
  "kangentic-workflows",
- "libc",
  "rusqlite",
  "serde",
  "serde_json",

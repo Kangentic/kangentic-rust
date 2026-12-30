@@ -53,7 +53,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { affectedBy, changesALibrary, closest, cratesWith, isForGitHub, owedAfter, runOnGitHub, toCountAgain } from './port-check-base.mjs';
 import { isOfPage } from './port-check-features.mjs';
-import { APP, examplesToBuild, WITH_TOOLS, withTools } from './port-ci/steps.mjs';
+import { APP, docTestArguments, examplesToBuild, hasDocTests, WITH_TOOLS, withTools } from './port-ci/steps.mjs';
 import { testCount, whyItFailed } from './port-check-output.mjs';
 import { recordingsToPlay } from './port-check-recordings.mjs';
 import { REPO_TESTS, reachesEveryCrate } from './port-check-scope.mjs';
@@ -128,7 +128,7 @@ const members = new Map(packages.map((member) => [member.name, {
   dependsOn: member.dependencies.filter((dependency) => dependency.path).map((dependency) => dependency.name),
   drawsScreens: member.dependencies.some(({ name }) => name === 'dioxus' || name === 'kangentic-ui-kit'),
   runsInPage: isOfPage(member),
-  hasLibrary: member.targets.some(({ kind }) => kind.includes('lib')),
+  hasDocTests: hasDocTests(member),
   examples: member.targets.filter((target) => target.kind.includes('example') && !target['required-features']).map(({ name }) => name),
 }]));
 const readNow = (file) => fs.readFileSync(path.join(root, file), 'utf8');
@@ -295,7 +295,8 @@ if (affected.size > 0) {
   const plain = [...affected].filter((name) => !counted.includes(name));
   if (plain.length > 0) step(`tests, ${plain.length} of ${members.size} crates`, 'cargo', ['test', ...plain.flatMap((name) => ['-p', name]), '--tests', '--no-fail-fast'], { isTests: true });
   if (tools.length > 0) step('tests of the app with its tools for developers', 'cargo', ['test', ...withTools(tools), '--tests', '--no-fail-fast'], { isTests: true });
-  if ([...affected].some((name) => members.get(name).hasLibrary)) step('tests in the docs', 'cargo', ['test', ...selected, '--doc', '--no-fail-fast']);
+  const documented = [...affected].map((name) => ({ name, hasDocTests: members.get(name).hasDocTests }));
+  if (documented.some((one) => one.hasDocTests)) step('tests in the docs', 'cargo', docTestArguments(documented, selected));
 }
 // On Windows a program with a failed test leaves no counters, so there is nothing to ask before the tests pass.
 if (allCounted) {

@@ -77,7 +77,7 @@ import { installPackages, keepPackages } from './port-ci/packages.mjs';
 import { BUILD, keepPrograms, programFiles } from './port-ci/programs.mjs';
 import { CANVAS_FILE, programShards, proofShards, readSeconds, screenShards, writeSeconds } from './port-ci/screens.mjs';
 import {
-  APP, buildEnvironment, checkSteps, CLIPPY_PARTS, clippyOf, clippySteps, cratesIn, cratesInPart, cratesOf, namedCrates, recordingSteps, testSteps, TOOLS_GROUP, toolsSteps, WITH_TOOLS,
+  APP, buildEnvironment, checkSteps, CLIPPY_PARTS, clippyOf, clippySteps, CORE, cratesIn, cratesInPart, cratesOf, namedCrates, recordingSteps, testSteps, TOOLS_GROUP, toolsSteps, WITH_TOOLS,
 } from './port-ci/steps.mjs';
 import { ChangedFile, fetchBindgen, fetchBundler, fetchLineCounter, fetchOptimizer, fetchSccache, fetchTools } from './port-ci/tools.mjs';
 import { IN_PARTS } from './port-box/inside.mjs';
@@ -273,12 +273,18 @@ function endToEnd(words, more = []) {
   return statusOf(['scripts/port-box.mjs', 'specs', ...files, ...more]) ?? 1;
 }
 
-/** What the app takes on Windows on top of its tests: compiled as for users, and once more with its tools for developers. */
-const APP_TWICE_SECONDS = 435;
+/** The measured seconds, and for some crates more. */
+const withMore = (known, more) => ({ ...known, ...Object.fromEntries(Object.entries(more).map(([name, seconds]) => [name, (known[name] ?? 0) + seconds])) });
+
+/**
+ * What these take on Windows on top of their tests: compiled as for users, and once more with their tools for developers. The number of
+ * the core is two compiles of 140 seconds and its tests once more.
+ */
+const TWICE_SECONDS = { [APP]: 435, [CORE]: 370 };
 
 /** Clippy, tests and recordings of the named crates that are in this part. Few crates in many parts leave one empty, and it says so. */
 export function crateSteps(named, { part = '1/1', known = {}, hasRecorderFor = hasRecorder } = {}) {
-  const those = cratesInPart(named, part, { ...known, [APP]: (known[APP] ?? 0) + APP_TWICE_SECONDS });
+  const those = cratesInPart(named, part, withMore(known, TWICE_SECONDS));
   return those.length === 0 ? [] : [...clippyOf(those), ...testSteps(those), ...recordingSteps(those, hasRecorderFor)];
 }
 
@@ -322,8 +328,8 @@ async function newLinesHere() {
   return newLines({ counted: cratesToCount(look(), changedHere(MAIN)), members: new Map(crates().map((member) => [member.name, member])) });
 }
 
-/** What compiling the app takes on Windows, on top of its tests. It is compiled when all it is built from is, with nothing left to do beside it. */
-const APP_COMPILE_SECONDS = 160;
+/** What compiling these takes on Windows, on top of their tests. Each is compiled when all it is built from is, with nothing left to do beside it. */
+const COMPILE_SECONDS = { [APP]: 160, [CORE]: 140 };
 
 /** The names are those of a whole change, so a group can hold none of them. Then there is nothing to do, and it says so. */
 export function groupSteps(group, words, all, { part = '1/1', known = {} } = {}) {
@@ -332,8 +338,7 @@ export function groupSteps(group, words, all, { part = '1/1', known = {} } = {})
     const tools = WITH_TOOLS.filter((name) => asked.has(name));
     return tools.length > 0 ? toolsSteps(tools) : [];
   }
-  const weights = { ...known, [APP]: (known[APP] ?? 0) + APP_COMPILE_SECONDS };
-  const those = cratesInPart(cratesIn(group, all), part, weights).filter(({ name }) => asked.has(name));
+  const those = cratesInPart(cratesIn(group, all), part, withMore(known, COMPILE_SECONDS)).filter(({ name }) => asked.has(name));
   const withTools = new Set(toolsSteps().map(({ label }) => label));
   return those.length === 0 ? [] : testSteps(those).filter(({ label }) => !withTools.has(label));
 }
