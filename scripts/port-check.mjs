@@ -40,7 +40,8 @@
 //
 // With --own a branch that changed more than three crates, or the app, plays only the short steps here. It names the command that plays
 // clippy, the tests, the recordings and the new lines of its crates on GitHub, and ends on `Rust checks: the crates on GitHub` with exit code 3,
-// because nobody has checked them yet. --here plays them here all the same.
+// because nobody has checked them yet. --here plays them here all the same. The step for the parts that stand in for a library runs here
+// either way, because no run on GitHub plays their pages or asks for all their lines.
 //
 // The last line is `Rust checks: passed`, `Rust checks: failed`, `Rust checks: the crates on GitHub` or `Rust checks: nothing to check`. It is
 // the last of these when the branch changed only notes in port/, or nothing.
@@ -273,7 +274,13 @@ const others = () => {
   licenses();
   step('coverage claims', process.execPath, ['scripts/port-coverage.mjs', '--check'], { runsAgain: true });
 };
+/** Not a part that was only built again because something below it changed. */
+const ownParts = () => {
+  const parts = partsOf(changed).filter((part) => members.has(`kangentic-${part}`));
+  for (const part of parts) step(`every line of ${part} is run by a test of its own`, process.execPath, ['scripts/port-own-parts.mjs', part, '--changed', base]);
+};
 if (cratesOnGitHub) {
+  ownParts();
   others();
   explain();
   if (failures.length > 0) verdict('failed');
@@ -302,9 +309,7 @@ if (allCounted) {
   // It looks at all lines of the branch each time, so it is never left out for what passed before.
   step('each new line is run by a test', process.execPath, [LINES, '--changed', mergeBase], { runsAgain: true, tells: /no run compiled/ });
 }
-// Not a part that was only built again because something below it changed.
-const parts = partsOf(changed).filter((part) => members.has(`kangentic-${part}`));
-for (const part of parts) step(`every line of ${part} is run by a test of its own`, process.execPath, ['scripts/port-own-parts.mjs', part, '--changed', base]);
+ownParts();
 // The other crates are what they were, and everything they are built from is too, but for a library.
 if (!onlyOwn && affected.size < members.size && changed.includes('Cargo.lock') && changesALibrary(wasIn('Cargo.lock'), readNow('Cargo.lock'))) step('type check of the whole workspace', 'cargo', ['check', '--workspace', '--all-targets']);
 const recordOf = (crate) => `crates/${crate}/fixtures/record.ts`;
