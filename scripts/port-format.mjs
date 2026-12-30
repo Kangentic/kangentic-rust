@@ -50,7 +50,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const options = { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 };
   const names = JSON.parse(execFileSync('cargo', ['metadata', '--no-deps', '--format-version', '1'], options)).packages.map(({ name }) => name);
   const start = (args) => new Promise((resolve) => {
-    execFile('cargo', args, options, (error, said, complaint) => resolve({ isGood: !error, text: said + complaint }));
+    execFile('cargo', args, options, (error, said, complaint) => resolve({ isGood: !error, text: said + complaint || (error?.message ?? '') }));
   });
   const { text, failed } = await (check ? checkAll : formatAll)(names, start);
   process.stdout.write(text);

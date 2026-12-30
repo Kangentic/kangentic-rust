@@ -15,7 +15,7 @@
 // on a line that no test of it runs, in its page too.
 //
 // Tests marked #[ignore] never run here (AGENTS.md), and no test runs at all while `cargo tools safety` finds
-// one that should be marked and is not. A branch that changed rules, skills, docs or the port's own
+// one that should be marked and is not. A branch that changed rules, skills, docs, workflows or the port's own
 // scripts gets the few unit tests that read those. `cargo tools docs` reads the pages of docs/ on every branch, because a file, a
 // command, a setting or a message that a branch renames can be named in one.
 //

@@ -418,10 +418,6 @@ For each round:
    which answers only when the whole run has ended, also for one job. Each job says near its end why it
    failed, with the names of the tests, and then the memory, disk and minutes it used. Then play the job again here, or
    only the test that failed. "How to play a failed job again" below has the commands.
-2. **Look at the checks once more when the mend is tested:** `gh pr checks <pr> --repo Kangentic/kangentic-rust`.
-   - Nothing else is red: go on with item 4 and push at once, also while other jobs still run.
-   - Something else is red: mend that too, and push once for all of it.
-   - Only a few jobs are left, and they end within about two minutes: wait for them with Step 6's script and `--to-the-end`.
 
    A red job by itself stops nothing. The others go on while you mend, because they may show a second fault.
 
@@ -429,7 +425,7 @@ For each round:
    every other job fails for the same reason. Stop the run, so that its computers are free for others:
    `gh run cancel <run-id> --repo Kangentic/kangentic-rust`. The jobs that it ends read as red and are none. Mend the error, and go on with item 4.
    A lint of Clippy, a red test and a job whose computer failed never stop a run.
-3. Classify each problem and act automatically:
+2. Classify each problem and act automatically:
    - **Real regression** (the code is wrong): fix the code with `Edit`.
    - **Broken or wrong test** (the code is right, the assertion is stale): fix the test. Delegate
      non-trivial test fixes to a `test-builder` agent. Cross-platform parity
@@ -448,6 +444,10 @@ For each round:
      Delegate to `test-builder` to rewrite it deterministically (replace fixed waits with conditional
      polls, disambiguate selectors, etc.). If it is genuinely unsalvageable, remove it with an
      explicit justification in the commit body. Leave NO flaky tests behind.
+3. **Look at the checks once more when the mend is tested:** `gh pr checks <pr> --repo Kangentic/kangentic-rust`.
+   - Nothing else is red: go on with item 4 and push at once, also while other jobs still run.
+   - Something else is red: mend that too (item 2), and push once for all of it.
+   - Only a few jobs are left, and they end within about two minutes: wait for them with Step 6's script and `--to-the-end`.
 4. **Read the pages of what a fix changed,** as Step 3.6 says, for the files of this round. This push happens anyway.
 5. Run Step 0 again, commit all fixes (conventional message via `.kangentic/COMMIT_MSG.tmp`), run the scan of
    Step 4, then push once: `git push origin HEAD:<branch> --force-with-lease`. No rebase, unless GitHub calls the PR
