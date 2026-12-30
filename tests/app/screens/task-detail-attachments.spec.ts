@@ -72,29 +72,18 @@ async function openTaskDetailInViewMode(taskId: string): Promise<void> {
 }
 
 test.describe('Task detail attachment chips', () => {
-  test('view mode renders an attachment chip with no remove control', async () => {
-    const taskId = await createTaskWithAttachment('View Attachment Task', 'notes.txt');
-    await openTaskDetailInViewMode(taskId);
-
-    const dialog = page.locator('[data-testid="task-detail-dialog"]');
-    await dialog.waitFor({ state: 'visible', timeout: 5000 });
-
-    const chip = dialog.locator('[data-testid="attachment-chip"]');
-    await expect(chip).toBeVisible({ timeout: 5000 });
-    await expect(chip).toContainText('notes.txt');
-    await expect(chip.locator('[data-testid="attachment-remove"]')).toHaveCount(0);
-
-    await dialog.locator('[data-testid="task-detail-close"]').click();
-    await expect(dialog).not.toBeVisible({ timeout: 5000 });
-  });
-
   test('entering edit mode surfaces a remove control, and clicking it removes the chip', async () => {
     const taskId = await createTaskWithAttachment('Edit Attachment Task', 'plan.txt');
     await openTaskDetailInViewMode(taskId);
 
     const dialog = page.locator('[data-testid="task-detail-dialog"]');
     await dialog.waitFor({ state: 'visible', timeout: 5000 });
-    await expect(dialog.locator('[data-testid="attachment-chip"]')).toBeVisible({ timeout: 5000 });
+
+    // View mode has the chip, and no remove control on it.
+    const chip = dialog.locator('[data-testid="attachment-chip"]');
+    await expect(chip).toBeVisible({ timeout: 5000 });
+    await expect(chip).toContainText('plan.txt');
+    await expect(chip.locator('[data-testid="attachment-remove"]')).toHaveCount(0);
 
     // Enter edit mode via the kebab menu's "Edit" item (TaskDetailHeader).
     await dialog.locator('[aria-label="Actions"]').click();

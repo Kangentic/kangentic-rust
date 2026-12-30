@@ -197,7 +197,7 @@ async function closeTaskWindow(): Promise<void> {
 }
 
 test.describe('Changes panel markdown preview renders a repository file like GitHub', () => {
-  test('renders the README header: centered HTML, inline badges, the relative logo, no comment', async () => {
+  test('renders the README: centered HTML, inline badges, the relative logo, no comment, an alert and highlighted code', async () => {
     const preview = await openReadmePreview();
 
     const centered = preview.locator('p[align="center"]').first();
@@ -213,6 +213,16 @@ test.describe('Changes panel markdown preview renders a repository file like Git
 
     await expect(preview).not.toContainText('readme-translation');
     await expect(preview).not.toContainText('<p align');
+
+    const alert = preview.locator('[data-alert="warning"]');
+    await expect(alert).toBeVisible();
+    await expect(alert.locator('.markdown-alert-title')).toHaveText('Warning');
+    await expect(alert).toContainText('Careful with this one.');
+    await expect(preview).not.toContainText('[!WARNING]');
+
+    // Monaco's colorizer tokenizes the block into its `mtk` spans.
+    await expect.poll(() => preview.locator('pre code.language-ts span[class^="mtk"]').count(), { timeout: 8000 }).toBeGreaterThan(0);
+    await expect(preview.locator('pre code.language-ts')).toContainText('const answer: number = 42;');
 
     await closeTaskWindow();
   });
@@ -331,20 +341,5 @@ test.describe('Changes panel markdown preview renders a repository file like Git
     await expect(preview.locator('h1')).toHaveText('Sample project');
 
     await popOutPage.close();
-  });
-
-  test('draws a GitHub alert and highlights a fenced block', async () => {
-    const preview = await openReadmePreview();
-    const alert = preview.locator('[data-alert="warning"]');
-    await expect(alert).toBeVisible();
-    await expect(alert.locator('.markdown-alert-title')).toHaveText('Warning');
-    await expect(alert).toContainText('Careful with this one.');
-    await expect(preview).not.toContainText('[!WARNING]');
-
-    // Monaco's colorizer tokenizes the block into its `mtk` spans.
-    await expect.poll(() => preview.locator('pre code.language-ts span[class^="mtk"]').count(), { timeout: 8000 }).toBeGreaterThan(0);
-    await expect(preview.locator('pre code.language-ts')).toContainText('const answer: number = 42;');
-
-    await closeTaskWindow();
   });
 });

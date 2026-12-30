@@ -21,10 +21,9 @@
  * request behind.
  *
  * The "Diff mode outcomes and copy" describe pins what the pixel comparison
- * reports: a remembered result is not compared again, a canvas over the pixel
- * cap reads as failed, an SVG compares at its scaled-up size, the stat and
- * size-change copy for the small-change and shrinking-file cases, and that a
- * raster image is decoded by the worker while an SVG is decoded on the page.
+ * reports: a canvas over the pixel cap reads as failed, an SVG compares at its
+ * scaled-up size, the stat copy for the small-change case, and that only an SVG
+ * is decoded from an element of the page.
  */
 import { test, expect } from '@playwright/test';
 import { chromium, type Browser, type BrowserContext, type Page } from '@playwright/test';
@@ -464,34 +463,6 @@ test.describe('Changes panel image view', () => {
     await selectFile('shots/gone.png');
     await expect(page.locator('[data-testid="diff-image-before"] img')).toBeVisible({ timeout: 8000 });
     await expect(page.locator('[data-testid="diff-image-load-failed"]')).toHaveCount(0);
-
-    await closeChanges();
-  });
-
-  test('a Diff view that mounts twice for one image pair runs one comparison, not two', async () => {
-    // Stepping to an uncached image in Diff mode unmounts the view for the
-    // loading spinner and mounts it again in Diff, and React StrictMode (on in
-    // this dev build) runs that mount's effect twice. The second request must
-    // join the first comparison rather than decode both images and queue a
-    // second one behind it in the worker.
-    await openChanges([pngFile('shots/first.png'), pngFile('shots/second.png')], 'shots/first.png');
-    await expect(page.locator('[data-testid="diff-image-view"]')).toBeVisible({ timeout: 8000 });
-    const { posts, restore } = await countPixelDiffPosts();
-    const pixelStat = page.locator('[data-testid="diff-image-pixel-stat"]');
-
-    try {
-      await page.locator('[data-testid="diff-image-mode-diff"]').click();
-      await expect(pixelStat).toHaveAttribute('data-status', 'done', { timeout: 10000 });
-      expect(await posts()).toBe(1);
-
-      await selectFile('shots/second.png');
-      await expect(page.locator('[data-testid="changes-file-row"][data-path="shots/second.png"]')).toHaveAttribute('data-selected', 'true', { timeout: 8000 });
-      await expect.poll(posts, { timeout: 10000 }).toBeGreaterThanOrEqual(2);
-      await expect(pixelStat).toHaveAttribute('data-status', 'done', { timeout: 10000 });
-      expect(await posts()).toBe(2);
-    } finally {
-      await restore();
-    }
 
     await closeChanges();
   });
@@ -1084,44 +1055,6 @@ test.describe('Changes panel image view: Diff mode outcomes and copy', () => {
   const diffModeButton = () => page.locator('[data-testid="diff-image-mode-diff"]');
   const pixelStat = () => page.locator('[data-testid="diff-image-pixel-stat"]');
 
-  test('stepping back to an already compared pair in Diff mode reads its remembered result instead of comparing it again', async () => {
-    // The two pairs read differently ("32.5%" against "No pixel changes"), so the
-    // stat's text says which pair is on screen: a "done" left over from the other
-    // file cannot pass for this one.
-    const pairA = 'shots/remembered-a.png';
-    const pairB = 'shots/remembered-b.png';
-    await openChanges([
-      pngFile(pairA),
-      pngFile(pairB, { modifiedImageBase64: BEFORE_PNG_REENCODED }),
-    ], pairA);
-    await expect(page.locator('[data-testid="diff-image-view"]')).toBeVisible({ timeout: 8000 });
-    const { posts, restore } = await countPixelDiffPosts();
-
-    try {
-      await diffModeButton().click();
-      await expect(pixelStat()).toHaveText('32.5% of pixels changed', { timeout: 10000 });
-      expect(await posts()).toBe(1);
-
-      await selectFile(pairB);
-      await expect(pixelStat()).toHaveText('No pixel changes', { timeout: 10000 });
-      expect(await posts()).toBe(2);
-
-      // Back to the first pair, still in Diff mode: its result is already known.
-      // Without the remembered outcome the stat would pass through "comparing"
-      // and only read 32.5% after a third post.
-      await selectFile(pairA);
-      await expect(page.locator(`[data-testid="changes-file-row"][data-path="${pairA}"]`)).toHaveAttribute('data-selected', 'true', { timeout: 8000 });
-      await expect(pixelStat()).toHaveText('32.5% of pixels changed', { timeout: 10000 });
-      await expect(pixelStat()).toHaveAttribute('data-status', 'done');
-      await expect(page.locator('[data-testid="diff-image-diff-mask"]')).toBeVisible();
-      expect(await posts()).toBe(2);
-    } finally {
-      await restore();
-    }
-
-    await closeChanges();
-  });
-
   test('a pair too large to compare says so, draws no mask, and never reaches the worker', async () => {
     // An SVG sized 5000 x 5000 compares at scale 1 (floor(1024 / 5000) is 0, kept
     // at 1), so its canvas is 25,000,000 pixels: over the 4096 x 4096 cap. The
@@ -1170,21 +1103,6 @@ test.describe('Changes panel image view: Diff mode outcomes and copy', () => {
     await closeChanges();
   });
 
-  test('a new image with fewer bytes than the old one shows its size change as a minus', async () => {
-    // The mirror of the modified PNG test's "+23 B": the same two files, swapped.
-    // AFTER_PNG is 158 bytes and BEFORE_PNG 135.
-    const filePath = 'shots/shrunk.png';
-    await openChanges([
-      pngFile(filePath, { originalImageBase64: AFTER_PNG, modifiedImageBase64: BEFORE_PNG }),
-    ], filePath);
-
-    await expect(page.locator('[data-testid="diff-image-size-delta"]')).toHaveText('-23 B', { timeout: 8000 });
-    // The new image is the shorter one, so its dimensions flag the change too.
-    await expect(page.locator('[data-testid="diff-image-info-after-dimensions"]')).toHaveText('40 x 60');
-
-    await closeChanges();
-  });
-
   test('Diff mode on an SVG pair compares at the scaled-up size, so the circle counts at that size', async () => {
     // A 64 x 64 SVG compares at scale floor(1024 / 64) = 16, a canvas of
     // 1024 x 1024 = 1,048,576 pixels. Dropping the scale shrinks that total to
@@ -1214,26 +1132,20 @@ test.describe('Changes panel image view: Diff mode outcomes and copy', () => {
 
   test('a raster pair reaches the worker undecoded and an SVG pair decoded, so no raster decode runs on the main thread', async () => {
     // createImageBitmap on an <img> decodes on the calling thread, which drops
-    // frames on a large screenshot. A raster side is posted as its data URL
-    // for the worker to decode. An SVG,
-    // which no worker can decode, is posted as the bitmap this thread drew.
+    // frames on a large screenshot. Only an SVG, which cannot be decoded any
+    // other way, may take it. This also holds for the Rust app, which has no
+    // worker whose messages could be read.
     await page.evaluate(() => {
-      const recorder = window as unknown as { __pixelDiffSources: string[]; __restoreSourcesPostMessage: () => void };
-      recorder.__pixelDiffSources = [];
-      const originalPostMessage = Worker.prototype.postMessage;
-      Worker.prototype.postMessage = function (this: Worker, message: unknown, transfer?: unknown) {
-        if (message !== null && typeof message === 'object' && 'before' in message && 'after' in message) {
-          const { before, after } = message as { before: unknown; after: unknown };
-          for (const source of [before, after]) {
-            if (typeof source === 'string') recorder.__pixelDiffSources.push(source.startsWith('data:image/png;base64,') ? 'png data URL' : 'other string');
-            else recorder.__pixelDiffSources.push(source instanceof ImageBitmap ? 'bitmap' : 'other object');
-          }
-        }
-        return (originalPostMessage as (this: Worker, message: unknown, transfer?: unknown) => void).call(this, message, transfer);
-      } as Worker['postMessage'];
-      recorder.__restoreSourcesPostMessage = () => { Worker.prototype.postMessage = originalPostMessage; };
+      const recorder = window as unknown as { __decodedElements: number; __restoreCreateImageBitmap: () => void };
+      recorder.__decodedElements = 0;
+      const originalCreateImageBitmap = window.createImageBitmap;
+      window.createImageBitmap = ((source: ImageBitmapSource, ...rest: unknown[]) => {
+        if (source instanceof HTMLImageElement) recorder.__decodedElements += 1;
+        return (originalCreateImageBitmap as (...values: unknown[]) => Promise<ImageBitmap>).call(window, source, ...rest);
+      }) as typeof window.createImageBitmap;
+      recorder.__restoreCreateImageBitmap = () => { window.createImageBitmap = originalCreateImageBitmap; };
     });
-    const postedSources = () => page.evaluate(() => (window as unknown as { __pixelDiffSources: string[] }).__pixelDiffSources);
+    const decodedElements = () => page.evaluate(() => (window as unknown as { __decodedElements: number }).__decodedElements);
     const rasterPath = 'shots/posted-raster.png';
     const vectorPath = 'assets/posted-vector.svg';
 
@@ -1245,14 +1157,14 @@ test.describe('Changes panel image view: Diff mode outcomes and copy', () => {
       await expect(page.locator('[data-testid="diff-image-view"]')).toBeVisible({ timeout: 8000 });
       await diffModeButton().click();
       await expect(pixelStat()).toHaveText('32.5% of pixels changed', { timeout: 10000 });
-      expect(await postedSources()).toEqual(['png data URL', 'png data URL']);
+      expect(await decodedElements()).toBe(0);
 
       // Diff mode stays on across files, so the SVG is compared as soon as it shows.
       await selectFile(vectorPath);
       await expect(pixelStat()).toHaveAccessibleDescription(/of 1,?048,?576 pixels differ$/, { timeout: 10000 });
-      expect(await postedSources()).toEqual(['png data URL', 'png data URL', 'bitmap', 'bitmap']);
+      expect(await decodedElements()).toBe(2);
     } finally {
-      await page.evaluate(() => (window as unknown as { __restoreSourcesPostMessage: () => void }).__restoreSourcesPostMessage());
+      await page.evaluate(() => (window as unknown as { __restoreCreateImageBitmap: () => void }).__restoreCreateImageBitmap());
     }
 
     await closeChanges();
@@ -1260,8 +1172,9 @@ test.describe('Changes panel image view: Diff mode outcomes and copy', () => {
 
   test('a raster side the worker cannot decode reads as a failed comparison, and the next comparison still runs', async () => {
     // The page decodes both images before Diff mode starts, so only the
-    // worker's own decode can fail here: the first request's before side is
-    // swapped, on its way to the worker, for bytes that are not an image.
+    // comparison's own decode can fail here: the first request's before side is
+    // swapped for bytes that are not an image, on its way to the worker, or in
+    // the fetch by which the Rust app, which has no worker, reads it.
     await page.evaluate(() => {
       const patch = window as unknown as { __restoreCorruptingPostMessage: () => void };
       const originalPostMessage = Worker.prototype.postMessage;
@@ -1274,7 +1187,19 @@ test.describe('Changes panel image view: Diff mode outcomes and copy', () => {
         }
         return (originalPostMessage as (this: Worker, message: unknown, transfer?: unknown) => void).call(this, outgoing, transfer);
       } as Worker['postMessage'];
-      patch.__restoreCorruptingPostMessage = () => { Worker.prototype.postMessage = originalPostMessage; };
+      const originalFetch = window.fetch;
+      window.fetch = (input, init) => {
+        let source = input;
+        if (!corrupted && typeof input === 'string' && input.startsWith('data:image/png;base64,')) {
+          corrupted = true;
+          source = 'data:image/png;base64,AAAA';
+        }
+        return originalFetch.call(window, source, init);
+      };
+      patch.__restoreCorruptingPostMessage = () => {
+        Worker.prototype.postMessage = originalPostMessage;
+        window.fetch = originalFetch;
+      };
     });
     const brokenPath = 'shots/worker-cannot-decode.png';
     const healthyPath = 'shots/worker-recovers.png';

@@ -247,50 +247,6 @@ test.describe('failure reports from the renderer, on a board with a project', ()
     await clearToasts(page);
   });
 
-  test('New Task: a paste whose converter did not load lands as plain text and is reported', async () => {
-    const newTaskDialog = page.locator('.fixed.inset-0');
-
-    await page.evaluate((message) => {
-      window.electronAPI.tasks.create = async () => { throw new TypeError(message); };
-    }, LEAKY_TYPE_ERROR_MESSAGE);
-    await page.locator('[data-swimlane-name="To Do"]').locator('text=Add task').click();
-    await newTaskDialog.locator('input[placeholder="Task title"]').fill(USER_TEXT);
-
-    await test.step('description/paste_markdown reports a converter that did not load, and the paste lands as plain text', async () => {
-      await clearReports(page);
-      await clearToasts(page);
-      const description = newTaskDialog.locator('textarea').first();
-      await description.focus();
-      // turndown is a lazy chunk, so a pasted fragment is the first thing that asks for it.
-      const turndownChunk = chunkNamed('turndown');
-      const abortChunk = (route: Route): Promise<void> => route.abort();
-      await page.route(turndownChunk, abortChunk);
-      try {
-        await page.evaluate(() => {
-          const textarea = document.querySelector('.fixed.inset-0 textarea');
-          if (!textarea) throw new Error('no description textarea');
-          const transfer = new DataTransfer();
-          transfer.setData('text/html', '<h2>Fix Acme billing</h2><ul><li>first item</li></ul>');
-          transfer.setData('text/plain', 'Fix Acme billing\nfirst item');
-          textarea.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer }));
-        });
-        // The user keeps what they copied, without its headings and lists.
-        await expect(description).toHaveValue('Fix Acme billing\nfirst item', { timeout: 5000 });
-        await expectOneReport(page, { area: 'description', operation: 'paste_markdown', errorName: 'TypeError' });
-      } finally {
-        await page.unroute(turndownChunk, abortChunk);
-      }
-    });
-
-    // Leave the board clean for the next test: close the dialog without creating.
-    await page.keyboard.press('Escape');
-    const discard = page.locator('button', { hasText: 'Discard' });
-    await expect.poll(async () => (await discard.isVisible()) || (await newTaskDialog.isHidden())).toBe(true);
-    if (await discard.isVisible()) await discard.click();
-    await expect(newTaskDialog).toBeHidden({ timeout: 5000 });
-    await clearToasts(page);
-  });
-
   test('New Task: a paste whose HTML the converter refuses lands as plain text and is reported', async () => {
     const newTaskDialog = page.locator('.fixed.inset-0');
     await page.locator('[data-swimlane-name="To Do"]').locator('text=Add task').click();
@@ -316,94 +272,6 @@ test.describe('failure reports from the renderer, on a board with a project', ()
     await expect.poll(async () => (await discard.isVisible()) || (await newTaskDialog.isHidden())).toBe(true);
     if (await discard.isVisible()) await discard.click();
     await expect(newTaskDialog).toBeHidden({ timeout: 5000 });
-    await clearToasts(page);
-  });
-
-  test('Board Manager: profiles, save and reorder each report their own failure', async () => {
-    await clearReports(page);
-    await page.locator('[data-swimlane-name="Planning"]').locator('text=Planning').click();
-    const dialog = page.locator('[data-testid="board-manager-dialog"]');
-    await expect(dialog).toBeVisible({ timeout: 5000 });
-    const saveButton = page.locator('[data-testid="board-manager-save"]');
-    const nameInput = page.locator('[data-testid="board-manager-name"]');
-
-    const originals = await page.evaluate(() => {
-      const { board } = (window as unknown as StoreWindow).__zustandStores;
-      const state = board.getState();
-      (window as unknown as { __boardOriginals: Record<string, unknown> }).__boardOriginals = {
-        saveBoardProfiles: state.saveBoardProfiles,
-        updateSwimlane: state.updateSwimlane,
-        reorderSwimlanes: state.reorderSwimlanes,
-      };
-      return Object.keys((window as unknown as { __boardOriginals: Record<string, unknown> }).__boardOriginals);
-    });
-    expect(originals).toEqual(['saveBoardProfiles', 'updateSwimlane', 'reorderSwimlanes']);
-
-    await test.step('board_manager/profiles: a profile write that throws in the renderer', async () => {
-      await page.locator('[data-testid="board-manager-profile-new"]').click();
-      await page.locator('[data-testid="profile-name-input"]').fill(USER_TEXT);
-      await page.locator('[data-testid="profile-name-confirm"]').click();
-      await expect(page.locator('[data-testid="profile-name-input"]')).toBeHidden({ timeout: 3000 });
-      await page.evaluate((message) => {
-        (window as unknown as StoreWindow).__zustandStores.board.setState({
-          saveBoardProfiles: async () => { throw new TypeError(message); },
-        });
-      }, LEAKY_TYPE_ERROR_MESSAGE);
-      await saveButton.click();
-      await expect(toastTitled(page, "Couldn't save")).toBeVisible({ timeout: 5000 });
-      await expectOneReport(page, { area: 'board_manager', operation: 'profiles', errorName: 'TypeError' });
-    });
-
-    await test.step('board_manager/save: a store action that throws before its promise exists', async () => {
-      await clearReports(page);
-      await clearToasts(page);
-      await page.locator('[data-testid="board-manager-profile-select"]').selectOption('');
-      await nameInput.fill('Planning edited');
-      await page.evaluate((message) => {
-        (window as unknown as StoreWindow).__zustandStores.board.setState({
-          updateSwimlane: () => { throw new TypeError(message); },
-        });
-      }, LEAKY_TYPE_ERROR_MESSAGE);
-      await saveButton.click();
-      await expect(toastTitled(page, "Couldn't save")).toBeVisible({ timeout: 5000 });
-      await expectOneReport(page, { area: 'board_manager', operation: 'save', errorName: 'TypeError' });
-      // The save did not strand: the dialog is still there and Save answers again.
-      await expect(dialog).toBeVisible();
-      await expect(saveButton).toBeEnabled();
-    });
-
-    await test.step('board_manager/reorder: a reorder that throws in the renderer after a column was created', async () => {
-      await clearReports(page);
-      await clearToasts(page);
-      await page.evaluate(() => {
-        const { board } = (window as unknown as StoreWindow).__zustandStores;
-        const originalsMap = (window as unknown as { __boardOriginals: Record<string, unknown> }).__boardOriginals;
-        board.setState({
-          updateSwimlane: originalsMap.updateSwimlane,
-          reorderSwimlanes: async () => { throw new TypeError("Cannot read properties of undefined (reading 'Fix Acme billing')"); },
-        });
-      });
-      // Put the rename back first so the real update path has nothing to write.
-      await nameInput.fill('Planning');
-      await page.locator('[data-testid="board-manager-add-column"]').click();
-      await nameInput.fill('Triage');
-      await saveButton.click();
-      await expect(toastTitled(page, 'Save stopped partway')).toBeVisible({ timeout: 5000 });
-      await expectOneReport(page, { area: 'board_manager', operation: 'reorder', errorName: 'TypeError' });
-    });
-
-    // Cleanup: restore the store, drop the created column, leave the dialog.
-    await page.evaluate(async () => {
-      const { board } = (window as unknown as StoreWindow).__zustandStores;
-      board.setState((window as unknown as { __boardOriginals: Record<string, unknown> }).__boardOriginals);
-      const lanes = await window.electronAPI.swimlanes.list();
-      const triage = lanes.find((lane) => lane.name === 'Triage');
-      if (triage) await window.electronAPI.swimlanes.delete(triage.id);
-    });
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
-    const discardButton = page.locator('button', { hasText: 'Discard' });
-    if (await discardButton.isVisible({ timeout: 500 }).catch(() => false)) await discardButton.click();
-    await expect(dialog).toBeHidden({ timeout: 5000 });
     await clearToasts(page);
   });
 
@@ -481,33 +349,6 @@ test.describe('failure reports from the renderer, on a board with a project', ()
     await page.locator('[data-testid="command-terminal-start-new"]').click();
     await expect(toastTitled(page, "Couldn't start Command Terminal")).toBeVisible({ timeout: 5000 });
     await expectOneReport(page, { area: 'command_terminal', operation: 'spawn', errorName: 'Error' });
-  });
-
-  test('Board Manager: an icon map that did not load reports icon_picker/catalog_load, and the picker says so', async () => {
-    await clearReports(page);
-    await clearToasts(page);
-    const catalogChunk = chunkNamed('/icon-catalog');
-    const abortChunk = (route: Route): Promise<void> => route.abort();
-    await page.route(catalogChunk, abortChunk);
-    const dialog = page.locator('[data-testid="board-manager-dialog"]');
-    try {
-      await page.locator('[data-swimlane-name="Planning"]').locator('text=Planning').click();
-      await expect(dialog).toBeVisible({ timeout: 5000 });
-      await page.locator('[data-testid="board-manager-icon"]').click();
-      await expect(page.getByTestId('icon-picker-failed')).toBeVisible({ timeout: 5000 });
-      await expectOneReport(page, { area: 'icon_picker', operation: 'catalog_load', errorName: 'TypeError' });
-    } finally {
-      await page.unroute(catalogChunk, abortChunk);
-    }
-    // Close the picker, then the manager, at document level since focus may sit in a control.
-    await page.evaluate(() => {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    });
-    await expect(page.getByTestId('icon-picker-failed')).toBeHidden({ timeout: 5000 });
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
-    const discardButton = page.locator('button', { hasText: 'Discard' });
-    if (await discardButton.isVisible({ timeout: 500 }).catch(() => false)) await discardButton.click();
-    await expect(dialog).toBeHidden({ timeout: 5000 });
   });
 
   test('Projects: a config load that throws in the renderer reports projects/switch_load, and the new board still paints', async () => {

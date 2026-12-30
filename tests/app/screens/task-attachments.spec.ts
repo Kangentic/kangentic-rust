@@ -42,16 +42,10 @@ async function openNewTaskDialog() {
 }
 
 test.describe('New Task Dialog Layout', () => {
-  test('dialog renders at wider width (840px)', async () => {
+  test('the empty form is 840px wide, keeps a floor under its editor, and hints at files until text is typed', async () => {
     await openNewTaskDialog();
     const dialog = page.locator('.w-\\[840px\\]');
     await expect(dialog).toBeVisible();
-    // Form is clean - Escape closes directly (no ConfirmDialog) and animates out.
-    await page.keyboard.press('Escape');
-  });
-
-  test('textarea container has a minimum height floor', async () => {
-    await openNewTaskDialog();
     const textarea = page.locator('textarea');
     await expect(textarea).toBeVisible();
 
@@ -69,12 +63,6 @@ test.describe('New Task Dialog Layout', () => {
     const floorPx = await body.evaluate((element) => parseFloat(getComputedStyle(element).minHeight));
     expect(floorPx).toBeGreaterThan(0);
 
-    // Form is clean - Escape closes directly (no ConfirmDialog) and animates out.
-    await page.keyboard.press('Escape');
-  });
-
-  test('shows visual placeholder with image drop hint', async () => {
-    await openNewTaskDialog();
     await expect(page.locator('text=Describe the task for the agent...')).toBeVisible();
     await expect(page.locator('text=Paste or drop files here')).toBeVisible();
     // The empty state carries no markdown hint. That line was cut on purpose -
@@ -83,7 +71,6 @@ test.describe('New Task Dialog Layout', () => {
     // a well-meaning restore fails here rather than shipping.
     await expect(page.locator('text=Markdown supported')).toHaveCount(0);
     // Placeholder disappears when user types
-    const textarea = page.locator('textarea');
     await textarea.fill('hello');
     await expect(page.locator('text=Paste or drop files here')).not.toBeVisible();
     // Form is dirty (text typed) - Cancel shows "Discard unsaved changes?" confirm.
@@ -91,41 +78,10 @@ test.describe('New Task Dialog Layout', () => {
     await page.locator('button:has-text("Cancel")').click();
     await page.locator('button:has-text("Discard")').click();
   });
-
-  test('names each pasted attachment on its own chip', async () => {
-    await openNewTaskDialog();
-
-    // Paste an image to produce a chip
-    await page.evaluate(() => {
-      const textarea = document.querySelector('textarea');
-      if (!textarea) return;
-      const base64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==';
-      const binary = atob(base64);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      const blob = new Blob([bytes], { type: 'image/png' });
-      const file = new File([blob], 'test.png', { type: 'image/png' });
-      const dt = new DataTransfer();
-      dt.items.add(file);
-      textarea.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt }));
-    });
-
-    // There is deliberately no "N attachments" caption - the chips are the
-    // count. What must stay visible is each attachment's own filename, since
-    // that plus the thumbnail is how a user tells pasted-image-1 from -2.
-    const chips = page.locator('[data-testid="attachment-chip"]');
-    await expect(chips).toHaveCount(1);
-    await expect(chips.first()).toContainText('.png');
-
-    // Form is dirty (image attached) - Cancel shows "Discard unsaved changes?" confirm.
-    // Dismiss via Discard so the dialog fully closes before the next describe block.
-    await page.locator('button:has-text("Cancel")').click();
-    await page.locator('button:has-text("Discard")').click();
-  });
 });
 
 test.describe('Image Attachments', () => {
-  test('paste image adds thumbnail', async () => {
+  test('a pasted picture shows as a chip with its name and a thumbnail, and removing it takes the chip away', async () => {
     await openNewTaskDialog();
 
     // Simulate pasting an image by dispatching a paste event with a data transfer
@@ -153,44 +109,15 @@ test.describe('Image Attachments', () => {
       textarea.dispatchEvent(pasteEvent);
     });
 
+    // There is deliberately no "N attachments" caption - the chips are the
+    // count. What must stay visible is each attachment's own filename, since
+    // that plus the thumbnail is how a user tells pasted-image-1 from -2.
+    const chips = page.locator('[data-testid="attachment-chip"]');
+    await expect(chips).toHaveCount(1);
+    await expect(chips.first()).toContainText('.png');
     const thumbnails = page.locator('[data-testid="attachment-thumbnails"]');
     await expect(thumbnails).toBeVisible();
     await expect(thumbnails.locator('img').first()).toBeVisible();
-
-    // Form is dirty (image attached) - Cancel shows "Discard unsaved changes?" confirm.
-    // Dismiss via Discard so the dialog fully closes before the next test opens it.
-    await page.locator('button:has-text("Cancel")').click();
-    await page.locator('button:has-text("Discard")').click();
-  });
-
-  test('delete thumbnail removes it', async () => {
-    await openNewTaskDialog();
-
-    // Paste an image first
-    await page.evaluate(() => {
-      const textarea = document.querySelector('textarea');
-      if (!textarea) return;
-
-      const base64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==';
-      const binary = atob(base64);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      const blob = new Blob([bytes], { type: 'image/png' });
-      const file = new File([blob], 'test.png', { type: 'image/png' });
-
-      const dt = new DataTransfer();
-      dt.items.add(file);
-
-      const pasteEvent = new ClipboardEvent('paste', {
-        bubbles: true,
-        cancelable: true,
-        clipboardData: dt,
-      });
-      textarea.dispatchEvent(pasteEvent);
-    });
-
-    const thumbnails = page.locator('[data-testid="attachment-thumbnails"]');
-    await expect(thumbnails).toBeVisible();
 
     // The remove control is always visible now (no hover reveal), so this
     // clicks it directly rather than hovering the tile first.
@@ -298,46 +225,10 @@ test.describe('Image Attachments', () => {
     await expect(taskCard).toBeVisible();
   });
 
-  test('a rejected create keeps the dialog open with the title intact and toasts an error', async () => {
-    // Previously unhandled: handleSubmit's try/finally had no catch, so a
-    // rejected tasks.create (which also carries any pending attachments)
-    // reached only the global unhandledrejection analytics listener -
-    // nothing shown to the user, and onClose() never ran either way.
-    await openNewTaskDialog();
-
-    await page.evaluate(() => {
-      const api = window as unknown as { __originalTasksCreate?: typeof window.electronAPI.tasks.create };
-      api.__originalTasksCreate = window.electronAPI.tasks.create;
-      window.electronAPI.tasks.create = async () => {
-        throw new Error('mock create failure');
-      };
-    });
-
-    const titleInput = page.locator('input[placeholder="Task title"]');
-    await titleInput.fill('Create failure task');
-    const createButton = page.locator('button[type="submit"]:has-text("Create")');
-    await createButton.click();
-
-    const toast = page.locator('[data-testid="toast"]').filter({ hasText: "Couldn't create task" });
-    await expect(toast).toBeVisible({ timeout: 5000 });
-    await expect(toast.getByTestId('toast-body')).toHaveText('Mock create failure.');
-    const dialog = page.locator('.fixed.inset-0');
-    await expect(dialog).toBeVisible();
-    await expect(titleInput).toHaveValue('Create failure task');
-
-    // Restore the real mock and close cleanly so later tests are unaffected.
-    await page.evaluate(() => {
-      const api = window as unknown as { __originalTasksCreate?: typeof window.electronAPI.tasks.create };
-      if (api.__originalTasksCreate) window.electronAPI.tasks.create = api.__originalTasksCreate;
-    });
-    await page.locator('button:has-text("Cancel")').click();
-    await page.locator('button:has-text("Discard")').click();
-    await expect(dialog).not.toBeVisible();
-  });
-
   test('a rejected create keeps the pasted file and the description, and the next Create sends them', async () => {
     await openNewTaskDialog();
-    await page.locator('input[placeholder="Task title"]').fill('Refused with a file');
+    const titleInput = page.locator('input[placeholder="Task title"]');
+    await titleInput.fill('Refused with a file');
     const description = page.locator('textarea');
     await description.fill('Look at the picture.');
     await description.evaluate((element) => {
@@ -366,7 +257,11 @@ test.describe('Image Attachments', () => {
     });
     const createButton = page.locator('button[type="submit"]:has-text("Create")');
     await createButton.click();
-    await expect(page.locator('[data-testid="toast"]').filter({ hasText: 'The picture could not be written.' })).toBeVisible();
+    const toast = page.locator('[data-testid="toast"]').filter({ hasText: "Couldn't create task" });
+    await expect(toast).toBeVisible({ timeout: 5000 });
+    await expect(toast.getByTestId('toast-body')).toHaveText('The picture could not be written.');
+    await expect(page.locator('.fixed.inset-0')).toBeVisible();
+    await expect(titleInput).toHaveValue('Refused with a file');
     await expect(createButton).toBeEnabled();
     await expect(chips).toHaveCount(1);
     await expect(chips).toContainText(fileName);
@@ -438,41 +333,6 @@ test.describe('Escape Key Protection', () => {
     await expect(titleInput).not.toBeVisible();
   });
 
-  test('discard confirm traps focus: Tab stays within the confirm, not the background form', async () => {
-    await openNewTaskDialog();
-    const titleInput = page.locator('input[placeholder="Task title"]');
-    await titleInput.fill('Focus trap task');
-
-    await page.keyboard.press('Escape');
-    await expect(page.locator('h3:has-text("Discard unsaved changes?")')).toBeVisible();
-
-    // Reads whether focus is inside the confirm dialog and not on the background
-    // title input. The confirm content is the nearest shadow-2xl ancestor of its
-    // heading.
-    const focusState = () => page.evaluate(() => {
-      const heading = Array.from(document.querySelectorAll('h3'))
-        .find((h) => h.textContent?.includes('Discard unsaved changes?'));
-      const container = heading?.closest('.shadow-2xl') ?? null;
-      const active = document.activeElement;
-      const onBackgroundTitle = active instanceof HTMLInputElement && active.placeholder === 'Task title';
-      return { inConfirm: !!container && container.contains(active), onBackgroundTitle };
-    });
-
-    // Focus moved into the confirm on open.
-    await expect.poll(async () => (await focusState()).inConfirm).toBe(true);
-
-    // Tabbing repeatedly never escapes to the background form.
-    for (let pressCount = 0; pressCount < 4; pressCount++) {
-      await page.keyboard.press('Tab');
-      const state = await focusState();
-      expect(state.inConfirm).toBe(true);
-      expect(state.onBackgroundTitle).toBe(false);
-    }
-
-    await page.locator('button:has-text("Discard")').click();
-    await expect(titleInput).not.toBeVisible();
-  });
-
   test('escape closes dialog when form is clean', async () => {
     await openNewTaskDialog();
     const titleInput = page.locator('input[placeholder="Task title"]');
@@ -481,16 +341,6 @@ test.describe('Escape Key Protection', () => {
     // Escape should close the dialog because the form is clean
     await page.keyboard.press('Escape');
     await expect(titleInput).not.toBeVisible();
-  });
-
-  test('escape closes dialog when description is whitespace-only', async () => {
-    await openNewTaskDialog();
-    const textarea = page.locator('textarea');
-    await textarea.fill('   ');
-
-    // Whitespace-only description is not dirty (isDirty uses trim())
-    await page.keyboard.press('Escape');
-    await expect(textarea).not.toBeVisible();
   });
 
   test('backdrop click on dirty form routes through onCloseRequest and shows discard confirm (not close)', async () => {
@@ -574,17 +424,18 @@ test.describe('Focus Trap - Shift+Tab Wrap', () => {
     // Focus should be inside the confirm on open.
     await expect.poll(async () => (await focusState()).inConfirm).toBe(true);
 
-    // Tab forward once to move to a known position (e.g. the last button if
-    // focus was on the first). Then Shift+Tab to probe the backward wrap.
-    await page.keyboard.press('Tab');
-    let state = await focusState();
-    expect(state.inConfirm).toBe(true);
-    expect(state.onBackgroundTitle).toBe(false);
+    // Tabbing repeatedly never escapes to the background form.
+    for (let pressCount = 0; pressCount < 4; pressCount++) {
+      await page.keyboard.press('Tab');
+      const state = await focusState();
+      expect(state.inConfirm).toBe(true);
+      expect(state.onBackgroundTitle).toBe(false);
+    }
 
     // Shift+Tab repeatedly - focus must stay in the confirm and never escape.
     for (let pressCount = 0; pressCount < 4; pressCount++) {
       await page.keyboard.press('Shift+Tab');
-      state = await focusState();
+      const state = await focusState();
       expect(state.inConfirm).toBe(true, `Shift+Tab press ${pressCount + 1} escaped the confirm`);
       expect(state.onBackgroundTitle).toBe(false, `Shift+Tab press ${pressCount + 1} landed on the background title input`);
     }

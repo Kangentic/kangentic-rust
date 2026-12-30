@@ -303,6 +303,11 @@ test.describe('Search Palette', () => {
       await page.keyboard.press('Control+Shift+F');
       await expect(page.getByTestId('search-palette')).toBeVisible();
       await expect(page.getByTestId('search-palette-input')).toBeFocused();
+      // There is no Keyword/Smart choice: Quick Find is keyword-only.
+      await expect(page.getByTestId('search-mode-toggle')).toHaveCount(0);
+      // Escape closes the palette.
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('search-palette')).not.toBeVisible();
     } finally {
       await browser.close();
     }
@@ -416,19 +421,6 @@ test.describe('Search Palette', () => {
       await expect(page.getByTestId('open-search-button')).toBeVisible();
       await page.getByTestId('open-search-button').click();
       await expect(page.getByTestId('search-palette')).toBeVisible();
-    } finally {
-      await browser.close();
-    }
-  });
-
-  test('Escape closes the palette', async () => {
-    const { browser, page } = await launchWithState(preConfigWithSearchHits());
-    try {
-      await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
-      await page.keyboard.press('Control+Shift+F');
-      await expect(page.getByTestId('search-palette')).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(page.getByTestId('search-palette')).not.toBeVisible();
     } finally {
       await browser.close();
     }
@@ -748,21 +740,6 @@ test.describe('Search Palette', () => {
       await expect.poll(graphCalls).toEqual(['focus']);
       await drawnAndSettled(page);
       await expect(page.getByTestId('knowledge-graph-page')).toHaveCount(0);
-    } finally {
-      await browser.close();
-    }
-  });
-
-  // ---------- Keyword only (no per-search toggle) -------
-
-  test('has no per-search mode toggle', async () => {
-    const { browser, page } = await launchWithState(preConfigWithSearchHits());
-    try {
-      await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
-      await page.keyboard.press('Control+Shift+F');
-      await expect(page.getByTestId('search-palette')).toBeVisible();
-      // There is no Keyword/Smart choice: Quick Find is keyword-only.
-      await expect(page.getByTestId('search-mode-toggle')).toHaveCount(0);
     } finally {
       await browser.close();
     }
