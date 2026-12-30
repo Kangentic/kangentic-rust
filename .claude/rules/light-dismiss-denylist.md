@@ -113,7 +113,7 @@ to decide dismissal (that would make styling silently change behavior):
   the exclusions that hold, and the fail-safe (open the settings panel, click its dead space, assert
   the window beneath survives). `crates/port-tools/screen-tests/tests/screens/window_light_dismiss_terminal_panel.rs` exercises the
   `.xterm` and pane-wrapper exclusions separately so neither masks the other. The Workflows pan
-  surface lives in `tests/app/screens/workflows-canvas-gestures.spec.ts`, next to its seed: a clean canvas
+  surface lives in `crates/port-tools/screen-tests/tests/screens/workflows_canvas_gestures.rs`, next to its seed: a clean canvas
   click closes, a pan, a diagonal press past the threshold and a press that wanders out and back do
   not, nor does a card or a port, nor anything with the policy off. The same spec repeats the clean
   click in the detached Workflows window, the page's second host.

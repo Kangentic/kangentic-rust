@@ -159,7 +159,7 @@
     "proof": "The recording `focused-sessions` in crates/renderer/hooks/tests/recorded/sync.rs has the way to the backlog and back, where the terminal draws with WebGL again before it is told that it is in view. `replay-width` and `terminal-reload` in crates/renderer/app have the width that the screen is written at."
   },
   {
-    "file": "ui/write-batcher-integration.spec.ts",
+    "file": "ui/write_batcher_integration.rs",
     "case": "WriteBatcher - useTerminal IPC wiring > Ctrl+V with a clipboard image pastes the bare path as one bracketed packet through the batcher",
     "page": "ship",
     "reason": "It turns WebGL off and waits for a word to stand as text in `.xterm`. The port draws a terminal on a canvas with and without WebGL, and only a development page can say what stands in it. The page of the specs is built as the app that ships.",

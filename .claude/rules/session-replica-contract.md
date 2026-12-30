@@ -115,7 +115,7 @@ a black terminal with a populated context bar instead of the edit form.
   both sync-gap cases; `tests/unit/session-index-eviction.test.ts` scans the board slices for a
   hand-rolled `sessions.filter`; `tests/unit/session-display-state.test.ts` pins the lane table and
   the two consumers that turn it into behavior.
-- **Tests (behavior):** `tests/app/screens/todo-reset-no-ghost-session.spec.ts` and
+- **Tests (behavior):** `crates/port-tools/screen-tests/tests/screens/todo_reset_no_ghost_session.rs` and
   `tests/app/screens/todo-stale-exited-row-opens-edit.spec.ts` drive the real store over the mock, whose
   `tasks.move` fires the removal push for a todo-role move the way main does.
 - **Review:** `/code-review` flags a new `sessions` writer that bypasses the index helpers, a new

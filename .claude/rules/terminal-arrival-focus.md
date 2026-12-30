@@ -110,7 +110,7 @@ as the `mayTakeArrivalFocus` option, so the hook stays surface-agnostic.
   particular, that a `claim-mismatch` and a `window-mismatch` both DENY rather than fall through.
   Every mismatch case is constructed so the next tier down would have allowed it, and the tier-0
   cases deny a hidden terminal that a claim, its focused window, or tier 3 would have allowed.
-- **Test (hidden):** `tests/app/screens/terminal-arrival-focus-hidden.spec.ts` holds the panel terminal's
+- **Test (hidden):** `crates/port-tools/screen-tests/tests/screens/terminal_arrival_focus_hidden.rs` holds the panel terminal's
   replays, opens a Delete confirm or the Agent Monitor over it, and asserts the reload is decided
   `hidden` and focus stays where the user is. Red with the probe forced to report visible.
 - **Test (behavior):** `crates/port-tools/screen-tests/tests/screens/terminal_arrival_focus.rs` drives the real race with a

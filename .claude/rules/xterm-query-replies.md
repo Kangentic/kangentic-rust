@@ -6,7 +6,7 @@ paths:
   - "scripts/probe-terminal-peek-grid.js"
   - "scripts/probe-claude-headless-statusline.js"
   - "tests/unit/terminal-query-replies.test.ts"
-  - "tests/app/screens/terminal-query-replies.spec.ts"
+  - "crates/port-tools/screen-tests/tests/screens/terminal_query_replies.rs"
 ---
 # Rule: a terminal that talks to a PTY answers no XTVERSION and no optional VT queries
 
@@ -60,7 +60,7 @@ which is the same split.
   its constructor options hold every `TERMINAL_VT_EXTENSIONS` key off. It pins that the scan
   visits `useTerminal.ts` and both probes, and that `useTerminal` passes the extensions and swallows
   before `open()`. Runs in CI via `npm run test:unit`.
-- **Test (browser bundle):** `tests/app/screens/terminal-query-replies.spec.ts` sends XTVERSION and the
+- **Test (browser bundle):** `crates/port-tools/screen-tests/tests/screens/terminal_query_replies.rs` sends XTVERSION and the
   color-scheme query to a mounted terminal and reads the mock's `sessions.write` log, fenced and
   positively controlled by a device-attributes query. The color-scheme reply comes from the browser
   core only, so this is its one guard. It reads red with either half of the fix removed.
