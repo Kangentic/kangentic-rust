@@ -19,7 +19,7 @@ const DONE_TASK_ID = 'task-prompts-done';
 
 const STARTER_IDS = ['review-board', 'right-size-models', 'review-backlog', 'suggest-prompts'] as const;
 
-async function boot(page: Page, options: { detached?: boolean; detachedHost?: boolean; holdStart?: boolean; holdDelivery?: boolean; liveTerminals?: number; queuedTerminal?: boolean; emptyList?: boolean } = {}) {
+async function boot(page: Page, options: { panelClosed?: boolean; detached?: boolean; detachedHost?: boolean; holdStart?: boolean; holdDelivery?: boolean; liveTerminals?: number; queuedTerminal?: boolean; emptyList?: boolean } = {}) {
   await waitForViteReady();
   // The saved prompts are read when the mock loads, so they are seeded ahead of it. Each project
   // keeps the four starters as shipped plus two prompts of its own in the Team file; an empty list
@@ -40,7 +40,7 @@ async function boot(page: Page, options: { detached?: boolean; detachedHost?: bo
     window.__mockBoardPromptFiles = files;
   }, { emptyList: options.emptyList === true, starterIds: [...STARTER_IDS] });
   await page.addInitScript({ path: MOCK_SCRIPT });
-  await page.addInitScript(({ detached, detachedHost, holdStart, holdDelivery, liveTerminals, queuedTerminal, runningTaskId, idleTaskId, doneTaskId }) => {
+  await page.addInitScript(({ panelClosed, detached, detachedHost, holdStart, holdDelivery, liveTerminals, queuedTerminal, runningTaskId, idleTaskId, doneTaskId }) => {
     const mock = window as typeof window & {
       __mockPreConfigure: (seed: (state: {
         projects: Array<Record<string, unknown>>;
@@ -58,6 +58,8 @@ async function boot(page: Page, options: { detached?: boolean; detachedHost?: bo
     mock.__mockPreConfigure((state) => {
       const now = new Date().toISOString();
       state.config.hasAnsweredLanguageSuggestion = true;
+      // Its terminal takes the focus from a button when it arrives.
+      if (panelClosed) state.config.terminalPanelVisible = false;
       for (const [id, name] of [['project-a', 'Board Alpha'], ['project-b', 'Board Beta']]) {
         state.projects.push({
           id, name, path: `/mock/${id}`, github_url: null,
@@ -269,7 +271,7 @@ function taskSends(page: Page): Promise<Array<{ taskId: string; promptId: string
 }
 
 test('opens and dismisses the portaled toolbar menu by keyboard and starts the built-in once', async ({ page }) => {
-  await boot(page);
+  await boot(page, { panelClosed: true });
   const picker = page.getByTestId('board-prompts-picker');
   const menu = page.getByTestId('board-prompts-menu');
   const builtIn = page.getByRole('menuitem', { name: 'Review my board' });

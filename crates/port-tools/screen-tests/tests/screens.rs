@@ -53,6 +53,14 @@ mod board_manager_dialog;
 mod board_manager_dialog_ext;
 mod board_manager_legacy_role;
 mod board_manager_profiles;
+mod board_pick_box;
+mod board_prompts;
+mod board_prompts_settings;
+mod browser_annotations;
+mod browser_crashed_marks;
+mod browser_download_toast;
+mod browser_empty_state;
+mod browser_offscreen_surface;
 mod browser_page_rust_only;
 mod changes_menus_escape;
 mod changes_panel_keyboard_nav;
@@ -166,6 +174,17 @@ pub const FILES: &[(&str, &File)] = &[
         &board_manager_legacy_role::FILE,
     ),
     ("board_manager_profiles", &board_manager_profiles::FILE),
+    ("board_pick_box", &board_pick_box::FILE),
+    ("board_prompts", &board_prompts::FILE),
+    ("board_prompts_settings", &board_prompts_settings::FILE),
+    ("browser_annotations", &browser_annotations::FILE),
+    ("browser_crashed_marks", &browser_crashed_marks::FILE),
+    ("browser_download_toast", &browser_download_toast::FILE),
+    ("browser_empty_state", &browser_empty_state::FILE),
+    (
+        "browser_offscreen_surface",
+        &browser_offscreen_surface::FILE,
+    ),
     ("browser_page_rust_only", &browser_page_rust_only::FILE),
     ("changes_menus_escape", &changes_menus_escape::FILE),
     (
