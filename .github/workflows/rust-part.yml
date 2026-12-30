@@ -124,7 +124,7 @@ jobs:
       - run: node scripts/port-ci.mjs new-lines
 
   # The proof that files of the screen tests in Rust can take the place of those in TypeScript. scripts/port-spec/same-tests.mjs says what it
-  # is. Three jobs build what it plays, as the same jobs of rust-ci.yml do, four parts share the files, and the last job makes one list.
+  # is. Three jobs build what it plays, two of them as the same jobs of rust-ci.yml do. Four parts share the files, and the last job makes one list.
   # So it takes four computers at most. All this goes with the last file in TypeScript.
   proof-page:
     name: Proof, page
