@@ -48,7 +48,7 @@ purpose, beside the test in `crates/artifact-viewer`. Add that list with the fir
 ```
 cargo test -p kangentic-artifact-viewer messages
 cargo test -p kangentic-ipc-handlers names
-cargo test -p kangentic-app every_message
+cargo test -p kangentic-core every_message
 ```
 
 Then the tests and `cargo clippy --all-targets` of each crate you changed. For a screen crate run clippy again with

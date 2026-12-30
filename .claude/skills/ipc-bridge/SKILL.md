@@ -112,7 +112,7 @@ screen compares that name, never the text. A new error type that a screen has to
 ```
 cargo test -p kangentic-artifact-viewer messages
 cargo test -p kangentic-ipc-handlers names
-cargo test -p kangentic-app every_message
+cargo test -p kangentic-core every_message
 ```
 
 After a change here, start the `ipc-auditor` agent. The step by step way to add one is the `add-ipc-endpoint`
