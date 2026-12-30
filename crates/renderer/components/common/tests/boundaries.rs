@@ -8,9 +8,10 @@ use dioxus_html::{
     PlatformEventData, SerializedHtmlEventConverter, SerializedMouseData, set_event_converter,
 };
 use futures_util::FutureExt;
+use kangentic_core_link::Failure;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_common::error_boundary::ErrorBoundary;
-use kangentic_ui_common::messages::{SetFocused, send};
+use kangentic_ui_common::messages::{Restart, SetFocused, send};
 use kangentic_ui_common::outside::{Outside, use_outside_provider};
 use kangentic_ui_common::panel_error_boundary::PanelErrorBoundary;
 use kangentic_ui_common::root_restart_failure::RootRestartFailure;
@@ -291,4 +292,47 @@ fn try_again_mounts_the_window_anew_and_its_terminals_tell_the_core() {
         "{html}"
     );
     assert_eq!(focused(), [json!(["s1"]), json!([]), json!(["s1"])]);
+}
+
+/// Else nobody gets away from this screen when the code of the window is newer than what runs beside it.
+#[test]
+fn restart_on_the_error_screen_restarts_and_says_why_it_failed() {
+    let core = FakeCore::default();
+    let given = core.clone();
+    let mut dom = VirtualDom::new_with_props(
+        move |()| {
+            let core = given.clone();
+            use_core_provider(move || Core::new(core));
+            use_outside_provider(|| Rc::new(Development));
+            rsx! {
+                ErrorBoundary { Fails { text: "no such column" } }
+            }
+        },
+        (),
+    );
+    dom.rebuild_in_place();
+    let buttons = settle(&mut dom);
+    let [_reload, _try_again, restart] = buttons[..] else {
+        panic!("three buttons, not {buttons:?}");
+    };
+    let restarts = || {
+        let asked = core.asked().into_iter();
+        asked.filter(|(name, _)| *name == "app:restart").count()
+    };
+    assert_eq!(restarts(), 0);
+
+    core.answer::<Restart>(|_| Err(Failure::new("Error", "Disk is full")));
+    click(&dom, restart);
+    settle(&mut dom);
+    let html = dioxus_ssr::render(&dom);
+    let failure = html.split("root-error-restart-failure").nth(1);
+    assert!(failure.unwrap().contains("Disk is full"), "{html}");
+    assert_eq!(restarts(), 1);
+
+    core.answer::<Restart>(|_| Ok(()));
+    click(&dom, restart);
+    settle(&mut dom);
+    let html = dioxus_ssr::render(&dom);
+    assert!(!html.contains("root-error-restart-failure"), "{html}");
+    assert_eq!(restarts(), 2);
 }

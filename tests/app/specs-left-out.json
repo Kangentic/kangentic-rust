@@ -55,42 +55,6 @@
     "proof": "`it_follows_the_last_tab_only_while_it_shows_the_one_before` in crates/renderer/components/settings/panel/src/settings/settings_panel.rs."
   },
   {
-    "file": "ui/dev-restart.spec.ts",
-    "case": "dev restart > a stale main build raises the notice, its Restart restarts, and a fresh build takes it down",
-    "reason": "It imports a source file of the original from its dev server, and hands it what that server says when the main process is out of date. The port's page has no such file.",
-    "proof": "The recording `dev-restart` in crates/renderer/utils/board/tests/recorded/window.rs has the notice, its close, a new set and a failed restart."
-  },
-  {
-    "file": "ui/dev-restart.spec.ts",
-    "case": "dev restart > a closed notice stays closed for the same stale set in any order, and returns for a new set or after a fresh build",
-    "reason": "It imports a source file of the original from its dev server, and hands it what that server says when the main process is out of date. The port's page has no such file.",
-    "proof": "The recording `dev-restart` in crates/renderer/utils/board/tests/recorded/window.rs has the notice, its close, a new set and a failed restart."
-  },
-  {
-    "file": "ui/dev-restart.spec.ts",
-    "case": "dev restart > a restart that fails raises an error notice",
-    "reason": "It imports a source file of the original from its dev server, and hands it what that server says when the main process is out of date. The port's page has no such file.",
-    "proof": "The recording `dev-restart` in crates/renderer/utils/board/tests/recorded/window.rs has the notice, its close, a new set and a failed restart."
-  },
-  {
-    "file": "ui/dev-restart.spec.ts",
-    "case": "dev restart > the root error screen offers Restart, and it restarts",
-    "reason": "It writes null for the board's columns, so that React's drawing throws. The port's types have no such value, and refuse it.",
-    "proof": "crates/renderer/components/common/tests/boundaries.rs has Restart on the error screen."
-  },
-  {
-    "file": "ui/dev-restart.spec.ts",
-    "case": "dev restart > the root error screen hides Restart when the running preload has no restart call",
-    "reason": "It writes null for the board's columns, so that React's drawing throws. The port's types have no such value, and refuse it.",
-    "proof": "`there_is_no_restart_where_nothing_can_restart_the_app` in crates/renderer/components/common/tests/boundaries.rs."
-  },
-  {
-    "file": "ui/dev-restart.spec.ts",
-    "case": "dev restart > the root error screen shows why a restart failed",
-    "reason": "It writes null for the board's columns, so that React's drawing throws. The port's types have no such value, and refuse it.",
-    "proof": "`a_restart_that_failed_says_why` in crates/renderer/components/common/tests/boundaries.rs."
-  },
-  {
     "file": "ui/changes_line_comment.rs",
     "case": "Changes panel: dictating a comment > push-to-talk fills the focused field and auto-submit sends it",
     "reason": "It waits for the editor through `window.__monaco`, the library's own object. The port has an editor of its own and no such object. With a stand-in for that object that answers from what the page draws, which was not kept, all seven cases passed, once a real press beside a removed line reached it.",
@@ -263,25 +227,11 @@
     "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed."
   },
   {
-    "file": "ui/dev-restart.spec.ts",
-    "case": "dev restart > a restart asks first while an agent is mid-turn, and Cancel restarts nothing",
+    "file": "ui/dev_restart_rust_only.rs",
+    "case": "the restart key asks first while an agent works, and a focused terminal sends its agent nothing",
     "page": "ship",
-    "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
-    "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed. `restarts_a_development_build_from_outside` in crates/renderer/components/conversation/tests/layout/effects.rs has it with a working and an idle agent."
-  },
-  {
-    "file": "ui/dev-restart.spec.ts",
-    "case": "dev restart > the restart hotkey works with a terminal focused, and sends the agent nothing",
-    "page": "ship",
-    "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
-    "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed. `restarts_a_development_build_from_outside` in crates/renderer/components/conversation/tests/layout/effects.rs has it with a working and an idle agent."
-  },
-  {
-    "file": "ui/dev-restart.spec.ts",
-    "case": "dev restart > a second restart press waits on the open confirm instead of restarting past it",
-    "page": "ship",
-    "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
-    "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed. `restarts_a_development_build_from_outside` in crates/renderer/components/conversation/tests/layout/effects.rs has it with a working and an idle agent."
+    "reason": "It needs a development build. The page of the specs is built as the app that ships, which has no such key.",
+    "proof": "With `--devtools` the page is a development build, and GitHub plays that one."
   },
   {
     "file": "ui/mobile-devices-settings.spec.ts",

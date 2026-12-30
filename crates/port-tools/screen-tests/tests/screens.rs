@@ -153,6 +153,7 @@ mod delete_task_optimistic;
 mod description_editor_file_mentions;
 mod design_agent_work_on_task;
 mod design_guide_settings;
+mod dev_restart_rust_only;
 mod dialog_save_hotkey;
 mod dictation_live_chip;
 mod dictation_mouse_hold;
@@ -500,6 +501,7 @@ pub const FILES: &[(&str, &File)] = &[
         &design_agent_work_on_task::FILE,
     ),
     ("design_guide_settings", &design_guide_settings::FILE),
+    ("dev_restart_rust_only", &dev_restart_rust_only::FILE),
     ("dialog_save_hotkey", &dialog_save_hotkey::FILE),
     ("dictation_live_chip", &dictation_live_chip::FILE),
     ("dictation_mouse_hold", &dictation_mouse_hold::FILE),

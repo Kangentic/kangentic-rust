@@ -27,7 +27,6 @@ import { fetchProof, joined, LIST, listLines, pairOf, runProblem, versionsOf, wh
 import { listCases, takeTurn } from './results.mjs';
 import { isRust, playRust, rustProgram } from './rust-screens.mjs';
 import { startServer } from './serve.mjs';
-import { VITE_SPECS } from './vite-server.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -116,7 +115,14 @@ export function countProblems(old, now) {
  * of assertions it is `COUNTS`, and `text` has both numbers, so an entry ends when one of them changes. Any other difference keeps the
  * old file. An entry goes with the old file.
  */
-const EXPLAINED = [];
+const EXPLAINED = [
+  {
+    spec: 'ui/column_run_order.rs',
+    broken: NO_BREAK,
+    text: 'the running card is on top, then the line, then the rest, and each change slides only what moved',
+    why: 'It touches nothing. The stand-in says what the agents do, and the case reads the order of the cards and their slides. No break changes those.',
+  },
+];
 
 /** Why a difference is none between the cases, or nothing. */
 export function explained({ spec, broken, text }, known = EXPLAINED) {
@@ -142,8 +148,7 @@ export function roundProblems(names, played) {
 
 /** Why this proof cannot play a file, or nothing. */
 export function cannotProve({ old }) {
-  if (old === VIEWER_SPEC) return 'it plays the page for canvases, and this proof has only the page of the app';
-  return VITE_SPECS.has(old) ? 'it needs the dev server of the original, and this proof has only its built page' : null;
+  return old === VIEWER_SPEC ? 'it plays the page for canvases, and this proof has only the page of the app' : null;
 }
 
 /** The lists that name a file of the screen tests, each with the words it uses. */

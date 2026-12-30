@@ -533,7 +533,7 @@
       "tests/ui/agent_tab_wsl_status.rs",
       "tests/ui/announcements.rs",
       "tests/ui/config-write-failed-toast.spec.ts",
-      "tests/ui/dev-restart.spec.ts",
+      "tests/ui/dev_restart_rust_only.rs",
       "tests/ui/display-language.spec.ts",
       "tests/ui/embedding-model-picker.spec.ts",
       "tests/ui/feature-usage-telemetry.spec.ts",

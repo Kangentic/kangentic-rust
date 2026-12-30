@@ -864,9 +864,9 @@
    "seconds": 3.7,
    "tests": 1
   },
-  "ui/dev-restart.spec.ts": {
-   "seconds": 41.1,
-   "tests": 9
+  "ui/dev_restart_rust_only.rs": {
+   "seconds": 2,
+   "tests": 1
   },
   "ui/dialog-save-hotkey.spec.ts": {
    "seconds": 54.5,
