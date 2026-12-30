@@ -1,5 +1,5 @@
-name: Rust caches
-run-name: ${{ inputs.id && format('Rust caches ({0})', inputs.id) || '' }}
+name: Caches
+run-name: ${{ inputs.id && format('Caches ({0})', inputs.id) || '' }}
 
 # Fills the caches that rust-ci.yml reads. A pull request sees only what `main` saved, so this runs on each push to `main`, also when the
 # tests of that push are skipped. A run by hand fills those of its own branch, which no other branch sees. It says nothing about the code.

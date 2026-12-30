@@ -1,5 +1,5 @@
-name: Rust app, by night
-run-name: ${{ inputs.id && format('Rust app, by night ({0})', inputs.id) || '' }}
+name: Nightly
+run-name: ${{ inputs.id && format('Nightly ({0})', inputs.id) || '' }}
 
 # What is too long or too rare for a pull request, on `main`. The whole check of rust-ci.yml runs each night too, by its own schedule.
 # No merge waits for this file. It catches what only a Mac shows when the tests run: paths, file watching, the case of names. And it
