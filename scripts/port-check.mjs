@@ -58,7 +58,6 @@ import { testCount, whyItFailed } from './port-check-output.mjs';
 import { recordingsToPlay } from './port-check-recordings.mjs';
 import { REPO_TESTS, reachesEveryCrate } from './port-check-scope.mjs';
 import { changedBetween, filesNow, lastGood, passedAt, rememberPass } from './port-check-seen.mjs';
-import { formatCommands } from './port-format.mjs';
 import { changedHere, cratesToCount, look } from './port-lines.mjs';
 import { memoryGate } from './port-memory.mjs';
 import { partsOf } from './port-own-parts.mjs';
@@ -248,7 +247,7 @@ step('no test that runs here starts or ends a process', 'cargo', ['tools', 'safe
 step('no result is thrown away without a reason', process.execPath, ['scripts/port-dropped.mjs']);
 step('the crates that have to stay small are small', process.execPath, ['scripts/port-crate-size.mjs']);
 checkFeatures();
-for (const { label, args } of formatCommands([...members.keys()], { check: true })) step(label, 'cargo', args);
+step(`format, ${members.size} crates`, process.execPath, ['scripts/port-format.mjs', '--check']);
 if (affected.size > 0 && !cratesOnGitHub) {
   const passed = step(`clippy, ${affected.size} of ${members.size} crates`, 'cargo', ['clippy', ...selected, '--all-targets', '--keep-going', '--', '-D', 'warnings']);
   if (passed && tools.length > 0) step('clippy for the app with its tools for developers', 'cargo', ['clippy', ...withTools(tools), '--all-targets', '--', '-D', 'warnings']);
