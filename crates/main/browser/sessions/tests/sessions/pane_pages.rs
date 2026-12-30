@@ -847,6 +847,17 @@ async fn a_frame_that_does_not_load_is_told_and_the_page_itself_is_not() {
     // It would after a moment.
     settle().await;
     assert!(pane.sent("Target.detachFromTarget").is_empty());
+    // An error page that stays in the target of the frame around it asks for its pictures, each time as one page.
+    let asked = |loader: &str| json!({ "requestId": "icon", "loaderId": loader, "documentURL": "chrome-error://chromewebdata/", "type": "Image" });
+    let inside = json!({ "frame": { "url": SHOP }, "childFrames": [{ "frame": { "unreachableUrl": format!("{SHOP}inside") } }] });
+    pane.answer("Page.getFrameTree", Ok(json!({ "frameTree": inside })));
+    pane.emit("Network.requestWillBeSent", &asked("error-1"));
+    pane.emit("Network.requestWillBeSent", &asked("error-1"));
+    settle().await;
+    assert_eq!(
+        take(&heard),
+        ["http://localhost:3000/inside net::ERR_FAILED"]
+    );
     drop(listening);
     settle().await;
     fail("later", "child", "Document");
