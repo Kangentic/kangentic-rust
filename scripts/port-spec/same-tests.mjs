@@ -116,7 +116,63 @@ export function countProblems(old, now) {
  * of assertions it is `COUNTS`, and `text` has both numbers, so an entry ends when one of them changes. Any other difference keeps the
  * old file. An entry goes with the old file.
  */
-const EXPLAINED = [];
+const EXPLAINED = [
+  [
+    'ui/activity_debug_overlay.rs',
+    'a session that ends while the panel asks for it leaves the panel, and its late answer does not bring it back',
+    'a row that goes leaves a copy behind',
+  ],
+  [
+    'ui/activity_marks.rs',
+    'Activity marks > a mark REBUILT after mount (idle -> working mid-session) re-anchors instead of keeping its own creation-time phase',
+    'no mark has an animation',
+  ],
+  [
+    'ui/activity_marks.rs',
+    'Activity marks > a static mark carries no motion group at all',
+    'each still mark has a part that moves',
+  ],
+  [
+    'ui/activity_marks_gaps.rs',
+    'turning animations off stops the motion of the marks already on screen, and turning them on starts it',
+    'the app always hears that animations are on',
+  ],
+  [
+    'ui/activity_marks_gaps.rs',
+    'a detached monitor window whose settings arrive late stops the motion of its marks once they do',
+    'the app always hears that animations are on',
+  ],
+  [
+    'ui/agent_driven_invalidation.rs',
+    'useAgentDrivenInvalidation - current project create renders the card > tasks.onCreatedByAgent for the current project renders the new card in its lane',
+    'no push of the core arrives',
+  ],
+  [
+    'ui/agent_monitor.rs',
+    'agent monitor > the detached monitor loads the agent list, so its table speaks each agent\'s own labels',
+    'the core knows no agent',
+  ],
+  [
+    'ui/agent_open_pane_focus.rs',
+    'an agent\'s open_pane shows nothing > a task with no window at all opens nothing the user can see',
+    'a pane that an agent opens comes up as if the user had opened it',
+  ],
+  [
+    'ui/agent_open_pane_focus.rs',
+    'an agent\'s open_pane shows nothing > a window already parked stays parked through repeated opens, on the same guest',
+    'a pane that an agent opens comes up as if the user had opened it',
+  ],
+  [
+    'ui/agent_open_pane_hosting.rs',
+    'an agent open_pane push, hosting and its side effects > a push mounts no window while the task\'s Browser pop-out is open',
+    'the app does not know that the pop-out is open',
+  ],
+  [
+    'ui/agent_open_pane_hosting.rs',
+    'an agent open_pane push, hosting and its side effects > an agent\'s parked window does not mark the user as having opened a task',
+    'a pane that an agent opens comes up as if the user had opened it',
+  ],
+].map(([spec, text, what]) => ({ spec, broken: NO_BREAK, text, why: `played on a page where ${what}. Both files fail in it, where it looks at that` }));
 
 /** Why a difference is none between the cases, or nothing. */
 export function explained({ spec, broken, text }, known = EXPLAINED) {
