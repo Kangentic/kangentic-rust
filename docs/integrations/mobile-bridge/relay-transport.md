@@ -36,7 +36,7 @@ sources:
 
 ## Reading the log
 
-The bridge writes its connection trace through `tracing`, which `crates/app/src/core/log.rs`
+The bridge writes its connection trace through `tracing`, which `crates/main/core/src/log.rs`
 persists to `.kangentic/logs/<date>.log`: warnings on every build, info lines only with
 Persist Console Logs on (the dev-build default). The level column below says `log` for an info line.
 So routine churn stays at `log` and every diagnostic edge is at `warn`, and the close code is what
@@ -69,7 +69,7 @@ splits them. Labels are a truncated device id or `pairing`; no slot ids, no key 
 ## Wake sources
 
 The core tells the service of two events of the operating system, beside the existing sleep heartbeat
-(`crates/app/src/core/system_events.rs` on Windows, `crates/app/src/mac_app.rs` on macOS). A wake
+(`crates/main/core/src/startup/system_events.rs` on Windows, `crates/app/src/mac_app.rs` on macOS). A wake
 resumes all sessions, and each decides on its own evidence: a computer that slept comes back with every
 relay socket reaped and nothing to tell the bridge, but a wake also follows a standby short enough that
 the socket survived, and a forced redial on a socket a live phone is using costs that phone a bounce.

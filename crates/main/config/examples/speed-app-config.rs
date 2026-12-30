@@ -47,7 +47,7 @@ impl FailureLog for Silent {
     fn degraded(&self, _: &(dyn Error + 'static), _: SoftAccess) {}
 }
 
-/// `safeWriteJson` when nothing goes wrong, as `crates/app/src/core/outside.rs` has it.
+/// `safeWriteJson` when nothing goes wrong, as `crates/main/core/src/outside.rs` has it.
 impl SafeWrite for Outside {
     fn write_json(&self, path: &Path, value: &Value, source: &'static str) -> bool {
         LocalDisk.create_folder(path.parent().unwrap()).unwrap();

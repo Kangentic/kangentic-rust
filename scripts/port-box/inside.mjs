@@ -28,7 +28,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { testCount, whyItFailed } from '../port-check-output.mjs';
 import { isTestBox } from '../port-spec/box.mjs';
-import { APP, examplesToBuild, PROGRAMS } from '../port-ci/steps.mjs';
+import { examplesToBuild, PROGRAMS, WITH_TOOLS } from '../port-ci/steps.mjs';
 import { measure } from '../port-lines.mjs';
 import { parseShardArgument, planShards } from '../ui-shard-plan.mjs';
 import { openSshServer, trustServer } from './sshd.mjs';
@@ -40,9 +40,11 @@ const TOOLS = '--devtools';
 /** Goes first on the path, where the port finds its Git. setup.sh made both. */
 const GITS = { '--oldest-git': '/opt/git-oldest/bin', '--newest-git': '/opt/git-newest/bin' };
 export const gitOf = (words, before = process.env.PATH) => words.filter((word) => word in GITS).map((word) => ({ PATH: `${GITS[word]}:${before}` }))[0] ?? {};
-const featuresOf = (words) => (words.includes(TOOLS) ? ['--features', 'kangentic-app/devtools'] : []);
-/** The same for one step. Cargo refuses the feature in a step that does not build the app. */
-export const featuresOfStep = (words, args) => (args.includes(APP) || args.includes('--workspace') ? featuresOf(words) : []);
+/** The features of one step. Cargo refuses the one of a crate that the step does not build. */
+export function featuresOfStep(words, args) {
+  const built = WITH_TOOLS.filter((name) => args.includes(name) || args.includes('--workspace'));
+  return words.includes(TOOLS) && built.length > 0 ? ['--features', built.map((name) => `${name}/devtools`).join(',')] : [];
+}
 
 /** The Cargo arguments of each step, from what `cargo metadata` says of the crates. */
 export function testSteps(packages, crate, isWanted) {

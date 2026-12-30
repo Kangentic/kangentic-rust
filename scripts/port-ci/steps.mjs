@@ -9,11 +9,16 @@ import { REPO_TESTS } from '../port-check-scope.mjs';
 import { parseShardArgument, planShards } from '../ui-shard-plan.mjs';
 
 export const APP = 'kangentic-app';
+/** The crate of the core process. */
+export const CORE = 'kangentic-core';
+/** The crates whose tests need the tools for developers in one build and none in another. */
+export const WITH_TOOLS = [APP, CORE];
 /** The program that plays the screens in a browser. */
 export const SCREEN_TESTS = 'kangentic-screen-tests';
 const PAGE = 'wasm32-unknown-unknown';
 const DENY = ['--', '-D', 'warnings'];
-const WITH_TOOLS = ['-p', APP, '--features', 'devtools'];
+/** The arguments that build these with their tools for developers. */
+export const withTools = (names) => [...names.flatMap((name) => ['-p', name]), '--features', names.map((name) => `${name}/devtools`).join(',')];
 
 /** What every build of a job is made with. The caches for quick rebuilds and the debug information only fill the disk. */
 export function buildEnvironment(environment = process.env, platform = process.platform) {
@@ -152,17 +157,17 @@ export function testSteps(those) {
   if (those.length === 0) throw new Error('There is no crate to test');
   const names = chosen(those);
   const examples = examplesToBuild(those);
-  const hasApp = those.some(({ name }) => name === APP);
+  const tools = WITH_TOOLS.filter((name) => those.some((one) => one.name === name));
   return [
     cargo('compile', ['build', ...names, '--tests', '--keep-going'], { stopsTheRest: true }),
     ...(examples.length > 0 ? [cargo('examples a test may start', ['build', ...names, ...examples.flatMap((name) => ['--example', name])])] : []),
     cargo('tests', ['test', ...names, '--tests', '--no-fail-fast']),
     ...(those.some(({ hasLibrary }) => hasLibrary) ? [cargo('tests in the docs', ['test', ...names, '--doc', '--no-fail-fast'])] : []),
-    ...(hasApp ? toolsSteps() : []),
+    ...(tools.length > 0 ? toolsSteps(tools) : []),
   ];
 }
 
-export const toolsSteps = () => [cargo('tests of the app with its tools for developers', ['test', ...WITH_TOOLS, '--tests', '--no-fail-fast'])];
+export const toolsSteps = (names = WITH_TOOLS) => [cargo('tests of the app with its tools for developers', ['test', ...withTools(names), '--tests', '--no-fail-fast'])];
 
 /** The two jobs of clippy: the programs, and the page they show. */
 export const CLIPPY_PARTS = ['programs', 'page'];
@@ -172,14 +177,15 @@ export function clippySteps(crates, those = crates, part = undefined) {
   const screens = those.filter(({ drawsScreens }) => drawsScreens);
   const inPage = those.filter(({ drawsScreens, runsInPage }) => drawsScreens || runsInPage);
   const hasApp = those.some(({ name }) => name === APP);
+  const tools = WITH_TOOLS.filter((name) => those.some((one) => one.name === name));
   const programs = [
     cargo('clippy', ['clippy', ...(those === crates ? ['--workspace'] : chosen(those)), '--all-targets', '--keep-going', ...DENY]),
-    ...(hasApp ? [cargo('clippy for the app with its tools for developers', ['clippy', ...WITH_TOOLS, '--all-targets', ...DENY])] : []),
+    ...(tools.length > 0 ? [cargo('clippy for the app with its tools for developers', ['clippy', ...withTools(tools), '--all-targets', ...DENY])] : []),
   ];
   const page = [
     ...(inPage.length > 0 ? [cargo('clippy for the page', ['clippy', ...chosen(inPage), '--target', PAGE, '--keep-going', ...DENY])] : []),
     ...(screens.length > 0 ? [cargo('clippy for the example pages', ['clippy', ...chosen(screens), '--target', PAGE, '--examples', '--keep-going', ...DENY])] : []),
-    ...(hasApp ? [cargo('clippy for the page with its tools for developers', ['clippy', ...WITH_TOOLS, '--target', PAGE, ...DENY])] : []),
+    ...(hasApp ? [cargo('clippy for the page with its tools for developers', ['clippy', ...withTools([APP]), '--target', PAGE, ...DENY])] : []),
   ];
   if (part !== undefined && !CLIPPY_PARTS.includes(part)) throw new Error(`Clippy has the parts ${CLIPPY_PARTS.join(' and ')}, and not ${part}`);
   return [...(part === 'page' ? [] : programs), ...(part === 'programs' ? [] : page)];

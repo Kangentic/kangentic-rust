@@ -1,8 +1,8 @@
 //! Which agent a preview starts, and what its programs see of the session that it was opened from.
 //!
 //! The mock agent is `tests/fixtures/mock-claude.js`, which costs nothing. `--real-agents` picks the real one, and
-//! `core/preview_programs.rs` holds that one to the cheapest model at the lowest effort. Neither opens anything. That takes the
-//! job of the preview (`core/may_start.rs`).
+//! `core/src/agent/preview_programs.rs` holds that one to the cheapest model at the lowest effort. Neither opens anything. That takes the
+//! job of the preview (`core/src/agent/may_start.rs`).
 
 use std::ffi::{OsStr, OsString};
 use std::fs;
@@ -12,9 +12,9 @@ use std::process::Command;
 
 use kangentic_agent_claude::claude::cheap_start::ENVIRONMENT;
 use kangentic_agent_common::shared::inherited_session::is_of_a_session;
+use kangentic_core::{PreviewAgents, REAL, WHICH, home_folder, mock_agent, plain_path};
 
 use super::data::TASK_TAG;
-use crate::core::{PreviewAgents, REAL, WHICH, home_folder, mock_agent, plain_path};
 
 /// Gives the window what its agents need. Its core, the terminals and the agents have it from there.
 pub fn give(agents: PreviewAgents, window: &mut Command, data: &Path) {

@@ -7,7 +7,7 @@ sources:
   - resource: crates/app/src/command.rs
     title: Command, every process the program can be
   - resource: crates/shared/app-link/src/start_list.rs
-  - resource: crates/app/src/core/services.rs
+  - resource: crates/main/core/src/startup/services.rs
   - resource: crates/app/src/window_crashes.rs
   - resource: crates/shared/core-link/src/lib.rs
   - resource: crates/main/pty/host/src/entry.rs
@@ -41,7 +41,7 @@ The app is one program, `crates/app`. It starts itself again with another word f
   (`crates/renderer/`). The page opens no file, starts no program and knows no database. It asks the core through the
   window (`crates/app/src/bridge.rs`).
 - **The core** (`core`) has the databases, the settings, git, the session registry, the activity engine, the
-  automations and the tool server that agents ask. Its code is `crates/app/src/core/` and the crates below
+  automations and the tool server that agents ask. Its code is `crates/main/core/` and the crates below
   `crates/main/`. **It goes on when the window closes,** and so do the agents. A window that opens later connects to it
   again. How it ends is in [Shutdown](sessions/shutdown.md).
 - **The terminal host** (`terminals`) has every terminal and the work on its output: reading it, the parsed screen and
@@ -68,7 +68,7 @@ The rest run when they are needed. Each ends when the core does:
 Counting the lines of a diff and copying files into a new worktree were processes of their own in 0.74.0. They run on
 threads of the core.
 
-The core runs most of its work on one thread, as the original's main process did (`crates/app/src/core/thread.rs`). What
+The core runs most of its work on one thread, as the original's main process did (`crates/main/core/src/thread.rs`). What
 blocks goes to other threads. Project data is written in `write_transaction`
 (`crates/main/db/database/src/transaction.rs`), which takes SQLite's write lock at its start and so waits for a worker's write. A plain
 transaction fails with `SQLITE_BUSY` there.
@@ -94,7 +94,7 @@ decides.
 
 The goal is a board that can be used less than a second after the program opens. `crates/shared/app-link/src/start_list.rs` lists what
 may run before that. The page's first question holds twelve messages, and the core answers them in one piece of
-work. Everything else is a service in `crates/app/src/core/services.rs`: the terminals, SSH hosts, phones, search, the project's
+work. Everything else is a service in `crates/main/core/src/startup/services.rs`: the terminals, SSH hosts, phones, search, the project's
 clean-up and fetches, workflows, the tool server, and updates. They start once the page says that its board can be used,
 or after 5 seconds. `.claude/rules/rust-start.md` has the rule.
 

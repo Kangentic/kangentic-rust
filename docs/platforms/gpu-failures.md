@@ -69,7 +69,7 @@ card and tells the user.
 ## Terminals without WebGL
 
 A terminal draws with WebGL when the page can have it, and with a canvas when it cannot. The app asks the page itself: it makes a canvas, asks for
-`webgl2` and says `enabled` or `disabled_off` (`LOOK_AT_WEBGL` in `crates/app/src/core/app_program.rs`). A terminal whose page has no WebGL never tries, and
+`webgl2` and says `enabled` or `disabled_off` (`LOOK_AT_WEBGL` in `crates/main/core/src/startup/app_program.rs`). A terminal whose page has no WebGL never tries, and
 nothing is reported. One that had it and lost it tries again after 2, 10, 30, 30, 60 and then every 120 seconds, and only the failure
 after that schedule is reported, as `WebglFallbackError` with the word above as `webgl.featureStatus`. The answer `gpuHealth:status`
 waits at most 3 seconds for the page and then says `pending`, which counts as available.

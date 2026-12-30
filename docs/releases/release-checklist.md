@@ -13,7 +13,7 @@ Manual validation against real, authenticated agent CLIs, run against a release'
 
 Run from a packaged build (`npm run make` in the [desktop repo](https://github.com/Kangentic/kangentic), where the releases come from) on the platform you primarily ship from, against a project that has the agent CLI installed and authenticated. Use a throwaway project directory so file writes do not pollute real work.
 
-**The Rust app cannot be checked this way.** `cargo run -p kangentic-app -- package` builds its installer, but an installed build starts no agent and opens no project outside its `test-projects` folder (`crates/app/src/core/may_start.rs`, `crates/main/run-guard`).
+**The Rust app cannot be checked this way.** `cargo run -p kangentic-app -- package` builds its installer, but an installed build starts no agent and opens no project outside its `test-projects` folder (`crates/main/core/src/agent/may_start.rs`, `crates/main/run-guard`).
 
 If any step fails, file a bug, fix it, and release again. What helps meanwhile is [Rollback](deployment.md#rollback), not holding the release back. Never publish a draft by hand, least of all while the builds are still running. That is how v0.39.0 shipped with none of its files. See [Draft Releases Are Invisible to Auto-Updater](deployment.md#draft-releases-are-invisible-to-auto-updater).
 

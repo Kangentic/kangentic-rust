@@ -6,7 +6,7 @@ tags: [database, sqlite, wal, storage]
 sources:
   - resource: crates/main/config/src/databases/open.rs
   - resource: crates/main/config/src/databases/dialog.rs
-  - resource: crates/app/src/core/database_dialog.rs
+  - resource: crates/main/core/src/db/database_dialog.rs
   - resource: crates/main/config/src/databases/soft.rs
   - resource: crates/main/config/src/databases/lock_probe.rs
   - resource: crates/main/config/src/config/data_folder.rs
@@ -126,7 +126,7 @@ The start asks the same way before it goes on. The window is there by then, with
 Retry that works the core opens the folder that the start named, or else the last project, and has the page load again.
 When the folder of that project is gone, the page then asks where it is. A dialog that finds no window yet waits up
 to a minute for one. After Quit the window closes
-before the core ends (`crates/app/src/core/database_dialog.rs`).
+before the core ends (`crates/main/core/src/db/database_dialog.rs`).
 
 Writes are never softened: a change that swallows its failure reports a success that did not happen
 (see `.claude/rules/project-scoped-ipc.md`).

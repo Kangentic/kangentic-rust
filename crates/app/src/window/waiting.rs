@@ -1,4 +1,4 @@
-//! A window that is there and shows nothing, until the core lets it (`core/waiting_window.rs`).
+//! A window that is there and shows nothing, until the core lets it (`core/src/window/waiting_window.rs`).
 //!
 //! The thread that hears the core ends the program itself, and asks nobody. So nothing that is stuck keeps one behind.
 
@@ -8,12 +8,12 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use kangentic_core::{ENDS_WITHIN, LOCK_IS_FREE_WITHIN, OPEN, SHOWN, SHOWS_WITHIN};
 use kangentic_run_guard::RunGuard;
 use kangentic_startup::windows::{saved_window_bounds, window_background_color};
 use tokio::sync::watch;
 
 use super::{AnswersTheCore, settings_of};
-use crate::core::{ENDS_WITHIN, LOCK_IS_FREE_WITHIN, OPEN, SHOWN, SHOWS_WITHIN};
 use crate::displays::{as_displays, desks, place, put_at};
 use crate::marks::mark;
 use crate::only_window;

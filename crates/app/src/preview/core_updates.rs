@@ -11,8 +11,9 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use kangentic_core::{build_of, plain_path};
+
 use super::children::Builder;
-use crate::core::{build_of, plain_path};
 use crate::error::AppError;
 use crate::live::beside;
 use crate::place::comparable;

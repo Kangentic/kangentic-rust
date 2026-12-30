@@ -7,7 +7,7 @@ sources:
   - resource: crates/app/src/package.rs
   - resource: crates/main/program/src/shipped.rs
   - resource: crates/app/tauri.conf.json
-  - resource: crates/app/src/core/news.rs
+  - resource: crates/main/core/src/startup/news.rs
     title: What the app has in place of an update engine
   - resource: crates/main/startup/src/updater/app_updater.rs
   - resource: crates/main/startup/src/updater/restart_waiter.rs
@@ -57,7 +57,7 @@ On GitHub `rust-installers.yml` builds those of all three systems by hand, and o
 ### Auto-Update Behavior
 
 The rules of updating are in `crates/main/startup/src/updater/app_updater.rs`, the same as those of 0.74.0. Two things are missing before any of it
-happens: an update engine, which finds, downloads and installs a version (`UpdateEngine`; `crates/app/src/core/news.rs` has one that finds
+happens: an update engine, which finds, downloads and installs a version (`UpdateEngine`; `crates/main/core/src/startup/news.rs` has one that finds
 nothing), and the file in the package that names the feed. Without that file the updater never starts to look.
 **So today the app stays on the version that is installed, and a new version is installed by hand.** The release history of the
 Updates page works.

@@ -1,19 +1,19 @@
 //! The process that has the terminals. The core starts it, and it ends when the core does.
 //!
-//! It starts agents and ends processes, so it runs only where `core/may_start.rs` lets it. The core has every program started
-//! here, so in a preview the list of what may start (`core/preview_programs.rs`) stands here too.
+//! It starts agents and ends processes, so it runs only where `core/src/agent/may_start.rs` lets it. The core has every program started
+//! here, so in a preview the list of what may start (`core/src/agent/preview_programs.rs`) stands here too.
 
 use std::process::ExitCode;
 
 use kangentic_agent_bridge::agents_of_host;
 use kangentic_agent_copilot::Machine;
+use kangentic_core::{MayStart, PreviewTerminals, app_paths, programs_of_host, user_home};
 use kangentic_pty_host::entry::system::{ScreenParts, Starts, run_system_host};
 use kangentic_pty_host::system_terminals::SystemTerminals;
 use kangentic_pty_screen_grid::ScreenGrid;
 use kangentic_pty_sessions::typing::prompt_drafts::PromptDraftLedger;
 use kangentic_run_guard::RunGuard;
 
-use crate::core::{MayStart, PreviewTerminals, app_paths, programs_of_host, user_home};
 use crate::dev::IS_DEV;
 use crate::error::AppError;
 use crate::place::Place;

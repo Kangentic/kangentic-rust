@@ -25,10 +25,11 @@ export function affectedBy({ changed, members, everything = false, own, owed = [
 
 /** A branch that changed more crates than this plays them on GitHub. One crate takes about a minute here when nothing else builds. */
 const MOST_HERE = 3;
-const APP = 'kangentic-app';
+/** Both are built from nearly all. */
+const LARGEST = ['kangentic-app', 'kangentic-core'];
 
-/** Whether the crates a branch changed are too much for a computer on which other cards build too. The app is built from nearly all. */
-export const isForGitHub = (edited) => edited.size > MOST_HERE || edited.has(APP);
+/** Whether the crates a branch changed are too much for a computer on which other cards build too. */
+export const isForGitHub = (edited) => edited.size > MOST_HERE || LARGEST.some((name) => edited.has(name));
 
 /** On how many Windows computers. 57 crates took one of them 39 minutes, and a job there has 60. */
 const partsFor = (count) => (count > 30 ? 6 : count > 10 ? 3 : 1);

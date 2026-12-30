@@ -7,7 +7,7 @@ sources:
   - resource: crates/app/src/pages.rs
   - resource: crates/main/config/src/platform/app_nap.rs
   - resource: crates/main/config/src/platform/macos.rs
-  - resource: crates/app/src/core/awake.rs
+  - resource: crates/main/core/src/startup/awake.rs
   - resource: crates/main/retrieval/worker/src/worker/app_nap.rs
   - resource: crates/app/installer/entitlements.plist
   - resource: crates/main/pty/host/src/system_terminals/posix/spawned.rs

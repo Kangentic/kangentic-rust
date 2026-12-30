@@ -1,4 +1,4 @@
-//! The Browser panes in the windows of this program. The core opens and drives them (`core/panes/`), over the line of
+//! The Browser panes in the windows of this program. The core opens and drives them (`core/src/browser/panes/`), over the line of
 //! `kangentic-browser-pane-link`. The page that shows one says where it goes, and says it here, because a pane that waited for
 //! the core would come behind the page as it moves.
 
@@ -11,13 +11,13 @@ use kangentic_browser_pane::{PaneSystem, Place, Rect, Tint, WindowHandle, Window
 use kangentic_browser_pane_link::{
     Back, MAIN_WINDOW, PaneAct, PaneAsk, PaneAsked, PaneNews, PaneServer, Saying, window_of_page,
 };
+#[cfg(webkit)]
+use kangentic_core::chromium_panes;
 use kangentic_core_link::Request as _;
 use kangentic_run_guard::RunGuard;
 #[cfg(not(target_os = "macos"))]
 use raw_window_handle::{HasWindowHandle as _, RawWindowHandle};
 
-#[cfg(webkit)]
-use crate::core::chromium_panes;
 use crate::pages::{Opening, Pages, page_of};
 use crate::pane_messages::{PagePanePlace, PagePaneTint, PixelRect};
 use crate::shell::{AppHandle, State, WebviewWindow};

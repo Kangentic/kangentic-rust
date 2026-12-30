@@ -677,6 +677,8 @@ describe('the steps inside', () => {
     expect(withTools(ignoredSteps([...packages, app], 'app').slice(-3))).toEqual([true, false, true]);
     expect(withTools(testSteps(packages, undefined))).toEqual([true, true, true, true]);
     expect(featuresOfStep([], ['build', '--workspace'])).toEqual([]);
+    expect(featuresOfStep(['--devtools'], ['test', '-p', 'kangentic-core'])).toEqual(['--features', 'kangentic-core/devtools']);
+    expect(featuresOfStep(['--devtools'], ['build', '--workspace'])).toEqual(['--features', 'kangentic-app/devtools,kangentic-core/devtools']);
   });
 
   describe('of one part of the ignored tests', () => {

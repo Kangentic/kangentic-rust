@@ -7,6 +7,7 @@ mod gtk_message_box;
 mod message_box;
 mod system;
 
+use kangentic_core::stop_core;
 pub use system::let_another_program_come_to_the_front;
 
 use std::io::Cursor;
@@ -32,7 +33,6 @@ use tokio::sync::oneshot;
 pub use self::system::{end_menu, is_in_front};
 
 use crate::command::{LIKE_A_PERSON, WAITING_WINDOW};
-use crate::core::stop_core;
 use crate::displays::{desks, place_of_window, put_at};
 use crate::pages::{Pages, color};
 use crate::place::original_program;

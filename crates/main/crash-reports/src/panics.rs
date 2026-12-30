@@ -165,7 +165,7 @@ mod tests {
 
     fn place(line: u32) -> Option<Place> {
         Some(Place {
-            file: "crates/app/src/core.rs".to_owned(),
+            file: "crates/main/core/src/lib.rs".to_owned(),
             line,
             column: 1,
         })

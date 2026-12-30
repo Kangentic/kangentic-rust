@@ -37,7 +37,7 @@ purpose, beside the test in `crates/artifact-viewer`. Add that list with the fir
    network goes behind that crate's trait.
 5. **Handler.** In `crates/main/ipc/handlers/src/register_all/messages/`, in the function of its part. `now` when nothing is
    waited for, `later` otherwise. A new function needs its arm in `registered` of `crates/main/ipc/handlers/src/tests/names.rs`.
-6. **Core.** Only for a new part: make it in `crates/app/src/core/` and hand it over. It starts after the board
+6. **Core.** Only for a new part: make it in `crates/main/core/` and hand it over. It starts after the board
    (`.claude/rules/rust-start.md`).
 7. **Screen.** The store crate asks with `core.request(..)`, or follows the push. A message that changes a task or a
    session carries the `project_id` of the moment the user clicked.

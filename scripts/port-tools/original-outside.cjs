@@ -1,7 +1,7 @@
 /**
  * What `scripts/port-tools-compare.mjs` puts between the original and the outside, loaded with `electron -r` before its
  * own code. The test container has no keychain, and nothing may ask the real push service. The port has the same two in
- * its code: `core/box_secrets.rs`, and `KANGENTIC_PORT_TEST_PUSHES` in `core/phones/outside.rs`.
+ * its code: `core/src/boards/box_secrets.rs`, and `KANGENTIC_PORT_TEST_PUSHES` in `core/src/remote/phones/outside.rs`.
  */
 const { safeStorage } = require('electron');
 

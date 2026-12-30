@@ -77,7 +77,7 @@ import { installPackages, keepPackages } from './port-ci/packages.mjs';
 import { BUILD, keepPrograms, programFiles } from './port-ci/programs.mjs';
 import { CANVAS_FILE, programShards, proofShards, readSeconds, screenShards, writeSeconds } from './port-ci/screens.mjs';
 import {
-  APP, buildEnvironment, checkSteps, CLIPPY_PARTS, clippyOf, clippySteps, cratesIn, cratesInPart, cratesOf, namedCrates, recordingSteps, testSteps, TOOLS_GROUP, toolsSteps,
+  APP, buildEnvironment, checkSteps, CLIPPY_PARTS, clippyOf, clippySteps, cratesIn, cratesInPart, cratesOf, namedCrates, recordingSteps, testSteps, TOOLS_GROUP, toolsSteps, WITH_TOOLS,
 } from './port-ci/steps.mjs';
 import { ChangedFile, fetchBindgen, fetchBundler, fetchLineCounter, fetchOptimizer, fetchSccache, fetchTools } from './port-ci/tools.mjs';
 import { IN_PARTS } from './port-box/inside.mjs';
@@ -328,7 +328,10 @@ const APP_COMPILE_SECONDS = 160;
 /** The names are those of a whole change, so a group can hold none of them. Then there is nothing to do, and it says so. */
 export function groupSteps(group, words, all, { part = '1/1', known = {} } = {}) {
   const asked = new Set((words.length === 0 ? all : namedCrates(words, all)).map(({ name }) => name));
-  if (group === TOOLS_GROUP) return asked.has(APP) ? toolsSteps() : [];
+  if (group === TOOLS_GROUP) {
+    const tools = WITH_TOOLS.filter((name) => asked.has(name));
+    return tools.length > 0 ? toolsSteps(tools) : [];
+  }
   const weights = { ...known, [APP]: (known[APP] ?? 0) + APP_COMPILE_SECONDS };
   const those = cratesInPart(cratesIn(group, all), part, weights).filter(({ name }) => asked.has(name));
   const withTools = new Set(toolsSteps().map(({ label }) => label));

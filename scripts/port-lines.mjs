@@ -48,12 +48,12 @@ export const LEAST_SHARE = 86;
 const COUNTED_SYSTEMS = ['linux', 'win32'];
 /**
  * Whether a test has to run each new line of a file. What a screen does on the page is shown by Playwright, and the page has no
- * counters. Of the app itself only the core runs here. What stands in for a library is held by
+ * counters. The app itself is the window, which no test here opens. What stands in for a library is held by
  * port-own-parts.mjs, which counts the tests in its page too.
  */
 export function isHeld(file, { manifest }) {
   if (/^crates\/(libraries|port-tools)\//.test(file)) return false;
-  return file.startsWith('crates/app/') ? file.startsWith('crates/app/src/core/') : !/^(dioxus|kangentic-ui-kit)\b/m.test(manifest);
+  return !file.startsWith('crates/app/') && !/^(dioxus|kangentic-ui-kit)\b/m.test(manifest);
 }
 
 /**

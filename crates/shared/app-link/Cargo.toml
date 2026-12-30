@@ -38,6 +38,9 @@ kangentic-diagnostics.workspace = true
 kangentic-protocol.workspace = true
 kangentic-run-guard.workspace = true
 
+[dev-dependencies]
+kangentic-library-features = { workspace = true, features = ["tests"] }
+
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 base64.workspace = true
 tempfile.workspace = true

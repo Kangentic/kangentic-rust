@@ -62,6 +62,7 @@ import { OPTIMIZED_PARTS, WINDOW_PARTS } from './port-box/window.mjs';
 import { openMachine } from './port-box/machine.mjs';
 import { joinKept } from './port-lines.mjs';
 import { annotate } from './port-ci/annotate.mjs';
+import { WITH_TOOLS } from './port-ci/steps.mjs';
 import { computerLine, meterLine, openMeter } from './port-ci/meter.mjs';
 import { memoryGate } from './port-memory.mjs';
 import { FROM_A_COPY } from './port-run-copy.mjs';
@@ -100,8 +101,8 @@ export function readArguments([what, ...rest]) {
     const [part] = words.filter(isPart);
     if (part) parseShardArgument(part);
     // Cargo takes the feature only when the crate that has it is among the chosen ones. A part is cut from all of them.
-    if (switches.includes(TOOLS) && words.some((crate) => crate !== part && crate !== 'app' && crate !== 'kangentic-app')) {
-      throw new Error(`port-box: ${TOOLS} is for the app. Give kangentic-app, or no crate`);
+    if (switches.includes(TOOLS) && words.some((crate) => crate !== part && !WITH_TOOLS.includes(crate) && !WITH_TOOLS.includes(`kangentic-${crate}`))) {
+      throw new Error(`port-box: ${TOOLS} is for the app and its core. Give ${WITH_TOOLS.join(' or ')}, or no crate`);
     }
     return { what, inside: [...words, ...switches] };
   }

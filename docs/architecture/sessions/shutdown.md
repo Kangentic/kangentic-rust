@@ -12,9 +12,9 @@ sources:
   - resource: crates/main/startup/src/quit.rs
     title: HARD_SHUTDOWN_DEADLINE and QuitCause
   - resource: crates/main/startup/src/program/end.rs
-  - resource: crates/app/src/core/quit.rs
-  - resource: crates/app/src/core/thread.rs
-  - resource: crates/app/src/core/system_events.rs
+  - resource: crates/main/core/src/startup/quit.rs
+  - resource: crates/main/core/src/thread.rs
+  - resource: crates/main/core/src/startup/system_events.rs
   - resource: crates/app/src/window_closes.rs
   - resource: crates/main/pty/sessions/src/manager/ending.rs
   - resource: crates/main/pty/host/src/shutdown_wait.rs
@@ -33,10 +33,10 @@ These end the core, and the agents on this computer with it:
 
 | What | How it reaches the core |
 |---|---|
-| The app's program started with the word `stop` | It sends the `StopCore` message (`stop_core()` in `crates/app/src/core/start.rs`) |
+| The app's program started with the word `stop` | It sends the `StopCore` message (`stop_core()` in `crates/main/core/src/startup/start.rs`) |
 | A restart the app asked for, such as after a setting that needs one | The window sends the same message, waits until the core has ended, and starts again |
 | A preview that closes its window | The same message, from the window |
-| SIGINT, SIGTERM or SIGHUP on macOS and Linux | `end_on_a_signal()` in `crates/app/src/core/app_program.rs`. On Windows the core hears no signal |
+| SIGINT, SIGTERM or SIGHUP on macOS and Linux | `end_on_a_signal()` in `crates/main/core/src/startup/app_program.rs`. On Windows the core hears no signal |
 | Windows signs out or shuts down | The core hears `WM_ENDSESSION` through a hidden window of its own (`system_events.rs`), because it outlives the app's window |
 | Linux shuts down | The core hears logind and holds the shutdown until it has ended |
 | macOS shuts down | The window hears it and tells the core. macOS does not wait for the core |
@@ -60,7 +60,7 @@ Every route ends in `Program::before_quit()` or `Program::signal()` (`crates/mai
 
 Every step runs through `run_step()`, which catches an error and a panic, logs `[SHUTDOWN] cleanup:step-failed <name>` and continues. In 0.74.0 a throwing step once aborted the whole clean-up and left every terminal alive, which held the app open until the failsafe.
 
-The databases close after the wait for the terminals, when the core's thread has run what was registered with `at_the_end()` (`crates/app/src/core/thread.rs`). The core keeps its claim on the data folder until then, so no second core opens the same databases.
+The databases close after the wait for the terminals, when the core's thread has run what was registered with `at_the_end()` (`crates/main/core/src/thread.rs`). The core keeps its claim on the data folder until then, so no second core opens the same databases.
 
 ### Metrics at the end
 

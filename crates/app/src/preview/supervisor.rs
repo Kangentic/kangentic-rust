@@ -16,6 +16,7 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
+use kangentic_core::{answers_as, build_of, copy_of, copy_with_time, stop_core};
 use kangentic_run_guard::RunGuard;
 use kangentic_startup::start::DEV_RESTART_BACKGROUND_LINE;
 
@@ -35,7 +36,6 @@ use super::stale::Stale;
 use super::together::Together;
 use super::updates::{Next, Updates, Ways};
 use super::window::{EARLIER_PAGE, NEW_CORE, NEWEST_PAGE, OPEN_ELSEWHERE, QUIT, RESTART, WINDOW};
-use crate::core::{answers_as, build_of, copy_of, copy_with_time, stop_core};
 use crate::error::AppError;
 use crate::live::{self, FOLDER, Tools, plain, say_to, viewer_build};
 use crate::place::{COPIED_FROM, DATA_DIR, Place, folder_in, original_program};
@@ -127,7 +127,7 @@ fn hold_together(
     let ended = Preview::prepare(place, port, kind, files, log, &stop).and_then(|mut preview| {
         let tools = Tools::find(place)?;
         if kind.is_live() {
-            // That job lets agents start (`core/may_start.rs`), and it would end them with this program.
+            // That job lets agents start (`core/src/agent/may_start.rs`), and it would end them with this program.
             return preview.run(tools, None);
         }
         let held = Together::new(&preview.guard);

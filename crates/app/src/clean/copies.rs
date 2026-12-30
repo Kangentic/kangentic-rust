@@ -7,11 +7,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
+use kangentic_core::COPY;
+
 use super::builds::{size_of, take};
 use super::running::RunsNow;
 use super::units::entries;
 use super::{Freed, is_older};
-use crate::core::COPY;
 use crate::place::PREVIEW_ENDING;
 use crate::preview::TRASH;
 

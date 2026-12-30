@@ -30,7 +30,7 @@ const WM_ENDSESSION = 0x0016;
 const WM_POWERBROADCAST = 0x0218;
 const PBT_APMSUSPEND = 0x0004;
 const PBT_APMRESUMEAUTOMATIC = 0x0012;
-/** The core's own, in `crates/app/src/core/system_events.rs`. */
+/** The core's own, in `crates/main/core/src/startup/system_events.rs`. */
 const CORE_WINDOW = 'KangenticPortSystemEvents';
 /** Chromium's, which hears of a sleep for the original. */
 const POWER_WINDOW = 'Base_PowerMessageWindow';

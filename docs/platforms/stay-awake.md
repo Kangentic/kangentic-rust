@@ -9,7 +9,7 @@ sources:
   - resource: crates/main/config/src/platform/windows.rs
   - resource: crates/main/config/src/platform/macos.rs
   - resource: crates/main/config/src/platform/linux.rs
-  - resource: crates/app/src/core/awake.rs
+  - resource: crates/main/core/src/startup/awake.rs
   - resource: crates/main/config/src/config/runtime.rs
   - resource: crates/renderer/components/settings/tabs/src/performance_tab.rs
 ---

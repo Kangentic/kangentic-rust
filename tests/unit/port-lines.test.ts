@@ -131,7 +131,7 @@ describe('what port-check asks for', () => {
   it('holds new lines of code that a test here can run', () => {
     expect(isHeld('crates/main/git/core/src/git.rs', plain)).toBe(true);
     expect(isHeld('crates/renderer/components/board/src/card.rs', screen)).toBe(false);
-    expect(isHeld('crates/app/src/core/pushes.rs', screen)).toBe(true);
+    expect(isHeld('crates/main/core/src/pushes.rs', plain)).toBe(true);
     expect(isHeld('crates/app/src/screen/app.rs', screen)).toBe(false);
     expect(isHeld('crates/libraries/drag/src/lib.rs', plain)).toBe(false);
   });

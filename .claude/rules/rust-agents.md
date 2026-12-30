@@ -5,8 +5,7 @@ paths:
   - "crates/main/agent/**"
   - "crates/main/startup/**"
   - "crates/main/ipc/**"
-  - "crates/app/src/core.rs"
-  - "crates/app/src/core/**"
+  - "crates/main/core/**"
   - "crates/main/pty/**"
   - "crates/main/transition-engine/**"
   - "crates/main/workflows/**"
@@ -41,7 +40,7 @@ waits for ever. Making a worktree is slow and runs without it, so read the task 
 the user looks. A terminal that comes on the screen asks `may_take_arrival_focus`
 (`crates/renderer/utils/board/src/terminal_arrival_focus.rs`) and never decides for itself.
 
-**The end has an order.** `crates/main/startup/src/quit/` and `crates/app/src/core/quit.rs` have it. Settings in memory are written, then the
+**The end has an order.** `crates/main/startup/src/quit/` and `crates/main/core/src/startup/quit.rs` have it. Settings in memory are written, then the
 rows of what runs, and then the terminals end. No step may stop the ones after it, and none waits without a limit. A row that is
 written after its terminal ended says "exited", and the next start does not take that agent back. A new service with something to
 end or write gets its line there.

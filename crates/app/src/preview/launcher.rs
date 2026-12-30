@@ -8,6 +8,7 @@ use std::process::ExitCode;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use kangentic_core::{build_of, copy_of, plain_path};
 use kangentic_core_link::start_detached;
 use kangentic_run_guard::RunGuard;
 
@@ -19,7 +20,6 @@ use super::follow::{Asked, follow};
 use super::kept_page::Found;
 use super::kept_program;
 use super::options::{Kind, NO_ACTIVITY_HOLD, Open};
-use crate::core::{build_of, copy_of, plain_path};
 use crate::dev::IS_DEV;
 use crate::error::AppError;
 use crate::live::{Tools, beside_build, finish, missing_beside, plain};

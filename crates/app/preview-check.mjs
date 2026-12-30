@@ -339,7 +339,7 @@ async function restart(preview, what) {
 
 /** An edit that does not compile must cost nobody the preview and its data. It is in the checkout for as long as this takes. */
 async function checkFailedBuild(preview) {
-  const source = path.join(checkout, 'crates', 'app', 'src', 'core', 'quit.rs');
+  const source = path.join(checkout, 'crates', 'main', 'core', 'src', 'startup', 'quit.rs');
   const text = fs.readFileSync(source, 'utf8');
   const from = fs.readFileSync(preview.log, 'utf8').length;
   const said = (words) => () => fs.readFileSync(preview.log, 'utf8').slice(from).includes(words);
@@ -382,7 +382,7 @@ async function checkNewCore({ page, log }) {
   await page.send('Input.insertText', { text: 'Half a ti' });
   await page.evaluate(() => { document.activeElement.isTheSame = true; });
   const asked = performance.now();
-  const source = path.join(checkout, 'crates', 'app', 'src', 'core', 'quit.rs');
+  const source = path.join(checkout, 'crates', 'main', 'core', 'src', 'startup', 'quit.rs');
   const text = fs.readFileSync(source, 'utf8');
   // The program can have been built right after the start too.
   const from = fs.readFileSync(log, 'utf8').length;
@@ -419,7 +419,7 @@ async function checkEdits() {
     lane: inCrates('renderer/components/board/src/swimlane.rs'),
     badge: inCrates('renderer/components/common/src/count_badge.rs'),
     manifest: inCrates('renderer/components/board/Cargo.toml'),
-    core: inCrates('app/src/core/quit.rs'),
+    core: inCrates('main/core/src/startup/quit.rs'),
     window: inCrates('app/src/window_files.rs'),
   };
   const before = Object.fromEntries(Object.values(files).map((name) => [name, fs.readFileSync(name, 'utf8')]));
@@ -753,7 +753,7 @@ async function playMerges(root, app) {
   const at = {
     board: 'crates/renderer/components/board/src/kanban_board.rs',
     settings: 'crates/renderer/components/settings/panel/src/settings/settings_panel_shell.rs',
-    core: 'crates/app/src/core/quit.rs',
+    core: 'crates/main/core/src/startup/quit.rs',
   };
   /** One merge: what is committed elsewhere comes into the checkout that the app runs from. */
   const merge = (what, name, change) => {

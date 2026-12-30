@@ -53,7 +53,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { affectedBy, changesALibrary, closest, cratesWith, isForGitHub, owedAfter, runOnGitHub, toCountAgain } from './port-check-base.mjs';
 import { isOfPage } from './port-check-features.mjs';
-import { examplesToBuild } from './port-ci/steps.mjs';
+import { APP, examplesToBuild, WITH_TOOLS, withTools } from './port-ci/steps.mjs';
 import { testCount, whyItFailed } from './port-check-output.mjs';
 import { recordingsToPlay } from './port-check-recordings.mjs';
 import { REPO_TESTS, reachesEveryCrate } from './port-check-scope.mjs';
@@ -241,26 +241,23 @@ const selected = [...affected].flatMap((name) => ['-p', name]);
 const screens = [...affected].filter((name) => members.get(name).drawsScreens);
 const inPage = [...affected].filter((name) => members.get(name).runsInPage);
 const PAGE = 'wasm32-unknown-unknown';
-// The app with its tools for developers. Every other step sees it as it is shipped, without them.
-const APP = 'kangentic-app';
-const WITH_TOOLS = ['-p', APP, '--features', 'devtools'];
+// The app and its core with their tools for developers. Every other step sees them as they are shipped, without them.
+const tools = WITH_TOOLS.filter((name) => affected.has(name));
 const failedBefore = failures.length;
 step('no test that runs here starts or ends a process', 'cargo', ['tools', 'safety']);
 step('no result is thrown away without a reason', process.execPath, ['scripts/port-dropped.mjs']);
 checkFeatures();
 for (const { label, args } of formatCommands([...members.keys()], { check: true })) step(label, 'cargo', args);
 if (affected.size > 0 && !cratesOnGitHub) {
-  step(`clippy, ${affected.size} of ${members.size} crates`, 'cargo', ['clippy', ...selected, '--all-targets', '--keep-going', '--', '-D', 'warnings']);
+  const passed = step(`clippy, ${affected.size} of ${members.size} crates`, 'cargo', ['clippy', ...selected, '--all-targets', '--keep-going', '--', '-D', 'warnings']);
+  if (passed && tools.length > 0) step('clippy for the app with its tools for developers', 'cargo', ['clippy', ...withTools(tools), '--all-targets', '--', '-D', 'warnings']);
   if (inPage.length > 0) {
     // Their tests run natively, and so may an example of a crate that draws no screens.
     const forPage = (names, ...targets) => ['clippy', ...names.flatMap((name) => ['-p', name]), '--target', PAGE, ...targets, '--keep-going', '--', '-D', 'warnings'];
     const passed = step(`clippy for the page, ${inPage.length} crates`, 'cargo', forPage(inPage));
     if (passed && screens.length > 0) step(`clippy for the example pages, ${screens.length} crates`, 'cargo', forPage(screens, '--examples'));
     const { stdout } = spawnSync('rustc', ['--print', 'target-libdir', '--target', PAGE], { cwd: root, encoding: 'utf8' });
-    if (passed && affected.has(APP)) {
-      step('clippy for the app with its tools for developers', 'cargo', ['clippy', ...WITH_TOOLS, '--all-targets', '--', '-D', 'warnings']);
-      step('clippy for the page with its tools for developers', 'cargo', ['clippy', ...WITH_TOOLS, '--target', PAGE, '--', '-D', 'warnings']);
-    }
+    if (passed && affected.has(APP)) step('clippy for the page with its tools for developers', 'cargo', ['clippy', ...withTools([APP]), '--target', PAGE, '--', '-D', 'warnings']);
     if (!passed && !fs.existsSync((stdout ?? '').trim())) console.log(`The compiler cannot build for the page yet. Run: rustup target add ${PAGE}`);
   }
 }
@@ -296,7 +293,7 @@ if (affected.size > 0) {
   if (examples.length > 0) step('build of the examples a test may start', 'cargo', ['build', ...selected, ...examples.flatMap((name) => ['--example', name])]);
   const plain = [...affected].filter((name) => !counted.includes(name));
   if (plain.length > 0) step(`tests, ${plain.length} of ${members.size} crates`, 'cargo', ['test', ...plain.flatMap((name) => ['-p', name]), '--tests', '--no-fail-fast'], { isTests: true });
-  if (affected.has(APP)) step('tests of the app with its tools for developers', 'cargo', ['test', ...WITH_TOOLS, '--tests', '--no-fail-fast'], { isTests: true });
+  if (tools.length > 0) step('tests of the app with its tools for developers', 'cargo', ['test', ...withTools(tools), '--tests', '--no-fail-fast'], { isTests: true });
   if ([...affected].some((name) => members.get(name).hasLibrary)) step('tests in the docs', 'cargo', ['test', ...selected, '--doc', '--no-fail-fast']);
 }
 // On Windows a program with a failed test leaves no counters, so there is nothing to ask before the tests pass.

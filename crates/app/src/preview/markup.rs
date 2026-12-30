@@ -157,7 +157,7 @@ mod tests {
     ) {
         let folder = tempfile::tempdir().unwrap();
         // As the system names it when it tells of a file in it.
-        let at = crate::core::plain_path(&folder.path().canonicalize().unwrap());
+        let at = kangentic_core::plain_path(&folder.path().canonicalize().unwrap());
         for name in ["crates/app", "crates/board/src", "crates/panel/src"] {
             fs::create_dir_all(at.join(name)).unwrap();
         }

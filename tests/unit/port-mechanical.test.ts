@@ -10,7 +10,7 @@ import {
 describe('modules', () => {
   it('names a module by its folder, but no crate and no helper of a test', () => {
     expect(movedModule('crates/main/pty/host/src/core/mod.rs')).toBe('crates/main/pty/host/src/core.rs');
-    expect(movedModule('crates/app/src/core/tests/mod.rs')).toBe('crates/app/src/core/tests.rs');
+    expect(movedModule('crates/main/core/src/tests/mod.rs')).toBe('crates/main/core/src/tests.rs');
     for (const stays of ['crates/app/src/main.rs', 'crates/app/tests/shared/mod.rs', 'crates/app/examples/pages/mod.rs', 'src/main/mod.rs']) expect(movedModule(stays)).toBeUndefined();
   });
 

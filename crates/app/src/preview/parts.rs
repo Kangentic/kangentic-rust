@@ -19,13 +19,12 @@ use RunBy::{Core, Nobody, Preview, Window};
 
 /// The modules of `crates/app/src`. One with a `/` after it is `name.rs` and all in its folder. What it does not name fails the
 /// test below.
-const OF_THE_APP: [(&str, RunBy); 50] = [
+const OF_THE_APP: [(&str, RunBy); 49] = [
     ("bridge.rs", Window),
     ("clean/", Nobody),
     ("command.rs", Window),
     ("compiler.rs", Preview),
     ("compiler/", Preview),
-    ("core/", Core),
     ("displays.rs", Window),
     ("error.rs", Window),
     ("first_board.rs", Nobody),
@@ -225,8 +224,8 @@ mod tests {
         let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let mut modules = Vec::new();
         modules_in(&source, "", &mut modules);
-        // These two it asks for single functions, and all else in them is the core's or the supervisor's.
-        let asked = ["core", "preview"];
+        // It asks this one for single functions, and all else in it is the supervisor's.
+        let asked = ["preview"];
         for module in modules
             .iter()
             .filter(|module| of_module(module) == Some(Window))
@@ -265,10 +264,10 @@ mod tests {
     #[test]
     fn a_file_counts_for_the_one_that_is_harder_to_change() {
         for (name, by) in [
-            ("crates/app/src/core/quit.rs", Core),
-            ("crates/app/src/core.rs", Core),
+            ("crates/main/core/src/startup/quit.rs", Core),
+            ("crates/main/core/src/lib.rs", Core),
             ("crates/app/src/preview.rs", Preview),
-            ("crates/app/src/core/tests/one.rs", Nobody),
+            ("crates/main/core/src/tests/one.rs", Nobody),
             ("crates/app/src/window_calls/system.rs", Window),
             ("crates/app/src/window_rest.rs", Window),
             ("crates/app/src/preview/window.rs", Window),

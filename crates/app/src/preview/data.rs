@@ -7,11 +7,11 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use kangentic_core::plain_path;
 use kangentic_core_link::start_detached;
 use kangentic_run_guard::RunGuard;
 use serde_json::{Value, json};
 
-use crate::core::plain_path;
 use crate::live::plain;
 use crate::place::{DATA_DIR, PREVIEW_ENDING};
 

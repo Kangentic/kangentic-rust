@@ -29,7 +29,7 @@ card brought.
 | Store | a screen holds a state | a store crate, such as `crates/renderer/stores/board` |
 | Screen | it is seen | a crate below `crates/renderer/` |
 | Text | it says something | `t!` and `msg!`, with the catalogs |
-| Service | it runs by itself | `SERVICES` in `crates/app/src/core/services.rs`, after the board |
+| Service | it runs by itself | `SERVICES` in `crates/main/core/src/startup/services.rs`, after the board |
 
 Read each file you will change. Then write the plan as a numbered list, one line per file. A card that runs by itself
 goes on. With a person there, show the plan first.

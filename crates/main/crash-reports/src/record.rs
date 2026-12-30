@@ -183,7 +183,7 @@ mod tests {
             commit: None,
         };
         let place = Place {
-            file: "crates/app/src/core.rs".to_owned(),
+            file: "crates/main/core/src/lib.rs".to_owned(),
             line: 3,
             column: 9,
         };

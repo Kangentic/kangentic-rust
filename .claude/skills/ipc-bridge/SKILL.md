@@ -21,11 +21,11 @@ compares the table with recordings of it, so a message of your own fails.
 | 3 | Message | `crates/artifact-viewer/src/bridge/messages/table.rs` | one line under its module |
 | 4 | Handler | `crates/main/ipc/handlers/src/register_all/messages/` | `now(..)` or `later(..)` in the function of its part |
 | 5 | Work | the part's own crate, such as `crates/main/ipc/task-handlers` | what the message does |
-| 6 | Core | `crates/app/src/core/` | the part, when it is new. An existing part needs nothing |
+| 6 | Core | `crates/main/core/` | the part, when it is new. An existing part needs nothing |
 | 7 | Screen | a store crate such as `crates/renderer/stores/board`, or the screen itself | the question, and what follows it |
 | 8 | Stand-in | `FakeCore` of the crates that draw it | an answer in `examples/pages/` and the tests |
 
-Skip layer 4 or 6, and `every_message_that_the_original_sends_is_answered` in `crates/app/src/core/tests.rs`
+Skip layer 4 or 6, and `every_message_that_the_original_sends_is_answered` in `crates/main/core/src/tests.rs`
 fails. That test leaves out the messages of agents, such as `session:*`. The one after it has them, and runs in the container only.
 Skip layer 8, and only that crate's example page and tests show it.
 
@@ -58,7 +58,7 @@ the order in which a page asked. Do not put a `spawn` in front of it.
 OnAutoOpened "onAutoOpened" = PROJECT_AUTO_OPENED { project: Project };
 ```
 
-The core sends it with `Pushes::send` (`crates/app/src/core/pushes.rs`). `send_push_to` reaches one page. A push
+The core sends it with `Pushes::send` (`crates/main/core/src/pushes.rs`). `send_push_to` reaches one page. A push
 nobody follows is dropped, so nothing has to ask whether a window is there.
 
 Output and keystrokes of a terminal are none of these. They have a connection of their own to the process that

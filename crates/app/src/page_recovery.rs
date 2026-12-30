@@ -17,7 +17,6 @@ use kangentic_shared_domain::i18n::read_locale_argument;
 use kangentic_startup::program::renderer_gone_message;
 use kangentic_startup::windows::MessageKind;
 
-use crate::core::is_test;
 use crate::pages::Pages;
 use crate::shell::{Manager as _, State, WebviewWindow};
 use crate::window_arguments::locale_argument;
@@ -68,7 +67,7 @@ pub fn page_panicked(
         }
         let done = if may_load {
             window.reload().map_err(Into::into)
-        } else if is_test() {
+        } else if crate::command::is_test() {
             Ok(())
         } else {
             say_so(window, &guard).await

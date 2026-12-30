@@ -1,4 +1,4 @@
-//! The page of a window that waits for its open (`core/waiting_window.rs`). Its program is loaded and compiled, and has
+//! The page of a window that waits for its open (`core/src/window/waiting_window.rs`). Its program is loaded and compiled, and has
 //! drawn nothing and asked nothing. So nothing in it can be out of date.
 
 /// Tells the page of the main window to wait. Another page never gets it.

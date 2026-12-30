@@ -6,7 +6,7 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
-description = "The app's window, the root of its screens, and the live command"
+description = "The program: its window, the root of its screens, and the commands for developers"
 autotests = false
 
 # `src/main/index.ts` and `src/renderer/App.tsx` belong to later tasks.
@@ -20,10 +20,6 @@ workspace = true
 name = "all"
 path = "tests/main.rs"
 
-[[test]]
-name = "memory_pools"
-path = "tests/memory_pools.rs"
-
 [features]
 # The root of the screens as a library, for a page with no window of the app around it: `crates/port-tools/spec-page` and
 # `crates/port-tools/demo-page`. A Browser pane is an element of such a page. Never on in a build of the app.
@@ -36,8 +32,8 @@ spec-page = []
 devtools = [
     "dep:tracing-subscriber",
     "kangentic-app-link/devtools",
-    "kangentic-ipc-handlers/devtools",
     "kangentic-artifact-viewer/devtools",
+    "kangentic-core/devtools",
     "kangentic-ui-settings-panel/devtools",
     # A preview then takes the libraries and crates that the tests have compiled.
     "kangentic-library-features/tests",
@@ -106,9 +102,7 @@ web-sys.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 arboard = { version = "3.7", default-features = false, features = ["image-data"] }
-async-trait.workspace = true
 base64.workspace = true
-dirs = "7"
 futures-util.workspace = true
 global-hotkey = "0.11"
 # Serves the page of a preview (`preview/front.rs`). They are those of Tauri and of the tools' server.
@@ -117,87 +111,23 @@ hyper.workspace = true
 hyper-util.workspace = true
 image.workspace = true
 jiff.workspace = true
-kangentic-accounts.workspace = true
-kangentic-activity-engine.workspace = true
-kangentic-activity-tracking.workspace = true
-kangentic-agent-aider.workspace = true
-kangentic-agent-antigravity.workspace = true
 kangentic-agent-bridge.workspace = true
 kangentic-agent-claude.workspace = true
-kangentic-agent-claude-sessions.workspace = true
-kangentic-agent-codex.workspace = true
-kangentic-agent-commands.workspace = true
 kangentic-agent-common.workspace = true
 kangentic-agent-copilot.workspace = true
-kangentic-agent-core.workspace = true
-kangentic-agent-droid.workspace = true
-kangentic-agent-gemini.workspace = true
-kangentic-agent-launch.workspace = true
-kangentic-agent-mcp-http.workspace = true
-kangentic-agent-ollama.workspace = true
-kangentic-agent-opencode.workspace = true
-kangentic-agent-warp.workspace = true
-kangentic-analytics.workspace = true
-kangentic-artifacts.workspace = true
-kangentic-automations.workspace = true
-kangentic-boards-asana.workspace = true
-kangentic-boards-azure-devops.workspace = true
-kangentic-boards-bitbucket.workspace = true
-kangentic-boards-github-issues.workspace = true
-kangentic-boards-gitlab.workspace = true
-kangentic-boards-import-script.workspace = true
-kangentic-boards-jira.workspace = true
-kangentic-boards-linear.workspace = true
-kangentic-boards-obsidian.workspace = true
-kangentic-boards-registry.workspace = true
-kangentic-boards-shared.workspace = true
-kangentic-boards-trello.workspace = true
-kangentic-browser-cdp.workspace = true
 kangentic-browser-pane.workspace = true
 kangentic-browser-pane-link.workspace = true
-kangentic-browser-sessions.workspace = true
 kangentic-config.workspace = true
+kangentic-core.workspace = true
 kangentic-crash-reports.workspace = true
-kangentic-database.workspace = true
-kangentic-db-repositories.workspace = true
-kangentic-design-serve.workspace = true
-kangentic-devtools.workspace = true
-kangentic-devtools-screens.workspace = true
 kangentic-diagnostics.workspace = true
-kangentic-error-sender.workspace = true
-kangentic-git-core.workspace = true
-kangentic-git-worktrees.workspace = true
-kangentic-ipc-handlers.workspace = true
-kangentic-ipc-helpers.workspace = true
-kangentic-ipc-session-handlers.workspace = true
-kangentic-ipc-task-handlers.workspace = true
-kangentic-mobile-bridge.workspace = true
-kangentic-mobile-bridge-relay.workspace = true
-kangentic-monitor.workspace = true
-kangentic-notifications.workspace = true
 kangentic-page-patch.workspace = true
-kangentic-pop-out.workspace = true
-kangentic-pr.workspace = true
 kangentic-program.workspace = true
-kangentic-protocol.workspace = true
 kangentic-pty-host.workspace = true
-kangentic-pty-lifecycle.workspace = true
-kangentic-pty-output.workspace = true
 kangentic-pty-screen-grid.workspace = true
 kangentic-pty-sessions.workspace = true
-kangentic-remote-hosts.workspace = true
-kangentic-remote-link.workspace = true
-kangentic-retrieval-embedder.workspace = true
-kangentic-retrieval-index.workspace = true
-kangentic-retrieval-worker.workspace = true
 kangentic-run-guard.workspace = true
 kangentic-startup.workspace = true
-kangentic-task-detail.workspace = true
-kangentic-transcription.workspace = true
-kangentic-transition-engine.workspace = true
-kangentic-transition-engine-session-startup.workspace = true
-kangentic-usage-stats.workspace = true
-kangentic-workflows.workspace = true
 notify.workspace = true
 # Reads which libraries a program of Windows asks for, before a package goes out without one of them.
 object = { version = "0.41", default-features = false, features = ["pe", "read_core", "std"] }
@@ -205,7 +135,6 @@ opener = { version = "0.9", features = ["reveal"] }
 # The handle of a window, as the system has it, for the panes in it.
 raw-window-handle.workspace = true
 rfd = "0.18"
-rusqlite.workspace = true
 sha1.workspace = true
 sha2.workspace = true
 sysinfo.workspace = true
@@ -215,7 +144,6 @@ tokio.workspace = true
 tokio-tungstenite.workspace = true
 tokio-util.workspace = true
 tracing.workspace = true
-tracing-subscriber.workspace = true
 uuid.workspace = true
 
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
@@ -274,14 +202,10 @@ tauri-build = { version = "2.8", features = [] }
 kangentic-library-features = { workspace = true, features = ["tests"] }
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
-# The names under which the app looks for what a package holds.
-kangentic-agent-common.workspace = true
-kangentic-agent-opencode.workspace = true
-kangentic-artifacts.workspace = true
-kangentic-startup.workspace = true
 # The page's link to the core is tested without a browser.
 kangentic-ui-kit.workspace = true
 kangentic-ui-stores-board.workspace = true
+rusqlite.workspace = true
 # As the crates of the browser have it, or all above `tauri` is compiled again.
 tauri = { workspace = true, features = ["test"] }
 tempfile.workspace = true

@@ -51,6 +51,7 @@ describe('where the crates of a card are played', () => {
     expect(isForGitHub(new Set(['kangentic-a', 'kangentic-b', 'kangentic-c']))).toBe(false);
     expect(isForGitHub(new Set(['kangentic-a', 'kangentic-b', 'kangentic-c', 'kangentic-d']))).toBe(true);
     expect(isForGitHub(new Set(['kangentic-app']))).toBe(true);
+    expect(isForGitHub(new Set(['kangentic-core']))).toBe(true);
   });
 
   it('is started by one command that names all of them and asks for the new lines', () => {
