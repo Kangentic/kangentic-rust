@@ -132,6 +132,17 @@ mod context_bar_effort;
 mod context_bar_fold;
 mod context_bar_shell_pill;
 mod context_bar_version_pill;
+mod conversation_auto_follow;
+mod conversation_expired_toast;
+mod conversation_open_position;
+mod conversation_paging;
+mod conversation_pill_disabled_state;
+mod conversation_pill_session_flips;
+mod conversation_route_tabs;
+mod conversation_scrollbar;
+mod conversation_search;
+mod conversation_viewer;
+mod conversation_window_workspace_restore;
 mod cross_project_pages_command_terminal;
 mod cycle_shortcuts;
 mod dictation_settings_search;
@@ -397,6 +408,17 @@ pub const FILES: &[(&str, &File)] = &[
     ("context_bar_fold", &context_bar_fold::FILE),
     ("context_bar_shell_pill", &context_bar_shell_pill::FILE),
     ("context_bar_version_pill", &context_bar_version_pill::FILE),
+    ("conversation_auto_follow", &conversation_auto_follow::FILE),
+    ("conversation_expired_toast", &conversation_expired_toast::FILE),
+    ("conversation_open_position", &conversation_open_position::FILE),
+    ("conversation_paging", &conversation_paging::FILE),
+    ("conversation_pill_disabled_state", &conversation_pill_disabled_state::FILE),
+    ("conversation_pill_session_flips", &conversation_pill_session_flips::FILE),
+    ("conversation_route_tabs", &conversation_route_tabs::FILE),
+    ("conversation_scrollbar", &conversation_scrollbar::FILE),
+    ("conversation_search", &conversation_search::FILE),
+    ("conversation_viewer", &conversation_viewer::FILE),
+    ("conversation_window_workspace_restore", &conversation_window_workspace_restore::FILE),
     ("cross_project_pages_command_terminal", &cross_project_pages_command_terminal::FILE),
     ("cycle_shortcuts", &cycle_shortcuts::FILE),
     (
