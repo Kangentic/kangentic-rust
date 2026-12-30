@@ -35,8 +35,8 @@ pub struct Conversations {
     files: Mutex<BTreeMap<String, Vec<u8>>>,
     /// How long after the recorder's time every file was changed.
     pub changed_ns: AtomicI64,
-    /// Set for a disk that takes no more files.
-    pub is_full: AtomicBool,
+    /// Set for a disk that refuses every new file.
+    pub refuses_files: AtomicBool,
 }
 
 /// A recording names every file with `/`, a Windows one too.
@@ -125,14 +125,17 @@ impl Files for Conversations {
     }
 
     fn write(&self, path: &str, contents: &[u8]) -> io::Result<()> {
-        if self.is_full.load(Ordering::SeqCst) {
-            return Err(io::Error::other("the disk is full"));
+        if self.refuses_files.load(Ordering::SeqCst) {
+            return Err(ErrorKind::PermissionDenied.into());
         }
         held(&self.files).insert(key(path), contents.to_vec());
         Ok(())
     }
 
-    fn create_directories(&self, _path: &str) -> io::Result<()> {
+    fn create_directories(&self, path: &str) -> io::Result<()> {
+        if held(&self.files).contains_key(&key(path)) {
+            return Err(ErrorKind::AlreadyExists.into());
+        }
         Ok(())
     }
 

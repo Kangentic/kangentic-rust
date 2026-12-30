@@ -22,6 +22,8 @@ interface Scenario {
   facts?: 'nat' | 'mirrored' | 'unknown' | { failure: string };
   run?: Run;
   inheritedWslEnv?: string;
+  /** A file that stands where the script needs a folder. */
+  inTheWay?: string;
 }
 
 const INITIALIZED = '{"jsonrpc":"2.0","id":1,"result":{}}';
@@ -81,7 +83,7 @@ const CAPABLE = ['claude', 'codex', 'gemini'];
 export const recordings = {
   'connection-check': {
     platform: 'win32',
-    files: { 'C:\\temp\\other.txt': 'stays' },
+    files: (scenario: Scenario) => ({ 'C:\\temp\\other.txt': 'stays', ...(scenario.inTheWay ? { [scenario.inTheWay]: '' } : {}) }),
     call: check,
     inputs: ([
       here,
@@ -126,6 +128,8 @@ export const recordings = {
       printed(`\r\n\n  ${INITIALIZED}\nmore\n`, 'a warning'),
       printed('', '\nsh: not found\r\nsecond line\n'),
       printed('\r\n  \n\t\n', ' \n'),
+      { ...there, inTheWay: `${FOLDER}\\wsl-hooks\\inbox` },
+      { ...there, inTheWay: `${FOLDER}\\wsl-hooks\\responses` },
     ] satisfies Scenario[]).map((scenario): [Scenario] => [scenario]),
   },
   'connection-check-distros': {

@@ -155,6 +155,34 @@ export default {
     inputs: projectSettings.map((project) => [dictionaries, project]),
   },
 
+  // Git settings that somebody broke by hand: what each switch counts as.
+  'broken-git-settings': {
+    platform: 'linux' as const,
+    call: (_global: string, _project: string | null) => {
+      const { git } = manager().getEffectiveConfig(PROJECT);
+      return {
+        worktreesEnabled: Boolean(git.worktreesEnabled),
+        autoCleanup: Boolean(git.autoCleanup),
+        autoFetch: Boolean(git.autoFetch),
+        prAutoRefresh: Boolean(git.prAutoRefresh),
+        prBypassCountsAsReady: Boolean(git.prBypassCountsAsReady),
+        defaultBaseBranch: git.defaultBaseBranch || 'main',
+        copyFiles: git.copyFiles ?? [],
+      };
+    },
+    files: (global: string, project: string | null) => present({ [GLOBAL]: global, [PROJECT_FILE]: project }),
+    inputs: [
+      [text(marks), null],
+      [text({ ...marks, git: 5 }), null],
+      [text({ ...marks, git: 'text' }), null],
+      [text({ ...marks, git: true }), null],
+      [text({ ...marks, git: ['a'] }), null],
+      [text(marks), text({ git: 5 })],
+      [text({ ...marks, git: 5 }), text({ git: { autoFetch: true, copyFiles: ['.env'] } })],
+      [text({ ...marks, git: 5 }), text({ git: { worktreesEnabled: true, defaultBaseBranch: 'next' } })],
+    ],
+  },
+
   'project-settings-save': {
     platform: 'linux' as const,
     call: (_global: string, _project: string | null, saved: Partial<AppConfig>) => {

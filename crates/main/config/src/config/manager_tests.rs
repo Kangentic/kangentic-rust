@@ -1,7 +1,7 @@
 //! The recordings hold what is read and written. The rest follows the original's `config-manager.test.ts`.
 
 use super::*;
-use crate::config::LaunchEnvironment;
+use crate::config::{LaunchEnvironment, app_config};
 use crate::disk::{DiskError, LocalDisk, Syscall};
 use crate::fakes::{Reports, SlowDisk};
 use crate::outside::Later;
@@ -359,6 +359,24 @@ async fn a_project_changes_the_settings_as_in_the_original() {
             app.settings.load_project_overrides(&app.project),
         ]));
         case.assert_files(&app.left());
+    }
+}
+
+#[tokio::test]
+async fn git_settings_that_were_broken_by_hand_give_no_worktree() {
+    for case in load(env!("CARGO_MANIFEST_DIR"), "broken-git-settings") {
+        let app = app("linux");
+        app.place(&case);
+        let git = app_config(&app.settings.effective_config(Some(&app.project))).git;
+        case.assert_returns(&json!({
+            "worktreesEnabled": git.worktrees_enabled,
+            "autoCleanup": git.auto_cleanup,
+            "autoFetch": git.auto_fetch,
+            "prAutoRefresh": git.pr_auto_refresh,
+            "prBypassCountsAsReady": git.pr_bypass_counts_as_ready,
+            "defaultBaseBranch": git.default_base_branch,
+            "copyFiles": git.copy_files,
+        }));
     }
 }
 
