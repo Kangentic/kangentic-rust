@@ -477,6 +477,53 @@ async fn run(database: &Shared, steps: Vec<(String, Arguments)>) -> Vec<Value> {
     answers.into_iter().map(plain).collect()
 }
 
+/// Puts the recorded score in the place of one that is off by no more than one part in 10^12. The arithmetic of a Mac
+/// ends on another last digit than that of Windows, where the original was recorded. All else stays as it is.
+fn forgive_last_digits(recorded: &Value, actual: &mut Value) {
+    match (recorded, actual) {
+        (Value::Array(recorded), Value::Array(actual)) => {
+            for (recorded, actual) in recorded.iter().zip(actual) {
+                forgive_last_digits(recorded, actual);
+            }
+        }
+        (Value::Object(recorded), Value::Object(actual)) => {
+            for (key, actual) in actual {
+                let Some(recorded) = recorded.get(key) else {
+                    continue;
+                };
+                match (recorded.as_f64(), actual.as_f64()) {
+                    (Some(wanted), Some(found)) if key == "bm25" => {
+                        if (wanted - found).abs() <= wanted.abs() * 1e-12 {
+                            *actual = recorded.clone();
+                        }
+                    }
+                    _ => forgive_last_digits(recorded, actual),
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+#[test]
+fn forgives_the_last_digits_of_a_score_and_of_nothing_else() {
+    let recorded = json!([[{ "chunkId": 1, "bm25": -9.447852760736198e-7, "tsStart": 1.5 }]]);
+    let after = |mut actual: Value| {
+        forgive_last_digits(&recorded, &mut actual);
+        actual
+    };
+    let near = json!([[{ "chunkId": 1, "bm25": -9.447852760736195e-7, "tsStart": 1.5 }]]);
+    assert_eq!(after(near), recorded);
+    for other in [
+        json!([[{ "chunkId": 1, "bm25": -9.4478527608e-7, "tsStart": 1.5 }]]),
+        json!([[{ "chunkId": 1, "bm25": -9.447852760736198e-7, "tsStart": 1.500_000_000_000_000_2 }]]),
+        json!([[{ "chunkId": 2, "bm25": -9.447852760736198e-7, "tsStart": 1.5 }]]),
+    ] {
+        assert_eq!(after(other.clone()), other);
+        assert_ne!(other, recorded);
+    }
+}
+
 #[tokio::test]
 async fn does_what_the_original_does() {
     for (recording, zone) in [("store", "UTC"), ("store-new-york", "America/New_York")] {
@@ -489,7 +536,12 @@ async fn does_what_the_original_does() {
                     let name = step.remove(0).as_str().unwrap().to_owned();
                     (name, Arguments(step, zone.clone()))
                 });
-            let answers = run(&Shared::project(), steps.collect()).await;
+            let mut answers = Value::Array(run(&Shared::project(), steps.collect()).await);
+            if cfg!(target_os = "macos")
+                && let Some(recorded) = case.returned()
+            {
+                forgive_last_digits(&recorded, &mut answers);
+            }
             case.assert_returns(&answers);
         }
     }

@@ -152,6 +152,15 @@ impl Case {
         self.input.get(index)
     }
 
+    /// What the original returned, as Rust sees it. Nothing when it threw.
+    #[must_use]
+    pub fn returned(&self) -> Option<Value> {
+        match &self.outcome {
+            Outcome::Returned(recorded) => Some(plain(recorded.clone())),
+            Outcome::Threw(_) => None,
+        }
+    }
+
     /// The files the original found, path to text. Hand them to the port's fake file system.
     #[must_use]
     pub fn files(&self) -> &BTreeMap<String, String> {
