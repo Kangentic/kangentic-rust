@@ -84,7 +84,7 @@ export async function openPrograms({ root: ROOT, executable, output, cards: CARD
           stopCore(env);
           // The next start finds the browser's folder in use as long as this one is in it.
           const took = await chromiumEnded();
-          if (took > 100) console.log(`  our Chromium ended ${took} ms after its window`);
+          if (took > 100) console.log(`  its Chromium ended ${took} ms after its window`);
         },
       };
     },

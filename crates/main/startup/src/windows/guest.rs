@@ -143,7 +143,7 @@ impl Shortcuts for AppShortcuts {
     }
 }
 
-/// A key of a WebView2 page, in the words of the original. WebView2 tells of keys that write no character and
+/// A key of a pane's page, in the words of the original. The browser tells of keys that write no character and
 /// of those with Ctrl or Alt held. One that none of the rules knows has no name here.
 #[must_use]
 pub fn guest_key(press: &KeyPress) -> GuestKeyInput {
@@ -158,7 +158,7 @@ pub fn guest_key(press: &KeyPress) -> GuestKeyInput {
         (0x09, _) => same("Tab"),
         (0x0D, _) => same("Enter"),
         (0x1B, _) => same("Escape"),
-        // A terminal knows these, and WebView2 tells of them because they write no character.
+        // A terminal knows these, and the browser tells of them because they write no character.
         (0x21, _) => same("PageUp"),
         (0x22, _) => same("PageDown"),
         (0x23, _) => same("End"),
@@ -376,7 +376,7 @@ impl GuestRules {
         }
     }
 
-    /// The events of a WebView2 page. It zooms by itself and tells the result. It tells of no mouse button itself, so
+    /// The events of a pane's page. It zooms by itself and tells the result. It tells of no mouse button itself, so
     /// the page is the user's again when it gets the keyboard.
     pub fn pane_event(&self, event: &PaneEvent) {
         match event {

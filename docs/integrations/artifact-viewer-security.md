@@ -109,14 +109,12 @@ keeps it on disk, like every browser profile. A board has no storage of its own,
 HTTP cache is on disk too, so a version's files can stay there after the app quits or the artifact is
 deleted. Their addresses hold that launch's token.
 
-The page runs in the process sandbox of its engine: WebView2 on Windows, the app's own Chromium on
-Linux and macOS. On Linux an install script gives that sandbox its mode. Nobody has checked it yet on
+The page runs in the process sandbox of [Chromium](../platforms/chromium.md). On Linux an install script gives that sandbox its mode. Nobody has checked it yet on
 an Ubuntu whose AppArmor limits such sandboxes.
 
 A pane is not the app's window, and the page in it gets no way to talk to the app:
 
-- On Windows the pane has web messages, host objects and developer tools turned off. On Linux and
-  macOS the only message the pane takes from a page's process is that its document is ready.
+- The only message the pane takes from a page's process is that its document is ready.
 - It asks for permissions as any Browser pane does. It may write to the clipboard and may not read
   it, and camera, microphone, location and notifications are refused.
 - It may open no window, and may go only to `http` and `https` addresses.

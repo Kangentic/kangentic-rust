@@ -1,4 +1,4 @@
-//! The app's own Chromium as it draws the windows, on Linux and in a package for macOS
+//! The ready-made Chromium as it draws the windows, on Windows, on Linux and in a package for macOS
 //! (`crates/main/browser/app-window`). It draws the Browser panes too, so there is one browser for all of it.
 
 use std::io::{self, Cursor};
@@ -18,8 +18,8 @@ use tokio::sync::oneshot;
 
 use crate::error::AppError;
 use crate::shell::{Webview, WebviewWindow};
-#[cfg(target_os = "linux")]
-use crate::shipped::chromium_program;
+#[cfg(not(target_os = "macos"))]
+use crate::shipped::{BROWSER_COMMAND, chromium_program};
 use crate::window_messages::Place;
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
@@ -37,8 +37,15 @@ pub fn start(
 ) -> Result<Arc<dyn PaneSystem>, AppError> {
     let profile = ProfileName::from_jar(PROFILE).map_err(io::Error::other);
     let profile = profile.map_err(AppError::io("the browser cannot keep the app's page"))?;
-    #[cfg(target_os = "linux")]
+    #[cfg(not(target_os = "macos"))]
     let program = chromium_program();
+    #[cfg(windows)]
+    if !program.is_file() {
+        return Err(AppError::NoTool {
+            path: program,
+            how: format!("In a checkout, run: {BROWSER_COMMAND}"),
+        });
+    }
     // It is a part of this program there.
     #[cfg(target_os = "macos")]
     let program = std::path::PathBuf::new();
@@ -141,7 +148,7 @@ fn part_of(picture: &str, width: f64, place: Place) -> Result<String, Error> {
     Ok(STANDARD.encode(jpeg.into_inner()))
 }
 
-/// What the script gives, or what its promise ends with. Null for one that throws, as WebView2 has it.
+/// What the script gives, or what its promise ends with. Null for one that throws.
 pub async fn run_script(window: &WebviewWindow, script: String) -> Result<Value, Error> {
     let asked = json!({ "expression": script, "awaitPromise": true, "returnByValue": true });
     let mut answer = ask(window, "Runtime.evaluate", asked).await?;

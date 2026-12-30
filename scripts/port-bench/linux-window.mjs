@@ -1,5 +1,5 @@
 /**
- * The port's real window on Linux, in the test container. Our own Chromium draws it, and lets a script in there through
+ * The port's real window on Linux, in the test container. The ready-made Chromium draws it, and lets a script in there through
  * the port that this gives it (`crates/main/browser/chromium/src/helper/driven.rs`). The page answers as the one of Windows does.
  */
 import { spawn } from 'node:child_process';
@@ -22,7 +22,7 @@ export function processesOf(executable, isWanted = () => true) {
   }).filter((entry) => entry?.path === executable && isWanted(entry.words));
 }
 
-/** Waits until no process of our Chromium is left, and gives how long that took. It goes by the file, because each one writes its own name. */
+/** Waits until no process of its Chromium is left, and gives how long that took. It goes by the file, because each one writes its own name. */
 export async function chromiumEnded({ timeoutMs = 20_000 } = {}) {
   const isThere = () => fs.readdirSync('/proc').filter((name) => /^\d+$/.test(name)).some((pid) => {
     try {

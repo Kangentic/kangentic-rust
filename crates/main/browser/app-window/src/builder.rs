@@ -12,6 +12,8 @@ use tao::event_loop::EventLoopWindowTarget;
 use tao::platform::macos::WindowBuilderExtMacOS as _;
 #[cfg(target_os = "linux")]
 use tao::platform::unix::WindowBuilderExtUnix as _;
+#[cfg(windows)]
+use tao::platform::windows::WindowBuilderExtWindows as _;
 use tao::window::{Fullscreen, Window, WindowBuilder as TaoBuilder};
 #[cfg(target_os = "macos")]
 use tauri_runtime::dpi::Position;
@@ -22,8 +24,10 @@ use tauri_utils::Theme;
 #[cfg(target_os = "macos")]
 use tauri_utils::TitleBarStyle;
 use tauri_utils::config::{Color, PreventOverflowConfig, WindowConfig};
+#[cfg(windows)]
+use windows::Win32::Foundation::HWND;
 
-use crate::shapes::{constraints_of, icon_of, middle_of, monitor_at, theme_of};
+use crate::shapes::{Picture, constraints_of, middle_of, monitor_at, theme_of};
 use crate::system::{self, work_area};
 
 type Step = Arc<dyn Fn(TaoBuilder) -> TaoBuilder + Send + Sync>;
@@ -149,6 +153,15 @@ impl WindowBuilder for Builder {
                 window = window.traffic_light_position(LogicalPosition::new(place.x, place.y));
             }
         }
+        #[cfg(windows)]
+        {
+            window = window
+                .shadow(config.shadow)
+                .drag_and_drop(config.drag_drop_enabled);
+            if let Some(class) = &config.window_classname {
+                window = window.window_classname(class);
+            }
+        }
         if let Some(color) = config.background_color {
             window = window.background_color(color);
         }
@@ -269,25 +282,61 @@ impl WindowBuilder for Builder {
     }
 
     fn icon(mut self, icon: Icon<'_>) -> Result<Self> {
-        let icon = icon_of(icon)?;
+        let picture = Picture::of(icon)?;
         self.has_icon = true;
-        Ok(self.with(move |builder| builder.with_window_icon(Some(icon.clone()))))
+        Ok(self.with(move |builder| builder.with_window_icon(picture.icon())))
     }
 
     fn skip_taskbar(self, skip: bool) -> Self {
         self.with(move |builder| system::skip_taskbar(builder, skip))
     }
 
+    #[cfg(windows)]
+    fn window_classname<S: Into<String>>(self, class: S) -> Self {
+        let class = class.into();
+        self.with(move |builder| builder.with_window_classname(class.clone()))
+    }
+
+    #[cfg(windows)]
+    fn no_redirection_bitmap(self, without: bool) -> Self {
+        self.with(move |builder| builder.with_no_redirection_bitmap(without))
+    }
+
+    #[cfg(windows)]
+    fn shadow(self, shadow: bool) -> Self {
+        self.with(move |builder| builder.with_undecorated_shadow(shadow))
+    }
+
+    #[cfg(windows)]
+    fn owner(self, owner: HWND) -> Self {
+        let owner = owner.0 as isize;
+        self.with(move |builder| builder.with_owner_window(owner))
+    }
+
+    #[cfg(windows)]
+    fn parent(self, parent: HWND) -> Self {
+        let parent = parent.0 as isize;
+        self.with(move |builder| builder.with_parent_window(parent))
+    }
+
+    #[cfg(windows)]
+    fn drag_and_drop(self, enabled: bool) -> Self {
+        self.with(move |builder| builder.with_drag_and_drop(enabled))
+    }
+
     /// Windows alone has it, as the next one.
+    #[cfg(not(windows))]
     fn window_classname<S: Into<String>>(self, _: S) -> Self {
         self
     }
 
+    #[cfg(not(windows))]
     fn no_redirection_bitmap(self, _: bool) -> Self {
         self
     }
 
     /// The window manager draws it.
+    #[cfg(not(windows))]
     fn shadow(self, _: bool) -> Self {
         self
     }

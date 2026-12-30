@@ -3,7 +3,7 @@
  * and no shell. The original's `devtools-inspection.spec.ts` leaves them out.
  *
  * `node scripts/port-spec.mjs devtools-page --devtools` plays it against the port, and with `--original` against the
- * original. Only Windows shows it on the port, because the web view of the other two has no protocol to ask.
+ * original. The port is played on Windows alone, because a window of the container stands in for the real one on Linux.
  */
 import { expect, test } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
@@ -23,7 +23,7 @@ const CARD = 'Looked at by a tool';
 
 test('each question about the page has an answer', async () => {
   test.skip(hasNoTools(), 'the tools for developers are in no other build. Give --devtools');
-  test.skip(process.platform !== 'win32', 'the port asks its page through WebView2');
+  test.skip(process.platform !== 'win32', 'the port asks the browser of its real window');
   const dataDir = dataWithTools(SUITE);
   const board = createTempProject(SUITE);
   let app: Awaited<ReturnType<typeof launchApp>>['app'] | undefined;

@@ -1,23 +1,25 @@
-//! Chromium in a package: the program that draws the Browser panes on Linux, and the framework with its helper apps on
-//! macOS. Windows has WebView2 instead.
+//! Chromium in a package: the program that draws the app and its Browser panes on Windows and Linux, and the framework with its
+//! helper apps on macOS.
 //!
 //! `CEF_PATH` names the folder that holds Chromium's files, one folder for each version.
 
 use std::env::consts::{ARCH, OS};
 use std::fs;
-use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use serde_json::{Value, json};
 
-use super::PROFILE;
+use super::{CARRY_RUNTIME, PROFILE};
 use crate::error::AppError;
 use crate::live::{cargo, finish, plain};
-use crate::shipped::{CHROMIUM_LIBRARY, CHROMIUM_PROGRAM};
+use crate::shipped::{CHROMIUM_LIBRARY, CHROMIUM_PROGRAM, CHROMIUM_STARTED};
 
 const FOLDER_VARIABLE: &str = "CEF_PATH";
 const FRAMEWORK: &str = "Chromium Embedded Framework.framework";
+
+/// A browser that was built for the tests has this variable's name in it (`helper.rs` of the crate).
+const FOR_TESTS: &[u8] = b"KANGENTIC_DRIVEN_PORT";
 
 /// The app's program, whose name the helper apps begin with.
 const PROGRAM: &str = "kangentic-app";
@@ -31,11 +33,7 @@ pub struct Chromium {
 }
 
 impl Chromium {
-    /// None on Windows, which needs none of it.
-    pub fn find(checkout: &Path) -> Result<Option<Self>, AppError> {
-        if OS == "windows" {
-            return Ok(None);
-        }
+    pub fn find(checkout: &Path) -> Result<Self, AppError> {
         let lock = fs::read_to_string(checkout.join("Cargo.lock"))
             .map_err(AppError::io("cannot read Cargo.lock"))?;
         let version = version_in(&lock).ok_or_else(|| {
@@ -49,25 +47,48 @@ impl Chromium {
         if all.is_empty() || !folder.is_dir() {
             return Err(AppError::NoTool { path: folder, how });
         }
-        Ok(Some(Self { folder }))
+        Ok(Self { folder })
+    }
+
+    #[cfg(test)]
+    pub fn in_folder(folder: &Path) -> Self {
+        Self {
+            folder: folder.to_owned(),
+        }
     }
 
     pub fn file(&self, name: &str) -> PathBuf {
         self.folder.join(name)
     }
 
-    /// What builds the program that holds Chromium.
+    /// What builds the program that holds Chromium. On Windows it is a library, and the last words go to the compiler.
     pub fn build(checkout: &Path) -> Command {
         let mut command = cargo(checkout);
-        command.args([
-            "build",
-            "--profile",
-            PROFILE,
-            "-p",
-            "kangentic-chromium-pane",
-        ]);
-        command.args(["--features", "engine", "--bin", CHROMIUM_PROGRAM]);
+        command.arg(if OS == "windows" { "rustc" } else { "build" });
+        command.args(["--profile", PROFILE, "-p", "kangentic-chromium-pane"]);
+        command.args(["--features", "engine"]);
+        if OS == "windows" {
+            command.args(["--lib", "--crate-type", "cdylib", "--"]);
+            for argument in CARRY_RUNTIME {
+                command.args(["-C", &format!("link-arg={argument}")]);
+            }
+        } else {
+            command.args(["--bin", CHROMIUM_PROGRAM]);
+        }
         command
+    }
+
+    /// Whoever reaches the port for the tests can type into every terminal, so no package may have it.
+    pub fn check_built(built: &Path) -> Result<(), AppError> {
+        let library = built.join(format!("{CHROMIUM_STARTED}.dll"));
+        let bytes = fs::read(&library)
+            .map_err(AppError::io(format!("cannot read {}", library.display())))?;
+        if bytes.windows(FOR_TESTS.len()).any(|part| part == FOR_TESTS) {
+            return Err(AppError::NotWhole(
+                "the browser was built with the port for tests".to_owned(),
+            ));
+        }
+        Ok(())
     }
 
     /// The library comes with 1.2 GB of debug symbols.
@@ -204,12 +225,6 @@ fn folder_of(system: &str, processor: &str) -> String {
     format!("cef_{system}_{processor}")
 }
 
-/// Says that a file of Chromium is missing.
-pub fn missing(name: &str) -> io::Error {
-    let why = format!("{name} is a file of Chromium, and {FOLDER_VARIABLE} names none");
-    io::Error::new(io::ErrorKind::NotFound, why)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -228,6 +243,38 @@ mod tests {
             None
         );
         assert_eq!(folder_of("linux", "x86_64"), "cef_linux_x86_64");
+    }
+
+    #[test]
+    fn a_browser_with_the_port_for_tests_is_in_no_package() {
+        // Who renames the variable has to say it here too.
+        let helper = include_str!("../../../main/browser/chromium/src/helper.rs");
+        let variable = std::str::from_utf8(FOR_TESTS).unwrap();
+        assert!(helper.contains(&format!("std::env::var(\"{variable}\")")));
+        let built = tempfile::tempdir().unwrap();
+        assert!(
+            Chromium::check_built(built.path()).is_err(),
+            "none is there"
+        );
+        let library = built.path().join("kangentic_chromium_pane.dll");
+        fs::write(&library, "a browser for users").unwrap();
+        Chromium::check_built(built.path()).unwrap();
+        fs::write(&library, format!("a browser with {variable} in it")).unwrap();
+        let refused = Chromium::check_built(built.path()).unwrap_err().to_string();
+        assert!(refused.contains("port for tests"), "{refused}");
+    }
+
+    // runs-here: it only reads the words of the command, and starts nothing.
+    #[test]
+    fn the_browser_of_a_package_is_built_without_what_the_tests_need() {
+        let build = Chromium::build(Path::new("."));
+        let words: Vec<_> = build
+            .get_args()
+            .map(|word| word.to_string_lossy().into_owned())
+            .collect();
+        let words = words.join(" ");
+        assert!(words.contains("--features engine --"), "{words}");
+        assert!(words.contains(&format!("--profile {PROFILE}")), "{words}");
     }
 
     #[test]

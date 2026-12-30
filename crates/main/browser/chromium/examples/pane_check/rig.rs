@@ -1,5 +1,4 @@
-//! The app around the checks: a Tauri window that takes no focus, the panes in it, and the report. This is the rig of
-//! `pane_check` in `browser-pane` with the other engine in it. Where it differs, a comment says why.
+//! What every check has: the window with its panes, a client that remembers what it heard, and the report.
 
 use std::error::Error;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -13,35 +12,21 @@ use std::time::{Duration, Instant};
 use kangentic_browser_pane::{
     DialogAnswer, DialogRequest, DownloadRequest, KeyPress, NavigationRequest, Pane, PaneClient,
     PaneError, PaneEvent, PaneSetup, PaneSystem, PermissionRequest, Place, PopupRequest,
-    ProfileName, Rect, WindowHandle, WindowThread, browser_panes,
+    ProfileName, Rect, WindowHandle,
 };
-use kangentic_chromium_pane::{chromium_panes_with, end_with_app};
-use kangentic_run_guard::RunGuard;
+use kangentic_chromium_pane::end_with_app;
 use serde_json::{Value, json};
 use tauri::test::{mock_context, noop_assets};
 use tauri::webview::PageLoadEvent;
-use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 
-use crate::app_window::{AppThread, handle_of, helper_program};
+use crate::app_window::{RunFolder, WebviewWindow, Wry, handle_of, start_browser};
 #[cfg(target_os = "linux")]
 use crate::certificate;
 use crate::pages::Pages;
 use crate::{checks, desktop, numbers, own, soak, speed};
 
 pub type Outcome<T = ()> = Result<T, Box<dyn Error + Send + Sync>>;
-
-#[cfg(windows)]
-use kangentic_browser_pane::AppBrowser;
-/// Only WebView2 can draw the app and the panes.
-#[cfg(not(windows))]
-#[derive(Clone)]
-enum AppBrowser {}
-
-#[cfg(windows)]
-/// What the app starts its browser with, as far as a page in a pane can tell.
-const ARGUMENTS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
-    --autoplay-policy=no-user-gesture-required --force-prefers-no-reduced-motion --disable-skia-graphite \
-    --disable-component-update --disable-background-networking";
 
 /// How long anything may take that should work.
 pub const LIMIT: Duration = Duration::from_secs(20);
@@ -58,6 +43,9 @@ pub fn main() -> ExitCode {
 }
 
 fn run_window() -> Outcome<i32> {
+    let Some(folder) = RunFolder::new()? else {
+        return Ok(0);
+    };
     let mode = std::env::args().nth(1).unwrap_or_default();
     if ![
         "basics",
@@ -90,39 +78,19 @@ fn run_window() -> Outcome<i32> {
             "only Linux has a store for certificates that a check can make for itself".into(),
         );
     }
-    let folder = tempfile::tempdir()?.keep();
-    let code = run_app(&mode, RunGuard::new(&folder)?.data_dir());
-    // The browser holds its files for a moment after its last page closed.
-    let until = Instant::now() + LIMIT;
-    while std::fs::remove_dir_all(&folder).is_err() && folder.exists() {
-        if Instant::now() > until {
-            println!("left behind: {}", folder.display());
-            break;
-        }
-        thread::sleep(Duration::from_millis(250));
-    }
-    code
+    run_app(&mode, &folder.data()?)
 }
 
 fn run_app(mode: &str, folder: &Path) -> Outcome<i32> {
     let pages = Pages::start()?;
     let address = pages.here("/app").parse()?;
-    let (mode, app_folder, folder) = (mode.to_owned(), folder.join("app"), folder.to_owned());
-    let app = tauri::Builder::default()
+    let (mode, folder) = (mode.to_owned(), folder.to_owned());
+    let app = tauri::Builder::<Wry>::new()
         .setup(move |app| {
             let has_started = AtomicBool::new(false);
-            let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(address));
-            #[cfg(windows)]
-            let (builder, browser) = if has_word("in-app") {
-                let browser = AppBrowser::start(&app_folder, ARGUMENTS)?;
-                let environment = browser.environment(&AppThread(app.handle().clone()))?;
-                (builder.with_environment(environment), Some(browser))
-            } else {
-                (builder, None)
-            };
-            #[cfg(not(windows))]
-            let browser = None;
-            builder
+            let panes =
+                start_browser(app, folder.join("panes")).map_err(|error| error.to_string())?;
+            WebviewWindowBuilder::new(app, "main", WebviewUrl::External(address))
                 .title("Browser pane check, closes itself")
                 .inner_size(960.0, 640.0)
                 .position(40.0, 40.0)
@@ -130,14 +98,14 @@ fn run_app(mode: &str, folder: &Path) -> Outcome<i32> {
                 .focused(cfg!(target_os = "macos"))
                 // Not even a click, or another program closing, brings it to the front.
                 .focusable(cfg!(target_os = "macos"))
-                .data_directory(app_folder)
+                .data_directory(folder.join("app"))
                 .on_page_load(move |window, load| {
                     if load.event() == PageLoadEvent::Finished
                         && !has_started.swap(true, Ordering::SeqCst)
                     {
-                        let (mode, folder, browser) =
-                            (mode.clone(), folder.clone(), browser.clone());
-                        thread::spawn(move || run_checks(&mode, window, pages, folder, browser));
+                        let (mode, folder, panes) =
+                            (mode.clone(), folder.clone(), Arc::clone(&panes));
+                        thread::spawn(move || run_checks(&mode, window, pages, folder, panes));
                     }
                 })
                 .build()?;
@@ -156,13 +124,13 @@ fn run_checks(
     window: WebviewWindow,
     pages: Pages,
     folder: PathBuf,
-    browser: Option<AppBrowser>,
+    panes: Arc<dyn PaneSystem>,
 ) {
     let app = window.app_handle().clone();
     let last = window.clone();
     // Whatever happens, the window has to go.
     let failed = match catch_unwind(AssertUnwindSafe(|| {
-        check(mode, window, pages, folder, browser)
+        check(mode, window, pages, folder, panes)
     })) {
         Ok(Ok(failed)) => failed,
         Ok(Err(error)) => {
@@ -182,7 +150,6 @@ fn run_checks(
             "a check failed"
         }
     );
-    // The app's own browser lets go of its files once its window is gone.
     let _ = last.destroy();
     app.exit(i32::from(failed != 0));
 }
@@ -192,7 +159,7 @@ fn check(
     window: WebviewWindow,
     pages: Pages,
     folder: PathBuf,
-    browser: Option<AppBrowser>,
+    panes: Arc<dyn PaneSystem>,
 ) -> Outcome<u32> {
     let top = handle_of(&window)?;
     #[cfg(target_os = "macos")]
@@ -209,20 +176,6 @@ fn check(
         seen.store(true, Ordering::SeqCst);
         app.exit(1);
     });
-    let thread: Arc<dyn WindowThread> = Arc::new(AppThread(window.app_handle().clone()));
-    let helper = helper_program()?;
-    let is_webview2 = has_word("webview2");
-    #[cfg(windows)]
-    let of_the_app = browser.map(|browser| browser.panes(Arc::clone(&thread)));
-    #[cfg(not(windows))]
-    let of_the_app = browser.map(|browser| match browser {});
-    let panes = if let Some(panes) = of_the_app.filter(|_| is_webview2) {
-        panes
-    } else if is_webview2 {
-        browser_panes(thread, folder.join("panes"))
-    } else {
-        chromium_panes_with(thread, folder.join("panes"), helper, false)
-    };
     let rig = Rig {
         panes,
         window,
@@ -231,22 +184,11 @@ fn check(
         folder,
         failed: AtomicU32::new(0),
     };
-    let engine = if is_webview2 {
-        "WebView2"
-    } else {
-        "the app's own Chromium"
-    };
-    println!("{mode}, {engine}");
+    println!("{mode}");
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_time()
         .build()?;
     let outcome = runtime.block_on(async {
-        // A page nobody sees, so the browser runs already.
-        let warm = match has_word("warm") {
-            true => Some(rig.create("kng-warm", Rect::new(0, 0, 10, 10)).await?),
-            false => None,
-        };
-        pause(if warm.is_some() { 3000 } else { 0 }).await;
         let outcome = match mode {
             "basics" => checks::basics(&rig).await,
             "edges" => checks::edges(&rig).await,
@@ -262,7 +204,6 @@ fn check(
             "speed" => speed::run(&rig).await,
             _ => soak::run(&rig).await,
         };
-        drop(warm);
         let (ended, time) = timed(tokio::time::timeout(LIMIT, rig.panes.shut_down())).await;
         ended??;
         rig.note("milliseconds to shut the panes down", format!("{time:.0}"));
@@ -277,11 +218,6 @@ fn check(
     Ok(rig.failed.load(Ordering::SeqCst))
 }
 
-/// Whether the command line has this word after the mode.
-fn has_word(word: &str) -> bool {
-    std::env::args().skip(2).any(|argument| argument == word)
-}
-
 pub struct Rig {
     pub panes: Arc<dyn PaneSystem>,
     pub window: WebviewWindow,
@@ -293,8 +229,8 @@ pub struct Rig {
 
 impl Rig {
     /// Whether the panes are in the browser that draws the window. It does not end before the window.
-    pub fn is_shared(&self) -> bool {
-        has_word("in-app")
+    pub const fn is_shared(&self) -> bool {
+        cfg!(not(target_os = "macos"))
     }
 
     pub fn check(&self, what: &str, passed: bool, detail: impl std::fmt::Display) {
@@ -341,7 +277,6 @@ impl Rig {
         let profile = ProfileName::from_jar(profile)?;
         let created = self.panes.create(&profile, self.setup(bounds, &client));
         let pane = tokio::time::timeout(LIMIT, created).await??;
-        let pane = Arc::new(own::Renamed(pane));
         Ok(Tab { pane, client })
     }
 

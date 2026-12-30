@@ -13,7 +13,7 @@ pub struct BrowserEngine {
     pub note: String,
 }
 
-/// `chromium` is the version of the browser that draws the panes, WebView2's on Windows. `electron` is
+/// `chromium` is the version of the browser that draws the panes. `electron` is
 /// `None` in the port, which says `unknown` where the original names Electron's version.
 #[must_use]
 pub fn browser_engine(chromium: Option<&str>, electron: Option<&str>) -> BrowserEngine {

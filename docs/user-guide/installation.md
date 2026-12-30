@@ -30,7 +30,7 @@ and opens only projects in the `test-projects` folder of its data folder. Agents
 
 - **At least one agent CLI**, such as Claude Code, Codex CLI, or Gemini CLI, installed, signed in, and on your PATH. The app opens without one but needs one to run tasks. See [supported agents](../../README.md#supported-agents).
 - **Git 2.26 or later** for worktrees. Run `git --version` to check.
-- **Windows:** the WebView2 runtime. Windows 11 has it, and the installer downloads it where it is missing.
+- **Windows 10 or 11.** The installer brings all that the app needs.
 - **macOS 13 (Ventura) or later.** Nobody has run the app on a Mac yet.
 - **Linux:** Ubuntu 22.04, Debian 12 or anything newer, when the package was built on Ubuntu 22.04. One built on Ubuntu 24.04 needs glibc 2.38, which those two do not have. A desktop with Wayland needs XWayland.
 

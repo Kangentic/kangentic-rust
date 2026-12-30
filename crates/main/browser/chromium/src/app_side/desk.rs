@@ -27,15 +27,17 @@ use kangentic_browser_pane::{
 use super::devtools::{self, Message};
 use super::pane::{ChromiumPane, Fate, HeldPopup};
 use super::window::{Host, HostWindows, holes_in_pane};
-use super::{folder_of, remove_folder};
+use super::{as_pane_error, deleted, remove_folder};
 use crate::link::{
     Answer, AskId, FileHead, FileId, NewOwnPage, NewPage, PaneId, PopupStart, Question, TitleArea,
     ToApp, ToHelper,
 };
 use crate::own_page::{OwnFile, OwnPage, OwnPageClient, Speaker};
 
-/// How long a browser with no page stays. WebView2 leaves its own running for about as long.
+/// How long a browser with no page stays.
 const IDLE_LIMIT: Duration = Duration::from_millis(1000);
+/// The board is there long before.
+const AFTER_THE_START: Duration = Duration::from_secs(5);
 
 pub(super) type Job = Box<dyn FnOnce(&mut Desk) + Send>;
 
@@ -166,7 +168,10 @@ pub(super) struct Desk {
     /// Profiles being deleted, with what waits for the end of it.
     held: HashMap<ProfileName, Vec<Job>>,
     idle_since: Option<Instant>,
+    /// The browser draws the app too, and stays as long as it.
     keeps_warm: bool,
+    /// No browser ran yet, so nothing holds the folder of a profile.
+    is_first: bool,
 }
 
 pub(super) fn start(
@@ -193,6 +198,7 @@ pub(super) fn start(
         held: HashMap::new(),
         idle_since: None,
         keeps_warm: false,
+        is_first: true,
     };
     thread::spawn(move || desk.run(&jobs));
     line
@@ -353,7 +359,24 @@ impl Desk {
         }
     }
 
+    /// The folders of profiles that were deleted while an earlier browser held them.
+    fn tidy(&self) {
+        // One that cannot be moved or deleted now is on the list or in the folder for the next start.
+        let _ = deleted::set_aside(&self.data_dir);
+        if deleted::has_aside(&self.data_dir) {
+            let data_dir = self.data_dir.clone();
+            thread::spawn(move || {
+                // The app starts meanwhile, and needs the disk for itself.
+                thread::sleep(AFTER_THE_START);
+                let _ = deleted::remove_aside(&data_dir);
+            });
+        }
+    }
+
     fn start_browser(&mut self) -> Result<(), PaneError> {
+        if std::mem::take(&mut self.is_first) {
+            self.tidy();
+        }
         let generation = self.next_id();
         let line = self.line.clone();
         let mut helper = self.launcher.start(Box::new(move |said| {
@@ -506,6 +529,10 @@ impl Desk {
             waiting.push(Box::new(move |desk| desk.create(profile, setup, first, to)));
             return;
         }
+        // Before the profile is made, so no crash in between can cost what it will hold.
+        if let Err(error) = deleted::keep(&self.data_dir, &profile) {
+            return to.send(Err(as_pane_error(&error)));
+        }
         let pane = self.next_id();
         let place = setup.place;
         self.making.insert(
@@ -562,9 +589,10 @@ impl Desk {
                 (Some(page.url), Some(own), Some(page.client))
             }
         };
+        let shows_boxes = making.setup.shows_dialogs;
         let page = NewPage {
             pane,
-            folder: folder_of(&making.profile),
+            folder: making.profile.folder(),
             window: host.0,
             width: place.bounds.width,
             height: place.bounds.height,
@@ -587,7 +615,12 @@ impl Desk {
         self.with_browser(
             move |desk| desk.panes.contains_key(&pane),
             move |desk, started| match started {
-                Ok(()) => desk.tell_helper(&ToHelper::Create(page)),
+                Ok(()) => {
+                    desk.tell_helper(&ToHelper::Create(page));
+                    if shows_boxes {
+                        desk.tell_helper(&ToHelper::ShowBoxes { pane });
+                    }
+                }
                 Err(error) => desk.give_up(pane, error),
             },
         );
@@ -707,13 +740,19 @@ impl Desk {
         }
     }
 
+    /// All panes when no profile is named. A browser that draws the app keeps the app's own pages.
     fn close_profile(&mut self, profile: Option<&ProfileName>) {
-        let is_closing = |of: &ProfileName| profile.is_none_or(|profile| profile == of);
-        self.making.retain(|_, making| !is_closing(&making.profile));
+        let keeps_own = self.keeps_warm;
+        let is_closing = |of: &ProfileName, is_own: bool| {
+            !(is_own && keeps_own) && profile.is_none_or(|profile| profile == of)
+        };
+        self.making.retain(|_, making| {
+            !is_closing(&making.profile, matches!(making.first, First::Own(_)))
+        });
         let closing: Vec<PaneId> = self
             .panes
             .iter()
-            .filter(|(_, pane)| is_closing(&pane.profile))
+            .filter(|(_, pane)| is_closing(&pane.profile, pane.own.is_some()))
             .map(|(pane, _)| *pane)
             .collect();
         for pane in closing {
@@ -1337,6 +1376,9 @@ impl Desk {
                 let client = setup.client;
                 desk.on_window(move |_| events.into_iter().for_each(|event| client.event(event)));
             }
+            if setup.shows_dialogs {
+                desk.tell_helper(&ToHelper::ShowBoxes { pane: popup });
+            }
             if let Some(user_agent) = setup.user_agent {
                 desk.tell_helper(&ToHelper::UserAgent {
                     pane: popup,
@@ -1364,7 +1406,7 @@ impl Desk {
             waiting.push(Box::new(move |desk| desk.clear_profile(profile, to)));
             return;
         }
-        self.clear(folder_of(&profile), None, to);
+        self.clear(profile.folder(), None, to);
     }
 
     /// Clear a profile's folder through a page in a window nobody sees.
@@ -1442,9 +1484,20 @@ impl Desk {
         if let Some(host) = clearing.host {
             self.on_window(move |windows| windows.destroy(host));
         }
-        clearing.to.send(cleared);
+        // The browser holds its folder until the app ends, and nothing is in it any more.
+        let is_noted = match &clearing.held {
+            Some(profile) if cleared.is_ok() && self.outlives_its_panes() => {
+                deleted::note(&self.data_dir, profile).map_err(|error| as_pane_error(&error))
+            }
+            _ => Ok(()),
+        };
+        clearing.to.send(cleared.and(is_noted));
         self.release(clearing.held);
         self.tell_the_end();
+    }
+
+    fn outlives_its_panes(&self) -> bool {
+        self.keeps_warm || self.launcher.keeps_files()
     }
 
     pub(super) fn delete_profile(&mut self, profile: ProfileName, to: ReplyTo<()>) {
@@ -1454,7 +1507,7 @@ impl Desk {
             return;
         }
         self.held.insert(profile.clone(), Vec::new());
-        let folder = folder_of(&profile);
+        let folder = profile.folder();
         if matches!(self.browser, Browser::Running { .. }) || self.launcher.keeps_files() {
             // The browser first, and then the window for it. So a browser that is told to end meanwhile ends after this.
             return self.with_browser(
@@ -1491,6 +1544,7 @@ impl Desk {
         }
     }
 
+    /// Every pane closes, and then the browser ends. One that draws the app goes on, and so do the app's own pages.
     pub(super) fn shut_down(&mut self, to: ReplyTo<()>) {
         self.close_profile(None);
         // What waits for a delete, or for the next browser, is not wanted any more. What this browser clears it
@@ -1500,6 +1554,9 @@ impl Desk {
         }
         for clear in self.clearings(|clearing| clearing.by.is_none()) {
             self.end_clearing(clear, Err(PaneError::Closed));
+        }
+        if self.keeps_warm {
+            return self.answer_last(to);
         }
         let answer: Job = Box::new(move |_| to.send(Ok(())));
         // Where Chromium keeps its files, a delete that waited for this end starts another browser. That one ends too.

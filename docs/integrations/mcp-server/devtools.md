@@ -22,7 +22,7 @@ A build with the feature `devtools` registers 34 `kangentic_devtools_*` tools on
 
 0.74.0 has 35. `react_query` is left out, because Dioxus does not say which component drew an element.
 
-The tools that look at or work in the page need WebView2, so they work on Windows only. On macOS and Linux their routes answer 503 `no-main-window`, and so do `terminal_state`, `terminal_forensics`, `eval`, `pty_input`, `inject_session_event`, `capture_trace` and `run_command`, as 0.74.0's routes look for the window first.
+The tools that look at or work in the page need the Chromium that draws it. A checkout on a Mac has none, and there their routes answer 503 `no-main-window`, and so do `terminal_state`, `terminal_forensics`, `eval`, `pty_input`, `inject_session_event`, `capture_trace` and `run_command`, as 0.74.0's routes look for the window first.
 
 A tool called without `instanceId` uses the one preview answering in the calling project: it reads `.kangentic/preview.lock` under the project root and under each folder in `.kangentic/worktrees/`, and starts no git. Two previews there is an error that lists both. A preview in another project, or in a worktree outside that folder, is reached only with `instanceId`, which `list_instances` shows. An `instanceId` outside the app's test projects is refused as `instance-refused`, because it can be the app its owner works in ([Rust app](../../contributing/rust-app.md)).
 

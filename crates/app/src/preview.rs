@@ -51,6 +51,7 @@ use std::process::ExitCode;
 pub use kangentic_core::PreviewAgents;
 use kangentic_program::ProgramError;
 
+pub use self::core_updates::named_in;
 pub use self::data::{SWEEPER, TRASH};
 pub use self::files::{is_alive, shared_folder, turn_to_start_if_free};
 pub use self::kept_page::{Kept as KeptPages, is_code};

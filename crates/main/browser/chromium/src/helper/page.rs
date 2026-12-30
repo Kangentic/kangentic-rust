@@ -48,6 +48,8 @@ pub(super) struct Page {
     pub(super) user_agent: Option<String>,
     pub(super) downloads: HashMap<u32, Download>,
     pub(super) is_closing: bool,
+    /// Chromium shows the page's boxes itself, to the person.
+    pub(super) shows_boxes: bool,
     /// Chromium showed a box of its own over the page.
     pub(super) had_box: bool,
     /// It closes once it has left its document.
@@ -168,6 +170,7 @@ pub(super) fn handle(message: ToHelper, body: Vec<u8>) {
         | ToHelper::Forward { pane }
         | ToHelper::Zoom { pane, .. }
         | ToHelper::Mute { pane, .. }
+        | ToHelper::ShowBoxes { pane }
         | ToHelper::Say { pane, .. }
         | ToHelper::UserAgent { pane, .. } => Some(*pane),
     };
@@ -240,6 +243,7 @@ fn act(pane: PaneId, message: ToHelper, body: &[u8]) {
         }
         ToHelper::Mute { is_muted, .. } => host.set_audio_muted(i32::from(is_muted)),
         ToHelper::Say { word, is_text, .. } => own::said(pane, &browser, word, is_text, body),
+        ToHelper::ShowBoxes { .. } => drop(with(pane, |page| page.shows_boxes = true)),
         ToHelper::UserAgent { user_agent, .. } => {
             let params = json!({"userAgent": user_agent});
             with(pane, |page| page.user_agent = Some(user_agent));
@@ -423,6 +427,9 @@ pub(super) fn window_info(window: isize, width: i32, height: i32) -> Option<Wind
     };
     let info = WindowInfo {
         runtime_style: RuntimeStyle::ALLOY,
+        // Without it Chromium brings the app's window to the front with each page it makes.
+        #[cfg(windows)]
+        ex_style: windows::Win32::UI::WindowsAndMessaging::WS_EX_NOACTIVATE.0,
         ..Default::default()
     };
     Some(info.set_as_child(parent, &bounds))

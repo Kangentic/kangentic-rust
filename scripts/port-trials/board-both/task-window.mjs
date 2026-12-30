@@ -187,7 +187,7 @@ function addConversation(run, title, { id, agent, started, turns, output = 0 }) 
   }
 }
 
-/** Where the keyboard goes with Tab. A key that a script sends leaves the page of the port at its end, for one stop: WebView2 looks for another window there. */
+/** Where the keyboard goes with Tab. A key that a script sends can leave the page of the port at its end, for one stop. */
 const tabs = (count) => async (hand) => {
   const stops = [];
   for (let press = 0; press < count + 5 && stops.length < count; press += 1) {

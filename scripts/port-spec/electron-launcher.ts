@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { _electron, chromium, webkit, type BrowserContext, type ElectronApplication, type Page } from 'playwright/test';
 import { attachToPage, freePort } from '../port-bench/cdp.mjs';
-import { buildEnvironment, homeFolders, liveDataFolders, refuseLiveFolder } from '../port-bench/programs.mjs';
+import { buildEnvironment, DRIVEN_PORT, homeFolders, liveDataFolders, refuseLiveFolder } from '../port-bench/programs.mjs';
 import { sendWindowsToBack } from '../port-bench/system.mjs';
 import { boxPageScript, pageAddress } from './box-page.mjs';
 import { boxEnvironment, isTestBox, startBoxWindow } from './box.mjs';
@@ -69,7 +69,6 @@ function makeHome(options: LaunchOptions, atStart: NodeJS.ProcessEnv): Home {
   if (isTestBox()) return { folder, data, environment: boxEnvironment(options.env) };
   const folders = homeFolders(folder);
   const environment: Record<string, string> = buildEnvironment(folder, given);
-  // Without `LOCALAPPDATA` on the disk, WebView2 shows the page and never opens its debugging port.
   for (const one of [folders.temporary, environment.APPDATA, environment.LOCALAPPDATA]) fs.mkdirSync(one, { recursive: true });
   return { folder, data, environment };
 }
@@ -165,7 +164,7 @@ async function launchPort(home: Home, executable: string, isVm: boolean): Promis
   const port = await freePort();
   const environment = {
     ...home.environment,
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: [...KEEP_DRAWING, `--remote-debugging-port=${port}`].join(' '),
+    [DRIVEN_PORT]: String(port),
   };
   const folder = path.dirname(executable);
   // The window opens without taking the keyboard, because its data folder is named.

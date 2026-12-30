@@ -35,7 +35,7 @@ const OF_THE_APP: [(&str, RunBy); 49] = [
     ("last_word.rs", Window),
     ("left_out.rs", Preview),
     ("lib.rs", Nobody),
-    ("live.rs", Preview),
+    ("live/", Preview),
     ("mac_app.rs", Window),
     ("main.rs", Window),
     ("menu_click.rs", Window),
@@ -69,7 +69,7 @@ const OF_THE_APP: [(&str, RunBy); 49] = [
     ("window_crashes.rs", Window),
     ("window_files.rs", Window),
     ("window_menu.rs", Window),
-    // `window_closes.rs`, `window_panes.rs` and `window_rest.rs`.
+    // `window_closes.rs` and `window_panes.rs`.
     ("window_", Window),
 ];
 
@@ -82,7 +82,7 @@ const OF_THE_WINDOW: [&str; 13] = [
     "crates/shared/app-link/src/pane_messages",
     "crates/shared/app-link/src/window_arguments",
     "crates/shared/app-link/src/window_messages",
-    // The panes of a window without WebView2.
+    // The folder of the browser, and the panes of a window that WebKit draws.
     "crates/main/core/src/browser/panes/without_windows",
     // And `windows.rs`.
     "crates/main/startup/src/windows",
@@ -275,7 +275,7 @@ mod tests {
             ("crates/app/src/preview.rs", Preview),
             ("crates/main/core/src/tests/one.rs", Nobody),
             ("crates/app/src/window_calls/system.rs", Window),
-            ("crates/app/src/window_rest.rs", Window),
+            ("crates/app/src/window_files.rs", Window),
             ("crates/app/src/preview/window.rs", Window),
             ("crates/app/src/preview/supervisor.rs", Preview),
             ("crates/app/src/screen/app.rs", Nobody),

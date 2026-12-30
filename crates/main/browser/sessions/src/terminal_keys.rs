@@ -1,7 +1,7 @@
 //! A key the user pressed, as the bytes a terminal reads.
 //!
-//! In the original this carries letters typed during an agent's click from the page to the terminal. In a
-//! WebView2 pane the app keeps the keyboard through a drive, so nothing calls it on Windows.
+//! In the original this carries letters typed during an agent's click from the page to the terminal. Here
+//! the app keeps the keyboard through a drive, so nothing calls it.
 
 use serde::Deserialize;
 

@@ -303,6 +303,8 @@ function installCore(table, shapes, filled, note) {
       copied = text;
       return null;
     },
+    // Where a dropped file is: `window_files.rs` of `crates/app`. The original asks its preload.
+    file_path: ({ name, modified }) => window.electronAPI.webUtils.getPathForFile(new File([], name, { lastModified: modified })),
     // A plain browser shows no menu of the system, and has no title bar that moves the window.
     system_menu: () => null,
     window_drag: () => null,
@@ -330,18 +332,6 @@ function installCore(table, shapes, filled, note) {
   }
 
   window.__TAURI__ = { core: { invoke, Channel } };
-
-  // Where a dropped file is. The port's page asks the browser around it (`window_files.rs` of `crates/app`), and
-  // hears the answer a moment later. The original asks its preload.
-  const view = new EventTarget();
-  view.postMessageWithAdditionalObjects = (message, files) => {
-    const paths = files.map((file) => window.electronAPI.webUtils.getPathForFile(file));
-    setTimeout(() => {
-      view.dispatchEvent(new MessageEvent('message', { data: { pathsFor: message.pathsFor, paths } }));
-    }, 0);
-  };
-  window.chrome = window.chrome ?? {};
-  window.chrome.webview = view;
 }
 
 /** What only the tests need besides. */

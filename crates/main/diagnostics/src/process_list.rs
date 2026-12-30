@@ -18,7 +18,7 @@ use crate::process_metrics::AppProcesses;
 
 /// The program of the browser that draws the app, on Windows and on Linux. All its processes run from the one file, but for
 /// the last one here, which stands between the browser and its pages where Linux needs it to shut them in.
-const BROWSER_PROGRAMS: [&str; 3] = ["msedgewebview2", OWN_BROWSER, "chrome-sandbox"];
+const BROWSER_PROGRAMS: [&str; 3] = ["kangentic_chromium_pane", OWN_BROWSER, "chrome-sandbox"];
 const OWN_BROWSER: &str = "kangentic-chromium";
 
 /// Remembers the last look, because the use of the processor is counted from there.
@@ -259,13 +259,13 @@ mod tests {
     #[test]
     fn a_browser_counts_only_below_the_app() {
         let rows = [
-            row(9, 8, "msedgewebview2.exe"),
-            row(8, 2, "msedgewebview2.exe"),
+            row(9, 8, "kangentic_chromium_pane.exe"),
+            row(8, 2, "kangentic_chromium_pane.exe"),
             row(1, 0, "app/kangentic.exe"),
             row(2, 0, "app/kangentic.exe"),
             row(3, 1, "bash.exe"),
-            row(4, 3, "msedgewebview2.exe"),
-            row(5, 0, "msedgewebview2.exe"),
+            row(4, 3, "kangentic_chromium_pane.exe"),
+            row(5, 0, "kangentic_chromium_pane.exe"),
             row(6, 0, "other/kangentic.exe"),
         ];
         let found = of_the_app(&rows, Path::new("app/kangentic.exe"));

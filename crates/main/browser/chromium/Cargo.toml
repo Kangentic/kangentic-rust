@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
-description = "The browser pane drawn by a Chromium of the app's own, for macOS and Linux"
+description = "The ready-made Chromium that draws the app and its Browser panes"
 
 # No original is ported here: Electron's own <webview> did this job, as for `browser-pane`.
 [package.metadata.port]
@@ -15,17 +15,18 @@ sources = []
 workspace = true
 
 [features]
-# The helper program that holds Chromium. Off, so nobody who builds the workspace downloads 180 MB or needs CMake.
+# The helper program that holds Chromium. Off, so nobody who builds the workspace downloads 180 MB or needs CMake. On Windows it
+# needs no CMake at all.
 engine = ["dep:cef", "dep:kangentic-crash-reports", "dep:kangentic-run-guard"]
 # The same code with nothing to link, to check its types for a system this computer cannot build for.
 types-only = ["engine", "cef/dox"]
+# On Windows alone: lets a test or the bench drive the pages through a port. Whoever reaches that port can type into every
+# terminal of the app, so no program for users has it. Linux knows its test container instead.
+driven = []
 
-# On Windows the helper is a DLL that Chromium's own starter program (`bootstrap.exe`) loads, which is what gives it
-# the sandbox. The starter carries the name of the DLL.
-[lib]
-crate-type = ["rlib", "cdylib"]
-
-# The helper everywhere else.
+# The helper. On Windows it is a DLL in place of this: Chromium's own starter program (`bootstrap.exe`) loads it, which is what
+# gives it the sandbox, and carries its name. `cargo rustc -p kangentic-chromium-pane --lib --features engine --crate-type cdylib`
+# makes it. Were it a kind of this library here, each build of the app would put one without Chromium in its place.
 [[bin]]
 name = "kangentic-chromium"
 path = "src/bin/kangentic-chromium.rs"
@@ -38,6 +39,10 @@ path = "examples/pane_check/main.rs"
 [[example]]
 name = "chromium_session_check"
 path = "examples/session_check/main.rs"
+
+[[example]]
+name = "chromium_page_check"
+path = "examples/page_check/main.rs"
 
 [[example]]
 name = "chromium_media_check"
@@ -59,6 +64,17 @@ cef = { version = "=156.7.0", default-features = false, optional = true }
 [build-dependencies]
 serde_json.workspace = true
 
+# Where Chromium has a program of its own, which writes its own failures down. The sandbox is off in the test container, and
+# nowhere else.
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+kangentic-crash-reports = { workspace = true, optional = true }
+kangentic-run-guard = { workspace = true, optional = true }
+
+# `dox` leaves out a library of C++ that only macOS calls. It takes CMake and Ninja, and copies all 383 MB of Chromium into the
+# folder of each build. `build.rs` links Chromium in its place.
+[target.'cfg(windows)'.dependencies]
+cef = { version = "=156.7.0", default-features = false, features = ["dox"], optional = true }
+
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.62"
 features = [
@@ -74,9 +90,6 @@ features = [
 ]
 
 [target.'cfg(target_os = "linux")'.dependencies]
-# The sandbox is off in the test container, and nowhere else.
-kangentic-crash-reports = { workspace = true, optional = true }
-kangentic-run-guard = { workspace = true, optional = true }
 # X11 without a C library, so without unsafe code here.
 x11rb = { version = "0.14", features = ["cursor", "shape", "xinput"] }
 
@@ -98,6 +111,7 @@ features = ["std", "CALayer", "CAShapeLayer", "objc2-core-foundation", "objc2-co
 [dev-dependencies]
 base64.workspace = true
 jiff.workspace = true
+kangentic-artifacts.workspace = true
 kangentic-browser-cdp.workspace = true
 kangentic-browser-sessions.workspace = true
 kangentic-library-features = { workspace = true, features = ["tests"] }
@@ -106,15 +120,17 @@ kangentic-shared-types.workspace = true
 tempfile.workspace = true
 tokio.workspace = true
 
-# For the examples, which nothing starts by itself.
+# For the examples, which nothing starts by itself. Their window is the app's, which this crate draws.
+[target.'cfg(not(target_os = "macos"))'.dev-dependencies]
+kangentic-app-window.workspace = true
+
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 raw-window-handle.workspace = true
-tauri = { workspace = true, features = ["test", "wry", "x11"] }
+tauri = { workspace = true, features = ["test"] }
 x11rb = { version = "0.14", features = ["cursor", "shape", "xinput", "xtest"] }
 
 [target.'cfg(windows)'.dev-dependencies]
-tauri = { workspace = true, features = ["test", "wry"] }
-webview2-com.workspace = true
+tauri = { workspace = true, features = ["test"] }
 windows = { version = "0.62", features = ["Win32_Storage_Xps", "Win32_System_ProcessStatus"] }
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]

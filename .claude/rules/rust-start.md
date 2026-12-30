@@ -24,8 +24,8 @@ whole app. Each change that joins something adds a little, and no single one loo
 - **A message the first drawing cannot do without** goes in `FIRST_BOARD`, and its answer in `core/src/ipc/first_board.rs`. Its
   parameters are the same on every start. It only reads the databases. Measure before and after.
 - **Before the databases are open** the core does only what they need. A repair or a clean-up is a service.
-- **Every web view on Windows** takes the one environment of `AppBrowser` (`crates/main/browser/pane`), panes included.
-  WebView2 refuses a second one with this folder and other options. An option of the browser is one of the start too.
+- **One browser draws everything:** each window and each pane is a page of the one `AppChromium` (`crates/main/browser/chromium`), which `own_browser.rs` starts
+  before the window. A second one would take 250 to 500 ms and cannot use the same folder. A switch of the browser is one of the start too.
 - **The window shows before its browser is there** (Windows). So its place, size and color are right when it is made
   (`first_look.rs`, `at_once` in `window.rs`), because a change afterwards would be seen.
 - **One window waits for the next start** (Windows, `core/src/window/waiting_window.rs`), hidden, with its page loaded and not begun. Until

@@ -17,10 +17,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Hand } from '../../scripts/port-trials/board-both/hand.mjs';
-import { stopAtTheEnd } from '../../scripts/port-bench/app-window.mjs';
+import { stopAtTheEnd, withDebugging } from '../../scripts/port-bench/app-window.mjs';
 import { attachToPage, freePort, sleep } from '../../scripts/port-bench/cdp.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
-import { foregroundPid } from '../../scripts/port-bench/system.mjs';
+import { foregroundPid, insideOf, windowStatesOf } from '../../scripts/port-bench/system.mjs';
 import { firstProject } from '../../scripts/port-bench/test-project.mjs';
 
 const program = path.resolve(process.argv[2] ?? fileURLToPath(new URL('../../target/debug/kangentic-app.exe', import.meta.url)));
@@ -35,14 +35,7 @@ fs.writeFileSync(settings, JSON.stringify({
 const say = (text) => console.log(text);
 
 const port = await freePort();
-const app = spawn(program, [], {
-  env: {
-    ...env,
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:
-      `--disable-features=CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --remote-debugging-port=${port}`,
-  },
-  stdio: 'inherit',
-});
+const app = spawn(program, [], { env: withDebugging(env, port), stdio: 'inherit' });
 const ended = new Promise((resolve) => { app.once('exit', resolve); });
 let tookKeyboard = false;
 const watching = setInterval(() => { tookKeyboard ||= foregroundPid() === app.pid; }, 20);
@@ -72,7 +65,8 @@ const shows = (page, text) => page.waitFor((wanted) => document.body?.innerText.
 try {
   let main = await attachToPage(port, { timeoutMs: 60_000, isAlive: () => app.exitCode === null });
   await main.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the board' });
-  const place = await main.evaluate(() => [screenX, screenY, innerWidth, innerHeight]);
+  const shown = windowStatesOf(app.pid).find((one) => one.isVisible && one.hasTitle);
+  const place = [...insideOf(shown), ...await main.evaluate(() => [innerWidth, innerHeight])];
   say(`the main window is at ${place}`);
   assert.deepEqual(place, [60, 40, 1000, 700], 'the main window opens where it was left');
 

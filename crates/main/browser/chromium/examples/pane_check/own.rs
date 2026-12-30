@@ -1,4 +1,4 @@
-//! What only this engine has to answer, and where a check of the other one expects something else.
+//! What this browser has to answer beyond the other modes, and where one of their checks expects something else.
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -8,20 +8,21 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 
 use kangentic_browser_pane::{
-    Answer, CdpEvents, NavigationError, Pane, PaneClient, PaneError, PaneEvent, PaneSetup,
-    PaneState, PermissionKind, Place, PopupRequest, ProfileName, Rect, Reply, still_picture,
+    NavigationError, Pane, PaneClient, PaneError, PaneEvent, PaneSetup, PermissionKind,
+    PopupRequest, ProfileName, Rect, Reply, still_picture,
 };
 use serde_json::{Value, json};
 
 use crate::rig::{LIMIT, Outcome, Rig, Tab, Watcher, evaluate, lock, pause, timed};
 
-/// The checks of `pane_check` that expect WebView2's own way. The first and the ones about profiles have a check in this file
-/// for what this engine does. For the others the second text says it.
+/// The checks of the other modes that this browser answers in its own way. The first has a check in this file for what it does.
+/// For the others the second text says it.
 pub const DIFFERS: &[(&str, &str)] = &[
     (
         "a page that wants a password opens no box",
         "the server's own page loads at once, as in Electron",
     ),
+    #[cfg(target_os = "macos")]
     (
         "a box for the person waits, and the app is not asked",
         "this engine shows no box of its own, so the app answers for a popup too",
@@ -52,75 +53,6 @@ pub const DIFFERS: &[(&str, &str)] = &[
 ];
 #[cfg(target_os = "macos")]
 const STAYS: &str = "Chromium stays in the app on macOS and may hold the folder, so the profile is emptied and still listed";
-
-/// A pane that knows Edge's one address in `pane_check` by the name Chromium has for it.
-pub struct Renamed(pub Arc<dyn Pane>);
-
-impl Pane for Renamed {
-    fn state(&self) -> PaneState {
-        self.0.state()
-    }
-    fn place(&self, bounds: Rect) -> Reply<()> {
-        self.0.place(bounds)
-    }
-    fn cut(&self, holes: Vec<Rect>) -> Reply<()> {
-        self.0.cut(holes)
-    }
-    fn show(&self) -> Reply<()> {
-        self.0.show()
-    }
-    fn hide(&self) -> Reply<()> {
-        self.0.hide()
-    }
-    fn raise(&self) -> Reply<()> {
-        self.0.raise()
-    }
-    fn focus(&self) -> Reply<()> {
-        self.0.focus()
-    }
-    fn move_to(&self, place: Place) -> Reply<()> {
-        self.0.move_to(place)
-    }
-    fn window_moved(&self) -> Reply<()> {
-        self.0.window_moved()
-    }
-    fn close(&self) -> Reply<()> {
-        self.0.close()
-    }
-    fn send(&self, session: Option<&str>, method: &str, params: Value) -> Answer {
-        self.0.send(session, method, params)
-    }
-    fn events(&self, methods: &[&str]) -> Reply<CdpEvents> {
-        self.0.events(methods)
-    }
-    fn navigate(&self, url: &str) -> Reply<()> {
-        if url == "edge://inducebrowsercrashforrealz" {
-            return self.0.navigate("chrome://inducebrowsercrashforrealz");
-        }
-        self.0.navigate(url)
-    }
-    fn reload(&self) -> Reply<()> {
-        self.0.reload()
-    }
-    fn stop(&self) -> Reply<()> {
-        self.0.stop()
-    }
-    fn go_back(&self) -> Reply<()> {
-        self.0.go_back()
-    }
-    fn go_forward(&self) -> Reply<()> {
-        self.0.go_forward()
-    }
-    fn set_zoom(&self, factor: f64) -> Reply<()> {
-        self.0.set_zoom(factor)
-    }
-    fn set_muted(&self, is_muted: bool) -> Reply<()> {
-        self.0.set_muted(is_muted)
-    }
-    fn set_user_agent(&self, user_agent: &str) -> Reply<()> {
-        self.0.set_user_agent(user_agent)
-    }
-}
 
 pub async fn run(rig: &Rig) -> Outcome {
     let one = rig
@@ -391,7 +323,7 @@ async fn key_of_an_agent(rig: &Rig) -> Outcome {
     Ok(())
 }
 
-/// `pane_check` tries this once, with a page that came from another site.
+/// The mode `hang` tries this once, with a page that came from another site.
 async fn leaves_a_loop(rig: &Rig) -> Outcome {
     let tab = rig
         .open("kng-one", Rect::new(440, 60, 400, 300), "/blue")
@@ -428,7 +360,7 @@ async fn password(rig: &Rig) -> Outcome {
     Ok(())
 }
 
-/// Electron asks the app each time. Chromium by itself remembers a no for ever, and a yes too.
+/// The app is asked each time. Chromium by itself remembers a no for ever, and a yes too.
 async fn permissions(rig: &Rig) -> Outcome {
     let ask = "Notification.requestPermission()";
     let where_am_i = "new Promise(done => navigator.geolocation.getCurrentPosition(() => done('ok'), no => done(no.code)))";
@@ -656,7 +588,7 @@ async fn zoom(rig: &Rig) -> Outcome {
     Ok(())
 }
 
-/// WebView2 drops such a cookie soon after the last page of its jar closed. Another page keeps this browser running.
+/// A cookie for one visit goes with the browser, and another page keeps that running.
 async fn cookie_with_no_end(rig: &Rig, still_open: &Tab) -> Outcome {
     let bounds = Rect::new(440, 60, 400, 300);
     let page = rig.open("kng-three", bounds, "/green").await?;
@@ -673,7 +605,7 @@ async fn cookie_with_no_end(rig: &Rig, still_open: &Tab) -> Outcome {
     Ok(())
 }
 
-/// WebView2 never answers for one of about 200 levels.
+/// A value that lies in many others.
 async fn deep_value(rig: &Rig, tab: &Tab) -> Outcome {
     let mut deepest = 0;
     for levels in [150, 200, 300, 900] {

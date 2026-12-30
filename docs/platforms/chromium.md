@@ -1,0 +1,66 @@
+---
+type: Reference
+title: The browser of the window
+description: "The ready-made Chromium that draws the app and its Browser panes on Windows, Linux and in a package for macOS: which program holds it, how a page gets its files and speaks with the app without a port, the profile of the app's own pages, its sandbox, how it ends and starts again, where a checkout has it, and what it cannot play."
+tags: [chromium, cef, window, sandbox, profiles]
+sources:
+  - resource: crates/app/src/own_browser.rs
+  - resource: crates/main/program/src/shipped.rs
+  - resource: crates/app/src/live/browser.rs
+  - resource: crates/app/src/window_crashes.rs
+  - resource: crates/main/browser/app-window/src/
+  - resource: crates/main/browser/chromium/src/lib.rs
+  - resource: crates/main/browser/chromium/src/helper.rs
+  - resource: crates/main/browser/chromium/src/helper/own.rs
+  - resource: crates/main/browser/chromium/src/helper/driven.rs
+  - resource: crates/main/browser/chromium/src/helper/system.rs
+  - resource: scripts/port-chromium.mjs
+  - resource: scripts/port-chromium/ready.mjs
+---
+# The browser of the window
+
+The app brings its browser along: a release of the Chromium Embedded Framework (CEF) as that project publishes it. One browser draws the app's
+pages and the [Browser panes](../architecture/embedded-browser/browser-pane.md), so a page looks and works alike on every system.
+
+| System | The program that holds Chromium |
+|---|---|
+| Windows | CEF's `bootstrap.exe` under another name, `HELPER` in `crates/main/browser/chromium/src/lib.rs`. It loads the library of the same name, which is built here. |
+| Linux | `kangentic-chromium` |
+| macOS | None. In a package Chromium runs inside the app. A checkout on a Mac has WebKit for the app's pages, and no pane. |
+
+What only one system does is in [Windows](windows.md), [Linux](linux.md) and [macOS](macos.md).
+
+## How Tauri draws with it
+
+Tauri has no released way to draw with this browser. So `crates/main/browser/app-window` stands in for Tauri's library `wry`: it makes the
+window, puts a page of Chromium into it, and answers what Tauri asks. The rest of the app uses Tauri as it is.
+
+- **No port.** The page's files and its messages go through the pipe between the window's program and the browser. A port on this computer would let any
+  program type into a terminal.
+- **The debugging protocol listens nowhere.** The feature `driven` of `crates/main/browser/chromium` can open a port for tests. The browser of a
+  checkout has it, and `package` refuses such a browser.
+- **The app's page has a profile of its own,** `kng-app`, in the folder `panes` of the data folder. Cleaning up the jars of a project leaves it alone.
+- **The sandbox is on.** On Windows CEF gives it only to a program that its own `bootstrap.exe` started, which is why that file ships.
+
+## How the browser ends
+
+- **With the window.** The pages close first and the window after them. Chromium does not notice when the window around a page is gone, and would then
+  keep its folder for five seconds more.
+- **When the window's program is gone without a word,** the browser ends within a second.
+- **A start in that time waits.** Two of Chromium cannot share a folder. The new one waits up to ten seconds for the last one.
+- **A page that crashed** is loaded again. **When the browser itself ends,** the window's program waits at most 2 seconds until the core has heard of it, and
+  ends with code 1. The core and the agents go on, and the next start opens a window on them.
+
+## Where a checkout has it
+
+`crates/main/browser/chromium/chromium.json` pins the version, and `Cargo.lock` the crate that belongs to it. `node scripts/port-chromium.mjs get` fetches Chromium's
+files once for the computer, into the port's folder for tools.
+
+On Windows `node scripts/port-chromium.mjs ready` builds the browser and lays it beside those files. A preview and the live updates call it by themselves. No
+worktree has a copy of the 383 MB: each folder in `cef/browsers` holds links to the one copy, and `chromium-folder.txt` beside the app's program names the folder
+to use. On Linux the browser is built with Cargo ([Developer guide](../contributing/developer-guide.md#quick-start)).
+
+## What it cannot do
+
+- **H.264, H.265 and AAC do not play,** because the published releases come without them. A page gets the browser's own error and the app shows no message.
+- **A fix of Chromium comes with a new version of the app,** and not by itself.

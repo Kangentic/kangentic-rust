@@ -1,17 +1,14 @@
 ---
 type: Reference
 title: Linux
-description: "Linux-only behavior of the window: the Chromium of our own that draws it and the Browser panes, how the page gets its files and speaks with the app without a port, why the window is one of X11 on Wayland too, which page has the keyboard, and how that browser ends and starts again."
+description: "Linux-only behavior of the window: why it is one of X11 on Wayland too and what lies over the title bar, which page has the keyboard, how files dragged from another program reach a page, message boxes, what the browser asks of the keyring, and what its processes are called."
 tags: [linux, chromium, x11, wayland, window]
 sources:
   - resource: crates/app/src/own_browser.rs
-  - resource: crates/app/src/window_crashes.rs
   - resource: crates/app/src/window_calls/gtk_message_box.rs
   - resource: crates/main/browser/app-window/src/
   - resource: crates/main/browser/chromium/src/app_side/window/frame.rs
   - resource: crates/main/browser/chromium/src/app_side/window/x11/frames.rs
-  - resource: crates/main/browser/chromium/src/helper/own.rs
-  - resource: crates/main/browser/chromium/src/helper/driven.rs
   - resource: crates/main/browser/chromium/src/helper/system.rs
   - resource: crates/main/browser/chromium/src/helper/system/linux_system/drops.rs
   - resource: crates/main/browser/chromium/src/bin/kangentic-chromium.rs
@@ -20,18 +17,11 @@ sources:
 
 ## The browser of the window
 
-The app brings its browser along. `kangentic-chromium` holds the Chromium Embedded Framework and draws the app's page and the
-[Browser panes](../architecture/embedded-browser/browser-pane.md). Nothing of WebKitGTK is loaded, and the packages do not ask for it.
+[Chromium](chromium.md) draws the app's page and the Browser panes, as on Windows. Nothing of WebKitGTK is loaded, and the packages do not ask for it. The window
+around it is made with GTK.
 
-Tauri has no released way to do without WebKitGTK on Linux. So `crates/main/browser/app-window` stands in for its library `wry`: it makes the
-window with GTK, puts a page of our Chromium into it, and answers what Tauri asks. The rest of the app uses Tauri as on the other systems.
-
-- **No port.** The page's files and its messages go through the pipe between the window's program and `kangentic-chromium`. A port on this computer would let any
-  program type into a terminal.
-- **The debugging protocol listens nowhere.** Only the test container can open a port for it (`helper/driven.rs`).
-- **The page has a profile of its own,** `kng-app`, in the folder of the panes. Cleaning up the jars of a project leaves it alone.
-- **The board waits for no password.** Chromium keeps the cookies of the panes under a key from the desktop's keyring, and a closed keyring asks for its password. The
-  app's own profile reads no cookies, so the board shows meanwhile. A pane waits.
+**The board waits for no password.** Chromium keeps the cookies of the panes under a key from the desktop's keyring, and a closed keyring asks for its password. The
+app's own profile reads no cookies, so the board shows meanwhile. A pane waits.
 
 ## The window is one of X11
 
@@ -64,12 +54,3 @@ until it is answered. The choice of a file or folder goes through the desktop's 
 
 Chromium makes the process of a page out of one that waits (`--type=zygote`), and then writes the new name over the words that the program was started with.
 So `kangentic-chromium` hands on the words where the system put them and not a copy. The app's list of its processes and the checks tell a page by them.
-
-## How the browser ends
-
-- **With the window.** The pages close first and the window after them. Chromium does not notice when the window around a page is gone, and would then
-  keep its folder for five seconds more.
-- **When the window's program is gone without a word,** the browser ends within a second.
-- **A start in that time waits.** Two of Chromium cannot share a folder. The new one waits up to ten seconds for the last one of the same name.
-- **A page that crashed** is loaded again. **When the browser itself ends,** the window's program waits at most 2 seconds until the core has heard of it, and
-  ends with code 1, as on Windows. The core and the agents go on, and the next start opens a window on them.

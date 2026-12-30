@@ -84,7 +84,6 @@ pub struct PartsOfPanes {
     pub passkeys: Arc<PasskeyGuard>,
     pub classes: Arc<RendererClassification>,
     pub seeder: Arc<JarSeeder>,
-    pub jars: Arc<PaneCookieJars>,
     pub reasons: Arc<PaneReasons>,
     pub windows: Arc<WindowsOfBrowser>,
     pub lanes: OnceLock<Arc<LaneManager>>,
@@ -235,7 +234,6 @@ impl BrowserSide {
             passkeys: Arc::clone(&passkeys),
             classes,
             seeder: Arc::clone(&seeder),
-            jars: Arc::clone(&jars),
             reasons: Arc::clone(&reasons),
             windows: Arc::clone(&windows),
             lanes: OnceLock::new(),
@@ -324,7 +322,6 @@ impl BrowserSide {
             layouts: Arc::new(CommandTerminalBrowserStore::new(files)),
             drafts: Arc::new(AnnotationDrafts::new(Arc::new(LocalDisk), runtime.clone())),
             saved_jars: Arc::new(PaneSavedJars(panes.clone())),
-            jars,
             seeder,
             panes,
             ahead: Arc::new(PanesAhead {
@@ -470,7 +467,7 @@ struct ThisComputer;
 /// The browser that draws the panes, from when the app has its [`BrowserSide`].
 static PANES: OnceLock<Weak<dyn PaneSystem>> = OnceLock::new();
 
-/// Read once. An update of WebView2 while the app runs leaves its running browser as it is.
+/// Read once. An update of the app leaves the running browser as it is.
 fn engine_of_panes() -> BrowserEngine {
     static VERSION: OnceLock<Option<String>> = OnceLock::new();
     let version = VERSION.get_or_init(|| PANES.get()?.upgrade()?.browser_version());

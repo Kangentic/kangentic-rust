@@ -196,35 +196,39 @@ wrap_browser_process_handler! {
     }
 }
 
+/// The switches without a value, on every system.
+const SWITCHES: &[&str] = &[
+    // Else a page drops clicks and keys until it has drawn once, which takes a second on a busy computer. An
+    // agent hears nothing of that.
+    "allow-pre-commit-input",
+    // Chromium would load a page that failed again and again. Electron does not.
+    "disable-auto-reload",
+    // Nothing is sent but what a page asks for.
+    "disable-background-networking",
+    "disable-breakpad",
+    // Chrome's own box for a name and a password. The app shows none.
+    "disable-chrome-login-prompt",
+    "disable-client-side-phishing-detection",
+    "disable-component-update",
+    "disable-default-apps",
+    "disable-domain-reliability",
+    "disable-field-trial-config",
+    "disable-sync",
+    // Motion never follows the system's wish for less of it, in the app and in its panes, as in the original.
+    "force-prefers-no-reduced-motion",
+    "metrics-recording-only",
+    "no-default-browser-check",
+    "no-first-run",
+    "no-pings",
+    // A pane the user does not see still runs, so an agent can drive it.
+    "disable-background-timer-throttling",
+    "disable-backgrounding-occluded-windows",
+    "disable-renderer-backgrounding",
+];
+
 fn set_switches(command_line: &CommandLine) {
-    for switch in [
-        // Else a page drops clicks and keys until it has drawn once, which takes a second on a busy computer. An
-        // agent hears nothing of that.
-        "allow-pre-commit-input",
-        // Chromium would load a page that failed again and again. Electron does not.
-        "disable-auto-reload",
-        // Nothing is sent but what a page asks for.
-        "disable-background-networking",
-        "disable-breakpad",
-        // Chrome's own box for a name and a password. The app shows none.
-        "disable-chrome-login-prompt",
-        "disable-client-side-phishing-detection",
-        "disable-component-update",
-        "force-prefers-no-reduced-motion",
-        "disable-default-apps",
-        "disable-domain-reliability",
-        "disable-field-trial-config",
-        "disable-sync",
-        "metrics-recording-only",
-        "no-default-browser-check",
-        "no-first-run",
-        "no-pings",
-        // A pane the user does not see still runs, so an agent can drive it.
-        "disable-background-timer-throttling",
-        "disable-backgrounding-occluded-windows",
-        "disable-renderer-backgrounding",
-    ] {
-        command_line.append_switch(Some(&switch.into()));
+    for switch in SWITCHES {
+        command_line.append_switch(Some(&(*switch).into()));
     }
     // The app's own sounds come without a click too.
     command_line.append_switch_with_value(
@@ -253,6 +257,14 @@ fn set_switches(command_line: &CommandLine) {
     if driven::has_webgl() {
         command_line.append_switch(Some(&"enable-unsafe-swiftshader".into()));
     }
+    #[cfg(all(windows, feature = "driven"))]
+    for switch in std::env::var("KANGENTIC_DRIVEN_SWITCHES")
+        .unwrap_or_default()
+        .lines()
+    {
+        let (name, value) = switch.split_once('=').unwrap_or((switch, ""));
+        command_line.append_switch_with_value(Some(&name.into()), Some(&value.into()));
+    }
     for (switch, value) in system::SWITCHES {
         command_line.append_switch_with_value(Some(&switch.into()), Some(&value.into()));
     }
@@ -262,7 +274,9 @@ fn set_switches(command_line: &CommandLine) {
 fn debugging_port() -> Option<i32> {
     #[cfg(target_os = "linux")]
     return driven::debugging_port();
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(all(windows, feature = "driven"))]
+    return std::env::var("KANGENTIC_DRIVEN_PORT").ok()?.parse().ok();
+    #[cfg(not(any(target_os = "linux", all(windows, feature = "driven"))))]
     None
 }
 
@@ -361,4 +375,14 @@ unsafe extern "C" fn RunWinMain(
 ) -> i32 {
     // SAFETY: the starter made it for this call.
     unsafe { run(sandbox, &args::Args::new()) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SWITCHES;
+
+    #[test]
+    fn motion_never_follows_the_system() {
+        assert!(SWITCHES.contains(&"force-prefers-no-reduced-motion"));
+    }
 }

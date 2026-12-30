@@ -2,7 +2,7 @@
 
 use kangentic_browser_pane::Rect;
 
-use super::rest_of;
+use super::title::title_areas;
 
 /// How far an edge reaches into the window, and how far a corner goes along it. Electron has the same two.
 const EDGE: f64 = 5.0;
@@ -78,21 +78,7 @@ impl Parts {
     /// of all before it.
     pub(super) fn set_areas(&mut self, areas: &[(bool, Rect)], scale: f64) {
         self.scale = scale;
-        #[expect(clippy::cast_possible_truncation, reason = "a screen is far smaller")]
-        let pixels = |length: i32| (f64::from(length) * scale).round() as i32;
-        self.title.clear();
-        for (moves, area) in areas {
-            let (left, top) = (pixels(area.x), pixels(area.y));
-            let (right, bottom) = (pixels(area.x + area.width), pixels(area.y + area.height));
-            let area = Rect::new(left, top, right - left, bottom - top);
-            if *moves {
-                self.title.push(area);
-            } else {
-                let title = std::mem::take(&mut self.title).into_iter();
-                self.title = title.flat_map(|part| rest_of(part, area)).collect();
-            }
-        }
-        self.title.retain(|part| !part.is_empty());
+        self.title = title_areas(areas, scale);
     }
 
     #[expect(clippy::cast_possible_truncation, reason = "it is a few pixels")]
@@ -168,22 +154,6 @@ mod tests {
             (area.x..area.x + area.width).contains(&x)
                 && (area.y..area.y + area.height).contains(&y)
         })
-    }
-
-    #[test]
-    fn the_page_takes_back_what_lies_in_its_title_bar() {
-        let mut parts = Parts::new((1000, 700));
-        parts.is_large = true;
-        let bar = (true, Rect::new(0, 0, 500, 20));
-        let button = (false, Rect::new(100, 0, 50, 20));
-        let name = (true, Rect::new(110, 5, 10, 5));
-        parts.set_areas(&[bar, button, name], 2.0);
-        // Twice as many pixels on the screen.
-        assert!(covers(&parts, 999, 39) && !covers(&parts, 999, 40));
-        assert!(covers(&parts, 199, 10) && !covers(&parts, 200, 0) && covers(&parts, 300, 0));
-        assert!(covers(&parts, 220, 10), "a later area counts again");
-        parts.set_areas(&[button], 1.0);
-        assert_eq!(parts.areas(), []);
     }
 
     #[test]

@@ -176,7 +176,7 @@ export async function takeLook(page, file, without = null) {
   });
 }
 
-/** What only one of the two browsers' versions has. WebView2 is the newer one, and Electron adds the first. */
+/** What only one of the two browsers' versions has. The port's is the newer one, and Electron adds the first. */
 const ONE_BROWSERS = ['-electron-corner-smoothing', 'position-visibility', 'text-decoration-inset'];
 /** The line that counts a notice down stands where its clock is. */
 const COUNTDOWN = 'h-full w-full origin-left bg-accent';

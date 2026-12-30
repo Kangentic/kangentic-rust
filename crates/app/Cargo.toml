@@ -141,12 +141,9 @@ tokio-util.workspace = true
 tracing.workspace = true
 uuid.workspace = true
 
-[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
-tauri = { workspace = true, features = ["wry"] }
-
 [target.'cfg(windows)'.dependencies]
-# The versions of Tauri. Handles of another one do not fit its own.
-webview2-com.workspace = true
+kangentic-app-window.workspace = true
+kangentic-chromium-pane.workspace = true
 
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.62"
@@ -178,7 +175,8 @@ kangentic-chromium-pane.workspace = true
 libc.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
-# The versions of Tauri.
+# The versions of Tauri. WebKit draws the window of a checkout.
+tauri = { workspace = true, features = ["wry"] }
 block2 = "0.6"
 kangentic-app-window = { workspace = true, optional = true }
 kangentic-chromium-pane.workspace = true

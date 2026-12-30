@@ -3,6 +3,8 @@
 
 #[cfg(any(target_os = "linux", test))]
 mod frame;
+#[cfg(any(windows, target_os = "linux", test))]
+mod title;
 #[cfg(windows)]
 mod win32;
 #[cfg(target_os = "linux")]
@@ -40,8 +42,7 @@ pub(crate) trait HostWindows: Send + Sync {
     /// mouse through.
     fn cut(&self, host: Host, bounds: Rect, holes: &[Rect]) -> Result<(), PaneError>;
     /// The app's own page fills this window, and draws the title bar of the one around it. The window moves by these
-    /// areas in the page's own pixels, and not by one that begins with a no. Windows does not need it: WebView2
-    /// draws the app's page there.
+    /// areas in the page's own pixels, and not by one that begins with a no. macOS asks the page itself.
     fn frame(
         &self,
         _host: Host,
@@ -131,6 +132,7 @@ pub(super) fn holes_in_pane(pane: Rect, holes: &[Rect]) -> Vec<Rect> {
 
 /// What is left of an area without this part of it, as areas that do not overlap.
 #[cfg(any(
+    windows,
     target_os = "linux",
     all(target_os = "macos", feature = "engine"),
     test
@@ -198,8 +200,9 @@ mod tests {
         let menu = Rect::new(80, 100, 120, 1000);
         let beside = Rect::new(500, 50, 40, 40);
         let empty = Rect::new(150, 100, 0, 40);
+        let inside_out = Rect::new(150, 100, -20, 40);
         assert_eq!(
-            holes_in_pane(pane, &[menu, beside, empty]),
+            holes_in_pane(pane, &[menu, beside, empty, inside_out]),
             [Rect::new(0, 50, 100, 250)]
         );
     }

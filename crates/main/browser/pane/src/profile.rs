@@ -1,9 +1,9 @@
 //! The name of the browser profile a pane keeps its cookies and storage in.
 //!
 //! The original names a cookie jar after its project and task (`browser-partition.ts`), so a cleanup can
-//! read the owner back from the name. A task's jar name is 69 characters, and WebView2 refuses a profile
-//! name over 64. So the two ids are written in base 36 instead of base 16, which makes 54 characters. The
-//! other jar names fit as they are.
+//! read the owner back from the name. A task's jar name is 69 characters, and a name here has 64 at most, because it is a
+//! part of the path of every file that the browser keeps. So the two ids are written in base 36 instead of base 16, which
+//! makes 54 characters. The other jar names fit as they are.
 
 use std::fmt;
 
@@ -13,14 +13,14 @@ const PREFIX: &str = "kng-";
 /// The jar every pane without a project shares (`LEGACY_BROWSER_PARTITION_DIR_NAME`).
 const SHARED_JAR: &str = "kangentic-browser";
 const MAX_LENGTH: usize = 64;
-/// What WebView2 puts before the name of a profile's folder.
+/// What stands before the name of a profile in its folder's. Folders on disk have it, so it stays.
 const FOLDER_PREFIX: &str = "WV2Profile_";
 const ID_HEX_LENGTH: usize = 32;
 /// Digits a 128-bit id takes in base 36.
 const ID_SHORT_LENGTH: usize = 25;
 const SHORT_BASE: u32 = 36;
 
-/// A profile name WebView2 accepts, which reads back as the jar name it came from. As JSON it is that jar name.
+/// A name that can be a folder on every system, and reads back as the jar name it came from. As JSON it is that jar name.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct ProfileName {
@@ -40,8 +40,8 @@ impl ProfileName {
     /// `kng-<project>-identity`, `kng-<project>-terminals` or `kangentic-browser`.
     ///
     /// # Errors
-    /// When the name is not one of those shapes, has a capital letter (WebView2 ignores case, so two jars
-    /// could share a profile), or is too long.
+    /// When the name is not one of those shapes, has a capital letter (Windows and macOS ignore case, so two
+    /// jars could share a folder), or is too long.
     pub fn from_jar(jar: &str) -> Result<Self, ProfileNameRefused> {
         let refused = || ProfileNameRefused {
             jar: jar.to_owned(),
@@ -67,9 +67,9 @@ impl ProfileName {
             .filter(|profile| profile.name == name)
     }
 
-    /// The name of the folder WebView2 keeps the profile in.
-    #[cfg(any(windows, test))]
-    pub(crate) fn folder(&self) -> String {
+    /// The name of the folder the browser keeps the profile in.
+    #[must_use]
+    pub fn folder(&self) -> String {
         format!("{FOLDER_PREFIX}{}", self.name)
     }
 
@@ -79,7 +79,7 @@ impl ProfileName {
         &self.jar
     }
 
-    /// The name WebView2 gets.
+    /// The profile's own name, without what its folder adds.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.name
@@ -188,7 +188,7 @@ mod tests {
     }
 
     #[test]
-    fn refuses_a_name_webview2_would_refuse_or_mix_up() {
+    fn refuses_a_name_that_is_too_long_or_could_be_mixed_up() {
         let short = ProfileName::from_jar(&format!("kng-{PROJECT}-{TASK}")).unwrap();
         for jar in [
             String::new(),

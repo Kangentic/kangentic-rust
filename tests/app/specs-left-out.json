@@ -231,7 +231,7 @@
     "file": "e2e/os-reduced-motion.spec.ts",
     "case": "OS reduced-motion preference > Chromium reports no reduced-motion preference while the OS asks for one",
     "reason": "It turns motion off in the system and asks the page's browser what it hears of it. The rig draws the page in Playwright's browser, which lacks the arguments that the port gives its own windows, so the answer would be the rig's.",
-    "proof": "`motion_never_follows_the_system` in crates/app/src/pages.rs for the windows, which looks at the switch that WebView2 is started with. A Browser pane has the same switch, in `BROWSER_ARGUMENTS` of crates/main/browser/pane/src/windows/browser.rs, and no test looks at it. `node scripts/port-box.mjs window system` asks the real window on Linux, where the desktop asks for less motion."
+    "proof": "`motion_never_follows_the_system` in crates/main/browser/chromium/src/helper.rs, which looks at the switch that Chromium is started with. The windows and the Browser panes are drawn by the same browser. `node scripts/port-box.mjs window system` asks the real window on Linux, where the desktop asks for less motion."
   },
   {
     "file": "e2e/browser-agent-key-focus.spec.ts",

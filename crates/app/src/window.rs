@@ -6,16 +6,12 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Once, PoisonError};
 use std::{fs, io};
-#[cfg(windows)]
-use std::{thread, time::Duration};
 
 use kangentic_artifact_viewer::bridge::messages::window::FlashFrame;
 use kangentic_artifact_viewer::bridge::window_start::ERROR_REPORTING_ARGUMENT;
-#[cfg(windows)]
-use kangentic_browser_pane::AppBrowser;
 #[cfg(own_browser)]
 use kangentic_browser_pane::PaneSystem;
-#[cfg(not(own_browser))]
+#[cfg(webkit)]
 use kangentic_core::BROWSER_FOLDER;
 use kangentic_core::{CoreProgram, build_of, find_core, open_project, stop_core};
 use kangentic_core_link::{Failure, JoinFrom, Request, SnapshotOf, TerminalId};
@@ -46,10 +42,8 @@ use crate::messages::AskFirstBoard;
 use crate::only_window::{self, Start};
 use crate::opened_later::{OPEN_PAGE, WAITS_ARGUMENT};
 use crate::page_recovery::{self, PageRecovery};
-#[cfg(windows)]
-use crate::pages::browser_arguments;
 use crate::pages::{ALL_BESIDE, Behind, MAIN, Opening, Pages, color};
-#[cfg(not(own_browser))]
+#[cfg(webkit)]
 use crate::place::folder_in;
 use crate::place::{Place, named_data_dir, original_program};
 use crate::preview::{self, PreviewWindow};
@@ -72,18 +66,12 @@ use crate::window_files::{self, DroppedFiles, tell_paths};
 use crate::window_menu;
 use crate::window_messages::{Happened, KeepOneReady, OpenKind, OpenWaiting};
 use crate::window_panes::{self, WindowPanes};
-#[cfg(windows)]
-use crate::window_rest::rest_while_minimized;
 
 #[cfg(windows)]
 mod waiting;
 
 /// `productName` in `tauri.conf.json` has no space, because it names the installed app's folder.
 pub const TITLE: &str = "Kangentic Port";
-
-/// The board is there long before, and the core's own services start as late when no page says so.
-#[cfg(windows)]
-const AFTER_THE_BOARD: Duration = Duration::from_secs(5);
 
 /// What the window shows.
 pub enum Shows {
@@ -620,8 +608,8 @@ fn open_and_stay(
 /// What is known before Tauri runs.
 struct Early {
     settings: Option<String>,
-    /// The browser's folder.
-    #[cfg(not(own_browser))]
+    /// The folder of WebKit.
+    #[cfg(webkit)]
     folder: PathBuf,
     /// The panes of the browser that draws the window, which has started already.
     #[cfg(own_browser)]
@@ -633,7 +621,7 @@ struct Early {
 
 impl Early {
     fn begin(guard: &RunGuard, settings: Option<String>) -> Result<Self, AppError> {
-        #[cfg(not(own_browser))]
+        #[cfg(webkit)]
         let folder = folder_in(guard, BROWSER_FOLDER)
             .map_err(AppError::io("cannot use the browser's folder"))?;
         #[cfg(own_browser)]
@@ -641,7 +629,7 @@ impl Early {
             crate::own_browser::start(guard, draws_without_graphics_card(settings.as_deref()))?;
         Ok(Self {
             settings,
-            #[cfg(not(own_browser))]
+            #[cfg(webkit)]
             folder,
             #[cfg(own_browser)]
             panes,
@@ -747,21 +735,11 @@ fn show(
     }
     let has_core = matches!(shows, Shows::Inside | Shows::Server(_));
     let settings = early.settings.as_deref();
-    #[cfg(windows)]
-    let app_browser = {
-        mark("browser-asked");
-        let arguments = browser_arguments(draws_without_graphics_card(settings));
-        AppBrowser::start(&early.folder, &arguments).map_err(|error| {
-            AppError::io("cannot start the browser that draws the app")(io::Error::other(error))
-        })?
-    };
     mark("browser-runs");
     let opening = pages.open_like(Opening {
         address,
-        #[cfg(not(own_browser))]
+        #[cfg(webkit)]
         browser: early.folder,
-        #[cfg(windows)]
-        app_browser,
         #[cfg(own_browser)]
         panes: early.panes,
         #[cfg(webkit)]
@@ -856,17 +834,7 @@ fn show(
         };
         Ok(window.build()?)
     };
-    let window = make();
-    #[cfg(windows)]
-    let window = window.or_else(|error| {
-        // Held until the window has its page, so that the browser does not end in between.
-        let Ok(_runs) = opening.app_browser.wait_for_the_last_one() else {
-            return Err(error);
-        };
-        eprintln!("kangentic-app: the window is made again, because it failed at first: {error}");
-        make()
-    });
-    let window = window?;
+    let window = make()?;
     let its_color = if window.theme()? == Theme::Light {
         light
     } else {
@@ -944,16 +912,12 @@ fn show(
         let _ = pages
             .panes
             .set(WindowPanes::new(app.handle(), pages, opening));
-        #[cfg(windows)]
-        remove_deleted_profiles(&opening.app_browser);
         window_crashes::watch(&window, None, pages)?;
-        #[cfg(windows)]
-        rest_while_minimized(&window);
         tell_paths(&window)?;
     }
     #[cfg(windows)]
     if let Some(made) = early.made {
-        waiting::rest(&window, opens.subscribe())?;
+        window_crashes::end_with_the_page(&window, opens.subscribe());
         // Last, because the window can open from here on. It fails only when the program ends.
         let _ = made.send(waiting::Ready {
             window,
@@ -1011,28 +975,13 @@ impl NewestCore {
     }
 }
 
-/// The folders of cookie jars that were deleted in an earlier run. The start has moved them out of the browser's way
-/// already, and there are none after most runs.
-#[cfg(windows)]
-fn remove_deleted_profiles(browser: &AppBrowser) {
-    if !browser.has_deleted_profiles() {
-        return;
-    }
-    let browser = browser.clone();
-    thread::spawn(move || {
-        thread::sleep(AFTER_THE_BOARD);
-        if let Err(error) = browser.remove_deleted_profiles() {
-            eprintln!(
-                "kangentic-app: some folders of deleted cookie jars stay until the next start: {error}"
-            );
-        }
-    });
-}
-
-/// What the browser would be started with now.
+/// What the browser would be started with now. Its other options never change.
 #[cfg(windows)]
 pub fn browser_arguments_now(guard: &RunGuard) -> String {
-    browser_arguments(draws_without_graphics_card(settings_of(guard).as_deref()))
+    format!(
+        "{:?}",
+        draws_without_graphics_card(settings_of(guard).as_deref())
+    )
 }
 
 /// Read here, because the window opens before there is a core.

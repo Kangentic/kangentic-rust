@@ -1,7 +1,7 @@
 //! A browser pane inside the app's window, which agents drive.
 //!
-//! [`browser_panes`] gives the [`PaneSystem`] of this computer. On Windows that is WebView2. macOS and
-//! Linux get [`UnavailablePanes`], which refuses to create a pane.
+//! A [`PaneSystem`] makes the panes. The one of the app is in the crate `kangentic-chromium-pane`. [`UnavailablePanes`]
+//! refuses to create a pane, for a build that has no browser.
 //!
 //! The app fills two traits: [`WindowThread`], which runs work on the thread that owns the windows, and
 //! [`PaneClient`], which hears what a pane does and decides what its page may do. Everything else can be
@@ -13,27 +13,14 @@
 
 mod certificate;
 mod client;
-#[cfg(any(windows, test))]
-mod deleted;
 mod error;
 mod geometry;
 mod pane;
 mod profile;
 mod protocol;
-#[cfg(any(windows, test))]
-mod queue;
 mod reply;
 mod scroll_bars;
-#[cfg(any(windows, test))]
-mod turns;
 mod unavailable;
-#[cfg(any(windows, test))]
-mod waiting;
-#[cfg(windows)]
-mod windows;
-
-use std::path::PathBuf;
-use std::sync::Arc;
 
 pub use certificate::{CertificateAnswer, certificate_answer};
 pub use client::{
@@ -52,39 +39,3 @@ pub use protocol::{Answer, CdpEvent, CdpEventSender, CdpEvents, RawCdpEvent, cdp
 pub use reply::{Reply, ReplyTo, reply};
 pub use scroll_bars::scroll_bars_back;
 pub use unavailable::UnavailablePanes;
-#[cfg(windows)]
-pub use windows::{AppBrowser, PageWork, WithPage, own_page};
-
-/// The browser panes of this computer, in a browser of their own. `data_dir` holds every profile's cookies and storage.
-///
-/// On Windows the app takes [`AppBrowser::panes`], because a second browser costs 120 MB and 200 ms at the first pane.
-/// WebView2 refuses to open a pane of these in the folder that the app's own screen uses. A program without a window can
-/// still ask which profiles are in there.
-///
-/// Nothing starts until the first pane is created.
-#[must_use]
-pub fn browser_panes(thread: Arc<dyn WindowThread>, data_dir: PathBuf) -> Arc<dyn PaneSystem> {
-    #[cfg(windows)]
-    {
-        Arc::new(windows::WindowsPanes::apart(thread, &data_dir))
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = (thread, data_dir);
-        Arc::new(UnavailablePanes)
-    }
-}
-
-#[cfg(all(test, windows))]
-mod tests {
-    #[test]
-    fn names_the_browser_of_this_computer() {
-        // A Windows 11 always has one.
-        let version = super::windows::browser_version().unwrap_or_default();
-        let major = version
-            .split('.')
-            .next()
-            .and_then(|major| major.parse::<u32>().ok());
-        assert!(major.is_some_and(|major| major > 100), "{version}");
-    }
-}

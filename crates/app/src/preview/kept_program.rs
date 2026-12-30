@@ -16,9 +16,9 @@ use super::core_updates::named_in;
 use super::kept_page::{Contents, Found, MadeFrom, Part, parts_of, put};
 use super::shelf::Shelf;
 use crate::error::AppError;
-use crate::live::{FOLDER, beside, tools_of_program};
+use crate::live::{FOLDER, beside, browser, tools_of_program};
 use crate::place::{Place, folder_in, original_program};
-use crate::shipped::VIEWER_FOLDER;
+use crate::shipped::{BROWSER_POINTER, VIEWER_FOLDER};
 
 /// Where Cargo says what the page that shows an artifact is made from.
 const VIEWER_LIST: &str = "build-page.d";
@@ -78,6 +78,7 @@ pub fn keep_built(
     if sources.is_empty() {
         return Ok(None);
     }
+    sources.extend(browser::sources(checkout, &app));
     let mut contents = Contents::of(checkout);
     let of_viewer = sources_of_viewer(&app);
     let is_right = |since: &SystemTime| {
@@ -110,6 +111,15 @@ pub fn keep_built(
             })
         })
         .collect();
+    let pointer = app.with_file_name(BROWSER_POINTER);
+    if pointer.is_file() {
+        parts.push(Part {
+            from: pointer,
+            name: BROWSER_POINTER.into(),
+            // Written once more with each build.
+            is_final: false,
+        });
+    }
     if has_viewer {
         let viewer = parts_of(&app.with_file_name(VIEWER_FOLDER), |_| false).map_err(failed())?;
         parts.extend(viewer.into_iter().map(|part| Part {

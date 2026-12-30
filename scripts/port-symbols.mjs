@@ -19,7 +19,7 @@ const CHECKOUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /** What a release of each system has names for, called as in the list beside them. */
 export const NEEDED = {
-  windows: ['kangentic-app', 'agent-hook', 'page'],
+  windows: ['kangentic-app', 'agent-hook', 'kangentic_chromium_pane', 'page'],
   macos: ['kangentic-app', 'agent-hook', 'kangentic-chromium', 'page'],
   linux: ['kangentic-app', 'agent-hook', 'kangentic-chromium', 'page'],
 };

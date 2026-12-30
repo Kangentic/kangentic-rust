@@ -1,5 +1,5 @@
 //! What an agent waits for on a page: a click, a read, a picture and a scroll, with the commands the driver sends for
-//! each. `speed webview2` asks the other engine. Another program asks Electron the same and compares the lines.
+//! each. Another program asks Electron the same and compares the lines.
 
 use kangentic_browser_pane::Rect;
 use serde_json::{Value, json};

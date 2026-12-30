@@ -183,11 +183,6 @@ pub const SHIPPED: &[Shipped] = &[
         only_on_windows: false,
     },
     Shipped {
-        name: "Microsoft Edge WebView2 loader",
-        files: &["crates/app/installer/notices/webview2-LICENSE.txt"],
-        only_on_windows: true,
-    },
-    Shipped {
         name: "Windows console (OpenConsole and conpty.dll) 1.25.260303002",
         files: &[
             "crates/app/installer/notices/windows-console-LICENSE.txt",

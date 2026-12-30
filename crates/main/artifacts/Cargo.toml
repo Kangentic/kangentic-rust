@@ -148,9 +148,7 @@ uuid.workspace = true
 zip = { version = "9.10", default-features = false, features = ["deflate-flate2"] }
 
 [dev-dependencies]
-kangentic-browser-pane.workspace = true
 kangentic-port-fixtures.workspace = true
-kangentic-run-guard.workspace = true
 miniz_oxide.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
@@ -158,5 +156,3 @@ tracing-subscriber.workspace = true
 
 [target.'cfg(windows)'.dev-dependencies]
 junction.workspace = true
-# For examples/page_check, which nothing starts by itself.
-tauri = { workspace = true, features = ["test", "wry"] }

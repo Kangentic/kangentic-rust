@@ -4,13 +4,11 @@
 //! what its browser is started with is the same for all of them.
 
 use std::collections::{HashMap, HashSet};
-#[cfg(not(own_browser))]
+#[cfg(webkit)]
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
-#[cfg(windows)]
-use kangentic_browser_pane::AppBrowser;
 use kangentic_browser_pane::PaneError;
 #[cfg(own_browser)]
 use kangentic_browser_pane::PaneSystem;
@@ -35,47 +33,13 @@ use crate::window_files::tell_paths;
 use crate::window_messages::{
     ClaimPage, Happened, OpenedWindow, Place, WindowAct, WindowHappened, WindowStands,
 };
-#[cfg(windows)]
-use crate::window_panes::ThreadOfWindows;
 use crate::window_panes::{WindowHandles, WindowPanes};
-#[cfg(windows)]
-use crate::window_rest::rest_while_minimized;
 
 pub const MAIN: &str = "main";
 /// Before the number of its page, in the label of a window beside the main one.
 const BESIDE: &str = "page-";
 /// The labels of all of those, as a capability names them.
 pub const ALL_BESIDE: &str = "page-*";
-
-/// What WebView2 is started with. The first line is what `wry` gives it when it is told nothing.
-///
-/// - With Skia's newer way to draw, the first board waits some 150 ms until its shaders are compiled. The older way
-///   draws on the graphics card too.
-/// - The browser looks for parts of itself to update, and for news from its maker, while the page is waiting for it.
-/// - Motion never follows the system's wish for less of it, as in the original. The switch in Settings turns it off.
-/// - The browser keeps the page's program compiled, and by itself stores all of it again for every 1,000 bytes it has
-///   optimized since. That was some 20 MB a minute beside busy agents, without end.
-///
-/// The Browser panes are in the same browser. Of these only the second line changes what a page there can do, and
-/// Electron lets a page play without a click too.
-#[cfg(windows)]
-const BROWSER_ARGUMENTS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
-    --autoplay-policy=no-user-gesture-required --force-prefers-no-reduced-motion \
-    --disable-skia-graphite \
-    --disable-component-update --disable-background-networking \
-    --js-flags=--wasm-caching-threshold=500000";
-
-/// `app.disableHardwareAcceleration()` and the switch beside it, when a person turned the graphics card off. Without a
-/// process of its own for the graphics, no crash of that process can end the browser.
-#[cfg(windows)]
-pub fn browser_arguments(without_graphics_card: bool) -> String {
-    let off = if without_graphics_card {
-        " --disable-gpu --in-process-gpu"
-    } else {
-        ""
-    };
-    format!("{BROWSER_ARGUMENTS}{off}")
-}
 
 /// How often the window looks for the process that holds the terminals, once a terminal is shown.
 const LOOK_AGAIN: Duration = Duration::from_millis(100);
@@ -157,13 +121,10 @@ impl Behind {
 /// How every window of the app is opened.
 pub struct Opening {
     pub address: WebviewUrl,
-    /// The browser's folder.
-    #[cfg(not(own_browser))]
+    /// The folder of WebKit.
+    #[cfg(webkit)]
     pub browser: PathBuf,
-    /// The browser itself, which the panes share.
-    #[cfg(windows)]
-    pub app_browser: AppBrowser,
-    /// The same there: the browser that draws the app has the panes.
+    /// The panes of the browser that draws the app.
     #[cfg(own_browser)]
     pub panes: Arc<dyn PaneSystem>,
     /// For the panes, which have a browser of their own.
@@ -204,25 +165,17 @@ impl Opening {
         Ok(window)
     }
 
-    /// Every window takes the same browser. On Windows it waits for the thread of the windows, when this is another.
-    #[cfg(not(own_browser))]
+    /// Every window takes the same browser.
+    #[cfg(webkit)]
+    #[expect(clippy::unnecessary_wraps, reason = "as on the other systems")]
     fn in_the_browser<'a, M: Manager<Wry>>(
         &self,
-        manager: &M,
+        _: &M,
         window: WebviewWindowBuilder<'a, Wry, M>,
     ) -> Result<WebviewWindowBuilder<'a, Wry, M>, PaneError> {
         let window = window.data_directory(self.browser.clone());
-        #[cfg(windows)]
-        let window = {
-            let thread = ThreadOfWindows(manager.app_handle().clone());
-            window.with_environment(self.app_browser.environment(&thread)?)
-        };
         // WebKit takes a number there, and no folder.
-        #[cfg(webkit)]
-        let window = window.profile_identifier(crate::place::number_of(&self.browser));
-        #[cfg(not(windows))]
-        let _ = manager;
-        Ok(window)
+        Ok(window.profile_identifier(crate::place::number_of(&self.browser)))
     }
 
     /// There is one for all of them, which has started already.
@@ -494,8 +447,6 @@ impl Pages {
         if new.popup.is_none() {
             wait_for_last_word(&window);
             watch(&window, Some(page), self)?;
-            #[cfg(windows)]
-            rest_while_minimized(&window);
             tell_paths(&window)?;
         } else {
             bring_page_home_first(&window);
@@ -623,24 +574,6 @@ mod tests {
             PermissionKind::Midi,
         ] {
             assert_eq!(answer_to(kind), PermissionResponse::Deny, "{kind:?}");
-        }
-    }
-
-    #[test]
-    #[cfg(windows)]
-    fn without_the_graphics_card_there_is_no_process_for_it() {
-        assert!(browser_arguments(true).ends_with(" --disable-gpu --in-process-gpu"));
-        assert!(!browser_arguments(false).contains("gpu"));
-    }
-
-    #[test]
-    #[cfg(windows)]
-    fn motion_never_follows_the_system() {
-        for without_graphics_card in [false, true] {
-            assert!(
-                browser_arguments(without_graphics_card)
-                    .contains(" --force-prefers-no-reduced-motion ")
-            );
         }
     }
 

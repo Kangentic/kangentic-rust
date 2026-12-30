@@ -326,8 +326,7 @@ Returns `{ automationEnabled, projectId, location, panes, otherProjectPaneCount,
 
 ### The pane's engine
 
-The pane runs WebView2 on Windows and a Chromium the app brings along on Linux and macOS, and either
-can trail Chrome stable. In December 2026, 0.74.0's Chromium was 156 while Chrome stable had
+The pane runs [the Chromium that the app brings along](../../platforms/chromium.md), which can trail Chrome stable. In December 2026, 0.74.0's Chromium was 156 while Chrome stable had
 reached 159, and Chrome 158 had started blocking script `focus()` in a sandboxed frame. A page
 checked in the pane passed where it failed for every visitor on current Chrome.
 

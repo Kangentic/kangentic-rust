@@ -1,6 +1,6 @@
 /**
- * A small client for the browser debugging protocol. Electron, a packaged Electron app and a Tauri
- * window (WebView2) all answer it, so one driver measures them the same way.
+ * A small client for the browser debugging protocol. Electron, a packaged Electron app and the window of
+ * the port all answer it, so one driver measures them the same way.
  */
 import net from 'node:net';
 import WebSocket from 'ws';

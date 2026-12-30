@@ -5,6 +5,8 @@
 //! end somebody's own agents or servers. `preview` starts the same programs, and ends them itself
 //! (`preview/children.rs`).
 
+pub mod browser;
+
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs::{self, File};
@@ -26,7 +28,7 @@ use crate::left_out;
 use crate::package::names;
 use crate::page_linker;
 use crate::page_step;
-use crate::place::Place;
+use crate::place::{Place, original_program};
 use crate::shipped::{self, HOOK_PROGRAM, VIEWER_FOLDER};
 use crate::window::{self, Shows};
 
@@ -203,6 +205,13 @@ pub fn run(
 ) -> Result<ExitCode, AppError> {
     let checkout = place.checkout()?;
     let tools = Tools::find(place)?;
+    let app = original_program().map_err(AppError::io("cannot tell where this program is"))?;
+    if let Some(build) = browser::build(checkout, &app) {
+        println!(
+            "The browser that draws the window is built, which takes some minutes the first time."
+        );
+        finish(build, "the browser")?;
+    }
     let port = free_port()?;
     let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
     let folder = guard.data_dir().join(FOLDER);
@@ -815,8 +824,8 @@ mod tests {
     fn a_checkout_builds_every_program_that_the_app_ships() {
         for system in ["windows", "macos", "linux"] {
             for file in shipped::list(system, "x86_64") {
-                // Only `package` builds that one, because it needs Chromium. For a checkout on Linux somebody builds it by hand
-                // once, and has no window before (docs/contributing/developer-guide.md).
+                // It needs Chromium. `live/browser.rs` builds the one of Windows, which is a library. For a checkout on Linux
+                // somebody builds it by hand once, and has no window before (docs/contributing/developer-guide.md).
                 if let shipped::Source::Built(name) = file.from
                     && name != shipped::CHROMIUM_PROGRAM
                 {

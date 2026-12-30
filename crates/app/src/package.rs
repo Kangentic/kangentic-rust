@@ -69,7 +69,7 @@ pub fn run(
     let sources = Sources {
         checkout,
         target: &target,
-        chromium: chromium.as_ref(),
+        chromium: &chromium,
     };
     if built_screens && !checkout.join("crates/app/screens/index.html").is_file() {
         return Err(AppError::NotWhole(
@@ -95,8 +95,12 @@ pub fn run(
     finish(hook, "cargo")?;
     let made = made_folder(&target);
     empty_folder(&made)?;
-    if chromium.is_some() {
-        let mut build = Chromium::build(checkout);
+    let mut build = Chromium::build(checkout);
+    if cfg!(windows) {
+        release.tell_compiler(&mut build, shipped::CHROMIUM_STARTED);
+        finish(build, "cargo")?;
+        Chromium::check_built(&target.join(PROFILE))?;
+    } else {
         release.tell(&mut build);
         finish(build, "cargo")?;
     }
@@ -124,8 +128,10 @@ pub fn run(
         copied
             .and_then(|()| fs::copy(sources.of(file)?, &to).map(drop))
             .map_err(AppError::io(format!("cannot copy {}", file.to)))?;
-        if let Source::Built(name) = file.from {
-            release.take(&release.built(name), Some(&to))?;
+        if let Source::Built(_) | Source::Library(_) = file.from {
+            let built = sources.of(file);
+            let built = built.map_err(AppError::io(format!("cannot read {}", file.to)))?;
+            release.take(&built, Some(&to))?;
         }
     }
     if cfg!(windows) {
@@ -139,7 +145,7 @@ pub fn run(
         contents(&files).map_err(AppError::io("cannot read the files of the package"))?;
     let settings = target.join("package").join("tauri.json");
     let mut told = resources(&files, &expected);
-    if let Some(chromium) = chromium.as_ref().filter(|_| cfg!(target_os = "macos")) {
+    if cfg!(target_os = "macos") {
         let shipped = made.join(shipped::CHROMIUM_PROGRAM);
         release.take(&release.built(shipped::CHROMIUM_PROGRAM), Some(&shipped))?;
         let mut parts =
@@ -357,7 +363,7 @@ fn made_folder(target: &Path) -> PathBuf {
 struct Sources<'a> {
     checkout: &'a Path,
     target: &'a Path,
-    chromium: Option<&'a Chromium>,
+    chromium: &'a Chromium,
 }
 
 impl Sources<'_> {
@@ -368,12 +374,10 @@ impl Sources<'_> {
                 .target
                 .join(PROFILE)
                 .join(format!("{name}{EXE_SUFFIX}")),
+            Source::Library(name) => self.target.join(PROFILE).join(format!("{name}.dll")),
             Source::Checkout(path) => self.checkout.join(path),
             Source::Made(path) => made_folder(self.target).join(path),
-            Source::Chromium(name) => {
-                let chromium = self.chromium.ok_or_else(|| chromium::missing(name))?;
-                chromium.file(name)
-            }
+            Source::Chromium(name) => self.chromium.file(name),
             // A worktree has none of its own, and stands inside the checkout that has.
             Source::Npm(path) => {
                 let mut places = self
@@ -740,7 +744,7 @@ mod tests {
         let sources = Sources {
             checkout: folder.path(),
             target: folder.path(),
-            chromium: None,
+            chromium: &Chromium::in_folder(folder.path()),
         };
         let refused = sources.of(&file).unwrap_err();
         assert!(

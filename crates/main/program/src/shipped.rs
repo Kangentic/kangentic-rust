@@ -26,8 +26,14 @@ pub const SEARCH_FOLDER: &str = "search";
 pub const CONSOLE_FOLDER: &str = "conpty";
 const CONSOLE_VERSION: &str = "1.25.260303002";
 
-/// The program that draws the Browser panes on Linux, in a folder of its own with all that Chromium needs.
+/// The program that draws the app and its Browser panes on Linux, in a folder of its own with all that Chromium needs.
 pub const CHROMIUM_PROGRAM: &str = "kangentic-chromium";
+/// The same on Windows, where it is a library. Chromium's own starter shuts the pages in, and takes the library that has its name.
+pub const CHROMIUM_STARTED: &str = "kangentic_chromium_pane";
+#[cfg(windows)]
+const STARTER: &str = "kangentic_chromium_pane.exe";
+#[cfg(target_os = "linux")]
+const STARTER: &str = CHROMIUM_PROGRAM;
 pub const CHROMIUM_FOLDER: &str = "chromium";
 pub const CHROMIUM_LIBRARY: &str = "libcef.so";
 
@@ -39,6 +45,8 @@ pub const SPAWN_HELPER: &str = "spawn-helper";
 pub enum Source {
     /// A program of the workspace, built like the app's own.
     Built(&'static str),
+    /// A library of the workspace, for Windows alone.
+    Library(&'static str),
     /// A file of the checkout.
     Checkout(String),
     /// A file of an npm package that `package-lock.json` names.
@@ -143,6 +151,23 @@ pub fn list(system: &str, processor: &str) -> Vec<Shipped> {
             ));
         }
     }
+    if system == "windows" {
+        let started = format!("{CHROMIUM_FOLDER}/{CHROMIUM_STARTED}");
+        files.push(shipped(
+            Source::Library(CHROMIUM_STARTED),
+            format!("{started}.dll"),
+        ));
+        files.push(shipped(
+            Source::Chromium("bootstrap.exe"),
+            format!("{started}.exe"),
+        ));
+        for file in CHROMIUM_ON_WINDOWS {
+            files.push(shipped(
+                Source::Chromium(file),
+                format!("{CHROMIUM_FOLDER}/{file}"),
+            ));
+        }
+    }
     // The original has both on every system.
     for icon in ["icon.ico", "icon.png"] {
         files.push(shipped(
@@ -169,8 +194,29 @@ const CHROMIUM_FILES: [&str; 12] = [
     "v8_context_snapshot.bin",
     "vk_swiftshader_icd.json",
     "locales/en-US.pak",
-    "CREDITS.html",
+    CREDITS,
 ];
+
+/// The same on Windows. A checkout has all but the last one (`FILES` of `scripts/port-chromium/ready.mjs`).
+const CHROMIUM_ON_WINDOWS: [&str; 14] = [
+    "chrome_100_percent.pak",
+    "chrome_200_percent.pak",
+    "chrome_elf.dll",
+    "d3dcompiler_47.dll",
+    "dxcompiler.dll",
+    "icudtl.dat",
+    "libcef.dll",
+    "locales/en-US.pak",
+    "resources.pak",
+    "v8_context_snapshot.bin",
+    "vk_swiftshader.dll",
+    "vk_swiftshader_icd.json",
+    "vulkan-1.dll",
+    CREDITS,
+];
+
+/// The licenses of all that is in Chromium, as its project writes them.
+const CREDITS: &str = "CREDITS.html";
 
 /// The licenses of everything in the package that others wrote.
 pub const NOTICES: &str = "THIRD-PARTY-NOTICES.txt";
@@ -192,18 +238,32 @@ pub fn beside_this_program() -> io::Result<PathBuf> {
     Ok(folder(&original_program()?, env::consts::OS))
 }
 
-/// The program with Chromium: in its folder beside an installed app, and beside the program in a checkout.
-#[cfg(target_os = "linux")]
+/// Names the folder with the browser of a checkout on Windows. `scripts/port-chromium/ready.mjs` writes it.
+pub const BROWSER_POINTER: &str = "chromium-folder.txt";
+/// What somebody types to have that browser.
+pub const BROWSER_COMMAND: &str = "node scripts/port-chromium.mjs ready";
+
+/// The program with Chromium: in its folder beside an installed app, and beside the program in a checkout. On Windows a
+/// checkout has it where the file beside the program says.
+#[cfg(not(target_os = "macos"))]
 pub fn chromium_program() -> PathBuf {
     let Ok(beside) = beside_this_program() else {
-        return CHROMIUM_PROGRAM.into();
+        return STARTER.into();
     };
-    let installed = beside.join(CHROMIUM_FOLDER).join(CHROMIUM_PROGRAM);
+    let installed = beside.join(CHROMIUM_FOLDER).join(STARTER);
     if installed.is_file() {
-        installed
-    } else {
-        beside.join(CHROMIUM_PROGRAM)
+        return installed;
     }
+    #[cfg(windows)]
+    if let Some(folder) = folder_in_pointer(&beside) {
+        return folder.join(STARTER);
+    }
+    beside.join(STARTER)
+}
+
+pub fn folder_in_pointer(beside: &Path) -> Option<PathBuf> {
+    let folder = std::fs::read_to_string(beside.join(BROWSER_POINTER)).ok()?;
+    Some(PathBuf::from(folder.trim())).filter(|folder| folder.is_absolute())
 }
 
 /// Where the libraries of `SPEECH_FOLDER` or `SEARCH_FOLDER` are: beside an installed program, and in the npm package
@@ -405,15 +465,56 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_checkout_on_windows_says_in_a_file_where_its_browser_is() {
+        let beside = tempfile::tempdir().unwrap();
+        assert_eq!(folder_in_pointer(beside.path()), None);
+        let write = |text: &str| std::fs::write(beside.path().join(BROWSER_POINTER), text).unwrap();
+        // A file that was only begun leads nowhere.
+        write("");
+        assert_eq!(folder_in_pointer(beside.path()), None);
+        write(&format!("{}\n", beside.path().display()));
+        assert_eq!(
+            folder_in_pointer(beside.path()).as_deref(),
+            Some(beside.path())
+        );
+        let script = include_str!("../../../../scripts/port-chromium/ready.mjs");
+        assert!(script.contains(&format!("'{BROWSER_POINTER}'")));
+    }
+
     /// `package/linux.rs` gives it its mode by this place.
     #[test]
     fn the_sandbox_of_chromium_is_in_the_folder_of_chromium_on_linux_alone() {
-        assert!(places("linux").contains(&"/app/chromium/chrome-sandbox".to_owned()));
-        assert!(
-            !places("windows")
-                .iter()
-                .any(|place| place.contains("chromium"))
-        );
+        let sandbox = "/app/chromium/chrome-sandbox".to_owned();
+        assert!(places("linux").contains(&sandbox));
+        assert!(!places("windows").contains(&sandbox));
+        // It is in the framework there.
+        let is_of_chromium = |place: &String| place.contains("chromium");
+        assert!(!places("macos").iter().any(is_of_chromium));
+    }
+
+    #[test]
+    fn a_package_of_windows_has_what_a_checkout_there_starts_its_browser_with() {
+        let script = include_str!("../../../../scripts/port-chromium/ready.mjs");
+        let list = script.split_once("export const FILES = [").unwrap().1;
+        let list = list.split_once(']').unwrap().0;
+        let mut of_checkout: Vec<&str> = list.split('\'').skip(1).step_by(2).collect();
+        assert!(of_checkout.contains(&"libcef.dll"), "{of_checkout:?}");
+        of_checkout.push(CREDITS);
+        assert_eq!(of_checkout, CHROMIUM_ON_WINDOWS);
+        for of_script in ["'bootstrap.exe'", &format!("'{CHROMIUM_STARTED}'")] {
+            assert!(script.contains(of_script), "{of_script}");
+        }
+        #[cfg(windows)]
+        assert_eq!(STARTER, format!("{CHROMIUM_STARTED}.exe"));
+        assert_eq!(STARTER, kangentic_chromium_pane::HELPER);
+        let places = places("windows");
+        for place in ["kangentic_chromium_pane.exe", "kangentic_chromium_pane.dll"] {
+            assert!(
+                places.contains(&format!("/app/chromium/{place}")),
+                "{place}"
+            );
+        }
     }
 
     #[test]

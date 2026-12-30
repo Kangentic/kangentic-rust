@@ -20,6 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { attachToPage, freePort, sleep } from '../../scripts/port-bench/cdp.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
+import { DRIVEN_PORT } from '../../scripts/port-bench/programs.mjs';
 import { colorsInTheMiddle, foregroundPid, minimizeWindows, placeWindow, readProcesses, restoreWithoutFocus, sendToWindow, sendWindowsToBack, titleOf, windowStatesOf } from '../../scripts/port-bench/system.mjs';
 import { testProjectName } from '../../scripts/port-bench/test-project.mjs';
 // The original's own, which the app of a task reads and writes.
@@ -73,7 +74,7 @@ async function openIn(folder, ...words) {
   used.add(folder);
   const debugging = await freePort();
   const asked = performance.now();
-  const browser = `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=${debugging}`;
+  const browser = `${DRIVEN_PORT}=${debugging}`;
   const { code, output } = await runIn(folder, '--env', browser, ...words);
   assert.equal(code, 0, output);
   const preview = {
@@ -709,7 +710,7 @@ async function openLive(app) {
   app.debugging = await freePort();
   app.output = '';
   app.code = undefined;
-  const browser = `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=${app.debugging}`;
+  const browser = `${DRIVEN_PORT}=${app.debugging}`;
   const child = spawn(process.execPath, [commandOf(app.folder), '--live', '--unfocused', '--env', browser], { cwd: app.folder });
   for (const stream of [child.stdout, child.stderr]) stream.on('data', (text) => { app.output += text; });
   app.ended = once(child, 'close').then(([code]) => { app.code = code; return code; });

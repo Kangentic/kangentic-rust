@@ -259,6 +259,27 @@ impl Log {
     }
 }
 
+/// Two builds, one after the other. The second does not begin when the first has failed.
+struct InTurn {
+    running: Builder,
+    next: Option<Command>,
+    log: Log,
+}
+
+impl Build for InTurn {
+    fn ended(&mut self) -> io::Result<Option<bool>> {
+        let Some(ended) = self.running.ended()? else {
+            return Ok(None);
+        };
+        let Some(next) = self.next.take().filter(|_| ended.success()) else {
+            return Ok(Some(ended.success()));
+        };
+        self.log.say("The browser that draws the app is built.");
+        self.running = Builder::start(next, &self.log.file, self.log.pace)?;
+        Ok(None)
+    }
+}
+
 /// Hears the stop on a thread of its own, because the app of the task does not wait for a build.
 struct Stop {
     asked: Arc<AtomicBool>,
@@ -802,11 +823,16 @@ impl<'a> Preview<'a> {
         }
     }
 
+    /// The app and what it starts, and then its browser when that is an older one.
     fn build_program(&self) -> Result<Box<dyn Build>, AppError> {
-        let build = self
+        let running = self
             .log
             .start(live::programs_build(self.checkout), "cargo")?;
-        Ok(Box::new(build))
+        Ok(Box::new(InTurn {
+            running,
+            next: live::browser::build(self.checkout, &self.program),
+            log: self.log.clone(),
+        }))
     }
 
     /// Asks until there is an answer. `None` when somebody asked for the end first.

@@ -111,8 +111,7 @@ pub enum PaneEvent {
     Closed,
 }
 
-/// Why a page did not load, as far as WebView2 says. It says [`NavigationError::Other`] for a refused
-/// connection and more. DevTools' `Page.navigate` answers with the browser's own name for the error
+/// Why a page did not load, in a few kinds. [`NavigationError::Other`] is all that has no kind here. DevTools' `Page.navigate` answers with the browser's own name for the error
 /// (`net::ERR_CONNECTION_REFUSED`), and asks [`PaneClient::navigation`] first like any other navigation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum NavigationError {
@@ -396,7 +395,7 @@ mod tests {
         }
         for url in [
             "file:///C:/secret.txt",
-            "edge://settings",
+            "chrome://settings",
             "javascript:alert(1)",
             "data:text/html,x",
             "http",

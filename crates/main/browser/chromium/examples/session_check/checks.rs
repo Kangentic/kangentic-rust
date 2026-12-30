@@ -10,7 +10,7 @@ use kangentic_browser_cdp::{
     ClickButton, DialogResponse, NO_NETWORK_CONDITIONS, NetworkConditions, Page, Surface,
 };
 use kangentic_browser_sessions::cookies::{
-    Cookie, CookieCopyFilter, CookieJar, CookieSameSite, cookie_to_set_details, copy_cookies,
+    Cookie, CookieCopyFilter, CookieSameSite, cookie_to_set_details, copy_cookies,
 };
 use kangentic_browser_sessions::guest_stores::ViewportSize;
 use kangentic_browser_sessions::guests::GuestPage;
@@ -47,7 +47,8 @@ pub async fn run(rig: &Rig) -> Outcome {
     downloads(rig, page).await?;
     late_downloads(rig).await?;
     filled_jars(rig, 1).await?;
-    cookies_of_this_run(rig).await
+    cookies_of_this_run(rig).await?;
+    rig.own_downloads().await
 }
 
 async fn load(page: &PanePage, url: &str) -> Outcome<String> {
@@ -126,12 +127,12 @@ async fn loads(rig: &Rig, page: &PanePage) -> Outcome {
         file,
     );
     let came = until(|| rig.app.done.all() == [BrowserDownloadDoneState::Completed]).await;
-    let saved = std::fs::metadata(rig.downloads.join("session-check (1).txt"))
+    let saved = std::fs::metadata(rig.downloads.join("session-check.txt"))
         .map(|file| file.len())
         .ok();
     if !came || saved != Some(200_000) {
-        // Without the number the browser's own folder is the user's, and a later check could put a file there.
-        return Err("the browser does not use the folder it was given".into());
+        // A later check could put a file into the folder of the user.
+        return Err(format!("the file did not come to the app's folder: {saved:?}").into());
     }
     rig.check("and its file is saved", true, saved);
     let nothing = load(page, &at("/nothing")).await?;
@@ -264,32 +265,21 @@ async fn cookies(rig: &Rig, page: &PanePage) -> Outcome {
     Ok(())
 }
 
-/// The browser drops a cookie with no end after the last page of its jar. [`PaneCookieJars`] puts it back.
-///
-/// [`PaneCookieJars`]: kangentic_browser_sessions::pane_jars::PaneCookieJars
+/// A cookie with no end lasts until the app ends, also in a jar that has no page.
 async fn cookies_of_this_run(rig: &Rig) -> Outcome {
     let page = rig.open().await?;
     load(&page, &rig.pages.at("/sign-in")).await?;
-    let jars = [rig.jars(), rig.jars()].map(|jars| jars.jar("persist:kng-p1-terminals"));
-    let names = async |jar: &dyn CookieJar| -> Outcome<Vec<String>> {
-        let mut names: Vec<_> = within(jar.cookies())
-            .await??
-            .into_iter()
-            .map(|cookie| cookie.name)
-            .collect();
-        names.sort();
-        Ok(names)
-    };
-    let [looked, never_looked] = &jars;
-    names(&**looked).await?;
+    let jar = rig.jars().jar("persist:kng-p1-terminals");
     page.close();
+    // Until its page is long gone.
     pause(8000).await;
-    let without = names(&**never_looked).await?;
-    let with = names(&**looked).await?;
+    let cookies = within(jar.cookies()).await??;
+    let mut names: Vec<_> = cookies.into_iter().map(|cookie| cookie.name).collect();
+    names.sort();
     rig.check(
-        "a cookie of this run is put back",
-        without == ["login"] && with == ["login", "visit"],
-        (without, with),
+        "a cookie with no end outlives its page",
+        names == ["login", "visit"],
+        names,
     );
     Ok(())
 }
@@ -349,7 +339,6 @@ async fn opening(rig: &Rig) -> Outcome {
                 let filled = seeder.sync_from_identity(&partition, Some(&project));
                 let made = async {
                     let page = rig.open_in(&partition).await?;
-                    jars.put_back(&partition, &page).await;
                     drop(coming);
                     Outcome::Ok(page)
                 };
@@ -500,7 +489,7 @@ async fn downloads(rig: &Rig, page: Arc<PanePage>) -> Outcome {
     page.close();
     let is_gone = page.is_destroyed() && page.host().is_some();
     let came = until(|| rig.app.done.all().len() == 2).await;
-    let saved = std::fs::metadata(rig.downloads.join("session-check (1) (1).txt"))
+    let saved = std::fs::metadata(rig.downloads.join("session-check (1).txt"))
         .map(|file| file.len())
         .ok();
     let done = rig.app.done.all();

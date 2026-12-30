@@ -15,7 +15,7 @@ use kangentic_core::{build_of, plain_path};
 
 use super::children::Builder;
 use crate::error::AppError;
-use crate::live::beside;
+use crate::live::{beside, browser};
 use crate::place::comparable;
 
 /// A build of the program that was started.
@@ -198,10 +198,16 @@ impl CoreUpdates {
     }
 }
 
-/// The sources of the app and of what it starts from beside itself. A change of the second alone brings no new core.
+/// The sources of the app and of what it starts from beside itself, its browser too. A change of the others alone brings no new
+/// core.
 fn sources_of_all(app: &Path) -> HashSet<PathBuf> {
     let others = beside(app).flat_map(|program| sources_of(&program));
-    sources_of(app).into_iter().chain(others).collect()
+    let of_browser = browser::code(app).map(|source| comparable(&source));
+    sources_of(app)
+        .into_iter()
+        .chain(others)
+        .chain(of_browser)
+        .collect()
 }
 
 /// All that Cargo read to build the program, in every crate, as it wrote it down for `make`. A file that only the page has

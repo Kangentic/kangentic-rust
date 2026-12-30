@@ -185,11 +185,10 @@ or stale, does not stop it, and the only off switch is Settings > Performance > 
 
 Each system needs its own way to hold that:
 
-- **Windows.** The app starts WebView2 with `--force-prefers-no-reduced-motion` (`BROWSER_ARGUMENTS` in
-  `crates/app/src/pages.rs`). The switch beats whatever value the engine holds. The test
+- **Windows and Linux.** Chromium starts with `--force-prefers-no-reduced-motion` (`SWITCHES` in
+  `crates/main/browser/chromium/src/helper.rs`). The switch beats whatever value the engine holds. The test
   `motion_never_follows_the_system` keeps it there.
-- **Linux.** Our own Chromium draws the window and gets the same switch (`crates/main/browser/chromium/src/helper.rs`).
-- **macOS.** In a package our own Chromium draws the window there too, with the same switch. Outside of one `WKWebView` does, which has
+- **macOS.** In a package Chromium draws the window there too, with the same switch. Outside of one `WKWebView` does, which has
   neither a switch nor a setting. So the page answers its own question with no: it wraps `matchMedia` and changes the media rules of its style sheets (`crates/app/src/screen/page_motion.rs`).
 
 It reaches further than Kangentic's own code. **Browser pane pages and agent browser lanes** report no preference

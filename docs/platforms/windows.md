@@ -1,9 +1,11 @@
 ---
 type: Reference
 title: Windows
-description: "Windows-only behavior: the taskbar identity, the variable Chromium uses to reach its crash handler and why children start without it, the newer console the app ships and what Windows 10's own sends for a clear and the alt screen, the node a bash profile adds, the MSVC runtime shipped beside onnxruntime, core.longpaths for worktrees, and why MAX_PATH rarely binds and where it does (ninja, CMake)."
+description: "Windows-only behavior: the title bar and the upper edge that lie over the page, the taskbar identity, the variable Chromium uses to reach its crash handler and why children start without it, the newer console the app ships and what Windows 10's own sends for a clear and the alt screen, the node a bash profile adds, the MSVC runtime shipped beside onnxruntime, core.longpaths for worktrees, and why MAX_PATH rarely binds and where it does (ninja, CMake)."
 tags: [windows, aumid, conpty, msvc-runtime, long-paths]
 sources:
+  - resource: crates/main/browser/app-window/src/system/windows/top_edge.rs
+  - resource: crates/main/browser/chromium/src/app_side/window/win32.rs
   - resource: crates/app/src/taskbar.rs
   - resource: crates/main/startup/src/windows/app_window.rs
   - resource: crates/main/agent/common/src/shared/child_env.rs
@@ -16,6 +18,17 @@ sources:
   - resource: crates/main/git/core/src/windows_path_budget.rs
 ---
 # Windows
+
+## What lies over the page
+
+[Chromium](chromium.md) draws the window's page in a window of its own, inside the app's. That window belongs to another process and gets every press. So the app
+lays two windows without a picture over it:
+
+- **The title bar.** The page says which parts of it move the window. A press there goes to the app's window as one on its caption, so dragging, the double click and
+  the menu of the system work as with any title bar (`app_side/window/win32/title_cover.rs`).
+- **The upper edge** (`top_edge.rs`), where a press makes the window higher. Windows keeps the other three edges outside of the page.
+
+The three buttons are the page's own, as in 0.74.0. So the large one shows no snap layouts under the mouse, and `Win+Z` and dragging to an edge do.
 
 ## Windows Taskbar Identity (AUMID)
 

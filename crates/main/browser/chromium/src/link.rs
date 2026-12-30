@@ -84,6 +84,10 @@ pub(crate) enum ToHelper {
         pane: PaneId,
         user_agent: String,
     },
+    /// The person answers the boxes of this page from now on, and the app is not asked.
+    ShowBoxes {
+        pane: PaneId,
+    },
     /// Clear a profile through a page of it in this window, which is never shown.
     ClearProfile {
         clear: u64,

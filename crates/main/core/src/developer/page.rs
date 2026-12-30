@@ -207,8 +207,7 @@ pub fn follow(
     folder: &FolderOfTheApp,
     runtime: &Handle,
 ) {
-    // Only WebView2 lets the program around a page speak the protocol of the tools. Another window's program refuses, and
-    // the one of the test container gives the page of its Chromium.
+    // A window that WebKit draws has no page to give, and refuses. The one of the test container gives the page of its Chromium.
     let (opened, link, folder, runtime) = (
         Arc::clone(page),
         link.clone(),

@@ -126,7 +126,7 @@ export function kindOfProcess(name, commandLine) {
   }
   if (type) return BROWSER_KINDS[type] ?? type;
   // The second name of each is the one in the test container.
-  if (['msedgewebview2.exe', 'chrome', 'chrome-headless-shell'].includes(name)) return 'browser';
+  if (['kangentic_chromium_pane.exe', 'chrome', 'chrome-headless-shell'].includes(name)) return 'browser';
   if (['electron.exe', 'electron'].includes(name)) return 'main process';
   if (['git.exe', 'git'].includes(name)) return 'git';
   const [, word = ''] = /^(?:"[^"]*"|\S+)\s*(\S*)/.exec(commandLine) ?? [];

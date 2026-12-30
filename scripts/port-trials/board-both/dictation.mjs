@@ -12,7 +12,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { sleep } from '../../port-bench/cdp.mjs';
-import { homeFolders } from '../../port-bench/programs.mjs';
+import { DRIVEN_SWITCHES, homeFolders } from '../../port-bench/programs.mjs';
 import { callTools } from './agent.mjs';
 import { openLink, pressWith, START, test, TITLE as TASK } from './artifacts.mjs';
 import { keyOf } from './hand.mjs';
@@ -42,14 +42,14 @@ const soundOf = (home) => path.join(path.dirname(home), 'spoken.wav');
 
 /** The program with a file as its microphone. */
 export function withRecordedSound(program, home) {
-  const switches = ['--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${soundOf(home)}%noloop`];
+  const switches = ['use-fake-device-for-media-stream', `use-file-for-fake-audio-capture=${soundOf(home)}%noloop`];
   return {
     ...program,
-    argumentsFor: (at, port) => (program.kind === 'port' ? program.argumentsFor(at, port) : [...switches, ...program.argumentsFor(at, port)]),
+    argumentsFor: (at, port) => (program.kind === 'port' ? program.argumentsFor(at, port) : [...switches.map((one) => `--${one}`), ...program.argumentsFor(at, port)]),
     environmentFor: (at, port) => {
       const environment = program.environmentFor(at, port);
       if (program.kind !== 'port') return environment;
-      return { ...environment, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `${environment.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS} ${switches.join(' ')}` };
+      return { ...environment, [DRIVEN_SWITCHES]: switches.join('\n') };
     },
   };
 }

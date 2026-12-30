@@ -519,7 +519,6 @@ impl ShownPanes {
         let making = self.runtime.spawn(async move {
             // One that fails is made again when it is asked for, and says then what is wrong.
             let made = panes.blank(window, &jar).await.ok()?;
-            panes.parts.jars.put_back(&jar, &made.1).await;
             drop(coming);
             Some(made)
         });
@@ -646,12 +645,7 @@ impl ShownPanes {
         };
         let (app, page) = match made.filter(is_of_use) {
             Some(made) => made,
-            None => {
-                let made = self.blank(window, &asked.partition).await?;
-                // The jar may have lost what it held for this run with its last page.
-                self.parts.jars.put_back(&asked.partition, &made.1).await;
-                made
-            }
+            None => self.blank(window, &asked.partition).await?,
         };
         // Set once, here.
         let _ = app.asked.set(AskedFor {

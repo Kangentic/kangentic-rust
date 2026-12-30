@@ -1,5 +1,5 @@
 //! No pane, one and ten, with a stop at each so another program can count the memory of this one and of all it
-//! started. `numbers webview2` opens the same panes in the other engine.
+//! started.
 
 use std::io::{Write, stdin, stdout};
 

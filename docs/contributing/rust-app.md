@@ -53,7 +53,8 @@ because Cargo then compiles the whole crate twice at the same time. So the tests
 ## From a clean checkout to a preview
 
 1. Install Rust 1.93 or newer with `rustup`, then the target of the page: `rustup target add wasm32-unknown-unknown`.
-2. On Windows install the C++ build tools of Visual Studio. The WebView2 runtime is part of Windows 11.
+2. On Windows install the C++ build tools of Visual Studio. The preview builds [the browser of the window](../platforms/chromium.md) by itself, and
+   fetches Chromium's files (143 MB) once for the computer.
 3. Run `node scripts/port-preview.mjs` in a worktree below `.kangentic/worktrees/`, or
    `node scripts/port-preview.mjs --live` in any checkout.
 4. The first time it stops and names a tool that is missing: `dx`, which does the live updates, and then Tailwind. It prints

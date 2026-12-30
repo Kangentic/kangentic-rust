@@ -289,9 +289,13 @@ impl Rig {
 }
 
 fn rig() -> Rig {
+    rig_in(tempfile::tempdir().unwrap())
+}
+
+/// An app that starts in a folder.
+fn rig_in(data: tempfile::TempDir) -> Rig {
     let (started, helpers) = channel();
     let (done, windows) = channel();
-    let data = tempfile::tempdir().unwrap();
     let system = Arc::new(FakeWindows {
         next: AtomicIsize::new(1),
         done: Mutex::new(done),
@@ -356,7 +360,7 @@ fn the_saved_profiles_are_the_folders_with_their_name() {
         profiles.into_iter().map(|profile| profile.name).collect()
     };
     assert!(names(&rig.panes).is_empty());
-    for folder in [super::super::folder_of(&profile()), "Crashpad".to_owned()] {
+    for folder in [profile().folder(), "Crashpad".to_owned()] {
         std::fs::create_dir(rig.data.path().join(folder)).unwrap();
     }
     assert_eq!(names(&rig.panes), [profile()]);
@@ -382,7 +386,7 @@ async fn nothing_starts_before_the_first_pane() {
     let (_pane, _helper, page) = opened(&rig, setup(false, None).0).await;
     assert_eq!(
         (page.folder.as_str(), page.width),
-        (folder_of(&profile()).as_str(), 400)
+        (profile().folder().as_str(), 400)
     );
     assert_eq!(next(&rig.windows), Window::Shown(Host(page.window), true));
 }
@@ -572,7 +576,7 @@ async fn a_pane_of_a_profile_that_is_being_deleted_waits_for_the_end_of_it() {
 #[tokio::test]
 async fn a_profile_no_browser_holds_is_deleted_with_its_folder() {
     let rig = rig();
-    let folder = rig.data.path().join(folder_of(&profile()));
+    let folder = rig.data.path().join(profile().folder());
     std::fs::create_dir(&folder).unwrap();
     assert_eq!(rig.panes.delete_profile(&profile()).await, Ok(()));
     assert!(!folder.exists() && rig.helpers.try_recv().is_err());
@@ -756,7 +760,7 @@ async fn a_profile_is_cleared_by_the_next_browser_when_the_last_one_is_ending() 
 #[tokio::test]
 async fn a_profile_is_deleted_through_a_page_while_chromium_keeps_its_files() {
     let rig = rig();
-    let folder = rig.data.path().join(folder_of(&profile()));
+    let folder = rig.data.path().join(profile().folder());
     std::fs::create_dir(&folder).unwrap();
     rig.keeps_files.store(true, Ordering::Relaxed);
     let deleted = rig.panes.delete_profile(&profile());
@@ -766,6 +770,107 @@ async fn a_profile_is_deleted_through_a_page_while_chromium_keeps_its_files() {
     helper.say(ToApp::Cleared { clear, error: None });
     assert_eq!(deleted.await, Ok(()));
     assert!(folder.exists());
+    assert_eq!(rig.panes.saved_profiles(), Ok(Vec::new()));
+}
+
+/// The browser that draws the app holds the folder of each profile it opened.
+#[tokio::test]
+async fn a_profile_deleted_in_the_browser_of_the_app_goes_at_the_next_start_unless_it_is_used_again()
+ {
+    let rig = rig();
+    let names = ["kng-gone", "kng-again"].map(|name| ProfileName::from_jar(name).unwrap());
+    let folders = names
+        .each_ref()
+        .map(|name| rig.data.path().join(name.folder()));
+    rig.panes.keep_warm();
+    let helper = next(&rig.helpers);
+    helper.hear();
+    for (name, folder) in names.iter().zip(&folders) {
+        std::fs::create_dir(folder).unwrap();
+        let deleted = rig.panes.delete_profile(name);
+        let clear = clear_asked_of(&helper);
+        helper.say(ToApp::Cleared { clear, error: None });
+        assert_eq!(deleted.await, Ok(()));
+        assert!(folder.exists());
+    }
+    assert_eq!(rig.panes.saved_profiles(), Ok(Vec::new()));
+    let used = rig.panes.create(&names[1], setup(false, None).0);
+    helper.make();
+    let _pane = used.await.unwrap();
+    assert_eq!(rig.panes.saved_profiles().unwrap().len(), 1);
+
+    // A crash of the browser is no start of the app.
+    helper.end();
+    rig.is_quiet().await;
+    rig.panes.keep_warm();
+    next(&rig.helpers);
+    assert!(folders[0].exists());
+    let next_start = rig_in(rig.data);
+    next_start.panes.keep_warm();
+    next(&next_start.helpers);
+    assert!(!folders[0].exists() && folders[1].exists());
+}
+
+#[tokio::test]
+async fn a_profile_whose_delete_nobody_can_note_says_so() {
+    let rig = rig();
+    std::fs::create_dir(rig.data.path().join("deleted-profiles.new")).unwrap();
+    rig.panes.keep_warm();
+    let helper = next(&rig.helpers);
+    helper.hear();
+    let deleted = rig.panes.delete_profile(&profile());
+    let clear = clear_asked_of(&helper);
+    helper.say(ToApp::Cleared { clear, error: None });
+    assert!(matches!(deleted.await, Err(PaneError::System { .. })));
+    // One that is on the list for ever would lose what it holds at each start.
+    std::fs::create_dir(rig.data.path().join("deleted-profiles.json")).unwrap();
+    let refused = rig.panes.create(&profile(), setup(false, None).0).await;
+    assert!(matches!(refused.err(), Some(PaneError::System { .. })));
+}
+
+#[tokio::test]
+async fn a_shut_down_closes_the_panes_and_leaves_the_app_its_page() {
+    let rig = rig();
+    rig.panes.keep_warm();
+    let (_own, helper, own) = own_opened(&rig, Own::that_hears_nothing(None)).await;
+    let other = ProfileName::from_jar("kng-two").unwrap();
+    let pane = rig.panes.create(&other, setup(false, None).0);
+    let page = helper.make();
+    let pane = pane.await.unwrap();
+    assert_eq!(rig.panes.shut_down().await, Ok(()));
+    assert!(pane.state().is_closed);
+    assert_eq!(helper.hear(), ToHelper::Close { pane: page.pane });
+    rig.is_quiet().await;
+    assert!(
+        helper.heard.try_recv().is_err(),
+        "only the pane, not {}",
+        own.pane
+    );
+}
+
+/// The driver answers the boxes of a pane, and the person those of a window that a page opened.
+#[tokio::test]
+async fn the_person_answers_the_boxes_of_a_page_that_is_opened_so() {
+    let rig = rig();
+    let (mut with_boxes, _heard) = setup(true, None);
+    with_boxes.shows_dialogs = true;
+    let (_pane, helper, page) = opened(&rig, with_boxes).await;
+    assert_eq!(helper.hear(), ToHelper::ShowBoxes { pane: page.pane });
+
+    let (opener, heard) = setup(true, None);
+    let opener = rig.panes.create(&profile(), opener);
+    let page = helper.make();
+    let _opener = opener.await.unwrap();
+    let Answer::Popup { pane, .. } = helper.ask(page.pane, opens("https://one.example/")) else {
+        panic!("refused");
+    };
+    let (mut with_boxes, _heard) = setup(false, None);
+    with_boxes.shows_dialogs = true;
+    let popup = next(&heard.popups).open(with_boxes).await;
+    assert!(popup.is_ok());
+    // Its place goes first.
+    let mut said = std::iter::repeat_with(|| helper.hear());
+    assert!(said.any(|word| word == ToHelper::ShowBoxes { pane }));
 }
 
 /// On macOS too. The delete comes first, whether a browser ends at that moment or none runs.

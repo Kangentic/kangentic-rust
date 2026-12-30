@@ -2,6 +2,9 @@
 //! `kangentic-browser-pane-link`. The page that shows one says where it goes, and says it here, because a pane that waited for
 //! the core would come behind the page as it moves.
 
+#[cfg(all(own_browser, feature = "devtools"))]
+mod own_page;
+
 use std::collections::{HashMap, HashSet};
 use std::mem;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
@@ -23,18 +26,13 @@ use crate::pane_messages::{PagePanePlace, PagePaneTint, PixelRect};
 use crate::shell::{AppHandle, State, WebviewWindow};
 use crate::window_messages::PanesSaid;
 
-/// The panes of a window. They are in the browser that draws the app: WebView2 on Windows and our Chromium on Linux, which
-/// is a program that lies with the app's other files. On macOS it is in this program, and without a bundle WebKit draws the app.
+/// The panes of a window. They are in the browser that draws the app: the ready-made Chromium, a program that lies with the
+/// app's other files. On macOS it is in this program, and without a bundle WebKit draws the app.
 fn panes_of(
     opening: &Opening,
     guard: &RunGuard,
     thread: Arc<dyn WindowThread>,
 ) -> Arc<dyn PaneSystem> {
-    #[cfg(windows)]
-    {
-        let _ = guard;
-        opening.app_browser.panes(thread)
-    }
     #[cfg(webkit)]
     {
         chromium_panes(guard, thread, opening.without_graphics_card)
@@ -269,37 +267,6 @@ fn rect(place: PixelRect) -> Rect {
     Rect::new(place.x, place.y, place.width, place.height)
 }
 
-/// The page of the main window, for the tools for developers. WebView2 alone lets its owner drive a page like this.
-#[cfg(all(windows, feature = "devtools"))]
-fn own_pages(app: &AppHandle) -> kangentic_browser_pane_link::OwnPages {
-    use crate::shell::Manager as _;
-    use kangentic_browser_pane::{PaneError, Reply, WithPage, own_page};
-
-    let app = app.clone();
-    let with_page: WithPage = Arc::new(move |work| {
-        let Some(window) = app.get_webview_window(crate::pages::MAIN) else {
-            return;
-        };
-        // It fails once the window is going, and drops the work, as it has to.
-        let _ = window.with_webview(move |webview| {
-            // SAFETY: Tauri runs this on the thread of the web view.
-            match unsafe { webview.controller().CoreWebView2() } {
-                Ok(view) => work(&view),
-                Err(error) => {
-                    eprintln!("kangentic-app: the page of the window cannot be driven: {error}")
-                }
-            }
-        });
-    });
-    Arc::new(move |window, client| {
-        if window == MAIN_WINDOW {
-            own_page(&with_page, client)
-        } else {
-            Reply::ready(Err(PaneError::BadWindow))
-        }
-    })
-}
-
 impl WindowPanes {
     pub fn new(app: &AppHandle, pages: &Arc<Pages>, opening: &Opening) -> Self {
         let handles = pages.handles.clone();
@@ -314,8 +281,8 @@ impl WindowPanes {
             Arc::new(ToCore(Arc::downgrade(pages))),
             pages.main.runtime.inner().clone(),
         );
-        #[cfg(all(windows, feature = "devtools"))]
-        let server = server.with_own_pages(own_pages(app));
+        #[cfg(all(own_browser, feature = "devtools"))]
+        let server = server.with_own_pages(own_page::own_pages());
         Self {
             server,
             handles,

@@ -16,7 +16,6 @@ use kangentic_browser_sessions::guests::Guests;
 use kangentic_browser_sessions::jar_seeder::JarSeeder;
 use kangentic_browser_sessions::jar_sweep::{SavedJars, project_partitions};
 use kangentic_browser_sessions::lanes::LaneManager;
-use kangentic_browser_sessions::pane_jars::PaneCookieJars;
 use kangentic_browser_sessions::pane_opener::{BrowserOverrides, PaneOpener, ServedBuild};
 use kangentic_browser_sessions::pane_reasons::PaneReasons;
 use kangentic_browser_sessions::pop_out::{PopOutWindows, relay_link_to_pop_out};
@@ -243,7 +242,6 @@ pub struct AppBrowser {
     pub layouts: Arc<CommandTerminalBrowserStore>,
     pub drafts: Arc<AnnotationDrafts>,
     pub saved_jars: Arc<dyn SavedJars>,
-    pub jars: Arc<PaneCookieJars>,
     pub seeder: Arc<JarSeeder>,
     pub panes: Arc<dyn PaneSystem>,
     pub ahead: Arc<dyn PagesAhead>,
@@ -410,14 +408,13 @@ impl BrowserStores for AppBrowser {
     fn empty_partition(&self, partition: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
         let name = partition.strip_prefix("persist:").unwrap_or(partition);
         let profile = ProfileName::from_jar(name);
-        let (panes, jars, seeder) = (self.panes.clone(), self.jars.clone(), self.seeder.clone());
+        let (panes, seeder) = (self.panes.clone(), self.seeder.clone());
         let partition = partition.to_owned();
         Box::pin(async move {
             let profile = profile?;
             // While the seeder keeps the copies away, or one of them writes back what this empties.
             let emptying = async {
                 panes.clear_profile(&profile).await?;
-                jars.forget(&partition);
                 Ok(())
             };
             seeder.empty(&partition, emptying).await

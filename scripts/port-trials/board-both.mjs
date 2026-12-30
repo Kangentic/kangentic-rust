@@ -275,19 +275,6 @@ class Run {
   }
 }
 
-/** The groups that open a page beside the app's own. */
-const PAGE_GROUPS = new Set(['artifacts', 'artifact-tools', 'artifact-links', 'artifact-safety', 'browser-tools', 'panes', 'page-rules', 'dictation-page']);
-/**
- * The bench names one folder for every browser of the port, as it needs one window only. The window and the panes start
- * theirs with other options, and WebView2 refuses the second in one folder. Without the name each has its own, as a person's.
- */
-const withBrowsersApart = (program) => ({
-  ...program,
-  environmentFor: (at, port) => {
-    const { WEBVIEW2_USER_DATA_FOLDER, ...environment } = program.environmentFor(at, port);
-    return environment;
-  },
-});
 
 /** Copies the port's program, with the files of `crates/main/program/src/shipped.rs` that it opens beside it as an installed one has them. */
 function layOutProgram(from, to) {
@@ -313,8 +300,7 @@ async function play(program, name, groups) {
     freshHome(group === 'many' ? manySeed : seed);
     const speaks = group.startsWith('dictation');
     if (speaks) layOutModels(program, home);
-    const shown = PAGE_GROUPS.has(group) ? withBrowsersApart(program) : program;
-    const run = new Run(speaks ? withRecordedSound(shown, home) : shown, name, steps);
+    const run = new Run(speaks ? withRecordedSound(program, home) : program, name, steps);
     try {
       await run.open();
       await run.step(`${group}: started`, async () => {});
@@ -353,7 +339,7 @@ async function makeFilledSeed(program, to, fill, finish) {
 }
 
 async function playLooks(program, name, pass) {
-  const { theme, language, size, looks = LOOKS, seed: from = path.basename(lookSeed), without, hasPages } = PASSES[pass];
+  const { theme, language, size, looks = LOOKS, seed: from = path.basename(lookSeed), without } = PASSES[pass];
   say(`${name}: ${pass}`);
   freshHome(path.join(work, from));
   const saved = JSON.parse(fs.readFileSync(folders.settings, 'utf8'));
@@ -366,7 +352,7 @@ async function playLooks(program, name, pass) {
   const folder = path.join(out, 'look', pass);
   fs.mkdirSync(folder, { recursive: true });
   for (const file of fs.readdirSync(folder)) if (file.includes(`.${name}.`)) fs.rmSync(path.join(folder, file));
-  const run = new Run(hasPages ? withBrowsersApart(program) : program, `${name}-${pass}`, []);
+  const run = new Run(program, `${name}-${pass}`, []);
   run.size = size;
   const failed = [];
   try {
@@ -477,8 +463,7 @@ if (wishes.two) {
   let found = [];
   try {
     await first.open();
-    // WebView2 gives a folder to programs with the same arguments only, and each window listens on a port of its own.
-    await second.open({ WEBVIEW2_USER_DATA_FOLDER: path.join(home, 'user-data-2') });
+    await second.open();
     found = await twoWindows({ first, second, say });
     fs.writeFileSync(path.join(out, 'two.txt'), `${found.join('\n')}\n`);
   } finally {

@@ -86,4 +86,4 @@ const LOOKS = [
 
 /** Added to the passes of looks.mjs, whose theme, language and size they take. */
 export const artifactPasses = (passes) => Object.fromEntries(Object.entries(passes).filter(([, pass]) => !pass.looks)
-  .map(([name, pass]) => [`artifacts-${name}`, { ...pass, looks: LOOKS, seed: 'seed', without: test('artifact-viewer-frame'), hasPages: true }]));
+  .map(([name, pass]) => [`artifacts-${name}`, { ...pass, looks: LOOKS, seed: 'seed', without: test('artifact-viewer-frame') }]));

@@ -1,13 +1,9 @@
-//! What the checks read from Windows itself, and all of the example's `unsafe`.
+//! The same for Windows, and all of the example's `unsafe` there.
 
 use std::sync::mpsc::channel;
 use std::time::Duration;
 
 use kangentic_browser_pane::{Rect, WindowHandle};
-use serde_json::Value;
-use tauri::WebviewWindow;
-use webview2_com::ExecuteScriptCompletedHandler;
-use webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC;
 use windows::Win32::Foundation::{CloseHandle, FILETIME, HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleBitmap, CreateCompatibleDC,
@@ -26,8 +22,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
     ShowWindow, WM_CHAR, WM_KEYDOWN, WM_KEYUP, WS_CLIPCHILDREN, WS_EX_NOACTIVATE,
     WS_OVERLAPPEDWINDOW,
 };
-use windows::core::{HSTRING, w};
+use windows::core::w;
 
+use crate::app_window::WebviewWindow;
 use crate::rig::{LIMIT, Outcome};
 
 /// Run something on the window's thread and wait for it. Only for the worker thread.
@@ -97,39 +94,6 @@ pub fn press_in(window: isize, virtual_key: usize, scan_code: isize) {
             LPARAM(up),
         );
     }
-}
-
-/// Run a script in the app's own page.
-pub fn app_eval(window: &WebviewWindow, code: &str) -> Outcome<Value> {
-    let (sender, receiver) = channel();
-    let code = HSTRING::from(code);
-    window.with_webview(move |webview| {
-        let done = ExecuteScriptCompletedHandler::create(Box::new(move |_, answer| {
-            let _ = sender.send(answer);
-            Ok(())
-        }));
-        // SAFETY: Tauri runs this on the window's thread, and the text outlives the call.
-        let _ = unsafe {
-            webview
-                .controller()
-                .CoreWebView2()
-                .and_then(|view| view.ExecuteScript(&code, &done))
-        };
-    })?;
-    Ok(serde_json::from_str(&receiver.recv_timeout(LIMIT)?)?)
-}
-
-/// Point the app's keys at its own page. This does not bring the app to the front.
-pub fn focus_app(window: &WebviewWindow) -> Outcome {
-    window.with_webview(|webview| {
-        // SAFETY: Tauri runs this on the window's thread.
-        let _ = unsafe {
-            webview
-                .controller()
-                .MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC)
-        };
-    })?;
-    Ok(())
 }
 
 /// A second window for a popped out pane, shown without the keyboard.

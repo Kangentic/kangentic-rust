@@ -489,10 +489,7 @@ fn terminals_of(ground: &Ground, stores: &AppStores, frame: &Frame, held: Held) 
         timers: Rc::clone(&ground.timers),
         layouts: held.layouts,
         resize_gate: held.gate,
-        path_for_file: {
-            let timers = Rc::clone(&ground.timers);
-            Box::new(move |file| path_for_file(&timers, file))
-        },
+        path_for_file: Box::new(path_for_file),
     })
 }
 

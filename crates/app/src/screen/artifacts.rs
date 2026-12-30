@@ -34,7 +34,7 @@ impl Elsewhere for Links {
     }
 
     fn path_for_file(&self, file: &web_sys::File) -> LocalBoxFuture<'static, String> {
-        path_for_file(&self.app().terminals.timers, file)
+        path_for_file(file)
     }
 
     fn on_live_link_escape(&self, run: Box<dyn Fn(Number)>) -> Subscription {

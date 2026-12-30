@@ -1,0 +1,57 @@
+// The app's real window on Windows, for `node scripts/port-ci.mjs window [parts]`. Linux has it in the test container
+// (`node scripts/port-box.mjs window`).
+//
+//   drive    crates/app/drive.mjs: the board, the backlog, seven pages of the rail, and two restarts
+//   panes    crates/app/drive-panes.mjs: a Browser pane and the viewer of saved pages. Then once more with "graphics acceleration"
+//            off in the settings
+//   starts   crates/app/drive-starts.mjs: the window that waits for the next start
+//   windows  crates/app/drive-windows.mjs: the windows beside the main one
+//   places   crates/app/drive-places.mjs: the place, the language and the theme after a new start
+//   browser  the checks of the browser alone: each mode of `chromium_pane_check` that takes a minute, 
+//            `chromium_session_check` and `chromium_page_check`
+//   soak     ten minutes of eleven busy pages. Its row on memory is red, as it is in Electron
+//
+// The page is built before: `kangentic-app screens`. None of the parts starts an agent or takes the keyboard, and each opens its
+// windows one after the other.
+import path from 'node:path';
+
+const PROGRAM = path.join('target', 'debug', 'kangentic-app.exe');
+const CHECKS = path.join('target', 'debug', 'examples');
+/** Of `chromium_pane_check`, in the order they are played. The last ones end a browser. */
+const BROWSER_MODES = ['basics', 'edges', 'profiles', 'overlaps', 'covered', 'own', 'numbers', 'speed', 'hang', 'crash'];
+
+const driven = (label, script, ...words) => ({ label, command: 'node', args: [`crates/app/${script}.mjs`, PROGRAM, ...words] });
+const checked = (label, program, ...words) => ({ label, command: path.join(CHECKS, `${program}.exe`), args: words });
+
+/** `pictures` is the folder for what a check leaves behind. */
+const PARTS = {
+  drive: (pictures) => [driven('the board', 'drive', path.join(pictures, 'drive'))],
+  panes: () => [driven('panes', 'drive-panes'), driven('panes without the graphics card', 'drive-panes', '--without-graphics-card')],
+  starts: (pictures) => [driven('starts', 'drive-starts', path.join(pictures, 'starts'))],
+  windows: () => [driven('windows beside the main one', 'drive-windows')],
+  places: () => [driven('places', 'drive-places')],
+  browser: () => [
+    ...BROWSER_MODES.map((mode) => checked(`the browser, ${mode}`, 'chromium_pane_check', mode)),
+    checked('the browser, sessions', 'chromium_session_check'),
+    checked('the browser, saved pages', 'chromium_page_check'),
+  ],
+  soak: () => [checked('the browser, soak', 'chromium_pane_check', 'soak')],
+};
+
+export const WINDOW_PARTS = Object.keys(PARTS);
+/** Without a name all that ends in a few minutes. */
+const USUAL = WINDOW_PARTS.filter((part) => part !== 'soak');
+
+export function windowSteps(names, pictures) {
+  const unknown = names.find((name) => !Object.hasOwn(PARTS, name));
+  if (unknown !== undefined) throw new Error(`${JSON.stringify(unknown)} is no part of the window. The parts: ${WINDOW_PARTS.join(', ')}`);
+  const parts = names.length > 0 ? names : USUAL;
+  const needsChecks = parts.some((part) => part === 'browser' || part === 'soak');
+  const needsApp = parts.some((part) => part !== 'browser' && part !== 'soak');
+  return [
+    { label: 'the browser', command: 'node', args: ['scripts/port-chromium.mjs', 'ready'], stopsTheRest: true },
+    ...(needsApp ? [{ label: 'the app', command: 'cargo', args: ['build', '-p', 'kangentic-app'], stopsTheRest: true }] : []),
+    ...(needsChecks ? [{ label: 'the checks of the browser', command: 'cargo', args: ['build', '-p', 'kangentic-chromium-pane', '--example', 'chromium_pane_check', '--example', 'chromium_session_check', '--example', 'chromium_page_check'], stopsTheRest: true }] : []),
+    ...parts.flatMap((part) => PARTS[part](pictures)),
+  ];
+}
