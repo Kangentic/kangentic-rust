@@ -63,8 +63,9 @@ describe('a UI spec that needs the dev server says so', () => {
   const files = uiTestFiles().map(({ name, file }) => ({ name, file, source: fs.readFileSync(path.join(REPO_ROOT, file), 'utf8') }));
 
   it('reads the UI specs (proves the walk still matches)', () => {
-    expect(files.length).toBeGreaterThan(300);
-    expect(files.map((file) => file.name)).toEqual(expect.arrayContaining(['app.spec.ts', 'helpers.ts', 'dev-server.ts']));
+    // The screen specs move to Rust, so these are files that stay, from both folders.
+    expect(files.length).toBeGreaterThan(40);
+    expect(files.map((file) => file.name)).toEqual(expect.arrayContaining(['published-canvas.spec.ts', 'artifact-viewer-page.spec.ts', 'helpers.ts', 'dev-server.ts']));
   });
 
   it('finds each shape in known source, and passes what a bundle can serve', () => {

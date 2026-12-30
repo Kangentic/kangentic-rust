@@ -69,7 +69,7 @@ thread_local! {
 }
 
 /// The date of the page in milliseconds. It is not that of the computer.
-fn page_now() -> i64 {
+pub fn page_now() -> i64 {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .expect("the clock is right");
