@@ -47,6 +47,42 @@ pub fn let_any_close_finish(page: &Page) {
     );
 }
 
+/// Opens the window of a task on what it shows, and not on its form. A task in To Do always opens its form, so this one goes to Planning
+/// first. No agent starts there, because the stand-in for the core moves it.
+#[track_caller]
+pub fn move_to_planning_and_open(page: &Page, task: &str) {
+    page.evaluate_with(
+        "async (id) => {
+          const { board, session } = window.__zustandStores;
+          const lanes = await window.electronAPI.swimlanes.list();
+          const planning = lanes.find((lane) => lane.name === 'Planning');
+          await window.electronAPI.tasks.move({ taskId: id, targetSwimlaneId: planning.id, targetPosition: 0 });
+          await board.getState().loadBoard();
+          session.getState().setDetailTaskId(id);
+        }",
+        task,
+    );
+}
+
+/// What a click beside the windows does: `off`, `single`, `focused` or `all`.
+#[track_caller]
+pub fn set_light_dismiss(page: &Page, policy: &str) {
+    page.evaluate_with(
+        "(policy) => { window.__zustandStores.config.getState().updateConfig({ windowLightDismiss: policy }); }",
+        policy,
+    );
+}
+
+/// How many windows the settings hold for a project. The layout is saved a moment after it changed, so this shows that it was.
+#[must_use]
+#[track_caller]
+pub fn saved_window_count(page: &Page, project: &str) -> usize {
+    page.read(
+        "(id) => window.__zustandStores.config.getState().config.workspaceByProject?.[id]?.windows?.length ?? 0",
+        project,
+    )
+}
+
 /// The notices with these words on the screen now, or all of them for an empty text.
 ///
 /// It is the only right way to say that none came. `to_have_count(0)` looks again for five seconds, and a notice goes by itself
