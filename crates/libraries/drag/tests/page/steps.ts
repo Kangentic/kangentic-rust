@@ -58,6 +58,17 @@ export const settled = (page: Page) => page.evaluate(() => new Promise<void>((re
   requestAnimationFrame(next);
 }));
 
+/** The next animation that the page starts stands still from its first moment, until a test ends it. */
+export const holdNextSlide = (page: Page) => page.evaluate(() => {
+  const { animate } = Element.prototype;
+  Element.prototype.animate = function (...given) {
+    Element.prototype.animate = animate;
+    const slide = animate.apply(this, given);
+    slide.pause();
+    return slide;
+  };
+});
+
 /** What the page was told since the last call: each start, change of target and end in full, and the last of each run of moves. */
 export const heard = (page: Page) => page.evaluate(() => {
   const { heard: news } = window as unknown as { heard: unknown[] };
