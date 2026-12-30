@@ -2413,18 +2413,23 @@ test.describe('Command Terminal', () => {
       }).__zustandStores.session.getState().commandBarVisible);
     }
 
-    /** Counts how often the panel comes into the page. */
+    /**
+     * Counts how often the panel comes into the page. One change can bring it in with what is around it, and is then told twice, so each
+     * element counts once for each time.
+     */
     async function countPanelShows(page: Page): Promise<void> {
       await page.evaluate(() => {
         const counter = window as unknown as { __panelShowCount: number };
         const panel = '[data-testid="command-terminal-layer"]';
         counter.__panelShowCount = 0;
         new MutationObserver((changes) => {
+          const shown = new Set<Element>();
           for (const added of changes.flatMap((change) => [...change.addedNodes])) {
             if (!(added instanceof Element)) continue;
-            if (added.matches(panel)) counter.__panelShowCount += 1;
-            counter.__panelShowCount += added.querySelectorAll(panel).length;
+            if (added.matches(panel)) shown.add(added);
+            added.querySelectorAll(panel).forEach((inner) => shown.add(inner));
           }
+          counter.__panelShowCount += shown.size;
         }).observe(document.body, { childList: true, subtree: true });
       });
     }
@@ -3909,13 +3914,10 @@ test.describe('Command Terminal', () => {
           holder.__recording = false;
           return holder.__dragFrames;
         });
-        // A shrinking panel never grows a terminal, frame to frame.
-        for (let frameIndex = 1; frameIndex < dragFrames.length; frameIndex += 1) {
-          dragFrames[frameIndex].forEach((width, tileIndex) => {
-            expect(width, `frame ${frameIndex} tile ${tileIndex}: ${JSON.stringify(dragFrames.slice(Math.max(0, frameIndex - 2), frameIndex + 2))}`)
-              .toBeLessThanOrEqual(dragFrames[frameIndex - 1][tileIndex] + 1);
-          });
-        }
+        // A shrinking panel never grows a terminal, frame to frame. One claim, because how many frames are painted depends on the computer.
+        const grown = dragFrames.slice(1).flatMap((widths, frameIndex) => widths.flatMap((width, tileIndex) => (width <= dragFrames[frameIndex][tileIndex] + 1
+          ? [] : [`tile ${tileIndex} after frame ${frameIndex}: ${JSON.stringify(dragFrames.slice(Math.max(0, frameIndex - 1), frameIndex + 3))}`])));
+        expect(grown).toEqual([]);
 
         // Mid-drag: the gate held every refit, no terminal held a frame, and the tiles kept filling the panel.
         for (const sample of midDrag) {

@@ -152,6 +152,18 @@ const EXPLAINED = [
     text: 'Command Terminal Browser pane > a Browser pop-out of a Command Terminal owner mounts the pane and registers under the owner key',
     why: 'It touches nothing. With the pane under another owner in the app, both files failed as they waited for the page in it.',
   },
+  {
+    spec: 'ui/command_terminal.rs',
+    broken: NO_BREAK,
+    text: 'Command Terminal > Restart restore > nothing came back: the panel stays hidden, starts nothing, and forgets it was showing',
+    why: 'It touches nothing. With an app that kept the panel as open, both files failed as they waited for the app to forget it.',
+  },
+  {
+    spec: 'ui/command_terminal.rs',
+    broken: NO_BREAK,
+    text: 'Command Terminal > Open in new window > a window whose project has since been removed says so, and starts no terminal',
+    why: 'It touches nothing. With another text in that window, both files failed at the text.',
+  },
 ];
 
 /** Why a difference is none between the cases, or nothing. */
