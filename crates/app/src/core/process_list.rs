@@ -192,20 +192,24 @@ impl ProcessesOfTheApp {
     }
 }
 
+/// `program_of` needs the words of each process whose file Linux tells nobody. A page writes its own anew, so they are read each time.
+#[cfg(target_os = "linux")]
+fn read_words_of_no_file(system: &mut System) {
+    let all = system.processes().values();
+    let of_no_file = all.filter(|one| one.exe().is_none() && one.thread_kind().is_none());
+    let of_no_file: Vec<Pid> = of_no_file.map(Process::pid).collect();
+    let words = ProcessRefreshKind::nothing().with_cmd(UpdateKind::Always);
+    system.refresh_processes_specifics(ProcessesToUpdate::Some(&of_no_file), false, words);
+}
+
 impl AppProcesses for ProcessesOfTheApp {
     fn list(&self) -> Vec<ProcessMetricsProcess> {
         let mut system = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         // First which there are, and then the numbers of the app's own alone.
         let names = ProcessRefreshKind::nothing().with_exe(UpdateKind::OnlyIfNotSet);
         system.refresh_processes_specifics(ProcessesToUpdate::All, true, names);
-        if cfg!(target_os = "linux") {
-            let all = system.processes().values();
-            let of_no_file = all.filter(|one| one.exe().is_none() && one.thread_kind().is_none());
-            let of_no_file: Vec<Pid> = of_no_file.map(Process::pid).collect();
-            let words = ProcessRefreshKind::nothing().with_cmd(UpdateKind::Always);
-            let these = ProcessesToUpdate::Some(&of_no_file);
-            system.refresh_processes_specifics(these, false, words);
-        }
+        #[cfg(target_os = "linux")]
+        read_words_of_no_file(&mut system);
         let rows: Vec<Row> = system
             .processes()
             .values()

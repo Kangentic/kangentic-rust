@@ -378,13 +378,6 @@
     "reason": "It pauses a running agent and notes that the app did it, not the user. The pause ends a real process."
   },
   {
-    "file": "crates/app/src/core/process_list.rs",
-    "function": "ProcessesOfTheApp::list",
-    "kind": "other-system",
-    "most": 6,
-    "reason": "Linux alone hides the file of a page that is shut in, so its words are read there. What they say is program_of, which has a test."
-  },
-  {
     "file": "crates/app/src/core/reports.rs",
     "function": "Machine::cpu_speed_limit_bucket",
     "kind": "cannot-happen",
