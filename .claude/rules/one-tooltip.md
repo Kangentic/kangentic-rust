@@ -90,5 +90,5 @@ looks the same as every other tip. One action is the label tip. A URL with two a
 link whose text is not its address, is a stacked tip (`data-shape="stack"`): the destination line,
 a rule, then one row per action, drawn with the same tooltip color tokens and the same classes
 `Tooltip`'s own `rows` shape uses (`STACK_TIP_*` in `utils/tooltip.ts`).
-`tests/app/screens/terminal-link-click.spec.ts` pins both, and `tests/app/screens/pr-link-badge.spec.ts` the
+`tests/app/screens/terminal-link-click.spec.ts` pins both, and `crates/port-tools/screen-tests/tests/screens/pr_link_badge.rs` the
 `Tooltip` one.

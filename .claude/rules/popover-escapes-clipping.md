@@ -93,7 +93,7 @@ A popover with no clipping ancestor at any mount site may stay in flow with a
   covers Combobox / FontCombobox / ModelCombobox (the task-detail edit form at a short viewport)
   and `BranchPicker`'s `variant="input"` (Settings > Git), plus that the portal did not break
   outside-click, arrow-key navigation, or trigger-width matching.
-  `tests/app/screens/popover-clipping-promote-restore-shortcuts.spec.ts` covers PromotePopover,
+  `crates/port-tools/screen-tests/tests/screens/popover_clipping_promote_restore_shortcuts.rs` covers PromotePopover,
   RestorePopover, and the Settings > Prompts Presets menu. The structural assertion is the real guard:
   Playwright's `boundingBox()` and `toBeVisible()` both ignore overflow clipping, so a
   geometry-only check passes against a fully clipped menu.
@@ -119,7 +119,7 @@ A popover with no clipping ancestor at any mount site may stay in flow with a
   opens the popover right-aligned and asserts its right edge stays on the trigger's while the
   arriving table widens it, which reads red against the old `left` computed from the measured
   width.
-- **Test (available-room caps, behavior):** `tests/app/screens/popover-first-open-alignment.spec.ts` shrinks
+- **Test (available-room caps, behavior):** `crates/port-tools/screen-tests/tests/screens/popover_first_open_alignment.rs` shrinks
   the window around the Settings > Git `BranchPicker`, the Settings > Agent `Combobox` and
   `ModelCombobox`, the Settings > Terminal `FontCombobox`, the Command Terminal's
   `CommandPalettePopover` and the Knowledge Graph's `KnowledgeGraphProjectsPicker`, and asserts
@@ -127,7 +127,7 @@ A popover with no clipping ancestor at any mount site may stay in flow with a
   publishes `--popover-available-height` and `--popover-available-width` matching the room on that
   side. `crates/port-tools/screen-tests/tests/screens/context_bar_popover.rs` does the same for `ContextBarPopover`. Each reads red
   with its consumer's cap put back to the fixed value.
-- **Test (first-open width, behavior):** `tests/app/screens/popover-first-open-alignment.spec.ts` opens
+- **Test (first-open width, behavior):** `crates/port-tools/screen-tests/tests/screens/popover_first_open_alignment.rs` opens
   the Settings > Agent comboboxes on a fresh page at 1920x1080 and asserts the menu's left edge
   and width match the field on the FIRST open (then again after a close). Each test owns its
   page on purpose: a page where an earlier test already opened the same combobox carries the

@@ -1048,7 +1048,7 @@
    "seconds": 2.5,
    "tests": 1
   },
-  "ui/launch-overlay-terminal-surface.spec.ts": {
+  "ui/launch_overlay_terminal_surface.rs": {
    "seconds": 4.2,
    "tests": 5
   },
@@ -1132,11 +1132,11 @@
    "seconds": 15.3,
    "tests": 6
   },
-  "ui/new-task-dialog.spec.ts": {
+  "ui/new_task_dialog.rs": {
    "seconds": 19.8,
    "tests": 28
   },
-  "ui/no-motion-tailwind-variant.spec.ts": {
+  "ui/no_motion_tailwind_variant.rs": {
    "seconds": 1.4,
    "tests": 3
   },
@@ -1164,7 +1164,7 @@
    "seconds": 19.1,
    "tests": 14
   },
-  "ui/overlay-exit-fallback.spec.ts": {
+  "ui/overlay_exit_fallback.rs": {
    "seconds": 2.8,
    "tests": 3
   },
@@ -1176,27 +1176,27 @@
    "seconds": 16.2,
    "tests": 7
   },
-  "ui/popout-loading-states.spec.ts": {
+  "ui/popout_loading_states.rs": {
    "seconds": 4.8,
    "tests": 5
   },
-  "ui/popout-terminal-webgl-unavailable.spec.ts": {
+  "ui/popout_terminal_webgl_unavailable.rs": {
    "seconds": 1.1,
    "tests": 1
   },
-  "ui/popout-window-frame-escape.spec.ts": {
+  "ui/popout_window_frame_escape.rs": {
    "seconds": 0.3,
    "tests": 7
   },
-  "ui/popover-clipping-promote-restore-shortcuts.spec.ts": {
+  "ui/popover_clipping_promote_restore_shortcuts.rs": {
    "seconds": 17.2,
    "tests": 10
   },
-  "ui/popover-first-open-alignment.spec.ts": {
+  "ui/popover_first_open_alignment.rs": {
    "seconds": 32.8,
    "tests": 12
   },
-  "ui/popover-viewport-flip.spec.ts": {
+  "ui/popover_viewport_flip.rs": {
    "seconds": 2.3,
    "tests": 1
   },
@@ -1248,7 +1248,7 @@
    "seconds": 12.6,
    "tests": 9
   },
-  "ui/reduced-motion-animate-pulse.spec.ts": {
+  "ui/reduced_motion_animate_pulse.rs": {
    "seconds": 1.8,
    "tests": 2
   },
@@ -1264,7 +1264,7 @@
    "seconds": 2.9,
    "tests": 2
   },
-  "ui/search-palette.spec.ts": {
+  "ui/search_palette.rs": {
    "seconds": 31.3,
    "tests": 18
   },
@@ -1380,15 +1380,15 @@
    "seconds": 43.4,
    "tests": 37
   },
-  "ui/task-artifacts.spec.ts": {
+  "ui/task_artifacts.rs": {
    "seconds": 56.4,
    "tests": 27
   },
-  "ui/task-attachments.spec.ts": {
+  "ui/task_attachments.rs": {
    "seconds": 8.9,
    "tests": 17
   },
-  "ui/task-automations-disabled.spec.ts": {
+  "ui/task_automations_disabled.rs": {
    "seconds": 38.1,
    "tests": 21
   },
@@ -1412,11 +1412,11 @@
    "seconds": 1.1,
    "tests": 3
   },
-  "ui/task-detail-archived-no-resume.spec.ts": {
+  "ui/task_detail_archived_no_resume.rs": {
    "seconds": 2.5,
    "tests": 2
   },
-  "ui/task-detail-attachments.spec.ts": {
+  "ui/task_detail_attachments.rs": {
    "seconds": 1.9,
    "tests": 2
   },
@@ -1424,11 +1424,11 @@
    "seconds": 15.7,
    "tests": 13
   },
-  "ui/task-detail-changes-image-diff.spec.ts": {
+  "ui/task_detail_changes_image_diff.rs": {
    "seconds": 39.3,
    "tests": 29
   },
-  "ui/task-detail-changes-markdown-document.spec.ts": {
+  "ui/task_detail_changes_markdown_document.rs": {
    "seconds": 6.6,
    "tests": 6
   },

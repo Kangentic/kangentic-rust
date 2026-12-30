@@ -111,48 +111,6 @@ export function countProblems(old, now) {
 
 /** Cases that say what does not happen, so none of the breaks makes them fail. Each was tried on a page that is broken where it looks. */
 const NOT_BROKEN = {
-  'ui/popout_loading_states.rs': [
-    {
-      why: 'On a page whose notice has other words, both files fail in it',
-      cases: [
-        'the Knowledge Graph window names the read, draws no pulsing bar, and lets the notice go',
-      ],
-    },
-    {
-      why: 'On a page that reads the figures of all projects too, both files fail in it',
-      cases: [
-        'the Usage window sends one first read, for the saved range and the current project',
-      ],
-    },
-  ],
-  'ui/popout_terminal_webgl_unavailable.rs': [
-    {
-      why: 'On a page that hears that the graphics card may draw, both files fail in it',
-      cases: [
-        'a pop-out page keeps terminals on the DOM renderer with no retry when the status says WebGL is off',
-      ],
-    },
-  ],
-  'ui/reduced_motion_animate_pulse.rs': [
-    {
-      why: 'On a page that pulses only for whoever wants no motion, both files fail in it',
-      cases: [
-        'prefers-reduced-motion: Tailwind stock .animate-pulse > animates normally without the OS preference',
-        'prefers-reduced-motion: Tailwind stock .animate-pulse > stops animating under prefers-reduced-motion: reduce',
-      ],
-    },
-  ],
-  'ui/task_artifacts.rs': [
-    {
-      why: 'On a page whose chip has another size and is on compact cards too, both files fail in it',
-      cases: [
-        'Artifacts on a board card > a stacked artifacts pill whose first name is cut keeps its chevron whole and inside the pill (#1349)',
-        'Artifacts on a board card > beside a PR pill at the Fill floor, the stacked artifacts pill keeps one line and the first name',
-        'Artifacts on a board card > beside a PR pill, one artifact and the PR split the row in halves',
-        'Artifacts on a board card > compact density hides the chip',
-      ],
-    },
-  ],
   'ui/renderer_failure_reports.rs': [
     {
       why: 'On a page that never hears that the language could not be read, both files fail in it',
