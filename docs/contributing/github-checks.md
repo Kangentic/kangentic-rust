@@ -128,8 +128,7 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
   whose program each of its four screen jobs compiles. Its code never changes, and the specs, the
   helpers and the packages do. A spec that no longer tells what 0.74.0 does fails only here. The unit tests get a newer Node than all other
   jobs, because on Linux an older one hears no change beside a folder it may not read.
-- **`Web Demo`** builds the demo of the website and plays its tests in a browser. It puts nothing online. The job fetches `wasm-opt` first,
-  by its hash.
+- **`Web Demo`** builds the demo of the website and plays its tests in a browser. It puts nothing online.
 - **`Window (Windows)`** opens the app's real window on the desktop of GitHub's computer and plays all parts of `node scripts/port-ci.mjs window` that end in a few
   minutes. One of them, `hand`, uses the mouse and the keyboard of that computer, so it plays nowhere else. The other parts play with a screen of 1920 x 1080
   and another program in front, as at a person's desk, so a window that takes the keyboard is noticed. Linux builds the page first.
