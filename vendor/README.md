@@ -25,6 +25,7 @@ The core of [Rustwright](https://github.com/Skyvern-AI/rustwright), a browser en
   - A listener can hear the frames of other sites too, as Playwright does with the console and with errors.
   - A page can be held weakly, so that a thread that answers its requests ends with it.
   - A page that starts to listen to its console no longer stands still for five seconds when another page closes at that moment.
+  - Each step that opens a page has 30 seconds, not 5 or 10. On a computer at full load 5 were too few.
   - A look into a frame of a busy page waits as long as it was told to, not 250 ms.
   - An element counts as still only after two frames that were drawn. No timer ends that wait, so a click in a window that draws none runs into
     its limit, as in Playwright. The way an element is scrolled into view changes only after a try that scrolled it.

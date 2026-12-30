@@ -34859,7 +34859,7 @@ async fn create_browser_context_inner(
                     "Target.createBrowserContext",
                     params,
                     None,
-                    Duration::from_secs(5),
+                    PAGE_OPENING_TIMEOUT,
                 )
                 .await?;
             let context_id = result
@@ -34879,6 +34879,10 @@ async fn create_browser_context_inner(
     )
     .await
 }
+
+/// The time limit of each step that opens a page: its context, its target, its session, its setup and
+/// the start of its console. A busy computer can take seconds for one of them, and none is a claim.
+const PAGE_OPENING_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// The time limit of a context disposal when the caller gives none.
 const CONTEXT_DISPOSAL_TIMEOUT: Duration = Duration::from_secs(5);
@@ -35360,7 +35364,7 @@ async fn create_target_cancellation_safe(
     tokio::spawn(async move {
         let target = task_browser
             .client
-            .send("Target.createTarget", params, None, Duration::from_secs(10))
+            .send("Target.createTarget", params, None, PAGE_OPENING_TIMEOUT)
             .await?;
         let target_id = target
             .get("targetId")
@@ -54624,7 +54628,7 @@ impl RustwrightPage {
         let page = Arc::clone(&self.inner);
         let browser = Arc::clone(&page.browser);
         browser.block_on(async move {
-            enable_console_capture(&page, Duration::from_secs(5))
+            enable_console_capture(&page, PAGE_OPENING_TIMEOUT)
                 .await
                 .map(|_| ())
         })
@@ -57300,7 +57304,7 @@ async fn create_page_async(
         browser,
         target_id,
         context_id,
-        Duration::from_secs(10),
+        PAGE_OPENING_TIMEOUT,
         true,
     )
     .await?;
@@ -57944,7 +57948,7 @@ async fn initialize_new_page_session(
     let client = &browser.client;
     let probe = browser.startup_probe.as_deref();
     let parent = Some(startup_timing::ParentPhase::PageCreate);
-    let timeout = Duration::from_secs(5);
+    let timeout = PAGE_OPENING_TIMEOUT;
     let enqueue = |method: &str, params| client.enqueue(method, params, Some(session_id), timeout);
     let (domains, tree, _replay) = queue_session_domains(client, session_id, timeout);
     let binding = enqueue_action_dispatch_binding(client, session_id, timeout);
