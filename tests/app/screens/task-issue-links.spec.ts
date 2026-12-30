@@ -632,7 +632,6 @@ test.describe('Editing issues', () => {
     await addInput.press('Enter');
     // Linking the removed issue again undoes the removal instead of adding a second copy.
     await expect(rows).toHaveCount(1);
-    await addInput.press('Escape');
 
     await dialog(page).getByRole('button', { name: 'Save' }).click();
     await expect(dialog(page)).toHaveCount(0, { timeout: 8000 });

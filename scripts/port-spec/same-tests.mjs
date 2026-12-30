@@ -115,7 +115,20 @@ export function countProblems(old, now) {
  * of assertions it is `COUNTS`, and `text` has both numbers, so an entry ends when one of them changes. Any other difference keeps the
  * old file. An entry goes with the old file.
  */
-const EXPLAINED = [];
+const EXPLAINED = [
+  {
+    spec: 'ui/task_issue_links.rs',
+    broken: NO_BREAK,
+    text: 'Issues on a board card > a task with no issues draws no issue pill, and a card with no links draws no row',
+    why: 'It touches nothing. With a core that says of every task that it has an issue, both files failed at the pill that should not be there.',
+  },
+  {
+    spec: 'ui/terminal_panel_gaps.rs',
+    broken: NO_BREAK,
+    text: 'a panel switched off in the settings is not there at start, and the board takes its place',
+    why: 'It touches nothing. With settings that always say the panel is shown, both files failed at the panel that should not be there.',
+  },
+];
 
 /** Why a difference is none between the cases, or nothing. */
 export function explained({ spec, broken, text }, known = EXPLAINED) {
