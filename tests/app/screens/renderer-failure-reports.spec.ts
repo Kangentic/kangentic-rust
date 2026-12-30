@@ -440,7 +440,9 @@ test.describe('failure reports from the renderer, on a running task', () => {
   let browser: Browser;
   let page: Page;
 
-  test.beforeAll(async () => {
+  // Each case has a page of its own. On one they share, what a case does depends on whether the one before it failed.
+  test.describe.configure({ timeout: 30_000 });
+  test.beforeEach(async () => {
     await waitForViteReady(VITE_URL);
     browser = await chromium.launch({ headless: true });
     const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
@@ -457,7 +459,7 @@ test.describe('failure reports from the renderer, on a running task', () => {
     await installSink(page);
   });
 
-  test.afterAll(async () => {
+  test.afterEach(async () => {
     await browser?.close();
   });
 
@@ -509,10 +511,9 @@ test.describe('failure reports from the renderer, on a running task', () => {
     await expect(page.locator('[data-testid="task-detail-dialog"]')).toBeHidden({ timeout: 8000 });
   }
 
-  /** The task's window, opened fresh from its card: a window an earlier test left behind is closed first. */
+  /** The task's window, opened from its card. */
   async function openTaskWindow(): Promise<Locator> {
     const dialog = page.locator('[data-testid="task-detail-dialog"]');
-    if (await dialog.isVisible()) await closeTaskWindow();
     await page.locator('[data-swimlane-name="Code Review"]').locator(`text=${USER_TEXT}`).first().click();
     await dialog.waitFor({ state: 'visible', timeout: 5000 });
     return dialog;
@@ -1045,7 +1046,6 @@ test.describe('failure reports from the renderer, on a running task', () => {
   });
 
   test('Command Terminal: a resume, its fresh start and a branch switch each report their own failure', async () => {
-    if (await page.locator('[data-testid="task-detail-dialog"]').isVisible()) await closeTaskWindow();
     await clearToasts(page);
     await clearReports(page);
     // A spawn that fails by mode: any, only a resume, or only a start on `develop`.

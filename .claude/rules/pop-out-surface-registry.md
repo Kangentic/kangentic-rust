@@ -230,7 +230,7 @@ pop-outs, and do not conflate the two layers.
   pins that `POPOUT_OPEN` names the clicked window, a detached one included, and always names one.
 - **Test (loading look):** `tests/unit/spinner-wait.test.ts` pins the one clock: the first
   spinner gets the whole 200 ms, one that replaces another counts from the first, a later one
-  starts over. `tests/app/screens/popout-loading-states.spec.ts` holds each window's read open and
+  starts over. `crates/port-tools/screen-tests/tests/screens/popout_loading_states.rs` holds each window's read open and
   asserts the Workflows list draws no toolbar or headings and its spinner arrives after its
   wrapper, a list that could not be read shows Retry and no toolbar, the Knowledge Graph draws no
   pulsing bar while it is read, Usage draws no zero, dash or empty sentence and pulses no value when its figures land, the

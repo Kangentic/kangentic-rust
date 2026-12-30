@@ -324,6 +324,8 @@ test.describe('DiffViewer toolbar: rendering toggles, and the surface header exp
     // Inline-when-narrow is the fourth option, defaulting ON.
     await expect(optionsMenu.locator('[data-testid="diff-inline-when-narrow"]')).toHaveAttribute('aria-checked', 'true');
     await page.keyboard.press('Escape');
+    // The key may have closed the window too, which can be clicked until its animation ends.
+    await settled(page);
 
     await page.evaluate(() => {
       (window as unknown as Record<string, unknown>).__mockGitDiff = null;

@@ -5,29 +5,19 @@ use serde_json::{Value, json};
 use super::{
     LEAKY, PROJECT, SESSION, USER_TEXT, clear_reports, clear_toasts, close_task_window,
     expect_one_report, expect_reports, expect_toast, fail_call, is_original, no_handler,
-    open_running_task, open_task_window, read_reports, task_window, toast_titled,
+    open_running_task, open_task_window, read_reports, toast_titled,
 };
 use crate::app::mark_first_output;
 use crate::browser_pane::{guest, pane, toggle};
 use crate::expect::{expect, poll};
 use crate::layout_change::expect_no_frame_hold;
-use crate::locator::{Find, Locator};
+use crate::locator::Find;
 use crate::page::Page;
 use crate::steps::set_timeout;
 use crate::terminal::{fire_session_data, open_command_terminal};
 
 /// For the long cases: the usual time, and as much again for the start of the page.
 const WITH_THE_START: u64 = 30_000;
-
-/// Opens the window of the task, closes it by its keys and opens it anew.
-#[track_caller]
-fn reopen_task_window(page: &Page) -> Locator {
-    let window = open_task_window(page);
-    // The keys have to work also from inside a terminal. By then the window listens to them, too.
-    window.locator(".xterm-screen").wait_attached(10_000);
-    close_task_window(page);
-    open_task_window(page)
-}
 
 #[track_caller]
 fn show_pane(page: &Page) {
@@ -83,7 +73,7 @@ pub fn draft_and_pause_fail() {
 pub fn resize_fails() {
     set_timeout(WITH_THE_START);
     let page = open_running_task();
-    let window = reopen_task_window(&page);
+    let window = open_task_window(&page);
     clear_toasts(&page);
     window.locator(".xterm-screen").wait_visible(10_000);
     mark_first_output(&page, SESSION);
@@ -177,8 +167,6 @@ fn set_guest_mode(page: &Page, part: &str, mode: &str) {
 
 pub fn mark_fails() {
     let page = open_running_task();
-    // No window is left from before.
-    expect(&task_window(&page)).to_be_hidden();
     open_task_window(&page);
     show_pane(&page);
     clear_reports(&page);
@@ -217,7 +205,7 @@ pub fn mark_fails() {
 
 pub fn send_fails() {
     let page = open_running_task();
-    reopen_task_window(&page);
+    open_task_window(&page);
     show_pane(&page);
     // A page that can be sent.
     guest(&page).evaluate(
@@ -272,7 +260,7 @@ fn choose_file(page: &Page, path: &str) {
 pub fn preview_fails() {
     set_timeout(WITH_THE_START);
     let page = open_running_task();
-    let window = reopen_task_window(&page);
+    let window = open_task_window(&page);
     clear_toasts(&page);
     clear_reports(&page);
     // To choose the file loads the part that draws its preview, so that part has to be stopped before.

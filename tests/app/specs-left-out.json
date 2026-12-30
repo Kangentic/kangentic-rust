@@ -167,7 +167,7 @@
     "file": "ui/theme-swatch-grid.spec.ts",
     "case": "Theme swatch grid > toggling follow system, then committing a tile before the toggle write lands, does not strand the app on the tile preview",
     "reason": "It expects that the page does not follow the system yet when the tile is picked, so the theme goes to the setting without a pair. The port shows the switch as on at once, and the theme goes to the dark one of the pair.",
-    "proof": "\"a tile picked before the follow switch is saved becomes the dark theme of the pair\" in tests/app/screens/settings-shown-before-saved.rust.spec.ts plays the same with the order of this app."
+    "proof": "\"a tile picked before the follow switch is saved becomes the dark theme of the pair\" in crates/port-tools/screen-tests/tests/screens/settings_shown_before_saved_rust_only.rs plays the same with the order of this app."
   },
   {
     "file": "ui/window-reveal-grid-width.spec.ts",

@@ -78,7 +78,7 @@ also fails when a program names the home folder of its builder, so a new compile
   day of failures in which every title, path, branch and host holds a marker that may not arrive.
   `node scripts/port-box.mjs ignored running-agent --devtools` plays it. GitHub plays only the crashes, because its build has no tools for
   developers. So a change of what a report holds runs this command before its pull request.
-- **Test:** `tests/app/screens/parts-tell-faults.rust.spec.ts` makes the browser refuse what a part asks, and looks for one report. The faults
+- **Test:** `crates/port-tools/screen-tests/tests/screens/parts_tell_faults_rust_only.rs` makes the browser refuse what a part asks, and looks for one report. The faults
   of `virtual_list`, and `bar_not_finite`, `place_not_finite` and `numbers_refused`, come from numbers and are held by the tests of their crates.
 - **Script:** `node scripts/port-symbols.mjs check` runs at the end of `package`. `tests/unit/port-symbols.test.ts` holds what it refuses.
 - **Gap:** no test sees a part that is given a sink of its own, or a tag that holds free text. `/code-review` reads for both.

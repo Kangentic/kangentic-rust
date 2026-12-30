@@ -258,6 +258,8 @@ fn options_flip() {
 
     expect_checked(&menu.get_by_test_id("diff-inline-when-narrow"), true);
     page.press("Escape");
+    // A window that the key closed too can be clicked until its animation has ended.
+    let_all_settle(&page);
     close(&page);
 }
 
