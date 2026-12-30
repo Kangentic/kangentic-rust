@@ -1,9 +1,6 @@
 #!/bin/bash
 # Makes the image of port-box.mjs, as root, in a container of plain Ubuntu 24.04. A change here makes a new image.
 # It only installs. Compiling waits for the container that has no network.
-#
-#   setup.sh          with the newest WebKitGTK that Ubuntu 24.04 has, from its updates
-#   setup.sh oldest   with the one 24.04 first came with (2.44). Our packages ask for 2.52, so it only shows what is lost there
 set -euo pipefail
 
 RUST=1.93.1
@@ -27,13 +24,10 @@ NEWEST_GIT=2.56.1
 NEWEST_GIT_SHA256=f0b0bf89264b9bd2e1c640363e7529643989da76281600473c50745cd34a607f
 
 export DEBIAN_FRONTEND=noninteractive
-if [ "${1:-}" = oldest ]; then
-  printf "Package: *webkit2gtk* *javascriptcoregtk* gir1.2-webkit2-*\nPin: release a=noble\nPin-Priority: 1001\n" > /etc/apt/preferences.d/oldest-webkit
-fi
 apt-get update -qq
 # In this order: what fetches and unpacks, what compiles, what Tauri draws with, what Electron needs beside
 # Chromium's own libraries, the screen that is not there, and the shells, tools and SSH server the tests start. Then what the real
-# window needs: its driver, a window manager, OpenGL without a graphics card, notices, a keyring, and hands and eyes
+# window needs: a window manager, OpenGL without a graphics card, notices, a keyring, and hands and eyes
 # outside of the page. Then what reads an rpm, and the two libraries of our Chromium that nothing else brings. Last, a
 # sound server, whose microphone plays a tone, and what the two Gits below are compiled with.
 apt-get install -y -qq --no-install-recommends \
@@ -43,7 +37,7 @@ apt-get install -y -qq --no-install-recommends \
   libnss3 libasound2t64 libgbm1 libxss1 libxtst6 libsecret-1-0 libnotify4 \
   xvfb xauth dbus \
   tmux fish zsh procps psmisc lsof iproute2 openssh-client openssh-server locales tzdata \
-  webkit2gtk-driver openbox libgl1-mesa-dri libegl1 libgles2 dunst gnome-keyring libsecret-tools \
+  openbox libgl1-mesa-dri libegl1 libgles2 dunst gnome-keyring libsecret-tools \
   xdotool xclip x11-utils imagemagick xdg-utils desktop-file-utils \
   rpm libcups2t64 libudev1 \
   pulseaudio \

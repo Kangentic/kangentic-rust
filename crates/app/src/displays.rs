@@ -5,10 +5,10 @@
 //! covers another. With one display at the corner of the desktop these are the numbers Electron has.
 
 use kangentic_pop_out::{Display, Rect};
-use tauri::{AppHandle, Manager as _, PhysicalPosition, PhysicalSize, WebviewWindow};
 
 #[cfg(windows)]
 use crate::first_look::Border;
+use crate::shell::{AppHandle, Manager as _, PhysicalPosition, PhysicalSize, WebviewWindow};
 use crate::window_messages::{Desks, DisplayPlace, Place};
 
 /// A place on the glass.
@@ -227,26 +227,8 @@ pub fn as_displays(desks: &Desks) -> Vec<Display> {
         .collect()
 }
 
-/// What draws the windows. Only the thread of the windows may ask, and the core is answered on another.
-#[cfg(target_os = "linux")]
-pub struct DrawnBy {
-    pub is_wayland: bool,
-}
-
-/// `--ozone-platform` of the original. A desktop with Wayland can draw this window by X11.
-#[cfg(target_os = "linux")]
-fn platform(app: &AppHandle) -> &'static str {
-    if app.try_state::<DrawnBy>().is_some_and(|by| by.is_wayland) {
-        "wayland"
-    } else {
-        "x11"
-    }
-}
-
-#[cfg(not(target_os = "linux"))]
-fn platform(_app: &AppHandle) -> &'static str {
-    ""
-}
+/// `--ozone-platform` of the original. A desktop with Wayland draws the windows by X11 (`own_browser.rs`).
+const PLATFORM: &str = if cfg!(target_os = "linux") { "x11" } else { "" };
 
 pub fn desks(app: &AppHandle) -> tauri::Result<Desks> {
     let displays = screens(app)?
@@ -259,7 +241,7 @@ pub fn desks(app: &AppHandle) -> tauri::Result<Desks> {
         .collect();
     Ok(Desks {
         displays,
-        platform: platform(app).to_owned(),
+        platform: PLATFORM.to_owned(),
     })
 }
 

@@ -1,0 +1,42 @@
+[package]
+name = "kangentic-app-window"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "The app's windows on Linux and macOS, with pages that the app's own Chromium draws"
+
+# No original is ported here: Electron's own windows did this job.
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+[dependencies]
+http.workspace = true
+kangentic-chromium-pane.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+# On Windows the crate is empty, and Tauri's own runtime has the windows.
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+kangentic-browser-pane.workspace = true
+raw-window-handle.workspace = true
+# The versions of Tauri.
+tao = { version = "0.38", default-features = false, features = ["rwh_06", "x11"] }
+tauri-runtime = "2.13"
+tauri-utils = "2.11"
+tokio.workspace = true
+url.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# The version of Tauri.
+gtk = "0.19"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { workspace = true, features = ["NSScreen"] }
+
+[dev-dependencies]
+kangentic-library-features = { workspace = true, features = ["tests"] }

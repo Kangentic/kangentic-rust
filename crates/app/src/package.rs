@@ -1,10 +1,11 @@
-//! The package command: builds the installer of this system with Tauri's bundler, opens it, and compares what
-//! is in it with the list in `shipped.rs`.
+//! The package command: builds the installer of this system, opens it, and compares what is in it with the list in
+//! `shipped.rs`. Tauri's bundler makes the one of Windows and of macOS, and `linux.rs` the two of Linux.
 //!
 //! It signs with nobody's name, sends nothing and installs nothing.
 
 mod chromium;
 mod libraries;
+mod linux;
 pub mod names;
 
 use std::collections::BTreeMap;
@@ -26,6 +27,7 @@ use crate::place::Place;
 use crate::shipped::{self, HOOK_PROGRAM, NOTICES, SPAWN_HELPER, Shipped, Source, VIEWER_FOLDER};
 
 use self::chromium::Chromium;
+use self::linux::Package;
 use self::names::{Release, check_reports};
 
 const TAURI_VERSION: &str = "2.13.1";
@@ -159,9 +161,23 @@ pub fn run(
     }
     let bundles = target.join(PROFILE).join("bundle");
     empty_folder(&bundles)?;
-    let mut bundler = tools.bundler(checkout, &settings);
-    release.tell_bundler(&mut bundler);
-    finish(bundler, "tauri")?;
+    if cfg!(target_os = "linux") {
+        let mut build = linux::build(checkout);
+        release.tell(&mut build);
+        finish(build, "cargo")?;
+        let package = Package::of(checkout)?;
+        let tree = target.join("package").join("tree");
+        let icon = checkout.join("crates/app/icons/icon.png");
+        let program = package.lay_out(&tree, &files, &icon)?;
+        let built = release.built(linux::PROGRAM);
+        fs::copy(&built, &program).map_err(AppError::io("cannot copy the app's program"))?;
+        release.take(&built, Some(&program))?;
+        package.make(&tree, &bundles, ARCH)?;
+    } else {
+        let mut bundler = tools.bundler(checkout, &settings)?;
+        release.tell_bundler(&mut bundler);
+        finish(bundler, "tauri")?;
+    }
     let mut installers = Vec::new();
     find_installers(&bundles, &mut installers)
         .map_err(AppError::io("cannot read the bundler's folder"))?;
@@ -184,7 +200,8 @@ pub fn run(
 }
 
 struct Tools {
-    tauri: PathBuf,
+    /// Tauri's bundler. Linux needs none.
+    tauri: Option<PathBuf>,
     /// 7-Zip, which reads the installers of Windows.
     opener: Option<PathBuf>,
 }
@@ -192,13 +209,17 @@ struct Tools {
 impl Tools {
     fn find(place: &Place) -> Result<Self, AppError> {
         let folder = &place.tools_dir;
-        let tauri = folder.join("bin").join(format!("cargo-tauri{EXE_SUFFIX}"));
-        if !tauri.is_file() {
+        let tauri = (!cfg!(target_os = "linux"))
+            .then(|| folder.join("bin").join(format!("cargo-tauri{EXE_SUFFIX}")));
+        if let Some(path) = tauri.as_ref().filter(|path| !path.is_file()) {
             let how = format!(
                 "Run: cargo install tauri-cli --version {TAURI_VERSION} --locked --root \"{}\"",
                 folder.display()
             );
-            return Err(AppError::NoTool { path: tauri, how });
+            return Err(AppError::NoTool {
+                path: path.clone(),
+                how,
+            });
         }
         let opener = cfg!(windows).then(|| {
             let programs = std::env::var_os("ProgramFiles").unwrap_or_default();
@@ -216,8 +237,12 @@ impl Tools {
         Ok(Self { tauri, opener })
     }
 
-    fn bundler(&self, checkout: &Path, settings: &Path) -> Command {
-        let mut command = plain(&self.tauri, &checkout.join("crates").join("app"));
+    fn bundler(&self, checkout: &Path, settings: &Path) -> Result<Command, AppError> {
+        let tauri = self
+            .tauri
+            .as_ref()
+            .ok_or_else(|| AppError::NotWhole("this system has no bundler".to_owned()))?;
+        let mut command = plain(tauri, &checkout.join("crates").join("app"));
         command.args(["build", "--ci"]);
         if cfg!(target_os = "macos") {
             command.args(["--features", "chromium-in-app"]);
@@ -225,15 +250,15 @@ impl Tools {
             command.arg("--no-sign");
         }
         command.arg("--bundles");
-        command.arg(match OS {
-            "windows" => "nsis",
-            "macos" => "dmg",
-            _ => "deb,rpm",
+        command.arg(if cfg!(target_os = "macos") {
+            "dmg"
+        } else {
+            "nsis"
         });
         command.arg("--config").arg(settings);
         command.args(["--", "--profile", PROFILE]);
         command.stdin(Stdio::null());
-        command
+        Ok(command)
     }
 
     /// Puts what an installer holds into an empty folder.
@@ -469,7 +494,7 @@ fn find_installers(folder: &Path, found: &mut Vec<PathBuf>) -> io::Result<()> {
         if path.is_file() && ["exe", "dmg", "deb", "rpm"].contains(&ending.as_str()) {
             found.push(path);
         } else if path.is_dir() {
-            // The bundler leaves the unpacked app beside the installer on macOS and Linux.
+            // The bundler leaves the unpacked app beside the installer on macOS.
             find_installers(&path, found)?;
         }
     }
@@ -549,12 +574,8 @@ impl Layout {
             _ => Self {
                 files: "usr/lib/KangenticPort/",
                 needs: vec!["usr/bin/kangentic-app".to_owned()],
-                adds: &[
-                    // The entry of the menu, its icons and the changes.
-                    "usr/share/",
-                    // For sound and video out of files, which no page here uses. Tauri adds it to every package.
-                    "usr/lib/KangenticPort/gstreamer-1.0/libgsttauriasset.so",
-                ],
+                // The entry of the menu and its icon.
+                adds: &["usr/share/"],
             },
         }
     }
@@ -640,7 +661,6 @@ mod tests {
         let whole = files(&[
             ("usr/bin/kangentic-app", 8),
             ("usr/lib/KangenticPort/agent-hook", 1),
-            ("usr/lib/KangenticPort/gstreamer-1.0/libgsttauriasset.so", 3),
             ("usr/share/applications/KangenticPort.desktop", 4),
         ]);
         let layout = Layout::of("linux");

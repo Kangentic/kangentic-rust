@@ -11,8 +11,8 @@
  *
  * The last word turns "graphics acceleration" off in the settings first.
  *
- * It runs on a new data folder of its own, and the pages come from this computer. On Linux the pages are our own
- * Chromium's, and `node scripts/port-box.mjs window panes` runs this in the container.
+ * It runs on a new data folder of its own, and the pages come from this computer. On Linux
+ * `node scripts/port-box.mjs window panes` runs this in the container.
  */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -25,7 +25,7 @@ import { stopAtTheEnd } from '../../scripts/port-bench/app-window.mjs';
 import { attachToPage, freePort, sleep } from '../../scripts/port-bench/cdp.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
 import { foregroundPid, shownInside } from '../../scripts/port-bench/system.mjs';
-import { openWebKitWindow } from '../../scripts/port-bench/webdriver.mjs';
+import { openLinuxWindow } from '../../scripts/port-bench/linux-window.mjs';
 import { shownOfSize } from '../../scripts/port-bench/x11.mjs';
 import { isInstallBox } from '../../scripts/port-spec/box.mjs';
 
@@ -65,11 +65,6 @@ async function openWebView2() {
   };
   try {
     const page = await attachToPage(port, { timeoutMs: 60_000, isAlive: () => app.exitCode === null });
-    page.socket.on('message', (text) => {
-      const message = JSON.parse(text.toString());
-      if (message.method === 'Runtime.exceptionThrown') say(`page error: ${message.params.exceptionDetails.exception?.description}`);
-    });
-    await page.send('Runtime.enable');
     const besideIt = () => attachToPage(port, {
       timeoutMs: 30_000,
       isAlive: () => app.exitCode === null,
@@ -83,17 +78,25 @@ async function openWebView2() {
   }
 }
 
-const open = () => (isLinux ? openWebKitWindow({ executable: program, args: ['--unfocused'], env }) : openWebView2());
+async function open() {
+  const opened = await (isLinux ? openLinuxWindow({ executable: program, args: ['--unfocused'], env }) : openWebView2());
+  opened.page.socket.on('message', (text) => {
+    const message = JSON.parse(text.toString());
+    if (message.method === 'Runtime.exceptionThrown') say(`page error: ${message.params.exceptionDetails.exception?.description}`);
+  });
+  await opened.page.send('Runtime.enable');
+  return opened;
+}
 /** The page of the window, once its board is there. */
 const boardOf = async ({ page }) => {
   await page.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the board' });
   return page;
 };
 const endOf = (started) => Promise.race([started.ended(), sleep(15_000).then(() => 'still there')]);
-/** WebKit closes no window for a script. The cross asks the core, and this is what the core asks. */
+/** A script closes a window only on Windows. The cross asks the core, and this is what the core asks. */
 const close = (page) => page.evaluate(() => { setTimeout(() => (window.chrome?.webview ? window.close() : window.__TAURI__.core.invoke('window_close')), 0); });
 
-/** Only on Windows, where the window is opened behind the others. The driver of Linux needs the keyboard. */
+/** Asked on Windows alone, where the window is opened behind the others. */
 let tookKeyboard = false;
 let app = null;
 // A page is never told that it is hidden, so only its window says it.
@@ -143,9 +146,10 @@ try {
   await until('it to show', () => shownPages(bounds) === 1);
   say('it stands where it was put');
   if (withoutCard && isLinux) {
+    // Chromium writes the words of a process as one text.
     const browser = fs.readdirSync('/proc').filter((pid) => /^\d+$/.test(pid)).map((pid) => {
       try {
-        return fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0');
+        return fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').split(/[\0 ]/);
       } catch {
         return [];
       }
@@ -211,56 +215,53 @@ try {
   await until('it to be gone', () => run('1').then(() => false, () => true));
   say('closed it');
 
-  // The driver of Linux reaches one window only.
-  if (!isLinux) {
-    const owner = { projectId: (await ask('project:getCurrent')).id, key: 'drive-task' };
-    const opens = async (asking, ownKey) => {
-      const given = await asking('pane.open', {
-        key: ownKey, src: address('kept'), partition: 'persist:kng-drive', allowsPopups: true, hearsFrames: false, owner,
-      });
-      await asking('browser:paneRegister', { input: {
-        sessionId: '0b8f5f0e-6d0c-4f0f-9d5c-2f1f6f3f7a11', taskId: owner.key, projectId: owner.projectId, webContentsId: given.guest,
-        url: address('kept'), visibility: 'showing',
-      } });
-      return given;
-    };
-    const put = (asking, given, place) => asking.evaluate(([pane, wanted]) => window.__TAURI__.core.invoke('pane_place', { pane, place: wanted }), [
-      given.pane, { bounds: place, cuts: [], isShown: true, takesInput: true },
-    ]);
-    const first = await opens(ask, 9);
-    await until('the page', async () => await ask('pane.run', { key: 9, script: 'document.title' }) === '/kept');
-    await put(page, first, bounds);
-    await ask('pane.run', { key: 9, script: 'document.body.append(Object.assign(document.createElement("input"), { value: "half a sentence" })); scrollTo(0, 300)' });
-    const kept = '[document.querySelector("input")?.value, scrollY].join()';
-
-    assert.equal(await ask('popOut:open', { descriptor: { kind: 'browser', params: { taskId: owner.key, projectId: owner.projectId } }, seed: null }), true);
-    await ask('browser:paneUnregister', { webContentsId: first.guest });
-    await ask('pane.act', { key: 9, act: 'close' });
-    const beside = await app.besideIt();
-    // Before that the browser takes away the window by itself, and says so to nobody.
-    await beside.waitFor(() => !String(window.close).includes('[native code]'), undefined, { what: 'the page of the other window' });
-    const askBeside = askFrom(beside);
-    const there = await until('the other window to have it', () => opens(askBeside, 9));
-    assert.deepEqual([there.guest, there.pane], [first.guest, first.pane], 'the same page');
-    const other = { x: 40, y: 60, width: 500, height: 300 };
-    await put(beside, there, other);
-    await until('it to show there', () => shownPages(other) === 1);
-    assert.equal(await askBeside('pane.run', { key: 9, script: kept }), 'half a sentence,300');
-    say('a page went to a window of its own as it was');
-
-    await close(beside);
-    const back = await until('the window to be gone', async () => {
-      const open = await ask('popOut:listOpen');
-      return open.length === 0 && await opens(ask, 10);
+  const owner = { projectId: (await ask('project:getCurrent')).id, key: 'drive-task' };
+  const opens = async (asking, ownKey) => {
+    const given = await asking('pane.open', {
+      key: ownKey, src: address('kept'), partition: 'persist:kng-drive', allowsPopups: true, hearsFrames: false, owner,
     });
-    assert.equal(back.guest, first.guest, 'the same page again');
-    await put(page, back, bounds);
-    await until('it to show again', () => shownPages(bounds) === 1);
-    assert.equal(await ask('pane.run', { key: 10, script: kept }), 'half a sentence,300');
-    await ask('browser:paneUnregister', { webContentsId: back.guest });
-    await ask('pane.act', { key: 10, act: 'close' });
-    say('and it came back when that window closed');
-  }
+    await asking('browser:paneRegister', { input: {
+      sessionId: '0b8f5f0e-6d0c-4f0f-9d5c-2f1f6f3f7a11', taskId: owner.key, projectId: owner.projectId, webContentsId: given.guest,
+      url: address('kept'), visibility: 'showing',
+    } });
+    return given;
+  };
+  const put = (asking, given, place) => asking.evaluate(([pane, wanted]) => window.__TAURI__.core.invoke('pane_place', { pane, place: wanted }), [
+    given.pane, { bounds: place, cuts: [], isShown: true, takesInput: true },
+  ]);
+  const first = await opens(ask, 9);
+  await until('the page', async () => await ask('pane.run', { key: 9, script: 'document.title' }) === '/kept');
+  await put(page, first, bounds);
+  await ask('pane.run', { key: 9, script: 'document.body.append(Object.assign(document.createElement("input"), { value: "half a sentence" })); scrollTo(0, 300)' });
+  const kept = '[document.querySelector("input")?.value, scrollY].join()';
+
+  assert.equal(await ask('popOut:open', { descriptor: { kind: 'browser', params: { taskId: owner.key, projectId: owner.projectId } }, seed: null }), true);
+  await ask('browser:paneUnregister', { webContentsId: first.guest });
+  await ask('pane.act', { key: 9, act: 'close' });
+  const beside = await app.besideIt();
+  // Before that the browser takes away the window by itself, and says so to nobody.
+  await beside.waitFor(() => !String(window.close).includes('[native code]'), undefined, { what: 'the page of the other window' });
+  const askBeside = askFrom(beside);
+  const there = await until('the other window to have it', () => opens(askBeside, 9));
+  assert.deepEqual([there.guest, there.pane], [first.guest, first.pane], 'the same page');
+  const other = { x: 40, y: 60, width: 500, height: 300 };
+  await put(beside, there, other);
+  await until('it to show there', () => shownPages(other) === 1);
+  assert.equal(await askBeside('pane.run', { key: 9, script: kept }), 'half a sentence,300');
+  say('a page went to a window of its own as it was');
+
+  await close(beside);
+  const back = await until('the window to be gone', async () => {
+    const open = await ask('popOut:listOpen');
+    return open.length === 0 && await opens(ask, 10);
+  });
+  assert.equal(back.guest, first.guest, 'the same page again');
+  await put(page, back, bounds);
+  await until('it to show again', () => shownPages(bounds) === 1);
+  assert.equal(await ask('pane.run', { key: 10, script: kept }), 'half a sentence,300');
+  await ask('browser:paneUnregister', { webContentsId: back.guest });
+  await ask('pane.act', { key: 10, act: 'close' });
+  say('and it came back when that window closed');
 
   // The viewer of saved pages, through the screens.
   const press = async (selector) => page.click(await page.waitFor((wanted) => {
@@ -270,7 +271,7 @@ try {
   if (await page.evaluate(() => !!document.querySelector('[data-testid="updates-page"]'))) await press('[data-testid="app-rail-projects"]');
   await press('[data-swimlane-name="To Do"] [data-testid="swimlane-add-task"]');
   await page.waitFor(() => document.activeElement?.placeholder === 'Task title', undefined, { what: 'the title to have the keyboard' });
-  await (page.insertText?.('A page') ?? page.send('Input.insertText', { text: 'A page' }));
+  await page.send('Input.insertText', { text: 'A page' });
   await press('[data-testid="new-task-dialog"] button[type="submit"]');
   await press('[data-task-id]');
   await press('[data-testid="artifacts-view-toggle"]');
@@ -332,20 +333,17 @@ try {
   assert.equal(tookKeyboard, false, 'no page took the keyboard');
   say('closed the window, and the pages went with it');
 
-  // Elsewhere the panes have a browser of their own, and `window-system.mjs` ends the page of the window.
-  if (!isLinux) {
-    app = await open();
-    const beside = await boardOf(app);
-    const other = await beside.evaluate(
-      ([name, params]) => window.__TAURI__.core.invoke('core_request', { name, params: JSON.stringify(params) }),
-      ['pane.open', { key: 8, src: address('crash'), partition: 'persist:kng-drive', allowsPopups: false, hearsFrames: false }],
-    );
-    assert.ok(JSON.parse(other).guest > 0, 'a page in the same browser');
-    // The connection goes with the browser, so nothing answers.
-    beside.send('Browser.crash').catch(() => {});
-    assert.equal(await endOf(app), 1, 'no empty window stays behind');
-    say('the browser crashed, and the window went with it');
-  }
+  app = await open();
+  const crashing = await boardOf(app);
+  const inside = await crashing.evaluate(
+    ([name, params]) => window.__TAURI__.core.invoke('core_request', { name, params: JSON.stringify(params) }),
+    ['pane.open', { key: 8, src: address('crash'), partition: 'persist:kng-drive', allowsPopups: false, hearsFrames: false }],
+  );
+  assert.ok(JSON.parse(inside).guest > 0, 'a page in the same browser');
+  // The connection goes with the browser, so nothing answers.
+  crashing.send('Browser.crash').catch(() => {});
+  assert.equal(await endOf(app), 1, 'no empty window stays behind');
+  say('the browser crashed, and the window went with it');
 
   app = await open();
   const last = await boardOf(app);

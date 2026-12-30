@@ -132,6 +132,7 @@ kangentic-agent-qwen-code = { path = "crates/main/agent/adapters/qwen-code" }
 kangentic-agent-warp = { path = "crates/main/agent/adapters/warp" }
 kangentic-analytics = { path = "crates/main/analytics" }
 kangentic-app = { path = "crates/app" }
+kangentic-app-window = { path = "crates/main/browser/app-window" }
 kangentic-artifact-viewer = { path = "crates/artifact-viewer" }
 kangentic-artifacts = { path = "crates/main/artifacts" }
 kangentic-automations = { path = "crates/main/automations" }
@@ -302,7 +303,10 @@ sha1 = "0.11"
 sha2 = "0.11"
 sysinfo = { version = "0.38", default-features = false, features = ["system"] }
 # custom-protocol: the window shows the screens inside the program, also in a debug build.
-tauri = { version = "2.13", default-features = false, features = ["default", "custom-protocol"] }
+# Its own runtime (wry) is not here, because Linux has another one. The app takes it on Windows and macOS.
+tauri = { version = "2.13", default-features = false, features = [
+    "common-controls-v6", "compression", "custom-protocol", "dynamic-acl",
+] }
 thiserror = "2"
 tokio = { version = "1", features = [
     "fs", "io-std", "io-util", "macros", "net", "process", "rt", "rt-multi-thread", "signal", "sync", "time",

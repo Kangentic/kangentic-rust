@@ -101,6 +101,8 @@ mod marks;
 mod memory_pools;
 #[cfg(not(target_family = "wasm"))]
 mod only_window;
+#[cfg(own_browser)]
+mod own_browser;
 #[cfg(not(target_family = "wasm"))]
 mod package;
 #[cfg(not(target_family = "wasm"))]
@@ -116,6 +118,8 @@ mod place;
 #[cfg(not(target_family = "wasm"))]
 mod preview;
 #[cfg(not(target_family = "wasm"))]
+mod shell;
+#[cfg(not(target_family = "wasm"))]
 mod shipped;
 #[cfg(windows)]
 mod taskbar;
@@ -123,7 +127,7 @@ mod taskbar;
 mod terminal_host;
 #[cfg(not(target_family = "wasm"))]
 mod unpacked;
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(webkit)]
 mod webkit;
 #[cfg(not(target_family = "wasm"))]
 mod window;
@@ -184,14 +188,6 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
     };
     let place = place::Place::find(flag)?;
     let guard = kangentic_run_guard::RunGuard::new(&place.data_dir)?;
-    #[cfg(target_os = "linux")]
-    if matches!(
-        command,
-        Command::Open { .. } | Command::Empty | Command::PreviewWindow(_) | Command::Live { .. }
-    ) {
-        // SAFETY: nothing above starts a thread.
-        unsafe { window::choose_how_to_draw(&guard) };
-    }
     // The window of a preview does it once it is let in.
     if !matches!(&command, Command::PreviewWindow(preview) if !preview.is_live()) {
         kangentic_run_guard::Fence::enter(&guard);

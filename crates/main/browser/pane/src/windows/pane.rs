@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use serde_json::{Value, json};
+use serde_json::Value;
 use webview2_com::AddScriptToExecuteOnDocumentCreatedCompletedHandler;
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use windows::Win32::Foundation::{HWND, RECT};
@@ -21,6 +21,7 @@ use crate::turns::ProfileKey;
 use crate::{
     Answer, CdpEvents, Pane, PaneClient, PaneError, PaneEvent, PaneSetup, PaneState, Place,
     PopupOpener, ProfileName, Reply, ReplyTo, Tint, WindowThread, cdp_events, reply,
+    scroll_bars_back,
 };
 
 /// A pane's objects, on the window's thread.
@@ -612,23 +613,9 @@ impl Drop for WindowsPane {
     }
 }
 
-/// WebView2 takes the scroll bars away for a picture past the viewport, and forgets to lay the page out again. No command
-/// brings them back, and a style that comes and goes does. The page's own scripts do not hear of a style sheet that stands
-/// in no element.
-const SCROLL_BARS_BACK: &str = "(() => {
-  const before = [...document.adoptedStyleSheets];
-  const sheet = new CSSStyleSheet();
-  sheet.replaceSync('html { overflow: hidden !important }');
-  document.adoptedStyleSheets = [...before, sheet];
-  void document.documentElement.clientWidth;
-  document.adoptedStyleSheets = before;
-})()";
-
-fn bring_scroll_bars_back(id: u64) {
+fn evaluate(id: u64, params: &str) {
     if let Some(pane) = live_pane(id) {
-        let params = as_parameters(&json!({ "expression": SCROLL_BARS_BACK, "silent": true }));
-        // Nobody waits for it. A page that does not answer keeps the bars it has.
-        pane.calls.send("", "Runtime.evaluate", &params, reply().0);
+        pane.calls.send("", "Runtime.evaluate", params, reply().0);
     }
 }
 
@@ -708,22 +695,22 @@ impl Pane for WindowsPane {
     fn send(&self, session: Option<&str>, method: &str, params: Value) -> Answer {
         let (to, answer) = reply();
         let id = self.id;
-        let hides_scroll_bars = method == "Page.captureScreenshot"
-            && params["captureBeyondViewport"] == Value::Bool(true);
+        let bars_back = scroll_bars_back(method, &params).map(|params| as_parameters(&params));
         let (session, method, params) = (
             session.unwrap_or_default().to_owned(),
             method.to_owned(),
             as_parameters(&params),
         );
-        self.thread.run(Box::new(move || match live_pane(id) {
-            Some(pane) if hides_scroll_bars => {
-                let back = move || bring_scroll_bars_back(id);
-                pane.calls
-                    .send_and_then(&session, &method, &params, to, back);
-            }
-            Some(pane) => pane.calls.send(&session, &method, &params, to),
-            None => to.send(Err(PaneError::Closed)),
-        }));
+        self.thread
+            .run(Box::new(move || match (live_pane(id), bars_back) {
+                (Some(pane), Some(bars_back)) => {
+                    let back = move || evaluate(id, &bars_back);
+                    pane.calls
+                        .send_and_then(&session, &method, &params, to, back);
+                }
+                (Some(pane), None) => pane.calls.send(&session, &method, &params, to),
+                (None, _) => to.send(Err(PaneError::Closed)),
+            }));
         Answer::from_text(answer)
     }
 

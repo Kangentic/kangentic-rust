@@ -13,6 +13,8 @@ use kangentic_artifact_viewer::bridge::messages::window::FlashFrame;
 use kangentic_artifact_viewer::bridge::window_start::ERROR_REPORTING_ARGUMENT;
 #[cfg(windows)]
 use kangentic_browser_pane::AppBrowser;
+#[cfg(own_browser)]
+use kangentic_browser_pane::PaneSystem;
 use kangentic_core_link::{Failure, JoinFrom, Request, SnapshotOf, TerminalId};
 use kangentic_run_guard::RunGuard;
 use kangentic_shared_types::ipc;
@@ -22,21 +24,12 @@ use kangentic_startup::windows::{
     DEV_PROCESS_APP_ID, saved_window_bounds, window_background_color,
 };
 use serde::Deserialize;
-use tauri::ipc::{
-    CapabilityBuilder, Channel, Invoke, InvokeBody, InvokeError, InvokeResponseBody, Response,
-};
 use tauri::webview::PageLoadEvent;
-use tauri::{
-    App, Manager, State, Theme, Url, UserAttentionType, WebviewUrl, WebviewWindow, Window,
-    WindowEvent,
-};
 use tokio::sync::watch;
 
 use crate::bridge::{Bridge, Heard, TRIES};
 use crate::command::Named;
 use crate::core::{CoreProgram, build_of, find_core, is_test, stop_core};
-#[cfg(target_os = "linux")]
-use crate::displays::DrawnBy;
 use crate::displays::{as_displays, desks, place, put_at};
 #[cfg(windows)]
 use crate::displays::{corner_for, restore_at, work_area_of};
@@ -53,20 +46,31 @@ use crate::page_recovery::{self, PageRecovery};
 #[cfg(windows)]
 use crate::pages::browser_arguments;
 use crate::pages::{ALL_BESIDE, Behind, MAIN, Opening, Pages, color};
-use crate::place::{Place, folder_in, named_data_dir, original_program};
+#[cfg(not(own_browser))]
+use crate::place::folder_in;
+use crate::place::{Place, named_data_dir, original_program};
 use crate::preview::{self, PreviewWindow};
+use crate::shell::ipc::{
+    CapabilityBuilder, Channel, Invoke, InvokeBody, InvokeError, InvokeResponseBody, Response,
+};
+use crate::shell::{
+    App, Manager, State, Theme, Url, UserAttentionType, WebviewUrl, WebviewWindow, Window,
+    WindowEvent, Wry,
+};
 use crate::unpacked::unpack_early;
-#[cfg(not(windows))]
+#[cfg(webkit)]
 use crate::webkit;
 use crate::window_arguments::locale_argument;
 use crate::window_calls::{KeptClipboard, answer_the_core, show_without_focus};
 use crate::window_crashes;
-#[cfg(target_os = "macos")]
+#[cfg(webkit)]
 use crate::window_crashes::page_ended;
 use crate::window_files::{self, DroppedFiles, tell_paths};
 use crate::window_menu;
 use crate::window_messages::{Happened, KeepOneReady, OpenKind, OpenNamed, OpenWaiting};
-use crate::window_panes::{self, BROWSER_FOLDER, WindowPanes};
+#[cfg(not(own_browser))]
+use crate::window_panes::BROWSER_FOLDER;
+use crate::window_panes::{self, WindowPanes};
 #[cfg(windows)]
 use crate::window_rest::rest_while_minimized;
 
@@ -271,40 +275,29 @@ fn window_close(window: WebviewWindow) -> Result<(), String> {
 /// The page asks for it where its browser does not know `-webkit-app-region` (`screen/title_bar_drag.rs`).
 #[tauri::command]
 fn window_drag(window: WebviewWindow) -> Result<(), String> {
-    #[cfg(target_os = "linux")]
-    let moves = webkit::drag_window(&window);
-    #[cfg(not(target_os = "linux"))]
     let moves = window.start_dragging();
     moves.map_err(|error| error.to_string())
 }
 
 /// The page has these two in the place of WebKit's own (`screen/page_clipboard.rs`).
-#[cfg(not(windows))]
+#[cfg(webkit)]
 #[tauri::command(async)]
 fn clipboard_read(clipboard: State<'_, KeptClipboard>) -> String {
-    // On Linux the program that copied it is asked, for up to four seconds.
     tokio::task::block_in_place(|| clipboard.read_text())
 }
 
-#[cfg(not(windows))]
+#[cfg(webkit)]
 #[tauri::command(async)]
 fn clipboard_write(text: String, clipboard: State<'_, KeptClipboard>) -> Result<(), String> {
     tokio::task::block_in_place(|| clipboard.write_text(text)).map_err(|error| error.to_string())
 }
 
 /// The page has it in the place of `queryLocalFonts` (`screen/installed_fonts.rs`).
-#[cfg(not(windows))]
+#[cfg(webkit)]
 #[tauri::command]
 async fn font_families(window: WebviewWindow) -> Result<Vec<String>, String> {
     let families = webkit::font_families(&window).await;
     families.map_err(|error| error.to_string())
-}
-
-/// As Paste of the menu. The page asks for it after a paste that it held back and that no screen took.
-#[cfg(target_os = "linux")]
-#[tauri::command]
-fn page_paste(window: WebviewWindow) -> Result<(), String> {
-    webkit::paste(&window).map_err(|error| error.to_string())
 }
 
 /// The threads of this program. It only passes messages on, and left alone its library starts one for each processor.
@@ -569,7 +562,7 @@ fn open_and_stay(
         guard.clone(),
     ))));
     let asks = Arc::clone(&pages);
-    #[cfg(target_os = "macos")]
+    #[cfg(webkit)]
     let of_crashes = Arc::clone(&pages);
     let others: fn(Invoke) -> bool = tauri::generate_handler![
         core_follow,
@@ -580,18 +573,12 @@ fn open_and_stay(
         terminal_leave,
         window_close,
         window_drag,
-        #[cfg(not(windows))]
+        #[cfg(webkit)]
         clipboard_read,
-        #[cfg(not(windows))]
+        #[cfg(webkit)]
         clipboard_write,
-        #[cfg(not(windows))]
+        #[cfg(webkit)]
         font_families,
-        #[cfg(target_os = "linux")]
-        page_paste,
-        #[cfg(target_os = "linux")]
-        window_files::given_files,
-        #[cfg(target_os = "linux")]
-        window_files::given_file,
         window_files::file_path,
         window_panes::pane_place,
         window_menu::system_menu,
@@ -599,13 +586,19 @@ fn open_and_stay(
         page_recovery::page_panicked
     ];
     #[cfg(target_os = "linux")]
-    webkit::before_windows();
+    crate::own_browser::before_windows()?;
     mark("tauri-asked");
-    let builder = tauri::Builder::default();
-    #[cfg(target_os = "macos")]
+    let builder = tauri::Builder::<Wry>::new();
+    // The page reaches the browser through its own messages there, and nothing listens for them.
+    #[cfg(own_browser)]
     let builder = builder
-        .on_web_content_process_terminate(move |webview| page_ended(webview, &of_crashes))
-        .menu(crate::mac_app::menu);
+        .invoke_system(kangentic_app_window::CALLS)
+        .channel_interceptor(crate::own_browser::send_to_channel);
+    #[cfg(webkit)]
+    let builder =
+        builder.on_web_content_process_terminate(move |webview| page_ended(webview, &of_crashes));
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(crate::mac_app::menu);
     let app = builder
         .manage(Arc::clone(&pages))
         .manage(KeptClipboard::default())
@@ -619,13 +612,6 @@ fn open_and_stay(
             others(invoke)
         })
         .build(context)?;
-    #[cfg(target_os = "linux")]
-    {
-        app.manage(DrawnBy {
-            is_wayland: webkit::is_wayland(),
-        });
-        webkit::keep_moving();
-    }
     mark("tauri-ready");
     show(&app, &pages, guard, shows, early, how, opens)?;
     mark("browser-ready");
@@ -651,7 +637,11 @@ fn open_and_stay(
 struct Early {
     settings: Option<String>,
     /// The browser's folder.
+    #[cfg(not(own_browser))]
     folder: PathBuf,
+    /// The panes of the browser that draws the window, which has started already.
+    #[cfg(own_browser)]
+    panes: Arc<dyn PaneSystem>,
     /// Where a window that waits is handed over.
     #[cfg(windows)]
     made: Option<std::sync::mpsc::Sender<waiting::Ready>>,
@@ -659,11 +649,18 @@ struct Early {
 
 impl Early {
     fn begin(guard: &RunGuard, settings: Option<String>) -> Result<Self, AppError> {
+        #[cfg(not(own_browser))]
         let folder = folder_in(guard, BROWSER_FOLDER)
             .map_err(AppError::io("cannot use the browser's folder"))?;
+        #[cfg(own_browser)]
+        let panes =
+            crate::own_browser::start(guard, draws_without_graphics_card(settings.as_deref()))?;
         Ok(Self {
             settings,
+            #[cfg(not(own_browser))]
             folder,
+            #[cfg(own_browser)]
+            panes,
             #[cfg(windows)]
             made: None,
         })
@@ -736,16 +733,11 @@ fn show(
         .permission("allow-system-menu")
         .permission("allow-window-left")
         .permission("allow-page-panicked");
-    #[cfg(not(windows))]
+    #[cfg(webkit)]
     let may_ask = may_ask
         .permission("allow-clipboard-read")
         .permission("allow-clipboard-write")
         .permission("allow-font-families");
-    #[cfg(target_os = "linux")]
-    let may_ask = may_ask
-        .permission("allow-given-files")
-        .permission("allow-given-file")
-        .permission("allow-page-paste");
     let (address, may_ask) = match shows {
         Shows::Inside => (WebviewUrl::default(), may_ask),
         Shows::Nothing => (WebviewUrl::App("empty.html".into()), may_ask),
@@ -780,10 +772,13 @@ fn show(
     mark("browser-runs");
     let opening = pages.open_like(Opening {
         address,
+        #[cfg(not(own_browser))]
         browser: early.folder,
         #[cfg(windows)]
         app_browser,
-        #[cfg(not(windows))]
+        #[cfg(own_browser)]
+        panes: early.panes,
+        #[cfg(webkit)]
         without_graphics_card: draws_without_graphics_card(settings),
         unfocused,
         until_restored: how.has_supervisor,
@@ -965,11 +960,6 @@ fn show(
         #[cfg(windows)]
         rest_while_minimized(&window);
         tell_paths(&window)?;
-        #[cfg(target_os = "linux")]
-        {
-            webkit::remember_presses(&window)?;
-            webkit::turn_on_microphone(&window)?;
-        }
     }
     #[cfg(windows)]
     if let Some(made) = early.made {
@@ -984,22 +974,6 @@ fn show(
         });
     }
     Ok(())
-}
-
-/// Call it before anything else of the window.
-///
-/// # Safety
-///
-/// Only this thread may run yet.
-#[cfg(target_os = "linux")]
-pub unsafe fn choose_how_to_draw(guard: &RunGuard) {
-    let settings = fs::read_to_string(guard.data_dir().join("config.json")).ok();
-    if draws_without_graphics_card(settings.as_deref())
-        || !webkit::has_graphics_card(Path::new("/dev"))
-    {
-        // SAFETY: the caller promises the same.
-        unsafe { webkit::draw_without_graphics_card() };
-    }
 }
 
 /// The program that a window starts its core with. Live updates put a newer one in its place while the window is open.

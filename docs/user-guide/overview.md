@@ -118,7 +118,7 @@ Kangentic is an **agent orchestration desktop app** - a visual control surface f
 | Layer        | Technology                                      |
 | ------------ | ----------------------------------------------- |
 | Program      | Rust. The core and the terminals are processes of their own, without a browser |
-| Window       | Tauri's window and web view libraries: WebView2 (Windows), WebKit (macOS, Linux) |
+| Window       | Tauri, with WebView2 (Windows) or a Chromium of its own (macOS, Linux) |
 | Screens      | Dioxus, compiled to WebAssembly, and Tailwind CSS 4 |
 | Terminals    | A terminal of the app's own that follows xterm.js, drawn with WebGL |
 | Browser pane | WebView2 (Windows), Chromium (macOS, Linux) |

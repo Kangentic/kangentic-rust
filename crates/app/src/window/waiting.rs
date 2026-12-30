@@ -10,7 +10,6 @@ use std::time::{Duration, Instant};
 
 use kangentic_run_guard::RunGuard;
 use kangentic_startup::windows::{saved_window_bounds, window_background_color};
-use tauri::{Manager as _, Theme, WebviewWindow};
 use tokio::sync::watch;
 
 use super::{AnswersTheCore, settings_of};
@@ -20,6 +19,7 @@ use crate::marks::mark;
 use crate::only_window;
 use crate::opened_later::OPEN_PAGE;
 use crate::pages::color;
+use crate::shell::{Manager as _, Theme, WebviewWindow};
 use crate::window_calls::show_without_focus;
 use crate::window_crashes::end_with_the_page;
 use crate::window_rest::set_rest;

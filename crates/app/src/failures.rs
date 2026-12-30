@@ -13,7 +13,7 @@ use kangentic_core_link::Ending;
 use kangentic_crash_reports::{
     Build, Catcher, HELPER, Hook, ProgramName, Spool, Switches, become_helper, is_crash,
 };
-#[cfg(windows)]
+#[cfg(any(windows, own_browser))]
 use kangentic_crash_reports::{Kind, Record};
 use kangentic_run_guard::{RunGuard, TestBox};
 
@@ -117,7 +117,7 @@ pub fn are_heard() -> bool {
 }
 
 /// The browser that draws every window has ended with this code, and the window's program ends with it.
-#[cfg(windows)]
+#[cfg(any(windows, own_browser))]
 pub fn browser_ended(code: i32) {
     let Some(heard) = HEARD.get() else {
         return;

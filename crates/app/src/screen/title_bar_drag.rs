@@ -1,5 +1,5 @@
 //! The title bar moves its window, and a double click there makes it large. In the original `-webkit-app-region` does both,
-//! and WebView2 knows it too. WebKit does not, so there the page asks the window's program.
+//! and Chromium knows it on every system. WebKit does not, so on macOS the page asks the window's program.
 //!
 //! As in Chromium the areas are rectangles, whatever lies over them: each element that drags adds its own, and each that
 //! does not takes its own away, in the order of the page. The page hears nothing of a press on such an area.
@@ -85,38 +85,28 @@ pub fn is_webkit() -> bool {
     !web_sys::css::supports_with_value("-webkit-app-region", "drag").unwrap_or(true)
 }
 
-/// A press on the title bar, and where it was until the window moves.
-#[derive(Default)]
-struct Press {
-    is_on: Cell<bool>,
-    from: Cell<Option<(i32, i32)>>,
-}
-
 /// Hears it for as long as what comes back is kept. None where the browser does it by itself.
 pub fn drag_by_title_bar() -> Option<Vec<Listener>> {
-    let arguments = window_arguments();
-    let (platform, _) = computer(&arguments)?;
+    computer(&window_arguments())?;
     if !is_webkit() {
         return None;
     }
-    let is_mac = platform == "darwin";
     let window = page::window()?;
-    let press = Rc::new(Press::default());
+    // Whether the press that is on now began on the title bar.
+    let is_on = Rc::new(Cell::new(false));
     let listeners = PRESSES.map(|name| {
-        let press = Rc::clone(&press);
-        Listener::capture(&window, name, move |event| {
-            hear(&event, name, &press, is_mac)
-        })
+        let is_on = Rc::clone(&is_on);
+        Listener::capture(&window, name, move |event| hear(&event, name, &is_on))
     });
     let mut listeners = Vec::from(listeners);
     // What a key gives is no part of the press before it: a click, or the menu of the menu key.
     listeners.push(Listener::capture(&window, "keydown", move |_| {
-        press.is_on.set(false)
+        is_on.set(false)
     }));
     Some(listeners)
 }
 
-fn hear(event: &Event, name: &str, press: &Press, is_mac: bool) {
+fn hear(event: &Event, name: &str, is_on: &Cell<bool>) {
     let Some(event) = event.dyn_ref::<MouseEvent>() else {
         return;
     };
@@ -124,13 +114,12 @@ fn hear(event: &Event, name: &str, press: &Press, is_mac: bool) {
     // What began on the page stays the page's, such as a card that is dropped over the title bar.
     // WebKit leaves the first of the two out when it missed the end of the press before.
     if name == "pointerdown" || name == "mousedown" {
-        press.is_on.set(at());
-        press.from.set(None);
+        is_on.set(at());
     }
     let is_move = name == "pointermove" || name == "mousemove";
     // The page or a key made such a click, and no mouse.
     let is_made = name == "click" && event.detail() == 0;
-    if !press.is_on.get() || is_made || (is_move && event.buttons() & 1 == 0) {
+    if !is_on.get() || is_made || (is_move && event.buttons() & 1 == 0) {
         return;
     }
     event.stop_immediate_propagation();
@@ -138,20 +127,11 @@ fn hear(event: &Event, name: &str, press: &Press, is_mac: bool) {
         event.prevent_default();
     }
     let is_double = event.detail() == 2;
-    let place = (event.screen_x(), event.screen_y());
     match name {
         _ if event.button() != 0 => {}
         // macOS makes it large when the button is let go, and only where it was pressed.
-        "mousedown" if is_double && !is_mac => make_large(),
-        "mousedown" if !is_double && is_mac => move_window(),
-        // On Linux the window manager takes the mouse then, and would never let a second press come here. So it gets it
-        // with the first step. The window is moved from where the press was, so nothing is lost of the way.
-        "mousedown" if !is_double => press.from.set(Some(place)),
-        "mousemove" if press.from.get().is_some_and(|from| from != place) => {
-            press.from.set(None);
-            move_window();
-        }
-        "mouseup" if is_double && is_mac && at() => make_large(),
+        "mousedown" if !is_double => move_window(),
+        "mouseup" if is_double && at() => make_large(),
         _ => {}
     }
 }

@@ -12,6 +12,7 @@
 
 * [Windows](windows.md) - Windows-only behavior: the taskbar identity, the variable Chromium uses to reach its crash handler and why children start without it, the newer console the app ships and what Windows 10's own sends for a clear and the alt screen, the node a bash profile adds, the MSVC runtime shipped beside onnxruntime, core.longpaths for worktrees, and why MAX_PATH rarely binds and where it does (ninja, CMake).
 * [macOS](macos.md) - macOS-only behavior: the hidden title bar and traffic lights, the App Nap opt-out held while an agent works, the hardened runtime rights and the unsigned package, the two helpers that start terminals and shells, and the 1024-byte limit on a line typed into a shell that is still starting.
+* [Linux](linux.md) - Linux-only behavior of the window: the Chromium of our own that draws it and the Browser panes, how the page gets its files and speaks with the app without a port, why the window is one of X11 on Wayland too, which page has the keyboard, and how that browser ends and starts again.
 
 ## Power
 

@@ -5,8 +5,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 
 use kangentic_config::platform::{MinimizableWindow, show_minimized_inactive};
-use tauri::{WebviewWindow, WindowEvent};
 
+use crate::shell::{WebviewWindow, WindowEvent};
 use crate::window::TITLE;
 use crate::window_calls::show_without_focus;
 

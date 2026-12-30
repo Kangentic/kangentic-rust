@@ -343,6 +343,11 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
         "the window that comes back from the Dock of a Mac, after a click there",
     ),
     (
+        "own_browser.rs",
+        1,
+        "a part cut out of the picture of a page, after a question",
+    ),
+    (
         "package/libraries.rs",
         1,
         "the search for Visual Studio, in the same command",

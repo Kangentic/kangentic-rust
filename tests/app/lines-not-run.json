@@ -581,11 +581,25 @@
     "reason": "It asks the keyring of a real desktop, which the container does not have. What is decided with its answer has tests with a fake one."
   },
   {
+    "file": "crates/main/browser/chromium/src/app_side/desk.rs",
+    "function": "Desk::heard",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "start_browser takes a call of the page and what the developer tools say out before they get here."
+  },
+  {
     "file": "crates/main/browser/chromium/src/app_side/process.rs",
     "function": "*",
     "kind": "container",
     "most": 47,
     "reason": "It starts the program that draws the pages and reads its end. The example chromium_pane_check plays it in the container. What the app does when it ends has tests in desk/tests.rs."
+  },
+  {
+    "file": "crates/main/browser/chromium/src/app_side/window.rs",
+    "function": "HostWindows::frame",
+    "kind": "other-system",
+    "most": 9,
+    "reason": "Windows has nothing to do here, because WebView2 draws the page of the app there. Linux and macOS have their own."
   },
   {
     "file": "crates/main/browser/chromium/src/app_side/window/win32.rs",
@@ -649,6 +663,20 @@
     "kind": "library",
     "most": 520,
     "reason": "It talks to a live WebView2 in a real window. The example pane_check of this crate plays its panes on Windows, by hand. What it decides lies in turns.rs, waiting.rs and geometry.rs, which have tests."
+  },
+  {
+    "file": "crates/main/browser/pane/src/windows/pane.rs",
+    "function": "WindowsPane::send",
+    "kind": "library",
+    "most": 20,
+    "reason": "It speaks to the page of a real WebView2, which the example pane_check opens. When the scroll bars come back is scroll_bars_back, which has a test."
+  },
+  {
+    "file": "crates/main/browser/pane/src/windows/pane.rs",
+    "function": "evaluate",
+    "kind": "library",
+    "most": 5,
+    "reason": "It speaks to the page of a real WebView2, which the example pane_check opens. What it sends is scroll_bars_back, which has a test."
   },
   {
     "file": "crates/main/browser/pane/src/windows/protocol_calls.rs",

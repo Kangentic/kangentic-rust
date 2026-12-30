@@ -7,6 +7,7 @@ sources:
   - resource: crates/app/src/shipped.rs
   - resource: crates/app/src/package.rs
   - resource: crates/app/src/package/libraries.rs
+  - resource: crates/app/src/package/linux.rs
   - resource: crates/app/src/package/chromium.rs
   - resource: crates/app/tauri.conf.json
   - resource: crates/app/tauri.linux.conf.json
@@ -32,7 +33,7 @@ The screens, the texts of every language, the sounds and SQLite are inside the p
 | `search/`: ONNX Runtime, on Windows with `DirectML.dll` | All but a Mac with Intel, for which `onnxruntime-node` has none | The npm package `onnxruntime-node` ([Knowledge Graph](../architecture/knowledge-graph.md)). |
 | `conpty/`: `conpty.dll` and `OpenConsole.exe` | Windows | Microsoft's newer console, out of `node-pty`. The two are a pair, and a test knows their hashes. Without them the terminals keep the console of Windows. |
 | `spawn-helper` | macOS | Compiled by the command from the original's own source. |
-| `chromium/`: `kangentic-chromium` and Chromium itself | Linux | Built in this workspace, and the Chromium Embedded Framework in the folder that `CEF_PATH` names. On macOS it is a framework inside the app. Windows needs none, because the panes there are WebView2. |
+| `chromium/`: `kangentic-chromium` and Chromium itself | Linux | Built in this workspace, and the Chromium Embedded Framework in the folder that `CEF_PATH` names. It draws the window and the Browser panes. On macOS it is a framework inside the app, for the same two. Windows needs none, because WebView2 draws both. |
 | `icon.ico`, `icon.png`, `LICENSE`, `THIRD-PARTY-NOTICES.txt` | All | The checkout. `cargo tools notices` writes the last one. |
 
 The npm packages are taken as files. No JavaScript of them runs, and only the two OpenCode plugins are JavaScript that ships. The models for dictation and search
@@ -57,14 +58,15 @@ that is older than the library's own tools is worse than none, and the command r
 
 ## Packaging
 
-Tauri's bundler makes the installers from `crates/app/tauri.conf.json` and the file of each system beside it. The program is built with the profile `ship` of the root
+Tauri's bundler makes the installers of Windows and macOS from `crates/app/tauri.conf.json` and the file of each system beside it. The deb and the rpm are made by the command itself with
+`dpkg-deb` and `rpmbuild` (`crates/app/src/package/linux.rs`), because Tauri's bundler puts WebKitGTK among the dependencies of every package. The program is built with the profile `ship` of the root
 `Cargo.toml`, whose first start is some 300 ms shorter than that of `release`.
 
 | Platform | Format | What its installer does |
 |----------|--------|---------|
 | Windows | NSIS installer | Installs for the user alone, with no pages, and opens the app at the end. It asks only when the app still runs. When WebView2 is missing it downloads Microsoft's installer of it. |
 | macOS | DMG | macOS 13 or newer, with the hardened runtime and the four rights of `crates/app/installer/entitlements.plist`. |
-| Linux | deb, rpm | Makes `chrome-sandbox` root's and lets it run as root, which Chromium needs to shut its pages in. An rpm that is removed also takes away its empty folders. |
+| Linux | deb, rpm | Runs no script. `chrome-sandbox` lies in the package as root's file that runs as root, which Chromium needs to shut its pages in. |
 
 **Nobody signs an installer yet.** On a Mac the app gets a signature that counts on that Mac alone, because an app with parts of Chromium does not start without one.
 
@@ -83,15 +85,13 @@ Both were read from the script, and nobody has run them.
 
 ## Linux System Dependencies
 
-`crates/app/tauri.linux.conf.json` has them for both packages. They are what WebKitGTK and the Chromium of the Browser pane load.
+`crates/app/tauri.linux.conf.json` has them for both packages. They are what GTK and [our own Chromium](linux.md) load.
 
-- **The deb names packages,** with both names where Ubuntu 24.04 renamed one (`libasound2t64 | libasound2`). It asks for WebKitGTK 2.52 or newer. Ubuntu 24.04 first came
-  with 2.44, and its updates have 2.52.
-- **The C library has to be as new as the build's.** A package built on Ubuntu 24.04 asks for glibc 2.38, so Ubuntu 22.04 and Debian 12 cannot run it. 0.74.0
-  asked for 2.34.
+- **The deb names packages,** with both names where Ubuntu 24.04 renamed one (`libasound2t64 | libasound2`).
+- **The C library has to be as new as the build's.** One built on Ubuntu 22.04 runs there, on Debian 12 and on everything newer. One built on
+  Ubuntu 24.04 asks for glibc 2.38 and runs on neither of the two. `node scripts/port-box.mjs package` builds on Ubuntu 22.04.
 - **The rpm names the libraries themselves** (`libnss3.so()(64bit)`), because the names of packages differ between Fedora and openSUSE, and every rpm says by itself which
   libraries it has. `.claude/rules/linux-package-dependencies.md` has the rule.
-- **The deb recommends `gstreamer1.0-libav`,** with which WebKit plays more kinds of video. The rpm recommends nothing.
 
 Neither package depends on a font. The interface in Chinese, Japanese or Korean needs a CJK font on the system. The Ubuntu desktop installs one. A
 minimal install or a container may have none, and then that text shows as empty boxes. The app names no font for its interface, so the browser picks the CJK font by the page's

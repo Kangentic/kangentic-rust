@@ -1,15 +1,15 @@
 /**
  * The app's real window for a script that uses it as a person does: it opens, is pressed and typed into, and closes. On
- * Windows its page is reached with the browser's debugging protocol (cdp.mjs), and on Linux, in the test container, with
- * WebKit's driver (webdriver.mjs). `drive-installed.mjs`, `drive-places.mjs` and `drive-starts.mjs` of `crates/app` use it.
+ * Windows and in the test container of Linux its page is reached with the browser's debugging protocol (cdp.mjs).
+ * `drive-installed.mjs`, `drive-places.mjs` and `drive-starts.mjs` of `crates/app` use it.
  */
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { attachToPage, freePort, sleep } from './cdp.mjs';
+import { openLinuxWindow } from './linux-window.mjs';
 import { commandLineOf, endProcesses, executableOf, identify, programProcesses, readProcesses } from './system.mjs';
-import { openWebKitWindow } from './webdriver.mjs';
 
 const LONGEST_START_MS = 60_000;
 const LONGEST_END_MS = 15_000;
@@ -149,7 +149,7 @@ export async function openWindow({ program, env, args = [] }) {
   const given = ['--unfocused', ...args];
   const own = rememberToEnd(program, env);
   const parts = process.platform === 'linux'
-    ? await openWebKitWindow({ executable: program, args: given, env })
+    ? await openLinuxWindow({ executable: program, args: given, env })
     : await openWebView2(program, given, env);
   own.kills.push(parts.kill);
   const root = identify(parts.pid);
@@ -184,7 +184,7 @@ export class AppWindow {
 
   /** Closes it as its cross does, and waits until its program has ended. The core stays. */
   async close() {
-    // WebKit closes no window for a script. The cross asks the core, and this is what the core asks.
+    // A script closes a window only on Windows. The cross asks the core, and this is what the core asks.
     await this.page.evaluate(() => { setTimeout(() => (window.chrome?.webview ? window.close() : window.__TAURI__.core.invoke('window_close')), 0); });
     const code = await Promise.race([this.ended(), sleep(LONGEST_END_MS).then(() => 'still there')]);
     this.page.close();
@@ -235,7 +235,7 @@ export class AppWindow {
   }
 
   write(text) {
-    return this.page.insertText?.(text) ?? this.page.send('Input.insertText', { text });
+    return this.page.send('Input.insertText', { text });
   }
 
   there(selector) {
@@ -286,10 +286,8 @@ export class AppWindow {
   }
 
   async picture(file) {
-    const bytes = this.page.screenshot
-      ? await this.page.screenshot()
-      : (await this.page.send('Page.captureScreenshot', { format: 'png' })).data;
-    fs.writeFileSync(file, Buffer.from(bytes, 'base64'));
+    const { data } = await this.page.send('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(file, Buffer.from(data, 'base64'));
   }
 }
 

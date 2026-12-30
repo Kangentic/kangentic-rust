@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use kangentic_browser_pane::{
     Answer, CdpEvents, Pane, PaneError, PaneSetup, PaneState, Place, PopupOpener, Rect, Reply,
-    ReplyTo, cdp_events, reply,
+    ReplyTo, cdp_events, reply, scroll_bars_back,
 };
 use serde_json::Value;
 
@@ -107,10 +107,7 @@ impl Pane for ChromiumPane {
 
     fn close(&self) -> Reply<()> {
         let pane = self.id;
-        self.ask(move |desk, to| {
-            desk.close(pane, &PaneError::Closed);
-            desk.answer_last(to);
-        })
+        self.ask(move |desk, to| desk.close_and_answer(pane, to))
     }
 
     fn send(&self, session: Option<&str>, method: &str, params: Value) -> Answer {
@@ -118,8 +115,10 @@ impl Pane for ChromiumPane {
         let (pane, id) = (self.id, self.next_id());
         // Written here, so a large command takes the caller's time.
         let command = devtools::command(id, session, method, &params);
+        let then = scroll_bars_back(method, &params)
+            .map(|params| devtools::command(self.next_id(), None, "Runtime.evaluate", &params));
         self.line
-            .post(move |desk| desk.send(pane, id, &command, to));
+            .post(move |desk| desk.send(pane, id, &command, then, to));
         Answer::from_text(answer)
     }
 

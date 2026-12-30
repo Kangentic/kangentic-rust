@@ -87,7 +87,7 @@ A "decision N" below is entry N of the [decision log](decision-log.md).
 | System | Browser | Where it runs |
 |---|---|---|
 | Windows | WebView2, in the same browser environment that draws the app's page | `crates/main/browser/pane/src/windows/` |
-| Linux | the Chromium the app brings along (CEF), in a helper program of its own, `kangentic-chromium` | `crates/main/browser/chromium/src/helper/` |
+| Linux | the Chromium the app brings along (CEF), in a helper program of its own, `kangentic-chromium`, which [draws the app's page](../../platforms/linux.md) too | `crates/main/browser/chromium/src/helper/` |
 | macOS | the same Chromium inside the app | `crates/main/browser/chromium/src/in_app/`. Nobody has run it on a Mac yet |
 
 All three answer to `PaneSystem` and `Pane` (`crates/main/browser/pane/src/pane.rs`). The window program holds the panes, because a pane is a window inside it. The core decides everything about them: it opens a page, answers what the page asks for, and drives it. The two talk over a line of their own (`crates/main/browser/pane-link`).

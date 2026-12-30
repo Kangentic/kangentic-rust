@@ -82,11 +82,6 @@ impl CoreProgram {
         if let Some(program) = &self.copied_from {
             command.env(COPIED_FROM, program);
         }
-        // The core starts the shells and the agents, and they get no variable of the window.
-        #[cfg(target_os = "linux")]
-        if let Some(name) = crate::webkit::variable_of_the_window() {
-            command.env_remove(name);
-        }
         let (started, ending) = start_watched(&mut command)?;
         crate::failures::watch(ProgramName::Core, started.pid, ending);
         Ok(())

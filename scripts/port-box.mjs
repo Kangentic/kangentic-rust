@@ -16,11 +16,12 @@
 //       [--devtools]                         with the tools for developers. `test` and `ignored` take it too
 //       [--screens] [--webkit]                the files of the screens and not the end to end ones; in Playwright's WebKit
 //       [--small]                             with the page of a package, which is another build than the quick one
-//   node scripts/port-box.mjs window [parts] [--oldest-webkit]
-//                                             the real window, with WebKitGTK. scripts/port-box/window.mjs has the parts
-//   node scripts/port-box.mjs package          builds the deb and the rpm, and puts them in dist/port-box/packages
-//   node scripts/port-box.mjs install [deb|rpm]
-//                                             installs each of those on a plain Ubuntu or Fedora, starts it, takes it away
+//   node scripts/port-box.mjs window [parts] [--rounds=3]
+//                                             the real window. scripts/port-box/window.mjs has the parts
+//   node scripts/port-box.mjs package          builds the deb and the rpm on Ubuntu 22.04, and puts them in dist/port-box/packages
+//   node scripts/port-box.mjs install [deb|rpm|system]
+//                                             installs each of those on plain systems, starts it, takes it away. The systems are
+//                                             ubuntu-22.04, debian-12, ubuntu-24.04 and fedora
 //   node scripts/port-box.mjs bench [8,20,40]  counts how many busy agents the original and the port carry
 //       [--rounds=3]                          climbs of each, in turns: the middle and the spread
 //       [--profile]                           the port alone, and in which functions its page spends the time
@@ -56,7 +57,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BASE, INSTALL_BASES, NAME, openDocker } from './port-box/docker.mjs';
+import { BASE, INSTALL_BASES, NAME, PACKAGE_BASE, openDocker } from './port-box/docker.mjs';
 import { OPTIMIZED_PARTS, WINDOW_PARTS } from './port-box/window.mjs';
 import { openMachine } from './port-box/machine.mjs';
 import { joinKept } from './port-lines.mjs';
@@ -65,13 +66,14 @@ import { computerLine, meterLine, openMeter } from './port-ci/meter.mjs';
 import { memoryGate } from './port-memory.mjs';
 import { FROM_A_COPY } from './port-run-copy.mjs';
 import { pageFor } from './port-spec.mjs';
+import { archiveIn, readPin, toolsFolder } from './port-chromium.mjs';
+import { namesFolder } from './port-symbols.mjs';
 import { parseShardArgument } from './ui-shard-plan.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SETUP = path.join(ROOT, 'scripts', 'port-box', 'setup.sh');
 const GIGABYTE = 1024 ** 3;
 
-const USAGE = 'port-box: use test [crate], ignored [crate or part such as 1/2], lines [crate], mutants <crate> [files] [--shard=0/20] [--re=<expression>], specs [groups or files] [--original] [--without-name] [--quick] [--small] [--screens] [--webkit], window [parts] [--oldest-webkit], package, install [deb|rpm], image <file>, bench [steps] [--rounds=3] [--profile], tools [checks] or shell. test, ignored and specs take --devtools, and the first two --oldest-git or --newest-git';
+const USAGE = 'port-box: use test [crate], ignored [crate or part such as 1/2], lines [crate], mutants <crate> [files] [--shard=0/20] [--re=<expression>], specs [groups or files] [--original] [--without-name] [--quick] [--small] [--screens] [--webkit], window [parts] [--rounds=3], package, install [deb|rpm|ubuntu-22.04|debian-12|ubuntu-24.04|fedora], image <file>, bench [steps] [--rounds=3] [--profile], tools [checks] or shell. test, ignored and specs take --devtools, and the first two --oldest-git or --newest-git';
 
 /** The tools for developers of the app, which any other build has none of. */
 const TOOLS = '--devtools';
@@ -84,15 +86,13 @@ const isChoiceOfBreaks = (word) => /^--re=./.test(word) || (/^--shard=\d+\/\d+$/
 /** Go on to port-spec.mjs as they are, and SCREENS chooses its files. */
 const SPEC_SWITCHES = ['--original', '--without-name', '--quick', '--webkit', TOOLS];
 const SCREENS = '--screens';
-/** The WebKitGTK that Ubuntu 24.04 first came with, in an image of its own. */
-const OLDEST = '--oldest-webkit';
 
 /** One part of the tests with #[ignore], such as `1/2`. */
 const isPart = (word) => /^\d+\/\d+$/.test(word);
 
 export function readArguments([what, ...rest]) {
-  const known = { specs: [...SPEC_SWITCHES, SCREENS, '--small'], window: [OLDEST], test: [TOOLS, ...GITS], ignored: [TOOLS, ...GITS], bench: ['--profile'] }[what] ?? [];
-  const switches = rest.filter((word) => known.includes(word) || (what === 'bench' && /^--rounds=[1-9]$/.test(word)) || (what === 'mutants' && isChoiceOfBreaks(word)));
+  const known = { specs: [...SPEC_SWITCHES, SCREENS, '--small'], test: [TOOLS, ...GITS], ignored: [TOOLS, ...GITS], bench: ['--profile'] }[what] ?? [];
+  const switches = rest.filter((word) => known.includes(word) || ((what === 'bench' || what === 'window') && /^--rounds=[1-9]$/.test(word)) || (what === 'mutants' && isChoiceOfBreaks(word)));
   const words = rest.filter((word) => !switches.includes(word));
   const option = words.find((word) => word.startsWith('-'));
   if (option) throw new Error(`port-box: there is no option ${option}`);
@@ -114,14 +114,15 @@ export function readArguments([what, ...rest]) {
     return { what, inside: [...words, ...passedOn], isOriginal, hasScreens, isSmall };
   }
   if (what === 'window' && words.every((word) => WINDOW_PARTS.includes(word))) {
-    return { what, inside: words, hasOldestWebKit: switches.includes(OLDEST) };
+    return { what, inside: [...words, ...switches] };
   }
   if (what === 'tools') return { what, inside: words };
   if (what === 'bench' && words.length <= 1 && words.every((word) => /^\d+(,\d+)*$/.test(word))) return { what, inside: [...words, ...switches], profiles: switches.includes('--profile') };
   if ((what === 'shell' || what === 'package') && words.length === 0) return { what, inside: [] };
   if (what === 'image' && words.length === 1) return { what, inside: [], file: words[0] };
-  if (what === 'install' && words.length <= 1 && words.every((word) => Object.hasOwn(INSTALL_BASES, word))) {
-    return { what, inside: words.length > 0 ? words : Object.keys(INSTALL_BASES) };
+  if (what === 'install' && words.length <= 1) {
+    const systems = Object.keys(INSTALL_BASES).filter((system) => words.every((word) => word === system || word === INSTALL_BASES[system].kind));
+    if (systems.length > 0) return { what, inside: systems };
   }
   throw new Error(USAGE);
 }
@@ -153,22 +154,30 @@ export function insideCommand(words, before = 'cd /box/work/source') {
   return ['bash', '-lc', `${before}\nexec node scripts/port-box/inside.mjs ${quoted}`];
 }
 
+/** The image a run plays in: the system it is made from, the script that makes it, and its name, which changes with both. */
+export function imageOf(what, read = (name) => fs.readFileSync(path.join(ROOT, 'scripts', 'port-box', name), 'utf8')) {
+  const [base, script, prefix] = what === 'package' ? [PACKAGE_BASE, 'setup-package.sh', 'package-'] : [BASE, 'setup.sh', ''];
+  // Without line ends, which Git may write another way in another checkout.
+  const setup = read(script).replaceAll('\r\n', '\n');
+  return { base, setup, image: `${NAME}:${prefix}${createHash('sha256').update(base).update(setup).digest('hex').slice(0, 12)}` };
+}
+
 /** What the step that fetches packages is told beside its name. */
-const PACKAGES_FOR = { package: ['bundler'], ignored: ['tests-only'] };
+const PACKAGES_FOR = { package: ['package'], ignored: ['tests-only'] };
 
 /** What each container of a run is asked for. `files` are on this computer. Only the first two have a network. */
-export function containers({ image, commit, wishes, files }) {
+export function containers({ image, base = BASE, commit, wishes, files }) {
   const sources = files.bundle ? [[files.bundle, '/box/in/source.bundle']] : [];
   const checkout = takeSources(commit, sources.length > 0);
   const extra = files.programs ? ['played'] : PACKAGES_FOR[wishes.what] ?? [];
   return {
-    setup: { image: BASE, isSetup: true, hasNetwork: true, command: ['bash', '/setup.sh', ...(wishes.hasOldestWebKit ? ['oldest'] : [])], takes: [[files.setup, '/setup.sh']], saveAs: image },
+    setup: { image: base, isSetup: true, hasNetwork: true, command: ['bash', '/setup.sh'], takes: [[files.setup, '/setup.sh']], saveAs: image },
     packages: { image, hasNetwork: true, command: insideCommand(['packages', ...extra], checkout), takes: sources },
     // Both take the sources once more, because another run can have put its own there since the packages came.
     play: {
       image,
       command: insideCommand([wishes.what, ...wishes.inside], `${checkout}\ncp /box/in/results.txt /box/out/results.txt`),
-      takes: [[files.head, '/box/in/results.txt'], ...sources, ...(files.programs ? [[files.programs, '/box/in/programs']] : []), ...(files.screens ? [[files.screens, '/box/in/screens'], [files.viewer, '/box/in/viewer']] : []), ...(files.specPage ? [[files.specPage, '/box/in/spec-page']] : [])],
+      takes: [[files.head, '/box/in/results.txt'], ...sources, ...(files.programs ? [[files.programs, '/box/in/programs']] : []), ...(files.screens ? [[files.screens, '/box/in/screens'], [files.viewer, '/box/in/viewer']] : []), ...(files.pageNames ? [[files.pageNames, '/box/in/page-names.wasm']] : []), ...(files.chromium ? [[files.chromium, `/box/in/${path.basename(files.chromium)}`]] : []), ...(files.specPage ? [[files.specPage, '/box/in/spec-page']] : [])],
       gives: [['/box/out/results.txt', files.found], ...(files.pictures ? [['/box/out/window', files.pictures]] : []), ...(files.packages ? [['/box/out/packages', files.packages]] : []), ...(files.lines ? [['/box/out/lines.json', files.lines]] : [])],
     },
     // It waits while a person is in it.
@@ -177,13 +186,14 @@ export function containers({ image, commit, wishes, files }) {
 }
 
 /**
- * The two containers that try a package of one kind. The first has a network, and its image is thrown away after a run
+ * The two containers that try a package on one system. The first has a network, and its image is thrown away after a run
  * that passed. `files` are on this computer.
  */
-export function installContainers({ kind, image, files }) {
+export function installContainers({ system, image, files }) {
+  const { kind, base } = INSTALL_BASES[system];
   const takes = [[files.script, '/install.sh'], [files.input, '/box']];
   return {
-    fetch: { image: INSTALL_BASES[kind], isSetup: true, hasNetwork: true, command: ['bash', '/install.sh', 'fetch', kind], takes, saveAs: image },
+    fetch: { image: base, isSetup: true, hasNetwork: true, command: ['bash', '/install.sh', 'fetch', kind], takes, saveAs: image },
     // An image stays after a run that failed, so the package and the scripts of now go over the ones it has.
     play: {
       image, isInstall: true, command: ['bash', '/install.sh', 'play', kind], takes: [[files.script, '/install.sh'], [`${files.input}/in`, '/box']],
@@ -210,6 +220,11 @@ export function builtPages(environment = process.env, exists = fs.existsSync) {
   const pages = { screens: path.resolve(folder, 'screens'), viewer: path.resolve(folder, 'viewer') };
   for (const page of Object.values(pages)) if (!exists(page)) throw new Error(`port-box: PORT_BOX_PAGES has no ${path.basename(page)}`);
   return pages;
+}
+
+/** The file with the names of the functions in the page of a package. Whoever reads a report needs it, so a package keeps it. */
+export function pageNamesOf(screens, read = (file) => fs.readFileSync(file, 'utf8')) {
+  return path.join(ROOT, 'target', 'page-names', `${read(path.join(screens, 'page-number.txt')).trim()}.wasm`);
 }
 
 /** What asks for other programs than the usual ones, for the original, or for a browser that is fetched only with all the rest. */
@@ -262,9 +277,7 @@ async function main() {
     return 2;
   }
   const commit = git('rev-parse', 'HEAD');
-  // Without line ends, which Git may write another way in another checkout.
-  const setup = fs.readFileSync(SETUP, 'utf8').replaceAll('\r\n', '\n');
-  const image = `${NAME}:${createHash('sha256').update(BASE).update(setup).update(wishes.hasOldestWebKit ? 'oldest' : '').digest('hex').slice(0, 12)}`;
+  const { image, base, setup } = imageOf(wishes.what);
 
   folder = fs.mkdtempSync(path.join(os.tmpdir(), `${NAME}-`));
   const inFolder = (name) => path.join(folder, name);
@@ -292,12 +305,19 @@ async function main() {
       // Those are the ones without the tools and not small, so any other wish is built here.
       const pages = kind.length === 0 && !wishes.inside.includes(TOOLS) ? builtPages() : undefined;
       Object.assign(files, pages ?? buildScreens(waitForMemory, kind, wishes.inside.includes(TOOLS)));
+      if (wishes.what === 'package') {
+        files.pageNames = pageNamesOf(files.screens);
+        // The container has another home folder, so it cannot find this one.
+        if (namesFolder(fs.readFileSync(files.pageNames), os.homedir())) throw new Error('port-box: the home folder of this computer is written into the page');
+      }
       if (!isClean() || git('rev-parse', 'HEAD') !== commit) throw new Error('port-box: the files changed while the page was built. Start again');
     }
+    // Both build the program that holds Chromium. Its archive is fetched once for this computer.
+    if (['window', 'package'].includes(wishes.what)) files.chromium = await archiveIn(path.join(toolsFolder(), 'cef', 'archives'), readPin().archives.linux_x86_64);
     files.programs = builtPrograms(wishes);
     // On GitHub the checkout of the container is this very one. A run that compiles nothing takes it as it is.
     if (files.programs && process.env.PORT_BOX_WORK) delete files.bundle;
-    const asked = containers({ image, commit, wishes, files });
+    const asked = containers({ image, base, commit, wishes, files });
     if (!docker.hasImage(image)) await makeImage(asked.setup);
 
     console.log(`== playing commit ${commit}`);
@@ -363,16 +383,17 @@ export async function keptImage(docker, image, { file, make, exists = fs.existsS
 }
 
 /** Tries the packages that `package` left, each on its own system. */
-async function install(docker, kinds, { folder, output }) {
+async function install(docker, systems, { folder, output }) {
   const packages = path.join(output, 'packages');
   const script = path.join(folder, 'install.sh');
   fs.writeFileSync(script, fs.readFileSync(path.join(ROOT, 'scripts', 'port-box', 'install.sh'), 'utf8').replaceAll('\r\n', '\n'));
   let failed = 0;
-  for (const kind of kinds) {
+  for (const system of systems) {
+    const { kind } = INSTALL_BASES[system];
     const found = fs.existsSync(packages) ? fs.readdirSync(packages).filter((name) => name.endsWith(`.${kind}`)) : [];
     if (found.length !== 1) throw new Error(`port-box: there is not one ${kind} in ${path.relative(ROOT, packages)}. Run package first`);
     // Becomes /box. The scripts that drive the window need one npm package.
-    const input = path.join(folder, kind);
+    const input = path.join(folder, system);
     const checkout = path.join(input, 'in', 'checkout');
     fs.mkdirSync(checkout, { recursive: true });
     fs.copyFileSync(path.join(packages, found[0]), path.join(input, 'in', found[0]));
@@ -381,14 +402,14 @@ async function install(docker, kinds, { folder, output }) {
     }
     fs.cpSync(webSocketPackage(), path.join(checkout, 'node_modules', 'ws'), { recursive: true });
     const mark = createHash('sha256').update(fs.readFileSync(script)).update(fs.readFileSync(path.join(packages, found[0]))).digest('hex').slice(0, 12);
-    const image = `${NAME}:install-${kind}-${mark}`;
+    const image = `${NAME}:install-${system}-${mark}`;
     // One of another package that failed is of no use any more. Its full name is in a file, so no list is gone through.
-    const kept = path.join(output, `install-${kind}.txt`);
+    const kept = path.join(output, `install-${system}.txt`);
     const old = fs.existsSync(kept) ? fs.readFileSync(kept, 'utf8') : image;
     if (old !== image) docker.removeImage(old);
     fs.writeFileSync(kept, image);
-    const asked = installContainers({ kind, image, files: { script, input } });
-    console.log(`== trying ${found[0]}`);
+    const asked = installContainers({ system, image, files: { script, input } });
+    console.log(`== trying ${found[0]} on ${system}`);
     const status = docker.hasImage(image) ? 0 : await docker.inContainer(asked.fetch);
     const ended = status === 0 ? await docker.inContainer(asked.play) : status;
     if (ended !== 0) failed += 1;
@@ -412,7 +433,7 @@ function webSocketPackage() {
  * What Git knows of this checkout and the last commit has not. Without the right to run a file: on Linux `npm ci` gives it to the
  * program of each of our own packages, and the container gets the commit, which has none of that.
  */
-const changedFiles = () => git('-c', 'core.fileMode=false', 'status', '--porcelain', '--untracked-files=no');
+export const changedFiles = () => git('-c', 'core.fileMode=false', 'status', '--porcelain', '--untracked-files=no');
 
 const isClean = () => changedFiles() === '';
 

@@ -20,7 +20,7 @@ const COMMIT: &str = "KANGENTIC_BUILD_COMMIT";
 /// `build.rs` hands it to the linker.
 const LINKER_MAP: &str = "KANGENTIC_LINKER_MAP";
 
-/// The app's program, which the bundler builds.
+/// The app's program, which the bundler builds on Windows and macOS.
 const APP: &str = "kangentic-app";
 
 /// One build that people install, and where its names are kept.
@@ -117,7 +117,8 @@ impl Release {
         finish(take, SYMBOLS_TOOL)
     }
 
-    /// What the bundler has to run between its build and its packing. Windows has the names in a file of their own.
+    /// What the bundler has to run between its build and its packing. Windows has the names in a file of their own,
+    /// and Linux has no bundler.
     pub fn before_bundling(&self) -> Option<Value> {
         let program = self.built(APP);
         let words = [
@@ -128,7 +129,8 @@ impl Release {
             &program,
         ];
         let words = words.map(|word| format!("\"{}\"", word.display()));
-        cfg!(unix).then(|| json!({ "script": words.join(" "), "cwd": self.checkout }))
+        cfg!(target_os = "macos")
+            .then(|| json!({ "script": words.join(" "), "cwd": self.checkout }))
     }
 
     /// Takes the rest, and fails unless every program of this system has its names.

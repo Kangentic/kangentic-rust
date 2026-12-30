@@ -5,6 +5,7 @@
 set -euo pipefail
 
 out=/box/out
+# The windows of the checks are still drawn by WebKit, which draws nothing here without the second one.
 export CEF_PATH=/box/work/chromium WEBKIT_DISABLE_DMABUF_RENDERER=1
 programs=target/debug/examples
 
@@ -24,6 +25,8 @@ play() {
   esac
   if [ "$status" = 0 ] && ! grep -qx 'every check passed' "$file"; then status='ended early'; fi
   echo "$name: $([ "$status" = 0 ] && echo passed || echo "FAILED ($status)"), $(grep -c '^ok' "$file" || true) ok, $(grep -c '^FAILED' "$file" || true) failed, $((SECONDS - started)) s" | tee -a "$out/results.txt"
+  # A log on GitHub is all that is left of a run there.
+  if [ "$status" != 0 ]; then grep '^FAILED' "$file" || tail -n 20 "$file"; fi
 }
 
 # The page of the media check in the original's Electron, which plays the same files from the same server.

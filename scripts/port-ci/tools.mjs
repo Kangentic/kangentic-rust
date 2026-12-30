@@ -53,7 +53,7 @@ export const BINDGEN = {
   sha256: 'd8ebacbfdbee70ffdcda0bbfefd99a645aee35ba31ba77dfa3b083f031674977',
 };
 
-/** Tauri's bundler, as crates/app/src/package.rs and the container want it. The container builds its own. */
+/** Tauri's bundler, as crates/app/src/package.rs wants it. Linux needs none. */
 export const BUNDLER_VERSION = '2.13.1';
 const bundler = (target, sha256) => ({ url: `https://github.com/tauri-apps/tauri/releases/download/tauri-cli-v${BUNDLER_VERSION}/cargo-tauri-${target}.zip`, sha256 });
 export const BUNDLER = {

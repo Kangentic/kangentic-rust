@@ -140,7 +140,6 @@ use super::developer::{dev_build, provide_devtools};
 use super::dictation::provide_dictation;
 use super::file_paths::path_for_file;
 use super::focus_mark::mark_focus_by_key;
-use super::given_files::give_files;
 use super::heard::CorePushes;
 use super::held_button::keep_held_button;
 use super::installed_fonts::use_installed_fonts;
@@ -955,7 +954,6 @@ pub fn the_app(connect: impl FnOnce() -> Rc<dyn CoreLink>) -> App {
         keep_held_button(),
         drag_by_title_bar(),
         keep_moving(),
-        give_files(),
     ));
     use_window_clipboard();
     use_installed_fonts();

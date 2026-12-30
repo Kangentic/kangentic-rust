@@ -18,7 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { askAboutPages, connectAsAgent, startSite } from '../../tests/app/end-to-end/session-page-steps.mjs';
 import { sleep } from '../../scripts/port-bench/cdp.mjs';
-import { openWebKitWindow } from '../../scripts/port-bench/webdriver.mjs';
+import { openLinuxWindow } from '../../scripts/port-bench/linux-window.mjs';
 import { isTestBox } from '../../scripts/port-spec/box.mjs';
 import { bridgeScript } from '../../scripts/port-spec/page-bridge.mjs';
 import { readShapes } from '../../scripts/port-spec/shapes.mjs';
@@ -70,7 +70,7 @@ async function openTask(agent, { isShown = true } = {}) {
   const env = {
     ...process.env, KANGENTIC_DATA_DIR: data, KANGENTIC_TELEMETRY: '0', KANGENTIC_ERROR_REPORTING: '0', KANGENTIC_ANNOUNCEMENTS_URL: 'http://127.0.0.1:9/',
   };
-  const window = await openWebKitWindow({ executable: program, args: ['--unfocused'], env });
+  const window = await openLinuxWindow({ executable: program, args: ['--unfocused'], env });
   const { page } = window;
   const close = () => {
     window.kill();
@@ -85,10 +85,12 @@ async function openTask(agent, { isShown = true } = {}) {
   }, { name: method, given: values });
   const ready = async () => {
     await page.waitFor(() => document.querySelectorAll('#root > *').length > 0 && Boolean(window.__TAURI__), undefined, { timeoutMs: 60_000, what: 'the page' });
-    await page.ask('POST', '/execute/sync', { script: bridge, args: [] });
+    await page.evaluate(`() => { ${bridge} }`);
   };
   const again = async () => {
-    await page.ask('POST', '/refresh');
+    await page.evaluate(() => { window.isOldPage = true; });
+    await page.send('Page.reload');
+    await page.evaluateWhenReady(() => !window.isOldPage && document.readyState === 'complete');
     await ready();
     await page.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the board' });
   };
@@ -148,8 +150,8 @@ async function openTask(agent, { isShown = true } = {}) {
 }
 
 async function keepPicture(page, name) {
-  const picture = await page.screenshot().catch(() => null);
-  if (picture) fs.writeFileSync(path.join(results, `${name}.png`), Buffer.from(picture, 'base64'));
+  const picture = await page.send('Page.captureScreenshot', { format: 'png' }).catch(() => null);
+  if (picture) fs.writeFileSync(path.join(results, `${name}.png`), Buffer.from(picture.data, 'base64'));
 }
 
 /** Opens the Browser pane of the task on a page, by hand, and waits until the page is there. */
@@ -227,11 +229,11 @@ await play('Send gives the page and a drawing with its note to the agent', 'mock
   await press('[data-testid="browser-inspect-toggle"]');
   const from = await placeOf('[data-testid="browser-overlay"]', 0.2, 0.4);
   await page.mouse('mouseMoved', from);
-  await page.mouse('mousePressed', from);
-  for (let step = 1; step <= 6; step += 1) await page.mouse('mouseMoved', { x: from.x + 20 * step, y: from.y + 10 * step });
+  await page.mouse('mousePressed', from, 1);
+  for (let step = 1; step <= 6; step += 1) await page.mouse('mouseMoved', { x: from.x + 20 * step, y: from.y + 10 * step }, 1);
   await page.mouse('mouseReleased', { x: from.x + 120, y: from.y + 60 });
   await press('[data-testid="annotation-note-1"]');
-  await page.insertText('a note beside the drawing');
+  await page.send('Input.insertText', { text: 'a note beside the drawing' });
   await placeOf('[data-testid="annotation-items-1"]');
   await send(opened);
   mayMiss(await errorOf(opened));
@@ -320,7 +322,7 @@ await play('a canvas that an agent saves shows in the open Artifacts view, and a
     await drawn('v1');
 
     await press('[data-testid="artifact-notes-input"]');
-    await page.insertText('Make the header blue');
+    await page.send('Input.insertText', { text: 'Make the header blue' });
     await press('[data-testid="artifact-notes-send"]');
     const record = path.join(board, '.kangentic', 'artifacts', task.id, artifactId, 'artifact.json');
     await until('the note to be kept', () => fs.readFileSync(record, 'utf8').includes('Make the header blue'));

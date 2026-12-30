@@ -41,8 +41,8 @@ and `electron-builder.yml` belong to the releases of the Electron app. The secon
 cargo run -p kangentic-app -- package
 ```
 
-It builds the installer of the system it runs on with Tauri's bundler (`crates/app/src/package.rs`): an NSIS installer on
-Windows, a dmg on macOS, a deb and an rpm on Linux. Then it opens the installer and compares every file in it with the list
+It builds the installer of the system it runs on (`crates/app/src/package.rs`): with Tauri's bundler an NSIS installer on
+Windows and a dmg on macOS, and with `dpkg-deb` and `rpmbuild` a deb and an rpm on Linux. Then it opens the installer and compares every file in it with the list
 in `crates/app/src/shipped.rs`, and fails on one that is missing, changed or too many. It signs with nobody's name, installs nothing and sends nothing.
 
 On Windows it adds Microsoft's C++ runtime and refuses to go on when the computer it runs on has none that is new enough. `--without-runtime`

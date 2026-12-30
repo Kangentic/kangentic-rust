@@ -4,19 +4,15 @@
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Mutex;
-#[cfg(target_os = "linux")]
+#[cfg(own_browser)]
 use std::sync::{MutexGuard, PoisonError};
 use std::time::UNIX_EPOCH;
 
-#[cfg(target_os = "linux")]
-use tauri::Manager as _;
-#[cfg(target_os = "linux")]
-use tauri::ipc::Response;
-use tauri::{State, WebviewWindow};
 use tokio::task::block_in_place;
 
-#[cfg(target_os = "linux")]
-use crate::messages::{Given, GivenFile};
+#[cfg(own_browser)]
+use crate::shell::Manager as _;
+use crate::shell::{State, WebviewWindow};
 use crate::window_calls::KeptClipboard;
 
 /// The page asks with `chrome.webview.postMessageWithAdditionalObjects`, and hears the answer there too.
@@ -29,78 +25,29 @@ pub fn tell_paths(window: &WebviewWindow) -> tauri::Result<()> {
     })
 }
 
-/// WebKit has nothing a page could ask. So the window remembers what was dragged over it, and the page asks for one by its
-/// name and size with [`file_path`].
-#[cfg(target_os = "linux")]
+/// Our own Chromium has nothing a page could ask. So the window remembers what was dragged over it, and the page asks for
+/// one by its name and size with [`file_path`].
+#[cfg(own_browser)]
 pub fn tell_paths(window: &WebviewWindow) -> tauri::Result<()> {
-    let app = window.app_handle().clone();
-    crate::webkit::remember_drops(window, move |files| {
-        *app.state::<DroppedFiles>().held() = files;
-    })
+    if let Some(page) = kangentic_app_window::page(window.label()) {
+        let app = window.app_handle().clone();
+        page.on_dragged(move |files| *app.state::<DroppedFiles>().held() = files);
+    }
+    Ok(())
 }
 
-/// macOS remembers the last drag by itself.
-#[cfg(target_os = "macos")]
+/// WebKit needs no help: macOS remembers the last drag by itself.
+#[cfg(webkit)]
 #[expect(clippy::unnecessary_wraps, reason = "it can fail on the other systems")]
 pub fn tell_paths(_window: &WebviewWindow) -> tauri::Result<()> {
     Ok(())
 }
 
-/// The files that a person just dropped on the page or pasted into it. The page keeps their names, and asks for each with
-/// [`given_file`].
-#[cfg(target_os = "linux")]
-#[tauri::command(async)]
-pub fn given_files(
-    is_pasted: bool,
-    dropped: State<'_, DroppedFiles>,
-    clipboard: State<'_, KeptClipboard>,
-) -> Given {
-    // The program that copied them, or a disk far away, can take seconds. The lock is held by neither, because the main
-    // thread takes it when something is dragged.
-    block_in_place(|| {
-        let paths = if is_pasted {
-            let copied = clipboard.files();
-            dropped.held().clone_from(&copied);
-            copied
-        } else {
-            dropped.held().clone()
-        };
-        let given = paths.iter().filter_map(|path| {
-            Some(GivenFile {
-                name: path.file_name()?.to_string_lossy().into_owned(),
-                path: path.to_string_lossy().into_owned(),
-                media_type: crate::webkit::media_type(path),
-                size: fs::metadata(path).ok()?.len(),
-            })
-        });
-        Given {
-            files: given.collect(),
-            text: if is_pasted {
-                clipboard.read_text()
-            } else {
-                String::new()
-            },
-        }
-    })
-}
-
-/// What is in one of them. The page can ask for no other file.
-#[cfg(target_os = "linux")]
-#[tauri::command(async)]
-pub fn given_file(path: String, dropped: State<'_, DroppedFiles>) -> Result<Response, String> {
-    let kept = dropped.held().clone();
-    let given = kept.iter().find(|given| given.to_string_lossy() == path);
-    let given = given.ok_or("nobody gave this file")?;
-    block_in_place(|| fs::read(given))
-        .map(Response::new)
-        .map_err(|error| error.to_string())
-}
-
-/// The files that were last dragged over a window, or pasted. Empty but on Linux.
+/// The files that were last dragged over a window. Empty where another browser draws the app.
 #[derive(Default)]
 pub struct DroppedFiles(Mutex<Vec<PathBuf>>);
 
-#[cfg(target_os = "linux")]
+#[cfg(own_browser)]
 impl DroppedFiles {
     /// Only for a moment: the main thread waits for it.
     fn held(&self) -> MutexGuard<'_, Vec<PathBuf>> {
@@ -132,9 +79,9 @@ pub fn file_path(
     let given = if is_pasted {
         block_in_place(|| clipboard.files())
     } else {
-        #[cfg(target_os = "linux")]
+        #[cfg(own_browser)]
         let given = dropped.held().clone();
-        #[cfg(target_os = "macos")]
+        #[cfg(webkit)]
         let given = {
             let _ = &dropped.0;
             crate::webkit::dropped_files()

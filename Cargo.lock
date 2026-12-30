@@ -1651,17 +1651,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4583a4551df46e2792f82ceeac45e850d2e2d5debba0b91f102385cda5b11f06"
 
 [[package]]
-name = "dbus"
-version = "0.9.12"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3ab69f03cc8c4340c9c8e315114e1658e6775a9b16a04357973aa21cec22b32e"
-dependencies = [
- "libc",
- "libdbus-sys",
- "windows-sys 0.61.2",
-]
-
-[[package]]
 name = "debugid"
 version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4975,6 +4964,7 @@ dependencies = [
  "kangentic-agent-opencode",
  "kangentic-agent-warp",
  "kangentic-analytics",
+ "kangentic-app-window",
  "kangentic-artifact-viewer",
  "kangentic-artifacts",
  "kangentic-automations",
@@ -5103,10 +5093,29 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
- "webkit2gtk",
  "webview2-com",
  "windows 0.62.2",
  "zbus 6.8.0",
+]
+
+[[package]]
+name = "kangentic-app-window"
+version = "0.74.0"
+dependencies = [
+ "gtk",
+ "http",
+ "kangentic-browser-pane",
+ "kangentic-chromium-pane",
+ "kangentic-library-features",
+ "objc2-app-kit",
+ "raw-window-handle",
+ "serde",
+ "serde_json",
+ "tao",
+ "tauri-runtime",
+ "tauri-utils",
+ "tokio",
+ "url",
 ]
 
 [[package]]
@@ -6465,6 +6474,7 @@ dependencies = [
  "serde",
  "serde_core",
  "serde_json",
+ "serde_spanned",
  "sha2",
  "signature",
  "simd-adler32",
@@ -6481,6 +6491,7 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tokio-util",
+ "toml",
  "toml_datetime",
  "toml_parser",
  "tracing",
@@ -8606,15 +8617,6 @@ name = "libc"
 version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
-
-[[package]]
-name = "libdbus-sys"
-version = "0.2.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "328c4789d42200f1eeec05bd86c9c13c7f091d2ba9a6ea35acdf51f31bc0f043"
-dependencies = [
- "pkg-config",
-]
 
 [[package]]
 name = "libloading"
@@ -11866,7 +11868,6 @@ dependencies = [
  "core-foundation",
  "core-graphics",
  "crossbeam-channel",
- "dbus",
  "dispatch2",
  "dlopen2",
  "dpi",
@@ -13969,6 +13970,7 @@ dependencies = [
  "gethostname",
  "rustix",
  "x11rb-protocol 0.14.0",
+ "xcursor",
 ]
 
 [[package]]
@@ -14003,6 +14005,12 @@ dependencies = [
  "libc",
  "rustix",
 ]
+
+[[package]]
+name = "xcursor"
+version = "0.3.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "083a6e8d274c0502e7dc9b37f9bc26fdaf666efc9002c38815ea50d19a179aac"
 
 [[package]]
 name = "xkeysym"

@@ -16,7 +16,7 @@ sources:
   - resource: crates/renderer/utils/text/src/icon_registry.rs
   - resource: crates/app/src/pages.rs
     title: What the app starts its browser with on Windows
-  - resource: crates/app/src/webkit/on_linux.rs
+  - resource: crates/main/browser/chromium/src/helper.rs
   - resource: crates/app/src/screen/page_motion.rs
     title: Motion on macOS
 ---
@@ -188,14 +188,12 @@ Each system needs its own way to hold that:
 - **Windows.** The app starts WebView2 with `--force-prefers-no-reduced-motion` (`BROWSER_ARGUMENTS` in
   `crates/app/src/pages.rs`). The switch beats whatever value the engine holds. The test
   `motion_never_follows_the_system` keeps it there.
-- **Linux.** WebKitGTK asks GTK, so the app sets GTK's `gtk-enable-animations` for its own process, which goes before the
-  desktop's setting (`crates/app/src/webkit/on_linux.rs`).
-- **macOS.** `WKWebView` has neither a switch nor a setting. The page answers its own question with no: it wraps
-  `matchMedia` and changes the media rules of its style sheets (`crates/app/src/screen/page_motion.rs`).
+- **Linux.** Our own Chromium draws the window and gets the same switch (`crates/main/browser/chromium/src/helper.rs`).
+- **macOS.** In a package our own Chromium draws the window there too, with the same switch. Outside of one `WKWebView` does, which has
+  neither a switch nor a setting. So the page answers its own question with no: it wraps `matchMedia` and changes the media rules of its style sheets (`crates/app/src/screen/page_motion.rs`).
 
 It reaches further than Kangentic's own code. **Browser pane pages and agent browser lanes** report no preference
-either: on Windows they run in the same browser, and the Chromium of the other systems gets the same switch
-(`crates/main/browser/chromium/src/helper.rs`). The cost is that a user whose OS really asks for reduced
+either: on Windows and Linux they run in the same browser, and the Chromium of macOS gets the same switch. The cost is that a user whose OS really asks for reduced
 motion does not see it in their own dev server inside the pane. An agent or the page's developer tools can still
 emulate it.
 

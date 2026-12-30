@@ -1,0 +1,560 @@
+//! One page of the app: a page of its own Chromium that fills a window, and the way between the two.
+
+use std::borrow::Cow;
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::thread;
+use std::time::Duration;
+
+use http::header::CONTENT_TYPE;
+use http::{Request, Response, StatusCode};
+use kangentic_browser_pane::{
+    Pane, PaneClient, PaneError, PaneEvent, PaneSetup, PermissionKind as Asked, PermissionRequest,
+    Place, ProcessFailure, ProcessFailureReason, ProcessKind, ProfileName, Rect, Reply,
+    WindowHandle,
+};
+use kangentic_chromium_pane::{
+    AppChromium, OWN_ORIGIN, OwnFile, OwnPage, OwnPageClient, Speaker, Word, origin_of,
+};
+use tauri_runtime::webview::{PageLoadEvent, PermissionKind, PermissionResponse};
+use url::Url;
+
+use crate::calls::{BRIDGE, Call, Kind, answer};
+
+/// Where Tauri says that the page's files are.
+const TAURI_ORIGIN: &str = "tauri://localhost";
+/// How long a window waits for its page to close.
+const CLOSE_LIMIT: Duration = Duration::from_secs(1);
+
+type Respond = Box<dyn FnOnce(Response<Cow<'static, [u8]>>) + Send>;
+/// What Tauri answers on one of its own addresses.
+pub type Protocol = Box<dyn Fn(&str, Request<Vec<u8>>, Respond) + Send + Sync>;
+type Loads = Box<dyn Fn(Url, PageLoadEvent) + Send>;
+type Permits = Box<dyn Fn(PermissionKind) -> PermissionResponse + Send + Sync>;
+type Work = Box<dyn FnOnce(&dyn Pane) + Send>;
+type Hears = Arc<dyn Fn(ProcessFailure) + Send + Sync>;
+type HearsFiles = Arc<dyn Fn(Vec<PathBuf>) + Send + Sync>;
+
+/// The Chromium that draws every page, and the profile they have.
+static DRAWN_BY: OnceLock<(AppChromium, ProfileName)> = OnceLock::new();
+static PAGES: LazyLock<Mutex<HashMap<String, Arc<Page>>>> = LazyLock::new(Mutex::default);
+
+/// Nothing under these locks can be left half written, so a poisoned one is still good.
+fn locked<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
+    lock.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Says which Chromium draws the pages. Call it before the first window. Only the first call counts.
+pub fn draw_with(chromium: AppChromium, profile: ProfileName) {
+    let _ = DRAWN_BY.set((chromium, profile));
+}
+
+/// The page in the window with this label. None for a window without one, and once the window is gone.
+#[must_use]
+pub fn page(label: &str) -> Option<Arc<Page>> {
+    locked(&PAGES).get(label).cloned()
+}
+
+/// A message of one of Tauri's channels.
+#[derive(Debug, Clone, Copy)]
+pub enum ChannelBody<'a> {
+    Json(&'a str),
+    Bytes(&'a [u8]),
+}
+
+/// Sends a channel's message straight to the page. For `tauri::Builder::channel_interceptor`, and the answer is the one
+/// it wants: whether the message is on its way.
+#[must_use]
+pub fn send_to_channel(label: &str, callback: u32, index: usize, body: ChannelBody<'_>) -> bool {
+    let Some(page) = page(label) else {
+        return false;
+    };
+    // A channel that sent two billion messages would need three weeks at a thousand each second.
+    let index = i32::try_from(index).unwrap_or(i32::MAX);
+    match body {
+        ChannelBody::Json(json) => {
+            page.say(Kind::ChannelJson.word(callback, index), true, json.into());
+        }
+        ChannelBody::Bytes(bytes) => {
+            page.say(
+                Kind::ChannelBytes.word(callback, index),
+                false,
+                bytes.into(),
+            );
+        }
+    }
+    true
+}
+
+/// What Tauri gives a page.
+pub struct Parts {
+    /// As Tauri says it.
+    pub url: String,
+    pub scripts: Vec<String>,
+    pub background: Option<[u8; 3]>,
+    pub files: Protocol,
+    pub calls: Protocol,
+    pub loads: Option<Loads>,
+    pub permits: Option<Permits>,
+}
+
+enum Stage {
+    /// With what waits for it.
+    Opening(Vec<Work>),
+    Open(Arc<dyn Pane>),
+    Gone,
+}
+
+pub struct Page {
+    address: String,
+    stage: Mutex<Stage>,
+    speaker: Arc<Mutex<Option<Speaker>>>,
+    failures: Arc<Failures>,
+    dragged: Arc<OnceLock<HearsFiles>>,
+}
+
+/// Who wants to hear that the page's process ended, and the last such word, for one who comes later.
+#[derive(Default)]
+struct Failures(Mutex<(Vec<Hears>, Option<ProcessFailure>)>);
+
+impl Failures {
+    fn tell(&self, failure: ProcessFailure) {
+        let all = {
+            let mut known = locked(&self.0);
+            if known.0.is_empty() {
+                known.1 = Some(failure);
+                return;
+            }
+            known.0.clone()
+        };
+        // Without the lock, because one of them may add another.
+        for hears in all {
+            hears(failure.clone());
+        }
+    }
+
+    fn add(&self, hears: Hears) {
+        let missed = {
+            let mut known = locked(&self.0);
+            known.0.push(Arc::clone(&hears));
+            known.1.take()
+        };
+        if let Some(failure) = missed {
+            hears(failure);
+        }
+    }
+}
+
+/// Where the browser finds a page of Tauri's, and whose calls Tauri takes them for.
+fn addresses(url: &str) -> (String, String) {
+    match url.strip_prefix(TAURI_ORIGIN) {
+        Some(path) => (
+            format!("{OWN_ORIGIN}{}", path.trim_start_matches('/')),
+            TAURI_ORIGIN.to_owned(),
+        ),
+        None => (url.to_owned(), origin_of(url).to_owned()),
+    }
+}
+
+fn wait<T>(reply: Reply<T>, limit: Option<Duration>) -> Result<T, PaneError> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .build();
+    let failed = |message: String| PaneError::Unreadable { message };
+    let runtime = runtime.map_err(|error| failed(error.to_string()))?;
+    runtime.block_on(async {
+        match limit {
+            None => reply.await,
+            Some(limit) => tokio::time::timeout(limit, reply)
+                .await
+                .unwrap_or(Err(PaneError::NoAnswer { limit })),
+        }
+    })
+}
+
+impl Page {
+    /// Opens a page that fills the window. It is on its way when this returns.
+    pub(crate) fn open(
+        label: &str,
+        window: WindowHandle,
+        (width, height): (u32, u32),
+        parts: Parts,
+    ) -> Arc<Self> {
+        let address = parts.url.clone();
+        let (url, origin) = addresses(&address);
+        let speaker = Arc::default();
+        let failures = Arc::<Failures>::default();
+        let dragged = Arc::<OnceLock<HearsFiles>>::default();
+        let (calls, called) = channel();
+        let end = End {
+            label: label.to_owned(),
+            files: parts.files,
+            calls,
+            speaker: Arc::clone(&speaker),
+            dragged: Arc::clone(&dragged),
+        };
+        let answers = Answers {
+            label: label.to_owned(),
+            url: parts.url,
+            origin,
+            calls: parts.calls,
+            loads: parts.loads,
+            speaker: Arc::clone(&speaker),
+        };
+        // A command may wait for the thread of the windows, so none of the browser's own threads runs one.
+        thread::spawn(move || answers.give(&called));
+        let page = Arc::new(Self {
+            address,
+            stage: Mutex::new(Stage::Opening(Vec::new())),
+            speaker,
+            failures: Arc::clone(&failures),
+            dragged,
+        });
+        locked(&PAGES).insert(label.to_owned(), Arc::clone(&page));
+        let setup = PaneSetup {
+            place: Place {
+                window,
+                bounds: filling(width, height),
+                is_shown: true,
+            },
+            client: Arc::new(Client {
+                permits: parts.permits,
+                failures,
+            }),
+            user_agent: None,
+            start_scripts: parts.scripts,
+            shows_dialogs: false,
+        };
+        let own = OwnPage {
+            url,
+            bridge: BRIDGE.to_owned(),
+            background: parts.background,
+            client: Arc::new(end),
+        };
+        page.make(setup, own);
+        page
+    }
+
+    fn make(self: &Arc<Self>, setup: PaneSetup, own: OwnPage) {
+        let Some((chromium, profile)) = DRAWN_BY.get() else {
+            return self.not_opened("no browser draws the app");
+        };
+        let opened = chromium.open(profile, setup, own);
+        let page = Arc::clone(self);
+        thread::spawn(move || match wait(opened, None) {
+            Ok(pane) => page.opened(&pane),
+            Err(error) => page.not_opened(&error.to_string()),
+        });
+    }
+
+    fn opened(&self, pane: &Arc<dyn Pane>) {
+        loop {
+            let waiting = {
+                let mut stage = locked(&self.stage);
+                match &mut *stage {
+                    Stage::Opening(waiting) if waiting.is_empty() => {
+                        *stage = Stage::Open(Arc::clone(pane));
+                        return;
+                    }
+                    Stage::Opening(waiting) => std::mem::take(waiting),
+                    // The last handle goes with this function, and then the pane closes.
+                    Stage::Open(_) | Stage::Gone => return,
+                }
+            };
+            for work in waiting {
+                work(&**pane);
+            }
+        }
+    }
+
+    fn not_opened(&self, why: &str) {
+        eprintln!("kangentic-app-window: cannot open the page: {why}");
+        *locked(&self.stage) = Stage::Gone;
+        self.failures.tell(ProcessFailure {
+            kind: ProcessKind::Browser,
+            reason: ProcessFailureReason::LaunchFailed,
+            exit_code: None,
+        });
+    }
+
+    /// Does something with the page, once it is there. Nothing happens when it is gone.
+    pub fn with(&self, work: impl FnOnce(&dyn Pane) + Send + 'static) {
+        let pane = match &mut *locked(&self.stage) {
+            Stage::Opening(waiting) => return waiting.push(Box::new(work)),
+            Stage::Open(pane) => Arc::clone(pane),
+            Stage::Gone => return,
+        };
+        work(&*pane);
+    }
+
+    /// Hears each time that the page's process, or the whole browser, has ended. Also of one before this call.
+    pub fn on_failure(&self, hears: impl Fn(ProcessFailure) + Send + Sync + 'static) {
+        self.failures.add(Arc::new(hears));
+    }
+
+    /// Hears where the files are that somebody drags over the page, each time some come over it. The page hears of them
+    /// after that. Only the first call counts.
+    pub fn on_dragged(&self, hears: impl Fn(Vec<PathBuf>) + Send + Sync + 'static) {
+        let _ = self.dragged.set(Arc::new(hears));
+    }
+
+    /// Where the page is, as Tauri says it.
+    pub(crate) fn address(&self) -> String {
+        self.address.clone()
+    }
+
+    /// Runs a script in the page. One that has not begun yet, or is gone, does not hear it.
+    pub fn eval(&self, script: String) {
+        self.say(Kind::Script.word(0, 0), true, script.into_bytes());
+    }
+
+    fn say(&self, word: Word, is_text: bool, body: Vec<u8>) {
+        if let Some(speaker) = &*locked(&self.speaker) {
+            speaker.say(word, is_text, body);
+        }
+    }
+
+    pub(crate) fn fill(&self, width: u32, height: u32) {
+        let bounds = filling(width, height);
+        self.with(move |pane| drop(pane.place(bounds)));
+    }
+
+    /// Closes the page, and says when that is done. A page that hangs does not keep its window.
+    pub(crate) fn close(&self, label: &str, done: impl FnOnce() + Send + 'static) {
+        locked(&PAGES).remove(label);
+        let stage = std::mem::replace(&mut *locked(&self.stage), Stage::Gone);
+        let Stage::Open(pane) = stage else {
+            return done();
+        };
+        let closed = pane.close();
+        thread::spawn(move || {
+            // One that hangs for longer is left behind, so that the window can go.
+            let _ = wait(closed, Some(CLOSE_LIMIT));
+            done();
+        });
+    }
+}
+
+fn filling(width: u32, height: u32) -> Rect {
+    Rect::new(0, 0, width.cast_signed(), height.cast_signed())
+}
+
+/// The page's own end, for the browser.
+struct End {
+    label: String,
+    files: Protocol,
+    calls: Sender<String>,
+    speaker: Arc<Mutex<Option<Speaker>>>,
+    dragged: Arc<OnceLock<HearsFiles>>,
+}
+
+/// The first word of each load of the page, and the one when it is complete (`bridge.js`).
+const BEGINS: &str = "begins";
+const LOADED: &str = "loaded";
+
+impl OwnPageClient for End {
+    fn file(&self, path: &str) -> Option<OwnFile> {
+        let request = Request::get(format!("{TAURI_ORIGIN}{path}")).body(Vec::new());
+        let (respond, response) = channel();
+        let respond = Box::new(move |response| {
+            // Fails only when nobody waits any more.
+            let _ = respond.send(response);
+        });
+        (self.files)(&self.label, request.ok()?, respond);
+        let response = response.recv().ok()?;
+        if response.status() != StatusCode::OK {
+            return None;
+        }
+        let headers = response.headers().iter();
+        let headers = headers.filter_map(|(name, value)| {
+            let value = value.to_str().ok()?.to_owned();
+            Some((name.to_string(), value))
+        });
+        let (content, headers): (Vec<_>, Vec<_>) =
+            headers.partition(|(name, _)| name == CONTENT_TYPE.as_str());
+        Some(OwnFile {
+            mime_type: content.into_iter().next()?.1,
+            headers,
+            bytes: response.into_body().into_owned(),
+        })
+    }
+
+    fn called(&self, text: &str, speaker: &Speaker) {
+        if text == BEGINS {
+            *locked(&self.speaker) = Some(speaker.clone());
+        }
+        // Fails only when the thread that answers has ended, and it ends with this.
+        let _ = self.calls.send(text.to_owned());
+    }
+
+    fn dragged(&self, files: Vec<PathBuf>) {
+        if let Some(hears) = self.dragged.get() {
+            hears(files);
+        }
+    }
+}
+
+/// Answers the page's calls, one after the other and in their order.
+struct Answers {
+    label: String,
+    url: String,
+    origin: String,
+    calls: Protocol,
+    loads: Option<Loads>,
+    speaker: Arc<Mutex<Option<Speaker>>>,
+}
+
+impl Answers {
+    fn give(self, called: &Receiver<String>) {
+        for text in called {
+            match text.as_str() {
+                BEGINS => self.load(PageLoadEvent::Started),
+                LOADED => self.load(PageLoadEvent::Finished),
+                call => self.answer(call),
+            }
+        }
+    }
+
+    fn load(&self, event: PageLoadEvent) {
+        if let (Some(loads), Ok(url)) = (&self.loads, Url::parse(&self.url)) {
+            loads(url, event);
+        }
+    }
+
+    fn answer(&self, call: &str) {
+        let call = match Call::read(call, &self.origin) {
+            Ok(call) => call,
+            Err(error) => return eprintln!("kangentic-app-window: not a call: {error}"),
+        };
+        // The answer goes to the page that asked, and to none that came after it.
+        let Some(speaker) = locked(&self.speaker).clone() else {
+            return;
+        };
+        let functions = call.functions();
+        let respond = Box::new(move |response| {
+            let (word, is_text, body) = answer(functions, response);
+            speaker.say(word, is_text, body);
+        });
+        (self.calls)(&self.label, call.request, respond);
+    }
+}
+
+struct Client {
+    permits: Option<Permits>,
+    failures: Arc<Failures>,
+}
+
+impl PaneClient for Client {
+    fn event(&self, event: PaneEvent) {
+        if let PaneEvent::ProcessFailed(failure) = event {
+            self.failures.tell(failure);
+        }
+    }
+
+    fn permission(&self, request: &PermissionRequest) -> bool {
+        let Some(kind) = kind_of(request.kind) else {
+            return false;
+        };
+        let permits = self.permits.as_ref();
+        match permits.map_or(PermissionResponse::Default, |permits| permits(kind)) {
+            PermissionResponse::Allow => true,
+            PermissionResponse::Deny => false,
+            // What Chromium does without asking.
+            PermissionResponse::Default => matches!(
+                kind,
+                PermissionKind::Autoplay | PermissionKind::AutomaticDownloads
+            ),
+        }
+    }
+}
+
+/// None for what no page of the app's asks.
+fn kind_of(asked: Asked) -> Option<PermissionKind> {
+    Some(match asked {
+        Asked::Microphone => PermissionKind::Microphone,
+        Asked::Camera => PermissionKind::Camera,
+        Asked::Geolocation => PermissionKind::Geolocation,
+        Asked::Notifications => PermissionKind::Notifications,
+        Asked::OtherSensors => PermissionKind::Sensors,
+        Asked::ClipboardRead => PermissionKind::ClipboardRead,
+        Asked::MultipleDownloads => PermissionKind::AutomaticDownloads,
+        Asked::FileAccess => PermissionKind::FileSystemAccess,
+        Asked::Autoplay => PermissionKind::Autoplay,
+        Asked::LocalFonts => PermissionKind::LocalFonts,
+        Asked::Midi => PermissionKind::Midi,
+        Asked::WindowManagement => PermissionKind::WindowManagement,
+        Asked::Unknown => PermissionKind::Other,
+        Asked::CertificateBox => return None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_page_of_tauri_s_is_at_our_address_and_another_stays_where_it_is() {
+        for (url, address, origin) in [
+            ("tauri://localhost", OWN_ORIGIN, TAURI_ORIGIN),
+            (
+                "tauri://localhost/index.html?a=1",
+                "http://tauri.localhost/index.html?a=1",
+                TAURI_ORIGIN,
+            ),
+            (
+                "http://127.0.0.1:8123/?page=2",
+                "http://127.0.0.1:8123/?page=2",
+                "http://127.0.0.1:8123",
+            ),
+        ] {
+            assert_eq!(addresses(url), (address.to_owned(), origin.to_owned()));
+        }
+    }
+
+    #[test]
+    fn a_failure_is_heard_by_who_is_there_and_by_the_first_who_comes_later() {
+        let failure = ProcessFailure {
+            kind: ProcessKind::Browser,
+            reason: ProcessFailureReason::LaunchFailed,
+            exit_code: None,
+        };
+        let failures = Failures::default();
+        failures.tell(failure.clone());
+        let (heard, hears) = channel();
+        failures.add(Arc::new(move |failure| heard.send(failure).unwrap()));
+        assert_eq!(hears.try_iter().count(), 1);
+        failures.tell(failure);
+        assert_eq!(hears.try_iter().count(), 1);
+        let (heard, hears) = channel::<ProcessFailure>();
+        failures.add(Arc::new(move |failure| heard.send(failure).unwrap()));
+        assert_eq!(hears.try_iter().count(), 0);
+    }
+
+    struct Says(PermissionResponse);
+
+    fn is_given(answer: Option<&'static Says>, kind: Asked) -> bool {
+        let client = Client {
+            permits: answer.map(|says| Box::new(|_| says.0) as Permits),
+            failures: Arc::default(),
+        };
+        client.permission(&PermissionRequest {
+            url: OWN_ORIGIN.to_owned(),
+            kind,
+        })
+    }
+
+    #[test]
+    fn a_page_gets_what_the_app_says_and_no_certificate() {
+        static YES: Says = Says(PermissionResponse::Allow);
+        static NO: Says = Says(PermissionResponse::Deny);
+        static OWN: Says = Says(PermissionResponse::Default);
+        assert!(is_given(Some(&YES), Asked::Microphone));
+        assert!(!is_given(Some(&NO), Asked::Microphone));
+        assert!(!is_given(Some(&OWN), Asked::Microphone));
+        assert!(is_given(Some(&OWN), Asked::Autoplay));
+        assert!(!is_given(None, Asked::ClipboardRead));
+        assert!(!is_given(Some(&YES), Asked::CertificateBox));
+    }
+}

@@ -11,6 +11,8 @@ use kangentic_browser_pane::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::own_page::Word;
+
 /// On macOS the app holds Chromium itself, and nothing is written to a pipe.
 #[cfg(any(not(all(target_os = "macos", feature = "engine")), test))]
 mod pipe;
@@ -19,6 +21,7 @@ pub(crate) use pipe::{read, write_all};
 
 pub(crate) type PaneId = u64;
 pub(crate) type AskId = u64;
+pub(crate) type FileId = u64;
 
 /// From the app to the helper.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -91,6 +94,17 @@ pub(crate) enum ToHelper {
         ask: AskId,
         answer: Answer,
     },
+    /// To the app's own page. The body is a text or bytes.
+    Say {
+        pane: PaneId,
+        word: Word,
+        is_text: bool,
+    },
+    /// A file of the app's own page, in the body. It has no head when there is no such file.
+    File {
+        file: FileId,
+        head: Option<FileHead>,
+    },
     /// Close every page and end.
     Quit,
 }
@@ -107,6 +121,20 @@ pub(crate) struct NewPage {
     pub(crate) url: Option<String>,
     pub(crate) user_agent: Option<String>,
     pub(crate) start_scripts: Vec<String>,
+    pub(crate) own: Option<NewOwnPage>,
+}
+
+/// What the app's own page has beside the rest.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct NewOwnPage {
+    pub(crate) bridge: String,
+    pub(crate) background: Option<[u8; 3]>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct FileHead {
+    pub(crate) mime_type: String,
+    pub(crate) headers: Vec<(String, String)>,
 }
 
 /// From the helper to the app.
@@ -141,6 +169,37 @@ pub(crate) enum ToApp {
         clear: u64,
         error: Option<String>,
     },
+    /// The app's own page called. The body is its text.
+    Called {
+        pane: PaneId,
+    },
+    /// One of the app's own pages needs a file.
+    File {
+        file: FileId,
+        path: String,
+    },
+    /// The app's own page has a title bar.
+    TitleBar {
+        pane: PaneId,
+        areas: Vec<TitleArea>,
+        /// How many pixels of the screen one of the page's is.
+        scale: f64,
+    },
+    /// Files are dragged over the app's own page. The page itself hears no path of them.
+    Dragged {
+        pane: PaneId,
+        files: Vec<PathBuf>,
+    },
+}
+
+/// An area in the page's own pixels that moves the window, or one in it that does not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct TitleArea {
+    pub(crate) moves: bool,
+    pub(crate) x: i32,
+    pub(crate) y: i32,
+    pub(crate) width: i32,
+    pub(crate) height: i32,
 }
 
 /// What a page wants the app to decide.
@@ -448,6 +507,10 @@ mod tests {
             url: Some("http://localhost/".into()),
             user_agent: None,
             start_scripts: Vec::new(),
+            own: Some(NewOwnPage {
+                bridge: "(call) => call".into(),
+                background: Some([1, 2, 3]),
+            }),
         };
         let messages = [
             (
@@ -464,6 +527,16 @@ mod tests {
                     answer: popup,
                 },
                 Vec::new(),
+            ),
+            (
+                ToHelper::File {
+                    file: 4,
+                    head: Some(FileHead {
+                        mime_type: "text/html".into(),
+                        headers: vec![("x-one".into(), "1".into())],
+                    }),
+                },
+                b"page".to_vec(),
             ),
             (ToHelper::Quit, Vec::new()),
         ];

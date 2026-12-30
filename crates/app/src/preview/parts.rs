@@ -19,7 +19,7 @@ use RunBy::{Core, Nobody, Preview, Window};
 
 /// The modules of `crates/app/src`. One with a `/` after it is `name.rs` and all in its folder. What it does not name fails the
 /// test below.
-const OF_THE_APP: [(&str, RunBy); 61] = [
+const OF_THE_APP: [(&str, RunBy); 63] = [
     ("bridge.rs", Window),
     ("clean/", Nobody),
     ("command.rs", Window),
@@ -49,6 +49,7 @@ const OF_THE_APP: [(&str, RunBy); 61] = [
     ("nothing_to_see.rs", Nobody),
     ("only_window.rs", Window),
     ("opened_later.rs", Window),
+    ("own_browser.rs", Window),
     ("package.rs", Nobody),
     ("package/", Nobody),
     ("page_linker.rs", Preview),
@@ -66,6 +67,7 @@ const OF_THE_APP: [(&str, RunBy); 61] = [
     ("preview/", Preview),
     ("root.rs", Nobody),
     ("screen/", Nobody),
+    ("shell.rs", Window),
     ("shipped.rs", Window),
     ("start_list.rs", Core),
     ("taskbar.rs", Window),
@@ -87,9 +89,10 @@ const OF_THE_APP: [(&str, RunBy); 61] = [
 
 /// What the window has from other crates and lives by. Of the others it takes single functions and types, which seldom change,
 /// so a change there counts for the core.
-const OF_THE_WINDOW: [&str; 5] = [
+const OF_THE_WINDOW: [&str; 6] = [
     // And `windows.rs`.
     "crates/main/startup/src/windows",
+    "crates/main/browser/app-window/",
     "crates/main/browser/pane/",
     "crates/main/browser/chromium/",
     "crates/shared/core-link/",

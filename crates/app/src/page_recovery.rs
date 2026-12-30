@@ -16,10 +16,10 @@ use kangentic_run_guard::RunGuard;
 use kangentic_shared_domain::i18n::read_locale_argument;
 use kangentic_startup::program::renderer_gone_message;
 use kangentic_startup::windows::MessageKind;
-use tauri::{Manager as _, State, WebviewWindow};
 
 use crate::core::is_test;
 use crate::pages::Pages;
+use crate::shell::{Manager as _, State, WebviewWindow};
 use crate::window_arguments::locale_argument;
 use crate::window_calls::show_message;
 use crate::window_messages::ShownMessage;

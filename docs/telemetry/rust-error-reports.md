@@ -179,7 +179,7 @@ function that the compiler put into another one shows as that other one. A panic
 - `node scripts/port-symbols.mjs upload [folder]` sends the files to the server of the reports, after the same checks as `check`. It refuses to run without
   `KANGENTIC_SENTRY_UPLOAD=1`, `KANGENTIC_SENTRY_TOKEN`, `KANGENTIC_SENTRY_ORG` and `KANGENTIC_SENTRY_PROJECT`, or when a file is missing.
 
-WebKit, which draws the page on Linux and macOS, gives the number of a function and no address. The server cannot name those. `names` can.
+WebKit, which draws the page on macOS outside of a package, gives the number of a function and no address. The server cannot name those. `names` can.
 
 ## Trying it
 

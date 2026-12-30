@@ -2,22 +2,21 @@
 //! `child-process-gone`. The words for the reason are Chromium's, which the crash files and the notice have.
 
 use std::sync::Arc;
-#[cfg(windows)]
+#[cfg(not(webkit))]
 use std::time::Duration;
 
-use tauri::WebviewWindow;
-
 use crate::pages::Pages;
+use crate::shell::WebviewWindow;
 use crate::window_messages::{BrowserProcess, ProcessGone};
 
 /// How long a window that shows nothing any more waits for the core.
-#[cfg(windows)]
+#[cfg(not(webkit))]
 const CORE_HEARS: Duration = Duration::from_secs(2);
 
 /// The page of this window, and the graphics process that all of them share, which only the main window tells of.
 #[cfg(windows)]
 pub fn watch(window: &WebviewWindow, page: Option<u32>, pages: &Arc<Pages>) -> tauri::Result<()> {
-    use tauri::Manager as _;
+    use crate::shell::Manager as _;
 
     let (pages, app) = (Arc::clone(pages), window.app_handle().clone());
     window.with_webview(move |webview| {
@@ -72,35 +71,78 @@ pub fn end_with_the_page(
     })
 }
 
-/// WebKit tells of a page alone, and has no graphics process of its own there.
-#[cfg(target_os = "linux")]
+/// Our own Chromium has the graphics in no word of its own, and starts that process again by itself.
+#[cfg(own_browser)]
 pub fn watch(window: &WebviewWindow, page: Option<u32>, pages: &Arc<Pages>) -> tauri::Result<()> {
-    use webkit2gtk::{WebProcessTerminationReason, WebViewExt as _};
+    use crate::shell::Manager as _;
 
-    let pages = Arc::clone(pages);
-    window.with_webview(move |webview| {
-        webview
-            .inner()
-            .connect_web_process_terminated(move |view, reason| {
-                let reason = match reason {
-                    WebProcessTerminationReason::Crashed => "crashed",
-                    WebProcessTerminationReason::ExceededMemoryLimit => "oom",
-                    _ => "killed",
-                };
-                let url = view.uri().map(String::from).unwrap_or_default();
-                pages.say(&ProcessGone {
-                    page,
-                    what: BrowserProcess::Page,
-                    reason: reason.to_owned(),
-                    exit_code: None,
-                    url,
-                });
-            });
-    })
+    let Some(own) = kangentic_app_window::page(window.label()) else {
+        return Ok(());
+    };
+    let (pages, window) = (Arc::clone(pages), window.clone());
+    own.on_failure(move |failure| {
+        let Some((process, reason)) = in_chromium::read(&failure) else {
+            return;
+        };
+        let what = match process {
+            in_chromium::Process::Page => BrowserProcess::Page,
+            in_chromium::Process::Browser if page.is_none() => BrowserProcess::Browser,
+            in_chromium::Process::Browser => return,
+        };
+        let gone = ProcessGone {
+            page,
+            what,
+            reason: reason.to_owned(),
+            exit_code: failure.exit_code,
+            url: window.url().map(String::from).unwrap_or_default(),
+        };
+        if what != BrowserProcess::Browser {
+            return pages.say(&gone);
+        }
+        // Without it no window shows anything any more. The core and the agents go on, and it hears first.
+        eprintln!("kangentic-app: the browser of the window has ended: {reason}");
+        if let Some(code) = failure.exit_code {
+            crate::failures::browser_ended(code);
+        }
+        let app = window.app_handle().clone();
+        pages.say_and_then(&gone, CORE_HEARS, move || app.exit(1));
+    });
+    Ok(())
+}
+
+#[cfg(any(own_browser, test))]
+#[cfg_attr(not(own_browser), allow(dead_code, reason = "only tested there"))]
+mod in_chromium {
+    use kangentic_browser_pane::{ProcessFailure, ProcessFailureReason, ProcessKind};
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum Process {
+        Page,
+        Browser,
+    }
+
+    /// What ended, and Chromium's word for the reason. None for a process that no window needs, and for a page that only does
+    /// not answer.
+    pub fn read(failure: &ProcessFailure) -> Option<(Process, &'static str)> {
+        let process = match failure.kind {
+            ProcessKind::Page => Process::Page,
+            ProcessKind::Browser => Process::Browser,
+            _ => return None,
+        };
+        let reason = match failure.reason {
+            ProcessFailureReason::Unresponsive => return None,
+            ProcessFailureReason::Crashed => "crashed",
+            ProcessFailureReason::OutOfMemory => "oom",
+            ProcessFailureReason::Terminated => "killed",
+            ProcessFailureReason::LaunchFailed => "launch-failed",
+            _ => "abnormal-exit",
+        };
+        Some((process, reason))
+    }
 }
 
 /// `on_web_content_process_terminate` of the whole app tells it there.
-#[cfg(target_os = "macos")]
+#[cfg(webkit)]
 pub fn watch(
     _window: &WebviewWindow,
     _page: Option<u32>,
@@ -110,7 +152,7 @@ pub fn watch(
 }
 
 /// macOS says that the page's process is gone, and never why.
-#[cfg(target_os = "macos")]
+#[cfg(webkit)]
 pub fn page_ended(webview: &tauri::Webview, pages: &Pages) {
     let Some(page) = Pages::page_of_label(webview.label()) else {
         return;
@@ -207,5 +249,41 @@ mod on_windows {
             COREWEBVIEW2_PROCESS_FAILED_REASON_LAUNCH_FAILED => "launch-failed",
             _ => "abnormal-exit",
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use kangentic_browser_pane::{ProcessFailure, ProcessFailureReason, ProcessKind};
+
+    use super::in_chromium::{Process, read};
+
+    #[test]
+    fn a_page_that_ended_is_told_with_the_word_of_chromium() {
+        let failure = |kind, reason| ProcessFailure {
+            kind,
+            reason,
+            exit_code: None,
+        };
+        let read = |kind, reason| read(&failure(kind, reason));
+        use ProcessFailureReason::{Crashed, LaunchFailed, OutOfMemory, Terminated, Unresponsive};
+        assert_eq!(
+            read(ProcessKind::Page, Crashed),
+            Some((Process::Page, "crashed"))
+        );
+        assert_eq!(
+            read(ProcessKind::Page, OutOfMemory),
+            Some((Process::Page, "oom"))
+        );
+        assert_eq!(
+            read(ProcessKind::Page, Terminated),
+            Some((Process::Page, "killed"))
+        );
+        assert_eq!(
+            read(ProcessKind::Browser, LaunchFailed),
+            Some((Process::Browser, "launch-failed"))
+        );
+        assert_eq!(read(ProcessKind::Page, Unresponsive), None);
+        assert_eq!(read(ProcessKind::Gpu, Crashed), None);
     }
 }

@@ -1,9 +1,10 @@
 import { describe as group, expect, it } from 'vitest';
 import {
-  buildsOf, carrierText, cratesOf, describe as lines, differing, featuresFor, fits, holds, NATIVE, PAGE, readGraph, wantedFeatures, without,
+  buildsOf, carrierText, cratesOf, describe as lines, differing, featuresFor, fits, holds, LINUX, NATIVE, PAGE, readGraph, wantedFeatures, without,
 } from '../../scripts/port-check-features.mjs';
 
 const WINDOWS = { triple: NATIVE, conditions: new Set(['windows', 'target_os="windows"', 'target_family="windows"']) };
+const ON_LINUX = { triple: LINUX, conditions: new Set(['unix', 'target_os="linux"', 'target_family="unix"']) };
 const WASM = { triple: PAGE, conditions: new Set(['target_family="wasm"']) };
 
 interface Wanted {
@@ -185,6 +186,19 @@ group('one set of features for each library', () => {
     expect(differ(withApp([tests, 'tokio/tracing'], []))).toHaveLength(1);
     expect(differ(withApp(['tokio/tracing'], []))).toHaveLength(1);
     expect(differ(withApp([tests], [{ to: 'tokio', kind: 'dev', features: ['tracing'] }]))).toHaveLength(1);
+  });
+
+  it('never gives the app on Linux the WebKit that an example of another crate has', () => {
+    const withExample = (system: typeof WINDOWS, feature: string) => workspace({
+      [CARRIER]: { folder: 'port-tools/library-features', features: { tests: [] } },
+      'kangentic-app': { folder: 'app', uses: [carried, forTests, { to: 'tauri' }] },
+      panes: { folder: 'main/panes', uses: [carried, forTests, { to: 'tauri', kind: 'dev', features: [feature] }] },
+      tauri: { features: { wry: ['webkit2gtk'], webkit2gtk: [], tracing: [] } },
+    }, system);
+    expect([...wantedFeatures(withExample(ON_LINUX, 'wry'), LINUX).keys()]).toEqual([]);
+    // Any other feature is still held, and so is this one where the app itself has it.
+    expect(wantedFeatures(withExample(ON_LINUX, 'tracing'), LINUX).get('tauri target')?.features).toEqual(['tracing']);
+    expect(wantedFeatures(withExample(WINDOWS, 'wry'), NATIVE).get('tauri target')?.features).toEqual(['webkit2gtk', 'wry']);
   });
 
   it('works the lists out from nothing, and says what only tests asked for', () => {

@@ -15,10 +15,10 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSDictionary, NSError, NSNumber, NSPoint, NSRect, NSSize, NSURL};
 use objc2_web_kit::{WKSnapshotConfiguration, WKWebView};
-use tauri::WebviewWindow;
 use tokio::sync::oneshot;
 
 use super::JPEG_QUALITY;
+use crate::shell::WebviewWindow;
 use crate::window_messages::Place;
 
 type Error = Box<dyn std::error::Error + Send + Sync>;

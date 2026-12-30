@@ -10,7 +10,7 @@ sources:
   - resource: crates/app/src/pages.rs
   - resource: crates/app/src/window.rs
   - resource: crates/app/src/window_crashes.rs
-  - resource: crates/app/src/webkit/on_linux.rs
+  - resource: crates/app/src/own_browser.rs
   - resource: crates/main/browser/chromium/src/lib.rs
   - resource: crates/main/browser/pane/src/windows/app_browser.rs
   - resource: crates/renderer/utils/text/src/terminal_webgl.rs
@@ -29,8 +29,8 @@ graphics process that crashes ends the window at most. The agents go on, and the
 | System | Who draws the app | When the graphics process dies |
 |---|---|---|
 | Windows | WebView2, one browser for the app's pages and the Browser panes | `crates/app/src/window_crashes.rs` hears it from the main window and tells the core, which writes it down. When the browser itself ends, the window's program waits at most 2 seconds until the core has heard of it, and ends. |
-| Linux | WebKitGTK for the app's pages, a Chromium of our own for the Browser panes (`kangentic-chromium`) | WebKit tells only of a page that ended. A Chromium that ends takes the panes and leaves the app. |
-| macOS | WebKit for the app's pages, Chromium inside the app for the Browser panes | WebKit tells only of a page. The Chromium of the panes is in the app's own process there, so its fatal would end the window. Nobody has tried it on a Mac. |
+| Linux | [A Chromium of our own](linux.md), one browser for the app's pages and the Browser panes (`kangentic-chromium`) | Chromium starts that process again by itself and tells nobody. When the browser itself ends, the window's program waits at most 2 seconds until the core has heard of it, and ends. |
+| macOS | In a package a Chromium inside the app, for the app's pages and the Browser panes. Without a package WebKit for the app's pages, and no pane | Chromium starts that process again by itself. It is in the window's own process, so its fatal ends the window. WebKit tells only of a page. Nobody has tried it on a Mac. |
 
 The core keeps each death in `gpu-health.json` in the data folder (`crates/main/diagnostics/src/gpu_health.rs`), and the next
 start of the core reads it. Which deaths count is decided when the record is read:
@@ -52,12 +52,9 @@ window, so a change restarts the app, after a question.
   that has the work now. The panes are in the same browser and follow. WebView2 refuses a browser with other switches while the
   last one is still ending, so the start waits up to 10 seconds for that one (`wait_for_the_last_one` in
   `crates/main/browser/pane/src/windows/app_browser.rs`).
-- **Linux.** WebKit starts with `WEBKIT_DISABLE_COMPOSITING_MODE`, and the Chromium of the panes gets the two switches above. The app does the
-  same by itself on a computer where nobody can open a graphics card (`has_graphics_card` in `crates/app/src/webkit/on_linux.rs`, which
-  looks at `/dev/dri/renderD*`, `/dev/nvidiactl` and `/dev/dxg`). WebKit uses OpenGL without asking whether there is a card, and then
-  the processor works it out: 8 busy terminals dropped 43% of the frames, and 0.3% without it. A virtual machine can have the device and no card behind
-  it. The app is slow there until somebody turns the setting off.
-- **macOS.** The Chromium of the panes gets the two switches. WebKit has no switch for the window.
+- **Linux.** Our Chromium gets the same two switches, for the window and the panes. Without a graphics card it draws with the processor by itself,
+  and a page gets no WebGL, as in 0.74.0.
+- **macOS.** The Chromium in the app gets the same two switches. WebKit, which draws the window outside of a package, has none.
 
 **The app can turn the setting off by itself.** When the core starts and finds that its last run ended without a word, that the graphics
 process had failed in a loop, and that the last failure was in the 90 seconds before the end, it saves the setting as off with
@@ -163,8 +160,8 @@ the GPU process alone, with the zygote alive, walks the same ladder by crashes
 instead: six SIGKILLs produced five `child-process-gone` events, the fallback's `gpu-info-update`
 arrived 1 ms after the third, and the sixth kill, the fatal one, was never announced.
 
-The Rust app has no such probe in use. `crates/main/diagnostics/src/linux_gpu_zygote.rs` holds it, and the core starts without one, because the browser that
-draws the app on Linux has no zygote.
+The Rust app has no such probe in use. `crates/main/diagnostics/src/linux_gpu_zygote.rs` holds it, and the core starts without one. The
+browser that draws the app on Linux has a zygote again since it is our own Chromium, so the probe could be connected.
 
 ### The switch that works
 

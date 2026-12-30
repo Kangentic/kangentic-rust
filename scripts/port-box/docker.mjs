@@ -20,10 +20,14 @@ export const WAITING = `${NAME}-waiting`;
 const ROOM = 16 * 1024 ** 3;
 /** Ubuntu 24.04. By its digest, so the user's own `ubuntu:24.04` never becomes another one. */
 export const BASE = 'ubuntu@sha256:4fbb8e6a8395de5a7550b33509421a2bafbc0aab6c06ba2cef9ebffbc7092d90';
-/** Where a package is installed: the oldest Ubuntu we promise, and the newest Fedora (45). By digest as well. */
+/** Ubuntu 22.04, the oldest system the packages run on. They are built there too, because a program asks for the C library of its builder. */
+export const PACKAGE_BASE = 'ubuntu@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f';
+/** Where a package is installed: the systems 0.74.0 ran on, and the newest Fedora (45). By digest as well. */
 export const INSTALL_BASES = {
-  deb: BASE,
-  rpm: 'fedora@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c',
+  'ubuntu-22.04': { kind: 'deb', base: PACKAGE_BASE },
+  'debian-12': { kind: 'deb', base: 'debian@sha256:b67460dbc208490b4a9bc304fbf64bdbba683ac535343686e2fe5639eeffd9e6' },
+  'ubuntu-24.04': { kind: 'deb', base: BASE },
+  fedora: { kind: 'rpm', base: 'fedora@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c' },
 };
 /**
  * What installing a package takes, and what the sandbox of Chromium takes to shut a page in. The container has no

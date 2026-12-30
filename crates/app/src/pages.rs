@@ -4,6 +4,7 @@
 //! what its browser is started with is the same for all of them.
 
 use std::collections::{HashMap, HashSet};
+#[cfg(not(own_browser))]
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
@@ -11,6 +12,8 @@ use std::time::Duration;
 #[cfg(windows)]
 use kangentic_browser_pane::AppBrowser;
 use kangentic_browser_pane::PaneError;
+#[cfg(own_browser)]
+use kangentic_browser_pane::PaneSystem;
 use kangentic_core_link::{Request, Role, Window as CoreWindow};
 use kangentic_run_guard::RunGuard;
 use kangentic_startup::windows::is_first_party_permission_allowed;
@@ -18,13 +21,13 @@ use serde::Serialize;
 use tauri::async_runtime::RuntimeHandle;
 use tauri::webview::{PageLoadEvent, PermissionKind, PermissionResponse};
 use tauri::window::Color;
-use tauri::{
-    AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry,
-};
 
 use crate::bridge::{Bridge, TRIES};
 use crate::displays::put_at;
 use crate::last_word::{bring_page_home_first, wait_for_last_word};
+use crate::shell::{
+    AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry,
+};
 use crate::window_arguments::{script_with, with_computer};
 use crate::window_calls::{show_without_focus, standing};
 use crate::window_crashes::watch;
@@ -155,12 +158,16 @@ impl Behind {
 pub struct Opening {
     pub address: WebviewUrl,
     /// The browser's folder.
+    #[cfg(not(own_browser))]
     pub browser: PathBuf,
     /// The browser itself, which the panes share.
     #[cfg(windows)]
     pub app_browser: AppBrowser,
+    /// The same there: the browser that draws the app has the panes.
+    #[cfg(own_browser)]
+    pub panes: Arc<dyn PaneSystem>,
     /// For the panes, which have a browser of their own.
-    #[cfg(not(windows))]
+    #[cfg(webkit)]
     pub without_graphics_card: bool,
     /// Whether no window may take the keyboard from the program in front.
     pub unfocused: bool,
@@ -198,6 +205,7 @@ impl Opening {
     }
 
     /// Every window takes the same browser. On Windows it waits for the thread of the windows, when this is another.
+    #[cfg(not(own_browser))]
     fn in_the_browser<'a, M: Manager<Wry>>(
         &self,
         manager: &M,
@@ -209,11 +217,26 @@ impl Opening {
             let thread = ThreadOfWindows(manager.app_handle().clone());
             window.with_environment(self.app_browser.environment(&thread)?)
         };
-        // macOS takes a number there, and no folder.
-        #[cfg(target_os = "macos")]
+        // WebKit takes a number there, and no folder.
+        #[cfg(webkit)]
         let window = window.profile_identifier(crate::place::number_of(&self.browser));
         #[cfg(not(windows))]
         let _ = manager;
+        Ok(window)
+    }
+
+    /// There is one for all of them, which has started already.
+    #[cfg(own_browser)]
+    #[expect(
+        clippy::unnecessary_wraps,
+        clippy::unused_self,
+        reason = "as on the other systems"
+    )]
+    fn in_the_browser<'a, M: Manager<Wry>>(
+        &self,
+        _: &M,
+        window: WebviewWindowBuilder<'a, Wry, M>,
+    ) -> Result<WebviewWindowBuilder<'a, Wry, M>, PaneError> {
         Ok(window)
     }
 
@@ -272,7 +295,7 @@ impl Pages {
     }
 
     /// The page a label stands for. The main window's is none, and there is none at all for another label.
-    #[cfg(target_os = "macos")]
+    #[cfg(webkit)]
     pub fn page_of_label(label: &str) -> Option<Option<u32>> {
         if label == MAIN {
             return Some(None);
@@ -324,7 +347,7 @@ impl Pages {
     }
 
     /// [`Self::say`], and then `next` once the core has answered or the time is over.
-    #[cfg(windows)]
+    #[cfg(not(webkit))]
     pub fn say_and_then<R: Request + Serialize>(
         &self,
         message: &R,
@@ -421,9 +444,17 @@ impl Pages {
     ) -> Result<(), Error> {
         let page = new.page;
         let (width, height) = new.size;
-        let window = if let Some(over) = new.popup {
-            let over = self.window(app, over.page)?;
-            opening.popup(app, &label_of(page))?.parent(&over)?
+        let over = new.popup.as_ref();
+        let over = over.map(|over| self.window(app, over.page)).transpose()?;
+        let window = if let Some(over) = &over {
+            let window = opening.popup(app, &label_of(page))?;
+            #[cfg(target_os = "linux")]
+            {
+                let _ = over;
+                window
+            }
+            #[cfg(not(target_os = "linux"))]
+            window.parent(over)?
         } else {
             let of_loads = Arc::clone(self);
             opening
@@ -446,6 +477,10 @@ impl Pages {
             .visible(false)
             .focused(false)
             .build()?;
+        #[cfg(target_os = "linux")]
+        if let Some(over) = over {
+            keep_over(&window, over)?;
+        }
         self.handles.keep(Some(page), &window);
         let (of_events, own) = (Arc::clone(self), window.clone());
         window.on_window_event(move |event| {
@@ -462,11 +497,6 @@ impl Pages {
             #[cfg(windows)]
             rest_while_minimized(&window);
             tell_paths(&window)?;
-            #[cfg(target_os = "linux")]
-            {
-                crate::webkit::remember_presses(&window)?;
-                crate::webkit::turn_on_microphone(&window)?;
-            }
         } else {
             bring_page_home_first(&window);
         }
@@ -547,6 +577,17 @@ impl Pages {
             }
         }
     }
+}
+
+/// The builder does it elsewhere. GTK lets only the thread of the windows touch one, and this is another.
+#[cfg(target_os = "linux")]
+fn keep_over(window: &WebviewWindow, over: WebviewWindow) -> tauri::Result<()> {
+    let own = window.clone();
+    window.run_on_main_thread(move || {
+        if let (Ok(own), Ok(over)) = (own.gtk_window(), over.gtk_window()) {
+            gtk::prelude::GtkWindowExt::set_transient_for(&own, Some(&over));
+        }
+    })
 }
 
 /// `#rrggbb`. A text that is none gives the color of the theme that is there without settings.

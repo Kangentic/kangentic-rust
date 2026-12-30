@@ -3,7 +3,7 @@
     "linux": {
       "deb": {
         "depends": [
-          "libwebkit2gtk-4.1-0 (>= 2.52)",
+          "libgtk-3-0t64 | libgtk-3-0",
           "libdbus-1-3",
           "libnss3",
           "libnspr4",
@@ -26,12 +26,11 @@
           "libpango-1.0-0",
           "libudev1"
         ],
-        "recommends": ["gstreamer1.0-libav"],
-        "section": "devel",
-        "postInstallScript": "installer/sandbox-of-chromium.sh"
+        "section": "devel"
       },
       "rpm": {
         "depends": [
+          "libgtk-3.so.0()(64bit)",
           "libdbus-1.so.3()(64bit)",
           "libnss3.so()(64bit)",
           "libnspr4.so()(64bit)",
@@ -53,9 +52,7 @@
           "libcairo.so.2()(64bit)",
           "libpango-1.0.so.0()(64bit)",
           "libudev.so.1()(64bit)"
-        ],
-        "postInstallScript": "installer/sandbox-of-chromium.sh",
-        "postRemoveScript": "installer/folders-of-the-rpm.sh"
+        ]
       }
     }
   }

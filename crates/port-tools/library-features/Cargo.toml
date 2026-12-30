@@ -269,6 +269,7 @@ smallvec = { version = "1", default-features = false, features = ["const_new", "
 stable_deref_trait = { version = "1", default-features = false, features = ["default"] }
 subtle = { version = "2", default-features = false, features = ["const-generics", "i128", "std"] }
 sync_wrapper = { version = "1", default-features = false, features = ["futures"] }
+tauri-utils = { version = "2", default-features = false, features = ["compression", "resources"] }
 time = { version = "0.3", default-features = false, features = ["default", "formatting", "macros", "parsing"] }
 tinystr = { version = "0.8", default-features = false, features = ["alloc", "zerovec"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "tls12"] }
@@ -292,8 +293,8 @@ web-sys = { workspace = true, features = [
 ] }
 winnow = { version = "1", default-features = false, features = ["default"] }
 writeable = { version = "0.6", default-features = false, features = ["alloc"] }
-x11rb = { version = "0.14", default-features = false, features = ["shape", "xtest"] }
-x11rb-protocol = { version = "0.14", default-features = false, features = ["shape", "std", "xtest"] }
+x11rb = { version = "0.14", default-features = false, features = ["cursor", "xinput", "xtest"] }
+x11rb-protocol = { version = "0.14", default-features = false, features = ["resource_manager", "xinput", "xtest"] }
 yoke = { version = "0.8", default-features = false, features = ["alloc", "derive", "zerofrom"] }
 zbus = { workspace = true, features = ["default-rt", "service"] }
 zerofrom = { version = "0.1", default-features = false, features = ["alloc", "derive"] }
@@ -310,12 +311,15 @@ foldhash = { version = "0.2", default-features = false, features = ["default"] }
 indexmap.workspace = true
 memchr = { version = "2", default-features = false, features = ["default"] }
 miniz_oxide = { workspace = true, features = ["simd"] }
+phf_shared = { version = "0.14", default-features = false, features = ["default"] }
 proc-macro2 = { version = "1", default-features = false, features = ["default", "span-locations"] }
 semver = { version = "1", default-features = false, features = ["default", "serde"] }
 serde = { workspace = true, features = ["alloc"] }
 serde_core = { version = "1", default-features = false, features = ["alloc", "default"] }
 serde_json.workspace = true
+serde_spanned = { version = "1", default-features = false, features = ["serde", "std"] }
 simd-adler32 = { version = "0.3", default-features = false, features = ["default"] }
+smallvec = { version = "1", default-features = false, features = ["const_generics"] }
 syn-2 = { package = "syn", version = "2", default-features = false, features = [
     "default", "extra-traits", "full", "visit", "visit-mut",
 ] }
@@ -323,6 +327,7 @@ syn-3 = { package = "syn", version = "3", default-features = false, features = [
     "default", "extra-traits", "fold", "full", "visit", "visit-mut",
 ] }
 tauri-utils = { version = "2", default-features = false, features = ["build-2", "compression", "resources"] }
+toml = { version = "1", default-features = false, features = ["default"] }
 toml_datetime = { version = "1", default-features = false, features = ["default", "serde"] }
 toml_parser = { version = "1", default-features = false, features = ["default"] }
 uuid.workspace = true

@@ -9,7 +9,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
 
 use tauri::utils::assets::{AssetKey, AssetsIter, CspHash};
-use tauri::{App, Assets, Context, Wry};
+
+use crate::shell::{App, Assets, Context, Wry};
 
 /// The page that measures the web view alone. The screens never ask for it.
 const EMPTY_PAGE: &str = "/empty.html";
