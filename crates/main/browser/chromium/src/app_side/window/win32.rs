@@ -6,7 +6,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use kangentic_browser_pane::{PaneError, Rect, WindowHandle};
+use kangentic_browser_pane::{PaneError, Rect, Tint, WindowHandle};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     CombineRgn, CreateRectRgn, DeleteObject, HRGN, RGN_DIFF, SetWindowRgn,
@@ -25,6 +25,7 @@ use windows::core::{PCWSTR, w};
 use super::title::title_areas;
 use super::{Host, HostWindows};
 
+mod tint;
 mod title_cover;
 
 const CLASS: PCWSTR = w!("AppChromiumPane");
@@ -170,7 +171,9 @@ impl HostWindows for Win32Windows {
                 flags,
             )
         }
-        .map_err(|error| system_error(&error))
+        .map_err(|error| system_error(&error))?;
+        tint::fit(handle(host));
+        Ok(())
     }
 
     fn raise(&self, host: Host) -> Result<(), PaneError> {
@@ -195,6 +198,10 @@ impl HostWindows for Win32Windows {
         // SAFETY: `host` is a pane's own window on this thread. The answer is only whether it was off before.
         let _ = unsafe { EnableWindow(handle(host), takes) };
         Ok(())
+    }
+
+    fn tint(&self, host: Host, tint: Tint) -> Result<(), PaneError> {
+        tint::fade(handle(host), tint)
     }
 
     fn set_parent(&self, host: Host, parent: WindowHandle) -> Result<(), PaneError> {

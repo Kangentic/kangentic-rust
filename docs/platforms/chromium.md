@@ -13,6 +13,7 @@ sources:
   - resource: crates/main/browser/chromium/src/helper.rs
   - resource: crates/main/browser/chromium/src/helper/own.rs
   - resource: crates/main/browser/chromium/src/helper/driven.rs
+  - resource: crates/main/browser/chromium/src/helper/renderer.rs
   - resource: crates/main/browser/chromium/src/helper/system.rs
   - resource: scripts/port-chromium.mjs
   - resource: scripts/port-chromium/ready.mjs
@@ -41,6 +42,12 @@ window, puts a page of Chromium into it, and answers what Tauri asks. The rest o
   checkout has it, and `package` refuses such a browser.
 - **The app's page has a profile of its own,** `kng-app`, in the folder `panes` of the data folder. Cleaning up the jars of a project leaves it alone.
 - **The sandbox is on.** On Windows CEF gives it only to a program that its own `bootstrap.exe` started, which is why that file ships.
+
+## The side buttons of the mouse
+
+Chromium goes back or forward by itself when a page leaves the release of a side button unhandled. The app takes that step too (the back and forward of a Browser
+pane), and two steps would leave the wrong page. So each frame marks the release as handled (`STAYS_ON_SIDE_BUTTONS` in `helper/renderer.rs`), and only the app
+goes back.
 
 ## How the browser ends
 

@@ -21,7 +21,7 @@ const PAGE_NUMBER: &str = "page-number.txt";
 const LINKER_MAP: &str = "KANGENTIC_LINKER_MAP";
 
 /// Tauri's own, and that the program knows Windows 10. Without it Windows makes no see-through window inside another one,
-/// which the color over a page is that an agent drives (`browser-pane/src/windows/tint.rs`). Electron's says it too.
+/// which the color over a page is that an agent drives (`window/win32/tint.rs` of `chromium-pane`). Electron's says it too.
 const MANIFEST: &str = r#"<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <dependency>
     <dependentAssembly>

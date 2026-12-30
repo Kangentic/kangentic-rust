@@ -23,8 +23,8 @@ const NO_PASSKEY_LIST: &str = "new MutationObserver((_, waiting) => { waiting.di
         PublicKeyCredential.isConditionalMediationAvailable = () => Promise.resolve(false); \
     }).observe(document, { childList: true })";
 
-/// Chromium on Linux goes back or forward by itself when a page leaves the release of a side button unhandled. The app takes that
-/// step too, so the person would land two pages away. Electron's Chromium stays, and so does the one on Windows. It is in each
+/// Chromium goes back or forward by itself when a page leaves the release of a side button unhandled. The app takes that
+/// step too, so the person would land two pages away. Electron's Chromium stays. It is in each
 /// frame, because a frame of another site hears its own mouse. A page that cancels `pointerdown` gets no `mouseup`, so `pointerup`
 /// is marked too. The page still gets every event.
 const STAYS_ON_SIDE_BUTTONS: &str = "for (const name of ['pointerup', 'mouseup']) addEventListener(name, (event) => { \
@@ -139,8 +139,7 @@ wrap_render_process_handler! {
             }
             let scripts = SCRIPTS.with(|all| all.borrow().get(&browser.identifier()).cloned());
             let scripts = scripts.filter(|_| gets_scripts).unwrap_or_default();
-            let stays = cfg!(not(windows)).then_some(STAYS_ON_SIDE_BUTTONS);
-            let ours = [NO_PASSKEY_LIST].into_iter().chain(stays).map(CefString::from);
+            let ours = [NO_PASSKEY_LIST, STAYS_ON_SIDE_BUTTONS].into_iter().map(CefString::from);
             for script in ours.chain(scripts) {
                 // One that throws is the app's own mistake, and the page goes on.
                 context.eval(Some(&script), None, 1, Some(&mut None), Some(&mut None));

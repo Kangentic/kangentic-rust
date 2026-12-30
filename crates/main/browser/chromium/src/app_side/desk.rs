@@ -21,7 +21,7 @@ use kangentic_browser_pane::{
     CdpEventSender, CdpEvents, DialogAnswer, DialogRequest, DownloadRequest, NavigationRequest,
     Pane, PaneClient, PaneError, PaneEvent, PaneSetup, PaneState, PermissionRequest, Place,
     PopupRequest, ProcessFailure, ProcessFailureReason, ProcessKind, ProfileName, Rect, ReplyTo,
-    WindowThread,
+    Tint, WindowThread,
 };
 
 use super::devtools::{self, Message};
@@ -847,6 +847,13 @@ impl Desk {
         self.with_pane(pane, to, |desk, live, to| {
             let host = live.host;
             desk.on_window(move |windows| to.send(windows.take_input(host, takes)));
+        });
+    }
+
+    pub(super) fn tint(&mut self, pane: PaneId, tint: Tint, to: ReplyTo<()>) {
+        self.with_pane(pane, to, |desk, live, to| {
+            let host = live.host;
+            desk.on_window(move |windows| to.send(windows.tint(host, tint)));
         });
     }
 
