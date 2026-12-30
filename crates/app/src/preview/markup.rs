@@ -147,7 +147,8 @@ mod tests {
     const PANEL: &str = "crates/panel/src/tab.rs";
 
     /// A checkout with two crates for screens, and somebody who hears what `dx` would: the folder of the app, the one above
-    /// each other crate, and all that lies in a crate.
+    /// each other crate, and all that lies in a crate. macOS also tells of folders that were made just before the watch
+    /// began, so only those of [`come_and_go`] are passed on.
     fn checkout() -> (
         tempfile::TempDir,
         Uncompiled,
@@ -170,6 +171,7 @@ mod tests {
                 event
                     .paths
                     .into_iter()
+                    .filter(|path| path.ends_with(BUILDS) || path.ends_with(COMPILES))
                     .for_each(|path| drop(tell.send(path)));
             }
         })
