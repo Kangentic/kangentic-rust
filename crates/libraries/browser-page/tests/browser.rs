@@ -1,7 +1,7 @@
 //! The Chromium that these tests use.
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, PoisonError, Weak};
+use std::sync::{Arc, Condvar, Mutex, PoisonError, Weak};
 use std::time::Duration;
 
 use kangentic_browser_page::{Browser, ContextOptions, Launch};
@@ -42,6 +42,34 @@ pub fn chromium() -> Option<PathBuf> {
         .find(|program| program.is_file())
 }
 
+/// How many tests use the browser at once. Each opens up to six pages in it. With one test for each of 32 processors a page took more
+/// than the five seconds it has to open.
+const AT_ONCE: usize = 4;
+
+/// The turn of a test at the browser.
+struct Turn;
+
+static FREE: Mutex<usize> = Mutex::new(AT_ONCE);
+static FREED: Condvar = Condvar::new();
+
+impl Turn {
+    fn wait() -> Self {
+        let free = FREE.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut free = FREED
+            .wait_while(free, |free| *free == 0)
+            .unwrap_or_else(PoisonError::into_inner);
+        *free -= 1;
+        Self
+    }
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        *FREE.lock().unwrap_or_else(PoisonError::into_inner) += 1;
+        FREED.notify_one();
+    }
+}
+
 /// Runs a test with the browser that all tests at that moment share. The last one of them ends it. A computer without Chromium says so
 /// and passes: the program of the screen tests has the same tests, and never starts without one.
 pub fn with_browser(test: impl FnOnce(&Browser)) {
@@ -53,6 +81,7 @@ pub fn with_browser(test: impl FnOnce(&Browser)) {
             .expect("a line");
         return;
     };
+    let _turn = Turn::wait();
     let browser = {
         let mut shared = SHARED.lock().unwrap_or_else(PoisonError::into_inner);
         let running = shared.upgrade();
