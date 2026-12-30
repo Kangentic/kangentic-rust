@@ -18,13 +18,17 @@ page.expect("css=.toast", &Check::Visible, false, limit)??;
 - **It sends nothing.** The engine can tell its makers that it was started. That part is a feature that is off here, and a test holds it.
 - **A function gets the window of its element.** In a frame `window` and `document` are the frame's own. A place is always one on the whole page.
 - **Two frames for one name are an error,** also for a count, where Playwright takes the first of them.
-- **It has no** clock for the page, no answers in place of a server, no dialogs and no uploads yet.
+- **`page.clock()` stops and moves the time of a page:** its date, its timers and its frames. It is Playwright's own clock, `src/clock.js`. A frame
+  that was there before it was installed keeps its time.
+- **`page.route(..)` answers in place of a server,** and `page.on_request(..)` hears what is asked for. A frame of another site has a process of
+  its own, and its requests are not heard.
+- **It has no** dialogs and no uploads yet.
 
 ## Playwright is the judge
 
-`fixtures/answers.json` has what Playwright 1.66.1 answered to 6,186 questions about the pages in `fixtures/`: what a selector finds, how an element is
+`fixtures/answers.json` has what Playwright 1.66.1 answered to 6,214 questions about the pages in `fixtures/`: what a selector finds, how an element is
 called and described, which assertion holds, where a click lands and which events the page hears, and the same inside of frames, of the page's own site
-and of another one.
+and of another one. It also has what time it is after a clock was moved, and what a request gets.
 `tests/answers.rs` asks this crate the same. Many of the questions have to fail, so a crate that says yes to everything does not pass. They were
 recorded on Windows. Another system has other fonts, so there the place of a click inside an element does not count,
 and the menu of a right click comes before the button goes up.

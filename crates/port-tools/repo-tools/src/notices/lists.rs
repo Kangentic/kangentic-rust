@@ -295,6 +295,11 @@ pub const REPO_ONLY: &[Part] = &[
         texts: Texts::Files(&["crates/app/installer/notices/apache-2.0-LICENSE.txt"]),
     },
     Part {
+        name: "Playwright (BSD-3-Clause), the clock it puts into a page, which comes from fake-timers. https://github.com/microsoft/playwright",
+        at: &["crates/libraries/browser-page/src/clock.js"],
+        texts: Texts::Files(&["crates/libraries/browser-page/src/LICENSE-clock.txt"]),
+    },
+    Part {
         name: "Aider 0.86.2 (Apache-2.0), parts of its sample chat with one folder name changed. Its license names no holder. https://github.com/Aider-AI/aider",
         at: &["tests/fixtures/aider-published-chat-history.md"],
         texts: Texts::Files(&["crates/app/installer/notices/apache-2.0-LICENSE.txt"]),

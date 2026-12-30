@@ -9,7 +9,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 
 type Text = string | { source: string; flags: string };
 type Ask = { selector: string; to: string; not?: boolean; text?: Text; texts?: string[]; name?: string; value?: unknown; focus?: string; holds?: boolean };
@@ -23,6 +23,10 @@ const button = (rest: string) => `internal:role=button${rest}`;
 const LISTEN = fs.readFileSync(path.join(HERE, 'listen.js'), 'utf8');
 /** Writes down which keys and changes the page heard, and what stands in the fields. */
 const HEAR = fs.readFileSync(path.join(HERE, 'hear.js'), 'utf8');
+/** Tells the date of a page in the ways a page can read it, and what rang. */
+const TELL_TIME = fs.readFileSync(path.join(HERE, 'time.js'), 'utf8');
+/** Asks a server, and keeps the answers by their address. */
+const ASK = fs.readFileSync(path.join(HERE, 'ask.js'), 'utf8');
 const CONTROLS = 'button, input, a[href], [role], [aria-label], [aria-describedby]';
 /** Long enough for some looks at a busy page. A check that cannot hold waits for all of it. */
 const LOOK = 700;
@@ -194,6 +198,36 @@ function touch(page: Page, one: Touch) {
   return holds(run[one.does]());
 }
 
+/** What is done to the clock of a page, one step after the other. `tell` writes down what the page then says of the time, and so does a step that is refused. */
+const RING = fs.readFileSync(path.join(HERE, 'ring.js'), 'utf8');
+const TIME = 1_790_000_000_000;
+const PAUSED = ['install 0', 'pause_at 10000'];
+const CLOCKS: string[][] = [
+  [...PAUSED, 'tell'], [...PAUSED, 'ring', 'tell'], [...PAUSED, 'ring', 'run_for 0', 'tell'], [...PAUSED, 'ring', 'run_for 20', 'tell', 'run_for 380', 'tell', 'run_for 3000', 'tell'],
+  [...PAUSED, 'ring', 'fast_forward 1000', 'tell', 'fast_forward 5000', 'tell', 'run_for 400', 'tell'], [...PAUSED, 'ring', 'pause_at 12000', 'tell'],
+  // A step back is refused.
+  [...PAUSED, 'ring', 'pause_at 5000', 'run_for -1', 'fast_forward -1', 'tell'], [...PAUSED, 'install 50000', 'ring', 'run_for 1000', 'tell'],
+  // A page that is loaded later has the same date. How long it is there depends on the computer.
+  [...PAUSED, 'load', 'date', 'run_for 1000', 'date'], [...PAUSED, 'run_for 500', 'fast_forward 700', 'load', 'date'], ['load', ...PAUSED, 'ring', 'run_for 1000', 'tell', 'load', 'date'],
+  // Time goes on by itself, before it is paused and after. A minute is more than any computer needs for a step.
+  ['install 0', 'goes on', 'pause_at 60000', 'stands still', 'resume', 'goes on', 'pause_at 120000', 'stands still', 'tell'], ['install 0', 'load', 'goes on', 'pause_at 60000', 'tell'], [...PAUSED, 'resume', 'load', 'goes on'],
+  // Frames that the page draws are not those that a click waits for.
+  [...PAUSED, 'click', 'tell'],
+];
+
+/** What a page asks for and who answers. An address is the path, and the server says its own path. */
+const REQUESTS: string[][] = [
+  ['ask /there', 'tell /there'], ['fulfill /a 200 text/plain some words', 'ask /a', 'tell /a', 'ask /b', 'tell /b'], ['fulfill /a 404 text/plain ', 'ask /a', 'tell /a'], ['fulfill /a 500 application/json {"a":"\u00e9"}', 'ask /a', 'tell /a'],
+  ['abort /a', 'ask /a', 'tell /a', 'ask /b', 'tell /b'], ['hold /a', 'ask /a', 'ask /b', 'tell /b', 'waits /a', 'continue', 'tell /a'], ['hold /a', 'ask /a', 'refuse', 'tell /a'],
+  // The one that was added last answers, and the one before it again when that is gone. Without any, the server does.
+  ['fulfill /a 200 text/plain first', 'fulfill /a 200 text/plain second', 'ask /a', 'tell /a', 'unroute', 'ask /a', 'tell /a', 'unroute', 'ask /a', 'tell /a'], ['hold /a', 'ask /a', 'held', 'unroute', 'tell /a'],
+  // A page itself, what it loads, and an address the server sends on to.
+  ['fulfill /page 200 text/html <title>ours</title><script src="/script"></script><img src="/picture">', 'fulfill /script 200 text/javascript window.ran = 7', 'heard', 'load /page', 'tell page', 'heard'],
+  ['fulfill /there 200 text/plain ours', 'ask /moved', 'tell /moved', 'ask /there', 'tell /there'], ['heard', 'ask /a', 'tell /a', 'post /b', 'tell /b', 'ask data:,words', 'tell data:,words', 'heard'],
+  // What the browser keeps is asked for again while somebody answers, and once more when nobody does.
+  ['ask /kept', 'tell /kept', 'fulfill /kept 200 text/plain ours', 'ask /kept', 'tell /kept'],
+];
+
 async function write(page: Page, one: Fill) {
   const target = page.locator(one.selector);
   const options = { timeout: LOOK };
@@ -247,9 +281,72 @@ async function press(locator: Locator, one: Press) {
   return holds(run[one.does]());
 }
 
+async function timed(page: Page, steps: string[]) {
+  const told: unknown[] = [];
+  const now = () => page.evaluate(() => Date.now());
+  for (const step of steps) {
+    const [does, given] = step.split(' ');
+    const time = Number(given);
+    const run: Record<string, () => Promise<unknown>> = {
+      install: () => page.clock.install({ time: TIME + time }), pause_at: () => page.clock.pauseAt(TIME + time), resume: () => page.clock.resume(), run_for: () => page.clock.runFor(time), fast_forward: () => page.clock.fastForward(time),
+      load: () => page.goto('data:text/html,<title>there</title>'), ring: () => page.evaluate(RING), click: () => page.locator('#plain').click({ timeout: 5000 }),
+      tell: async () => told.push(await page.evaluate(TELL_TIME)), date: async () => told.push(await page.evaluate(() => new Date().toISOString())),
+    };
+    if (step === 'goes on' || step === 'stands still') {
+      const before = await now();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      told.push([step, (await now()) > before]);
+    } else if (!(await holds(run[does]()))) told.push(`${step} is refused`);
+  }
+  return told;
+}
+
+/** Says its own path to whoever asks. */
+function serve(): Promise<{ address: string; server: http.Server }> {
+  const server = http.createServer((asked, answer) => {
+    if (asked.url === '/moved') return void answer.writeHead(302, { location: '/there' }).end();
+    answer.writeHead(200, { 'content-type': 'text/html', 'cache-control': asked.url === '/kept' ? 'max-age=600' : 'no-store' }).end(`server ${asked.method} ${asked.url}`);
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ address: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, server })));
+}
+
+async function asked(page: Page, address: string, steps: string[]) {
+  const told: unknown[] = [];
+  const held: Route[] = [];
+  const heard: string[] = [];
+  const routes: ((url: URL) => boolean)[] = [];
+  await page.goto(`${address}/start`);
+  await page.evaluate(ASK);
+  page.on('request', (request) => heard.push(`${request.method()} ${request.url().replace(address, '')} ${request.resourceType()}`));
+  const isHeld = () => expect.poll(() => held.length).toBeGreaterThan(0);
+  for (const step of steps) {
+    const [does, where, status, type, ...rest] = step.split(' ');
+    const route = async (handler: (route: Route) => unknown) => {
+      const isWanted = (url: URL) => url.pathname === where;
+      routes.push(isWanted);
+      await page.route(isWanted, async (one) => { await handler(one); });
+    };
+    const run: Record<string, () => Promise<unknown>> = {
+      fulfill: () => route((one) => one.fulfill({ status: Number(status), contentType: type, body: rest.join(' ') })), abort: () => route((one) => one.abort()), hold: () => route((one) => held.push(one)),
+      unroute: () => page.unroute(routes.pop()!), held: isHeld,
+      continue: async () => { await isHeld(); await held.pop()?.continue(); }, refuse: async () => { await isHeld(); await held.pop()?.abort(); },
+      load: () => page.goto(address + where), ask: () => page.evaluate((url) => { (window as unknown as { ask: (url: string) => void }).ask(url); }, where),
+      post: () => page.evaluate((url) => { (window as unknown as { ask: (url: string, how: RequestInit) => void }).ask(url, { method: 'POST' }); }, where),
+      waits: async () => { await isHeld(); told.push(await page.evaluate((url) => (window as unknown as { answers: Record<string, unknown> }).answers[url] ?? 'nothing yet', where)); },
+      tell: async () => told.push(where === 'page'
+        ? await page.evaluate(() => [document.title, (window as unknown as { ran?: number }).ran ?? null])
+        : await (await page.waitForFunction((url) => (window as unknown as { answers: Record<string, unknown> }).answers[url], where)).jsonValue()),
+      // The picture is asked for beside the script, in no order.
+      heard: async () => told.push(heard.splice(0).sort()),
+    };
+    await run[does]();
+  }
+  return told;
+}
+
 const parts = 8;
 for (let part = 0; part < parts; part += 1) {
-  test(`answers ${part + 1}`, async ({ page }) => {
+  test(`answers ${part + 1}`, async ({ page, context }) => {
     await open(page);
     const mine = <T>(list: T[]) => list.map((one, place) => ({ one, place })).filter(({ place }) => place % parts === part);
     const ids = await page.evaluate(() => [...document.querySelectorAll('section [id]')].map((one) => one.id));
@@ -287,6 +384,21 @@ for (let part = 0; part < parts; part += 1) {
       const done = await write(page, one);
       fills.push({ place, ...one, ends: done ? await page.evaluate(() => (window as unknown as { written: () => unknown }).written()) : null });
     }
+    const clocks = [];
+    for (const { one, place } of mine(CLOCKS)) {
+      const own = await (await context.browser()!.newContext()).newPage();
+      await open(own);
+      clocks.push({ place, steps: one, ends: await timed(own, one) });
+      await own.context().close();
+    }
+    const requests = [];
+    const { address, server } = await serve();
+    for (const { one, place } of mine(REQUESTS)) {
+      const own = await (await context.browser()!.newContext()).newPage();
+      requests.push({ place, steps: one, ends: await asked(own, address, one) });
+      await own.context().close();
+    }
+    server.close();
     // The controls of a whole screen, in the order they stand there.
     await page.setContent(fs.readFileSync(path.join(HERE, 'screen.html'), 'utf8'));
     const controls = page.locator(CONTROLS);
@@ -312,6 +424,6 @@ for (let part = 0; part < parts; part += 1) {
     }
     frames.close();
     fs.mkdirSync(test.info().project.outputDir, { recursive: true });
-    fs.writeFileSync(path.join(test.info().project.outputDir, `part-${part}.json`), JSON.stringify({ found, names, checks, focused, presses, fills, screen, inFrames, touches }));
+    fs.writeFileSync(path.join(test.info().project.outputDir, `part-${part}.json`), JSON.stringify({ found, names, checks, focused, presses, fills, clocks, requests, screen, inFrames, touches }));
   });
 }

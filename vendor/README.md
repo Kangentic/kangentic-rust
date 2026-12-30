@@ -23,13 +23,14 @@ The core of [Rustwright](https://github.com/Skyvern-AI/rustwright), a browser en
     is tried again.
   - A listener can be asked whether it has heard all, and hears of it when events were lost.
   - A listener can hear the frames of other sites too, as Playwright does with the console and with errors.
+  - A page can be held weakly, so that a thread that answers its requests ends with it.
   - A page that starts to listen to its console no longer stands still for five seconds when another page closes at that moment.
   - A look into a frame of a busy page waits as long as it was told to, not 250 ms.
   - An element counts as still only after two frames that were drawn. No timer ends that wait, so a click in a window that draws none runs into
     its limit, as in Playwright.
   - The report of its use to its makers is a feature, `telemetry`. We build without it.
   - So is `tls`, for a browser on another computer. With it, our programs would come to a second library for encryption.
-- **What holds it:** the tests of `crates/libraries/browser-page` ask it 6,186 questions that Playwright has answered.
+- **What holds it:** the tests of `crates/libraries/browser-page` ask it 6,214 questions that Playwright has answered.
 
 To take a new version, put its files over these in a commit of their own, then apply the difference again. Run
 `cargo test -p kangentic-browser-page` and `node scripts/port-spec.mjs playwright_answers_rust_only browser_page_rust_only`. The first one

@@ -303,7 +303,7 @@ fn finds_by_title() {
 ```
 
 - **All names are those of Playwright,** and so are the answers. `crates/libraries/browser-page` speaks with Chromium by itself, with no Node
-  between them. What Playwright says to 6,186 questions is recorded there, and `playwright_answers_rust_only.rs` asks them in each run.
+  between them. What Playwright says to 6,214 questions is recorded there, and `playwright_answers_rust_only.rs` asks them in each run.
 - **A case fails by panicking,** and the message names the line of the case. It has 15 seconds, and `set_timeout` gives it more.
   `port-spec.mjs` keeps a picture of the page and what it logged, in the `failures` folder it names.
 - **`File::free` plays the cases on any worker, and each opens its own page.** That costs no start of a browser, because the worker keeps
@@ -315,8 +315,8 @@ fn finds_by_title() {
   fails such an assertion. `assert_eq!(page.get_by_test_id("toast").count(), 0)` looks once, after something that shows that the step is over. For a toast
   that only a click closes, and for a part that goes while its toast stays, say `expect(&toast).that_stays().to_have_count(0)`. A case about the time
   of a toast sees it first, and then says `that_goes()`. The layer does not see a `poll`, an `until_it_passes` or a `wait_hidden` that waits for the same.
-- **What a page cannot do yet is built in `browser-page`,** with a question to Playwright beside it. The clock of a page and the answers in
-  place of a server are missing there. Never look for a way around it in a test.
+- **What a page cannot do yet is built in `browser-page`,** with a question to Playwright beside it. Dialogs and uploads are
+  missing there. Never look for a way around it in a test.
 
 A file that moves from TypeScript keeps the names of its cases, with the group before them: `The board > opens a card`. Commit the new file
 beside the old one. Then `/run-on-github proof <names>` plays both on GitHub, about ten files in one run, and

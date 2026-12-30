@@ -141,9 +141,9 @@ impl Demo {
     pub fn requests(&self) -> Requests {
         let all = Arc::<Mutex<Vec<String>>>::default();
         let heard = Arc::clone(&all);
-        let ears = self.page.engine().on_request(move |address| {
+        let ears = self.page.engine().on_request(move |request| {
             let mut all = heard.lock().unwrap_or_else(PoisonError::into_inner);
-            all.push(address.to_owned());
+            all.push(request.url.clone());
         });
         must("the ears for requests", ears);
         Requests {

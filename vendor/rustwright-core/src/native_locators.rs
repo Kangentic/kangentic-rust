@@ -116,7 +116,25 @@ fn frames_of(page: &PageInner) -> PageEventStreamState {
     frames
 }
 
+/// A page that does not stay because of this. A thread that works for a page keeps it so, and ends with it.
+#[derive(Clone)]
+pub struct RustwrightWeakPage {
+    inner: std::sync::Weak<PageInner>,
+}
+
+impl RustwrightWeakPage {
+    pub fn upgrade(&self) -> Option<RustwrightPage> {
+        self.inner.upgrade().map(|inner| RustwrightPage { inner })
+    }
+}
+
 impl RustwrightPage {
+    pub fn downgrade(&self) -> RustwrightWeakPage {
+        RustwrightWeakPage {
+            inner: Arc::downgrade(&self.inner),
+        }
+    }
+
     /// Sends one command of the DevTools protocol to the page and returns its answer.
     pub fn send_command(&self, method: &str, params: Value, timeout: Duration) -> RwResult<Value> {
         let page = &self.inner;
