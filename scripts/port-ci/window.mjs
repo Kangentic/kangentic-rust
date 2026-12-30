@@ -14,7 +14,7 @@
 //   soak     ten minutes of eleven busy pages. Its row on memory is red, as it is in Electron
 //
 // The page is built before: `kangentic-app screens`. None of the parts starts an agent, and none but `hand` takes the keyboard. Each opens its
-// windows one after the other.
+// windows one after the other. On a computer of GitHub all but `hand` play with a large screen and another program in front (`window-hand/at-a-desk.mjs`).
 import path from 'node:path';
 
 const PROGRAM = path.join('target', 'debug', 'kangentic-app.exe');
@@ -45,6 +45,8 @@ export const WINDOW_PARTS = Object.keys(PARTS);
 /** Without a name all that ends in a few minutes. */
 const usual = (isOnGitHub) => WINDOW_PARTS.filter((part) => part !== 'soak' && (part !== 'hand' || isOnGitHub));
 
+const atADesk = ({ label, command, args }) => ({ label, command: 'node', args: ['scripts/port-ci/window-hand/at-a-desk.mjs', command, ...args] });
+
 export function windowSteps(names, pictures, { isOnGitHub = process.env.GITHUB_ACTIONS === 'true' } = {}) {
   const unknown = names.find((name) => !Object.hasOwn(PARTS, name));
   if (unknown !== undefined) throw new Error(`${JSON.stringify(unknown)} is no part of the window. The parts: ${WINDOW_PARTS.join(', ')}`);
@@ -55,6 +57,6 @@ export function windowSteps(names, pictures, { isOnGitHub = process.env.GITHUB_A
     { label: 'the browser', command: 'node', args: ['scripts/port-chromium.mjs', 'ready'], stopsTheRest: true },
     ...(needsApp ? [{ label: 'the app', command: 'cargo', args: ['build', '-p', 'kangentic-app'], stopsTheRest: true }] : []),
     ...(needsChecks ? [{ label: 'the checks of the browser', command: 'cargo', args: ['build', '-p', 'kangentic-chromium-pane', '--example', 'chromium_pane_check', '--example', 'chromium_session_check', '--example', 'chromium_page_check'], stopsTheRest: true }] : []),
-    ...parts.flatMap((part) => PARTS[part](pictures)),
+    ...parts.flatMap((part) => PARTS[part](pictures).map((step) => (isOnGitHub && part !== 'hand' ? atADesk(step) : step))),
   ];
 }

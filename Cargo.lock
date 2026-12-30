@@ -7494,6 +7494,7 @@ dependencies = [
  "kangentic-shared-types",
  "kangentic-transition-engine",
  "kangentic-workflows",
+ "objc2-foundation",
  "regex",
  "rusqlite",
  "serde",
@@ -7503,6 +7504,7 @@ dependencies = [
  "tokio",
  "tracing",
  "url",
+ "windows 0.101.0",
 ]
 
 [[package]]

@@ -13,7 +13,7 @@ use kangentic_browser_sessions::cookies::{
     Cookie, CookieCopyFilter, CookieSameSite, cookie_to_set_details, copy_cookies,
 };
 use kangentic_browser_sessions::guest_stores::ViewportSize;
-use kangentic_browser_sessions::guests::GuestPage;
+use kangentic_browser_sessions::guests::{Guest, GuestPage};
 use kangentic_browser_sessions::hidden_pages::{HiddenPageRequest, HiddenPageUse, HiddenPages};
 use kangentic_browser_sessions::jar_seeder::{CookieJars, JarSeeder};
 use kangentic_browser_sessions::navigation::navigate_guest;
@@ -23,7 +23,7 @@ use kangentic_browser_sessions::pane_pages::PaneHiddenPages;
 use kangentic_browser_sessions::side_buttons::{PageInput, Side, hear_page_input};
 use kangentic_shared_domain::browser::browser_partition_for_project_identity;
 use kangentic_shared_types::BrowserDownloadDoneState;
-use serde_json::json;
+use serde_json::{Value, json};
 use tokio::runtime::Handle;
 
 use crate::pages::nobody;
@@ -393,16 +393,30 @@ async fn sign_in(jars: &PaneCookieJars, project: &str, count: usize) -> Outcome 
     Ok(())
 }
 
+/// What the page says once it is as wanted, or at the end of five seconds.
+async fn becomes(guest: &Guest, code: &str, wanted: &Value) -> Outcome<Value> {
+    let mut is = eval(guest, code).await?;
+    for _ in 0..100 {
+        if is == *wanted {
+            break;
+        }
+        pause(50).await;
+        is = eval(guest, code).await?;
+    }
+    Ok(is)
+}
+
 async fn hidden(rig: &Rig) -> Outcome {
     let hidden = PaneHiddenPages::new(Arc::clone(&rig.sessions), rig.host());
+    let lane_size = ViewportSize {
+        width: 1280.0,
+        height: 800.0,
+    };
     let open = |purpose, jar: &str| {
         hidden.open(HiddenPageRequest {
             purpose,
             jar: jar.to_owned(),
-            size: ViewportSize {
-                width: 1280.0,
-                height: 800.0,
-            },
+            size: lane_size,
         })
     };
     let size = "[innerWidth, innerHeight, devicePixelRatio]";
@@ -416,8 +430,18 @@ async fn hidden(rig: &Rig) -> Outcome {
         is == json!([1280, 800, scale]),
         is,
     );
+    // Larger than any screen. Windows cuts a window with edges to pull at the size of the screen.
+    lane.resize(ViewportSize {
+        width: 7000.0,
+        height: 5000.0,
+    });
+    let wanted = json!([7000, 5000, scale]);
+    let is = becomes(&guest, size, &wanted).await?;
+    rig.check("a lane may be larger than the screen", is == wanted, is);
+    lane.resize(lane_size);
+    becomes(&guest, size, &json!([1280, 800, scale])).await?;
     guest.page.set_zoom_factor(0.5);
-    let is = eval(&guest, "innerWidth").await?;
+    let is = becomes(&guest, "innerWidth", &json!(2560)).await?;
     within(guest.page.load(&rig.pages.at("/blue"))).await??;
     let later = eval(&guest, "innerWidth").await?;
     rig.check(

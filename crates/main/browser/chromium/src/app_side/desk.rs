@@ -368,6 +368,7 @@ impl Desk {
             thread::spawn(move || {
                 // The app starts meanwhile, and needs the disk for itself.
                 thread::sleep(AFTER_THE_START);
+                // What stays lies in the folder still, and the next start takes it.
                 let _ = deleted::remove_aside(&data_dir);
             });
         }

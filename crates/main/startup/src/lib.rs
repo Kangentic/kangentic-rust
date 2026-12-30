@@ -35,6 +35,7 @@ pub mod relaunch;
 pub mod running;
 pub mod shell_env;
 pub mod start;
+pub mod system_languages;
 pub mod updater;
 pub mod web;
 pub mod windows;

@@ -746,6 +746,9 @@ describe('the real window by hand', () => {
     const usual = (isOnGitHub: boolean) => windowSteps([], 'there', { isOnGitHub }).map(({ label }) => label);
     expect([usual(true), usual(false)].map((all) => all.includes('the hand of a person'))).toEqual([true, false]);
     expect(() => windowSteps(['agent'], 'there')).toThrow('no part of the window');
+    // Only there does a check get another screen and another program in front, and the hand brings its own.
+    const ofADesk = (isOnGitHub: boolean) => windowSteps(['places', 'hand'], 'there', { isOnGitHub }).slice(-2).map(({ args }) => args[0].includes('at-a-desk'));
+    expect([ofADesk(true), ofADesk(false)]).toEqual([[true, false], [false, false]]);
     for (const { command, args } of windowSteps(WINDOW_PARTS, 'there')) if (command === 'node') expect(fs.existsSync(path.join(ROOT, args[0])), args[0]).toBe(true);
   });
 
