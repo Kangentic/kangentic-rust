@@ -34,6 +34,12 @@ mod failures;
 mod hosts;
 #[path = "running_agent/news.rs"]
 mod news;
+#[path = "running_agent/open_paths.rs"]
+mod open_paths;
+#[path = "running_agent/phones.rs"]
+mod phones;
+#[path = "running_agent/rest.rs"]
+mod rest;
 #[cfg(target_os = "linux")]
 #[path = "../../../main/error-sender/tests/stand_in.rs"]
 #[expect(dead_code, reason = "the tests of the sender use all of it")]

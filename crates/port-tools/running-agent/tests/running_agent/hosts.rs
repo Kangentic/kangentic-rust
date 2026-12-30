@@ -20,6 +20,9 @@ use super::*;
 /// The home folder of the user who signs in at the server of the container.
 const HOST_HOME: &str = "/home/dev";
 
+/// Where the server writes what it says. `scripts/port-box/inside.mjs` starts it.
+const SERVER_LOG: &str = "/box/out/sshd/sshd.log";
+
 /// A host has one program of Kangentic for each user, so only one test at a time may use it.
 static HOST: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
@@ -73,11 +76,40 @@ fn output_of(command: &mut Command) -> String {
     String::from_utf8(ran.stdout).unwrap()
 }
 
-fn write_program(file: &Path, text: &str) {
+/// Runs a program to its end, and tells how it went. For the message of a test that failed.
+fn told_by(command: &mut Command) -> String {
+    match command.output() {
+        Ok(ran) => format!(
+            "{}\n{}{}",
+            ran.status,
+            String::from_utf8_lossy(&ran.stdout),
+            String::from_utf8_lossy(&ran.stderr)
+        ),
+        Err(error) => error.to_string(),
+    }
+}
+
+/// The last lines of a file, or why it cannot be read.
+fn end_of(file: &Path) -> String {
+    match fs::read(file) {
+        Ok(text) => {
+            let text = String::from_utf8_lossy(&text);
+            let lines: Vec<_> = text.lines().collect();
+            lines[lines.len().saturating_sub(60)..].join("\n")
+        }
+        Err(error) => error.to_string(),
+    }
+}
+
+fn make_executable(file: &Path) {
     use std::os::unix::fs::PermissionsExt as _;
+    fs::set_permissions(file, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+fn write_program(file: &Path, text: &str) {
     fs::create_dir_all(file.parent().unwrap()).unwrap();
     fs::write(file, text).unwrap();
-    fs::set_permissions(file, fs::Permissions::from_mode(0o755)).unwrap();
+    make_executable(file);
 }
 
 /// The processes with such a folder in `/proc` and such a command, by their numbers.
@@ -294,6 +326,8 @@ impl Host {
         let mut unpacking = Command::new("tar");
         unpacking.arg("-xzf").arg(archive).arg("-C").arg(&older);
         output_of(&mut unpacking);
+        // No file in the archive may be run. The app allows it when it installs the program.
+        make_executable(&older.join("node/bin/node"));
         fs::write(older.join(".complete"), "").unwrap();
 
         // The app takes this for its own program, and sends none.
@@ -312,6 +346,49 @@ esac
         fs::write(own.join("app/host.js"), "").unwrap();
         fs::write(own.join(".sha256"), asset["sha256"].as_str().unwrap()).unwrap();
         fs::write(own.join(".complete"), "").unwrap();
+
+        // Without a command it says how to use it, and ends with 2.
+        let mut asking = Command::new("sh");
+        asking.arg(own.join("node/bin/node"));
+        asking.arg(own.join("app/host.js"));
+        let ran = asking.output().unwrap();
+        let said = String::from_utf8_lossy(&ran.stderr);
+        assert_eq!(ran.status.code(), Some(2), "the older program: {said}");
+        assert!(said.contains("daemon|relay"), "{said}");
+    }
+
+    /// What the server and the programs on the host said, for a test that failed. The app writes
+    /// down only that a connection ended.
+    fn tell(&self) {
+        let programs = Path::new(HOST_HOME).join(".kangentic/host");
+        let run = programs.join("run");
+        for file in [
+            PathBuf::from(SERVER_LOG),
+            run.join("daemon.log"),
+            run.join("last-exit.json"),
+        ] {
+            eprintln!("--- the end of {}:\n{}", file.display(), end_of(&file));
+        }
+        eprintln!("--- the programs that hold terminals: {:?}", daemons());
+        let mut listing = Command::new("find");
+        listing.arg(&programs).args(["-ls"]);
+        eprintln!("--- what is installed: {}", told_by(&mut listing));
+        // The app starts it with these words. What it prints is for the app alone. It waits 8
+        // seconds for the program that holds the terminals, and then says that there is none.
+        let own = programs.join(&self.version);
+        let mut relay = Command::new("timeout");
+        relay
+            .arg("12")
+            .arg(own.join("node/bin/node"))
+            .arg(own.join("app/host.js"))
+            .args(["relay", "--dir"])
+            .arg(&run)
+            .env("HOME", HOST_HOME)
+            .stdout(Stdio::null());
+        eprintln!(
+            "--- the program that the app asks for: {}",
+            told_by(&mut relay)
+        );
     }
 
     /// Where Claude keeps a conversation that began in this folder of the host.
@@ -329,6 +406,10 @@ esac
 impl Drop for Host {
     /// Nothing here may fail, because a test that failed gets here too.
     fn drop(&mut self) {
+        // Before the rest, which ends what this may start and removes what it reads.
+        if std::thread::panicking() {
+            self.tell();
+        }
         let starts = fs::read_to_string(self.starts_file()).unwrap_or_default();
         let starts = starts
             .lines()
