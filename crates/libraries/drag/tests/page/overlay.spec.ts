@@ -1,7 +1,7 @@
 /** The copy under the pointer: how big it is, what it covers, and how it goes home. */
 import type { Page } from 'playwright/test';
 import { test } from '../../../../../scripts/port-page/test';
-import { drop, grab, heard, open, press, pull, reach, seen, settled, tell } from './steps';
+import { drop, grab, heard, holdNextSlide, open, press, pull, reach, seen, settled, tell } from './steps';
 
 /** The slide home, read before it ends: its two ends, its time, and the item that waits for it. */
 const slideHome = (page: Page, id: string) => page.evaluate((item) => {
@@ -95,10 +95,10 @@ test('the slide home of a second drop does not start while the first one runs', 
   await open(page, 'copy');
   await grab(page, 'a');
   await pull(page, 0, 50);
-  // The slide of the first copy is held, so the second drop comes while it runs.
+  // The slide of the first copy is held from its start, so the second drop comes while it runs, however busy the computer is.
+  await holdNextSlide(page);
   await page.mouse.up();
-  await page.waitForFunction(() => document.getAnimations().length > 0);
-  await page.evaluate(() => document.getAnimations().forEach((slide) => slide.pause()));
+  await page.waitForFunction(() => document.getAnimations().some(({ playState }) => playState === 'paused'));
   await grab(page, 'd');
   await pull(page, 0, -50);
   same('the second is held', await seen(page));
