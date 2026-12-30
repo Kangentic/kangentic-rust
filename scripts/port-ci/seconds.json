@@ -692,11 +692,11 @@
    "seconds": 16.4,
    "tests": 5
   },
-  "ui/combobox-escape-layering.spec.ts": {
+  "ui/combobox_escape_layering.rs": {
    "seconds": 10.7,
    "tests": 4
   },
-  "ui/combobox-portal-clipping.spec.ts": {
+  "ui/combobox_portal_clipping.rs": {
    "seconds": 10.4,
    "tests": 6
   },
@@ -740,11 +740,11 @@
    "seconds": 4.2,
    "tests": 4
   },
-  "ui/commit-graph-hash-link.spec.ts": {
+  "ui/commit_graph_hash_link.rs": {
    "seconds": 2.9,
    "tests": 2
   },
-  "ui/commit-graph-panel.spec.ts": {
+  "ui/commit_graph_panel.rs": {
    "seconds": 4.1,
    "tests": 6
   },
@@ -752,7 +752,7 @@
    "seconds": 28,
    "tests": 15
   },
-  "ui/completed-task-tabs-scroll.spec.ts": {
+  "ui/completed_task_tabs_scroll.rs": {
    "seconds": 3.8,
    "tests": 2
   },
@@ -760,15 +760,15 @@
    "seconds": 111.9,
    "tests": 62
   },
-  "ui/config-write-failed-toast.spec.ts": {
+  "ui/config_write_failed_toast.rs": {
    "seconds": 3.7,
    "tests": 2
   },
-  "ui/context-bar-effort.spec.ts": {
+  "ui/context_bar_effort.rs": {
    "seconds": 9,
    "tests": 6
   },
-  "ui/context-bar-fold.spec.ts": {
+  "ui/context_bar_fold.rs": {
    "seconds": 5,
    "tests": 3
   },
@@ -776,7 +776,7 @@
    "seconds": 9.3,
    "tests": 13
   },
-  "ui/context-bar-shell-pill.spec.ts": {
+  "ui/context_bar_shell_pill.rs": {
    "seconds": 3.8,
    "tests": 2
   },
@@ -784,7 +784,7 @@
    "seconds": 9.7,
    "tests": 19
   },
-  "ui/context-bar-version-pill.spec.ts": {
+  "ui/context_bar_version_pill.rs": {
    "seconds": 1.2,
    "tests": 1
   },
@@ -912,11 +912,11 @@
    "seconds": 15.4,
    "tests": 3
   },
-  "ui/diff-laid-out-state.spec.ts": {
+  "ui/diff_laid_out_state.rs": {
    "seconds": 11,
    "tests": 2
   },
-  "ui/diff-swap-stale-view-model.spec.ts": {
+  "ui/diff_swap_stale_view_model.rs": {
    "seconds": 11.7,
    "tests": 4
   },
@@ -924,7 +924,7 @@
    "seconds": 3.4,
    "tests": 2
   },
-  "ui/diff-viewer-theme-preview.spec.ts": {
+  "ui/diff_viewer_theme_preview.rs": {
    "seconds": 1.3,
    "tests": 2
   },
@@ -1000,7 +1000,7 @@
    "seconds": 0.1,
    "tests": 4
   },
-  "ui/idle-timeout-toast.spec.ts": {
+  "ui/idle_timeout_toast.rs": {
    "seconds": 2.9,
    "tests": 2
   },
@@ -1028,7 +1028,7 @@
    "seconds": 90.4,
    "tests": 36
   },
-  "ui/kebab-menu-escape-guard.spec.ts": {
+  "ui/kebab_menu_escape_guard.rs": {
    "seconds": 2.1,
    "tests": 1
   },
