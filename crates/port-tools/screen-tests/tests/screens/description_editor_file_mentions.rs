@@ -181,14 +181,11 @@ impl NewTask {
     }
 }
 
-/// Whether a line is a point of a list that begins with this word. Plain text has no mark before it.
+/// Whether this word has the mark of a point before it, which plain text has not. The first point goes on in the line of the cursor.
 fn has_point(text: &str, word: &str) -> bool {
-    text.lines().any(|line| {
-        let point = line.trim_start().strip_prefix(['*', '-']);
-        point.is_some_and(|rest| {
-            rest.starts_with(char::is_whitespace) && rest.trim_start().starts_with(word)
-        })
-    })
+    text.split(['*', '-'])
+        .skip(1)
+        .any(|rest| rest.starts_with(char::is_whitespace) && rest.trim_start().starts_with(word))
 }
 
 fn many_lines() -> String {

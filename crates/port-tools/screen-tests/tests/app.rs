@@ -33,13 +33,14 @@ pub fn run_id() -> String {
     now.as_micros().to_string()
 }
 
-/// Puts values into a seed, where it says `${NAME}`.
+/// Puts values into a seed, where it says `${NAME}`. What it writes small is its own, such as `lane-${index}`.
 pub fn fill(seed: &str, values: &[(&str, &str)]) -> String {
     let filled = values.iter().fold(seed.to_owned(), |text, (name, value)| {
         text.replace(&format!("${{{name}}}"), value)
     });
+    let mut names = filled.split("${").skip(1);
     assert!(
-        !filled.contains("${"),
+        !names.any(|rest| rest.starts_with(|first: char| first.is_ascii_uppercase())),
         "a seed has a name that got no value: {filled}"
     );
     filled
