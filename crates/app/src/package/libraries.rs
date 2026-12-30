@@ -12,7 +12,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use object::LittleEndian;
-use object::read::pe::PeFile64;
+use object::pe::{ImageNtHeaders32, ImageNtHeaders64};
+use object::read::pe::{ImageNtHeaders, ImageOptionalHeader, PeFile};
 
 use crate::error::AppError;
 
@@ -27,9 +28,12 @@ struct About {
     asks_for: BTreeSet<String>,
 }
 
-fn about(file: &[u8]) -> object::Result<About> {
-    let program = PeFile64::parse(file)?;
-    let header = program.nt_headers().optional_header;
+/// The bundler adds it, beside the app's own program. It is the only one with 32 bits.
+const UNINSTALLER: &str = "uninstall.exe";
+
+fn about<Kind: ImageNtHeaders>(file: &[u8]) -> object::Result<About> {
+    let program = PeFile::<Kind>::parse(file)?;
+    let header = program.nt_headers().optional_header();
     let mut asks_for = BTreeSet::new();
     let mut add = |name: &[u8]| asks_for.insert(String::from_utf8_lossy(name).to_lowercase());
     if let Some(table) = program.import_table()? {
@@ -45,8 +49,8 @@ fn about(file: &[u8]) -> object::Result<About> {
         }
     }
     let linked_with = (
-        u32::from(header.major_linker_version),
-        u32::from(header.minor_linker_version),
+        u32::from(header.major_linker_version()),
+        u32::from(header.minor_linker_version()),
     );
     Ok(About {
         linked_with,
@@ -57,7 +61,12 @@ fn about(file: &[u8]) -> object::Result<About> {
 fn read(file: &Path) -> Result<About, AppError> {
     let failed = || AppError::io(format!("cannot read {}", file.display()));
     let bytes = fs::read(file).map_err(failed())?;
-    about(&bytes).map_err(|error| failed()(std::io::Error::other(error)))
+    let about = if name_of(file) == UNINSTALLER {
+        about::<ImageNtHeaders32>(&bytes)
+    } else {
+        about::<ImageNtHeaders64>(&bytes)
+    };
+    about.map_err(|error| failed()(std::io::Error::other(error)))
 }
 
 /// `MSVC_RUNTIME_DLL_PATTERN` of the original, for a name in lower case.
@@ -451,7 +460,7 @@ mod tests {
 
     #[test]
     fn what_is_no_program_is_refused() {
-        assert!(about(b"MZ and nothing more").is_err());
+        assert!(about::<ImageNtHeaders64>(b"MZ and nothing more").is_err());
     }
 
     /// Every program of Windows asks for some library of Windows, and this test is one.
@@ -462,6 +471,22 @@ mod tests {
         let about = read(&program).unwrap();
         assert!(about.asks_for.contains("kernel32.dll"), "{about:?}");
         assert!(about.linked_with >= (14, 0), "{about:?}");
+    }
+
+    /// Windows has its programs of 32 bits in this folder.
+    #[cfg(windows)]
+    #[test]
+    fn only_the_uninstaller_may_have_32_bits() {
+        let windows = PathBuf::from(std::env::var_os("SystemRoot").unwrap());
+        let small = windows.join("SysWOW64").join("cmd.exe");
+        let folder = tempfile::tempdir().unwrap();
+        fs::copy(&small, folder.path().join("Uninstall.exe")).unwrap();
+        let about = read(&folder.path().join("Uninstall.exe")).unwrap();
+        assert!(!about.asks_for.is_empty(), "{about:?}");
+        assert!(missing_in(folder.path()).unwrap().others.is_empty());
+        fs::copy(&small, folder.path().join("agent-hook.exe")).unwrap();
+        let refused = missing_in(folder.path()).unwrap_err().to_string();
+        assert!(refused.contains("agent-hook.exe"), "{refused}");
     }
 
     #[cfg(windows)]
