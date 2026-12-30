@@ -271,6 +271,31 @@ describe('screen tests in Rust', () => {
         expect(problems).toEqual(['assertions: value: 1 in the old file and 0 in the new one: one']);
       });
 
+      it('keeps a file with a case that fails or looks at less in the last round only', async () => {
+        let asked = 0;
+        const { problems } = await judged(({ app, kind, broken }, usual) => {
+          if (app !== 'original' || kind !== 'new' || broken !== null) return usual;
+          asked += 1;
+          return asked < 3 ? usual : [played('one', 'passed', 0), played('two', 'failed')];
+        });
+        expect(problems).toEqual(['round 3, original, ui/a.rs: failed: two: ', 'assertions: value: 1 in the old file and 0 in the new one: one']);
+      });
+
+      it('keeps a file whose old one fails on a whole page', async () => {
+        const { problems } = await judged(({ app, kind, broken }, usual) => (app === 'port' && kind === 'old' && broken === null ? [usual[0], played('two', 'failed')] : usual));
+        expect(problems).toEqual(['round 1, port, ui/a.spec.ts: failed: two: ']);
+      });
+
+      it('keeps a file whose case misses a broken page that the old one notices, until somebody has said why for that page', async () => {
+        const quiet = 'no key arrives';
+        const answer = ({ kind, broken }: Asked, usual: Played[]) => (broken === quiet && kind === 'new' ? [played('one'), usual[1]] : usual);
+        const text = 'only the old one fails: one';
+        const known = (broken: string) => ({ known: [{ spec: pair.new, broken, text, why: 'seen to fail' }] });
+        expect((await judged(answer)).problems).toEqual([`${quiet}: ${text}`]);
+        expect((await judged(answer, known(quiet))).problems).toEqual([]);
+        expect((await judged(answer, known(Object.keys(BREAKS).find((name) => name !== quiet)!))).problems).toEqual([`${quiet}: ${text}`]);
+      });
+
       it('keeps a file with a case that no break makes fail, until somebody has said why', async () => {
         const answer = ({ broken }: Asked, usual: Played[]) => (broken === null ? usual : [usual[0], played('two')]);
         expect(await judged(answer)).toMatchObject({ problems: ['no break makes this case fail: two'], unnoticed: ['two'] });
@@ -393,7 +418,7 @@ describe('screen tests in Rust', () => {
         expect(runProblem({ ...run, status: 'in_progress' }, { commit: 'c' })).toContain('not over');
         expect(runProblem({ ...run, workflowName: 'Rust app' }, { commit: 'c' })).toContain('This is a run of');
         expect(runProblem(run, { commit: 'd' })).toContain('The list is of commit d');
-        expect(fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'rust-part.yml'), 'utf8')).toContain(`name: ${WORKFLOW}`);
+        expect(fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'rust-part.yml'), 'utf8')).toMatch(new RegExp(`^name: ${WORKFLOW}$`, 'm'));
       });
     });
 
