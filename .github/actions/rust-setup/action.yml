@@ -4,6 +4,9 @@ description: >-
   scripts/port-ci.mjs or npm, so the same can be done by hand. Needs a checkout.
 
 inputs:
+  node:
+    description: 'The version of Node. The test container has the same one.'
+    default: 24.15.0
   npm:
     description: "'false' for a job whose commands load nothing but Node itself, 'container' for one that compiles in the test container, and 'played' for one that plays end to end files there."
     default: 'true'
@@ -49,7 +52,7 @@ runs:
     - name: Node
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
-        node-version: 24.15.0
+        node-version: ${{ inputs.node }}
     # All of them only fetch, and take a minute one after the other. So they come while the caches do, and a step below waits for each.
     - name: npm packages, compiler and browser, begun
       if: inputs.npm != 'false' || inputs.rust == 'true' || inputs.browser == 'true'

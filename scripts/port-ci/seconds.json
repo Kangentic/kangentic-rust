@@ -200,7 +200,7 @@
    "seconds": 1.9,
    "tests": 1
   },
-  "e2e/sign-in-terminal.spec.ts": {
+  "e2e/sign-in-terminal.rust.spec.ts": {
    "seconds": 3.6,
    "tests": 1
   },
