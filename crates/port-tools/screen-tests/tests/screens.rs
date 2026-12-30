@@ -149,7 +149,15 @@ mod conversation_window_workspace_restore;
 mod cross_project_pages_command_terminal;
 mod cursor_context_bar;
 mod cycle_shortcuts;
+mod dictation_live_chip;
+mod dictation_mouse_hold;
+mod dictation_note_input;
+mod dictation_pop_out;
+mod dictation_settings_models;
 mod dictation_settings_search;
+mod dictation_stop_failure;
+mod dictation_tap_window;
+mod dictation_worker_unavailable;
 mod diff_file_switch_no_flash;
 mod diff_laid_out_state;
 mod diff_swap_stale_view_model;
@@ -461,9 +469,23 @@ pub const FILES: &[(&str, &File)] = &[
     ),
     ("cursor_context_bar", &cursor_context_bar::FILE),
     ("cycle_shortcuts", &cycle_shortcuts::FILE),
+    ("dictation_live_chip", &dictation_live_chip::FILE),
+    ("dictation_mouse_hold", &dictation_mouse_hold::FILE),
+    ("dictation_note_input", &dictation_note_input::FILE),
+    ("dictation_pop_out", &dictation_pop_out::FILE),
+    (
+        "dictation_settings_models",
+        &dictation_settings_models::FILE,
+    ),
     (
         "dictation_settings_search",
         &dictation_settings_search::FILE,
+    ),
+    ("dictation_stop_failure", &dictation_stop_failure::FILE),
+    ("dictation_tap_window", &dictation_tap_window::FILE),
+    (
+        "dictation_worker_unavailable",
+        &dictation_worker_unavailable::FILE,
     ),
     (
         "diff_file_switch_no_flash",
