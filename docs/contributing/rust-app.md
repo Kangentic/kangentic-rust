@@ -304,7 +304,7 @@ fn finds_by_title() {
 ```
 
 - **All names are those of Playwright,** and so are the answers. `crates/libraries/browser-page` speaks with Chromium by itself, with no Node
-  between them. What Playwright says to 6,214 questions is recorded there, and `playwright_answers_rust_only.rs` asks them in each run.
+  between them. What Playwright says to 6,230 questions is recorded there, and `playwright_answers_rust_only.rs` asks them in each run.
 - **A case fails by panicking,** and the message names the line of the case. It has 15 seconds, and `set_timeout` gives it more.
   `port-spec.mjs` keeps a picture of the page and what it logged, in the `failures` folder it names.
 - **`File::free` plays the cases on any worker, and each opens its own page.** That costs no start of a browser, because the worker keeps
@@ -331,6 +331,10 @@ node scripts/port-spec/same-tests.mjs --move <number of the run>
 
 deletes each old file that the run has proven, and names the new one in the lists that had it. That is a second commit. A file whose old or
 new text is no longer the one that was proven stays, and the command says so. So after a change of either file it needs another run.
+In `seconds.json` the new file gets the seconds of the old one, until somebody writes that list anew.
+
+The proof compares the two files of your branch. A case that you took out of the old file before is in no list of the run, so name it in the
+commit, with the test that holds it now.
 
 The run plays three things:
 
