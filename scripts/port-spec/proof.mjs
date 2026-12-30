@@ -15,7 +15,7 @@ export const WORKFLOW = 'Manual Run';
 export const ARTIFACT = 'proof';
 export const LIST = 'list.json';
 
-/** The old and the new file that a word names. */
+/** The old and the new file that a word names, also when it is the name of the new one. */
 export function pairOf(word, { specs, groups }) {
   // With its ending a name would be the new file alone.
   const named = specsNamed(word.replace(/\.rs$/, ''), { specs, groups });

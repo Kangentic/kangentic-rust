@@ -67,7 +67,8 @@ export function specsNamed(word, { specs, groups }) {
     return group;
   }
   // A file keeps its name when it moves to Rust, but for the hyphens, which a module cannot have.
-  const plain = (name) => name.replace(/(\.spec)?(\.ts)?$|\.rs$/, '').replaceAll('-', '_');
+  // One for the port alone says so with another ending.
+  const plain = (name) => name.replace(/(\.spec)?(\.ts)?$|\.rs$/, '').replace(/\.rust$/, '_rust_only').replaceAll('-', '_');
   const file = word.replaceAll('\\', '/');
   const wanted = plain(file.includes(`${RUST_PROGRAM}/`)
     ? `ui/${path.posix.basename(file)}`

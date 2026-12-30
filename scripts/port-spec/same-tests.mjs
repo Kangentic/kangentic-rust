@@ -11,7 +11,7 @@
  *   --join <folder> for the end of that run: makes one list of what the parts wrote, and ends with 0 only when each file is proven
  *
  * `/run-on-github` starts the proof there, with `proof` as what to run. Both files have the same cases, and all pass on the port and on
- * the original: three times in Rust, and once in TypeScript. Each case looks at as many things of each kind in both. Then the port's page is
+ * the original: three times in Rust, and once in TypeScript. A file for what the original does not have plays on the port alone. Each case looks at as many things of each kind in both. Then the port's page is
  * broken in several ways, and each time both fail the same cases. A case that no break makes fail is named, because nothing shows yet that
  * the new one looks at anything. All that differs keeps the old file, until `EXPLAINED` says why it is fine.
  *
@@ -22,7 +22,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { didNodeEnd, isEndedByNode, pageFor, panicOf, play, SCREEN_DATE, VIEWER_SPEC } from '../port-spec.mjs';
-import { allSpecs, fileOf, leftOutEntry, readGroups, readLeftOut } from './files.mjs';
+import { allSpecs, fileOf, isRustOnly, leftOutEntry, readGroups, readLeftOut } from './files.mjs';
 import { fetchProof, joined, LIST, listLines, pairOf, runProblem, versionsOf, whyItStays } from './proof.mjs';
 import { listCases, takeTurn } from './results.mjs';
 import { isRust, playRust, rustProgram } from './rust-screens.mjs';
@@ -237,6 +237,9 @@ export function readArguments(given) {
   return wishes;
 }
 
+/** The pairs that play on an app. */
+const pairsOn = (app, pairs) => (app === 'port' ? pairs : pairs.filter((pair) => !isRustOnly(pair.new)));
+
 const say = ({ problems }, text) => {
   if (!problems.includes(text)) problems.push(text);
 };
@@ -259,11 +262,13 @@ export async function judge(pairs, found, { names, leftOut, playOnce, only = nul
   const first = {};
   for (let round = 1; only === null && round <= ROUNDS; round += 1) {
     for (const app of ['port', 'original']) {
+      const playing = pairsOn(app, pairs);
+      if (playing.length === 0) continue;
       const kinds = round === 1 ? ['old', 'new'] : ['new'];
       const cases = await playOnce(app, kinds);
       if (round === 1) first[app] = cases;
       let count = 0;
-      for (const pair of pairs) {
+      for (const pair of playing) {
         for (const kind of kinds) {
           for (const text of roundProblems(wantedOn(app, pair, pair[kind]), casesOn(app, pair, cases.get(pair[kind])))) {
             count += 1;
@@ -331,6 +336,7 @@ async function prove(pairs, { workers, only }) {
       fs.mkdirSync(output, { recursive: true });
       const before = script === null ? [] : [path.join(output, 'break.js')];
       if (before.length > 0) fs.writeFileSync(before[0], script);
+      const playing = pairsOn(app, playable);
       const server = await startServer({ folder: pages[app], core: app === 'port', before });
       const environment = {
         PLAYWRIGHT_VITE_PORT: String(server.port),
@@ -345,9 +351,9 @@ async function prove(pairs, { workers, only }) {
         return new Map(lines.map(({ spec, cases }) => [spec, cases]));
       };
       try {
-        if (kinds.includes('new')) await playRust({ root: ROOT, program, specs: playable.map((pair) => pair.new), fileOf, output, workers, environment });
+        if (kinds.includes('new')) await playRust({ root: ROOT, program, specs: playing.map((pair) => pair.new), fileOf, output, workers, environment });
         if (kinds.includes('old')) {
-          const inNode = playable.map((pair) => pair.old);
+          const inNode = playing.map((pair) => pair.old);
           await play({ files: inNode, output, workers, environment });
           const cases = read();
           const ended = inNode.filter((spec) => (script === null ? isEndedByNode : didNodeEnd)(cases.get(spec)));

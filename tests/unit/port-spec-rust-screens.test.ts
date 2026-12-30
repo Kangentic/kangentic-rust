@@ -87,7 +87,9 @@ describe('screen tests in Rust', () => {
     const specs = ['ui/toast-behavior.spec.ts', 'ui/toast_behavior.rs', 'ui/board-search.spec.ts'];
     for (const word of ['toast-behavior', 'toast_behavior']) expect(specsNamed(word, { specs, groups: new Map() })).toEqual(specs.slice(0, 2));
     for (const word of ['toast_behavior.rs', `${RUST_SCREENS}/toast_behavior.rs`]) expect(specsNamed(word, { specs, groups: new Map() })).toEqual([specs[1]]);
-    for (const word of ['toast-behavior', 'ui/toast_behavior.rs']) expect(pairOf(word, { specs, groups: new Map() })).toEqual({ old: specs[0], new: specs[1] });
+    for (const word of ['toast-behavior', specs[1]]) expect(pairOf(word, { specs, groups: new Map() })).toEqual({ old: specs[0], new: specs[1] });
+    const own = ['ui/parts-tell-faults.rust.spec.ts', 'ui/parts_tell_faults_rust_only.rs'];
+    for (const word of ['parts-tell-faults.rust', 'parts_tell_faults_rust_only', own[1]]) expect(pairOf(word, { specs: own, groups: new Map() })).toEqual({ old: own[0], new: own[1] });
     expect(() => pairOf('board-search', { specs, groups: new Map() })).toThrow('not one old and one new file');
     expect(() => pairOf('toast-behavior', { specs: [specs[1]], groups: new Map() })).toThrow('it has moved already');
   });
@@ -258,14 +260,15 @@ describe('screen tests in Rust', () => {
     });
 
     describe('from what each play answers', () => {
-      const pair = { old: 'ui/a.spec.ts', new: 'ui/a.rs' };
+      const usualPair = { old: 'ui/a.spec.ts', new: 'ui/a.rs' };
+      const pair = usualPair;
       type Played = { name: string; status: string; errors: string[]; counted: Record<string, number> };
       type Asked = { app: string; kind: 'old' | 'new'; broken: string | null };
       const played = (name: string, status = 'passed', counted = 1): Played => ({ name, status, errors: [], counted: { value: counted } });
       const breakOf = (script: string | null) => Object.entries(BREAKS).find(([, text]) => text === script)?.[0] ?? null;
 
       /** Both cases pass on a whole page and fail on each broken one, but for what `answer` says. */
-      const judged = async (answer: (asked: Asked, usual: Played[]) => Played[] | undefined, more = {}) => {
+      const judged = async (answer: (asked: Asked, usual: Played[]) => Played[] | undefined, more = {}, pair = usualPair) => {
         const found = { ...pair, problems: [] as string[], unnoticed: [] as string[], leftOut: [] as string[], tried: 0 };
         const plays: string[] = [];
         await judge([pair], new Map([[pair.new, found]]), {
@@ -289,6 +292,13 @@ describe('screen tests in Rust', () => {
         expect(plays).toEqual([
           'port old+new', 'original old+new', 'port new', 'original new', 'port new', 'original new', ...Object.keys(BREAKS).map(() => 'port old+new broken'),
         ]);
+      });
+
+      it('plays a file for the port alone never on the original', async () => {
+        const own = { old: 'ui/a.rust.spec.ts', new: 'ui/a_rust_only.rs' };
+        const { problems, unnoticed, plays } = await judged((_asked, usual) => usual, {}, own);
+        expect({ problems, unnoticed }).toEqual({ problems: [], unnoticed: [] });
+        expect(plays).toEqual(['port old+new', 'port new', 'port new', ...Object.keys(BREAKS).map(() => 'port old+new broken')]);
       });
 
       it('keeps a file whose case looks at less in any round', async () => {
