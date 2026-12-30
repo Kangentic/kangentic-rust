@@ -1,5 +1,5 @@
-name: Rust app, one part
-run-name: Rust app, ${{ inputs.run }}${{ inputs.id && format(' ({0})', inputs.id) || '' }}
+name: Manual Run
+run-name: Manual Run, ${{ inputs.run }}${{ inputs.id && format(' ({0})', inputs.id) || '' }}
 
 # Plays some crates or files on a computer of GitHub, by hand. .claude/skills/run-on-github/ starts it. The whole check is rust-ci.yml.
 on:

@@ -1,5 +1,5 @@
-name: Rust app, installers
-run-name: ${{ format('Rust app, installers for {0}', inputs.whom) }}
+name: Installers
+run-name: ${{ format('Installers for {0}', inputs.whom) }}
 
 # Builds the installers of the three systems, by hand. Each one is opened, and every file in it compared with the list in
 # crates/app/src/shipped.rs. It catches what no test sees: a library that is missing, a page that was not packed.
