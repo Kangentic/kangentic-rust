@@ -409,6 +409,9 @@ mod tests {
         let linked = linked();
         let compilers = linked.real.with_file_name("libcore-3.rlib");
         fs::write(&compilers, "of the compiler").unwrap();
+        // The name of one of ours, and another file.
+        let namesake = linked.real.with_file_name("libserde-2.rlib");
+        fs::write(&namesake, "another crate").unwrap();
         let (compilers, out) = (
             compilers.display().to_string(),
             linked.named.join("app-1.wasm"),
@@ -421,6 +424,7 @@ mod tests {
                 // Not there, so nobody knows what it is.
                 line(&linked.real, "libgone-4.rlib"),
                 compilers.clone(),
+                namesake.display().to_string(),
                 "-o".to_owned(),
                 out.display().to_string(),
             ]
@@ -482,6 +486,22 @@ mod tests {
         fs::write(&asked, line(&linked.real, board)).unwrap();
         name_as_cargo(&asked, &out).unwrap();
         assert_eq!(left(), ["libdeps-whole.a", "rlibs-whole.txt"]);
+    }
+
+    /// With the new words `dx` would take the old archive, which is still there.
+    #[test]
+    fn an_archive_that_stays_leaves_the_words_as_they_were() {
+        let linked = linked();
+        let folder = linked.named.parent().unwrap();
+        // A list that cannot be read.
+        fs::create_dir(folder.join("rlibs-1.txt")).unwrap();
+        let asked = folder.join("asked");
+        let words = line(&linked.real, "libkangentic_ui_board-1.rlib");
+        fs::write(&asked, &words).unwrap();
+        let out = linked.named.join("app-1.wasm");
+        assert!(name_as_cargo(&asked, &out).is_err());
+        assert_eq!(fs::read_to_string(&asked).unwrap(), words);
+        assert_eq!(link_nothing(&out, Some(&asked)), Some(0));
     }
 
     #[test]
