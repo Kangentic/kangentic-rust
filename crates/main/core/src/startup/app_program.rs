@@ -68,6 +68,7 @@ use kangentic_startup::relaunch::{RelaunchApp, RelaunchContext, Restart};
 use kangentic_startup::running::outside::ThisMachine;
 use kangentic_startup::shell_env::ShellEnv;
 use kangentic_startup::start::{StartupGate, StartupTimer};
+use kangentic_startup::system_languages::system_languages;
 use kangentic_startup::updater::{AutoUpdateSetting, CheckReason};
 use kangentic_startup::windows::{MessageBox, MessageKind};
 use kangentic_workflows::Workflows;
@@ -124,9 +125,6 @@ const WINDOW_WAIT: Duration = Duration::from_secs(1);
 const LOOK_AT_WEBGL: &str = "(() => { const canvas = document.createElement('canvas'); \
     const context = canvas.getContext('webgl2'); if (!context) return 'disabled_off'; \
     context.getExtension('WEBGL_lose_context')?.loseContext(); return 'enabled'; })()";
-
-/// `app.getPreferredSystemLanguages()`, which here the browser of the page knows.
-const LANGUAGES: &str = "[...navigator.languages]";
 
 /// `NODE_ENV` is `test`, as the original's end to end tests start the app.
 pub fn is_test() -> bool {
@@ -278,7 +276,7 @@ struct CoreApp {
     database_dialog: DatabaseDialog,
     descriptor_probe: RefCell<Option<DescriptorTableProbe>>,
     webgl: Webgl,
-    /// Asked of a page once somebody wants to know.
+    /// Asked of the system once somebody wants to know.
     languages: RefCell<Option<Vec<String>>>,
     /// Of the main window that is there.
     window: RefCell<Option<WindowEvents>>,
@@ -1508,20 +1506,14 @@ impl AppProgram {
         self.app.webgl.look(&self.app.desktop).await;
     }
 
-    /// Asks the main page which languages the person reads, for the answer that follows. Without a page there are none.
+    /// Asks the system which languages the person reads, for the answer that follows.
     pub async fn look_at_languages(&self) {
         if self.app.languages.borrow().is_some() {
             return;
         }
-        let script = LANGUAGES.to_owned();
-        let asked = self
-            .app
-            .desktop
-            .link
-            .ask(WindowCall::RunScript { page: None, script });
-        match asked.await {
+        match tokio::task::spawn_blocking(system_languages).await {
             Ok(languages) => drop(self.app.languages.replace(Some(languages))),
-            Err(error) => tracing::warn!("[I18N] The page did not say its languages: {error}"),
+            Err(error) => tracing::warn!("[I18N] The system did not say its languages: {error}"),
         }
     }
 

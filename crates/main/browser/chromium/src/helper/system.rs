@@ -74,13 +74,15 @@ mod windows_system {
     use std::time::{Duration, Instant};
 
     use cef::sys;
-    use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, LRESULT, WPARAM};
+    use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, LRESULT, RECT, WPARAM};
     use windows::Win32::System::Threading::{CreateEventW, GetCurrentThreadId, SetEvent};
     use windows::Win32::UI::WindowsAndMessaging::{
-        CWPRETSTRUCT, CallNextHookEx, DestroyWindow, IsChild, IsWindowVisible, MSG,
-        MsgWaitForMultipleObjects, PEEK_MESSAGE_REMOVE_TYPE, PM_NOREMOVE, PM_QS_SENDMESSAGE,
-        PeekMessageW, QS_SENDMESSAGE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, SetWindowPos,
-        SetWindowsHookExW, WH_CALLWNDPROCRET, WM_KILLFOCUS, WM_SETFOCUS,
+        CWPRETSTRUCT, CallNextHookEx, DestroyWindow, GW_CHILD, GWL_STYLE, GetClientRect, GetWindow,
+        GetWindowLongPtrW, IsChild, IsWindowVisible, MSG, MsgWaitForMultipleObjects,
+        PEEK_MESSAGE_REMOVE_TYPE, PM_NOREMOVE, PM_QS_SENDMESSAGE, PeekMessageW, QS_SENDMESSAGE,
+        SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, SetWindowLongPtrW,
+        SetWindowPos, SetWindowsHookExW, WH_CALLWNDPROCRET, WM_KILLFOCUS, WM_SETFOCUS,
+        WS_THICKFRAME,
     };
 
     use super::super::{on_ui, page};
@@ -120,8 +122,26 @@ mod windows_system {
         HWND(window.0.cast())
     }
 
-    /// The hook of `watch_focus` hears of every window.
-    pub(crate) const fn made(_: sys::cef_window_handle_t) {}
+    /// Chromium's window of a page has edges to pull it by, though it lies inside another one. Windows makes such a window no larger
+    /// than the screen, and the page an agent works in may be. So the edges go, and it gets the size it was made with.
+    pub(crate) fn made(window: sys::cef_window_handle_t) {
+        let around = native(window);
+        // SAFETY: both windows are Chromium's own, on this thread, and `inside` outlives the call. A call that fails leaves the window
+        // as it was, and then only a page larger than the screen is cut.
+        unsafe {
+            let Ok(page) = GetWindow(around, GW_CHILD) else {
+                return;
+            };
+            let style = GetWindowLongPtrW(page, GWL_STYLE) & !(WS_THICKFRAME.0 as isize);
+            SetWindowLongPtrW(page, GWL_STYLE, style);
+            let mut inside = RECT::default();
+            if GetClientRect(around, &mut inside).is_ok() {
+                let flags = SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED;
+                // The page then keeps the size of the screen until its next change of size.
+                let _ = SetWindowPos(page, None, 0, 0, inside.right, inside.bottom, flags);
+            }
+        }
+    }
 
     pub(crate) fn resize(window: sys::cef_window_handle_t, width: i32, height: i32) {
         let flags = SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE;

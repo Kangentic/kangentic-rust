@@ -274,6 +274,7 @@ fn set_switches(command_line: &CommandLine) {
 fn debugging_port() -> Option<i32> {
     #[cfg(target_os = "linux")]
     return driven::debugging_port();
+    // Without a port no test drives this browser.
     #[cfg(all(windows, feature = "driven"))]
     return std::env::var("KANGENTIC_DRIVEN_PORT").ok()?.parse().ok();
     #[cfg(not(any(target_os = "linux", all(windows, feature = "driven"))))]
