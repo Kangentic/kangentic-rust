@@ -184,6 +184,8 @@ mod tests {
         let waits = Duration::from_secs(20);
         // The first is still there when the second starts, and the browser says that of each.
         watch();
+        // The browser says it before the process is there.
+        thread::sleep(LOOKS_AGAIN * 20);
         let first = stand_in(77);
         while lock(&graphics.0).is_empty() {
             thread::sleep(LOOKS_AGAIN);

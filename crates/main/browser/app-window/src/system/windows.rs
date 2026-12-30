@@ -118,3 +118,95 @@ pub fn work_area(monitor: &MonitorHandle) -> PhysicalRect<i32, u32> {
         ),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use tauri_runtime::Icon;
+    use tauri_runtime::window::WindowBuilder as _;
+    use tauri_utils::config::WindowConfig;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GW_OWNER, GWL_EXSTYLE, GetClassNameW, GetParent, GetWindow, GetWindowLongPtrW,
+        WS_EX_NOREDIRECTIONBITMAP,
+    };
+
+    use super::*;
+    use crate::builder::Builder;
+
+    fn class_of(window: &Window) -> String {
+        let mut name = [0; 64];
+        // SAFETY: it only reads, and `name` outlives the call.
+        let length = unsafe { GetClassNameW(handle(window), &mut name) };
+        String::from_utf16_lossy(&name[..usize::try_from(length).unwrap()])
+    }
+
+    // runs-here: its windows are never on the screen, and go with the test
+    #[test]
+    fn a_window_is_made_as_the_app_describes_it() {
+        let events = events::<()>(RuntimeInitArgs::default(), true);
+        let config = WindowConfig {
+            visible: false,
+            decorations: false,
+            drag_drop_enabled: false,
+            width: 300.0,
+            height: 200.0,
+            window_classname: Some("AnotherClass".to_owned()),
+            ..WindowConfig::default()
+        };
+        let window = Builder::with_config(&config).build(&events).unwrap();
+        assert_eq!(class_of(&window), "AnotherClass");
+        assert!(!window.is_decorated() && !window.is_visible());
+
+        let icon = Icon {
+            rgba: vec![255; 16].into(),
+            width: 2,
+            height: 2,
+        };
+        let small = || Builder::new().visible(false).skip_taskbar(true);
+        let small = |change: fn(Builder, HWND) -> Builder| {
+            change(small(), handle(&window)).build(&events).unwrap()
+        };
+        let over = small(|builder, owner| builder.owner(owner).no_redirection_bitmap(true));
+        let inside = small(Builder::parent);
+        assert_eq!(class_of(&over), CLASS);
+        // SAFETY: these only read, and all three windows are of this thread.
+        unsafe {
+            assert_eq!(GetWindow(handle(&over), GW_OWNER), Ok(handle(&window)));
+            assert_eq!(GetParent(handle(&inside)), Ok(handle(&window)));
+            let style = GetWindowLongPtrW(handle(&over), GWL_EXSTYLE) as u32;
+            assert_ne!(style & WS_EX_NOREDIRECTIONBITMAP.0, 0);
+        }
+        assert!(Builder::new().icon(icon).unwrap().has_icon());
+    }
+
+    // runs-here: its window is never on the screen, and goes with the test
+    #[test]
+    fn a_window_is_known_by_its_number_and_can_be_turned_off() {
+        let events = events::<()>(RuntimeInitArgs::default(), true);
+        let window = Builder::new().visible(false).build(&events).unwrap();
+        let number = number_of(&window).unwrap();
+        assert_eq!(handle_of(&window).unwrap(), WindowHandle(number));
+        let Some(RawWindowHandle::Win32(known)) = handle_from(number) else {
+            panic!("it has no handle");
+        };
+        assert_eq!(known.hwnd.get(), number);
+        assert!(handle_from(0).is_none());
+        for enabled in [false, true] {
+            set_enabled(&window, enabled);
+            assert_eq!(is_enabled(&window), enabled);
+        }
+        // Only a window that is shown has the keyboard.
+        assert!(!gives_nobody_the_keyboard(&window));
+    }
+
+    // runs-here: it only asks which screens there are
+    #[test]
+    fn the_free_part_of_a_screen_lies_on_that_screen() {
+        let events = events::<()>(RuntimeInitArgs::default(), true);
+        for monitor in events.available_monitors() {
+            let (free, corner, size) = (work_area(&monitor), monitor.position(), monitor.size());
+            assert!(free.size.width > 0 && free.size.height > 0);
+            assert!(free.position.x >= corner.x && free.position.y >= corner.y);
+            assert!(free.size.width <= size.width && free.size.height <= size.height);
+        }
+    }
+}

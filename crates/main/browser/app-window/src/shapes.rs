@@ -193,6 +193,28 @@ mod tests {
     }
 
     #[test]
+    fn a_picture_is_an_icon_only_with_a_color_for_each_of_its_dots() {
+        let icon = |width| Icon {
+            rgba: vec![255; 16].into(),
+            width,
+            height: 2,
+        };
+        assert!(Picture::of(icon(2)).unwrap().icon().is_some());
+        assert!(matches!(Picture::of(icon(3)), Err(Error::InvalidIcon(_))));
+    }
+
+    #[test]
+    fn a_window_hears_of_the_devices_when_the_app_says_so() {
+        for (asked, given) in [
+            (DeviceEventFilter::Always, LibraryFilter::Always),
+            (DeviceEventFilter::Unfocused, LibraryFilter::Unfocused),
+            (DeviceEventFilter::Never, LibraryFilter::Never),
+        ] {
+            assert_eq!(filter_of(asked), given);
+        }
+    }
+
+    #[test]
     fn a_window_stands_in_the_middle_of_the_free_part() {
         let free = PhysicalRect {
             position: PhysicalPosition::new(1920, 40),

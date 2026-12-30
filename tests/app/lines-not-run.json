@@ -665,6 +665,223 @@
     "reason": "It makes windows on a real X server. The example chromium_pane_check plays it in the container. Where a hole is cut has tests in window.rs."
   },
   {
+    "file": "crates/main/browser/app-window/src/page.rs",
+    "function": "keep_drawing",
+    "kind": "library",
+    "most": 3,
+    "reason": "It sets what may_rest gets, which has a test. Only an app that somebody drives from outside calls it."
+  },
+  {
+    "file": "crates/main/browser/app-window/src/page.rs",
+    "function": "Page::open",
+    "kind": "library",
+    "most": 64,
+    "reason": "It needs a page that a real browser draws. The window job of GitHub plays the app with its pages."
+  },
+  {
+    "file": "crates/main/browser/app-window/src/page.rs",
+    "function": "Page::opened",
+    "kind": "library",
+    "most": 13,
+    "reason": "It needs a page that a real browser draws. The window job of GitHub plays the app with its pages."
+  },
+  {
+    "file": "crates/main/browser/app-window/src/page.rs",
+    "function": "Page::with",
+    "kind": "library",
+    "most": 7,
+    "reason": "It needs a page that a real browser draws. The window job of GitHub plays the app with its pages."
+  },
+  {
+    "file": "crates/main/browser/app-window/src/page.rs",
+    "function": "Page::follow",
+    "kind": "library",
+    "most": 3,
+    "reason": "It needs a page that a real browser draws. The window job of GitHub plays the app with its pages. Who hears it and for how long has a test here."
+  },
+  {
+    "file": "crates/main/browser/app-window/src/page.rs",
+    "function": "Page::rest",
+    "kind": "library",
+    "most": 6,
+    "reason": "It needs a page that a real browser draws. The window job of GitHub plays the app with its pages. When a page rests is may_rest, which has a test."
+  },
+  {
+    "file": "crates/main/browser/app-window/src/runtime.rs",
+    "function": "make",
+    "kind": "library",
+    "most": 44,
+    "reason": "It runs in the loop of the real windows. The window job of GitHub plays the app in it."
+  },
+  {
+    "file": "crates/main/browser/app-window/src/runtime.rs",
+    "function": "happened",
+    "kind": "library",
+    "most": 38,
+    "reason": "It runs in the loop of the real windows. The window job of GitHub plays the app in it. Its part `hand` minimizes a window and brings it back."
+  },
+  {
+    "file": "crates/main/browser/app-window/src/runtime.rs",
+    "function": "Windows::set_device_event_filter",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Tauri asks for it, and the app never does."
+  },
+  {
+    "file": "crates/main/browser/app-window/src/runtime.rs",
+    "function": "Handle::set_device_event_filter",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Tauri asks for it, and the app never does."
+  },
+  {
+    "file": "crates/main/browser/app-window/src/runtime.rs",
+    "function": "Handle::fetch_profile_identifiers",
+    "kind": "cannot-happen",
+    "most": 8,
+    "reason": "Tauri asks for it, and the app never does. It is for a browser that Tauri itself opens."
+  },
+  {
+    "file": "crates/main/browser/app-window/src/runtime.rs",
+    "function": "Handle::remove_profile",
+    "kind": "cannot-happen",
+    "most": 10,
+    "reason": "Tauri asks for it, and the app never does. It is for a browser that Tauri itself opens."
+  },
+  {
+    "file": "crates/main/browser/app-window/src/window.rs",
+    "function": "WindowCalls::set_shadow",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Tauri asks for it, and the app never does."
+  },
+  {
+    "file": "crates/main/browser/app-window/src/window.rs",
+    "function": "WindowCalls::set_icon",
+    "kind": "library",
+    "most": 4,
+    "reason": "It runs in the loop of the real windows. The window job of GitHub plays the app in it. What can be an icon has a test in shapes.rs."
+  },
+  {
+    "file": "crates/main/browser/app-window/src/window.rs",
+    "function": "WindowCalls::set_overlay_icon",
+    "kind": "library",
+    "most": 7,
+    "reason": "It runs in the loop of the real windows. The window job of GitHub plays the app in it. What can be an icon has a test in shapes.rs."
+  },
+  {
+    "file": "crates/main/browser/app-window/src/system/windows.rs",
+    "function": "events",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The app gives Tauri no function that hears every message."
+  },
+  {
+    "file": "crates/main/browser/app-window/src/system/windows.rs",
+    "function": "display",
+    "kind": "library",
+    "most": 3,
+    "reason": "A library that draws in a window by itself asks for it, and a page of the browser needs none."
+  },
+  {
+    "file": "crates/main/browser/app-window/src/system/windows.rs",
+    "function": "set_skip_taskbar",
+    "kind": "library",
+    "most": 3,
+    "reason": "It speaks to the taskbar of the desktop, which only a window on the screen has."
+  },
+  {
+    "file": "crates/main/browser/app-window/src/system/windows.rs",
+    "function": "set_badge_count",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "Windows has a picture over the button instead. macOS and Linux have their own."
+  },
+  {
+    "file": "crates/main/browser/app-window/src/system/windows.rs",
+    "function": "work_area",
+    "kind": "cannot-happen",
+    "most": 4,
+    "reason": "Only a screen that is pulled out between two calls gets here."
+  },
+  {
+    "file": "crates/main/browser/app-window/src/system/windows/top_edge.rs",
+    "function": "follow",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Windows refuses such a window only when it is out of resources."
+  },
+  {
+    "file": "crates/main/browser/app-window/src/system/windows/top_edge.rs",
+    "function": "procedure",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Windows knows where a window is for as long as it sends it messages."
+  },
+  {
+    "file": "crates/main/browser/chromium/src/lib.rs",
+    "function": "app_panes",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "macOS, in a program that is built without the browser."
+  },
+  {
+    "file": "crates/main/browser/chromium/src/app_side/desk.rs",
+    "function": "Desk::watch_graphics",
+    "kind": "library",
+    "most": 7,
+    "reason": "Only a real browser has a process to watch. The part `crash` of chromium_pane_check ends that process, by hand and in the window job of GitHub. Who hears of it has a test in desk/tests.rs."
+  },
+  {
+    "file": "crates/main/browser/chromium/src/app_side/graphics.rs",
+    "function": "Graphics::watch",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It gives up on a process that the browser said it starts and that is not there after 5 seconds."
+  },
+  {
+    "file": "crates/main/browser/chromium/src/app_side/graphics.rs",
+    "function": "Process::wait",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Windows waits for each process whose handle is open."
+  },
+  {
+    "file": "crates/main/browser/chromium/src/app_side/window.rs",
+    "function": "HostWindows::tint",
+    "kind": "other-system",
+    "most": 3,
+    "reason": "Linux and macOS put no color over a page. Windows has its own."
+  },
+  {
+    "file": "crates/main/browser/chromium/src/app_side/window/win32/title_cover.rs",
+    "function": "lay",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Windows refuses the shape only for a window that is gone, and this one was found or made right before."
+  },
+  {
+    "file": "crates/main/ipc/handlers/src/browser/parts.rs",
+    "function": "AppBrowser::empty_partition",
+    "kind": "library",
+    "most": 15,
+    "reason": "It empties a jar of the real browser. Which jars are emptied has a recording here, what the seeder does meanwhile has tests in browser-sessions, and how the browser does it has some in chromium-pane."
+  },
+  {
+    "file": "crates/main/core/src/startup/app_program.rs",
+    "function": "AppProgram::look_at_languages",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a panic in the question to the system gets here, and it has none."
+  },
+  {
+    "file": "crates/main/startup/src/system_languages.rs",
+    "function": "system_languages",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Windows gives its list of languages to any program that asks."
+  },
+  {
     "file": "crates/main/crash-reports/src/modules.rs",
     "function": "numbers_of",
     "kind": "other-system",

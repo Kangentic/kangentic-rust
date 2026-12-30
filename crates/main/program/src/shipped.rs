@@ -249,15 +249,17 @@ pub const BROWSER_COMMAND: &str = "node scripts/port-chromium.mjs ready";
 /// checkout has it where the file beside the program says.
 #[cfg(not(target_os = "macos"))]
 pub fn chromium_program() -> PathBuf {
-    let Ok(beside) = beside_this_program() else {
-        return STARTER.into();
-    };
+    beside_this_program().map_or_else(|_| STARTER.into(), |beside| chromium_beside(&beside))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn chromium_beside(beside: &Path) -> PathBuf {
     let installed = beside.join(CHROMIUM_FOLDER).join(STARTER);
     if installed.is_file() {
         return installed;
     }
     #[cfg(windows)]
-    if let Some(folder) = folder_in_pointer(&beside) {
+    if let Some(folder) = folder_in_pointer(beside) {
         return folder.join(STARTER);
     }
     beside.join(STARTER)
@@ -482,6 +484,23 @@ mod tests {
         );
         let script = include_str!("../../../../scripts/port-chromium/ready.mjs");
         assert!(script.contains(&format!("'{BROWSER_POINTER}'")));
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn an_installed_app_has_its_own_browser_whatever_else_lies_there() {
+        let (beside, other) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let found = || chromium_beside(beside.path());
+        assert_eq!(found(), beside.path().join(STARTER));
+        let pointer = beside.path().join(BROWSER_POINTER);
+        std::fs::write(pointer, other.path().to_str().unwrap()).unwrap();
+        // Only a checkout on Windows has that file.
+        let pointed = if cfg!(windows) { &other } else { &beside };
+        assert_eq!(found(), pointed.path().join(STARTER));
+        let own = beside.path().join(CHROMIUM_FOLDER);
+        std::fs::create_dir(&own).unwrap();
+        std::fs::write(own.join(STARTER), "").unwrap();
+        assert_eq!(found(), own.join(STARTER));
     }
 
     /// `package/linux.rs` gives it its mode by this place.
