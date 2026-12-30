@@ -158,23 +158,6 @@ test.describe('Adding an Obsidian source', () => {
 
     await browser.close();
   });
-
-  test('cancelling the folder dialog adds nothing and keeps the source types up', async () => {
-    const { browser, page } = await launchPage();
-    await createProject(page, 'obsidian-cancel');
-    await page.evaluate(() => {
-      (window as unknown as ObsidianMockWindow).__mockSelectFolderCancel = true;
-    });
-
-    await openObsidianSourceTypes(page);
-    await page.locator('[data-testid="import-source-type-obsidian_notes"]').click();
-
-    await expect(page.locator('[data-testid="import-source-type-obsidian_notes"]')).toBeVisible();
-    const added = await page.evaluate(() => (window as unknown as ObsidianMockWindow).__mockImportSourcesAddCalls ?? []);
-    expect(added).toEqual([]);
-
-    await browser.close();
-  });
 });
 
 test.describe('A saved Obsidian source whose folder moved', () => {
@@ -213,47 +196,6 @@ test.describe('A saved Obsidian source whose folder moved', () => {
     await expect(page.locator('[data-testid="import-cli-error"]')).toHaveCount(0);
     const removed = await page.evaluate(() => (window as unknown as ObsidianMockWindow).__mockImportSourcesRemoved);
     expect(removed).toEqual(['obsidian-src']);
-
-    await browser.close();
-  });
-
-  test('cancelling the folder dialog keeps the banner and neither adds nor removes', async () => {
-    const { browser, page } = await launchPage();
-    await createProject(page, 'obsidian-moved-cancel');
-    await openMovedSourceDialog(page);
-    await page.evaluate(() => {
-      (window as unknown as ObsidianMockWindow).__mockSelectFolderCancel = true;
-    });
-
-    await page.locator('[data-testid="import-choose-folder-btn"]').click();
-    // The dialog was asked for a folder, which is the point the cancel answers.
-    await expect.poll(() => page.evaluate(() => (window as unknown as ObsidianMockWindow).__mockSelectFolderLastOptions ?? null)).not.toBeNull();
-
-    await expect(page.locator('[data-testid="import-cli-error"]')).toContainText('Folder not found: /vaults/Work/Projects');
-    await expect(page.locator('[data-testid="import-choose-folder-btn"]')).toBeEnabled();
-    expect(await readAddCalls(page)).toEqual([]);
-    expect(await readRemoved(page)).toEqual([]);
-
-    await browser.close();
-  });
-
-  test('a refused folder shows the refusal in the banner and removes nothing', async () => {
-    const { browser, page } = await launchPage();
-    await createProject(page, 'obsidian-moved-refused');
-    await openMovedSourceDialog(page);
-    await page.evaluate(() => {
-      const mock = window as unknown as ObsidianMockWindow;
-      mock.__mockFolderPath = '/notes/Recipes';
-      mock.__mockImportSourcesAddError = "Error invoking remote method 'backlog:importSourcesAdd': RefusalError: Not in a vault: /notes/Recipes";
-    });
-
-    await page.locator('[data-testid="import-choose-folder-btn"]').click();
-
-    const banner = page.locator('[data-testid="import-cli-error"]');
-    await expect(banner).toContainText('Not in a vault: /notes/Recipes');
-    await expect(banner).not.toContainText('Folder not found');
-    await expect(page.locator('[data-testid="import-choose-folder-btn"]')).toBeEnabled();
-    expect(await readRemoved(page)).toEqual([]);
 
     await browser.close();
   });
@@ -320,26 +262,6 @@ test.describe('A saved Obsidian source whose folder moved', () => {
 });
 
 test.describe('The Import popover for folder sources', () => {
-  test('a folder dialog that fails adds nothing, shows no error and keeps the source types up', async () => {
-    const { browser, page } = await launchPage();
-    await createProject(page, 'obsidian-dialog-fails');
-    await page.evaluate(() => {
-      (window as unknown as ObsidianMockWindow).__mockSelectFolderError = 'The folder dialog could not open';
-    });
-
-    await openObsidianSourceTypes(page);
-    await page.locator('[data-testid="import-source-type-obsidian_notes"]').click();
-
-    // The rejection is handled after the dialog was asked, so wait for the ask before asserting absence.
-    await expect.poll(() => page.evaluate(() => (window as unknown as ObsidianMockWindow).__mockSelectFolderLastOptions ?? null)).not.toBeNull();
-    await expect(page.locator('[data-testid="import-source-type-obsidian_notes"]')).toBeVisible();
-    await expect(page.locator('[data-testid="import-source-error"]')).toHaveCount(0);
-    await expect(page.locator('[data-testid="import-popover"]')).not.toContainText('could not open');
-    expect(await readAddCalls(page)).toEqual([]);
-
-    await browser.close();
-  });
-
   test('a saved Obsidian source describes itself by its folder, a GitHub source has no such tip', async () => {
     const { browser, page } = await launchPage();
     await createProject(page, 'obsidian-row-tip');

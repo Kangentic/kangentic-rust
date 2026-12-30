@@ -363,68 +363,70 @@ test.describe('PR merge readiness on the card pill', () => {
   const pillFor = (taskId: string) =>
     page.locator(`[data-task-id="${taskId}"] [data-testid="task-card-pr-link"]`);
 
-  test('ready keeps the open green with a check, and the tooltip names the caveat after the action', async () => {
-    const pill = pillFor('task-readiness-ready');
-    await expect(pill).toHaveText(/^#301\s*Ready$/);
-    await expect(pill).toHaveAccessibleName('PR #301');
-    await expect(pill).toHaveClass(/text-emerald-400/);
-    await expect(pill.locator('.lucide-circle-check')).toBeVisible();
-    await expect(pill).toHaveAccessibleDescription(/last PR refresh/);
-  });
+  test('each verdict has its color, icon, word and tip, and a stale one on a merged PR never shows', async () => {
+    await test.step('ready keeps the open green with a check, and the tooltip names the caveat after the action', async () => {
+      const pill = pillFor('task-readiness-ready');
+      await expect(pill).toHaveText(/^#301\s*Ready$/);
+      await expect(pill).toHaveAccessibleName('PR #301');
+      await expect(pill).toHaveClass(/text-emerald-400/);
+      await expect(pill.locator('.lucide-circle-check')).toBeVisible();
+      await expect(pill).toHaveAccessibleDescription(/last PR refresh/);
+    });
 
-  test('blocked is amber', async () => {
-    const pill = pillFor('task-readiness-blocked');
-    await expect(pill).toHaveClass(/text-amber-400/);
-    await expect(pill).toHaveText(/Blocked$/);
-    await expect(pill).toHaveAccessibleDescription(/Merge blocked/);
-  });
+    await test.step('blocked is amber', async () => {
+      const pill = pillFor('task-readiness-blocked');
+      await expect(pill).toHaveClass(/text-amber-400/);
+      await expect(pill).toHaveText(/Blocked$/);
+      await expect(pill).toHaveAccessibleDescription(/Merge blocked/);
+    });
 
-  test('conflicts keeps the PR glyph and the red X a failed check has, and says Conflicts', async () => {
-    const pill = pillFor('task-readiness-conflicting');
-    await expect(pill).toHaveClass(/text-red-400/);
-    await expect(pill.locator('.lucide-git-pull-request')).toBeVisible();
-    await expect(pill.locator('.lucide-git-merge-conflict')).toHaveCount(0);
-    await expect(pill.locator('.lucide-circle-x')).toBeVisible();
-    await expect(pill).toHaveText(/Conflicts$/);
-    await expect(pill).toHaveAccessibleDescription(/Merge conflicts/);
-  });
+    await test.step('conflicts keeps the PR glyph and the red X a failed check has, and says Conflicts', async () => {
+      const pill = pillFor('task-readiness-conflicting');
+      await expect(pill).toHaveClass(/text-red-400/);
+      await expect(pill.locator('.lucide-git-pull-request')).toBeVisible();
+      await expect(pill.locator('.lucide-git-merge-conflict')).toHaveCount(0);
+      await expect(pill.locator('.lucide-circle-x')).toBeVisible();
+      await expect(pill).toHaveText(/Conflicts$/);
+      await expect(pill).toHaveAccessibleDescription(/Merge conflicts/);
+    });
 
-  test('failing is red, still, says Checks, and its tooltip keeps the full sentence', async () => {
-    const pill = pillFor('task-readiness-failing');
-    await expect(pill).toHaveAttribute('data-pr-readiness', 'failing');
-    await expect(pill).toHaveClass(/text-red-400/);
-    await expect(pill.locator('.lucide-circle-x')).toBeVisible();
-    await expect(pill).toHaveText(/Checks$/);
-    await expect(pill.locator('.kng-pr-pulse')).toHaveCount(0);
-    await expect(pill).toHaveAccessibleDescription(/A check or build failed as of the last PR refresh/);
-  });
-
-  test('a pending unknown verdict keeps plain open, with no icon after the number', async () => {
-    const pill = pillFor('task-readiness-unknown');
-    await expect(pill).toHaveClass(/text-emerald-400/);
-    await expect(pill).toHaveText(/Open$/);
-    await expect(pill.locator('svg')).toHaveCount(1);
-    await expect(pill).not.toHaveAccessibleDescription(/last PR refresh/);
-  });
-
-  test('queued and running are sky with a still clock, and the word tells them apart', async () => {
-    for (const [taskId, word] of [['task-readiness-queued', /Queued$/], ['task-readiness-running', /Running$/]] as const) {
-      const pill = pillFor(taskId);
-      await expect(pill).toHaveClass(/text-sky-400/);
-      await expect(pill.locator('.lucide-clock')).toBeVisible();
+    await test.step('failing is red, still, says Checks, and its tooltip keeps the full sentence', async () => {
+      const pill = pillFor('task-readiness-failing');
+      await expect(pill).toHaveAttribute('data-pr-readiness', 'failing');
+      await expect(pill).toHaveClass(/text-red-400/);
+      await expect(pill.locator('.lucide-circle-x')).toBeVisible();
+      await expect(pill).toHaveText(/Checks$/);
       await expect(pill.locator('.kng-pr-pulse')).toHaveCount(0);
-      await expect(pill).toHaveText(word);
-    }
-    await expect(pillFor('task-readiness-queued')).toHaveAccessibleDescription(/queued as of the last PR refresh/);
-    await expect(pillFor('task-readiness-running')).toHaveAccessibleDescription(/running as of the last PR refresh/);
-  });
+      await expect(pill).toHaveAccessibleDescription(/A check or build failed as of the last PR refresh/);
+    });
 
-  test('a stale verdict on a merged PR never shows through', async () => {
-    const pill = pillFor('task-readiness-stale-merged');
-    await expect(pill).toHaveClass(/text-purple-400/);
-    await expect(pill.locator('.lucide-git-merge')).toBeVisible();
-    await expect(pill).toHaveText(/Merged$/);
-    await expect(pill).not.toHaveAccessibleDescription(/last PR refresh/);
+    await test.step('a pending unknown verdict keeps plain open, with no icon after the number', async () => {
+      const pill = pillFor('task-readiness-unknown');
+      await expect(pill).toHaveClass(/text-emerald-400/);
+      await expect(pill).toHaveText(/Open$/);
+      await expect(pill.locator('svg')).toHaveCount(1);
+      await expect(pill).not.toHaveAccessibleDescription(/last PR refresh/);
+    });
+
+    await test.step('queued and running are sky with a still clock, and the word tells them apart', async () => {
+      for (const [taskId, word] of [['task-readiness-queued', /Queued$/], ['task-readiness-running', /Running$/]] as const) {
+        const pill = pillFor(taskId);
+        await expect(pill).toHaveClass(/text-sky-400/);
+        await expect(pill.locator('.lucide-clock')).toBeVisible();
+        await expect(pill.locator('.kng-pr-pulse')).toHaveCount(0);
+        await expect(pill).toHaveText(word);
+      }
+      await expect(pillFor('task-readiness-queued')).toHaveAccessibleDescription(/queued as of the last PR refresh/);
+      await expect(pillFor('task-readiness-running')).toHaveAccessibleDescription(/running as of the last PR refresh/);
+    });
+
+    await test.step('a stale verdict on a merged PR never shows through', async () => {
+      const pill = pillFor('task-readiness-stale-merged');
+      await expect(pill).toHaveClass(/text-purple-400/);
+      await expect(pill.locator('.lucide-git-merge')).toBeVisible();
+      await expect(pill).toHaveText(/Merged$/);
+      await expect(pill).not.toHaveAccessibleDescription(/last PR refresh/);
+    });
   });
 
   test('the kebab offers Refresh pull request for a task linked by PR number alone', async () => {

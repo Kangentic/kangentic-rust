@@ -146,17 +146,14 @@ test.afterAll(async () => {
 });
 
 test.describe('showTaskNumbers: card ticket-number badge', () => {
-  test('is hidden by default (opt-in)', async () => {
+  test('is hidden by default (opt-in), and renders #N matching display_id once enabled', async () => {
     const card = page.locator(`[data-task-id="${TASK_ID}"]`);
     await expect(card).toBeVisible();
     // Default is OFF, so the #N badge must not render.
     await expect(card.locator('[data-testid="task-card-display-id"]')).toHaveCount(0);
-  });
 
-  test('renders #N matching display_id once enabled', async () => {
     await setShowTaskNumbers(page, true);
 
-    const card = page.locator(`[data-task-id="${TASK_ID}"]`);
     const badge = card.locator('[data-testid="task-card-display-id"]');
     await expect(badge).toBeVisible({ timeout: 5000 });
     await expect(badge).toHaveText(`#${DISPLAY_ID}`);

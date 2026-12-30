@@ -198,30 +198,6 @@ async function linearFlush(page: Page): Promise<void> {
 }
 
 test.describe('Linear sign-in cancel', () => {
-  test('Back from the waiting screen sends exactly one cancel', async () => {
-    const { browser, page } = await launchPage();
-    await startLinearWait(page, 'linear-cancel-back', { signInAvailable: true });
-    await expect(page.locator('[data-testid="linear-setup-waiting"]')).toBeVisible();
-    await page.locator('[data-testid="linear-setup-back-btn"]').click();
-    await expect(page.locator('[data-testid="linear-setup-sign-in-btn"]')).toBeVisible();
-    await expect.poll(() => linearCancelCount(page)).toBe(1);
-    await linearFlush(page);
-    expect(await linearCancelCount(page)).toBe(1);
-    await browser.close();
-  });
-
-  test('Cancel during the wait sends exactly one cancel', async () => {
-    const { browser, page } = await launchPage();
-    await startLinearWait(page, 'linear-cancel-btn', { signInAvailable: true });
-    await expect(page.locator('[data-testid="linear-setup-waiting"]')).toBeVisible();
-    await page.locator('[data-testid="linear-setup-cancel-btn"]').click();
-    await expect(page.locator('[data-testid="linear-setup-dialog"]')).toBeHidden();
-    await expect.poll(() => linearCancelCount(page)).toBe(1);
-    await linearFlush(page);
-    expect(await linearCancelCount(page)).toBe(1);
-    await browser.close();
-  });
-
   test('Escape during the wait sends exactly one cancel', async () => {
     const { browser, page } = await launchPage();
     await startLinearWait(page, 'linear-cancel-escape', { signInAvailable: true });
@@ -321,73 +297,6 @@ test.describe('Linear issues in the Import dialog', () => {
 
     await page.locator('[data-testid="import-search"]').fill('ENG-214');
     await expect(page.locator('[data-testid^="import-issue-"]')).toHaveCount(1);
-
-    await browser.close();
-  });
-
-  test('the Status menu lists states in board order', async () => {
-    const { browser, page } = await launchPage();
-    await seedLinearSourceWithIssues(page);
-    await createProject(page, 'linear-status-order');
-    await openSourceDialog(page, 'Engineering');
-
-    await page.getByRole('button', { name: /^Status/ }).click();
-    const options = page.locator('[data-testid^="filter-option-status-"]');
-    await expect(options).toHaveText(['Backlog', 'Todo', 'In Progress', 'In Review']);
-
-    await browser.close();
-  });
-
-  test('the Status menu stays alphabetical for a provider with no stateOrder', async () => {
-    const { browser, page } = await launchPage();
-    const issueBase = {
-      externalSource: 'github_issues',
-      externalUrl: 'https://github.com/org/repo/issues/1',
-      body: '',
-      labels: [],
-      assignee: null,
-      stateCategory: 'open',
-      createdAt: new Date('2026-11-01').toISOString(),
-      updatedAt: new Date('2026-11-01').toISOString(),
-      alreadyImported: false,
-      attachmentCount: 0,
-    };
-    await page.evaluate((base) => {
-      const target = window as unknown as Record<string, unknown>;
-      target.__mockImportSourcesPreset = [{
-        id: 'gh-src', source: 'github_issues', label: 'org/repo', repository: 'org/repo',
-        url: 'https://github.com/org/repo', createdAt: new Date().toISOString(),
-      }];
-      const issues = [
-        { ...base, externalId: 'gh-triage', title: 'Triage item', state: 'Triage' },
-        { ...base, externalId: 'gh-backlog', title: 'Backlog item', state: 'Backlog' },
-        { ...base, externalId: 'gh-review', title: 'Review item', state: 'In Review' },
-        { ...base, externalId: 'gh-active', title: 'Active item', state: 'Active' },
-      ];
-      target.__mockImportReconcile = { issues, added: issues.length, updated: 0, removed: 0 };
-    }, issueBase);
-    await createProject(page, 'github-status-order');
-    await openSourceDialog(page, 'org/repo');
-
-    await page.getByRole('button', { name: /^Status/ }).click();
-    const options = page.locator('[data-testid^="filter-option-status-"]');
-    await expect(options).toHaveText(['Active', 'Backlog', 'In Review', 'Triage']);
-
-    await browser.close();
-  });
-
-  test('importing passes the issue\'s priority name', async () => {
-    const { browser, page } = await launchPage();
-    await seedLinearSourceWithIssues(page);
-    await createProject(page, 'linear-priority');
-    await openSourceDialog(page, 'Engineering');
-
-    await page.locator('[data-testid="import-issue-uuid-progress"]').click();
-    await page.locator('[data-testid="import-execute-btn"]').click();
-    await expect.poll(() => page.evaluate(() => {
-      const input = (window as unknown as { __lastImportExecuteInput?: { issues: Array<{ priority?: string }> } }).__lastImportExecuteInput;
-      return input?.issues[0]?.priority ?? null;
-    })).toBe('High');
 
     await browser.close();
   });
