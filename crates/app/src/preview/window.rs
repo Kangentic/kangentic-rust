@@ -23,6 +23,9 @@ pub const RESTART: &str = "restart";
 pub const EARLIER_PAGE: &str = "earlier-page";
 pub const NEWEST_PAGE: &str = "newest-page";
 
+/// The exit code of a window that did not open, because the app has one that nobody here started. The core is that one's.
+pub const OPEN_ELSEWHERE: u8 = 75;
+
 /// Tells the page that its data goes with it.
 pub const EPHEMERAL_ARGUMENT: &str = "--kangentic-ephemeral";
 

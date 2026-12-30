@@ -439,6 +439,14 @@ impl Screen {
         }
     }
 
+    /// The window would get something from a restart, because of this file, or nothing any more.
+    pub fn window_would_get(&mut self, file: Option<&str>) {
+        match file {
+            Some(file) => self.is_old(RunBy::Window, file),
+            None => drop(self.old.take_if(|(by, _)| *by == RunBy::Window)),
+        }
+    }
+
     /// The window is a new one. Only one of the newest program has what was saved.
     pub fn window_is_new(&mut self, is_newest: bool) {
         if is_newest {
@@ -898,6 +906,32 @@ mod tests {
         screen.is_old(RunBy::Window, "window.rs");
         screen.window_is_new(true);
         assert_eq!(needed(&screen), "live.rs");
+    }
+
+    #[test]
+    fn a_restart_that_brings_nothing_any_more_is_not_needed() {
+        let mut screen = Screen::new(true);
+        screen.window_would_get(Some("window.rs"));
+        assert!(matches!(screen.state(), State::RestartNeeded { file, .. } if file == "window.rs"));
+        screen.window_would_get(None);
+        assert_eq!(screen.state(), State::UpToDate);
+        screen.is_old(RunBy::Preview, "live.rs");
+        screen.window_would_get(None);
+        assert!(matches!(screen.state(), State::RestartNeeded { file, .. } if file == "live.rs"));
+    }
+
+    #[test]
+    fn a_page_is_broken_until_a_build_of_it_works() {
+        for mends in [Heard::Patch, Heard::Built] {
+            let mut screen = Screen::new(true);
+            assert!(screen.is_page_built());
+            heard(&mut screen, &[Heard::Building, Heard::Failed]);
+            assert!(!screen.is_page_built());
+            heard(&mut screen, &[Heard::Styles, Heard::PatchAgain]);
+            assert!(!screen.is_page_built(), "those mend nothing");
+            heard(&mut screen, &[Heard::Building, mends, Heard::Shown]);
+            assert!(screen.is_page_built());
+        }
     }
 
     #[test]

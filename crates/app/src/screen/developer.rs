@@ -100,8 +100,8 @@ const STALE: &str = "/_kangentic/stale";
 /// A question can fail while the computer sleeps, in an app that runs all day.
 const ASK_AGAIN_MS: f64 = 5000.0;
 
-/// `kangentic:main-stale` of the original's development script. The first question is its query, so a window that opens late hears
-/// it too. Each later one is answered once the list is another one, or after a while with the same. It ends where nobody has an
+/// Brings the notice of a restart. The first question is answered at once, so a window that opens late hears it too. Each later
+/// one is answered once the list is another one, or after a while with the same. It ends where nobody has an
 /// answer: in a window whose page comes from the program itself, and in one that has asked again since.
 async fn hear_what_is_stale(restart: Rc<DevRestart<Host>>, timers: Rc<dyn Timers>) {
     let mut asks = STALE.to_owned();

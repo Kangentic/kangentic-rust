@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitCode, ExitStatus, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -29,12 +29,11 @@ use super::kept_program;
 use super::launcher::watch_with;
 use super::options::{Kind, PreviewWindow};
 use super::page_builder::{KEPT, PageBuilder, Pages};
-use super::parts::RunBy;
 use super::saves::{MERGE_SETTLES, SETTLES, Saves};
 use super::stale::Stale;
 use super::together::Together;
 use super::updates::{Next, Updates, Ways};
-use super::window::{EARLIER_PAGE, NEW_CORE, NEWEST_PAGE, QUIT, RESTART, WINDOW};
+use super::window::{EARLIER_PAGE, NEW_CORE, NEWEST_PAGE, OPEN_ELSEWHERE, QUIT, RESTART, WINDOW};
 use crate::core::{answers_as, build_of, copy_of, copy_with_time, stop_core};
 use crate::error::AppError;
 use crate::live::{self, FOLDER, Tools, plain, say_to, viewer_build};
@@ -142,7 +141,13 @@ fn hold_together(
     };
     // A preview that ends by itself says so too, so a new one waits for it.
     say_stopping(files);
-    let core = end_core(&data);
+    let (exit_code, is_elsewhere) = end_of(kind, exit_code);
+    let core = if is_elsewhere {
+        log.say("The app is open in a window without live updates, and goes on there.");
+        Ok(())
+    } else {
+        end_core(&data)
+    };
     #[cfg_attr(
         unix,
         expect(clippy::drop_non_drop, reason = "only Windows has a job to let go of")
@@ -177,6 +182,15 @@ fn hold_together(
     Ok(has_ended(files, log, exit_code))
 }
 
+/// The exit code of the whole, and whether the core belongs to a window that was not opened here.
+fn end_of(kind: Kind, exit_code: i32) -> (i32, bool) {
+    if kind.is_live() && exit_code == i32::from(OPEN_ELSEWHERE) {
+        (0, true)
+    } else {
+        (exit_code, false)
+    }
+}
+
 fn has_ended(files: &Files, log: &Log, exit_code: i32) -> ExitCode {
     log.say(&format!("Ended with {exit_code}."));
     files.clear_stale();
@@ -194,6 +208,14 @@ fn data_of(place: &Place, kind: Kind) -> PathBuf {
     } else {
         place.preview_data_dir()
     }
+}
+
+/// Only a preview begins with nothing. The other data is what somebody works with.
+fn empty_for(kind: Kind, data: &Path) -> std::io::Result<()> {
+    if kind.is_live() {
+        return Ok(());
+    }
+    data::make_empty(data)
 }
 
 /// Asks the core of this data folder to end, and waits until it has. The window has asked it already, unless it crashed.
@@ -301,7 +323,60 @@ struct Waiting {
     looks: Option<Receiver<(String, Look)>>,
     /// How often nobody could say it since somebody did.
     in_vain: u8,
+    /// Nobody could the last time, so the program is built once more when nothing else is built.
+    looks_again: bool,
     said: Vec<&'static str>,
+}
+
+impl Waiting {
+    fn new(stale: Stale) -> Self {
+        Self {
+            stale,
+            looks: None,
+            in_vain: 0,
+            looks_again: false,
+            said: Vec::new(),
+        }
+    }
+
+    /// A program was built, and somebody looks at it.
+    fn begins(&mut self, looks: Receiver<(String, Look)>) {
+        self.looks = Some(looks);
+        self.looks_again = false;
+    }
+
+    fn is_looked_at(&self) -> bool {
+        self.looks.is_some() || self.looks_again
+    }
+
+    /// Takes what came of the look. `is_ready` says whether there is a copy of the program with this build.
+    fn hear(&mut self, is_ready: impl Fn(&str) -> bool) {
+        let answer = match self.looks.as_ref().map(Receiver::try_recv) {
+            None | Some(Err(TryRecvError::Empty)) => return,
+            Some(answer) => answer.ok(),
+        };
+        self.looks = None;
+        match answer {
+            Some((_, Ok(None))) if self.in_vain < LOOKS_AT_A_PROGRAM => {
+                self.in_vain += 1;
+                self.looks_again = true;
+            }
+            Some((build, look)) => {
+                self.in_vain = 0;
+                // Another command can have taken it away before there was a copy, and then it is built once more.
+                if is_ready(&build) {
+                    self.stale.is_built(build, look.ok().flatten());
+                }
+            }
+            None => {}
+        }
+    }
+
+    /// Whether the program has to be built for the next look, which counts once. A build that runs or is about to brings one by itself,
+    /// and so does the repair of one that failed.
+    fn is_due_again(&mut self, is_building: bool, has_failed: bool) -> bool {
+        !is_building && std::mem::take(&mut self.looks_again) && !has_failed
+    }
 }
 
 /// `None` when something was saved meanwhile.
@@ -333,10 +408,8 @@ impl<'a> Preview<'a> {
         // One of a preview that crashed can still run there, or one of an app whose window was closed.
         end_core(&data)?;
         let guard = RunGuard::new(&data)?;
-        if !kind.is_live() {
-            data::make_empty(&data)
-                .map_err(AppError::io("cannot empty the data folder of the preview"))?;
-        }
+        empty_for(kind, &data)
+            .map_err(AppError::io("cannot empty the data folder of the preview"))?;
         let newest =
             folder_in(&guard, "newest").map_err(AppError::io("cannot use the preview's folder"))?;
         let preview = Self {
@@ -454,15 +527,10 @@ impl<'a> Preview<'a> {
             .as_ref()
             .map(|kept| kept.made_from.names_in(self.checkout));
         if waits {
-            *self.stale.get_mut() = Some(Waiting {
-                stale: Stale::new(
-                    this.clone(),
-                    kept.as_ref().and_then(|kept| self.code_of(kept)),
-                ),
-                looks: None,
-                in_vain: 0,
-                said: Vec::new(),
-            });
+            *self.stale.get_mut() = Some(Waiting::new(Stale::new(
+                this.clone(),
+                kept.as_ref().and_then(|kept| self.code_of(kept)),
+            )));
         }
         let core = CoreUpdates::new(Self::built_program()?, this, sources.unwrap_or_default());
         self.viewer.get_mut().is_right = kept.as_ref().is_some_and(kept_program::has_right_viewer);
@@ -634,39 +702,19 @@ impl<'a> Preview<'a> {
         is_as_built.then(|| kept.made_from.clone().with_code(self.checkout))
     }
 
-    /// Tells the window what it would get from a restart, once that is ready. `main-bundle-staleness.js` says it too when the
-    /// list is empty again.
+    /// Tells the window what it would get from a restart, once that is ready, and also when the list is empty again.
     fn say_what_waits(&self, updates: &mut Updates) {
         let mut waiting = self.stale.borrow_mut();
         let Some(waiting) = waiting.as_mut() else {
             return;
         };
-        let answer = waiting
-            .looks
-            .as_ref()
-            .and_then(|looks| looks.try_recv().ok());
-        if let Some((build, look)) = answer {
-            waiting.looks = None;
-            let may_look_again = waiting.in_vain < LOOKS_AT_A_PROGRAM;
-            match look {
-                Ok(None) if may_look_again => {
-                    waiting.in_vain += 1;
-                    if !updates.is_building_program() {
-                        updates.program_is_due("something was saved meanwhile".to_owned());
-                    }
-                }
-                look => {
-                    waiting.in_vain = 0;
-                    // Another command can have taken it away before there was a copy, and then it is built once more.
-                    if build_of(&self.program).is_ok_and(|ready| ready == build) {
-                        waiting.stale.is_built(build, look.ok().flatten());
-                    }
-                }
-            }
+        waiting.hear(|build| build_of(&self.program).is_ok_and(|ready| ready == build));
+        if waiting.is_due_again(updates.is_building_program(), updates.core.has_failed()) {
+            updates.program_is_due("something was saved meanwhile".to_owned());
         }
+        updates.is_looked_at = waiting.is_looked_at();
         let (names, why) = waiting.stale.list(updates.pages.waits_for_the_restart());
-        let may_offer = waiting.looks.is_none() && updates.may_offer(&names, &waiting.said);
-        if names == waiting.said || !may_offer {
+        if names == waiting.said || !updates.may_offer(&names, &waiting.said) {
             return;
         }
         match why {
@@ -678,10 +726,8 @@ impl<'a> Preview<'a> {
                 .log
                 .say("The window offers a restart, for the page that was built whole."),
         }
-        if !names.is_empty() {
-            let file = why.unwrap_or("the page");
-            updates.screen.is_old(RunBy::Window, file);
-        }
+        let file = (!names.is_empty()).then(|| why.unwrap_or("the page"));
+        updates.screen.window_would_get(file);
         updates.pages.say_stale(&names);
         waiting.said = names;
     }
@@ -692,7 +738,7 @@ impl<'a> Preview<'a> {
         let viewer = self.viewer.borrow().made;
         let (tell, looks) = channel();
         if let Some(waiting) = self.stale.borrow_mut().as_mut() {
-            waiting.looks = Some(looks);
+            waiting.begins(looks);
         }
         thread::spawn(move || {
             let look = kept_program::keep_built(&place, &newest, since, viewer);
@@ -1016,6 +1062,77 @@ mod tests {
             assert_eq!(data_of(&place, kind), place.preview_data_dir());
         }
         assert_ne!(place.data_dir, place.preview_data_dir());
+    }
+
+    #[test]
+    fn only_a_preview_begins_with_nothing() {
+        let home = tempfile::tempdir().unwrap();
+        let data = home.path().join("data");
+        let board = data.join("index.db");
+        fs::create_dir_all(&data).unwrap();
+        fs::write(&board, "a board").unwrap();
+        for in_background in [false, true] {
+            empty_for(Kind::Live { in_background }, &data).unwrap();
+            assert_eq!(fs::read_to_string(&board).unwrap(), "a board");
+        }
+        empty_for(Kind::default(), &data).unwrap();
+        assert!(data.is_dir() && !board.exists());
+    }
+
+    #[test]
+    fn the_core_of_another_window_is_left_alone() {
+        let live = Kind::Live {
+            in_background: false,
+        };
+        let elsewhere = i32::from(OPEN_ELSEWHERE);
+        assert_eq!(end_of(live, elsewhere), (0, true));
+        assert_eq!(end_of(live, 0), (0, false));
+        assert_eq!(end_of(live, 1), (1, false));
+        assert_eq!(end_of(Kind::default(), elsewhere), (elsewhere, false));
+    }
+
+    /// Files that were written as they were are quiet again without a build, and nobody else would look once more.
+    #[test]
+    fn a_program_that_nobody_could_look_at_is_built_once_more() {
+        let mut waiting = Waiting::new(Stale::new("1".to_owned(), None));
+        let looks = |waiting: &mut Waiting, look: Look| {
+            let (tell, looks) = channel();
+            waiting.begins(looks);
+            waiting.hear(|_| true);
+            assert!(waiting.is_looked_at(), "there is no answer yet");
+            tell.send(("2".to_owned(), look)).unwrap();
+            waiting.hear(|_| true);
+        };
+        for _ in 0..LOOKS_AT_A_PROGRAM {
+            looks(&mut waiting, Ok(None));
+            assert!(!waiting.is_due_again(true, false), "the files settle");
+            assert!(waiting.is_looked_at() && waiting.stale.list(false).0.is_empty());
+            assert!(waiting.is_due_again(false, false));
+            assert!(!waiting.is_due_again(false, false), "once");
+        }
+        looks(&mut waiting, Ok(None));
+        assert!(!waiting.is_looked_at(), "now it is taken as it is");
+        assert_eq!(waiting.stale.list(false).0.len(), 1);
+
+        // The build of a later save brings a look of its own, and one that failed is mended first.
+        looks(&mut waiting, Ok(None));
+        waiting.begins(channel().1);
+        assert!(!waiting.is_due_again(false, false));
+        waiting.hear(|_| true);
+        assert!(!waiting.is_looked_at(), "whoever looked is gone");
+        looks(&mut waiting, Ok(None));
+        assert!(!waiting.is_due_again(false, true) && !waiting.is_looked_at());
+    }
+
+    #[test]
+    fn a_program_without_a_copy_is_not_offered() {
+        let mut waiting = Waiting::new(Stale::new("1".to_owned(), None));
+        let (tell, looks) = channel();
+        waiting.begins(looks);
+        tell.send(("2".to_owned(), Err(AppError::NoCheckout)))
+            .unwrap();
+        waiting.hear(|build| build != "2");
+        assert!(waiting.stale.list(false).0.is_empty() && !waiting.is_looked_at());
     }
 
     #[test]

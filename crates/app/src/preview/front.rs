@@ -44,8 +44,8 @@ use super::markup::Uncompiled;
 const UPDATES: &str = "/_dioxus";
 /// Where the page says that a patch is in (`screen/developer.rs`).
 pub const SHOWN: &str = "/_kangentic/shown";
-/// Where the page asks what a restart would bring (`screen/developer.rs`): `kangentic:main-stale-query` and `kangentic:main-stale` of
-/// `scripts/dev.js`. It names the list that it knows after the `?`, and the answer comes once there is another one.
+/// Where the page asks what a restart would bring (`screen/developer.rs`). It names the list that it knows after the `?`, and the
+/// answer comes once there is another one.
 pub const STALE: &str = "/_kangentic/stale";
 
 /// After this a question gets the same list once more. A browser gives up on one that has no answer for minutes.
@@ -122,7 +122,7 @@ struct Shared {
     /// How many windows run each page.
     windows: Mutex<HashMap<String, usize>>,
     left_out: Mutex<LeftOut>,
-    /// What waits for the restart, by the names in the original's message.
+    /// What waits for the restart, by the names of `stale.rs`.
     stale: watch::Sender<Vec<String>>,
     /// How often somebody has asked for that. One window does, so only its last question waits for an answer.
     asked_stale: watch::Sender<u64>,

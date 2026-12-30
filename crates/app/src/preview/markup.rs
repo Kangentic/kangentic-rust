@@ -9,7 +9,8 @@
 //! - A dialog that was not open yet has no place for it, and opens as it was.
 //!
 //! So `dx` is asked to compile the crates of the markup as soon as it was sent. A patch has all that was compiled since the
-//! page. One that was begun without the markup is left out, and the one right after it brings both.
+//! page. One that was begun without the markup is left out, and the one right after it brings both. Markup that comes between
+//! those two can be of a crate that nobody has asked for yet, so it is asked for all of it again.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -64,6 +65,7 @@ impl Uncompiled {
         match (heard, self.step) {
             // `dx` may take this in more than one bite, so the build that begins asks once more.
             (Heard::Markup, Step::Rest) => self.ask_again(),
+            (Heard::Markup, Step::Asked) if self.again.is_some() => self.ask_again(),
             (Heard::Building, Step::Rest) if !self.files.is_empty() => {
                 self.step = Step::Asked;
                 self.again = None;
@@ -142,8 +144,9 @@ mod tests {
     use super::*;
 
     const BOARD: &str = "crates/board/src/lane.rs";
+    const PANEL: &str = "crates/panel/src/tab.rs";
 
-    /// A checkout with one crate for screens, and somebody who hears what `dx` would: the folder of the app, the one above
+    /// A checkout with two crates for screens, and somebody who hears what `dx` would: the folder of the app, the one above
     /// each other crate, and all that lies in a crate.
     fn checkout() -> (
         tempfile::TempDir,
@@ -154,11 +157,12 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         // As the system names it when it tells of a file in it.
         let at = crate::core::plain_path(&folder.path().canonicalize().unwrap());
-        for name in ["crates/app", "crates/board/src"] {
+        for name in ["crates/app", "crates/board/src", "crates/panel/src"] {
             fs::create_dir_all(at.join(name)).unwrap();
         }
         fs::write(at.join("Cargo.toml"), "").unwrap();
         fs::write(at.join("crates/board/Cargo.toml"), "").unwrap();
+        fs::write(at.join("crates/panel/Cargo.toml"), "").unwrap();
         let (tell, heard) = channel();
         let mut watcher = notify::recommended_watcher(move |event: notify::Result<Event>| {
             let event = event.unwrap();
@@ -175,6 +179,7 @@ mod tests {
             ("crates", RecursiveMode::NonRecursive),
             ("crates/board/src", RecursiveMode::Recursive),
             ("crates/board/Cargo.toml", RecursiveMode::Recursive),
+            ("crates/panel/src", RecursiveMode::Recursive),
         ] {
             watcher.watch(&at.join(name), mode).unwrap();
         }
@@ -182,10 +187,15 @@ mod tests {
         (folder, uncompiled, heard, watcher)
     }
 
-    /// The crates that `dx` was told of, up to its word to build.
+    /// The one crate that `dx` was told of, and its word to build.
     fn asked(at: &Path, heard: &Receiver<PathBuf>) -> Vec<PathBuf> {
+        asked_for(1, at, heard)
+    }
+
+    /// The same for so many crates. Each folder comes and goes.
+    fn asked_for(crates: usize, at: &Path, heard: &Receiver<PathBuf>) -> Vec<PathBuf> {
         let mut told = Vec::new();
-        for _ in 0..4 {
+        for _ in 0..(crates + 1) * 2 {
             told.push(heard.recv_timeout(Duration::from_secs(10)).unwrap());
         }
         assert!(!at.join(BUILDS).exists() && !at.join("crates/board").join(COMPILES).exists());
@@ -221,6 +231,32 @@ mod tests {
         assert!(uncompiled.hears(&Heard::Building, Vec::new()));
         assert!(uncompiled.hears(&Heard::Patch, Vec::new()));
         assert!(heard.recv_timeout(Duration::from_millis(300)).is_err());
+    }
+
+    /// The patch that is left out is there, and the build that was asked for has not begun.
+    #[test]
+    fn markup_of_another_crate_between_two_builds_is_compiled_too() {
+        let (_folder, mut uncompiled, heard, _watcher) = checkout();
+        let at = uncompiled.checkout.clone();
+        uncompiled.hears(&Heard::Markup, vec![BOARD.to_owned()]);
+        asked(&at, &heard);
+        uncompiled.hears(&Heard::Building, Vec::new());
+        asked(&at, &heard);
+        assert!(!uncompiled.hears(&Heard::Patch, Vec::new()));
+        assert!(uncompiled.hears(&Heard::Markup, vec![PANEL.to_owned()]));
+        let both = [
+            at.join("crates/board").join(COMPILES),
+            at.join("crates/panel").join(COMPILES),
+            at.join(BUILDS),
+        ];
+        assert_eq!(asked_for(2, &at, &heard), both);
+        // This one was asked for before, and can be without the second crate.
+        uncompiled.hears(&Heard::Building, Vec::new());
+        assert_eq!(asked_for(2, &at, &heard), both);
+        assert!(!uncompiled.hears(&Heard::Patch, Vec::new()));
+        uncompiled.hears(&Heard::Building, Vec::new());
+        assert!(uncompiled.hears(&Heard::Patch, Vec::new()));
+        assert!(uncompiled.files.is_empty());
     }
 
     #[test]

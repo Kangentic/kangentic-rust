@@ -99,6 +99,10 @@ pub struct Updates<P = PageBuilder> {
     building_since: Option<SystemTime>,
     /// Since when the last build ran that Cargo has finished, until somebody has kept its program.
     pub built: Option<SystemTime>,
+    /// Somebody still finds out what a restart would bring.
+    pub is_looked_at: bool,
+    /// Since when nobody knows that.
+    unknown_since: Option<String>,
     written: Option<Report>,
 }
 
@@ -146,6 +150,8 @@ impl<P: Pages> Updates<P> {
             said_before: 0,
             building_since: None,
             built: None,
+            is_looked_at: false,
+            unknown_since: None,
             written: None,
         }
     }
@@ -196,7 +202,7 @@ impl<P: Pages> Updates<P> {
             let was_due = self.core.is_due();
             let in_program = self.core.saved(&self.checkout.join(name), name);
             if in_program {
-                self.screen.is_old(run_by(name), name);
+                self.runs_old_code_of(name);
             }
             let in_page = self.pages.concerns(name, in_program);
             if in_program {
@@ -230,6 +236,15 @@ impl<P: Pages> Updates<P> {
         }
         if let Some(name) = starts_again {
             self.start_page_again(name, say);
+        }
+    }
+
+    /// The program that runs has this file as it was. Where a change waits for the restart, the window is old only when the new
+    /// program has other code (`stale.rs`), and a comment is none.
+    fn runs_old_code_of(&mut self, name: &str) {
+        let by = run_by(name);
+        if !self.waits_for_restart || by != RunBy::Window {
+            self.screen.is_old(by, name);
         }
     }
 
@@ -355,7 +370,7 @@ impl<P: Pages> Updates<P> {
                 } else {
                     self.screen.core_starts();
                 }
-                if std::mem::take(&mut self.is_unknown) {
+                if std::mem::take(&mut self.is_unknown) && !self.waits_for_restart {
                     let program = "the program that the preview was opened with";
                     self.screen.is_old(RunBy::Window, program);
                 }
@@ -387,7 +402,7 @@ impl<P: Pages> Updates<P> {
     /// The window opens with a program that was built before these files changed.
     pub fn program_is_earlier(&mut self, differs: &[String]) {
         for name in differs {
-            self.screen.is_old(run_by(name), name);
+            self.runs_old_code_of(name);
         }
         if let Some(name) = differs.first() {
             self.program_is_due(format!("{name} differs in the one that runs"));
@@ -439,6 +454,7 @@ impl<P: Pages> Updates<P> {
         let is_whole = || {
             !self.is_building_program()
                 && self.built.is_none()
+                && !self.is_looked_at
                 && !self.core.has_failed()
                 && self.screen.is_page_built()
         };
@@ -513,6 +529,9 @@ impl<P: Pages> Updates<P> {
             false => Some(self.opens.take().unwrap_or_else(now_iso)),
         };
         self.opens.clone_from(&since);
+        let is_unknown = self.waits_for_restart && (self.built.is_some() || self.is_looked_at);
+        let unknown = self.unknown_since.take();
+        self.unknown_since = is_unknown.then(|| unknown.unwrap_or_else(now_iso));
         let state = match (self.screen.state(), since) {
             // What is built takes longer, and what failed is not better with a window.
             (
@@ -521,6 +540,11 @@ impl<P: Pages> Updates<P> {
             ) => State::Building {
                 what: "the window, which loads its page".to_owned(),
                 since,
+            },
+            // The answer can be that a restart is needed.
+            (State::UpToDate, None) if self.unknown_since.is_some() => State::Building {
+                what: "what a restart would bring".to_owned(),
+                since: self.unknown_since.clone().unwrap_or_default(),
             },
             (state, _) => state,
         };
@@ -781,7 +805,16 @@ mod tests {
         assert_eq!(app.ends(Some("second")), Next::Nothing);
         assert_eq!(app.look(), Next::Nothing, "it is built once more");
         assert_eq!(app.ends(Some("the third")), Next::Ready);
-        assert!(!builds(&app.state()));
+        assert!(builds(&app.state()), "nobody knows yet what it brings");
+        app.updates.built = None;
+        app.updates.is_looked_at = true;
+        assert!(builds(&app.state()));
+        app.updates.is_looked_at = false;
+        assert_eq!(
+            app.state(),
+            State::UpToDate,
+            "whoever compares the code says that the window is old"
+        );
         assert_eq!(app.look(), Next::Nothing, "once");
         // One that does not build changes nothing, and the next one is tried.
         app.saved(&[CORE]);
@@ -791,6 +824,7 @@ mod tests {
         app.saved(&[CORE]);
         app.look();
         assert_eq!(app.ends(Some("the fourth one")), Next::Ready);
+        app.updates.built = None;
         // The start again takes the page that waited too, and the builds go on beside it.
         assert_eq!(app.updates.pages.windows_gone, 0);
         app.updates.window_is_gone();
@@ -817,6 +851,10 @@ mod tests {
         assert_eq!(app.ends(Some("second")), Next::Ready);
         assert!(!offers(&app), "nobody knows yet what the program brings");
         app.updates.built = None;
+        app.updates.is_looked_at = true;
+        assert!(!offers(&app), "somebody still finds that out");
+        assert!(app.updates.may_offer(&[], &["main"]), "less than before");
+        app.updates.is_looked_at = false;
         assert!(offers(&app));
         // The program is ready, and the page does not build before it is mended.
         app.updates.pages.heard = vec![(Heard::Building, SystemTime::now())];
