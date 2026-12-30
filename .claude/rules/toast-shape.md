@@ -57,7 +57,7 @@ Manager's Save. `addToast` (`stores/toast-store.ts`) now takes one shape, and th
   a timed toast.
 - **Tests:** `tests/unit/toast-store-hmr.test.ts` pins the store (the countdown hold and release,
   `updateToast`, the stack limit that never evicts a persistent toast for a timed one);
-  `tests/app/screens/toast-behavior.spec.ts` pins the card (title over body, the countdown line, the hover
+  `crates/port-tools/screen-tests/tests/screens/toast_behavior.rs` pins the card (title over body, the countdown line, the hover
   hold on a click-through card, a card click that opens, a card with a button that stays after it
   opens, the dialog gate including a panel opened by keyboard, the stepped line with Animations
   off, a toast in a pop-out);
@@ -66,7 +66,7 @@ Manager's Save. `addToast` (`stores/toast-store.ts`) now takes one shape, and th
 - **Test (reported line):** `tests/unit/toast-reported-fields.test.ts` scans every renderer `.ts`
   and `.tsx` and fails on a toast body built from `describeIpcError` that does not pass
   `reported` (through `ipcFailureToastFields`, `ipcErrorWasReported`, or a helper that returns
-  it, such as `sessionToggleFailureToast`), and on the line's text written anywhere but `ToastItem.tsx`. `tests/app/screens/toast-behavior.spec.ts`
+  it, such as `sessionToggleFailureToast`), and on the line's text written anywhere but `ToastItem.tsx`. `crates/port-tools/screen-tests/tests/screens/toast_behavior.rs`
   pins that a reported toast draws the line on one line under its body and an unreported one
   draws none.
 - **Review:** the copy (one sentence, one line, "Couldn't") is judgment; `/code-review` checks it

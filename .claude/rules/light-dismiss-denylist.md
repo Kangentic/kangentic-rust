@@ -111,7 +111,7 @@ to decide dismissal (that would make styling silently change behavior):
   deleted - under a denylist, a MISSING marker silently disables background-close for that layer.
 - **Test (behavior):** `tests/app/screens/window-click-outside-close.spec.ts` covers the regions that dismiss,
   the exclusions that hold, and the fail-safe (open the settings panel, click its dead space, assert
-  the window beneath survives). `tests/app/screens/window-light-dismiss-terminal-panel.spec.ts` exercises the
+  the window beneath survives). `crates/port-tools/screen-tests/tests/screens/window_light_dismiss_terminal_panel.rs` exercises the
   `.xterm` and pane-wrapper exclusions separately so neither masks the other. The Workflows pan
   surface lives in `tests/app/screens/workflows-canvas-gestures.spec.ts`, next to its seed: a clean canvas
   click closes, a pan, a diagonal press past the threshold and a press that wanders out and back do
