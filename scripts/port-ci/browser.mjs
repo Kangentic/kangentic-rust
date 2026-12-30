@@ -14,15 +14,18 @@ const LOCKFILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../
 /** It takes ten. */
 const SECONDS = 60;
 
-export function browserCommand(lockfile) {
+export function browserCommand(lockfile, platform = process.platform) {
   const version = JSON.parse(lockfile).packages['node_modules/playwright']?.version;
   if (!version) throw new Error('package-lock.json has no playwright');
-  return ['timeout', '-k', '5', String(SECONDS), 'npx', '--yes', `playwright@${version}`, 'install', 'chromium'];
+  const install = ['npx', '--yes', `playwright@${version}`, 'install', 'chromium'];
+  // The `timeout` of Windows only waits. There the job's own limit has to do.
+  return platform === 'win32' ? install : ['timeout', '-k', '5', String(SECONDS), ...install];
 }
 
 if (isEntrypoint(import.meta.url)) {
   const [program, ...words] = browserCommand(fs.readFileSync(LOCKFILE, 'utf8'));
   // In another folder, because npx would take the Playwright of the repo while that is still being unpacked.
-  const { status } = spawnSync(program, words, { cwd: os.tmpdir(), stdio: 'inherit', env: { ...process.env, npm_config_ignore_scripts: 'true' } });
+  // On Windows npx is a script, which only a shell starts.
+  const { status } = spawnSync(program, words, { shell: process.platform === 'win32', cwd: os.tmpdir(), stdio: 'inherit', env: { ...process.env, npm_config_ignore_scripts: 'true' } });
   process.exitCode = status ?? 1;
 }

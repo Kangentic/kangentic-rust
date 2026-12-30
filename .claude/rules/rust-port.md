@@ -130,7 +130,7 @@ The error, unsafe and trait rules follow Microsoft's
   names one, while the rest still runs: `node scripts/port-wait.mjs target/port-check.log '\.\.\. FAILED$|^error(\[|:)|^Rust checks:' 60 --new`. `cargo tools licenses` and `cargo tools safety` are two of its steps.
 - **Script:** `node scripts/port-own-parts.mjs <part>` names each line of a part that none of its own tests runs, in a page too. It is a step
   of `port-check` for a part the branch changed: all lines of the parts in its list `HELD`, and the changed lines of the others.
-- **Gap:** GitHub plays no page test of a part, and `port-check` none of a part that only uses a changed crate. After a change of such a
+- **Gap:** GitHub plays the page tests of a part by night only (`Own Parts`), and `port-check` none of a part that only uses a changed crate. After a change of such a
   crate, such as `crates/libraries/page`, play its users with `node scripts/port-page-tests.mjs <part>...`.
 - **Script:** `node scripts/port-coverage.mjs --check`, a step of it too, fails on a crate that covers an original from outside the
   folder its place stands for, and on one in `crates/libraries/` that asks for something of the app. The exceptions are two lists
