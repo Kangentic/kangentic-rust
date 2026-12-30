@@ -1340,8 +1340,21 @@ impl AppProgram {
                 return;
             };
             // The start makes its own window, also when none is there yet.
-            if *this.started.borrow() && this.app.window.borrow().is_none() {
-                this.program.activate();
+            if this.app.window.borrow().is_none() {
+                if *this.started.borrow() {
+                    this.program.activate();
+                }
+                return;
+            }
+            // The window of the start came after it, and the two that need one have not begun.
+            if let Some(window) = this.program.main_window()
+                && !this.app.follows_announcements.get()
+            {
+                for step in [WindowStep::InitUpdater, WindowStep::InitAnnouncements] {
+                    if let Err(error) = this.app.run_with_window(&this.program, step, &window) {
+                        tracing::error!("[APP] A late window got no news: {error}");
+                    }
+                }
             }
         }));
     }
