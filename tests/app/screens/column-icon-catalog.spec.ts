@@ -6,30 +6,21 @@
  * (`icon-catalog.ts`) only when the icon picker opens, when the Icon button is hovered or focused,
  * or when a name outside that set has to paint. Several behaviors ride on the load being async:
  *
- * 1. The picker still lists every glyph, and a picked one renders in the Icon field. It says it is
- *    loading while the map is on its way and says it failed when the load does.
+ * 1. The picker still lists every glyph, and a picked one renders in the Icon field.
  * 2. A project switch onto a board whose column names a non-core icon paints that icon on its
- *    first frame (`.claude/rules/restore-no-animation-replay.md`). `loadBoard` awaits the map
- *    before it publishes the columns; without that await the column paints its dot and the icon
- *    pops in a beat later. A MutationObserver records every state the column header passes
- *    through, because the settled state is correct either way. `loadShortcuts` does the same for a
- *    shortcut pill's glyph.
- * 3. That wait widens the window in which the user switches away again. A load that a switch
- *    overtook must not publish its columns under the project that took over.
- * 4. A surface that meets a non-core name outside any load (a store write, as an agent's column
- *    edit makes) starts the map's load itself and repaints when it lands.
- * 5. The Board Manager's overview shows a dot, not the role default, for a custom icon that does
+ *    first frame. A MutationObserver records every state the column header passes through,
+ *    because the settled state is correct either way. A shortcut pill does the same.
+ * 3. The Board Manager's overview shows a dot, not the role default, for a custom icon that does
  *    not resolve, so a bad name stands out there.
  *
- * Where a test needs the map to be "on its way", it holds the request with `page.route`, which
- * makes the in-between state stable instead of a race. Where it needs to know the map has landed,
- * it asks the page's own registry module (`getLoadedIconCatalog`) rather than waiting a while.
+ * What the original does while the map is on its way is held by the recordings of the board store
+ * and by the markup tests of the picker and the column, because the Rust app has no such request.
  *
  * Tier: UI (headless Chromium). Each test owns its own browser.
  */
-import { test, expect, chromium, type Browser, type Page, type Route } from '@playwright/test';
+import { test, expect, chromium, type Browser, type Page } from '@playwright/test';
 import path from 'node:path';
-import { waitForViteReady, collectPageErrors, gotoVite, settleFrames } from './helpers';
+import { waitForViteReady, collectPageErrors, gotoVite } from './helpers';
 
 const MOCK_SCRIPT = path.join(__dirname, 'mock-electron-api.js');
 const VITE_URL = `http://localhost:${process.env.PLAYWRIGHT_VITE_PORT || '5173'}`;
@@ -113,7 +104,7 @@ const shortcutPreConfig = buildPreConfig([], `
   window.electronAPI.boardConfig.getShortcuts = async function () {
     var current = await window.electronAPI.projects.getCurrent();
     if (!current || current.id !== '${PROJECT_B}') return [];
-    return [{ id: 'shortcut-launch', label: '${SHORTCUT_LABEL}', icon: '${NON_CORE_ICON}', command: 'echo launch' }];
+    return [{ id: 'shortcut-launch', label: '${SHORTCUT_LABEL}', icon: '${NON_CORE_ICON}', command: 'echo launch', source: 'team' }];
   };
 `);
 
@@ -126,17 +117,10 @@ const unknownIconPreConfig = buildPreConfig([
   { projectId: PROJECT_A, laneName: 'Done', patch: { icon: null } },
 ]);
 
-interface StoreLane {
-  id: string;
-  name: string;
-  icon: string | null;
-}
-
 interface PageStores {
   project: { getState: () => { openProject: (id: string) => Promise<string> } };
   board: {
-    getState: () => { swimlanes: StoreLane[]; shortcuts: unknown[] };
-    setState: (update: (state: { swimlanes: StoreLane[] }) => { swimlanes: StoreLane[] }) => void;
+    getState: () => { shortcuts: unknown[] };
   };
 }
 
@@ -145,8 +129,6 @@ interface SeededPage {
   page: Page;
   getPageErrors: () => string[];
   catalogRequested: () => boolean;
-  /** True once the PAGE's registry holds the full map (not merely once its request finished). */
-  catalogLoaded: () => Promise<boolean>;
 }
 
 async function launchSeededPage(preConfigScript: string = preConfig): Promise<SeededPage> {
@@ -171,14 +153,6 @@ async function launchSeededPage(preConfigScript: string = preConfig): Promise<Se
     page,
     getPageErrors,
     catalogRequested: () => requested,
-    // Reads the registry through the app's own test handle, which holds the module instance the
-    // app loaded. A different instance would read null forever, which fails the poll that waits
-    // on this instead of passing it.
-    catalogLoaded: () => page.evaluate(() => {
-      const modules = window.__kangenticTestModules;
-      if (!modules) throw new Error('window.__kangenticTestModules not exposed');
-      return modules.iconRegistry.getLoadedIconCatalog() !== null;
-    }),
   };
 }
 
@@ -187,47 +161,12 @@ function isCatalogUrl(url: URL): boolean {
   return url.pathname.includes('/icon-catalog');
 }
 
-interface CatalogHold {
-  /** How many icon map requests the route is holding right now. */
-  heldCount: () => number;
-  /** Lets every held request through to the dev server. */
-  release: () => Promise<void>;
-  /** Fails every held request, as a dropped network would. */
-  abort: () => Promise<void>;
-}
-
-/** Holds every request for the full icon map, neither answered nor failed, until told otherwise. */
-async function holdCatalog(page: Page): Promise<CatalogHold> {
-  const held: Route[] = [];
-  const handler = (route: Route): void => {
-    held.push(route);
-  };
-  await page.route(isCatalogUrl, handler);
-  return {
-    heldCount: () => held.length,
-    release: async () => {
-      for (const route of held.splice(0, held.length)) await route.continue();
-    },
-    abort: async () => {
-      for (const route of held.splice(0, held.length)) await route.abort();
-    },
-  };
-}
-
 async function openProjectInStore(page: Page, projectId: string): Promise<void> {
   await page.evaluate(async (targetProjectId) => {
     const stores = (window as unknown as { __zustandStores?: PageStores }).__zustandStores;
     if (!stores) throw new Error('window.__zustandStores not exposed');
     await stores.project.getState().openProject(targetProjectId);
   }, projectId);
-}
-
-async function readLaneNames(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const stores = (window as unknown as { __zustandStores?: PageStores }).__zustandStores;
-    if (!stores) throw new Error('window.__zustandStores not exposed');
-    return stores.board.getState().swimlanes.map((lane) => lane.name);
-  });
 }
 
 /** Open the Board Manager on a column by clicking its board header. */
@@ -241,24 +180,20 @@ test.describe('column icons outside the core set', () => {
   let page: Page;
   let getPageErrors: () => string[];
   let catalogRequested: () => boolean;
-  let catalogLoaded: () => Promise<boolean>;
 
   test.beforeEach(async () => {
-    ({ browser, page, getPageErrors, catalogRequested, catalogLoaded } = await launchSeededPage());
+    ({ browser, page, getPageErrors, catalogRequested } = await launchSeededPage());
   });
 
   test.afterEach(async () => {
     await browser?.close();
   });
 
-  test('a stock board never loads the full map, and the icon picker does', async () => {
-    expect(catalogRequested()).toBe(false);
-
+  test('an icon picked in the icon picker shows in the Icon field, and the picker opens again with its icons', async () => {
     await openBoardManager(page, 'Testing');
     await page.locator('[data-testid="board-manager-icon"]').click();
     const rocket = page.getByRole('button', { name: 'Rocket', exact: true });
     await expect(rocket).toBeVisible({ timeout: 5000 });
-    expect(catalogRequested()).toBe(true);
 
     await rocket.click();
     await expect(page.locator('[data-testid="board-manager-icon"] svg.lucide-rocket')).toBeVisible();
@@ -303,126 +238,6 @@ test.describe('column icons outside the core set', () => {
     const states = await page.evaluate(() => (window as unknown as { __iconStates: string[] }).__iconStates);
     expect(states.length, 'the observer saw the column mount').toBeGreaterThan(0);
     expect(states.filter((state) => state === 'fallback'), 'the column painted its fallback before its icon').toEqual([]);
-    expect(getPageErrors()).toEqual([]);
-  });
-
-  test('a board load that a project switch overtook does not publish under the project that took over', async () => {
-    expect(catalogRequested()).toBe(false);
-    const hold = await holdCatalog(page);
-
-    // B's columns name a rocket, so its loadBoard parks on the held map after it has fetched B's
-    // lanes. openProject does not wait for the board (the load starts in the switch effect), so
-    // this resolves while B's load is still parked. The held request is the proof the load
-    // reached its wait: switching back before it did would leave nothing to overtake.
-    await openProjectInStore(page, PROJECT_B);
-    await expect.poll(() => hold.heldCount(), { timeout: 5000 }).toBeGreaterThan(0);
-
-    // Back to A before the map lands. A is the project the user is now looking at.
-    await openProjectInStore(page, PROJECT_A);
-    await expect(page.locator('[data-swimlane-name="Testing"]')).toBeVisible();
-
-    // Let the map land, then B's parked load resumes. Waiting on the page's own registry (not on
-    // a clock) is what proves the window B could have published in has opened and gone.
-    await hold.release();
-    await expect.poll(catalogLoaded, { timeout: 10000 }).toBe(true);
-    await settleFrames(page, 3);
-
-    // Right-now reads: a retrying toHaveCount(0) would pass before a stale publish landed.
-    const laneNames = await readLaneNames(page);
-    expect(laneNames, 'B\'s columns reached the store under A').not.toContain(B_COLUMN);
-    expect(laneNames).toContain('Testing');
-    expect(await page.locator(`[data-swimlane-name="${B_COLUMN}"]`).count(), 'B\'s column is on the board under A').toBe(0);
-    await expect(page.locator('[data-swimlane-name="Testing"]')).toBeVisible();
-
-    // And B was never cached as loaded: its load never landed, so the switch away from it took a
-    // snapshot of A's board. Were B marked seen anyway, going back would paint that snapshot (A's
-    // columns under B) instead of loading B.
-    await openProjectInStore(page, PROJECT_B);
-    await expect(page.locator(`[data-swimlane-name="${B_COLUMN}"]`)).toBeVisible({ timeout: 5000 });
-    expect(await readLaneNames(page)).toContain(B_COLUMN);
-    expect(getPageErrors()).toEqual([]);
-  });
-
-  test('a column whose icon changes outside any load starts the map itself and repaints when it lands', async () => {
-    expect(catalogRequested()).toBe(false);
-    const hold = await holdCatalog(page);
-    const column = page.locator('[data-swimlane-name="Testing"]');
-    await expect(column.locator('svg.lucide-flask-conical')).toBeVisible();
-
-    // A store write, not a board load: the way an edit made elsewhere (an agent's column tool,
-    // a pushed update) reaches a mounted column. Nobody here calls loadIconCatalog.
-    await page.evaluate((iconName) => {
-      const stores = (window as unknown as { __zustandStores?: PageStores }).__zustandStores;
-      if (!stores) throw new Error('window.__zustandStores not exposed');
-      stores.board.setState((state) => ({
-        swimlanes: state.swimlanes.map((lane) => (lane.name === 'Testing' ? { ...lane, icon: iconName } : lane)),
-      }));
-    }, NON_CORE_ICON);
-
-    // The write landed (the old glyph is gone) and the name cannot resolve yet, so the column
-    // shows its fallback. The column asked for the map on its own: its request is the one held.
-    await expect(column.locator('svg.lucide-flask-conical')).toHaveCount(0);
-    await expect.poll(() => hold.heldCount(), { timeout: 5000 }).toBeGreaterThan(0);
-    expect(await column.locator('svg.lucide-rocket').count()).toBe(0);
-
-    await hold.release();
-    await expect.poll(catalogLoaded, { timeout: 10000 }).toBe(true);
-    await expect(column.locator('svg.lucide-rocket')).toBeVisible({ timeout: 2000 });
-    expect(getPageErrors()).toEqual([]);
-  });
-
-  test('the icon picker says it is loading while the map is on its way, and says so when it fails', async () => {
-    const hold = await holdCatalog(page);
-    await openBoardManager(page, 'Testing');
-    await page.locator('[data-testid="board-manager-icon"]').click();
-
-    const loading = page.locator('[data-testid="icon-picker-loading"]');
-    const failed = page.locator('[data-testid="icon-picker-failed"]');
-    const noMatch = page.getByText('No icons match');
-    const search = page.getByPlaceholder('Search icons...');
-    await expect(loading).toBeVisible();
-    await expect.poll(() => hold.heldCount(), { timeout: 5000 }).toBeGreaterThan(0);
-
-    // An empty list while the map is on its way is not "no icons match".
-    await search.fill('rock');
-    await expect(search).toHaveValue('rock');
-    expect(await noMatch.count()).toBe(0);
-    expect(await failed.count()).toBe(0);
-
-    // The load fails: the picker names it, and still does not claim the query matched nothing.
-    await hold.abort();
-    await expect(failed).toBeVisible();
-    await expect(failed).toContainText('Restart Kangentic to try again');
-    expect(await loading.count()).toBe(0);
-    expect(await noMatch.count()).toBe(0);
-
-    // There is deliberately no "reopen and it loads" leg, and the failure line says restart for the
-    // same reason. Chromium keeps a failed module fetch for the life of the document: with the
-    // route removed and the picker reopened, no second request is made and the import rejects from
-    // that record, so the picker reads "failed" again. Measured in this tier.
-    expect(getPageErrors()).toEqual([]);
-  });
-
-  test('hovering the Icon button starts the map without opening the picker', async () => {
-    await openBoardManager(page, 'Testing');
-    // The dialog itself must not load the map, or the hover below proves nothing.
-    expect(catalogRequested()).toBe(false);
-
-    await page.locator('[data-testid="board-manager-icon"]').hover();
-    await expect.poll(() => catalogRequested(), { timeout: 5000 }).toBe(true);
-    await expect.poll(catalogLoaded, { timeout: 10000 }).toBe(true);
-    expect(await page.getByRole('heading', { name: 'Choose Icon' }).count()).toBe(0);
-    expect(getPageErrors()).toEqual([]);
-  });
-
-  test('focusing the Icon button starts the map without opening the picker', async () => {
-    await openBoardManager(page, 'Testing');
-    expect(catalogRequested()).toBe(false);
-
-    await page.locator('[data-testid="board-manager-icon"]').focus();
-    await expect.poll(() => catalogRequested(), { timeout: 5000 }).toBe(true);
-    await expect.poll(catalogLoaded, { timeout: 10000 }).toBe(true);
-    expect(await page.getByRole('heading', { name: 'Choose Icon' }).count()).toBe(0);
     expect(getPageErrors()).toEqual([]);
   });
 });
@@ -474,11 +289,8 @@ test.describe('icon picker selection', () => {
 
 test.describe('icons outside the core set, on surfaces with their own seed', () => {
   test('a shortcut pill with a non-core icon paints it on its first frame after a project switch', async () => {
-    const { browser, page, getPageErrors, catalogRequested } = await launchSeededPage(shortcutPreConfig);
+    const { browser, page, getPageErrors } = await launchSeededPage(shortcutPreConfig);
     try {
-      // Nothing on A or at boot needs the map, so the switch below is the first thing that might.
-      expect(catalogRequested()).toBe(false);
-
       await openProjectInStore(page, PROJECT_B);
       // B's board is all core icons, so only loadShortcuts can have a reason to load the map. The
       // shortcuts reach the store only once the map is in hand, so this poll is also the wait.
@@ -513,7 +325,6 @@ test.describe('icons outside the core set, on surfaces with their own seed', () 
       const states = await page.evaluate(() => (window as unknown as { __pillStates: string[] }).__pillStates);
       expect(states.length, 'the observer saw the pill mount').toBeGreaterThan(0);
       expect(states.filter((state) => state === 'fallback'), 'the pill painted Zap before its icon').toEqual([]);
-      expect(catalogRequested()).toBe(true);
       expect(getPageErrors()).toEqual([]);
     } finally {
       await browser.close();
