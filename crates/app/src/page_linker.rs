@@ -91,16 +91,18 @@ fn wanted(words: &[String]) -> Wanted<'_> {
     let Some(out) = out.map(Path::new) else {
         return Wanted::Other;
     };
-    let is_compilers = out
-        .parent()
-        .and_then(Path::file_name)
-        .is_some_and(|folder| folder == "deps");
+    let folder = out.parent().and_then(Path::file_name).unwrap_or_default();
     let name = out.file_name().unwrap_or_default().to_string_lossy();
-    if is_compilers {
+    // `dx` leaves the archive out when it has kept every library out of it. Cargo's own link of example pages has none either.
+    let is_page = || {
+        words.iter().any(|word| word == WHOLE)
+            || (folder != "examples" && beside_the_archive(words) > 0)
+    };
+    if folder == "deps" {
         Wanted::Nothing(out)
     } else if name.contains("-patch-") {
         Wanted::Patch
-    } else if words.iter().any(|word| word == WHOLE) {
+    } else if is_page() {
         Wanted::Page
     } else {
         Wanted::Other
@@ -168,22 +170,22 @@ fn in_folder(library: &Path, libraries: &Path) -> Option<String> {
 /// libraries and not by their folder, so it would take that one for the new words too.
 fn forget_archives(folder: &Path, libraries: &Path) -> io::Result<()> {
     for entry in fs::read_dir(folder)? {
-        let list = entry?.path();
-        let name = list.file_name().unwrap_or_default().to_string_lossy();
-        // What `dx` kept out of the archive with the same number.
+        let archive = entry?.path();
+        let name = archive.file_name().unwrap_or_default().to_string_lossy();
         let number = name
-            .strip_prefix("rlibs-")
-            .and_then(|rest| rest.strip_suffix(".txt"));
+            .strip_prefix("libdeps-")
+            .and_then(|rest| rest.strip_suffix(".a"));
         let Some(number) = number else { continue };
-        if named_as_cargo(&fs::read_to_string(&list)?, libraries).is_none() {
-            continue;
+        // What `dx` kept out of it. A list without its archive counts for nothing, so it can stay.
+        let is_whole = match fs::read_to_string(folder.join(format!("rlibs-{number}.txt"))) {
+            Ok(list) => named_as_cargo(&list, libraries).is_none(),
+            // `dx` writes the list once the page is linked, so that build was cut off. Nobody knows what its archive lacks.
+            Err(error) if error.kind() == io::ErrorKind::NotFound => false,
+            Err(error) => return Err(error),
+        };
+        if !is_whole {
+            fs::remove_file(&archive)?;
         }
-        // The archive first: without its list `dx` would link the page without the compiler's libraries.
-        let archive = folder.join(format!("libdeps-{number}.a"));
-        if archive.exists() {
-            fs::remove_file(archive)?;
-        }
-        fs::remove_file(&list)?;
     }
     Ok(())
 }
@@ -195,6 +197,16 @@ fn beside_the_archive(words: &[String]) -> usize {
     names
         .filter(|name| name.to_string_lossy().starts_with(&format!("lib{OURS}")))
         .count()
+}
+
+/// What the log says when `dx` kept crates of ours out of the archive.
+fn why_drawn_anew(words: &[String]) -> Option<String> {
+    let left_out = beside_the_archive(words);
+    (left_out > 0).then(|| {
+        format!(
+            "Each logic edit draws the page anew, because dx took {left_out} of its crates for libraries of the compiler. Is Cargo's folder outside of the checkout?"
+        )
+    })
 }
 
 /// The words themselves, or those in the file that they name. `dx` puts each in quotes there, and the compiler each on a line.
@@ -240,11 +252,8 @@ fn link_and_note(
     // That of an earlier page would take what is old for unchanged. Mostly there is none, and a disk that does not let go
     // of it refuses the new one below too, which is said.
     let _ = fs::remove_file(note);
-    let left_out = beside_the_archive(words);
-    if left_out > 0 {
-        say(&format!(
-            "Each logic edit draws the page anew, because dx took {left_out} of its crates for libraries of the compiler. Is Cargo's folder outside of the checkout?"
-        ));
+    if let Some(why) = why_drawn_anew(words) {
+        say(&why);
     }
     let written = |words: &[String]| -> Result<(), PatchError> {
         let files = Files::read(&files_in(words, &["a", "o"]), |name| name.starts_with(OURS))?;
@@ -344,6 +353,11 @@ mod tests {
             "one.o --whole-archive target/wasm-dev/libdeps-1.a --no-whole-archive -o target/wasm-dev/app.wasm",
         );
         assert_eq!(wanted(&page), Wanted::Page);
+        let without_archive = "one.o away/libkangentic_ui_board-1.rlib -o away/wasm-dev/";
+        let page = words(&format!("{without_archive}app.wasm"));
+        assert_eq!(wanted(&page), Wanted::Page);
+        let example = words(&format!("{without_archive}examples/pages-1.wasm"));
+        assert_eq!(wanted(&example), Wanted::Other);
         let patch = words("one.o board.rlib --pie -o target/wasm-dev/libapp-patch-17.wasm");
         assert_eq!(wanted(&patch), Wanted::Patch);
         let before = words("one.o board.rlib -o target/wasm-dev/deps/app-1.wasm");
@@ -393,7 +407,11 @@ mod tests {
             real: elsewhere.join("wasm-dev").join("deps"),
             _home: home,
         };
-        for name in ["libkangentic_ui_board-1.rlib", "libserde-2.rlib"] {
+        for name in [
+            "libkangentic_ui_board-1.rlib",
+            "libserde-2.rlib",
+            "two.rcgu.o",
+        ] {
             fs::write(linked.real.join(name), "a crate").unwrap();
         }
         linked
@@ -419,6 +437,8 @@ mod tests {
         let words = |serde: &Path, board: &Path| {
             [
                 "one.rcgu.o".to_owned(),
+                // Behind the link too, and no library.
+                line(&linked.real, "two.rcgu.o"),
                 line(serde, "libserde-2.rlib"),
                 line(board, "libkangentic_ui_board-1.rlib"),
                 // Not there, so nobody knows what it is.
@@ -455,7 +475,7 @@ mod tests {
 
     /// `dx` would take it again, because the names, sizes and times of the libraries are the same.
     #[test]
-    fn an_archive_without_a_library_of_the_page_goes_with_its_list() {
+    fn an_archive_without_a_library_of_the_page_goes() {
         let linked = linked();
         let (folder, out) = (
             linked.named.parent().unwrap(),
@@ -468,10 +488,12 @@ mod tests {
         };
         write("lacks", &line(&linked.real, board));
         write("whole", "/of the compiler/libcore-3.rlib");
+        // Of a build that was cut off.
+        fs::write(folder.join("libdeps-cut.a"), "").unwrap();
         let left = || {
             let files = fs::read_dir(folder).unwrap();
             let names = files.map(|file| file.unwrap().file_name().into_string().unwrap());
-            let mut names: Vec<String> = names.filter(|name| name.contains('-')).collect();
+            let mut names: Vec<String> = names.filter(|name| name.ends_with(".a")).collect();
             names.sort();
             names
         };
@@ -480,12 +502,12 @@ mod tests {
         name_as_cargo(&asked, &out).unwrap();
         assert_eq!(
             left().len(),
-            4,
+            3,
             "a build without a wrong path takes nothing away"
         );
         fs::write(&asked, line(&linked.real, board)).unwrap();
         name_as_cargo(&asked, &out).unwrap();
-        assert_eq!(left(), ["libdeps-whole.a", "rlibs-whole.txt"]);
+        assert_eq!(left(), ["libdeps-whole.a"]);
     }
 
     /// With the new words `dx` would take the old archive, which is still there.
@@ -495,6 +517,7 @@ mod tests {
         let folder = linked.named.parent().unwrap();
         // A list that cannot be read.
         fs::create_dir(folder.join("rlibs-1.txt")).unwrap();
+        fs::write(folder.join("libdeps-1.a"), "").unwrap();
         let asked = folder.join("asked");
         let words = line(&linked.real, "libkangentic_ui_board-1.rlib");
         fs::write(&asked, &words).unwrap();
@@ -507,13 +530,10 @@ mod tests {
     #[test]
     fn counts_the_crates_that_dx_keeps_out_of_its_archive() {
         let page = "--whole-archive libdeps-1.a --no-whole-archive deps/libkangentic_ui_kit-1.rlib deps/libserde-2.rlib lib/libcore-3.rlib";
-        assert_eq!(beside_the_archive(&words(page)), 1);
-        assert_eq!(
-            beside_the_archive(&words(
-                "one.o --whole-archive libdeps-1.a lib/libcore-3.rlib"
-            )),
-            0
-        );
+        let why = why_drawn_anew(&words(page)).unwrap();
+        assert!(why.contains("dx took 1 of its crates"), "{why}");
+        let whole = "one.o --whole-archive libdeps-1.a lib/libcore-3.rlib";
+        assert_eq!(why_drawn_anew(&words(whole)), None);
     }
 
     #[test]
