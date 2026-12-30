@@ -32,3 +32,23 @@ impl Platform {
         matches!(self, Self::Windows)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Platform;
+
+    #[test]
+    fn names_the_system_this_program_was_built_for() {
+        let expected = if cfg!(windows) {
+            Platform::Windows
+        } else if cfg!(target_os = "macos") {
+            Platform::MacOs
+        } else {
+            Platform::Linux
+        };
+        assert_eq!(
+            std::hint::black_box(Platform::current as fn() -> Platform)(),
+            expected
+        );
+    }
+}

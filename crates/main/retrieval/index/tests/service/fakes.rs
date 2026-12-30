@@ -282,6 +282,8 @@ pub struct Desk {
     pub is_slow: AtomicBool,
     /// Runs while the base branch of a project is read.
     pub on_branch: Mutex<Option<Hook>>,
+    /// Runs when the settings have just been read.
+    pub on_settings: Mutex<Option<Hook>>,
 }
 
 impl Desk {
@@ -305,6 +307,10 @@ impl SearchSettings for Desk {
     fn app(&self) -> AppConfig {
         self.read();
         let knowledge_graph = self.knowledge_graph.lock().unwrap().clone();
+        let hook = self.on_settings.lock().unwrap().take();
+        if let Some(hook) = hook {
+            hook();
+        }
         AppConfig {
             knowledge_graph: Some(serde_json::from_value(knowledge_graph).unwrap()),
             ..AppConfig::default()
@@ -450,6 +456,7 @@ type OnEmbedded = Arc<dyn Fn(&str) + Send + Sync>;
 #[derive(Default)]
 pub struct Engine {
     marked: Mutex<Vec<String>>,
+    pub prewarmed: Mutex<usize>,
     pub state: Mutex<EmbedEngineState>,
     pub on_embedded: Mutex<Option<OnEmbedded>>,
 }
@@ -478,7 +485,9 @@ impl EmbedEngine for Engine {
 
     fn reconcile(&self) {}
 
-    fn prewarm(&self) {}
+    fn prewarm(&self) {
+        *self.prewarmed.lock().unwrap() += 1;
+    }
 
     fn state(&self) -> EmbedEngineState {
         self.state.lock().unwrap().clone()
@@ -749,10 +758,14 @@ impl AnswerAgent for Agent {
     }
 }
 
-struct NoServers;
+struct NoServers(Arc<Mutex<Option<Hook>>>);
 
 impl RemoteExecutionAgents for NoServers {
     fn names(&self) -> Vec<String> {
+        let hook = self.0.lock().unwrap().take();
+        if let Some(hook) = hook {
+            hook();
+        }
         Vec::new()
     }
 
@@ -809,6 +822,9 @@ pub struct App {
     pub work: Arc<dyn SummaryWork>,
     pub clock: Arc<dyn Clock>,
     pub service: Arc<RetrievalService>,
+    pub files: Arc<Folders>,
+    /// Runs when the agents that run on servers are asked for.
+    pub on_servers: Arc<Mutex<Option<Hook>>>,
 }
 
 /// Every switch of the Knowledge Graph is on.
@@ -838,7 +854,9 @@ impl App {
             get_fails: AtomicBool::new(false),
             is_slow: AtomicBool::new(false),
             on_branch: Mutex::default(),
+            on_settings: Mutex::default(),
         });
+        let on_servers: Arc<Mutex<Option<Hook>>> = Arc::default();
         let worker = Arc::new(Worker::default());
         let calls: Arc<dyn RetrievalCalls> = worker.clone();
         let sessions = Arc::new(Sessions::default());
@@ -910,7 +928,7 @@ impl App {
             projects: desk.clone(),
             sessions: sessions.clone(),
             board: sessions.clone(),
-            remote_agents: Arc::new(NoServers),
+            remote_agents: Arc::new(NoServers(Arc::clone(&on_servers))),
             embed_engine: engine.clone(),
             embedding_models: models.clone(),
             code_status: code.clone(),
@@ -945,7 +963,7 @@ impl App {
                     }
                 }
             }),
-            files,
+            files: files.clone(),
             clock: Arc::clone(&clock),
             reports: reports.clone(),
         };
@@ -967,6 +985,8 @@ impl App {
             work,
             clock,
             service,
+            files,
+            on_servers,
         }
     }
 

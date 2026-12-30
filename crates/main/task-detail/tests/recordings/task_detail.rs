@@ -71,6 +71,8 @@ fn tracks_which_window_has_a_detail() {
                             Value::Null
                         }
                     };
+                    let size = registry.len();
+                    assert_eq!(registry.is_empty(), size == 0);
                     json!({
                         "answer": answer,
                         "snapshot": registry.snapshot(),

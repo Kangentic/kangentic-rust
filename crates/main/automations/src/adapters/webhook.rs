@@ -442,12 +442,59 @@ mod tests {
 
     use std::collections::BTreeMap;
 
+    use futures_util::FutureExt as _;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
 
     use super::*;
 
     const BODY: &str = "{\"\u{e9}\":1}";
+
+    #[test]
+    fn a_request_that_is_written_out_keeps_its_address_values_and_body_to_itself() {
+        let request = WebhookRequest {
+            method: "POST".to_owned(),
+            url: "https://example.com/hook/url-marker".to_owned(),
+            headers: vec![("authorization".to_owned(), "header-marker".to_owned())],
+            body: Some("body-marker".to_owned()),
+        };
+        let written = format!("{request:?}");
+        assert!(written.contains("POST"), "{written}");
+        assert!(written.contains("authorization"), "{written}");
+        for held_back in ["url-marker", "example.com", "header-marker", "body-marker"] {
+            assert!(!written.contains(held_back), "{held_back}: {written}");
+        }
+    }
+
+    /// A network that no call may reach.
+    struct NoNetwork;
+
+    impl Webhooks for NoNetwork {
+        fn send(
+            &self,
+            _: WebhookRequest,
+        ) -> LocalBoxFuture<'static, Result<WebhookResponse, Failure>> {
+            unreachable!("a call that was stopped is never sent")
+        }
+    }
+
+    /// A row whose time is over calls nobody, and says why it stopped.
+    #[tokio::test]
+    async fn a_call_that_was_stopped_before_it_starts_is_not_sent() {
+        let controller = crate::abort::AbortController::new();
+        controller.abort_with("too slow");
+        let answer = fetch(&NoNetwork, request("POST", &[]), controller.signal()).await;
+        assert!(matches!(answer, Err(NoAnswer::Failed(reason)) if reason == "too slow"));
+    }
+
+    /// Kept from 0.74.0: a length shorter than the body leaves the call without an end.
+    #[test]
+    fn a_length_that_is_too_short_never_answers() {
+        let sent = SystemWebhooks::new()
+            .unwrap()
+            .send(request("POST", &[("content-length", "7")]));
+        assert!(sent.now_or_never().is_none());
+    }
 
     #[derive(Debug, PartialEq)]
     struct Heard {

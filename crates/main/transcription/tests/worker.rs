@@ -612,3 +612,91 @@ fn messages_read_back() {
         );
     }
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_text_that_takes_a_while_arrives_and_the_worker_answers_meanwhile() {
+    let worker = start();
+    worker.gates.finalize.send_replace(false);
+    worker
+        .send([
+            create(1, "d1", "a"),
+            finalize(2, "d1"),
+            prewarm(3, "a"),
+            cancel("nobody"),
+        ])
+        .await;
+    assert_eq!(
+        worker.replies(),
+        [result(1), step("d1", FinalizeStep::Decode), result(3)]
+    );
+    worker.open(&worker.gates.finalize).await;
+    assert_eq!(worker.replies(), [text(2, "words of a1")]);
+    assert_eq!(worker.calls(), ["load a1", "session a1", "end session"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn settings_that_make_no_engine_are_told_to_the_request() {
+    let (requests, received) = mpsc::unbounded_channel();
+    let (posted, mut replies) = mpsc::unbounded_channel();
+    let build: BuildEngine = Box::new(|_, _| Err(EngineError::NoSlots));
+    tokio::spawn(serve(
+        received,
+        Arc::new(move |reply| posted.send(reply).unwrap()),
+        build,
+    ));
+    requests.send(create(1, "d1", "a")).unwrap();
+    assert_eq!(
+        replies.recv().await,
+        Some(failed(
+            1,
+            "Hybrid engine requires at least a live or a final engine"
+        ))
+    );
+}
+
+/// Two loads of one engine can overlap after the loaded ones were let go of, as in 0.74.0.
+#[tokio::test(start_paused = true)]
+async fn of_two_loads_that_overlap_the_later_engine_is_the_one_kept() {
+    let shared = start();
+    let loads: Arc<Mutex<Vec<watch::Sender<bool>>>> = Arc::default();
+    let build: BuildEngine = {
+        let (calls, gates) = (Arc::clone(&shared.calls), shared.gates.clone());
+        let loads = Arc::clone(&loads);
+        Box::new(move |request, _| {
+            let mut loads = loads.lock().unwrap();
+            let mut own = gates.clone();
+            own.load = watch::Sender::new(false);
+            loads.push(own.load.clone());
+            Ok(Arc::new(FakeEngine {
+                name: format!("{}{}", request.engine_key, loads.len()),
+                calls: Arc::clone(&calls),
+                gates: own,
+                options: Arc::default(),
+            }))
+        })
+    };
+    let (requests, received) = mpsc::unbounded_channel();
+    tokio::spawn(serve(received, Arc::new(|_| {}), build));
+    let send = |request| requests.send(request).unwrap();
+    let load_ends = |number: usize| {
+        loads.lock().unwrap()[number].send_replace(true);
+    };
+
+    send(prewarm(1, "a"));
+    send(WorkerRequest::DisposeWarm);
+    send(prewarm(2, "a"));
+    settle().await;
+    load_ends(0);
+    settle().await;
+    // The end of the first load made the worker forget the second, so this starts a third.
+    send(prewarm(3, "a"));
+    settle().await;
+    load_ends(1);
+    settle().await;
+    load_ends(2);
+    settle().await;
+    shared.calls();
+    send(create(4, "d1", "a"));
+    settle().await;
+    assert_eq!(shared.calls(), ["session a3"]);
+}

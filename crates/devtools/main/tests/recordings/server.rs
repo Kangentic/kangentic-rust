@@ -595,6 +595,14 @@ async fn takes_the_picture_a_request_describes() {
     let stage = Stage::of(window_that(empty)).await;
     let reply = stage.ask("GET /screenshot", "").await;
     assert_eq!(refusal(&reply), (500, "screenshot-failed"));
+    // A step of a script without a picture goes through and names no file.
+    let script = r#"{"steps":[{"type":"screenshot"}]}"#;
+    let reply = stage.ask("POST /script", script).await;
+    let step = &body(&reply)["trace"][0];
+    assert_eq!(
+        (&step["ok"], step.get("screenshotPath")),
+        (&json!(true), None)
+    );
     let reply = stage.ask("GET /screenshot-element", "").await;
     assert_eq!(refusal(&reply), (400, "missing-selector"));
     let reply = stage.ask("GET /screenshot-element?selector=p", "").await;
@@ -923,4 +931,89 @@ async fn a_route_goes_on_when_the_server_stops() {
     server.stop();
     assert!(asked.await.unwrap().is_err());
     until(|| !stage.page.sent("Input.dispatchMouseEvent").is_empty()).await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn says_which_parts_of_the_app_are_not_there() {
+    let stage = Stage::of(json!({ "noWindow": true, "engines": "absent" })).await;
+    let reply = stage.ask("GET /event-loop-lag", "").await;
+    let answer = body(&reply);
+    assert_eq!(answer["worker"], json!({ "unavailable": "not-running" }));
+    let engine = json!({ "unavailable": "not-registered" });
+    assert_eq!(answer["workflowEngine"], engine);
+
+    let stage = Stage::of(json!({ "noWindow": true, "engines": { "db:open": 2 } })).await;
+    let reply = stage.ask("GET /event-loop-lag", "").await;
+    let work = json!({ "syncWorkByLabel": { "db:open": 2 } });
+    assert_eq!(body(&reply)["worker"], work);
+}
+
+#[tokio::test(start_paused = true)]
+async fn says_that_the_journals_cannot_be_listed_or_that_there_is_none() {
+    let stage = Stage::of(json!({ "noWindow": true })).await;
+    start_journal(&stage);
+    let directory = lag_journal_directory("/config", Platform::Linux);
+    stage.files.remove_tree(&directory).unwrap();
+    let reply = stage.ask("GET /event-loop-lag?launch=previous", "").await;
+    assert_eq!(
+        (refusal(&reply), detail(&reply)),
+        (
+            (404, "launch-not-found"),
+            "No journal for launch \"previous\". Use \"previous\", \"current\", or one of: (none)."
+        )
+    );
+
+    // A file where the folder of the journals has to be.
+    stage.files.write(&directory, b"").unwrap();
+    let reply = stage.ask("GET /event-loop-lag", "").await;
+    assert!(body(&reply)["launches"]["error"].is_string(), "{reply:?}");
+    let reply = stage.ask("GET /event-loop-lag?launch=current", "").await;
+    assert_eq!(refusal(&reply), (500, "internal-error"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn refuses_what_it_cannot_read_or_do_and_says_why() {
+    let stage = Stage::of(json!({ "rules": [
+        { "on": "DOM.getDocument", "refuse": "target closed" },
+    ] }))
+    .await;
+    // No address at all.
+    let reply = stage.ask("GET http://[", "").await;
+    assert_eq!(
+        (refusal(&reply), detail(&reply)),
+        ((500, "internal-error"), "Invalid URL")
+    );
+    let reply = stage.ask("GET /screenshot?format=webp", "").await;
+    assert_eq!(refusal(&reply), (500, "screenshot-failed"));
+    assert!(detail(&reply).starts_with("A screenshot is a png or a jpeg, not "));
+    assert!(detail(&reply).contains("webp"), "{}", detail(&reply));
+    let reply = stage.ask("GET /dom", "").await;
+    assert_eq!(refusal(&reply), (500, "internal-error"));
+    assert!(
+        detail(&reply).contains("target closed"),
+        "{}",
+        detail(&reply)
+    );
+}
+
+/// The route hands the app's sessions and the body on: the fake's probe cannot be armed, and a drive needs
+/// the terminal it drives.
+#[tokio::test(start_paused = true)]
+async fn measures_a_scroll_through_the_sessions_of_the_app() {
+    let stage = Stage::of(json!({ "sessions": {} })).await;
+    let reply = stage.ask("POST /scroll-latency", "{}").await;
+    assert_eq!(
+        (refusal(&reply), detail(&reply)),
+        ((500, "internal-error"), "no probe here")
+    );
+    let reply = stage.ask("POST /scroll-latency", r#"{"drive":{}}"#).await;
+    assert_eq!(refusal(&reply), (400, "missing-session"));
+}
+
+/// A value with no JSON is an answer too, one that says what was wrong.
+#[test]
+fn answers_with_the_fault_when_a_value_has_no_json() {
+    let reply = Reply::ok(&std::collections::BTreeMap::from([((1, 2), 3)]));
+    assert_eq!(refusal(&reply), (500, "internal-error"));
+    assert!(!detail(&reply).is_empty());
 }

@@ -1,6 +1,6 @@
 //! `fixtures/record/task_git.ts`
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::error::Error;
 use std::rc::Rc;
@@ -38,6 +38,7 @@ use tokio_util::sync::CancellationToken;
 use super::bench::{Answer, Bench, Values, replay};
 use super::cases;
 use super::fake_disk::FakeDisk;
+use super::testing_log::Log;
 use super::world::{FakeApp, World};
 use crate::app::Failure;
 use crate::default_base_branch::first_named;
@@ -1048,6 +1049,153 @@ fn a_project_without_a_script_takes_a_spare_too() {
         // No script runs, so no build has to wait, and there is no time to compare.
         assert_eq!(count(names, "yield-builds"), 0, "{names:?}");
         assert_eq!(count(names, "catch-up"), 0, "{names:?}");
+    }
+}
+
+/// A spare that cannot be brought up to date is thrown away, and that folder alone. A worktree is then made as
+/// usual. When the spare will not go, the start fails and nothing else is made.
+#[test]
+fn a_spare_that_fails_half_way_is_discarded_and_a_fresh_worktree_is_made() {
+    let row = "INSERT INTO tasks (id, title, swimlane_id, position, created_at, updated_at, display_id) VALUES \
+               ('task-1234567890', 'Fix it', '00000000-0000-4000-8000-000000000003', 0, 't', 't', 12)";
+    let folder = "/app/.kangentic/worktrees/12";
+    let made = json!({
+        "worktreePath": folder, "branchName": "fix-it-task-123", "worktreeFolder": "12", "baseBranch": "trunk",
+        "forkPointSha": null,
+    });
+    let play = |discard: Value| {
+        let world = json!({
+            "open": { "id": "p", "path": "/app" },
+            "projects": [{ "id": "p", "path": "/app", "default_agent": "claude" }],
+            "sql": { "p": [row] },
+            "files": { "/app/.git/HEAD": "" },
+            "answers": {
+                "ensure": made, "spares": true, "ours": true, "own-path": folder, "git": {},
+                "claim": { "result": made, "buildInstallMs": null },
+                "copy-files": { "$throws": "the copy failed" },
+                "discard": discard,
+            },
+        });
+        let bench = Bench::new();
+        let app = app(
+            &bench,
+            serde_json::from_value(world).unwrap(),
+            Platform::Linux,
+        );
+        let Answer::Later(work) = app.ensure(&Values::of(&[json!("/app"), json!({})])) else {
+            unreachable!()
+        };
+        let failed = Rc::new(Cell::new(None));
+        let told = failed.clone();
+        bench.spawn(Box::pin(async move { told.set(Some(work.await.is_err())) }));
+        bench.settle();
+        let path = app.task().borrow().worktree_path.clone();
+        (bench.log.take(), failed.get(), path)
+    };
+    let named = |events: &[Value], name: &str| {
+        let of_name = events.iter().filter(|event| event[0] == name);
+        of_name.cloned().collect::<Vec<_>>()
+    };
+
+    let log = Log::listen();
+    let (events, failed, path) = play(Value::Null);
+    assert_eq!(failed, Some(false), "{events:?}");
+    assert_eq!(path.as_deref(), Some(folder));
+    assert_eq!(
+        named(&events, "discard"),
+        [json!(["discard", "/app", folder])]
+    );
+    assert_eq!(named(&events, "ensure").len(), 1, "{events:?}");
+    log.assert_says(
+        &[
+            "WARN",
+            "[SPARE] claim failed for task task-123, creating a fresh worktree:",
+            "the copy failed",
+        ],
+        &[],
+    );
+
+    let (events, failed, path) = play(json!({ "$throws": "the folder is held" }));
+    assert_eq!(failed, Some(true), "{events:?}");
+    assert_eq!(path, None);
+    assert_eq!(named(&events, "ensure"), Vec::<Value>::new());
+}
+
+/// A task whose worktree folder is gone, and whose start makes no new one, runs in the project's folder. The log says
+/// why.
+#[test]
+fn a_start_in_the_project_folder_for_a_lost_worktree_is_logged() {
+    let row = "INSERT INTO tasks (id, title, swimlane_id, position, created_at, updated_at, display_id, \
+               worktree_path) VALUES ('task-1234567890', 'Fix it', '00000000-0000-4000-8000-000000000003', 0, 't', \
+               't', 12, '/app/.kangentic/worktrees/12')";
+    let world = json!({
+        "open": { "id": "p", "path": "/app" },
+        "projects": [{ "id": "p", "path": "/app", "default_agent": "claude" }],
+        "sql": { "p": [row] },
+        "files": { "/app/.git/HEAD": "" },
+        "answers": { "execution": { "claude": { "mode": "remote", "workingDirectory": null } } },
+    });
+    let log = Log::listen();
+    let bench = Bench::new();
+    let app = app(
+        &bench,
+        serde_json::from_value(world).unwrap(),
+        Platform::Linux,
+    );
+    let Answer::Later(work) = app.ensure(&Values::of(&[json!("/app"), json!({})])) else {
+        unreachable!()
+    };
+    bench.spawn(Box::pin(async move { drop(work.await.unwrap()) }));
+    bench.settle();
+    let kept = app
+        .fake
+        .rows("p", "SELECT worktree_path, worktree_skip_reason FROM tasks");
+    assert_eq!(
+        kept,
+        json!([{ "worktree_path": null, "worktree_skip_reason": "worktree-missing" }])
+    );
+    log.assert_says(
+        &["[WORKTREE] Task task-123: its worktree folder is gone and this start makes none"],
+        &[],
+    );
+}
+
+/// Which agent will run is read from the board of the project. A board that cannot be read, or whose columns cannot,
+/// ends the start before git is asked for anything.
+#[test]
+fn a_start_whose_board_cannot_be_read_makes_no_worktree() {
+    let row = "INSERT INTO tasks (id, title, swimlane_id, position, created_at, updated_at, display_id) VALUES \
+               ('task-1234567890', 'Fix it', '00000000-0000-4000-8000-000000000003', 0, 't', 't', 12)";
+    let no_columns = "ALTER TABLE swimlanes RENAME TO swimlanes_gone";
+    for (path, sql) in [("/other", vec![row]), ("/app", vec![row, no_columns])] {
+        let world = json!({
+            "open": { "id": "p", "path": "/app" },
+            "projects": [
+                { "id": "p", "path": "/app", "default_agent": "claude" },
+                { "id": "unreadable", "path": "/other", "default_agent": "claude" },
+            ],
+            "sql": { "p": sql },
+            "files": { "/app/.git/HEAD": "", "/other/.git/HEAD": "" },
+        });
+        let bench = Bench::new();
+        let app = app(
+            &bench,
+            serde_json::from_value(world).unwrap(),
+            Platform::Linux,
+        );
+        let Answer::Later(work) = app.ensure(&Values::of(&[json!(path), json!({})])) else {
+            unreachable!()
+        };
+        let failed = Rc::new(Cell::new(false));
+        let kept = failed.clone();
+        bench.spawn(Box::pin(async move { kept.set(work.await.is_err()) }));
+        bench.settle();
+        assert!(failed.get(), "{path}");
+        let events = bench.log.take();
+        assert!(
+            !events.iter().any(|event| event[0] == "ensure"),
+            "{events:?}"
+        );
     }
 }
 

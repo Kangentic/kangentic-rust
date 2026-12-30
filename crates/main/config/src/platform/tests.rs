@@ -589,3 +589,15 @@ fn windows_takes_and_gives_back_a_power_request() {
     // No window has the handle 0.
     windows::show_minimized_not_activated(0);
 }
+
+/// Without this a preview window stays on the screen and takes the keyboard.
+#[cfg(not(windows))]
+#[test]
+fn a_window_is_minimized_the_plain_way_where_there_is_no_windows() {
+    let window = Arc::new(Window {
+        handle: Some(0x1234),
+        ..Window::default()
+    });
+    super::show_minimized_inactive(&window);
+    assert_eq!(window.restore(), ["minimize"]);
+}

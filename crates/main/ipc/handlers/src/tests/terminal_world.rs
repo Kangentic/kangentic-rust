@@ -24,8 +24,8 @@ use kangentic_browser_sessions::registry::BrowserSurfaceKind;
 use kangentic_db_repositories::CommandTerminalHistoryRow;
 use kangentic_git_core::git_client::GitFileStatus;
 use kangentic_ipc_helpers::app::{
-    AgentSessionReport, Agents, EventListener, ServiceAgent, SessionEvents, SessionListener,
-    ToolServer, UsageListener,
+    AgentSessionReport, Agents, BackgroundStopper, EventListener, ServiceAgent, SessionEvents,
+    SessionListener, ToolServer, UsageListener,
 };
 use kangentic_ipc_helpers::command_terminal_background_session::BackgroundStops;
 use kangentic_ipc_helpers::command_terminal_browser::TerminalBrowsers;
@@ -212,6 +212,51 @@ fn asked<'a, Answer: DeserializeOwned>(answer: Later<Value>) -> Asked<'a, Answer
 }
 
 impl Agent for FakeAgent {
+    fn stated_permission_mode_wins_on_resume(&self) -> bool {
+        false
+    }
+
+    fn resume_keeps_session_model(&self) -> bool {
+        false
+    }
+
+    fn can_verify_slash_submission(&self) -> bool {
+        true
+    }
+
+    fn can_escalate_on_verification_failure(&self) -> bool {
+        true
+    }
+
+    fn locate_resume_history_file<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, Option<String>>> {
+        None
+    }
+
+    fn on_project_relocated<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, ()>> {
+        None
+    }
+
+    fn prove_conversation_gone<'a>(
+        &'a self,
+        _: kangentic_transition_engine::agent::GoneConversation<'a>,
+    ) -> Option<
+        kangentic_transition_engine::agent::Asked<
+            'a,
+            kangentic_transition_engine::agent::ConversationProof,
+        >,
+    > {
+        None
+    }
+
     fn types_fresh_prompt(&self) -> bool {
         self.facts.fresh_delivery.as_deref() == Some("typed")
     }
@@ -378,6 +423,26 @@ impl ServiceAgent for FakeAgent {
         self.facts
             .background
             .then(|| asked(self.fake.later("background-of", question)))
+    }
+
+    fn background_stopper(&self) -> Option<BackgroundStopper> {
+        None
+    }
+
+    fn on_worktree_removed<'a>(
+        &'a self,
+        _: &'a str,
+        _: Option<&'a CliPlace>,
+    ) -> Option<Asked<'a, ()>> {
+        None
+    }
+
+    fn sweep_removed_folder_trust(&self) -> Option<Asked<'_, usize>> {
+        None
+    }
+
+    fn has_tools_on_first_turn(&self) -> bool {
+        false
     }
 }
 

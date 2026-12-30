@@ -9,9 +9,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use kangentic_transcription::engines::{CloudHttp, CloudRequest, HttpCloud};
+use kangentic_transcription::engines::{BoxFuture, CloudHttp, CloudRequest, HttpCloud};
 use kangentic_transcription::models::{
-    DownloadFile, DownloadProgress, DownloadableModel, Downloader, ModelDisk, NodeHttp, SystemDisk,
+    DownloadFile, DownloadHttp, DownloadProgress, DownloadableModel, Downloader, HttpAnswer,
+    ModelDisk, NodeHttp, SystemDisk,
 };
 use kangentic_transcription::node_error::NodeError;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -657,4 +658,80 @@ async fn a_cloud_key_is_sent_as_nodes_fetch_sends_it() {
     ] {
         assert_eq!(post(key).await.unwrap_err(), expected);
     }
+}
+
+#[tokio::test]
+async fn a_host_is_found_by_its_name() {
+    let server = Server::start().await;
+    let folder = tempfile::tempdir().unwrap();
+    let by_name = server.base.replace("127.0.0.1", "localhost");
+    let model = one_file(&format!("{by_name}/file/x"));
+    downloader()
+        .download(&model, folder.path(), &|_| {})
+        .await
+        .unwrap();
+    assert_eq!(
+        std::fs::read_to_string(folder.path().join("model.bin")).unwrap(),
+        "data"
+    );
+}
+
+/// The real disk, but a file turns up between the first look for it and the second.
+struct AppearsLate(AtomicBool);
+
+impl ModelDisk for AppearsLate {
+    fn exists(&self, _: &Path) -> bool {
+        self.0.swap(true, Ordering::SeqCst)
+    }
+    fn create_folders(&self, path: &Path) -> io::Result<()> {
+        SystemDisk.create_folders(path)
+    }
+    fn create_file(&self, path: &Path) -> io::Result<Box<dyn Write + Send>> {
+        SystemDisk.create_file(path)
+    }
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        SystemDisk.rename(from, to)
+    }
+    fn remove_file(&self, path: &Path) -> io::Result<()> {
+        SystemDisk.remove_file(path)
+    }
+    fn remove_tree(&self, path: &Path) -> io::Result<()> {
+        SystemDisk.remove_tree(path)
+    }
+}
+
+#[tokio::test]
+async fn a_file_that_another_download_just_finished_is_not_fetched() {
+    let server = Server::start().await;
+    let folder = tempfile::tempdir().unwrap();
+    let downloader = downloader_on(Arc::new(AppearsLate(AtomicBool::new(false))));
+    let model = one_file(&format!("{}/file/x", server.base));
+    downloader
+        .download(&model, folder.path(), &|_| {})
+        .await
+        .unwrap();
+    assert_eq!(server.requests_for("/file/x"), 0);
+}
+
+/// A program fault inside a request.
+struct FaultyHttp;
+
+impl DownloadHttp for FaultyHttp {
+    fn get(&self, _: &str) -> BoxFuture<Result<HttpAnswer, NodeError>> {
+        panic!("a fault in the request")
+    }
+}
+
+#[tokio::test]
+async fn a_download_that_breaks_down_is_an_error_and_not_a_wait_for_ever() {
+    let folder = tempfile::tempdir().unwrap();
+    let downloader = Downloader::new(Arc::new(SystemDisk), Arc::new(FaultyHttp));
+    let failure = downloader
+        .download(&one_file("http://127.0.0.1/x"), folder.path(), &|_| {})
+        .await
+        .unwrap_err();
+    assert_eq!(
+        failure.message,
+        "The download of http://127.0.0.1/x stopped"
+    );
 }

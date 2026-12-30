@@ -42,7 +42,7 @@ pub use self::app::{
     PrunedProfiles, PullRequestLinks, RunningAgents, SavedFiles, TaskWork,
 };
 pub use self::app_thread::{AppThread, AppThreadWork, app_thread};
-pub use self::command_app::CommandParts;
+pub use self::command_app::{CommandParts, task_agents};
 pub use self::commands::{AppCommandReports, AppCommands, AppOfProject, ToolCommands};
 pub use self::deletes::{AppTaskEnds, TaskEnds, WorktreeEnds};
 pub use self::landed::{

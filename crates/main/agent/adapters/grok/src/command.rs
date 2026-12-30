@@ -21,7 +21,7 @@ use crate::{AgentServices, SpawnCommandOptions};
 /// Why there is no command to start Grok with: the script a Grok elsewhere reaches the app through could not be
 /// written.
 #[derive(Debug, thiserror::Error)]
-#[error(transparent)]
+#[error("{0}")]
 pub struct GrokCommandError(#[from] io::Error);
 
 /// `buildGrokEnv(options)`: the folder's files name these variables, so the token is in no file.

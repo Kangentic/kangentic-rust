@@ -270,3 +270,58 @@ impl Embedder for Model {
         self.noise_floor
     }
 }
+
+/// What this thread writes to the log, from when it listens until this is gone.
+pub struct Said {
+    lines: Arc<Mutex<Vec<String>>>,
+    _listening: tracing::subscriber::DefaultGuard,
+}
+
+struct Listener(Arc<Mutex<Vec<String>>>);
+
+impl tracing::Subscriber for Listener {
+    fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
+        true
+    }
+
+    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+
+    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+
+    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+
+    fn event(&self, event: &tracing::Event<'_>) {
+        struct Line(String);
+        impl tracing::field::Visit for Line {
+            fn record_debug(&mut self, _: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+                self.0 = format!("{}{value:?}", self.0);
+            }
+        }
+        let mut line = Line(String::new());
+        event.record(&mut line);
+        self.0.lock().unwrap().push(line.0);
+    }
+
+    fn enter(&self, _: &tracing::span::Id) {}
+
+    fn exit(&self, _: &tracing::span::Id) {}
+}
+
+impl Said {
+    pub fn listen() -> Self {
+        kangentic_port_fixtures::keep_every_line();
+        let lines = Arc::new(Mutex::default());
+        let listener = Listener(Arc::clone(&lines));
+        Self {
+            _listening: tracing::subscriber::set_default(listener),
+            lines,
+        }
+    }
+
+    pub fn says(&self, part: &str) -> bool {
+        let lines = self.lines.lock().unwrap();
+        lines.iter().any(|line| line.contains(part))
+    }
+}

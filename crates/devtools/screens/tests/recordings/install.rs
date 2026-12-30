@@ -224,6 +224,8 @@ async fn the_tools_come_up_follow_the_settings_and_end_in_the_order_of_the_origi
     let recorded = recorded.as_array().unwrap().clone();
     let scene = Arc::new(Scene::default());
     let devtools = Devtools::default();
+    // An app can end before the tools are installed.
+    devtools.quit();
     for (index, (step, expected)) in case
         .argument::<Vec<Step>>(0)
         .into_iter()

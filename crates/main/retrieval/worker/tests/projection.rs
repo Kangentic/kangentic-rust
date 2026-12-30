@@ -82,7 +82,12 @@ impl Recorded {
     fn is_laying_out(&self) -> bool {
         let trace = self.trace.lock().unwrap();
         let told = trace.iter().rfind(|entry| entry[0] == "at");
-        told.is_some_and(|told| *told == json!(["at", "placing", 0.5]))
+        if let Some(told) = told {
+            return *told == json!(["at", "placing", 0.5]);
+        }
+        // A service says it in percent, and only some of the time.
+        let told = trace.iter().rfind(|entry| entry[0] == "progress");
+        told.is_some_and(|told| told[1]["stage"] == "placing")
     }
 
     fn timer(&self) -> SyncWorkTimer {
@@ -129,6 +134,8 @@ struct PassOptions {
     duty_cycle: Option<f64>,
     scan_batch: Option<usize>,
     abort_at: Option<u32>,
+    /// Ends the pass once it has asked this many times whether it may go on.
+    stop_after: Option<u32>,
     sql_at: Option<(u32, String)>,
 }
 
@@ -178,6 +185,7 @@ impl World {
                     .unwrap();
             }
         }));
+        let (stop_after, asked) = (options.stop_after, Cell::new(0));
         let answer: Rc<RefCell<Option<Value>>> = Rc::default();
         let (database, clock, result) = (
             self.database.clone(),
@@ -196,7 +204,11 @@ impl World {
                 timer: &clock.timer(),
                 stamps: &RecordedStamps,
                 agent_names: &agent_name,
-                aborted: &|| aborted.load(Ordering::Relaxed),
+                aborted: &|| {
+                    asked.set(asked.get() + 1);
+                    aborted.load(Ordering::Relaxed)
+                        || stop_after.is_some_and(|after| asked.get() > after)
+                },
                 on_progress: &|stage, share| clock.note(json!(["at", stage, Number::new(share)])),
             }
             .run()
@@ -454,6 +466,197 @@ async fn a_closed_project_gets_no_names() {
         assert!(!told.get());
         assert!(world.graph.projection("p").is_err());
         assert!(world.graph.projection("gone").is_err());
+    };
+    tokio::task::LocalSet::new().run_until(work).await;
+}
+
+/// A world with the 60 conversations of a recorded pass, before any pass ran.
+async fn sixty_conversations() -> World {
+    let steps: Vec<Vec<Value>> = recorded("map-pass").swap_remove(5).argument(0);
+    let world = World::new();
+    for step in steps.iter().take_while(|step| step[0] != "pass") {
+        world.step(step[0].as_str().unwrap(), &step[1..]).await;
+    }
+    world
+}
+
+#[tokio::test]
+async fn a_pass_that_is_stopped_at_any_point_builds_no_map() {
+    let work = async {
+        let world = sixty_conversations().await;
+        let mut stopped = 0;
+        loop {
+            let options = PassOptions {
+                stop_after: Some(stopped),
+                ..PassOptions::default()
+            };
+            let answer = world.pass(options).await;
+            if !answer.is_null() {
+                assert!(answer.get("map").is_some(), "{answer}");
+                break;
+            }
+            stopped += 1;
+            assert!(stopped < 2_000, "it never got through");
+        }
+        assert!(stopped > 3, "{stopped}");
+    };
+    tokio::task::LocalSet::new().run_until(work).await;
+}
+
+/// The map that cannot be kept is told as a failed build. Names that cannot be kept leave the map.
+#[tokio::test]
+async fn a_build_says_which_of_its_writes_failed_and_tells_the_app() {
+    let work = async {
+        for (key, said, has_map) in [
+            ("graph_projection_v11", "projection pass failed", false),
+            ("graph_region_names", "region names failed", true),
+        ] {
+            let log = common::Said::listen();
+            let world = sixty_conversations().await;
+            world.database.on(|connection| {
+                connection
+                    .execute_batch(&format!(
+                        "CREATE TRIGGER keep BEFORE INSERT ON memory_meta WHEN NEW.key = '{key}'
+                           BEGIN SELECT RAISE(ABORT, 'kept'); END"
+                    ))
+                    .unwrap();
+            });
+            world.graph.mark_dirty("p", "m@8", Number::new(8.0));
+            world.clock.timeline.run(|| false).await;
+            assert!(log.says(said), "{key}");
+            let kept = world.database.on(|connection| {
+                read_cached_projection(&RetrievalStore::new(connection))
+                    .unwrap()
+                    .is_some()
+            });
+            assert_eq!(kept, has_map, "{key}");
+            let trace = world.clock.trace.lock().unwrap();
+            assert!(trace.iter().any(|entry| entry[0] == "changed"), "{key}");
+        }
+    };
+    tokio::task::LocalSet::new().run_until(work).await;
+}
+
+/// It does not wait to be tried again at once, and the app hears that there is no map to wait for.
+#[tokio::test]
+async fn a_build_that_fails_at_once_is_not_started_again_right_away() {
+    let work = async {
+        let log = common::Said::listen();
+        let world = sixty_conversations().await;
+        world.database.on(|connection| {
+            connection
+                .execute_batch("ALTER TABLE memory_doc_sums RENAME TO renamed")
+                .unwrap();
+        });
+        let dimensions = Number::new(8.0);
+        assert!(world.graph.mark_dirty("p", "m@8", dimensions).is_some());
+        assert!(log.says("projection pass failed"));
+        assert!(world.graph.mark_dirty("p", "m@8", dimensions).is_none());
+        let trace = world.clock.trace.lock().unwrap();
+        assert!(trace.iter().any(|entry| entry[0] == "changed"));
+    };
+    tokio::task::LocalSet::new().run_until(work).await;
+}
+
+#[tokio::test]
+async fn a_project_that_is_forgotten_while_its_map_is_built_gets_no_map() {
+    let work = async {
+        let world = sixty_conversations().await;
+        world.graph.mark_dirty("p", "m@8", Number::new(8.0));
+        world.graph.forget("p");
+        world.clock.trace.lock().unwrap().clear();
+        world.clock.timeline.run(|| false).await;
+        let kept = world.database.on(|connection| {
+            read_cached_projection(&RetrievalStore::new(connection))
+                .unwrap()
+                .is_some()
+        });
+        assert!(!kept);
+        let trace = world.clock.trace.lock().unwrap();
+        let told = |entry: &Value| entry[0] == "changed" || entry[0] == "progress";
+        assert!(!trace.iter().any(told), "{trace:?}");
+    };
+    tokio::task::LocalSet::new().run_until(work).await;
+}
+
+/// The pass no longer looks during its last rest, and the service does before it writes.
+#[tokio::test]
+async fn a_project_that_is_forgotten_in_the_last_rest_of_its_build_gets_no_map() {
+    let work = async {
+        let dimensions = Number::new(8.0);
+        let whole = sixty_conversations().await;
+        whole.graph.mark_dirty("p", "m@8", dimensions);
+        whole.clock.timeline.run(|| false).await;
+        let rests = whole.clock.sleeps.load(Ordering::Relaxed);
+
+        let world = sixty_conversations().await;
+        world.graph.mark_dirty("p", "m@8", dimensions);
+        let sleeps = Arc::clone(&world.clock.sleeps);
+        let is_in_last_rest = move || sleeps.load(Ordering::Relaxed) == rests;
+        world.clock.timeline.run(is_in_last_rest).await;
+        assert_eq!(world.clock.sleeps.load(Ordering::Relaxed), rests);
+        world.graph.forget("p");
+        world.clock.timeline.run(|| false).await;
+
+        let kept = world.database.on(|connection| {
+            read_cached_projection(&RetrievalStore::new(connection))
+                .unwrap()
+                .is_some()
+        });
+        assert!(!kept);
+    };
+    tokio::task::LocalSet::new().run_until(work).await;
+}
+
+/// The names a build makes count as made then: the next ones wait the whole time again.
+#[tokio::test]
+async fn names_asked_for_after_a_build_wait_from_the_build() {
+    let work = async {
+        let world = sixty_conversations().await;
+        world.graph.request_region_names("p", false);
+        world.clock.timeline.run(|| false).await;
+        world.clock.timeline.advance(240_000.0);
+        world.graph.mark_dirty("p", "m@8", Number::new(8.0));
+        world.clock.timeline.run(|| false).await;
+
+        world.clock.trace.lock().unwrap().clear();
+        world.graph.request_region_names("p", false);
+        let waits = world.clock.trace.lock().unwrap()[0].clone();
+        assert_eq!(waits[0], "sleep");
+        // Five minutes. Counted from the names before the build it would be at most one.
+        assert!(waits[1].as_f64().unwrap() > 240_000.0, "{waits}");
+    };
+    tokio::task::LocalSet::new().run_until(work).await;
+}
+
+/// A layout whose steps are slow says how far it is at each one, without waiting for the next quarter second.
+#[tokio::test]
+async fn a_slow_build_keeps_saying_how_far_it_is() {
+    let work = async {
+        let mut world = sixty_conversations().await;
+        world.clock.layout_step_ms = 300;
+        // The service has a clone of the clock it was made with, so this one is made with the slow one.
+        let (progressed, epoch) = (world.clock.clone(), world.clock.clone());
+        world.graph = GraphService::new(GraphDeps {
+            databases: Arc::new(world.database.clone()),
+            clock: Arc::new(world.clock.clone()),
+            epoch_ms: Box::new(move || NOW_MS + epoch.now()),
+            timer: world.clock.timer(),
+            stamps: Arc::new(RecordedStamps),
+            agent_names: Arc::new(agent_name),
+            on_changed: Box::new(|_| {}),
+            on_build_progress: Box::new(move |_, progress| {
+                progressed.note(json!(["progress", progress]));
+            }),
+        });
+        world.graph.mark_dirty("p", "m@8", Number::new(8.0));
+        world.clock.timeline.run(|| false).await;
+        let trace = world.clock.trace.lock().unwrap();
+        let placing = trace
+            .iter()
+            .filter(|entry| entry[0] == "progress" && entry[1]["stage"] == "placing");
+        let placing = placing.count();
+        assert!(placing > 2, "{placing}");
     };
     tokio::task::LocalSet::new().run_until(work).await;
 }

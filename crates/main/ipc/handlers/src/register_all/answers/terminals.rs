@@ -335,3 +335,80 @@ impl fmt::Debug for HistoryAnswers {
             .finish_non_exhaustive()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+
+    use futures_util::FutureExt as _;
+
+    use super::*;
+
+    type Asked = (String, TerminalStopTask, ReapOptions);
+
+    /// Writes down what was asked, and can say that it did not get to the end.
+    #[derive(Default)]
+    struct Reaps {
+        asked: RefCell<Vec<Asked>>,
+        gets_stuck: Cell<bool>,
+    }
+
+    impl TaskReaps for Reaps {
+        fn reap(
+            &self,
+            project_path: String,
+            task: TerminalStopTask,
+            options: ReapOptions,
+        ) -> LocalBoxFuture<'static, ()> {
+            if self.gets_stuck.get()
+                && let Some(on_incomplete) = &options.on_incomplete
+            {
+                on_incomplete();
+            }
+            self.asked.borrow_mut().push((project_path, task, options));
+            Box::pin(async {})
+        }
+    }
+
+    struct Hold;
+
+    impl ReapReportHold for Hold {
+        fn settle(&self, _: LaterReapOutcome) {}
+    }
+
+    #[test]
+    fn what_a_command_terminal_left_is_reaped_under_its_own_tag_and_no_stop_script_runs() {
+        let reaps = Rc::new(Reaps::default());
+        let terminals = TerminalReaps {
+            reaps: reaps.clone(),
+            caller: ReapCaller::LostCommandTerminal,
+            holds: Rc::new(|| Rc::new(Hold)),
+        };
+        let leftovers = CommandTerminalLeftovers {
+            project_path: "/repos/made-up".to_owned(),
+            id: "tag".to_owned(),
+            title: "Terminal 2".to_owned(),
+            wsl_distros: vec!["Ubuntu".to_owned()],
+        };
+        let reap = || {
+            let reaping = terminals.reap(&leftovers, terminals.hold_reports());
+            reaping.now_or_never().unwrap().unwrap()
+        };
+
+        assert!(reap());
+        // One that did not get to the end is told, so that somebody tries again.
+        reaps.gets_stuck.set(true);
+        assert!(!reap());
+
+        let asked = reaps.asked.borrow();
+        let (project_path, task, options) = &asked[0];
+        assert_eq!(project_path, "/repos/made-up");
+        assert_eq!(task.id, "tag");
+        assert_eq!(task.title.as_deref(), Some("Terminal 2"));
+        assert_eq!(task.worktree_path, None);
+        assert_eq!(options.wsl_distros, ["Ubuntu"]);
+        assert!(options.skip_stop_script);
+        assert!(matches!(options.caller, ReapCaller::LostCommandTerminal));
+        assert!(options.report_hold.is_some());
+    }
+}

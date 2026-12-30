@@ -213,39 +213,29 @@ pub trait ServiceAgent: LaunchAgent {
     /// `backgroundSessionOf`: the background session a conversation went on in. `None` for an agent without it.
     fn background_session_of<'a>(
         &'a self,
-        _agent_session_id: &'a str,
-        _cwd: &'a str,
-        _place: Option<&'a CliPlace>,
-    ) -> Option<Asked<'a, Option<String>>> {
-        None
-    }
+        agent_session_id: &'a str,
+        cwd: &'a str,
+        place: Option<&'a CliPlace>,
+    ) -> Option<Asked<'a, Option<String>>>;
 
     /// `stopBackgroundSession`. There for an agent whose `stops_background_sessions` says so.
-    fn background_stopper(&self) -> Option<BackgroundStopper> {
-        None
-    }
+    fn background_stopper(&self) -> Option<BackgroundStopper>;
 
     /// `onWorktreeRemoved`: drops what the agent's CLI remembers of the folder, in its home at `place`. `None`
     /// for an agent that remembers nothing.
     fn on_worktree_removed<'a>(
         &'a self,
-        _worktree_path: &'a str,
-        _place: Option<&'a CliPlace>,
-    ) -> Option<Asked<'a, ()>> {
-        None
-    }
+        worktree_path: &'a str,
+        place: Option<&'a CliPlace>,
+    ) -> Option<Asked<'a, ()>>;
 
     /// `sweepRemovedFolderTrust`: drops what the agent's CLI remembers of folders that are gone, and says how many
     /// those were. `None` for an agent that remembers nothing.
-    fn sweep_removed_folder_trust(&self) -> Option<Asked<'_, usize>> {
-        None
-    }
+    fn sweep_removed_folder_trust(&self) -> Option<Asked<'_, usize>>;
 
     /// The agent has the app's tools when it reads its first prompt: it has a `kangenticMcp`, and no
     /// `kangenticMcpMissesFirstTurn`.
-    fn has_tools_on_first_turn(&self) -> bool {
-        false
-    }
+    fn has_tools_on_first_turn(&self) -> bool;
 }
 
 /// `agentRegistry`

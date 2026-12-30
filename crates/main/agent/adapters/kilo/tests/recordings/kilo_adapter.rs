@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::{DetectOptions, DetectionServices};
+use kangentic_agent_common::utility_process::off_main_exec::ExecError;
 use kangentic_agent_kilo::*;
 use kangentic_agent_kilo::{ExitStep, SpawnCommandOptions};
 use kangentic_agent_launch::answer::AnswerStreamEvent;
@@ -14,7 +15,7 @@ use kangentic_agent_opencode::opencode::{
 };
 use kangentic_agent_opencode::spawn::{AnswerOptions, AnswerRetrieval};
 use kangentic_port_fixtures::Case;
-use kangentic_shared_types::{PermissionMode, ResolvedExecutionTarget};
+use kangentic_shared_types::{PermissionMode, RemoteServerStatus, ResolvedExecutionTarget};
 use serde_json::{Value, json};
 
 use crate::bench::{Bench, Started, distro_target, printed, variables};
@@ -369,6 +370,12 @@ async fn reads_a_session_of_a_server_from_the_server() {
     let session = with_database(&bench, &case);
     adapter.adopt_targets([(FOLDER.to_owned(), server())]);
     let input = input(&session);
+    // Without a server the folder's session is paged from the database of this computer.
+    let (local_bench, local) = kilo();
+    with_database(&local_bench, &case);
+    let asked: PageRequest = serde_json::from_value(json!({ "maxBytes": 200 })).unwrap();
+    let page = page_answer(local.read_transcript_page(&session, FOLDER, &asked.into()));
+    assert_eq!(page["status"], "ok", "{page}");
     assert!(adapter.transcript_usage(&input).is_none());
     assert!(adapter.transcript_tool_counts(&input).is_none());
     assert!(adapter.transcript_tool_result_tokens(&input).is_none());
@@ -585,4 +592,56 @@ async fn names_a_task() {
     let error = title.await.unwrap_err().to_string();
     assert!(error.contains("No credits"), "{error}");
     assert_eq!(started(&bench).len(), 4);
+}
+
+/// The server said it made the session, and the connection broke before it said which.
+#[tokio::test]
+async fn a_server_whose_answer_breaks_off_made_no_session() {
+    let (bench, adapter) = kilo();
+    bench.server.prints(200, "[]").prints(200, "breaks off");
+    let made = json!(
+        adapter
+            .create_session_id(FOLDER, Some(&server()), None)
+            .await
+    );
+    assert_eq!(made, json!({ "agentSessionId": null, "outcome": "failed" }));
+    let refused = adapter.build_command(&on_server(FOLDER, None));
+    assert_eq!(
+        refused.unwrap_err().to_string(),
+        "The Kilo CLI server could not be reached. Check its URL with Test connection."
+    );
+}
+
+#[tokio::test]
+async fn asks_the_server_it_is_given_how_it_is() {
+    let (bench, adapter) = kilo();
+    let target = server();
+    let auth = serde_json::to_value(&target).unwrap()["auth"].take();
+    let execution = json!({ "url": "http://10.0.0.5:4096", "auth": auth });
+    let execution = serde_json::from_value(execution).unwrap();
+    bench.server.is_down();
+    let status = adapter.probe_server(&execution).await;
+    assert!(
+        matches!(status, RemoteServerStatus::NotReachable { .. }),
+        "{status:?}"
+    );
+    let asked = bench.server.asked();
+    assert!(
+        asked[0].url.starts_with("http://10.0.0.5:4096/"),
+        "{}",
+        asked[0].url
+    );
+}
+
+/// The help says that Kilo takes a model, and the list of them cannot be read.
+#[tokio::test]
+async fn takes_a_model_without_a_list_of_them() {
+    let (bench, adapter) = kilo();
+    bench.disk.put(CLI, "");
+    let help = printed("  -m, --model        model to use\n");
+    let answers = [help, Err(ExecError::Other("offline".to_owned()))];
+    bench.programs.answers.lock().unwrap().extend(answers);
+    let found = json!(adapter.discover_capabilities(CLI, true).await);
+    assert_eq!(found["supportsModelOverride"], true, "{found}");
+    assert!(found.get("models").is_none(), "{found}");
 }

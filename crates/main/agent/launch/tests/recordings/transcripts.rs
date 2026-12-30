@@ -1,5 +1,6 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::io::ErrorKind;
 use std::ops::ControlFlow;
 use std::sync::{Arc, Mutex};
 
@@ -7,7 +8,9 @@ use jiff::tz::TimeZone;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_launch::conversation::*;
 use kangentic_agent_launch::disk::Disk;
-use kangentic_shared_types::{SubmissionContext, TranscriptEntry, TranscriptPageDirection};
+use kangentic_shared_types::{
+    SubmissionContext, TranscriptEntry, TranscriptPageDirection, TranscriptPageUnavailableReason,
+};
 use proptest::prelude::*;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -512,6 +515,199 @@ fn a_page_parses_only_its_own_lines() {
     });
     assert!(matches!(read, TranscriptPageRead::Page(_)));
     assert!((1..=100).contains(&parsed), "{parsed} lines");
+}
+
+/// A file can be made shorter while it is read, as when a CLI writes it anew.
+#[test]
+fn reads_nothing_past_the_end_of_a_file_that_got_shorter() {
+    let disk = FakeDisk::default();
+    disk.put_shrunk(FILE, "a\nb\n", 100);
+    assert_eq!(read_tail_bytes(&disk, FILE, 10), "");
+    assert_eq!(count_newlines_before(&disk, FILE, 100), 2);
+}
+
+#[test]
+fn reads_no_window_of_no_bytes() {
+    let disk = FakeDisk::default();
+    disk.put(FILE, "a\nb\n");
+    let options = JsonlWindowOptions {
+        start_byte: Some(0),
+        max_bytes: 0,
+        count_omitted_lines: true,
+    };
+    assert_eq!(
+        read_jsonl_window(&disk, FILE, options),
+        JsonlWindow::default()
+    );
+}
+
+/// An entry of a kind this app does not know is named by its place too, and says when it was written.
+#[test]
+fn places_and_times_an_entry_of_a_kind_it_does_not_know() {
+    let unknown = |value: Value| serde_json::from_value::<TranscriptEntry>(value).unwrap();
+    let written = json!({ "kind": "later-kind", "uuid": "u", "ts": 5 });
+    let mut entries = [unknown(written.clone())];
+    stamp_origin(&mut entries, "c-1", 7);
+    let stamped = serde_json::to_value(&entries[0]).unwrap();
+    assert_eq!(stamped["origin"]["conversationId"], "c-1");
+    assert_eq!(stamped["origin"]["position"].as_f64(), Some(7.0));
+
+    let older = unknown(json!({ "kind": "later-kind", "uuid": "o".repeat(200), "ts": 4 }));
+    let kept = cap_to_newest_entries(vec![older, unknown(written)], 100);
+    assert_eq!(kept.len(), 2);
+    assert_eq!(
+        serde_json::to_value(&kept[0]).unwrap()["ts"].as_f64(),
+        Some(5.0)
+    );
+}
+
+/// From the original: a tail that starts inside one long line has no whole line.
+#[test]
+fn keeps_nothing_of_a_line_that_is_longer_than_the_tail() {
+    let disk = FakeDisk::default();
+    disk.put(FILE, "x".repeat(usize::try_from(TAIL_BYTES).unwrap() + 10));
+    let lines = TranscriptTailCache::default().read_lines(&disk, FILE);
+    assert_eq!(*lines.unwrap(), [String::new()]);
+}
+
+fn one_page_before(disk: &FakeDisk, end: u64, now_ms: &dyn Fn() -> i64) -> TranscriptPageRead {
+    let history = JsonlHistory {
+        disk,
+        path: FILE,
+        now_ms,
+        count_lines: false,
+    };
+    let request = TranscriptPageReadRequest {
+        direction: TranscriptPageDirection::Before,
+        cursor: Some(
+            JsonlCursor {
+                byte: end,
+                line: None,
+            }
+            .encode(),
+        ),
+        position: None,
+        until_position: None,
+        max_bytes: 100,
+        source_token: None,
+        probe: false,
+    };
+    read_jsonl_history_page(&history, &request, &mut numbered)
+}
+
+/// The screen says it could not read the history, and shows no page that looks whole.
+#[test]
+fn says_when_a_page_cannot_be_read() {
+    let failed = TranscriptPageRead::Unavailable(TranscriptPageUnavailableReason::ReadFailed);
+    let disk = FakeDisk::default();
+    disk.put(FILE, "a\nb\n");
+    disk.fail("read", FILE, ErrorKind::PermissionDenied);
+    assert_eq!(one_page_before(&disk, 4, &|| 0), failed);
+
+    // The file is emptied after its start was read, in either direction.
+    for direction in [
+        TranscriptPageDirection::Before,
+        TranscriptPageDirection::After,
+    ] {
+        let disk = FakeDisk::default();
+        disk.put(FILE, "a\nb\n");
+        let asked = Cell::new(0);
+        let now_ms = || {
+            asked.set(asked.get() + 1);
+            if asked.get() == 2 {
+                disk.put(FILE, "");
+            }
+            0
+        };
+        let history = JsonlHistory {
+            disk: &disk,
+            path: FILE,
+            now_ms: &now_ms,
+            count_lines: false,
+        };
+        let request = TranscriptPageReadRequest {
+            direction,
+            cursor: Some(
+                JsonlCursor {
+                    byte: 2,
+                    line: None,
+                }
+                .encode(),
+            ),
+            position: None,
+            until_position: None,
+            max_bytes: 100,
+            source_token: None,
+            probe: false,
+        };
+        let read = read_jsonl_history_page(&history, &request, &mut numbered);
+        assert_eq!(read, failed, "{direction:?}");
+    }
+}
+
+/// A line that is larger than all a page may pass over ends the read, forwards and back.
+#[test]
+fn gives_up_on_a_line_too_large_to_pass_over() {
+    const SIZE: u64 = 600 * 1024 * 1024;
+    let too_large =
+        TranscriptPageRead::Unavailable(TranscriptPageUnavailableReason::RecordTooLarge);
+    let disk = FakeDisk::default();
+    disk.put_long_line(FILE, SIZE);
+    for (direction, byte) in [
+        (TranscriptPageDirection::Before, SIZE),
+        (TranscriptPageDirection::After, 1),
+    ] {
+        let history = JsonlHistory {
+            disk: &disk,
+            path: FILE,
+            now_ms: &|| 0,
+            count_lines: false,
+        };
+        let request = TranscriptPageReadRequest {
+            direction,
+            cursor: Some(JsonlCursor { byte, line: None }.encode()),
+            position: None,
+            until_position: None,
+            max_bytes: 150 * 1024 * 1024,
+            source_token: None,
+            probe: false,
+        };
+        let read = read_jsonl_history_page(&history, &request, &mut numbered);
+        assert_eq!(read, too_large, "{direction:?}");
+    }
+}
+
+/// A file that lost its end while it was read ends the page. The read does not ask for it again and again.
+#[test]
+fn ends_a_page_where_a_file_got_shorter() {
+    let disk = FakeDisk::default();
+    disk.put_shrunk(FILE, "", 500);
+    let history = JsonlHistory {
+        disk: &disk,
+        path: FILE,
+        now_ms: &|| 0,
+        count_lines: false,
+    };
+    let request = TranscriptPageReadRequest {
+        direction: TranscriptPageDirection::After,
+        cursor: Some(
+            JsonlCursor {
+                byte: 1,
+                line: None,
+            }
+            .encode(),
+        ),
+        position: None,
+        until_position: None,
+        max_bytes: 100,
+        source_token: None,
+        probe: false,
+    };
+    let read = read_jsonl_history_page(&history, &request, &mut numbered);
+    let TranscriptPageRead::Page(page) = read else {
+        unreachable!("no page");
+    };
+    assert!(page.entries.is_empty());
 }
 
 #[test]

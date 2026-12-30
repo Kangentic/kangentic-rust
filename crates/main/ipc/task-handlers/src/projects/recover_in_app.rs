@@ -203,3 +203,59 @@ impl fmt::Debug for AppStartup {
         formatter.debug_struct("AppStartup").finish_non_exhaustive()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A report tells a refusal from a failure by this, and a refusal is not sent.
+    #[test]
+    fn a_hosts_error_keeps_whether_it_is_a_refusal() {
+        for (failure, is_refusal) in [
+            (Failure::from(HostError::refusal("no")), true),
+            (Failure::from(RefusalError::new("no")), true),
+            (Failure::from(HostError::new("no")), false),
+            (Failure::from(std::io::Error::other("no")), false),
+        ] {
+            let error = host_error(failure);
+            assert_eq!(
+                (error.to_string().as_str(), error.is_refusal()),
+                ("no", is_refusal)
+            );
+        }
+    }
+
+    /// Else the take-back of the agents on a host would hang once the start is over.
+    #[tokio::test]
+    async fn a_host_that_nobody_asks_for_any_more_is_not_connected() {
+        let (snapshot, asked) = across_threads();
+        drop(asked);
+        let failed = snapshot("host-1")
+            .await
+            .err()
+            .map(|error| error.to_string());
+        assert_eq!(failed.as_deref(), Some("the host is not connected"));
+    }
+
+    #[tokio::test]
+    async fn a_take_back_gets_the_sessions_the_host_has_and_its_error_when_it_cannot_say() {
+        let snapshots: HostSnapshots = Rc::new(|host_id: &str| {
+            let is_known = host_id == "host-1";
+            Box::pin(async move {
+                if is_known {
+                    Ok(Vec::new())
+                } else {
+                    Err(Failure::from(HostError::new("unknown host")))
+                }
+            })
+        });
+        let (snapshot, asked) = across_threads();
+        let both = future::join(snapshot("host-1"), snapshot("host-2"));
+        let answered = select(Box::pin(answer_asks(snapshots, asked)), both).await;
+        let Either::Right(((known, unknown), _)) = answered else {
+            panic!("it stopped answering");
+        };
+        assert!(known.unwrap().sessions.is_empty());
+        assert_eq!(unknown.err().unwrap().to_string(), "unknown host");
+    }
+}

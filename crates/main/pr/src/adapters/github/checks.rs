@@ -166,4 +166,36 @@ mod tests {
             case.assert_returns(&strip_actions_log_prefix(&case.argument::<String>(0)));
         }
     }
+
+    /// Only a failed check reaches the message to the agent, so each way a run can end has its row.
+    #[test]
+    fn a_check_run_is_listed_by_how_it_ended() {
+        let run = |status: &str, conclusion: Option<&str>| GhStatusCheck::CheckRun {
+            name: format!("{status} {conclusion:?}"),
+            status: status.to_owned(),
+            conclusion: conclusion.map(str::to_owned),
+            details_url: None,
+            workflow_name: None,
+            started_at: None,
+        };
+        let cases = [
+            ("COMPLETED", Some("FAILURE"), PRCheckStatus::Failed),
+            ("COMPLETED", Some("TIMED_OUT"), PRCheckStatus::Failed),
+            ("COMPLETED", Some("CANCELLED"), PRCheckStatus::Failed),
+            ("COMPLETED", Some("ACTION_REQUIRED"), PRCheckStatus::Failed),
+            ("COMPLETED", Some("STARTUP_FAILURE"), PRCheckStatus::Failed),
+            ("COMPLETED", Some("SKIPPED"), PRCheckStatus::Skipped),
+            ("COMPLETED", Some("STALE"), PRCheckStatus::Skipped),
+            ("COMPLETED", Some("SUCCESS"), PRCheckStatus::Passed),
+            ("COMPLETED", Some("NEUTRAL"), PRCheckStatus::Passed),
+            ("COMPLETED", None, PRCheckStatus::Pending),
+            ("IN_PROGRESS", None, PRCheckStatus::Pending),
+        ];
+        let rollup = cases.map(|(status, conclusion, _)| run(status, conclusion));
+        let listed = normalize_rollup_checks(&rollup);
+        assert_eq!(listed.len(), cases.len());
+        for (check, (status, conclusion, expected)) in listed.iter().zip(cases) {
+            assert!(check.status == expected, "{status} {conclusion:?}");
+        }
+    }
 }

@@ -245,3 +245,43 @@ fn folder_text(failure: &DataFolderFailure, cause: String) -> (String, Vec<Strin
     }
     (t!("Kangentic can't create its data folder"), detail)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::{DataFolderKind, DataFolderOrigin};
+
+    /// The sentences are those of `global-db-dialog.ts`: what the user can do depends on what is wrong.
+    #[test]
+    fn a_data_folder_that_cannot_be_made_says_what_is_in_the_way() {
+        for (state, reason) in [
+            (
+                DataFolderState::DriveMissing,
+                Some("The drive for this folder is not available."),
+            ),
+            (
+                DataFolderState::DanglingLink,
+                Some("A link in this path points to a folder that does not exist."),
+            ),
+            (
+                DataFolderState::InvalidPath,
+                Some("This path has characters Windows does not allow."),
+            ),
+            (DataFolderState::Other, None),
+        ] {
+            let failure = DataFolderFailure {
+                path: "/data".into(),
+                kind: DataFolderKind::Config,
+                origin: DataFolderOrigin::Home,
+                state,
+            };
+            let (message, detail) = folder_text(&failure, "cause".to_owned());
+            assert_eq!(message, "Kangentic can't create its data folder");
+            let mut expected = vec!["/data", "", "cause"];
+            if let Some(reason) = reason {
+                expected.extend(["", reason]);
+            }
+            assert_eq!(detail, expected, "{state:?}");
+        }
+    }
+}

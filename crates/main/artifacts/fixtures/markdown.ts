@@ -111,4 +111,11 @@ export const MARKDOWN = [
   // The data of a picture, as other apps write it at the end of a document.
   `![][image1] and [text][image1]\n\n[image1]: <data:image/png;base64,${'iVBORw0KGgo'.repeat(9_500)}==>\n`,
   `data:image/png;base64,${'iVBORw0KGgo'.repeat(100)}== \`data:image/png;base64,${'AAAB'.repeat(300)}\` ![a](data:image/gif;base64,${'R0lG'.repeat(300)}) [b](/x?data:image/gif;base64,${'R0lH'.repeat(300)})\n`,
+  // A text that already holds the word that stands for a picture's data.
+  `PictureData0E ![a](data:image/png;base64,${'AAAA'.repeat(300)})\n`,
+  // A fence indented by a space and a tab.
+  '- x\n\n \t```\n \ta\n \t```',
+  // Inline HTML over several lines.
+  'x <b\n\ttitle="1"\n     id="2">y</b> z', '- a <!-- one\n        two -->', '> a <b\n>      title="1">y</b>', '1. - a <b\n\t\ttitle="1">y</b>',
+  'x <b\n\t\ttitle="1">y</b>', 'x <b\n  \t \ttitle="1">y</b>', '- a <b\n\t\ttitle="1">y</b>', '> a <b\n>\t\ttitle="1">y</b>',
 ];

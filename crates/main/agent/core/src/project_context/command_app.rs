@@ -156,6 +156,12 @@ impl TaskAgents for ProjectAgents {
     }
 }
 
+/// What the commands of one project ask about its tasks' agents.
+#[must_use]
+pub fn task_agents(project: Rc<ProjectContext>, agents: AppAgents) -> Rc<dyn TaskAgents> {
+    Rc::new(ProjectAgents { project, agents })
+}
+
 /// What the commands of every project share. The names are those of [`App`].
 #[derive(Clone)]
 pub struct CommandParts {
@@ -211,10 +217,7 @@ impl CommandParts {
             accounts: parts.accounts,
             dev_ports: parts.dev_ports,
             port_probe: parts.port_probe,
-            agents: Rc::new(ProjectAgents {
-                project: project.clone(),
-                agents: parts.agents.clone(),
-            }),
+            agents: task_agents(project.clone(), parts.agents.clone()),
             running_work: project.clone(),
             knowledge: project.clone(),
             files: parts.files,

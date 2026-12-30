@@ -255,3 +255,80 @@ async fn a_folder_link_that_stays_inside_is_followed() {
     files.write_file(&page, b"page").await.unwrap();
     assert_eq!(fs::read_to_string(real.join("index.html")).unwrap(), "page");
 }
+
+/// Another program holds the file, so it cannot be moved.
+struct HeldDisk;
+
+#[async_trait]
+impl PatientDisk for HeldDisk {
+    async fn rename(&self, _: &str, _: &str) -> io::Result<()> {
+        Err(io::ErrorKind::PermissionDenied.into())
+    }
+
+    async fn delete_tree(&self, _: &str) -> io::Result<()> {
+        Err(io::ErrorKind::PermissionDenied.into())
+    }
+}
+
+#[tokio::test]
+async fn a_move_the_disk_refuses_is_told_and_leaves_what_was_there() {
+    let (folder, files) = project();
+    let task = files.join(&[files.root(), "task"]);
+    let page = files.join(&[&task, "index.html"]);
+    files.write_file(&page, b"old").await.unwrap();
+    let held = LocalDisk {
+        patient: Arc::new(HeldDisk),
+        ..local_disk()
+    };
+    let held = LocalArtifactFs::new(held, &folder.path().to_string_lossy(), None);
+
+    let error = held.write_file(&page, b"new").await.unwrap_err();
+    let error = error.to_string();
+    assert!(error.contains(&format!("-> '{page}'")), "{error}");
+    assert_eq!(fs::read_to_string(&page).unwrap(), "old");
+    // The part that was written beside it is gone again.
+    assert_eq!(fs::read_dir(&task).unwrap().count(), 1);
+
+    let moved = files.join(&[files.root(), "moved"]);
+    let error = held.rename_folder(&task, &moved).await.unwrap_err();
+    let both = format!("rename '{task}' -> '{moved}'");
+    assert!(error.to_string().contains(&both), "{error}");
+    let error = held.remove_tree(&task).await.unwrap_err().to_string();
+    assert!(error.contains(&format!("rm '{task}'")), "{error}");
+    assert_eq!(fs::read_to_string(&page).unwrap(), "old");
+}
+
+#[tokio::test]
+async fn a_write_that_cannot_open_its_file_is_told_and_makes_no_file() {
+    let (_folder, files) = project();
+    let page = files.join(&[files.root(), "task", "index.html"]);
+    // The part is written beside the file first. A folder of its name is in the way.
+    fs::create_dir_all(format!("{page}.00000001.tmp")).unwrap();
+    let error = files
+        .write_file(&page, b"new")
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("index.html.00000001.tmp"), "{error}");
+    assert!(!Path::new(&page).exists());
+}
+
+#[tokio::test]
+async fn a_look_that_fails_is_told_and_not_taken_for_a_missing_file() {
+    let (_folder, files) = project();
+    let page = files.join(&[files.root(), "task", "a\0b"]);
+    assert!(files.read_file(&page, 9).await.is_err());
+}
+
+#[tokio::test]
+async fn the_size_of_a_folder_leaves_out_what_a_link_in_it_leads_to() {
+    let (folder, files) = project();
+    let elsewhere = folder.path().join("elsewhere");
+    fs::create_dir_all(&elsewhere).unwrap();
+    fs::write(elsewhere.join("big"), "0123456789").unwrap();
+    let task = files.join(&[files.root(), "task"]);
+    let page = files.join(&[&task, "index.html"]);
+    files.write_file(&page, b"page").await.unwrap();
+    link_folder(&elsewhere, &Path::new(&task).join("linked"));
+    assert_eq!(files.tree_bytes(&task).await.unwrap(), 4);
+}

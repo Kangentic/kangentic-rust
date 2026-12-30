@@ -126,3 +126,23 @@ async fn the_beginning_of_a_question_is_shown_when_its_program_ends() {
     })
     .await;
 }
+
+#[tokio::test(start_paused = true)]
+async fn the_beginning_of_a_question_of_a_terminal_that_is_no_session_is_told_too() {
+    on_local_set(async {
+        let rig = rig();
+        rig.terminals.ask_the_host.set(true);
+        let raw = rig.spawn_raw(json!({})).await;
+        rig.feed(&raw, "end\x1b[").await;
+        rig.exit(&raw, 0).await;
+        after(1_100).await;
+        let told: Vec<String> = rig
+            .of("rawData")
+            .iter()
+            .map(|event| text(&event["data"]))
+            .collect();
+        assert_eq!(told.concat(), "end\x1b[");
+        assert_eq!(rig.kinds().last().unwrap(), "rawExit");
+    })
+    .await;
+}

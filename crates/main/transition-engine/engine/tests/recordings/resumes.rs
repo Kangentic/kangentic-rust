@@ -54,7 +54,7 @@ use tokio::time::{Instant, sleep};
 
 use super::cases;
 use super::disk::RecordedFiles;
-use super::harness::{Log, TestRows, wait_for};
+use super::harness::{Log, TestRows, Written, assert_written, select, wait_for};
 
 /// The browser panes of a session, whose lanes never close.
 struct StuckBrowser(Log);
@@ -207,6 +207,100 @@ fn takes_a_session_record_from_state_to_state() {
     }
 }
 
+/// One task with one session in the given state.
+fn one_session(status: &str) -> Rc<TestRows> {
+    TestRows::with_rows(&[
+        "INSERT INTO tasks (id, title, swimlane_id, position, created_at, updated_at) SELECT 'task-12345678', '', id, 0, '', '' FROM swimlanes LIMIT 1".to_owned(),
+        format!("INSERT INTO sessions (id, task_id, session_type, command, cwd, started_at, status) VALUES ('record-12345678', 'task-12345678', 'claude_agent', '', '', '', '{status}')"),
+    ])
+}
+
+fn with_sessions<Answer>(
+    rows: &Rc<TestRows>,
+    work: impl FnOnce(SessionRows<'_>) -> Answer,
+) -> Answer {
+    let rows: Rc<dyn ProjectRows> = rows.clone();
+    let mut work = Some(work);
+    rows.read(|connection, stamps| {
+        let sessions = SessionRepository::new(connection, stamps);
+        let work = work.take().unwrap();
+        Ok(work(SessionRows {
+            sessions: &sessions,
+            stamps,
+        }))
+    })
+    .unwrap()
+}
+
+#[test]
+fn says_which_conversation_a_session_is_now_known_by() {
+    let written = Written::listen();
+    let rows = one_session("running");
+    let report = |id: &str| {
+        with_sessions(&rows, |sessions| {
+            sessions.recover_stale_session_id("record-12345678", "task-12345678", id)
+        })
+        .unwrap()
+    };
+    assert!(report("first-conversation"));
+    assert_written(
+        &written.take(),
+        "INFO [SESSION_LIFECYCLE] Captured agent session ID for task task-123: first-co",
+    );
+    assert!(report("second-conversation"));
+    assert_written(
+        &written.take(),
+        "INFO [SESSION_LIFECYCLE] Stale ID recovery: task task-123 expected agent_session_id=first-co but agent reported second-c. Updating DB.",
+    );
+    assert!(!report("second-conversation"));
+    assert!(written.take().is_empty());
+}
+
+#[test]
+fn a_session_whose_new_state_cannot_be_written_stays_as_it_was_and_keeps_its_panes() {
+    const REFUSE: &str = "CREATE TRIGGER refuse BEFORE UPDATE ON sessions \
+        BEGIN SELECT RAISE(ABORT, 'the disk refuses'); END";
+    let status = |rows: &TestRows| select(rows, "SELECT status FROM sessions")[0]["status"].clone();
+
+    let running = one_session("running");
+    running.execute(REFUSE);
+    let browser = StuckBrowser(Log::default());
+    let ended = with_sessions(&running, |sessions| {
+        sessions.mark_exited(&browser, "record-12345678", SessionEnd::default())
+    });
+    assert!(ended.is_err());
+    assert_eq!(status(&running), json!("running"));
+    assert!(browser.0.take().is_empty());
+
+    let waiting = one_session("queued");
+    waiting.execute(REFUSE);
+    let promoted = with_sessions(&waiting, |sessions| sessions.promote("record-12345678"));
+    assert!(promoted.is_err());
+    assert_eq!(status(&waiting), json!("queued"));
+}
+
+#[test]
+fn a_pane_that_does_not_close_is_written_down_and_the_session_still_ends() {
+    let written = Written::listen();
+    let rows = one_session("running");
+    let browser = StuckBrowser(Log::default());
+    let ended = with_sessions(&rows, |sessions| {
+        sessions.mark_exited(&browser, "record-12345678", SessionEnd::default())
+    });
+    assert!(ended.unwrap());
+    let lines = written.take();
+    assert_written(
+        &lines,
+        "WARN [browser-lane] Could not close lanes for session record-1: %",
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("the window does not close"))
+    );
+    assert_eq!(browser.0.take().len(), 3);
+}
+
 const PROJECT: &str = "/projects/app";
 const CWD: &str = "/projects/app/tree";
 
@@ -348,6 +442,55 @@ impl StatusFile for MovingAgent {
 }
 
 impl Agent for MovingAgent {
+    fn types_fresh_prompt(&self) -> bool {
+        false
+    }
+
+    fn stated_permission_mode_wins_on_resume(&self) -> bool {
+        false
+    }
+
+    fn resume_keeps_session_model(&self) -> bool {
+        false
+    }
+
+    fn can_verify_slash_submission(&self) -> bool {
+        true
+    }
+
+    fn can_escalate_on_verification_failure(&self) -> bool {
+        true
+    }
+
+    fn locate_resume_history_file<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, Option<String>>> {
+        None
+    }
+
+    fn on_project_relocated<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, ()>> {
+        None
+    }
+
+    fn prove_conversation_gone<'a>(
+        &'a self,
+        _: kangentic_transition_engine::agent::GoneConversation<'a>,
+    ) -> Option<
+        kangentic_transition_engine::agent::Asked<
+            'a,
+            kangentic_transition_engine::agent::ConversationProof,
+        >,
+    > {
+        None
+    }
+
     fn resume_prompt_delivery(&self) -> ResumePromptDelivery {
         ResumePromptDelivery::CommandLine
     }
@@ -448,6 +591,7 @@ fn resumes_the_conversation_an_agent_moved_to() {
         place: Option<String>,
         cli_path: Option<String>,
     }
+    let written = Written::listen();
     for case in cases("resume-id") {
         let input: Input = case.argument(0);
         let log = Log::default();
@@ -488,6 +632,34 @@ fn resumes_the_conversation_an_agent_moved_to() {
         }));
         case.assert_returns(&json!({ "answer": answer, "asked": log.take() }));
     }
+    // Why a resume goes on with another id than the stored one, or does not, is only in the log.
+    let lines = written.take();
+    let reconcile = "[SESSION_LIFECYCLE] Resume-time reconcile";
+    let target = "[SESSION_LIFECYCLE] Resume target";
+    for line in [
+        format!("WARN {reconcile} failed for record record-1: %"),
+        format!("WARN {target} check failed for 11111111: %"),
+        format!(
+            "INFO {reconcile}: record record-1's status file last reported 22222222, but no SessionStart moved the conversation there. Keeping the stored id."
+        ),
+        format!(
+            "INFO {reconcile}: record record-1's status file last reported 22222222, a background copy of the conversation. Keeping the stored id."
+        ),
+        format!(
+            "INFO {reconcile}: record record-1 stored agent_session_id=11111111 but its status file last reported 22222222 (mid-session fork, e.g. /clear). Resuming the reported id."
+        ),
+        format!(
+            "INFO {target}: no background session holding 33333333 was stopped. Resuming it anyway."
+        ),
+        format!(
+            "INFO {target}: 33333333 moved into a background session and took no turn there, so it resumes as 11111111, the conversation it continued."
+        ),
+        format!(
+            "INFO {target}: record record-1 stored 11111111, which moved into the background session 33333333. Following the move."
+        ),
+    ] {
+        assert_written(&lines, &line);
+    }
 }
 
 struct RenamedAgent {
@@ -513,6 +685,51 @@ impl RenamedAgent {
 }
 
 impl Agent for RenamedAgent {
+    fn types_fresh_prompt(&self) -> bool {
+        false
+    }
+
+    fn stated_permission_mode_wins_on_resume(&self) -> bool {
+        false
+    }
+
+    fn resume_keeps_session_model(&self) -> bool {
+        false
+    }
+
+    fn can_verify_slash_submission(&self) -> bool {
+        true
+    }
+
+    fn can_escalate_on_verification_failure(&self) -> bool {
+        true
+    }
+
+    fn stops_background_sessions(&self) -> bool {
+        false
+    }
+
+    fn resolve_resumable_session_id<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, String>> {
+        None
+    }
+
+    fn prove_conversation_gone<'a>(
+        &'a self,
+        _: kangentic_transition_engine::agent::GoneConversation<'a>,
+    ) -> Option<
+        kangentic_transition_engine::agent::Asked<
+            'a,
+            kangentic_transition_engine::agent::ConversationProof,
+        >,
+    > {
+        None
+    }
+
     fn resume_prompt_delivery(&self) -> ResumePromptDelivery {
         ResumePromptDelivery::CommandLine
     }
@@ -653,12 +870,73 @@ struct GuardAgent {
 }
 
 impl StatusFile for GuardAgent {
+    fn parse_session_start(&self, _: &str) -> Option<kangentic_shared_types::SessionStartReport> {
+        None
+    }
+
+    fn confirms_background_move<'a>(
+        &'a self,
+        _: kangentic_transition_engine::agent::BackgroundMove<'a>,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, bool>> {
+        None
+    }
+
     fn parse_status(&self, status: &str) -> Option<SessionUsage> {
         serde_json::from_str(status).ok()
     }
 }
 
 impl Agent for GuardAgent {
+    fn types_fresh_prompt(&self) -> bool {
+        false
+    }
+
+    fn stated_permission_mode_wins_on_resume(&self) -> bool {
+        false
+    }
+
+    fn resume_keeps_session_model(&self) -> bool {
+        false
+    }
+
+    fn can_verify_slash_submission(&self) -> bool {
+        true
+    }
+
+    fn can_escalate_on_verification_failure(&self) -> bool {
+        true
+    }
+
+    fn stops_background_sessions(&self) -> bool {
+        false
+    }
+
+    fn resolve_resumable_session_id<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, String>> {
+        None
+    }
+
+    fn locate_resume_history_file<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, Option<String>>> {
+        None
+    }
+
+    fn on_project_relocated<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, ()>> {
+        None
+    }
+
     fn resume_prompt_delivery(&self) -> ResumePromptDelivery {
         ResumePromptDelivery::CommandLine
     }
@@ -758,6 +1036,7 @@ struct GuardInput {
 
 #[test]
 fn gives_up_a_conversation_only_on_proof() {
+    let written = Written::listen();
     for (fixture, platform) in [
         ("resume-guard", Platform::Linux),
         ("resume-guard-on-windows", Platform::Windows),
@@ -801,6 +1080,15 @@ fn gives_up_a_conversation_only_on_proof() {
                 "owedPrompt": owed_prompt_of(&records),
             }));
         }
+    }
+    // A look that fails keeps the conversation, and only the log says that it failed.
+    let lines = written.take();
+    for line in [
+        "WARN [SESSION_LIFECYCLE] Host conversation-gone probe failed for %",
+        "WARN [SESSION_LIFECYCLE] Conversation-gone probe failed for %",
+        "WARN [SESSION_LIFECYCLE] Resume conversation probe failed for record %",
+    ] {
+        assert_written(&lines, line);
     }
 }
 

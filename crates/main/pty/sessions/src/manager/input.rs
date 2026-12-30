@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
+use indexmap::IndexMap;
 use jiff::tz::TimeZone;
 use kangentic_activity_tracking::local_time::{iso_text, parse_date};
 use kangentic_activity_tracking::{ActivitySource, OpenWork};
@@ -44,6 +45,15 @@ impl AccountHome {
             Self::At(path) => Some(path),
             Self::Default | Self::Unknown => None,
         }
+    }
+}
+
+/// Notes whose conversation this is. The oldest note goes when there are too many.
+fn claim(claimed: &mut IndexMap<String, String>, agent_session_id: &str, session_id: &str) {
+    claimed.shift_remove(agent_session_id);
+    claimed.insert(agent_session_id.to_owned(), session_id.to_owned());
+    while claimed.len() > CLAIMED_AGENT_SESSION_ID_LIMIT {
+        claimed.shift_remove_index(0);
     }
 }
 
@@ -209,12 +219,11 @@ impl SessionManager {
     }
 
     pub(super) fn remember_claimed_id(&self, agent_session_id: &str, session_id: &str) {
-        let mut claimed = self.claimed_agent_ids.borrow_mut();
-        claimed.shift_remove(agent_session_id);
-        claimed.insert(agent_session_id.to_owned(), session_id.to_owned());
-        while claimed.len() > CLAIMED_AGENT_SESSION_ID_LIMIT {
-            claimed.shift_remove_index(0);
-        }
+        claim(
+            &mut self.claimed_agent_ids.borrow_mut(),
+            agent_session_id,
+            session_id,
+        );
     }
 
     /// The conversations that belong to other sessions.
@@ -501,5 +510,28 @@ impl TypingSessions for SessionManager {
 
     fn paste_shown_as(&self, session_id: &str, units: usize) -> Option<Regex> {
         self.paste_shown_as(session_id, units)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_conversation_claimed_longest_ago_is_forgotten_and_a_new_claim_counts_from_now() {
+        let mut claimed = IndexMap::new();
+        for number in 0..CLAIMED_AGENT_SESSION_ID_LIMIT {
+            claim(&mut claimed, &format!("agent-{number}"), "session-1");
+        }
+        claim(&mut claimed, "agent-0", "session-2");
+        claim(&mut claimed, "agent-new", "session-3");
+
+        assert_eq!(claimed.len(), 512);
+        assert_eq!(
+            claimed.get("agent-0").map(String::as_str),
+            Some("session-2")
+        );
+        assert_eq!(claimed.get("agent-1"), None);
+        assert!(claimed.contains_key("agent-2") && claimed.contains_key("agent-new"));
     }
 }

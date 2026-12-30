@@ -6,7 +6,7 @@
 
 use std::any::Any;
 use std::future::poll_fn;
-use std::io::{BufRead as _, Write as _};
+use std::io::{BufRead, Write as _};
 use std::panic::AssertUnwindSafe;
 use std::path::Path;
 use std::pin::pin;
@@ -47,7 +47,7 @@ use kangentic_retrieval_index::write_budget::{
 use kangentic_shared_domain::js;
 use rusqlite::Connection;
 use serde_json::{Value, json};
-use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::task::{LocalSet, spawn_local};
 use tracing_subscriber::layer::SubscriberExt as _;
 
@@ -399,17 +399,10 @@ pub fn run_search_worker(make: impl FnOnce() -> WorkerSetup) -> ! {
     let _ = tracing::subscriber::set_global_default(subscriber);
     let (requests, received) = unbounded_channel();
     thread::spawn(move || {
-        for line in std::io::stdin().lock().lines() {
-            let Ok(line) = line else { break };
-            // A line that is no message is dropped.
-            if let Ok(message) = serde_json::from_str(&line)
-                && requests.send(message).is_err()
-            {
-                return;
-            }
+        if read_requests(std::io::stdin().lock(), &requests) {
+            // The app is gone.
+            std::process::exit(0)
         }
-        // The app is gone.
-        std::process::exit(0)
     });
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -430,6 +423,21 @@ pub fn run_search_worker(make: impl FnOnce() -> WorkerSetup) -> ! {
         let _ = is_written.recv_timeout(LAST_MESSAGES);
     }
     std::process::exit(i32::from(ended.is_err()))
+}
+
+/// Passes on what the app writes. True once the input ended, and false once the worker takes
+/// no more: then it ends by itself, after its last messages.
+fn read_requests(input: impl BufRead, requests: &UnboundedSender<ToWorkerMessage>) -> bool {
+    for line in input.lines() {
+        let Ok(line) = line else { break };
+        // A line that is no message is dropped.
+        if let Ok(message) = serde_json::from_str(&line)
+            && requests.send(message).is_err()
+        {
+            return false;
+        }
+    }
+    true
 }
 
 enum Outgoing {
@@ -473,6 +481,26 @@ mod tests {
         ))
     }
 
+    /// What the original reports of a load that failed, and never its message. There is no file to tell of,
+    /// because the extension is part of the program.
+    #[test]
+    fn a_vector_extension_that_does_not_load_is_reported_without_its_message() {
+        let connection = Connection::open_in_memory().unwrap();
+        let failed = connection
+            .execute_batch("SELECT * FROM missing")
+            .unwrap_err();
+        assert_eq!(
+            json!(vec_load_report(failed.into())),
+            json!({
+                "type": "handledError",
+                "code": "sqlite_vec_load",
+                "loadCause": "other",
+                "errorName": "SqliteError",
+                "errorCode": "SQLITE_ERROR",
+            })
+        );
+    }
+
     /// The app starts the next worker without waiting for the end of the one before it.
     #[tokio::test]
     async fn a_worker_that_ends_late_leaves_the_next_one_what_it_set() {
@@ -494,5 +522,18 @@ mod tests {
         drop(next);
         write();
         assert_eq!(committed.load(Ordering::Relaxed), 1);
+    }
+
+    #[test]
+    fn only_an_input_that_ended_ends_the_worker_from_its_reader() {
+        let written = b"no message\n{\"type\":\"shutdown\"}\n";
+
+        let (requests, mut received) = unbounded_channel();
+        assert!(read_requests(&written[..], &requests));
+        assert!(matches!(received.try_recv(), Ok(ToWorkerMessage::Shutdown)));
+        assert!(received.try_recv().is_err());
+
+        drop(received);
+        assert!(!read_requests(&written[..], &requests));
     }
 }

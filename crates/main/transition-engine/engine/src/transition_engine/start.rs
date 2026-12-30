@@ -20,7 +20,9 @@ use kangentic_shared_types::{
 
 use super::early::Adoption;
 use super::launch::{LaunchInput, ResolvedLaunch, SessionFacts, join_follow_up};
-use super::outside::{AgentStart, FreshConversation, LaunchAgent, PulledFiles, RebuildCommand};
+use super::outside::{
+    AgentStart, FreshConversation, LaunchAgent, PulledFiles, RebuildCommand, background_stopper,
+};
 use super::{
     AgentStarts, SpawnOutcome, SpawnOverrides, StartConfig, StartError, StartOptions,
     StartOverReason, has_text, throw_if_called_off,
@@ -514,10 +516,7 @@ impl AgentStarts {
             return Ok((!resume_only).then_some(opening));
         }
         let project_path = Some(lookup.project_path.unwrap_or(lookup.cwd));
-        let stop_background_session = {
-            let (accounts, agent) = (Rc::clone(&parts.accounts), Rc::clone(lookup.agent));
-            move |id: &str, cli_path: &str| accounts.stop_background_session(&agent, id, cli_path)
-        };
+        let stop_background_session = background_stopper(&parts.accounts, lookup.agent);
         opening.resumed_agent_session_id = reconcile_resume_agent_session_id(ResumeTarget {
             agent: &**lookup.agent,
             disk: &parts.disk,

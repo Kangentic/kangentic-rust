@@ -687,3 +687,30 @@ async fn reads_the_version_codex_prints() {
         assert_eq!(found.version.as_deref(), version, "{output}");
     }
 }
+
+/// A copy of the hook program that cannot be looked at says nothing about the setup.
+#[test]
+fn knows_nothing_of_hooks_whose_copy_cannot_be_looked_at() {
+    let computer = Computer::with(FakeDisk::default(), Platform::Linux);
+    let events = "/home/dev/project/.kangentic/sessions/s/events.jsonl";
+    computer
+        .disk
+        .put_folder("/home/dev/project/.kangentic/sessions/s");
+    let copy = format!(
+        "/home/dev/project/.kangentic/{}",
+        kangentic_agent_codex::codex::hook_manager::codex_hook_copy_name(Platform::Linux)
+    );
+    computer
+        .disk
+        .fail("stat", &copy, std::io::ErrorKind::PermissionDenied);
+    let question = CodexHookLoadQuestion {
+        cwd: "/home/dev/project",
+        events_output_path: Some(events),
+        cli_target: None,
+        phase: SessionIdHookLoadPhase::Window,
+    };
+    assert_eq!(
+        read_codex_hook_load_evidence(&computer.machine, &question),
+        kangentic_shared_types::SessionIdHookLoadEvidence::Unknown
+    );
+}

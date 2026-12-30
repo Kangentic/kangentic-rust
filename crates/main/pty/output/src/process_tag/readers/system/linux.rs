@@ -39,3 +39,21 @@ impl ProcFiles for SystemProc {
         Ok(target.to_string_lossy().into_owned())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{ProcError, error_of, io};
+
+    #[test]
+    fn a_read_of_proc_that_fails_says_what_the_original_names() {
+        let of = |code| error_of(io::Error::from_raw_os_error(code));
+        assert!(matches!(of(libc::ENOENT), ProcError::Missing));
+        assert!(matches!(of(libc::ESRCH), ProcError::Ended));
+        assert_eq!(of(libc::EACCES).to_string(), "EACCES: permission denied");
+        assert_eq!(
+            of(libc::EPERM).to_string(),
+            "EPERM: operation not permitted"
+        );
+        assert!(matches!(of(libc::EIO), ProcError::Other(_)));
+    }
+}

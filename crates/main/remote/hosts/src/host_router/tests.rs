@@ -1,8 +1,13 @@
 use super::*;
+use bytes::Bytes;
 use kangentic_port_fixtures::load;
+use kangentic_remote_link::connection::{Connection, StreamEvent};
 use kangentic_remote_link::link::PortListener;
 use kangentic_remote_link::process::{ProgramStart, RunningProgram};
 use kangentic_remote_link::protocol::messages::PortMessage;
+use kangentic_remote_link::protocol::resume_endpoint::{
+    EndpointLimits, EndpointOptions, Event, LinkStream, ProtocolRange, ResumeEndpoint, Role,
+};
 use serde::Deserialize;
 use std::sync::Mutex;
 use tokio::time::Instant;
@@ -209,4 +214,254 @@ async fn an_operation_it_does_not_know_is_refused() {
         .await
         .unwrap_err();
     assert!(error.message.starts_with("unknown remote operation: "));
+}
+
+/// Keeps what it was asked to start, and starts nothing.
+#[derive(Default)]
+struct Asked(Mutex<Vec<ProgramStart>>);
+
+impl ProgramStarter for Asked {
+    fn start(&self, start: ProgramStart) -> Result<RunningProgram, RemoteError> {
+        lock(&self.0).push(start);
+        Err(RemoteError::new("spawn ssh ENOENT"))
+    }
+}
+
+#[tokio::test]
+async fn a_host_is_dialed_with_its_own_ssh_and_its_own_command() {
+    let programs = Arc::new(Asked::default());
+    let connect_to = ssh_connection(programs.clone(), Arc::new(Default::default));
+    let connect = connect_to(&RemoteHostConnection {
+        ssh_path: "/usr/bin/ssh".to_owned(),
+        args: vec![
+            "-p".to_owned(),
+            "2222".to_owned(),
+            "dev@example.com".to_owned(),
+        ],
+        remote_command: "run-the-helper".to_owned(),
+        install_id: "install-1".to_owned(),
+        label: "desk".to_owned(),
+    });
+    assert!(lock(&programs.0).is_empty(), "nothing starts before a dial");
+    let _stream = connect().await;
+    let started = lock(&programs.0);
+    assert_eq!(started.len(), 1);
+    assert_eq!(started[0].program, "/usr/bin/ssh");
+    assert!(started[0].args.iter().any(|arg| arg == "2222"));
+    assert_eq!(started[0].args.last().unwrap(), "run-the-helper");
+}
+
+#[tokio::test(start_paused = true)]
+async fn asks_no_host_it_does_not_have_for_its_ports_or_anything_else() {
+    let told = Told {
+        started: Instant::now(),
+        entries: Arc::default(),
+    };
+    let setting = Setting {
+        dial_fails: None,
+        children: 0,
+    };
+    let router = router(&setting, &told);
+    for asker in [Weak::new(), Arc::downgrade(&router.0)] {
+        let error = listening_ports(asker, "nowhere".to_owned())
+            .await
+            .unwrap_err();
+        assert_eq!(error.message, not_connected("nowhere").message);
+    }
+    let connection = json!({
+        "sshPath": "ssh", "args": [], "remoteCommand": "helper", "installId": "i", "label": "l",
+    });
+    let add = json!({ "op": "addHost", "hostId": "h", "connection": connection });
+    let added = router.handle_request("remote", add, None).await;
+    assert!(added.is_ok(), "{added:?}");
+    let ask = json!({ "op": "helper", "hostId": "h", "method": "dance", "params": {} });
+    let error = router
+        .handle_request("remote", ask, None)
+        .await
+        .unwrap_err();
+    assert_eq!(error.message, "unknown helper method: dance");
+}
+
+#[tokio::test]
+async fn a_host_is_installed_on_with_the_ssh_it_was_given() {
+    let programs = Arc::new(Asked::default());
+    let env = Arc::new(Default::default);
+    let install = crate::remote_host_service::ssh_install(env, programs.clone());
+    let target = SshTarget {
+        ssh_path: "/usr/bin/ssh".to_owned(),
+        args: vec!["dev@example.com".to_owned()],
+    };
+    assert!(install(target, Vec::new()).await.is_err());
+    let started = lock(&programs.0);
+    assert_eq!(started[0].program, "/usr/bin/ssh");
+    assert!(started[0].args.iter().any(|arg| arg == "dev@example.com"));
+}
+
+/// One direction of a connection in memory.
+struct Toward(tokio::sync::mpsc::UnboundedSender<Bytes>);
+
+impl LinkStream for Toward {
+    fn write(&mut self, bytes: Bytes) {
+        // An end that is gone takes nothing.
+        let _ = self.0.send(bytes);
+    }
+
+    fn queued_bytes(&self) -> usize {
+        0
+    }
+
+    fn end(&mut self, _destroy_after: Duration) {}
+
+    fn destroy(&mut self) {}
+}
+
+/// A helper on the far end of a new connection. It holds no session, and says `ports` of what listens.
+fn answering(ports: Value) -> Connection {
+    let (to_link, mut from_helper) = tokio::sync::mpsc::unbounded_channel::<Bytes>();
+    let (to_helper, mut from_link) = tokio::sync::mpsc::unbounded_channel::<Bytes>();
+    let (events, input) = tokio::sync::mpsc::channel(64);
+    tokio::spawn(async move {
+        while let Some(bytes) = from_helper.recv().await {
+            if events.send(StreamEvent::Data(bytes)).await.is_err() {
+                return;
+            }
+        }
+    });
+    let mut helper = ResumeEndpoint::new(EndpointOptions {
+        role: Role::Helper,
+        protocol: ProtocolRange { min: 1, max: 1 },
+        identity: serde_json::Map::new(),
+        vets_peers: false,
+        limits: EndpointLimits::default(),
+    });
+    let id = helper.attach(Box::new(Toward(to_link)), 0);
+    tokio::spawn(async move {
+        while let Some(bytes) = from_link.recv().await {
+            helper.receive(id, &bytes);
+            while let Some(event) = helper.next_event(0) {
+                let Event::Message {
+                    json: Some(asked), ..
+                } = event
+                else {
+                    continue;
+                };
+                let result = match asked["method"].as_str() {
+                    Some("snapshot") => json!({
+                        "ownerEpoch": 1, "daemonPid": 4000, "daemonStartedAt": "", "sessions": [],
+                    }),
+                    Some("listeningPorts") => json!({ "ports": ports }),
+                    _ => continue,
+                };
+                let reply =
+                    json!({ "t": "reply", "id": asked["id"], "ok": true, "result": result });
+                helper.send(&reply, &[], 0).unwrap();
+            }
+        }
+    });
+    Connection {
+        output: Box::new(Toward(to_helper)),
+        input,
+    }
+}
+
+/// A router with one host, `h`, whose helper answers.
+async fn with_a_helper(ports: Value, told: &Told) -> HostRouter {
+    let (lines, reports) = (told.clone(), told.clone());
+    let router = HostRouter::new(HostRouterOptions {
+        core: Arc::new(Core {
+            told: told.clone(),
+            children: 0,
+        }),
+        emit: Arc::new(|_| {}),
+        connect_to: Arc::new(move |_| {
+            let ports = ports.clone();
+            Arc::new(move || {
+                let connection = answering(ports.clone());
+                Box::pin(std::future::ready(Ok(connection)))
+            })
+        }),
+        log: Arc::new(move |line| lines.tell("log", line)),
+        report_handled: Arc::new(move |code, error| {
+            reports.tell("report", json!([code, error.name]));
+        }),
+        reconnect: Reconnect {
+            initial_delay: Duration::from_millis(100),
+            max_delay: Duration::from_millis(400),
+        },
+        clock: Arc::new(|| 1_000_000),
+        programs: Arc::new(NoPrograms),
+        env: Arc::new(Default::default),
+    });
+    let connection = json!({
+        "sshPath": "ssh", "args": [], "remoteCommand": "helper", "installId": "i", "label": "l",
+    });
+    let add = json!({ "op": "addHost", "hostId": "h", "connection": connection });
+    router.handle_request("remote", add, None).await.unwrap();
+    router
+}
+
+fn nothing_told() -> Told {
+    Told {
+        started: Instant::now(),
+        entries: Arc::default(),
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_listens_on_a_host_and_what_was_taken_back_come_as_the_host_says() {
+    let told = nothing_told();
+    let router = with_a_helper(json!([3000, 8080]), &told).await;
+    let ports = listening_ports(Arc::downgrade(&router.0), "h".to_owned()).await;
+    assert_eq!(ports.unwrap(), [3000, 8080]);
+    let sessions = json!([{ "sessionId": "s1", "ptyId": 1 }]);
+    let adopt = json!({ "op": "adopt", "hostId": "h", "sessions": sessions });
+    let taken = router.handle_request("remote", adopt, None).await.unwrap();
+    assert_eq!(
+        taken,
+        Some(json!([{ "sessionId": "s1", "rejoined": false }]))
+    );
+}
+
+/// An answer that cannot be read is a fault of the app, and is told of as one.
+#[tokio::test(start_paused = true)]
+async fn a_forward_that_cannot_look_says_so_and_reports_the_fault() {
+    let told = nothing_told();
+    let router = with_a_helper(json!("none"), &told).await;
+    let forward = json!({ "op": "setForwards", "hostId": "h", "ports": [3000] });
+    router
+        .handle_request("remote", forward, None)
+        .await
+        .unwrap();
+    let said = |key: &'static str| {
+        let entries = lock(&told.entries);
+        entries.iter().find_map(|entry| entry.get(key).cloned())
+    };
+    let reported = async {
+        while said("report").is_none() {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(30), reported)
+        .await
+        .unwrap();
+    assert_eq!(
+        said("report"),
+        Some(json!(["port_forward_poll", "TypeError"]))
+    );
+    let logged = async {
+        loop {
+            let is_there = lock(&told.entries).iter().any(|entry| {
+                entry["log"].as_str().is_some_and(|line| {
+                    line.starts_with("[forward] could not list the ports listening on h: ")
+                })
+            });
+            if is_there {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(30), logged)
+        .await
+        .unwrap();
 }

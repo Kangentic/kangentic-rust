@@ -40,6 +40,7 @@ mod original;
 mod panes_asked;
 mod program_asked;
 mod project_messages_asked;
+mod promoted_asked;
 mod pull_request_messages;
 mod search_messages;
 mod system_messages_asked;

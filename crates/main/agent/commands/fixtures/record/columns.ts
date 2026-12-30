@@ -34,6 +34,9 @@ const updateSteps: Step[] = [
   executing({ autoCommand: 'Four' }), listed({ column: 'Executing' }),
   executing({ name: 'n'.repeat(99) + '\u{1F600}', description: 'd'.repeat(999) + '\u{1F600}', modelOverride: 'm'.repeat(199) + '\u{1F600}', effortOverride: 'e'.repeat(49) + '\u{1F600}', firstMessage: 'f'.repeat(3999) + '\u{1F600}' }), update({ column: `${'n'.repeat(99)}\ufffd`, name: 'Executing' }),
   executing({ sessionTarget: 'isolated', sessionSpawnStrategy: 'create_or_resume' }), executing({ sessionTarget: 'isolated' }), ['sql', `UPDATE swimlanes SET session_target = 'main', session_spawn_strategy = 'later' WHERE id = '${EXECUTING}'`], executing({ sessionTarget: 'isolated' }),
+  // A null alone clears, and a command that cannot be stored is told.
+  executing({ firstMessage: null }), executing({ firstMessageCondition: null }), executing({ planExitTargetColumn: null }),
+  ['sql', "DELETE FROM column_automations", "CREATE TRIGGER no_rows BEFORE INSERT ON column_automations BEGIN SELECT RAISE(ABORT, 'disk full'); END"], executing({ autoCommand: 'Lost on the way' }),
 ];
 
 const createSteps: Step[] = [
@@ -63,6 +66,8 @@ const REMOVALS: World = {
 };
 const removeSteps: Step[] = [
   remove({}), remove({ column: 'Nowhere' }), remove({ column: 'to do' }), remove({ column: 'Done' }), remove({ column: 'executing' }), remove({ column: 'planning' }), remove({ column: 'Merge' }, { notSaved: 'The file is newer.' }), remove({ column: 'testing' }, { notSaved: '' }),
+  // Nothing but the column goes.
+  create({ name: 'Bare', autoSpawn: false }), remove({ column: 'Bare' }),
 ];
 
 const rowOf = (values: Values): Values => ({ name: 'Row', type: 'notify', title: 'T', body: 'B', ...values });

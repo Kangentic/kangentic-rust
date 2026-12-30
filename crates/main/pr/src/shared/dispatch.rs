@@ -150,6 +150,20 @@ mod tests {
     use super::super::connector::{DetectedPr, PrResolveOptions};
     use super::*;
 
+    /// The log names the lookup by the method of the original's connector.
+    #[test]
+    fn each_lookup_goes_by_the_name_of_its_method() {
+        let kinds = [
+            ResolveKind::ForBranch,
+            ResolveKind::ByNumber,
+            ResolveKind::ByCommit,
+        ];
+        assert_eq!(
+            kinds.map(ResolveKind::as_str),
+            ["resolveForBranch", "resolveByNumber", "resolveByCommit"]
+        );
+    }
+
     /// A connector of the recording: what it owns, and what each lookup does.
     #[derive(Clone, Deserialize)]
     struct Recorded {

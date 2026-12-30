@@ -11,7 +11,7 @@ use std::time::Duration;
 use kangentic_browser_cdp::{
     CaptureDocumentCommits as Commits, CaptureHoldOutcome as Outcome, CaptureHostState as Host,
     CapturePageFact as Fact, CommandError, CpuSpeedLimit, DriverError, FrameOptions,
-    HoldSettlement as Hold, MAX_CAPTURE_RESTARTS, PAGE_ANSWER_MIN_WAIT, PageDriver,
+    HoldSettlement as Hold, MAX_CAPTURE_RESTARTS, PAGE_ANSWER_MIN_WAIT, PageDriver, PageEvent,
     SCREENSHOT_TIMEOUT, Screenshot, ScreenshotImage, ScreenshotNotCompositedError,
     ScreenshotOptions, Started, WindowState,
 };
@@ -575,4 +575,26 @@ async fn lets_the_page_go_after_a_capture_that_was_never_answered() {
     drop(driver);
     sleep(milliseconds(1)).await;
     assert!(left.upgrade().is_none());
+}
+
+/// The browser can tell of a new document while the picture is being handed over.
+#[tokio::test(start_paused = true)]
+async fn a_document_that_comes_after_the_picture_asks_for_no_other() {
+    let pane = Pane::capturing(VISIBLE, |_| after(50, image("QUZU")));
+    let shot = pane.shoot();
+    sleep(milliseconds(7)).await;
+    let told = pane.page.commit_listener().unwrap();
+    assert_eq!(base64_of(shot.await), "QUZU");
+    told();
+    assert_eq!(pane.captures_sent(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_late_word_of_an_old_connection_leaves_the_new_one_attached() {
+    let pane = Pane::in_window(VISIBLE);
+    let old = pane.page.listener().unwrap();
+    pane.driver.detach();
+    assert!(pane.driver.attach());
+    old(PageEvent::Detached);
+    assert!(pane.driver.is_attached());
 }

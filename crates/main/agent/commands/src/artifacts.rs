@@ -14,6 +14,7 @@ use kangentic_artifacts::error::ArtifactError;
 use kangentic_artifacts::service::{ArtifactPlace, TaskDrawings, host_unavailable_refusal};
 use kangentic_artifacts::source_files::{read_host_source, read_local_source};
 use kangentic_artifacts::store::{ArtifactFileInput, Content, LocalArtifactStore};
+use kangentic_remote_hosts::host_paths::AgentPaths;
 use kangentic_shared_content::artifacts::local_artifacts::{is_local_artifact_id, latest_version};
 use kangentic_shared_domain::js::{first_units, length, trim};
 use kangentic_shared_types::{
@@ -240,9 +241,13 @@ fn folder_for_agent(
 
 /// A path of a folder that is on the host, or on this computer, as the agent has it.
 fn for_agent(context: &CommandContext, location: ValueLocation, path: String) -> String {
+    as_the_agent_has(&context.app.paths, location, path)
+}
+
+fn as_the_agent_has(paths: &AgentPaths, location: ValueLocation, path: String) -> String {
     match location {
         ValueLocation::Host => path,
-        ValueLocation::Local => context.app.paths.to_agent(&path),
+        ValueLocation::Local => paths.to_agent(&path),
     }
 }
 
@@ -388,5 +393,44 @@ pub async fn local_artifacts_move_refusal(
             ))),
             None => Err(error.into()),
         },
+    }
+}
+
+#[cfg(test)]
+mod failure_tests {
+    use super::*;
+
+    /// A refusal that turned into a failure would be reported as a defect of the app.
+    #[test]
+    fn a_refusal_stays_a_refusal_with_its_words() {
+        let refused = failure(ArtifactError::Refused("Not on this host.".to_owned()));
+        assert!(
+            matches!(&refused, CommandError::Refused(message) if message == "Not on this host."),
+            "{refused:?}"
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use kangentic_agent_common::Platform;
+    use kangentic_shared_types::{ProjectRemote, ValueLocation};
+
+    use super::{AgentPaths, as_the_agent_has};
+
+    #[test]
+    fn a_folder_that_is_on_the_host_is_named_as_it_is() {
+        let remote = ProjectRemote {
+            host_id: "host-1".to_owned(),
+            path: "/home/dev/app".to_owned(),
+        };
+        let paths = AgentPaths::for_project("/repos/app", Some(&remote), Platform::Linux);
+        let named = |location, path: &str| as_the_agent_has(&paths, location, path.to_owned());
+        let here = "/repos/app/.kangentic/drawings/task-1";
+        assert_eq!(named(ValueLocation::Host, here), here);
+        assert_eq!(
+            named(ValueLocation::Local, here),
+            "/home/dev/app/.kangentic/drawings/task-1"
+        );
     }
 }

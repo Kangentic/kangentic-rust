@@ -505,3 +505,26 @@ async fn ends_only_the_shells_of_their_owner() {
         .unwrap();
     assert_eq!(app.ended().len(), 2);
 }
+
+#[test]
+fn says_that_a_start_was_given_up_when_the_app_ends_under_it() {
+    let runtime = || {
+        tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap()
+    };
+    let (ends, waits) = (runtime(), runtime());
+    let started = {
+        let _inside = ends.enter();
+        let (app, service) = app(Vec::new());
+        app.may_start.send_replace(false);
+        service.start(PROJECT, &task("task-1"))
+    };
+    drop(ends);
+    let failed = waits.block_on(started);
+    assert!(
+        matches!(&failed, Err(ShellPaneError::Failed(error))
+            if error.message == "The start of the shell was given up."),
+        "{failed:?}"
+    );
+}

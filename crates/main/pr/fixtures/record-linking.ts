@@ -145,6 +145,10 @@ const REPOLLS: Array<[Board, Step[]]> = [
   // A caller with settings of its own hears of a later look in another way.
   [board([task({ branch_name: 'work' })], [on('work', { number: 7, ready: 'running' }), ['number 7', { number: 7, ready: 'ready' }]]), [['link with', 't', { repollInFlightVerdict: true }], ['wait', 60_000]]],
   [board([task({ ...linked(7, { pr_merge_readiness: 'ready' }), branch_name: 'work' })], [['number 7', { number: 7, ready: 'unknown' }, { number: 7, ready: 'blocked' }]]), [['link with', 't', { onRepollLinked: null }], ['wait', 60_000]]],
+  // A second look while one already waits adds no other wait, so both of the waits still happen.
+  [board([task({ ...linked(7, { pr_merge_readiness: 'ready' }), branch_name: 'work' })], [['number 7', { number: 7, ready: 'unknown' }]]), [link(), link({ force: true }), ['wait', 6_000], ['wait', 60_000]]],
+  // The project goes away under a look at running checks.
+  [board([task({ branch_name: 'work' })], [on('work', { number: 7, ready: 'running' }), ['number 7', { number: 7, ready: 'running' }]], { git: { prAutoRefresh: true } }), [link(), ['delete project'], ['wait', 60_000]]],
   // A look that waits its turn, and a project that goes away under one.
   [board([task({ branch_name: 'work' })], [on('work', { number: 7, after: 500 })]), [link(), link(), link({ force: true }), ['wait', 1_000], ['wait', 1_000]]],
   [board([task({ branch_name: 'work' })], [on('work', { number: 7, after: 500 })]), [link(), ['delete project'], ['wait', 1_000]]],

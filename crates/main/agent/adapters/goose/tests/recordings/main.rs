@@ -12,6 +12,8 @@ mod fake_disk;
 mod fake_server;
 mod goose;
 mod goose_adapter;
+#[path = "../../../antigravity/tests/recordings/log.rs"]
+mod log;
 #[path = "../../../opencode/tests/recordings/support.rs"]
 mod support;
 

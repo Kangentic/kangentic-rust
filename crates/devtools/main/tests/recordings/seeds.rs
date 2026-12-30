@@ -12,15 +12,19 @@ use std::{env, fs};
 use async_trait::async_trait;
 use jiff::tz::TimeZone;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::files::SystemFiles;
+use kangentic_agent_common::files::{Files, SystemFiles};
 use kangentic_agent_common::process::SystemProcesses;
 use kangentic_agent_common::shared::child_env::process_environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
+use kangentic_agent_common::utility_process::off_main_exec::{
+    ExecCommand, ExecOutput, HostExecRequest,
+};
+use kangentic_database::Stamps;
 use kangentic_devtools::preview::clones::{PreviewCloneParts, PreviewClones, PreviewGit};
 use kangentic_devtools::scroll_latency::HostError;
 use kangentic_devtools::seed::{
     Chance, CurrentProject, MirrorIndex, RealApp, SeedApp, SeedIndex, SeedParts, SeededTurns,
-    Seeds, WriteDocuments, WrittenChunks,
+    Seeds, SystemChance, WriteDocuments, WrittenChunks,
 };
 use kangentic_shared_types::{
     DevSeedKnowledgeGraphDemoPlan, DevSeedKnowledgeGraphOptions, DevSeedKnowledgeGraphRealOptions,
@@ -29,7 +33,7 @@ use kangentic_shared_types::{
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
-use crate::fakes::{At, START, TestData};
+use crate::fakes::{At, Log, START, TestData, memory};
 use crate::preview_clones::{Agents, git, repository, text};
 
 /// Keeps what the worker was asked for.
@@ -74,6 +78,9 @@ impl SeedIndex for Index {
 
     async fn mirror_index(&self, mirror: MirrorIndex) -> Result<WrittenChunks, HostError> {
         self.note("mirror", &mirror.project_id);
+        if let Some(act) = self.meanwhile.lock().unwrap().take() {
+            act();
+        }
         self.mirrors.lock().unwrap().push(mirror);
         Ok(WRITTEN)
     }
@@ -170,7 +177,17 @@ impl Rig {
     }
 
     fn with(mcp_is_on: bool, real_app: Option<RealApp>) -> Self {
-        let test = TestData::new();
+        let files = Arc::new(SystemFiles);
+        Self::of(TestData::new(), files, mcp_is_on, real_app)
+    }
+
+    /// With this app, and these files in the clones.
+    fn of(
+        test: TestData,
+        files: Arc<dyn Files>,
+        mcp_is_on: bool,
+        real_app: Option<RealApp>,
+    ) -> Self {
         let platform = Platform::current();
         let off_main = Arc::new(OffMain::new(Arc::new(SystemProcesses), platform, None));
         let clones = PreviewClones::new(PreviewCloneParts {
@@ -181,7 +198,7 @@ impl Rig {
                 platform,
             },
             agents: Arc::new(Agents::default()),
-            files: Arc::new(SystemFiles),
+            files,
             clock: Arc::new(At(START)),
         });
         let app = Arc::new(App {
@@ -1267,4 +1284,252 @@ async fn never_opens_the_daily_app() {
         matches!(refused, Err(kangentic_devtools::seed::SeedError::Folder(_))),
         "{refused:?}"
     );
+}
+
+#[tokio::test]
+async fn finds_no_project_in_a_data_folder_with_no_index_and_makes_none_there() {
+    let empty = tempfile::tempdir().unwrap();
+    let real_app = RealApp {
+        data_folder: text(empty.path()),
+        working_folder: text(empty.path()),
+    };
+    let rig = Rig::with(false, Some(real_app));
+    rig.open("one");
+    assert_eq!(
+        unavailable(&rig, json!({})).await,
+        "No real parent project for this preview in the real index.db"
+    );
+    assert!(!empty.path().join("index.db").exists());
+}
+
+/// As in the original, which asks for the project on screen again after the copy.
+#[tokio::test]
+async fn builds_no_graph_once_the_project_is_closed_during_the_copy() {
+    let (install, source) = real_install();
+    chunks(&install, &source);
+    let rig = Rig::with(false, Some(real_app(&install, &source)));
+    rig.open("one");
+    let app = Arc::clone(&rig.app);
+    *rig.index.meanwhile.lock().unwrap() = Some(Box::new(move || {
+        *app.project.lock().unwrap() = None;
+    }));
+    let seeded = rig
+        .seeds
+        .knowledge_graph_from_real_index(options(json!({})))
+        .await;
+    assert_eq!(
+        serde_json::to_value(seeded.unwrap()).unwrap()["documents"],
+        3
+    );
+    assert_eq!(rig.index.calls(), ["mirror"]);
+}
+
+/// A source that another version of the app wrote lacks what a query names. That is an error and not an
+/// answer with less in it, and a read that fails leaves the board as it was.
+#[tokio::test]
+async fn says_which_part_of_another_install_could_not_be_read() {
+    let (install, source) = real_install();
+    chunks(&install, &source);
+    let database = install.data.databases.project(&source.id).unwrap();
+    let change = |sql: String| database.execute_batch(&sql).unwrap();
+    let rig = Rig::with(false, Some(real_app(&install, &source)));
+    let project = rig.open("one");
+    let failure = async || {
+        let answer = rig
+            .seeds
+            .knowledge_graph_from_real_index(options(json!({})))
+            .await;
+        format!("{:?}", answer.unwrap_err())
+    };
+    // What is read before the board is written, and then what is read after it.
+    for (table, column, writes) in [
+        ("memory_chunks", "ts_end", false),
+        ("tasks", "description", false),
+        ("sessions", "tool_call_count", false),
+        ("sessions", "lines_added", true),
+        ("tasks", "pr_state", true),
+    ] {
+        change(format!(
+            "ALTER TABLE {table} RENAME COLUMN {column} TO moved"
+        ));
+        let error = failure().await;
+        assert!(error.contains(column), "{column}: {error}");
+        if !writes {
+            assert_eq!(rig.rows(&project.id, "SELECT id FROM tasks"), json!([]));
+        }
+        change(format!(
+            "ALTER TABLE {table} RENAME COLUMN moved TO {column}"
+        ));
+    }
+    assert!(rig.index.calls().is_empty());
+
+    // The clone's own database is one of an earlier version.
+    let target = rig.test.data.databases.project(&project.id).unwrap();
+    target
+        .execute_batch("ALTER TABLE sessions RENAME COLUMN files_changed TO moved")
+        .unwrap();
+    drop(target);
+    let error = failure().await;
+    assert!(error.contains("files_changed"), "{error}");
+}
+
+#[tokio::test]
+async fn leaves_the_numbers_of_the_tasks_when_they_cannot_all_be_taken_over() {
+    let (install, source) = real_install();
+    chunks(&install, &source);
+    for (trigger, said) in [
+        (
+            "BEFORE UPDATE OF display_id ON tasks WHEN NEW.display_id < 0",
+            "held aside",
+        ),
+        (
+            "BEFORE INSERT ON project_meta WHEN NEW.value = '13'",
+            "held counter",
+        ),
+    ] {
+        let rig = Rig::with(false, Some(real_app(&install, &source)));
+        let project = rig.open("one");
+        let target = rig.test.data.databases.project(&project.id).unwrap();
+        let sql = format!("CREATE TRIGGER held {trigger} BEGIN SELECT RAISE(ABORT, '{said}'); END");
+        target.execute_batch(&sql).unwrap();
+        drop(target);
+        let answer = rig
+            .seeds
+            .knowledge_graph_from_real_index(options(json!({})))
+            .await;
+        let error = format!("{:?}", answer.unwrap_err());
+        assert!(error.contains(said), "{error}");
+        let numbers = "SELECT display_id FROM tasks ORDER BY display_id";
+        assert_eq!(rig.rows(&project.id, numbers), json!([[1], [2], [3], [4]]));
+        assert!(rig.index.calls().is_empty());
+    }
+}
+
+#[tokio::test]
+async fn seeds_no_graph_without_a_to_do_column_and_builds_none_once_the_project_is_closed() {
+    let rig = Rig::new();
+    let project = rig.open("one");
+    let database = rig.test.data.databases.project(&project.id).unwrap();
+    let todo = "SELECT id FROM swimlanes WHERE role = 'todo'";
+    let lane = rows(&database, todo)[0][0].as_str().unwrap().to_owned();
+    database
+        .execute("UPDATE swimlanes SET role = NULL WHERE role = 'todo'", [])
+        .unwrap();
+    // The seed waits for the connection until nobody holds it.
+    drop(database);
+    let seed: DevSeedKnowledgeGraphOptions =
+        options(json!({ "documents": 2, "chunksPerDocument": 2 }));
+    let refused = rig.seeds.knowledge_graph(&seed).await.unwrap_err();
+    assert_eq!(
+        refused.to_string(),
+        "No To Do column to seed knowledge-graph tasks into"
+    );
+    let back = "UPDATE swimlanes SET role = 'todo' WHERE id = ?";
+    let database = rig.test.data.databases.project(&project.id).unwrap();
+    database.execute(back, [&lane]).unwrap();
+    drop(database);
+
+    let app = Arc::clone(&rig.app);
+    *rig.index.meanwhile.lock().unwrap() = Some(Box::new(move || {
+        *app.project.lock().unwrap() = None;
+    }));
+    rig.seeds.knowledge_graph(&seed).await.unwrap();
+    assert_eq!(rig.index.calls(), ["write"]);
+}
+
+#[tokio::test]
+async fn says_that_the_usage_could_not_be_kept() {
+    let rig = Rig::new();
+    let project = rig.test.add_project("one");
+    let database = rig.test.data.databases.project(&project.id).unwrap();
+    let trigger = "CREATE TRIGGER held BEFORE INSERT ON usage_history
+                   BEGIN SELECT RAISE(ABORT, 'held history'); END";
+    database.execute_batch(trigger).unwrap();
+    drop(database);
+    let refused = rig.seeds.usage_data(Number::from(5)).await.unwrap_err();
+    let error = format!("{refused:?}");
+    assert!(error.contains("held history"), "{error}");
+    assert!(rig.index.turns.lock().unwrap().is_empty());
+}
+
+/// Gives every new row the same id, so that the second row of a table is refused.
+struct OneId;
+
+impl Stamps for OneId {
+    fn now(&self) -> String {
+        "2026-01-01T00:00:00.000Z".to_owned()
+    }
+
+    fn new_id(&self) -> String {
+        "00000000-0000-4000-8000-000000000001".to_owned()
+    }
+}
+
+#[test]
+fn says_that_a_task_of_the_demo_could_not_be_kept() {
+    let mut test = TestData::new();
+    test.data.stamps = Arc::new(OneId);
+    let rig = Rig::of(test, Arc::new(SystemFiles), false, None);
+    let refused = rig
+        .seeds
+        .knowledge_graph_demo(&plan(&[planned(&rig, "twice")]));
+    let error = format!("{:?}", refused.unwrap_err());
+    assert!(
+        error.contains("UNIQUE constraint failed: tasks.id"),
+        "{error}"
+    );
+}
+
+/// A file that cannot be removed is not taken for one that is gone already.
+// runs-here: git is a closure here, which starts nothing.
+#[tokio::test]
+async fn gives_up_on_a_clone_whose_file_cannot_be_removed() {
+    let log = Log::listen();
+    let files = memory(&std::collections::BTreeMap::new());
+    let rig = Rig::of(
+        TestData::new(),
+        Arc::clone(&files) as Arc<dyn Files>,
+        false,
+        None,
+    );
+    let platform = Platform::current();
+    let root = rig.clones.root().unwrap();
+    let clone = platform.join(&[&root, "project-1"]);
+    let (held, gone) = (
+        Arc::clone(&files),
+        platform.join(&[&clone, "seed-1", "gone.ts"]),
+    );
+    // Held only from the last step of git on, so that the commits could still write it.
+    let executor = move |request: HostExecRequest, _| {
+        let ExecCommand::File { args, .. } = request.command else {
+            panic!("a line of the shell")
+        };
+        if args[0] == "mv" {
+            held.hold(&gone);
+        }
+        Box::pin(async { Ok(ExecOutput::default()) }) as _
+    };
+    rig.off_main.set_executor(Some(Arc::new(executor)));
+    let refused = rig
+        .seeds
+        .git_changes(std::slice::from_ref(&clone))
+        .await
+        .unwrap_err();
+    assert_eq!(
+        refused.to_string(),
+        "No ephemeral preview repo to seed - open a project or an active task first"
+    );
+    let failed = log.holding("[DEV] Seed failed for ");
+    assert_eq!(failed.len(), 1, "{failed:?}");
+    assert!(failed[0].starts_with("WARN"), "{failed:?}");
+}
+
+/// `Math.random()`: from 0 up to 1, all over that range. A seed that drew one number only would make one
+/// kind of everything.
+#[test]
+fn draws_numbers_from_zero_up_to_one() {
+    let drawn: Vec<f64> = (0..256).map(|_| SystemChance.next()).collect();
+    assert!(drawn.iter().all(|number| (0.0..1.0).contains(number)));
+    assert!(drawn.iter().any(|number| *number < 0.25));
+    assert!(drawn.iter().any(|number| *number > 0.75));
 }

@@ -360,7 +360,7 @@ impl Writer<'_> {
 
     /// HTML in a line of text, with the spaces its later lines start with, which the reader drops.
     ///
-    /// The original drops the first three of them itself.
+    /// The original drops the first three columns of them itself. A tab it drops a part of leaves spaces.
     fn html_inline(&mut self, node: Node<'_>, html: &str) {
         let inset = inset(node);
         let first = node.data().sourcepos.start.line;
@@ -369,14 +369,8 @@ impl Writer<'_> {
         for (index, line) in lines.enumerate() {
             let source = self.source.get(first + index).copied().unwrap_or_default();
             let lead = source.find(line.trim_start()).unwrap_or(0);
-            let spaces = source[..lead]
-                .bytes()
-                .rev()
-                .take_while(|byte| matches!(byte, b' ' | b'\t'))
-                .count();
-            let kept = spaces.min(lead.saturating_sub(inset + 3));
             self.raw("\n");
-            self.raw(&source[lead - kept..lead]);
+            self.raw(&blank_after(&source[..lead], inset + 3));
             self.text(line.trim_start_matches([' ', '\t']));
         }
     }
@@ -723,6 +717,26 @@ fn inset(node: Node<'_>) -> usize {
             _ => 0,
         })
         .sum()
+}
+
+/// The spaces and tabs at the end of a text, but for those in its first columns.
+fn blank_after(text: &str, columns: usize) -> String {
+    let blank = text.trim_end_matches([' ', '\t']).len();
+    let mut column = 0;
+    let mut kept = String::new();
+    for (index, byte) in text.bytes().enumerate() {
+        let start = column;
+        column += if byte == b'\t' { 4 - column % 4 } else { 1 };
+        if index < blank || column <= columns {
+            continue;
+        }
+        if start >= columns {
+            kept.push(char::from(byte));
+        } else {
+            kept.extend(std::iter::repeat_n(' ', column - columns));
+        }
+    }
+    kept
 }
 
 /// How many brackets are open after a text, of those open before it and those in it.

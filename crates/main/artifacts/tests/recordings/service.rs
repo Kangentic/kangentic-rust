@@ -18,7 +18,11 @@ use kangentic_artifacts::listeners::Listening;
 use kangentic_artifacts::service::{LocalArtifacts, TaskArtifactIndex};
 use kangentic_artifacts::store::{ArtifactFileInput, LocalArtifactStore, SaveVersionInput};
 use kangentic_remote_hosts::error::HostError;
-use kangentic_remote_hosts::host_transfer::ProjectHosts;
+use kangentic_remote_hosts::host_transfer::{HostAccess, HostCommandAccess, ProjectHosts};
+use kangentic_remote_link::Later;
+use kangentic_remote_link::protocol::messages::{
+    HostCommandRequest, HostCommandResult, PathPresence, RemoveFilesResult,
+};
 use kangentic_shared_types::{LocalArtifactSummary, LocalArtifactsChangedEvent, ProjectRemote};
 use tempfile::TempDir;
 
@@ -368,4 +372,62 @@ async fn names_the_newest_design_kit_of_a_project() {
         .unwrap();
     let start = "This project has a design kit, captured from http://localhost:5173/board on 2026-12-17 at 10:00 UTC, a build of 7d41e09. ";
     assert!(line.starts_with(start), "{line}");
+}
+
+#[tokio::test]
+async fn a_done_task_with_no_project_folder_removes_and_writes_nothing() {
+    let setup = Setup::new(1);
+    for project in [None, Some("")] {
+        setup
+            .artifacts
+            .remove_task_artifacts_on_done("project-1", project, &setup.tasks(), TASK)
+            .await;
+    }
+    assert_eq!(setup.index.writes.lock().unwrap().len(), 0);
+    assert_eq!((setup.announced(), setup.reported().len()), (0, 0));
+}
+
+/// A host that is set up and is asked for nothing.
+struct IdleHost;
+
+impl HostCommandAccess for IdleHost {
+    fn run_command(&self, _: HostCommandRequest) -> Later<Result<HostCommandResult, HostError>> {
+        unreachable!("no command runs on this host")
+    }
+}
+
+impl HostAccess for IdleHost {
+    fn host_id(&self) -> &str {
+        "host-1"
+    }
+
+    fn path_presence(&self, _: Vec<String>) -> Later<Result<Vec<PathPresence>, HostError>> {
+        unreachable!("no path is looked up")
+    }
+
+    fn remove_files(&self, _: Vec<String>) -> Later<Result<RemoveFilesResult, HostError>> {
+        unreachable!("no file is removed")
+    }
+
+    fn listening_ports(&self) -> Later<Result<Vec<u16>, HostError>> {
+        unreachable!("no port is asked for")
+    }
+}
+
+#[tokio::test]
+async fn the_drawings_of_a_project_on_a_host_are_the_folder_on_that_host() {
+    let hosts = ProjectHosts {
+        platform: Platform::current(),
+        remote_of_project: Arc::new(|_| {
+            Ok(Some(ProjectRemote {
+                host_id: "host-1".to_owned(),
+                path: "/home/dev/lab".to_owned(),
+            }))
+        }),
+        access: Arc::new(|_| Some(Arc::new(IdleHost) as Arc<dyn HostAccess>)),
+    };
+    let artifacts = LocalArtifacts::new(hosts, local_disk(), Arc::new(Reports::default()));
+    let place = artifacts.place("/shells/lab").unwrap();
+    let drawings = artifacts.drawings(&place, "/shells/lab").unwrap();
+    assert_eq!(drawings.root(), "/home/dev/lab/.kangentic/drawings");
 }

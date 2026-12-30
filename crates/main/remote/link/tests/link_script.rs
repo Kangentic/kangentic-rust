@@ -31,7 +31,7 @@ use tokio::time::{Instant, interval_at, sleep};
 
 use crate::support;
 
-use support::wire::{Cut, wire};
+use support::wire::{Cut, brings, oversized_frame, wire};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -834,4 +834,141 @@ async fn a_message_that_fits_no_frame_is_refused_and_the_link_goes_on() {
     sleep(Duration::from_millis(5)).await;
     let last = world.trace.list("heard").pop().unwrap();
     assert_eq!(last["json"]["command"], write("fits".to_owned()));
+}
+
+/// Starts a link whose one connection brings these, and gives what it told.
+async fn told_of(events: Vec<StreamEvent>) -> Vec<Value> {
+    let world = World::new(setting(json!({})));
+    let mut options = options_for(&world.hosts["host"], &world.setting, &world.trace);
+    let connection = Arc::new(Mutex::new(Some(brings(events))));
+    options.connect = Arc::new(move || {
+        let connection = connection.lock().unwrap().take();
+        Box::pin(async move { connection.ok_or_else(|| RemoteError::new("out of reach")) })
+    });
+    let told: Arc<Mutex<Vec<Value>>> = Arc::default();
+    let into = Arc::clone(&told);
+    let link = RemoteLink::new(
+        options,
+        Arc::new(move |output| into.lock().unwrap().push(link_facts(output))),
+    );
+    link.start();
+    sleep(Duration::from_millis(5)).await;
+    link.stop();
+    let mut told = told.lock().unwrap();
+    std::mem::take(&mut *told)
+}
+
+/// The settings screen shows why a host was never reached.
+#[tokio::test(start_paused = true)]
+async fn a_connection_that_ends_before_the_host_answers_says_why() {
+    for (event, why) in [
+        (StreamEvent::Ended, "the peer ended the connection"),
+        (StreamEvent::Closed, "the connection closed"),
+        (
+            StreamEvent::Failed("no route to the host".to_owned()),
+            "the connection failed: no route to the host",
+        ),
+    ] {
+        let told = told_of(vec![event]).await;
+        let state = json!({ "state": "connecting", "detail": why });
+        assert!(told.contains(&state), "{told:?}");
+    }
+}
+
+/// A host program that breaks the protocol is a defect, so it is reported as one.
+#[tokio::test(start_paused = true)]
+async fn a_frame_that_breaks_the_protocol_is_reported() {
+    let told = told_of(vec![StreamEvent::Data(oversized_frame())]).await;
+    let report = told
+        .iter()
+        .find(|told| told["event"]["type"] == "handledError")
+        .unwrap_or_else(|| panic!("no report in {told:?}"));
+    assert_eq!(report["event"]["code"], "remote_frame");
+    assert_eq!(report["event"]["error"]["name"], "FrameError");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_snapshot_that_cannot_be_read_is_logged_and_no_session_is_lost() {
+    let mut world = World::new(setting(json!({})));
+    step(&mut world, json!({ "do": "snapshot", "answer": 5 }));
+    let link = world.link("host").unwrap();
+    link.adopt_sessions([
+        serde_json::from_value(json!({ "sessionId": "s1", "ptyId": 1 })).unwrap(),
+    ]);
+    step(&mut world, json!({ "do": "start" }));
+    sleep(Duration::from_millis(5)).await;
+    let told = world.trace.list("told");
+    let mut logged = told.iter().filter_map(|told| told["log"].as_str());
+    let why = "snapshot failed: the host's snapshot cannot be read: ";
+    assert!(logged.any(|line| line.starts_with(why)), "{told:?}");
+    assert!(
+        told.iter().all(|told| told.get("lost").is_none()),
+        "{told:?}"
+    );
+}
+
+/// What a window shows is sent again after each dial. When that fits no frame the link says so, and asks for
+/// nothing over a connection the host would not follow.
+#[tokio::test(start_paused = true)]
+async fn a_focus_too_large_to_send_again_is_reported() {
+    let mut world = World::new(setting(json!({})));
+    let link = world.link("host").unwrap();
+    let focus = json!({
+        "type": "setRendererFocus", "rendererId": 1, "sessionIds": ["x".repeat(300 * 1024)],
+    });
+    assert!(link.post(serde_json::from_value(focus).unwrap()).is_err());
+    step(&mut world, json!({ "do": "start" }));
+    sleep(Duration::from_millis(5)).await;
+    let told = world.trace.list("told");
+    assert!(
+        told.iter()
+            .any(|told| told["event"]["code"] == "remote_handler"),
+        "{told:?}"
+    );
+    let heard = world.trace.list("heard");
+    assert!(
+        heard
+            .iter()
+            .all(|heard| heard["json"]["method"] != "snapshot"),
+        "{heard:?}"
+    );
+}
+
+/// The listener can remove the host as its window is wired up, before the link has begun to dial.
+#[tokio::test(start_paused = true)]
+async fn a_host_that_is_removed_while_it_is_added_is_not_dialed() {
+    struct Removes(Mutex<Option<LinkHub>>);
+    impl RendererPort for Removes {
+        fn post_message(&self, _message: PortMessage) {}
+        fn listen(&self, _listener: PortListener) {
+            if let Some(hub) = self.0.lock().unwrap().take() {
+                hub.remove_host("host");
+            }
+        }
+    }
+    let world = World::new(setting(json!({})));
+    let routes = Routes {
+        command: command_route,
+        request: request_route,
+    };
+    let told: Arc<Mutex<Vec<String>>> = Arc::default();
+    let into = Arc::clone(&told);
+    let hub = LinkHub::new(
+        routes,
+        Arc::new(move |output| into.lock().unwrap().push(format!("{output:?}"))),
+    );
+    let port: Arc<dyn RendererPort> = Arc::new(Removes(Mutex::new(Some(hub.clone()))));
+    hub.attach_renderer_port(1, &port);
+    let options = options_for(&world.hosts["host"], &world.setting, &world.trace);
+    let link = hub.add_host("host", options, &[]);
+    sleep(Duration::from_millis(500)).await;
+    assert_eq!(link.state().as_str(), "stopped");
+    // A link that outlives its hub is told of to nobody.
+    drop(port);
+    drop(hub);
+    let told_before = told.lock().unwrap().len();
+    link.start();
+    sleep(Duration::from_millis(5)).await;
+    assert_eq!(told.lock().unwrap().len(), told_before);
+    link.stop();
 }

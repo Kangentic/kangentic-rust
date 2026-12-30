@@ -219,6 +219,7 @@ pub fn call(
         }
         "refreshToolBreakdownAcrossRuns" => now(manager.refresh_tool_breakdown(text(1))),
 
+        "dispose" => nothing(manager.dispose()),
         "drainQueue" => nothing(manager.drain_queue()),
         "rebuildQueuedCommand" => {
             let settings: Value = get(step, at + 2);

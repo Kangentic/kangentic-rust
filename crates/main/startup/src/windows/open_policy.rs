@@ -404,4 +404,18 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn an_address_that_does_not_open_is_written_to_the_log() {
+        use futures_util::FutureExt as _;
+
+        let (_listening, lines) = crate::testing::listen();
+        let work = open_external_window("https://example.com/".to_owned(), |_| {
+            std::future::ready(Err::<(), _>("no browser"))
+        });
+        work.unwrap().now_or_never().unwrap();
+        let lines = lines.lock().unwrap();
+        let told = "[WINDOW_OPEN] shell.openExternal failed for https://example.com/ no browser";
+        assert!(lines.iter().any(|line| line == told), "{lines:?}");
+    }
 }

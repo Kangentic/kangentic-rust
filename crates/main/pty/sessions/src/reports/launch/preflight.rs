@@ -452,3 +452,44 @@ impl LaunchReporter {
         });
     }
 }
+
+#[cfg(test)]
+mod conversion_tests {
+    use kangentic_pty_lifecycle::lifecycle::session_spawn_flow::SpawnError;
+    use kangentic_pty_lifecycle::spawn::agent_start_refused::StartRefusal;
+
+    use super::*;
+
+    #[test]
+    fn a_failed_start_keeps_what_its_report_is_sorted_by() {
+        let unanswered = StartError {
+            error: RemoteError::new("the terminal host did not answer"),
+            host_request: Some(HostRequestCause::Exited),
+            live_refusal: None,
+        };
+        let error = PreflightError::from(unanswered.clone());
+        assert!(matches!(error.host_request, Some(HostRequestCause::Exited)));
+        assert!(error.remote.is_some());
+        assert!(error.refusal.is_none());
+
+        let taken = PreflightError::from(SpawnError::TakeBack(Box::new(unanswered)));
+        assert!(matches!(taken.host_request, Some(HostRequestCause::Exited)));
+
+        let refused =
+            PreflightError::from(SpawnError::Refused(StartRefusal::CommandTooLong.into()));
+        assert_eq!(
+            refused.caught.error().name.as_deref(),
+            Some("AgentCommandTooLongError")
+        );
+        assert!(refused.refusal.is_some());
+        assert!(refused.host_request.is_none());
+
+        let ended = PreflightError::from(SpawnError::Ended);
+        assert_eq!(
+            ended.caught.error().message,
+            "The session was ended while it was being spawned"
+        );
+        assert!(ended.refusal.is_none());
+        assert!(ended.remote.is_none());
+    }
+}

@@ -173,7 +173,7 @@ pub trait HiddenPageHost: Send + Sync {
     fn popup(&self, request: PopupRequest);
 
     /// `render-process-gone` of the page that shows `url`.
-    fn page_failed(&self, _failure: &ProcessFailure, _url: &str) {}
+    fn page_failed(&self, failure: &ProcessFailure, url: &str);
 }
 
 /// The app around a page nobody sees.

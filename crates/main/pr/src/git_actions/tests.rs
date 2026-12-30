@@ -10,13 +10,14 @@ use kangentic_agent_common::Platform;
 use kangentic_git_core::Git;
 use kangentic_git_worktrees::work_state::GitWorkDetail;
 use kangentic_port_fixtures::load;
-use kangentic_shared_types::{GitActionTarget, GitStageFilesInput};
+use kangentic_shared_types::{GitActionTarget, GitCreatePullRequestInput, GitStageFilesInput};
 use serde_json::{Value, json};
 
 use super::action_target::{GitActionError, GitActions, ResolvedGitTarget, refused};
 use super::commit_and_push::{StepOutcome, push_destination};
 use super::failure::GitActionFailure;
 use super::stage_files::{checked_paths, staging_args};
+use crate::test_support::agents::delivery_of;
 use crate::test_support::board::{self, BoardWorld, read, replay_board, told};
 use crate::test_support::play::{Step, World, outcome_of, replay_with};
 use crate::test_support::{Answer, ScriptedGit};
@@ -340,4 +341,108 @@ async fn gives_up_on_a_git_that_does_not_end() {
     );
     // The next one gets its turn, and nobody waits for a folder that nobody uses.
     assert!(actions.staging().is_empty());
+}
+
+/// An error that an agent's part made keeps its class and its words, which a report is sorted by.
+#[test]
+fn an_error_of_the_agents_keeps_its_own_class() {
+    let broke = kangentic_analytics::analytics::caught::Caught::named("TypeError", "it broke");
+    let GitActionError::Agents(kept) = GitActionError::of_agents(Box::new(broke)) else {
+        panic!("it was not taken for an error of the agents");
+    };
+    assert_eq!(kept.error().name.as_deref(), Some("TypeError"));
+    assert_eq!(kept.error().message, "it broke");
+}
+
+/// The push and the pull request would run on this computer for a checkout that is on another one.
+#[tokio::test]
+async fn refuses_a_pull_request_for_a_project_on_a_host() {
+    let (world, actions) = actions_of(&json!({ "tasks": [] }), no_git());
+    let resolved = at(&actions, "/repo", None);
+    let input = GitCreatePullRequestInput {
+        title: "Work".to_owned(),
+        body: String::new(),
+        base_branch: "main".to_owned(),
+        draft: false,
+    };
+    let agents = delivery_of(&world);
+    let refused = actions
+        .create_pull_request_for_target(&agents, &resolved, &input)
+        .await;
+    assert_eq!(
+        refused.err().map(|error| error.to_string()).as_deref(),
+        Some("Not available for a project on a host yet")
+    );
+}
+
+/// The user has to hear that the host is away, and not that the checkout is broken.
+#[tokio::test]
+async fn says_that_the_host_cannot_be_reached_in_its_own_words() {
+    let git = ScriptedGit::remote(|_| Answer::Unreachable("The link is down.".to_owned())).git;
+    let (world, actions) = actions_of(&json!({ "tasks": [] }), git);
+    let resolved = at(&actions, "/repo", None);
+    let agents = delivery_of(&world);
+    let refused = actions.push_target(&agents, &resolved).await;
+    assert_eq!(
+        refused.err().map(|error| error.to_string()).as_deref(),
+        Some("The link is down.")
+    );
+}
+
+/// The pull request is made by then, so nothing but a report tells that its task did not get its state.
+#[tokio::test]
+async fn reports_a_new_pull_request_that_could_not_be_linked() {
+    let board = json!({
+        "tasks": [{ "id": "t", "branch_name": "work" }],
+        "answers": [
+            ["status --porcelain", "# branch.oid aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u{0}# branch.head work\u{0}"],
+            ["rev-list", "1\n"],
+            ["> create", { "number": 7 }],
+            ["number 7", { "number": 7, "ready": "ready" }],
+            ["git push", ""],
+        ],
+    });
+    // The write of the new link goes through. The one of what the look found does not.
+    let full = "CREATE TRIGGER full BEFORE UPDATE ON tasks \
+        WHEN NEW.pr_merge_readiness IS NOT NULL \
+        BEGIN SELECT RAISE(ABORT, 'no readiness here'); END";
+    let input = json!({ "title": "Add it", "body": "", "baseBranch": "main", "draft": false });
+    let steps = json!([["sql", full], ["create", { "kind": "task", "taskId": "t" }, input]]);
+    let told = board::play_board(board, steps).await;
+    let created = &told[1];
+    assert_eq!(created["answer"]["pullRequest"]["number"], 7, "{created}");
+    let asked = created["asked"].as_array().unwrap();
+    let is_report = |line: &Value| {
+        line.as_str()
+            .is_some_and(|line| line.starts_with("report link_created_pr "))
+    };
+    assert!(asked.iter().any(is_report), "{created}");
+}
+
+/// The push said "sent to the agent" by then, so the log is what is left of a message that is lost.
+#[tokio::test]
+async fn logs_a_message_that_neither_reached_the_agent_nor_was_held() {
+    let board = json!({
+        "tasks": [{ "id": "t", "branch_name": "work" }],
+        "answers": [
+            ["status --porcelain", "# branch.oid aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u{0}# branch.head work\u{0}"],
+            ["rev-list", "1\n"],
+            ["git push", { "stderr": "! [rejected] HEAD -> work (non-fast-forward)\n" }],
+        ],
+        "sessions": [{
+            "id": "s", "taskId": "t", "projectId": "p", "status": "running", "cwd": "/elsewhere",
+            "activity": "idle", "launches": true,
+        }],
+        "pasteFails": "unwritten",
+    });
+    let full = "CREATE TRIGGER held BEFORE INSERT ON session_messages_sent \
+        BEGIN SELECT RAISE(ABORT, 'nothing is held here'); END";
+    let push = json!(["push", { "kind": "task", "taskId": "t" }]);
+    let told = board::play_board(board, json!([["sql", full], push, ["wait", 1500]])).await;
+    assert_eq!(told[1]["answer"]["outcome"], "sent-to-agent", "{}", told[1]);
+    let said = json!(told).to_string();
+    assert!(
+        said.contains("[agent-message] Outcome handler threw for task t:"),
+        "{said}"
+    );
 }

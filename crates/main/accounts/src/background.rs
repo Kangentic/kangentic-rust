@@ -131,6 +131,13 @@ mod tests {
         assert_eq!(queue.run(async { 7 }).await, 7);
     }
 
+    #[tokio::test(start_paused = true)]
+    async fn never_answers_for_work_that_panicked() {
+        let answer = begin::<()>(&Handle::current(), async { panic!("a piece of work") });
+        let waited = tokio::time::timeout(std::time::Duration::from_mins(1), answer).await;
+        assert!(waited.is_err());
+    }
+
     #[tokio::test]
     async fn goes_on_after_a_piece_that_panics() {
         let queue = SerialQueue::new(Handle::current());

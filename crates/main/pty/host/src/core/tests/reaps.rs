@@ -213,6 +213,31 @@ fn probe() -> Value {
 }
 
 #[tokio::test(start_paused = true)]
+async fn the_app_hears_of_a_probe_and_a_census_that_could_not_look() {
+    on_local_set(async {
+        let table = Arc::new(Table {
+            fails: true,
+            ..Table::default()
+        });
+        let rig = rig_over(&table, Platform::Windows);
+        let probed = rig.answer("probeTaskProcesses", probe()).await;
+        let counted = rig.answer("censusHostMemory", census()).await;
+        assert_eq!(
+            (&probed["failed"], &counted["failed"]),
+            (&json!(true), &json!(true))
+        );
+        let codes: Vec<String> = rig
+            .of("handledError")
+            .iter()
+            .map(|event| text(&event["code"]))
+            .collect();
+        assert_eq!(codes, ["task_tree_probe", "host_memory_census"]);
+        assert_eq!(*lock(&table.killed), [0; 0]);
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_probe_says_what_a_task_runs_and_ends_nothing() {
     on_local_set(async {
         let table = table_of(vec![row(MAIN_PID, 900, false), row(5_000, 1, true)]);

@@ -1,9 +1,20 @@
 //! Compares the commands with recordings of the original.
 
 mod arguments;
+mod attachment_paths;
+mod branches;
+mod edit_notes;
 mod links;
+mod profile_names;
 mod queries;
 mod rules;
+mod saved_guide;
+mod served_builds;
+mod small_commands;
+mod spoken;
+mod transcript_reads;
+mod workflow_app;
+mod workflow_calls;
 mod world;
 
 use serde_json::json;

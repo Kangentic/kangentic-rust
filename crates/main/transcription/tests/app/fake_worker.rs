@@ -29,6 +29,11 @@ impl FakeWorker {
         settle().await;
     }
 
+    /// Whether the client still takes what this worker says.
+    pub fn is_listened_to(&self) -> bool {
+        !self.events.is_closed()
+    }
+
     pub async fn exits(&self, code: Option<i64>) {
         // The client stops listening to a worker it ended, once that has exited.
         let _ = self.events.send(WorkerEvent::Exited(code));
@@ -113,6 +118,10 @@ pub struct World {
     pub crashes: Arc<Mutex<Vec<Option<i64>>>>,
     pub committed_bytes: Arc<Mutex<Option<u64>>>,
     pub watchdog: Arc<Watchdog>,
+    /// Whether a started worker has an error output.
+    pub has_stderr: AtomicBool,
+    /// How many error outputs were taken to be read.
+    pub captured: Arc<AtomicUsize>,
 }
 
 #[derive(Default)]
@@ -166,7 +175,10 @@ impl WorkerLauncher for World {
         Ok(StartedWorker {
             process: worker,
             events: received,
-            stderr: None,
+            stderr: self
+                .has_stderr
+                .load(Ordering::SeqCst)
+                .then(|| Box::new(tokio::io::empty()) as WorkerStderr),
         })
     }
 }
@@ -193,6 +205,7 @@ impl RestartPolicy for World {
         Arc::new(FakeRun {
             crashes: Arc::clone(&self.crashes),
             watchdog: Arc::clone(&self.watchdog),
+            captured: Arc::clone(&self.captured),
         })
     }
 }
@@ -200,10 +213,13 @@ impl RestartPolicy for World {
 struct FakeRun {
     crashes: Arc<Mutex<Vec<Option<i64>>>>,
     watchdog: Arc<Watchdog>,
+    captured: Arc<AtomicUsize>,
 }
 
 impl WorkerRun for FakeRun {
-    fn capture_stderr(&self, _stderr: WorkerStderr) {}
+    fn capture_stderr(&self, _stderr: WorkerStderr) {
+        self.captured.fetch_add(1, Ordering::SeqCst);
+    }
 
     fn held_lines(&self) -> usize {
         self.watchdog.held_lines.load(Ordering::SeqCst)

@@ -371,4 +371,13 @@ mod tests {
             );
         }
     }
+
+    /// An answer of a server must not make the app read a file of this computer.
+    #[tokio::test]
+    async fn follows_a_redirect_to_a_web_address_only() {
+        let http = FakeHttp::answering([redirect("file:///C:/Users/dev/notes.txt")]);
+        let file = download_file(&http, "https://files.example/a", "a.png", &[]).await;
+        assert_eq!(file, Ok(None));
+        assert_eq!(http.requests().len(), 1);
+    }
 }

@@ -717,6 +717,18 @@ mod tests {
             assert_eq!(test.open().await, Opening::NotRunning);
             assert_eq!(test.agent.writes(), [TOGGLE]);
             assert!(!test.is_active());
+
+            // While it writes out.
+            let test = with(Agent::default());
+            let views = Rc::clone(&test.views);
+            *test.agent.on_write.borrow_mut() = Some(Box::new(move |keys| {
+                if keys == "[" {
+                    views.remove(SESSION);
+                }
+            }));
+            assert_eq!(test.open().await, Opening::NotRunning);
+            assert_eq!(test.agent.writes(), [TOGGLE, "["]);
+            assert!(!test.is_active());
         })
         .await;
     }

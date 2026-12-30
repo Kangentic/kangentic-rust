@@ -4,6 +4,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use kangentic_browser_cdp::DeviceMetrics;
 use kangentic_browser_sessions::guest_stores::{ViewportMechanism, ViewportOverride, ViewportSize};
 use kangentic_browser_sessions::registry::{
     AwaitedPane, BrowserPaneEntry, BrowserSurfaceKind, PaneRegistry, PaneUnregisterReason,
@@ -15,7 +16,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::cases;
-use crate::fakes::World;
+use crate::fakes::{Answer, World};
 
 const DESIGNER: &str = "design-agent::task-1";
 
@@ -518,4 +519,52 @@ async fn keeps_the_last_address_of_a_page_that_does_not_say_it() {
     assert_eq!(url().as_deref(), Some("http://localhost/now"));
     page.change(|page| page.url = Err(kangentic_browser_cdp::CommandError::new("gone")));
     assert_eq!(url().as_deref(), Some("http://localhost/then"));
+}
+
+/// As the original's map: the handle names what was brought last.
+#[tokio::test(start_paused = true)]
+async fn a_handle_brought_with_another_page_names_that_page() {
+    let world = World::new();
+    let registry = &world.registry;
+    registry.register(surface("pane_1", "task-1", 1));
+    registry.register(surface("pane_1", "task-1", 2));
+    assert_eq!(registry.len(), 1);
+    assert_eq!(registry.get("pane_1").unwrap().guest, 2);
+}
+
+/// A page that does not answer still goes to its new window, at the zoom it had before an agent sized it.
+#[tokio::test(start_paused = true)]
+async fn a_page_that_does_not_answer_moves_all_the_same() {
+    let world = World::new();
+    let (guest, page) = world.page("http://localhost/");
+    assert!(guest.driver.attach());
+    let size = ViewportSize {
+        width: 1000.0,
+        height: 700.0,
+    };
+    let metrics = DeviceMetrics {
+        width: 1000.0,
+        height: 700.0,
+        device_scale_factor: 0.0,
+    };
+    assert!(guest.driver.set_device_metrics(metrics).await);
+    let sized = ViewportOverride {
+        session_id: None,
+        mechanism: ViewportMechanism::DeviceEmulation,
+        requested: size,
+        measured: size,
+        device_scale_factor: 1.0,
+        zoom_before: 0.8,
+        applied_at: String::new(),
+    };
+    world.viewports.remember(guest.id, sized);
+    world
+        .registry
+        .register(surface("pane_1", "task-1", guest.id));
+    let never = Answer::After(600_000, Ok(json!({})));
+    page.answer("Emulation.clearDeviceMetricsOverride", never);
+    let began = tokio::time::Instant::now();
+    world.registry.move_page(&guest).await;
+    assert_eq!(began.elapsed(), Duration::from_secs(1));
+    assert_eq!(page.change(|page| page.zoom), 0.8);
 }

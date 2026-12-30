@@ -274,6 +274,38 @@ async fn without_a_fallback_the_terminals_stay_away() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_fallback_that_does_not_start_leaves_the_terminals_away() {
+    let rig = Rig::with(Setup {
+        has_fallback: true,
+        fallback_fails: true,
+        ..Setup::default()
+    });
+    rig.transport.start();
+    rig.exhaust().await;
+    assert!(has_logged(
+        "[pty-host] the in-process fallback did not start: no thread left"
+    ));
+    assert!(lock(&rig.lifecycle.ups).is_empty());
+    let waiting = rig.ask(peek(), SHORT);
+    pass(101).await;
+    assert!(waiting.has_exited());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_host_that_nobody_listens_to_yet_is_started_again_all_the_same() {
+    let rig = Rig::with(Setup {
+        listens: false,
+        ..Setup::default()
+    });
+    rig.transport.start();
+    rig.host().says(FromHost::Ready);
+    rig.host().event(output_seen());
+    rig.host().exits(1);
+    pass(1_000).await;
+    assert_eq!(rig.starts(), 2);
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_start_that_fails_is_a_crash_and_is_tried_again() {
     let rig = Rig::with(Setup::default());
     rig.launcher.fails_next.store(true, Ordering::SeqCst);

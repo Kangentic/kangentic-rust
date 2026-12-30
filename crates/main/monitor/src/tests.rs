@@ -141,8 +141,71 @@ impl MonitorSessions for RecordedSessions {
     }
 }
 
-#[tokio::test]
-async fn makes_the_rows_of_the_original() {
+/// Keeps each event of the log as one text: its message and its fields.
+struct Lines(Arc<Mutex<Vec<String>>>);
+
+struct Fields(String);
+
+impl tracing::field::Visit for Fields {
+    fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+        self.0.push_str(&format!("{field}={value:?};"));
+    }
+}
+
+impl tracing::Subscriber for Lines {
+    fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
+        true
+    }
+
+    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+
+    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+
+    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+
+    fn event(&self, event: &tracing::Event<'_>) {
+        let mut fields = Fields(String::new());
+        event.record(&mut fields);
+        self.0.lock().unwrap().push(fields.0);
+    }
+
+    fn enter(&self, _: &tracing::span::Id) {}
+
+    fn exit(&self, _: &tracing::span::Id) {}
+}
+
+/// Plays `work` and gives the lines of the log. The rows are read on a thread of the runtime, so each of its threads listens.
+fn logged(work: impl Future<Output = ()>) -> Vec<String> {
+    let lines = Arc::new(Mutex::new(Vec::new()));
+    kangentic_port_fixtures::keep_every_line();
+    let heard = lines.clone();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .on_thread_start(move || {
+            // It listens for as long as its thread lives.
+            std::mem::forget(tracing::subscriber::set_default(Lines(heard.clone())));
+        })
+        .build()
+        .unwrap();
+    runtime.block_on(work);
+    drop(runtime);
+    let mut lines = lines.lock().unwrap();
+    std::mem::take(&mut *lines)
+}
+
+#[test]
+fn makes_the_rows_of_the_original() {
+    let lines = logged(rows_of_the_original());
+    // What is left out of the list is told in the log.
+    for told in ["failed to resolve a project", "failed to read a workflow"] {
+        let line = lines.iter().find(|line| line.contains(told));
+        assert!(line.is_some_and(|line| line.contains("error=")), "{told}");
+    }
+}
+
+async fn rows_of_the_original() {
     let clock = FixedClock(parse_date(NOW, &TimeZone::UTC).unwrap());
     for case in load(env!("CARGO_MANIFEST_DIR"), "monitor-snapshot") {
         let world = case.raw_argument(0).unwrap();
@@ -156,6 +219,41 @@ async fn makes_the_rows_of_the_original() {
             assert!(projects.times_read(read) <= 1, "{read}");
         }
     }
+}
+
+/// One row that cannot be read leaves that session out, and the others stay.
+#[test]
+fn leaves_out_a_session_whose_task_cannot_be_read() {
+    let lines = logged(a_session_without_its_task());
+    let told = "failed to build a session's row";
+    let line = lines.iter().find(|line| line.contains(told)).unwrap();
+    assert!(line.contains("broken"), "{line}");
+}
+
+async fn a_session_without_its_task() {
+    let session = |id: &str| json!({ "id": id, "taskId": id, "projectId": "a", "status": "running", "startedAt": NOW, "transient": id == "terminal" });
+    let cases = load(env!("CARGO_MANIFEST_DIR"), "monitor-snapshot");
+    let worlds = cases.iter().map(|case| case.raw_argument(0).unwrap());
+    let project = worlds
+        .map(|world| world["projects"]["a"].clone())
+        .find(|project| project["row"].is_object() && project["tasks"].is_object())
+        .unwrap();
+    let mut projects = json!({ "a": project });
+    projects["a"]["tasks"]["broken"] = json!({ "unreadable": true });
+    let sessions = json!({ "sessions": [session("broken"), session("terminal")] });
+    let clock = FixedClock(parse_date(NOW, &TimeZone::UTC).unwrap());
+    let snapshot = build_monitor_snapshot(
+        Arc::new(RecordedProjects::of(&projects)),
+        Arc::new(RecordedSessions(sessions)),
+        HashSet::new(),
+        &clock,
+    )
+    .await
+    .unwrap();
+    let snapshot = serde_json::to_value(&snapshot).unwrap();
+    let rows = snapshot["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert_eq!(rows[0]["sessionId"], "terminal");
 }
 
 struct RecordedSettings {
@@ -510,4 +608,29 @@ async fn looks_at_what_any_window_wants() {
     rig.tracker.unsubscribe(3);
     rig.wait(1).await;
     assert!(rig.sent().is_empty());
+}
+
+/// The channel of the sessions ends when the app lets go of them.
+#[tokio::test(start_paused = true)]
+async fn looking_ends_with_the_signals_of_the_sessions() {
+    let rig = Rig::new(["a"]);
+    rig.subscribe(1, None).await;
+    rig.sessions.listeners.lock().unwrap().clear();
+    rig.settle().await;
+    let read = rig.sessions.reads.load(Ordering::SeqCst);
+    rig.wait(3).await;
+    assert_eq!(rig.sessions.reads.load(Ordering::SeqCst), read);
+}
+
+#[test]
+fn a_session_says_what_it_is_for() {
+    use kangentic_shared_domain::sessions::SessionOwner as _;
+
+    let session: ManagedSession = serde_json::from_value(json!({
+        "id": "a", "taskId": "t", "projectId": "a", "status": "running", "startedAt": NOW,
+        "transient": true, "workflowId": "w",
+    }))
+    .unwrap();
+    assert!(session.is_transient());
+    assert_eq!(session.workflow_id(), Some("w"));
 }

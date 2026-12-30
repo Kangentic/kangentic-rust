@@ -24,6 +24,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::cases;
+use super::harness::Written;
 
 struct App;
 
@@ -83,6 +84,8 @@ fn names_a_launch_by_its_options() {
 
 #[tokio::test]
 async fn an_early_agent_settles_once() {
+    let written = Written::listen();
+    let mut told = 0;
     for case in cases("early-agent") {
         let events: Vec<String> = case.argument(0);
         let teardown_fails: bool = case.argument(1);
@@ -133,7 +136,20 @@ async fn an_early_agent_settles_once() {
         }
         let answers = answers.take();
         case.assert_returns(&json!({ "answers": answers, "teardowns": teardowns.get() }));
+        // An agent that could not be thrown away may still run, so it is named.
+        let lines = written.take();
+        if teardown_fails && teardowns.get() > 0 {
+            let start = "WARN [early-agent] Discarding the early agent of task task-1 failed: ";
+            let named = lines
+                .iter()
+                .any(|line| line.starts_with(start) && line.contains("no such session"));
+            assert!(named, "{lines:?}");
+            told += 1;
+        } else {
+            assert!(lines.is_empty(), "{lines:?}");
+        }
     }
+    assert!(told > 0);
 }
 
 #[test]
@@ -185,6 +201,8 @@ fn pins_the_settings_of_a_first_start() {
         #[serde(default)]
         update_fails: bool,
     }
+    let written_lines = Written::listen();
+    let mut told = 0;
     for case in cases("spawn-preamble") {
         let input: Input = case.argument(0);
         let global_reads = Cell::new(0);
@@ -210,15 +228,48 @@ fn pins_the_settings_of_a_first_start() {
             }
             Ok(())
         });
+        // A pin that was written is named in the log, with what was written and why.
+        let written = written.into_inner();
+        let pins: Vec<String> = written_lines
+            .take()
+            .into_iter()
+            .filter(|line| line.contains("[spawn-preamble]"))
+            .collect();
+        match written.first().filter(|_| !input.update_fails) {
+            None => assert!(pins.is_empty(), "{pins:?}"),
+            Some(change) => {
+                let change = serde_json::to_value(change).unwrap();
+                let text = |name: &str| {
+                    let value = change.get(name).and_then(Value::as_str);
+                    value.unwrap_or("null").to_owned()
+                };
+                let why = if !input.has_session_record && input.task.agent.is_none() {
+                    "on first spawn"
+                } else {
+                    "on leaving To Do"
+                };
+                let id = input.task.id.chars().take(8).collect::<String>();
+                let line = format!(
+                    "INFO [spawn-preamble] Locked Advanced overrides for task {id} {why}: agent={} model={} effort={} permission={}",
+                    text("agent_override"),
+                    text("model_override"),
+                    text("effort_override"),
+                    text("permission_mode"),
+                );
+                assert_eq!(pins, [line]);
+                told += 1;
+            }
+        }
         case.assert_returns(&json!({
             "preview": { "task": previewed, "resolution": resolution },
             "previewReads": preview_reads,
             "run": run.map_or_else(Value::from, |resolution| json!(resolution)),
             "task": task,
-            "written": written.into_inner(),
+            "written": written,
             "globalReads": global_reads.get(),
         }));
     }
+    assert!(told > 0);
 }
 
 #[test]

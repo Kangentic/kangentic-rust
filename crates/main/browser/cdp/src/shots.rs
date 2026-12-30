@@ -322,6 +322,19 @@ mod tests {
         }
     }
 
+    /// As Node's `path.join` writes a root that is typed with dots.
+    #[test]
+    fn a_root_typed_with_dots_names_the_folder_it_means() {
+        let files = Arc::new(MemoryFiles(Mutex::new(BTreeMap::new())));
+        let folder = ShotFolder::new(Path::new("./shots/../../up"), Arc::clone(&files) as _);
+        let saved = folder.save(Timestamp::UNIX_EPOCH, b"image", ImageFormat::Png);
+        let written = key(Path::new(&saved.unwrap().file_path));
+        assert!(
+            written.starts_with("../up/.kangentic/devtools-shots/"),
+            "{written}"
+        );
+    }
+
     /// Only Windows reads these roots the way they were recorded.
     #[cfg(windows)]
     #[test]

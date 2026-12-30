@@ -22,6 +22,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::cases;
+use super::harness::{Written, assert_written};
 
 #[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -158,6 +159,48 @@ fn a_limit_that_cannot_be_read_is_an_error() {
     assert!(gate.must_wait(&start, &[]).is_err());
     assert!(gate.pick(&[start]).is_err());
     assert!(gate.count_blocked(&[start]).is_err());
+}
+
+/// The queue lets the tasks of a project in that it cannot ask, and somebody can read why the limit did not hold.
+#[test]
+fn says_in_the_log_that_a_project_which_is_not_open_is_not_held_back() {
+    struct Closed;
+    impl ColumnCapacityReads for Closed {
+        fn list_capped_tasks(
+            &self,
+            _: &str,
+        ) -> Result<Option<Vec<CappedColumnTask>>, RepositoryError> {
+            Ok(None)
+        }
+        fn list_holders(&self) -> Vec<ColumnHolder> {
+            Vec::new()
+        }
+    }
+    let written = Written::listen();
+    let gate = ColumnCapacityGate::new(Closed);
+    let start = GatedStart {
+        project_id: "project-closed",
+        task_id: "task",
+        column_exempt: false,
+    };
+    assert!(!gate.must_wait(&start, &[]).unwrap());
+    assert_written(
+        &written.take(),
+        "WARN [ColumnCapacity] project project- is not open; admitting its tasks",
+    );
+}
+
+/// A profile that a teammate renamed changes nothing without a word.
+#[test]
+fn says_in_the_log_that_a_task_names_a_profile_nobody_has() {
+    let written = Written::listen();
+    let found = find_task_profile(&[], Some("gone-profile-of-a-teammate"), Some("lost-task-1"));
+    assert!(found.is_none());
+    assert_written(
+        &written.take(),
+        "WARN [column-strategy] Task lost-tas references unknown profile gone-pro - falling back to the columns' \
+         own settings. The profile was likely renamed away or deleted by a teammate.",
+    );
 }
 
 #[test]

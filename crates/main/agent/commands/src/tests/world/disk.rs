@@ -23,6 +23,8 @@ struct Entries {
     folders: BTreeSet<String>,
     /// The end of the names that find the disk full.
     no_write: Option<String>,
+    /// A folder that refuses to be listed.
+    no_list: Option<String>,
 }
 
 impl Entries {
@@ -76,7 +78,11 @@ fn missing() -> io::Error {
 
 impl Disk {
     /// A long file is a text that repeats, with an end.
-    pub(super) fn new(files: BTreeMap<String, Value>, no_write: Option<String>) -> Self {
+    pub(super) fn new(
+        files: BTreeMap<String, Value>,
+        no_write: Option<String>,
+        no_list: Option<String>,
+    ) -> Self {
         let text = |file: Value| match file {
             Value::String(text) => text,
             long => {
@@ -91,6 +97,7 @@ impl Disk {
             files: files.collect(),
             folders: BTreeSet::new(),
             no_write,
+            no_list,
         })))
     }
 
@@ -260,6 +267,9 @@ impl Files for Disk {
 
     fn names_in(&self, directory: &str) -> io::Result<Vec<String>> {
         let (entries, directory) = (self.entries(), key(directory));
+        if entries.no_list.as_deref() == Some(directory.as_str()) {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
         if entries.kind(&directory)? != EntryKind::Directory {
             return Err(io::ErrorKind::NotADirectory.into());
         }

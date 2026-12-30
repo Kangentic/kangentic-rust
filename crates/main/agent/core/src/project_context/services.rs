@@ -174,6 +174,17 @@ fn read_options(options: TaskReportOptions) -> TaskReportReadOptions {
     }
 }
 
+/// The report, read as the command asks for it.
+async fn read_report(
+    reports: &AppTaskReports,
+    project_id: &str,
+    task_id: &str,
+    options: TaskReportOptions,
+) -> Result<TaskReport, ContextError> {
+    let reading = reports.read(project_id, task_id, read_options(options));
+    reading.await.map_err(ContextError::App)
+}
+
 impl TaskServices for AppTaskServices {
     fn start_agent(
         &self,
@@ -214,12 +225,7 @@ impl TaskServices for AppTaskServices {
         task_id: &'a str,
         options: TaskReportOptions,
     ) -> LocalBoxFuture<'a, Result<TaskReport, ContextError>> {
-        Box::pin(async move {
-            let reading = self
-                .reports
-                .read(project_id, task_id, read_options(options));
-            reading.await.map_err(ContextError::App)
-        })
+        Box::pin(read_report(&self.reports, project_id, task_id, options))
     }
 
     fn running_work<'a>(
@@ -236,6 +242,9 @@ impl TaskServices for AppTaskServices {
         ))
     }
 }
+
+#[cfg(test)]
+mod report_tests;
 
 #[cfg(test)]
 mod tests {

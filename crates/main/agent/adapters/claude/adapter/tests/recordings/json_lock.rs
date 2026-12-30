@@ -12,6 +12,7 @@ use tokio::time::{Instant, sleep};
 
 use crate::Computer;
 use crate::fake_disk::{FakeDisk, RECORDED_AT_MS};
+use crate::outside::Warnings;
 
 const HOUR_MS: i64 = 60 * 60 * 1000;
 
@@ -224,4 +225,19 @@ async fn takes_a_stale_lock_that_is_a_plain_file() {
     disk.put_at(&locked.path, "", RECORDED_AT_MS - HOUR_MS, 1);
     locked.lock.with_lock(None, async {}).await.unwrap();
     assert!(!locked.is_there());
+}
+
+/// The work is done, so a lock that cannot be taken away is only said in the log.
+#[tokio::test(start_paused = true)]
+async fn says_when_the_lock_cannot_be_taken_away() {
+    let warnings = Warnings::listen();
+    let locked = on(Platform::Linux);
+    let work = async {
+        let disk = &locked.computer.disk;
+        disk.fail("remove", &locked.path, ErrorKind::PermissionDenied);
+    };
+    locked.lock.with_lock(None, work).await.unwrap();
+    // The lock is given back on a thread for the disk.
+    let start = format!("[CLAUDE_JSON_LOCK] Could not release {}: ", locked.path);
+    assert!(warnings.any_thread_said(&start));
 }

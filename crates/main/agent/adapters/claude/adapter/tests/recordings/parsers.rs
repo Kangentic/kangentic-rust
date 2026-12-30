@@ -135,3 +135,30 @@ fn reads_what_a_session_start_reports() {
         case.assert_returns(&parse_session_start(&case.argument::<String>(0)));
     });
 }
+
+/// `Boolean(current_usage)` of the original: a value that is true but no object counts as no tokens, and one that is
+/// false as not there.
+#[test]
+fn estimates_the_tokens_of_a_status_without_a_current_usage() {
+    for (current, used) in [
+        ("false", 500.0),
+        ("0", 500.0),
+        ("\"\"", 500.0),
+        ("true", 0.0),
+        ("1", 0.0),
+        ("\"x\"", 0.0),
+    ] {
+        let raw = format!(
+            r#"{{"context_window":{{"context_window_size":1000,"used_percentage":50,"current_usage":{current}}}}}"#
+        );
+        let usage = parse_status(&raw).unwrap();
+        assert_eq!(usage.context_window.used_tokens.get(), used, "{current}");
+    }
+}
+
+/// An image a tool sends can be in the URL alphabet of base64, and can end in a part of a byte.
+#[test]
+fn sizes_an_image_in_the_url_alphabet_with_a_character_too_many() {
+    let size = read_image_dimensions("iVBORw0KGgoAAAANSUhEUgAA-_8AAD__A").unwrap();
+    assert_eq!((size.width, size.height), (64511, 16383));
+}

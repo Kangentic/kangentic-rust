@@ -294,3 +294,20 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod default_tests {
+    use super::VirtualScreen;
+
+    /// The original's screen is 200 columns by 50 rows when nobody says otherwise.
+    #[test]
+    fn a_screen_of_no_given_size_has_the_size_of_the_original() {
+        let mut screen = VirtualScreen::default();
+        screen.write(&"a".repeat(201));
+        let text = screen.text();
+        let lines: Vec<&str> = text.split('\n').collect();
+        assert_eq!(lines.len(), 50);
+        assert_eq!(lines[0].trim_end().len(), 200);
+        assert_eq!(lines[1].trim_end(), "a");
+    }
+}

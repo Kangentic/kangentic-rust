@@ -181,8 +181,11 @@ impl SshPlaceFiles for Host {
     }
     fn run_command(&self, request: HostCommandRequest) -> HostAnswer<'_, HostCommandResult> {
         self.asked.lock().unwrap().push(request);
+        // A host that answers `times out` ran the command out of its time.
+        let times_out = self.answer == "times out";
         let result = HostCommandResult {
-            code: Some(0),
+            code: (!times_out).then_some(0),
+            timed_out: times_out,
             stdout: self.answer.clone(),
             ..HostCommandResult::default()
         };

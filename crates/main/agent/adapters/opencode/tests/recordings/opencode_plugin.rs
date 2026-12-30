@@ -11,6 +11,7 @@ use kangentic_shared_types::SessionIdHookLoadEvidence;
 use serde_json::{Value, json};
 
 use crate::bench::Bench;
+use crate::log::Log;
 use crate::opencode::builder;
 
 const PROJECT: &str = "/projects/my-app";
@@ -300,4 +301,27 @@ fn says_whether_the_plugin_was_loaded() {
     disk.put_folder(marker);
     disk.fail("read", marker, io::ErrorKind::IsADirectory);
     assert_eq!(here(), Unknown);
+}
+
+/// A folder for the plugin that cannot be made leaves the project without one.
+#[test]
+fn installs_no_plugin_without_a_folder_for_it() {
+    let project = Project::new();
+    let plugins = "/projects/my-app/.opencode/plugins";
+    project
+        .0
+        .disk
+        .fail("write", plugins, std::io::ErrorKind::PermissionDenied);
+    let (log, _listening) = Log::listen();
+    project.build(false);
+    let said = log.heard();
+    assert!(
+        said.contains(&format!("Failed to create {plugins}")),
+        "{said}"
+    );
+    let files = project.0.disk.files();
+    assert!(
+        !files.keys().any(|path| path.starts_with(plugins)),
+        "{files:?}"
+    );
 }

@@ -213,4 +213,40 @@ mod tests {
             assert!(app.exists(), "{list}");
         }
     }
+
+    /// Taking it for empty would write over the names it holds.
+    #[test]
+    fn a_list_that_cannot_be_read_is_an_error_and_not_an_empty_one() {
+        let data = tempfile::tempdir().unwrap();
+        fs::create_dir(data.path().join(LIST)).unwrap();
+        let jar = profile("kng-one");
+        assert!(note(data.path(), &jar).is_err());
+        assert!(keep(data.path(), &jar).is_err());
+        assert!(set_aside(data.path()).is_err());
+    }
+
+    #[test]
+    fn a_profile_noted_before_is_not_written_again() {
+        let data = tempfile::tempdir().unwrap();
+        let gone = profile("kng-gone");
+        note(data.path(), &gone).unwrap();
+        // A second write would have to make this file, and cannot.
+        fs::create_dir(data.path().join(NEW_LIST)).unwrap();
+        note(data.path(), &gone).unwrap();
+        assert!(is_noted(data.path()).unwrap()(&gone));
+    }
+
+    /// Only Windows keeps a folder in its place while a file in it is open.
+    #[cfg(windows)]
+    #[test]
+    fn a_held_profile_alone_stays_in_the_list() {
+        let data = tempfile::tempdir().unwrap();
+        let held = profile("kng-held");
+        let folder = make(data.path(), &held);
+        note(data.path(), &held).unwrap();
+        let file = File::open(folder.join("Network/Cookies")).unwrap();
+        set_aside(data.path()).unwrap();
+        assert!(folder.exists() && is_noted(data.path()).unwrap()(&held));
+        drop(file);
+    }
 }

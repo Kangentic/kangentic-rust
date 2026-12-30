@@ -388,3 +388,18 @@ fn page_row(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// A kind of entry that a newer version wrote still says where it stood.
+    #[test]
+    fn an_entry_of_an_unknown_kind_keeps_its_place() {
+        let entry = TranscriptEntry::Unknown;
+        let placed = entry(json!({ "kind": "later", "origin": { "position": 7 } }));
+        assert_eq!(origin_position(&placed), Some(7.0));
+        assert_eq!(origin_position(&entry(json!({ "kind": "later" }))), None);
+    }
+}

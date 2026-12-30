@@ -90,6 +90,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn an_error_without_a_name_is_logged_as_its_message() {
+        let caught = Caught::named("TypeError", "cannot read it");
+        assert_eq!(logged(&caught), "TypeError: cannot read it");
+        let mut facts = caught.facts().clone();
+        facts.error.name = None;
+        assert_eq!(logged(&Caught::new(facts, None)), "cannot read it");
+    }
+
+    #[test]
     fn splits_a_path_as_the_original_does() {
         for (path, folder, name) in [
             ("/a/b/status.json", "/a/b", "status.json"),

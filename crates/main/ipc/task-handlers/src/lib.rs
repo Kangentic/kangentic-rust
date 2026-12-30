@@ -40,6 +40,6 @@ pub mod task_move_controllers;
 
 // The tests share stand-ins with this crate, which look for its modules here.
 #[cfg(test)]
-use kangentic_ipc_helpers::{project_repos, task_cleanup};
+use kangentic_ipc_helpers::{agent_spawn, owed_message_delivery, project_repos, task_cleanup};
 #[cfg(test)]
 mod tests;

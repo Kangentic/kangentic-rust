@@ -5,7 +5,9 @@ use std::sync::{Arc, Mutex};
 
 use jiff::tz::TimeZone;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
+use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, WslCliPlace};
+use kangentic_agent_common::agent::wsl_distro::{NetworkingMode, WslDistroFacts};
+use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_gemini::gemini::*;
 use kangentic_agent_gemini::{
     AnswerOptions, SessionIdSearch, SpawnCommandOptions, TranscriptSource,
@@ -13,7 +15,7 @@ use kangentic_agent_gemini::{
 use kangentic_agent_launch::answer::AnswerStreamEvent;
 use kangentic_agent_launch::conversation::CallWindow;
 use kangentic_port_fixtures::Case;
-use kangentic_shared_types::PermissionMode;
+use kangentic_shared_types::{PermissionMode, TranscriptEntry};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tokio::time::Instant;
@@ -542,4 +544,136 @@ fn removes_the_chat_of_a_question() {
             case.assert_files(&files);
         });
     }
+}
+
+/// Gemini's list of projects says where the chats of a folder are. When what it says for this folder is no
+/// name, no chat is removed. Without the list's entry the folder's own name is the place.
+#[test]
+fn removes_no_chat_when_the_list_of_projects_cannot_be_read_for_the_folder() {
+    for (registry, is_kept) in [
+        (json!({ "projects": { "/work/shop": 5 } }), true),
+        (json!({ "projects": {} }), false),
+    ] {
+        let computer = Computer::new(LINUX, FakeDisk::default());
+        let chat = "/home/dev/.gemini/tmp/shop/chats/session-2026-01-01-abcdef12.json";
+        computer
+            .disk
+            .put("/home/dev/.gemini/projects.json", registry.to_string());
+        computer.disk.put(chat, "{}");
+        remove_gemini_chat(&computer.machine, "/work/shop", "abcdef12-3456", None);
+        assert_eq!(
+            computer.disk.files().contains_key(chat),
+            is_kept,
+            "{registry}"
+        );
+    }
+}
+
+/// Settings whose hooks Gemini could not read stop the launch, and the person's file stays as it was.
+#[test]
+fn starts_no_gemini_over_hooks_that_are_not_in_its_shape() {
+    let computer = Computer::new(LINUX, FakeDisk::default());
+    let settings = "/p/.gemini/settings.json";
+    let own = r#"{"hooks":{"AfterTool":"mine"}}"#;
+    computer.disk.put(settings, own);
+    let adapter = GeminiAdapter::new(computer.services());
+    let built = adapter.build_command(&launch("one".to_owned(), "/p", None, false));
+    assert!(built.is_err(), "{built:?}");
+    assert_eq!(computer.disk.files()[settings], own);
+}
+
+/// The hooks of a Gemini in a distro run a copy of the script in the folder. Without the copy there is no command,
+/// and no settings that name a script which is not there.
+#[test]
+fn starts_no_gemini_in_a_distro_whose_hook_script_cannot_be_copied() {
+    let computer = Computer::new(LINUX, FakeDisk::default());
+    computer.disk.put_folder("/p/.git/info");
+    computer.disk.fail(
+        "write",
+        "/p/.kangentic/gemini-wsl-hook.sh",
+        std::io::ErrorKind::PermissionDenied,
+    );
+    let mut options = launch("one".to_owned(), "/p", None, false);
+    let place = CliPlace::Wsl(WslCliPlace {
+        distro: "Ubuntu".to_owned(),
+        facts: WslDistroFacts {
+            distro: "Ubuntu".to_owned(),
+            home_linux: "/home/dev".to_owned(),
+            home_unc: r"\\wsl.localhost\Ubuntu\home\dev".to_owned(),
+            unc_root: r"\\wsl.localhost\Ubuntu".to_owned(),
+            interactive_path: "/usr/bin".to_owned(),
+            env: Environment::new(),
+            networking_mode: NetworkingMode::Nat,
+        },
+        linux_cli_path: None,
+    });
+    options.cli_target = Some(CliTarget::new(place, "/home/dev/gemini"));
+    let adapter = GeminiAdapter::new(computer.services());
+    let built = adapter.build_command(&options);
+    assert!(built.is_err(), "{built:?}");
+    assert!(
+        !computer
+            .disk
+            .files()
+            .contains_key("/p/.gemini/settings.json")
+    );
+}
+
+#[test]
+fn fills_a_template_of_gemini_with_what_it_names() {
+    let variables = [("title".to_owned(), "Login".to_owned())]
+        .into_iter()
+        .collect();
+    assert_eq!(
+        GeminiAdapter::interpolate_template("Fix {{title}}", &variables),
+        "Fix Login"
+    );
+}
+
+/// The chats of a session on a host are not on this disk, so nothing here is looked through for them.
+#[test]
+fn looks_through_nothing_for_the_chat_of_a_session_on_a_host() {
+    let computer = Computer::new(LINUX, FakeDisk::default());
+    let disk = Arc::clone(&computer.disk);
+    let sessions = GeminiSessions::new(computer.machine);
+    let host = serde_json::from_value(json!({
+        "kind": "ssh", "hostId": "host-a", "home": "/home/dev", "shellName": "bash",
+        "localHome": "", "roots": [],
+    }))
+    .unwrap();
+    let search = ChatFileSearch {
+        agent_session_id: "abcdef12-3456".to_owned(),
+        cwd: "/work/Shop".to_owned(),
+        cli_target: Some(host),
+        max_attempts: Some(2),
+    };
+    let found = finish_paused(async { sessions.locate(&search).await });
+    assert_eq!(found, None);
+    assert_eq!((disk.count("list"), disk.count("stat")), (0, 0));
+}
+
+/// A patch finds the call it is about by the id. An id that is no text or number names no call, so its result
+/// lands nowhere.
+#[test]
+fn gives_a_patched_result_only_to_the_call_its_id_names() {
+    let computer = Computer::new(LINUX, FakeDisk::default());
+    let message = json!({
+        "id": "g1", "type": "gemini",
+        "toolCalls": [{ "id": { "n": 1 }, "name": "a" }, { "id": "s", "name": "b" }],
+    });
+    let patch = json!({ "$patch": {
+        "id": "g1",
+        "toolCalls": [{ "id": { "n": 1 }, "result": "no" }, { "id": "s", "result": "yes" }],
+    } });
+    computer.disk.put(FILE, format!("{message}\n{patch}\n"));
+    let entries =
+        parse_gemini_transcript(&computer.machine, "c-1", FILE, LIMITS.parse_window_bytes);
+    let answered: Vec<&str> = entries
+        .iter()
+        .filter_map(|entry| match entry {
+            TranscriptEntry::ToolResult { tool_use_id, .. } => Some(tool_use_id.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(answered, ["s"]);
 }

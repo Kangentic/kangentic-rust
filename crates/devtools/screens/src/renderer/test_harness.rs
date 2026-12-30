@@ -180,8 +180,7 @@ impl Handle {
             if collapses {
                 self.expanded_height.set(Some(offset_size(&panel).1));
             } else if let Some(height) = self.expanded_height.get() {
-                // Near the lower edge its buttons would be outside the window.
-                top = top.min((window_size().1 - height).max(TITLE_BAR_HEIGHT_PX));
+                top = opened_top(top, height, window_size().1);
             }
             corner.set(Some(Corner {
                 x: rect.left(),
@@ -191,6 +190,12 @@ impl Handle {
         is_collapsed.set(collapses);
         write_collapsed(collapses);
     }
+}
+
+/// Where the top of a panel of this height goes as it opens. Near the lower edge its buttons would be
+/// outside the window.
+fn opened_top(top: f64, height: f64, window_height: f64) -> f64 {
+    top.min((window_height - height).max(TITLE_BAR_HEIGHT_PX))
 }
 
 #[component]
@@ -377,6 +382,14 @@ mod tests {
     fn put(x: f64, y: f64, panel: (f64, f64)) -> (f64, f64) {
         let corner = Corner { x, y }.clamped(panel, WINDOW);
         (corner.x, corner.y)
+    }
+
+    #[test]
+    fn a_panel_opens_where_its_buttons_stay_in_the_window() {
+        assert_eq!(opened_top(100.0, 300.0, 800.0), 100.0);
+        assert_eq!(opened_top(700.0, 300.0, 800.0), 500.0);
+        // Never into the title bar, also in a window it does not fit in.
+        assert_eq!(opened_top(700.0, 900.0, 800.0), 40.0);
     }
 
     #[test]

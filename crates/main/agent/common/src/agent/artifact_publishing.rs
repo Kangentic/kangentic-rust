@@ -86,13 +86,9 @@ pub trait ArtifactPublishing: Send + Sync {
     fn tool(&self) -> &str;
     fn limits(&self) -> PublishLimits;
     /// Whether the host has a canvas, which is whether the original has `canvasFiles`.
-    fn has_canvas(&self) -> bool {
-        false
-    }
+    fn has_canvas(&self) -> bool;
     /// A canvas in the host's own format, or `None` when one of the boards cannot be drawn there.
-    fn canvas_files(&self, _title: &str, _boards: &[FlatBoard]) -> Option<Vec<PublishFile>> {
-        None
-    }
+    fn canvas_files(&self, title: &str, boards: &[FlatBoard]) -> Option<Vec<PublishFile>>;
     fn calls(&self, input: &PublishCallsInput) -> PublishCalls;
 }
 

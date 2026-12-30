@@ -490,3 +490,73 @@ fn destroys_it_with_the_others() {
     assert_eq!((bench.built(), bench.saves()), (3, 0));
     bench.manager.destroy_all();
 }
+
+#[test]
+fn a_window_that_cannot_be_built_fails_the_open() {
+    let bench = Bench::new();
+    bench.desk.builds_fail.set(true);
+    let opened = bench
+        .manager
+        .open(browser("project-1", "task-1"), OpenOptions::default());
+    assert!(opened.is_err());
+    assert!(bench.manager.list_open_keys().is_empty());
+}
+
+#[test]
+fn closing_and_events_of_a_window_nobody_has_do_nothing() {
+    let bench = Bench::new();
+    bench.manager.close(&browser("project-1", "task-1"));
+    bench.manager.window_event(
+        999,
+        WindowEvent::StartedNavigation {
+            is_main_frame: true,
+            is_same_document: false,
+        },
+    );
+    assert!(bench.desk.open_sets.borrow().is_empty());
+}
+
+#[test]
+fn a_window_that_closes_while_its_place_waits_to_be_saved_saves_none() {
+    let bench = Bench::new();
+    let window = bench.open(browser("project-1", "task-1"));
+    window.tell(WindowEvent::Moved);
+    window.destroyed.set(true);
+    window.tell(WindowEvent::Closed);
+    let saved = bench.saves();
+    bench.passes(PREWARM_LINGER);
+    assert_eq!(bench.saves(), saved);
+}
+
+#[test]
+fn a_window_that_is_gone_before_its_page_is_ready_is_not_shown() {
+    let bench = Bench::new();
+    let window = bench.open(browser("project-1", "task-1"));
+    window.took();
+    window.destroyed.set(true);
+    window.tell(WindowEvent::ReadyToShow);
+    window.tell(WindowEvent::FinishedLoading);
+    assert!(window.took().iter().all(|line| !line.starts_with("show")));
+}
+
+#[test]
+fn a_window_built_ahead_that_is_gone_is_built_new_at_the_open() {
+    let bench = Bench::new();
+    let warm = bench.warm();
+    warm.destroyed.set(true);
+    let window = bench.open(file("src/main.rs"));
+    assert!(!window.destroyed.get());
+    assert_eq!(bench.built(), 2);
+}
+
+/// The main window can be busy for a moment and back before the window built ahead is let go.
+#[test]
+fn a_window_that_is_wanted_again_when_its_time_is_up_stays() {
+    let bench = Bench::new();
+    let warm = bench.warm();
+    bench.desk.can_prewarm.set(false);
+    bench.wants(202, true);
+    bench.desk.can_prewarm.set(true);
+    bench.passes(PREWARM_LINGER);
+    assert!(!warm.destroyed.get());
+}

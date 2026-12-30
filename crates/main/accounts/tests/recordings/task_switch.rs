@@ -211,3 +211,33 @@ fn switches_a_task_as_the_original() {
         ));
     });
 }
+
+/// A telling of the turn's end can be on its way when the listener is taken away.
+#[test]
+fn restarts_a_session_once_however_often_the_end_of_its_turn_is_told() {
+    let bob = json!({
+        "id": "bob", "agent": "claude", "kind": "folder", "folderPath": "/accounts/bob", "keyFilePath": null,
+        "keyNames": [], "email": "bob@example.com", "orgId": null, "plan": null, "status": "ok", "position": 1,
+        "historyPrivate": false, "lastUsage": null, "lastUsageAt": null, "absentWindowIds": [],
+        "refusedAt": null, "refusalText": null, "createdAt": "2026-01-01T00:00:00.000Z",
+    });
+    let live = json!({ "id": "session-1", "projectId": "project-1", "accountId": "alice" });
+    let world = Arc::new(World {
+        accounts: serde_json::from_value(json!([bob])).unwrap(),
+        agent: Some("claude".to_owned()),
+        can_move: Some(true),
+        live: Mutex::new(session_of(&live)),
+        ..World::default()
+    });
+    replay(async {
+        let switcher = TaskAccountSwitcher::new(Arc::<World>::clone(&world), Handle::current());
+        switch_task_account(Some(&switcher), "task-1", "bob@example.com").unwrap();
+        let listener = Arc::clone(&lock(&world.listeners)[0].1);
+        listener("session-1");
+        listener("session-1");
+        settle().await;
+    });
+    let told = lock(&world.told);
+    let restarts = told.iter().filter(|told| told.get("restart").is_some());
+    assert_eq!(restarts.count(), 1, "{told:?}");
+}

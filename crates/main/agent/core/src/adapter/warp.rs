@@ -35,12 +35,6 @@ impl WarpAgent {
         }
     }
 
-    /// The adapter itself, for what only Warp has.
-    #[must_use]
-    pub const fn adapter(&self) -> &Arc<WarpAdapter> {
-        &self.adapter
-    }
-
     fn declared() -> AgentFacts {
         AgentFacts {
             name: WARP.name,

@@ -54,6 +54,7 @@ type Interruption = (&'static str, String, Box<dyn FnOnce() + Send>);
 pub struct FakeDisk {
     state: Mutex<State>,
     interruption: Mutex<Option<Interruption>>,
+    asked: Mutex<Vec<&'static str>>,
 }
 
 /// The path as the files are kept, with no `/` at its end.
@@ -171,6 +172,12 @@ impl FakeDisk {
         *self.interruption.lock().unwrap() = Some((call, key(path), Box::new(act)));
     }
 
+    /// How often a call of this kind was made.
+    pub fn count(&self, call: &str) -> usize {
+        let asked = self.asked.lock().unwrap();
+        asked.iter().filter(|made| **made == call).count()
+    }
+
     /// Every file, as `Case::assert_files` takes them.
     pub fn files(&self) -> BTreeMap<String, String> {
         let state = self.state.lock().unwrap();
@@ -184,6 +191,7 @@ impl FakeDisk {
 
     /// The files, once a call about this path does not fail.
     fn call(&self, call: &'static str, path: &str) -> io::Result<MutexGuard<'_, State>> {
+        self.asked.lock().unwrap().push(call);
         let path = key(path);
         let is_awaited = |awaited: &mut Interruption| awaited.0 == call && awaited.1 == path;
         let interruption = self.interruption.lock().unwrap().take_if(is_awaited);

@@ -434,10 +434,7 @@ impl Inner {
     fn on_exit(&self, number: u64, exit_code: Option<i64>) {
         let mut state = lock(&self.state);
         // A worker that was ended on purpose is gone from the state by now, whatever the order the exits come in.
-        if state.worker_mut(number).is_none() {
-            return;
-        }
-        let Some(worker) = state.worker.take() else {
+        let Some(worker) = state.worker.take_if(|worker| worker.number == number) else {
             return;
         };
         state.idle_timer = None;

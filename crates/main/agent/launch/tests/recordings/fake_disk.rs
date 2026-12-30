@@ -16,6 +16,10 @@ struct FakeFile {
     bytes: Vec<u8>,
     changed_at_ms: i64,
     inode: u64,
+    /// What the system says of its size, when that is not what a read finds.
+    stated_size: Option<u64>,
+    /// Every byte of the stated size is this one, and no bytes are kept.
+    filler: Option<u8>,
 }
 
 #[derive(Debug, Default)]
@@ -26,6 +30,8 @@ struct State {
     links: BTreeMap<String, String>,
     /// What a call about a path fails with.
     failing: BTreeMap<(&'static str, String), ErrorKind>,
+    /// How many more renames onto a path fail.
+    refused: BTreeMap<String, u32>,
     lists_backwards: bool,
     calls: Vec<String>,
 }
@@ -107,8 +113,29 @@ impl FakeDisk {
             bytes: bytes.as_ref().to_vec(),
             changed_at_ms,
             inode,
+            stated_size: None,
+            filler: None,
         };
         self.state.lock().unwrap().files.insert(key(path), file);
+    }
+
+    /// A file that got shorter after the system told its size.
+    pub fn put_shrunk(&self, path: &str, bytes: &str, stated_size: u64) {
+        self.put(path, bytes);
+        let mut state = self.state.lock().unwrap();
+        state.files.get_mut(&key(path)).unwrap().stated_size = Some(stated_size);
+    }
+
+    /// One line of this many bytes with no end.
+    pub fn put_long_line(&self, path: &str, size: u64) {
+        self.put_shrunk(path, "", size);
+        let mut state = self.state.lock().unwrap();
+        state.files.get_mut(&key(path)).unwrap().filler = Some(b'x');
+    }
+
+    /// Lets the next renames onto a path fail.
+    pub fn refuse_renames_onto(&self, path: &str, times: u32) {
+        self.state.lock().unwrap().refused.insert(key(path), times);
     }
 
     pub fn put_folder(&self, path: &str) {
@@ -172,10 +199,15 @@ impl FakeDisk {
 
 impl OpenFile for FakeFile {
     fn size(&self) -> io::Result<u64> {
-        Ok(self.bytes.len() as u64)
+        Ok(self.stated_size.unwrap_or(self.bytes.len() as u64))
     }
 
     fn read_at(&self, position: u64, length: usize) -> io::Result<Vec<u8>> {
+        if let Some(byte) = self.filler {
+            let left = self.size()?.saturating_sub(position);
+            let length = length.min(usize::try_from(left).unwrap());
+            return Ok(vec![byte; length]);
+        }
         let start = usize::try_from(position).unwrap().min(self.bytes.len());
         let end = start.saturating_add(length).min(self.bytes.len());
         Ok(self.bytes[start..end].to_vec())
@@ -185,7 +217,9 @@ impl OpenFile for FakeFile {
 fn stat_of(kind: EntryKind, file: Option<&FakeFile>) -> FileStat {
     FileStat {
         kind,
-        size: file.map_or(0, |file| file.bytes.len() as u64),
+        size: file.map_or(0, |file| {
+            file.stated_size.unwrap_or(file.bytes.len() as u64)
+        }),
         modified_ns: i128::from(file.map_or(RECORDED_AT_MS, |file| file.changed_at_ms)) * 1_000_000,
         inode: file.map_or(0, |file| file.inode),
         owner: None,
@@ -259,6 +293,8 @@ impl Files for FakeDisk {
             bytes: contents.to_vec(),
             changed_at_ms: RECORDED_AT_MS,
             inode: 1,
+            stated_size: None,
+            filler: None,
         };
         state.files.insert(path, file);
         Ok(())
@@ -278,6 +314,10 @@ impl Files for FakeDisk {
         }
         if let Some(kind) = state.failing.get(&("replace", to.clone())) {
             return error(*kind);
+        }
+        if let Some(left) = state.refused.get_mut(&to).filter(|left| **left > 0) {
+            *left -= 1;
+            return error(ErrorKind::PermissionDenied);
         }
         if from != to {
             state.files.remove(&to);

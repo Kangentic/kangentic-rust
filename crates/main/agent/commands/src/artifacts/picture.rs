@@ -646,3 +646,20 @@ pub(crate) async fn take_picture(
         }
     }
 }
+
+#[cfg(test)]
+mod host_failure_tests {
+    use kangentic_remote_hosts::error::HostError;
+
+    use super::*;
+
+    /// The viewer answers a refusal as a file that failed to load, and reports nothing.
+    #[test]
+    fn a_read_of_the_host_that_failed_is_a_refusal_with_the_hosts_words() {
+        let failed = host_failure(&HostError::new("The host went away."));
+        assert!(
+            matches!(&failed, ArtifactError::Refused(message) if message == "The host went away."),
+            "{failed:?}"
+        );
+    }
+}

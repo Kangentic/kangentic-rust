@@ -208,3 +208,22 @@ fn adds_up_the_tokens_of_a_conversation() {
     );
     assert_eq!(usage_of(Some(without_usage)), None);
 }
+
+#[test]
+fn counts_no_call_in_a_record_that_neither_side_wrote() {
+    let line = |kind: &str, id: &str| {
+        let call = json!({ "type": "tool_use", "id": id, "name": "Read" });
+        let record = json!({
+            "type": kind,
+            "timestamp": "2026-09-01T00:00:01.000Z",
+            "message": { "content": [call] },
+        });
+        format!("{record}\n")
+    };
+    let computer = Computer::with(FakeDisk::default(), Platform::Linux);
+    let file = line("system", "a") + &line("assistant", "b");
+    computer.disk.put(FILE, file);
+    let transcripts = ClaudeTranscripts::new(computer.machine);
+    let counts = transcripts.parse_tool_counts(FILE, CallWindow::default());
+    assert_eq!(counts.unwrap().tool_call_count.get(), 1.0);
+}

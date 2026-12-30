@@ -38,7 +38,7 @@ use kangentic_diagnostics::webgl_availability::{
     WebglAvailabilityGate, read_gpu_graphics_status, resolve_webgl_availability,
 };
 use kangentic_pty_output::process_tag::census::{
-    CensusSum, CensusTaggedSum, HostMemoryCensus, HostMemoryCensusRequest,
+    CensusDetail, CensusSum, CensusTaggedSum, HostMemoryCensus, HostMemoryCensusRequest,
 };
 use kangentic_shared_types::{
     HostMemorySample, Number, ProcessMetricsProcess, ProcessMetricsVersions,
@@ -1101,4 +1101,72 @@ fn says_what_each_process_uses() {
     assert_eq!(metrics.main.rss_bytes, 102_400.0);
     assert_eq!(metrics.main.descriptor_table.latest, None);
     assert_eq!(metrics.processes, processes.0);
+}
+
+#[test]
+fn a_thread_or_a_child_that_cannot_be_read_is_passed_over() {
+    use kangentic_diagnostics::linux_gpu_zygote::find_unsandboxed_zygote_pid;
+
+    let files = [
+        ("/proc/7/task/7/children", "9 11"),
+        ("/proc/7/task/8/stat", "8 (chrome) S 1"),
+        (
+            "/proc/11/cmdline",
+            "chrome\0--type=zygote\0--no-zygote-sandbox\0",
+        ),
+    ];
+    let files = files.map(|(path, text)| (path.to_owned(), text.to_owned()));
+    let files = MemoryFiles::new(&files.into_iter().collect::<BTreeMap<_, _>>());
+    assert_eq!(find_unsandboxed_zygote_pid(&files, "/proc", 7), Some(11));
+}
+
+#[test]
+fn the_processor_has_the_name_node_gives_it() {
+    let expected = match std::env::consts::ARCH {
+        "x86_64" => "x64",
+        "aarch64" => "arm64",
+        other => other,
+    };
+    let arch = std::hint::black_box(kangentic_diagnostics::process_metrics::node_arch);
+    assert_eq!(arch(), expected);
+}
+
+/// A developer reads which processes a task left, and gets nothing while the terminals do not run.
+#[tokio::test]
+async fn a_measured_census_writes_the_processes_of_each_task() {
+    let tagged = CensusTaggedSum {
+        task_id: "task-1".to_owned(),
+        bytes: 3 << 20,
+        count: 1,
+        detail: vec![CensusDetail {
+            label: "node".to_owned(),
+            bytes: 3 << 20,
+            predates_session: None,
+            link_broken: false,
+        }],
+        ..CensusTaggedSum::default()
+    };
+    let answer = Arc::new(Mutex::new(Ok(HostMemoryCensus {
+        tagged: vec![tagged],
+        ..HostMemoryCensus::empty(true, false)
+    })));
+    let census = census_on(Platform::Windows, &answer);
+    let lines = Lines::default();
+    let _logged = lines.listen();
+    let reading = census.taker.measure().await.unwrap().unwrap();
+    assert_eq!(reading.detail_lines.len(), 1);
+    assert_eq!(lines.take("census detail").len(), 1);
+
+    let files = Arc::new(MemoryFiles::default());
+    let taker = HostMemoryCensusTaker::new(HostMemoryCensusOptions {
+        platform: Platform::Windows,
+        requester: Box::new(|| None),
+        processes: Arc::new(Processes(Vec::new())),
+        agent_process_names: Box::new(Vec::new),
+        classify: Box::new(standing_of),
+        reports: Arc::new(Told::default()),
+        send_record: send_record(&files, write_json(&files)),
+        clock: HandClock::new(),
+    });
+    assert!(taker.measure().await.unwrap().is_none());
 }

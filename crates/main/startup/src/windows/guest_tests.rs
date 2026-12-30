@@ -523,3 +523,109 @@ fn knows_the_shortcuts_of_a_windows_page() {
     ];
     assert_eq!(*lock(&log), expected);
 }
+
+fn quiet_page() -> (Arc<Page>, Log) {
+    let log = Log::default();
+    let host = Arc::new(Host {
+        log: log.clone(),
+        is_gone: AtomicBool::new(false),
+    });
+    let page = Arc::new(Page {
+        log: log.clone(),
+        settings: Settings::default(),
+        host,
+        zoom: Mutex::new(1.0),
+        is_gone: AtomicBool::new(false),
+    });
+    (page, log)
+}
+
+#[test]
+fn a_release_of_the_main_mouse_button_tells_nothing() {
+    let (page, log) = quiet_page();
+    let rules = GuestRules::new(page, Platform::Windows, false);
+    lock(&log).clear();
+    rules.pointer(PointerInput::Up(None));
+    assert!(lock(&log).is_empty());
+}
+
+/// What a pane tells of where it goes and of its end.
+#[test]
+fn a_pane_that_navigates_or_closes_is_written_down() {
+    let (page, log) = quiet_page();
+    let rules = GuestRules::new(page, Platform::Windows, false);
+    lock(&log).clear();
+    rules.pane_event(&PaneEvent::NavigationCommitted {
+        url: "https://example.com/".to_owned(),
+        is_error_page: false,
+    });
+    rules.pane_event(&PaneEvent::Closed);
+    let done = lock(&log);
+    let moved = json!(["registry.updateUrl", PAGE, "https://example.com/"]);
+    assert!(done.contains(&moved), "{done:?}");
+    assert!(done.contains(&json!(["registry.unregister", PAGE])));
+}
+
+#[test]
+fn a_size_for_a_page_that_is_gone_is_told_to_no_pane() {
+    let (page, log) = quiet_page();
+    page.is_gone.store(true, Ordering::SeqCst);
+    viewport_override_sender(page)(PAGE, None);
+    assert!(lock(&log).is_empty());
+}
+
+/// Opens nothing, and says that an agent drives its pane.
+struct Refuses(Log);
+
+impl PopupApp for Refuses {
+    fn parent_window(&self) -> Option<PopupParent> {
+        None
+    }
+
+    fn is_agent_driving(&self) -> bool {
+        true
+    }
+
+    fn show_message(
+        &self,
+        _popup: &Rc<dyn PopupWindow>,
+        _message: MessageBox,
+    ) -> LocalBoxFuture<'static, Result<usize, StepError>> {
+        Box::pin(std::future::ready(Ok(OPEN_IN_BROWSER)))
+    }
+
+    fn open_external(&self, url: &str) -> LocalBoxFuture<'static, Result<(), StepError>> {
+        note(&self.0, json!(["openExternal", url]));
+        Box::pin(std::future::ready(Err("no browser".into())))
+    }
+
+    fn spawn(&self, task: LocalBoxFuture<'static, ()>) {
+        task.now_or_never().unwrap();
+    }
+}
+
+#[test]
+fn a_popup_of_a_pane_that_an_agent_drives_is_known_as_one() {
+    let popups = PanePopups::new(Rc::new(Refuses(Log::default())));
+    assert!(popups.is_agent_driving());
+}
+
+#[test]
+fn a_sign_in_page_that_does_not_open_is_written_to_the_log() {
+    let (_listening, lines) = crate::testing::listen();
+    let log = Log::default();
+    let popups = PanePopups::new(Rc::new(Refuses(log.clone())));
+    let popup: Rc<dyn PopupWindow> = Rc::new(Popup);
+    popups.show_sign_in_refusal(
+        &popup,
+        EmbeddedSignInRefusal {
+            provider: "Google",
+            sign_in_url: "https://accounts.example.com/signin".to_owned(),
+        },
+    );
+    assert_eq!(lock(&log).len(), 1);
+    let lines = lines.lock().unwrap();
+    let told = "[WINDOW_OPEN] shell.openExternal failed for https://accounts.example.com/signin \
+                no browser";
+    assert!(lines.iter().any(|line| line == told), "{lines:?}");
+}

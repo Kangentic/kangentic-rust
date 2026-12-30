@@ -1,6 +1,7 @@
 //! The real computer.
 
 use std::env::consts;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -32,13 +33,7 @@ impl Computer for SystemComputer {
     }
 
     fn arch(&self) -> String {
-        match consts::ARCH {
-            "x86_64" => "x64",
-            "aarch64" => "arm64",
-            "x86" => "ia32",
-            other => other,
-        }
-        .to_owned()
+        node_arch(consts::ARCH).to_owned()
     }
 
     fn processors(&self) -> Processors {
@@ -97,6 +92,16 @@ fn processors() -> Processors {
     }
 }
 
+/// Node's word for a kind of processor, which is what a saved profile holds.
+fn node_arch(arch: &str) -> &str {
+    match arch {
+        "x86_64" => "x64",
+        "aarch64" => "arm64",
+        "x86" => "ia32",
+        other => other,
+    }
+}
+
 /// What Chromium says of the card in a Mac with Apple's processor. Both have one name, such as `Apple M3 Pro`.
 fn apple_renderer(processor: &str) -> String {
     format!("ANGLE (Apple, ANGLE Metal Renderer: {processor}, Unspecified Version)")
@@ -113,7 +118,12 @@ fn graphics_name() -> Option<String> {
     if !cfg!(target_os = "linux") {
         return None;
     }
-    let cards = std::fs::read_dir("/proc/driver/nvidia/gpus").ok()?;
+    nvidia_card_name(Path::new("/proc/driver/nvidia/gpus"))
+}
+
+/// The name of the first card that NVIDIA's driver lists in `folder`.
+fn nvidia_card_name(folder: &Path) -> Option<String> {
+    let cards = std::fs::read_dir(folder).ok()?;
     cards.flatten().find_map(|card| {
         let about = std::fs::read_to_string(card.path().join("information")).ok()?;
         let name = about
@@ -146,7 +156,13 @@ fn graphics_vendors() -> Option<Vec<u32>> {
 /// The display controllers on the PCI bus.
 #[cfg(target_os = "linux")]
 fn graphics_vendors() -> Option<Vec<u32>> {
-    let devices = std::fs::read_dir("/sys/bus/pci/devices").ok()?;
+    display_vendors(Path::new("/sys/bus/pci/devices"))
+}
+
+/// The vendor of each display controller that Linux lists in `bus`.
+#[cfg(any(target_os = "linux", test))]
+fn display_vendors(bus: &Path) -> Option<Vec<u32>> {
+    let devices = std::fs::read_dir(bus).ok()?;
     let vendors = devices.flatten().filter_map(|device| {
         let read = |name| std::fs::read_to_string(device.path().join(name)).ok();
         if !read("class")?.starts_with("0x03") {
@@ -167,7 +183,48 @@ mod tests {
     use super::super::detect::clean_gl_renderer;
     use super::*;
 
-    /// The text is the one the original's test has for such a Mac.
+    #[test]
+    fn a_processor_has_the_name_node_gives_it() {
+        for (rust, node) in [
+            ("x86_64", "x64"),
+            ("aarch64", "arm64"),
+            ("x86", "ia32"),
+            ("riscv64", "riscv64"),
+        ] {
+            assert_eq!(node_arch(rust), node);
+        }
+    }
+
+    #[test]
+    fn the_card_is_named_as_the_driver_of_nvidia_writes_it() {
+        let folder = tempfile::tempdir().unwrap();
+        assert_eq!(nvidia_card_name(folder.path()), None);
+        let card = folder.path().join("card");
+        std::fs::create_dir(&card).unwrap();
+        let about = "IRQ: 16\nModel: \t\t NVIDIA GeForce RTX 5090\nBus Type: PCIe\n";
+        std::fs::write(card.join("information"), about).unwrap();
+        let name = nvidia_card_name(folder.path());
+        assert_eq!(name.as_deref(), Some("NVIDIA GeForce RTX 5090"));
+        assert_eq!(nvidia_card_name(&folder.path().join("none")), None);
+    }
+
+    #[test]
+    fn only_display_controllers_count_as_cards() {
+        let bus = tempfile::tempdir().unwrap();
+        for (name, class, vendor) in [
+            ("screen", "0x030000\n", "0x10de\n"),
+            ("network", "0x020000\n", "0x8086\n"),
+            ("broken", "0x030200\n", "nothing\n"),
+        ] {
+            let device = bus.path().join(name);
+            std::fs::create_dir(&device).unwrap();
+            std::fs::write(device.join("class"), class).unwrap();
+            std::fs::write(device.join("vendor"), vendor).unwrap();
+        }
+        assert_eq!(display_vendors(bus.path()), Some(vec![0x10de]));
+        assert_eq!(display_vendors(&bus.path().join("none")), None);
+    }
+
     #[test]
     fn a_mac_names_its_card_as_the_original_does() {
         assert_eq!(

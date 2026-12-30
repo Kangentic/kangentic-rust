@@ -244,3 +244,58 @@ fn reading_a_file_is_no_change() {
         assert_eq!(quiet_count(&told).await, count);
     });
 }
+
+#[test]
+fn an_error_of_a_watch_keeps_its_kind() {
+    let denied = io::Error::from(io::ErrorKind::PermissionDenied);
+    for (error, kind) in [
+        (notify::Error::io(denied), io::ErrorKind::PermissionDenied),
+        (notify::Error::path_not_found(), io::ErrorKind::NotFound),
+        (notify::Error::generic("no more"), io::ErrorKind::Other),
+    ] {
+        assert_eq!(io_error(error).kind(), kind);
+    }
+}
+
+/// The system may lose events, and a watch may break. A reader then looks at its file again.
+#[test]
+fn an_event_that_names_no_file_and_a_broken_watch_are_told() {
+    let watches = SystemWatches::new(Rc::new(TokioTasks));
+    let told = Told::default();
+    let log = told.clone();
+    let listener: Rc<dyn Fn(WatchEvent)> = Rc::new(move |event| log.borrow_mut().push(event));
+    let watched = WatchedPath {
+        number: 1,
+        listeners: BTreeMap::from([(2, listener)]),
+    };
+    watches
+        .0
+        .paths
+        .borrow_mut()
+        .insert(PathBuf::from("status.json"), watched);
+    watches.0.on_event(Ok(Event::new(notify::EventKind::Other)));
+    watches
+        .0
+        .on_event(Err(notify::Error::generic("it stopped")));
+    assert_eq!(
+        *told.borrow(),
+        [WatchEvent::Changed(None), WatchEvent::Failed]
+    );
+}
+
+#[test]
+fn the_delivery_ends_with_the_watches_and_with_their_events() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
+    // An event comes when the watches are gone. The sender lives on.
+    let (sender, events) = unbounded_channel();
+    sender
+        .send(Ok(Event::new(notify::EventKind::Other)))
+        .unwrap();
+    runtime.block_on(deliver(Weak::new(), events));
+    // The watcher is gone, and no event comes any more.
+    let (sender, events) = unbounded_channel();
+    drop(sender);
+    runtime.block_on(deliver(Weak::new(), events));
+}

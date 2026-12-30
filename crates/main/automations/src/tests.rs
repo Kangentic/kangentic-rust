@@ -1,15 +1,22 @@
 //! The port against the recordings of the original.
 
 mod agent;
+mod app_workflow;
 mod bench;
+mod held;
 mod messages;
 mod rules;
 mod runner;
 mod runs;
+mod small;
 mod stop_script;
 mod terminal;
 mod turn_ends;
 mod workflow;
+/// The workflows of two boards over made-up parts, as the commands of the agents build them.
+#[path = "../../agent/commands/src/tests/workflow_app.rs"]
+#[expect(dead_code, reason = "these tests need less of it")]
+mod workflow_app;
 mod workflow_turns;
 mod workflows;
 

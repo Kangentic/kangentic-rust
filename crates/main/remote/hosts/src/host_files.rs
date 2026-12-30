@@ -215,3 +215,94 @@ impl place::SshPlaceFiles for FilesOfPlace {
         is_host_command_not_started(error)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_agent_common::agent::host_files::SshPlaceFiles;
+
+    use super::*;
+
+    /// A host that refuses every edit for one reason, or cannot be reached.
+    struct Refuses(Option<JsonPatchRefusal>);
+
+    fn lost<T: Send + 'static>() -> Later<Result<T>> {
+        let mut error = HostError::new("Lab is not connected.");
+        error.error.code = Some("HOST_UNREACHABLE".to_owned());
+        Box::pin(std::future::ready(Err(error)))
+    }
+
+    impl HostCommandAccess for Refuses {
+        fn run_command(
+            &self,
+            _: HostCommandRequest,
+        ) -> Later<Result<kangentic_remote_link::protocol::messages::HostCommandResult>> {
+            lost()
+        }
+    }
+
+    impl HostFiles for Refuses {
+        fn read_file(&self, _: &str) -> Later<Result<ReadFileResult>> {
+            lost()
+        }
+
+        fn json_patch(&self, _: &JsonPatchRequest) -> Later<Result<JsonPatchResult>> {
+            let result = JsonPatchResult {
+                applied: false,
+                changed: false,
+                reason: self.0,
+            };
+            Box::pin(std::future::ready(Ok(result)))
+        }
+
+        fn write_files(&self, _: Vec<HostFileWrite>) -> Later<Result<HostWriteResult>> {
+            lost()
+        }
+
+        fn remove_files_as(
+            &self,
+            _: Vec<String>,
+            _: Option<IndexMap<String, String>>,
+        ) -> Later<Result<RemoveFilesResult>> {
+            lost()
+        }
+
+        fn presence_of(&self, _: Vec<String>) -> Later<Result<Vec<PathPresence>>> {
+            lost()
+        }
+    }
+
+    /// A CLI is told why the host left its settings alone, in the words of the link's messages.
+    #[tokio::test]
+    async fn a_refused_edit_says_why() {
+        for (reason, words) in [
+            (JsonPatchRefusal::Locked, "locked"),
+            (JsonPatchRefusal::NotAnObject, "not-an-object"),
+            (JsonPatchRefusal::Unreadable, "unreadable"),
+            (JsonPatchRefusal::BadPatch, "bad-patch"),
+        ] {
+            let place = FilesOfPlace(Arc::new(Refuses(Some(reason))));
+            let request = place::JsonPatchRequest {
+                path: "/home/dev/.claude.json".to_owned(),
+                ops: Vec::new(),
+                lock_directory: None,
+            };
+            let answer = place.json_patch(request).await.unwrap();
+            assert!(!answer.applied);
+            assert_eq!(answer.reason.as_deref(), Some(words));
+        }
+    }
+
+    /// A host that cannot be asked is an error with its code, never an answer that a file is not there.
+    #[tokio::test]
+    async fn a_host_that_cannot_be_asked_is_no_missing_file() {
+        let place = FilesOfPlace(Arc::new(Refuses(None)));
+        let error = place
+            .path_presence(vec!["/home/dev/a".to_owned()])
+            .await
+            .unwrap_err();
+        assert_eq!(error.message, "Lab is not connected.");
+        assert_eq!(error.code.as_deref(), Some("HOST_UNREACHABLE"));
+        let read = place.read_file("/home/dev/a").await;
+        assert!(read.is_err());
+    }
+}

@@ -245,6 +245,8 @@ impl CommandReports for AppCommandReports {
 mod tests {
     use kangentic_agent_mcp_http::browser_capture_file::DeliveredCapture;
     use kangentic_analytics::analytics::caught::Caught;
+    use kangentic_artifacts::design_kit::PageKit;
+    use kangentic_artifacts::originals::pane::PaneKit;
     use kangentic_remote_hosts::host_transfer::HOST_TRANSFER_ERROR_NAME;
     use kangentic_shared_types::ValueLocation;
     use serde_json::json;
@@ -274,6 +276,42 @@ mod tests {
             }),
         };
         assert_eq!(answered(Ok(answer)).unwrap(), expected);
+    }
+
+    #[test]
+    fn a_png_reaches_the_agent_as_a_png() {
+        let answer = kangentic_agent_commands::CommandResponse {
+            success: true,
+            data: None,
+            error: None,
+            message: None,
+            picture: Some(kangentic_agent_commands::Picture {
+                base64: "aGk=".to_owned(),
+                mime_type: PictureType::Png,
+            }),
+        };
+        let picture = answered(Ok(answer)).unwrap().picture.unwrap();
+        assert_eq!(picture.mime_type, "image/png");
+    }
+
+    #[test]
+    fn the_design_kit_of_the_callers_page_goes_with_its_call() {
+        let page = PageKit {
+            page: "<main></main>".to_owned(),
+            ..PageKit::default()
+        };
+        let caller = caller_of(CallFacts {
+            captured_kit: Some(Ok(PaneKit {
+                url: "http://localhost:3000/".to_owned(),
+                kit: page.clone(),
+            })),
+            ..CallFacts::default()
+        });
+        let kit = caller.captured_kit.unwrap();
+        assert!(matches!(
+            &*kit,
+            CapturedKit::Read { url, kit } if url == "http://localhost:3000/" && *kit == page
+        ));
     }
 
     #[test]

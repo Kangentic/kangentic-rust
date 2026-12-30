@@ -73,14 +73,10 @@ pub trait LaunchAgent: Agent {
 
     /// Whether [`first_prompt_may_be_typed`](Self::first_prompt_may_be_typed) is there. Only such an agent is
     /// started early.
-    fn tells_if_first_prompt_may_be_typed(&self) -> bool {
-        false
-    }
+    fn tells_if_first_prompt_may_be_typed(&self) -> bool;
 
     /// `firstPromptMayBeTyped`: this launch draws its input box in the alternate screen.
-    fn first_prompt_may_be_typed(&self, _options: &SpawnCommandOptions) -> bool {
-        false
-    }
+    fn first_prompt_may_be_typed(&self, options: &SpawnCommandOptions) -> bool;
 
     /// `launchOptions`
     fn launch_options(&self) -> &[AgentLaunchOptionInfo] {
@@ -93,9 +89,7 @@ pub trait LaunchAgent: Agent {
     }
 
     /// `remoteCliName`: what its CLI is called on a host.
-    fn remote_cli_name(&self) -> Option<&str> {
-        None
-    }
+    fn remote_cli_name(&self) -> Option<&str>;
 
     /// `remoteFiles`: the files of a host it reads and writes while its command is built.
     fn remote_files(&self) -> Option<&RemoteFileDeclaration> {
@@ -114,7 +108,7 @@ pub trait LaunchAgent: Agent {
     ) -> LocalBoxFuture<'a, FreshAgentSessionId>;
 
     /// `abandonFreshSession`: drops a conversation on an agent server whose launch was called off.
-    fn abandon_fresh_session(&self, _agent_session_id: &str, _server: &ResolvedExecutionTarget) {}
+    fn abandon_fresh_session(&self, agent_session_id: &str, server: &ResolvedExecutionTarget);
 
     /// Writes the hooks of the session too.
     ///
@@ -232,6 +226,15 @@ pub trait StartAccounts {
         agent_session_id: &str,
         cli_path: &str,
     ) -> LocalBoxFuture<'static, Result<bool, Caught>>;
+}
+
+/// What a resume stops a background session with, on the accounts of the agent.
+pub fn background_stopper(
+    accounts: &Rc<dyn StartAccounts>,
+    agent: &Rc<dyn LaunchAgent>,
+) -> impl Fn(&str, &str) -> LocalBoxFuture<'static, Result<bool, Caught>> + use<> {
+    let (accounts, agent) = (Rc::clone(accounts), Rc::clone(agent));
+    move |id: &str, cli_path: &str| accounts.stop_background_session(&agent, id, cli_path)
 }
 
 /// Where a start finds the agent's CLI.

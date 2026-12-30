@@ -6,8 +6,8 @@ use kangentic_config::platform::{
     AppNapActivity, AppNapCalls, AppNapFailureStage, AppNapReporter, AppNapToken, NativeCallError,
     TAIL,
 };
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::ActivityState;
+use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
+use kangentic_shared_types::{ActivityState, Number};
 
 use super::*;
 use crate::spawn::testing::on_local_set;
@@ -185,6 +185,78 @@ async fn each_failure_is_told_once_by_the_code_of_its_stage() {
             "app_nap_holder",
         ];
         assert_eq!(codes, expected);
+    })
+    .await;
+}
+
+/// The report the app sends is made from this.
+#[tokio::test(start_paused = true)]
+async fn a_failure_reaches_the_app_with_its_name_and_a_code_that_is_text() {
+    on_local_set(async {
+        for (name, code, told_name, told_code) in [
+            (
+                Some("TypeError"),
+                ErrorCode::Text("E_LOAD".to_owned()),
+                "TypeError",
+                json!("E_LOAD"),
+            ),
+            (
+                None,
+                ErrorCode::Number(Number::new(5.0)),
+                "Error",
+                Value::Null,
+            ),
+        ] {
+            let nap = nap_rig();
+            let reporter = nap.reporter.borrow().clone().unwrap();
+            let error = CaughtError {
+                name: name.map(str::to_owned),
+                message: "no activity".to_owned(),
+                code: Some(code),
+                ..CaughtError::default()
+            };
+            reporter(&error, AppNapFailureStage::Begin);
+            let told = &nap.rig.of("handledError")[0]["error"];
+            assert_eq!(
+                (&told["name"], &told["message"], &told["code"]),
+                (&json!(told_name), &json!("no activity"), &told_code),
+                "{told}"
+            );
+        }
+    })
+    .await;
+}
+
+/// A Mac that refuses the activity says so, and the app is told that the hold failed.
+#[tokio::test(start_paused = true)]
+async fn an_activity_that_cannot_begin_is_told_as_failed() {
+    struct Refuses;
+
+    impl AppNapCalls for Refuses {
+        fn begin(&self) -> Result<Box<dyn AppNapToken>, NativeCallError> {
+            Err(NativeCallError("the system said no"))
+        }
+    }
+
+    on_local_set(async {
+        let rig = rig_with(Setup {
+            platform: Platform::MacOs,
+            create_app_nap: Some(Box::new(|reporter, on_state_change| {
+                AppNapActivity::new(Some(Box::new(Refuses)), reporter, Some(on_state_change))
+            })),
+            ..Setup::default()
+        });
+        rig.spawn(json!({})).await;
+        let set =
+            json!({ "type": "setActivity", "sessionId": "session-1", "activity": "thinking" });
+        rig.command(set).await;
+        let states: Vec<String> = rig
+            .of("appNapState")
+            .iter()
+            .map(|event| text(&event["state"]))
+            .collect();
+        assert_eq!(states, ["none", "failed"]);
+        assert_eq!(rig.of("handledError")[0]["code"], "app_nap_begin");
     })
     .await;
 }

@@ -57,3 +57,18 @@ impl Subscriber for LogLines {
 
     fn exit(&self, _: &Id) {}
 }
+
+/// The lines the crate logs while `run` runs, errors left out.
+pub(super) fn lines_of(run: impl FnOnce()) -> Vec<String> {
+    let log = Arc::new(Log::default());
+    let lines = LogLines {
+        log: Arc::clone(&log),
+        starts: &[""],
+    };
+    kangentic_port_fixtures::keep_every_line();
+    tracing::subscriber::with_default(lines, run);
+    let entries = log.entries().into_iter();
+    entries
+        .map(|entry| entry["logs"].as_str().unwrap().to_owned())
+        .collect()
+}

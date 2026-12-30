@@ -19,7 +19,7 @@ use tokio::sync::oneshot;
 
 use super::bench::Bench;
 use super::runs::{Parts, ReaderGone, Replies, whole};
-use crate::abort::AbortSignal;
+use crate::abort::{AbortController, AbortSignal};
 use crate::app::{Failure, InjectionOutcome, InjectionReport};
 use crate::started::timer_delay;
 use crate::turn_app::{
@@ -127,6 +127,8 @@ pub(super) struct Terminal {
     pub(super) verified: RefCell<Vec<bool>>,
     /// The session moves its own task.
     pub(super) is_in_own_call: Cell<bool>,
+    /// Stopped when somebody next asks for a task's pending keys: a move that lands between two steps.
+    pub(super) stop_at_next_look: RefCell<Option<AbortController>>,
     itself: std::rc::Weak<Self>,
 }
 
@@ -145,6 +147,7 @@ impl Terminal {
             waiters: RefCell::default(),
             verified: RefCell::default(),
             is_in_own_call: Cell::new(false),
+            stop_at_next_look: RefCell::default(),
             itself: itself.clone(),
         })
     }
@@ -564,6 +567,9 @@ impl KeyScheduler for Terminal {
     }
 
     fn has_pending(&self, task_id: &str) -> bool {
+        if let Some(stop) = self.stop_at_next_look.take() {
+            stop.abort();
+        }
         self.pending_keys.borrow().contains(task_id)
     }
 

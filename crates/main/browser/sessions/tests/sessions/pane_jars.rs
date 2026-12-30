@@ -9,7 +9,7 @@ use kangentic_browser_pane::{
 };
 use kangentic_browser_sessions::cookies::{
     Cookie, CookieCopyFilter, CookieDetails, CookieJar, CookieJarError, CookieSameSite,
-    copy_cookies,
+    cookie_to_set_details, copy_cookies,
 };
 use kangentic_browser_sessions::jar_seeder::CookieJars;
 use kangentic_browser_sessions::jar_sweep::{SavedJar, SavedJars};
@@ -566,4 +566,83 @@ async fn the_jars_on_disk_are_the_browsers_profiles() {
     assert_eq!(*world.panes.deleted.lock().unwrap(), ["kng-p1-terminals"]);
     *world.panes.refuses.lock().unwrap() = Some(PaneError::Unavailable);
     assert!(jars.saved().is_err());
+}
+
+/// A sign-in that changes its rule on the way to another jar is sent to other sites, or to none.
+#[tokio::test(start_paused = true)]
+async fn a_cookie_keeps_its_same_site_rule_from_jar_to_jar() {
+    let world = PaneWorld::new();
+    let rules = [
+        (Some("None"), CookieSameSite::NoRestriction),
+        (Some("Lax"), CookieSameSite::Lax),
+        (Some("Strict"), CookieSameSite::Strict),
+        (None, CookieSameSite::Unspecified),
+    ];
+    let cookies: Vec<_> = rules
+        .iter()
+        .enumerate()
+        .map(|(number, (word, _))| {
+            let mut cookie = json!({ "name": format!("sid-{number}"), "value": "1", "domain": ".example.com",
+                "path": "/", "secure": true });
+            if let Some(word) = word {
+                cookie["sameSite"] = json!(word);
+            }
+            cookie
+        })
+        .collect();
+    answers(
+        &world,
+        "Network.getAllCookies",
+        Ok(json!({ "cookies": cookies })),
+    );
+    answers(&world, "Network.setCookie", Ok(json!({ "success": true })));
+    let jar = jar(&world);
+    let read = jar.cookies().await.unwrap();
+    let said: Vec<_> = read.iter().map(|cookie| cookie.same_site).collect();
+    assert_eq!(said, rules.map(|(_, rule)| rule));
+    for cookie in &read {
+        jar.set(cookie_to_set_details(cookie, 0).unwrap())
+            .await
+            .unwrap();
+    }
+    let written = world.panes.at(0).sent("Network.setCookie");
+    let written: Vec<_> = written
+        .iter()
+        .map(|cookie| cookie.get("sameSite").and_then(Value::as_str))
+        .collect();
+    assert_eq!(written, rules.map(|(word, _)| word));
+}
+
+/// What the answer holds is what the jar held at the question. A copy compares it with what comes later.
+#[tokio::test(start_paused = true)]
+async fn a_jar_without_a_page_is_read_before_the_question_is_over() {
+    let world = PaneWorld::new();
+    answers(&world, "Network.getAllCookies", Ok(saved_cookies()));
+    let asked = jar(&world).ask_cookies().await.unwrap();
+    assert_eq!(world.panes.count(), 1);
+    assert_eq!(world.panes.at(0).sent("Network.getAllCookies").len(), 1);
+    assert_eq!(asked.await.unwrap().len(), 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_jar_with_no_usable_name_holds_nobody_up_and_writes_nothing() {
+    let world = PaneWorld::new();
+    let host = Arc::clone(&world.app) as Arc<dyn HiddenPageHost>;
+    let jars = PaneCookieJars::new(Arc::clone(&world.pages), host);
+    let page = open_page(&world).await;
+    let made = world.panes.count();
+    let began = Instant::now();
+    jars.jar("persist:../elsewhere").until_ready().await;
+    jars.put_back("persist:../elsewhere", &page).await;
+    assert_eq!(
+        (began.elapsed(), world.panes.count()),
+        (Duration::ZERO, made)
+    );
+    assert!(
+        world
+            .panes
+            .at(made - 1)
+            .sent("Network.setCookie")
+            .is_empty()
+    );
 }

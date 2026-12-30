@@ -402,3 +402,25 @@ impl TaskReapReportHold {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_pty_output::process_tag::reap::ReapFailureCode;
+
+    use super::TaskReapFailure;
+
+    #[test]
+    fn a_report_names_the_part_of_the_clean_up_that_failed() {
+        let cases = [
+            (ReapFailureCode::ReaderLoad, "reader_load"),
+            (ReapFailureCode::EmptyScan, "empty_scan"),
+            (ReapFailureCode::ProcessList, "process_list"),
+            (ReapFailureCode::WindowList, "window_list"),
+            (ReapFailureCode::ConnectionList, "connection_list"),
+            (ReapFailureCode::ReapError, "reap_error"),
+        ];
+        for (code, word) in cases {
+            assert_eq!(TaskReapFailure::from(code).as_str(), word);
+        }
+    }
+}

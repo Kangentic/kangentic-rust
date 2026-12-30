@@ -47,6 +47,8 @@ enum Answers {
     /// All the same, after this long, or a timeout first.
     After(Duration, Value),
     Fails(HostRequestError),
+    /// Never: what would hear the answer is let go of, as when the transport goes.
+    Never,
 }
 
 struct AskedFor {
@@ -85,6 +87,9 @@ impl HostTransport for FakeTransport {
         });
         *lock(&self.on_late) = options.on_late;
         let timeout = options.timeout.unwrap_or(TRANSPORT_DEFAULT);
+        if matches!(*lock(&self.answers), Answers::Never) {
+            return;
+        }
         let (after, answer) = match &mut *lock(&self.answers) {
             Answers::Always(value) => (Duration::ZERO, Ok(Some(value.clone()))),
             Answers::InTurn(values) => (Duration::ZERO, Ok(values.pop_front())),
@@ -93,6 +98,7 @@ impl HostTransport for FakeTransport {
             }
             Answers::After(after, value) => (*after, Ok(Some(value.clone()))),
             Answers::Fails(error) => (Duration::ZERO, Err(error.clone())),
+            Answers::Never => return,
         };
         tokio::task::spawn_local(async move {
             if !after.is_zero() {
@@ -1051,6 +1057,25 @@ async fn the_questions_about_tasks_keep_the_time_they_are_given() {
         assert_eq!(rig.last_asked(), ("listProcesses", json!({}), None));
         assert!(transport.list_processes(Some(7)).await.unwrap().is_empty());
         assert_eq!(rig.last_asked().1, json!({ "shellPid": 7 }));
+
+        let census =
+            kangentic_pty_output::process_tag::census::HostMemoryCensus::empty(false, false);
+        *lock(&rig.transport.answers) = Answers::Always(serde_json::to_value(&census).unwrap());
+        let asked = kangentic_pty_output::process_tag::census::HostMemoryCensusRequest {
+            electron_pids: vec![900],
+            agent_process_names: vec!["claude".to_owned()],
+        };
+        let answer = transport.census_host_memory(asked, Duration::from_millis(4_000));
+        assert_eq!(answer.await.unwrap(), census);
+        let params = json!({ "electronPids": [900], "agentProcessNames": ["claude"] });
+        assert_eq!(
+            rig.last_asked(),
+            (
+                "censusHostMemory",
+                params,
+                Some(Duration::from_millis(4_000))
+            )
+        );
     })
     .await;
 }
@@ -1083,6 +1108,24 @@ async fn a_terminal_without_a_session_fails_as_unreachable_only_when_nobody_answ
         };
         assert_eq!(error.message, "File not found: agy");
         assert!(error.has_code("ENOENT"));
+        let failure = spawner("agy", &no_arguments(), &raw_options())
+            .await
+            .err()
+            .unwrap();
+        assert!(
+            matches!(&failure, PtyError::Failed(message) if message == "File not found: agy"),
+            "{failure:?}"
+        );
+
+        // A command line reaches the host as one text, and a wait nobody can answer any more ends.
+        *lock(&rig.transport.answers) = Answers::Never;
+        let line = PtyArguments::Line("-p \"what changed\"".to_owned());
+        let opened = programs.spawn_raw("agy", &line, &raw_options()).await;
+        let Err(RawSpawnError::HostUnavailable(message)) = opened else {
+            panic!("nobody answered");
+        };
+        assert_eq!(message, HostRequestError::exited().to_string());
+        assert_eq!(rig.last_asked().1["args"], "-p \"what changed\"");
     })
     .await;
 }
@@ -1372,6 +1415,19 @@ async fn a_program_ends_with_the_host_its_start_went_to() {
     .await;
 }
 
+/// The host has a folder of its own, so a program the app names none for starts in the app's.
+#[tokio::test]
+async fn a_program_with_no_folder_of_its_own_starts_in_the_folder_of_the_app() {
+    on_local_set(async {
+        let rig = starting(1);
+        let _child = run(&rig, &SpawnOptions::default());
+        let here = std::env::current_dir().unwrap();
+        let sent = &rig.posted()[0]["params"]["cwd"];
+        assert_eq!(sent, &json!(here.to_string_lossy()));
+    })
+    .await;
+}
+
 #[tokio::test]
 async fn a_program_run_to_its_end_answers_what_it_printed_or_why_it_failed() {
     on_local_set(async {
@@ -1413,6 +1469,49 @@ async fn a_program_run_to_its_end_answers_what_it_printed_or_why_it_failed() {
             exec(request(), wait).await,
             Err(ExecError::HostTimeout { method }) if method == "exec"
         ));
+        *lock(&rig.transport.answers) = Answers::Fails(HostRequestError::exited());
+        assert!(matches!(
+            exec(request(), wait).await,
+            Err(ExecError::HostExited(_))
+        ));
+        let refused = kangentic_remote_link::error::RemoteError::new("no such method");
+        *lock(&rig.transport.answers) = Answers::Fails(HostRequestError::Refused(refused));
+        assert!(matches!(
+            exec(request(), wait).await,
+            Err(ExecError::Other(message)) if message == "no such method"
+        ));
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_new_size_of_a_session_reaches_the_host() {
+    on_local_set(async {
+        let rig = starting(1);
+        let grid = Grid {
+            cols: 190,
+            rows: 30,
+        };
+        SessionHost::resize_session(&*rig.client, "session-1", grid);
+        let told =
+            json!({ "type": "resizeBuffer", "sessionId": "session-1", "cols": 190, "rows": 30 });
+        assert_eq!(rig.posted(), [told]);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_start_whose_client_goes_ends_with_a_failure() {
+    on_local_set(async {
+        let rig = rig(Answers::Never);
+        let starting = rig.client.start(params("session-1", None));
+        drop(rig);
+        let failure = tokio::time::timeout(Duration::from_secs(30), starting)
+            .await
+            .unwrap()
+            .err()
+            .unwrap();
+        assert_eq!(failure.error.error.message, "The pty host exited");
     })
     .await;
 }

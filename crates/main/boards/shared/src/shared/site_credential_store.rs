@@ -221,4 +221,40 @@ mod tests {
         );
         assert_eq!(files.text(PATH).as_deref(), Some("not json"));
     }
+
+    #[tokio::test]
+    async fn writes_a_sign_in_again_when_the_secret_store_asks_for_it() {
+        let files = Arc::new(FakeSecretFiles::default());
+        let names = SecretFileNames {
+            path: PATH.into(),
+            write_source: "credentials",
+            log_prefix: "[test]",
+            noun: "credentials",
+        };
+        let secrets = Arc::new(FakeSecretStore::with_tag("v11"));
+        let vault = Arc::new(SecretVault::new(secrets.clone()));
+        let file = EncryptedSecretFile::new(names, vault, files);
+        let store: SiteCredentialStore<Token> =
+            SiteCredentialStore::new(file, Arc::new(FixedClock(1234)));
+        store.save(token("a", "kept")).await.unwrap();
+        // On Linux a probe of the store came before it.
+        let saved = secrets.encrypted();
+        store.load().await;
+        assert_eq!(secrets.encrypted(), saved, "a current one is left as it is");
+        secrets.set(|state| state.should_re_encrypt = true);
+        assert_eq!(store.load().await.len(), 1);
+        let encrypted = secrets.encrypted();
+        assert_eq!(encrypted.len(), saved.len() + 1);
+        assert_eq!(encrypted.last(), saved.last());
+    }
+
+    #[tokio::test]
+    async fn keeps_a_file_that_has_no_list_of_servers_before_it_replaces_it() {
+        let (files, file, store) = rig();
+        file.write(r#"{"sites":5}"#).await.unwrap();
+        let before = files.text(PATH).unwrap();
+        assert!(store.load().await.is_empty());
+        store.save(token("a", "new")).await.unwrap();
+        assert_eq!(files.text(&format!("{PATH}.unreadable-1234")), Some(before));
+    }
 }

@@ -190,4 +190,9 @@ mod tests {
         monitor.stop();
         assert_eq!(monitor.sync_work_by_label()[CALLER_LABEL].count, 2);
     }
+
+    #[test]
+    fn a_line_with_a_colon_but_no_number_is_no_frame() {
+        assert_eq!(caller_label("note: kangentic_app::main\n"), "unknown");
+    }
 }

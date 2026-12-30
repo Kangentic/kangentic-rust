@@ -157,7 +157,7 @@ fn killed_with(child: Child, signal: Signal) -> Child {
 #[cfg(test)]
 mod tests {
     use kangentic_agent_common::Platform;
-    use kangentic_agent_common::process::ChildEvent;
+    use kangentic_agent_common::process::{ChildEvent, Processes};
 
     use super::*;
     use crate::protocol::ExecRequestOptions;
@@ -294,6 +294,49 @@ mod tests {
             let child = processes.next().await;
             tokio::time::sleep(Duration::from_millis(501)).await;
             assert_eq!(child.asked(), [Asked::Kill(Signal::Kill)]);
+            child.exits(1);
+        };
+        let (answer, ()) = tokio::join!(run_host_exec(git(options), &starter), play);
+        assert!(answer.0.unwrap_err().killed);
+    }
+
+    // runs-here: every program it asks for is a fake, so none is started or ended.
+    #[test]
+    fn a_child_with_a_signal_of_its_own_is_the_same_child_but_for_that() {
+        let processes = Arc::new(FakeProcesses::default());
+        let child = processes.spawn("git", &[], &SpawnOptions::default());
+        let started = processes.last();
+        let killed = killed_with(child, Signal::Interrupt).handle;
+        assert_eq!(killed.pid(), Some(started.pid));
+        killed.write_stdin(b"y");
+        killed.end_stdin();
+        assert!(killed.kill(Signal::Terminate));
+        assert_eq!(
+            started.asked(),
+            [
+                Asked::Write("y".to_owned()),
+                Asked::EndStdin,
+                Asked::Kill(Signal::Interrupt),
+            ]
+        );
+        started.exits(3);
+        assert_eq!(killed.exit_status().code, Some(3));
+    }
+
+    // runs-here: every program it asks for is a fake, so none is started or ended.
+    #[tokio::test(start_paused = true)]
+    async fn a_run_past_its_time_is_ended_with_sigint_when_it_names_it() {
+        let processes = Arc::new(FakeProcesses::default());
+        let starter = starter_over(&processes, Platform::MacOs);
+        let options = ExecRequestOptions {
+            timeout: Some(500),
+            kill_signal: Some("SIGINT".to_owned()),
+            ..ExecRequestOptions::default()
+        };
+        let play = async {
+            let child = processes.next().await;
+            tokio::time::sleep(Duration::from_millis(501)).await;
+            assert_eq!(child.asked(), [Asked::Kill(Signal::Interrupt)]);
             child.exits(1);
         };
         let (answer, ()) = tokio::join!(run_host_exec(git(options), &starter), play);

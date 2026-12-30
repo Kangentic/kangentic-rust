@@ -879,3 +879,45 @@ fn names_the_conversation_to_copy_from_a_host() {
 fn is_shared(adapter: DroidAdapter, machine: Machine) -> impl Send + Sync {
     (adapter, machine)
 }
+
+#[test]
+fn says_when_the_mcp_file_of_a_folder_cannot_be_written() {
+    let computer = linux();
+    computer
+        .disk
+        .fail("write", MCP_FILE, ErrorKind::PermissionDenied);
+    let warnings = Warnings::listen();
+    let _ = droid(&computer).build_command(&session("a"));
+    assert!(in_work(&computer).is_none());
+    let said = warnings.all();
+    assert!(
+        said.iter()
+            .any(|line| line
+                .starts_with(&format!("[droid] Failed to write MCP config: {MCP_FILE} "))),
+        "{said:?}"
+    );
+}
+
+/// A file that is gone by the time it is looked at does not hide the conversation beside it.
+#[tokio::test(start_paused = true)]
+async fn passes_over_a_conversation_that_is_gone_by_now() {
+    let computer = linux();
+    let folder = "/home/dev/.factory/sessions/-home-dev-app";
+    let gone = "0a1b2c3d-0000-4000-8000-000000000003";
+    for (id, seconds) in [(ID, 1), (gone, 9)] {
+        let changed_at_ms = RECORDED_AT_MS + seconds * 1000;
+        computer
+            .disk
+            .put_at(&format!("{folder}/{id}.jsonl"), "", changed_at_ms, 1);
+    }
+    computer.disk.fail(
+        "stat",
+        &format!("{folder}/{gone}.jsonl"),
+        ErrorKind::NotFound,
+    );
+    let adapter = droid(&computer);
+    let found = adapter
+        .capture_session_id(RECORDED_AT_MS, "/home/dev/app", None)
+        .await;
+    assert_eq!(found.as_deref(), Some(ID));
+}

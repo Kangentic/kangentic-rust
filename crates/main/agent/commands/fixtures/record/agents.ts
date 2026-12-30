@@ -43,7 +43,9 @@ export const agents = {
     activity({}), activity({ taskId: '' }), activity({ taskId: 'nope' }), activity({ taskId: 't1' }), activity({ taskId: '#1', agent: 'design' }), activity({ taskId: 't2' }), activity({ taskId: 't2', agent: 'design' }), activity({ taskId: 't3' }), activity({ taskId: 't1', agent: 'other' }),
     activity({ sessionId: 's1' }), activity({ sessionId: 's9', taskId: 't1' }), activity({ sessionId: 'nope' }), activity({ sessionId: '', taskId: 't3' }), activity({ agent: 'design' }), activity({ agent: 'design' }, { caller: { callerTaskId: 't2' } }), activity({}), activity({ taskId: '', agent: 'design' }), activity({ sessionId: '', agent: 'design' }), activity({ sessionId: 5 }), activity({ sessionId: 0, taskId: 't3' }),
   ]]]),
-  handoffs: scenarios([[HANDOFFS, handoffSteps], [{ ...HANDOFFS, remote: { ...REMOTE, hostId: 'host-1' } }, handoffSteps]]),
+  handoffs: scenarios([[HANDOFFS, handoffSteps], [{ ...HANDOFFS, remote: { ...REMOTE, hostId: 'host-1' } }, handoffSteps],
+    // A handoff that names no session it came from.
+    [{ rows: { a: [task('t1', 1), handoff('h', 't1', { session_history_path: '/a/.kangentic/sessions/x.jsonl' })] }, remote: { ...REMOTE, hostId: 'host-1' } }, [['get_handoff_context', { taskId: 't1' }]]]]),
   'dev-ports': scenarios([
     [{ rows: PORT_TASKS, ports: { leases: [lease(7301, 't2')], busy: [7300, 7302, 7301] } }, [
       reserve({}), reserve({ taskId: ' ' }), reserve({ taskId: 'nope' }), reserve({ taskId: 'other' }), reserve({ taskId: 't1' }), reserve({ taskId: ' #1 ', count: 3 }), reserve({ taskId: 't1', count: 2 }),

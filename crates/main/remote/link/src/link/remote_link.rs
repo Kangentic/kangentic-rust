@@ -1378,3 +1378,18 @@ impl ConnectionOwner for Shared {
         lock(&self.core).endpoint.holds(id)
     }
 }
+
+#[cfg(test)]
+mod unreadable_answers {
+    use super::*;
+
+    #[test]
+    fn a_snapshot_that_is_none_is_an_error_and_not_an_empty_host() {
+        for answer in [None, Some(json!(5))] {
+            let error = read_snapshot(answer).map(drop).expect_err("no snapshot");
+            assert_eq!(error.name, "TypeError");
+            let words = "the host's snapshot cannot be read: ";
+            assert!(error.message.starts_with(words), "{}", error.message);
+        }
+    }
+}

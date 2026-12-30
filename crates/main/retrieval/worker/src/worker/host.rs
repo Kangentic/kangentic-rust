@@ -120,3 +120,108 @@ impl EventLogs for SystemEventLogs {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_agent_common::Platform;
+    use kangentic_agent_common::process::{
+        Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
+    };
+    use kangentic_agent_common::utility_process::off_main_cli::OffMain;
+    use kangentic_config::config::{AppPaths, LaunchEnvironment};
+    use kangentic_config::databases::ProjectAccess;
+    use kangentic_config::disk::LocalDisk;
+    use kangentic_config::platform::{
+        AppNapActivity, AppNapCalls, AppNapCheckOutcome, AppNapToken, NativeCallError,
+    };
+    use kangentic_database::SystemStamps;
+
+    use super::*;
+
+    struct NoProcesses;
+
+    impl Processes for NoProcesses {
+        fn spawn(&self, command: &str, _args: &[String], _options: &SpawnOptions) -> Child {
+            unreachable!("a test started {command}")
+        }
+
+        fn signal(&self, _: SignalTarget, _: Option<Signal>) -> Result<(), SignalError> {
+            unreachable!("a test signalled a process")
+        }
+    }
+
+    struct Token;
+
+    impl AppNapToken for Token {
+        fn end(self: Box<Self>) -> Result<(), NativeCallError> {
+            Ok(())
+        }
+    }
+
+    struct Calls;
+
+    impl AppNapCalls for Calls {
+        fn begin(&self) -> Result<Box<dyn AppNapToken>, NativeCallError> {
+            Ok(Box::new(Token))
+        }
+    }
+
+    fn databases(folder: &Path, access: ProjectAccess) -> Databases {
+        let text = |path: &Path| path.to_string_lossy().into_owned();
+        let paths = AppPaths::new(&LaunchEnvironment {
+            arguments: Vec::new(),
+            data_dir: Some(text(&folder.join("data"))),
+            app_data: Some(text(&folder.join("settings"))),
+            home: text(folder),
+        })
+        .unwrap();
+        Databases::new(paths, Arc::new(LocalDisk), Arc::new(SystemStamps), access)
+    }
+
+    fn host_over(folder: &Path, checkpoints: CheckpointRunner) -> ProcessHost {
+        let post: Post = Arc::new(drop);
+        let app_nap = WorkerAppNap::new(
+            |reporter, on_state| {
+                AppNapActivity::new(Some(Box::new(Calls)), reporter, Some(on_state))
+            },
+            &post,
+        );
+        let off_main = OffMain::new(Arc::new(NoProcesses), Platform::Windows, None);
+        ProcessHost {
+            databases: databases(folder, ProjectAccess::Guest),
+            closed: Mutex::default(),
+            checkpoints: Arc::new(checkpoints),
+            branch: BranchGit::new(Arc::new(off_main)),
+            vec_load_error: Arc::default(),
+            app_nap: Arc::new(app_nap),
+            post,
+        }
+    }
+
+    #[tokio::test]
+    async fn it_copies_by_itself_without_a_thread_and_never_opens_a_closed_project() {
+        let folder = tempfile::tempdir().unwrap();
+        let app = databases(folder.path(), ProjectAccess::Owner);
+        app.project("p").unwrap();
+
+        let host = host_over(folder.path(), CheckpointRunner::without_a_thread());
+        let copied = host.checkpoint("p").await.unwrap().unwrap();
+        assert_eq!((copied.busy, copied.log), (0, copied.checkpointed));
+        assert!(host.checkpoint("gone").await.is_err());
+        assert_eq!(
+            host.app_nap_self_check().outcome,
+            AppNapCheckOutcome::Passed
+        );
+        host.close("p").await;
+        let refused = host.checkpoint("p").await;
+        assert!(
+            matches!(&refused, Err(WorkerError::ProjectClosed(id)) if id == "p"),
+            "{refused:?}"
+        );
+
+        // A thread that is there says why it could not copy.
+        let host = host_over(folder.path(), CheckpointRunner::start());
+        let failed = host.checkpoint("gone").await;
+        assert!(matches!(failed, Err(WorkerError::Read(_))), "{failed:?}");
+    }
+}

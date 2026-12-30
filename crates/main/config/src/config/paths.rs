@@ -157,11 +157,6 @@ impl AppPaths {
     }
 
     #[must_use]
-    pub fn config_dir_origin(&self) -> DataFolderOrigin {
-        self.config.origin
-    }
-
-    #[must_use]
     pub fn global_database(&self) -> PathBuf {
         self.config_dir().join("index.db")
     }
@@ -268,6 +263,18 @@ mod tests {
     use super::*;
     use crate::disk::LocalDisk;
     use kangentic_port_fixtures::{Case, load};
+
+    /// The guard gives Windows folders in their long form, which many programs do not take.
+    #[test]
+    fn a_folder_is_shown_without_the_long_form_of_windows() {
+        for (long, plain) in [
+            (r"\\?\C:\Users\dev\data", r"C:\Users\dev\data"),
+            (r"\\?\UNC\server\share\data", r"\\server\share\data"),
+            (r"C:\data", r"C:\data"),
+        ] {
+            assert_eq!(short(Path::new(long)), Path::new(plain));
+        }
+    }
     use serde_json::json;
 
     /// A recording holds for one system, because the separators and the folders differ.

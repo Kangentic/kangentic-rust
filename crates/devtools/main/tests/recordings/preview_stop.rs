@@ -19,7 +19,7 @@ use kangentic_pty_host::protocol::HostProcessInfo;
 use serde_json::{Value, json};
 use tokio::time::sleep;
 
-use crate::fakes::{Virtual, memory};
+use crate::fakes::{Log, Virtual, memory};
 use crate::memory::MemoryFiles;
 
 const WORKTREE: &str = "/worktree";
@@ -539,4 +539,45 @@ async fn finds_the_child_of_a_child_wherever_it_is_listed() {
         result["tree"]["leftovers"],
         json!(["electron 300", "node 201"])
     );
+}
+
+/// The line of `worktree-preview-stop.ts` for each preview, with every way one can go.
+#[tokio::test(start_paused = true)]
+async fn says_in_the_log_how_each_stop_went() {
+    let log = Log::listen();
+    let said = async |rig: Rig| {
+        let result = rig.stop_one().await;
+        let line = log.holding("[PREVIEW-STOP]").pop().unwrap();
+        let start = "INFO message=[PREVIEW-STOP] Preview on port 5174 (pid 100) in worktree: ";
+        let told = line.strip_prefix(start).unwrap_or(&line).to_owned();
+        (told, result["elapsedMs"].as_i64().unwrap())
+    };
+    let preview = |mode| rig().launch(WORKTREE, 5174, DEV, mode);
+
+    let (told, elapsed) = said(preview(Mode::Stops(100))).await;
+    assert_eq!(told, format!("stopped after {elapsed} ms"));
+
+    let (told, _) = said(preview(Mode::Deaf).within(300, 5000)).await;
+    assert_eq!(told, "unacknowledged after 300 ms");
+
+    let (told, _) = said(preview(Mode::Hangs).within(300, 900)).await;
+    assert_eq!(told, "timed-out after 900 ms");
+
+    let gone = preview(Mode::Stops(100)).listing(|lives, gone_for| {
+        let mut rows = usual(lives);
+        if gone_for < 400 {
+            rows.push(row(SHELL, 9, "cmd"));
+        }
+        rows
+    });
+    let (told, elapsed) = said(gone).await;
+    let tree = "the rest of its tree exited 400 ms later";
+    assert_eq!(told, format!("stopped after {elapsed} ms; {tree}"));
+
+    let mut left = preview(Mode::Stops(100))
+        .listing(|lives, _| [usual(lives), vec![row(SHELL, 9, "cmd")]].concat());
+    left.stops.bounds.tree_ms = 400;
+    let (told, elapsed) = said(left).await;
+    let tree = "still listed 400 ms later: cmd 200";
+    assert_eq!(told, format!("stopped after {elapsed} ms; {tree}"));
 }

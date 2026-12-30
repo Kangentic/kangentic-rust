@@ -10,7 +10,7 @@ use kangentic_database::{Stamps, project_in_memory};
 use kangentic_devtools::seed;
 use kangentic_devtools_screens::worker::{
     DevIndexError, DevIndexMethods, DevIndexParts, GraphPass, MirrorIndex, SessionTurns,
-    TurnLedger, TurnUsageInput, TurnUsageOwner, WriteDocuments,
+    TurnLedger, TurnUsageInput, TurnUsageOwner, WriteDocuments, WrittenChunks,
 };
 use kangentic_port_fixtures::load;
 use kangentic_retrieval_index::calls::RetrievalRequest;
@@ -414,4 +414,55 @@ fn a_seed_is_sent_as_the_original_sends_it() {
             "indexedAt": "now",
         })
     );
+}
+
+#[test]
+fn a_copied_index_is_asked_for_by_the_names_of_the_original() {
+    let mirror = MirrorIndex::from(seed::MirrorIndex {
+        project_id: "p1".to_owned(),
+        source_database: "/source.db".to_owned(),
+        source_name: "source".to_owned(),
+        dimensions: Number::new(2.0),
+        model_tag: "m@2".to_owned(),
+        documents: vec![seed::MirrorDocument {
+            doc_id: "doc".to_owned(),
+            preview_session_id: "session".to_owned(),
+            preview_task_id: "task".to_owned(),
+            pending: 3,
+        }],
+    });
+    assert_eq!(
+        serde_json::to_value(mirror).unwrap(),
+        json!({
+            "projectId": "p1", "sourceDbPath": "/source.db", "sourceName": "source",
+            "dimensions": 2, "modelTag": "m@2",
+            "documents": [{
+                "docId": "doc", "previewSessionId": "session", "previewTaskId": "task", "pending": 3,
+            }],
+        })
+    );
+    let written = seed::WrittenChunks::from(WrittenChunks {
+        chunks: 5,
+        pending_chunks: 2,
+    });
+    assert_eq!((written.chunks, written.pending_chunks), (5, 2));
+}
+
+/// A message with parameters that are not the ones of its method is refused and changes nothing.
+#[tokio::test]
+async fn refuses_a_message_it_cannot_read() {
+    let database = Shared::new(true);
+    let methods = methods(&database, &Arc::default());
+    let before = contents(&database.0.lock().unwrap());
+    for method in [
+        "dev.writeDocuments",
+        "dev.mirrorIndex",
+        "dev.buildGraphNow",
+        "dev.purgeCorpora",
+        "dev.recordTurns",
+    ] {
+        let answered = methods.handle(method, Value::Null).await;
+        assert!(matches!(answered, Some(Err(_))), "{method}: {answered:?}");
+    }
+    assert_eq!(contents(&database.0.lock().unwrap()), before);
 }

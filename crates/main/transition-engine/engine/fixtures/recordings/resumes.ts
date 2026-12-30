@@ -503,6 +503,8 @@ const GUARDS: Guard[] = [
   guard({}, [row({ transcript_path: TRANSCRIPT })], { gone: 'throws' }),
   guard(THERE, [row({ transcript_path: TRANSCRIPT })]),
   guard({}, [row({ transcript_path: '' })]),
+  // The agent reported no transcript, and the row names one that is not there.
+  guard(reported({}, 0, { sessionId: STORED, transcriptPath: '' }), [row({ transcript_path: TRANSCRIPT })]),
   // Several sessions, and each path once.
   guard({ ...reported({}, 0, { transcriptPath: '/b.jsonl' }), ...filesOf('record-2', usage({ transcriptPath: '/c.jsonl' }, { usedTokens: 9 })) }, [
     row({ transcript_path: '/a.jsonl' }), row({ id: 'record-2', transcript_path: '/b.jsonl', prompt: null }), row({ id: 'record-3', transcript_path: '/a.jsonl', prompt: 'First' }),

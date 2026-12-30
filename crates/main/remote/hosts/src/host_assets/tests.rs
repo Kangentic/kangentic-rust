@@ -210,3 +210,20 @@ async fn an_asset_that_is_not_here_downloads_itself() {
     assert_eq!(prepare().await, Ok(()));
     assert_eq!(network.disk.left()[DESTINATION], ARCHIVE);
 }
+
+/// A file that cannot be opened is not the same as one that is not there.
+#[test]
+fn a_manifest_that_cannot_be_opened_is_a_problem() {
+    let manifest = "/app/host/manifest.json";
+    let files = BTreeMap::from([(manifest.to_owned(), "{}".to_owned())]);
+    let disk = Arc::new(MemoryDisk::new(&files));
+    disk.refuse("read", manifest);
+    let programs = HostPrograms::new(disk, Platform::Linux, None, no_download());
+    let found = programs.read("/app/host", "1.0.0");
+    assert!(found.assets.is_empty());
+    let problem = found.problem.unwrap();
+    assert!(
+        problem.starts_with("The host program's manifest could not be read: "),
+        "{problem}"
+    );
+}

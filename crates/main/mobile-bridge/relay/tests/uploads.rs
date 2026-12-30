@@ -357,6 +357,27 @@ fn failures_have_the_names_node_gives_them() {
     }
 }
 
+/// An error the program made itself has a kind and no number of the system.
+#[test]
+fn failures_without_a_number_are_named_by_their_kind() {
+    for (kind, name) in [
+        (io::ErrorKind::NotFound, Some("ENOENT")),
+        (io::ErrorKind::NotADirectory, Some("ENOTDIR")),
+        (io::ErrorKind::IsADirectory, Some("EISDIR")),
+        (io::ErrorKind::PermissionDenied, Some("EACCES")),
+        (io::ErrorKind::AlreadyExists, Some("EEXIST")),
+        (io::ErrorKind::DirectoryNotEmpty, Some("ENOTEMPTY")),
+        (io::ErrorKind::ResourceBusy, Some("EBUSY")),
+        (io::ErrorKind::StorageFull, Some("ENOSPC")),
+        (io::ErrorKind::QuotaExceeded, Some("EDQUOT")),
+        (io::ErrorKind::ReadOnlyFilesystem, Some("EROFS")),
+        (io::ErrorKind::InvalidFilename, Some("ENAMETOOLONG")),
+        (io::ErrorKind::Other, None),
+    ] {
+        assert_eq!(system_code(&io::Error::from(kind)), name, "{kind:?}");
+    }
+}
+
 #[test]
 fn names() {
     for case in cases("stored-upload-name") {

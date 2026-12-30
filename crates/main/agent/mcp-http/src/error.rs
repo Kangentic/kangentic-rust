@@ -109,3 +109,38 @@ impl From<ToolFailure> for ToolError {
         Self::type_error(failure.message())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What a tool answers when something under it fails is the words of that failure, as the original's
+    /// thrown error reads.
+    #[test]
+    fn keeps_the_words_of_the_failure_under_it() {
+        let busy = || {
+            rusqlite::Error::SqliteFailure(
+                rusqlite::ffi::Error::new(5),
+                Some("database is locked".to_owned()),
+            )
+        };
+        let words = |error: ToolError| error.to_string();
+        assert_eq!(
+            words(DatabaseError::Sqlite(busy()).into()),
+            "database is locked"
+        );
+        assert_eq!(
+            words(SearchError::Read(busy()).into()),
+            "database is locked"
+        );
+        let unopened = kangentic_config::databases::OpenError::Initialize("no such table".into());
+        assert_eq!(words(SearchError::Open(unopened).into()), "no such table");
+        let linked = DatabaseError::Link {
+            path: "projects".into(),
+        };
+        let expected = linked.to_string();
+        assert_eq!(words(linked.into()), expected);
+        let misfit = ToolFailure::new("expected a number");
+        assert_eq!(words(misfit.into()), "expected a number");
+    }
+}

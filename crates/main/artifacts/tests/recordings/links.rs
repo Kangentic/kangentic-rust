@@ -1347,3 +1347,77 @@ fn a_page_of_a_live_link_is_known_until_it_closes() {
     guests.forget(7);
     assert!(!guests.contains(7));
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_web_page_over_25_mb_is_refused_and_not_kept() {
+    let large = "x".repeat(25 * 1024 * 1024 + 1);
+    let main = Frame::new("https://example.com/big", move |script| {
+        if script == PAGE_ANSWER_SCRIPT {
+            let address = "https://example.com/big";
+            return Say::Value(
+                json!({ "address": address, "status": 200, "asksForPassword": false }),
+            );
+        }
+        plain_page(&large, "Big", script)
+    });
+    let link = LinkRequest {
+        project_id: "p".to_owned(),
+        task_id: "t".to_owned(),
+        url: Url::parse("https://example.com/big").unwrap(),
+        kind: LocalArtifactOriginalKind::Web,
+    };
+    let copier = copier(Page::new(Arc::new(main), ""));
+    let refused = copier.originals.original_from_link(&link).await;
+    assert_eq!(
+        refused.err().unwrap().to_string(),
+        "That page is larger than 25 MB."
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_frame_of_another_site_inside_an_artifact_is_not_taken_for_it() {
+    let other = Frame::new("https://example.com/embedded", |script| {
+        plain_page("<h1>Embedded</h1>", "Embedded", script)
+    });
+    let content = Frame::new(CONTENT, |script| {
+        if script == HOLDS_ONLY_A_FRAME_SCRIPT {
+            return Say::Value(json!(true));
+        }
+        plain_page("<h1>The artifact</h1>", "Sums", script)
+    });
+    let page = shell(Arc::new(content.holding(vec![Arc::new(other)])), "Claude");
+    let original = opened(copier(page).copy(ARTIFACT, CLAUDE).await);
+    assert_eq!(
+        text_of(&original.files, "index.html"),
+        "<h1>The artifact</h1>"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_board_that_is_not_drawn_yet_is_not_read() {
+    let looks = Arc::new(AtomicUsize::new(0));
+    let seen = Arc::clone(&looks);
+    let late = Frame::new("Late.dc.html", move |script| {
+        if is_serializer(script) {
+            let html = format!("<body>looks-{}</body>", seen.load(Ordering::SeqCst));
+            return Say::Value(saved_page(&html, ""));
+        }
+        let look = seen.fetch_add(1, Ordering::SeqCst) + 1;
+        Say::Value(json!({ "file": "Late.dc.html", "drawn": look > 1 }))
+    });
+    let read = Canvas::with(&["Late.dc.html", "Absent.dc.html"], vec![Arc::new(late)]);
+    let files = read.read().await.files();
+    assert!(text_of(&files, "index.html").contains("looks-3"));
+}
+
+#[tokio::test]
+async fn a_brought_file_over_25_mb_is_refused() {
+    let conversions = conversions(Platform::Linux);
+    // Four characters of base64 are three bytes.
+    let data = "AAAA".repeat(25 * 1024 * 1024 / 3 + 1);
+    let refused = original_from_file(&conversions, Some("big.txt"), Some(&data)).await;
+    assert_eq!(
+        refused.err().unwrap().to_string(),
+        "That file is larger than 25 MB."
+    );
+}

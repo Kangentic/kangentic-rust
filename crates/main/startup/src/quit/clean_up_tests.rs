@@ -366,3 +366,63 @@ fn cleans_up_as_the_original() {
         case.assert_returns(&run(case.argument(0)));
     }
 }
+
+/// An app whose first two steps panic, each with another kind of text.
+#[derive(Default)]
+struct Panics(RefCell<Vec<&'static str>>);
+
+impl CleanUpApp for Panics {
+    fn run(&self, step: CleanUpStep) -> Result<(), StepError> {
+        self.0.borrow_mut().push(step.name());
+        match step {
+            CleanUpStep::FlushProjectSettings => panic!("the disk is full: {}", 28),
+            CleanUpStep::ClearPendingTimers => panic!("no timers"),
+            _ => Ok(()),
+        }
+    }
+
+    fn record_abandoned_launches(&self, _: &[Tags]) -> Result<(), StepError> {
+        Ok(())
+    }
+
+    fn open_project_id(&self) -> Option<String> {
+        None
+    }
+
+    fn delete_project_from_index(&self, _: &str) -> Result<(), StepError> {
+        Ok(())
+    }
+}
+
+// runs-here: the sessions and the app are fakes that end nothing.
+#[test]
+fn a_step_that_panics_is_named_and_the_terminals_still_end() {
+    let (_listening, lines) = crate::testing::listen();
+    let app = Rc::new(Panics::default());
+    let others = Rc::new(App {
+        quit: Quit::default(),
+        databases: IndexMap::new(),
+        done: RefCell::default(),
+    });
+    let parts = CleanUpParts {
+        app: app.clone(),
+        sessions: others.clone(),
+        databases: others.clone(),
+        stamps: Rc::new(CountedStamps::default()),
+        browser: Rc::new(NoBrowser),
+        usage: others,
+        quit_cause: Arc::default(),
+        is_ephemeral: false,
+    };
+    let report = clean_up(&parts, CleanUpOptions::default());
+    assert_eq!(report.killed_count, 2);
+    assert_eq!(app.0.borrow().last(), Some(&"closeAll"));
+    let lines = lines.lock().unwrap();
+    for told in [
+        "flushProjectSettings the disk is full: 28",
+        "clearPendingTimers no timers",
+    ] {
+        let told = format!("[SHUTDOWN] cleanup:step-failed {told}");
+        assert!(lines.contains(&told), "{lines:?}");
+    }
+}

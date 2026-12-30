@@ -254,3 +254,79 @@ fn a_distro_that_gets_no_script_gets_no_hooks() {
         "{lines:?}"
     );
 }
+
+/// A file of the project that cannot be changed stays as it was, and the log names it.
+#[test]
+fn says_when_the_mcp_file_of_a_project_cannot_be_changed() {
+    let path = "/p/.cursor/mcp.json";
+    let computer = Computer::new(LINUX, FakeDisk::default());
+    computer
+        .disk
+        .fail("write", path, ErrorKind::PermissionDenied);
+    let (written, lines) = logged(|| {
+        write_cursor_project_mcp_config(&*computer.disk, LINUX, "/p", CursorMcpEntry::Address)
+    });
+    assert!(!written);
+    assert!(!computer.disk.files().contains_key(path));
+    assert!(
+        lines.concat().contains("Failed to write MCP config"),
+        "{lines:?}"
+    );
+
+    let computer = Computer::new(LINUX, FakeDisk::default());
+    computer
+        .disk
+        .put(path, r#"{"mcpServers":{"kangentic":{}}}"#);
+    computer
+        .disk
+        .fail("remove", path, ErrorKind::PermissionDenied);
+    let ((), lines) = logged(|| remove_cursor_project_mcp_config(&*computer.disk, LINUX, "/p"));
+    assert!(computer.disk.files().contains_key(path));
+    assert!(
+        lines.concat().contains("Failed to clean up MCP config"),
+        "{lines:?}"
+    );
+}
+
+/// In a distro the tools come through a script in the session's folder. Without it the session starts without
+/// them, and no file of the project names them.
+#[test]
+fn starts_cursor_in_a_distro_without_tools_when_the_bridge_cannot_be_prepared() {
+    let computer = Computer::new(LINUX, FakeDisk::default());
+    computer.disk.put("/p/.git/HEAD", "x");
+    computer.disk.fail(
+        "write",
+        "/p/.kangentic/sessions/one/wsl-hooks/signal",
+        ErrorKind::PermissionDenied,
+    );
+    let options = SpawnCommandOptions {
+        pty_session_id: Some("one".to_owned()),
+        events_output_path: Some("/p/.kangentic/sessions/one/events.jsonl".to_owned()),
+        mcp_server_enabled: Some(true),
+        mcp_server_url: Some("http://127.0.0.1:4100/mcp/p/s".to_owned()),
+        mcp_server_token: Some("secret".to_owned()),
+        cli_target: Some(CliTarget::new(ubuntu(), "/home/dev/cursor-agent")),
+        ..SpawnCommandOptions::new(CLI, "/p", PermissionMode::Default)
+    };
+    let adapter = CursorAdapter::new(computer.services());
+    let (command, lines) = logged(|| adapter.build_command(&options));
+    assert!(!command.contains("--approve-mcps"), "{command}");
+    assert!(!computer.disk.files().contains_key("/p/.cursor/mcp.json"));
+    assert!(
+        lines.concat().contains("without Kangentic tools"),
+        "{lines:?}"
+    );
+}
+
+#[test]
+fn leaves_the_files_of_the_answer_folder_that_are_already_right() {
+    let computer = Computer::new(LINUX, FakeDisk::default());
+    let write = || {
+        write_cursor_answer_workspace(&*computer.disk, LINUX, "/answers", CursorMcpEntry::Address)
+    };
+    write().unwrap();
+    let written = computer.disk.count("write");
+    assert!(written > 0);
+    write().unwrap();
+    assert_eq!(computer.disk.count("write"), written);
+}

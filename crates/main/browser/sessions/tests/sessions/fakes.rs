@@ -379,6 +379,10 @@ impl GuestPage for FakePage {
     fn give_keyboard_back(&self) {
         self.lock().asked_for_keyboard += 1;
     }
+    fn can_go(&self, _: bool) -> bool {
+        false
+    }
+    fn go(&self, _: bool) {}
 }
 
 /// Its clock starts at the first moment of 2026 and runs with the test's.

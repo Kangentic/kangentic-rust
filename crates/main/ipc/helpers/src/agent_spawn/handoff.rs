@@ -471,3 +471,41 @@ impl SpawnRun {
         });
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_shared_types::ColumnAutomation;
+    use kangentic_transition_engine::column_strategy::RowGuards;
+    use serde_json::json;
+
+    use super::{Guards, InjectionOutcome, warn_of_pointer};
+    use crate::tests::testing_log::Log;
+
+    /// The new agent goes on without the old conversation when the paste of its place fails, and only the log says so.
+    #[test]
+    fn a_pointer_to_the_history_that_was_not_pasted_is_logged() {
+        for (outcome, said) in [
+            (InjectionOutcome::Failed, "not pasted (failed)."),
+            (InjectionOutcome::Aborted, "not pasted (cancelled)."),
+            (InjectionOutcome::Cancelled, "not pasted (cancelled)."),
+        ] {
+            let log = Log::listen();
+            warn_of_pointer("task-1234567890", outcome);
+            log.assert_says(&["WARN", "Handoff for task task-123", said], &[]);
+        }
+    }
+
+    /// `row-guards.ts`: a row for some priorities is guarded, but by nothing besides its task lines.
+    #[test]
+    fn a_row_with_only_task_lines_is_guarded_by_them_alone() {
+        let row: ColumnAutomation = serde_json::from_value(json!({
+            "id": "a", "swimlane_id": "s", "name": "Tell", "type": "send_message", "trigger": "enter",
+            "position": 0, "enabled": true, "config": {}, "condition": null, "final_line": null,
+            "text_match_source": "agent", "max_runs": null, "created_at": "t", "updated_at": "t",
+            "filter": { "priorities": { "with": [3], "without": [] }, "labels": { "with": [], "without": [] } },
+        }))
+        .unwrap();
+        assert!(Guards.has_guard(&row));
+        assert!(!Guards.has_guard_besides_task_lines(&row));
+    }
+}

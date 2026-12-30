@@ -1752,3 +1752,45 @@ impl ConnectionOwner for Shared {
         lock(&self.state).endpoint.holds(id)
     }
 }
+
+#[cfg(test)]
+mod lost_output {
+    use super::*;
+
+    struct NoFiles;
+
+    impl ProgramStarter for NoFiles {
+        fn start(
+            &self,
+            start: crate::process::ProgramStart,
+        ) -> Result<crate::process::RunningProgram, RemoteError> {
+            Err(RemoteError::new(format!("{} is not to run", start.program)))
+        }
+    }
+
+    /// What the app never got of two connections is one stretch, so the transcripts are sent again from its start.
+    #[test]
+    fn two_losses_before_the_app_is_back_are_one_stretch() {
+        let outside = HelperOutside {
+            files: Arc::new(crate::helper::host_files::Disk),
+            programs: Arc::new(NoFiles),
+            write_exit_steps: Arc::new(|_, _| {}),
+            fish_start_args: Vec::new(),
+        };
+        let options =
+            HelperServerOptions::new("/home/dev", IndexMap::new(), 1, Arc::new(|| 0), outside);
+        let home = Arc::new(Home::new("/home/dev", 1));
+        let mut state = State::new(Weak::new(), &options, home);
+        let gap = |direction, cause, lost_from, lost_to| GapInfo {
+            direction,
+            cause,
+            lost_from,
+            lost_to,
+        };
+        state.on_gap(gap(GapDirection::Outgoing, GapCause::Retention, 100, 200));
+        state.on_gap(gap(GapDirection::Outgoing, GapCause::PeerAhead, 50, 90));
+        state.on_gap(gap(GapDirection::Incoming, GapCause::Retention, 0, 900));
+        let lost = state.lost_range.map(|range| (range.from, range.to));
+        assert_eq!(lost, Some((0, 200)));
+    }
+}

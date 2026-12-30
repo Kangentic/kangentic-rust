@@ -97,8 +97,221 @@ use crate::{each_case, lock};
 type Work<'work> = &'work mut dyn FnMut(&Connection, &dyn Stamps) -> Result<(), RepositoryError>;
 
 const PROJECT: &str = "project-1";
+/// The messages of the log of one thread.
+#[derive(Clone, Default)]
+struct Lines(std::sync::Arc<std::sync::Mutex<Vec<String>>>);
+
+impl tracing::field::Visit for Lines {
+    fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+        if field.name() == "message" {
+            self.0.lock().unwrap().push(format!("{value:?}"));
+        }
+    }
+}
+
+impl tracing::Subscriber for Lines {
+    fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
+        true
+    }
+    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+    fn event(&self, event: &tracing::Event<'_>) {
+        event.record(&mut self.clone());
+    }
+    fn enter(&self, _: &tracing::span::Id) {}
+    fn exit(&self, _: &tracing::span::Id) {}
+}
+
+/// A task that is left without its agent, or without its old conversation, can only be explained from the log.
+#[test]
+fn says_in_the_log_why_a_task_is_not_as_it_was() {
+    kangentic_port_fixtures::keep_every_line();
+    let lines = Lines::default();
+    let _listening = tracing::subscriber::set_default(lines.clone());
+    for fixture in [
+        "startup-auto-spawn",
+        "startup-resume",
+        "startup-hosts",
+        "startup-prepare",
+        "startup-mixed",
+    ] {
+        each_case(fixture, compare);
+    }
+    let lines = lines.0.lock().unwrap();
+    for part in [
+        "Resume downgraded to fresh for task",
+        "Resume replaced by a fresh session for task",
+        "owed its column's message, dropped by a",
+        "owes its column's message, which its",
+        ", but its record is ",
+        "agent(s) taken back from a host",
+        "record(s) of tasks whose agent is still running on a host",
+        "[RESUME_SUSPENDED] Could not read the workflow of task",
+        " missing -- ",
+        "[AUTO_SPAWN] Unknown agent for task",
+        "[AUTO_SPAWN] CLI not found for task",
+        "[AUTO_SPAWN] Spawn cancelled for task",
+        "[AUTO_SPAWN] Spawn failed for task",
+        // Whether the Resume button is still there afterwards.
+        "[SESSION_RECOVERY] CLI not found for task a; keeping its session resumable",
+        "[SESSION_RECOVERY] CLI not found for task a; retiring its record",
+    ] {
+        assert!(
+            lines.iter().any(|line| line.contains(part)),
+            "no line says: {part}"
+        );
+    }
+}
+
 const REPO: &str = "/repo";
 const SESSIONS: &str = "/repo/.kangentic/sessions";
+
+/// What the user set up wrong is theirs to mend, so no report of it is sent.
+#[test]
+fn no_report_is_sent_of_a_wrong_setting() {
+    let wrong = kangentic_shared_content::error_reporting::user_configuration_error::UserConfigurationError::new(
+        "No shell is set.",
+    );
+    let error = kangentic_transition_engine_session_startup::StartupError::Configuration(wrong);
+    let caught = error.caught();
+    assert_eq!(
+        caught.error().name.as_deref(),
+        Some("UserConfigurationError")
+    );
+    assert!(caught.facts().is_user_configuration);
+}
+
+/// The second recorded resume: task `a`, whose session `old` was still running when the app closed.
+fn crashed_task() -> Case {
+    kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "startup-resume").swap_remove(1)
+}
+
+/// Lets no session be paused, as when something else changed its record in the meantime.
+const NO_PAUSE: &str = "CREATE TRIGGER keep BEFORE UPDATE ON sessions WHEN NEW.status = 'suspended'
+    BEGIN SELECT RAISE(IGNORE); END;";
+
+/// What a resume did with the database and the facts changed, and what the old record says then.
+fn resumed_with(sql: &str, facts: &Value) -> (Value, String) {
+    let case = crashed_task();
+    on_one_thread(async {
+        let startup = Startup::new(&case);
+        startup.rows.connection.execute_batch(sql).unwrap();
+        assign(&mut lock(&startup.world.facts), facts);
+        let startup = Rc::new(startup);
+        let done = run_startup(Rc::clone(&startup), &case).await.0;
+        let status = "SELECT status FROM sessions WHERE id = 'old'";
+        let status = startup
+            .rows
+            .connection
+            .query_row(status, [], |row| row.get(0));
+        (done, status.unwrap())
+    })
+}
+
+fn was_told(done: &Value, name: &str) -> bool {
+    let told = done[0]["told"].as_array().unwrap();
+    told.iter().any(|told| told[0] == name)
+}
+
+/// A card is shown as paused only when its session was paused.
+#[test]
+fn a_session_that_could_not_be_paused_is_not_shown_as_paused() {
+    // A column that runs no agent, and an agent that had ended with an error.
+    let ended = "UPDATE swimlanes SET auto_spawn = 0;
+        UPDATE sessions SET status = 'exited', exit_code = 137 WHERE id = 'old';";
+    let (done, status) = resumed_with(ended, &json!({}));
+    assert!(was_told(&done, "placeholder"), "{done}");
+    assert_eq!(status, "suspended");
+
+    let (done, status) = resumed_with(&format!("{ended} {NO_PAUSE}"), &json!({}));
+    assert!(!was_told(&done, "placeholder"), "{done}");
+    assert!(!was_told(&done, "spawn"), "{done}");
+    assert_eq!(status, "exited");
+
+    // The agent's program is gone, so the session is to be kept for Resume.
+    let missing = json!({ "cliPaths": { "claude": null } });
+    let (done, status) = resumed_with("", &missing);
+    assert!(was_told(&done, "placeholder"), "{done}");
+    assert_eq!(status, "suspended");
+
+    let (done, status) = resumed_with(NO_PAUSE, &missing);
+    assert!(!was_told(&done, "placeholder"), "{done}");
+    assert_eq!(status, "orphaned");
+}
+
+/// Takes the sessions table away the first time a task is locked, just before its agent is started.
+struct BreaksBeforeTheStart {
+    app: Rc<dyn StartupApp>,
+    rows: Rc<Rows>,
+}
+
+impl StartupApp for BreaksBeforeTheStart {
+    fn is_shutting_down(&self) -> bool {
+        self.app.is_shutting_down()
+    }
+
+    fn lock_task<'a>(&'a self, task_id: &'a str) -> LocalBoxFuture<'a, TaskLock> {
+        let gone = "ALTER TABLE sessions RENAME TO elsewhere";
+        // The table is gone already when the task is locked again.
+        let _ = self.rows.connection.execute_batch(gone);
+        self.app.lock_task(task_id)
+    }
+
+    fn is_board_spawn_in_flight(&self, task_id: &str) -> bool {
+        self.app.is_board_spawn_in_flight(task_id)
+    }
+
+    fn report_preflight_failure(&self, failure: PreflightFailure) {
+        self.app.report_preflight_failure(failure);
+    }
+
+    fn caller_url(&self, server_url: Option<&str>, session_id: &str) -> Option<String> {
+        self.app.caller_url(server_url, session_id)
+    }
+}
+
+/// A start that cannot read the board starts nothing, leaves no approval behind, and says so.
+#[test]
+fn a_resume_that_cannot_read_the_task_again_lets_go_of_what_it_prepared() {
+    kangentic_port_fixtures::keep_every_line();
+    let lines = Lines::default();
+    let _listening = tracing::subscriber::set_default(lines.clone());
+    let case = crashed_task();
+    let (told, has_approval) = on_one_thread(async {
+        let mut startup = Startup::new(&case);
+        startup.parts.app = Rc::new(BreaksBeforeTheStart {
+            app: Rc::clone(&startup.parts.app),
+            rows: Rc::clone(&startup.rows),
+        });
+        let steps: Vec<Value> = case.argument(2);
+        let values = steps[0]["values"].as_array().unwrap();
+        // The log, asserted below, has what went wrong.
+        drop(startup.resume(values).await);
+        let told = startup.world.outside.take()["told"].take();
+        let told = told.as_array().unwrap().clone();
+        let command = told.iter().find(|told| told[0] == "command").unwrap();
+        let session = command[2]["ptySessionId"].as_str().unwrap();
+        let has_approval = startup.parts.holds.plan_approvals.get(session).is_some();
+        (told, has_approval)
+    });
+    assert!(!told.iter().any(|told| told[0] == "spawn"), "{told:?}");
+    assert!(
+        told.iter()
+            .any(|told| told[0] == "preflight" && told[1] == "recovery_spawn"),
+        "{told:?}"
+    );
+    assert!(!has_approval);
+    let lines = lines.0.lock().unwrap();
+    for part in [
+        "[SESSION_RECOVERY] Spawn failed for session old (task a): ",
+        "[SESSION_RECOVERY] Failed to settle session old after its spawn failed: ",
+    ] {
+        assert!(lines.iter().any(|line| line.contains(part)), "{part}");
+    }
+}
 
 #[test]
 fn starts_the_agents_of_a_board_as_the_original() {
@@ -1502,4 +1715,14 @@ async fn run_startup(startup: Rc<Startup>, case: &Case) -> (Value, BTreeMap<Stri
         (rows, folders, recaps, noted) = (rows_now, folders_now, recaps_now, noted_now);
     }
     (renamed(&Value::Array(steady)), world.disk.files())
+}
+
+/// A database that fails is a fault of the app and is reported, unlike a setting the user got wrong.
+#[test]
+fn a_report_is_sent_of_a_database_that_fails() {
+    let failed =
+        kangentic_db_repositories::RepositoryError::Failed("database is locked".to_owned());
+    let caught = kangentic_transition_engine_session_startup::StartupError::from(failed).caught();
+    assert!(!caught.facts().is_user_configuration);
+    assert!(caught.facts().error.message.contains("database is locked"));
 }

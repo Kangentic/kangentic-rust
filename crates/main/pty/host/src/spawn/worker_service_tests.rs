@@ -323,6 +323,18 @@ async fn a_second_stop_pins_nothing_more_and_a_dead_worker_lets_its_pins_go() {
     .await;
 }
 
+#[tokio::test]
+async fn a_stop_of_a_run_the_service_does_not_have_ends_nothing() {
+    on_local_set(async {
+        let bench = bench();
+        bench.starts(1, 4242).await;
+        bench.service.stop_cli(2, TREE);
+        assert_eq!(bench.pins(), [(0_u32, 0_usize); 0]);
+        assert_eq!(bench.sent(), ["spawn 1"]);
+    })
+    .await;
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_pin_is_let_go_after_half_a_minute() {
     on_local_set(async {

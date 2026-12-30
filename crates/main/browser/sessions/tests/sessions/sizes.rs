@@ -1048,3 +1048,89 @@ async fn draws_a_hidden_pane_while_it_waits() {
     tokio::time::sleep(Duration::from_secs(5)).await;
     assert_eq!(taken(), after);
 }
+
+/// The window cannot get smaller than it is, so asking again would change nothing.
+#[tokio::test(start_paused = true)]
+async fn stops_resizing_a_window_that_has_reached_its_smallest_size() {
+    let window = FakeAppWindow::sized(1280.0, 800.0);
+    // The page reads 100 higher than the window's content.
+    let popped = popped_out(&window, -100.0);
+    let outcome = popped.apply(to(128.0, 128.0)).await;
+    assert!(!outcome.exact);
+    let sizes: Vec<_> = window.did();
+    let sizes = sizes.iter().filter(|did| did.starts_with("size "));
+    assert_eq!(sizes.collect::<Vec<_>>(), ["size 128x128"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn keeps_the_zoom_an_agent_asks_for_in_a_popped_out_window() {
+    let window = FakeAppWindow::sized(1280.0, 800.0);
+    let popped = popped_out(&window, 0.0);
+    popped.apply(at_zoom(0.5, to(800.0, 600.0))).await;
+    assert_eq!(popped.zoom(), 0.5);
+}
+
+#[tokio::test(start_paused = true)]
+async fn says_so_when_the_popped_out_window_closes_while_it_is_being_sized() {
+    let window = FakeAppWindow::sized(1280.0, 800.0);
+    let popped = popped_out(&window, 0.0);
+    let late = Answer::After(200, Ok(measured(1280.0, 800.0)));
+    popped.page.answer("Runtime.evaluate", late);
+    let (refused, ()) = tokio::join!(popped.try_apply(to(800.0, 600.0)), async {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        window.change(|window| window.is_destroyed = true);
+    });
+    assert_eq!(
+        refused.map(|_| ()).unwrap_err().to_string(),
+        "The popped-out Browser window closed while its viewport was being set. Retry, and the docked pane will be \
+         used instead."
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn names_the_main_display_when_the_page_is_in_no_window() {
+    let pane = docked();
+    *pane.world.places.window.lock().unwrap() = None;
+    let outcome = pane.apply(to(600.0, 700.0)).await;
+    assert_eq!(outcome.display, Some(SCREEN.work_area.size()));
+}
+
+/// A host or a page that reports no zoom is at its own size.
+#[tokio::test(start_paused = true)]
+async fn takes_a_zoom_that_is_no_number_for_one() {
+    for zoom in [0.0, f64::NAN] {
+        let pane = docked();
+        *pane.world.places.zoom.lock().unwrap() = zoom;
+        let surface = pane
+            .world
+            .sizes
+            .guest_capture_surface(&pane.guest, &pane.entry);
+        assert_eq!(surface.unwrap().widget.width, 740.0, "{zoom}");
+        pane.page.change(|page| page.zoom = zoom);
+        assert_eq!(pane.clear().await.zoom, 1.0, "{zoom}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_hidden_page_whose_window_is_gone_has_no_size_left() {
+    let mut pane = docked();
+    pane.entry.kind = BrowserSurfaceKind::Lane;
+    let outcome = pane.clear().await;
+    assert_eq!(outcome.viewport, size(0.0, 0.0));
+}
+
+#[tokio::test(start_paused = true)]
+async fn letting_go_of_a_page_nobody_sized_tells_the_browser_nothing() {
+    let pane = docked();
+    let told = Arc::new(Mutex::new(Vec::new()));
+    let tells = Arc::clone(&told);
+    pane.world
+        .viewports
+        .set_sender(Some(Arc::new(move |guest, _| {
+            tells.lock().unwrap().push(guest);
+        })));
+    pane.world.sizes.release(&pane.guest).await;
+    let cleared = pane.page.sent("Emulation.clearDeviceMetricsOverride");
+    assert!(cleared.is_empty());
+    assert!(told.lock().unwrap().is_empty());
+}

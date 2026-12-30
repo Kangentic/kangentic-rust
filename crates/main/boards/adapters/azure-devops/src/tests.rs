@@ -448,3 +448,33 @@ async fn keeps_ten_queries_for_a_minute() {
     given.clock.now.fetch_add(1, Ordering::SeqCst);
     assert_eq!(ask(0).await, 13);
 }
+
+/// What the import dialog shows of this board, and what a board that lacks a feature says of it.
+#[tokio::test]
+async fn says_of_itself_what_the_original_says() {
+    let adapter = rig(None, FakeHttp::default(), "UTC", false).adapter;
+    assert_eq!(
+        (adapter.display_name(), adapter.icon()),
+        ("Azure DevOps", "cloud")
+    );
+    assert!(adapter.work_item_type_is_item_type());
+    assert!(adapter.keep_sign_in_alive(None).is_none());
+}
+
+/// The second failure of the same kind is not written to the log again, and still answers that nothing is known.
+#[tokio::test]
+async fn knows_no_policies_however_often_they_cannot_be_read() {
+    let answers = ["no json", "no json"].map(|text| Answer::Printed(text.to_owned()));
+    let rig = rig(Some(answers.into()), FakeHttp::default(), "UTC", false);
+    let project = "11111111-1111-1111-1111-111111111111";
+    let log = crate::testing_log::Log::listen();
+    for _ in 0..2 {
+        let read = rig
+            .azure
+            .resolve_policy_evaluations("https://dev.azure.com/acme", project, 7)
+            .await;
+        assert!(read.is_none());
+    }
+    let named = ["WARN", "policy evaluations unavailable for PR #7"];
+    assert_eq!(log.assert_says(&named, &[]), 1);
+}

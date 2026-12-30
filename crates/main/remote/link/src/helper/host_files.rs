@@ -306,3 +306,32 @@ const fn with_mode(_options: &mut fs::OpenOptions, _mode: u32) {}
 const fn set_mode(_path: &str, _mode: u32) -> io::Result<()> {
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use std::pin::pin;
+    use std::task::{Context, Poll, Waker};
+
+    use super::*;
+
+    #[tokio::test]
+    #[should_panic(expected = "the disk work broke")]
+    async fn a_panic_in_disk_work_reaches_whoever_asked() {
+        let files: Arc<dyn HostFiles> = Arc::new(Disk);
+        on_disk(&files, |_| panic!("the disk work broke")).await
+    }
+
+    #[test]
+    fn disk_work_of_a_helper_that_ends_never_answers() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .expect("a runtime");
+        let ended = runtime.handle().clone();
+        drop(runtime);
+        let _inside = ended.enter();
+        let files: Arc<dyn HostFiles> = Arc::new(Disk);
+        let mut work = pin!(on_disk(&files, |files| files.now_ms()));
+        let polled = work.as_mut().poll(&mut Context::from_waker(Waker::noop()));
+        assert_eq!(polled, Poll::Pending);
+    }
+}

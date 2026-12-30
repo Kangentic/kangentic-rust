@@ -10,6 +10,7 @@ mod computer;
 mod failing;
 mod failures;
 #[path = "../../../gemini/tests/recordings/fake_disk.rs"]
+#[expect(dead_code, reason = "these tests need less of it")]
 mod fake_disk;
 mod grok_files;
 mod grok_folders;

@@ -637,3 +637,19 @@ async fn closes_the_page_of_a_look_nobody_waits_for_any_more() {
         assert!(world.guests.all_live().is_empty());
     }
 }
+
+/// Somebody takes the lane away at the moment it is entered into the list of pages.
+#[tokio::test(start_paused = true)]
+async fn a_lane_taken_away_as_it_is_entered_leaves_no_page_behind() {
+    let world = World::new();
+    let lanes = Arc::downgrade(&world.lanes);
+    world
+        .registry
+        .set_pane_registered_handler(Some(Arc::new(move |entry| {
+            if let Some(lanes) = lanes.upgrade() {
+                lanes.destroy(&entry.session_id, DESTROYED);
+            }
+        })));
+    assert_eq!(kind(world.lanes.open(lane()).await), "lane-swept");
+    assert!(world.registry.is_empty());
+}

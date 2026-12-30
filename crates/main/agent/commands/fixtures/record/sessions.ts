@@ -144,6 +144,7 @@ const querySteps: Step[] = [
   query('SELECT \'é😀\' AS "ключ", 1 AS "2", 3 AS "1"'), query('WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 101) SELECT i FROM n'), query('SELECT 9e999 AS most, -9e999 AS least'),
   // No row past the first 101 is read: one of them cannot be.
   query('WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20000) SELECT abs(CASE WHEN i > 5000 THEN -9223372036854775807 - 1 ELSE i END) AS size FROM n'),
+  query("SELECT x'68c3a921' AS bytes, x'' AS empty"),
 ];
 
 const files = (params: Values, changes?: World): Step => ['get_session_files', params, changes];
@@ -184,6 +185,8 @@ export const sessions = {
     usage({}), usage({}, { allProjects: true, projectId: null, period: 'live' }), usage({}, { allProjects: 'yes', period: 'today' }), usage(FULL), usage(FULL, { includeSeries: true, period: 'month' }), usage(FULL, { includeSeries: 'yes' }), usage({ indexRestarting: true } as Partial<UsageDashboardStats>),
     usage({ kpis: kpis({ burnRateTokensPerHour: 0.5, activeSessionsCovered: 1, activeMs: 30_000, waitingMs: 29_999, subagentTurnCount: 1 }), subagentBlindAgents: ['Codex'], perProject: [] }), usage({ perProject: [projectUsage('a'), projectUsage('b')], skippedProjects: [{ projectId: 'c', projectName: 'C' }] }),
     usage({ background: { totals: totals(), byJob: [], byDay: [] } } as never), usage({ background: { totals: totals({ calls: 1 }), byJob: [job('terminal_name', { calls: 1 })], byDay: [] }, designAgents: { totals: designUse(0), byModelEffort: [] } } as never),
+    // Each period's words, and a period with no background calls.
+    ...(['live', 'today', 'month', 'all'] as const).map((period) => usage({ period } as never)), usage({ background: undefined }),
   ]]]),
   'board-summary': scenarios([
     [{}, [summaryOfBoard(), summaryOfBoard({ slots: { running: 3, queued: 1, cap: null } }), summaryOfBoard({ noWorker: 'The index is restarting.' })]],
@@ -202,11 +205,15 @@ export const sessions = {
     about({ taskId: 't1' }, { report: report({ startedAt: 's', endedAt: 'e', route: [lane(2), lane(51)] as never, activity: { activeMs: 1, waitingMs: 2, approvalMs: 3, bands: [] }, agents: [usedBy('main', 1), usedBy('design', null)], agentTokenSource: 'ledger', knowledge: { commits: Array.from({ length: 101 }, (_, index) => commit(index)), commitCount: 140, changedFiles: ['x'], changedFileCount: 1 }, summaryState: { kind: 'written', text: 'It é.' } }), taskChanges: changed({ emptyReason: null, files: Array.from({ length: 201 }, (_, index) => file(index, index === 1 ? { oldPath: 'was', status: 'R', newestCommitSha: 'c' } : {})), totals: { insertions: 1, deletions: 2, filesChanged: 3 } }) }),
     ...(['off', 'indexing-off'] as const).map((kind) => about({ taskId: 't1' }, { report: report({ summaryState: { kind }, knowledge: { commits: [], commitCount: 0, changedFiles: [], changedFileCount: 0 } }), taskChanges: changed({ range: RANGE, totals: { insertions: 1, deletions: 2, filesChanged: 3 } }) })), about({ taskId: 't1' }, { taskChanges: changed({ range: RANGE }) }), about({ taskId: 't1' }, { report: 'No report.' }),
   ]]]),
-  transcripts: scenarios([[TRANSCRIPTS, transcriptSteps]]),
+  transcripts: scenarios([[TRANSCRIPTS, transcriptSteps],
+    // One entry that is larger than the answer may be.
+    [TRANSCRIPTS, ['result', 'full'].map((view) => read({ sessionId: 'talk-1', view, maxChars: 1000 }, { conversation: { entries: [said('big', 'word '.repeat(600))] } }))]]),
   'query-db': scenarios([[{ rows: { a: [task('t1', 1, { description: 'é😀|'.repeat(6000), labels: '["a"]' }), task('t2', 2, { description: `${'z'.repeat(996)}😀end` }), task('t3', 3, { description: 'q'.repeat(1000) })] } }, querySteps]]),
   'session-files': scenarios([
     [FILES, [...picked.map((params) => files(params)), files({ agent: 'design' }, { caller: { callerTaskId: 't2' } }), files({ sessionId: 's1' }, { located: { talk: { error: 'No folder.' } } })]],
     [{ ...FILES, remote: REMOTE, host: null }, [...[{ sessionId: 's1' }, { sessionId: 's2' }, { sessionId: 's4' }, { sessionId: 'dd3' }].flatMap((params) => [files(params, { host: null }), files(params, { host: { listening: [], presence: ['present', 'absent', 'present', 'absent', 'absent', 'present', 'present'] } })]), files({ sessionId: 's1' }, { host: { listening: [], presence: 'The link is down.' } })]],
   ]),
-  'session-events': scenarios([[EVENTS, eventSteps], [{ ...EVENTS, remote: REMOTE }, eventSteps.slice(0, 5)]]),
+  'session-events': scenarios([[EVENTS, eventSteps], [{ ...EVENTS, remote: REMOTE }, eventSteps.slice(0, 5)],
+    // A time that is neither a number nor a text.
+    [{ rows: FILES.rows, disk: { '/a/.kangentic/sessions/s1/events.jsonl': '{"type":"odd","ts":true}\n{"type":"object","timestamp":{}}' } }, [events({ sessionId: 's1', since: 1 })]]]),
 };

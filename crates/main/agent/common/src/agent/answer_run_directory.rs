@@ -23,7 +23,7 @@ const REMOVE_RETRY_DELAY: Duration = Duration::from_millis(100);
 
 /// The disk refused a folder. Every caller that waited for it is told.
 #[derive(Debug, Clone, thiserror::Error)]
-#[error(transparent)]
+#[error("{0}")]
 pub struct AnswerDirectoryError(#[from] Arc<io::Error>);
 
 impl From<io::Error> for AnswerDirectoryError {
@@ -426,5 +426,37 @@ mod tests {
         let home = homes.ensure_answer_home_directory().await.unwrap();
         assert!(std::fs::metadata(&home).unwrap().is_dir());
         assert_eq!(homes.ensure_answer_home_directory().await.unwrap(), home);
+    }
+
+    /// A CLI that was just ended may still hold its folder, and its answer counts all the same.
+    #[tokio::test(start_paused = true)]
+    async fn asks_again_to_remove_a_run_folder_that_is_held_and_keeps_the_answer() {
+        // Refused twice it goes on the next try. Refused every time it is left for the sweep.
+        for (refused, is_left) in [(2, false), (u32::MAX, true)] {
+            let files = disk();
+            let homes = directories(&files, None, "/tmp");
+            files.refuse_removals(refused);
+            let answer: Result<String, AnswerDirectoryError> = homes
+                .with_answer_run_directory(|directory| async move { Ok(directory) })
+                .await;
+            let directory = answer.unwrap();
+            assert_eq!(files.exists(&directory), is_left, "{refused}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn gives_no_home_when_the_temporary_folder_is_gone() {
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path().join("missing");
+        let homes = AnswerDirectories::new(
+            Arc::new(SystemFiles),
+            Arc::new(crate::clock::SystemClock),
+            Platform::current(),
+            crate::files::current_user_id(),
+            root.to_str().unwrap(),
+        );
+        assert!(homes.ensure_answer_home_directory().await.is_err());
+        assert!(!root.exists());
     }
 }

@@ -502,6 +502,7 @@ async fn renews_once_when_jira_refuses_the_token() {
 
 #[tokio::test]
 async fn a_renewal_without_an_answer_is_no_refusal() {
+    let log = crate::testing_log::Log::listen();
     for failure in [
         None,
         Some(NetworkFailure::Failed { code: None }),
@@ -530,6 +531,12 @@ async fn a_renewal_without_an_answer_is_no_refusal() {
             json!({ "status": "unavailable" })
         );
     }
+    let named = [
+        "DEBUG",
+        "the renewal of a Jira sign-in got no answer",
+        "error=",
+    ];
+    log.assert_says(&named, &["refresh-old", "access-old"]);
 }
 
 #[tokio::test]
@@ -918,4 +925,109 @@ fn keeps_every_secret_out_of_a_log() {
     }
     .into();
     assert!(is_sign_in_refused(&error) && !is_sign_in_refused(&BoardError::refusal("no")));
+}
+
+/// What the import dialog shows of this board, and what a board that lacks a feature says of it.
+#[tokio::test]
+async fn says_of_itself_what_the_original_says() {
+    let rig = Rig::new(&json!([]), FakeHttp::default()).await;
+    let adapter = JiraAdapter::new(rig.accounts.clone());
+    assert_eq!(
+        (adapter.display_name(), adapter.icon()),
+        ("Jira", "square-kanban")
+    );
+    assert!(adapter.work_item_type_is_item_type());
+}
+
+/// "Open the page again" must open the page of this service's waiting sign-in, not another one.
+// runs-here: it listens on a port of this computer.
+#[tokio::test]
+async fn opens_the_waiting_page_again_when_asked() {
+    let rig = Rig::new(&json!([]), FakeHttp::default()).await;
+    let browser = Arc::new(crate::testing::KeptBrowser::default());
+    let (accounts, shown) = (rig.accounts.clone(), browser.clone());
+    let connection = JiraConnection::new(accounts, LoopbackSignIns::default(), shown);
+    let input = JiraSignInInput {
+        site: CLOUD.to_owned(),
+    };
+    let asked_again = async {
+        while browser.opened().is_empty() {
+            tokio::task::yield_now().await;
+        }
+        connection.reopen_sign_in().await.unwrap();
+        connection.cancel_sign_in();
+    };
+    let signing_in = async { tokio::join!(connection.sign_in(&input), asked_again).0 };
+    let limit = std::time::Duration::from_secs(30);
+    tokio::time::timeout(limit, signing_in)
+        .await
+        .unwrap()
+        .unwrap();
+    let opened = browser.opened();
+    assert_eq!(opened.len(), 2);
+    assert_eq!(opened[0], opened[1]);
+}
+
+/// Any page can call the port a sign-in waits on. What it sends must not sign the user in or end the wait.
+#[tokio::test]
+async fn takes_no_answer_that_is_not_sealed_for_this_sign_in() {
+    use kangentic_boards_shared::shared::loopback_sign_in::CallbackQuery;
+
+    let answers = FakeHttp::answering([(401, json!({}))]);
+    let rig = Rig::new(&json!([]), answers).await;
+    let (accounts, site) = (rig.accounts.clone(), CLOUD.to_owned());
+    let options = sign_in_options(accounts, site, Arc::new(NoBrowser)).unwrap();
+    let forged = CallbackQuery::from_pairs(&[("state", "wrong"), ("payload", "forged")]);
+    assert_eq!((options.handle_callback)(&forged), LoopbackAnswer::Ignore);
+    let refused = (options.finish)(tokens()).await;
+    assert!(
+        matches!(refused, Err(BoardError::SignInFailed(_))),
+        "{refused:?}"
+    );
+    assert!(rig.saved().await.is_empty());
+}
+
+#[tokio::test]
+async fn the_connection_says_who_is_signed_in() {
+    let rig = Rig::new(&json!([api_token(CLOUD)]), FakeHttp::default()).await;
+    let board = format!("{CLOUD}::board::12");
+    let asked = rig.connection().auth_status(Some(&board)).await.unwrap();
+    assert_eq!(to_json(asked)["connected"], true);
+    let nobody = Rig::new(&json!([]), FakeHttp::default()).await;
+    let asked = nobody.connection().auth_status(Some(&board)).await.unwrap();
+    assert_eq!(to_json(asked)["connected"], false);
+}
+
+/// A page that is not Jira's answer, such as one of a proxy, must not end as a saved sign-in.
+#[tokio::test]
+async fn saves_nothing_when_what_answers_is_no_jira() {
+    let page = || HttpResponse::whole(200, Vec::new(), "<html>");
+    let rig = Rig::new(&json!([]), FakeHttp::with([Ok(page()), Ok(page())])).await;
+    let input = serde_json::from_value(json!({
+        "method": "api-token", "site": CLOUD, "email": "dev@example.com", "secret": "token-value",
+    }))
+    .unwrap();
+    let told = to_json(rig.connection().connect(&input).await.unwrap());
+    assert_eq!(told["ok"], false, "{told}");
+    assert!(rig.saved().await.is_empty());
+}
+
+/// The import still lists the issues, under the statuses of Jira instead of the columns of the board.
+#[tokio::test]
+async fn goes_on_with_a_board_whose_columns_it_cannot_read() {
+    let refused = || (400, json!({ "errorMessages": ["private board"] }));
+    let http = FakeHttp::answering([refused(), refused()]);
+    let rig = Rig::new(&json!([api_token(CLOUD)]), http).await;
+    let adapter = JiraAdapter::new(rig.accounts.clone());
+    let input = json!({
+        "source": "jira", "repository": format!("{CLOUD}::board::12"), "page": 1, "perPage": 20,
+    });
+    let input = serde_json::from_value(input).unwrap();
+    let log = crate::testing_log::Log::listen();
+    let find = already_imported(HashSet::new());
+    // What Jira says to the next request does not matter here.
+    let _ = adapter.fetch(&input, find, None).await;
+    assert!(rig.outside.http.requests().len() > 1);
+    let named = ["WARN", "board configuration unavailable", "error="];
+    log.assert_says(&named, &["token-value", "private board"]);
 }

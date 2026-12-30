@@ -250,3 +250,22 @@ pub trait Grid {
         None
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Style, UNDERLINE, UnderlineMark};
+
+    /// The screen alignment test leaves such a cell. The original draws a single line under it
+    /// (`getUnderlineStyle` of its terminal, when the cell has no extended part).
+    #[test]
+    fn a_cell_marked_as_underlined_with_no_style_of_its_own_has_a_single_line() {
+        let marked = Style {
+            fg: UNDERLINE,
+            ..Style::default()
+        };
+        let underline = marked.underline();
+        assert_eq!(underline.style, 1);
+        assert_eq!(underline.mark, UnderlineMark::WithoutStyle);
+        assert_eq!(Style::default().underline().style, 0);
+    }
+}

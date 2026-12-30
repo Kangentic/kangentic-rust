@@ -71,3 +71,63 @@ pub(crate) fn read<Head: DeserializeOwned>(
     let body = part(u32::from_le_bytes([e, f, g, h]))?;
     Ok(Some((serde_json::from_slice(&head)?, body)))
 }
+
+#[cfg(test)]
+mod tests {
+    use serde::ser::Error as _;
+
+    use super::*;
+
+    /// A head that cannot be written, or one that can.
+    struct Head(bool);
+
+    impl Serialize for Head {
+        fn serialize<S: serde::Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+            if self.0 {
+                to.serialize_u8(1)
+            } else {
+                Err(S::Error::custom("no text"))
+            }
+        }
+    }
+
+    /// The other side is gone. Counts what was tried.
+    struct Gone(usize);
+
+    impl Write for Gone {
+        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            self.0 += 1;
+            Err(io::ErrorKind::BrokenPipe.into())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl Read for Gone {
+        fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+            Err(io::ErrorKind::BrokenPipe.into())
+        }
+    }
+
+    #[test]
+    fn a_message_that_cannot_be_written_takes_no_other_with_it() {
+        let mut sent = Vec::new();
+        write_all(
+            &mut sent,
+            [(Head(false), Vec::new()), (Head(true), vec![7])],
+        );
+        let mut from = sent.as_slice();
+        let (head, body) = read::<u8>(&mut from).unwrap().unwrap();
+        assert_eq!((head, body), (1, vec![7]));
+        assert!(read::<u8>(&mut from).unwrap().is_none());
+    }
+
+    #[test]
+    fn nothing_more_is_tried_once_the_other_side_is_gone() {
+        let mut gone = Gone(0);
+        write_all(&mut gone, [(Head(true), vec![1]), (Head(true), vec![2])]);
+        assert_eq!(gone.0, 1);
+        assert!(read::<u8>(&mut gone).is_err());
+    }
+}

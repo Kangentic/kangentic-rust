@@ -452,9 +452,193 @@ fn a_drawing_may_be_larger_than_the_other_hooks_read() {
     assert_eq!(machine.steps(), [format!("print {reply}")]);
 }
 
+/// A CLI on another computer hands its input to the app, which has to answer as the hook program does.
+#[test]
+fn the_app_answers_a_remote_cli_as_the_hook_answers() {
+    let (spec, input, decision) = approved_plan();
+    let decision: Value = serde_json::from_str(&decision).expect("a decision");
+    let asked = PlanApprovalQuestion {
+        encoded_spec: &spec,
+        input: &input,
+        decision: &decision,
+        now_ms: NOW,
+    };
+    let approval = Bridges.plan_approval(&asked).expect("no error");
+    let approval = approval.expect("approved");
+    let own = plan_approval_answer(&spec, &input, || Json::from(&decision), NOW);
+    let own = own.expect("no error").expect("approved");
+    assert_eq!(approval.reply, own.reply);
+    let marker: Value = serde_json::from_str(&own.marker.stringify()).expect("JSON");
+    assert_eq!(approval.marker, marker);
+
+    let unreadable = PlanApprovalQuestion {
+        encoded_spec: "bm90IGpzb24=",
+        ..asked
+    };
+    let failed = Bridges.plan_approval(&unreadable).expect_err("no spec");
+    assert!(failed.to_string().contains("not JSON"), "{failed}");
+
+    // The recorded call of another browser's tool, on a computer with no settings file of its own.
+    let refused = recorded("hook-browser-policy")
+        .into_iter()
+        .find_map(|case| {
+            let (spec, input): (String, String) = (case.argument(0), case.argument(1));
+            let config: Option<String> = case.argument(2);
+            let missing = |_: &str| Err(io::ErrorKind::NotFound.into());
+            let reply = browser_policy::browser_policy_reply(&spec, &input, missing)?;
+            config.is_none().then_some((spec, input, reply))
+        });
+    let (spec, input, reply) = refused.expect("a recorded refusal");
+    assert_eq!(Bridges.browser_policy(&spec, &input), Some(reply));
+}
+
+#[test]
+fn the_program_refuses_a_hook_it_does_not_know_and_reads_its_own_environment() {
+    let unknown = [std::ffi::OsString::from("no-such-bridge")];
+    assert_eq!(super::program::main(unknown), 1);
+    let machine = super::program::SystemHookMachine;
+    assert_eq!(machine.environment(""), None);
+    assert_eq!(machine.environment("KANGENTIC_TEST_UNSET_VARIABLE"), None);
+    assert!(machine.environment("PATH").is_some());
+}
+
+#[test]
+fn a_status_that_is_no_text_is_kept_with_marks_for_what_is_not() {
+    let machine = FakeMachine::default();
+    let arguments = ["/s/status.json".to_owned()];
+    let mut input: &[u8] = b"a\xffb";
+    let ran = run_script(
+        &machine,
+        Platform::Linux,
+        HookScript::Status,
+        &arguments,
+        &mut input,
+    );
+    ran.expect("reads its input");
+    assert_eq!(
+        machine.file("/s/status.json").as_deref(),
+        Some("a\u{fffd}b")
+    );
+}
+
 #[test]
 fn counts_a_length_as_javascript_does() {
     assert!(!is_longer_than("\u{e9}\u{e9}", 2));
     assert!(is_longer_than("\u{1f600}\u{e9}", 2));
     assert!(!is_longer_than("\u{1f600}", 2));
+}
+
+/// The app answers for a CLI on another computer without the program that reads the input, so each reply keeps
+/// the limit itself.
+#[test]
+fn an_input_over_the_limit_gets_no_reply_without_the_program_either() {
+    let blanks = " ".repeat(MAX_INPUT_UNITS);
+    let padded = |input: &str| format!("{input}{}", &blanks[input.encode_utf16().count()..]);
+    let (spec, input, reply) = answered_case("hook-background-hint");
+    let fits = padded(&input);
+    assert_eq!(Bridges.background_shell_hint(&spec, &fits), Some(reply));
+    assert_eq!(
+        Bridges.background_shell_hint(&spec, &format!("{fits} ")),
+        None
+    );
+
+    let (spec, input, reply) = answered_case("hook-browser-policy");
+    let fits = padded(&input);
+    let ask =
+        |input: &str| browser_policy::browser_policy_reply(&spec, input, |_| Ok("{}".to_owned()));
+    assert_eq!(ask(&fits), Some(reply));
+    assert_eq!(ask(&format!("{fits} ")), None);
+}
+
+/// The original breaks off when the directive names no field, or the place it names holds no object.
+#[test]
+fn a_time_limit_is_read_only_from_a_field_of_an_object() {
+    // {"whenTool":"M"} and {"whenTool":"M","field":"ms","nested":"n"}
+    for spec in [
+        "eyJ3aGVuVG9vbCI6Ik0ifQ==",
+        "eyJ3aGVuVG9vbCI6Ik0iLCJmaWVsZCI6Im1zIiwibmVzdGVkIjoibiJ9",
+    ] {
+        let directive = format!("extractHolderTimeout:{spec}");
+        let errors = RefCell::new(Vec::<String>::new());
+        let call = HookEvent {
+            event_type: "tool_start",
+            directives: vec![directive.as_str()],
+            input: r#"{"tool_name":"M","ms":5,"n":"text"}"#,
+            now_ms: NOW,
+        };
+        let lines = Bridges.event_lines(&call, &|message| {
+            errors.borrow_mut().push(message.to_owned());
+        });
+        assert_eq!(lines.len(), 1, "{spec}");
+        assert!(!lines[0].contains("expiresAfterMs"), "{}", lines[0]);
+        assert!(errors.into_inner().is_empty());
+    }
+}
+
+/// `indexOf` and `JSON.parse` of the original.
+#[test]
+fn texts_are_searched_and_lists_are_read_as_javascript_does() {
+    let text = json::units("ab");
+    assert_eq!(json::find(&text, &[], 1), Some(1));
+    assert_eq!(json::find(&text, &[], 5), Some(2));
+    assert!(json::Json::parse("[1,2]").is_ok());
+    assert!(json::Json::parse("[1 2]").is_err());
+}
+
+#[test]
+fn a_variable_without_a_name_has_no_value() {
+    assert_eq!(program::SystemHookMachine.environment(""), None);
+}
+
+/// The original's `logBridgeError` writes beside an `events.jsonl`, and into a file of any other name itself.
+#[test]
+fn a_file_of_another_name_gets_the_errors_itself() {
+    let machine = FakeMachine::default();
+    machine.run(
+        HookScript::Event,
+        &["/s/other.txt", "tool_end", UNKNOWN_DIRECTIVE],
+        "{}",
+    );
+    let kept = machine.file("/s/other.txt").expect("a file");
+    let lines: Vec<&str> = kept.lines().collect();
+    assert_eq!(lines.len(), 2, "{kept}");
+    assert!(
+        lines[0].starts_with("2025-12-24T00:00:00.123Z tool_end "),
+        "{kept}"
+    );
+    assert!(lines[1].starts_with("{\"ts\":"), "{kept}");
+}
+
+/// A hook that fired for a subagent's conversation says nothing about the session's.
+#[test]
+fn an_event_that_is_dropped_leaves_the_file_alone() {
+    // {"field":"session_id","otherField":"agent_id"}
+    let directive =
+        "dropWhenFieldsDiffer:eyJmaWVsZCI6InNlc3Npb25faWQiLCJvdGhlckZpZWxkIjoiYWdlbnRfaWQifQ==";
+    let machine = FakeMachine::default();
+    machine.run(
+        HookScript::Event,
+        &["/s/events.jsonl", "tool_end", directive],
+        r#"{"session_id":"a","agent_id":"b"}"#,
+    );
+    assert_eq!(machine.steps(), Vec::<String>::new());
+    assert_eq!(machine.file("/s/events.jsonl"), None);
+}
+
+#[test]
+fn a_plan_hook_with_no_decision_file_or_no_spec_does_nothing() {
+    let (spec, input, decision) = approved_plan();
+    let machine = FakeMachine::with_file("/s/plan-approval.json", &decision);
+    machine.run(
+        HookScript::PlanApproval,
+        &["", "/s/events.jsonl", &spec],
+        &input,
+    );
+    machine.run(
+        HookScript::PlanApproval,
+        &["/s/plan-approval.json", "/s/events.jsonl"],
+        &input,
+    );
+    assert_eq!(machine.steps(), Vec::<String>::new());
+    assert_eq!(machine.file("/s/events.jsonl"), None);
 }

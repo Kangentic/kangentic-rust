@@ -9,6 +9,7 @@ use bytes::Bytes;
 use kangentic_remote_hosts::host_routes::ROUTES;
 use kangentic_remote_link::Later;
 use kangentic_remote_link::connection::{Clock, Connect, Connection, StreamEvent};
+use kangentic_remote_link::error::RemoteError;
 use kangentic_remote_link::helper::helper_server::{
     CoreEvents, HelperOutside, HelperServer, HelperServerOptions, PtyCore,
 };
@@ -28,6 +29,7 @@ use super::tests::*;
 use super::*;
 use crate::core::tests::parts_with;
 use crate::core::windows::TerminalSnapshot;
+use crate::test_log::Log;
 
 /// Far more than a test writes between two reads.
 const ROOM: usize = 1 << 16;
@@ -148,6 +150,8 @@ struct FarCore {
     loses: AtomicBool,
     /// It has no port to send a screen on, so the answer has it.
     answers_itself: AtomicBool,
+    /// It answers the question with an error.
+    refuses: AtomicBool,
 }
 
 impl FarCore {
@@ -180,6 +184,10 @@ impl PtyCore for FarEnd {
         }
         assert_eq!(method, "getScrollbackForRenderer");
         lock(&self.0.told).push("a question".into());
+        if self.0.refuses.load(Ordering::SeqCst) {
+            let refusal = RemoteError::named("Error", "the host has no screen to give");
+            return Box::pin(ready(Err(refusal)));
+        }
         if self.0.answers_itself.load(Ordering::SeqCst) {
             let answer = json!({ "sentToPort": false, "data": "in the answer" });
             return Box::pin(ready(Ok(Some(answer))));
@@ -405,4 +413,46 @@ async fn a_replay_that_fails_or_whose_session_is_over_leaves_nothing_behind() {
     assert_eq!(far.core.told(), [drawn(4)]);
     let after = far.ask().await.unwrap().place.unwrap();
     assert_ne!(before.terminal, after.terminal);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_replay_that_the_host_refuses_is_told_with_its_words() {
+    let far = far().await;
+    far.core.refuses.store(true, Ordering::SeqCst);
+    let refused = far.ask().await.unwrap_err().message;
+    assert_eq!(refused, "the host has no screen to give");
+    far.core.refuses.store(false, Ordering::SeqCst);
+    assert_eq!(far.ask().await.unwrap().data, "the screen");
+}
+
+#[tokio::test(start_paused = true)]
+async fn nothing_is_told_to_a_host_once_its_screens_are_gone() {
+    let far = far().await;
+    far.ask().await.unwrap();
+    far.core.told();
+    drop(far.screens);
+    far.core.print("x");
+    pass().await;
+    assert_eq!(far.core.told(), Vec::<Value>::new());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_host_that_does_not_hear_what_is_shown_is_noted() {
+    let far = far().await;
+    // Each name fits a message of the link by itself. The two together do not.
+    let names = ["a".repeat(150 * 1024), "b".repeat(150 * 1024)];
+    for (pty_id, name) in [2, 3].into_iter().zip(&names) {
+        let mut params = spawn_params("echo");
+        params["hostId"] = "host".into();
+        params["ptyId"] = pty_id.into();
+        params["sessionId"] = name.as_str().into();
+        far.hub.request("spawn", params, None).await.unwrap();
+    }
+    let log = Log::default();
+    let _guard = log.hear();
+    let unheard = "a host did not hear which terminals are shown";
+    let _first = far.screens.snapshot(&names[0], false).unwrap();
+    assert_eq!(log.about(unheard).len(), 0);
+    let _second = far.screens.snapshot(&names[1], false).unwrap();
+    assert_eq!(log.about(unheard).len(), 1);
 }

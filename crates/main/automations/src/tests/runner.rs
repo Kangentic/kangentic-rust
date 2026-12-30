@@ -49,15 +49,18 @@ impl FailureWindow for Bench {
     fn stop_script_failed(&self, _: &StopScriptFailedEvent) {}
 }
 
-struct NoNotices;
+/// Writes down each notice. No recording has one, so one that comes unasked fails its comparison.
+struct NoticeLog(Rc<Bench>);
 
-impl AutomationNotices for NoNotices {
+impl AutomationNotices for NoticeLog {
     fn show_desktop(&self, input: &NotificationInput) -> Result<(), Failure> {
-        panic!("{input:?}");
+        self.0.log(json!(["notice", "desktop", input]));
+        Ok(())
     }
 
     fn notify_phones(&self, input: &NotificationInput) -> Result<(), Failure> {
-        panic!("{input:?}");
+        self.0.log(json!(["notice", "phones", input]));
+        Ok(())
     }
 }
 
@@ -82,6 +85,10 @@ async fn run_group(ran: Value, run: EngineRun, bench: Rc<Bench>) -> AutomationRu
             run_id: "run".to_owned(),
         };
         says((run.deliver_to_agent)(delivery).await.map(drop));
+    }
+    if ran["notify"].is_object() {
+        let input = serde_json::from_value(ran["notify"].clone()).unwrap();
+        says((run.show_notification)(input));
     }
     if ran["move"].is_object() {
         let request = MoveRequest {
@@ -306,7 +313,7 @@ impl App {
             }),
             registry: Rc::new(registry),
             engine: Rc::new(TestEngine(terminal.parts.clone(), bench.clone())),
-            notices: Rc::new(NoNotices),
+            notices: Rc::new(NoticeLog(bench.clone())),
             host: Rc::new(host),
             reports: Rc::new(terminal.parts.clone()),
             failure_log: Rc::new(NoFailures),
@@ -407,6 +414,33 @@ fn a_pass_waits_for_the_agent_to_be_quiet() {
 #[test]
 fn a_turn_left_for_newer_work_is_judged_when_that_work_says_nothing() {
     replay("turn-end-reclaims", App::new, App::call);
+}
+
+/// Somebody who asks why a column's messages did not go out finds it in the log.
+#[test]
+fn says_in_the_log_why_a_turn_end_ran_nothing() {
+    kangentic_port_fixtures::keep_every_line();
+    let lines = super::held::Lines::default();
+    let _listening = tracing::subscriber::set_default(lines.clone());
+    for fixture in [
+        "turn-end-guards",
+        "turn-end-visits",
+        "turn-end-rows",
+        "turn-end-stops",
+        "turn-end-waits",
+        "turn-end-reclaims",
+        "turn-end-recaps",
+    ] {
+        replay(fixture, App::new, App::call);
+    }
+    for part in [
+        "[turn-end] Skipped a carried-in turn for task ",
+        ": the agent's reply ends on Needs owner.",
+        "[turn-end] Skipped the recap turn for task ",
+        "[turn-end] Gave up waiting for task ",
+    ] {
+        assert!(lines.say(part), "no line says: {part}");
+    }
 }
 
 #[test]

@@ -136,3 +136,20 @@ async fn gives_the_page_back_when_the_user_presses_in_it() {
     guard.release_agent_control(&guest);
     assert!(guard.is_under_agent_control(&guest.jar));
 }
+
+/// The report is the one way to see which kind of page was left without the guard.
+#[tokio::test(start_paused = true)]
+async fn says_on_which_kind_of_page_the_authenticator_failed() {
+    for (surface, tag) in [
+        (PasskeyGuardSurface::Lane, "lane"),
+        (PasskeyGuardSurface::Drive, "drive"),
+        (PasskeyGuardSurface::Created, "created"),
+    ] {
+        let world = World::new();
+        let (guest, page) = page_of_task(&world);
+        page.answer(ADD, Answer::Refuse("no"));
+        assert!(!world.passkeys.arm(&guest, surface).await);
+        let reported = world.told.failures.lock().unwrap();
+        assert_eq!(reported[0].tags, [("surface", tag.to_owned())]);
+    }
+}

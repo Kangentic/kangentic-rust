@@ -189,3 +189,134 @@ pub(super) fn trace_entry(event: OutputTrace) -> (&'static str, Map<String, Valu
         _ => (name, Map::new()),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::rc::Rc;
+    use std::time::Instant;
+
+    use kangentic_pty_output::buffer::manager::{
+        OutputListener, OutputTrace, SampleSource, SettleDetail, SettleReason,
+    };
+    use serde_json::{Value, json};
+
+    use super::{News, NewsKeeper, NewsQueue, trace_entry};
+
+    fn settle(reason: SettleReason, has_detail: bool) -> OutputTrace {
+        let detail = has_detail.then_some(SettleDetail {
+            elapsed_ms: 40,
+            columns: 100,
+            rows: 30,
+            is_stacked: true,
+        });
+        OutputTrace::Settle { reason, detail }
+    }
+
+    /// The names and the members are those `pty-buffer-manager.ts` gives `traceTerminal`.
+    #[test]
+    fn a_development_build_shows_each_step_under_the_names_of_the_original() {
+        let check = |step: OutputTrace, name: &str, detail: Value| {
+            let (found, members) = trace_entry(step);
+            assert_eq!((found, Value::Object(members)), (name, detail), "{step:?}");
+        };
+        let resize = OutputTrace::Resize {
+            from: (80, 24),
+            to: (100, 30),
+        };
+        check(
+            resize,
+            "pty-resize",
+            json!({ "fromCols": 80, "toCols": 100, "fromRows": 24, "toRows": 30 }),
+        );
+        for (reason, name) in [
+            (SettleReason::NotArmed, "not-armed"),
+            (SettleReason::Joined, "joined"),
+        ] {
+            check(settle(reason, false), "settle", json!({ "reason": name }));
+        }
+        check(
+            settle(SettleReason::StaleStamp, true),
+            "settle",
+            json!({ "reason": "stale-stamp", "ageMs": 40, "lastCols": 100, "lastRows": 30 }),
+        );
+        for (reason, name) in [
+            (SettleReason::NoTuiMarker, "no-tui-marker"),
+            (SettleReason::NoMarkerFirstFrame, "no-marker-first-frame"),
+            (SettleReason::NoMarkerQuiesce, "no-marker-quiesce"),
+            (SettleReason::NoMarkerDeadline, "no-marker-deadline"),
+        ] {
+            check(
+                settle(reason, true),
+                "settle",
+                json!({ "reason": name, "waitedMs": 40, "lastCols": 100, "lastRows": 30 }),
+            );
+        }
+        for (reason, name) in [
+            (SettleReason::Marker, "marker"),
+            (SettleReason::MarkerAndQuiesce, "marker-and-quiesce"),
+            (SettleReason::MarkerlessQuiesce, "markerless-quiesce"),
+            (SettleReason::Deadline, "deadline"),
+        ] {
+            check(
+                settle(reason, true),
+                "settle",
+                json!({
+                    "reason": name, "waitedMs": 40, "lastColsAtSample": 100,
+                    "lastRowsAtSample": 30, "stacked": true,
+                }),
+            );
+        }
+        check(
+            OutputTrace::ReplayDrain { units: 7 },
+            "replay-drain",
+            json!({ "bytes": 7 }),
+        );
+        let sample = |source| OutputTrace::ScrollbackSample { source, units: 7 };
+        check(
+            sample(SampleSource::ByteReplay),
+            "scrollback-sample",
+            json!({ "source": "byte-replay", "bytes": 7 }),
+        );
+        for (source, route) in [
+            (SampleSource::AltScreen, "alt-screen"),
+            (SampleSource::GeometryChange, "geometry-change"),
+        ] {
+            check(
+                sample(source),
+                "scrollback-sample",
+                json!({ "source": "parsed-grid", "route": route, "bytes": 7, "tailBytes": 0 }),
+            );
+        }
+    }
+
+    #[test]
+    fn only_a_development_build_keeps_the_steps_and_times_its_flushes() {
+        for is_development in [false, true] {
+            let news = NewsQueue::default();
+            let mut keeper = NewsKeeper {
+                news: Rc::clone(&news),
+                attention: Rc::default(),
+                is_development,
+            };
+            let step = OutputTrace::ReplayDrain { units: 1 };
+            keeper.trace("session-1", step);
+            assert_eq!(keeper.flush_probe().is_some(), is_development);
+            let kept: Vec<_> = news.borrow_mut().drain(..).collect();
+            let expected: Vec<(String, News)> = if is_development {
+                vec![("session-1".to_owned(), News::Trace(step))]
+            } else {
+                Vec::new()
+            };
+            assert_eq!(kept, expected);
+            // Who armed the timer asked for a probe, so what it says is kept in either build.
+            let armed_at = Instant::now();
+            keeper.flush_timer_ran("session-1", 16, armed_at);
+            let timer = News::FlushTimer {
+                planned_ms: 16,
+                armed_at,
+            };
+            let kept = news.borrow_mut().pop_front();
+            assert_eq!(kept, Some(("session-1".to_owned(), timer)));
+        }
+    }
+}

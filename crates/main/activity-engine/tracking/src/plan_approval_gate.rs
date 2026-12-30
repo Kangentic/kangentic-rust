@@ -42,9 +42,7 @@ pub trait PlanApprovalHost {
     fn approves_plans(&self, session_id: &str) -> bool;
 
     /// Whether the agent's hook may answer a prompt for this tool.
-    fn may_approve_tool(&self, _session_id: &str, _tool: &str) -> bool {
-        false
-    }
+    fn may_approve_tool(&self, session_id: &str, tool: &str) -> bool;
 
     /// Handle a held event now, late.
     fn release(&self, session_id: &str, event: SessionEvent);

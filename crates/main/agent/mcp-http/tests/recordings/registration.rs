@@ -437,3 +437,30 @@ async fn shows_the_projects_there_are() {
         case.assert_returns(&result);
     }
 }
+
+/// A file over what is read from a host is cut, so it is not applied, and the agent is told why.
+#[tokio::test]
+async fn keeps_the_default_columns_when_the_file_of_the_host_is_too_large() {
+    let agent = Agent::start().await;
+    let cases = load(env!("CARGO_MANIFEST_DIR"), "registrations");
+    let case = cases
+        .into_iter()
+        .find(|case| case.argument::<Value>(0)["hostFile"]["content"] == "x")
+        .unwrap();
+    let mut setup: Value = case.argument(0);
+    setup["hostFile"]["content"] = json!("x".repeat(1_000_000));
+    let world = World::new(setup);
+    let files = Arc::new(MemoryFiles::new(case.files()));
+    let registrations = registrations(&world, Some((files, Platform::Linux)));
+    agent.give(move || {
+        let mut tools = Toolbox::new("", Arc::clone(&world.reports), ToolCaller::External);
+        project_tools::register(&mut tools, &world.resolver, &registrations);
+        tools.finish().unwrap()
+    });
+    let request = json!({ "path": "~/app", "host": "build box" });
+    let result = agent.call("kangentic_register_project", &request).await;
+    let warning = "kangentic.json is 1 MB or larger, more than Kangentic reads from a host. The default columns were kept.";
+    let board = &result["structuredContent"]["board"];
+    assert_eq!(board["warnings"], json!([warning]), "{result}");
+    assert_eq!(board["source"], json!("default columns"));
+}

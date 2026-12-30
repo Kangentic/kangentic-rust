@@ -615,6 +615,17 @@ fn a_message_follows_the_task_that_a_row_moved() {
     replay("move-follow-ups", App::new, App::call);
 }
 
+/// A message that did not follow its task, or whose end could not be written down, is named in the log.
+#[test]
+fn says_in_the_log_what_became_of_a_message_that_did_not_follow() {
+    kangentic_port_fixtures::keep_every_line();
+    let lines = super::held::Lines::default();
+    let _listening = tracing::subscriber::set_default(lines.clone());
+    replay("move-follow-ups", App::new, App::call);
+    assert!(lines.say("[move-message] Could not record what became of the message for "));
+    assert!(lines.say(" was not delivered (task "));
+}
+
 /// Runs what a test asks for to its end.
 fn finish<T: 'static>(bench: &Rc<Bench>, work: impl Future<Output = T> + 'static) -> T {
     let answer = Rc::new(RefCell::new(None));
@@ -759,4 +770,99 @@ fn a_message_of_a_workflows_task_does_not_wait_for_background_work() {
         bench.settle();
         assert_eq!(run_detail(&app), json!(detail));
     }
+}
+
+/// An agent that said nothing and a reply that cannot be read are two things. A column that waits for a verdict line
+/// must not take the second for the first.
+#[test]
+fn a_reply_of_a_project_that_does_not_open_is_unreadable_and_not_empty() {
+    use futures_util::FutureExt as _;
+    let app = App::new(&Bench::new(), World::default());
+    let mut turn = turn_of(&json!({ "sessionId": "session" }));
+    turn.project_id = "gone".to_owned();
+    let reply = app.reader.final_reply(&turn, 1000.0).now_or_never();
+    assert!(matches!(reply, Some(Err(_))));
+}
+
+/// No project's database, as while the app quits.
+struct ClosedDatabases;
+
+impl Databases for ClosedDatabases {
+    fn get(&self, _: &str) -> Result<Database, WorkflowError> {
+        Err(WorkflowError::DatabaseClosed)
+    }
+
+    fn existing(&self, _: &str) -> Result<Option<Database>, WorkflowError> {
+        Ok(None)
+    }
+
+    fn open(&self, _: &str) -> Option<Database> {
+        None
+    }
+
+    fn peek(
+        &self,
+        _: &str,
+        _: &mut dyn FnMut(&Connection) -> Result<(), WorkflowError>,
+    ) -> Result<(), WorkflowError> {
+        Err(WorkflowError::DatabaseClosed)
+    }
+}
+
+#[test]
+fn without_the_projects_database_nobody_is_taken_to_have_asked_for_a_turn() {
+    use futures_util::FutureExt as _;
+    let bench = Bench::new();
+    let app = App::new(&bench, World::default());
+    let terminal = app.terminal().clone();
+    let anchor = json!({ "agentSessionId": "conversation", "byteOffset": 0 });
+    terminal.change(
+        "session",
+        [("anchor".to_owned(), anchor)].into_iter().collect(),
+    );
+    let reader = TurnReader::new(
+        Rc::new(ClosedDatabases),
+        bench.clone(),
+        terminal.clone(),
+        app.typed.clone(),
+        bench.timers.clone(),
+    );
+    let owners = OwnerTurns {
+        sessions: terminal.clone(),
+        reader: reader.clone(),
+        timers: bench.timers.clone(),
+        background: bench.clone(),
+    };
+    let started = owners.started_by_owner("session").now_or_never();
+    assert_eq!(started, Some(false));
+
+    // A turn that a restart cut off is left out too, and why is reported.
+    let carried = CarriedTurns {
+        reader,
+        reports: Rc::new(terminal.parts.clone()),
+    };
+    let turn = TurnOfSession {
+        project_id: "project".to_owned(),
+        session_id: "session".to_owned(),
+        agent_session_id: None,
+        transcript_anchor: None,
+    };
+    let cut_off = CarriedOwnerTurn {
+        position: StoredTurnPosition {
+            agent_session_id: "conversation".to_owned(),
+            byte_offset: kangentic_shared_types::Number::new(0.0),
+            started_at: "2026-12-23T09:08:07.654Z".to_owned(),
+            opens_conversation: false,
+        },
+        record_ids: Vec::new(),
+    };
+    bench.events();
+    let read = carried.user_messages(&turn, Some(&cut_off), None);
+    let read = read.now_or_never().expect("nothing to wait for");
+    assert!(!matches!(read, UserMessageRead::Readable { .. }));
+    let reported = json!(bench.events()).to_string();
+    assert!(
+        reported.contains("The project's database is not open."),
+        "{reported}"
+    );
 }

@@ -77,6 +77,7 @@ struct FakeDeps {
     /// The column the task is in now.
     lane: Mutex<&'static str>,
     cannot_read_config: AtomicBool,
+    cannot_end: AtomicBool,
     listening: AtomicBool,
     /// Why nobody can be asked whether it listens.
     unlistenable: Option<String>,
@@ -93,6 +94,7 @@ struct FakeDeps {
     listen_gate: Gate,
     release_gate: Gate,
     on_spawn: Mutex<Option<OnSpawn>>,
+    on_subscribe: Mutex<Option<OnSpawn>>,
     spawned: Mutex<Vec<SpawnSessionInput>>,
     ended: Mutex<Vec<String>>,
     released: Mutex<Vec<String>>,
@@ -114,6 +116,8 @@ impl Default for FakeDeps {
             has_target: AtomicBool::new(true),
             lane: Mutex::new(LANE),
             cannot_read_config: AtomicBool::new(false),
+            cannot_end: AtomicBool::new(false),
+            on_subscribe: Mutex::default(),
             listening: AtomicBool::new(false),
             unlistenable: None,
             clock: AtomicI64::new(START_MS),
@@ -190,6 +194,9 @@ impl DesignServeDeps for FakeDeps {
     }
 
     fn target(&self, project_id: &str, task_id: &str) -> Result<Option<ServeTarget>, Cause> {
+        if self.cannot_read_config.load(Ordering::SeqCst) {
+            return Err(Arc::new(PlainError::new("kangentic.json is locked")));
+        }
         Ok(self.has_target.load(Ordering::SeqCst).then(|| ServeTarget {
             swimlane_id: (*self.lane.lock().unwrap()).to_owned(),
             ..target_of(project_id, task_id)
@@ -243,7 +250,10 @@ impl DesignServeDeps for FakeDeps {
         })
     }
 
-    fn subscribe_output(&self, _session_id: &str) -> ReleaseOutput {
+    fn subscribe_output(&self, session_id: &str) -> ReleaseOutput {
+        if let Some(on_subscribe) = &*self.on_subscribe.lock().unwrap() {
+            on_subscribe(session_id).unwrap();
+        }
         self.subscribed.fetch_add(1, Ordering::SeqCst);
         let unsubscribed = Arc::clone(&self.unsubscribed);
         Box::new(move || {
@@ -255,6 +265,9 @@ impl DesignServeDeps for FakeDeps {
         Box::pin(async {
             self.ended.lock().unwrap().push(session_id.to_owned());
             self.end_gate.pass().await;
+            if self.cannot_end.load(Ordering::SeqCst) {
+                return Err(Arc::new(PlainError::new("the session is stuck")) as Cause);
+            }
             Ok(())
         })
     }
@@ -953,4 +966,99 @@ async fn forgets_every_server_and_ends_none_when_the_app_lets_go() {
     serves.note_serve_exit(&session_id, Some(1));
     assert_eq!(serves.served_build_for(TASK), None);
     assert_eq!(deps.ended(), Vec::<String>::new());
+}
+
+/// A server that failed while the stop of the one before it still waits for its session to end.
+async fn failed_beside_a_stop() -> (DesignServes, Arc<FakeDeps>, Arc<Reports>, Settled) {
+    let (serves, deps, reports) = serves();
+    deps.listens(true);
+    serves.ensure_design_serve(PROJECT, TASK).wait().await;
+    deps.end_gate.close();
+    let stop = serves.stop_design_serve(TASK);
+    deps.end_gate.is_reached(1).await;
+    *deps.build.lock().unwrap() = Err(Arc::new(PlainError::new("not a repository")));
+    serves.ensure_design_serve(PROJECT, TASK).wait().await;
+    assert_eq!(state_of(&serves, TASK), Some(ServeState::Failed));
+    *deps.build.lock().unwrap() = Ok(WorktreeBuild {
+        commit: COMMIT.to_owned(),
+        dirty: false,
+        diff_hash: None,
+    });
+    (serves, deps, reports, stop)
+}
+
+#[tokio::test]
+async fn a_server_asked_for_again_starts_once_the_old_one_is_stopped() {
+    let (serves, deps, _, stop) = failed_beside_a_stop().await;
+    let again = serves.ensure_design_serve(PROJECT, TASK);
+    deps.end_gate.open();
+    again.wait().await;
+    stop.wait().await;
+    assert_eq!(state_of(&serves, TASK), Some(ServeState::Ready));
+    assert_eq!(deps.spawns(), 2);
+}
+
+#[tokio::test]
+async fn a_server_whose_task_cannot_be_read_after_the_stop_is_reported_and_not_started() {
+    let (serves, deps, reports, stop) = failed_beside_a_stop().await;
+    let before = reports.all().len();
+    let again = serves.ensure_design_serve(PROJECT, TASK);
+    deps.cannot_read_config.store(true, Ordering::SeqCst);
+    deps.end_gate.open();
+    again.wait().await;
+    stop.wait().await;
+    assert_eq!(deps.spawns(), 1);
+    assert_eq!(
+        reports.all()[before..],
+        ["stage=start source=design_serve error_name=Error error"]
+    );
+}
+
+#[tokio::test]
+async fn whoever_waits_for_a_start_is_answered_when_the_app_lets_go() {
+    let (serves, deps, _) = serves();
+    deps.listens(true);
+    deps.build_gate.close();
+    let start = serves.ensure_design_serve(PROJECT, TASK);
+    let let_go = async {
+        deps.build_gate.is_reached(1).await;
+        serves.set_deps(None);
+    };
+    let line = serves.design_serve_line_for(Some(PROJECT_PATH), TASK);
+    let both = async { tokio::join!(line, let_go) };
+    let (line, ()) = tokio::time::timeout(Duration::from_secs(30), both)
+        .await
+        .unwrap();
+    // Kept from 0.74.0: with nothing to ask, the project counts as one with no serve command.
+    assert_eq!(line.as_deref(), Some(NO_SERVE_LINE));
+    deps.build_gate.open();
+    start.wait().await;
+}
+
+#[tokio::test]
+async fn a_session_that_ends_before_its_output_is_listened_to_is_let_go_of() {
+    let (serves, deps, _) = serves();
+    let exits = serves.clone();
+    *deps.on_subscribe.lock().unwrap() = Some(Box::new(move |session_id| {
+        exits.note_serve_exit(session_id, Some(1));
+        Ok(())
+    }));
+    serves.ensure_design_serve(PROJECT, TASK).wait().await;
+    assert_eq!(deps.unsubscribed.load(Ordering::SeqCst), 1);
+    assert_eq!(state_of(&serves, TASK), Some(ServeState::Failed));
+}
+
+#[tokio::test]
+async fn a_session_that_cannot_be_ended_is_reported() {
+    let (serves, deps, reports) = serves_with(FakeDeps {
+        slept_ms: i64::try_from(SERVE_LISTEN_TIMEOUT.as_millis()).unwrap(),
+        ..FakeDeps::default()
+    });
+    deps.cannot_end.store(true, Ordering::SeqCst);
+    serves.ensure_design_serve(PROJECT, TASK).wait().await;
+    assert_eq!(state_of(&serves, TASK), Some(ServeState::Failed));
+    assert_eq!(
+        reports.all(),
+        ["stage=stop source=design_serve error_name=Error error"]
+    );
 }

@@ -61,6 +61,8 @@ struct Host {
     reported: AtomicUsize,
     /// Where calls on several threads meet once they have read the conversation.
     meeting: Option<Barrier>,
+    /// The session ends while its conversation is read.
+    ends_during_read: bool,
 }
 
 impl Host {
@@ -79,6 +81,7 @@ impl Host {
             markers: AtomicU8::new(0),
             reported: AtomicUsize::new(0),
             meeting: None,
+            ends_during_read: false,
         }
     }
 }
@@ -127,6 +130,9 @@ impl ApprovalHost for Host {
         };
         // Lets a call beside this one read too, as a read of a real conversation does.
         tokio::task::yield_now().await;
+        if self.ends_during_read {
+            *self.session.lock().unwrap() = None;
+        }
         match read {
             Read::Replies(replies) => Ok(Some(replies.into_iter().map(OwnerReply::from).collect())),
             Read::Fails(failure) => Err(failure),
@@ -375,6 +381,20 @@ fn drops_the_questions_of_a_session_that_is_gone() {
             &approvals.resolve(&host, "s1", &asked()).await
         ));
         assert_eq!(host.read_count.load(Ordering::Relaxed), 0);
+    });
+}
+
+/// What was typed cannot be told for a session that is gone, so a yes in it counts for nothing.
+#[test]
+fn takes_no_yes_of_a_session_that_ended_while_it_was_read() {
+    finish_at_once(async {
+        let approvals = OwnerApprovals::new();
+        let mut host = Host::new(json!({}));
+        approvals.resolve(&host, "s1", &asked()).await;
+        host.reads = Mutex::new(vec![yes()]);
+        host.ends_during_read = true;
+        let answer = approvals.resolve(&host, "s1", &asked()).await;
+        assert!(is_unapproved(&answer), "{answer:?}");
     });
 }
 

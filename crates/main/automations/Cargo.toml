@@ -73,11 +73,8 @@ kangentic-agent-common.workspace = true
 kangentic-agent-launch.workspace = true
 kangentic-analytics.workspace = true
 kangentic-artifacts.workspace = true
-kangentic-browser-sessions.workspace = true
-kangentic-config.workspace = true
 kangentic-database.workspace = true
 kangentic-db-repositories.workspace = true
-kangentic-git-core.workspace = true
 kangentic-i18n.workspace = true
 kangentic-pty-lifecycle.workspace = true
 kangentic-pty-output.workspace = true
@@ -98,6 +95,7 @@ tracing.workspace = true
 url.workspace = true
 
 [dev-dependencies]
+kangentic-git-core.workspace = true
 kangentic-port-fixtures.workspace = true
 kangentic-pty-sessions.workspace = true
 kangentic-remote-link.workspace = true

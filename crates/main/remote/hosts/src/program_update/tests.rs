@@ -574,3 +574,102 @@ fn the_waits_are_the_originals() {
         [2_000, 10_000, 250, 15_000, 60_000, 3_000]
     );
 }
+
+/// One agent between turns on a host that was asked about, so the wait before the swap runs.
+fn waiting_to_swap(then: Value) -> Vec<Step> {
+    let mut steps = vec![
+        json!({ "do": "session", "id": "a" }),
+        json!({ "do": "link", "state": "connected" }),
+        json!({ "do": "consider" }),
+    ];
+    steps.extend(then.as_array().unwrap().iter().cloned());
+    serde_json::from_value(Value::Array(steps)).unwrap()
+}
+
+/// What was asked of the host and of its sessions, by name.
+fn asked(answer: &Value) -> Vec<&str> {
+    let calls = answer["calls"].as_array().unwrap().iter();
+    calls
+        .filter_map(|call| call.get(0).and_then(Value::as_str))
+        .collect()
+}
+
+/// Somebody else may have updated the host while its agents were in a turn.
+#[tokio::test(start_paused = true)]
+async fn a_program_that_is_current_by_the_time_of_the_swap_stops_no_agent() {
+    let steps = waiting_to_swap(json!([
+        { "do": "host", "version": "0.63.0" },
+        { "do": "advance", "ms": 2000 },
+        { "do": "consider" },
+    ]));
+    let answer = run_update(Some("0.63.0".to_owned()), steps).await;
+    let asked = asked(&answer);
+    let held_at = asked.iter().position(|call| *call == "hold").unwrap();
+    assert_eq!(asked[held_at..], ["hold", "info", "release"], "{answer}");
+}
+
+/// A turn that begins while the swap asks the host is not cut off.
+#[tokio::test(start_paused = true)]
+async fn a_turn_that_begins_as_the_swap_begins_is_not_stopped() {
+    let steps = waiting_to_swap(json!([
+        { "do": "hold", "method": "programInfo" },
+        { "do": "advance", "ms": 2000 },
+        { "do": "session", "id": "a", "safe": false },
+        { "do": "unhold", "method": "programInfo" },
+        { "do": "free" },
+    ]));
+    let answer = run_update(Some("0.63.0".to_owned()), steps).await;
+    let asked = asked(&answer);
+    assert!(asked.contains(&"release"), "{answer}");
+    assert!(!asked.contains(&"suspend"), "{answer}");
+    assert!(
+        !asked.contains(&"retire") && !asked.contains(&"run"),
+        "{answer}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_host_removed_as_its_swap_goes_back_to_waiting_is_left_alone() {
+    let steps = waiting_to_swap(json!([
+        { "do": "session", "id": "a", "draft": true },
+        { "do": "hold", "method": "draft" },
+        { "do": "advance", "ms": 2000 },
+        { "do": "forget" },
+        { "do": "free" },
+        { "do": "advance", "ms": 4000 },
+    ]));
+    let answer = run_update(Some("0.63.0".to_owned()), steps).await;
+    let asked = asked(&answer);
+    let holds = asked.iter().filter(|call| **call == "hold").count();
+    assert_eq!(holds, 1, "{answer}");
+    assert!(asked.contains(&"release"), "{answer}");
+    assert!(!asked.contains(&"suspend"), "{answer}");
+    let calls = answer["calls"].as_array().unwrap();
+    assert!(
+        calls.iter().all(|call| call.get("report").is_none()),
+        "{answer}"
+    );
+}
+
+/// Whoever tells of a change may keep the listener longer than the updater lives.
+#[tokio::test(start_paused = true)]
+async fn a_change_of_a_session_after_the_updater_is_gone_swaps_nothing() {
+    let fake = fake_world();
+    let updater = updater_of(&fake, Some("0.63.0".to_owned()));
+    let session = |safe: bool| -> Named {
+        serde_json::from_value(json!({ "id": "a", "safe": safe })).unwrap()
+    };
+    fake.0.change_session(session(false));
+    updater.on_link_state(HOST, RemoteLinkState::Connected);
+    updater.consider(HOST).await;
+    settle_in_order().await;
+    let listener = lock(&fake.0.listener).clone().unwrap();
+    drop(updater);
+    fake.0.change_session(session(true));
+    let before = lock(&fake.0.calls).len();
+    listener();
+    settle_in_order().await;
+    tokio::time::advance(Duration::from_secs(5)).await;
+    settle_in_order().await;
+    assert_eq!(lock(&fake.0.calls).len(), before);
+}

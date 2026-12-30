@@ -641,3 +641,72 @@ fn knows_claudes_home_and_its_state_file() {
         ));
     });
 }
+
+/// The files beside a conversation, such as those of its agents, go along. A resume that would miss one is an error.
+#[test]
+fn takes_the_folder_of_a_conversation_along_and_says_when_it_cannot() {
+    let source = format!("{PROJECTS}/-project/{SESSION}");
+    let target = format!("/config/projects/-project/{SESSION}");
+    let carried = |fails: Option<String>| {
+        let computer = linux();
+        computer.disk.put(&format!("{source}.jsonl"), "{}\n");
+        computer.disk.put(&format!("{source}/agent.jsonl"), "one");
+        // A link to a folder is left out.
+        computer.disk.put_folder("/elsewhere");
+        computer
+            .disk
+            .put_link(&format!("{source}/linked"), "/elsewhere");
+        if let Some(path) = fails {
+            computer
+                .disk
+                .fail("write", &path, ErrorKind::PermissionDenied);
+        }
+        let input = Carry {
+            to: "/accounts/2".to_owned(),
+            ..Carry::default()
+        }
+        .input();
+        let rename = |from: &str, to: &str| computer.disk.rename(from, to);
+        let done = carry_claude_transcript(&computer.machine, &input, &rename);
+        (done.map_err(|error| error.kind()), computer.disk.files())
+    };
+    let (done, files) = carried(None);
+    assert_eq!(done, Ok(()));
+    assert_eq!(files[&format!("{target}/agent.jsonl")], "one");
+    for unwritable in [target.clone(), format!("{target}/agent.jsonl")] {
+        let (done, _) = carried(Some(unwritable));
+        assert_eq!(done, Err(ErrorKind::PermissionDenied));
+    }
+}
+
+#[test]
+fn something_else_of_the_name_of_git_is_passed_over() {
+    let computer = linux();
+    computer.disk.put_folder("/repo/.git");
+    computer.disk.put_other("/repo/inner/.git");
+    let root = claude_repository_root(&computer.machine, "/repo/inner", &[]);
+    assert_eq!(root.as_deref(), Some("/repo"));
+}
+
+/// The place in each file is kept for the conversations asked about last. One that was forgotten is read again from the
+/// end, as on the first look.
+#[test]
+fn remembers_the_place_in_the_conversations_asked_about_last() {
+    let computer = linux();
+    let notifications = shells_of(&computer);
+    let ended =
+        "<task-notification><task-id>b1</task-id><status>completed</status></task-notification>\n";
+    let report = |number: usize| {
+        let session = format!("session-{number}");
+        computer
+            .disk
+            .put(&format!("{PROJECTS}/-work/{session}.jsonl"), ended);
+        let query = ClaudeTranscriptQuery::new(session, "/work");
+        notifications.report_terminated(&query, &["b1".to_owned()])
+    };
+    for number in 0..33 {
+        assert_eq!(report(number), ["b1"], "{number}");
+    }
+    assert_eq!(report(1), [""; 0]);
+    assert_eq!(report(0), ["b1"]);
+}

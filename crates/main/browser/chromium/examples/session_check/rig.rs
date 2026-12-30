@@ -340,6 +340,7 @@ impl HiddenPageHost for App {
         Some(self.place)
     }
     fn popup(&self, _request: PopupRequest) {}
+    fn page_failed(&self, _failure: &kangentic_browser_pane::ProcessFailure, _url: &str) {}
 }
 
 pub struct Rig {

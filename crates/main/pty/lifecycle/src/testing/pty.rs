@@ -11,6 +11,7 @@ pub struct FakePty {
     number: u64,
     log: Option<StoryLog>,
     on_kill: Box<dyn Fn() -> Result<(), PtyKillError>>,
+    has_exited: bool,
 }
 
 impl FakePty {
@@ -23,6 +24,7 @@ impl FakePty {
                 on_kill();
                 Ok(())
             }),
+            has_exited: false,
         })
     }
 
@@ -32,6 +34,17 @@ impl FakePty {
             number,
             log: Some(log.clone()),
             on_kill: Box::new(|| Ok(())),
+            has_exited: false,
+        })
+    }
+
+    /// Logs every call, and has ended, so it takes no new size.
+    pub fn exited(number: u64, log: &StoryLog) -> Rc<Self> {
+        Rc::new(Self {
+            number,
+            log: Some(log.clone()),
+            on_kill: Box::new(|| Ok(())),
+            has_exited: true,
         })
     }
 
@@ -49,6 +62,7 @@ impl FakePty {
             number: 1,
             log: None,
             on_kill: Box::new(move || error.clone().map_or(Ok(()), Err)),
+            has_exited: false,
         })
     }
 }
@@ -76,7 +90,11 @@ impl PtyHandle for FakePty {
 
     fn resize(&self, columns: u32, rows: u32) -> Result<(), PtyExitedError> {
         self.note("resize", &[json!(columns), json!(rows)]);
-        Ok(())
+        if self.has_exited {
+            Err(PtyExitedError)
+        } else {
+            Ok(())
+        }
     }
 
     fn kill(&self) -> Result<(), PtyKillError> {

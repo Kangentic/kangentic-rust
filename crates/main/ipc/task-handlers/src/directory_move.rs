@@ -535,3 +535,28 @@ pub(crate) async fn blocking<Answer: Send + 'static>(
         Err(error) => std::panic::resume_unwind(error.into_panic()),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_agent_common::Platform;
+
+    use super::{blocking, exact};
+
+    /// `path.toNamespacedPath` of Node, for a share of the network and for a drive.
+    #[test]
+    fn a_folder_of_a_network_share_is_asked_for_as_a_share() {
+        for (path, asked) in [
+            (r"\\server\share\project", r"\\?\UNC\server\share\project"),
+            (r"C:\Users\dev\project.", r"\\?\C:\Users\dev\project."),
+            (r"\\?\C:\Users\dev", r"\\?\C:\Users\dev"),
+        ] {
+            assert_eq!(exact(Platform::Windows, path.to_owned()), asked);
+        }
+    }
+
+    #[tokio::test]
+    #[should_panic(expected = "the disk thread broke")]
+    async fn a_panic_of_work_on_another_thread_is_not_swallowed() {
+        blocking::<()>(|| panic!("the disk thread broke")).await;
+    }
+}

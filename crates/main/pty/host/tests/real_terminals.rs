@@ -313,7 +313,8 @@ async fn a_start_stays_quick_with_80_terminals_open() {
     /// Milliseconds. A quiet computer needs one or two.
     const MOST: f64 = 25.0;
 
-    /// The middle of the call alone, and of the time until the shell's first text.
+    /// The fastest call. Its middle and that of the time until the shell's first text are printed. A busy computer slows
+    /// some of the calls, and a host that grew slows each of them.
     async fn measure(what: &str) -> f64 {
         let mut calls = Vec::new();
         let mut firsts = Vec::new();
@@ -333,7 +334,7 @@ async fn a_start_stays_quick_with_80_terminals_open() {
             "\nstart of a terminal, {what}: {call:.2} ms, its first text after {first:.2} ms\n"
         );
         std::io::stderr().write_all(line.as_bytes()).unwrap();
-        call
+        calls[0]
     }
 
     LocalSet::new()

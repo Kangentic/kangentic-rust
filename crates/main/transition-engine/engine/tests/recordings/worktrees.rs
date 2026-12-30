@@ -39,6 +39,7 @@ use kangentic_git_worktrees::worktrees::{AppFiles, DirectoryMoves, Worktrees, Wo
 use kangentic_shared_types::{PRState, Task};
 use kangentic_transition_engine::cleanup_outside::{CleanupGit, CleanupWorktrees, DoneRemovals};
 use kangentic_transition_engine::cleanup_worktrees::ProjectWorktrees;
+use kangentic_transition_engine::expired_recap_sources::GitRuns;
 use serde_json::{Map, Value};
 
 use super::cases;
@@ -356,6 +357,33 @@ fn a_folder_that_is_no_worktree_is_refused() {
     assert_eq!(project.names_in("tasks"), ["one"]);
 }
 
+/// A project that is closed or deleted calls off the removals that still wait, and each says why.
+// runs-here: the only process is git, in a temp folder
+#[test]
+fn a_removal_that_waits_when_its_project_closes_is_not_done() {
+    let project = Project::new();
+    run(async {
+        let removals = project.app.removals(&project.path).await.unwrap();
+        let (release, held) = tokio::sync::oneshot::channel::<()>();
+        let first: BoxFuture<'static, _> = Box::pin(async move {
+            held.await.unwrap();
+            Ok(true)
+        });
+        let first = removals.in_turn("first".to_owned(), first);
+        let second: BoxFuture<'static, _> = Box::pin(async { Ok(true) });
+        let second = removals.in_turn("second".to_owned(), second);
+        project.app.worktrees.clear_git_queue(&project.path);
+        let refused = second.await.unwrap_err();
+        assert_eq!(
+            refused.error().message,
+            "Git queue cleared (project closed)"
+        );
+        // What ran already goes on.
+        release.send(()).unwrap();
+        assert!(first.await.unwrap());
+    });
+}
+
 // runs-here: the only process is git, in a temp folder
 #[test]
 fn a_worktree_says_whose_it_is() {
@@ -439,6 +467,13 @@ fn git_answers_for_the_project_it_is_asked_about() {
                 .await
                 .is_err()
         );
+        // A folder of this computer, so its worktrees are looked for here.
+        assert!(!git.runs_on_host(&project.path));
+        // A recap reads through the same git.
+        let answered = GitRuns::run(&project.runs, &project.path, &["rev-parse", "main"]).await;
+        assert_eq!(answered.unwrap().trim(), head.trim());
+        let failed = GitRuns::run(&project.runs, &project.path, &["rev-parse", "gone"]).await;
+        assert!(failed.is_err());
     });
     assert_eq!(project.git(&["branch", "--list", "extra"]).trim(), "extra");
 }

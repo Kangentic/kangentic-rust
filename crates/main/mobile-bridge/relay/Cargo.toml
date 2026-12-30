@@ -35,6 +35,10 @@ workspace = true
 name = "all"
 path = "tests/main.rs"
 
+[[test]]
+name = "system_proxy"
+path = "tests/system_proxy.rs"
+
 [dependencies]
 futures-util.workspace = true
 http.workspace = true

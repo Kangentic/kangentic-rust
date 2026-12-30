@@ -193,3 +193,36 @@ fn feeds() {
         case.assert_returns(&stage.log.entries());
     }
 }
+
+/// The window after a change is a timer. It goes with the feed.
+#[test]
+fn a_feed_that_is_closed_while_it_tells_or_dropped_tells_nothing_later() {
+    for closed in [true, false] {
+        let (_, words_timers) = ManualClock::with_timers();
+        let words = SpawnProgress::new(words_timers, Rc::new(|_, _| {}));
+        let held = World::new(json!({}), Arc::default(), Rc::clone(&words));
+        let (clock, timers) = ManualClock::with_timers();
+        let feed = SpawnProgressFeed::new(
+            Box::new(|_| Ok(Some("p1".to_owned()))),
+            Rc::clone(&timers),
+            held,
+        );
+        feed.start(&words);
+        let told = Rc::new(std::cell::Cell::new(0));
+        let (count, own) = (Rc::clone(&told), Rc::downgrade(&feed));
+        let _listening = feed.on_changed(move |_| {
+            count.set(count.get() + 1);
+            if closed {
+                own.upgrade().unwrap().dispose();
+            }
+        });
+        words.callback("a")("One");
+        words.callback("a")("Two");
+        if closed {
+            assert_eq!(timers.next_deadline(), None);
+        }
+        drop(feed);
+        clock.advance(&timers, 1000);
+        assert_eq!(told.get(), 1, "closed: {closed}");
+    }
+}

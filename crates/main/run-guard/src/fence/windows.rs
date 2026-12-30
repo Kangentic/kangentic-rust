@@ -486,6 +486,14 @@ mod tests {
         RunGuard::new(folder).unwrap()
     }
 
+    /// The system's own process is nobody's to end, and the answer says that rather than that it is gone.
+    // runs-here: it asks for a handle of process 4, which Windows refuses. Nothing is ended.
+    #[test]
+    fn a_process_that_may_not_be_touched_is_refused_and_not_called_gone() {
+        assert_eq!(Held::open(4).err(), Some(NotEnded::Refused));
+        assert_eq!(Held::open(0).err(), Some(NotEnded::Gone));
+    }
+
     #[test]
     fn a_job_counts_only_when_nothing_leaves_it_and_nothing_outlives_it() {
         let kill = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;

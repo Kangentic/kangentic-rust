@@ -378,6 +378,19 @@ mod tests {
         .await;
     }
 
+    /// The last bytes of a program can be half a character. They show as the sign for one that could not be read.
+    #[tokio::test(start_paused = true)]
+    async fn a_character_that_is_cut_off_at_the_end_is_still_shown() {
+        on_local_set(async {
+            let mut bench = follow(END);
+            bench.prints(&"a\u{e9}".as_bytes()[..2]).await;
+            bench.output.take();
+            bench.exits(0).await;
+            assert_eq!(bench.heard.take(), ["a", "\u{fffd}", "exit 0"]);
+        })
+        .await;
+    }
+
     #[tokio::test(start_paused = true)]
     async fn the_end_of_the_output_is_no_exit() {
         on_local_set(async {

@@ -80,3 +80,14 @@ pub(crate) fn pattern(source: &str) -> regex::Regex {
     )]
     regex::Regex::new(source).expect("a pattern in the source is valid")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::blocking;
+
+    #[tokio::test]
+    async fn hands_the_failure_of_blocking_work_to_whoever_waits_for_it() {
+        let waiting = tokio::spawn(blocking(|| -> () { panic!("the disk said no") }));
+        assert!(waiting.await.unwrap_err().is_panic());
+    }
+}

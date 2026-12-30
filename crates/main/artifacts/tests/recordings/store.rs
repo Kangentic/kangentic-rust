@@ -13,11 +13,12 @@ use kangentic_artifacts::store::{
 };
 use kangentic_shared_types::{
     ArtifactNoteSender, LocalArtifactOriginalKind, Number, StringEnum, ValueLocation,
+    ViewerVersionRef, ViewerVersionRefOriginal,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::support::{MemoryFs, ROOT, load, machine};
+use super::support::{MemoryFs, NOW_MS, ROOT, load, machine, machine_at};
 
 fn file_inputs(files: &Value) -> Vec<ArtifactFileInput> {
     let files = files.as_array().unwrap().iter();
@@ -442,4 +443,230 @@ async fn a_save_its_caller_gave_up_holds_nobody_up() {
     drop(given_up);
     let saved = second.save_version(&next_page(&id, "three")).await.unwrap();
     assert_eq!(saved.artifact.id, id);
+}
+
+/// The server opens a file by a path that a page asked for.
+#[tokio::test]
+async fn opens_a_file_of_a_version_and_never_one_that_the_path_climbs_to() {
+    let (_, store, _) = two_stores();
+    let id = store
+        .save_version(&new_page("Plan"))
+        .await
+        .unwrap()
+        .artifact
+        .id;
+    let one = Content::from(&ViewerVersionRef::Number(Number::new(1.0)));
+    let opened = store.open_file("task-1", &id, one, "index.html").await;
+    assert_eq!(opened.unwrap().unwrap().read(0, 9).await.unwrap(), b"one");
+    let record = store
+        .open_file("task-1", &id, one, "../artifact.json")
+        .await;
+    assert!(record.unwrap().is_none());
+
+    let original = SaveOriginalInput {
+        task_id: "task-1".to_owned(),
+        name: "Brought".to_owned(),
+        kind: LocalArtifactOriginalKind::Web,
+        url: None,
+        files: page("first"),
+        readable: None,
+        captured: false,
+        provisional: false,
+    };
+    let brought = store.save_original(original).await.unwrap().id;
+    let shown = Content::from(&ViewerVersionRef::Original(
+        ViewerVersionRefOriginal::Original,
+    ));
+    let held = store
+        .open_file("task-1", &brought, shown, "index.html")
+        .await;
+    assert_eq!(held.unwrap().unwrap().read(0, 9).await.unwrap(), b"first");
+}
+
+#[tokio::test]
+async fn a_version_is_listed_with_its_sizes_and_one_that_is_gone_is_refused() {
+    let (_, store, _) = two_stores();
+    let mut input = new_page("Plan");
+    input
+        .files
+        .push(ArtifactFileInput::bytes("assets/a.css", "a{}{}"));
+    let id = store.save_version(&input).await.unwrap().artifact.id;
+    let listed = store
+        .version_listing("task-1", &id, Number::new(1.0))
+        .await
+        .unwrap();
+    assert_eq!(
+        json!(listed),
+        json!([
+            { "path": "index.html", "size": 3, "hash": null },
+            { "path": "assets/a.css", "size": 5, "hash": null },
+        ])
+    );
+    let gone = store.version_listing("task-1", &id, Number::new(2.0)).await;
+    assert_eq!(gone.unwrap_err().to_string(), "That version is gone.");
+}
+
+#[tokio::test]
+async fn a_save_of_another_size_is_told_as_changed() {
+    let (_, store, _) = two_stores();
+    let id = store
+        .save_version(&new_page("Plan"))
+        .await
+        .unwrap()
+        .artifact
+        .id;
+    let same = store.save_version(&next_page(&id, "one")).await.unwrap();
+    assert!(same.unchanged);
+    let longer = store.save_version(&next_page(&id, "three")).await.unwrap();
+    assert!(!longer.unchanged);
+}
+
+/// An Original is written first and shown later. The task can be deleted in between.
+#[tokio::test]
+async fn an_original_of_a_task_that_was_deleted_meanwhile_is_not_put_back() {
+    let (memory, first, second) = two_stores();
+    let original = SaveOriginalInput {
+        task_id: "task-1".to_owned(),
+        name: "Brought".to_owned(),
+        kind: LocalArtifactOriginalKind::Web,
+        url: None,
+        files: page("first"),
+        readable: None,
+        captured: false,
+        provisional: false,
+    };
+    let staged = first.stage_original(original).await.unwrap();
+    second.delete_task("task-1").await.unwrap();
+    let refused = first.commit_original(staged).await.unwrap_err();
+    assert_eq!(
+        refused.to_string(),
+        "This task was deleted while the files were being saved."
+    );
+    assert_eq!(memory.tree().len(), 0);
+}
+
+fn page_with_sheet(sheet: &str) -> Vec<ArtifactFileInput> {
+    let mut files = page("one");
+    files.push(ArtifactFileInput::bytes(sheet, "a{}"));
+    files
+}
+
+#[tokio::test]
+async fn a_file_that_has_another_name_is_told_as_changed() {
+    let (_, store, _) = two_stores();
+    let mut first = new_page("Plan");
+    first.files = page_with_sheet("a.css");
+    let id = store.save_version(&first).await.unwrap().artifact.id;
+    let mut next = next_page(&id, "one");
+    next.files = page_with_sheet("b.css");
+    // The same number of bytes as before, under another name.
+    assert!(!store.save_version(&next).await.unwrap().unchanged);
+}
+
+#[tokio::test]
+async fn a_host_lists_a_version_with_its_hashes() {
+    let (memory, store, _) = two_stores();
+    let id = store
+        .save_version(&new_page("Plan"))
+        .await
+        .unwrap()
+        .artifact
+        .id;
+    memory.works_hashes_out();
+    let listed = store
+        .version_listing("task-1", &id, Number::new(1.0))
+        .await
+        .unwrap();
+    assert_eq!(
+        json!(listed),
+        json!([{ "path": "index.html", "size": 3, "hash": "hash of one" }])
+    );
+    let gone = store.version_listing("task-1", &id, Number::new(2.0)).await;
+    assert_eq!(gone.unwrap_err().to_string(), "That version is gone.");
+}
+
+/// A list takes no turn, so an artifact can be deleted while it is read.
+#[tokio::test]
+async fn an_artifact_deleted_while_the_task_is_listed_does_not_fail_the_list() {
+    // The delete is asked for after each step of the list, from before the first one to past the last.
+    let mut steps = 0;
+    loop {
+        let (memory, first, second) = two_stores();
+        let id = first
+            .save_version(&new_page("Plan"))
+            .await
+            .unwrap()
+            .artifact
+            .id;
+        let mut list = Box::pin(first.list("task-1"));
+        let mut listed = None;
+        for _ in 0..steps {
+            let is_ready = poll_fn(|context| {
+                Poll::Ready(match list.as_mut().poll(context) {
+                    Poll::Ready(answer) => Some(answer),
+                    Poll::Pending => None,
+                })
+            });
+            listed = is_ready.await;
+            if listed.is_some() {
+                break;
+            }
+            // The disk in memory answers once the runtime had a turn.
+            tokio::task::yield_now().await;
+        }
+        second.delete_artifact("task-1", &id).await.unwrap();
+        let has_ended = listed.is_some();
+        match listed {
+            Some(answer) => answer.unwrap(),
+            None => list.await.unwrap(),
+        };
+        assert_eq!(memory.tree().len(), 0, "after {steps} steps of the list");
+        if has_ended {
+            break;
+        }
+        steps += 1;
+        assert!(steps < 100, "the list never ends");
+    }
+}
+
+#[tokio::test]
+async fn the_newest_canvas_is_the_one_saved_last_and_not_the_one_made_last() {
+    let fs = Arc::new(MemoryFs::default());
+    let first = machine();
+    let random = Arc::clone(&first.random);
+    let turns = Arc::new(WriteTurns::default());
+    let store_at = |seconds: i64| {
+        let mut machine = machine_at(NOW_MS + seconds * 1000);
+        machine.random = Arc::clone(&random);
+        LocalArtifactStore::new(fs.clone(), Arc::clone(&turns), machine)
+    };
+    let canvas = |title: &str, artifact_id: Option<String>| {
+        let manifest = json!({ "boards": [{ "file": "a.html", "title": title, "width": 1280 }] });
+        SaveVersionInput {
+            task_id: "task-1".to_owned(),
+            artifact_id,
+            name: Some(title.to_owned()),
+            files: vec![
+                ArtifactFileInput::bytes("canvas.json", manifest.to_string()),
+                ArtifactFileInput::bytes("a.html", title.to_owned()),
+            ],
+            ..SaveVersionInput::default()
+        }
+    };
+    let made_first = store_at(1)
+        .save_version(&canvas("Made first", None))
+        .await
+        .unwrap();
+    store_at(2)
+        .save_version(&canvas("Made last", None))
+        .await
+        .unwrap();
+    let id = Some(made_first.artifact.id.clone());
+    store_at(3)
+        .save_version(&canvas("Saved last", id))
+        .await
+        .unwrap();
+    let boards = newest_canvas_boards(&store_at(4), "task-1").await.unwrap();
+    let titles: Vec<_> = boards.iter().map(|board| board.title.as_str()).collect();
+    assert_eq!(titles, ["Saved last"]);
 }

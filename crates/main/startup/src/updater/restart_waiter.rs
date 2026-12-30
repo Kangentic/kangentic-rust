@@ -395,4 +395,21 @@ mod tests {
         }));
         assert!(!changes_agent_activity(&ManagerEvent::QueueChanged));
     }
+
+    #[test]
+    fn a_count_that_waits_for_its_turn_ends_with_its_waiter() {
+        let timers = Rc::new(Timers::new(ManualClock::at(0)));
+        let agents = Rc::new(Agents::default());
+        agents.working.set(1);
+        let tasks = Rc::new(QueuedTasks::default());
+        let waiter = RestartWaiter::new(timers, tasks.clone(), agents.clone(), agents.clone());
+        waiter.start();
+        tasks.run();
+        agents.counted.set(0);
+        let listener = agents.listener.borrow().clone().unwrap();
+        listener();
+        drop(waiter);
+        tasks.run();
+        assert_eq!(agents.counted.get(), 0);
+    }
 }

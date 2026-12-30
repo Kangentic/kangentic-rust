@@ -326,17 +326,8 @@ impl<Conversations: TerminalConversations> DesignGuide for SavedDesignGuide<Conv
         edit(&self.store.stored())?;
         // Settings can save an edit of its own right here, and it can leave no place for this one. What is there
         // stays then, and the agent hears why.
-        let mut refusal = None;
-        let is_saved = self
-            .store
-            .save_agent_change(summary, |current| match edit(&current) {
-                Ok(changed) => changed,
-                Err(error) => {
-                    refusal = Some(error);
-                    current
-                }
-            });
-        refusal.map_or(Ok(is_saved), Err)
+        self.store
+            .save_agent_change(summary, |current| edit(&current))
     }
 
     fn source_of<'a>(&'a self, session_id: &'a str) -> LocalBoxFuture<'a, DesignGuideSource> {

@@ -51,7 +51,7 @@ pub use hosts::ProjectStartHosts;
 pub use options::{ResolvedAccount, SpawnCommandOptions};
 pub use outside::{
     AgentStart, FreshConversation, LaunchAgent, PulledFiles, RebuildCommand, ResumedConversation,
-    StartAccounts, StartApp, StartCli, StartHosts, StartSessions,
+    StartAccounts, StartApp, StartCli, StartHosts, StartSessions, background_stopper,
 };
 
 /// `TransitionEngineConfig`: the project, and the settings that hold in it.
@@ -322,4 +322,23 @@ fn throw_if_called_off(signal: &CancellationToken) -> Result<(), AbortError> {
 /// Whether there is more than white space in it (`text?.trim()`).
 fn has_text(text: Option<&str>) -> bool {
     text.is_some_and(|text| !kangentic_shared_domain::js::trim(text).is_empty())
+}
+
+#[cfg(test)]
+mod tests {
+    use kangentic_analytics::analytics::caught::Facts;
+
+    use super::{Caught, StartError};
+
+    /// A start that was called off is not one that failed, so nobody is told of an error.
+    #[test]
+    fn takes_an_abort_from_the_app_as_a_start_that_was_called_off() {
+        let named = |name: &str| {
+            let mut facts = Facts::default();
+            facts.error.name = Some(name.to_owned());
+            StartError::from(Caught::new(facts, None))
+        };
+        assert!(matches!(named("AbortError"), StartError::CalledOff(_)));
+        assert!(matches!(named("Error"), StartError::Failed(_)));
+    }
 }

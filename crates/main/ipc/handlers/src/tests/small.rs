@@ -18,11 +18,13 @@ use tokio::sync::oneshot;
 
 use super::bench::{Answer, Bench, Values, replay};
 use super::cases;
+use super::testing_log::Log;
 use super::world::{FakeApp, World};
 use crate::app::{Failure, MainWindow};
 use crate::i18n::{read_language_info, save_language_for_restart};
 use crate::main_thread::MainThread;
 use crate::send_to_renderer::{PushLog, Renderer, send_to_renderer};
+use crate::strategy_propagation::resync_sessions;
 use crate::task_lifecycle_lock::TaskLifecycleLocks;
 
 impl Renderer for FakeApp {
@@ -273,4 +275,31 @@ fn a_note_in_turn_comes_after_what_another_thread_told_before() {
     main.tell(|notes| notes.borrow_mut().push("at once"));
     bench.settle();
     assert_eq!(*notes.borrow(), ["at once", "another thread", "in turn"]);
+}
+
+/// A board that was not told shows the sessions as they were, so the log says why.
+#[test]
+fn a_board_that_cannot_be_told_to_read_its_sessions_again_is_in_the_log() {
+    struct PageGone;
+
+    impl Renderer for PageGone {
+        fn is_destroyed(&self) -> bool {
+            false
+        }
+
+        fn send(&self, _: &str, _: &[Value]) -> Result<(), Failure> {
+            Err("the page is gone".into())
+        }
+    }
+
+    let log = Log::listen();
+    resync_sessions(&PageGone, "p");
+    log.assert_says(
+        &[
+            "ERROR",
+            "The board could not be told to read its sessions again",
+            "the page is gone",
+        ],
+        &[],
+    );
 }

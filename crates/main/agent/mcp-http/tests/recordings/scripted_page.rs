@@ -180,4 +180,8 @@ impl GuestPage for ScriptedPage {
     }
     fn arm_dialog(&self, _: DialogResponse) {}
     fn give_keyboard_back(&self) {}
+    fn can_go(&self, _: bool) -> bool {
+        false
+    }
+    fn go(&self, _: bool) {}
 }

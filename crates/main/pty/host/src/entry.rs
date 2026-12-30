@@ -22,7 +22,9 @@ use std::time::Duration;
 
 use kangentic_core_link::{Claim, Failure, LinkError, Role, Services, Terminals, WindowId, claim};
 use kangentic_pty_output::buffer::grid::Grid;
-use kangentic_remote_hosts::host_router::{ConnectTo, HostRouter, HostRouterOptions};
+use kangentic_remote_hosts::host_router::{
+    ConnectTo, HostRouter, HostRouterOptions, ReportHandled,
+};
 use kangentic_remote_link::Later;
 use kangentic_remote_link::connection::system_clock;
 use kangentic_remote_link::error::RemoteError;
@@ -150,6 +152,16 @@ pub async fn run_host<G: Grid + 'static>(
         .await;
     outbox.close();
     Ok(end)
+}
+
+/// What the links to the hosts report with, by the text of a code. A word that is no code is left out.
+fn reports_to(errors: Arc<HostHandledErrors>) -> ReportHandled {
+    Arc::new(move |code, error| {
+        let code = serde_json::from_value::<HandledErrorCode>(Value::from(code));
+        if let Ok(code) = code {
+            errors.report(code, error);
+        }
+    })
 }
 
 /// Becomes the terminal host. A host that crashed or quit just now may still be ending.
@@ -357,12 +369,7 @@ impl<G: Grid + 'static> Host<G> {
             }),
             connect_to: remote.connect_to,
             log: Arc::new(|line| tracing::info!("{line}")),
-            report_handled: Arc::new(move |code, error| {
-                let code = serde_json::from_value::<HandledErrorCode>(Value::from(code));
-                if let Ok(code) = code {
-                    errors.report(code, error);
-                }
-            }),
+            report_handled: reports_to(errors),
             reconnect: Reconnect::default(),
             clock: system_clock(),
             programs: remote.programs,

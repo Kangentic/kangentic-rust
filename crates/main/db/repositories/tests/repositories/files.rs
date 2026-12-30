@@ -426,3 +426,28 @@ fn attachments_on_this_computer() {
     assert!(!root.join(".kangentic/tasks/a").exists());
     std::fs::remove_dir_all(&root).unwrap();
 }
+
+/// The count on a backlog card is written after the file and its row, in no transaction, as in 0.74.0. A count
+/// that cannot be written is an error, and the file and its row stay.
+#[test]
+fn a_count_of_attachments_that_cannot_be_written_is_an_error() {
+    let world = World::new(Project);
+    let sql = "INSERT INTO backlog_tasks (id, title, description, priority, labels, position, created_at, updated_at)
+               VALUES ('b', 'b', '', 0, '[]', 0, 't', 't');
+               CREATE TRIGGER fails BEFORE UPDATE ON backlog_tasks
+                 BEGIN SELECT RAISE(ABORT, 'disk full'); END";
+    world.connection.execute_batch(sql).unwrap();
+    let computer = Computer {
+        disk: &world.disk,
+        windows: false,
+    };
+    let attachments = BacklogAttachmentRepository::new(&world.connection, &world.stamps, &computer);
+    let file = NewAttachment {
+        filename: "one.txt",
+        base64_data: "b25l",
+        media_type: "text/plain",
+    };
+    assert!(attachments.add("/repo", "b", file).is_err());
+    assert_eq!(attachments.list("b").unwrap().len(), 1);
+    assert_eq!(world.disk.files.borrow().len(), 1);
+}

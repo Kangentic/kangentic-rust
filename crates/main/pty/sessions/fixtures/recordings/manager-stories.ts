@@ -276,6 +276,7 @@ const grids: Story[] = [
   // A shell with no agent keeps no modes of an agent, and a paused session has no terminal.
   { steps: [spawn(ONE, { bare: true, agentName: undefined, agentSessionId: undefined, mintedAgentSessionId: undefined, openingPrompt: undefined }), host(alt(ONE)), call('resetTerminal', ONE), wait(500), look()] },
   { agent: hooks, steps: [spawn(ONE), upAndRunning(ONE), host(alt(ONE)), call('suspend', ONE, {}), wait(3_000), call('resetTerminal', ONE), exit(ONE, 1), wait(100), call('resetTerminal', ONE), wait(500), look()] },
+  { agent: hooks, steps: [spawn(ONE), upAndRunning(ONE), host(alt(ONE)), call('resetTerminal', ONE), exit(ONE, 1), wait(1_000), look()] },
   // A size asked for while the terminal is being made, by a first start and by one that waited in the line.
   { agent: hooks, answers: { spawn: [{ value: { ok: true, pid: 5 }, after: 500 }] }, steps: [spawn(ONE), wait(100), call('resize', ONE, 90, 33), look(), wait(1_000), look(), call('resize', ONE, 91, 34), look()] },
   { agent: hooks, answers: { spawn: [{ value: { ok: true, pid: 5 } }, { value: { ok: true, pid: 6 }, after: 500 }] }, steps: [call('setMaxConcurrent', 1), spawn(ONE), other(TWO), exit(ONE, 1), wait(100), call('resize', TWO, 90, 33), look(ONE, TWO), wait(1_000), look(ONE, TWO), call('suspend', TWO, {}), exit(TWO, 2), wait(3_000), look(ONE, TWO)] },
@@ -402,6 +403,11 @@ const remote: Story[] = [
   },
   { agent: hooks, answers: { remote: [rejoined(ONE)] }, steps: [['relay', { refuses: 'no' }], kept(ONE), look(), call('liveRemotePtys', 'host-0001')] },
   { agent: hooks, answers: { remote: [{ fails: 'timeout' }, { fails: 'broken' }] }, steps: [['relay', {}], kept(ONE), wait(100), look(), kept(ONE), look()] },
+  // A session is taken back by an agent whose screen tells no usage, when the screen cannot be read, and when it is
+  // removed before the screen came.
+  { agent: hooks, answers: { remote: [rejoined(ONE)] }, steps: [['relay', {}], kept(ONE), wait(100), look()] },
+  { agent: { ...hooks, usage: { model: { id: 'm-2', displayName: 'M2' } } as never }, answers: { remote: [rejoined(ONE)], getScrollback: [{ fails: 'broken' }] }, steps: [['relay', {}], kept(ONE), wait(100), look()] },
+  { agent: { ...hooks, usage: { model: { id: 'm-2', displayName: 'M2' } } as never }, answers: { remote: [rejoined(ONE)], getScrollback: [{ value: 'a screen', after: 500 }] }, steps: [['relay', {}], kept(ONE), wait(100), call('remove', ONE), wait(1_000), look()] },
   // A shell beside the agent has no files there.
   { agent: hooks, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, there), spawn(TWO, { bare: true, agentName: undefined, agentSessionId: undefined, mintedAgentSessionId: undefined, openingPrompt: undefined, taskId: 'shell-1', shellFor: { kind: 'task', taskId: TASKS[0] }, processTag: TASKS[0], remote: REMOTE, cliTarget: there.cliTarget }), look(ONE, TWO), call('listShellPanes', { kind: 'task', taskId: TASKS[0] }), exit(TWO, 2), look(ONE, TWO)] },
   { agent: hooks, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, { ...there, command: `claude --prompt '${'x'.repeat(4_000)}'` }), look(), exit(ONE, 1, 1), look()] },
@@ -441,6 +447,11 @@ const slowStarts: Story[] = [NOT_FOUND, 'Goodbye.\r\ndev@host:~$ ', 'dev@host:~$
 });
 // The agent is up before its output was read.
 slowStarts.push({ agent: hooks, answers: { getRawScrollback: [{ value: typedLine + NOT_FOUND, after: 3_000 }], listProcesses: [{ value: [{ pid: 4001, ppid: 1000, comm: 'bash' }, { pid: 5000, ppid: 4001, comm: 'claude' }] }] }, steps: [spawn(ONE), host(seen(ONE), line(ONE)), wait(31_000), upAndRunning(ONE), wait(5_000), look()] });
+
+// The output cannot be read, and the session is removed while the next read waits its turn.
+for (const after of [200_000, 0]) {
+  slowStarts.push({ agent: { activity: 'hooks' }, answers: { getRawScrollback: [{ fails: "the terminal's output could not be read" }], listProcesses: [{ value: [{ pid: 4001, ppid: 1000, comm: 'bash' }] }] }, steps: [spawn(ONE, terminal), host(seen(ONE), line(ONE)), wait(31_000), host(seen(ONE)), wait(after), call('remove', ONE), wait(200_000), look()] });
+}
 
 const SHELL_ONLY = { value: [{ pid: 4001, ppid: 1000, comm: 'bash' }] };
 const WITH_AGENT = { value: [...SHELL_ONLY.value, { pid: 5000, ppid: 4001, comm: 'claude' }] };
@@ -653,6 +664,34 @@ const programs: Story[] = [
   ...['failed', 'done', 'skipped', 'none_due'].map((outcome): Story => ({ agent: hooks, answers: { reapTaggedProcesses: [{ value: { ...REAPED, failureReason: 'no list', failureCode: 'process_list', failurePass: 'first', failureCause: 'timeout' } }] }, steps: [
     ['reap', '/project', [{ id: TASKS[0], worktreePath: null }], { stop: true, caller: 'done_move', hold: 'done' }], wait(60_000), ['settle', 'done', outcome], wait(60_000),
   ] })),
+  // What the user stops can fail, so can the look at a task's programs, and a task with no folder has none.
+  { agent: hooks, answers: { stopReportedProcess: [{ value: { ...STOPPED, outcome: 'failed', failureCode: 'process_list', failurePass: 'last', failureCause: 'timeout', failureReason: 'no list' } }, { value: STOPPED }, { fails: 'broken' }], probeTaskProcesses: [{ fails: 'broken' }] }, steps: [
+    ['stops', 9, 'k'], wait(100), call('stopProcessByCreationTime', 9, 5), wait(100), call('stopProcessByCreationTime', 9, 5), wait(100),
+    call('probeTaskProcesses', '/project', [{ id: TASKS[0], worktreePath: null }], { connections: false }), wait(100),
+    call('probeTaskProcesses', null, [{ id: TASKS[0], worktreePath: null }], { connections: false }), ['reap', null, [{ id: TASKS[0], worktreePath: null }], { stop: true, caller: 'done_move' }], wait(60_000),
+  ] },
+  // A terminal that was asked to end and has not, when the clean-up of its task comes.
+  { agent: hooks, answers: { reapTaggedProcesses: [{ value: REAPED }] }, steps: [spawn(ONE), call('kill', ONE), ['reap', '/project', [{ id: TASKS[0], worktreePath: null }], { stop: true, caller: 'mcp_delete' }], wait(60_000), look()] },
+  // The agent ends while its command that opens a pull request still runs.
+  { agent: hooks, steps: [spawn(ONE), upAndRunning(ONE), host(stream(ONE, [{ type: 'prompt' }, { type: 'tool_start', tool: 'Bash', toolId: 't-1', detail: 'gh pr create' }])), wait(100), exit(ONE, 1), wait(1_000), look()] },
+  // A start that waited for a slot and then fails.
+  { agent: hooks, answers: { spawn: [{ value: { ok: true, pid: 5 } }, { fails: 'broken' }] }, steps: [call('setMaxConcurrent', 1), spawn(ONE), other(TWO), exit(ONE, 1), wait(5_000), look(ONE, TWO)] },
+  // A queued start that is ended while its terminal is still being made.
+  { agent: hooks, answers: { spawn: [{ value: { ok: true, pid: 5 } }, { value: { ok: true, pid: 6 }, after: 500 }] }, steps: [call('setMaxConcurrent', 1), spawn(ONE), other(TWO), exit(ONE, 1), wait(100), call('kill', TWO), wait(5_000), look(ONE, TWO)] },
+  // A hidden start that fails, for a session that is paused and for one that still runs.
+  ...[[call('suspend', ONE, {}), wait(3_000), exit(ONE, 1), wait(100)], []].map((before: Step[]): Story => ({ agent: hooks, answers: { spawn: [{ value: { ok: true, pid: 5 } }, { fails: 'no pty' }] }, steps: [spawn(ONE), upAndRunning(ONE), ...before, spawn(ONE, { hiddenUntilAdopted: true }), wait(5_000), look()] })),
+  // How the second try of a session went that nobody knows.
+  { agent: hooks, steps: [['hold', 'gone', 'launchRetryReporter', ONE], ['release', 'gone', 'made'], look()] },
+  // Hook lines of which there are none.
+  { agent: hooks, steps: [spawn(ONE), upAndRunning(ONE), host(stream(ONE, [])), wait(100), look()] },
+  // A paused session is asked to hand its background commands over, and the input of an ended one is waited for.
+  { agent: hooks, steps: [spawn(ONE, { inputInAlternateScreen: true }), call('awaitInputReady', ONE, 60_000), call('markBackgroundShellsAsServices', ONE, ['shell-1']), call('suspend', ONE, {}), wait(3_000), exit(ONE, 1), wait(1_000), call('markBackgroundShellsAsServices', ONE, ['shell-1']), look()] },
+  // An agent that approves its own plans.
+  { agent: { ...hooks, approves: 'ExitPlanMode' }, steps: [spawn(ONE), upAndRunning(ONE), ['approves', [ONE]], host(stream(ONE, [{ type: 'prompt' }, { type: 'tool_start', tool: 'ExitPlanMode', toolId: 't-1' }])), wait(2_000), host(stream(ONE, [{ type: 'idle', detail: 'permission' }])), wait(10_000), look()] },
+  // A tool that ran out of time while the app quits is not asked again.
+  { agent: hooks, answers: { reapTaggedProcesses: [{ value: { ...REAPED, failureReason: 'slow', failureCode: 'process_list', failurePass: 'first', failureCause: 'timeout' } }] }, steps: [['quit'], ['reap', '/project', [{ id: TASKS[0], worktreePath: null }], { stop: true, caller: 'done_move' }], wait(60_000)] },
+  // A background command whose process is gone, with the file it writes to.
+  { agent: { ...hooks, shellFile: '/tmp/out' }, files: { '/tmp/out': 'twelve bytes' }, answers: { listProcesses: [WITH_AGENT] }, steps: [spawn(ONE), upAndRunning(ONE), host(stream(ONE, [{ type: 'prompt' }, { type: 'background_shell_start', detail: 'shell-1' }])), wait(30_000), ['append', '/tmp/out', ' and more'], wait(30_000), look()] },
 ];
 
 /** Where the hooks of an agent write. */
@@ -673,6 +712,10 @@ const RUNNING = { prints: 'Ubuntu\r\nDebian\r\n' };
 
 /** What is only so on Windows: shells inside a WSL distro, and what tasks leave running there. */
 const windows: Story[] = [
+  // The app lets go of the manager between the two sizes of a repaint: the second one is never asked for.
+  { agent: hooks, steps: [spawn(ONE), upAndRunning(ONE), host(alt(ONE)), call('resetTerminal', ONE), call('dispose'), wait(1_000)] },
+  // And while a Command Terminal waits to close after its agent said that it ends: it does not close.
+  { agent: hooks, steps: [call('setShell', UBUNTU), spawn(ONE, terminal), upAndRunning(ONE), host(stream(ONE, [{ type: 'session_end' }])), wait(100), call('dispose'), wait(10_000), look()] },
   // The shell's distro and those of the tasks' agents, each once.
   { agent: hooks, answers: { reapTaggedProcesses: [{ value: { ...REAPED, killedPids: [9] } }] }, steps: [call('setShell', UBUNTU), ['wsl', RUNNING, { prints: '12 13 \n' }, RUNNING, { prints: '\n' }], reap([0, 1], { wslDistros: ['ubuntu', 'Debian', ''] }), wait(100)] },
   // A shell that names no distro is in the one that is marked.
@@ -713,6 +756,8 @@ const late: Story[] = [
   { agent: hooks, answers: { reapTaggedProcesses: [{ fails: 'timeout' }, { value: { ...REAPED, killedPids: [12], entries: [ENTRY] } }] }, steps: [['reap', '/project', [{ id: '00000001-0000-0000-0000-000000000000', worktreePath: null }], { stop: true, caller: 'done_move' }], wait(100), ['late', { ...REAPED, killedPids: [9], entries: [ENTRY], failureReason: 'slow', failureCode: 'process_list', failurePass: 'first', failureCause: 'timeout' }], wait(1_000)] },
   { agent: hooks, answers: { reapTaggedProcesses: [{ fails: 'timeout' }] }, steps: [spawn(ONE), ['reap', '/project', [{ id: '00000001-0000-0000-0000-000000000000', worktreePath: null }], { stop: true, caller: 'done_move' }], wait(100), ['late', { ...REAPED, failureReason: 'slow', failureCode: 'process_list', failurePass: 'first', failureCause: 'timeout' }], wait(1_000)] },
   { agent: hooks, answers: { stopReportedProcess: [{ fails: 'timeout' }] }, steps: [['stops', 9, 'k'], wait(10), ['late', { ...STOPPED, outcome: 'ended' }], wait(10), call('stopProcessByCreationTime', 9, 5), wait(10), ['late', STOPPED], wait(10)] },
+  // It ends late with nothing wrong, and it ends late with a failure that asking again would not mend.
+  ...[{ ...REAPED, killedPids: [9] }, { ...REAPED, failureReason: 'slow', failureCode: 'process_list', failurePass: 'last', failureCause: 'timeout' }].map((answer): Story => ({ agent: hooks, answers: { reapTaggedProcesses: [{ fails: 'timeout' }] }, steps: [['reap', '/project', [{ id: TASKS[0], worktreePath: null }], { stop: true, caller: 'done_move' }], wait(100), ['late', answer], wait(60_000)] })),
 ];
 
 const reader = { ...hooks, reads: true, moves: [true] };
@@ -736,6 +781,10 @@ const files: Story[] = [
   ] })),
   // It moves while it is being ended.
   { agent: { ...reader, history: HISTORY }, files: { ...here, [HISTORY]: told([]) }, steps: [spawn(ONE, FILES), upAndRunning(ONE), hookLine({ type: 'session_start' }, started('agent-moved', { movesConversation: true, inBackgroundSession: true })), wait(1_100), call('suspend', ONE, {}), wait(5_000), exit(ONE, 1), wait(30_000), look()] },
+  // A status that names an empty path for its transcript, from an agent in a WSL distro.
+  { agent: reader, files: here, steps: [spawn(ONE, { ...FILES, shellName: 'wsl.exe -d Ubuntu', cliTarget: { kind: 'wsl', distro: 'Ubuntu', homeLinux: '/home/dev', homeUnc: '\\\\wsl.localhost\\Ubuntu\\home\\dev', uncRoot: '\\\\wsl.localhost\\Ubuntu' } }), upAndRunning(ONE), says({ transcriptPath: '' }), wait(2_000), look()] },
+  // It moves before its status file has said anything, so its history is followed: while it runs, and once it is paused.
+  ...[[], [call('suspend', ONE, {}), wait(3_000)]].map((before: Step[]): Story => ({ agent: { ...reader, moves: [true], history: HISTORY }, files: { ...here, [HISTORY]: told([]) }, steps: [spawn(ONE, FILES), upAndRunning(ONE), wait(2_000), ...before, hookLine({ type: 'session_start' }, started('agent-moved', { movesConversation: true, inBackgroundSession: false, transcriptPath: '/home/dev/moved.jsonl' })), wait(2_000), ['write', HISTORY, told([{ type: 'prompt' }], usageOf())], wait(10_000), look()] })),
   // The history of the conversation it moved to is written only after it was looked for.
   { agent: { ...reader, history: HISTORY }, files: here, steps: [spawn(ONE, FILES), upAndRunning(ONE), hookLine({ type: 'session_start' }, started('agent-moved', { movesConversation: true })), wait(3_000), look(), ['write', HISTORY, told([{ type: 'prompt' }], usageOf())], wait(5_000), look()] },
   // Its status is the first to tell its id.
@@ -777,6 +826,13 @@ const lateIds: Story[] = [
   // Its account has no home that is known, and it runs on a host.
   { agent: { ...hooks, ...evidence, givesId: 'hook' }, steps: [['resolver', { b: null }], spawn(ONE, { ...noId, accountId: 'b', homeAccountId: 'b' }), host(seen(ONE), line(ONE)), wait(400_000), look()] },
   { agent: { ...hooks, ...evidence, givesId: 'hook' }, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, { ...there, ...noId }), host(seen(ONE), line(ONE)), wait(400_000), look()] },
+  // An agent whose conversation starts with its first prompt, opened with none: it may still have been prompted, by the
+  // user, by the app or by what the agent reported.
+  ...[[], [call('markUserInput', ONE, {})], [call('markSystemSubmit', ONE)], [host(stream(ONE, [{ type: 'prompt' }]))]].map((prompted: Step[]): Story => ({ agent: { ...hooks, ...evidence, idAtFirstPrompt: true, givesId: 'hook' }, steps: [spawn(ONE, { ...noId, openingPrompt: 'none' }), host(seen(ONE), line(ONE)), ...prompted, wait(400_000), exit(ONE, 1, 1), wait(60_000), look()] })),
+  // Its CLI runs in a WSL distro, so the sign-in is asked of the path inside it.
+  { agent: { ...hooks, ...evidence, givesId: 'hook' }, steps: [spawn(ONE, { ...noId, agentCliPath: '/usr/bin/claude', shellName: 'wsl.exe -d Ubuntu', cliTarget: { kind: 'wsl', distro: 'Ubuntu', homeLinux: '/home/dev', homeUnc: '\\\\wsl.localhost\\Ubuntu\\home\\dev', uncRoot: '\\\\wsl.localhost\\Ubuntu' } }), host(seen(ONE), line(ONE)), wait(400_000), look()] },
+  // A host names a conversation with what is no plain name.
+  { agent: { ...hooks, givesId: 'hook' }, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, { ...there, ...noId }), host(seen(ONE), line(ONE)), host({ type: 'agentSessionId', sessionId: ONE, capturedId: '../other' }), wait(10_000), look()] },
 ];
 
 export const STORIES = { files, lateIds, hostEvents, readiness, launches, grids, anchors, queue, typed, endings, programs, late, remote, slowStarts, limits, starts, windows };

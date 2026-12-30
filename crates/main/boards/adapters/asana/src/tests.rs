@@ -163,6 +163,7 @@ async fn shows_the_token_only_to_asanas_own_places() {
 async fn asks_for_a_new_address_right_before_it_downloads() {
     let old = "https://app.asana.com/api/1.0/attachments/999/ORIGINAL";
     let fresh = "https://app.asana.com/api/1.0/attachments/999/FRESH";
+    let log = crate::testing_log::Log::listen();
     for (answer, expected) in [
         (
             vec![(
@@ -194,6 +195,12 @@ async fn asks_for_a_new_address_right_before_it_downloads() {
         );
         assert_eq!(requests[asked].url, expected);
     }
+    let named = [
+        "WARN",
+        "[asana/client] failed to fetch an attachment",
+        "error=",
+    ];
+    log.assert_says(&named, &[TOKEN, fresh]);
 }
 
 #[tokio::test]
@@ -347,4 +354,42 @@ fn keeps_the_token_out_of_a_log() {
     let saved = json!({ "accessToken": TOKEN }).to_string();
     let shown = format!("{:?}", parse_credential(&saved).unwrap().unwrap());
     assert!(!shown.contains(TOKEN), "{shown}");
+}
+
+/// What the import dialog shows of this board, and what a board that lacks a feature says of it.
+#[tokio::test]
+async fn says_of_itself_what_the_original_says() {
+    let (_outside, adapter) = rig(None, FakeHttp::default()).await;
+    assert_eq!(
+        (adapter.display_name(), adapter.icon()),
+        ("Asana", "kanban-square")
+    );
+    assert!(!adapter.work_item_type_is_item_type());
+    let link = kangentic_shared_domain::issue_links::ParsedIssueLink {
+        tracker: kangentic_shared_types::IssueTracker::Github,
+        issue_id: "1".to_owned(),
+        display_id: "#1".to_owned(),
+        repository: None,
+        url: "https://example.com/1".to_owned(),
+        pull_request: false,
+    };
+    assert!(adapter.get_issue(&link).is_none());
+    assert!(adapter.keep_sign_in_alive(None).is_none());
+}
+
+/// The import goes on without the files of that task, and the log says which step failed.
+#[tokio::test]
+async fn a_task_whose_files_cannot_be_listed_has_none() {
+    let answers = [(404, json!("gone"))];
+    let (_, adapter) = rig(Some(TOKEN), FakeHttp::answering(answers)).await;
+    let log = crate::testing_log::Log::listen();
+    let tasks = [json!({ "gid": "7", "num_attachments": 1 })];
+    let files = adapter.asana.attachments_of(&tasks).await.unwrap();
+    assert!(files["7"].is_empty());
+    let named = [
+        "WARN",
+        "[asana/client] failed to list the attachments of a task",
+        "error=",
+    ];
+    log.assert_says(&named, &[TOKEN]);
 }

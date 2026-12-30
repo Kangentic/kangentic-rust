@@ -356,6 +356,22 @@ async fn a_second_seed_adds_a_set_beside_the_first() {
     assert_eq!(ids[1].len(), 4);
 }
 
+/// A link is neither a file nor a folder, so it is no sample, as in the original.
+#[cfg(unix)]
+#[tokio::test]
+async fn takes_no_link_for_a_sample() {
+    let stage = Stage::new();
+    let worktree = tempfile::tempdir().unwrap();
+    let samples = worktree.path().join("tests/fixtures/artifact-samples");
+    fs::create_dir_all(&samples).unwrap();
+    fs::write(samples.join("Notes.md"), "a").unwrap();
+    std::os::unix::fs::symlink(samples.join("Notes.md"), samples.join("Again.md")).unwrap();
+    let mut seeds = stage.seeds(&Arc::new(App::default()));
+    seeds.worktree = worktree.path().to_string_lossy().into_owned();
+    let seeded = seeds.seed(&stage.project.id, &stage.board.task_id).await;
+    assert_eq!(seeded.unwrap().artifacts, 1.0);
+}
+
 /// The order is that of `seedArtifacts`: the files and then the folders, both from Z to A without regard to
 /// case, and the versions of a folder by their number.
 #[tokio::test]

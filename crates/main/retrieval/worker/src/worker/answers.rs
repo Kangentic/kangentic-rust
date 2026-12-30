@@ -324,3 +324,92 @@ fn related_node(node: &KnowledgeGraphNode) -> RelatedWorkNode {
         title: node.title.clone(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use kangentic_config::config::{AppPaths, LaunchEnvironment};
+    use kangentic_config::databases::{DatabaseHandle, Databases, ProjectAccess};
+    use kangentic_config::disk::LocalDisk;
+    use kangentic_database::SystemStamps;
+    use kangentic_retrieval_index::connection::ProjectDatabases;
+    use kangentic_retrieval_index::write_budget::SystemWorkClock;
+    use serde_json::{Value, json};
+
+    use super::*;
+    use crate::error::{WorkerDatabases, WorkerError};
+
+    /// The app's databases, which have the project `p` alone.
+    struct OnlyP(Databases);
+
+    impl ProjectDatabases for OnlyP {
+        type Database = DatabaseHandle;
+
+        fn open(&self, project_id: &str) -> Option<DatabaseHandle> {
+            let id = (project_id == "p").then_some(project_id)?;
+            self.0.project(id).ok().map(|project| project.handle())
+        }
+    }
+
+    impl WorkerDatabases for OnlyP {
+        fn open_or_fail(&self, project_id: &str) -> Result<DatabaseHandle, WorkerError> {
+            self.open(project_id)
+                .ok_or_else(|| WorkerError::ProjectClosed(project_id.to_owned()))
+        }
+    }
+
+    fn handed(project_id: &str, task_id: Value) -> Value {
+        json!({
+            "key": "k", "taskId": task_id, "displayId": null, "title": "T", "score": 1.0, "relevance": 1.0,
+            "strength": 1.0, "matches": 1, "firstMs": null, "lastMs": null, "docKeys": [], "bestChunkId": null,
+            "sessionId": null, "turnUuid": null, "projectId": project_id,
+        })
+    }
+
+    /// `answer-prepare.ts`: a summary goes by its project and task.
+    #[test]
+    fn the_summaries_of_the_handed_tasks_come_with_the_answer() {
+        let folder = tempfile::tempdir().unwrap();
+        let text = |path: &std::path::Path| path.to_string_lossy().into_owned();
+        let paths = AppPaths::new(&LaunchEnvironment {
+            arguments: Vec::new(),
+            data_dir: Some(text(&folder.path().join("data"))),
+            app_data: Some(text(&folder.path().join("settings"))),
+            home: text(folder.path()),
+        })
+        .unwrap();
+        let databases = OnlyP(Databases::new(
+            paths,
+            Arc::new(LocalDisk),
+            Arc::new(SystemStamps),
+            ProjectAccess::Owner,
+        ));
+        let project = databases.0.project("p").unwrap();
+        project
+            .execute_batch(
+                "INSERT INTO memory_task_summaries (task_id, summary, input_hash, agent, created_at)
+                   VALUES ('t', 'It is kept.', 'h', 'a', '2026-01-01T00:00:00.000Z')",
+            )
+            .unwrap();
+
+        let related: ProjectRelatedWork = serde_json::from_value(json!({
+            "ranked": [],
+            "handed": [handed("p", json!("t")), handed("p", Value::Null), handed("gone", json!("t"))],
+            "passages": {}, "code": [], "semantic": false, "elapsedMs": 0,
+        }))
+        .unwrap();
+        let timer: SyncWorkTimer = Arc::new(|_, _| {});
+        let zone = TimeZone::UTC;
+        let tools = AnswerTools {
+            databases: &databases,
+            clock: &SystemWorkClock,
+            timer: &timer,
+            zone: &zone,
+        };
+        assert_eq!(
+            json!(tools.summaries(&related)),
+            json!({ "p:t": "It is kept." })
+        );
+    }
+}

@@ -283,10 +283,7 @@ pub fn open(file: &Path) -> Result<&'static Functions, SpeechLibraryError> {
     let library: &'static Library = Box::leak(Box::new(
         open_with_neighbors(file).map_err(SpeechLibraryError::Open)?,
     ));
-    let version = library_version(library)?;
-    if version != LIBRARY_VERSION {
-        return Err(SpeechLibraryError::WrongVersion { found: version });
-    }
+    check_version(library_version(library)?)?;
 
     macro_rules! function {
         ($name:literal) => {
@@ -322,6 +319,14 @@ pub fn open(file: &Path) -> Result<&'static Functions, SpeechLibraryError> {
     })))
 }
 
+fn check_version(found: String) -> Result<(), SpeechLibraryError> {
+    if found == LIBRARY_VERSION {
+        Ok(())
+    } else {
+        Err(SpeechLibraryError::WrongVersion { found })
+    }
+}
+
 fn library_version(library: &Library) -> Result<String, SpeechLibraryError> {
     // SAFETY: every version of the library declares this function with this type.
     let version =
@@ -341,3 +346,19 @@ const _: () = {
     assert!(size_of::<OfflineModelConfig>() == 520);
     assert!(size_of::<OfflineRecognizerConfig>() == 640);
 };
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The layouts above are those of one version, so no other may be called.
+    #[test]
+    fn only_the_version_the_layouts_are_of_is_taken() {
+        assert!(check_version("2.0.4".to_owned()).is_ok());
+        for other in ["2.0.5", "1.12.0", ""] {
+            let refused = check_version(other.to_owned()).map_err(|error| error.to_string());
+            let expected = format!("sherpa-onnx {other} is not the 2.0.4 this app was built for");
+            assert_eq!(refused, Err(expected));
+        }
+    }
+}

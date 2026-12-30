@@ -249,6 +249,50 @@ fn nothing_is_opened_where_the_shell_could_be_another() {
 }
 
 #[test]
+fn no_shell_opens_for_a_project_or_a_program_that_is_not_there() {
+    let claude = json!({ "id": "p", "path": "/p", "default_agent": "claude" });
+    let gone = json!({ "id": "other", "path": "/p", "default_agent": "claude" });
+    let unknown = json!({ "id": "p", "path": "/p", "default_agent": "gone" });
+    let missing = json!({ "find-cli": { "missing": true } });
+    for story in [
+        Story::of_project(&json!({}), gone),
+        Story::of_project(&json!({}), unknown),
+        Story::of_project(&missing, claude),
+    ] {
+        story.hint();
+        assert_eq!(story.ready_id(), None);
+        let events = story.bench.events();
+        assert!(
+            events.iter().all(|event| event[0] != "open-ready-shell"),
+            "{events:?}"
+        );
+    }
+}
+
+/// The window asks again each time its panel is shown.
+#[test]
+fn a_hint_while_a_shell_is_being_made_makes_no_second_one() {
+    let story = Story::new(&json!({ "find-cli": { "$after": 100, "$value": {} } }));
+    story.hint();
+    story.hint();
+    let events = story.bench.events();
+    let searches = events.iter().filter(|event| event[0] == "find-cli").count();
+    assert_eq!(searches, 1, "{events:?}");
+}
+
+#[test]
+fn a_start_opens_its_own_shell_when_the_one_ahead_is_gone() {
+    let story = Story::new(&json!({}));
+    story.hint();
+    let ready = story.ready_id();
+    assert!(ready.is_some());
+    story.app.sessions.ready_shell.borrow_mut().take();
+    story.bench.events();
+    story.start(json!({}));
+    assert_ne!(story.started()["id"], json!(ready));
+}
+
+#[test]
 fn a_failure_ahead_of_time_is_quiet() {
     let story = Story::new(&json!({ "shell": { "$throws": "no shell" } }));
     story.hint();

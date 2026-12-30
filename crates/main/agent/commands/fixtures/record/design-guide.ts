@@ -31,4 +31,6 @@ const longSteps: Step[] = [guide({}, { ...by(undefined, { callerTaskId: null }),
 /** A guide that is too long already may still get shorter. */
 const shrinking: Step[] = [guide({ action: 'replace', target: 'Rule 3.', rule: `Shorter. ${'y'.repeat(900)}` }, { ...by(undefined, { callerTaskId: null }), ...owner('owner', LONG) }), guide({ action: 'replace', target: 'Shorter.', rule: `Longer. ${'z'.repeat(1000)}` })];
 
-export const designGuide = { 'design-guide': scenarios([[WORLD, noteSteps], [WORLD, terminalSteps], [WORLD, longSteps], [WORLD, shrinking]]) };
+export const designGuide = { 'design-guide': scenarios([[WORLD, noteSteps], [WORLD, terminalSteps], [WORLD, longSteps], [WORLD, shrinking],
+  // A rule of a few words is listed whole.
+  [WORLD, [guide({ action: 'drop', target: 'No rule starts so' }, { ...by(undefined, { callerTaskId: null }), ...owner('owner', [added(1, 'Be brief.')]) })]]]) };

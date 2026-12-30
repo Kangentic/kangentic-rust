@@ -248,10 +248,10 @@ fn saves_the_owners_and_an_agents_change_of_the_guide() {
         let store = DesignGuideStore::new(settings.clone(), announcements.clone());
         let answer = store.save_agent_change("Added \"Be brief\"", |mut current| {
             current.push(case.argument(1));
-            current
+            Ok::<_, ()>(current)
         });
         case.assert_returns(
-            &json!({ "answer": answer, "saved": *settings.saved.lock().unwrap(), "sent": announcements.take() }),
+            &json!({ "answer": answer.unwrap(), "saved": *settings.saved.lock().unwrap(), "sent": announcements.take() }),
         );
     }
 }

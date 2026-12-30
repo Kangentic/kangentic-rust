@@ -237,4 +237,13 @@ mod tests {
         assert_eq!(started.options.env.len(), 1);
         assert!(run.stopper.is_hosted() && processes.started().is_empty());
     }
+
+    #[test]
+    fn asks_a_program_of_this_computer_to_end_without_a_host() {
+        let processes = Arc::new(FakeProcesses::default());
+        let off_main = OffMain::new(processes.clone(), Platform::Linux, None);
+        let run = off_main.spawn_off_main("git", &[], &options());
+        stop_hosted_cli(&*run.child.handle, CliStopMode::Tree);
+        assert_eq!(processes.last().asked(), [Asked::Kill(Signal::Terminate)]);
+    }
 }

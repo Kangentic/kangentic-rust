@@ -17,6 +17,7 @@ use serde_json::{Map, Value, json};
 use crate::bench::Bench;
 use crate::fake_disk::FakeDisk;
 use crate::load;
+use crate::log::Log;
 use crate::support::{Launch, as_the_original, place_of, target_of};
 
 const LINUX: Platform = Platform::Linux;
@@ -386,5 +387,229 @@ fn says_whether_agy_ran_the_hooks() {
                 .unwrap_or(SessionIdHookLoadPhase::Window),
         };
         case.assert_returns(&adapter_with_the_files_of(&case, LINUX).hook_load_evidence(&question));
+    }
+}
+
+const EVENTS: &str = "/p/.kangentic/sessions/a/events.jsonl";
+const STATUS: &str = "/p/.kangentic/sessions/a/status.json";
+
+/// A launch in `/p` that reports events and a status, and has the app's server.
+fn full_options<'a>() -> SpawnOptions<'a> {
+    let mut options = SpawnOptions::new("/usr/bin/agy", "/p");
+    options.events_output_path = Some(EVENTS);
+    options.status_output_path = Some(STATUS);
+    options.mcp_server_enabled = Some(true);
+    options.mcp_server_url = Some("http://127.0.0.1:4100/mcp/p/s");
+    options.mcp_server_token = Some("secret");
+    options
+}
+
+/// The command of a launch on a disk that refuses to write `refused`, and everything the log said.
+fn starts_without_writing(
+    target: &str,
+    refused: &str,
+) -> (Result<String, String>, Vec<String>, String) {
+    let bench = Bench::new(LINUX, Environment::new());
+    bench
+        .disk
+        .fail("write", refused, std::io::ErrorKind::PermissionDenied);
+    let disk = std::sync::Arc::clone(&bench.disk);
+    let adapter = AntigravityAdapter::new(bench.services);
+    let features = HelpFeatures {
+        session_settings: true,
+        ..HelpFeatures::default()
+    };
+    adapter
+        .capabilities()
+        .note_help_features("/usr/bin/agy", features);
+    let target = target_of(target, "/usr/bin/agy");
+    let mut options = full_options();
+    options.cli_target = target.as_ref();
+    let (log, _listens) = Log::listen();
+    let command = adapter
+        .build_command(&options)
+        .map_err(|error| error.to_string());
+    (command, disk.files().into_keys().collect(), log.heard())
+}
+
+#[test]
+fn starts_agy_without_what_cannot_be_written_into_its_folder() {
+    for (refused, said) in [
+        ("/p/.agents/hooks.json", "Failed to write hooks file"),
+        (
+            "/p/.agents/plugins/kangentic/plugin.json",
+            "Failed to write MCP plugin",
+        ),
+        (
+            "/p/.kangentic/sessions/a/antigravity-settings.json",
+            "No per-session status line",
+        ),
+    ] {
+        let (command, files, log) = starts_without_writing("here", refused);
+        let command = command.unwrap();
+        assert!(!files.iter().any(|path| path == refused), "{files:?}");
+        assert!(log.contains(said), "{refused}: {log}");
+        assert_eq!(
+            command.contains("--settings"),
+            !refused.ends_with("antigravity-settings.json"),
+            "{command}"
+        );
+    }
+}
+
+/// In a distro the relay is a script in the folder. Without it the session has no tools, and no plugin names one.
+#[test]
+fn starts_agy_in_a_distro_without_tools_when_the_relay_cannot_be_copied() {
+    let (command, files, log) = starts_without_writing("distro", "/p/.kangentic/agy-wsl-hook.sh");
+    assert!(command.is_ok(), "{command:?}");
+    assert!(
+        !files.iter().any(|path| path.contains("plugins")),
+        "{files:?}"
+    );
+    assert!(
+        !files.iter().any(|path| path.ends_with("hooks.json")),
+        "{files:?}"
+    );
+    assert!(log.contains("without Kangentic tools"), "{log}");
+}
+
+/// Without the folder its hooks report into, a session in a distro would never be heard of.
+#[test]
+fn starts_no_agy_in_a_distro_whose_session_folder_cannot_be_prepared() {
+    let signal = "/p/.kangentic/sessions/a/wsl-hooks/signal";
+    let (command, files, _) = starts_without_writing("distro", signal);
+    assert!(command.is_err(), "{command:?}");
+    assert!(
+        !files.iter().any(|path| path.ends_with("hooks.json")),
+        "{files:?}"
+    );
+}
+
+#[test]
+fn warns_once_of_a_launch_before_the_help_of_agy_was_read() {
+    let bench = Bench::new(LINUX, Environment::new());
+    let adapter = AntigravityAdapter::new(bench.services);
+    let (log, _listens) = Log::listen();
+    for _ in 0..2 {
+        adapter.build_command(&full_options()).unwrap();
+    }
+    let heard = log.heard();
+    assert_eq!(
+        heard.matches("before its --help was read").count(),
+        1,
+        "{heard}"
+    );
+}
+
+/// A store that cannot be looked into proves nothing. A file that went away meanwhile is no conversation.
+#[test]
+fn proves_nothing_from_a_store_it_cannot_look_into() {
+    use kangentic_shared_types::SessionIdStoreEvidence::{Absent, Unknown};
+    let folder = "/home/dev/.gemini/antigravity-cli/conversations";
+    let file = format!("{folder}/00000000-0000-4000-8000-000000000001.db");
+    for (call, path, kind, expected) in [
+        (
+            "list",
+            folder,
+            std::io::ErrorKind::PermissionDenied,
+            Unknown,
+        ),
+        (
+            "stat",
+            &*file,
+            std::io::ErrorKind::PermissionDenied,
+            Unknown,
+        ),
+        ("stat", &*file, std::io::ErrorKind::NotFound, Absent),
+    ] {
+        let bench = Bench::new(LINUX, Environment::new());
+        bench.disk.put(&file, "");
+        bench.disk.fail(call, path, kind);
+        let adapter = AntigravityAdapter::new(bench.services);
+        #[expect(clippy::cast_precision_loss, reason = "a time in milliseconds fits")]
+        let spawned_at = crate::fake_disk::RECORDED_AT_MS as f64;
+        let question = StoreQuestion {
+            cwd: "/p",
+            cli_target: None,
+            spawned_at_ms: Some(spawned_at),
+            claimed_session_ids: std::collections::HashSet::new(),
+        };
+        assert_eq!(
+            adapter.store_evidence(&question),
+            expected,
+            "{call} {kind:?}"
+        );
+    }
+}
+
+#[test]
+fn knows_nothing_of_hooks_whose_files_cannot_be_read() {
+    use kangentic_shared_types::SessionIdHookLoadEvidence::{None as NoHooks, Unknown};
+    for (refused, expected) in [
+        (None, NoHooks),
+        (Some(EVENTS), Unknown),
+        (Some("/p/.agents/hooks.json"), Unknown),
+    ] {
+        let bench = Bench::new(LINUX, Environment::new());
+        bench.disk.put_folder("/p/.kangentic/sessions/a");
+        if let Some(path) = refused {
+            bench
+                .disk
+                .fail("read", path, std::io::ErrorKind::PermissionDenied);
+        }
+        let adapter = AntigravityAdapter::new(bench.services);
+        let question = HookLoadQuestion {
+            cwd: "/p",
+            events_output_path: Some(EVENTS),
+            cli_target: None,
+            phase: SessionIdHookLoadPhase::Window,
+        };
+        assert_eq!(
+            adapter.hook_load_evidence(&question),
+            expected,
+            "{refused:?}"
+        );
+    }
+}
+
+#[test]
+fn says_that_the_plugin_of_a_folder_stayed() {
+    let disk = FakeDisk::default();
+    let plugin = "/p/.agents/plugins/kangentic/plugin.json";
+    disk.put(plugin, "{}");
+    disk.fail(
+        "remove",
+        "/p/.agents/plugins/kangentic",
+        std::io::ErrorKind::PermissionDenied,
+    );
+    let (log, _listens) = Log::listen();
+    remove_hooks(&disk, LINUX, &hook(), "/p");
+    assert!(disk.files().contains_key(plugin));
+    let heard = log.heard();
+    assert!(heard.contains("Failed to remove MCP plugin dir"), "{heard}");
+}
+
+/// The trust in folders is in agy's settings. What cannot be changed there is left as it was, and said.
+#[test]
+fn says_when_the_trusted_folders_cannot_be_changed() {
+    let settings = "/home/dev/.gemini/antigravity-cli/settings.json";
+    let trusted = r#"{"trustedWorkspaces":["/p"]}"#;
+    for (call, said) in [
+        ("write", "Failed to drop workspace trust"),
+        ("read", "Failed to migrate trustedWorkspaces"),
+    ] {
+        let disk = std::sync::Arc::new(FakeDisk::default());
+        disk.put(settings, trusted);
+        disk.fail(call, settings, std::io::ErrorKind::PermissionDenied);
+        let trust = AntigravityTrust::new(disk.clone(), LINUX, "/home/dev".to_owned());
+        let (log, _listens) = Log::listen();
+        if call == "write" {
+            trust.remove("/p", None);
+        } else {
+            trust.migrate_project("/p", "/q");
+        }
+        assert_eq!(disk.files()[settings], trusted);
+        let heard = log.heard();
+        assert!(heard.contains(said), "{call}: {heard}");
     }
 }

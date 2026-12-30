@@ -29,7 +29,7 @@ const PORT_TEXT = /\.(?:rs|md|toml|css|[cm]?[jt]s)$/;
 interface ProbeCorpus {
   /** Probe name (a file's basename or a folder's name) to the text of its file or every file in its folder. */
   probes: Map<string, string>;
-  /** Every file outside `scripts/`, joined. */
+  /** Each line outside `scripts/` that could name a probe, joined. */
   rootText: string;
 }
 
@@ -100,7 +100,8 @@ function readCorpus(): ProbeCorpus {
     if (file.startsWith('scripts/') || file === THIS_TEST) continue;
     if (file.startsWith('crates/') && !PORT_TEXT.test(file)) continue;
     const text = readText(file);
-    if (text !== null) rootTexts.push(text);
+    // Every probe starts with this word. All text of the repo would be searched anew for each name and each case.
+    if (text?.includes('probe-')) rootTexts.push(...text.split('\n').filter((line) => line.includes('probe-')));
   }
   return { probes, rootText: rootTexts.join('\n') };
 }

@@ -15,6 +15,7 @@ use kangentic_agent_common::process::SystemProcesses;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::{ExecCommand, ExecOutput};
 use kangentic_agent_launch::hooks::FileChangeTool;
+use kangentic_database::SystemStamps;
 use kangentic_port_fixtures::Case;
 use kangentic_retrieval_embedder::branch::DefaultBranch;
 use kangentic_retrieval_embedder::change::ChangeReader;
@@ -29,6 +30,8 @@ use kangentic_retrieval_index::connection::IndexError;
 use kangentic_retrieval_index::retrieval_service::{
     BranchReading, BranchSize, CodeStatus, CodeStatusInput,
 };
+use kangentic_retrieval_index::store::RetrievalStore;
+use kangentic_retrieval_index::types::{ChunkInput, CorpusDocumentRef};
 use kangentic_shared_types::Number;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -476,6 +479,19 @@ async fn answers_with_the_last_size_and_reads_an_old_one_again() {
         status.branch_size("other", "/mock/repo", "main"),
         BranchReading::NoCommit
     );
+
+    // What a screen is told goes by the rules of the recording above.
+    let input = CodeStatusInput {
+        on: true,
+        documents: Number::from(1_u8),
+        chunks: Number::from(10_u8),
+        embedded: Number::from(5_u8),
+        branch_size: BranchReading::NoCommit,
+        chunks_per_minute: None,
+    };
+    let told = status.status(&input);
+    assert!(told.is_some());
+    assert_eq!(told, code_status(&input));
 }
 
 #[tokio::test]
@@ -598,4 +614,274 @@ fn can_run_on_any_thread() {
     check(sweeps.sweep_commit_records(&git, "p", None, "main", true, on));
     check(sweeps.sweep_code_records(&git, "p", None, "main", true, on));
     check(sweeps.purge_code_records("p", on));
+}
+
+/// The lines this thread writes to the log.
+#[derive(Clone, Default)]
+struct Said(Arc<Mutex<Vec<String>>>);
+
+impl Said {
+    /// Listens on this thread until the guard goes.
+    fn listen(&self) -> tracing::subscriber::DefaultGuard {
+        use tracing_subscriber::layer::SubscriberExt as _;
+        kangentic_port_fixtures::keep_every_line();
+        tracing::subscriber::set_default(tracing_subscriber::registry().with(self.clone()))
+    }
+
+    fn all(&self) -> String {
+        self.0.lock().unwrap().join("\n")
+    }
+}
+
+impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for Said {
+    fn on_event(&self, event: &tracing::Event<'_>, _: tracing_subscriber::layer::Context<'_, S>) {
+        struct Message(String);
+        impl tracing::field::Visit for Message {
+            fn record_debug(&mut self, _: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+                self.0 = format!("{} {value:?}", self.0);
+            }
+        }
+        let mut message = Message(String::new());
+        event.record(&mut message);
+        self.0.lock().unwrap().push(message.0);
+    }
+}
+
+fn commit(sha: &str) -> Value {
+    // The day before the recorded time, so that a task is still looked for.
+    json!({ "sha": sha, "committedMs": 1_798_000_000_000_i64, "subject": "work", "body": "" })
+}
+
+/// A branch of one commit that is indexed, and then tied to a task that was deleted since.
+async fn commit_of_a_deleted_task() -> Run {
+    let run = Run::new();
+    let head = json!({ "ref": "refs/heads/main", "sha": "a1" });
+    run.step(&[
+        json!("git"),
+        json!({ "head": head, "commits": [commit("a1")] }),
+    ])
+    .await;
+    sweep_commits(&run, || true).await;
+    run_sql(
+        &run,
+        "UPDATE memory_chunks SET task_id = 'gone' WHERE corpus = 'commit'",
+    );
+    run
+}
+
+async fn sweep_commits(run: &Run, going: impl Fn() -> bool + Send + Sync) -> Value {
+    let swept = run
+        .sweeps
+        .sweep_commit_records(&run.git, "p", Some("/repo"), "main", true, going)
+        .await;
+    recorded(swept)
+}
+
+fn run_sql(run: &Run, sql: &str) {
+    run.database
+        .on(|connection| connection.execute_batch(sql).unwrap());
+}
+
+fn tasks_of_commits(run: &Run) -> Value {
+    run.database.on(|connection| {
+        query(
+            connection,
+            "SELECT task_id FROM memory_chunks WHERE corpus = 'commit'",
+        )
+        .unwrap()
+    })
+}
+
+/// The commit still names the deleted task, so the next sweep finds it again.
+#[tokio::test]
+async fn a_commit_that_could_not_be_untied_is_tried_again() {
+    let run = commit_of_a_deleted_task().await;
+    run_sql(
+        &run,
+        "CREATE TRIGGER keep BEFORE UPDATE ON memory_index_state
+         BEGIN SELECT RAISE(ABORT, 'kept'); END",
+    );
+    assert_eq!(sweep_commits(&run, || true).await["relinked"], 0);
+    assert_eq!(tasks_of_commits(&run), json!([{ "task_id": "gone" }]));
+    run_sql(&run, "DROP TRIGGER keep");
+    assert_eq!(sweep_commits(&run, || true).await["relinked"], 1);
+    assert_eq!(tasks_of_commits(&run), json!([{ "task_id": null }]));
+}
+
+/// What fails on the way is logged, and the sweep ends as it would.
+#[tokio::test]
+async fn a_sweep_logs_what_it_could_not_do_for_the_commits_of_deleted_tasks() {
+    let said = Said::default();
+    let _listening = said.listen();
+
+    let run = commit_of_a_deleted_task().await;
+    run_sql(&run, "ALTER TABLE tasks RENAME TO renamed");
+    assert_eq!(sweep_commits(&run, || true).await["relinked"], 0);
+    assert!(
+        said.all().contains("could not be unlinked"),
+        "{}",
+        said.all()
+    );
+
+    let run = commit_of_a_deleted_task().await;
+    run_sql(
+        &run,
+        "CREATE TRIGGER keep BEFORE INSERT ON memory_meta BEGIN SELECT RAISE(ABORT, 'kept'); END",
+    );
+    assert_eq!(sweep_commits(&run, || true).await["relinked"], 1);
+    assert!(
+        said.all().contains("relink marker could not be reset"),
+        "{}",
+        said.all()
+    );
+
+    // Told to stop once the commit is untied, and then the count cannot be asked for.
+    let run = commit_of_a_deleted_task().await;
+    let asked = AtomicUsize::new(0);
+    let stops = || {
+        let times = asked.fetch_add(1, Ordering::Relaxed);
+        if times == 2 {
+            run_sql(&run, "ALTER TABLE tasks RENAME TO renamed");
+        }
+        times < 2
+    };
+    assert_eq!(sweep_commits(&run, stops).await["relinked"], 1);
+    assert!(
+        said.all().contains("could not be counted"),
+        "{}",
+        said.all()
+    );
+}
+
+/// A branch whose one commit has no task, and a conversation that names its subject.
+async fn commit_of_a_talked_about_task() -> Run {
+    let run = commit_of_a_deleted_task().await;
+    let conversation = CorpusDocumentRef {
+        corpus: "conversation".to_owned(),
+        doc_id: "c".to_owned(),
+        session_id: None,
+        task_id: Some("t7".to_owned()),
+        agent_session_id: None,
+        meta_json: None,
+    };
+    let chunk = ChunkInput {
+        seq: 0,
+        text: "I will add the export button now".to_owned(),
+        content_hash: "hash".to_owned(),
+        token_estimate: 8,
+        role: "assistant".to_owned(),
+        ts_start: None,
+        ts_end: None,
+        turn_uuid_start: None,
+        turn_uuid_end: None,
+    };
+    run.database.on(|connection| {
+        RetrievalStore::new(connection)
+            .upsert_document(&conversation, &[chunk], 0, &SystemStamps)
+            .unwrap();
+    });
+    run_sql(
+        &run,
+        "UPDATE memory_chunks SET task_id = NULL, text = 'add the export button'
+         WHERE corpus = 'commit';
+         UPDATE memory_chunks SET ts_start = 1000 WHERE corpus = 'conversation';
+         -- A search is made when a conversation came into the index, which its state says.
+         INSERT INTO memory_index_state (corpus, doc_id, indexed_at)
+         VALUES ('conversation', 'c', '2026-12-30T00:00:00.000Z')",
+    );
+    run
+}
+
+/// A read that fails ties nothing and says nothing was looked at, so the next sweep ties the commit.
+#[tokio::test]
+async fn a_search_for_the_task_of_a_commit_that_fails_is_made_again() {
+    let run = commit_of_a_talked_about_task().await;
+    assert_eq!(sweep_commits(&run, || true).await["relinked"], 1);
+    assert_eq!(tasks_of_commits(&run), json!([{ "task_id": "t7" }]));
+
+    for column in ["indexed_at", "source_mtime_ms"] {
+        let run = commit_of_a_talked_about_task().await;
+        let rename = "ALTER TABLE memory_index_state RENAME COLUMN";
+        run_sql(&run, &format!("{rename} {column} TO renamed"));
+        let swept = sweep_commits(&run, || true).await;
+        assert_eq!(swept["relinked"], 0, "{column}: {swept}");
+        run_sql(&run, &format!("{rename} renamed TO {column}"));
+        assert_eq!(
+            sweep_commits(&run, || true).await["relinked"],
+            1,
+            "{column}"
+        );
+    }
+}
+
+/// A commit whose subject cannot be read is named in the log, and the sweep ends as it would.
+#[tokio::test]
+async fn a_commit_whose_subject_cannot_be_read_is_logged() {
+    let said = Said::default();
+    let _listening = said.listen();
+
+    let run = commit_of_a_talked_about_task().await;
+    run_sql(
+        &run,
+        "UPDATE memory_chunks SET text = x'00' WHERE corpus = 'commit'",
+    );
+    let swept = sweep_commits(&run, || true).await;
+    assert_eq!(swept["relinked"], 0, "{swept}");
+    assert!(said.all().contains("failed to prepare"), "{}", said.all());
+}
+
+/// The mark of what was read stays, so that the commits that are left are removed later.
+#[tokio::test]
+async fn a_sweep_stopped_while_it_removes_reads_the_branch_again() {
+    let run = commit_of_a_deleted_task().await;
+    let head = json!({ "ref": "refs/heads/main", "sha": "b2" });
+    run.step(&[
+        json!("git"),
+        json!({ "head": head, "commits": [commit("b2")] }),
+    ])
+    .await;
+    // Git answered, the new commit is written, and the old one is being removed.
+    let asked = AtomicUsize::new(0);
+    let swept = sweep_commits(&run, || asked.fetch_add(1, Ordering::Relaxed) < 5).await;
+    assert_eq!(swept["removed"], 1, "{swept}");
+    let again = run
+        .step(&[json!("commits"), json!("p"), json!("/repo"), json!(true)])
+        .await;
+    let calls = again["calls"].as_array().unwrap();
+    assert!(calls.iter().any(|call| call[0] == "log"), "{again}");
+}
+
+// The limit holds over both ways of finding a commit: by its hash and by its words.
+#[tokio::test]
+async fn a_search_by_hash_and_words_stops_at_the_limit() {
+    let run = Run::new();
+    let named = |sha: &str, subject: &str| json!({ "sha": sha, "committedMs": 1_798_000_000_000_i64, "subject": subject, "body": "" });
+    let head = json!({ "ref": "refs/heads/main", "sha": "abcdef1a" });
+    let commits = json!([
+        named("abcdef1a", "first"),
+        named("b2", "revert abcdef1"),
+        named("c3", "redo abcdef1"),
+    ]);
+    run.step(&[json!("git"), json!({ "head": head, "commits": commits })])
+        .await;
+    sweep_commits(&run, || true).await;
+    let found = run
+        .database
+        .on(|connection| search_commits(connection, "abcdef1", None, 2))
+        .unwrap();
+    assert_eq!(found.len(), 2);
+}
+
+#[tokio::test]
+async fn a_code_index_that_cannot_be_read_is_not_said_to_be_cleared() {
+    let said = Said::default();
+    let _listening = said.listen();
+    let run = Run::new();
+    run_sql(&run, "DROP TABLE memory_index_state");
+    assert!(!run.sweeps.purge_code_records("p", || true).await);
+    assert!(
+        said.all().contains("code index could not be cleared"),
+        "{}",
+        said.all()
+    );
 }

@@ -160,4 +160,36 @@ mod tests {
             DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
         );
     }
+
+    // runs-here: The numbers are of no process, so there is nothing that could be ended.
+    #[test]
+    fn says_of_a_number_that_no_process_has_that_it_is_gone() {
+        for (pid, end) in [(0, true), (0x7FFF_FFF0, false), (0, false)] {
+            assert_eq!(
+                kill(pid, end),
+                Err(SignalError::NoSuchProcess),
+                "{pid} {end}"
+            );
+        }
+    }
+
+    /// A process that runs is never taken for one that is gone, whoever owns it. Number 4 is the system's.
+    // runs-here: It asks, and sends nothing.
+    #[test]
+    fn counts_a_process_of_the_system_as_running() {
+        assert_ne!(kill(4, false), Err(SignalError::NoSuchProcess));
+    }
+
+    /// Its number is still known while somebody holds on to it, and it runs no more all the same.
+    // runs-here: It starts this test program, which lists its tests and ends by itself.
+    #[test]
+    fn says_that_a_process_that_ended_runs_no_more() {
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+            .arg("--list")
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        child.wait().unwrap();
+        assert_eq!(kill(child.id(), false), Err(SignalError::NoSuchProcess));
+    }
 }

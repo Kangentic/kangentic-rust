@@ -179,6 +179,8 @@ struct FakePage {
     tick: Rc<RefCell<Option<Tick>>>,
     tell: Rc<RefCell<Option<Tell>>>,
     said: Rc<RefCell<Vec<Value>>>,
+    /// A page that gives out no timer.
+    has_no_timers: Cell<bool>,
 }
 
 /// Runs its function when it is dropped.
@@ -208,6 +210,9 @@ impl LagPage for FakePage {
     }
 
     fn every(&self, milliseconds: i32, call: Box<dyn FnMut()>) -> Option<Held> {
+        if self.has_no_timers.get() {
+            return None;
+        }
         self.said
             .borrow_mut()
             .push(json!({ "every": milliseconds }));
@@ -424,4 +429,23 @@ fn the_snapshot_keeps_the_toasts_the_original_keeps() {
             .build_preview_snapshot(String::new(), scroll, focus);
         case.assert_returns(&serde_json::to_value(snapshot.unwrap()).unwrap()["recentToasts"]);
     }
+}
+
+/// A second observer would put every long frame into the report twice.
+#[test]
+fn a_recorder_that_got_no_timer_watches_the_long_frames_once() {
+    let page = Rc::new(FakePage::default());
+    page.is_supported.set(true);
+    page.has_no_timers.set(true);
+    let recorder = LagRecorder::new(page.clone());
+    recorder.start();
+    recorder.start();
+    assert_eq!(page.said.borrow().len(), 1, "{:?}", page.said.borrow());
+}
+
+#[test]
+fn an_app_of_the_tools_is_the_same_only_as_itself() {
+    let app = new_page();
+    assert!(app == app.clone());
+    assert!(app != new_page());
 }

@@ -649,6 +649,148 @@ mod tests {
         }
     }
 
+    /// Else one silent connection after another would pile up in the core.
+    #[tokio::test(start_paused = true)]
+    async fn a_connection_that_says_nothing_is_hung_up_on() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let core = claim(&guard, Role::Core).unwrap();
+        tokio::spawn(core.serve(Services::new(), std::future::pending()));
+        let stream = endpoint::connect(&guard, Role::Core).await.unwrap();
+        let mut reader = FrameReader::new(stream);
+        // Far past what the core waits, on the held clock.
+        let answer = tokio::time::timeout(Duration::from_secs(3600), reader.next()).await;
+        let answer = answer.unwrap();
+        assert!(matches!(answer, Ok(None) | Err(_)));
+    }
+
+    /// `find_or_start` looks again on this. Waiting for good would hang the window that starts.
+    #[tokio::test(start_paused = true)]
+    #[cfg(windows)]
+    async fn a_core_that_claimed_and_does_not_serve_yet_is_a_lost_connection() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let (_lock, _listener) = endpoint::claim(&guard, Role::Core).unwrap();
+        // It takes the one end of the pipe that waits.
+        let _first = endpoint::connect(&guard, Role::Core).await.unwrap();
+        let second = endpoint::connect(&guard, Role::Core).await.err();
+        assert!(
+            matches!(second, Some(LinkError::ConnectionLost)),
+            "{second:?}"
+        );
+    }
+
+    /// Taken for "no core is running", it would have a second core started.
+    #[tokio::test]
+    #[cfg(windows)]
+    async fn a_name_file_that_cannot_be_read_is_not_taken_for_no_core() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        std::fs::create_dir(guard.data_dir().join(format!("{}.pipe", Role::Core))).unwrap();
+        let refused = endpoint::connect(&guard, Role::Core).await.err();
+        assert!(
+            matches!(refused, Some(ref error) if !matches!(error, LinkError::NotRunning { .. })),
+            "{refused:?}"
+        );
+    }
+
+    /// What a connection gets back after saying `first`, or `None` when the core just hangs up.
+    async fn answer_to(guard: &RunGuard, first: &[u8]) -> Option<Kind> {
+        let mut stream = endpoint::connect(guard, Role::Core).await.unwrap();
+        stream.write_all(first).await.unwrap();
+        let mut reader = FrameReader::new(stream);
+        let answer = tokio::time::timeout(Duration::from_secs(30), reader.next()).await;
+        answer.unwrap().unwrap().map(|frame| frame.kind)
+    }
+
+    #[tokio::test]
+    async fn a_connection_that_does_not_begin_with_a_hello_is_hung_up_on() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let core = claim(&guard, Role::Core).unwrap();
+        tokio::spawn(core.serve(Services::new(), std::future::pending()));
+        let hello = format!(r#"{{"protocol":{PROTOCOL_VERSION},"purpose":"control"}}"#);
+        let odd = format!(r#"{{"protocol":{PROTOCOL_VERSION},"purpose":"spy"}}"#);
+        for (kind, body) in [
+            (Kind::Message, hello.as_str()),
+            (Kind::Hello, "not json"),
+            (Kind::Hello, odd.as_str()),
+        ] {
+            let first = encode(kind, &[body.as_bytes()]).unwrap();
+            assert_eq!(answer_to(&guard, &first).await, None, "{body}");
+        }
+        // A real hello is answered, so the silence above was a refusal.
+        let first = encode(Kind::Hello, &[hello.as_bytes()]).unwrap();
+        assert_eq!(answer_to(&guard, &first).await, Some(Kind::Hello));
+    }
+
+    /// Takes one connection and answers its hello with `outcome`, as a core of this version would.
+    async fn welcomes(listener: &mut endpoint::Listener, outcome: &str) -> endpoint::ServerStream {
+        let mut stream = listener.accept().await;
+        FrameReader::new(&mut stream).next().await.unwrap().unwrap();
+        let welcome =
+            format!(r#"{{"protocol":{PROTOCOL_VERSION},"run":"r1","outcome":{outcome}}}"#);
+        let frame = encode(Kind::Hello, &[welcome.as_bytes()]).unwrap();
+        stream.write_all(&frame).await.unwrap();
+        stream
+    }
+
+    #[tokio::test]
+    async fn a_core_that_breaks_the_rules_is_a_failure_that_says_so() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let (_lock, mut listener) = endpoint::claim(&guard, Role::Core).unwrap();
+
+        // An answer to another question than the one that was asked.
+        let (_stream, refused) = tokio::join!(
+            welcomes(&mut listener, r#"{"joined":0}"#),
+            Window::connect(&guard, Role::Core)
+        );
+        let refused = refused.err();
+        assert!(
+            matches!(refused, Some(LinkError::Malformed(_))),
+            "{refused:?}"
+        );
+
+        let (mut control, window) = tokio::join!(
+            welcomes(&mut listener, r#""control""#),
+            Window::connect(&guard, Role::Core)
+        );
+        let window = window.unwrap();
+        assert_eq!(window.run().to_string(), "r1");
+
+        let terminal = TerminalId(1);
+        let (_stream, joined) = tokio::join!(
+            welcomes(&mut listener, r#""control""#),
+            window.join_terminal(terminal, JoinFrom::Oldest)
+        );
+        let joined = joined.err();
+        assert!(
+            matches!(joined, Some(LinkError::Malformed(_))),
+            "{joined:?}"
+        );
+
+        let at_zero = 0_u64.to_be_bytes();
+        for (kind, rest) in [(Kind::Gap, &[1_u8, 2][..]), (Kind::Message, &[][..])] {
+            let (mut stream, joined) = tokio::join!(
+                welcomes(&mut listener, r#"{"joined":0}"#),
+                window.join_terminal(terminal, JoinFrom::Oldest)
+            );
+            let (mut view, _input) = joined.unwrap();
+            let frame = encode(kind, &[&at_zero, rest]).unwrap();
+            stream.write_all(&frame).await.unwrap();
+            let broken = view.next().await;
+            assert!(matches!(broken, Err(LinkError::Malformed(_))), "{broken:?}");
+        }
+
+        // A message that cannot be read ends the connection, so nobody waits for good.
+        let nonsense = encode(Kind::Message, &[b"nonsense"]).unwrap();
+        control.write_all(&nonsense).await.unwrap();
+        tokio::time::timeout(Duration::from_secs(30), window.lost())
+            .await
+            .unwrap();
+    }
+
     /// The core outlives the window that started it, so after an update either end can be the older.
     #[tokio::test]
     async fn another_version_is_refused_by_name_at_both_ends() {

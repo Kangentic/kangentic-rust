@@ -8,6 +8,7 @@ mod bench;
 #[path = "../../../../launch/tests/recordings/fake_disk.rs"]
 #[expect(dead_code, reason = "these tests need less of it")]
 mod fake_disk;
+mod log;
 mod support;
 
 use kangentic_port_fixtures::Case;

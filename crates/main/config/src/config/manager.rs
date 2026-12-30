@@ -527,13 +527,10 @@ impl Inner {
         }
     }
 
-    fn load_project(&self, turn: &Turn<'_>, project: &Path) -> Option<Values> {
-        let known = turn.borrow().projects.get(&self.key(project)).cloned();
-        if let Some(known) = known.filter(|known| known.is_unwritten) {
-            return known.values.map(Arc::unwrap_or_clone);
-        }
+    /// Reads a project that is not known yet.
+    fn load_project(&self, turn: &Turn<'_>, project: &Path) {
         let read = self.read_file(project);
-        self.take_file(turn, project, read)
+        self.take_file(turn, project, read);
     }
 
     /// The text of a project's file. None when there is none.

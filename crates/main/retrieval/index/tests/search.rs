@@ -443,3 +443,148 @@ fn owners_are_read_again_only_when_the_index_changed() {
     owners.forget("home");
     assert_eq!(names(3).len(), 2);
 }
+
+fn conversation(doc_id: &str) -> Doc {
+    Doc {
+        corpus: "conversation".to_owned(),
+        doc_id: doc_id.to_owned(),
+        session_id: Some(format!("session-{doc_id}")),
+        task_id: None,
+        pieces: vec![Piece {
+            text: "relay".to_owned(),
+            vector: Some(vec![1.0, 0.0, 0.0, 0.0]),
+            at: None,
+            uuid: None,
+            role: None,
+        }],
+    }
+}
+
+/// One project, `p`, with two conversations that say the same.
+fn two_conversations() -> Worlds {
+    Worlds::new(vec![World {
+        id: "p".to_owned(),
+        sql: String::new(),
+        model: "m".to_owned(),
+        docs: vec![conversation("a"), conversation("b")],
+    }])
+}
+
+async fn search_relay(worlds: &Worlds) -> Result<Vec<String>, IndexError> {
+    let projects = [ProjectRef {
+        id: "p".to_owned(),
+        name: "P".to_owned(),
+    }];
+    let model = Model::new("m", 4, 0.0, json!([[1.0, 0.0, 0.0, 0.0]]));
+    let search = ConversationSearch {
+        query: "relay",
+        projects: &projects,
+        limit: None,
+        embed_wait_ms: None,
+        embedder: Some(&model),
+        task_id: None,
+    };
+    let hits = search_conversation_memory(&search, worlds, &agent_name, &no_timer()).await?;
+    let mut sessions: Vec<String> = hits.into_iter().map(|hit| hit.session_id).collect();
+    sessions.sort();
+    Ok(sessions)
+}
+
+#[tokio::test]
+async fn gives_no_hit_for_what_is_gone_and_says_when_a_project_does_not_answer() {
+    let worlds = two_conversations();
+    assert_eq!(
+        search_relay(&worlds).await.unwrap(),
+        ["session-a", "session-b"]
+    );
+
+    // The vector of a piece that was removed is still there.
+    worlds.0["p"].on(|connection| {
+        connection
+            .execute_batch("DELETE FROM memory_chunks WHERE doc_id = 'b'")
+            .unwrap();
+    });
+    assert_eq!(search_relay(&worlds).await.unwrap(), ["session-a"]);
+
+    for (table, column) in [("tasks", "title"), ("sessions", "session_type")] {
+        let worlds = two_conversations();
+        worlds.0["p"].on(|connection| {
+            let sql = format!("ALTER TABLE {table} RENAME COLUMN {column} TO renamed");
+            connection.execute_batch(&sql).unwrap();
+        });
+        let failed = search_relay(&worlds).await;
+        assert!(
+            matches!(failed, Err(IndexError::Sqlite(_))),
+            "{table}: {failed:?}"
+        );
+    }
+
+    // A project that was closed meanwhile is left out.
+    let worlds = two_conversations();
+    worlds.0["p"].close();
+    assert!(search_relay(&worlds).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn relates_nothing_where_the_index_cannot_answer() {
+    let clock = Timeline::default();
+    let timer = no_timer();
+    let tools = RelatedWorkTools {
+        names_code: &|_| false,
+        clock: &clock,
+        timer: &timer,
+    };
+    let nodes = [RelatedWorkNode {
+        doc_key: "conversation::a".to_owned(),
+        task_id: None,
+        display_id: None,
+        title: None,
+    }];
+    let pinned = HashSet::new();
+    let model = Model::new("m", 4, 0.0, Value::Null);
+    let vectors = [vec![1.0_f32, 0.0, 0.0, 0.0]];
+    let question = RelatedQuestion {
+        question: "relay",
+        anchor_questions: &[],
+        embedder: Some(&model),
+        embed_wait_ms: None,
+        query_vectors: Some(&vectors),
+        pinned_keys: &pinned,
+        code: false,
+        keyword_text: None,
+    };
+    let related = async |worlds: &Worlds, project: &str| {
+        search_related_work(&question, project, &nodes, &[], worlds, tools).await
+    };
+
+    let worlds = two_conversations();
+    let found = related(&worlds, "p").await;
+    assert_eq!((found.ranked.len(), found.semantic), (1, true));
+
+    // It cannot be opened, and then it was closed.
+    let found = related(&worlds, "gone").await;
+    assert!(found.ranked.is_empty() && !found.semantic);
+    worlds.0["p"].close();
+    let found = related(&worlds, "p").await;
+    assert!(found.ranked.is_empty() && !found.semantic);
+
+    // It no longer says where the pieces belong.
+    let worlds = two_conversations();
+    worlds.0["p"].on(|connection| {
+        connection
+            .execute_batch("ALTER TABLE memory_chunks RENAME COLUMN ts_start TO renamed")
+            .unwrap();
+    });
+    let found = related(&worlds, "p").await;
+    assert!(found.ranked.is_empty() && found.handed.is_empty() && !found.semantic);
+
+    // A question of spaces alone has nothing to ask the model.
+    let worlds = two_conversations();
+    let question = RelatedQuestion {
+        question: "  ",
+        query_vectors: None,
+        ..question
+    };
+    let found = search_related_work(&question, "p", &nodes, &[], &worlds, tools).await;
+    assert!(model.asked().is_empty() && !found.semantic);
+}

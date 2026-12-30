@@ -122,6 +122,8 @@ impl LaunchReports for FakeApp {
 struct Learned {
     task: Map<String, Value>,
     sql: Option<String>,
+    /// The start fails after all it learned.
+    fails: Option<String>,
 }
 
 /// [`FakeApp`] for the work that needs it later on.
@@ -157,7 +159,7 @@ impl TaskStarts for Starts {
             if let Some(sql) = learned.sql {
                 fake.execute("p", &sql);
             }
-            Ok(())
+            learned.fails.map_or(Ok(()), |error| Err(error.into()))
         })
     }
 
@@ -1014,4 +1016,119 @@ fn carries_a_file_only_to_a_place_in_the_worktree() {
         expected.sort();
         assert_eq!(app.files.files().into_keys().collect::<Vec<_>>(), expected);
     }
+}
+
+const REFUSE_UPDATES_OF: &str = "CREATE TRIGGER refuse BEFORE UPDATE OF";
+
+/// The page would show the card on the board while it is still in Done.
+#[test]
+fn a_restore_that_cannot_be_written_fails_for_the_page() {
+    let bench = Bench::new();
+    let task = "INSERT INTO tasks (id, title, swimlane_id, position, created_at, updated_at, display_id, archived_at)
+        VALUES ('t', 'Fix it', '00000000-0000-4000-8000-000000000002', 0, 't', 't', 1, '1')";
+    let refuse = format!(
+        "{REFUSE_UPDATES_OF} archived_at ON tasks BEGIN SELECT RAISE(ABORT, 'refused'); END"
+    );
+    let world = typed(json!({
+        "open": { "id": "p", "path": "/p" },
+        "projects": [{ "id": "p", "path": "/p" }],
+        "sql": { "p": [task, refuse] },
+    }));
+    let app = app(Platform::Linux)(&bench, world);
+    let answer = Rc::new(RefCell::new(None));
+    let (archive, told) = (app.archive, answer.clone());
+
+    crate::app::Background::spawn(
+        &*bench,
+        Box::pin(async move {
+            let input = TaskUnarchiveInput {
+                id: "t".to_owned(),
+                target_swimlane_id: "00000000-0000-4000-8000-000000000002".to_owned(),
+                position: None,
+            };
+            let restored = archive.restore(None, &input, Some("p")).await;
+            *told.borrow_mut() = Some(restored.map(drop).map_err(|error| error.to_string()));
+        }),
+    );
+    bench.settle();
+
+    let answer = answer.borrow_mut().take().expect("the restore ended");
+    let error = answer.unwrap_err();
+    assert!(error.contains("refused"), "{error}");
+}
+
+#[test]
+fn a_view_of_a_task_that_cannot_be_written_fails_for_the_page() {
+    let bench = Bench::new();
+    let refuse = format!(
+        "{REFUSE_UPDATES_OF} detail_view_state ON tasks BEGIN SELECT RAISE(ABORT, 'refused'); END"
+    );
+    let task =
+        "INSERT INTO tasks (id, title, swimlane_id, position, created_at, updated_at, display_id)
+        VALUES ('t', 'Fix it', '00000000-0000-4000-8000-000000000002', 0, 't', 't', 1)";
+    let world = typed(json!({
+        "projects": [{ "id": "p1", "path": "/p" }],
+        "sql": { "p1": [task, refuse] },
+    }));
+    let app = app(Platform::Linux)(&bench, world);
+
+    let written = app.crud.set_detail_view_state("t", None, Some("p1"));
+
+    let error = written.unwrap_err().to_string();
+    assert!(error.contains("refused"), "{error}");
+}
+
+/// The card says why the task has no worktree. The reason a failed start gave is the newer one.
+#[test]
+fn a_worktree_start_that_fails_with_a_reason_keeps_that_reason() {
+    let bench = Bench::new();
+    let task = "INSERT INTO tasks (id, title, swimlane_id, position, created_at, updated_at, display_id, base_branch,
+        use_worktree, worktree_skip_reason)
+        VALUES ('t', 'Fix it', '00000000-0000-4000-8000-000000000001', 0, 't', 't', 1, 'old', 0, 'disabled')";
+    let start = json!({
+        "task": { "worktree_skip_reason": "not-a-repo" },
+        "sql": "UPDATE tasks SET worktree_skip_reason = 'not-a-repo'",
+        "fails": "git said no",
+    });
+    let world = typed(json!({
+        "open": { "id": "p", "path": "/p" },
+        "projects": [{ "id": "p", "path": "/p" }],
+        "sql": { "p": [task] },
+        "answers": { "worktree": start },
+    }));
+    let app = app(Platform::Linux)(&bench, world);
+    let fake = app.fake.clone();
+    let answer = Rc::new(RefCell::new(None));
+    let (branch, told) = (app.branch, answer.clone());
+
+    crate::app::Background::spawn(
+        &*bench,
+        Box::pin(async move {
+            let input: TaskSwitchBranchInput =
+                typed(json!({ "taskId": "t", "newBaseBranch": "next", "enableWorktree": true }));
+            let switched = branch.switch_branch(None, &input, Some("p")).await;
+            *told.borrow_mut() = Some(switched.map(drop).map_err(|error| error.to_string()));
+        }),
+    );
+    bench.settle();
+
+    let answer = answer.borrow_mut().take().expect("the switch ended");
+    assert_eq!(answer.unwrap_err(), "git said no");
+    let repos = fake.repos();
+    let stored = repos.of(Some("p")).unwrap().tasks().get_by_id("t").unwrap();
+    let reason = stored.unwrap().worktree_skip_reason;
+    assert_eq!(json!(reason), json!("not-a-repo"));
+}
+
+/// Writing it would open a database for a project that the user has just removed.
+#[test]
+fn the_view_of_a_task_of_a_removed_project_is_not_written() {
+    let bench = Bench::new();
+    let world = typed(json!({ "projects": [{ "id": "p1", "path": "/p" }], "sql": { "p1": [] } }));
+    let app = app(Platform::Linux)(&bench, world);
+    app.fake.close("p1");
+
+    app.crud
+        .set_detail_view_state("t1", None, Some("p1"))
+        .unwrap();
 }

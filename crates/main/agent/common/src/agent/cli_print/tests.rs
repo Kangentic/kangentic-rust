@@ -554,3 +554,81 @@ async fn goes_on_when_nobody_waits_for_it() {
     assert_eq!(bench.processes.signals(), [terminated(4321)]);
     assert_eq!(clean_summarize_output("x"), "x");
 }
+
+/// A process whose host is gone says no more: no `close`, only the end of what it told.
+struct Lost;
+
+impl crate::process::ChildHandle for Lost {
+    fn pid(&self) -> Option<u32> {
+        None
+    }
+
+    fn exit_status(&self) -> ExitStatus {
+        ExitStatus::default()
+    }
+
+    fn write_stdin(&self, _: &[u8]) {}
+
+    fn end_stdin(&self) {}
+
+    fn kill(&self, _: Signal) -> bool {
+        false
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn answers_with_what_was_printed_before_the_process_was_lost() {
+    let bench = Bench::on(Platform::Linux);
+    bench.off_main.set_cli_spawner(Some(Arc::new(|_, _, _| {
+        let (events, receiver) = mpsc::unbounded_channel();
+        events
+            .send(ChildEvent::Stdout(b"Fix Login Bug".to_vec()))
+            .unwrap();
+        Child {
+            handle: Arc::new(Lost),
+            events: receiver,
+        }
+    })));
+    let answer = run_cli_print_summarize(&bench.runs, options()).await;
+    assert_eq!(answer.unwrap(), "Fix Login Bug");
+}
+
+#[tokio::test(start_paused = true)]
+async fn counts_no_run_as_live_that_never_started() {
+    let bench = Bench::on(Platform::Linux);
+    bench.files.create_directories("/run").unwrap();
+    let mut asked = options();
+    asked.prompt_via = PromptVia::File {
+        flag: "--prompt-file".to_owned(),
+        directory: None,
+    };
+    let in_chat = async { run_cli_print_summarize(&bench.runs, asked).await };
+    let answer = run_cli_for_chat("a", || true, in_chat).await;
+    assert_eq!(answer.unwrap_err().to_string(), "the chat ended");
+    assert!(bench.processes.started().is_empty());
+    assert!(lock(&bench.runs.live).runs.is_empty());
+    assert!(!bench.files.exists("/run/kangentic-prompt.md"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn stops_a_run_whose_chat_ended_while_it_started() {
+    let bench = Bench::on(Platform::Linux);
+    let asks = std::sync::atomic::AtomicUsize::new(0);
+    // Not yet over when it is asked before the start, and over right after it.
+    let ended = move || asks.fetch_add(1, Ordering::SeqCst) > 0;
+    let in_chat = async { drop(run_cli_print_summarize(&bench.runs, options())) };
+    run_cli_for_chat("a", ended, in_chat).await;
+    assert_eq!(bench.processes.signals(), [terminated(4321)]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn does_not_leave_the_caller_waiting_when_the_reader_of_the_output_fails() {
+    let bench = Bench::on(Platform::Linux);
+    let asked = RunCliPrintOptions {
+        on_chunk: Some(Box::new(|_| panic!("the reader failed"))),
+        ..options()
+    };
+    let (run, child) = bench.summarize(asked).await;
+    child.prints("text");
+    assert!(run.await.unwrap_err().is_panic());
+}

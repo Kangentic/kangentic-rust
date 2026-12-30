@@ -460,3 +460,35 @@ impl PushWorld for AskedBridge {
         answer.flatten().unwrap_or(false)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use kangentic_mobile_bridge_relay::report::{BridgeReport, BridgeReports, Failure};
+    use serde_json::json;
+
+    use super::{PLACEMENT_STAGE, PushReports};
+    use crate::testing::Log;
+
+    /// The app already reported the task it could not read, with the error's own class.
+    #[test]
+    fn the_notifiers_report_of_a_placement_that_the_app_reported_is_left_out_once() {
+        let log = Arc::new(Log::default());
+        let reported = Arc::new(AtomicBool::new(false));
+        let reports = PushReports {
+            reports: log.clone(),
+            placement_reported: Arc::clone(&reported),
+        };
+        let say = |stage: &str| {
+            reports.report(BridgeReport::at(stage, Failure::named("Error", "gone")));
+        };
+        reported.store(true, Ordering::SeqCst);
+        say("push_send");
+        say(PLACEMENT_STAGE);
+        say(PLACEMENT_STAGE);
+        let told = |stage: &str| json!({ "at": 0, "report": "Error", "tags": { "stage": stage } });
+        assert_eq!(log.entries(), [told("push_send"), told(PLACEMENT_STAGE)]);
+    }
+}

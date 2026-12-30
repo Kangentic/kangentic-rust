@@ -300,4 +300,37 @@ mod tests {
         loads.crash();
         assert_eq!((loads.end(), loads.idle()), (None, None));
     }
+
+    #[test]
+    fn a_redirect_takes_the_place_of_the_address_that_led_to_it() {
+        let mut loads = Loads::default();
+        loads.start("a", false);
+        loads.start("b", true);
+        assert_eq!(
+            loads.fail("b", NavigationError::Canceled),
+            [finished("b", Some(NavigationError::Canceled), false)]
+        );
+    }
+
+    /// Chromium can write an address another way than it was asked for.
+    #[test]
+    fn an_end_at_an_address_nobody_asked_for_leaves_no_load_open() {
+        let mut loads = Loads::default();
+        loads.start("asked", false);
+        assert_eq!(
+            loads.fail("written", NavigationError::Canceled),
+            [finished("written", Some(NavigationError::Canceled), false)]
+        );
+        loads.commit("page");
+        assert_eq!(
+            loads.fail("other", NavigationError::Canceled),
+            [finished("other", Some(NavigationError::Canceled), false)]
+        );
+        assert_eq!(loads.end(), None);
+    }
+
+    #[test]
+    fn a_server_that_wants_a_name_and_password_is_named_so() {
+        assert_eq!(navigation_error(-338), NavigationError::SignInRequired);
+    }
 }

@@ -141,4 +141,12 @@ mod tests {
         assert_eq!(failing.await, Err(BoardError::refusal("no")));
         assert_eq!(*lock(&seen), ["first", "dropped", "last"]);
     }
+
+    #[tokio::test]
+    async fn says_that_work_which_was_ended_did_not_finish() {
+        let work = tokio::spawn(std::future::pending::<()>());
+        work.abort();
+        let told = unfinished(&work.await.unwrap_err()).to_string();
+        assert!(told.starts_with("the work did not finish: "), "{told}");
+    }
 }

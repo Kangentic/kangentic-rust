@@ -214,6 +214,24 @@ pub fn path_store_evidence(
 mod tests {
     use super::*;
 
+    /// A read of the disk that breaks is a fault of the app, and is heard as one.
+    #[tokio::test]
+    #[should_panic(expected = "the read broke")]
+    async fn hands_on_what_broke_the_work_it_waits_for() {
+        blocking(&Arc::new(()), |()| std::panic::panic_any("the read broke")).await
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn calls_what_is_no_file_and_no_folder_another_thing() {
+        let folder = tempfile::tempdir().unwrap();
+        let _socket = std::os::unix::net::UnixListener::bind(folder.path().join("s")).unwrap();
+        let entries = SystemFiles
+            .entries_in(&folder.path().to_string_lossy())
+            .unwrap();
+        assert_eq!(entries, [("s".to_owned(), EntryKind::Other)]);
+    }
+
     #[test]
     fn reads_a_real_file_in_parts() {
         let folder = tempfile::tempdir().unwrap();

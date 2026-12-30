@@ -310,6 +310,11 @@ mod tests {
             assert_eq!(changes.load(Ordering::Relaxed), 1);
             settle().await;
             assert!(listeners.0.borrow().is_empty());
+            // With nothing left to ask it, the task on the main thread ends and lets go of it.
+            let held = Rc::strong_count(&listeners);
+            drop(watch);
+            settle().await;
+            assert!(Rc::strong_count(&listeners) < held);
         });
     }
 }

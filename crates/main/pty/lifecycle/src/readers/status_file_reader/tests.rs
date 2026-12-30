@@ -703,3 +703,54 @@ fn no_inbox_is_read_for_a_cli_on_this_computer_or_after_a_detach() {
     assert!(story.during(|| story.main.advance(1000)).is_empty());
     assert_eq!(story.main.disk.texts()[EVENTS], "");
 }
+
+#[test]
+fn a_read_that_fails_loses_no_line() {
+    let story = Story::attached();
+    story.main.disk.append(EVENTS, "one\n");
+    // The file is there and cannot be read.
+    story.main.disk.set_unreadable(EVENTS, true);
+    assert!(story.after_events("").is_empty());
+    assert!(story.after_flush().is_empty());
+    story.main.disk.set_unreadable(EVENTS, false);
+    // Nothing is known of the file.
+    story
+        .main
+        .disk
+        .set_broken(EVENTS, Some(ErrorKind::PermissionDenied));
+    let told = story.during(|| {
+        story.reader.on_events_change(SESSION);
+        story.main.settle();
+    });
+    assert!(told.is_empty(), "{told:?}");
+    story.main.disk.set_broken(EVENTS, None);
+    assert_eq!(story.after_flush(), [json!(["events", ["one"], ["one"]])]);
+}
+
+/// A watch can tell of a change after its attachment has gone.
+#[test]
+fn a_change_for_a_file_that_is_not_read_does_nothing() {
+    let story = Story::new(&[(STATUS, ""), (EVENTS, "one\n")]);
+    story.attach_with(|options| options.events_output_path = None);
+    story.main.settle();
+    story.log.take();
+    let told = story.during(|| {
+        for session in [SESSION, "never attached"] {
+            story.reader.on_events_change(session);
+            story.reader.flush_pending_events(session);
+        }
+        story.reader.on_status_change("never attached");
+        assert!(!story.reader.repair_missing_events_folder(SESSION));
+        story.main.settle();
+    });
+    assert!(told.is_empty(), "{told:?}");
+}
+
+#[test]
+fn a_read_that_was_asked_for_before_a_detach_tells_nothing() {
+    let story = Story::attached();
+    story.main.disk.append(EVENTS, "one\n");
+    story.reader.on_events_change(SESSION);
+    story.reader.detach_without_cleanup(SESSION);
+    assert!(story.during(|| story.main.settle()).is_empty());
+}

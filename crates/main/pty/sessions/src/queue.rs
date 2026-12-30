@@ -296,3 +296,51 @@ impl SessionQueue {
         self.waiting.borrow().clone()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_shared_domain::sessions::{
+        is_command_terminal_session, is_workflow_agent_session,
+    };
+    use kangentic_shared_types::SpawnSessionInput;
+    use serde_json::{Value, json};
+
+    use super::GatedInput;
+
+    #[test]
+    fn a_start_that_waits_is_told_apart_as_a_command_terminal_or_a_workflows_agent() {
+        let asked = |more: Value| -> SpawnSessionInput {
+            let mut input = json!({
+                "taskId": "task-1", "projectId": "project-1", "cwd": "/project",
+                "startPath": "board", "command": "claude",
+            });
+            let fields = input.as_object_mut().unwrap();
+            fields.extend(more.as_object().unwrap().clone());
+            serde_json::from_value(input).unwrap()
+        };
+        let cases = [
+            (json!({}), false, false),
+            (json!({ "transient": true }), true, false),
+            (
+                json!({ "transient": true, "workflowId": "workflow-1" }),
+                false,
+                true,
+            ),
+            (json!({ "workflowId": "" }), false, false),
+        ];
+        for (more, is_command_terminal, is_workflow_agent) in cases {
+            let input = asked(more.clone());
+            let gated = GatedInput::from(&input);
+            assert_eq!(
+                is_command_terminal_session(&gated),
+                is_command_terminal,
+                "{more}"
+            );
+            assert_eq!(
+                is_workflow_agent_session(&gated),
+                is_workflow_agent,
+                "{more}"
+            );
+        }
+    }
+}

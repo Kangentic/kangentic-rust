@@ -19,5 +19,8 @@ pub mod shared;
 #[cfg(test)]
 #[expect(dead_code, reason = "other crates use more of it")]
 mod testing;
+#[cfg(test)]
+#[path = "testing_log.rs"]
+mod testing_log;
 #[cfg(windows)]
 pub mod windows_secret_store;

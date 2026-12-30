@@ -73,6 +73,15 @@ pub fn log(value: f64) -> f64 {
 mod tests {
     use super::*;
 
+    /// `Math.log` of 1, 2 and 4, which lie on the short path that the recording does not take.
+    #[test]
+    fn has_the_exact_answers_at_the_powers_of_two() {
+        use std::f64::consts::LN_2;
+        for (value, answer) in [(1.0_f64, 0.0_f64), (2.0, LN_2), (4.0, 2.0 * LN_2)] {
+            assert_eq!(log(value).to_bits(), answer.to_bits(), "{value}");
+        }
+    }
+
     #[test]
     fn has_every_bit_of_the_original() {
         for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "log") {

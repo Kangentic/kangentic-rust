@@ -94,7 +94,7 @@ pub struct Terminal {
     pub options: OffMainPtyOptions,
     written: Mutex<Vec<(String, Instant)>>,
     kills: AtomicUsize,
-    tell: UnboundedSender<PtyEvent>,
+    tell: Mutex<Option<UnboundedSender<PtyEvent>>>,
     plays: Plays,
 }
 
@@ -102,21 +102,36 @@ pub struct Terminal {
 type Plays = Arc<dyn Fn(&str, &Terminal) + Send + Sync>;
 
 impl Terminal {
+    fn sender(&self) -> Option<UnboundedSender<PtyEvent>> {
+        self.tell.lock().unwrap().clone()
+    }
+
     pub fn shows(&self, screen: &str) {
-        self.tell.send(PtyEvent::Data(screen.to_owned())).ok();
+        if let Some(tell) = self.sender() {
+            tell.send(PtyEvent::Data(screen.to_owned())).ok();
+        }
+    }
+
+    /// Ends what the terminal sends, with no end of the program.
+    pub fn hangs_up(&self) {
+        self.tell.lock().unwrap().take();
     }
 
     /// Paints for as long as Claude is not told to close the picker.
     pub fn painter(&self) -> impl Fn(&str) + Send + use<> {
-        let tell = self.tell.clone();
+        let tell = self.sender();
         move |screen| {
-            tell.send(PtyEvent::Data(screen.to_owned())).ok();
+            if let Some(tell) = &tell {
+                tell.send(PtyEvent::Data(screen.to_owned())).ok();
+            }
         }
     }
 
     pub fn exits(&self, exit_code: i64) {
         let signal = None;
-        self.tell.send(PtyEvent::Exit { exit_code, signal }).ok();
+        if let Some(tell) = self.sender() {
+            tell.send(PtyEvent::Exit { exit_code, signal }).ok();
+        }
     }
 
     pub fn written(&self) -> Vec<String> {
@@ -295,7 +310,7 @@ impl Played {
             options: options.clone(),
             written: Mutex::default(),
             kills: AtomicUsize::new(0),
-            tell,
+            tell: Mutex::new(Some(tell)),
             plays: Arc::clone(&plays),
         });
         self.terminals.lock().unwrap().push(Arc::clone(&terminal));

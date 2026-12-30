@@ -4,8 +4,13 @@
 
 mod bench;
 mod calls;
+mod command_agents;
+mod deletes;
 mod ends;
+mod files;
+mod forwards;
 mod links;
+mod messages;
 mod resolver;
 mod rows;
 mod shared;

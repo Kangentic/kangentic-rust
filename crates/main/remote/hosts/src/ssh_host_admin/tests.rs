@@ -129,6 +129,8 @@ struct Now {
     live: bool,
     lost_restore: bool,
     failing: Vec<String>,
+    /// Run once, as the host's terminals are looked for.
+    meanwhile: Option<Box<dyn FnOnce() + Send>>,
 }
 
 struct World {
@@ -375,6 +377,10 @@ impl AdminProjects for Fake {
 
     fn has_live_sessions(&self, _host_id: &str) -> Result<bool> {
         self.read("hasLiveSessions")?;
+        let meanwhile = lock(&self.0.now).meanwhile.take();
+        if let Some(meanwhile) = meanwhile {
+            meanwhile();
+        }
         Ok(lock(&self.0.now).live)
     }
 
@@ -649,4 +655,29 @@ fn does_what_the_original_does() {
             run_in_order(replay(&case, platform));
         }
     }
+}
+
+/// Two saves at once could else each trust the new address's key and write their own row.
+#[test]
+fn an_address_that_another_save_takes_meanwhile_is_not_changed_to() {
+    run_in_order(async {
+        let setting = AdminSetting {
+            hosts: vec![json!({})],
+            ..AdminSetting::default()
+        };
+        let rig = rig(&setting, &BTreeMap::new(), Platform::Linux);
+        let admin = rig.admin.clone();
+        lock(&rig.fake.0.now).meanwhile = Some(Box::new(move || {
+            lock(&admin.adding).insert(address_key_of("other"));
+        }));
+        let input = serde_json::from_value(json!({
+            "name": "Lab", "destination": "other", "expectedFingerprint": "SHA256:abc",
+        }))
+        .unwrap();
+        let id = "00000001-0000-4000-8000-000000000000";
+        let refused = rig.admin.update_host(id, &input).await.unwrap_err();
+        assert_eq!(refused.message(), being_added("other").message());
+        assert_eq!(lock(&rig.fake.0.hosts)[0].destination, "lab");
+        rig.fake.0.status.dispose();
+    });
 }

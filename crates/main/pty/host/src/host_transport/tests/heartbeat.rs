@@ -684,3 +684,21 @@ async fn an_agent_that_starts_after_the_stall_was_found_does_not_count() {
     assert!(beating.rig.stalls().is_empty());
     assert!(has_logged(NOT_RUN));
 }
+
+#[tokio::test(start_paused = true)]
+async fn an_app_that_names_no_file_keeps_no_stall_for_its_next_start() {
+    let beating = Beating::with(Setup {
+        stall_file: "",
+        ..Setup::default()
+    })
+    .await;
+    pass(11_000).await;
+    beating.rig.transport.shut_down(None);
+    assert_eq!(beating.rig.host().posted().last().unwrap(), "shutdown");
+    assert_eq!(
+        std::fs::read_dir(beating.rig.folder.path())
+            .unwrap()
+            .count(),
+        0
+    );
+}

@@ -1174,3 +1174,67 @@ fn times_fall_into_the_originals_buckets() {
     let held = [499, 500, 2_999, 3_000, 14_999, 15_000].map(held_for_bucket);
     assert_eq!(held, ["<10s", "10-60s", "10-60s", "1-5m", "1-5m", "5m+"]);
 }
+
+#[tokio::test]
+async fn deleting_a_model_nobody_knows_removes_nothing() {
+    let disk = Arc::new(FakeDisk::default());
+    disk.install(ZIPFORMER);
+    let downloader = Downloader::new(disk.clone(), Arc::new(FakeHost::default()));
+    let store = ModelStore::new(downloader, Arc::new(folder_of));
+    store.delete("no-such-model").await.unwrap();
+    assert_eq!(disk.deletes(), 0);
+    assert!(store.is_installed(model(ZIPFORMER)).await.unwrap());
+}
+
+#[tokio::test(start_paused = true)]
+async fn sound_for_a_session_that_is_not_there_goes_nowhere() {
+    let app = app(&[ZIPFORMER]);
+    app.press().await;
+    let before = app.sent().len();
+    app.service.ingest("dictation-99", vec![1, 2]);
+    assert_eq!(app.sent().len(), before);
+}
+
+/// The owners of the sessions reach the service through this.
+#[tokio::test(start_paused = true)]
+async fn a_window_can_ask_after_its_session_and_drop_it() {
+    let app = app(&[ZIPFORMER]);
+    let session = app.press().await;
+    let sessions: &dyn kangentic_transcription::owners::DictationSessions = &app.service;
+    assert!(sessions.is_active(&session));
+    sessions.cancel(&session);
+    assert!(!sessions.is_active(&session));
+    assert!(app.was_cancelled(&session));
+}
+
+/// A cloud engine with no live model has nothing to download.
+#[tokio::test(start_paused = true)]
+async fn a_download_of_settings_that_need_no_model_shows_no_bar() {
+    let app = app(&[]);
+    let remote = DictationConfig {
+        engine_mode: Some(DictationEngineMode::Remote.into()),
+        live_model_id: Some(Some("none".to_owned())),
+        ..config(DictationMode::Custom)
+    };
+    app.service.download_model(&remote).await.unwrap();
+    assert!(app.host.requests.lock().unwrap().is_empty());
+    assert!(app.heard().is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_preparation_that_breaks_down_is_an_error_and_not_a_wait_for_ever() {
+    let world = Arc::new(World::default());
+    let downloader = Downloader::new(Arc::new(FakeDisk::default()), Arc::new(FakeHost::default()));
+    let service = TranscriptionService::new(ServiceParts {
+        client: world.client(),
+        models: ModelStore::new(downloader, Arc::new(folder_of)),
+        hardware: HardwareDetector::new(Arc::new(Made::new("linux"))),
+        reports: Arc::new(FakeReports::default()),
+    });
+    service.listen(|_| unreachable!("a listener that breaks down on purpose"));
+    let error = service
+        .start(options(Some(DictationMode::Fast)))
+        .await
+        .unwrap_err();
+    assert_eq!(error.to_string(), "The dictation worker was shut down");
+}

@@ -1,6 +1,8 @@
 //! A project's database for a test, and a clock the test moves.
 #![allow(dead_code, reason = "each test file uses a part of it")]
 
+pub mod log;
+
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 

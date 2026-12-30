@@ -372,6 +372,7 @@ mod tests {
             assert_eq!(bench.events(), expected);
             // Nothing goes to a run that is over.
             bench.runs.write(1, "late");
+            bench.runs.end_input(1, Some("later"));
             bench.runs.stop(1, CliStopMode::Tree);
             assert_eq!(child.asked().len(), 3);
         })
@@ -438,6 +439,26 @@ mod tests {
                 },
             ];
             assert_eq!(bench.events(), expected);
+        })
+        .await;
+    }
+
+    /// The number of a start that failed is the exit code of a child that never was. A child that ran has none.
+    #[tokio::test]
+    async fn an_error_of_a_running_program_has_no_number() {
+        on_local_set(async {
+            let bench = bench(Platform::Linux);
+            let child = bench.start(cli_params(1));
+            child.tell(ChildEvent::Failed(NodeError {
+                message: "kill EPERM".to_owned(),
+                code: Some("EPERM".to_owned()),
+            }));
+            settle().await;
+            let expected = HostEvent::CliError {
+                process_id: 1,
+                error: RemoteError::new("kill EPERM").with_code("EPERM").into(),
+            };
+            assert_eq!(bench.events(), [expected]);
         })
         .await;
     }

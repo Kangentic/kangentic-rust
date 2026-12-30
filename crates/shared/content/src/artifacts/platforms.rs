@@ -1366,6 +1366,16 @@ mod tests {
     }
 
     #[test]
+    fn a_slug_that_cannot_be_decoded_stays_as_it_is_written() {
+        // `decodeURIComponent` throws for each of these.
+        for slug in ["half%4", "alone%", "not%zz", "not-utf8%ff"] {
+            assert_eq!(decode_component(slug), None, "{slug}");
+        }
+        assert_eq!(words("plan%4").as_deref(), Some("plan%4"));
+        assert_eq!(words("caf%C3%A9-plan").as_deref(), Some("café plan"));
+    }
+
+    #[test]
     fn reads_a_link() {
         for case in load(CRATE, "artifact-link") {
             let link: String = case.argument(0);

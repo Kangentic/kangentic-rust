@@ -361,6 +361,17 @@ mod tests {
     use super::*;
     use proptest::prelude::*;
 
+    /// `Math.min`, `Math.max` and `Math.hypot`: Rust's own pass over a NaN, JavaScript's do not.
+    #[test]
+    fn a_number_that_is_none_stays_none_and_an_endless_side_is_endless() {
+        for (left, right) in [(f64::NAN, 1.0), (1.0, f64::NAN)] {
+            assert!(min(left, right).is_nan());
+            assert!(max(left, right).is_nan());
+        }
+        assert!(hypot(f64::NEG_INFINITY, f64::NAN).is_infinite());
+        assert!(hypot(f64::NAN, f64::INFINITY).is_infinite());
+    }
+
     #[test]
     fn cuts_by_utf16_units() {
         assert_eq!(first_units("a😀b", 1), "a");

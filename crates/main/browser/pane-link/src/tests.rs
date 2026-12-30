@@ -17,6 +17,8 @@ use crate::*;
 #[derive(Default)]
 struct FakeSystem {
     made: Mutex<Vec<Arc<FakePane>>>,
+    /// The profiles it was told to delete, and `shut down`.
+    asked: Mutex<Vec<String>>,
 }
 
 /// The number the main window has in the program that shows it.
@@ -108,7 +110,9 @@ impl PaneSystem for FakeSystem {
         }))
     }
 
-    fn delete_profile(&self, _: &ProfileName) -> Reply<()> {
+    fn delete_profile(&self, profile: &ProfileName) -> Reply<()> {
+        let asked = format!("delete {profile}");
+        self.asked.lock().unwrap().push(asked);
         Reply::ready(Ok(()))
     }
 
@@ -120,6 +124,7 @@ impl PaneSystem for FakeSystem {
     }
 
     fn shut_down(&self) -> Reply<()> {
+        self.asked.lock().unwrap().push("shut down".to_owned());
         Reply::ready(Ok(()))
     }
 }
@@ -423,6 +428,7 @@ fn the_version_is_that_of_the_browser_here() {
     let line = ToWindow { asks, is_there };
     let panes = RemotePanes::new(Arc::new(line), Arc::new(FakeSystem::default()));
     assert_eq!(panes.browser_version().as_deref(), Some("156.0.1.2"));
+    assert!(panes.is_available());
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -695,4 +701,207 @@ async fn a_page_of_the_app_itself_is_driven_only_where_the_window_lets_it() {
     let shipped = Both::new();
     let refused = shipped.panes.adopt(MAIN_WINDOW, client());
     assert_eq!(within(refused).await.err(), Some(PaneError::Unavailable));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn each_thing_done_to_a_pane_is_done_to_the_one_in_the_window() {
+    let both = Both::new();
+    let (app, _heard) = app();
+    let pane = both.open(&app, MAIN_WINDOW).await.unwrap();
+    let place = |page| Place {
+        window: window_of_page(Some(page)),
+        bounds: Rect::new(0, 0, 10, 10),
+        is_shown: true,
+    };
+    let calls = [
+        pane.cut(vec![Rect::new(1, 2, 3, 4)]),
+        pane.hide(),
+        pane.raise(),
+        pane.focus(),
+        pane.move_to(place(3)),
+        pane.window_moved(),
+        pane.navigate("https://example.com/"),
+        pane.reload(),
+        pane.stop(),
+        pane.go_back(),
+        pane.go_forward(),
+        pane.set_muted(true),
+        pane.set_user_agent("agent/1"),
+        pane.close(),
+    ];
+    for call in calls {
+        within(call).await.unwrap();
+    }
+    let told = [
+        "cut 1",
+        "hide",
+        "raise",
+        "focus",
+        "move to 103",
+        "window moved",
+        "https://example.com/",
+        "reload",
+        "stop",
+        "back",
+        "forward",
+        "muted true",
+        "agent/1",
+        "close",
+    ];
+    assert_eq!(both.made(0).told(), told);
+    let nowhere = within(pane.move_to(place(9))).await;
+    assert_eq!(nowhere, Err(PaneError::BadWindow));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_profile_is_deleted_and_the_browser_ended_where_the_panes_are() {
+    let both = Both::new();
+    let profile = ProfileName::from_jar("kng-a").unwrap();
+    within(both.panes.delete_profile(&profile)).await.unwrap();
+    within(both.panes.shut_down()).await.unwrap();
+    let asked = both.system.asked.lock().unwrap().clone();
+    assert_eq!(asked, [format!("delete {profile}"), "shut down".to_owned()]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_core_hears_when_the_events_of_a_pane_end() {
+    let both = Both::new();
+    let (app, _heard) = app();
+    let pane = both.open(&app, MAIN_WINDOW).await.unwrap();
+    let mut events = within(pane.events(&["Page.tick"])).await.unwrap();
+    both.made(0).streams.lock().unwrap().clear();
+    assert!(within(events.recv()).await.is_none());
+}
+
+/// The window's program can still hold a page that the core has closed.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pane_that_is_closed_is_allowed_nothing() {
+    let both = Both::new();
+    let (app, mut heard) = app();
+    let pane = both.open(&app, MAIN_WINDOW).await.unwrap();
+    let there = both.made(0);
+    drop(pane);
+    while within(heard.recv()).await != Some(PaneEvent::Closed) {}
+    let asks = tokio::task::spawn_blocking(move || {
+        there.client.permission(&PermissionRequest {
+            url: String::new(),
+            kind: PermissionKind::Notifications,
+        })
+    });
+    assert!(!within(asks).await.unwrap());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pane_the_window_no_longer_has_answers_that_it_is_closed() {
+    let both = Both::new();
+    let (app, _heard) = app();
+    let pane = both.open(&app, MAIN_WINDOW).await.unwrap();
+    both.server.core_gone();
+    assert_eq!(within(pane.show()).await, Err(PaneError::Closed));
+}
+
+/// Says yes to whatever is asked, also where a yes is no answer.
+struct YesToAll;
+
+impl Back for YesToAll {
+    fn say(&self, news: PaneNews) -> Saying {
+        let asked = news.said.into_iter().filter_map(|said| match said {
+            Said::Asks { question, .. } => Some((question, Decision::May(true))),
+            _ => None,
+        });
+        let decisions: Vec<_> = asked.collect();
+        Box::pin(async move { Some(decisions) })
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_answer_of_another_kind_opens_no_dialog_and_saves_no_file() {
+    let system = Arc::new(FakeSystem::default());
+    let server = PaneServer::new(
+        Arc::clone(&system) as Arc<dyn PaneSystem>,
+        Arc::new(Some),
+        Arc::new(YesToAll),
+        Handle::current(),
+    );
+    let opening = crate::wire::Opening {
+        place: Place {
+            window: MAIN_WINDOW,
+            bounds: Rect::new(0, 0, 10, 10),
+            is_shown: true,
+        },
+        user_agent: None,
+        start_scripts: Vec::new(),
+        shows_dialogs: false,
+    };
+    server.take(PaneAsked {
+        line: "line".to_owned(),
+        ask: PaneAsk::Create {
+            call: 1,
+            pane: 1,
+            profile: ProfileName::from_jar("kng-a").unwrap(),
+            opening,
+        },
+    });
+    let there = Arc::clone(&system.made.lock().unwrap()[0]);
+    let asks = tokio::task::spawn_blocking(move || {
+        let dialog = there.client.dialog(&DialogRequest {
+            url: String::new(),
+            kind: DialogKind::Confirm,
+            message: String::new(),
+            default_text: String::new(),
+        });
+        let download = there.client.download(&DownloadRequest {
+            url: String::new(),
+            file_name: "a.txt".to_owned(),
+            mime_type: String::new(),
+            total: None,
+        });
+        (there.client.navigation(&navigation()), dialog, download)
+    });
+    let decided = within(asks).await.unwrap();
+    assert_eq!(decided, (true, DialogAnswer::Dismiss, None));
+}
+
+/// A core whose line writes down what is asked, so a test answers in the window's place.
+#[derive(Default)]
+struct Noted(Arc<Mutex<Vec<PaneAsked>>>);
+
+impl Line for Noted {
+    fn tell(&self, asked: PaneAsked) -> bool {
+        self.0.lock().unwrap().push(asked);
+        true
+    }
+}
+
+#[tokio::test]
+async fn an_answer_of_another_kind_ends_the_wait_with_nothing_in_it() {
+    let asked = Arc::<Mutex<Vec<PaneAsked>>>::default();
+    let line = Noted(Arc::clone(&asked));
+    let panes = RemotePanes::new(Arc::new(line), Arc::new(UnavailablePanes));
+    let answers_done = || {
+        let (line, call) = {
+            let asked = asked.lock().unwrap();
+            let last = asked.last().unwrap();
+            let call = match &last.ask {
+                PaneAsk::Adopt { call, .. }
+                | PaneAsk::Processes { call }
+                | PaneAsk::Act { call, .. } => *call,
+                other => panic!("no call: {other:?}"),
+            };
+            (last.line.clone(), call)
+        };
+        let answer = Ok(crate::wire::Answered::Done);
+        let said = vec![Said::Answered { call, answer }];
+        assert!(panes.hear(PaneNews { line, said }).is_empty());
+    };
+    let (app, _heard) = app();
+    let pane = panes.adopt(MAIN_WINDOW, app as Arc<dyn PaneClient>);
+    answers_done();
+    let pane = within(pane).await.unwrap();
+    let processes = panes.processes();
+    answers_done();
+    assert!(within(processes).await.unwrap().is_empty());
+    let answer = pane.send(None, "Page.go", json!({}));
+    answers_done();
+    assert_eq!(within(answer).await, Ok(Value::Null));
 }

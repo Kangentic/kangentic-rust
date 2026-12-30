@@ -144,14 +144,25 @@ struct Archive {
     fails: bool,
 }
 
-struct Database(Mutex<Connection>);
+/// A project's database, and a statement that runs after so many questions to it.
+struct Database(Mutex<Connection>, Mutex<Option<(u32, &'static str)>>);
 
 impl IndexDatabase for Database {
     fn with<T>(
         &self,
         work: impl FnOnce(&Connection) -> Result<T, IndexError>,
     ) -> Result<T, IndexError> {
-        work(&held(&self.0))
+        let connection = held(&self.0);
+        let answer = work(&connection);
+        let mut then = held(&self.1);
+        if let Some((left, statement)) = then.as_mut() {
+            *left -= 1;
+            if *left == 0 {
+                connection.execute_batch(statement).expect("a statement");
+                *then = None;
+            }
+        }
+        answer
     }
 }
 
@@ -168,7 +179,7 @@ impl Project {
             .execute_batch("PRAGMA foreign_keys = OFF")
             .expect("a setting");
         Self {
-            database: Database(Mutex::new(connection)),
+            database: Database(Mutex::new(connection), Mutex::default()),
             archives: Mutex::default(),
         }
     }
@@ -734,4 +745,214 @@ fn a_long_text_is_cut() {
     for case in cases("transcript-clamp") {
         case.assert_returns(&clamp_span(&case.argument::<String>(0)));
     }
+}
+
+const ONE_TASK: &str = "INSERT INTO tasks (id, display_id, title, swimlane_id, position, created_at, updated_at) \
+     VALUES ('t1', 1, 'T', 'lane', 0, 't', 't')";
+
+/// A session of the task, with its conversation.
+fn session(id: &str, agent: &str, conversation: &str, started_at: &str) -> String {
+    format!(
+        "INSERT INTO sessions (id, task_id, session_type, agent_session_id, command, cwd, status, started_at) \
+         VALUES ('{id}', 't1', '{agent}_agent', '{conversation}', 'agent', '/work', 'suspended', '{started_at}')"
+    )
+}
+
+/// The questions about a task with these sessions.
+fn questions_about(world: &Arc<World>, window: Option<u64>, sessions: &[String]) -> Questions {
+    let questions = Questions::new(world, window, None);
+    let database = held(&questions.project.database.0);
+    database.execute_batch(ONE_TASK).expect("a task");
+    for session in sessions {
+        database.execute_batch(session).expect("a session");
+    }
+    drop(database);
+    questions
+}
+
+/// What the agents were asked under this name.
+fn asked_of(world: &World, name: &str) -> Vec<Value> {
+    let asked = held(&world.asked);
+    asked
+        .iter()
+        .filter(|asked| asked[0] == name)
+        .cloned()
+        .collect()
+}
+
+async fn timeline_of(questions: &Questions) -> Value {
+    let timeline = questions
+        .transcripts
+        .read_history_timeline(&questions.project, "s1")
+        .await;
+    json!(timeline.expect("a timeline"))
+}
+
+async fn locate(questions: &Questions, turn_uuid: &str, turn_ts: Option<f64>) -> Value {
+    let request = LocateRequest {
+        session_id: "s1".to_owned(),
+        turn_uuid: turn_uuid.to_owned(),
+        turn_ts: turn_ts.map(Number::new),
+        chunk_id: None,
+    };
+    let located = questions
+        .transcripts
+        .locate_history_turn(&questions.project, &request)
+        .await;
+    json!(located.expect("an answer"))
+}
+
+#[tokio::test]
+async fn a_conversation_with_no_place_in_a_file_has_no_timeline() {
+    let world = World::new(NOW_MS);
+    let questions = questions_about(&world, None, &[session("s1", "unplaced", "c1", "1")]);
+    world.files.put("c1", &turns(0, 3, 1, 8));
+
+    let timeline = timeline_of(&questions).await;
+
+    assert_eq!(timeline["reason"], "file_missing", "{timeline}");
+    assert_eq!(asked_of(&world, "page"), Vec::<Value>::new());
+}
+
+#[tokio::test]
+async fn a_timeline_looks_at_every_place_although_none_can_be_read() {
+    let world = World::new(NOW_MS);
+    let questions = questions_about(&world, None, &[session("s1", "whole", "c1", "1")]);
+    world.files.put("c1", &turns(0, 3, 1, 8));
+    world.fails_probes.store(true, Ordering::SeqCst);
+
+    let timeline = timeline_of(&questions).await;
+
+    assert_eq!(timeline["status"], "ok", "{timeline}");
+    // What the viewer shows already says when it is from.
+    assert_eq!(
+        timeline["samples"],
+        json!([{ "position": 0, "ts": EPOCH_MS }])
+    );
+    assert_eq!(asked_of(&world, "page").len(), 64);
+}
+
+#[tokio::test]
+async fn a_turn_whose_part_of_the_file_cannot_be_read_is_not_found() {
+    let world = World::new(NOW_MS);
+    let sessions = [session("s1", "whole", "c1", "1")];
+    let questions = questions_about(&world, Some(2000), &sessions);
+    world.files.put("c1", &turns(0, 60, 1, 8));
+    world.fails_pages.store(true, Ordering::SeqCst);
+
+    // Two minutes after the first turn.
+    let located = locate(&questions, "user-2", Some(1_790_769_720_000.0)).await;
+
+    assert_eq!(located["status"], "not_found", "{located}");
+    let pages = asked_of(&world, "page");
+    // The one around the turn's time, then the first one back from the end.
+    let whole = pages.iter().filter(|asked| asked[6] == false).count();
+    assert_eq!(whole, 2, "{pages:?}");
+}
+
+#[tokio::test]
+async fn a_search_whose_time_is_up_asks_no_further_conversation() {
+    let world = World::new(NOW_MS);
+    let sessions = [
+        session("s1", "whole", "c1", "2"),
+        session("s2", "whole", "c2", "1"),
+    ];
+    let questions = questions_about(&world, None, &sessions);
+    world.files.put("c1", &turns(0, 2, 1, 8));
+    world.files.put("c2", &turns(2, 2, 1, 8));
+    world.tick_ms.store(10_000, Ordering::SeqCst);
+
+    let located = locate(&questions, "user-9", None).await;
+
+    assert_eq!(located["status"], "not_found", "{located}");
+    let asked = held(&world.asked);
+    assert!(asked.iter().any(|asked| asked[1] == "c1"), "{asked:?}");
+    assert!(asked.iter().all(|asked| asked[1] != "c2"), "{asked:?}");
+}
+
+fn facts_of_c1() -> ReadFacts {
+    ReadFacts {
+        session_type: "whole_agent".to_owned(),
+        agent_session_id: "c1".to_owned(),
+        cwd: "/work".to_owned(),
+        cli_target: None,
+        transcript_path: None,
+    }
+}
+
+fn from_the_start() -> TranscriptAnchor {
+    TranscriptAnchor {
+        agent_session_id: "c1".to_owned(),
+        byte_offset: 0,
+        opens_conversation: false,
+    }
+}
+
+#[tokio::test]
+async fn a_reply_is_not_looked_for_in_a_file_that_is_not_there() {
+    let world = World::new(NOW_MS);
+    let questions = Questions::new(&world, None, None);
+    let adapter = questions.registry.get_or_throw("whole").expect("an agent");
+    let since = from_the_start();
+
+    let reply = questions
+        .turns
+        .read_final_reply(&**adapter, &facts_of_c1(), Some(&since))
+        .await;
+
+    assert!(reply.expect("an answer").is_none());
+    assert_eq!(asked_of(&world, "window"), Vec::<Value>::new());
+}
+
+/// The messages of a turn decide whether the owner said yes, so a part that was never reached says nothing.
+#[tokio::test]
+async fn a_file_that_cannot_be_read_on_past_a_line_tells_nothing_about_the_turn() {
+    let world = World::new(NOW_MS);
+    let questions = Questions::new(&world, None, None);
+    let adapter = questions.registry.get_or_throw("whole").expect("an agent");
+    let long = "x".repeat(300_000);
+    world.files.put("c1", &format!("\n{long}\n"));
+    let since = from_the_start();
+
+    let said = questions
+        .turns
+        .read_turn_user_messages(&**adapter, &facts_of_c1(), Some(&since))
+        .await;
+
+    assert!(said.expect("an answer").is_none());
+    assert_eq!(asked_of(&world, "window").len(), 1);
+}
+
+#[test]
+fn a_database_without_workflows_knows_no_conversation_of_one() {
+    let world = World::new(NOW_MS);
+    let questions = Questions::new(&world, None, None);
+    held(&questions.project.database.0)
+        .execute_batch("DROP TABLE workflows")
+        .expect("a statement");
+
+    let found = questions
+        .transcripts
+        .find_record(questions.project.database(), "nope");
+
+    assert!(found.expect("no error").is_none());
+}
+
+#[tokio::test]
+async fn a_session_that_is_deleted_while_its_task_is_read_is_left_out() {
+    let world = World::new(NOW_MS);
+    let questions = questions_about(&world, None, &[session("s1", "whole", "c1", "1")]);
+    // The third question to the database is the list of the task's sessions.
+    *held(&questions.project.database.1) = Some((3, "DELETE FROM sessions"));
+
+    let task = questions
+        .transcripts
+        .resolve_task(&questions.project, "nope", Some("t1"))
+        .await;
+
+    assert!(task.expect("no error").is_none());
+    assert!(
+        held(&questions.project.database.1).is_none(),
+        "nothing was deleted"
+    );
 }

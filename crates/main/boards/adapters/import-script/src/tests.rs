@@ -308,3 +308,12 @@ async fn one_run_answers_for_five_seconds() {
     tokio::time::sleep(Duration::from_millis(2)).await;
     assert_eq!(ids().await.unwrap(), ["b"]);
 }
+
+/// A script needs nothing installed or signed in that the app could check.
+#[tokio::test]
+async fn is_ready_without_any_set_up() {
+    let scripts = Arc::new(FakeScripts::default());
+    let adapter = ImportScriptAdapter::new(scripts.clone(), scripts, Arc::new(FixedClock(0)));
+    let ready = adapter.check_prerequisites(None).await.unwrap();
+    assert!(ready.cli_ok && ready.auth_ok && ready.message.is_none());
+}

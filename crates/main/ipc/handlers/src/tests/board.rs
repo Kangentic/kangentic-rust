@@ -435,6 +435,37 @@ fn a_window_gets_and_saves_a_file_that_somebody_broke() {
     }
 }
 
+/// The original saves the profiles that the window hands back, so what the user changed of one is what the file gets.
+#[test]
+fn a_description_that_was_changed_or_taken_away_is_saved_so() {
+    let described =
+        |id: &str| json!({ "id": id, "name": "N", "description": "Old", "columns": {} });
+    let world = json!({
+        "open": { "id": "p", "path": "/p" }, "sql": { "p": [] },
+        "answers": { "profiles": [described("a"), described("b"), described("c")] },
+    });
+    let bench = Bench::new();
+    let app = app(&bench, serde_json::from_value(world).unwrap());
+    let part = Rc::new(app.messages.clone());
+    let mut one = AskOne {
+        name: ipc::BOARD_CONFIG_SET_BOARD_PROFILES,
+        asked: json!({ "profiles": [
+            { "id": "a", "name": "N", "description": "New", "columns": {} },
+            { "id": "b", "name": "N", "columns": {} },
+            described("c"),
+        ] }),
+        answer: None,
+    };
+    messages::board(&mut one, &part);
+    let saved = json!(["set-profiles", null, [
+        { "id": "a", "name": "N", "description": "New", "columns": {} },
+        { "id": "b", "name": "N", "columns": {} },
+        described("c"),
+    ]]);
+    let events = bench.events();
+    assert!(events.contains(&saved), "{events:?}");
+}
+
 #[test]
 fn files_are_attached_to_a_task() {
     replay("task-attachments", app, call);

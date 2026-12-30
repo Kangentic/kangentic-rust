@@ -53,6 +53,10 @@ path = "tests/main.rs"
 name = "development"
 path = "tests/development.rs"
 
+[[test]]
+name = "serving"
+path = "tests/serving.rs"
+
 [dependencies]
 brotli = "9"
 futures-util.workspace = true

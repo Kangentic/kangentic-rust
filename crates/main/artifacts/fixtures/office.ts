@@ -199,6 +199,12 @@ export const office = {
       ['xlsx', workbook([...manySheets(50), ['Secret', cells('1'), 'hidden']])],
       ['xlsx', workbook([['Long', Array.from({ length: 2_001 }, (_, index) => `<row><c><v>${index % 7}</v></c></row>`).join('')]])],
       ['xlsx', workbook([['Just fits', `${Array.from({ length: 2_000 }, () => '<row><c><v>1</v></c></row>').join('')}<row><c><v></v></c></row>`]])],
+      // A sheet the workbook names that the archive does not hold, and links with a part missing.
+      ['xlsx', workbook([['Gone', cells('1')], ['Here', cells('2')]], {}, (file) => (file === 'sheet2.xml' ? 'worksheets/nowhere.xml' : `worksheets/${file}`))],
+      ['xlsx', workbook([['Kept', cells('1')]], { 'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="x"/><Relationship Target="y"/><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>' })],
+      // A reference that stands for no character, an empty text, and a paragraph that ends without having begun.
+      ['docx', word('<w:p><w:r><w:t>&#x110000;</w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t></w:t></w:r><w:r><w:t>x</w:t></w:r></w:p>')],
+      ['pptx', zip({ 'ppt/presentation.xml': `<p:presentation ${P}><p:sldIdLst><p:sldId id="1" r:id="r1"/></p:sldIdLst></p:presentation>`, 'ppt/_rels/presentation.xml.rels': rels([{ id: 'r1', target: 'slides/slide1.xml' }]), 'ppt/slides/slide1.xml': slide(shape('body', ['</a:p>', line('x'), '</a:p>'])) })],
       ['pptx', DECK],
       ['pptx', zip({ 'ppt/presentation.xml': '<p:presentation/>' })],
       ['pptx', deckOf(501)],

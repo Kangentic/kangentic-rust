@@ -204,3 +204,70 @@ pub trait SessionAgent: AgentParser {
         false
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_shared_types::{AgentStartupScreen, Number, StartupScreenFacts};
+
+    use super::*;
+
+    /// An adapter that declares nothing beyond its name.
+    struct Bare;
+
+    impl AgentParser for Bare {}
+
+    impl SessionAgent for Bare {}
+
+    #[test]
+    fn an_agent_that_declares_nothing_has_nothing_blamed_on_it_and_nothing_read_for_it() {
+        let conversation = Conversation {
+            cwd: "/project",
+            agent_session_id: "agent-1",
+            cli_target: None,
+            transcript_path: None,
+        };
+
+        assert!(
+            Bare.identify_user_setup_failure("command not found")
+                .is_none()
+        );
+        assert!(!Bare.names_missing_conversation("No conversation found", "agent-1"));
+        assert!(
+            Bare.names_startup_screen("Do you trust this folder?")
+                .is_none()
+        );
+        let facts = StartupScreenFacts { hook_trust: None };
+        assert!(!Bare.startup_screen_waits_on_user(AgentStartupScreen::TrustPrompt, &facts));
+        // Without records of its own a turn that is not noted may still have run.
+        assert!(!Bare.records_every_turn(Some("1.0.0")));
+        assert!(Bare.stream_suppresses_output_guess());
+        assert!(Bare.history_suppresses_output_guess());
+        assert!(Bare.session_id_store().is_none());
+        assert!(Bare.session_id_login().is_none());
+        assert!(Bare.session_id_hook_load().is_none());
+        assert!(
+            Bare.background_shell_output_file("/project", "shell-1", None)
+                .is_none()
+        );
+        assert!(
+            Bare.terminated_shells(conversation, &["shell-1".to_owned()])
+                .is_empty()
+        );
+        let refused = Bare.rejected_prompt_tools(conversation, &["tool-1"], Number::new(0.0));
+        assert!(refused.is_empty());
+        let moved = BackgroundMove {
+            cwd: "/project".to_owned(),
+            from_agent_session_id: "agent-1".to_owned(),
+            to_agent_session_id: "agent-2".to_owned(),
+            cli_target: None,
+            transcript_path: None,
+        };
+        assert!(Bare.confirm_background_move(moved).is_none());
+        assert!(!Bare.paste_queues_mid_turn());
+        assert!(Bare.long_paste_shown_as().is_none());
+        assert!(Bare.usage_reader().is_none());
+        assert!(Bare.prompt_end_keys().is_empty());
+        assert!(Bare.screen_blocker().is_none());
+        assert!(!Bare.may_approve_plan_tool("ExitPlanMode"));
+    }
+}

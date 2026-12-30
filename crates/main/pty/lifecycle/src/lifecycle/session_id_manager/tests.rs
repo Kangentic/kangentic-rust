@@ -393,3 +393,56 @@ fn stories_match_the_original_on_linux() {
 fn random_stories_match_the_original() {
     compare("session-ids-random", Platform::Linux);
 }
+
+/// The timer of an earlier start outlives the session, and its report has no spawn to read the search from.
+#[test]
+fn a_report_of_a_session_that_is_gone_says_that_no_folder_was_searched() {
+    let (clock, timers) = ManualClock::with_timers();
+    let world = Rc::new(World {
+        log: StoryLog::default(),
+        timers: timers.clone(),
+        rows: RefCell::default(),
+        reported: RefCell::default(),
+        held: RefCell::default(),
+        prompted: RefCell::default(),
+        line_ran_at: RefCell::default(),
+        files: RefCell::default(),
+        scans: RefCell::default(),
+        early: RefCell::default(),
+        refuses: Cell::default(),
+        manager: RefCell::default(),
+    });
+    let manager = SessionIdManager::new(timers, world.clone(), Platform::Linux);
+    *world.manager.borrow_mut() = Rc::downgrade(&manager);
+    let spawn = || {
+        let parts = Some(vec!["hook".to_owned()]);
+        Step::Spawn(
+            "s".to_owned(),
+            "Agent".to_owned(),
+            "/repo".to_owned(),
+            parts,
+        )
+    };
+    let steps = [
+        spawn(),
+        spawn(),
+        Step::Remove("s".to_owned()),
+        // Past the window, and then past the longest wait.
+        Step::Advance(30_000),
+        Step::Advance(300_000),
+    ];
+    world.log.clone().with_warnings(|| {
+        for step in steps {
+            play(&world, &manager, &clock, step);
+        }
+    });
+    let outcomes: Vec<Value> = world
+        .log
+        .take()
+        .into_iter()
+        .filter(|entry| entry[0] == "outcome")
+        .collect();
+    assert_eq!(outcomes.len(), 1, "{outcomes:?}");
+    assert_eq!(outcomes[0][2]["kind"], "never");
+    assert_eq!(outcomes[0][2]["filesystemScan"], "none");
+}

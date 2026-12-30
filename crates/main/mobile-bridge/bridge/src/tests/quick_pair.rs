@@ -11,6 +11,7 @@ use kangentic_protocol::capabilities::levels::MobileAccessLevel;
 use kangentic_protocol::capabilities::verbs::CapabilityVerb;
 use kangentic_pty_lifecycle::readers::file_watcher::{FileWatches, WatchEvent};
 
+use super::logged::lines_of;
 use crate::dev_quick_pair::{DevPairingHost, DevQuickPair, DevQuickPairParts, dev_pairing_folder};
 use crate::identity::BridgeIdentity;
 use crate::roster_store::{AddDevice, RosterStore};
@@ -22,11 +23,13 @@ pub(super) const DESKTOP: &str = "/project/.kangentic/mobile-dev-pairing/desktop
 #[derive(Default)]
 struct Host {
     changes: Cell<u32>,
+    /// Secure storage gives no keys.
+    keyless: Cell<bool>,
 }
 
 impl DevPairingHost for Host {
     fn identity(&self) -> Option<BridgeIdentity> {
-        Some(identity())
+        (!self.keyless.get()).then(identity)
     }
 
     fn relay_url(&self) -> String {
@@ -44,6 +47,8 @@ type Listener = Rc<dyn Fn(WatchEvent)>;
 pub(super) struct Watches {
     listeners: RefCell<Vec<Listener>>,
     pub(super) open: Rc<Cell<u32>>,
+    /// The folder cannot be watched.
+    refuses: Cell<bool>,
 }
 
 struct Open(Rc<Cell<u32>>);
@@ -56,6 +61,9 @@ impl Drop for Open {
 
 impl FileWatches for Watches {
     fn watch(&self, _path: &str, listener: Box<dyn Fn(WatchEvent)>) -> io::Result<Box<dyn Any>> {
+        if self.refuses.get() {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
         self.listeners.borrow_mut().push(listener.into());
         self.open.set(self.open.get() + 1);
         Ok(Box::new(Open(Rc::clone(&self.open))))
@@ -238,4 +246,48 @@ fn a_watch_that_fails_is_let_go_and_the_next_reconcile_starts_another() {
     rig.pair.reconcile(true);
     assert_eq!(rig.watches.listeners.borrow().len(), 2);
     assert_eq!(rig.watches.open.get(), 1);
+}
+
+#[test]
+fn without_keys_nothing_is_written_and_nobody_is_adopted() {
+    let rig = rig(Some(&phone_file("ab")));
+    rig.host.keyless.set(true);
+    let before = rig.disk.files();
+    rig.pair.reconcile(true);
+    assert_eq!(rig.disk.files(), before);
+    assert_eq!(rig.host.changes.get(), 0);
+}
+
+#[test]
+fn an_adopted_phone_is_named_in_the_log_by_the_start_of_its_key() {
+    let rig = rig(Some(&phone_file("ab")));
+    let lines = lines_of(|| rig.pair.reconcile(true));
+    assert_eq!(
+        lines,
+        ["[mobile-bridge/dev-quick-pair] adopted dev phone abababababab... at Full control"]
+    );
+}
+
+#[test]
+fn a_phone_file_that_cannot_be_read_adopts_nobody_and_the_log_says_so() {
+    let rig = rig(Some(&phone_file("ab")));
+    *rig.disk.read_fails.lock().unwrap() = Some(io::ErrorKind::PermissionDenied);
+    let lines = lines_of(|| rig.pair.reconcile(true));
+    assert_eq!(
+        lines,
+        ["[mobile-bridge/dev-quick-pair] unreadable phone.json"]
+    );
+    *rig.disk.read_fails.lock().unwrap() = None;
+    assert!(rig.names().is_empty());
+}
+
+#[test]
+fn a_folder_that_cannot_be_watched_is_logged() {
+    let rig = rig(None);
+    rig.watches.refuses.set(true);
+    let lines = lines_of(|| rig.pair.reconcile(true));
+    assert_eq!(
+        lines,
+        ["[mobile-bridge/dev-quick-pair] could not watch the pairing directory"]
+    );
 }

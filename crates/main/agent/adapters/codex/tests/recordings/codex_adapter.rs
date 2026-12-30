@@ -1373,3 +1373,85 @@ async fn answers_and_names_without_changing_anything() {
         "{prompt}"
     );
 }
+
+/// The reads that only hand on: each gives what its own reader gives.
+#[test]
+fn reads_the_agents_of_a_session_and_fills_a_template() {
+    use crate::codex_conversations::{FIRST_AGENT, FIRST_LINES, SESSION_ID, SESSION_LINES};
+
+    let codex = codex();
+    let put = |time: &str, id: &str, text: &str| {
+        let path = format!(
+            r"C:\Users\dev\.codex\sessions\2026\12\07\rollout-2026-12-07T{time}-{id}.jsonl"
+        );
+        codex
+            .computer
+            .disk
+            .put_at(&path, text, 1_796_644_800_000, 1);
+    };
+    put("02-56-51", SESSION_ID, SESSION_LINES);
+    put("02-56-53", FIRST_AGENT, FIRST_LINES);
+    let signature = codex.adapter.stat_subagent_transcripts(SESSION_ID, None);
+    assert_eq!(
+        signature.map(|signature| signature.file_count.get()),
+        Some(1.0)
+    );
+    let usage = codex.adapter.parse_subagent_usage(SESSION_ID, None);
+    assert!(usage.directory_present);
+    assert_eq!(usage.turns.len(), 3);
+
+    let variables = [("title".to_owned(), "Login".to_owned())]
+        .into_iter()
+        .collect();
+    assert_eq!(
+        CodexAdapter::interpolate_template("Fix {{title}}", &variables),
+        "Fix Login"
+    );
+}
+
+/// The rollouts of a host are not here. To say that a command was not sent would start a working session again.
+#[test]
+fn takes_a_command_for_sent_to_a_codex_of_a_host() {
+    let codex = codex();
+    let mut context = json!({
+        "type": "command-injection", "text": "review it", "agentSessionId": ID, "cwd": "/home/dev/shop",
+        "sentAt": 0, "mode": "submitted", "cliTarget": stored("ssh"),
+    });
+    let asked = |context: &Value| {
+        let context = serde_json::from_value(context.clone()).unwrap();
+        codex.adapter.is_command_submitted(&context)
+    };
+    assert!(asked(&context));
+    context.as_object_mut().unwrap().remove("cliTarget");
+    assert!(!asked(&context));
+}
+
+/// `identify` of the account support reads the home it is given.
+#[tokio::test]
+async fn says_who_is_signed_in_to_the_home_of_an_account() {
+    let codex = codex();
+    codex.computer.disk.put(
+        r"C:\accounts\2\auth.json",
+        r#"{"OPENAI_API_KEY":"sk-made-up"}"#,
+    );
+    let support = accounts_on(&codex).support();
+    let identity = (support.identify)(CODEX, Some(r"C:\accounts\2")).await;
+    assert!(identity.is_ok_and(|identity| identity.signed_in));
+}
+
+/// Output that ends with no end of the program is no answer. The wait runs out.
+#[tokio::test(start_paused = true)]
+async fn takes_a_login_status_that_went_quiet_for_no_answer() {
+    let codex = codex();
+    let end = async {
+        codex.run().await.hangs_up();
+    };
+    let (identity, ()) = tokio::join!(accounts_on(&codex).identify(CODEX, None), end);
+    let Err(IdentifyError::NoAnswer(error)) = identity else {
+        unreachable!("an answer")
+    };
+    assert_eq!(
+        error.run_failure.map(|failure| failure.kind),
+        Some(ExecFailureKind::Timeout)
+    );
+}

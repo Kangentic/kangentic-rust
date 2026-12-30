@@ -62,7 +62,6 @@ kangentic-agent-common.workspace = true
 kangentic-agent-core.workspace = true
 kangentic-agent-mcp-http.workspace = true
 kangentic-analytics.workspace = true
-kangentic-artifacts.workspace = true
 kangentic-automations.workspace = true
 kangentic-browser-pane.workspace = true
 kangentic-browser-sessions.workspace = true
@@ -101,5 +100,6 @@ getrandom.workspace = true
 kangentic-accounts.workspace = true
 kangentic-agent-launch.workspace = true
 kangentic-port-fixtures.workspace = true
+kangentic-quiet-sessions.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

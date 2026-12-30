@@ -195,6 +195,22 @@ async fn a_development_build_seeds_the_index_and_builds_its_map() {
                 }
             }
         }
+        // A map that cannot be built says why to whoever asked for it.
+        app.project("p")
+            .unwrap()
+            .execute_batch("ALTER TABLE memory_doc_sums RENAME TO renamed")
+            .unwrap();
+        let again = request(100, "dev.buildGraphNow", json!({ "projectId": "p" }));
+        to_worker.send(again).unwrap();
+        let refused = loop {
+            let message = next(&mut received).await;
+            if message["type"] == "reply" {
+                break message;
+            }
+        };
+        assert_eq!(refused["ok"], false, "{refused}");
+        let why = refused["error"].as_str().unwrap();
+        assert!(why.contains("memory_doc_sums"), "{why}");
         to_worker.send(ToWorkerMessage::Shutdown).unwrap();
         assert_eq!(serving.await.unwrap(), Ok(()));
         answers
@@ -243,4 +259,76 @@ async fn a_development_build_seeds_the_index_and_builds_its_map() {
     let kept =
         format!("SELECT count(*) AS kept FROM memory_meta WHERE key = '{PROJECTION_CACHE_KEY}'");
     assert_eq!(query(&project, &kept).unwrap(), json!([{ "kept": 1 }]));
+}
+
+/// Asks the worker's parts for a map of a named project and width.
+struct Asks(DevelopmentParts);
+
+impl DevelopmentMethods for Asks {
+    fn handle<'a>(
+        &'a self,
+        _: &'a str,
+        params: Value,
+    ) -> LocalBoxFuture<'a, Option<Result<Value, WorkerError>>> {
+        Box::pin(async move {
+            let embedding = EmbeddingSignature {
+                dimensions: params["dimensions"].as_f64().unwrap(),
+                model_tag: "m@0".to_owned(),
+            };
+            let project = params["projectId"].as_str().unwrap();
+            let built = self.0.build_map(project, embedding).await;
+            Some(
+                built
+                    .map(|map| json!(map.is_some()))
+                    .map_err(WorkerError::from),
+            )
+        })
+    }
+}
+
+#[tokio::test]
+async fn a_map_of_no_width_says_so_and_a_closed_project_gets_none() {
+    let folder = tempfile::tempdir().unwrap();
+    let app = owner(folder.path());
+    app.project("p").unwrap();
+    let (to_worker, messages) = unbounded_channel();
+    let (sent, mut received) = unbounded_channel();
+    let post = Arc::new(move |message| drop(sent.send(message)));
+    let setup = WorkerSetup {
+        development: Some(Box::new(|parts| {
+            Rc::new(Asks(parts)) as Rc<dyn DevelopmentMethods>
+        })),
+        ..setup(folder.path())
+    };
+    let asked = [
+        ("dev.map", json!({ "projectId": "p", "dimensions": 0 })),
+        ("project.close", json!({ "projectId": "p" })),
+        ("dev.map", json!({ "projectId": "p", "dimensions": 0 })),
+    ];
+    let work = async {
+        let serving = spawn_local(serve(setup, messages, post));
+        to_worker.send(init(app.paths())).unwrap();
+        assert_eq!(next(&mut received).await["type"], "ready");
+        let mut replies = Vec::new();
+        for (id, (method, params)) in (1..).zip(asked) {
+            to_worker.send(request(id, method, params)).unwrap();
+            replies.push(loop {
+                let message = next(&mut received).await;
+                if message["type"] == "reply" {
+                    break message;
+                }
+            });
+        }
+        to_worker.send(ToWorkerMessage::Shutdown).unwrap();
+        assert_eq!(serving.await.unwrap(), Ok(()));
+        replies
+    };
+    let replies = LocalSet::new().run_until(work).await;
+
+    assert_eq!(replies[0]["ok"], false, "{replies:?}");
+    let why = replies[0]["error"].as_str().unwrap();
+    assert!(why.contains("dimension"), "{why}");
+    // A database that does not open is no failure of the build.
+    assert_eq!(replies[2]["ok"], true, "{replies:?}");
+    assert_eq!(replies[2]["result"], false, "{replies:?}");
 }

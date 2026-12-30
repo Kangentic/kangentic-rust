@@ -39,6 +39,8 @@ const hostSteps = (command: string, params: Values): Step[] => [
   [command, { ...params, attachments: [{ filePath: '/home/dev/a.txt', filename: 'b.txt' }, { filePath: '/home/dev/none' }, { filePath: '/etc/shadow' }, { filePath: '/home/dev/big' }, { filePath: '/home/dev/cut' }, { filePath: '/home/dev/lost' }, { filePath: '/home/dev/empty.png' }, { filePath: '/home/dev/x\\y.md' }] },
     { staged: [], host: { listening: [], files: { '/home/dev/a.txt': 'host é', '/etc/shadow': { lines: ['refused'] }, '/home/dev/big': { lines: ['size:99999999', 'toobig'] }, '/home/dev/cut': { lines: ['size:9', 'out:'] }, '/home/dev/lost': { error: 'The link is down.' }, '/home/dev/empty.png': '', '/home/dev/x\\y.md': 'm' } } }],
   [command, { ...params, attachments: [{ filePath: '/home/dev/none' }] }], [command, { ...params, attachments: [] }],
+  // A file that came with the call, and none that the host has to hand over.
+  [command, params, { staged: [{ path: 'up.txt', text: 'phone' }] }],
 ];
 
 /** Lets a row name one that is not there. */
@@ -190,11 +192,13 @@ export const tasks = {
   ]),
   'tasks-link-pr': scenarios([[LINKED, linkSteps]]),
   'tasks-link-issue': scenarios([[{ ...LINKED, issues: { '#5': resolved(5), '#6': resolved(6, { title: null }), '#7': { ok: false, refusal: 'not-found', message: 'It is a pull request.' } as unknown as ResolveIssueLinkResult, '#8': resolved(5, { url: 'https://github.com/A/B/issues/5' }) } }, issueSteps]]),
-  'tasks-move': scenarios([[{ rows: { a: BOARD } }, within], [{ rows: { a: BOARD } }, across], [{ ...OWN, rows: { a: BOARD } }, own], [STALE, stale], [LIMITED, limited], [{ rows: { a: BOARD } }, [19_999, 19_998].map((units) => move({ column: 'Testing', message: long(units) + '\u{1F600}' }))], [{ rows: { a: BOARD } }, guard]]),
+  'tasks-move': scenarios([[{ rows: { a: BOARD } }, within], [{ rows: { a: BOARD } }, across], [{ ...OWN, rows: { a: BOARD } }, own], [STALE, stale], [STALE, [['sql', `UPDATE swimlanes SET position = 99 WHERE id = '${PLANNING}'`], move({ taskId: 'w1', column: 'next' })]], [LIMITED, limited], [{ rows: { a: BOARD } }, [19_999, 19_998].map((units) => move({ column: 'Testing', message: long(units) + '\u{1F600}' }))], [{ rows: { a: BOARD } }, guard]]),
   'tasks-reorder': scenarios([[{ rows: { a: [...BOARD, ...MANY] } }, reorderSteps]]),
   'tasks-delete': scenarios([[DELETED, deleteSteps], [DELETED, [['remove_attachment', {}], detach(''), detach('nope'), detach('f1'), detach('f3'), detach('g1'), detach('f1'), detach(5), detach(0), detach(null)]]]),
   'tasks-to-project': scenarios([[RELOCATED, relocateSteps], [{ rows: { a: [task('t1', 1)], b: [`UPDATE swimlanes SET name = 'Later' WHERE id = '${B_EXECUTING}'`] } }, [relocate({ taskId: 't1', column: 'later' })]],
     // The other project takes no task.
-    [{ rows: { a: [task('t1', 1)], b: ["CREATE TRIGGER takes_none BEFORE INSERT ON tasks BEGIN SELECT RAISE(ABORT, 'The disk is full.'); END"] } }, [relocate({ taskId: 't1' })]]]),
+    [{ rows: { a: [task('t1', 1)], b: ["CREATE TRIGGER takes_none BEFORE INSERT ON tasks BEGIN SELECT RAISE(ABORT, 'The disk is full.'); END"] } }, [relocate({ taskId: 't1' })]],
+    // A task that still lists an artifact of its own stays.
+    [{ rows: { a: [task('t1', 1, { local_artifacts: JSON.stringify([{ id: 'abcdefabcdef', name: 'X', kind: 'canvas', latestVersion: 1, originalKind: null, originalUrl: null, published: null, createdAt: 't', updatedAt: 't' }]) })], b: [] } }, [relocate({ taskId: 't1' })]]]),
   'updated-description': { call: computeUpdatedDescription, inputs: descriptions },
 };

@@ -199,3 +199,56 @@ pub fn screenshot_tool_result(
         ..driver_tool_result(&meta)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn text_of(result: &ToolResult) -> &str {
+        match result.content.last() {
+            Some(Content::Text(text)) => text,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// `toStructuredContent`: an object as it is, a list under `items`, and nothing for a bare text,
+    /// which is read as it is and not quoted.
+    #[test]
+    fn gives_a_text_as_it_is_and_a_list_under_items() {
+        let said = driver_tool_result(&"two\nlines");
+        assert_eq!(text_of(&said), "two\nlines");
+        assert!(said.structured.is_none());
+        let listed = driver_tool_result(&[1, 2]);
+        assert_eq!(text_of(&listed), "[\n  1,\n  2\n]");
+        assert_eq!(json!(listed.structured), json!({ "items": [1, 2] }));
+    }
+
+    /// Why a picture is smaller than the page reaches the agent, and an empty note does not.
+    #[test]
+    fn says_why_a_picture_is_smaller_than_the_page() {
+        let noted = |note: &str| {
+            let shot = Screenshot {
+                image: ScreenshotImage::Inline {
+                    base64: "AAAA".to_owned(),
+                },
+                format: ImageFormat::Png,
+                byte_length: 3,
+                width: 1,
+                height: 1,
+                viewport_width: 2.0,
+                viewport_height: 2.0,
+                device_scale_factor: 1.0,
+                pixels_per_css_pixel: 0.5,
+                metrics_available: true,
+                scale: 0.5,
+                full_page: false,
+                element_clip: None,
+                retries: 0,
+                note: Some(note.to_owned()),
+            };
+            json!(screenshot_tool_result(shot.into(), None).structured)
+        };
+        assert_eq!(noted("Shrunk.")["note"], json!("Shrunk."));
+        assert_eq!(noted("").get("note"), None);
+    }
+}

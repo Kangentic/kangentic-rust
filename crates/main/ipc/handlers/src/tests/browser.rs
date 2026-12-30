@@ -6,6 +6,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::thread;
 
+use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_automations::app::PasteErrors;
@@ -29,6 +30,7 @@ use kangentic_shared_types::{
 use kangentic_task_detail::{DetailOwnerRegistry, OwnedDetail};
 use serde_json::{Value, json};
 
+use super::ask::{One, ask, named};
 use super::bench::{Answer, Bench, Values, replay};
 use super::board::{quiet_when_nothing, said, soon};
 use super::disk::Disk;
@@ -41,6 +43,7 @@ use crate::browser::{
     PaneSessions, ServedBuilds,
 };
 use crate::main_thread::MainThread;
+use crate::register_all::messages;
 use crate::task_detail_ownership::{DetailPages, TaskDetails};
 
 /// The page of the app that asks.
@@ -487,8 +490,81 @@ fn app(bench: &Rc<Bench>, world: World) -> App {
     app_on(Platform::Linux, bench, world)
 }
 
+/// How a recording takes the answer of a message.
+enum Taken {
+    /// It is there at once.
+    Now,
+    /// It is there at once, and nothing is not said.
+    Quiet,
+    Soon,
+}
+
+/// The message through its handler. `None` for what a window cannot send.
+fn sent(messages: &Rc<BrowserMessages>, values: &Values<'_>) -> Option<Answer> {
+    let task: &[(&str, usize)] = &[("taskId", 2), ("projectId", 3)];
+    let guest: &[(&str, usize)] = &[("webContentsId", 2)];
+    let slot: &[(&str, usize)] = &[("projectId", 2), ("slot", 3)];
+    let name = values.text(0);
+    let (names, taken) = match &*name {
+        ipc::BROWSER_CAPTURE_SEND => (&[("input", 2)][..], Taken::Soon),
+        ipc::BROWSER_ANNOTATIONS_SAVE => (
+            &[("taskId", 2), ("draft", 3), ("projectId", 4)][..],
+            Taken::Soon,
+        ),
+        ipc::BROWSER_ANNOTATIONS_SAVE_CAPTURE => (
+            &[("taskId", 2), ("pngBase64", 3), ("projectId", 4)][..],
+            Taken::Soon,
+        ),
+        ipc::BROWSER_ANNOTATIONS_DISCARD | ipc::BROWSER_JAR_ENSURE => (task, Taken::Soon),
+        ipc::BROWSER_URL_GET | ipc::BROWSER_OFFSCREEN_CLOSE => (task, Taken::Now),
+        ipc::BROWSER_URL_SET_TASK => (
+            &[("taskId", 2), ("url", 3), ("projectId", 4)][..],
+            Taken::Quiet,
+        ),
+        ipc::BROWSER_URL_CLEAR_TASK => (task, Taken::Quiet),
+        ipc::BROWSER_CLEAR_STORAGE => (&[][..], Taken::Soon),
+        ipc::BROWSER_PANE_REGISTER => (&[("input", 2)][..], Taken::Quiet),
+        ipc::BROWSER_PANE_UNREGISTER
+        | ipc::BROWSER_PANE_USER_CLOSE
+        | ipc::BROWSER_AGENT_INPUT_ARMED => (guest, Taken::Quiet),
+        ipc::BROWSER_PANE_VISIBILITY => {
+            (&[("webContentsId", 2), ("visibility", 3)][..], Taken::Quiet)
+        }
+        ipc::BROWSER_PANE_WIDGET_SIZE => (
+            &[("webContentsId", 2), ("width", 3), ("height", 4)][..],
+            Taken::Quiet,
+        ),
+        ipc::BROWSER_VIEWPORT_GET => (guest, Taken::Now),
+        ipc::BROWSER_VIEWPORT_CLEAR => (guest, Taken::Soon),
+        ipc::BROWSER_OFFSCREEN_SURFACES_GET | ipc::BROWSER_CRASHED_SURFACES_GET => {
+            (&[][..], Taken::Now)
+        }
+        ipc::BROWSER_COMMAND_TERMINAL_STATE_GET => (slot, Taken::Now),
+        ipc::BROWSER_COMMAND_TERMINAL_STATE_SET => (
+            &[("projectId", 2), ("slot", 3), ("state", 4)][..],
+            Taken::Quiet,
+        ),
+        ipc::BROWSER_POP_OUT_NAVIGATE => (
+            &[("projectId", 2), ("ownerKey", 3), ("url", 4)][..],
+            Taken::Now,
+        ),
+        // The recordings hold drafts that no window could read back.
+        _ => return None,
+    };
+    let register = |to: &mut One| messages::browser(to, messages);
+    let said = ask(register, PAGE.id, &name, named(values, names))?;
+    Some(match taken {
+        Taken::Now => Answer::Now(said.now_or_never().unwrap()),
+        Taken::Quiet => quiet_when_nothing(Answer::Now(said.now_or_never().unwrap())),
+        Taken::Soon => Answer::later(said),
+    })
+}
+
 /// A message, as `register-all` connects them. The first value is its name, and the second the page that sent it.
 fn message(messages: &Rc<BrowserMessages>, values: &Values<'_>) -> Answer {
+    if let Some(answer) = sent(messages, values) {
+        return answer;
+    }
     let optional = |index: usize| values.get::<Option<String>>(index);
     let (first, second) = (|| values.text(2), || optional(3));
     let app = messages.clone();
@@ -680,6 +756,40 @@ fn a_slot_keeps_its_layout_while_its_terminal_runs() {
 #[test]
 fn the_browser_asks_the_app() {
     replay("browser-questions", app, call);
+}
+
+/// Notes that were saved for a task of another project come back from that project's folder, and go back to it.
+#[test]
+fn notes_on_a_page_are_read_and_saved_in_the_project_that_is_meant() {
+    let draft = json!({ "version": 1, "annotations": [], "activeId": null });
+    let world = json!({
+        "open": { "id": "p", "path": "/p" },
+        "projects": [{ "id": "p", "path": "/p" }, { "id": "q", "path": "/q" }],
+        "answers": { "load-draft": { "$by": { "/q": draft.clone() } } },
+    });
+    let bench = Bench::new();
+    let app = app(&bench, serde_json::from_value(world).unwrap());
+    let ask = |name, params| {
+        let register = |to: &mut One| messages::browser(to, &app.messages);
+        let said = ask(register, PAGE.id, name, params).unwrap();
+        said.now_or_never().unwrap().unwrap()
+    };
+    let loaded = ask(
+        ipc::BROWSER_ANNOTATIONS_LOAD,
+        json!({ "taskId": "t", "projectId": "q" }),
+    );
+    assert_eq!(loaded, draft);
+    ask(
+        ipc::BROWSER_ANNOTATIONS_SAVE,
+        json!({ "taskId": "t", "draft": draft.clone(), "projectId": "q" }),
+    );
+    let events = bench.events();
+    for asked in [
+        json!(["load-draft", "/q", "t"]),
+        json!(["save-draft", "/q", "t", draft]),
+    ] {
+        assert!(events.contains(&asked), "{events:?}");
+    }
 }
 
 fn plain_app(bench: &Rc<Bench>) -> App {

@@ -33,6 +33,9 @@ const conversations: unknown[][] = [
   [user(1, 'go'), result(2, 'x', 'saw MARK here'), says(3, 'Shown.', ''), says(4, 'More.'), uses(5, 'q1', true), result(6, 'q1', 'a', answers(['Which?', 'This'])), says(7, 'Next.'), user(8, 'thanks'), stop(9), user(10, notice), says(11, 'End.')],
   [result(1, 'x', 'MARK'), says(2, 'Two.'), uses(3, 'q1', true), uses(4, 'q2', false), result(5, 'q2', 'a', answers(['No?', 'no'])), result(6, 'q1', 'a', answers(['One?', '1'], ['Two?', '2'])), result(7, 'q1', 'plain'), result(8, 'q1', 'a', answers()), user(9, 'done')],
   [{ kind: 'other', ts: 1 }, user(2, 'go'), { kind: 'other', uuid: 'o', ts: 6 }, says(7, 'Yes.')],
+  // A kind of entry that is not known yet places a queued message by its time all the same, or not at all without one.
+  [result(1, 'x', 'MARK'), { kind: 'other', uuid: 'o', ts: 6 }, says(2, 'After.'), user(10, 'then')],
+  [result(1, 'x', 'MARK'), { kind: 'other', uuid: 'o' }, says(2, 'After.'), user(10, 'then')],
 ];
 const queues: unknown[][] = [[], [{ text: 'q5', ts: 5 }, { text: notice, ts: 1 }, { text: 'q1', ts: 1 }, { text: 'q9', ts: 9 }, { text: 'q5 too', ts: 5 }]];
 type Entries = TranscriptEntry[];

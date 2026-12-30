@@ -4,6 +4,7 @@
 use std::fs;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use kangentic_agent_common::Platform;
@@ -34,6 +35,8 @@ struct FakeHost {
     refused: Option<&'static str>,
     questions: Mutex<Vec<Vec<String>>>,
     removed: Mutex<Vec<String>>,
+    /// The connection was given up.
+    gone: AtomicBool,
 }
 
 impl HostCommandAccess for FakeHost {
@@ -99,9 +102,11 @@ impl Rig {
             refused,
             questions: Mutex::default(),
             removed: Mutex::default(),
+            gone: AtomicBool::default(),
         });
         let context = json!({ "projectId": "p", "commandCwd": root, "shell": "/bin/bash" });
-        let context = json!({ "$by": { SESSION: context } });
+        let lost = json!({ "projectId": "removed", "commandCwd": root, "shell": "/bin/bash" });
+        let context = json!({ "$by": { SESSION: context, "lost": lost } });
         let world = json!({ "projects": [{ "id": "p", "path": root }], "answers": { "path-context": context } });
         let bench = Bench::new();
         let app = FakeApp::new(&bench, from_value(world).unwrap());
@@ -115,7 +120,13 @@ impl Rig {
                         path: "/srv/app".to_owned(),
                     }))
                 }),
-                access: Arc::new(move |_| Some(reached.clone())),
+                access: Arc::new(move |_| {
+                    if reached.gone.load(Ordering::Relaxed) {
+                        None
+                    } else {
+                        Some(reached.clone())
+                    }
+                }),
             },
             disk: Arc::new(SystemFiles),
             rules: Rc::new(RecordedRules),
@@ -319,4 +330,41 @@ async fn removes_every_file_when_one_cannot_be_written() {
     assert!(failed.is::<std::io::Error>());
     assert!(rig.captures().is_empty());
     assert!(rig.host.questions.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn copies_nothing_for_a_session_whose_project_is_gone() {
+    let rig = Rig::new(true, None);
+    let dropped = rig.write("shot.png", "png");
+    assert_eq!(
+        rig.files.copy_to_host("lost", &dropped).await.unwrap(),
+        None
+    );
+    assert!(rig.captures().is_empty());
+}
+
+/// The id of a session becomes a folder's name, so one that is no id writes nothing anywhere.
+#[tokio::test]
+async fn writes_no_file_for_a_session_id_that_is_no_id() {
+    let rig = Rig::new(false, None);
+    let mut target = rig.target();
+    target.session_id = "../..".to_owned();
+    let delivered = rig.files.deliver(&target, vec![named("one.png")]).await;
+    assert!(delivered.is_err());
+    assert!(fs::read_dir(rig.folder.path()).unwrap().next().is_none());
+}
+
+#[tokio::test]
+async fn removes_the_copy_here_when_the_host_is_no_longer_reached() {
+    let rig = Rig::new(true, None);
+    let files = vec![named("one.png")];
+    let mut outcomes = rig.files.deliver(&rig.target(), files).await.unwrap();
+    let Some(SessionFileOutcome::Delivered { remove, .. }) = outcomes.pop() else {
+        panic!("it is not on the host");
+    };
+    assert_eq!(rig.captures(), ["one.png"]);
+    rig.host.gone.store(true, Ordering::Relaxed);
+    remove.remove().await;
+    assert!(rig.captures().is_empty());
+    assert!(rig.host.removed.lock().unwrap().is_empty());
 }

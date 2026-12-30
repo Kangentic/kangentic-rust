@@ -6,6 +6,9 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use kangentic_remote_link::connection::{Connection, StreamEvent};
+use kangentic_remote_link::protocol::frame_codec::{
+    MAX_FRAME_JSON_BYTES, encode_frame, frame_kind,
+};
 use kangentic_remote_link::protocol::resume_endpoint::LinkStream;
 use tokio::sync::mpsc;
 use tokio::time::sleep;
@@ -133,4 +136,26 @@ pub fn slow_wire(bytes_per_second: usize) -> (Connection, Connection) {
         connection(Box::new(fast), first),
         connection(Box::new(slow), second),
     )
+}
+
+/// A connection that brings these to whoever holds it, and takes what is written without a reader.
+pub fn brings(events: Vec<StreamEvent>) -> Connection {
+    let (mut connection, _, _) = wire();
+    let (sender, input) = mpsc::channel(ROOM);
+    for event in events {
+        sender.try_send(event).unwrap();
+    }
+    connection.input = input;
+    connection
+}
+
+/// A frame whose header passes its checksum and announces more than a frame may carry.
+pub fn oversized_frame() -> Bytes {
+    let frame = encode_frame(frame_kind::MESSAGE, 0, None, &[]).unwrap();
+    let mut frame = frame.to_vec();
+    let length = u32::try_from(MAX_FRAME_JSON_BYTES + 1).unwrap();
+    frame[8..12].copy_from_slice(&length.to_be_bytes());
+    let checksum = crc32fast::hash(&frame[..28]);
+    frame[28..32].copy_from_slice(&checksum.to_be_bytes());
+    frame.into()
 }

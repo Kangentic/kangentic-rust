@@ -5,8 +5,8 @@ use std::collections::HashMap;
 
 use kangentic_pty_output::process_tag::tag::WslShellSpec;
 use kangentic_pty_output::process_tag::wsl::{
-    WSL_ENVIRONMENT, WSL_PROGRAM, WSL_TASK_ARGUMENT_BUDGET, Wsl, WslReapTask, batch_wsl_reap_tasks,
-    build_wsl_reap_invocation, parse_default_distro, parse_running_distros,
+    WSL_ENVIRONMENT, WSL_PROGRAM, WSL_TASK_ARGUMENT_BUDGET, Wsl, WslReapError, WslReapTask,
+    batch_wsl_reap_tasks, build_wsl_reap_invocation, parse_default_distro, parse_running_distros,
     reap_tagged_processes_in_wsl, wsl_reap_specs,
 };
 use serde::Deserialize;
@@ -125,4 +125,37 @@ fn reads_what_wsl_lists() {
     each_case("parse-default-distro", |case| {
         case.assert_returns(&parse_default_distro(&case.argument::<String>(0)));
     });
+}
+
+#[test]
+fn a_reap_in_wsl_that_runs_out_of_time_says_what_it_ended_and_that_tasks_are_left() {
+    let task = |id: &str| WslReapTask {
+        task_id: id.to_owned(),
+        directories: vec![format!("/{}", "d".repeat(15_000))],
+    };
+    let tasks = [
+        task("7a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7"),
+        task("8b2f3c4d-5b6e-4f60-8a71-92b3c4d5e6f7"),
+    ];
+    let answers: Vec<Answer> = serde_json::from_value(json!([
+        { "output": "Ubuntu\n" },
+        // The first batch takes all the time there is.
+        { "output": "5", "took": 20_000 },
+    ]))
+    .unwrap();
+    let wsl = AnsweringWsl {
+        answers: &answers,
+        script: String::new(),
+        now: Cell::new(1_000),
+        calls: RefCell::default(),
+    };
+    let spec = WslShellSpec {
+        distro: Some("Ubuntu".to_owned()),
+    };
+
+    let reap = reap_tagged_processes_in_wsl(&spec, &tasks, &wsl, |_| true);
+
+    assert_eq!(reap.killed_pids, [5]);
+    assert!(matches!(reap.failure, Some(WslReapError::OutOfTime)));
+    assert_eq!(wsl.calls.borrow().len(), 2, "no second batch was started");
 }

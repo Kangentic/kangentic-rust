@@ -26,7 +26,7 @@ use kangentic_db_repositories::TaskRepository;
 use kangentic_shared_content::artifacts::local_artifacts::publish_button_key;
 use kangentic_shared_types::{
     ArtifactPublishEndedEvent, ArtifactPublishEndedEventOutcome, ArtifactPublishFailure,
-    ArtifactPublishing, LocalArtifactPublishedForm, LocalArtifactsChangedEvent, Number,
+    ArtifactPublishing, LocalArtifactPublishedForm, LocalArtifactsChangedEvent, Number, ipc,
 };
 use serde_json::json;
 use tokio::sync::oneshot;
@@ -37,7 +37,7 @@ use super::app::{
     FakeDatabases, FakeReports, FakeSessions, FakeTerminals, FakeWindows, PasteEnd, Pasted,
     local_artifacts,
 };
-use super::support::{MemoryFs, ROOT, machine, plain_error};
+use super::support::{MemoryFs, NOW_MS, ROOT, machine, plain_error};
 
 const PAGE: &str = "https://claude.ai/public/artifacts/0000aaaa-1111-2222-3333-444455556666";
 const OTHER_PAGE: &str = "https://claude.ai/public/artifacts/7777cccc-1111-2222-3333-444455556666";
@@ -90,6 +90,10 @@ struct Host {
     bind_fails: bool,
     /// The project's database cannot be read.
     title_fails: AtomicBool,
+    /// The database is gone once the link was written.
+    bind_breaks_title: bool,
+    /// What happens while a Publish with no link is reported.
+    on_no_link: Mutex<Option<Box<dyn Fn() + Send>>>,
     /// The paste waits for it.
     hold: Mutex<Option<oneshot::Receiver<()>>>,
     shown_button: Option<&'static str>,
@@ -151,6 +155,9 @@ impl PublishHost for Host {
             return Err(plain_error("disk full"));
         }
         self.bound.lock().unwrap().push(publish);
+        if self.bind_breaks_title {
+            self.title_fails.store(true, Ordering::SeqCst);
+        }
         Ok(())
     }
 
@@ -174,6 +181,9 @@ impl PublishHost for Host {
             publish_tool.as_str()
         );
         self.no_link.lock().unwrap().push(report);
+        if let Some(meanwhile) = self.on_no_link.lock().unwrap().take() {
+            meanwhile();
+        }
     }
 }
 
@@ -192,6 +202,8 @@ impl Rig {
             paste_fails: false,
             bind_fails: false,
             title_fails: AtomicBool::new(false),
+            bind_breaks_title: false,
+            on_no_link: Mutex::default(),
             hold: Mutex::default(),
             shown_button: None,
             bound: Mutex::default(),
@@ -699,6 +711,78 @@ async fn a_publish_whose_task_cannot_be_read_ends_without_a_word() {
     timed_out.host.title_fails.store(true, Ordering::SeqCst);
     advance(PUBLISH_DEADLINE).await;
     assert_eq!((timed_out.running(), timed_out.ends()), (vec![], vec![]));
+}
+
+/// The press that waited longer for its agent finds the other one's Publish on the list.
+#[tokio::test(start_paused = true)]
+async fn two_presses_that_waited_for_agents_publish_the_artifact_once() {
+    let rig = Rig::new();
+    let (agent_up, waits) = oneshot::channel::<()>();
+    let mut slow = rig.request();
+    slow.design_agent_session = Box::pin(async move {
+        waits.await.unwrap();
+        Ok(Some("design-2".to_owned()))
+    });
+    let publisher = rig.publisher.clone();
+    let first = tokio::spawn(async move { publisher.publish(slow).await });
+    settled().await;
+    rig.publish(|_| {}).await;
+    agent_up.send(()).unwrap();
+    let refused = first.await.unwrap().unwrap_err();
+    assert_eq!(refused.to_string(), ALREADY_PUBLISHING);
+    assert_eq!(rig.pasted(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_link_that_lands_as_the_agent_dies_is_kept_and_told_once() {
+    let rig = Rig::new();
+    rig.publish(|_| {}).await;
+    let publisher = rig.publisher.clone();
+    *rig.host.on_no_link.lock().unwrap() = Some(Box::new(move || {
+        publisher.on_links(AGENT, &[PAGE.to_owned()]);
+    }));
+    rig.publisher.on_session_gone(AGENT, true);
+    settled().await;
+    assert_eq!(rig.bound(), [PAGE]);
+    assert_eq!(rig.ends(), [PAGE]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_task_that_cannot_be_read_after_the_link_keeps_it_and_tells_nothing() {
+    let rig = Rig::with(|host| host.bind_breaks_title = true);
+    rig.publish(|_| {}).await;
+    rig.links(&[PAGE]).await;
+    assert_eq!((rig.bound(), rig.ends()), (vec![PAGE.to_owned()], vec![]));
+}
+
+/// The original's error leaves before it forgets the session.
+#[tokio::test(start_paused = true)]
+async fn a_session_that_goes_while_its_task_cannot_be_read_keeps_its_links() {
+    let rig = Rig::new();
+    rig.publish(|_| {}).await;
+    rig.links(&[PAGE]).await;
+    rig.publish(|request| "art000000002".clone_into(&mut request.artifact_id))
+        .await;
+    rig.host.title_fails.store(true, Ordering::SeqCst);
+    rig.publisher.on_session_gone(AGENT, false);
+    assert!(rig.publisher.is_publish_link(AGENT, PAGE));
+    assert_eq!(rig.running(), []);
+}
+
+#[tokio::test]
+async fn the_app_tells_every_window_how_a_publish_ended_and_when_it_is() {
+    let app = App::new().await;
+    assert_eq!(app.host.now_ms(), NOW_MS);
+    let event: ArtifactPublishEndedEvent = serde_json::from_value(json!({
+        "projectId": "project-1", "taskId": "task-1", "artifactId": "art000000001", "version": 2,
+        "artifactName": "Pricing page", "taskTitle": null, "buttonShown": false,
+        "outcome": "failed", "failure": "no-link",
+    }))
+    .unwrap();
+    let sent = serde_json::to_value(&event).unwrap();
+    app.host.ended(event);
+    let told = [(ipc::ARTIFACTS_PUBLISH_ENDED.to_owned(), sent)];
+    assert_eq!(*app.windows.told.lock().unwrap(), told);
 }
 
 #[test]

@@ -48,6 +48,19 @@ impl Link {
     }
 }
 
+/// Only a start that said it typed no prompt, with no sign of one since, is known to have none.
+fn may_be_prompted(
+    opening_prompt: Option<OpeningPromptDelivery>,
+    has_user_input: bool,
+    has_system_submit: bool,
+    was_prompt_seen: bool,
+) -> bool {
+    opening_prompt != Some(OpeningPromptDelivery::None)
+        || has_user_input
+        || has_system_submit
+        || was_prompt_seen
+}
+
 /// The usage, marked with whose it is.
 fn of_agent(usage: SessionUsage, session: Option<&ManagedSession>) -> SessionUsage {
     let account_id = session.and_then(|session| session.account_id.borrow().clone());
@@ -158,10 +171,12 @@ impl SessionIdHost for Link {
 
     fn may_have_been_prompted(&self, session_id: &str) -> bool {
         self.session(session_id).is_none_or(|session| {
-            session.opening_prompt != Some(OpeningPromptDelivery::None)
-                || session.has_user_input.get()
-                || session.has_system_submit.get()
-                || session.prompt_observed_at.get().is_some()
+            may_be_prompted(
+                session.opening_prompt,
+                session.has_user_input.get(),
+                session.has_system_submit.get(),
+                session.prompt_observed_at.get().is_some(),
+            )
         })
     }
 
@@ -847,5 +862,112 @@ impl TelemetryHost for Link {
         if let Some(manager) = self.manager() {
             manager.retire_agentless_session(session_id);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use futures_util::FutureExt;
+    use kangentic_pty_lifecycle::lifecycle::session_id_manager::{
+        FolderScanOutcome, NeverSettledBy,
+    };
+    use kangentic_pty_lifecycle::session_host::SpawnSessions;
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn what_the_parts_still_ask_once_the_manager_is_gone_starts_and_types_nothing() {
+        let link = Link(Weak::new());
+        let start: SpawnSessionInput = serde_json::from_value(json!({
+            "taskId": "00000001-0000-0000-0000-000000000000", "projectId": "project-1",
+            "cwd": "/project", "startPath": "board", "command": "claude",
+        }))
+        .unwrap();
+
+        assert_eq!(link.active_count(), 0);
+        assert!(QueueHost::is_shutting_down(&link));
+        assert!(SpawnSessions::is_shutting_down(&link));
+        assert!(matches!(link.spawn(start).now_or_never(), Some(Ok(()))));
+        link.host_lost(vec!["session-1".to_owned()]);
+        link.host_restarted();
+        assert!(link.claimed_session_ids_besides("session-1").is_empty());
+        // Unknown counts as prompted, so that no prompt is typed a second time.
+        assert!(link.may_have_been_prompted("session-1"));
+        link.on_capture_window_passed("session-1");
+        link.on_usage_update("session-1", SessionUsagePatch::default());
+        link.on_first_telemetry("session-1");
+        link.on_events_parsed("session-1", &[], Vec::new());
+        link.on_capture_outcome(
+            "session-1",
+            SessionIdCaptureOutcome::Never {
+                settled_by: NeverSettledBy::Removed,
+                settled_at: 0.0,
+                filesystem_scan: FolderScanOutcome::None,
+            },
+        );
+        let idle: ActivityReason =
+            serde_json::from_value(json!({ "kind": "idle", "since": 0 })).unwrap();
+        link.on_activity_change("session-1", ActivityState::Idle, &idle);
+        let turn = EndedTurn {
+            started_at: None,
+            work_serial: 1,
+        };
+        link.on_turn_ended("session-1", turn, false);
+        link.on_turn_ended_held("session-1", turn);
+        link.on_idle_timeout("session-1");
+        link.on_pull_request_candidate("session-1");
+        assert_eq!(TelemetryHost::agent_session_id_of(&link, "session-1"), None);
+        let answered = Rc::new(Cell::new(false));
+        let heard = answered.clone();
+        link.confirm_background_move(
+            "session-1",
+            "from",
+            "to",
+            Box::new(move |_| heard.set(true)),
+        );
+        assert!(!answered.get());
+        link.request_suspend("session-1");
+        assert!(!link.is_idle_timeout_exempt("session-1"));
+        assert_eq!(
+            link.background_shell_output_file("session-1", "shell-1"),
+            None
+        );
+        assert!(!link.may_approve_plan_tool("session-1", "ExitPlanMode"));
+        link.pull_request_candidate("session-1", "output");
+        assert_eq!(
+            link.shell().now_or_never(),
+            Some(Err("The session manager is gone".to_owned()))
+        );
+        // Nothing is typed into a shell that nobody can tell of any more.
+        assert_eq!(link.shell_reads("session-1").now_or_never(), None);
+    }
+
+    #[test]
+    fn only_a_session_with_no_sign_of_a_prompt_counts_as_never_prompted() {
+        let none = Some(OpeningPromptDelivery::None);
+        assert!(!may_be_prompted(none, false, false, false));
+        assert!(may_be_prompted(None, false, false, false));
+        assert!(may_be_prompted(
+            Some(OpeningPromptDelivery::CommandLine),
+            false,
+            false,
+            false
+        ));
+        assert!(may_be_prompted(none, true, false, false));
+        assert!(may_be_prompted(none, false, true, false));
+        assert!(may_be_prompted(none, false, false, true));
+    }
+
+    #[test]
+    fn a_terminal_takes_back_only_a_size_that_somebody_can_use() {
+        let link = Link(Weak::new());
+        let grid = link.restored_grid(80.9, 24.9).unwrap();
+        assert_eq!((grid.cols, grid.rows), (80, 24));
+        assert!(link.restored_grid(f64::NAN, 24.0).is_none());
+        assert!(link.restored_grid(80.0, f64::INFINITY).is_none());
+        assert!(link.restored_grid(1.0, 24.0).is_none());
     }
 }

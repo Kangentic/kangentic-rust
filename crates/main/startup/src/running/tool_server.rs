@@ -431,4 +431,27 @@ mod tests {
             Some("getaddrinfo ENOTFOUND 127.0.0.1")
         );
     }
+
+    #[test]
+    fn the_program_starts_the_server_it_has() {
+        let tools = AgentToolServer::with_start(
+            Box::new(|_| {
+                let server = Rc::new(Server::default()) as Rc<dyn Listening>;
+                Box::pin(std::future::ready(Ok(server)))
+            }),
+            Arc::default(),
+        );
+        let network = NetworkConfig::default();
+        let address = ToolServerAddress {
+            bind_address: network.bind_address,
+            callback_host: network.callback_host,
+        };
+        let program = crate::program::tests::a_program();
+        tools
+            .start(&program, address)
+            .now_or_never()
+            .unwrap()
+            .unwrap();
+        assert!(tools.is_running());
+    }
 }

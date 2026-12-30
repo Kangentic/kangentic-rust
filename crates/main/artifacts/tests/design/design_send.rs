@@ -16,6 +16,7 @@ use kangentic_artifacts::artifacts::design_agent_prompt::{
 };
 use kangentic_artifacts::artifacts::design_roles::DesignSendRefusal;
 use kangentic_artifacts::artifacts::outside::{BriefAbout, DesignDeliveries, WireframeBoard};
+use kangentic_artifacts::notes_relay::{AppDesigner, RelayDesigner as _};
 use kangentic_shared_types::Project;
 use tokio::sync::oneshot;
 
@@ -290,6 +291,52 @@ async fn says_before_a_start_why_nothing_can_be_sent() {
     rig.choose_none();
     assert_eq!(refusal(&task), Some(DesignSendRefusal::NoneSet));
     assert!(!gateway.is_set(PROJECT).unwrap());
+}
+
+/// The owner's notes reach the Design agent this way.
+#[tokio::test]
+async fn relayed_notes_ask_and_start_the_design_agent_of_their_own_task() {
+    let rig = Rig::new();
+    let task = rig.databases.add_task();
+    let (gateway, _) = gateway(&rig, FakeDeliveries::default());
+    let designer = AppDesigner {
+        agents: rig.agents.clone(),
+        gateway,
+    };
+    let number = rig
+        .databases
+        .tasks(|tasks| tasks.get_by_id(&task).unwrap().unwrap().display_id);
+    assert_eq!(designer.refusal(PROJECT, &task).unwrap(), None);
+    rig.move_to(&task, "done");
+    let done = DesignSendRefusal::InDone(number).to_string();
+    assert_eq!(designer.refusal(PROJECT, &task).unwrap(), Some(done));
+
+    let task = rig.databases.add_task();
+    assert!(!designer.is_up(&task));
+    let session = designer.session(PROJECT, &task).await.unwrap();
+    assert_eq!(session, Some(rig.spawned_ids()[0].clone()));
+    assert!(designer.is_up(&task));
+    assert!(!designer.is_up("other"));
+}
+
+#[tokio::test]
+async fn a_message_to_a_project_that_went_meanwhile_names_no_kit_and_no_build() {
+    let rig = Rig::new();
+    let task = rig.databases.add_task();
+    let deliveries = FakeDeliveries {
+        kit: Some("The kit."),
+        served: Some("The build."),
+        ..FakeDeliveries::default()
+    };
+    let (gateway, deliveries) = gateway(&rig, deliveries);
+    gateway.deliver(send_to(&task, "one"), takes).await.unwrap();
+    deliveries.log.lock().unwrap().clear();
+    // It is there as the agent is looked up, and gone as the lines about it are written.
+    *rig.projects.answers_left.lock().unwrap() = Some(1);
+    let text = gateway.deliver(send_to(&task, "two"), takes).await.unwrap();
+    assert_eq!(text, format!("{DESIGN_AGENT_REMINDER}\n\ntwo"));
+    let closed = format!("close {PROJECT} {task}");
+    assert_eq!(*deliveries.log.lock().unwrap(), [closed]);
 }
 
 #[tokio::test]

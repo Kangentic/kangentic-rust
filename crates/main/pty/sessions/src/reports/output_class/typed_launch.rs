@@ -369,3 +369,15 @@ pub fn newest_line_of(raw_scrollback: &str) -> NewestLine {
         NewestLine::Text
     }
 }
+
+#[cfg(test)]
+mod stepped_back_tests {
+    use super::without_stepped_back_keys;
+
+    /// The original takes out a key and the backspace after it, and leaves a backspace that has no key before it.
+    #[test]
+    fn a_backspace_with_no_key_before_it_stays() {
+        assert_eq!(without_stepped_back_keys("\u{8}\u{8}ls"), "\u{8}\u{8}ls");
+        assert_eq!(without_stepped_back_keys("lx\u{8}s\u{8}\u{8}"), "");
+    }
+}

@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 use tokio::runtime::Handle;
 
 use crate::script::{Outside, Sent, assign, replay, settle, wait};
+use crate::service::Log;
 use crate::{NOW_SECONDS, each_case, lock};
 
 struct Facts {
@@ -283,4 +284,69 @@ fn reports_each_read_that_fails_under_its_stage() {
         reported(UsageRefreshScope::Scheduled, &refused, true),
         ["follow_order"]
     );
+}
+
+fn alone() -> Value {
+    json!({
+        "id": "one", "agent": "claude", "kind": "folder", "folderPath": "/accounts/one", "keyFilePath": null,
+        "keyNames": [], "email": null, "orgId": null, "plan": null, "status": "ok", "position": 1,
+        "historyPrivate": false, "lastUsage": null, "lastUsageAt": null, "absentWindowIds": [],
+        "refusedAt": null, "refusalText": null, "createdAt": "2026-01-01T00:00:00.000Z",
+    })
+}
+
+/// How often the steps asked the host for this.
+fn asked(steady: &[Value], name: &str) -> usize {
+    let told = steady
+        .iter()
+        .flat_map(|step| step["told"].as_array().unwrap());
+    told.filter(|told| told[0] == name).count()
+}
+
+#[test]
+fn looks_at_a_home_once_for_all_who_ask_while_a_look_waits() {
+    let look = json!({ "checkHome": "one" });
+    let release = json!({ "release": "checkHomeIdentity" });
+    let steps = [
+        json!({ "hold": "checkHomeIdentity" }),
+        look.clone(),
+        // The first look runs by now, so this one waits and the last joins it.
+        look.clone(),
+        look,
+        release.clone(),
+        release.clone(),
+        release,
+    ];
+    let steady = replay(run(vec![alone()], &steps));
+    assert_eq!(asked(&steady, "checkHomeIdentity"), 2);
+}
+
+/// The accounts are gone by then, so a look at them would fail the pass.
+#[test]
+fn ends_a_pass_without_a_look_at_the_accounts_when_it_was_disposed_meanwhile() {
+    let steps = [
+        json!({ "hold": "refreshUsage" }),
+        json!({ "refreshAll": "requested" }),
+        json!({ "dispose": true }),
+        json!({ "removeAll": true }),
+        json!({ "release": "refreshUsage" }),
+    ];
+    let steady = replay(run(vec![alone()], &steps));
+    assert_eq!(steady[4]["answers"], json!([[0, null]]));
+}
+
+#[test]
+fn says_in_the_log_that_a_scheduled_pass_could_not_read_the_accounts() {
+    let log = Log::default();
+    kangentic_port_fixtures::keep_every_line();
+    let _listening = tracing::subscriber::set_default(log.clone());
+    let steps = [
+        json!({ "removeAll": true }),
+        json!({ "start": true }),
+        json!({ "wait": 30 }),
+    ];
+    replay(run(vec![alone()], &steps));
+    let lines = lock(&log.0);
+    let line = "[ACCOUNTS] A pass over the accounts failed: listAccounts failed";
+    assert!(lines.iter().any(|one| one == line), "{lines:?}");
 }

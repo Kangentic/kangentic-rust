@@ -296,6 +296,133 @@ fn code_of_kind(error: &io::Error) -> Option<&'static str> {
 mod tests {
     use super::*;
 
+    /// Every number of a Linux host with the code Node gives it. The helper runs on Linux only.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn names_each_error_of_the_host_by_the_code_and_words_node_has() {
+        const HOST: &[(i32, &str, &str)] = &[
+            (7, "E2BIG", "argument list too long"),
+            (13, "EACCES", "permission denied"),
+            (98, "EADDRINUSE", "address already in use"),
+            (99, "EADDRNOTAVAIL", "address not available"),
+            (97, "EAFNOSUPPORT", "address family not supported"),
+            (11, "EAGAIN", "resource temporarily unavailable"),
+            (114, "EALREADY", "connection already in progress"),
+            (9, "EBADF", "bad file descriptor"),
+            (16, "EBUSY", "resource busy or locked"),
+            (125, "ECANCELED", "operation canceled"),
+            (103, "ECONNABORTED", "software caused connection abort"),
+            (111, "ECONNREFUSED", "connection refused"),
+            (104, "ECONNRESET", "connection reset by peer"),
+            (89, "EDESTADDRREQ", "destination address required"),
+            (17, "EEXIST", "file already exists"),
+            (14, "EFAULT", "bad address in system call argument"),
+            (27, "EFBIG", "file too large"),
+            (112, "EHOSTDOWN", "host is down"),
+            (113, "EHOSTUNREACH", "host is unreachable"),
+            (84, "EILSEQ", "illegal byte sequence"),
+            (4, "EINTR", "interrupted system call"),
+            (22, "EINVAL", "invalid argument"),
+            (5, "EIO", "i/o error"),
+            (106, "EISCONN", "socket is already connected"),
+            (21, "EISDIR", "illegal operation on a directory"),
+            (40, "ELOOP", "too many symbolic links encountered"),
+            (24, "EMFILE", "too many open files"),
+            (31, "EMLINK", "too many links"),
+            (90, "EMSGSIZE", "message too long"),
+            (36, "ENAMETOOLONG", "name too long"),
+            (100, "ENETDOWN", "network is down"),
+            (101, "ENETUNREACH", "network is unreachable"),
+            (23, "ENFILE", "file table overflow"),
+            (105, "ENOBUFS", "no buffer space available"),
+            (61, "ENODATA", "no data available"),
+            (19, "ENODEV", "no such device"),
+            (2, "ENOENT", "no such file or directory"),
+            (8, "ENOEXEC", "exec format error"),
+            (12, "ENOMEM", "not enough memory"),
+            (92, "ENOPROTOOPT", "protocol not available"),
+            (28, "ENOSPC", "no space left on device"),
+            (38, "ENOSYS", "function not implemented"),
+            (107, "ENOTCONN", "socket is not connected"),
+            (20, "ENOTDIR", "not a directory"),
+            (39, "ENOTEMPTY", "directory not empty"),
+            (88, "ENOTSOCK", "socket operation on non-socket"),
+            (95, "ENOTSUP", "operation not supported on socket"),
+            (25, "ENOTTY", "inappropriate ioctl for device"),
+            (6, "ENXIO", "no such device or address"),
+            (75, "EOVERFLOW", "value too large for defined data type"),
+            (1, "EPERM", "operation not permitted"),
+            (32, "EPIPE", "broken pipe"),
+            (71, "EPROTO", "protocol error"),
+            (93, "EPROTONOSUPPORT", "protocol not supported"),
+            (91, "EPROTOTYPE", "protocol wrong type for socket"),
+            (34, "ERANGE", "result too large"),
+            (30, "EROFS", "read-only file system"),
+            (
+                108,
+                "ESHUTDOWN",
+                "cannot send after transport endpoint shutdown",
+            ),
+            (94, "ESOCKTNOSUPPORT", "socket type not supported"),
+            (29, "ESPIPE", "invalid seek"),
+            (3, "ESRCH", "no such process"),
+            (110, "ETIMEDOUT", "connection timed out"),
+            (26, "ETXTBSY", "text file is busy"),
+            (18, "EXDEV", "cross-device link not permitted"),
+        ];
+        for &(number, code, words) in HOST {
+            let error = file_error(&io::Error::from_raw_os_error(number), "open", Some("/a"));
+            assert_eq!(error.message, format!("{code}: {words}, open '/a'"));
+            assert_eq!(error.code.as_deref(), Some(code));
+            assert_eq!(error.errno, Some(Number::new(-f64::from(number))));
+        }
+        // A number Node has no name for.
+        assert_eq!(
+            code_of(&io::Error::from_raw_os_error(116)),
+            "Unknown system error -116"
+        );
+    }
+
+    /// An error that the program made itself has a kind and no number of the system.
+    #[test]
+    fn names_an_error_without_a_number_by_its_kind() {
+        use io::ErrorKind;
+        for (kind, code) in [
+            (ErrorKind::NotFound, "ENOENT"),
+            (ErrorKind::PermissionDenied, "EACCES"),
+            (ErrorKind::ConnectionRefused, "ECONNREFUSED"),
+            (ErrorKind::ConnectionReset, "ECONNRESET"),
+            (ErrorKind::ConnectionAborted, "ECONNABORTED"),
+            (ErrorKind::HostUnreachable, "EHOSTUNREACH"),
+            (ErrorKind::NetworkUnreachable, "ENETUNREACH"),
+            (ErrorKind::NotConnected, "ENOTCONN"),
+            (ErrorKind::AddrInUse, "EADDRINUSE"),
+            (ErrorKind::AddrNotAvailable, "EADDRNOTAVAIL"),
+            (ErrorKind::BrokenPipe, "EPIPE"),
+            (ErrorKind::AlreadyExists, "EEXIST"),
+            (ErrorKind::WouldBlock, "EAGAIN"),
+            (ErrorKind::NotADirectory, "ENOTDIR"),
+            (ErrorKind::IsADirectory, "EISDIR"),
+            (ErrorKind::DirectoryNotEmpty, "ENOTEMPTY"),
+            (ErrorKind::ReadOnlyFilesystem, "EROFS"),
+            (ErrorKind::InvalidInput, "EINVAL"),
+            (ErrorKind::TimedOut, "ETIMEDOUT"),
+            (ErrorKind::StorageFull, "ENOSPC"),
+            (ErrorKind::FileTooLarge, "EFBIG"),
+            (ErrorKind::ResourceBusy, "EBUSY"),
+            (ErrorKind::ExecutableFileBusy, "ETXTBSY"),
+            (ErrorKind::CrossesDevices, "EXDEV"),
+            (ErrorKind::TooManyLinks, "EMLINK"),
+            (ErrorKind::ArgumentListTooLong, "E2BIG"),
+            (ErrorKind::Interrupted, "EINTR"),
+            (ErrorKind::OutOfMemory, "ENOMEM"),
+            (ErrorKind::Unsupported, "ENOTSUP"),
+            (ErrorKind::Other, "UNKNOWN"),
+        ] {
+            assert_eq!(code_of(&io::Error::from(kind)), code, "{kind:?}");
+        }
+    }
+
     #[test]
     fn names_an_error_as_node_does() {
         let missing = io::Error::from(io::ErrorKind::NotFound);

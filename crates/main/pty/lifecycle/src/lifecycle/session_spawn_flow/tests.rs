@@ -434,6 +434,29 @@ fn a_start_that_the_gate_refuses_opens_no_terminal() {
     assert_eq!(fakes.calls_of(&ENDS), Vec::<Value>::new());
 }
 
+/// Lets everything through, and notes which sessions it was told have a terminal.
+#[derive(Default)]
+struct OpenGate(RefCell<Vec<bool>>);
+
+impl StartGate for OpenGate {
+    fn refusal(&self, start: AskedStart<'_>) -> Option<String> {
+        let running = [start.session_id, "session-0000"].map(|id| (start.is_running)(id));
+        self.0.borrow_mut().extend(running);
+        None
+    }
+}
+
+#[test]
+fn a_gate_that_lets_a_start_through_is_told_which_sessions_have_a_terminal() {
+    let gate = Rc::new(OpenGate::default());
+    let fakes = fakes().with_gate(gate.clone());
+    let sibling = json!([{ "id": "session-0000", "status": "running", "pty": 9 }]);
+    seed_rows(&fakes, serde_json::from_value(sibling).unwrap());
+    let outcome = fakes.start(request(&json!({ "command": "agent --model x" })), None);
+    assert!(outcome.is_ok());
+    assert_eq!(gate.0.take(), [false, true]);
+}
+
 /// It runs already, so there is nothing to ask about.
 #[test]
 fn a_terminal_that_is_taken_back_passes_no_gate() {

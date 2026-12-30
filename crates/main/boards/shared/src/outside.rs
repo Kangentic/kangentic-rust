@@ -571,6 +571,12 @@ mod tests {
                 let answer = match request.split(' ').nth(1).unwrap() {
                     "/start" => "302 Found\r\nLocation: /end",
                     "/again" => "302 Found\r\nLocation: /again",
+                    // Promises ten bytes and hangs up after three.
+                    "/cut" => {
+                        let cut = b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nabc";
+                        stream.write_all(cut).await.unwrap();
+                        continue;
+                    }
                     _ => "200 OK",
                 };
                 requests.lock().unwrap().push(request);
@@ -631,6 +637,9 @@ mod tests {
             (Error::from(ErrorKind::ConnectionReset), "ECONNRESET"),
             (Error::from(ErrorKind::NetworkUnreachable), "ENETUNREACH"),
             (Error::from(ErrorKind::TimedOut), "ETIMEDOUT"),
+            (Error::from(ErrorKind::ConnectionRefused), "ECONNREFUSED"),
+            (Error::from(ErrorKind::ConnectionAborted), "ECONNABORTED"),
+            (Error::from(ErrorKind::HostUnreachable), "EHOSTUNREACH"),
             (text("dns error: no such host is known"), "ENOTFOUND"),
             (
                 text("invalid peer certificate: UnknownIssuer"),
@@ -666,12 +675,45 @@ mod tests {
             headers: vec![("set-cookie".to_owned(), "the-secret".to_owned())],
             body: Ok(b"the-secret".to_vec()),
         };
-        let shown = format!("{request:?} {answer:?}");
+        let asked = HttpRequest::get("https://example.com/?key=the-secret")
+            .header("Authorization", "the-secret");
+        let shown = format!("{request:?} {answer:?} {asked:?}");
+        assert!(shown.contains("Authorization"), "{shown}");
         assert!(
             shown.contains("GH_TOKEN") && !shown.contains("the-secret"),
             "{shown}"
         );
         // The bytes of a body, as numbers.
         assert!(!shown.contains("116, 104"), "{shown}");
+    }
+
+    /// An image or a file of an issue is read piece by piece, and half of one must not pass for all of it.
+    // runs-here: it asks a server of its own on this computer.
+    #[tokio::test]
+    async fn a_body_that_stops_short_is_a_failure_and_not_a_shorter_body() {
+        let (port, _) = server().await;
+        let http = SystemHttp::new().unwrap();
+        let url = format!("http://127.0.0.1:{port}/cut");
+        let mut answer = http.send(HttpRequest::get(url)).await.unwrap();
+        let mut read = Vec::new();
+        let ended = loop {
+            match answer.body.chunk().await {
+                Ok(Some(piece)) => read.extend(piece),
+                ended => break ended,
+            }
+        };
+        assert_eq!(read, b"abc");
+        assert!(ended.is_err(), "{ended:?}");
+    }
+
+    #[test]
+    fn a_body_that_did_not_arrive_has_no_text() {
+        let failure = NetworkFailure::TimedOut;
+        let answer = Fetched {
+            status: 200,
+            headers: Vec::new(),
+            body: Err(failure),
+        };
+        assert!(answer.text().is_err());
     }
 }

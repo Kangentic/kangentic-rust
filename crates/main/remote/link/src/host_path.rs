@@ -59,3 +59,14 @@ pub fn is_beneath(folder: &str, path: &str) -> bool {
         None => false,
     }
 }
+
+#[cfg(test)]
+mod bare_names {
+    use super::*;
+
+    /// As `path.posix.dirname` of Node answers.
+    #[test]
+    fn a_name_with_no_folder_is_in_the_one_it_stands_in() {
+        assert_eq!(folder_of("notes.txt"), ".");
+    }
+}

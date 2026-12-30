@@ -720,3 +720,35 @@ fn only_an_agent_with_files_on_a_host_is_pulled_for() {
         }
     });
 }
+
+/// An agent would else start with a file here that its host no longer has.
+#[test]
+fn a_pull_fails_when_a_file_that_is_gone_on_the_host_cannot_be_removed_here() {
+    run_in_order(async {
+        let folders = Folders {
+            project: "/data/shell".to_owned(),
+            mirror: "/data/mirror".to_owned(),
+        };
+        let run = Run::new(folders, Vec::new(), Platform::Linux);
+        let stale = "/data/mirror/.agent.json";
+        run.disk.create_directories("/data/mirror").unwrap();
+        run.disk.write(stale, b"{}").unwrap();
+        run.disk.refuse("unlink", stale);
+        run.pull(Pull {
+            name: "a".to_owned(),
+            from: None,
+            host: None,
+            no_files: false,
+            declared: Declared {
+                home: vec![".agent.json".to_owned()],
+                project: Vec::new(),
+                private: Vec::new(),
+            },
+        });
+        settle_in_order().await;
+        let answers = lock(&run.answers).clone();
+        assert_eq!(answers.len(), 1);
+        assert!(answers[0][1].get("threw").is_some(), "{answers:?}");
+        assert!(run.disk.left().contains_key(stale));
+    });
+}

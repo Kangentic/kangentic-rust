@@ -138,7 +138,41 @@ impl Files for SystemFiles {
 
 #[cfg(test)]
 mod tests {
-    use super::without_verbatim_prefix;
+    use super::{Files, Platform, SystemFiles, without_verbatim_prefix};
+
+    #[test]
+    fn a_program_path_is_resolved_across_drives_and_shares_as_node_does() {
+        let windows = Platform::Windows;
+        assert_eq!(windows.resolve(r"C:\repo", "D:app.js"), r"D:\app.js");
+        assert_eq!(windows.resolve(r"C:\repo", "C:app.js"), r"C:\repo\app.js");
+        assert_eq!(
+            windows.resolve(r"\\server\share\repo", r"..\app.js"),
+            r"\\server\share\app.js"
+        );
+        assert_eq!(
+            Platform::Linux.resolve("/repo", "./a/../app.js"),
+            "/repo/app.js"
+        );
+    }
+
+    #[test]
+    fn this_computer_is_asked_for_real_files_and_names_its_own_system() {
+        let manifest = concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml");
+        assert!(SystemFiles.is_file(manifest));
+        assert!(!SystemFiles.is_file(env!("CARGO_MANIFEST_DIR")));
+        let real = SystemFiles.real_path(manifest).unwrap();
+        assert!(real.ends_with("Cargo.toml"), "{real}");
+        assert!(!real.starts_with(r"\\?\"), "{real}");
+        assert_eq!(SystemFiles.real_path(&format!("{manifest}.none")), None);
+        let own = if cfg!(windows) {
+            Platform::Windows
+        } else if cfg!(target_os = "macos") {
+            Platform::MacOs
+        } else {
+            Platform::Linux
+        };
+        assert_eq!(Platform::current(), Some(own));
+    }
 
     #[test]
     fn writes_a_real_path_as_node_does() {

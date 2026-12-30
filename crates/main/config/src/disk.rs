@@ -379,6 +379,119 @@ mod tests {
         }
     }
 
+    /// Every code that is sorted here, so that a change of one shows. The list is that of the code itself, not yet
+    /// held against libuv's. The numbers are those of Windows, and the look at them runs everywhere.
+    #[test]
+    fn every_windows_code_for_a_file_has_the_name_libuv_gives_it() {
+        let names: [(&str, &[i32]); 22] = [
+            ("EISDIR", &[1]),
+            ("ENOENT", &[2, 3, 15, 123, 126, 161, 203, 267, 4392]),
+            ("EMFILE", &[4]),
+            ("EPERM", &[5, 1314]),
+            ("EBADF", &[6, 1004]),
+            ("ENOMEM", &[8, 14]),
+            ("EINVAL", &[13, 87, 122, 1464]),
+            ("EXDEV", &[17]),
+            ("EROFS", &[19]),
+            (
+                "EIO",
+                &[
+                    23, 31, 110, 156, 205, 1101, 1104, 1106, 1111, 1117, 1129, 1165, 1166, 1393,
+                ],
+            ),
+            ("EBUSY", &[32, 33, 231]),
+            ("ENOSPC", &[39, 82, 112, 277, 1100]),
+            ("ENOTSUP", &[50]),
+            ("EEXIST", &[80, 183]),
+            ("ETIMEDOUT", &[121]),
+            ("ENOTEMPTY", &[145]),
+            ("ENAMETOOLONG", &[206]),
+            ("EACCES", &[740, 1920]),
+            ("ELOOP", &[1921]),
+            ("UNKNOWN", &[0]),
+            ("UNKNOWN", &[53]),
+            ("UNKNOWN", &[9999]),
+        ];
+        for (name, codes) in names {
+            for code in codes {
+                assert_eq!(windows_errno(*code), name, "{code}");
+            }
+        }
+    }
+
+    #[test]
+    fn every_unix_code_for_a_file_has_its_name() {
+        let (try_again, too_many_links) = if cfg!(target_os = "macos") {
+            (35, 62)
+        } else {
+            (11, 40)
+        };
+        for (code, name) in [
+            (try_again, "EAGAIN"),
+            (too_many_links, "ELOOP"),
+            (1, "EPERM"),
+            (2, "ENOENT"),
+            (5, "EIO"),
+            (6, "ENXIO"),
+            (9, "EBADF"),
+            (12, "ENOMEM"),
+            (13, "EACCES"),
+            (16, "EBUSY"),
+            (17, "EEXIST"),
+            (18, "EXDEV"),
+            (19, "ENODEV"),
+            (20, "ENOTDIR"),
+            (21, "EISDIR"),
+            (22, "EINVAL"),
+            (23, "ENFILE"),
+            (24, "EMFILE"),
+            (26, "ETXTBSY"),
+            (28, "ENOSPC"),
+            (30, "EROFS"),
+        ] {
+            assert_eq!(unix_errno(code), Some(name), "{code}");
+        }
+        assert_eq!(unix_errno(9999), None);
+    }
+
+    /// An error that came with no number of the system is named by its kind, and keeps its kind for a caller that
+    /// knows only the standard library.
+    #[test]
+    fn an_error_without_a_number_is_named_by_what_happened() {
+        use io::ErrorKind as Kind;
+        for (kind, name) in [
+            (Kind::NotFound, "ENOENT"),
+            (Kind::PermissionDenied, "EACCES"),
+            (Kind::AlreadyExists, "EEXIST"),
+            (Kind::NotADirectory, "ENOTDIR"),
+            (Kind::IsADirectory, "EISDIR"),
+            (Kind::DirectoryNotEmpty, "ENOTEMPTY"),
+            (Kind::ReadOnlyFilesystem, "EROFS"),
+            (Kind::StorageFull, "ENOSPC"),
+            (Kind::ResourceBusy, "EBUSY"),
+            (Kind::CrossesDevices, "EXDEV"),
+            (Kind::InvalidInput, "EINVAL"),
+            (Kind::InvalidFilename, "ENAMETOOLONG"),
+            (Kind::TimedOut, "ETIMEDOUT"),
+            (Kind::OutOfMemory, "ENOMEM"),
+            (Kind::BrokenPipe, "UNKNOWN"),
+        ] {
+            assert_eq!(errno_name(&kind.into()), name, "{kind:?}");
+        }
+        let failed = DiskError {
+            syscall: Syscall::Mkdir,
+            path: PathBuf::from("/data/a"),
+            target: None,
+            source: Kind::PermissionDenied.into(),
+        };
+        let plain = io::Error::from(failed);
+        assert_eq!(plain.kind(), Kind::PermissionDenied);
+        assert_eq!(
+            plain.to_string(),
+            "EACCES: permission denied, mkdir '/data/a'"
+        );
+    }
+
     #[cfg(unix)]
     #[test]
     fn unix_codes_no_kind_names_are_told_apart() {

@@ -255,3 +255,15 @@ fn this_computer_can_be_read() {
     assert!(!processors.model.is_empty());
     assert!(computer.total_memory_bytes() > 0);
 }
+
+/// Windows names its cards through a program of its own, never through a graphics driver.
+#[tokio::test]
+async fn a_graphics_driver_is_asked_for_a_name_only_where_one_writes_it() {
+    let computer = SystemComputer {
+        run_program: Arc::new(|_, _, _| Box::pin(async { None })),
+    };
+    let name = computer.gl_renderer().await;
+    if cfg!(windows) {
+        assert_eq!(name, None);
+    }
+}

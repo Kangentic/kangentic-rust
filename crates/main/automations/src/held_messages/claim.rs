@@ -25,11 +25,6 @@ pub struct HeldClaim {
 
 impl HeldClaim {
     #[must_use]
-    pub fn project_id(&self) -> &str {
-        &self.project_id
-    }
-
-    #[must_use]
     pub fn task_id(&self) -> &str {
         &self.task_id
     }

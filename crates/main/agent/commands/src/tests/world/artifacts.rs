@@ -1,6 +1,8 @@
 //! What the commands about artifacts and the design guide ask of the app. The files are real ones, on the disk in
 //! memory. Nothing is drawn: the world says what came of a picture.
 
+mod viewer_pictures;
+
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::{Arc, mpsc};

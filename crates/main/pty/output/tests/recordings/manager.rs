@@ -658,6 +658,8 @@ fn sends_an_emoji_whole_when_a_batch_ends_inside_it() {
         fn alt_screen_entered(&mut self, _: &str) {}
         fn alt_screen_left(&mut self, _: &str) {}
         fn bracketed_paste_changed(&mut self, _: &str, _: bool) {}
+        fn trace(&mut self, _: &str, _: OutputTrace) {}
+        fn flush_timer_ran(&mut self, _: &str, _: i64, _: Instant) {}
         fn has_flush_consumer(&self, _: &str) -> bool {
             true
         }
@@ -684,4 +686,32 @@ fn sends_an_emoji_whole_when_a_batch_ends_inside_it() {
     assert!(*sent == output);
     // `surrogateSafeFlushEnd` ends one unit before 256 * 1024.
     assert_eq!(*batches, [(262_143, 262_143), (137_858, 400_001)]);
+}
+
+/// A terminal that answers its program's questions for an earlier session's output has a second screen. It has to
+/// have the size of the terminal, or its answers are about another one.
+#[test]
+fn both_screens_of_a_terminal_that_answers_get_its_new_size() {
+    let mut driver = Driver::new();
+    driver.manager.will_answer("nobody");
+    assert!(driver.manager.buffer_stats("nobody").is_none());
+    driver.init("one", "an earlier session".to_owned(), 80, 24);
+    driver.manager.will_answer("one");
+    driver.log.lock().unwrap().clear();
+    driver.manager.on_resize("one", 100, 30, driver.now);
+    let sized = json!(["screen-size", 100, 30]);
+    let log = driver.log.lock().unwrap();
+    assert_eq!(
+        log.iter().filter(|entry| **entry == sized).count(),
+        2,
+        "{log:?}"
+    );
+}
+
+/// A screen that asks after a session that is gone, or never was, gets no output and nothing is sent for it.
+#[test]
+fn a_session_that_is_not_there_has_no_output() {
+    let mut driver = Driver::new();
+    assert_eq!(driver.manager.scrollback("nobody"), "");
+    assert_eq!(*driver.log.lock().unwrap(), Vec::<Value>::new());
 }

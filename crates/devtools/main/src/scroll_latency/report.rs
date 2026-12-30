@@ -841,3 +841,49 @@ pub fn build_scroll_latency_report(
         },
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sent(send_to_first_arrival: f64) -> WindowRoundTrip {
+        WindowRoundTrip {
+            send_at: 0.0,
+            first_arrival_at: send_to_first_arrival,
+            send_to_first_arrival,
+            isolated: true,
+            arrival_to_parsed: None,
+            parsed_to_painted: None,
+            report_to_painted: None,
+            key_to_send: None,
+            key_to_painted: None,
+            answer_arrivals: 1,
+            frame_share: 1.0,
+            torn_paints: 0,
+        }
+    }
+
+    fn written() -> HostRoundTrip {
+        HostRoundTrip {
+            written_at: 0.0,
+            first_output_at: 1.0,
+            flushed_at: Some(2.0),
+            isolated: true,
+            answer_chunks: 1,
+            answer_spread: 0.0,
+            answer_largest_gap: 0.0,
+            answer_flushes: None,
+        }
+    }
+
+    /// An input that one side saw no answer to has nothing to be compared with, as in the original.
+    #[test]
+    fn leaves_an_input_that_one_side_did_not_answer_out_of_the_pairs() {
+        let window = [None, Some(sent(9.0)), Some(sent(7.0))];
+        let host = [Some(written()), None, Some(written())];
+        let paired = pair(&window, &host, None);
+        assert_eq!(paired.transport.count, 1);
+        assert_eq!(paired.transport.p50_ms, Some(Number::new(5.0)));
+        assert_eq!(paired.pairing, "paired");
+    }
+}

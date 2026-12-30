@@ -20,6 +20,7 @@ use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
 use super::bench::{Answer, Bench, Values, replay};
+use super::held::Lines;
 use super::messages::TestDatabases;
 use super::runs::{Parts, Replies, query, whole};
 use super::terminal::SessionMembers;
@@ -603,4 +604,20 @@ impl App {
 #[test]
 fn the_script_runs_after_a_pause_and_before_a_reap() {
     replay("stop-scripts", App::new, App::call);
+}
+
+/// Why an agent is not told what was stopped for it can be read in the log.
+#[test]
+fn says_that_a_message_of_what_was_stopped_could_not_be_held() {
+    kangentic_port_fixtures::keep_every_line();
+    let lines = Lines::default();
+    let _listening = tracing::subscriber::set_default(lines.clone());
+    let app = App::new(&Bench::new(), World::default());
+    let target = ParkedStopTarget {
+        project_id: "project".to_owned(),
+        project_path: "/repo".to_owned(),
+        task_id: "gone".to_owned(),
+    };
+    ParkedStopDeps::hold_message(&*app.scripts, &target, "Stopped.".to_owned()).unwrap();
+    assert!(lines.say("[STOP-SCRIPT] task gone: no message held: No task found for \"gone\"."));
 }

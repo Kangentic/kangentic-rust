@@ -11,10 +11,12 @@ use kangentic_accounts::report::{
     ALL_SIGNED_OUT, AccountProblem, AccountProblemCountReason, AccountProblemFacts, AccountReports,
     caught_of, classify_failure_detail, scrub_failure_detail,
 };
+use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecFailure};
 use kangentic_agent_launch::accounts::{
     AnyError, EmptyUsageReadError, EmptyUsageReadReason, IdentifyError, PlanCheckError,
-    PlanCheckFailure, UsageReadError,
+    PlanCheckFailure, UnreadableUsageError, UsageReadError,
 };
+use kangentic_agent_launch::accounts::{IdentityReadError, IdentityReadReason};
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_analytics::analytics::handled_report::ReportDetails;
 use kangentic_analytics::analytics::run_state::Tags;
@@ -329,4 +331,39 @@ fn reads_the_account_errors_under_the_name_of_the_original() {
         marked.clone().into(),
     )));
     assert!(again.is_same(&marked));
+}
+
+/// A report names the class of the error, however the adapter wrapped it.
+#[test]
+fn names_what_a_read_of_an_agent_failed_with() {
+    let name = |error: AnyError| caught_of(&*error).error().name.clone().unwrap();
+    let unreadable = UnreadableUsageError {
+        keys: String::new(),
+    };
+    assert_eq!(
+        name(UsageReadError::Unreadable(unreadable).into()),
+        "UnreadableUsageError"
+    );
+    let marked = Caught::named("TypeError", "a defect");
+    let other = UsageReadError::Other(marked.clone().into());
+    assert!(caught_of(&other).is_same(&marked));
+    let unread = IdentityReadError::new(IdentityReadReason::RunFailed);
+    assert_eq!(
+        name(IdentifyError::NoAnswer(unread).into()),
+        "IdentityReadError"
+    );
+    let run = ExecError::Failed(Box::new(ExecFailure {
+        message: "spawn claude ENOENT".to_owned(),
+        code: Some("ENOENT".to_owned()),
+        exit_code: None,
+        killed: false,
+        signal: None,
+        stdout: String::new(),
+        stderr: String::new(),
+        cmd: None,
+    }));
+    assert_eq!(
+        caught_of(&run).error().code,
+        Some(ErrorCode::Text("ENOENT".to_owned()))
+    );
 }

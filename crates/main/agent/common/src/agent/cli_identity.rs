@@ -158,4 +158,12 @@ mod tests {
         std::os::unix::fs::symlink(&link, &newer).unwrap();
         assert_eq!(identities.since_detection(link_path), Changed);
     }
+
+    /// A look that fails for another reason than a file that is not there says nothing about an update.
+    #[test]
+    fn knows_nothing_of_a_cli_whose_file_cannot_be_looked_at() {
+        let (_folder, path, identities) = a_cli();
+        let identity = identities.record(&path).unwrap();
+        assert_eq!(identities.compare("a\0b", Some(&identity)), Unknown);
+    }
 }

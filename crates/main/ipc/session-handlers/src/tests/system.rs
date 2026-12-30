@@ -1251,6 +1251,20 @@ async fn a_sound_is_taken_from_the_chosen_file() {
     );
     let kept = disk.files();
     assert_eq!(kept["/data/notification-sounds/onAgentIdle.wav"], "sound");
+
+    // The page is given the bytes of the kept sound, and none for an event without one.
+    let sounds = AppEventSounds {
+        sounds: CustomSounds {
+            files: disk.clone(),
+            platform: Platform::Linux,
+            config_directory: "/data".to_owned(),
+        },
+        dialogs: Rc::new(FileDialog(None)),
+    };
+    let read = sounds.read(typed(json!("onAgentIdle"))).await.unwrap();
+    assert_eq!(read, Some(b"sound".to_vec()));
+    let none = sounds.read(typed(json!("onAgentCrash"))).await.unwrap();
+    assert_eq!(none, None);
 }
 
 /// The original reads and saves the settings of all projects before it looks at the next message.

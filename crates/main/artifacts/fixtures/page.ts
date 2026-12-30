@@ -113,6 +113,8 @@ const COPIES: [Page, Site][] = [
   [pageOf('<img src="kng-image-0"><video poster="kng-image-0"></video><svg><image href="kng-image-1"></image></svg>', { images: ['https://example.com/x.ICO', 'https://example.com/y.exe?z=.png'] }), {
     'https://example.com/x.ICO': file('icon', 'text/plain'), 'https://example.com/y.exe?z=.png': file('program', 'text/plain'),
   }],
+  // The page's own words that look like a place, with a number no list reaches.
+  [pageOf('<img src="kng-image-99999999999999999999999"><i style="kng-style-99999999999999999999999"></i>', { images: ['https://example.com/a.png'] }), {}],
   [pageOf(STYLED, { styles: [sheet('.a{background:url(http://[bad)} .b{background:url(a.png)}', { base: 'not a base' })] }), {}],
   [pageOf(Array.from({ length: 82 }, (_, index) => `<img src="kng-image-${index}">`).join(''), { images: Array.from({ length: 82 }, (_, index) => `https://example.com/${index % 41}/${index}`) }),
     Object.fromEntries(Array.from({ length: 82 }, (_, index) => [`https://example.com/${index % 41}/${index}`, file(String(index % 3), 'image/gif')]))],

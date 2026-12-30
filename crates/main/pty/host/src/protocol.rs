@@ -273,6 +273,12 @@ mod tests {
         }
     }
 
+    /// An error that is no object says nothing, so what holds it is not taken for an empty error.
+    #[test]
+    fn an_error_that_is_not_an_object_is_refused() {
+        assert!(serde_json::from_value::<HostError>(json!("it broke")).is_err());
+    }
+
     #[test]
     fn commands_have_the_json_of_the_original() {
         for case in cases("commands") {

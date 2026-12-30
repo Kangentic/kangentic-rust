@@ -114,3 +114,15 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod unknown_names {
+    use super::*;
+
+    /// A name that no route has goes nowhere, as a look in the original's table gives nothing.
+    #[test]
+    fn a_message_nobody_knows_has_no_route() {
+        assert!(command_route("dance").is_none());
+        assert!(request_route("dance").is_none());
+    }
+}

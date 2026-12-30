@@ -371,8 +371,8 @@ impl SessionHost for SlowHost {
         unreachable!()
     }
 
-    fn resize_session(&self, _: &str, _: Grid) {
-        unreachable!()
+    fn resize_session(&self, session_id: &str, grid: Grid) {
+        self.fake.resize_session(session_id, grid);
     }
 
     fn remove_session(&self, session_id: &str) {
@@ -433,5 +433,71 @@ fn a_shell_that_opens_too_late_ends_at_once() {
     assert!(
         log.take().is_empty(),
         "the session belongs to the second terminal"
+    );
+}
+
+#[test]
+fn a_shell_that_is_ended_while_it_opens_ends_as_it_comes() {
+    let story = Story::new();
+    story.ready.open(params("session", "/repo", GRID));
+    story.ready.end_all();
+    story.main.settle();
+    assert!(story.calls().contains(&"pty.kill".to_owned()));
+    assert!(!story.ready.is_ready("session"));
+}
+
+#[test]
+fn a_shell_that_ended_as_it_was_taken_is_noted_and_still_given() {
+    let (log, main) = (StoryLog::default(), FakeMain::new());
+    let (opening, opened) = oneshot::channel();
+    let host = Rc::new(SlowHost {
+        fake: FakeHost::new(&log),
+        opened: RefCell::new(vec![opened]),
+    });
+    let ready = ReadyShells::new(host, main.main());
+    ready.open(params("session", "/repo", GRID));
+    opening
+        .send(FakePty::exited(1, &log) as Rc<dyn PtyHandle>)
+        .ok()
+        .unwrap();
+    main.settle();
+    let wide = Grid {
+        cols: 132,
+        rows: 40,
+    };
+    let started = Rc::new(Cell::new(None));
+    log.with_warnings(|| {
+        let spawning = ready.spawn(params("session", "/repo", wide));
+        let answer = started.clone();
+        main.main().spawn(async move {
+            answer.set(spawning.await.ok().map(|pty| pty.pty_id().0));
+        });
+        main.settle();
+    });
+    assert_eq!(started.get(), Some(1));
+    let noted = json!("[PTY] the shell that was ready ended as it was taken");
+    let told = log.take();
+    assert!(told.contains(&noted), "{told:?}");
+}
+
+#[test]
+fn what_is_no_start_goes_to_the_host_as_it_is() {
+    let story = Story::new();
+    story.host.scrollback.replace(Some("a screen".to_owned()));
+    story.ready.resize_session("session", GRID);
+    let asked = story.ready.raw_scrollback("session");
+    let told = Rc::new(RefCell::new(None));
+    let answer = told.clone();
+    story.main.main().spawn(async move {
+        *answer.borrow_mut() = asked.await;
+    });
+    story.main.settle();
+    assert_eq!(told.borrow().as_deref(), Some("a screen"));
+    assert_eq!(
+        story.log.take(),
+        [
+            json!(["host", { "type": "resizeBuffer", "sessionId": "session", "cols": 80, "rows": 24 }]),
+            json!(["host.getRawScrollback", "session"]),
+        ]
     );
 }

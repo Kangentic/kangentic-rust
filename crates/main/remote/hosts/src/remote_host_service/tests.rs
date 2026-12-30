@@ -1,4 +1,8 @@
 use super::*;
+use crate::host_files::HostFiles;
+use crate::host_transfer::{HostAccess, HostCommandAccess, ServiceAccess};
+use crate::remote_board_config::RemoteTeamFileHost;
+use crate::remote_session_relay::RemoteSessionFiles;
 use kangentic_port_fixtures::load;
 use kangentic_remote_link::error::{RemoteError, YesNo};
 use kangentic_remote_link::link::host_installer::HostArch;
@@ -43,6 +47,11 @@ struct Setting {
     #[serde(deserialize_with = "present")]
     prompt: Option<Option<String>>,
     prompt_fails: bool,
+    /// Set to remove each host as its live sessions are asked for.
+    #[serde(skip)]
+    removed_meanwhile: Arc<std::sync::OnceLock<RemoteHostService>>,
+    #[serde(skip)]
+    rows_fail: Arc<std::sync::atomic::AtomicBool>,
 }
 
 fn present<'de, D: serde::Deserializer<'de>>(
@@ -227,9 +236,14 @@ impl Run {
         let hosts = setting
             .hosts
             .unwrap_or_else(|| HashMap::from([("a".to_owned(), HostSetting::default())]));
+        let removed_meanwhile = setting.removed_meanwhile.clone();
+        let rows_fail = setting.rows_fail.clone();
         let deps = RemoteHostServiceDeps {
             ssh_path: "ssh".to_owned(),
             hosts: Arc::new(move |id| {
+                if rows_fail.load(std::sync::atomic::Ordering::SeqCst) {
+                    return Err(HostError::new("database is locked"));
+                }
                 let Some(host) = hosts.get(id).cloned() else {
                     return Ok(None);
                 };
@@ -279,6 +293,10 @@ impl Run {
                 })
             },
             live_sessions: Arc::new(move |id| {
+                if let Some(service) = removed_meanwhile.get() {
+                    // It counts as removed before the call returns.
+                    drop(service.disconnect(id));
+                }
                 setting.sessions.get(id).cloned().unwrap_or_default()
             }),
             capture_key_prompt: (setting.prompt.is_some() || setting.prompt_fails).then(
@@ -426,4 +444,257 @@ async fn an_answer_that_makes_no_sense_is_an_error() {
             .message()
             .starts_with("The host's answer to listeningPorts makes no sense: ")
     );
+}
+
+/// Sends one call, lets the host refuse it, and gives what went to the link and the words that came back.
+async fn sent<T: Send + 'static>(run: &Run, call: Later<Result<T>>) -> (Value, String) {
+    let waiting = tokio::spawn(async move { call.await.map(drop) });
+    settle().await;
+    let mut told = lock(&run.told).pop().unwrap();
+    told["at"] = Value::Null;
+    finish(&run.requests, Err(HostError::new("the host said no")));
+    let error = waiting.await.unwrap().unwrap_err();
+    (told, error.message().to_owned())
+}
+
+/// The relay of a session, the team file and the setup of an agent each reach the service through a narrow way
+/// of their own. Each has to ask the host what the service is asked, which the recording holds, and pass its
+/// refusal on: a write or a removal that failed must not look done.
+#[tokio::test(start_paused = true)]
+async fn every_way_to_the_service_asks_the_host_the_same_thing() {
+    let run = Run::new(Setting::default());
+    let service = run.service.clone();
+    let access = ServiceAccess {
+        service: service.clone(),
+        host_id: "a".to_owned(),
+    };
+    let paths = || vec!["/home/dev/a".to_owned(), "/home/dev/b".to_owned()];
+    let expect = || IndexMap::from([("/home/dev/a".to_owned(), "as it was".to_owned())]);
+    let file = || -> Vec<HostFileWrite> {
+        serde_json::from_value(json!([{ "path": "/home/dev/a", "content": "text" }])).unwrap()
+    };
+    let watched = || -> Vec<WatchedFile> {
+        serde_json::from_value(json!([{ "key": "status", "path": "/home/dev/s" }])).unwrap()
+    };
+    let searches = || -> Vec<HostFileSearch> {
+        serde_json::from_value(json!([
+            { "key": "log", "directory": "/home/dev/logs", "depth": 2, "fileName": "a" }
+        ]))
+        .unwrap()
+    };
+    let command = || -> HostCommandRequest {
+        serde_json::from_value(json!({ "file": "git", "args": ["status"], "timeoutMs": 5000 }))
+            .unwrap()
+    };
+    let patch = || -> JsonPatchRequest {
+        serde_json::from_value(json!({ "path": "/home/dev/c.json", "ops": [] })).unwrap()
+    };
+    let folders = || Some(vec!["/home/dev/made".to_owned()]);
+
+    // The session relay.
+    let relay: &dyn RemoteSessionFiles = &service;
+    let pairs = [
+        (
+            sent(&run, relay.write_files("a", file(), folders())).await,
+            sent(&run, service.write_files("a", file(), folders())).await,
+        ),
+        (
+            sent(
+                &run,
+                relay.write_file_raw("a", "/home/dev/key", "secret".to_owned(), 0o600),
+            )
+            .await,
+            sent(
+                &run,
+                service.write_file_raw("a", "/home/dev/key", "secret", Some(0o600)),
+            )
+            .await,
+        ),
+        (
+            sent(
+                &run,
+                relay.watch_hooks("a", "s1", "/home/dev/hooks", "/home/dev/st"),
+            )
+            .await,
+            sent(
+                &run,
+                service.watch_hooks("a", "s1", "/home/dev/hooks", Some("/home/dev/st")),
+            )
+            .await,
+        ),
+        (
+            sent(&run, relay.unwatch_hooks("a", "s1")).await,
+            sent(&run, service.unwatch_hooks("a", "s1")).await,
+        ),
+        (
+            sent(&run, relay.watch_files("a", "s1", watched(), searches())).await,
+            sent(&run, service.watch_files("a", "s1", watched(), searches())).await,
+        ),
+        (
+            sent(&run, relay.unwatch_files("a", "s1")).await,
+            sent(&run, service.unwatch_files("a", "s1")).await,
+        ),
+        (
+            sent(&run, relay.remove_files("a", paths(), Some(expect()))).await,
+            sent(&run, service.remove_files("a", paths(), Some(expect()))).await,
+        ),
+        (
+            sent(&run, relay.remove_empty_directories("a", paths())).await,
+            sent(&run, service.remove_empty_directories("a", paths())).await,
+        ),
+        (
+            sent(&run, relay.run_command("a", command())).await,
+            sent(&run, service.run_command("a", command())).await,
+        ),
+        // The team's file.
+        (
+            sent(
+                &run,
+                RemoteTeamFileHost::read_file(&service, "a", "/home/dev/kangentic.json", 7),
+            )
+            .await,
+            sent(
+                &run,
+                service.read_file("a", "/home/dev/kangentic.json", Some(7.0)),
+            )
+            .await,
+        ),
+        (
+            sent(&run, RemoteTeamFileHost::write_files(&service, "a", file())).await,
+            sent(&run, service.write_files("a", file(), None)).await,
+        ),
+        // The setup of an agent.
+        (
+            sent(&run, HostFiles::read_file(&access, "/home/dev/a")).await,
+            sent(&run, service.read_file("a", "/home/dev/a", None)).await,
+        ),
+        (
+            sent(&run, access.json_patch(&patch())).await,
+            sent(&run, service.json_patch("a", &patch())).await,
+        ),
+        (
+            sent(&run, HostFiles::write_files(&access, file())).await,
+            sent(&run, service.write_files("a", file(), None)).await,
+        ),
+        (
+            sent(&run, access.remove_files_as(paths(), Some(expect()))).await,
+            sent(&run, service.remove_files("a", paths(), Some(expect()))).await,
+        ),
+        (
+            sent(&run, access.presence_of(paths())).await,
+            sent(&run, service.path_presence("a", paths())).await,
+        ),
+        // Files to and from a host.
+        (
+            sent(&run, access.run_command(command())).await,
+            sent(&run, service.run_command("a", command())).await,
+        ),
+        (
+            sent(&run, access.path_presence(paths())).await,
+            sent(&run, service.path_presence("a", paths())).await,
+        ),
+        (
+            sent(&run, access.remove_files(paths())).await,
+            sent(&run, service.remove_files("a", paths(), None)).await,
+        ),
+        (
+            sent(&run, access.listening_ports()).await,
+            sent(&run, service.listening_ports("a")).await,
+        ),
+    ];
+    for (through, direct) in pairs {
+        assert_eq!(through, direct);
+        assert_eq!(through.1, "the host said no", "{}", through.0);
+    }
+}
+
+fn told_so_far(run: &Run) -> String {
+    lock(&run.told).iter().map(Value::to_string).collect()
+}
+
+/// A link that starts after its host was removed would dial it for as long as the app runs.
+#[tokio::test(start_paused = true)]
+async fn a_host_removed_as_its_link_is_about_to_start_gets_none() {
+    let setting = Setting::default();
+    let removed_meanwhile = setting.removed_meanwhile.clone();
+    let run = Run::new(setting);
+    assert!(removed_meanwhile.set(run.service.clone()).is_ok());
+    run.step(Step::Connect {
+        host: "a".to_owned(),
+        r#as: "connect".to_owned(),
+    })
+    .await;
+    run.step(Step::Installed { fails: None }).await;
+    let told = told_so_far(&run);
+    assert!(told.contains("removeHost"), "{told}");
+    assert!(!told.contains("addHost"), "{told}");
+}
+
+/// Somebody who removes a host and adds it again while something waits for it gets the new link.
+#[tokio::test(start_paused = true)]
+async fn a_request_waits_for_the_connect_that_replaced_the_one_it_waited_for() {
+    for first_fails in [Some("the first install failed".to_owned()), None] {
+        let run = Run::new(Setting::default());
+        let host = || "a".to_owned();
+        for step in [
+            Step::Connect {
+                host: host(),
+                r#as: "first".to_owned(),
+            },
+            Step::Call {
+                r#as: "ports".to_owned(),
+                method: "listeningPorts".to_owned(),
+                args: vec![json!("a")],
+            },
+            Step::Disconnect {
+                host: host(),
+                r#as: "gone".to_owned(),
+            },
+            Step::Connect {
+                host: host(),
+                r#as: "second".to_owned(),
+            },
+            Step::Installed {
+                fails: first_fails.clone(),
+            },
+            Step::Installed { fails: None },
+            // The removal, the new link, and then what was asked.
+            Step::Answer { with: None },
+            Step::Answer { with: None },
+            Step::Answer {
+                with: Some(json!({ "ports": [1] })),
+            },
+        ] {
+            run.step(step).await;
+        }
+        let answers = lock(&run.answers).clone();
+        let ports = answers.iter().find(|answer| answer["as"] == "ports");
+        assert_eq!(
+            ports.map(|answer| &answer["result"]),
+            Some(&json!([1])),
+            "{first_fails:?} {answers:?}"
+        );
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_lost_link_says_why_when_the_hosts_name_cannot_be_read() {
+    let setting = Setting::default();
+    let rows_fail = setting.rows_fail.clone();
+    let run = Run::new(setting);
+    run.step(Step::Call {
+        r#as: "ports".to_owned(),
+        method: "listeningPorts".to_owned(),
+        args: vec![json!("a")],
+    })
+    .await;
+    rows_fail.store(true, std::sync::atomic::Ordering::SeqCst);
+    run.step(Step::Refuse {
+        name: Some(HOST_UNREACHABLE_ERROR_NAME.to_owned()),
+        message: "the link is down".to_owned(),
+        unanswered: false,
+    })
+    .await;
+    let answers = lock(&run.answers).clone();
+    assert_eq!(answers[0]["error"]["message"], "database is locked");
 }

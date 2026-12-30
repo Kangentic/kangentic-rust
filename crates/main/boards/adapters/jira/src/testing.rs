@@ -409,3 +409,21 @@ pub(crate) fn outcome(result: Result<Value, BoardError>) -> Value {
     }
     json!({ "failure": failure })
 }
+
+/// A browser that keeps what it was asked to open.
+#[derive(Default)]
+pub(crate) struct KeptBrowser(Mutex<Vec<String>>);
+
+impl KeptBrowser {
+    pub(crate) fn opened(&self) -> Vec<String> {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+#[async_trait]
+impl Browser for KeptBrowser {
+    async fn open(&self, url: &str) -> Result<(), BoardError> {
+        self.0.lock().unwrap().push(url.to_owned());
+        Ok(())
+    }
+}

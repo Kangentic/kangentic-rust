@@ -598,3 +598,6 @@ impl ColumnEngine for ProjectEngines {
         })
     }
 }
+
+#[cfg(test)]
+mod tests;

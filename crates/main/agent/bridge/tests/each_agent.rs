@@ -518,3 +518,17 @@ async fn only_claude_tells_of_moves_shells_and_refusals() {
         assert_eq!(refused, found("tool-1"), "{name}");
     }
 }
+
+/// What Aider writes of itself is where its model comes from. The answer is the recorded one of its parser.
+#[test]
+fn reads_the_model_from_the_history_of_aider() {
+    let bench = Bench::new();
+    let history = bench.session("aider").session_history().unwrap();
+    let mut parse = history.parser(false);
+    let content = "> Main model: anthropic/claude-opus-4-1 with diff edit format";
+    let reading = parse(content, HistoryRead::Full).unwrap();
+    assert_eq!(
+        json!(reading.usage)["model"]["id"],
+        json!("anthropic/claude-opus-4-1")
+    );
+}

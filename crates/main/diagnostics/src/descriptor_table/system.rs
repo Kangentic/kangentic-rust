@@ -38,10 +38,7 @@ impl Descriptors for SystemDescriptors {
         // SAFETY: the path is a C string that lives as long as the program.
         let descriptor = unsafe { libc::open(device.as_ptr(), flags) };
         let Ok(number) = u32::try_from(descriptor) else {
-            return match last_error() {
-                Some(libc::EMFILE | libc::ENFILE) => TableReading::Full,
-                _ => TableReading::Unknown,
-            };
+            return reading_of_failure(last_error());
         };
         // SAFETY: the descriptor was opened above, and nothing else knows of it.
         unsafe { libc::close(descriptor) };
@@ -67,6 +64,14 @@ impl Descriptors for SystemDescriptors {
 
     fn stat_kind(&self, name: &str) -> Option<DescriptorKind> {
         stat_kind(name.parse().ok()?)
+    }
+}
+
+/// A table with no room left says so by the error of the open.
+const fn reading_of_failure(error: Option<i32>) -> TableReading {
+    match error {
+        Some(libc::EMFILE | libc::ENFILE) => TableReading::Full,
+        _ => TableReading::Unknown,
     }
 }
 
@@ -124,5 +129,55 @@ mod tests {
         assert!(descriptors.uptime_seconds() < 600.0);
         let kinds = crate::descriptor_table::read_descriptor_kinds(&descriptors);
         assert_eq!(kinds.is_none(), cfg!(windows));
+        #[cfg(windows)]
+        assert_eq!(descriptors.stat_kind("0"), None);
+    }
+
+    #[test]
+    fn a_table_with_no_room_is_full_and_anything_else_is_not_known() {
+        for error in [libc::EMFILE, libc::ENFILE] {
+            assert_eq!(reading_of_failure(Some(error)), TableReading::Full);
+        }
+        assert_eq!(
+            reading_of_failure(Some(libc::ENOENT)),
+            TableReading::Unknown
+        );
+        assert_eq!(reading_of_failure(None), TableReading::Unknown);
+    }
+
+    #[test]
+    fn the_error_of_a_failed_open_is_read() {
+        // SAFETY: the path is a C string that lives as long as the program.
+        let descriptor =
+            unsafe { libc::open(c"no-such-folder/no-such-file".as_ptr(), libc::O_RDONLY) };
+        assert_eq!(descriptor, -1);
+        assert_eq!(last_error(), Some(libc::ENOENT));
+    }
+
+    /// What the report of a full table counts, on the systems that can tell.
+    #[cfg(not(windows))]
+    #[test]
+    fn each_descriptor_is_known_by_what_it_is() {
+        use std::os::fd::AsRawFd as _;
+        use std::os::unix::net::UnixStream;
+
+        let folder = tempfile::tempdir().unwrap();
+        let file = std::fs::File::create(folder.path().join("a")).unwrap();
+        let device = std::fs::File::open("/dev/null").unwrap();
+        let (socket, _other) = UnixStream::pair().unwrap();
+        let (reader, _writer) = std::io::pipe().unwrap();
+        let directory = std::fs::File::open(folder.path()).unwrap();
+        let descriptors = SystemDescriptors::default();
+        for (number, kind) in [
+            (file.as_raw_fd(), DescriptorKind::File),
+            (device.as_raw_fd(), DescriptorKind::CharDevice),
+            (socket.as_raw_fd(), DescriptorKind::Socket),
+            (reader.as_raw_fd(), DescriptorKind::Pipe),
+            (directory.as_raw_fd(), DescriptorKind::Other),
+        ] {
+            assert_eq!(descriptors.stat_kind(&number.to_string()), Some(kind));
+        }
+        assert_eq!(descriptors.stat_kind("-1"), None);
+        assert_eq!(descriptors.stat_kind("cwd"), None);
     }
 }

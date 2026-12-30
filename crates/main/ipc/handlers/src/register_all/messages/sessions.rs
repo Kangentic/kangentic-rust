@@ -42,10 +42,12 @@ impl fmt::Debug for SessionMessages {
     }
 }
 
-/// The page names no start path, because only a start of the app's own knows it.
+/// The page names no start path and hands no evidence of a resume, because only a start of the app's own knows
+/// them, and reports read them.
 fn spawn_input(input: SessionsSpawnInput) -> Result<SpawnSessionInput, Failure> {
     let mut input = serde_json::to_value(input)?;
     input["startPath"] = json!(LaunchStartPath::Board);
+    input["resumeEvidence"] = serde_json::Value::Null;
     Ok(serde_json::from_value(input)?)
 }
 
@@ -435,5 +437,76 @@ fn place<'a>(project_id: &'a str, workflow_id: &'a str) -> WorkflowPlace<'a> {
     WorkflowPlace {
         project_id,
         workflow_id,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use kangentic_shared_types::{LaunchStartPath, SessionsSpawnInput};
+    use serde_json::json;
+
+    use super::spawn_input;
+
+    #[test]
+    fn a_spawn_of_the_page_keeps_all_it_named_and_starts_from_the_board() {
+        let asked: SessionsSpawnInput = serde_json::from_value(json!({
+            "projectId": "project-1",
+            "taskId": "task-1",
+            "id": "session-1",
+            "command": "mock --go",
+            "cwd": "/repo",
+            "agentCliVersion": null,
+            "env": { "KEY": "typed" },
+            "statusOutputPath": "/repo/status.json",
+            "eventsOutputPath": "/repo/events.jsonl",
+            "resuming": true,
+        }))
+        .unwrap();
+
+        let input = spawn_input(asked).unwrap();
+
+        assert_eq!(input.start_path, LaunchStartPath::Board);
+        assert_eq!(
+            (&*input.project_id, &*input.task_id, input.id.as_deref()),
+            ("project-1", "task-1", Some("session-1"))
+        );
+        assert_eq!((&*input.command, &*input.cwd), ("mock --go", "/repo"));
+        // A version that was read and not found stays apart from one that was never read.
+        assert_eq!(input.agent_cli_version, Some(None));
+        assert_eq!(input.env.unwrap()["KEY"].0, "typed");
+        assert_eq!(
+            input.status_output_path.as_deref(),
+            Some("/repo/status.json")
+        );
+        assert_eq!(
+            input.events_output_path.as_deref(),
+            Some("/repo/events.jsonl")
+        );
+        assert_eq!(input.resuming, Some(true));
+    }
+
+    /// A launch report reads both, so a page that could name them could make it say what it likes.
+    #[test]
+    fn a_spawn_the_page_asks_for_starts_from_the_board_with_no_evidence_of_a_resume() {
+        let asked: SessionsSpawnInput = serde_json::from_value(json!({
+            "projectId": "p",
+            "taskId": "t",
+            "command": "agent --resume abc",
+            "cwd": "C:/Users/dev/project",
+            "resuming": true,
+            "startPath": "phone",
+            "resumeEvidence": {
+                "turns": "yes",
+                "agentReport": "status",
+                "transcript": "on_disk",
+                "cwd": "same",
+            },
+        }))
+        .unwrap();
+        let input = spawn_input(asked).unwrap();
+        assert!(input.start_path == LaunchStartPath::Board);
+        assert!(matches!(input.resume_evidence, Some(None)));
+        assert_eq!(input.command, "agent --resume abc");
+        assert_eq!(input.resuming, Some(true));
     }
 }

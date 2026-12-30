@@ -52,6 +52,11 @@ struct World {
     kills: usize,
     test: bool,
     gpu_info_hangs: bool,
+    reports_errors: bool,
+    never_registers: bool,
+    fires_while_made: bool,
+    dialog_fails: bool,
+    no_project: bool,
 }
 
 /// What the program did, in order.
@@ -124,7 +129,7 @@ fn as_recorded(value: &Value) -> Value {
 struct FakeWindow {
     id: u32,
     notes: Notes,
-    fails_to_load: bool,
+    fails_to_load: Cell<bool>,
     destroyed: Cell<bool>,
     minimized: Cell<bool>,
     maximized: Cell<bool>,
@@ -207,7 +212,7 @@ impl MainWindow for FakeWindow {
     }
     fn load_page(&self) -> Result<(), StepError> {
         self.notes.add(json!("loadPage"));
-        if self.fails_to_load {
+        if self.fails_to_load.get() {
             return Err("loadPage failed".into());
         }
         Ok(())
@@ -308,7 +313,7 @@ impl ProgramApp for FakeApp {
             WindowStep::MirrorConsole | WindowStep::ApplyDevTaskbarIdentity => Ok(()),
             WindowStep::RegisterMessages => {
                 self.step(step.name())?;
-                self.registered.set(true);
+                self.registered.set(!self.world.never_registers);
                 Ok(())
             }
             _ => self.step(step.name()),
@@ -473,7 +478,7 @@ impl ProgramApp for FakeApp {
     }
 
     fn is_error_reporting_active(&self) -> bool {
-        false
+        self.world.reports_errors
     }
 
     fn saved_window_bounds(&self) -> Option<SavedBounds> {
@@ -516,12 +521,15 @@ impl ProgramApp for FakeApp {
         if let Some((x, y)) = window.traffic_light_position {
             shape["trafficLightPosition"] = json!({ "x": number(x), "y": number(y) });
         }
+        if self.world.fires_while_made {
+            events.clone().send(WindowEvent::ReadyToShow);
+        }
         self.does("window", json!(["window", shape, window.page_arguments]))?;
         // The recorder gives each window the same number.
         let made = Rc::new(FakeWindow {
             id: 1,
             notes: self.notes.clone(),
-            fails_to_load: self.world.throws.iter().any(|name| name == "loadPage"),
+            fails_to_load: Cell::new(self.world.throws.iter().any(|name| name == "loadPage")),
             destroyed: Cell::default(),
             minimized: Cell::default(),
             maximized: Cell::default(),
@@ -555,7 +563,11 @@ impl ProgramApp for FakeApp {
 
     fn show_message(&self, _: Option<&Rc<dyn MainWindow>>, message: MessageBox) -> Later<usize> {
         self.notes.add(json!(["showMessageBox", message]));
-        soon(Ok(0))
+        soon(if self.world.dialog_fails {
+            Err("no window to show it in".into())
+        } else {
+            Ok(0)
+        })
     }
 
     fn is_registered(&self) -> bool {
@@ -580,6 +592,9 @@ impl ProgramApp for FakeApp {
 
     fn open_project(&self, path: &str) -> Later<Option<Project>> {
         let opened = self.does("openProjectByPath", json!(["openProjectByPath", path]));
+        if self.world.no_project {
+            return soon(opened.map(|()| None));
+        }
         soon(if self.world.throws.iter().any(|name| name == "missing") {
             Err(format!("PROJECT_PATH_MISSING:{path}").into())
         } else {
@@ -1776,4 +1791,463 @@ fn tools_are_served_unless_turned_off() {
     assert!(!serves_tools(&settings(
         json!({ "mcpServer": { "enabled": false } })
     )));
+}
+
+/// A run whose app is told to fail at these, not yet started.
+fn runs_with(world: World) -> Runs {
+    let app = FakeApp::new(world, Platform::Windows);
+    let facts = facts(&app.world, app.platform);
+    Runs::new(app, facts)
+}
+
+fn failing(names: &[&str]) -> World {
+    World {
+        throws: names.iter().map(ToString::to_string).collect(),
+        ..World::default()
+    }
+}
+
+fn app_errors(done: &[Value]) -> Vec<Value> {
+    let errors = done.iter().filter(|note| note[1] == "app_error");
+    errors.map(|note| note[2].clone()).collect()
+}
+
+fn crashed(runs: &Runs) {
+    runs.send(WindowEvent::RendererGone {
+        reason: "crashed".to_owned(),
+        exit_code: Number::from(1_u32),
+    });
+}
+
+#[test]
+fn only_a_preview_has_a_task_title() {
+    let runs = runs_with(World::default());
+    assert_eq!(runs.program.preview_task_title(), None);
+    assert!(runs.done().is_empty());
+    assert_eq!(runs.program.facts().version, "0.74.0");
+}
+
+#[test]
+fn the_page_is_told_that_errors_are_reported() {
+    let runs = runs_with(World {
+        reports_errors: true,
+        ..World::default()
+    });
+    runs.start();
+    let done = runs.done();
+    let window = done.iter().find(|note| name_of(note) == "window").unwrap();
+    assert_eq!(
+        window[2],
+        json!(["--locale", "--kangentic-error-reporting"])
+    );
+}
+
+#[test]
+fn a_second_window_is_not_made_beside_a_live_one() {
+    let runs = runs_with(World::default());
+    runs.start();
+    runs.done();
+    runs.program.create_window().unwrap();
+    assert_eq!(runs.app.made_windows.get(), 1);
+    assert_eq!(
+        app_errors(&runs.done()),
+        [json!({
+            "source": "duplicateCreateWindow",
+            "message": "createWindow called while a live main window already existed",
+        })]
+    );
+}
+
+#[test]
+fn a_window_made_before_the_tool_server_answered_is_counted() {
+    let runs = runs_with(World::default());
+    runs.program.create_window().unwrap();
+    assert_eq!(
+        app_errors(&runs.done()),
+        [json!({
+            "source": "createWindowBeforeMcpSettled",
+            "message": "createWindow ran before startMcpHttpServer settled",
+        })]
+    );
+}
+
+#[test]
+fn a_check_of_the_nap_that_fails_is_written_to_the_log() {
+    let (_listening, lines) = crate::testing::listen();
+    let app = FakeApp::new(failing(&["runAppNapSelfChecks"]), Platform::MacOs);
+    let runs = Runs::new(app.clone(), facts(&app.world, app.platform));
+    runs.start();
+    runs.send(WindowEvent::FinishedLoading);
+    runs.pass(60_000);
+    let lines = lines.lock().unwrap();
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.starts_with("[app-nap] The check failed: ")),
+        "{lines:?}"
+    );
+}
+
+#[test]
+fn a_project_that_does_not_open_is_not_called_missing() {
+    let world = World {
+        last_opened: Some(json!({ "path": "/repo" })),
+        ..failing(&["openProjectByPath"])
+    };
+    let runs = runs_with(world);
+    runs.start();
+    runs.send(WindowEvent::FinishedLoading);
+    let done = runs.done();
+    assert!(
+        !done.iter().any(|note| note[2] == ipc::PROJECT_PATH_MISSING),
+        "{done:?}"
+    );
+}
+
+#[test]
+fn a_preview_with_nothing_to_register_with_opens_no_project() {
+    let world = World {
+        never_registers: true,
+        ..World::default()
+    };
+    let runs = Runs::for_developers(
+        FakeApp::new(world, Platform::Windows),
+        &["--ephemeral", "--cwd=/repo/.kangentic/worktrees/7"],
+    );
+    runs.start();
+    let names = runs.names();
+    assert!(!names.contains(&"createPreviewClone".to_owned()));
+    assert!(!names.contains(&"openProjectByPath".to_owned()));
+}
+
+#[test]
+fn a_preview_leaves_the_second_clone_empty_when_the_first_cannot_be_filled() {
+    let runs = Runs::for_developers(
+        FakeApp::new(failing(&["fillPreviewClone"]), Platform::Windows),
+        &["--ephemeral", "--cwd=/repo/.kangentic/worktrees/7"],
+    );
+    runs.start();
+    let done = runs.done();
+    let filled: Vec<&Value> = done
+        .iter()
+        .filter(|note| name_of(note) == "fillPreviewClone")
+        .collect();
+    assert_eq!(filled, [&json!(["fillPreviewClone", "/clone-1"])]);
+}
+
+#[test]
+fn a_preview_clone_that_is_no_project_starts_no_search() {
+    let world = World {
+        no_project: true,
+        ..World::default()
+    };
+    let runs = Runs::for_developers(
+        FakeApp::new(world, Platform::Windows),
+        &["--ephemeral", "--cwd=/repo/.kangentic/worktrees/7"],
+    );
+    runs.start();
+    assert!(
+        !runs
+            .names()
+            .contains(&"retrieval.startForProject".to_owned())
+    );
+}
+
+#[test]
+fn a_window_that_cannot_be_made_again_is_told_to_no_part() {
+    let runs = runs_with(failing(&["window"]));
+    runs.program.rebuild_main_window().unwrap_err();
+    assert_eq!(runs.names().last().map(String::as_str), Some("window"));
+}
+
+#[test]
+fn an_event_of_a_window_that_is_still_being_made_does_nothing() {
+    let runs = runs_with(World {
+        fires_while_made: true,
+        ..World::default()
+    });
+    runs.start();
+    let names = runs.names();
+    assert!(!names.contains(&"show".to_owned()), "{names:?}");
+}
+
+#[test]
+fn a_window_is_shown_once() {
+    let runs = runs_with(World::default());
+    runs.start();
+    runs.send(WindowEvent::ReadyToShow);
+    assert!(runs.names().contains(&"show".to_owned()));
+    runs.send(WindowEvent::ReadyToShow);
+    assert!(runs.done().is_empty());
+}
+
+/// The original has both in one listener, so the first that throws skips the second.
+#[test]
+fn lanes_that_cannot_be_destroyed_keep_the_other_windows() {
+    let runs = runs_with(failing(&["destroyAllLanes"]));
+    runs.start();
+    runs.done();
+    runs.send(WindowEvent::Closed);
+    let done = runs.done();
+    assert!(!done.iter().any(|note| name_of(note) == "popOut.destroyAll"));
+    assert_eq!(app_errors(&done).len(), 1, "{done:?}");
+}
+
+#[test]
+fn a_page_that_cannot_be_loaded_again_is_reported() {
+    let runs = runs_with(World::default());
+    runs.start();
+    runs.window().unwrap().0.fails_to_load.set(true);
+    runs.done();
+    crashed(&runs);
+    let errors = app_errors(&runs.done());
+    assert_eq!(errors.len(), 2, "the death, and the load: {errors:?}");
+}
+
+#[test]
+fn a_dialog_about_a_dead_page_that_cannot_be_shown_is_written_to_the_log() {
+    let (_listening, lines) = crate::testing::listen();
+    let runs = runs_with(World {
+        dialog_fails: true,
+        ..World::default()
+    });
+    runs.start();
+    for _ in 0..=kangentic_diagnostics::renderer_recovery::RENDERER_RELOAD_MAX {
+        crashed(&runs);
+    }
+    let lines = lines.lock().unwrap();
+    assert!(
+        lines.iter().any(|line| line
+            == "[APP] Failed to show the renderer-recovery-failed dialog: no window to show it in"),
+        "{lines:?}"
+    );
+}
+
+#[test]
+fn a_late_load_of_a_closed_window_titles_nothing() {
+    let runs = runs_with(World::default());
+    runs.start();
+    runs.send(WindowEvent::Closed);
+    runs.done();
+    runs.send(WindowEvent::FinishedLoading);
+    assert!(!runs.names().contains(&"setTitle".to_owned()));
+}
+
+#[test]
+fn a_window_of_a_task_worktree_has_the_number_of_the_task() {
+    let app = FakeApp::new(World::default(), Platform::Linux);
+    let arguments = [
+        "app".to_owned(),
+        "--cwd=/repo/.kangentic/worktrees/7".to_owned(),
+    ];
+    let facts = ProgramFacts {
+        is_packaged: true,
+        launch: LaunchArguments::parse(&arguments),
+        ..facts(&app.world, app.platform)
+    };
+    let runs = Runs::new(app, facts);
+    runs.start();
+    runs.done();
+    runs.send(WindowEvent::FinishedLoading);
+    assert!(runs.done().contains(&json!(["setTitle", "Kangentic - #7"])));
+}
+
+#[test]
+fn a_step_that_fails_in_an_event_is_reported() {
+    let runs = runs_with(failing(&["noteAppFocus"]));
+    runs.program.focus_changed(true);
+    let errors = app_errors(&runs.done());
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert_eq!(errors[0]["source"], "uncaughtException");
+}
+
+#[test]
+fn work_that_nobody_waits_for_is_reported_when_it_fails() {
+    let runs = runs_with(failing(&["census.onSpellStart"]));
+    runs.program.memory_is_low();
+    runs.tasks.run();
+    let errors = app_errors(&runs.done());
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert_eq!(errors[0]["source"], "unhandledRejection");
+}
+
+#[test]
+fn a_quit_hears_no_more_of_the_memory() {
+    let runs = runs_with(World::default());
+    runs.shutdown.set();
+    runs.program.memory_sampled(&memory_sample());
+    runs.program.memory_is_low();
+    assert!(runs.done().is_empty());
+}
+
+#[test]
+fn the_power_of_the_computer_is_not_heard_before_the_start() {
+    let runs = runs_with(World::default());
+    runs.program.power_event(PowerEvent::Resume);
+    assert!(runs.done().is_empty());
+}
+
+#[test]
+fn a_developer_flag_is_read_from_the_settings_of_the_app() {
+    let config = json!({ "developer": { "previewEvalEnabled": true } });
+    let runs = runs_with(World {
+        config: config.as_object().unwrap().clone(),
+        ..World::default()
+    });
+    assert!(
+        runs.program
+            .developer_flag(DeveloperFlagKey::PreviewEvalEnabled)
+    );
+}
+
+#[test]
+fn a_start_after_the_card_killed_the_last_run_says_so_to_the_page() {
+    let at = iso_time(NOW - 1_000);
+    let death = json!({ "reason": "crashed", "exitCode": -1, "at": at });
+    let runs = runs_with(World {
+        gpu: Some(json!({
+            "reason": "crashed", "exitCode": -1, "count": 3, "firstAt": at, "lastAt": at,
+            "appVersion": "0.74.0", "deaths": vec![death; 3],
+        })),
+        previous_run: Some(json!({ "exit": "abrupt", "lastAliveAt": at })),
+        ..World::default()
+    });
+    assert_eq!(runs.program.prepare().unwrap(), Prepared::GoOn);
+    assert!(runs.program.gpu_notice_waits.get());
+}
+
+/// A run that ended with the card given up on, and no process of it seen to exit.
+#[test]
+fn a_fallback_with_no_exit_is_reported_as_one() {
+    let at = iso_time(NOW - 1_000);
+    let runs = runs_with(World {
+        gpu: Some(json!({
+            "reason": "gpu-fallback", "count": 0, "firstAt": at, "lastAt": at,
+            "appVersion": "0.74.0", "deaths": [],
+            "modeChanges": [{ "at": at, "compositing": "disabled_software", "webgl": "disabled" }],
+        })),
+        previous_run: Some(json!({ "exit": "abrupt", "lastAliveAt": at })),
+        ..World::default()
+    });
+    let props = UmamiProps::from([("lastRunExit".to_owned(), PropValue::from("abrupt"))]);
+    // The record counts as one of an earlier run, and this one began at `NOW`.
+    runs.program
+        .report_pending_gpu_escalation(&props)
+        .now_or_never()
+        .unwrap();
+    let done = runs.done();
+    let report = done
+        .iter()
+        .find(|note| name_of(note) == "reportHandledError")
+        .unwrap();
+    assert_eq!(
+        report[1],
+        "GPU left hardware acceleration with no GPU process exit reported"
+    );
+    assert_eq!(report[4], json!(["gpu-process", "no-exit-reported"]));
+}
+
+#[test]
+fn a_search_for_old_processes_that_fails_is_written_to_the_log() {
+    let (_listening, lines) = crate::testing::listen();
+    let app = FakeApp::new(failing(&["reapWorktreeElectronZombies"]), Platform::Windows);
+    let runs = Runs::for_developers(app, &[]);
+    runs.start();
+    let lines = lines.lock().unwrap();
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.starts_with("[REAPER] scan failed: ")),
+        "{lines:?}"
+    );
+}
+
+/// Failures of a write of the settings, which these tests have none of.
+struct NoWriteFailures;
+
+impl kangentic_config::outside::ErrorReports for NoWriteFailures {
+    fn report(
+        &self,
+        _: &'static str,
+        _: &kangentic_shared_content::error_reporting::handled_error_copy::CaughtError,
+        _: kangentic_config::outside::ReportTags,
+        _: kangentic_config::outside::ReportLevel,
+    ) {
+    }
+
+    fn send(&self, _: kangentic_config::outside::HandledReport) {}
+}
+
+/// The settings of an app whose data is in this folder.
+fn settings_in(folder: &std::path::Path) -> kangentic_config::config::ConfigManager {
+    use kangentic_config::config::{
+        AppPaths, ConfigManager, LaunchEnvironment, SettingsOutside, WriteFailureNotices,
+    };
+    let inside = |name: &str| folder.join(name).display().to_string();
+    let paths = AppPaths::new(&LaunchEnvironment {
+        arguments: Vec::new(),
+        data_dir: Some(inside("data")),
+        app_data: Some(inside("app-data")),
+        home: inside("home"),
+    })
+    .unwrap();
+    std::fs::create_dir_all(paths.config_dir()).unwrap();
+    let stored = r#"{ "developer": { "previewInspectionServer": false, "stallProfiler": false } }"#;
+    std::fs::write(paths.config_file(), stored).unwrap();
+    let notices = Arc::new(WriteFailureNotices::new(Arc::new(NoWriteFailures)));
+    let writer =
+        crate::files::JsonFiles::new(Arc::new(crate::files::LocalJsonDisk), notices.clone());
+    let reads =
+        crate::files::OpenReads::new(Platform::current(), Arc::new(crate::files::LocalReads));
+    ConfigManager::new(
+        paths,
+        SettingsOutside {
+            disk: Arc::new(kangentic_config::disk::LocalDisk),
+            writer: Arc::new(writer),
+            open_reads: Arc::new(reads),
+            notices,
+            now: Arc::new(std::time::Instant::now),
+            timer: Arc::new(|_, _| {}),
+            platform: Platform::current().as_str(),
+            runtime: tokio::runtime::Handle::current(),
+        },
+    )
+}
+
+#[tokio::test]
+async fn the_developer_tools_of_the_app_read_its_settings_once_installed() {
+    use crate::running::developer::ToolsForDevelopers;
+    use crate::running::developer::tests::{Machine, Open};
+    use crate::running::outside::DeveloperTools;
+
+    let folder = tempfile::tempdir().unwrap();
+    let app = FakeApp::new(World::default(), Platform::Windows);
+    let runs = Runs::for_developers(app.clone(), &["--cwd=/worktree"]);
+    let machine = Arc::new(Machine::default());
+    let tools = ToolsForDevelopers::new(
+        ProgramFacts {
+            is_dev: true,
+            launch: LaunchArguments::parse(&["--cwd=/worktree".to_owned()]),
+            ..facts(&app.world, app.platform)
+        },
+        settings_in(folder.path()),
+        machine.clone(),
+        tokio::runtime::Handle::current(),
+        Box::new(|_| Ok(())),
+    );
+    tools.install(&runs.program).unwrap();
+    let installed = machine.done();
+    assert!(!installed.is_empty(), "the tools have begun");
+    // The stored settings turn the server off, so an open project gets none.
+    tools.refresh(Some(&Open));
+    let refreshed = machine.done();
+    assert!(
+        !refreshed.iter().any(|note| note.starts_with("lockfile")),
+        "{refreshed:?}"
+    );
+}
+
+/// A program for a test of a part that only takes one.
+pub(crate) fn a_program() -> Rc<Program> {
+    runs_with(World::default()).program
 }

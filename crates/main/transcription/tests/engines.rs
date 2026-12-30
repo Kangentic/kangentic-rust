@@ -515,6 +515,8 @@ struct FakeEngine {
     /// A load waits for this when there is one.
     gate: Option<Arc<tokio::sync::Notify>>,
     refuse_session: bool,
+    /// A load that breaks down, as a fault of the program does.
+    crashes: bool,
     partial: Mutex<Option<SessionOptions>>,
 }
 
@@ -527,6 +529,7 @@ impl FakeEngine {
             loads: Mutex::default(),
             gate: None,
             refuse_session: false,
+            crashes: false,
             partial: Mutex::default(),
         }
     }
@@ -549,7 +552,9 @@ impl TranscriptionEngine for Shared {
         self.0.note(&format!("load {}", ids.join(",")));
         let failure = self.0.loads.lock().unwrap().pop_front();
         let gate = self.0.gate.clone();
+        let crashes = self.0.crashes;
         Box::pin(async move {
+            assert!(!crashes, "a load that breaks down on purpose");
             if let Some(gate) = gate {
                 gate.notified().await;
             }
@@ -1024,4 +1029,134 @@ async fn a_selection_becomes_the_engines_it_names() {
         texts.send("offline".to_owned()).unwrap();
         assert_eq!(session.finalize().await.unwrap(), text);
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_engine_let_go_of_takes_no_new_session() {
+    let (library, _texts) = fake_library();
+    let cases: [(Box<dyn TranscriptionEngine>, DictationModelEngineKind, &str); 2] = [
+        (
+            Box::new(OnlineEngine::new(library.clone(), "en")),
+            DictationModelEngineKind::OnlineTransducer,
+            "sherpa-onnx streaming engine not loaded",
+        ),
+        (
+            Box::new(OfflineEngine::new(library, "en")),
+            DictationModelEngineKind::OfflineWhisper,
+            "Offline engine not loaded",
+        ),
+    ];
+    for (engine, kind, refusal) in cases {
+        engine.load(vec![model("m", kind)]).await.unwrap();
+        let running = engine.create_session(listening().0).unwrap();
+        running.drain().await;
+        engine.dispose().await;
+        let error = engine.create_session(listening().0).err().unwrap();
+        assert_eq!(error.to_string(), refusal);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_cancelled_cloud_session_sends_nothing() {
+    let engine = kangentic_transcription::engines::CloudEngine::new(
+        Arc::new(EchoCloud),
+        serde_json::from_value(json!({ "url": "https://speech.example/v1", "model": "m" }))
+            .unwrap(),
+    );
+    engine.load(Vec::new()).await.unwrap();
+    let session = engine.create_session(listening().0).unwrap();
+    session.push(&[0; 320]);
+    session.cancel();
+    session.drain().await;
+    assert_eq!(session.finalize().await.unwrap(), "");
+    engine.dispose().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_cancelled_stub_session_says_nothing() {
+    StubEngine.load(Vec::new()).await.unwrap();
+    let (options, heard) = listening();
+    let session = StubEngine.create_session(options).unwrap();
+    session.push(&[0; 320]);
+    session.cancel();
+    pass(5000).await;
+    session.drain().await;
+    StubEngine.dispose().await;
+    assert!(heard.lock().unwrap().is_empty());
+}
+
+#[test]
+fn each_step_of_a_finalize_is_reported_by_the_name_it_is_sent_under() {
+    for (step, name) in [
+        (FinalizeStep::Decode, "decode"),
+        (FinalLoadWait, "final_load_wait"),
+        (FinalDecode, "final_decode"),
+        (LiveFallback, "live_fallback"),
+    ] {
+        assert_eq!(step.as_str(), name);
+        assert_eq!(serde_json::to_value(step).unwrap(), json!(name));
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_cancel_after_the_release_reaches_the_final_session() {
+    let log = Heard::default();
+    let live = FakeEngine::new("live", &log, Ok("live text"));
+    let refine = FakeEngine::new("final", &log, Ok("final text"));
+    let hybrid = Hybrid::new(Some(live), Some(refine), log).await;
+    let session = hybrid.session();
+    session.finalize().await.unwrap();
+    hybrid.take_log();
+    session.cancel();
+    assert_eq!(hybrid.take_log(), ["live cancel", "final cancel"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_live_engine_that_takes_no_session_ends_the_press() {
+    let log = Heard::default();
+    let mut live = FakeEngine::new("live", &log, Ok("live text"));
+    live.refuse_session = true;
+    let hybrid = Hybrid::new(Some(live), None, log).await;
+    let error = hybrid.engine.create_session(listening().0).err().unwrap();
+    assert_eq!(error, EngineError::NotLoaded("the fake engine"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_engine_that_loaded_no_final_model_is_let_go_of_at_once() {
+    let log = Heard::default();
+    let live = FakeEngine::new("live", &log, Ok("live text"));
+    let refine = FakeEngine::new("final", &log, Ok("final text"));
+    let hybrid = Hybrid::new(Some(live), Some(refine), log).await;
+    hybrid.take_log();
+    hybrid.engine.dispose().await;
+    assert_eq!(hybrid.take_log(), ["live dispose", "final dispose"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_final_load_that_breaks_down_is_an_error_and_not_a_wait_for_ever() {
+    let log = Heard::default();
+    let mut refine = FakeEngine::new("final", &log, Ok("final text"));
+    refine.crashes = true;
+    let hybrid = Hybrid::new(None, Some(refine), log).await;
+    let error = hybrid.session().finalize().await.unwrap_err();
+    assert_eq!(error, EngineError::FinalNotStarted);
+}
+
+#[tokio::test]
+async fn a_selection_that_names_no_engine_is_refused() {
+    let computer = serde_json::from_value(json!({
+        "cpuModel": "", "cpuCores": 8, "totalRamGb": 16, "hasAvx2": false, "gpu": "none", "platform": "linux", "arch": "x64"
+    }))
+    .unwrap();
+    let config = serde_json::from_value(json!({ "mode": "accurate" })).unwrap();
+    let mut selected = select_engine(&computer, &config);
+    selected.live_model_id = None;
+    selected.final_model_id = None;
+    let (library, _texts) = fake_library();
+    let parts = EngineParts {
+        library,
+        cloud: Arc::new(EchoCloud),
+    };
+    let built = build_engine(&selected, None, &parts, Arc::new(|_| {}));
+    assert_eq!(built.err(), Some(EngineError::NoSlots));
 }

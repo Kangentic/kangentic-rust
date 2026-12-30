@@ -479,3 +479,32 @@ fn churn_failure_line(error: &GitError) -> String {
     };
     code_of(error).map_or_else(|| name.to_owned(), |code| format!("{name} {code}"))
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_git_core::error::PlainError;
+
+    use super::*;
+
+    /// churnFailureLine of the original: git's own message can hold text of files, so only its
+    /// fatal line is kept, else the name of the error.
+    #[test]
+    fn the_line_of_a_failed_count_holds_no_text_of_a_file() {
+        let refused: GitError =
+            GitCommandError::new("", "secret text\nfatal: bad revision", 128, &["diff"], None)
+                .into();
+        assert_eq!(churn_failure_line(&refused), "fatal: bad revision");
+
+        let quiet: GitError = GitCommandError::new("", "secret text", 128, &["diff"], None).into();
+        assert_eq!(churn_failure_line(&quiet), "GitCommandError");
+
+        let gone: GitError = GitDirectoryMissingError::default().into();
+        assert_eq!(churn_failure_line(&gone), "GitDirectoryMissingError");
+
+        let away: GitError = RemoteGitUnavailableError::new("secret text", None).into();
+        assert_eq!(churn_failure_line(&away), "RemoteGitUnavailableError");
+
+        let other: GitError = PlainError::new("secret text").into();
+        assert_eq!(churn_failure_line(&other), "Error");
+    }
+}

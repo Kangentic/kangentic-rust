@@ -7,6 +7,7 @@
 )]
 
 mod append_queue;
+mod census_reports;
 mod crashes;
 mod facts;
 mod health;

@@ -6,6 +6,8 @@
 
 mod app_nap;
 mod backpressure;
+mod development;
+mod handle;
 mod history_view;
 mod in_process;
 mod output;
@@ -13,7 +15,7 @@ mod ports;
 mod questions;
 mod reaps;
 mod roots;
-mod screen;
+pub(crate) mod screen;
 mod terminals;
 mod windows;
 
@@ -299,7 +301,7 @@ impl FakePort {
 
 /// `PromptDraftLedger`, as far as the cases use it.
 #[derive(Default)]
-struct Drafts(HashMap<String, String>);
+pub(crate) struct Drafts(HashMap<String, String>);
 
 impl PromptDrafts for Drafts {
     fn record(&mut self, session_id: &str, data: &str, origin: WriteOrigin) {
@@ -534,7 +536,11 @@ fn parts_of(
         batch_started: Arc::new(move |method| lock(&started).push(method)),
         is_alive: setup.is_alive,
         own_pids: vec![900, 901],
-        probe: Arc::new(RoundTripProbe::new(Arc::clone(&measuring) as Arc<_>, false)),
+        // A development build has the trace and the probe, and a build for users neither.
+        probe: Arc::new(RoundTripProbe::new(
+            Arc::clone(&measuring) as Arc<_>,
+            setup.trace.is_some(),
+        )),
         probe_clock: measuring,
         trace: setup.trace,
     };

@@ -716,3 +716,30 @@ async fn sweeps_once_a_minute_while_it_is_on() {
     sleep(IDLE_BROWSER_LIMIT).await;
     assert_eq!(asked.load(Ordering::Relaxed), 32);
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_page_that_stays_is_not_counted_as_closed_and_a_dropped_sweep_ends() {
+    let world = World::new();
+    let sweep = Arc::new(IdleBrowserSweep::new(IdleSweepParts {
+        guests: Arc::clone(&world.guests),
+        registry: Arc::clone(&world.registry),
+        queues: Arc::clone(&world.queues),
+        input: Arc::clone(&world.input),
+        reports: Arc::clone(&world.told) as Arc<dyn Reports>,
+        close: Arc::new(|_| false),
+        runtime: Handle::current(),
+    }));
+    opened(&world, 1, "stays", BrowserPaneVisibility::Hidden);
+    sleep(IDLE_BROWSER_LIMIT).await;
+    assert_eq!(sweep.sweep(), 0);
+
+    let kept = Arc::new(());
+    let held = Arc::clone(&kept);
+    sweep.start_once(move || {
+        let _held = &held;
+        false
+    });
+    drop(sweep);
+    sleep(Duration::from_secs(120)).await;
+    assert_eq!(Arc::strong_count(&kept), 1);
+}

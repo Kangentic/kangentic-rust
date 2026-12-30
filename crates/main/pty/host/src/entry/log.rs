@@ -181,4 +181,22 @@ mod tests {
              [pty-host] uncaught exception; the host exits: Panic: x is gone\n    at src/c.rs:5:6\n"
         );
     }
+
+    /// The hook stays for the rest of the run. It hands on to the one that was there.
+    #[tokio::test]
+    async fn a_panic_on_the_thread_of_the_core_is_told_to_the_app_with_its_place() {
+        let outbox = Arc::<Outbox>::default();
+        tell_of_crashes(Arc::clone(&outbox));
+        let thread = thread::Builder::new().name(CORE_THREAD.to_owned());
+        let panicking = thread
+            .spawn(|| panic!("kangentic-hook-marker {}", 7))
+            .unwrap();
+        assert!(panicking.join().is_err());
+        outbox.crashed().await;
+        outbox.close();
+        let written = outbox.next(0).await;
+        let written: String = written.iter().map(|item| item.get()).collect();
+        assert!(written.contains("kangentic-hook-marker 7"), "{written}");
+        assert!(written.contains("    at "), "{written}");
+    }
 }

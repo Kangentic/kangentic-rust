@@ -582,6 +582,54 @@ pub(super) mod tests {
         .await;
     }
 
+    /// The app deletes the project's file next, so no chunk that comes late may bring it back into use.
+    #[tokio::test(start_paused = true)]
+    async fn a_project_that_is_closed_takes_no_more_text() {
+        on_local_set(async {
+            let folder = Folder::with("project-a");
+            let store = folder.store();
+            store.close("project-a");
+            append(&store, "late");
+            drained(&store).await;
+            assert!(folder.written("project-a").is_empty());
+            assert!(!folder.projects().join("project-a.db-wal").exists());
+        })
+        .await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_store_that_is_gone_writes_nothing_more() {
+        on_local_set(async {
+            let folder = Folder::with("project-a");
+            let held = folder.lock("project-a");
+            let store = folder.store();
+            append(&store, "behind a lock");
+            drop(store);
+            held.release();
+            tokio::time::sleep(LOCK_RETRY * 2).await;
+            settle().await;
+            assert!(folder.written("project-a").is_empty());
+        })
+        .await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_file_without_a_write_ahead_log_takes_the_text_too() {
+        on_local_set(async {
+            let folder = Folder::with("project-a");
+            folder
+                .connect("project-a")
+                .pragma_update_and_check(None, "journal_mode", "DELETE", |_| Ok(()))
+                .unwrap();
+            let store = folder.store();
+            append(&store, "kept");
+            drained(&store).await;
+            assert_eq!(folder.written("project-a"), ["kept"]);
+            assert_eq!(folder.reported(), []);
+        })
+        .await;
+    }
+
     #[tokio::test(start_paused = true)]
     async fn an_id_that_is_no_file_name_reaches_no_file() {
         on_local_set(async {

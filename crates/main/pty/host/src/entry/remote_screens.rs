@@ -404,6 +404,7 @@ async fn show_as_there_is_room(
 mod tests {
     use kangentic_core_link::{Role, claim};
     use kangentic_run_guard::RunGuard;
+    use serde_json::Value;
 
     use super::*;
 
@@ -432,5 +433,26 @@ mod tests {
         assert_eq!((before.offset(), now.offset()), (0, 0));
         port.show_next("session-1", &now);
         assert_eq!(now.held(), (0, b"new".to_vec()));
+    }
+
+    #[test]
+    fn a_message_that_is_not_for_a_window_tells_the_host_nothing_and_breaks_nothing() {
+        let port = WindowsPort::default();
+        let told = Arc::<Mutex<Vec<Value>>>::default();
+        let heard = Arc::clone(&told);
+        port.listen(Box::new(move |input| {
+            if let PortInput::Message(message) = input {
+                lock(&heard).push(message.into());
+            }
+        }));
+        let post = |message: Value| port.post_message(serde_json::from_value(message).unwrap());
+        post(json!({ "type": "from-a-later-program", "sessionId": "session-1", "data": "x" }));
+        assert_eq!(*lock(&told), Vec::<Value>::new());
+        // Output for a session that no window shows is still answered, so that it holds nothing up.
+        post(json!({ "type": "data", "sessionId": "session-1", "data": "ab" }));
+        assert_eq!(
+            *lock(&told),
+            [json!({ "type": "ack", "sessionId": "session-1", "bytes": 2 })]
+        );
     }
 }

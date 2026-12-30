@@ -1024,6 +1024,94 @@ async fn a_png_is_made_without_the_thread_when_that_fails_and_the_failure_is_rep
     }
 }
 
+/// The words are those of `PicturePurpose` in `image-png.ts`.
+#[tokio::test]
+async fn the_report_of_a_failed_png_names_what_it_was_for() {
+    for (purpose, word) in [
+        (PicturePurpose::Agent, "agent"),
+        (PicturePurpose::AgentSized, "agent_sized"),
+        (PicturePurpose::MotionStep, "motion_step"),
+        (PicturePurpose::MotionStrip, "motion_strip"),
+        (PicturePurpose::Copy, "copy"),
+        (PicturePurpose::LinkOriginal, "link_original"),
+    ] {
+        let work = Arc::new(Encoder {
+            answers: false,
+            asked: Mutex::default(),
+        });
+        let threads = PictureThreads::new(work, PICTURE_THREAD_TIMEOUT, ENCODE_TIMEOUT);
+        let reports = Arc::new(Reports::default());
+        let pngs = PicturePngs::new(Arc::new(threads), reports.clone());
+        pngs.png(&Arc::new(blank(3, 2)), purpose).await.unwrap();
+        let sent = reports.0.lock().unwrap().clone();
+        assert_eq!(sent[0]["tags"]["caller"], word);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_still_of_a_version_that_is_gone_is_none_and_opens_no_page() {
+    let rig = rig(|_| {});
+    let gone = ViewerVersionRef::Number(Number::new(9.0));
+    assert_eq!(rig.still("gone", Some(&gone)).await, None);
+    let url = ready(Ok(url_for("copy")));
+    let picture = rig
+        .pictures
+        .picture(&artifact(), url, &gone, 0, PictureFor::Copy, None, None)
+        .await;
+    assert_eq!(picture.unwrap(), None);
+    assert!(rig.browser.seen().opened.is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_copy_of_a_part_takes_that_part_and_of_a_part_off_the_board_takes_nothing() {
+    let part = |x: f64| {
+        PictureTarget::Crop(PictureCrop {
+            x,
+            y: 100.0,
+            width: 200.0,
+            height: 50.0,
+        })
+    };
+    let steps = motion_steps_of(Some(&json!([{ "picture": "first" }])))
+        .unwrap()
+        .unwrap();
+    let on_board = rig(|_| {});
+    let target = part(100.0);
+    let drawn = on_board
+        .copy_named("copy", Some(&target), None)
+        .await
+        .unwrap();
+    assert!(drawn.is_some());
+    let captures = on_board.browser.seen().captures;
+    assert!(captures[0].is_some_and(|crop| crop.width < 1280.0));
+
+    let off_board = rig(|_| {});
+    let target = part(5_000.0);
+    let drawn = off_board
+        .copy_named("copy", Some(&target), Some(&steps))
+        .await;
+    assert_eq!(drawn.unwrap(), None);
+    assert!(off_board.browser.seen().captures.is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_step_whose_target_is_no_selector_is_named() {
+    let frames = r#"[{"src":"board","x":0,"y":0,"zoom":1,"shown":1}]"#;
+    let page = ScriptedPage::new(&json!({
+        "main": [[1280, 700], null, frames],
+        "frames": [{ "url": "board", "answers": ["invalid"] }],
+    }));
+    let steps = motion_steps_of(Some(&json!([{ "picture": "first" }])))
+        .unwrap()
+        .unwrap();
+    let target = PictureTarget::Selector(":::".to_owned());
+    let error = run_steps(&page, &steps, Some(&target)).await.unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "Step 0 names something that is not a CSS selector."
+    );
+}
+
 #[tokio::test]
 async fn a_shown_picture_fits_an_answer() {
     let shown = |width, height, bytes: usize, over_link| async move {
@@ -1070,4 +1158,19 @@ async fn a_shown_picture_fits_an_answer() {
     let picture = Arc::new(picture);
     let answer = shown_picture(&picture, full, true, |_| ready(Ok(Vec::new())));
     assert_eq!(answer.await.unwrap(), None);
+}
+
+#[tokio::test]
+async fn pixels_that_do_not_fill_their_size_are_an_error_and_reach_no_thread() {
+    let work = Arc::new(Encoder {
+        answers: true,
+        asked: Mutex::default(),
+    });
+    let threads = PictureThreads::new(work.clone(), PICTURE_THREAD_TIMEOUT, ENCODE_TIMEOUT);
+    let pngs = PicturePngs::new(Arc::new(threads), Arc::new(Reports::default()));
+    let mut short = blank(3, 2);
+    short.rgba.truncate(5);
+    let png = pngs.png(&Arc::new(short), PicturePurpose::Copy).await;
+    assert!(png.is_err());
+    assert_eq!(*work.asked.lock().unwrap(), 0);
 }

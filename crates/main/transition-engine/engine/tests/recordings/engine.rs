@@ -47,10 +47,12 @@ use kangentic_shared_types::{
     AgentAccountKind, AgentExecutionServer, AgentLaunchOptionInfo, AgentProjectExecution,
     AutomationConfig, ConversationExpiredNotice, ExitSequenceStep, LaunchStartPath, ProjectRemote,
     ResolvedExecutionTarget, ResumeAccountMatch, Secret, SessionIdCreationOutcome, SessionRecord,
-    SessionStatus, SpawnRemote, Task,
+    SessionStartReport, SessionStatus, SessionUsage, SpawnRemote, Task,
 };
 use kangentic_transition_engine::StoredMode;
-use kangentic_transition_engine::agent::{Agent, Asked, ResumePromptDelivery};
+use kangentic_transition_engine::agent::{
+    Agent, Asked, BackgroundMove, ResumePromptDelivery, StatusFile,
+};
 use kangentic_transition_engine::cleanup_outside::SessionEnds;
 use kangentic_transition_engine::early_agent::EarlyAgentHandle;
 use kangentic_transition_engine::project_rows::ProjectRows;
@@ -68,7 +70,9 @@ use tokio_util::sync::CancellationToken;
 use super::cases;
 use super::cleanup_world::{NOW_MS, PROJECT, SentReports};
 use super::disk::RecordedFiles;
-use super::harness::{CountedStamps, TestRows, TestThread, select, stated, wait_for};
+use super::harness::{
+    CountedStamps, TestRows, TestThread, Written, assert_written, select, stated, wait_for,
+};
 
 const TASK: &str = "task-1234567890";
 /// The card of every story, in the column that runs agents.
@@ -96,6 +100,9 @@ pub struct AgentFacts {
     host_files: bool,
     /// No story has it, because their hosts are made up.
     remote_cli_name: Option<String>,
+    /// The agent has background sessions, and reads them from its session starts. No story has it.
+    #[serde(skip)]
+    keeps_background: bool,
 }
 
 #[derive(Clone, Deserialize)]
@@ -135,6 +142,9 @@ pub struct OutsideFacts {
     dev_port: Option<u16>,
     /// Its scripts run on a host. No story of a start has it.
     scripts_on_host: bool,
+    /// Files on top of the recorded ones. No story has them.
+    #[serde(skip)]
+    files: BTreeMap<String, String>,
 }
 
 impl OutsideFacts {
@@ -416,6 +426,70 @@ struct FakeAgent {
 }
 
 impl Agent for FakeAgent {
+    fn stated_permission_mode_wins_on_resume(&self) -> bool {
+        false
+    }
+
+    fn resume_keeps_session_model(&self) -> bool {
+        false
+    }
+
+    fn can_verify_slash_submission(&self) -> bool {
+        true
+    }
+
+    fn can_escalate_on_verification_failure(&self) -> bool {
+        true
+    }
+
+    fn stops_background_sessions(&self) -> bool {
+        self.facts.keeps_background
+    }
+
+    fn status_file(&self) -> Option<&dyn StatusFile> {
+        self.facts
+            .keeps_background
+            .then_some(self as &dyn StatusFile)
+    }
+
+    fn resolve_resumable_session_id<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, String>> {
+        None
+    }
+
+    fn locate_resume_history_file<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, Option<String>>> {
+        None
+    }
+
+    fn on_project_relocated<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, ()>> {
+        None
+    }
+
+    fn prove_conversation_gone<'a>(
+        &'a self,
+        _: kangentic_transition_engine::agent::GoneConversation<'a>,
+    ) -> Option<
+        kangentic_transition_engine::agent::Asked<
+            'a,
+            kangentic_transition_engine::agent::ConversationProof,
+        >,
+    > {
+        None
+    }
+
     fn resume_prompt_delivery(&self) -> ResumePromptDelivery {
         if self.facts.types_resume_prompt {
             ResumePromptDelivery::Typed
@@ -436,6 +510,24 @@ impl Agent for FakeAgent {
         _: Option<&'a str>,
     ) -> Asked<'a, Option<String>> {
         Box::pin(async { Ok(None) })
+    }
+}
+
+impl StatusFile for FakeAgent {
+    fn parse_status(&self, _: &str) -> Option<SessionUsage> {
+        None
+    }
+
+    fn reads_session_starts(&self) -> bool {
+        true
+    }
+
+    fn parse_session_start(&self, hook_context: &str) -> Option<SessionStartReport> {
+        serde_json::from_str(hook_context).ok()
+    }
+
+    fn confirms_background_move<'a>(&'a self, _: BackgroundMove<'a>) -> Option<Asked<'a, bool>> {
+        None
     }
 }
 
@@ -758,11 +850,17 @@ impl StartAccounts for Outside {
 
     fn stop_background_session(
         &self,
-        _: &Rc<dyn LaunchAgent>,
-        _: &str,
-        _: &str,
+        agent: &Rc<dyn LaunchAgent>,
+        agent_session_id: &str,
+        cli_path: &str,
     ) -> LocalBoxFuture<'static, Result<bool, Caught>> {
-        unreachable!("the agent has no background sessions")
+        self.notes.note(json!([
+            "stop-background",
+            agent.name(),
+            agent_session_id,
+            cli_path
+        ]));
+        Box::pin(async { Ok(true) })
     }
 }
 
@@ -1201,7 +1299,9 @@ impl World {
         let plan_approvals = Arc::new(PlanApprovalSpawns::new());
         let plan_mode = outside.facts.plan_mode.clone();
         plan_approvals.set_mode_resolver(move |_, _| Ok(plan_mode.clone()));
-        let files = Arc::new(RecordedFiles::of(case.files()));
+        let mut files = case.files().clone();
+        files.extend(outside.facts.files.clone());
+        let files = Arc::new(RecordedFiles::of(&files));
         let off_main = Arc::new(OffMain::new(Arc::new(NoProcesses), platform, None));
         let (settled, with_files) = (notes.clone(), Rc::clone(&outside.with_files));
         let engine = AgentStarts::new(StartParts {
@@ -1375,21 +1475,45 @@ async fn tell(case: &Case, platform: Platform) -> Value {
     })
 }
 
-fn tell_again(fixture: &str, platform: Platform) {
+/// Answers the lines that the stories wrote to the log.
+fn tell_again(fixture: &str, platform: Platform) -> Vec<String> {
+    let written = Written::listen();
     for case in cases(fixture) {
         let told = wait_for(tell(&case, platform));
         case.assert_returns(&told);
     }
+    written.take()
 }
 
 #[test]
 fn starts_a_new_conversation() {
-    tell_again("fresh-starts", Platform::Linux);
+    let lines = tell_again("fresh-starts", Platform::Linux);
+    for line in [
+        "INFO [spawnAgent] fake CLI found at /usr/bin/fake (v1.2.3)",
+        "INFO [spawnAgent] Task task-123 opens on a slash command, so its prompt prefix is not sent.",
+    ] {
+        assert_written(&lines, line);
+    }
 }
 
 #[test]
 fn goes_on_with_a_conversation_or_replaces_one_that_is_gone() {
-    tell_again("resumed-starts", Platform::Linux);
+    let lines = tell_again("resumed-starts", Platform::Linux);
+    // Why a resume became a new conversation is in the log.
+    let told = |start: &str, end: &str| {
+        let found = lines
+            .iter()
+            .any(|line| line.starts_with(start) && line.contains(end));
+        assert!(found, "{start}...{end}\nis not in\n{}", lines.join("\n"));
+    };
+    told(
+        "INFO [spawnAgent] Resume downgraded to fresh for task task-123: agent session ",
+        " never wrote a conversation (session ended before its first turn)",
+    );
+    told(
+        "INFO [spawnAgent] Resume replaced by a fresh session for task task-123: the Fake Agent conversation ",
+        " is gone (last active ",
+    );
 }
 
 #[test]
@@ -1400,15 +1524,86 @@ fn lets_go_of_what_a_failed_start_holds() {
 
 #[test]
 fn starts_on_a_host() {
-    tell_again("starts-on-a-host", Platform::Linux);
+    let lines = tell_again("starts-on-a-host", Platform::Linux);
+    assert_written(
+        &lines,
+        "INFO [spawnAgent] fake runs on host host-123 as fake",
+    );
 }
 
 #[test]
 fn starts_early_and_takes_the_agent_over() {
-    tell_again("early-starts", Platform::Linux);
+    let lines = tell_again("early-starts", Platform::Linux);
+    // Which agent a task has, and why it has none from its setup script, can be read in the log.
+    let told = |part: &str| {
+        let found = lines
+            .iter()
+            .any(|line| line.starts_with("INFO [spawnAgent] task=") && line.contains(part));
+        assert!(found, "{part}\nis not in\n{}", lines.join("\n"));
+    };
+    told(" adopted the agent started during its setup script: agent=");
+    told(
+        " not started during its setup script: its launch draws no input box in the alternate screen",
+    );
+    told(" discarded the agent started during its setup script");
 }
 
 #[test]
 fn starts_through_a_shim_that_cannot_be_read_past() {
     tell_again("starts-through-a-shim", Platform::Windows);
+}
+
+#[test]
+fn a_resume_stops_the_background_session_that_holds_its_conversation() {
+    const HELD: &str = "33333333-3333-4333-8333-333333333333";
+    let case = cases("resumed-starts").remove(0);
+    let story: Story = case.argument(0);
+    let rows = TestRows::with_rows(&[CARD.to_owned()]);
+    for statement in &story.sql {
+        rows.execute(&statement.replace("conversation-1234", HELD));
+    }
+    let context = json!({
+        "agentSessionId": HELD, "movesConversation": false, "inBackgroundSession": true,
+    });
+    let line = json!({ "type": "session_start", "hookContext": context.to_string() });
+    let events = format!("{PROJECT}/.kangentic/sessions/session-old/events.jsonl");
+    let mut agent = story.agent;
+    agent.keeps_background = true;
+    let mut outside = story.outside;
+    outside.files.insert(events, line.to_string());
+    let world = World::new(
+        &case,
+        &rows,
+        story.config,
+        agent,
+        outside,
+        Platform::Linux,
+        None,
+    );
+
+    let card = {
+        let rows: &dyn ProjectRows = &*rows;
+        rows.read(|connection, stamps| TaskRepository::new(connection, stamps).get_by_id(TASK))
+    };
+    let card: Task = card.unwrap().unwrap();
+    let overrides = overrides_of(Overrides::default(), None);
+    let options = StartOptions {
+        permission_override: None,
+        resume_prompt: None,
+        agent_override: None,
+        handoff_prompt_prefix: None,
+        overrides: &overrides,
+        signal: &world.notes.stop,
+    };
+    wait_for(world.engine.start(&card, false, options)).unwrap();
+
+    let entries = world.notes.entries();
+    let stops: Vec<&Value> = entries
+        .iter()
+        .filter(|entry| entry[0] == "stop-background")
+        .collect();
+    assert_eq!(
+        stops,
+        [&json!(["stop-background", "fake", HELD, "/usr/bin/fake"])]
+    );
 }

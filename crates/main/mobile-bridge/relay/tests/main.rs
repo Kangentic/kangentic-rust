@@ -5,8 +5,10 @@
     reason = "a test fails by panicking"
 )]
 
+mod client_edges;
 mod common;
 mod pairing;
+mod pairing_edges;
 mod push;
 mod relay_network;
 mod transport;

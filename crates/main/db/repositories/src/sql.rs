@@ -209,7 +209,29 @@ pub(crate) fn number_positions(
 
 #[cfg(test)]
 mod tests {
+    use kangentic_shared_types::ActionType;
+
     use super::*;
+
+    /// A column can hold any kind of value, whatever it was made for.
+    #[test]
+    fn a_value_of_another_kind_is_read_as_the_original_reads_it() {
+        fn one<T: Column>(connection: &Connection, value: &str) -> Option<T> {
+            let sql = format!("SELECT {value}");
+            first(connection, &sql, [], |row| at(row, 0)).ok().flatten()
+        }
+        let connection = Connection::open_in_memory().unwrap();
+        assert_eq!(one::<String>(&connection, "2.5"), Some("2.5".to_owned()));
+        assert_eq!(one::<String>(&connection, "2.0"), Some("2".to_owned()));
+        assert_eq!(one::<Number>(&connection, "'2'"), None);
+        let kind = one::<OrUnknown<ActionType>>(&connection, "5");
+        assert_eq!(kind.as_ref().map(OrUnknown::as_str), Some("5"));
+        // The original asks `=== 1`.
+        assert_eq!(one::<bool>(&connection, "1.0"), Some(true));
+        assert_eq!(one::<bool>(&connection, "0.5"), Some(false));
+        assert_eq!(one::<bool>(&connection, "'1'"), Some(false));
+        assert_eq!(one::<bool>(&connection, "NULL"), Some(false));
+    }
 
     #[test]
     fn a_row_may_ask_for_its_columns_in_another_order() {

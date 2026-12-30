@@ -611,3 +611,47 @@ async fn fails_on_an_image_with_no_real_address() {
         ("TypeError", "Invalid URL")
     );
 }
+
+/// The name a saved source gets when the user gives it none.
+#[test]
+fn names_a_source_by_its_vault() {
+    let sandbox = Sandbox::new();
+    assert_eq!((URL_PARSER.build_label)(sandbox.address()), "Work");
+}
+
+/// There is nothing to install or to sign in to for a folder of this computer.
+#[tokio::test]
+async fn is_ready_without_any_set_up() {
+    let adapter = Sandbox::new().notes();
+    let ready = adapter.check_prerequisites(None).await.unwrap();
+    assert!(ready.cli_ok && ready.auth_ok && ready.message.is_none());
+}
+
+#[test]
+fn reads_the_time_of_a_note_from_before_1970() {
+    let sandbox = Sandbox::new();
+    let note = sandbox.write("old.md", "text");
+    let file = std::fs::File::options().write(true).open(&note).unwrap();
+    let before = std::time::UNIX_EPOCH - Duration::from_millis(1500);
+    file.set_modified(before).unwrap();
+    assert_eq!(SystemVaultFiles.stats(&note).unwrap().modified, -1500);
+}
+
+/// A link in a vault can lead anywhere on the computer, so nothing behind one is imported.
+#[cfg(unix)]
+#[test]
+fn passes_over_a_link_in_a_vault() {
+    let sandbox = Sandbox::new();
+    let elsewhere = sandbox.folder.path().join("elsewhere.md");
+    std::fs::write(&elsewhere, "private").unwrap();
+    std::os::unix::fs::symlink(&elsewhere, sandbox.vault.join("linked.md")).unwrap();
+    sandbox.write("own.md", "own");
+    let read =
+        read_vault_items(&SystemVaultFiles, sandbox.address(), VaultItemKind::Notes).unwrap();
+    let ids: Vec<&str> = read
+        .items
+        .iter()
+        .map(|item| item.external_id.as_str())
+        .collect();
+    assert_eq!(ids, ["own.md"]);
+}

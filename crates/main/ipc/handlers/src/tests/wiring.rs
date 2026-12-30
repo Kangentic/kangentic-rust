@@ -5,6 +5,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_agent_common::agent::cli_target::CliPlace;
@@ -18,7 +19,8 @@ use kangentic_ipc_helpers::command_terminal_background_session::EndedCommandTerm
 use kangentic_ipc_helpers::command_terminal_browser::TerminalStarts;
 use kangentic_ipc_helpers::command_terminal_history::TerminalHistoryApp;
 use kangentic_ipc_helpers::command_terminal_leftovers::{
-    CommandTerminalLeftovers, LaterReapOutcome, LeftoverApp, ReapReportHold, RespawnOutcome,
+    CommandTerminalLeftovers, LaterReapOutcome, LeftoverApp, ReapAttempt, ReapReportHold,
+    RespawnOutcome,
 };
 use kangentic_ipc_helpers::task_cleanup::ReapOptions;
 use kangentic_ipc_helpers::task_cleanup::outside::ReapCaller;
@@ -39,6 +41,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tokio::sync::oneshot;
 
+use super::ask::{One, ask};
 use super::bench::{Answer, Bench, Values, replay};
 use super::terminal_world::{FakeAgents, FakeSettings, place_name};
 use super::world::{FakeApp, World};
@@ -54,6 +57,7 @@ use crate::register_all::listeners::{
     BootSettle, HostLosses, HostRecovery, LostToHost, RemoteRows, RemoteTerminalRows,
     count_starting_agents,
 };
+use crate::register_all::messages as handlers;
 use crate::register_all::renderer_reports::{
     UsageCounts, track_feature_used, track_renderer_error,
 };
@@ -825,6 +829,21 @@ impl App {
                     title: task["title"].clone(),
                     wsl_distros: values.get(4),
                 };
+                // `holdOutcomeAfterReap` of the original: the reports wait only after a first reap that failed.
+                let told = |attempt, finished| leftovers.hold_outcome_after_reap(attempt, finished);
+                assert!(told(ReapAttempt::First, false).is_none());
+                assert!(matches!(
+                    told(ReapAttempt::First, true),
+                    Some(LaterReapOutcome::NoneDue)
+                ));
+                assert!(matches!(
+                    told(ReapAttempt::Later, true),
+                    Some(LaterReapOutcome::Done)
+                ));
+                assert!(matches!(
+                    told(ReapAttempt::Later, false),
+                    Some(LaterReapOutcome::Failed)
+                ));
                 let reaping = leftovers.reap(&asked, Rc::new(NoHold));
                 return Answer::later(async {
                     Ok(json!(if reaping.await? { "done" } else { "failed" }))
@@ -909,6 +928,8 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
             let fake = &app.parts.0;
             if let (Some(id), Some(path)) = (fake.id(), fake.path()) {
                 app.context().show(&id, &path);
+                // Whoever asks the context for the shown project gets its folder too.
+                assert_eq!(app.context().path(), Some(path));
             }
             return Answer::Nothing;
         }
@@ -987,4 +1008,66 @@ fn a_task_with_a_window_open_is_known() {
 #[test]
 fn what_a_page_reports_is_checked() {
     replay("renderer-reports", app, call);
+}
+
+/// The message of a page counts what the function behind it counts, with its context.
+#[test]
+fn what_a_page_sends_about_itself_is_counted() {
+    let bench = Bench::new();
+    let app = app(&bench, serde_json::from_value(json!({})).unwrap());
+    let context = json!({ "boundary": "panel", "panel": "Changes" });
+    track_renderer_error(&app.parts, &json!("It broke"), Some(&context));
+    track_feature_used(&app.parts, &json!("browser_pane"));
+    let counted = bench.events();
+    assert_eq!(counted.len(), 2);
+
+    let counts: Rc<dyn UsageCounts> = Rc::new(app.parts.clone());
+    let send = |name, params| {
+        let register = |to: &mut One| handlers::analytics(to, &counts);
+        let said = ask(register, 1, name, params).unwrap();
+        said.now_or_never().unwrap().unwrap();
+    };
+    send(
+        ipc::TRACK_RENDERER_ERROR,
+        json!({ "message": "It broke", "context": context }),
+    );
+    send(
+        ipc::TRACK_FEATURE_USED,
+        json!({ "feature": "browser_pane" }),
+    );
+    assert_eq!(bench.events(), counted);
+}
+
+/// What is no text reads as `String()` reads it, where a null in a list is nothing.
+#[test]
+fn a_failure_that_is_a_list_is_counted_as_its_items_joined() {
+    let bench = Bench::new();
+    let app = app(&bench, serde_json::from_value(json!({})).unwrap());
+    track_renderer_error(&app.parts, &json!([1, null, "b"]), None);
+    let counted = json!(bench.events());
+    assert!(
+        counted.to_string().contains(r#""message":"1,,b""#),
+        "{counted}"
+    );
+}
+
+/// The history asks for a list that is always there, so a host's rows that cannot be read are
+/// said in the log.
+#[test]
+fn a_host_whose_terminals_cannot_be_read_has_no_conversations_and_a_line_says_why() {
+    let far = json!({ "id": "far", "name": "Far", "path": "/far",
+        "remote": { "hostId": "h", "path": "/far" } });
+    let world = json!({ "projects": [far],
+        "answers": { "remote-terminals": { "$throws": "the rows are gone" } } });
+    let bench = Bench::new();
+    let app = app(&bench, serde_json::from_value(world).unwrap());
+    let log = super::testing_log::Log::listen();
+
+    let held = app.history().remote_conversation_ids("far");
+
+    assert_eq!(held, Vec::<String>::new());
+    log.assert_says(
+        &["could not read the terminals of the host: the rows are gone"],
+        &[],
+    );
 }

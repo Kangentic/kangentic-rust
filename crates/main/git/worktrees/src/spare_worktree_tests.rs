@@ -390,8 +390,15 @@ async fn stops_making_spares_for_a_script_that_takes_half_as_long_again() {
         assert_eq!(script().await, None);
     }
     fixture.disk.fail_always("rename", ".tmp", "EPERM");
+    let log = Log::listen();
     note("npm ci", 1.0, Some(1.0)).await;
     assert_eq!(script().await, None);
+    let said = log.take();
+    let warning = "WARN [SPARE] Could not record the claim's catch-up time: ";
+    assert!(
+        said.iter().any(|line| line.starts_with(warning)),
+        "{said:?}"
+    );
 }
 
 #[tokio::test]
@@ -844,7 +851,17 @@ async fn reports_a_discard_that_goes_wrong_and_not_one_of_a_closed_project() {
     let project = fixture.project();
     fixture.repository.write("other/file.txt", "kept");
     let outside = fixture.repository.at("other");
+    let log = crate::test_support::Log::listen();
     fixture.pool.discard(&project, &outside).await.unwrap();
+    // What stays on the disk, and why, can be read in the log.
+    let lines = log.take();
+    for start in [
+        "WARN [SPARE] Could not move ",
+        "WARN [SPARE] Could not remove ",
+    ] {
+        let found = lines.iter().any(|line| line.starts_with(start));
+        assert!(found, "{start}\n{}", lines.join("\n"));
+    }
     assert!(fixture.repository.exists("other/file.txt"));
     let reports = fixture.fake.reports.all();
     assert_eq!(reports.len(), 1, "{reports:?}");
@@ -896,7 +913,14 @@ async fn makes_one_spare_for_every_request() {
         asked: AtomicUsize::new(0),
         on_asked: Mutex::default(),
     });
+    let log = crate::test_support::Log::listen();
     fixture.request(&broken).await;
+    let lines = log.take();
+    let start = "WARN [SPARE] Could not check for a spare in ";
+    assert!(
+        lines.iter().any(|line| line.starts_with(start)),
+        "{lines:?}"
+    );
     let reports = fixture.fake.reports.all();
     assert!(
         reports.len() == 1 && reports[0].contains("stage=spare_check"),

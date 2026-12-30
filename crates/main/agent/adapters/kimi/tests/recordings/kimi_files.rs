@@ -11,9 +11,13 @@ use kangentic_agent_kimi::*;
 use kangentic_agent_kimi::{
     ParsedSubagentUsage, SessionIdSearch, SpawnCommandOptions, TranscriptSource,
 };
+use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageReadRequest};
 use kangentic_agent_launch::hooks::KangenticMcpRelay;
 use kangentic_port_fixtures::Case;
-use kangentic_shared_types::{PermissionMode, SessionIdStoreEvidence};
+use kangentic_shared_types::{
+    PermissionMode, SessionIdStoreEvidence, TranscriptPageDirection,
+    TranscriptPageUnavailableReason,
+};
 use serde_json::{Value, json};
 
 use crate::computer::{
@@ -788,4 +792,126 @@ fn reads_a_file_again_only_when_it_changed() {
         .put_at(config, named("Three"), RECORDED_AT_MS + 1, 1);
     assert_eq!(name().as_deref(), Some("Three"));
     assert_eq!(computer.disk.count("read"), reads + 1);
+}
+
+/// The tools, the agents and the deletion of a session are read from the files its id names.
+#[test]
+fn reads_what_the_files_of_a_session_say_of_it() {
+    let index = "{\"sessionId\":\"a\",\"sessionDir\":\"/s/a\",\"workDir\":\"/w\"}\n\
+        {\"sessionId\":\"g\",\"sessionDir\":\"/s/g\",\"workDir\":\"/w\",\"deleted\":true}\n";
+    let computer = Computer::new(LINUX, FakeDisk::default());
+    computer
+        .disk
+        .put("/home/dev/.kimi-code/session_index.jsonl", index);
+    computer.disk.put(
+        "/s/a/agents/main/wire.jsonl",
+        tool_call("c", "Read", T, "s"),
+    );
+    computer.disk.put(
+        "/s/a/agents/agent-0/wire.jsonl",
+        step_end("s1", json!({ "output": 1 }), Some(T)),
+    );
+    let adapter = KimiAdapter::new(computer.services());
+    let calls = |agent_session_id| {
+        let source = TranscriptSource {
+            agent_session_id,
+            ..TranscriptSource::default()
+        };
+        adapter
+            .transcript_tool_counts(source, None, None)
+            .map(|counts| json!(counts.tool_call_count))
+    };
+    assert_eq!(calls(Some("a")), Some(json!(1)));
+    assert_eq!(calls(Some("b")), None);
+    assert!(adapter.stat_subagent_transcripts("a", None).is_some());
+    assert!(adapter.stat_subagent_transcripts("b", None).is_none());
+    assert!(adapter.prove_conversation_gone("g", None));
+    assert!(!adapter.prove_conversation_gone("a", None));
+    assert!(!adapter.prove_conversation_gone("b", None));
+    let request = TranscriptPageReadRequest {
+        direction: TranscriptPageDirection::Around,
+        cursor: None,
+        position: Some(0),
+        until_position: None,
+        max_bytes: 1_000,
+        source_token: None,
+        probe: false,
+    };
+    assert!(matches!(
+        adapter.read_transcript_page("b", &request, None),
+        TranscriptPageRead::Unavailable(TranscriptPageUnavailableReason::FileMissing)
+    ));
+}
+
+/// Leaving a folder takes the server out. A file that is gone meanwhile is what was wanted, and any other failure is
+/// said.
+#[test]
+fn says_only_when_the_file_of_the_server_stays() {
+    let config = "/p/.kimi-code/mcp.json";
+    for (kind, said) in [(ErrorKind::NotFound, 0), (ErrorKind::PermissionDenied, 1)] {
+        let disk = FakeDisk::default();
+        disk.put(config, r#"{"mcpServers":{"kangentic":{}}}"#);
+        disk.fail("remove", config, kind);
+        let ((), lines) = logged(|| remove_kimi_project_mcp_config(&disk, LINUX, "/p"));
+        assert_eq!(lines.len(), said, "{lines:?}");
+    }
+}
+
+/// A session on a host is not on this disk, and a list that cannot be opened proves nothing either way. So
+/// neither counts as a session that is gone.
+#[tokio::test]
+async fn says_nothing_of_a_session_it_cannot_look_at() {
+    let computer = Computer::new(LINUX, FakeDisk::default());
+    let disk = Arc::clone(&computer.disk);
+    let home = Arc::new(KimiHome::new(computer.machine));
+    let host = serde_json::from_value(json!({
+        "kind": "ssh", "hostId": "host-a", "home": "/home/dev", "shellName": "bash",
+        "localHome": "", "roots": [],
+    }))
+    .unwrap();
+    let claimed = HashSet::new();
+    let asked = |target| home.store_evidence("/w", target, Some(RECORDED_AT_MS), &claimed);
+    assert_eq!(asked(Some(&host)), SessionIdStoreEvidence::Unknown);
+    assert_eq!(home.locate("a", Some(&host)).await, None);
+
+    let index = home.session_index_path(None);
+    disk.put(&index, "");
+    disk.fail("read", &index, ErrorKind::PermissionDenied);
+    assert_eq!(asked(None), SessionIdStoreEvidence::Unknown);
+}
+
+/// Without the relay's script a Kimi in a distro could not reach the app, so no command comes out and the file of
+/// the project's servers is not written.
+#[test]
+fn starts_no_kimi_in_a_distro_whose_relay_cannot_be_copied() {
+    let computer = Computer::new(LINUX, FakeDisk::default());
+    computer.disk.put_folder("/p/.git/info");
+    computer.disk.fail(
+        "write",
+        "/p/.kangentic/kimi-wsl-hook.sh",
+        ErrorKind::PermissionDenied,
+    );
+    let mut options = with_server("/p", "one");
+    let place = crate::computer::ubuntu();
+    options.cli_target = Some(CliTarget::new(place, "/home/dev/kimi"));
+    let adapter = KimiAdapter::new(computer.services());
+    assert!(adapter.build_command(&options).is_err());
+    let files = computer.disk.files();
+    assert!(!files.contains_key("/p/.kimi-code/mcp.json"), "{files:?}");
+}
+
+/// A line that is JSON without a type says nothing, and the ones after it are read.
+#[test]
+fn passes_over_a_record_without_a_type() {
+    let computer = Computer::new(LINUX, FakeDisk::default());
+    let prompt = json!({
+        "type": "turn.prompt", "input": [{ "type": "text", "text": "hello" }], "time": T,
+    });
+    computer
+        .disk
+        .put(FILE, format!("{{\"time\":{T}}}\n{prompt}\n"));
+    let entries = parse_kimi_transcript(&computer.machine, "c-1", FILE, LIMITS.parse_window_bytes);
+    let entries = json!(entries);
+    assert_eq!(entries.as_array().map(Vec::len), Some(1), "{entries}");
+    assert_eq!(entries[0]["text"], "hello");
 }

@@ -875,7 +875,32 @@ pub fn screen_with(
 
 #[cfg(test)]
 mod tests {
-    use super::Closing;
+    use super::*;
+
+    #[test]
+    fn the_app_can_hold_the_program_open() {
+        let mut stays = |event: RunEvent<()>| {
+            if let RunEvent::ExitRequested { tx, .. } = event {
+                tx.send(ExitRequestedEventAction::Prevent).unwrap();
+            }
+        };
+        assert!(is_exit_prevented(&mut stays, None));
+        assert!(!is_exit_prevented(&mut |_: RunEvent<()>| {}, Some(0)));
+    }
+
+    /// The library copies a message, and the work in it is still done only once.
+    #[test]
+    fn work_for_the_thread_of_the_windows_is_done_once() {
+        let done = Arc::new(AtomicU32::new(0));
+        let counts = Arc::clone(&done);
+        let work = Once::new(Box::new(move || {
+            counts.fetch_add(1, Ordering::SeqCst);
+        }));
+        let copy = work.clone();
+        work.run();
+        copy.run();
+        assert_eq!(done.load(Ordering::SeqCst), 1);
+    }
 
     #[test]
     fn the_program_ends_after_every_page_that_is_on_its_way_out() {

@@ -281,6 +281,27 @@ mod tests {
         assert_eq!(lookup_code(&io::Error::other(missing)), "ENOTFOUND");
     }
 
+    /// Node names the one address it tried. With several tried, its error has no text, as in 0.74.0.
+    #[test]
+    fn a_refused_connection_names_where_it_went() {
+        let place = |found: &[&str]| Place {
+            text: "http://example.invalid/x".to_owned(),
+            url: Url::parse("http://example.invalid/x").unwrap(),
+            addresses: Arc::new(Mutex::new(
+                found.iter().map(|one| one.parse().unwrap()).collect(),
+            )),
+        };
+        let none = place(&[]).not_connected("ECONNREFUSED");
+        assert_eq!(none.message, "connect ECONNREFUSED example.invalid:80");
+        let one = place(&["127.0.0.1:0"]).not_connected("ECONNREFUSED");
+        assert_eq!(one.message, "connect ECONNREFUSED 127.0.0.1:80");
+        let several = place(&["127.0.0.1:0", "[::1]:0"]).not_connected("ECONNREFUSED");
+        assert_eq!(
+            (several.name, several.code, several.message.as_str()),
+            ("AggregateError", Some("ECONNREFUSED"), "")
+        );
+    }
+
     /// The texts are those of rustls: with the names it checked, and as the Windows verifier gives them.
     #[test]
     fn a_refused_certificate_has_nodes_code() {

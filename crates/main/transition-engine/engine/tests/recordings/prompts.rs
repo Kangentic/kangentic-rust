@@ -67,6 +67,52 @@ struct TestAgent {
 }
 
 impl Agent for TestAgent {
+    fn types_fresh_prompt(&self) -> bool {
+        false
+    }
+
+    fn stops_background_sessions(&self) -> bool {
+        false
+    }
+
+    fn resolve_resumable_session_id<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, String>> {
+        None
+    }
+
+    fn locate_resume_history_file<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, Option<String>>> {
+        None
+    }
+
+    fn on_project_relocated<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, ()>> {
+        None
+    }
+
+    fn prove_conversation_gone<'a>(
+        &'a self,
+        _: kangentic_transition_engine::agent::GoneConversation<'a>,
+    ) -> Option<
+        kangentic_transition_engine::agent::Asked<
+            'a,
+            kangentic_transition_engine::agent::ConversationProof,
+        >,
+    > {
+        None
+    }
+
     fn resume_prompt_delivery(&self) -> ResumePromptDelivery {
         self.facts.delivery
     }
@@ -365,6 +411,64 @@ fn puts_a_message_on_the_command_line_or_types_it() {
     }
     struct Typist(bool);
     impl Agent for Typist {
+        fn stated_permission_mode_wins_on_resume(&self) -> bool {
+            false
+        }
+
+        fn resume_keeps_session_model(&self) -> bool {
+            false
+        }
+
+        fn can_verify_slash_submission(&self) -> bool {
+            true
+        }
+
+        fn can_escalate_on_verification_failure(&self) -> bool {
+            true
+        }
+
+        fn stops_background_sessions(&self) -> bool {
+            false
+        }
+
+        fn resolve_resumable_session_id<'a>(
+            &'a self,
+            _: &'a str,
+            _: &'a str,
+            _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+        ) -> Option<kangentic_transition_engine::agent::Asked<'a, String>> {
+            None
+        }
+
+        fn locate_resume_history_file<'a>(
+            &'a self,
+            _: &'a str,
+            _: &'a str,
+            _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+        ) -> Option<kangentic_transition_engine::agent::Asked<'a, Option<String>>> {
+            None
+        }
+
+        fn on_project_relocated<'a>(
+            &'a self,
+            _: &'a str,
+            _: &'a str,
+        ) -> Option<kangentic_transition_engine::agent::Asked<'a, ()>> {
+            None
+        }
+
+        fn prove_conversation_gone<'a>(
+            &'a self,
+            _: kangentic_transition_engine::agent::GoneConversation<'a>,
+        ) -> Option<
+            kangentic_transition_engine::agent::Asked<
+                'a,
+                kangentic_transition_engine::agent::ConversationProof,
+            >,
+        > {
+            None
+        }
+
         fn resume_prompt_delivery(&self) -> ResumePromptDelivery {
             ResumePromptDelivery::CommandLine
         }
@@ -802,4 +906,24 @@ fn says_that_the_database_is_closed() {
         read.unwrap_err().to_string(),
         "The database connection is not open"
     );
+}
+
+/// Sessions that cannot be read are not the same as none: a new conversation would leave the old one behind.
+#[test]
+fn a_start_whose_sessions_cannot_be_read_fails() {
+    let rows = TestRows::with_rows(&[]);
+    rows.execute("ALTER TABLE sessions RENAME TO elsewhere");
+    let rows: Rc<dyn ProjectRows> = rows;
+    let variables = TemplateVars::default();
+    let options = SpawnIntentOptions {
+        task_id: "task",
+        session_type: "agent",
+        isolated_swimlane_id: None,
+        prompt_template: None,
+        template_vars: &variables,
+        resume_prompt: Some("Go on"),
+        force_fresh: false,
+    };
+    let intent = rows.sessions(|sessions| resolve_spawn_intent(Some(sessions), &options));
+    assert!(intent.is_err());
 }

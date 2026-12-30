@@ -13,7 +13,7 @@ use kangentic_remote_hosts::error::{HostError, Result};
 use kangentic_remote_hosts::host_agent_probe::{HostAgentProbe, HostAgentStatus};
 use kangentic_remote_hosts::host_file_sync::{HostFileSyncDeps, HostFileSyncs};
 use kangentic_remote_hosts::host_files::HostFiles;
-use kangentic_remote_hosts::host_transfer::{HostCommandAccess, ProjectHosts};
+use kangentic_remote_hosts::host_transfer::{HostAccess, HostCommandAccess, ProjectHosts};
 use kangentic_remote_hosts::remote_launch::{LaunchHosts, RemoteLaunchResolver};
 use kangentic_remote_hosts::report::RemoteReporters;
 use kangentic_remote_link::Later;
@@ -40,6 +40,8 @@ struct FakeHost {
     mirror: String,
     file: Mutex<String>,
     is_removed: bool,
+    /// Whether its files cannot be read.
+    reads_fail: bool,
 }
 
 fn now<T: Send + 'static>(value: T) -> Later<Result<T>> {
@@ -57,6 +59,11 @@ impl HostCommandAccess for FilesOf {
 impl HostFiles for FilesOf {
     fn read_file(&self, host_path: &str) -> Later<Result<ReadFileResult>> {
         assert_eq!(host_path, "/home/dev/.fake.json");
+        if self.0.reads_fail {
+            let cause = HostError::refusal("the host went to sleep");
+            let failure = HostError::new("the file could not be read").with_cause(cause);
+            return Box::pin(async { Err(failure) });
+        }
         now(ReadFileResult {
             exists: true,
             content: Some(self.0.file.lock().unwrap().clone()),
@@ -145,6 +152,14 @@ impl FakeHost {
 
 /// The host, and the app's way to it.
 fn hosts_in(folder: &Path, is_removed: bool) -> (Arc<FakeHost>, ProjectStartHosts) {
+    hosts_that(folder, is_removed, false)
+}
+
+fn hosts_that(
+    folder: &Path,
+    is_removed: bool,
+    reads_fail: bool,
+) -> (Arc<FakeHost>, ProjectStartHosts) {
     let platform = Platform::current();
     let path_of = |name: &str| folder.join(name).to_str().unwrap().to_owned();
     let host = Arc::new(FakeHost {
@@ -152,6 +167,7 @@ fn hosts_in(folder: &Path, is_removed: bool) -> (Arc<FakeHost>, ProjectStartHost
         mirror: path_of("mirror"),
         file: Mutex::new("{}".to_owned()),
         is_removed,
+        reads_fail,
     });
     let reports: Arc<dyn ErrorReports> = Arc::new(SentReports::default());
     let (projects, files) = (Arc::clone(&host), Arc::clone(&host));
@@ -314,6 +330,118 @@ fn a_file_that_cannot_get_to_the_host_is_noted() {
         "{noted}"
     );
     assert_eq!(text_for("/elsewhere").as_deref(), Some("\na.png"));
+}
+
+/// A start that is given up leaves the copy to the next one, which takes the host's file again.
+#[test]
+fn a_start_that_is_given_up_no_longer_holds_the_hosts_files() {
+    let folder = tempfile::tempdir().unwrap();
+    let (host, hosts) = hosts_in(folder.path(), false);
+    let (_, agent) = agent(json!({ "remoteCliName": "fake", "hostFiles": true }));
+    let project = host.project.as_str();
+    wait_for(async {
+        let cli = hosts.find_cli(Some(project), project, &*agent, None);
+        let cli = cli.await.unwrap().unwrap();
+        let place = cli.cli_target.as_ref().map(CliTarget::place);
+        let pull = || hosts.pull_files(agent.remote_files(), project, place);
+        let copy = Path::new(&host.mirror).join(".fake.json");
+        let given_up = pull().await.unwrap().unwrap();
+        std::fs::write(&copy, "edited here").unwrap();
+        given_up.abandon();
+        pull().await.unwrap().unwrap();
+        assert_eq!(std::fs::read_to_string(&copy).unwrap(), "{}");
+    });
+}
+
+#[test]
+fn a_host_whose_files_cannot_be_read_fails_the_start_with_the_reason_behind_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let (host, hosts) = hosts_that(folder.path(), false, true);
+    let (_, agent) = agent(json!({ "remoteCliName": "fake", "hostFiles": true }));
+    let project = host.project.as_str();
+    let error = wait_for(async {
+        let cli = hosts.find_cli(Some(project), project, &*agent, None);
+        let cli = cli.await.unwrap().unwrap();
+        let place = cli.cli_target.as_ref().map(CliTarget::place);
+        hosts
+            .pull_files(agent.remote_files(), project, place)
+            .await
+            .err()
+            .unwrap()
+    });
+    let cause = error.cause().expect("the reason behind it is kept");
+    assert_eq!(cause.error().message, "the host went to sleep");
+    assert!(
+        cause.facts().is_user_configuration,
+        "a refusal would be reported"
+    );
+}
+
+/// Before the hosts are set up, every project starts on this computer.
+#[test]
+fn without_the_hosts_no_project_is_on_one() {
+    let folder = tempfile::tempdir().unwrap();
+    let (host, mut hosts) = hosts_in(folder.path(), false);
+    hosts.resolver = None;
+    let (_, agent) = agent(json!({ "remoteCliName": "fake" }));
+    let project = host.project.as_str();
+    assert!(!wait_for(hosts.runs_on_host(Some(project), project, &*agent)).unwrap());
+}
+
+/// A host that says it holds none of the files, and takes nothing.
+struct EmptyHost(Arc<Mutex<u32>>);
+
+impl HostCommandAccess for EmptyHost {
+    fn run_command(&self, _: HostCommandRequest) -> Later<Result<HostCommandResult>> {
+        *self.0.lock().unwrap() += 1;
+        now(HostCommandResult {
+            code: Some(0),
+            stdout: "KG:size:1:-\n".to_owned(),
+            stderr: String::new(),
+            timed_out: false,
+            error: None,
+        })
+    }
+}
+
+impl HostAccess for EmptyHost {
+    fn host_id(&self) -> &str {
+        HOST
+    }
+
+    fn path_presence(&self, _: Vec<String>) -> Later<Result<Vec<PathPresence>>> {
+        unreachable!("a copy asks for sizes")
+    }
+
+    fn remove_files(&self, _: Vec<String>) -> Later<Result<RemoveFilesResult>> {
+        unreachable!("a copy removes nothing")
+    }
+
+    fn listening_ports(&self) -> Later<Result<Vec<u16>>> {
+        unreachable!("a copy looks for no port")
+    }
+}
+
+/// A start that is called off sends no more of its task's files to the host.
+#[test]
+fn a_start_that_is_called_off_copies_no_file_to_the_host() {
+    let folder = tempfile::tempdir().unwrap();
+    let (host, mut hosts) = hosts_in(folder.path(), false);
+    let asked = Arc::new(Mutex::new(0));
+    let commands = Arc::clone(&asked);
+    hosts.hosts.access =
+        Arc::new(move |_| Some(Arc::new(EmptyHost(Arc::clone(&commands))) as Arc<dyn HostAccess>));
+    std::fs::create_dir_all(&host.project).unwrap();
+    let path = Path::new(&host.project).join("a.png");
+    std::fs::write(&path, "picture").unwrap();
+    let paths = [path.to_str().unwrap().to_owned()];
+    let signal = CancellationToken::new();
+    signal.cancel();
+    let text = Some("\na.png".to_owned());
+    let noted = wait_for(hosts.attachments_on_host(Some(&host.project), &paths, text, &signal));
+    let noted = noted.unwrap().unwrap();
+    assert!(noted.contains("ran out of time."), "{noted}");
+    assert_eq!(*asked.lock().unwrap(), 1, "only the sizes were asked for");
 }
 
 /// A look that fails says why, and is no answer that the project is here.

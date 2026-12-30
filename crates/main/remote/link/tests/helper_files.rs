@@ -479,3 +479,52 @@ async fn refuses_a_search_that_is_no_pattern() {
         IndexMap::<String, u64>::new()
     );
 }
+
+/// A transcript that could not be sent to its end is named in the host's log, or nobody knows it is cut short.
+#[tokio::test(start_paused = true)]
+async fn a_file_left_half_sent_at_the_end_is_logged() {
+    let log = support::log::Log::listen();
+    let world = World::new(&serde_json::from_value(json!({ "finalWaitMs": 20 })).unwrap());
+    world.disk.write_text("/home/dev/log", "0123456789");
+    world.sink.told.lock().unwrap().room = Some(0);
+    let file: WatchedFile =
+        serde_json::from_value(json!({ "key": "transcript", "path": "/home/dev/log" })).unwrap();
+    world.tail.watch("session-one", &[file], &[]).unwrap();
+    world.tail.unwatch("session-one").await;
+    log.assert_says(
+        &["[file-tail] session-: stopped 10 bytes before the end of file transcript"],
+        &[],
+    );
+}
+
+/// A status line that cannot be read is not sent as an empty one, which would blank what the app shows.
+#[tokio::test(start_paused = true)]
+async fn a_status_file_that_cannot_be_read_is_not_sent() {
+    let world = World::new(&serde_json::from_value(json!({})).unwrap());
+    let status = "/home/dev/status.json";
+    world.disk.write_text(status, "{}");
+    world.disk.apply(&DiskStep::Fail {
+        call: "readFile".to_owned(),
+        path: status.to_owned(),
+        code: "EACCES".to_owned(),
+    });
+    world
+        .hooks
+        .watch("session-one", "/home/dev/hooks", Some(status));
+    sleep(Duration::from_secs(5)).await;
+    assert_eq!(world.outcome()["told"], json!([]));
+}
+
+/// A version whose marker cannot be looked at may be the one a terminal runs, so nothing is listed or removed.
+#[test]
+fn a_version_whose_marker_cannot_be_looked_at_is_an_error() {
+    let disk = MemoryFiles::new();
+    disk.write_text("/host/1.0.0/.complete", "");
+    disk.apply(&DiskStep::Fail {
+        call: "stat".to_owned(),
+        path: "/host/1.0.0/.complete".to_owned(),
+        code: "EACCES".to_owned(),
+    });
+    let error = list_installed_versions(&disk, "/host").unwrap_err();
+    assert!(error.has_code("EACCES"));
+}

@@ -59,6 +59,7 @@ use crate::sessions::parts::*;
 use crate::sessions::trail::read_trail;
 use crate::sessions::{AppSessions, SessionParts, mark_own_call_idle};
 use crate::task_parts::Work;
+use crate::testing_log::Log;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1475,6 +1476,84 @@ fn links_what_the_output_says_of_a_pull_request() {
 #[test]
 fn moves_a_task_whose_plan_was_approved() {
     replay("session-plans", app, call);
+}
+
+/// An agent that could not be paused goes on using its place, so the log has to say it.
+#[test]
+fn a_pause_of_an_idle_session_of_no_project_that_fails_is_logged() {
+    let bench = Bench::new();
+    let world = json!({ "answers": { "suspend": { "$throws": "the host is gone" } } });
+    let app = app(&bench, typed(world));
+    let log = Log::listen();
+
+    app.events.emit(&ManagerEvent::IdleTimeout {
+        session_id: "s".to_owned(),
+        task_id: "t".to_owned(),
+        minutes: 5.0,
+    });
+    bench.settle();
+
+    log.assert_says(
+        &["WARN", "[idle-timeout] suspend failed: the host is gone"],
+        &[],
+    );
+}
+
+/// The session may have left the app by the time its start is heard: of no project, and of one. It still counts as
+/// a start, with nothing said of a worktree, and nothing is reported.
+#[test]
+fn a_session_that_left_before_its_start_is_heard_counts_without_a_worktree() {
+    let gone = json!({ "agent-name": "claude" });
+    let of_a_project = json!({ "agent-name": "claude", "project-of": "p" });
+    for answers in [gone, of_a_project] {
+        let bench = Bench::new();
+        let world = json!({ "projects": [{ "id": "p", "path": "/p" }], "sql": { "p": [] }, "answers": answers });
+        let app = app(&bench, typed(world));
+        let session = json!({
+            "id": "s", "taskId": "t", "projectId": "p", "pid": null, "status": "running", "shell": "bash",
+            "cwd": "/p", "startedAt": "t", "exitCode": null, "resuming": false, "agentSessionId": null,
+        });
+
+        app.events.emit(&told(
+            "session-changed",
+            &Values::of(&[json!("s"), session]),
+        ));
+        bench.settle();
+
+        let events: Vec<String> = bench.events().iter().map(ToString::to_string).collect();
+        let events = events.join("\n");
+        assert!(events.contains("session_spawn"), "{events}");
+        assert!(!events.contains("worktree"), "{events}");
+        assert!(!events.contains("session_db_write"), "{events}");
+    }
+}
+
+/// The card would stay in the planning column with nobody told why.
+#[test]
+fn a_plan_exit_whose_columns_cannot_be_read_is_reported() {
+    let bench = Bench::new();
+    let task = "INSERT INTO tasks (id, title, swimlane_id, position, created_at, updated_at, display_id, session_id)
+        VALUES ('t', 'Fix it', '00000000-0000-4000-8000-000000000002', 0, 't', 't', 1, 's')";
+    let session = json!({
+        "id": "s", "taskId": "t", "projectId": "p", "pid": null, "status": "running", "shell": "bash",
+        "cwd": "/p", "startedAt": "t", "exitCode": null, "resuming": false, "agentSessionId": null,
+    });
+    let world = json!({
+        "projects": [{ "id": "p", "path": "/p" }],
+        "sql": { "p": [task, "ALTER TABLE swimlanes RENAME TO gone"] },
+        "answers": { "sessions": [session] },
+    });
+    let app = app(&bench, typed(world));
+
+    app.events.emit(&ManagerEvent::PlanExit {
+        session_id: "s".to_owned(),
+    });
+    bench.settle();
+
+    let events: Vec<String> = bench.events().iter().map(ToString::to_string).collect();
+    let events = events.join("\n");
+    assert!(events.contains("plan_exit_move"), "{events}");
+    assert!(events.contains("no such table"), "{events}");
 }
 
 /// The recorder leaves `registerArtifactDetection` out, which has recordings in `kangentic-artifacts`.

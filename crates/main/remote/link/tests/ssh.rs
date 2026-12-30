@@ -759,3 +759,157 @@ async fn sees_whether_a_port_of_this_computer_is_taken() {
     drop(holder);
     assert!(!is_local_port_bound(port).await);
 }
+
+/// What a forwarder of host `h` did: how often the host was asked for its ports, and what was written down.
+#[derive(Default)]
+struct Forwarding {
+    asked: Mutex<u32>,
+    log: Mutex<Vec<String>>,
+    /// The host holds its answer while this is true.
+    holds_answer: watch::Sender<bool>,
+}
+
+/// A forwarder of a computer whose ports are all free, for a host that listens on port 3000.
+fn forwarder_to(programs: Arc<dyn ProgramStarter>) -> (Arc<PortForwarder>, Arc<Forwarding>) {
+    let seen = Arc::new(Forwarding::default());
+    let request_listening = {
+        let seen = Arc::clone(&seen);
+        Arc::new(move |_: String| -> kangentic_remote_link::Later<_> {
+            let seen = Arc::clone(&seen);
+            Box::pin(async move {
+                *seen.asked.lock().unwrap() += 1;
+                let_through(&seen.holds_answer).await;
+                Ok(vec![3000])
+            })
+        })
+    };
+    let listener = {
+        let seen = Arc::clone(&seen);
+        Arc::new(move |notice| {
+            if let ForwardNotice::Log(line) = notice {
+                seen.log.lock().unwrap().push(line);
+            }
+        })
+    };
+    let mut options = PortForwarderOptions::new(request_listening, programs, env(), listener);
+    options.is_local_port_bound = Arc::new(|_| Box::pin(async { false }));
+    (Arc::new(PortForwarder::new(options)), seen)
+}
+
+fn wants_3000(forwarder: &PortForwarder) {
+    forwarder.add_host("h", target(vec!["dev@example.com".to_owned()]));
+    forwarder.set_ports("h", &[3000]);
+    forwarder.set_link_up("h", true);
+}
+
+/// The port is given up while `ssh` starts, and the start then fails or not.
+struct GivenUp {
+    forwarder: std::sync::OnceLock<std::sync::Weak<PortForwarder>>,
+    programs: FakePrograms,
+}
+
+impl ProgramStarter for GivenUp {
+    fn start(&self, start: ProgramStart) -> Result<RunningProgram, RemoteError> {
+        let forwarder = self.forwarder.get().and_then(std::sync::Weak::upgrade);
+        forwarder.unwrap().set_ports("h", &[]);
+        self.programs.start(start)
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_ssh_for_a_port_that_was_given_up_while_it_started_is_ended() {
+    let programs = FakePrograms::default();
+    let starter = Arc::new(GivenUp {
+        forwarder: std::sync::OnceLock::new(),
+        programs: programs.clone(),
+    });
+    let (forwarder, seen) = forwarder_to(starter.clone());
+    starter.forwarder.set(Arc::downgrade(&forwarder)).unwrap();
+    wants_3000(&forwarder);
+    pass(10).await;
+    let ssh = programs.started().unwrap();
+    assert_eq!(ssh.stops(), [StopMode::Tree]);
+    assert_eq!(forwarder.list("h").len(), 0);
+
+    programs.refuse(RemoteError::new("spawn /usr/bin/ssh ENOENT"));
+    forwarder.set_ports("h", &[3000]);
+    pass(10).await;
+    assert_eq!(forwarder.list("h").len(), 0);
+    assert_eq!(*seen.log.lock().unwrap(), Vec::<String>::new());
+}
+
+/// A forward must not look open once nothing carries it.
+#[tokio::test(start_paused = true)]
+async fn an_ssh_that_is_gone_without_a_word_is_a_failed_forward() {
+    let programs = FakePrograms::default();
+    let (forwarder, seen) = forwarder_to(Arc::new(programs.clone()));
+    wants_3000(&forwarder);
+    pass(10).await;
+    let ssh = programs.started().unwrap();
+    ssh.prints("a banner").await;
+    ssh.does(ProgramEvent::OutputEnded).await;
+    drop(ssh);
+    pass(10).await;
+    let list = forwarder.list("h");
+    assert_eq!(list[0].state, PortForwardState::Blocked);
+    assert_eq!(list[0].detail.as_deref(), Some("ssh is gone"));
+    assert_eq!(
+        *seen.log.lock().unwrap(),
+        ["forward of port 3000 failed: ssh is gone"]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_host_that_is_removed_or_out_of_reach_is_not_asked_for_its_ports() {
+    let programs = FakePrograms::default();
+    let (forwarder, seen) = forwarder_to(Arc::new(programs.clone()));
+    wants_3000(&forwarder);
+    forwarder.remove_host("h");
+    pass(10).await;
+    assert_eq!(*seen.asked.lock().unwrap(), 0);
+
+    wants_3000(&forwarder);
+    forwarder.set_link_up("h", false);
+    pass(10).await;
+    assert_eq!(*seen.asked.lock().unwrap(), 0);
+    // It is asked again once it is back.
+    forwarder.set_link_up("h", true);
+    pass(10).await;
+    assert_eq!(*seen.asked.lock().unwrap(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_answer_of_a_host_that_was_removed_meanwhile_starts_nothing() {
+    let programs = FakePrograms::default();
+    let (forwarder, seen) = forwarder_to(Arc::new(programs.clone()));
+    seen.holds_answer.send_replace(true);
+    wants_3000(&forwarder);
+    pass(10).await;
+    forwarder.remove_host("h");
+    seen.holds_answer.send_replace(false);
+    pass(5000).await;
+    assert!(programs.started().is_none());
+    assert_eq!(*seen.asked.lock().unwrap(), 1);
+}
+
+/// `ssh` can exit before all it printed was read, and the rest is the host's answer all the same.
+#[tokio::test(start_paused = true)]
+async fn what_ssh_prints_after_it_exited_still_arrives() {
+    let programs = FakePrograms::default();
+    let mut connection = open_ssh_stream(&programs, &target(Vec::new()), "the relay", &env());
+    let ssh = programs.started().unwrap();
+    ssh.does(ProgramEvent::Exited(ProgramExit::Code(0))).await;
+    ssh.does(ProgramEvent::ErrorOutputEnded).await;
+    ssh.prints("late").await;
+    let late = StreamEvent::Data(Bytes::from_static(b"late"));
+    assert_eq!(connection.input.recv().await, Some(late));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_run_whose_end_is_never_told_is_an_error() {
+    let (played, run) = collected(CollectRunLimits::default()).await;
+    played.prints("half").await;
+    drop(played);
+    let error = run.await.unwrap().unwrap_err();
+    assert_eq!(error.message, "the program's end was never told");
+}

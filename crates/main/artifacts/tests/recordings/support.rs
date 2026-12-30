@@ -10,7 +10,7 @@ use kangentic_agent_common::clock::Clock;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_artifacts::error::{ArtifactError, Result};
 use kangentic_artifacts::files::{
-    ArtifactCopySource, ArtifactDirEntry, ArtifactFs, ArtifactReadHandle,
+    ArtifactCopySource, ArtifactDirEntry, ArtifactFileHash, ArtifactFs, ArtifactReadHandle,
 };
 use kangentic_artifacts::outside::Machine;
 use kangentic_port_fixtures::Case;
@@ -70,9 +70,22 @@ pub const ROOT: &str = "/p/.kangentic/artifacts";
 pub struct MemoryFs {
     files: Mutex<BTreeMap<String, Vec<u8>>>,
     fail_at: Mutex<Vec<String>>,
+    hashes: std::sync::atomic::AtomicBool,
+    on_host: std::sync::atomic::AtomicBool,
 }
 
 impl MemoryFs {
+    /// From now on it says its files are on a host.
+    pub fn is_on_host(&self) {
+        self.on_host
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// From now on it works hashes out where the files are, as a host does.
+    pub fn works_hashes_out(&self) {
+        self.hashes.store(true, Ordering::SeqCst);
+    }
+
     pub fn put(&self, path: &str, text: &str) {
         let bytes = text.as_bytes().to_vec();
         self.files.lock().unwrap().insert(path.to_owned(), bytes);
@@ -147,6 +160,9 @@ impl ArtifactReadHandle for MemoryHandle {
 #[async_trait]
 impl ArtifactFs for MemoryFs {
     fn location(&self) -> ValueLocation {
+        if self.on_host.load(std::sync::atomic::Ordering::SeqCst) {
+            return ValueLocation::Host;
+        }
         ValueLocation::Local
     }
 
@@ -221,6 +237,27 @@ impl ArtifactFs for MemoryFs {
             .iter()
             .map(|path| self.bytes_of(path).unwrap().len() as u64)
             .sum())
+    }
+
+    fn hashes_trees(&self) -> bool {
+        self.hashes.load(Ordering::SeqCst)
+    }
+
+    async fn hash_tree(&self, folder_path: &str) -> Result<Option<Vec<ArtifactFileHash>>> {
+        yield_now().await;
+        let listed: Vec<ArtifactFileHash> = self
+            .beneath(folder_path)
+            .iter()
+            .map(|path| {
+                let bytes = self.bytes_of(path).unwrap();
+                ArtifactFileHash {
+                    path: path[folder_path.len() + 1..].to_owned(),
+                    size: bytes.len() as u64,
+                    hash: Some(format!("hash of {}", String::from_utf8_lossy(&bytes))),
+                }
+            })
+            .collect();
+        Ok((!listed.is_empty()).then_some(listed))
     }
 
     async fn rename_folder(&self, from_path: &str, to_path: &str) -> Result<()> {

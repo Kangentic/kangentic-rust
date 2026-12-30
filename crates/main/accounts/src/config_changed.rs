@@ -46,3 +46,26 @@ impl AccountsConfigChanges {
         self.tell();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use super::*;
+
+    #[test]
+    fn tells_the_list_of_saved_settings_and_of_agents_installed_since() {
+        let changes = AccountsConfigChanges::default();
+        let told = Arc::new(AtomicUsize::new(0));
+        let count = Arc::clone(&told);
+        changes.set_listener(Some(Arc::new(move || {
+            count.fetch_add(1, Ordering::Relaxed);
+        })));
+        changes.note_accounts_config_changed();
+        changes.note_installed_agents_changed();
+        assert_eq!(told.load(Ordering::Relaxed), 2);
+        changes.set_listener(None);
+        changes.note_installed_agents_changed();
+        assert_eq!(told.load(Ordering::Relaxed), 2);
+    }
+}

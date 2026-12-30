@@ -161,7 +161,7 @@ export const recordings = {
     ] as Input[]).map(small),
   },
   'npm-shims-mixed': { platform: 'win32', call, inputs: mixed(700).map(small) },
-  'npm-shims-linux': { platform: 'linux', call, inputs: [['/shims/a.cmd', { '/shims/a.cmd': made.npmCmdShim('pkg\\cli.js'), '/shims/pkg/cli.js': '' }, {}], ['/shims/a.cmd', { '/shims/a.cmd': text('set "HERE=%~dp0"', START), '/shims/claude.ps1': '' }, {}]] as Input[] },
+  'npm-shims-linux': { platform: 'linux', call, inputs: [['/shims/a.cmd', { '/shims/a.cmd': made.npmCmdShim('pkg\\cli.js'), '/shims/pkg/cli.js': '' }, {}], ['/shims/a.cmd', { '/shims/a.cmd': text('set "HERE=%~dp0"', START), '/shims/claude.ps1': '' }, {}], ['/shims/a.cmd', { '/shims/a.cmd': '\r\n  \r\n' }, {}]] as Input[] },
   'npm-shim-names': {
     call: (name: string) => [shims.isWindowsBatchShim(name), shims.isNpmShimCandidate(name)],
     inputs: ['gemini.CMD', 'gemini.cmd', 'tool.bat', 'gemini.ps1', 'claude.EXE', 'gemini', 'gemini.js', 'gemini.cmd.bak', 'a.cmd\n'].map((name) => [name]),

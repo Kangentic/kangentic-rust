@@ -353,6 +353,30 @@ mod tests {
         assert!(!DecidesNothing.key(&key), "the page gets it");
     }
 
+    /// Says when it was dropped, which refuses its window.
+    struct Opener(Arc<std::sync::atomic::AtomicBool>);
+
+    impl crate::PopupOpener for Opener {
+        fn open(self: Box<Self>, _: PaneSetup) -> Reply<Arc<dyn Pane>> {
+            Reply::ready(Err(crate::PaneError::Closed))
+        }
+    }
+
+    impl Drop for Opener {
+        fn drop(&mut self) {
+            self.0.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+
+    #[test]
+    fn a_new_window_is_refused_where_nobody_decides() {
+        let is_refused = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let opener = Box::new(Opener(Arc::clone(&is_refused)));
+        let request = PopupRequest::new(String::new(), true, None, opener);
+        DecidesNothing.popup(request);
+        assert!(is_refused.load(std::sync::atomic::Ordering::SeqCst));
+    }
+
     #[test]
     fn a_pane_opens_web_pages_and_nothing_else_by_default() {
         let is_web_page = |url: &str| {

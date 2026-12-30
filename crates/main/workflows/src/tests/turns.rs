@@ -354,7 +354,7 @@ fn a_recovery_goes_on_after_a_restart() {
 }
 
 #[test]
-fn an_agent_that_hangs_is_interrupted() {
+pub(super) fn an_agent_that_hangs_is_interrupted() {
     replay("hangs", |app, method, _| {
         let workflows = &app.workflows;
         match method {

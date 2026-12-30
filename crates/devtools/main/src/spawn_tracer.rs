@@ -85,6 +85,40 @@ mod tests {
         }
     }
 
+    /// Ends trees its own way, as the system's processes do, and ends none here.
+    #[derive(Default)]
+    struct HeldTrees(Mutex<Vec<u32>>);
+
+    impl Processes for HeldTrees {
+        fn spawn(&self, command: &str, _: &[String], _: &SpawnOptions) -> Child {
+            panic!("{command} was started to end a tree")
+        }
+
+        fn signal(&self, _: SignalTarget, _: Option<Signal>) -> Result<(), SignalError> {
+            Ok(())
+        }
+
+        fn end_tree(&self, pid: u32) -> Child {
+            crate::lock(&self.0).push(pid);
+            crate::testing::silent_child()
+        }
+    }
+
+    #[tokio::test]
+    async fn ends_a_tree_the_way_the_processes_behind_it_do() {
+        let clock: Arc<dyn MeasuringClock> = Arc::new(SystemMeasuringClock::default());
+        let inner = Arc::new(HeldTrees::default());
+        let traced = TracedProcesses {
+            inner: Arc::clone(&inner) as Arc<dyn Processes>,
+            monitor: Arc::new(LagMonitor::new(Arc::clone(&clock))),
+            clock,
+            describe_caller: Arc::new(|| None),
+            platform: Platform::Windows,
+        };
+        traced.end_tree(7);
+        assert_eq!(*crate::lock(&inner.0), [7]);
+    }
+
     #[test]
     fn names_the_program() {
         let windows = |command| program_name(command, false, Platform::Windows);

@@ -72,3 +72,20 @@ impl Timers {
         lock(&self.0).by_key.contains_key(key)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn a_timer_of_an_owner_that_is_gone_does_nothing() {
+        let done = Arc::new(Mutex::new(false));
+        let kept = done.clone();
+        let timers = Timers::default();
+        timers.arm("host", Duration::from_secs(1), move || *lock(&kept) = true);
+        drop(timers);
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        tokio::task::yield_now().await;
+        assert!(!*lock(&done));
+    }
+}

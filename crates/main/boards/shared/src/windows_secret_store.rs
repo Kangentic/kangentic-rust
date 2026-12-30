@@ -330,6 +330,22 @@ mod tests {
         }
     }
 
+    /// A new key makes every saved sign-in unreadable, so the log says why there is one.
+    #[test]
+    fn says_in_the_log_why_there_is_a_new_key() {
+        let foreign = STANDARD.encode([KEY_TAG, &[7; 230]].concat());
+        let files = FakeSecretFiles::default();
+        files.put(
+            KEY_FILE,
+            &json!({ "os_crypt": { "encrypted_key": foreign } }).to_string(),
+        );
+        let log = crate::testing_log::Log::listen();
+        let key = load_key(&files, Path::new(KEY_FILE)).unwrap();
+        let saved = state(&files)["os_crypt"]["encrypted_key"].to_string();
+        let named = ["WARN", "another user's key for the saved secrets", "code="];
+        log.assert_says(&named, &[&foreign, &saved, &STANDARD.encode(&key)]);
+    }
+
     #[tokio::test]
     async fn encrypts_nothing_with_a_key_that_is_not_saved() {
         let files = Arc::new(FakeSecretFiles::default());

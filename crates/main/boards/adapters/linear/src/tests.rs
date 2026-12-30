@@ -399,9 +399,12 @@ async fn a_sign_in_saved_meanwhile_is_used_and_never_deleted() {
 async fn keeps_linears_error_when_the_file_cannot_be_deleted() {
     let rig = Rig::answering(&api_key("lin_api_test"), vec![unauthenticated()]).await;
     rig.outside.files.refuse_writes();
+    let log = crate::testing_log::Log::listen();
     let error = rig.linear.check_viewer().await.unwrap_err();
     assert_eq!(error.to_string(), "Authentication required");
     assert!(rig.outside.files.text(FILE).is_some());
+    let named = ["WARN", "could not clear the refused credential", "error="];
+    log.assert_says(&named, &["lin_api_test"]);
 }
 
 #[tokio::test]
@@ -612,6 +615,7 @@ async fn saves_a_browser_sign_in_or_takes_it_back() {
         Some(browser("new", TOMORROW, NOW))
     );
 
+    let log = crate::testing_log::Log::listen();
     for revoked in [200, 500] {
         let answers = vec![unauthenticated(), (revoked, json!({}))];
         let rig = Rig::answering(&api_key("before"), answers).await;
@@ -626,6 +630,8 @@ async fn saves_a_browser_sign_in_or_takes_it_back() {
         assert_eq!(rig.token_requests(), ["token=refresh-new"]);
         assert_eq!(rig.linear.credential().await, Some(api_key("before")));
     }
+    let named = ["WARN", "revoke after a failed sign-in failed", "error="];
+    log.assert_says(&named, &["refresh-new", "access-new"]);
 
     // Only a check that fails takes the sign-in back. One that belongs to nobody fails after it.
     for (data, is_revoked) in [
@@ -748,4 +754,62 @@ async fn trades_the_code_that_came_back_for_this_sign_in() {
     let challenge =
         crate::js::encode_base64_url(&<sha2::Sha256 as sha2::Digest>::digest(&form[4].1));
     assert_eq!(challenge, sent("code_challenge"));
+}
+
+/// "Open the page again" must open the page of Linear's waiting sign-in, not another one.
+// runs-here: it listens on a port of this computer.
+#[tokio::test]
+async fn opens_the_waiting_page_again_when_asked() {
+    let rig = Rig::new(None, FakeHttp::default()).await;
+    let browser = Arc::new(FakeBrowser::default());
+    let sign_ins = LoopbackSignIns::default();
+    let connection = LinearConnection::new(rig.linear.clone(), sign_ins.clone(), browser.clone());
+    // Linear knows three ports beforehand. A test takes any free one.
+    let account = rig.linear.account.clone();
+    let mut options = sign_in_options(account, browser.clone()).unwrap();
+    options.ports = crate::shared::loopback_sign_in::LoopbackPorts::Ephemeral;
+    let waiting = sign_ins.run(options);
+    let asked_again = async {
+        while browser.opened().is_empty() {
+            tokio::task::yield_now().await;
+        }
+        connection.reopen_sign_in().await.unwrap();
+        connection.cancel_sign_in();
+    };
+    let limit = std::time::Duration::from_secs(30);
+    let signing_in = async { tokio::join!(waiting, asked_again).0 };
+    tokio::time::timeout(limit, signing_in)
+        .await
+        .unwrap()
+        .unwrap();
+    let opened = browser.opened();
+    assert_eq!(opened.len(), 2);
+    assert_eq!(opened[0], opened[1]);
+}
+
+#[tokio::test]
+async fn has_nothing_to_renew_before_anybody_signs_in() {
+    let rig = Rig::new(None, FakeHttp::default()).await;
+    let now = rig.linear.account.clock.now_ms();
+    assert_eq!(rig.linear.keep_sign_in_alive(now).await, Ok(()));
+    assert!(rig.outside.http.requests().is_empty());
+}
+
+#[tokio::test]
+async fn says_that_the_sign_in_came_through_the_browser() {
+    let signed_in = browser("new", TOMORROW, NOW);
+    let rig = Rig::answering(&signed_in, vec![viewer()]).await;
+    let status = connection(&rig, FakeBrowser::default()).auth_status().await;
+    assert_eq!(to_json(status)["kind"], "oauth");
+}
+
+#[tokio::test]
+async fn writes_the_sign_in_again_when_the_secret_store_asks_for_it() {
+    let rig = Rig::new(Some(&api_key("kept")), FakeHttp::default()).await;
+    let written = rig.outside.store.encrypted().len();
+    rig.outside
+        .store
+        .set(|state| state.should_re_encrypt = true);
+    assert_eq!(rig.linear.credential().await, Some(api_key("kept")));
+    assert_eq!(rig.outside.store.encrypted().len(), written + 1);
 }

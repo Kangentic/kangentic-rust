@@ -231,3 +231,20 @@ async fn a_cloud_failure_says_what_the_original_says() {
         case.assert_result(&text);
     }
 }
+
+#[test]
+fn a_model_in_a_log_line_is_named_by_its_id_alone() {
+    let model = get_model("whisper-tiny-en").unwrap();
+    assert_eq!(format!("{model:?}"), "ModelDef(whisper-tiny-en)");
+}
+
+/// An answer that only begins like JSON is no text to type.
+#[tokio::test]
+async fn a_cloud_answer_that_only_starts_as_json_is_an_error() {
+    let frames = [vec![0; 16]];
+    for body in ["true story", "nullx", "false alarm"] {
+        let endpoint = json!({ "url": "https://speech.example/v1" });
+        let (text, _) = ask_cloud(endpoint, &frames, Ok((200, body))).await;
+        assert!(text.is_err(), "{body}");
+    }
+}

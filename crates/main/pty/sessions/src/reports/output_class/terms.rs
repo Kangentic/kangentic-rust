@@ -223,3 +223,19 @@ pub(super) fn refuses_foreign_term(line: &str, typed: TypedInput<'_>) -> bool {
         || launch_names(term, typed)
         || names_shim_program(term, typed))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A shell can say that nothing was not found. That names no program that is missing.
+    #[test]
+    fn a_blank_name_is_no_missing_program() {
+        let typed = TypedInput {
+            command_head: Some("claude"),
+            ..TypedInput::default()
+        };
+        assert!(missing_program_of("sh:  : not found\r\n", typed).is_none());
+        assert!(missing_program_of("sh: claude: not found\r\n", typed).is_some());
+    }
+}

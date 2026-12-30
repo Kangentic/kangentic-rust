@@ -762,4 +762,27 @@ mod tests {
             }
         }
     }
+
+    /// A working directory that is not absolute is what is left when the system names none. The answers are
+    /// Node's, with `process.cwd` held to the same text.
+    #[test]
+    fn resolves_and_compares_from_a_working_directory_that_has_no_root_as_node() {
+        let windows = Platform::Windows;
+        assert_eq!(windows.resolve_from("rel", &["C:a"]), r"C:rel\a");
+        assert_eq!(windows.resolve_from("", &["."]), ".");
+        for (from, to, expected) in [
+            ("C:", "C:a", "a"),
+            ("C:a", "C:", ""),
+            (r"C:a\b", "C:", ".."),
+            // Lower case makes this capital I longer, so the two are compared part by part.
+            ("C:\\\u{130}\\", r"C:\", ".."),
+            ("C:\\\u{130}", "C:\\\u{130}\\x", "x"),
+            ("\\\\s\\\u{130}\\a", "\\\\s\\\u{130}", ".."),
+        ] {
+            let relative = windows.relative_from("", from, to);
+            assert_eq!(relative, expected, "{from} to {to}");
+        }
+        // Two spellings of one folder, which resolving never leaves.
+        assert_eq!(relative_by_part("C:\\\u{130}", "C:\\\u{130}\\"), "");
+    }
 }

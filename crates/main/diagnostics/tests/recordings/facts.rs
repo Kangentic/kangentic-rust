@@ -20,6 +20,7 @@ use kangentic_diagnostics::sqlite_busy::{PtyHostHeld, RetrievalWriteHolds, bucke
 use kangentic_shared_types::{DescriptorKind, DescriptorReading, HostMemorySample, Number};
 use serde_json::{Value, json};
 
+use crate::lines::Lines;
 use crate::load;
 use crate::memory::MemoryFiles;
 
@@ -160,6 +161,8 @@ fn a_report_says_when_the_terminals_run_in_main_and_what_is_free_now() {
 
 #[tokio::test(start_paused = true)]
 async fn reads_at_the_start_and_every_five_minutes_until_dropped() {
+    let lines = Lines::default();
+    let _logged = lines.listen();
     let fake = FakeTable::new(Platform::Linux);
     *fake.reading.lock().unwrap() = TableReading::Free(10);
     let table = Arc::new(DescriptorTable::new(fake.clone()));
@@ -177,6 +180,7 @@ async fn reads_at_the_start_and_every_five_minutes_until_dropped() {
     assert_eq!(*reported.lock().unwrap(), 0);
     tokio::time::sleep(std::time::Duration::from_secs(602)).await;
     assert_eq!(*reported.lock().unwrap(), 1);
+    assert_eq!(lines.take("file descriptors after").len(), 1);
     assert_eq!(
         table.reading(),
         Some((TableReading::Free(5000), TableReading::Free(5000)))

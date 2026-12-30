@@ -20,6 +20,7 @@ const profileSteps: Step[] = [
   update({ profile: 'p1', columns: { Merge: { handoffContext: true } }, replaceColumns: 'yes' }), update({ profile: 'p1', columns: { Merge: { handoffContext: true } }, replaceColumns: true }), update({ profile: 'p1', columns: { Nowhere: {} } }), listed,
   ['sql', `UPDATE swimlanes SET is_archived = 1 WHERE id IN ('${DONE}', '${PLANNING}')`], create({ name: 'b', columns: { Planning: {} } }), listed,
   remove({}), remove({ profile: 'nope' }), remove({ profile: 'HEAVY' }), remove({ profile: 'p2' }), remove({ profile: 'full' }), listed,
+  create({ name: 'Idle' }), remove({ profile: 'Idle' }),
   create({ name: 'refused' }, { fileRefusal: 'The file is broken.' }), update({ profile: 'New', name: 'x' }), remove({ profile: 'New' }),
 ];
 
@@ -53,5 +54,7 @@ const starters: Step[] = [
 
 export const board = {
   profiles: scenarios([[PROFILES, profileSteps], [PROFILES, looseSteps], [{}, [listed, update({ profile: 'x' }), create({ name: 'First', columns: { Executing: { modelOverride: 'm' } } }), listed]]]),
-  prompts: scenarios([[PROMPTS, promptSteps], [PROMPTS, [[], {}, false, 0].flatMap((icon) => [prompt({ name: 'a', message: 'x', icon }), change({ prompt: 'mine', icon })])], [{ prompts: { team: [{ starter: 'review-board' }, { starter: 'review-backlog' }], local: [] } }, starters], [{ prompts: { team: [], local: [] } }, [shown, drop({ prompt: 'x' }), prompt({ name: 'First', message: 'x' })]]]),
+  prompts: scenarios([[PROMPTS, promptSteps], [PROMPTS, [[], {}, false, 0].flatMap((icon) => [prompt({ name: 'a', message: 'x', icon }), change({ prompt: 'mine', icon })])], [{ prompts: { team: [{ starter: 'review-board' }, { starter: 'review-backlog' }], local: [] } }, starters], [{ prompts: { team: [], local: [] } }, [shown, drop({ prompt: 'x' }), prompt({ name: 'First', message: 'x' })]],
+    // Every starter is removed, so there is none to name.
+    [{ prompts: { team: ['review-board', 'right-size-models', 'review-backlog', 'suggest-prompts'].map((starter) => ({ starter, removed: true })), local: [] } } as World, [drop({ prompt: 'x' })]]]),
 };

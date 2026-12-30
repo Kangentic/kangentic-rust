@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use kangentic_boards_shared::error::NetworkFailure;
-use kangentic_boards_shared::outside::{Http, HttpRequest, HttpResponse};
+use kangentic_boards_shared::outside::{Http, HttpBody, HttpRequest, HttpResponse};
 use serde_json::Value;
 
 type Answer = (Duration, Result<(u16, String), NetworkFailure>);
@@ -58,6 +58,23 @@ impl Http for FakeServer {
         let (delay, answer) = self.answers.lock().unwrap().pop_front().unwrap();
         tokio::time::sleep(delay).await;
         let (status, body) = answer?;
-        Ok(HttpResponse::whole(status, Vec::new(), body))
+        let breaks = body == "breaks off";
+        let mut response = HttpResponse::whole(status, Vec::new(), body);
+        if breaks {
+            response.body = Box::new(Broken);
+        }
+        Ok(response)
+    }
+}
+
+/// The body of an answer whose connection ends before it is whole.
+struct Broken;
+
+#[async_trait]
+impl HttpBody for Broken {
+    async fn chunk(&mut self) -> Result<Option<Vec<u8>>, NetworkFailure> {
+        Err(NetworkFailure::Failed {
+            code: Some("ECONNRESET".to_owned()),
+        })
     }
 }

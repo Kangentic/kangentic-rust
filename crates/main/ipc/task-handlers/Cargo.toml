@@ -89,6 +89,11 @@ tokio-util.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+kangentic-agent-commands.workspace = true
+kangentic-boards-azure-devops.workspace = true
+kangentic-boards-bitbucket.workspace = true
+kangentic-boards-github-issues.workspace = true
+kangentic-boards-gitlab.workspace = true
 kangentic-mobile-bridge-relay.workspace = true
 kangentic-port-fixtures.workspace = true
 regex.workspace = true

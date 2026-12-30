@@ -225,3 +225,34 @@ impl<Run: Wsl + Send + Sync + 'static> DistroReaper for OffMainDistroReaper<Run>
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use super::*;
+    use crate::testing::disk::MemoryDisk;
+
+    #[test]
+    fn a_terminal_of_a_host_that_nobody_holds_any_more_is_ended_only_when_that_is_known() {
+        let held = ["session-1".to_owned()];
+        let live = ["session-2".to_owned()];
+        let removal = |held: &[String], live: Option<&[String]>| {
+            NoSettler.sibling_host_removal("session-1", held, live)
+        };
+
+        assert!(matches!(removal(&held, None), SiblingHostRemoval::AtExit));
+        assert!(matches!(removal(&[], Some(&live)), SiblingHostRemoval::Now));
+        assert!(matches!(removal(&[], None), SiblingHostRemoval::Keep));
+    }
+
+    #[test]
+    fn a_tasks_folder_that_is_a_file_is_told_from_a_folder() {
+        let files = BTreeMap::from([("/project/.git".to_owned(), "gitdir: x".to_owned())]);
+        let folders = TaskFoldersOnDisk(Arc::new(MemoryDisk::new(files)));
+
+        assert!(folders.is_file("/project/.git"));
+        assert!(!folders.is_file("/project"));
+        assert!(!folders.is_file("/project/none"));
+    }
+}

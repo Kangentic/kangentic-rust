@@ -230,6 +230,9 @@ impl Said {
                     host_id,
                 };
                 let host_id = projects.remote().map(|remote| remote.host_id);
+                if projects.part::<bool>("noProjects") {
+                    return Err(HostError::new("The projects were not read."));
+                }
                 Ok(vec![project("a", host_id), project("b", None)])
             }),
             send: Arc::new(move |request| {
@@ -347,7 +350,7 @@ impl RemoteProject for World {
     }
 
     fn port_forwards(&self) -> Option<PortForwardPlan> {
-        Some(self.forwards.clone())
+        (!self.part::<bool>("noForwards")).then(|| self.forwards.clone())
     }
 }
 
@@ -404,6 +407,10 @@ impl Prompts for World {
 
     fn apply(&self, change: BoardPromptChange) -> Result<BoardPromptChangeResult, CommandError> {
         self.note(json!(["prompt", change]));
+        // The menu changed since it was listed: the person removed the prompts.
+        if self.part("promptsLeave") {
+            self.set("prompts", json!({ "team": [], "local": [] }));
+        }
         let result = apply_board_prompt_change(&self.files()?, &change, Locale::En);
         if let BoardPromptChangeResult::Ok { files, .. } = &result {
             self.file_refusal()?;
@@ -748,7 +755,7 @@ impl TestApp {
         let path = said
             .part::<Option<String>>("path")
             .unwrap_or_else(|| "/a".to_owned());
-        let disk = Disk::new(said.part("disk"), said.part("noWrite"));
+        let disk = Disk::new(said.part("disk"), said.part("noWrite"), said.part("noList"));
         let world = Rc::new(World {
             disk: disk.clone(),
             forwards: said.forward_plan(),
@@ -901,9 +908,20 @@ pub(super) fn on_one_thread<T>(work: impl Future<Output = T>) -> T {
     tokio::task::LocalSet::new().block_on(&runtime, work)
 }
 
+/// Whether no command has this name.
+pub(super) fn is_unknown(name: &str) -> bool {
+    let app = TestApp::new(Map::new());
+    on_one_thread(async { run(name, &Map::new(), &app.context()).await.is_none() })
+}
+
 /// What the commands answer, one after the other, in a world that says nothing. Of one that failed, the error.
 pub(super) fn answers(commands: &[(&str, Value)]) -> Vec<Value> {
-    let app = TestApp::new(Map::new());
+    answers_in(Map::new(), commands)
+}
+
+/// The same in a world that says this.
+pub(super) fn answers_in(state: Map<String, Value>, commands: &[(&str, Value)]) -> Vec<Value> {
+    let app = TestApp::new(state);
     on_one_thread(async {
         app.serve_index();
         let mut answers = Vec::new();

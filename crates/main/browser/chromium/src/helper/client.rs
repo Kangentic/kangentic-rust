@@ -869,3 +869,30 @@ wrap_download_handler! {
 fn known_size(size: i64) -> Option<u64> {
     u64::try_from(size).ok().filter(|size| *size > 0)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_key_that_types_is_no_shortcut_without_a_held_key() {
+        let press = |virtual_key, control, shift| KeyPress {
+            virtual_key,
+            control,
+            shift,
+            alt: false,
+            meta: false,
+            is_repeat: false,
+        };
+        // A letter, also with Shift, then the same with Control, and F5.
+        assert!(!can_be_shortcut(&press(0x41, false, false)));
+        assert!(!can_be_shortcut(&press(0x41, false, true)));
+        assert!(can_be_shortcut(&press(0x41, true, false)));
+        assert!(can_be_shortcut(&press(0x74, false, false)));
+    }
+
+    #[test]
+    fn a_download_that_says_no_size_has_no_size() {
+        assert_eq!([-1, 0, 7].map(known_size), [None, None, Some(7)]);
+    }
+}

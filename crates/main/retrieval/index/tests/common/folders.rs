@@ -3,15 +3,24 @@
 use std::collections::BTreeSet;
 use std::io;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use kangentic_agent_common::files::{EntryKind, FileIdentity, FileStat, Files};
 
 /// Knows folders, and refuses all else.
-pub struct Folders(Mutex<BTreeSet<String>>);
+pub struct Folders(Mutex<BTreeSet<String>>, AtomicBool);
 
 impl Folders {
     pub fn new(folders: impl IntoIterator<Item = String>) -> Self {
-        Self(Mutex::new(folders.into_iter().collect()))
+        Self(
+            Mutex::new(folders.into_iter().collect()),
+            AtomicBool::new(false),
+        )
+    }
+
+    /// From here on no temporary folder can be made.
+    pub fn fill_up(&self) {
+        self.1.store(true, Ordering::Relaxed);
     }
 }
 
@@ -44,6 +53,9 @@ impl Files for Folders {
     }
 
     fn create_temp_directory(&self, prefix: &str) -> io::Result<String> {
+        if self.1.load(Ordering::Relaxed) {
+            return Err(io::Error::other("no space left on the device"));
+        }
         let mut folders = self.0.lock().unwrap();
         let folder = format!("{prefix}{}", folders.len());
         folders.insert(folder.clone());

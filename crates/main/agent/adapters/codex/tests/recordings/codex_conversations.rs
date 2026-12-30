@@ -31,6 +31,7 @@ use crate::fake_disk::{FakeDisk, RECORDED_AT_MS};
 use crate::{Computer, each_case, target_named, target_with};
 
 const ID: &str = "00000000-0000-4000-8000-000000000001";
+pub const SESSION_ID: &str = ID;
 const ROLLOUT: &str = "/home/dev/.codex/sessions/2026/01/01/rollout-2026-01-01T00-00-00-00000000-0000-4000-8000-000000000001.jsonl";
 const CWD: &str = "/home/dev/project";
 
@@ -820,12 +821,12 @@ fn finds_the_rollouts_of_a_sessions_agents() {
     });
 }
 
-const FIRST_AGENT: &str = "00000000-0000-4000-8000-000000000010";
+pub const FIRST_AGENT: &str = "00000000-0000-4000-8000-000000000010";
 const SECOND_AGENT: &str = "00000000-0000-4000-8000-000000000021";
-const SESSION_LINES: &str = include_str!(
+pub const SESSION_LINES: &str = include_str!(
     "../../../../../../../tests/fixtures/codex-0.174.0-subagents/rollout-2026-12-07T02-56-51-00000000-0000-4000-8000-000000000001.jsonl"
 );
-const FIRST_LINES: &str = include_str!(
+pub const FIRST_LINES: &str = include_str!(
     "../../../../../../../tests/fixtures/codex-0.174.0-subagents/rollout-2026-12-07T02-56-53-00000000-0000-4000-8000-000000000010.jsonl"
 );
 const SECOND_LINES: &str = include_str!(
@@ -1187,4 +1188,123 @@ fn finds_the_call_of_an_agent_by_its_path() {
         .map(|turn| json!([turn.subagent_id, turn.parent_tool_use_id]));
     let expected = [json!([agent, "call_real_2"]), json!([later, "call_again"])];
     assert_eq!(parents.collect::<Vec<_>>(), expected);
+}
+
+/// A rollout that cannot be looked at, read or ever be a session does not hide the one of this start.
+#[test]
+fn passes_over_rollouts_that_say_nothing() {
+    let computer = linux();
+    let id = |last: u8| format!("00000000-0000-4000-8000-00000000000{last}");
+    let path = |last: u8| ROLLOUT.replace(ID, &id(last));
+    computer.disk.put(&path(1), "x");
+    computer
+        .disk
+        .fail("stat", &path(1), ErrorKind::PermissionDenied);
+    computer.disk.put(&path(2), "x");
+    computer
+        .disk
+        .fail("read", &path(2), ErrorKind::PermissionDenied);
+    // Longer than a first line may be.
+    computer.disk.put(&path(3), vec![b'x'; 5 * 1024 * 1024]);
+    let meta = json!({ "type": "session_meta", "payload": {
+        "id": id(4), "cwd": CWD, "timestamp": "2026-01-01T00:00:00.000Z",
+    } });
+    computer.disk.put(&path(4), format!("{meta}\n"));
+    let mut options = CaptureOptions::new(RECORDED_AT_MS, CWD, 60_000);
+    options.max_attempts = Some(3);
+    let (answer, _) = in_paused_time(capture_codex_session_id(&computer.machine, &options));
+    assert_eq!(answer, Some(id(4)));
+}
+
+/// Among the agents of a session, a file that is none and a line without a body count for nothing.
+#[test]
+fn passes_over_what_is_no_agent_and_no_record() {
+    let lines = format!("{FIRST_LINES}{{}}\n");
+    let agents = [
+        ("02-56-53", FIRST_AGENT, lines.as_str()),
+        ("02-56-53", SECOND_AGENT, SECOND_LINES),
+        (
+            "02-56-54",
+            "00000000-0000-4000-8000-000000000099",
+            "{\"type\":\"event_msg\",\"payload\":{}}\n",
+        ),
+    ];
+    let family = Family::of(SESSION_LINES, &agents);
+    assert_eq!(family.file_count(), Some(2.0));
+    assert_eq!(family.usage().turns.len(), 4);
+}
+
+/// Without the time of the session's last write there is no span of days to look through.
+#[test]
+fn looks_for_no_agents_of_a_session_whose_rollout_cannot_be_looked_at() {
+    let family = Family::of(SESSION_LINES, &WHOLE);
+    family.computer.disk.fail(
+        "stat",
+        &Family::path("02-56-51", ID),
+        ErrorKind::PermissionDenied,
+    );
+    let usage = family.usage();
+    assert!(usage.turns.is_empty() && !usage.directory_present);
+}
+
+#[test]
+fn adds_up_the_tokens_past_a_line_without_a_body() {
+    let computer = linux();
+    let used = json!({
+        "type": "token_usage_record",
+        "payload": {
+            "thread_id": ID, "session_id": ID, "response_id": "resp-1",
+            "usage": { "input_tokens": 900, "output_tokens": 9 },
+        },
+    });
+    computer.disk.put(ROLLOUT, format!("{{}}\n{used}\n"));
+    let usage = codex_transcript_usage(&computer.machine, ROLLOUT);
+    assert_eq!(
+        json!(usage),
+        json!({ "inputTokens": 900, "outputTokens": 9 })
+    );
+}
+
+/// A result with no output counts no tokens, and a line with no body counts for nothing.
+#[test]
+fn counts_no_tokens_for_a_result_without_output() {
+    let computer = linux();
+    let line = |payload: Value| json!({ "timestamp": "2026-01-01T00:00:00.000Z", "type": "response_item", "payload": payload });
+    let call = |id: &str| {
+        line(
+            json!({ "type": "function_call", "name": "exec_command", "arguments": "{}", "call_id": id }),
+        )
+    };
+    let lines = [
+        call("c1"),
+        line(json!({ "type": "function_call_output", "call_id": "c1" })),
+        json!({ "type": "response_item" }),
+        call("c2"),
+        line(json!({ "type": "function_call_output", "call_id": "c2", "output": "xxxxxxxx" })),
+    ];
+    computer.disk.put(ROLLOUT, jsonl(&lines));
+    let tokens = CodexResultCursors::default().result_tokens(
+        &computer.machine,
+        ROLLOUT,
+        CallWindow::default(),
+    );
+    assert_eq!(tokens.map(Value::from), Some(json!({ "Bash": 2 })));
+}
+
+/// The kept first lines are bounded. After more rollouts than that, an early one is read again.
+#[test]
+fn keeps_no_more_first_lines_than_its_limit() {
+    let family = Family::of(SESSION_LINES, &WHOLE);
+    let other = "{\"type\":\"event_msg\",\"payload\":{}}\n";
+    for number in 0..4096 {
+        family.put(
+            "02-57-00",
+            &format!("00000000-0000-4000-8000-{number:012x}"),
+            other,
+        );
+    }
+    assert_eq!(family.file_count(), Some(2.0));
+    let reads = family.computer.disk.count("read");
+    assert_eq!(family.file_count(), Some(2.0));
+    assert!(family.computer.disk.count("read") > reads);
 }

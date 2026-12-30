@@ -18,7 +18,7 @@ use kangentic_transition_engine::terminal_submit_scheduler::{
     TerminalSubmitScheduler,
 };
 use kangentic_transition_engine::turn_completion::{
-    ActivityListener, SessionListener, TurnCompletionOptions, TurnSessions,
+    ActivityListener, SessionListener, TurnCompletion, TurnCompletionOptions, TurnSessions,
     wait_for_turn_completion,
 };
 use serde::Deserialize;
@@ -28,7 +28,7 @@ use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
 use super::cases;
-use super::harness::{Event, Log, TestThread, now_of};
+use super::harness::{Event, Log, TestThread, Written, assert_written, now_of};
 use super::prompts::command_json;
 
 const TASK: &str = "task-1234567890";
@@ -505,9 +505,96 @@ fn waits_for_the_end_of_a_turn() {
     }
 }
 
+/// Somebody who asks why a command was late or never typed finds it in the log.
+#[test]
+fn says_in_the_log_why_a_command_waits_or_is_not_typed() {
+    let written = Written::listen();
+    for case in cases("terminal-submit-scheduler") {
+        story(&case.argument::<Vec<Vec<Value>>>(0));
+    }
+    let lines = written.take();
+    let scheduler = "[TerminalSubmitScheduler]";
+    for line in [
+        format!("INFO {scheduler} No session %"),
+        format!("INFO {scheduler} Queued burst 1 for task task-123 (burst in flight)"),
+        format!(
+            "INFO {scheduler} Session session- for task task-123 is still starting, holding the burst"
+        ),
+        format!("WARN {scheduler} Task task-123: %"),
+        format!("ERROR {scheduler} Burst failed for task task-123: %"),
+        format!(
+            "WARN {scheduler} Deferred wait timed out for task task-123, delivering immediately"
+        ),
+        format!(
+            "INFO {scheduler} Escalated task task-123: restarted with the command as the prompt"
+        ),
+        format!("INFO {scheduler} Confirmed task task-123 late: %"),
+        format!("INFO {scheduler} 30s fallback for task task-123 -- delivering anyway"),
+        format!("WARN {scheduler} Hard timeout (%"),
+        format!("INFO {scheduler} Queued session session- %"),
+        format!(
+            "INFO {scheduler} Session session- exited -- cancelling injection for task task-123"
+        ),
+    ] {
+        assert_written(&lines, &line);
+    }
+}
+
 #[test]
 fn types_commands_when_the_agent_can_take_them() {
     for case in cases("terminal-submit-scheduler") {
         case.assert_returns(&story(&case.argument::<Vec<Vec<Value>>>(0)));
     }
+}
+
+/// A turn that is taken as over while its terminal still paints can be told from one that ended.
+#[test]
+fn says_in_the_log_that_a_painting_terminal_was_not_waited_for() {
+    let written = Written::listen();
+    for case in cases("turn-completion") {
+        story(&case.argument::<Vec<Vec<Value>>>(0));
+    }
+    assert_written(
+        &written.take(),
+        "WARN [turn-completion] Session session- has been idle %",
+    );
+}
+
+/// What happens first ends a wait. What it is told after that, in the same breath, changes nothing and leaves no
+/// timer behind.
+#[test]
+fn only_the_first_end_of_a_turn_counts() {
+    let thread = TestThread::starting_at(0);
+    let sessions = Sessions::new(&Log::default(), &thread.main.timers);
+    let as_turns: Rc<dyn TurnSessions> = sessions.clone();
+    let wait_from = |state: ActivityState, quiet: Duration| {
+        sessions
+            .activity
+            .borrow_mut()
+            .insert("session-1".to_owned(), state);
+        let options = TurnCompletionOptions {
+            quiet,
+            ..TurnCompletionOptions::default()
+        };
+        wait_for_turn_completion(&thread.main, &as_turns, "session-1", options)
+    };
+
+    // Who listened before the wait did ends the terminal, when it hears that the terminal drew.
+    let others = Rc::clone(&sessions);
+    let ends_it: Rc<dyn Fn(&str)> = Rc::new(move |id| others.emit("exit", id, &Value::Null));
+    let earlier = sessions.on_output_seen.listen(ends_it);
+    let wait = wait_from(ActivityState::Idle, Duration::from_millis(1_500));
+    sessions.emit("output-seen", "session-1", &Value::Null);
+    assert_eq!(futures_executor::block_on(wait), TurnCompletion::Exited);
+    assert_eq!(thread.main.timers.next_deadline(), None);
+    drop(earlier);
+
+    // Here the turn is over first, and the end of the terminal comes too late to be the answer.
+    let others = Rc::clone(&sessions);
+    let turns_idle: Rc<dyn Fn(&str)> =
+        Rc::new(move |id| others.emit("activity", id, &json!("idle")));
+    let _earlier = sessions.on_exit.listen(turns_idle);
+    let wait = wait_from(ActivityState::Thinking, Duration::ZERO);
+    sessions.emit("exit", "session-1", &Value::Null);
+    assert_eq!(futures_executor::block_on(wait), TurnCompletion::Completed);
 }

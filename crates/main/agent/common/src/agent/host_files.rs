@@ -177,3 +177,28 @@ impl fmt::Debug for PlaceFiles {
         formatter.write_str("PlaceFiles")
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    /// Without `expect` a host file is written whatever is there. With `null` only where there is none.
+    #[test]
+    fn tells_no_condition_from_the_condition_that_there_is_no_file() {
+        for (expect, read) in [
+            (None, None),
+            (Some(json!(null)), Some(None)),
+            (Some(json!("old")), Some(Some("old".to_owned()))),
+        ] {
+            let mut write = json!({ "path": "/a", "content": "new" });
+            if let Some(expect) = expect {
+                write["expect"] = expect;
+            }
+            let parsed: HostFileWrite = serde_json::from_value(write.clone()).unwrap();
+            assert_eq!(parsed.expect, read);
+            assert_eq!(serde_json::to_value(parsed).unwrap(), write);
+        }
+    }
+}

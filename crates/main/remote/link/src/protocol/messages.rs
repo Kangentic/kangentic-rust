@@ -847,3 +847,18 @@ pub fn join_port_message(body: PortMessage, raw: &[u8]) -> PortMessage {
         body
     }
 }
+
+#[cfg(test)]
+mod port_data {
+    use super::*;
+
+    /// Only text travels as the bytes beside a message, and nothing else is left inside it.
+    #[test]
+    fn data_that_is_no_text_is_taken_out_and_sends_no_bytes() {
+        let message: PortMessage =
+            serde_json::from_value(serde_json::json!({ "type": "data", "data": 7 })).unwrap();
+        let (left, raw) = split_port_message(message);
+        assert!(left.get("data").is_none());
+        assert_eq!(raw, Some(Vec::new()));
+    }
+}

@@ -32,6 +32,7 @@ use tokio_util::sync::CancellationToken;
 use super::bench::{Answer, Bench, Values, replay};
 use super::fake_disk::FakeDisk;
 use super::terminals::FakeAgents;
+use super::testing_log::Log;
 use super::world::{FakeApp, World, project};
 use crate::app::{Failure, FixedTags, McpConnection, Reports, ToolServer};
 use crate::project_create::{
@@ -567,6 +568,68 @@ fn leaves_out_links_and_what_it_cannot_read() {
     assert_eq!(paths, ["held", "open", "a.txt", "open/c.txt"]);
 }
 
+/// Git is asked about many paths in pieces. What it ignores in an earlier piece is left out too.
+// runs-here: git is made up, in a host that starts nothing.
+#[test]
+fn leaves_out_what_git_ignores_in_each_piece_it_is_asked_about() {
+    let bench = Bench::new();
+    // 2000 names of this length are more than the 256 KiB that git takes at once.
+    let name = |number: usize| format!("{number:04}{}.txt", "x".repeat(200));
+    let files: Map<String, Value> = (0..2_000)
+        .map(|number| (format!("/app/{}", name(number)), json!("")))
+        .collect();
+    let git = json!({ "git": { "$by": {
+        "rev-parse": { "out": "true\n" },
+        "ls-files": { "code": 128 },
+        "check-ignore": { "out": format!("{}\0", name(0)) },
+    } } });
+    let app = app(
+        &bench,
+        serde_json::from_value(json!({ "files": files, "answers": git })).unwrap(),
+    );
+    let input = ProjectSearchEntriesInput {
+        cwd: "/app".to_owned(),
+        query: String::new(),
+        limit: 1.into(),
+    };
+    let found = app.search.search(&input).now_or_never().unwrap().unwrap();
+    let paths: Vec<&str> = found
+        .entries
+        .iter()
+        .map(|entry| entry.path.as_str())
+        .collect();
+    assert_eq!(paths, [name(1)]);
+    let events = bench.events();
+    let asked = events
+        .iter()
+        .filter(|event| event.to_string().contains("check-ignore"));
+    assert_eq!(asked.count(), 2);
+}
+
+/// A folder with more in it than the index holds says that the list is cut, also when what was found fits.
+// runs-here: git is made up, in a host that starts nothing.
+#[test]
+fn says_that_a_folder_with_too_much_in_it_was_not_all_read() {
+    let bench = Bench::new();
+    // One more than the 25000 that are kept.
+    let files: Map<String, Value> = (0..25_001)
+        .map(|number| (format!("/app/{number:05}.txt"), json!("")))
+        .collect();
+    let git = json!({ "git": { "code": 128 } });
+    let app = app(
+        &bench,
+        serde_json::from_value(json!({ "files": files, "answers": git })).unwrap(),
+    );
+    let input = ProjectSearchEntriesInput {
+        cwd: "/app".to_owned(),
+        query: "00007".to_owned(),
+        limit: 50.into(),
+    };
+    let found = app.search.search(&input).now_or_never().unwrap().unwrap();
+    assert_eq!(found.entries.len(), 1);
+    assert!(found.truncated);
+}
+
 /// As in `tests/unit/error-reporting-ipc-misc-behavior.test.ts`: only a file that is gone already is no failure.
 #[test]
 fn reports_a_tool_file_that_stays() {
@@ -587,4 +650,25 @@ fn reports_a_tool_file_that_stays() {
             json!(["report", "handler_step", message, tags, {}]),
         ]
     );
+}
+
+/// `checkWritable` of `project-create.ts`: a folder is tried with a file of its own, and one that then stays
+/// behind is written to the log. The folder still counts as one that can be written.
+#[test]
+fn a_write_probe_that_stays_behind_is_logged() {
+    let log = Log::listen();
+    let bench = Bench::new();
+    let app = app(
+        &bench,
+        serde_json::from_value(json!({ "files": { "/app/a.txt": "" } })).unwrap(),
+    );
+    let probe = format!("/app/.kangentic/.write-probe.{}", std::process::id());
+    app.disk.fail("remove", &probe, ErrorKind::ResourceBusy);
+    let overrides: ProjectOpenByPathOverrides =
+        serde_json::from_value(json!({ "defaultAgent": "claude" })).unwrap();
+    // What comes of the project itself is for the recordings. Only the probe is looked at.
+    let registering = app.creation.register_local("/app", Some(&overrides));
+    let registered = registering.now_or_never();
+    assert!(matches!(registered, Some(Ok(_))), "{registered:?}");
+    log.assert_says(&["[PROJECT_OPEN] Could not remove the write probe:"], &[]);
 }

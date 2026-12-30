@@ -498,3 +498,78 @@ fn keeps_every_secret_out_of_a_log() {
         "{shown}"
     );
 }
+
+/// What the import dialog shows of this board, and what a board that lacks a feature says of it.
+#[tokio::test]
+async fn says_of_itself_what_the_original_says() {
+    let adapter = Rig::new(&[], FakeHttp::default()).await.adapter;
+    assert_eq!(
+        (adapter.display_name(), adapter.icon()),
+        ("Bitbucket", "git-pull-request")
+    );
+    assert!(!adapter.work_item_type_is_item_type());
+    assert!(adapter.download_file_attachments(&[]).is_none());
+}
+
+/// "Open the page again" must open the page of this service's waiting sign-in, not another one.
+// runs-here: it listens on a port of this computer.
+#[tokio::test]
+async fn opens_the_waiting_page_again_when_asked() {
+    let rig = Rig::new(&[], FakeHttp::default()).await;
+    let browser = Arc::new(crate::testing::KeptBrowser::default());
+    let (accounts, shown) = (rig.accounts.clone(), browser.clone());
+    let connection = BitbucketConnection::new(accounts, LoopbackSignIns::default(), shown);
+    let asked_again = async {
+        while browser.opened().is_empty() {
+            tokio::task::yield_now().await;
+        }
+        connection.reopen_sign_in().await.unwrap();
+        connection.cancel_sign_in();
+    };
+    let signing_in = async { tokio::join!(connection.sign_in(), asked_again).0 };
+    let limit = std::time::Duration::from_secs(30);
+    tokio::time::timeout(limit, signing_in)
+        .await
+        .unwrap()
+        .unwrap();
+    let opened = browser.opened();
+    assert_eq!(opened.len(), 2);
+    assert_eq!(opened[0], opened[1]);
+}
+
+/// Any page can call the port a sign-in waits on. What it sends must not end the wait.
+#[tokio::test]
+async fn takes_no_answer_that_is_not_sealed_for_this_sign_in() {
+    use kangentic_boards_shared::shared::loopback_sign_in::CallbackQuery;
+
+    let rig = Rig::new(&[], FakeHttp::default()).await;
+    let clock = rig.accounts.clock.clone();
+    let options = sign_in_options(clock, Arc::new(NoBrowser)).unwrap();
+    let forged = CallbackQuery::from_pairs(&[("state", "wrong"), ("payload", "forged")]);
+    assert_eq!((options.handle_callback)(&forged), LoopbackAnswer::Ignore);
+}
+
+#[tokio::test]
+async fn tells_that_a_server_of_ones_own_cannot_be_reached() {
+    let down = FakeHttp::with([Err(NetworkFailure::TimedOut)]);
+    let rig = Rig::new(&[], down).await;
+    let input = serde_json::from_value(json!({ "site": OWN, "token": "a-token" })).unwrap();
+    let told = to_json(rig.connection.connect_token(&input).await.unwrap());
+    assert_eq!(
+        (&told["ok"], &told["code"]),
+        (&json!(false), &json!("unreachable"))
+    );
+}
+
+#[tokio::test]
+async fn saves_nothing_when_what_answers_is_no_bitbucket() {
+    let page = HttpResponse::whole(200, Vec::new(), "<html>");
+    let rig = Rig::new(&[], FakeHttp::with([Ok(page)])).await;
+    let input = serde_json::from_value(json!({
+        "site": ORG, "token": "a-token", "email": "dev@example.com",
+    }))
+    .unwrap();
+    let told = to_json(rig.connection.connect_token(&input).await.unwrap());
+    assert_eq!(told["code"], "not-bitbucket");
+    assert!(rig.saved().await.is_empty());
+}

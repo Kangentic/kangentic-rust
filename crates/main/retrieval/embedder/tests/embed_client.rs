@@ -745,6 +745,54 @@ async fn a_start_that_fails_is_one_crash() {
     assert_eq!(crashes[0]["cause"], "fork_failed");
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_worker_that_is_gone_as_its_model_loads_is_asked_nothing() {
+    let setup = setup();
+    let answer = setup.asks("x", None);
+    settle().await;
+    let worker = setup.worker();
+    // Both arrive before the waiting request runs again.
+    let device = "cpu".to_owned();
+    let _ = worker
+        .events
+        .send(EmbedWorkerEvent::Reply(EmbedReply::Ready { device }));
+    let _ = worker.events.send(EmbedWorkerEvent::Exited(Some(1)));
+    assert_eq!(answer.await.unwrap(), None);
+    assert_eq!(worker.requests(), []);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_worker_that_was_let_go_of_cannot_say_it_is_ready() {
+    let setup = setup();
+    let worker = setup.serves_one().await;
+    advance(IDLE_SHUTDOWN).await;
+    assert_eq!(worker.kills(), 1);
+    worker.is_ready().await;
+    assert_eq!(setup.client.active_device(), None);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_client_that_is_gone_stops_listening_to_its_worker() {
+    let setup = setup();
+    let worker = setup.serves_one().await;
+    let events = worker.events.clone();
+    drop(setup.client);
+    drop(setup.clients);
+    worker.is_ready().await;
+    assert!(events.is_closed());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_client_answers_with_the_facts_of_its_model() {
+    let setup = setup();
+    let model = resolve_embedding_model(Some("bge-small"));
+    assert_eq!(setup.client.dimensions(), 384);
+    assert_eq!(setup.client.model_tag(), model.model_tag);
+    assert!((setup.client.noise_floor() - model.noise_floor).abs() < f64::EPSILON);
+    assert!(setup.client.noise_floor() > 0.0);
+    assert_eq!(setup.starts(), 0);
+}
+
 #[test]
 fn prefers_the_graphics_card() {
     let chains = [Cpu, Auto, Gpu].map(|acceleration| {

@@ -11,6 +11,7 @@ mod app_windows;
 mod artifacts;
 mod basics;
 mod browser;
+mod design_rig;
 #[path = "../../../../browser/sessions/tests/sessions/desk.rs"]
 #[expect(dead_code, reason = "these tests need less of it")]
 mod desk;

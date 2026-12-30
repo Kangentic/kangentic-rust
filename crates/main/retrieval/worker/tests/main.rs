@@ -4,9 +4,11 @@
 mod archive;
 mod common;
 mod conversation;
+mod failures;
 mod graph;
 mod indexer;
 mod methods;
 mod parts;
 mod process;
 mod projection;
+mod stops;

@@ -137,6 +137,10 @@ impl EngineCore for FakeApp {
         room: &mut ColumnRoom<'_>,
     ) -> Result<Vec<CoreIntent>> {
         let recorded = self.engine.plans.borrow_mut().pop_front();
+        // A test that does not count the passes lets one that it gave nothing for plan nothing.
+        if recorded.is_none() && self.turns.get::<bool>("idlePasses") == Some(true) {
+            return Ok(Vec::new());
+        }
         let recorded =
             recorded.unwrap_or_else(|| panic!("the original plans nothing for {input:?}"));
         let mut rooms = Vec::new();

@@ -29,6 +29,8 @@ pub mod scheduling_gap;
 pub mod shutdown_wait;
 pub mod spawn;
 pub mod system_terminals;
+#[cfg(test)]
+mod test_log;
 pub mod transcripts;
 mod words;
 pub mod worker_thread;

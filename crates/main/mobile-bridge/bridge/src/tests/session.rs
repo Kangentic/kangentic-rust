@@ -437,6 +437,30 @@ fn message_of(value: &Value) -> BridgeMessage {
     }
 }
 
+/// The keys stay after a goodbye, so the phone can be heard again, and the app has to show it as there.
+#[test]
+fn a_phone_that_speaks_again_after_its_goodbye_is_announced_as_back() {
+    let stage = Stage::new(TransportState::Connected);
+    stage.session.start();
+    stage.background.run();
+    let reply = stage.answer(-1);
+    stage.transport.arrives(&reply);
+    stage.background.run();
+    stage.says(&[], FrameTag::Final);
+    stage.background.run();
+    let announced = || {
+        let entries = stage.log.entries();
+        let changes = entries
+            .iter()
+            .filter(|entry| entry["event"] == "connectionState");
+        changes.count()
+    };
+    let before = announced();
+    stage.says(b"{}", FrameTag::Message);
+    stage.background.run();
+    assert_eq!(announced(), before + 1);
+}
+
 #[test]
 fn session() {
     for case in cases("session") {

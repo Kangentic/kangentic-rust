@@ -9,6 +9,7 @@ use crate::processes::exited_root_wait::{
 };
 use crate::processes::testing::{FakeProcess, ProcessTable, process};
 use crate::spawn::testing::on_local_set;
+use crate::test_log::Log;
 
 const SPAWNED_AT: i64 = 10_000;
 const ROOT_CREATED_AT: i64 = SPAWNED_AT + 30;
@@ -151,6 +152,8 @@ async fn a_shell_is_held_on_to_from_its_start_to_its_exit() {
 #[tokio::test(start_paused = true)]
 async fn what_a_shell_ran_is_left_alone_when_its_lifetime_is_not_known() {
     on_local_set(async {
+        let log = Log::default();
+        let _heard = log.hear();
         // The process with its pid was there long before.
         let another = table_with(&[agent()]);
         another.set_root(ROOT_PID, SPAWNED_AT - 5_000, None);
@@ -166,6 +169,12 @@ async fn what_a_shell_ran_is_left_alone_when_its_lifetime_is_not_known() {
             assert_eq!(terminal.called(), ["release"]);
             assert_eq!((table.lists(), table.terminated()), (0, vec![]));
         }
+        // Once for each of the two.
+        let said = concat!(
+            "WARN [pty-host] session session-'s shell exited on its own, but its lifetime could not ",
+            "be read; what it ran is left running"
+        );
+        assert_eq!(log.about("lifetime"), [said, said]);
     })
     .await;
 }
@@ -594,6 +603,46 @@ async fn nothing_is_waited_for_without_a_task_without_a_list_or_in_a_quit() {
             assert_eq!(wait_for(rig, TASK).await.await.unwrap(), no_wait());
         }
         assert_eq!(posix.before_kill.asked(), 0);
+    })
+    .await;
+}
+
+/// What a person reads in the log when an agent was left behind.
+#[tokio::test(start_paused = true)]
+async fn the_log_says_what_a_shell_left_running_and_how_each_part_of_it_ended() {
+    on_local_set(async {
+        let log = Log::default();
+        let _heard = log.hear();
+        let table = table_with(&[
+            agent(),
+            process(610, ROOT_PID, "node.exe", SPAWNED_AT + 3_000),
+        ]);
+        // Its pid names another program by the time it is to be ended.
+        table.reuse_pid_before_terminate(process(610, 1, "other.exe", EXITED_AT + 5_000));
+        let rig = rig_with(setup_with(&table));
+        let terminal = rig.spawn(task_session(json!({}))).await;
+        // The console takes no keys.
+        let refused = io::Error::other("the pipe is closed");
+        terminal.write_error.set(Some(refused));
+        exit_on_its_own(&rig, &table, &terminal).await;
+        after(DEAD_ROOT_ORPHAN_EXIT_GRACE_MS * 2).await;
+
+        assert_eq!(
+            log.about("exited on its own"),
+            [
+                "INFO [pty-host] session session-'s shell exited on its own, leaving claude.exe, node.exe \
+                 running; could not ask it to exit; exited by themselves: 0; terminated after the grace: \
+                 1 (claude.exe)"
+            ]
+        );
+        assert_eq!(
+            log.about("could not be terminated"),
+            [
+                "WARN [pty-host] session session-: 1 process(es) its exited shell left running could not \
+                 be terminated"
+            ]
+        );
+        assert_eq!(terminal.called(), ["release"]);
     })
     .await;
 }

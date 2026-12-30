@@ -228,6 +228,7 @@ mod tests {
         /// The answers of the next renames. None is one that works.
         renames: Vec<Option<io::ErrorKind>>,
         refuses_write: bool,
+        refuses_folder: bool,
         /// A write ends after half of the text.
         breaks_off: bool,
         refuses_remove: bool,
@@ -246,7 +247,11 @@ mod tests {
 
     impl JsonDisk for MemoryDisk {
         fn create_folder(&self, path: &Path) -> io::Result<()> {
-            self.0.lock().unwrap().folders.push(text(path));
+            let mut state = self.0.lock().unwrap();
+            if state.refuses_folder {
+                return Err(io::ErrorKind::PermissionDenied.into());
+            }
+            state.folders.push(text(path));
             Ok(())
         }
 
@@ -442,6 +447,25 @@ mod tests {
             assert_eq!(rig.reported(), ["ENOSPC: open failed"]);
             assert_eq!(rig.disk.0.lock().unwrap().removed, 1);
         }
+    }
+
+    #[test]
+    fn a_folder_that_cannot_be_made_stops_the_write_and_is_reported() {
+        let rig = rig(State {
+            refuses_folder: true,
+            ..State::default()
+        });
+        assert!(!rig.write());
+        assert!(rig.disk.0.lock().unwrap().files.is_empty());
+        assert_eq!(rig.reported(), ["EACCES: mkdir failed"]);
+    }
+
+    /// Another program needs real time to let go of a file, so a new try right away would fail again.
+    #[test]
+    fn the_real_disk_waits_as_long_as_it_is_told() {
+        let before = std::time::Instant::now();
+        LocalJsonDisk.wait(Duration::from_millis(25));
+        assert!(before.elapsed() >= Duration::from_millis(25));
     }
 
     #[test]

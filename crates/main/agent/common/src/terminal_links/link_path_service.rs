@@ -345,4 +345,36 @@ mod tests {
         assert!(live.stat_is_present(r"C:\a.ts").await);
         assert!(!live.stat_is_present(r"C:\b.ts").await);
     }
+
+    /// A look at the files of a stopped distro would start it, so the live parts ask which run first.
+    #[tokio::test]
+    async fn finds_nothing_in_a_distro_that_does_not_run() {
+        const IN_DISTRO: &str = r"\\wsl.localhost\Ubuntu\home\dev\a.ts";
+        let files = BTreeMap::from([(IN_DISTRO.replace('\\', "/"), String::new())]);
+        let distro = WslDistroFacts {
+            distro: "Ubuntu".to_owned(),
+            home_linux: "/home/dev".to_owned(),
+            home_unc: r"\\wsl.localhost\Ubuntu\home\dev".to_owned(),
+            unc_root: r"\\wsl.localhost\Ubuntu".to_owned(),
+            interactive_path: "/usr/bin".to_owned(),
+            env: indexmap::IndexMap::new(),
+            networking_mode: NetworkingMode::Nat,
+        };
+        let processes = Arc::new(FakeProcesses::default());
+        let live = LiveLinkPaths {
+            files: Arc::new(MemoryFiles::new(&files)),
+            off_main: Arc::new(OffMain::new(processes, Platform::Windows, None)),
+            distros: Arc::new(wsl_distros_with(distro)),
+            tags: Arc::new(TestTags),
+            reveal_file: Arc::new(|path| panic!("revealed {path}")),
+            home: r"C:\Users\dev".to_owned(),
+            platform: Platform::Windows,
+            default_distro: DefaultDistro::default(),
+        };
+        // The file is there for whoever looks.
+        assert!(live.stat_is_present(IN_DISTRO).await);
+        let paths = ["/home/dev/a.ts".to_owned()];
+        let answers = present_link_paths(&paths, &facts("wsl -d Ubuntu"), &live).await;
+        assert_eq!(answers, [false]);
+    }
 }

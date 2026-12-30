@@ -39,6 +39,10 @@ struct Script {
     /// Who waits for the answers a test holds back.
     waiting: Vec<ReplyTo<String>>,
     events: Vec<(Vec<String>, CdpEventSender)>,
+    /// The pane closes by itself while the next question about its state is answered.
+    closes_at_the_next_look: bool,
+    /// The pane closes by itself while somebody asks for its protocol events.
+    closes_as_it_is_listened_to: bool,
 }
 
 pub struct FakePane {
@@ -52,6 +56,14 @@ pub struct FakePane {
 impl FakePane {
     fn lock(&self) -> MutexGuard<'_, Script> {
         self.script.lock().unwrap()
+    }
+
+    pub fn closes_at_the_next_look(&self) {
+        self.lock().closes_at_the_next_look = true;
+    }
+
+    pub fn closes_as_it_is_listened_to(&self) {
+        self.lock().closes_as_it_is_listened_to = true;
     }
 
     /// The browser says something.
@@ -163,7 +175,15 @@ impl Drop for PaneHandle {
 
 impl Pane for PaneHandle {
     fn state(&self) -> PaneState {
-        self.0.lock().state.clone()
+        let (state, closes) = {
+            let mut script = self.0.lock();
+            let closes = std::mem::take(&mut script.closes_at_the_next_look);
+            (script.state.clone(), closes)
+        };
+        if closes {
+            self.0.client.event(PaneEvent::Closed);
+        }
+        state
     }
     fn place(&self, bounds: Rect) -> Reply<()> {
         self.0
@@ -219,6 +239,9 @@ impl Pane for PaneHandle {
         let (sender, events) = cdp_events(|| {});
         let methods = methods.iter().map(|method| (*method).to_owned()).collect();
         self.0.lock().events.push((methods, sender));
+        if std::mem::take(&mut self.0.lock().closes_as_it_is_listened_to) {
+            self.0.client.event(PaneEvent::Closed);
+        }
         Reply::ready(Ok(events))
     }
     fn navigate(&self, url: &str) -> Reply<()> {
@@ -315,6 +338,8 @@ impl PaneSystem for FakePanes {
 pub struct FakeApp {
     pub heard: Mutex<Vec<PaneEvent>>,
     pub popups: Mutex<Vec<String>>,
+    /// The hidden pages that failed, with the address each showed.
+    pub failed: Mutex<Vec<(ProcessKind, String)>>,
     pub keyboard_taken: Mutex<usize>,
     pub downloads: Arc<FakeDownloadWindow>,
     pub has_no_window: Mutex<bool>,
@@ -357,6 +382,10 @@ impl HiddenPageHost for FakeApp {
     }
     fn popup(&self, request: PopupRequest) {
         PaneApp::popup(self, request);
+    }
+    fn page_failed(&self, failure: &ProcessFailure, url: &str) {
+        let failed = (failure.kind, url.to_owned());
+        self.failed.lock().unwrap().push(failed);
     }
 }
 

@@ -159,6 +159,11 @@ impl AppServerRun {
         }
     }
 
+    /// Ends what it sends, with no end of the program.
+    pub fn hangs_up(&self) {
+        *self.events.lock().unwrap() = None;
+    }
+
     pub fn exits(&self, code: i64) {
         let status = ExitStatus {
             code: Some(code),

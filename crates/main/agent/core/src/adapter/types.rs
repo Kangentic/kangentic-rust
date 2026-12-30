@@ -405,5 +405,12 @@ mod tests {
         assert_eq!(unproven, ConversationProof::NotProven(None));
         let gone = ConversationGoneAnswer::Gone { gone: Is };
         assert_eq!(ConversationProof::from(gone), ConversationProof::Gone);
+        let refused_by = ConversationGoneRefusal::NoPath;
+        let kept = ConversationGoneAnswer::NotGone {
+            gone: Is,
+            refused_by,
+        };
+        let unproven = ConversationProof::NotProven(Some(ConversationGoneRefusal::NoPath));
+        assert_eq!(ConversationProof::from(kept), unproven);
     }
 }

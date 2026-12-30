@@ -10,7 +10,7 @@ use futures_util::future::BoxFuture;
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::artifact_publishing::{
-    ArtifactPublishing, PublishCalls, PublishCallsInput, PublishLimits,
+    ArtifactPublishing, FlatBoard, PublishCalls, PublishCallsInput, PublishFile, PublishLimits,
 };
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
@@ -109,6 +109,14 @@ impl ArtifactPublishing for Publishing {
 
     fn limits(&self) -> PublishLimits {
         PublishLimits { file_bytes: 1 }
+    }
+
+    fn has_canvas(&self) -> bool {
+        false
+    }
+
+    fn canvas_files(&self, _: &str, _: &[FlatBoard]) -> Option<Vec<PublishFile>> {
+        None
     }
 
     fn calls(&self, _input: &PublishCallsInput) -> PublishCalls {
@@ -522,6 +530,7 @@ pub async fn settle() {
 /// The Design agents, and the app around them.
 pub struct Rig {
     pub databases: Arc<FakeDatabases>,
+    pub projects: Arc<FakeProjects>,
     pub sessions: Arc<FakeSessions>,
     pub settings: Arc<FakeSettings>,
     pub designer: Arc<FakeDesigner>,
@@ -589,7 +598,7 @@ impl Rig {
         );
         let agents = DesignAgents::new(DesignAgentParts {
             databases: databases.clone(),
-            projects,
+            projects: projects.clone(),
             settings: settings.clone(),
             sessions: sessions.clone(),
             designers: designers.clone(),
@@ -613,6 +622,7 @@ impl Rig {
         });
         let rig = Self {
             databases,
+            projects,
             sessions,
             settings,
             designer: designers.0.clone(),

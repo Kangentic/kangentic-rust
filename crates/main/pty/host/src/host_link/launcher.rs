@@ -211,3 +211,6 @@ async fn tell_each(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

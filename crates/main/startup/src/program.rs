@@ -534,4 +534,4 @@ impl Program {
 
 #[cfg(test)]
 #[path = "program/tests.rs"]
-mod tests;
+pub(crate) mod tests;

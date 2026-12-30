@@ -125,6 +125,22 @@ mod tests {
         lock(&sent).clone()
     }
 
+    #[test]
+    fn a_system_without_app_nap_says_so() {
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let list = Arc::clone(&sent);
+        let post: Post = Arc::new(move |message| lock(&list).push(json!(message)));
+        let app_nap = WorkerAppNap::new(
+            |reporter, on_state| AppNapActivity::new(None, reporter, Some(on_state)),
+            &post,
+        );
+        app_nap.apply_held(true);
+        assert_eq!(
+            *lock(&sent),
+            [json!({ "type": "appNapState", "state": "unsupported" })]
+        );
+    }
+
     /// `retrieval-worker-app-nap.test.ts`
     #[test]
     fn the_app_hears_of_the_state_and_once_of_each_kind_of_failure() {

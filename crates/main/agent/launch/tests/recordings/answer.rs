@@ -4,6 +4,21 @@ use serde_json::{Map, Value, json};
 
 use crate::{assert_constant, each_case};
 
+/// The thoughts of a model are no part of what it answers.
+#[test]
+fn leaves_out_a_part_of_a_message_it_does_not_show() {
+    let line = json!({ "type": "assistant", "message": { "content": [
+        { "type": "thinking", "text": "hmm" },
+        { "type": "text", "text": "Yes." },
+    ] } })
+    .to_string();
+    let shown = AnswerStreamEvent::Text {
+        text: "Yes.".to_owned(),
+    };
+    assert_eq!(AnswerStreamReducer::default().read(&line), [shown]);
+    assert_eq!(extract_streamed_answer(&line, |_| {}).unwrap(), "Yes.");
+}
+
 #[test]
 fn reads_an_answer_while_it_is_written() {
     assert_constant(

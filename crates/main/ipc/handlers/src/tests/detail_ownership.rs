@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use kangentic_shared_types::Number;
+use kangentic_shared_types::{Number, TaskDetailHost};
 use kangentic_task_detail::{DetailOwnerRegistry, OwnedDetail};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -130,4 +130,19 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
 #[test]
 fn a_task_is_open_in_one_place() {
     replay("detail-owners", app, call);
+}
+
+/// The tools for developers list what is shown where, from the same list the app asks.
+#[test]
+fn the_list_of_shown_details_has_the_one_a_page_shows() {
+    let bench = Bench::new();
+    let world = serde_json::from_value(json!({ "pages": [{ "id": 1 }] })).unwrap();
+    let app = app(&bench, world);
+    assert!(app.details.snapshot().owners.is_empty());
+
+    let page: Number = serde_json::from_value(json!(1)).unwrap();
+    app.details
+        .sync_owned(page, TaskDetailHost::Board, &[OwnedDetail::new("p", "t")]);
+
+    assert_eq!(app.details.snapshot().owners.len(), 1);
 }

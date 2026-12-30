@@ -152,6 +152,29 @@ mod tests {
         assert_eq!(counter.read(|state| *state), 7);
     }
 
+    /// JSON takes no pair as a key.
+    struct Unwritten;
+    impl Topic for Unwritten {
+        const NAME: &'static str = "unwritten";
+        type State = u32;
+        type Change = std::collections::BTreeMap<(u8, u8), u8>;
+    }
+
+    #[test]
+    fn a_change_that_cannot_be_written_sends_the_windows_the_whole_state() {
+        let shared = SharedState::<Unwritten>::new(1);
+        let mut joined = shared.join().unwrap();
+        shared.change(|state| {
+            *state = 2;
+            (vec![[((1, 2), 3)].into()], ())
+        });
+        assert!(matches!(
+            joined.changes.try_recv(),
+            Ok(Published::Unwritable)
+        ));
+        assert_eq!(shared.join().unwrap().state.get(), "2");
+    }
+
     #[test]
     fn is_followed_while_somebody_hears_it() {
         let counter = SharedState::<Counter>::new(0);

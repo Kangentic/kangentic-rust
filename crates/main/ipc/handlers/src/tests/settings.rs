@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::agent::agent_detector::AgentInfo;
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
@@ -12,7 +13,7 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_automations::turn_app::AgentMessage;
 use kangentic_automations::turn_end::{RecapKind, RecapTurns, TurnEndPasses};
 use kangentic_ipc_helpers::agent_spawn::ProjectVerifiers;
-use kangentic_ipc_helpers::app::{Agents, ServiceAgent};
+use kangentic_ipc_helpers::app::{Agents, BackgroundStopper, ServiceAgent};
 use kangentic_ipc_helpers::idle_restart::SettingsRestart;
 use kangentic_ipc_helpers::owed_message_delivery::{BackgroundMessages, OnMessageOutcome};
 use kangentic_ipc_helpers::task_profile::BoardProfileList;
@@ -39,6 +40,7 @@ use super::cases;
 use super::churn::churn_of;
 use super::metrics::metrics_of;
 use super::small::wait;
+use super::testing_log::Log;
 use super::world::{FakeApp, World};
 use crate::app::{Failure, RestartedSessions, Sessions};
 use crate::auto_spawn_reconcile::{
@@ -218,6 +220,64 @@ struct FakeAgent {
 }
 
 impl Agent for FakeAgent {
+    fn types_fresh_prompt(&self) -> bool {
+        false
+    }
+
+    fn stated_permission_mode_wins_on_resume(&self) -> bool {
+        false
+    }
+
+    fn can_verify_slash_submission(&self) -> bool {
+        true
+    }
+
+    fn can_escalate_on_verification_failure(&self) -> bool {
+        true
+    }
+
+    fn stops_background_sessions(&self) -> bool {
+        false
+    }
+
+    fn resolve_resumable_session_id<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, String>> {
+        None
+    }
+
+    fn locate_resume_history_file<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, Option<String>>> {
+        None
+    }
+
+    fn on_project_relocated<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, ()>> {
+        None
+    }
+
+    fn prove_conversation_gone<'a>(
+        &'a self,
+        _: kangentic_transition_engine::agent::GoneConversation<'a>,
+    ) -> Option<
+        kangentic_transition_engine::agent::Asked<
+            'a,
+            kangentic_transition_engine::agent::ConversationProof,
+        >,
+    > {
+        None
+    }
+
     fn resume_prompt_delivery(&self) -> ResumePromptDelivery {
         unreachable!()
     }
@@ -238,6 +298,20 @@ impl Agent for FakeAgent {
 }
 
 impl LaunchAgent for FakeAgent {
+    fn tells_if_first_prompt_may_be_typed(&self) -> bool {
+        false
+    }
+
+    fn first_prompt_may_be_typed(&self, _: &SpawnCommandOptions) -> bool {
+        false
+    }
+
+    fn remote_cli_name(&self) -> Option<&str> {
+        None
+    }
+
+    fn abandon_fresh_session(&self, _: &str, _: &kangentic_shared_types::ResolvedExecutionTarget) {}
+
     fn name(&self) -> &str {
         &self.name
     }
@@ -278,7 +352,36 @@ impl LaunchAgent for FakeAgent {
     }
 }
 
-impl ServiceAgent for FakeAgent {}
+impl ServiceAgent for FakeAgent {
+    fn background_session_of<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+        _: Option<&'a CliPlace>,
+    ) -> Option<Asked<'a, Option<String>>> {
+        None
+    }
+
+    fn background_stopper(&self) -> Option<BackgroundStopper> {
+        None
+    }
+
+    fn on_worktree_removed<'a>(
+        &'a self,
+        _: &'a str,
+        _: Option<&'a CliPlace>,
+    ) -> Option<Asked<'a, ()>> {
+        None
+    }
+
+    fn sweep_removed_folder_trust(&self) -> Option<Asked<'_, usize>> {
+        None
+    }
+
+    fn has_tools_on_first_turn(&self) -> bool {
+        false
+    }
+}
 
 impl Agents for FakeApp {
     fn get(&self, name: &str) -> Option<Rc<dyn ServiceAgent>> {
@@ -667,4 +770,94 @@ fn a_column_that_starts_agents_or_stops_doing_so_has_a_plan() {
             "toSuspend": to_suspend.collect::<Value>(),
         }));
     }
+}
+
+/// What the log says of a task that got another session, or none, names both.
+#[test]
+fn the_log_says_which_session_a_task_was_moved_to() {
+    let log = Log::listen();
+    replay("session-links", app, call);
+    for said in [
+        &["Re-linked", "task over", "live session new", "(was: null)"][..],
+        &["Re-linked", "task t ", "live session s3", "(was: s)"],
+        &["Cleared stale", "task over", "registry status: missing"],
+        &["Cleared stale", "task t ", "registry status: suspended"],
+    ] {
+        log.assert_says(said, &[]);
+    }
+}
+
+/// A message that could not be typed after a restart is in the log, with why.
+#[test]
+fn a_resume_prompt_that_was_not_typed_is_in_the_log() {
+    let log = Log::listen();
+    replay("settings-restarts", app, call);
+    for why in ["failed", "cancelled", "why"] {
+        let line = format!("The resume prompt for task t was not typed in: {why}");
+        log.assert_says(&[&line], &[]);
+    }
+}
+
+/// An edit that cannot restart an agent, because its project's folder is unknown, says so instead of doing nothing.
+#[test]
+fn a_restart_left_out_for_want_of_a_project_is_in_the_log() {
+    let log = Log::listen();
+    replay("column-edits", app, call);
+    let line =
+        "Skipping model-change restart for task t from \"Executing\": no resolved project context.";
+    log.assert_says(&["WARN", line], &[]);
+}
+
+/// A column switch that could not stop or start an agent leaves the board looking done, so the log says which.
+#[test]
+fn an_agent_a_column_switch_could_not_stop_or_start_is_in_the_log() {
+    let log = Log::listen();
+    replay("column-edits", app, call);
+    log.assert_says(
+        &[
+            "WARN",
+            "Could not suspend session for task t",
+            "It holds on",
+        ],
+        &[],
+    );
+    log.assert_says(
+        &["WARN", "Could not spawn agent for task t", "No worktree"],
+        &[],
+    );
+}
+
+/// A pick for an agent that waits in the queue may not reach the command it starts with, and the log says when.
+#[test]
+fn a_queued_session_that_keeps_its_command_is_in_the_log() {
+    let log = Log::listen();
+    replay("setting-picks", app, call);
+    let line = "Queued session s keeps its command; its settings apply from its next spawn.";
+    log.assert_says(&[line], &[]);
+}
+
+#[test]
+fn an_agent_is_not_stopped_when_its_pause_cannot_be_written_down() {
+    let task = "INSERT INTO tasks (id, title, swimlane_id, position, created_at, updated_at, display_id, \
+                session_id) SELECT 't', 't', id, 0, 't', 't', 1, 's' FROM swimlanes LIMIT 1";
+    let world = json!({ "open": { "id": "p", "path": "/p" }, "sql": { "p": [task] } });
+    let bench = Bench::new();
+    let app = app(&bench, serde_json::from_value(world).unwrap());
+    app.fake.execute(
+        "p",
+        "CREATE TRIGGER refused BEFORE UPDATE ON tasks BEGIN SELECT RAISE(ABORT, 'refused'); END",
+    );
+
+    let request = RestartRequest::idle(SpawnPhase::SwitchingModel);
+    let restart = app
+        .reconcile
+        .restart_for_settings_change("p", "/p", "t", request);
+    let SettingsRestart::Declined(why) = restart.now_or_never().unwrap() else {
+        panic!("it restarted");
+    };
+
+    assert!(why.starts_with("suspend failed: "), "{why}");
+    let events = bench.events();
+    let asked = |name: &str| events.iter().any(|event| event[0] == name);
+    assert!(!asked("suspend"), "{events:?}");
 }

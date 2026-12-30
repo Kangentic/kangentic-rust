@@ -401,6 +401,17 @@ const madeStories: Story[] = [
     ['opened', 'a'], ['set', 'a', { agentOutputAt: at(1_000), agentRanAt: at(2_000) }], ['wait', 30_000], ['window', 'a', { ...everyRead, store: [['present']], atFirstPrompt }],
     ['wait', 90_000], ['settled', 'a', never(120_000), 'running', { text: texts.answered }],
   ], {}]),
+  // The app quits while the end of the output is still being read, so nothing is sent after it.
+  ...([
+    [{ status: 'exited', exitCode: 1, exitedAt: at(121_000) }, 'exited'], [{ status: 'exited', exitCode: 0, exitedAt: at(121_000), agentRanAt: at(2_000) }, 'exited'], [{}, 'running'],
+  ] as Array<[Row, string]>).flatMap(([end, status]) => [texts.notFound, texts.answered].map((text): Story => [{ a: claude }, [
+    ['opened', 'a'], ['wait', 30_000], ['window', 'a', everyRead], ['wait', 90_000], ['set', 'a', end], ['settled', 'a', never(120_000), status, { text, after: 5_000 }], ['wait', 1_000], ['quit'], ['wait', 10_000],
+  ], {}])),
+  // How an id came that nobody noted the way of, and an agent of a session that no longer runs and has no time of its end.
+  [{ a: claude }, [['window', 'a', everyRead], ['settled', 'a', captured(100_000, { capturedBy: 'unknown' }), 'running'], ['wait', 5_000]], {}],
+  [{ a: claude }, [
+    ['opened', 'a'], ['wait', 30_000], ['window', 'a', everyRead], ['wait', 90_000], ['set', 'a', { status: 'suspended', agentRanAt: at(2_000) }], ['settled', 'a', never(120_000), 'suspended', { text: texts.answered }], ['wait', 10_000],
+  ], {}],
   // A history view nobody knows.
   [{ a: claude, b: { ...claude, shell: 'wsl -d Ubuntu' }, c: { hostId: 'host-a' }, d: { agentName: 'My Agent', agentCliVersion: 'x' } }, [['history', 'a'], ['history', 'b'], ['history', 'c'], ['history', 'd'], ['history', 'd']], {}],
   // Starts that a quit cut short.

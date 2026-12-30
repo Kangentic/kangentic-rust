@@ -195,6 +195,11 @@ fn leaves_off_the_page_of_a_local_artifact() {
     .unwrap();
     app.databases
         .tasks(|tasks| tasks.set_local_artifacts(&app.task, &[summary]).unwrap());
+    let own_page = vec![link(FIGMA)];
+    let detected = TaskArtifactSource::Detected;
+    assert_eq!(app.by_session("session-1", own_page, detected), None);
+    assert!(app.announcements.take().is_empty());
+    assert!(app.urls().is_empty());
     let both = vec![link(FIGMA), link(MIRO)];
     app.by_session("session-1", both, TaskArtifactSource::Detected);
     assert_eq!(app.urls(), [MIRO]);

@@ -158,7 +158,7 @@ impl DeveloperTools for ToolsForDevelopers {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use jiff::Timestamp;
     use kangentic_agent_common::Platform;
@@ -168,14 +168,14 @@ mod tests {
     use crate::program::LaunchArguments;
 
     #[derive(Default)]
-    struct Machine(Mutex<Vec<String>>);
+    pub(crate) struct Machine(Mutex<Vec<String>>);
 
     impl Machine {
         fn note(&self, note: impl Into<String>) {
             lock(&self.0).push(note.into());
         }
 
-        fn done(&self) -> Vec<String> {
+        pub(crate) fn done(&self) -> Vec<String> {
             std::mem::take(&mut *lock(&self.0))
         }
     }
@@ -230,7 +230,7 @@ mod tests {
         }
     }
 
-    struct Open;
+    pub(crate) struct Open;
 
     impl OpenProject for Open {
         fn id(&self) -> Option<String> {
@@ -296,6 +296,27 @@ mod tests {
         let (tools, machine) = tools(app(&[], settings), Handle::current());
         tools.refresh(Some(&Open));
         assert_eq!(machine.done(), ["lockfile /clone /clone p", "attach"]);
+    }
+
+    #[tokio::test]
+    async fn hands_the_folder_of_a_preview_to_what_registers_its_tools() {
+        let folders = Arc::new(Mutex::new(Vec::new()));
+        let kept = folders.clone();
+        let tools = ToolsForDevelopers::over(
+            app(&[], json!({})),
+            Arc::new(Machine::default()),
+            Handle::current(),
+            Box::new(move |folder| {
+                lock(&kept).push(folder.to_owned());
+                Err("no preview".into())
+            }),
+        );
+        let told = tools.register_preview_tools("/preview");
+        assert_eq!(
+            told.err().map(|error| error.to_string()).as_deref(),
+            Some("no preview")
+        );
+        assert_eq!(*lock(&folders), ["/preview"]);
     }
 
     #[test]

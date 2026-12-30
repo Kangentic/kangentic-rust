@@ -139,5 +139,15 @@ mod tests {
         assert_eq!(told(None, Some((None, Some(5.0)))), Some((0.0, 5.0)));
         assert_eq!(told(Some((2.0, 7.0)), None), Some((2.0, 7.0)));
         assert_eq!(told(None, Some((Some(3.0), None))), Some((3.0, 7.0)));
+        // A reading that says nothing of the usage gets none from the cost that is kept.
+        let silent = GrokSessionReading {
+            reading: SessionReading {
+                usage: None,
+                events: Vec::new(),
+                activity: None,
+            },
+            partial_cost: None,
+        };
+        assert!(with_whole_cost(silent, &mut cost).usage.is_none());
     }
 }

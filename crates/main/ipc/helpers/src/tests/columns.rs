@@ -459,6 +459,24 @@ fn says_why_a_message_is_not_sent() {
     }
 }
 
+/// `runBackgroundPaste` of `agent-message-delivery.ts`: a paste that was called off is reported as cancelled, with
+/// its message among those that did not arrive.
+#[test]
+fn a_paste_that_was_called_off_is_reported_as_cancelled() {
+    for outcome in [InjectionOutcome::Aborted, InjectionOutcome::Cancelled] {
+        let sent = SentReport {
+            session_id: "s".to_owned(),
+            outcome,
+            reason: None,
+            may_have_reached_agent: false,
+        };
+        let report = report_of_paste("t", "run the tests", &sent);
+        assert_eq!(sent_report(&report).outcome, InjectionOutcome::Cancelled);
+        assert_eq!(report.unconfirmed_commands, ["run the tests"]);
+        assert!(!report.text_reached_agent);
+    }
+}
+
 /// The report of a paste says less than the one that a card shows.
 #[test]
 fn fills_in_the_report_of_a_paste() {

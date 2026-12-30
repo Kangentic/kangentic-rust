@@ -746,3 +746,83 @@ fn an_agent_is_stopped_only_where_nothing_is_lost() {
         case.assert_returns(&is_working(&case));
     }
 }
+
+/// A session that does nothing but what the test tells it to.
+fn quiet_session(fake: &FakeMain) -> Rc<Session> {
+    Rc::new_cyclic(|this| Session {
+        this: this.clone(),
+        main: fake.main(),
+        log: fake.log.clone(),
+        script: Script::default(),
+        signal: CancellationToken::new(),
+        events: Events::default(),
+        written: RefCell::default(),
+        taps: Rc::default(),
+        blocker: RefCell::default(),
+        screen: Rc::default(),
+    })
+}
+
+fn exits() -> ManagerEvent {
+    ManagerEvent::Exit {
+        session_id: SESSION.to_owned(),
+        exit_code: 0,
+        intentional: false,
+    }
+}
+
+/// The wait is given up, and something that would have answered it comes before anyone looks at it again.
+#[test]
+fn a_wait_for_quiet_output_that_was_given_up_stays_given_up() {
+    let fake = FakeMain::new();
+    fake.log.with_lines(|| {
+        for is_exit in [true, false] {
+            let session = quiet_session(&fake);
+            let options = SettleOptions {
+                idle: Duration::from_millis(100),
+                cap: Duration::from_millis(500),
+                until: None,
+                floor: Duration::ZERO,
+            };
+            let waiting = wait_for_output_settle(
+                &session.main.timers,
+                &*session,
+                SESSION,
+                options,
+                &session.signal,
+            );
+            session.signal.cancel();
+            if is_exit {
+                session.events.emit(&exits());
+            } else {
+                fake.advance(500);
+            }
+            let ended = waiting.now_or_never();
+            assert!(
+                matches!(ended, Some(Err(SettleAborted::During))),
+                "{is_exit}"
+            );
+        }
+    });
+}
+
+#[test]
+fn a_wait_for_a_session_that_can_take_keys_that_was_given_up_stays_given_up() {
+    let fake = FakeMain::new();
+    fake.log.with_lines(|| {
+        let session = quiet_session(&fake);
+        let sessions: Rc<dyn TypingSessions> = session.clone();
+        let keys = Rc::<AutomatedKeys>::default();
+        let waiting = keys.wait_for_clearance(
+            &session.main,
+            &sessions,
+            SESSION,
+            "test",
+            Some(session.signal.clone()),
+            Duration::from_secs(5),
+        );
+        session.signal.cancel();
+        session.events.emit(&exits());
+        assert!(matches!(waiting.now_or_never(), Some(Clearance::Aborted)));
+    });
+}

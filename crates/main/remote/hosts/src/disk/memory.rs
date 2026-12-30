@@ -352,6 +352,7 @@ impl WritableFile for OpenFile {
     }
 
     fn write_at(&mut self, offset: u64, bytes: &[u8]) -> io::Result<()> {
+        lock(&self.entries).check("write", &self.path)?;
         let start = usize::try_from(offset).unwrap();
         self.change(|contents| {
             contents.resize(contents.len().max(start + bytes.len()), 0);

@@ -76,3 +76,19 @@ pub(super) fn keep_last(text: &mut CountedText, keep: usize) {
         Cow::Owned(part) => *text = part.into(),
     }
 }
+
+#[cfg(test)]
+mod cut_tests {
+    use super::{keep_last, last_part};
+    use crate::text::CountedText;
+
+    #[test]
+    fn a_scrollback_cut_through_an_emoji_keeps_a_mark_for_its_second_half() {
+        assert_eq!(last_part("a\u{1F600}b", 4, 3), "\u{1F600}b");
+        assert_eq!(last_part("a\u{1F600}b", 4, 2), "\u{FFFD}b");
+        let mut text = CountedText::from("a\u{1F600}b".to_owned());
+        keep_last(&mut text, 2);
+        assert_eq!(text.as_str(), "\u{FFFD}b");
+        assert_eq!(text.units(), 2);
+    }
+}

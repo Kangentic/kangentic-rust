@@ -4,16 +4,22 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_ipc_task_handlers::app::{SessionManager, TaskSessions};
+use kangentic_ipc_task_handlers::session_grid_persistence::{TerminalGridParts, TerminalGrids};
 use kangentic_ipc_task_handlers::session_pause::SessionPauses;
 use kangentic_ipc_task_handlers::session_resume_controllers::ResumesInFlight;
+use kangentic_ipc_task_handlers::session_transcript_path::TranscriptPaths;
+use kangentic_quiet_sessions::{QuietSessions, play};
 use kangentic_shared_types::{Session, SuspendedBy, Task};
 use kangentic_workflows::service_app::Held;
 use serde_json::json;
 
 use super::bench::Bench;
+use super::typed;
 use super::world::{FakeApp, World};
 use crate::app::{Background, Failure};
-use crate::sessions::parts::{PauseRequest, TaskPauses};
+use crate::sessions::in_app::AppTerminals;
+use crate::sessions::parts::{KeptOfSessions, PauseRequest, TaskPauses, TaskSessionRefs};
+use crate::sessions::tasks_in_app::{AppKeptOfSessions, AppTaskSessionRefs};
 
 impl TaskSessions for FakeApp {
     fn lock(&self, task_id: &str) -> LocalBoxFuture<'static, Held> {
@@ -58,6 +64,86 @@ impl SessionManager for FakeApp {
     fn end_ready_shells(&self, _: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
         unreachable!()
     }
+}
+
+/// The task as it is and its live session.
+struct Reconciled(Task, Session);
+
+impl TaskSessions for Reconciled {
+    fn lock(&self, _: &str) -> LocalBoxFuture<'static, Held> {
+        unreachable!()
+    }
+
+    fn reconcile(
+        &self,
+        project_id: &str,
+        task_id: &str,
+    ) -> Result<(Task, Option<Session>), Failure> {
+        assert_eq!((project_id, task_id), ("project-1", "task-1"));
+        Ok((self.0.clone(), Some(self.1.clone())))
+    }
+
+    fn write_suspend(&self, _: &str, _: &str, _: SuspendedBy) -> Result<(), Failure> {
+        unreachable!()
+    }
+}
+
+// runs-here: the terminal host is a fake, so no process starts or ends.
+#[test]
+fn the_live_session_of_a_task_is_the_one_that_was_reconciled() {
+    play(async {
+        let quiet = QuietSessions::new().await.unwrap();
+        let input = quiet.input("s-1", "task-1", "project-1").unwrap();
+        let session = quiet.start(input).await.unwrap();
+        let recorded = concat!(env!("CARGO_MANIFEST_DIR"), "/../helpers");
+        let task: Task = kangentic_port_fixtures::load(recorded, "running-work")[0].argument(0);
+        let refs = AppTaskSessionRefs(Rc::new(Reconciled(task, session)));
+        let live = refs.reconcile("project-1", "task-1").unwrap();
+        assert_eq!(live.unwrap().id, "s-1");
+    })
+    .unwrap();
+}
+
+// runs-here: the terminal host is a fake, so no process starts or ends.
+/// The path a hook tells fills only a row that has none, and a failure to write it is reported.
+#[test]
+fn the_conversation_path_a_hook_tells_is_written_for_its_session() {
+    play(async {
+        let quiet = Rc::new(QuietSessions::new().await.unwrap());
+        let input = quiet.input("s-1", "task-1", "project-1").unwrap();
+        quiet.start(input).await.unwrap();
+        let bench = Bench::new();
+        let world = typed(json!({
+            "projects": [{ "id": "project-1", "path": "/p" }],
+            "sql": { "project-1": ["DROP TABLE sessions"] },
+        }));
+        let fake = FakeApp::new(&bench, world);
+        let sessions = Rc::new(AppTerminals(Rc::clone(&quiet.manager)));
+        let kept = AppKeptOfSessions {
+            grids: TerminalGrids::new(TerminalGridParts {
+                app: fake.clone(),
+                sessions: sessions.clone(),
+                repos: fake.repos(),
+                record_command_terminal: Rc::new(|_: &str, _| {}),
+                reports: fake.clone(),
+                background: bench.clone(),
+            }),
+            paths: Rc::new(TranscriptPaths::new(
+                fake.clone(),
+                sessions,
+                fake.repos(),
+                fake.clone(),
+            )),
+        };
+        kept.path_of_hook("s-1", "/home/dev/talk.jsonl");
+        let events = bench.events();
+        let [report] = events.as_slice() else {
+            panic!("{events:?}");
+        };
+        assert_eq!(report[1], "session_transcript_path");
+        assert_eq!(report[3], json!({ "stage": "session_start_hook" }));
+    })
+    .unwrap();
 }
 
 /// `pauseTaskSession` asks for the lock before its first `await`, so what comes after the call comes after it in the

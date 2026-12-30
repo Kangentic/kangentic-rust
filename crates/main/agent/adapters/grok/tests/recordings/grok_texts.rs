@@ -292,3 +292,14 @@ fn says_what_grok_can_do() {
         }),
     );
 }
+
+#[test]
+fn fills_a_template_of_grok_with_what_it_names() {
+    let variables = [("title".to_owned(), "Login".to_owned())]
+        .into_iter()
+        .collect();
+    assert_eq!(
+        GrokAdapter::interpolate_template("Fix {{title}}", &variables),
+        "Fix Login"
+    );
+}

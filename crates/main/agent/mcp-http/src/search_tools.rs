@@ -629,3 +629,38 @@ pub fn register(tools: &mut Toolbox, resolver: &Arc<RequestResolver>, search: &S
         },
     );
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The app merges hits of several kinds of search, and each keeps how it was found.
+    #[test]
+    fn hands_on_how_a_conversation_was_found() {
+        let found_by = |match_kind| {
+            to_everything_hit(TranscriptSearchHit {
+                chunk_id: 7,
+                project_id: "p".to_owned(),
+                project_name: "Kangentic".to_owned(),
+                session_id: "s".to_owned(),
+                task_id: None,
+                task_title: String::new(),
+                agent_name: "Claude Code".to_owned(),
+                role: "assistant".to_owned(),
+                turn_uuid: None,
+                turn_ts: None,
+                snippet: "relay".to_owned(),
+                match_start: 0,
+                match_end: 5,
+                score: 1.0,
+                match_kind,
+                match_count: 1,
+            })
+            .match_kind
+        };
+        use SearchHitConversationMatchKind as Shown;
+        assert_eq!(found_by(MatchKind::Lexical), Shown::Lexical);
+        assert_eq!(found_by(MatchKind::Semantic), Shown::Semantic);
+        assert_eq!(found_by(MatchKind::Hybrid), Shown::Hybrid);
+    }
+}
