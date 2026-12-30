@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: Linux
-description: "Linux-only behavior of the window: why it is one of X11 on Wayland too and what lies over the title bar, which page has the keyboard, how files dragged from another program reach a page, message boxes, what the browser asks of the keyring, and what its processes are called."
+description: "Linux-only behavior of the window: why it is one of X11 on Wayland too and what lies over the title bar, which page has the keyboard, why a side button of the mouse goes back once, how files dragged from another program reach a page, message boxes, what the browser asks of the keyring, and what its processes are called."
 tags: [linux, chromium, x11, wayland, window]
 sources:
   - resource: crates/app/src/own_browser.rs
@@ -9,6 +9,7 @@ sources:
   - resource: crates/main/browser/app-window/src/
   - resource: crates/main/browser/chromium/src/app_side/window/frame.rs
   - resource: crates/main/browser/chromium/src/app_side/window/x11/frames.rs
+  - resource: crates/main/browser/chromium/src/helper/renderer.rs
   - resource: crates/main/browser/chromium/src/helper/system.rs
   - resource: crates/main/browser/chromium/src/helper/system/linux_system/drops.rs
   - resource: crates/main/browser/chromium/src/bin/kangentic-chromium.rs
@@ -38,6 +39,11 @@ there, the app's own page or a pane (`latest_of` in `helper/system.rs`). A page 
 
 A window manager does that at each press, also in a window that has the keyboard already. The page would lose it for a moment, which ends a drag and makes a field
 save that was only clicked into. So the window asks for the keyboard only while it is not the active one (`made` in `system/linux.rs` of `app-window`).
+
+## The side buttons of the mouse
+
+Chromium goes back or forward by itself when a page leaves the release of a side button unhandled. The app takes that step too (the back and forward of a Browser pane),
+and two steps would leave the wrong page. So each frame marks the release as handled (`STAYS_ON_SIDE_BUTTONS` in `helper/renderer.rs`), and only the app goes back.
 
 ## What another program drags over the app
 

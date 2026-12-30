@@ -23,6 +23,13 @@ const NO_PASSKEY_LIST: &str = "new MutationObserver((_, waiting) => { waiting.di
         PublicKeyCredential.isConditionalMediationAvailable = () => Promise.resolve(false); \
     }).observe(document, { childList: true })";
 
+/// Chromium on Linux goes back or forward by itself when a page leaves the release of a side button unhandled. The app takes that
+/// step too, so the person would land two pages away. Electron's Chromium stays, and so does the one on Windows. It is in each
+/// frame, because a frame of another site hears its own mouse. The page still gets every event.
+const STAYS_ON_SIDE_BUTTONS: &str = "addEventListener('mouseup', (event) => { \
+    if (event.isTrusted && (event.button === 3 || event.button === 4)) event.preventDefault(); \
+    }, true)";
+
 thread_local! {
     /// The start scripts of each browser, by its number.
     static SCRIPTS: RefCell<HashMap<i32, Vec<CefString>>> = RefCell::default();
@@ -131,7 +138,9 @@ wrap_render_process_handler! {
             }
             let scripts = SCRIPTS.with(|all| all.borrow().get(&browser.identifier()).cloned());
             let scripts = scripts.filter(|_| gets_scripts).unwrap_or_default();
-            for script in [NO_PASSKEY_LIST.into()].into_iter().chain(scripts) {
+            let stays = cfg!(not(windows)).then_some(STAYS_ON_SIDE_BUTTONS);
+            let ours = [NO_PASSKEY_LIST].into_iter().chain(stays).map(CefString::from);
+            for script in ours.chain(scripts) {
                 // One that throws is the app's own mistake, and the page goes on.
                 context.eval(Some(&script), None, 1, Some(&mut None), Some(&mut None));
             }

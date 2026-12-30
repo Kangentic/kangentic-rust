@@ -676,6 +676,19 @@ async fn side_buttons(rig: &Rig) -> Outcome {
         still_there == rig.pages.at("/blue"),
         (own, still_there, clicks),
     );
+    // Released over a frame of another site, which hears its own mouse.
+    let framed = rig.pages.at("/under-a-frame");
+    load(&page, &framed).await?;
+    pause(500).await;
+    press("mousePressed", "back", 8).await??;
+    press("mouseReleased", "back", 0).await??;
+    pause(500).await;
+    let still_there = page.url().unwrap_or_default();
+    rig.check(
+        "a side button over a frame of another site leaves the page too",
+        still_there == framed,
+        &still_there,
+    );
     page.close();
     let ends = within(hears).await;
     rig.check("the listening ends with the pane", ends.is_ok(), ());

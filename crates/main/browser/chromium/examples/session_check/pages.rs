@@ -102,6 +102,15 @@ fn answer(mut stream: TcpStream, port: u16) -> io::Result<()> {
                      <iframe sandbox='allow-scripts' src='/own-rule'></iframe>"
                 ),
         ),
+        "/under-a-frame" => (
+            "200 OK",
+            "",
+            page("under a frame")
+                + &format!(
+                    "<iframe src='http://localhost:{port}/green' \
+                     style='position: fixed; inset: 0; width: 100%; height: 100%'></iframe>"
+                ),
+        ),
         "/inner" => (
             "200 OK",
             "",
