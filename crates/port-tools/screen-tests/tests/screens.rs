@@ -308,6 +308,15 @@ mod task_detail_header_overflow;
 mod task_detail_launch_overlay;
 mod task_detail_maximize;
 mod task_detail_move_column_hotkeys;
+mod task_detail_prespawn_layout;
+mod task_detail_save_hotkey;
+mod task_detail_shell_pane;
+mod task_detail_split_divider;
+mod task_detail_suspended_self_heal;
+mod task_detail_update_from_base;
+mod task_detail_view_state_persistence;
+mod task_issue_links;
+mod task_level_overrides;
 mod view_toggle_no_cross_fade;
 mod window_drag_free_move;
 mod workflow_agent_prompt_setting;
@@ -918,6 +927,30 @@ pub const FILES: &[(&str, &File)] = &[
         "task_detail_move_column_hotkeys",
         &task_detail_move_column_hotkeys::FILE,
     ),
+    (
+        "task_detail_prespawn_layout",
+        &task_detail_prespawn_layout::FILE,
+    ),
+    ("task_detail_save_hotkey", &task_detail_save_hotkey::FILE),
+    ("task_detail_shell_pane", &task_detail_shell_pane::FILE),
+    (
+        "task_detail_split_divider",
+        &task_detail_split_divider::FILE,
+    ),
+    (
+        "task_detail_suspended_self_heal",
+        &task_detail_suspended_self_heal::FILE,
+    ),
+    (
+        "task_detail_update_from_base",
+        &task_detail_update_from_base::FILE,
+    ),
+    (
+        "task_detail_view_state_persistence",
+        &task_detail_view_state_persistence::FILE,
+    ),
+    ("task_issue_links", &task_issue_links::FILE),
+    ("task_level_overrides", &task_level_overrides::FILE),
     (
         "view_toggle_no_cross_fade",
         &view_toggle_no_cross_fade::FILE,
