@@ -210,6 +210,9 @@ jobs:
         uses: ./.github/actions/rust-setup
         with:
           browser: 'true'
+          # The files that are written in Rust play here too, and port-spec.mjs compiles their program.
+          rust: 'true'
+          libraries: ubuntu-24.04
       - name: Test
         run: node scripts/port-ci.mjs electron-screens ${{ matrix.part }}/4
 

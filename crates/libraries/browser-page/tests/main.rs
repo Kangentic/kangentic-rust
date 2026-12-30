@@ -9,7 +9,8 @@ mod answers;
 mod browser;
 mod page;
 
-use browser::with_browser;
+use browser::{chromium, with_browser};
+use kangentic_browser_page::Text;
 
 /// How many parts the checks are cut into, so that no case takes long.
 const PARTS: usize = 4;
@@ -47,6 +48,80 @@ fn clicks_as_playwright_does() {
 #[test]
 fn fills_and_types_as_playwright_does() {
     with_browser(answers::fills_and_types);
+}
+
+#[test]
+fn a_moving_element_never_stands_still_on_a_busy_page() {
+    with_browser(page::a_moving_element_never_stands_still_on_a_busy_page);
+}
+
+#[test]
+fn tells_what_the_page_says_and_what_it_did_not_catch() {
+    with_browser(page::tells_what_the_page_says_and_what_it_did_not_catch);
+}
+
+#[test]
+fn loads_pages_with_the_scripts_that_come_first() {
+    with_browser(page::loads_pages_with_the_scripts_that_come_first);
+}
+
+#[test]
+fn waits_for_a_function_of_the_page() {
+    with_browser(page::waits_for_a_function_of_the_page);
+}
+
+#[test]
+fn has_the_size_the_medium_and_the_words_it_was_given() {
+    with_browser(page::has_the_size_the_medium_and_the_words_it_was_given);
+}
+
+#[test]
+fn a_page_may_do_what_its_context_was_given() {
+    with_browser(page::a_page_may_do_what_its_context_was_given);
+}
+
+#[test]
+fn the_mouse_goes_where_it_is_told() {
+    with_browser(page::the_mouse_goes_where_it_is_told);
+}
+
+#[test]
+fn takes_one_element_to_another() {
+    with_browser(page::takes_one_element_to_another);
+}
+
+#[test]
+fn reads_elements_as_they_are() {
+    with_browser(page::reads_elements_as_they_are);
+}
+
+#[test]
+fn a_step_that_cannot_be_done_says_what_was_missing() {
+    with_browser(page::a_step_that_cannot_be_done_says_what_was_missing);
+}
+
+#[test]
+fn gives_and_takes_the_focus_and_makes_events() {
+    with_browser(page::gives_and_takes_the_focus_and_makes_events);
+}
+
+#[test]
+fn an_assertion_tells_what_it_saw_when_a_property_is_another_one() {
+    with_browser(page::an_assertion_tells_what_it_saw_when_a_property_is_another_one);
+}
+
+#[test]
+fn a_browser_that_has_ended_answers_no_more() {
+    if let Some(program) = chromium() {
+        page::a_browser_that_has_ended_answers_no_more(program);
+    }
+}
+
+#[test]
+fn a_text_can_come_from_any_kind_of_words() {
+    let words = "a word".to_owned();
+    assert_eq!(Text::from(&words), Text::from("a word"));
+    assert_eq!(Text::from(words), Text::from("a word"));
 }
 
 /// The engine can tell its makers that it was started. Here that part is not even compiled.

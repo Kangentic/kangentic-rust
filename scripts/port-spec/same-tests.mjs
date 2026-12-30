@@ -103,6 +103,12 @@ export function explained({ spec, broken, text }) {
   return EXPLAINED.find((one) => one.spec === spec && one.broken === broken && one.text === text)?.why ?? null;
 }
 
+/** The cases that no broken page made fail, by file, and how many that are. It also says when there is none. */
+export function unnoticedLines(unnoticed, total) {
+  const lines = [...unnoticed].flatMap(([spec, names]) => [...names].map((name) => `No break was noticed by ${spec}: ${name}`));
+  return [...lines, `Cases that no break makes fail: ${lines.length} of ${total}`];
+}
+
 /** The lists that name a file of the screen tests, each with the words it uses. */
 export function namesInLists({ old, new: now }) {
   return [
@@ -232,7 +238,10 @@ async function main() {
         console.log(`${name}: ${pair.new}: both fail ${noticed.length} of ${cases.get(pair.new).length}, and differ in ${differences.length}`);
       }
     }
-    for (const [spec, left] of unnoticed) for (const name of left) console.log(`No break was noticed by ${spec}: ${name}`);
+    if (!wishes.only) {
+      const total = pairs.reduce((sum, pair) => sum + names.get(pair.new).length, 0);
+      for (const line of unnoticedLines(unnoticed, total)) console.log(line);
+    }
   } finally {
     endTurn();
   }

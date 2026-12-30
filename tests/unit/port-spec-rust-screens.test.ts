@@ -10,7 +10,7 @@ import { chosenSpecs, readArguments } from '../../scripts/port-spec.mjs';
 import { allSpecs, fileOf, isRustOnly, specOf, specsForTexts, specsNamed } from '../../scripts/port-spec/files.mjs';
 import { listCases } from '../../scripts/port-spec/results.mjs';
 import { casesIn, chromiumProgram, isRust, RUST_SCREENS, rustTextKey } from '../../scripts/port-spec/rust-screens.mjs';
-import { BREAKS, compareBroken, differentNames, explained, namesInLists, pairOf } from '../../scripts/port-spec/same-tests.mjs';
+import { BREAKS, compareBroken, differentNames, explained, namesInLists, pairOf, unnoticedLines } from '../../scripts/port-spec/same-tests.mjs';
 import { COPIED } from '../../scripts/port-spec/vm-folder.mjs';
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -170,6 +170,12 @@ describe('screen tests in Rust', () => {
     it('takes a case that ran out of time for one that failed, and one left out for none', () => {
       expect(compareBroken([outcome('a', 'timedOut')], [outcome('a', 'failed')])).toEqual({ differences: [], noticed: ['a'] });
       expect(compareBroken([outcome('a', 'skipped')], [outcome('a', 'passed')])).toEqual({ differences: [], noticed: [] });
+    });
+
+    it('lists the cases that no broken page made fail, and says so when there is none', () => {
+      const left = new Map([['ui/one.rs', new Set(['a', 'b'])], ['ui/two.rs', new Set<string>()]]);
+      expect(unnoticedLines(left, 5)).toEqual(['No break was noticed by ui/one.rs: a', 'No break was noticed by ui/one.rs: b', 'Cases that no break makes fail: 2 of 5']);
+      expect(unnoticedLines(new Map([['ui/two.rs', new Set<string>()]]), 3)).toEqual(['Cases that no break makes fail: 0 of 3']);
     });
 
     it('puts the new name into every list', () => {

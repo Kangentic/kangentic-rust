@@ -2,16 +2,20 @@
 //! before they do, and each state of a row can be seen. What is saved and what is silent has tests of its own.
 use serde_json::{Value, json};
 
-use crate::app::{create_project, launch_page, run_id};
+use crate::app::{create_project, launch_page, open_app, run_id};
 use crate::expect::{expect, poll};
-use crate::locator::{Find, Locator};
-use crate::page::{Page, page_errors};
+use crate::locator::{Find, Locator, pattern};
+use crate::page::{Open, Page, page_errors};
 use crate::runner::File;
 
 pub const FILE: File = File::free(&[
     (
         "the sound menu opens past the clip, closes on Escape and on a click outside, and the switches sit under their headings",
         menu_and_headings,
+    ),
+    (
+        "long translated event names leave each sound control inside the card at the smallest window",
+        long_names,
     ),
     (
         "a refused file shows why under the row, keeps the earlier choice, and clears on the next pick",
@@ -136,6 +140,31 @@ fn menu_and_headings() {
     expect(&menu(&page)).to_be_visible();
     page.mouse_click(5.0, 5.0);
     expect(&menu(&page)).to_be_hidden();
+}
+
+/// The language is set as the page loads.
+fn long_names() {
+    let how = Open {
+        size: Some((964, 600)),
+        ..Open::default()
+    };
+    let page = open_app(&how, &[include_str!("seeds/notifications_tab.js")]);
+    page.wait_for_selector("text=Kangentic", 15_000);
+    page.get_by_test_id("settings-button").click();
+    page.get_by_test_id("settings-tab-notifications").click();
+    expect(&page.get_by_test_id("setting-row-notifications.onAgentIdle"))
+        .to_contain_text(pattern("[\u{430}-\u{44f}]", ""));
+    let sounds = page.locator(r#"button[data-testid^="notify-sound-on"]"#);
+    expect(&sounds).to_have_count(6);
+    let past = sounds.evaluate_all(
+        r#"(controls) => controls.map((control) => {
+          const row = control.closest('[data-testid^="setting-row-notifications."]');
+          if (!row) throw new Error('a sound control outside of its row');
+          return control.getBoundingClientRect().right - row.getBoundingClientRect().right;
+        })"#,
+    );
+    let past: Vec<f64> = serde_json::from_value(past).expect("a number for each");
+    assert!(past.iter().all(|pixels| *pixels < 1.0), "{past:?}");
 }
 
 fn refused_file() {

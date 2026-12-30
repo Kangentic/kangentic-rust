@@ -289,9 +289,21 @@ node scripts/port-spec/same-tests.mjs <name> --move
 ```
 
 plays the old and the new one ten times on the port and on 0.74.0, and then on pages that are broken on purpose, where both have to fail
-the same cases. A case that no break makes fail is named. Look at that one by hand. Only when nothing differs does the old file go, and
+the same cases. At the end it lists the cases that no break makes fail. Look at those by hand. Only when nothing differs does the old file go, and
 the lists that named it get the new name. Both go into one commit. A difference that does not come from the case itself, such as a clean-up of
 the old file that fails, goes into `EXPLAINED` of the script with its reason.
+
+Not every case is worth moving, and whoever moves the file decides:
+
+- **One that fails now and then, or leaves something behind,** is looked into first. A fault of the app is mended. A fault of the test is
+  mended, or the case goes.
+- **One that nobody would miss** may go: no break makes it fail, it tests its own copy of the logic, or a test at a lower level holds the
+  same. Read that test first.
+- **It stays** when its row in `tests/app/tests-plan.json` has `harm`, when it is the only test of a row that matters, and when nothing else
+  shows that the app answers as 0.74.0 does.
+
+Take a case that goes out of the old file before the proof, so that both have the same names. The commit body names it, the reason, and the
+test that holds the behavior now.
 
 `node scripts/port-spec.mjs <file> --original` plays the same case on 0.74.0, which is the proof that both do the same. It
 passes over a `.rust.spec.ts` and a `<name>_rust_only.rs`, because 0.74.0 cannot pass it. `npm run test:screens -- --original` does it for all.
