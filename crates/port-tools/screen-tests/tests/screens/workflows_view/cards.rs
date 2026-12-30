@@ -114,7 +114,7 @@ pub fn delete_refused() {
     expect(&toast.get_by_test_id("toast-title")).to_have_text(title);
     expect(&toast.get_by_test_id("toast-body"))
         .to_have_text("\"Refuse to spawn past the hard cap\": The session did not stop.");
-    // It was this end that failed, and nothing was deleted after it.
+    // The delete asked once for the end of this session. That failed, and nothing was deleted.
     let ended = view.page.evaluate("() => window.__killCalls");
     assert_eq!(ended, json!(["sess-t414"]));
     let deletes = view
@@ -235,8 +235,7 @@ pub fn column_without_icon() {
 }
 
 /// The strip has the same stops for the whole life of a task: To Do, its route, and Done. The one where the task is has the mark of its
-/// column.
-/// Those behind are grey, and those ahead have the colors of their columns.
+/// column. Those behind are grey, and those ahead have the colors of their columns.
 pub fn journey() {
     let view = View::running();
     let strip = view.card("t414").get_by_test_id("workflow-card-strip");

@@ -160,9 +160,11 @@ pub fn card_and_history() {
         columns.parse::<u32>().is_ok_and(|count| count > 1),
         "{columns}"
     );
-    for pixels in app.legend_overflow() {
-        assert!(pixels < 1.0, "{pixels}");
-    }
+    let overflow = app.legend_overflow();
+    assert!(
+        !overflow.is_empty() && overflow.iter().all(|pixels| *pixels < 1.0),
+        "{overflow:?}"
+    );
 }
 
 pub fn long_names() {
@@ -175,7 +177,7 @@ pub fn long_names() {
         .click();
     let job = app.get("background-job-task_summary");
     expect(&job).timeout(FIGURES).to_be_visible();
-    // In English they would fit.
+    // The names are the translated ones.
     expect(&job).not().to_contain_text("Task summaries");
     expect(&job).to_contain_text(pattern("[а-я]", ""));
     expect(&app.get("background-legend"))
@@ -323,7 +325,10 @@ pub fn legend_measures_again() {
     app.page.set_viewport_size(WINDOW.0 - room + target, 800);
     poll(|| measure().1).to_be(target);
     let expect_layout = |fits: bool| {
-        poll(|| app.legend_columns()).until(|seen| (seen.as_deref() == Some(ONE_LINE)) == fits);
+        poll(|| app.legend_columns()).until(|seen| {
+            seen.as_deref()
+                .is_some_and(|seen| (seen == ONE_LINE) == fits)
+        });
         assert_eq!(measure().1, target);
     };
     let does_cost_fit = cost < tokens;

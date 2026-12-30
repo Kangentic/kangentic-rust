@@ -42,6 +42,7 @@ pub fn strip_and_footers() {
         expect(&done.nth(place)).to_have_css("background-color", &faint);
     }
     let ahead = strip.locator(r#"[data-step-state="ahead"]"#);
+    expect(&ahead).to_have_count(4);
     for place in 0..ahead.count() {
         let own = ahead
             .nth(place)

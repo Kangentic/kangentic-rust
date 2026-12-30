@@ -91,7 +91,7 @@
     }),
   };
 
-  // A test that goes back to the figures of the mock finds this one here again.
+  // Kept here, so that a test which took the figures of the mock for a while can come back to these.
   window.__seededStats = (scope, period) => {
     const now = Date.now();
     return {

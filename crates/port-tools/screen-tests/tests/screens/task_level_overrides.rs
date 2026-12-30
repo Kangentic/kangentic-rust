@@ -476,7 +476,7 @@ fn escape_closes(page: &Page, panel: &Locator) {
     expect(panel).to_be_hidden();
 }
 
-/// The key that closed what lay above did not reach the form: it still has its title, and nothing asks whether to discard it.
+/// The key did not reach the form: it still has its title, and nothing asks whether to discard it.
 #[track_caller]
 fn expect_untouched(page: &Page, text: &str) {
     let_any_close_finish(page);

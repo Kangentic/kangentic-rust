@@ -126,6 +126,7 @@ pub fn search_opens_older_versions() {
     expect(&dated).to_have_texts(&["Haiku 4.5 · 2025-10-01"]);
     dated.click();
     expect(&model).to_have_value("Haiku 4.5 · 2025-10-01");
+    wait_until_shut(&page, MODEL);
 }
 
 pub fn search_by_the_shown_name() {

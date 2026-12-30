@@ -408,7 +408,7 @@ fn hover_after_an_escape() {
     dead_space.hover();
     expect(&tip).to_have_count(0);
     expect(&trigger).to_be_focused();
-    wait_in_page(&page, DWELL + 200.0);
+    wait_in_page(&page, DWELL * 2.0);
     expect_no_tip_opened(&page);
 }
 
@@ -423,7 +423,7 @@ fn open_menu() {
     forget_tips(&page);
     actions.hover();
     wait_for_pointer_on(&actions);
-    wait_in_page(&page, DWELL + 200.0);
+    wait_in_page(&page, DWELL * 2.0);
     expect_no_tip_opened(&page);
 
     page.press("Escape");
@@ -464,7 +464,7 @@ fn text_that_comes_and_goes() {
     // The pointer has not moved since, so nothing opens until it does.
     set_removed(&page, true);
     forget_tips(&page);
-    wait_in_page(&page, DWELL + 200.0);
+    wait_in_page(&page, DWELL * 2.0);
     expect_no_tip_opened(&page);
     page.mouse_move(x + 1.0, y);
     expect(&tip).to_have_text(removed());
@@ -636,7 +636,7 @@ fn pointer_that_drags() {
     forget_tips(&page);
     trigger.hover();
     wait_for_pointer_on(&trigger);
-    wait_in_page(&page, DWELL + 200.0);
+    wait_in_page(&page, DWELL * 2.0);
     expect_no_tip_opened(&page);
 
     // Without the button the next move is one like any other.
@@ -661,7 +661,7 @@ fn touch() {
     };
     forget_tips(&page);
     arrive_as("touch");
-    wait_in_page(&page, DWELL + 200.0);
+    wait_in_page(&page, DWELL * 2.0);
     expect_no_tip_opened(&page);
 
     arrive_as("mouse");

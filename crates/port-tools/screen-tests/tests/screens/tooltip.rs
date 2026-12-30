@@ -246,7 +246,7 @@ fn only_tab_opens_at_once() {
 
     forget_tips(&page);
     infos.nth(1).click();
-    wait_in_page(&page, DWELL + 200.0);
+    wait_in_page(&page, DWELL * 2.0);
     assert_eq!(opened(&page), 0);
 }
 
@@ -445,7 +445,7 @@ fn press_keeps_it_shut() {
     forget_tips(&page);
     page.mouse_move(x + 1.0, y);
     page.mouse_move(x - 1.0, y);
-    wait_in_page(&page, DWELL + 200.0);
+    wait_in_page(&page, DWELL * 2.0);
     assert_eq!(opened(&page), 0);
 
     // Once it has left, the next visit opens the tip again.
@@ -479,7 +479,7 @@ fn resting_pointer() {
     // If the pointer were beside the button, no tip would say nothing.
     poll(|| close.evaluate("(element) => element.matches(':hover')")).to_be(true);
     forget_tips(&page);
-    wait_in_page(&page, DWELL + 200.0);
+    wait_in_page(&page, DWELL * 2.0);
     assert_eq!(opened(&page), 0);
 
     page.press("Escape");

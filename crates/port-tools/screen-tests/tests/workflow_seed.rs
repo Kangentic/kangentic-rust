@@ -125,7 +125,7 @@ pub fn tap_mouse_back(page: &Page) {
 /// The session of the workflow's agent, once its terminal is there.
 #[track_caller]
 pub fn agent_session(page: &Page) -> String {
-    let pane = page.locator(r#"[data-testid="workflow-agent-terminal-pane"][data-session-id]"#);
+    let pane = page.locator(r#"[data-testid="workflow-agent-terminal-pane"][data-session-id]:not([data-session-id=""])"#);
     let session = pane.get_attribute("data-session-id");
     session.expect("the selector asks for it")
 }

@@ -383,7 +383,7 @@ fn seed_with_agent(task: &str) -> WorkflowSeed {
     }
 }
 
-/// Adds a session of a task that its row does not name.
+/// Adds a session for a task, and leaves the `session_id` of the task empty.
 fn add_session(seed: &mut WorkflowSeed, task: &str, mut session: Value) {
     session["taskId"] = json!(task);
     seed.sessions.push(session);
@@ -423,7 +423,7 @@ fn across_boards() -> WorkflowSeed {
     seed
 }
 
-/// What the seed that several files share has no place for. The script says what there is.
+/// Seeds what `WorkflowSeed` has no field for. The parameters of `seeds/workflows_view.js` are the keys that `values` can have.
 fn more(values: &Value) -> String {
     let function = include_str!("seeds/workflows_view.js").trim_end();
     format!("({function})({values});")

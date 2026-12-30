@@ -371,8 +371,10 @@ fn asks_only_so_often() {
     );
     let actions = || -> Vec<String> {
         let echoes = owner.echoes();
-        let told = echoes.iter().filter_map(|echo| echo["action"].as_str());
-        told.map(str::to_owned).collect()
+        let told = echoes.iter().map(|echo| echo["action"].as_str());
+        // One without an action counts too.
+        told.map(|action| action.unwrap_or_default().to_owned())
+            .collect()
     };
     poll(actions).to_be(["reassert", "reassert", "skip", "skip"]);
     let decisions = owner.decisions();

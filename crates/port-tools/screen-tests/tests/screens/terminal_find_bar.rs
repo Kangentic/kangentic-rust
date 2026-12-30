@@ -507,9 +507,13 @@ fn icon_opens_and_closes_it() {
     let icon = searched.part("command-bar-find-toggle");
     icon.click();
     expect(&searched.field()).to_be_focused();
+    expect(&icon).to_have_class(pattern("text-accent-fg", ""));
     icon.click();
     searched.expect_closed();
     searched.expect_terminal_focused();
+    expect(&icon)
+        .not()
+        .to_have_class(pattern("text-accent-fg", ""));
 }
 
 fn searches_a_screen() {
@@ -980,6 +984,7 @@ fn acts_on_its_own_terminal() {
     let searched = Searched::with_output("needle\r\n");
     let page = &searched.page;
     let second_session = "session-find-second";
+    // The mock gives each Command Terminal the same id, so the second one gets its own here.
     page.evaluate_with(
         "(id) => {
           const { sessions } = window.electronAPI;

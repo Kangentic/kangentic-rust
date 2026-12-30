@@ -56,6 +56,8 @@ pub fn enter_on_an_option() {
     page.press("Enter");
     expect(&effort).to_have_value("low");
     expect(&page.locator(OPTION)).to_have_count(0);
+    // The keyboard is still in the dialog.
+    confirm_discard(&page);
 }
 
 #[track_caller]

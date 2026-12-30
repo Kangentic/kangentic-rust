@@ -6,6 +6,7 @@ use super::{
     choose_model, clear_button, close_dialog, confirm_discard, create, escape_closes,
     expect_untouched, field, open, open_agent_settings, open_dialog, open_override, open_with,
     override_card, override_fields, profile_select, settings_card, shut_list, texts_of, title,
+    wait_until_shut,
 };
 use crate::board::let_any_close_finish;
 use crate::expect::expect;
@@ -169,6 +170,9 @@ pub fn permission() {
         .click();
     expect(&permission).to_have_value("Plan (Read-Only)");
     expect(&clear_button(&page, PERMISSION)).to_be_visible();
+    // The list is shut, so one Escape reaches the dialog.
+    wait_until_shut(&page, PERMISSION);
+    confirm_discard(&page);
 }
 
 pub fn picks_are_stored() {
@@ -250,6 +254,7 @@ pub fn another_agent_has_its_own_models() {
     escape_closes(&page, &page.get_by_test_id("task-model-override-menu"));
     let_any_close_finish(&page);
     expect(&page.get_by_test_id("new-task-dialog")).to_be_visible();
+    confirm_discard(&page);
 }
 
 pub fn picked_agent_is_stored() {
