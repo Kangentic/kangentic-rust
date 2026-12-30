@@ -13,6 +13,8 @@ sources:
   - resource: crates/main/pty/sessions/src/reports/task_reap.rs
   - resource: crates/main/pty/host/src/processes/exited_root_wait.rs
   - resource: crates/main/git/core/src/zombie_reaper.rs
+  - resource: crates/app/src/core/live_sessions.rs
+    title: stop_by_identity
   - resource: crates/main/ipc/helpers/src/task_cleanup.rs
   - resource: crates/main/ipc/helpers/src/task_cleanup/leftovers.rs
   - resource: crates/main/ipc/helpers/src/reap_verdict.rs
