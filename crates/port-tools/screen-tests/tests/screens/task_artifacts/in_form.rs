@@ -5,6 +5,7 @@ use super::{
     FIGMA, MIRO, PASTED, WIKI, chip, dialog, form_rows, link_cards, open_board, open_form,
     open_task, open_view_from_chip, press_escape_at_document,
 };
+use crate::board::let_any_close_finish;
 use crate::expect::expect;
 use crate::locator::{Find, Locator, Role, pattern};
 use crate::page::Page;
@@ -64,6 +65,7 @@ pub fn edit_and_save() {
     name_input.press_sequentially(" v2");
     name_input.press("Escape");
     expect(&name).to_have_text("Filter chips");
+    let_any_close_finish(&page);
     expect(&dialog(&page)).to_be_visible();
 
     third.get_by_test_id("artifact-remove").click();
@@ -187,6 +189,7 @@ pub fn escape() {
     input.press_sequentially(PASTED);
     input.press("Escape");
     expect(&input).to_have_count(0);
+    let_any_close_finish(&page);
     expect(&dialog(&page)).to_be_visible();
     // The field loses the keyboard as it goes, which must not add what was in it.
     expect(&page.get_by_test_id("artifact-add")).to_be_visible();

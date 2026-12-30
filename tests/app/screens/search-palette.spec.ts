@@ -7,7 +7,7 @@
  */
 import { test, expect, chromium, type Browser, type Page } from '@playwright/test';
 import path from 'node:path';
-import { waitForViteReady, collectPageErrors, toastCountRightNow, gotoVite } from './helpers';
+import { waitForViteReady, collectPageErrors, toastCountRightNow, gotoVite, letAnyCloseFinish } from './helpers';
 import { PROJECT_NOT_FOUND_PREFIX } from '../../../src/shared/ipc-channels';
 
 // Each describe is isolated per worker (separate process; per-test page launch / goto reset),
@@ -277,14 +277,15 @@ async function launchWithState(preConfigScript: string): Promise<{ browser: Brow
   return { browser, page };
 }
 
-/** Waits until the page has drawn and played out every animation that ends. */
+/** Waits until the page has drawn and played out every animation that ends, but for the bar that counts a toast down. */
 async function drawnAndSettled(page: Page): Promise<void> {
   const frames = () => page.evaluate(() => new Promise<void>((resolve) => {
     requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
   }));
   await frames();
   await page.evaluate(() => Promise.all(document.getAnimations()
-    .filter((animation) => animation.playState === 'running' && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)))
+    .filter((animation) => animation.playState === 'running' && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))
+      && !(animation.effect as KeyframeEffect).target?.closest('[data-testid="toast"]'))
     .map((animation) => animation.finished.catch(() => undefined))));
   await frames();
 }
@@ -443,6 +444,7 @@ test.describe('Search Palette', () => {
       // Escape listener in one go.
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('search-palette')).not.toBeVisible();
+      await letAnyCloseFinish(page);
       await expect(page.getByTestId('task-detail-dialog')).toBeVisible();
 
       // A second Escape now closes the task detail normally.
