@@ -66,7 +66,7 @@ mod user_session;
 use user_session::{UserCommand, UserSession, UserSessions};
 
 pub use native_locators::{
-    RustwrightAct, RustwrightAssertion, RustwrightListener, RustwrightPointer,
+    RustwrightAct, RustwrightAssertion, RustwrightListener, RustwrightPointer, RustwrightWeakPage,
     RUSTWRIGHT_EVENTS_LOST, RUSTWRIGHT_SENDS_TELEMETRY,
 };
 pub use screenshot::ScreenshotOptions;

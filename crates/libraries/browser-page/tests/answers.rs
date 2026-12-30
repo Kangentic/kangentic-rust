@@ -3,11 +3,13 @@
 //! The program of the screen tests has this file too. There it always has a browser.
 use std::io::{Read, Write};
 use std::net::TcpListener;
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::Duration;
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::time::{Duration, Instant};
 
-use kangentic_browser_page::{Browser, Button, Check, Click, ContextOptions, Page, Text};
+use kangentic_browser_page::{
+    Browser, Button, Check, Click, ContextOptions, Page, Result, Route, Text,
+};
 use serde_json::{Value, json};
 
 const PAGE: &str = include_str!("../fixtures/page.html");
@@ -16,6 +18,11 @@ const FRAMES: &str = include_str!("../fixtures/frames.html");
 const FRAME: &str = include_str!("../fixtures/frame.html");
 const LISTEN: &str = include_str!("../fixtures/listen.js");
 const HEAR: &str = include_str!("../fixtures/hear.js");
+const RING: &str = include_str!("../fixtures/ring.js");
+const TELL_TIME: &str = include_str!("../fixtures/time.js");
+const ASK: &str = include_str!("../fixtures/ask.js");
+/// Where the clocks of the recording begin.
+const TIME: i64 = 1_790_000_000_000;
 const CONTROLS: &str = "button, input, a[href], [role], [aria-label], [aria-describedby]";
 /// For what comes to hold. A busy computer needs some of it.
 const LONG: Duration = Duration::from_secs(5);
@@ -420,13 +427,7 @@ fn as_here(recorded: &Value) -> Value {
     told
 }
 
-fn ends(
-    page: &Page,
-    what: &Value,
-    wanted: &Value,
-    done: kangentic_browser_page::Result<()>,
-    tell: &str,
-) -> Option<String> {
+fn ends(page: &Page, what: &Value, wanted: &Value, done: Result<()>, tell: &str) -> Option<String> {
     let (got, why) = match done {
         Ok(()) => (
             page.evaluate(tell, &Value::Null, LONG)
@@ -476,6 +477,215 @@ pub fn fills_and_types(browser: &Browser) {
             };
             let what = json!([row["selector"], row["does"], text]);
             ends(page, &what, &row["ends"], done, "() => window.written()")
+        },
+    );
+}
+
+fn steps(row: &Value) -> impl Iterator<Item = &str> {
+    let steps = row["steps"].as_array().expect("steps");
+    steps
+        .iter()
+        .map(|step| step.as_str().expect("the words of a step"))
+}
+
+fn timed(page: &Page, row: &Value) -> Value {
+    let clock = page.clock();
+    let read = |function: &str| {
+        page.evaluate(function, &Value::Null, LONG)
+            .expect("an answer of the page")
+    };
+    let mut told = Vec::new();
+    for step in steps(row) {
+        let (does, given) = step.split_once(' ').unwrap_or((step, ""));
+        let ticks = given.parse().unwrap_or_default();
+        let done = match does {
+            "install" => clock.install(
+                TIME + ticks,
+                read("() => Date.now()").as_i64().expect("a date"),
+            ),
+            "pause_at" => clock.pause_at(TIME + ticks),
+            "resume" => clock.resume(),
+            "run_for" => clock.run_for(ticks),
+            "fast_forward" => clock.fast_forward(ticks),
+            "load" => page.goto("data:text/html,<title>there</title>", LONG),
+            "ring" => page
+                .evaluate(&format!("() => {{ {RING} }}"), &Value::Null, LONG)
+                .map(drop),
+            "click" => page.click("#plain", Click::default(), LONG),
+            "tell" => {
+                told.push(read(&format!("() => (\n{TELL_TIME})")));
+                Ok(())
+            }
+            "date" => {
+                told.push(read("() => new Date().toISOString()"));
+                Ok(())
+            }
+            "goes" | "stands" => {
+                let now = || read("() => Date.now()").as_i64();
+                let before = now();
+                std::thread::sleep(Duration::from_millis(300));
+                told.push(json!([step, now() > before]));
+                Ok(())
+            }
+            other => panic!("nothing is called {other}"),
+        };
+        if done.is_err() {
+            told.push(json!(format!("{step} is refused")));
+        }
+    }
+    json!(told)
+}
+
+/// The date, the timers and the frames of a page whose clock a test moves.
+pub fn tells_the_time(browser: &Browser) {
+    compare(
+        answers("clocks"),
+        || new_page(browser, PAGE),
+        true,
+        |page, row| differs(&row["steps"], &row["ends"], &timed(page, row), ""),
+    );
+}
+
+/// A server that says its own path to whoever asks, for as long as the tests run.
+fn serve() -> String {
+    let server = TcpListener::bind("127.0.0.1:0").expect("a server");
+    let address = server.local_addr().expect("its address");
+    std::thread::spawn(move || {
+        for mut asked in server.incoming().flatten() {
+            std::thread::spawn(move || {
+                let mut head = [0; 4096];
+                let length = asked.read(&mut head).unwrap_or_default();
+                let head = String::from_utf8_lossy(&head[..length]);
+                let mut words = head.split(' ');
+                let (method, path) = (words.next(), words.next());
+                let (method, path) = (method.unwrap_or_default(), path.unwrap_or_default());
+                let how_long = if path == "/kept" {
+                    "max-age=600"
+                } else {
+                    "no-store"
+                };
+                let answer = if path == "/moved" {
+                    "HTTP/1.1 302 Found\r\nlocation: /there\r\ncontent-length: 0\r\nconnection: close\r\n\r\n".to_owned()
+                } else {
+                    let body = format!("server {method} {path}");
+                    let length = body.len();
+                    format!(
+                        "HTTP/1.1 200 OK\r\ncontent-type: text/html\r\ncache-control: {how_long}\r\ncontent-length: {length}\r\nconnection: close\r\n\r\n{body}"
+                    )
+                };
+                // A browser that no longer listens is no failure of a server.
+                let _ = asked.write_all(answer.as_bytes());
+            });
+        }
+    });
+    format!("http://{address}")
+}
+
+/// The next request that is held back, once there is one.
+fn next_held(held: &Mutex<Vec<Route>>) -> Route {
+    let end = Instant::now() + LONG;
+    loop {
+        let next = held.lock().unwrap_or_else(PoisonError::into_inner).pop();
+        if let Some(route) = next {
+            return route;
+        }
+        assert!(Instant::now() < end, "nothing was held back");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn asked(page: &Page, address: &str, row: &Value) -> Result<Value> {
+    let mut told = Vec::new();
+    let mut routes = Vec::new();
+    let held: Arc<Mutex<Vec<Route>>> = Arc::default();
+    let heard: Arc<Mutex<Vec<String>>> = Arc::default();
+    page.goto(&format!("{address}/start"), LONG)?;
+    page.evaluate(&format!("() => {{ {ASK} }}"), &Value::Null, LONG)?;
+    let (ear, start) = (Arc::clone(&heard), address.to_owned());
+    page.on_request(move |request| {
+        let path = request.url.replace(&start, "");
+        ear.lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(format!("{} {path} {}", request.method, request.kind));
+    })?;
+    let answer_of = "(path) => window.answers[path]";
+    for step in steps(row) {
+        let words: Vec<&str> = step.splitn(5, ' ').collect();
+        let place = words.get(1).copied().unwrap_or_default();
+        let wanted = format!("{address}{place}");
+        let mut route = |handler: Box<dyn Fn(Route) + Send + Sync>| {
+            let wanted = wanted.clone();
+            page.route(move |request| request.url == wanted, handler)
+                .map(|id| routes.push(id))
+        };
+        match words[0] {
+            "fulfill" => {
+                let status = words[2].parse().expect("a status");
+                let (kind, body) = (words[3].to_owned(), words[4].to_owned());
+                route(Box::new(move |route| {
+                    let done = route.fulfill(status, &kind, body.as_bytes());
+                    done.expect("an answer that is taken");
+                }))?;
+            }
+            "abort" => route(Box::new(|route| route.abort().expect("a failure")))?,
+            "hold" => {
+                let held = Arc::clone(&held);
+                route(Box::new(move |route| {
+                    held.lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .push(route);
+                }))?;
+            }
+            "unroute" => page.unroute(routes.pop().expect("a route"))?,
+            "held" | "waits" => {
+                let route = next_held(&held);
+                held.lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .push(route);
+                if words[0] == "waits" {
+                    let look = format!("(path) => ({answer_of})(path) ?? 'nothing yet'");
+                    told.push(page.evaluate(&look, &json!(place), LONG)?);
+                }
+            }
+            "continue" => next_held(&held).continue_()?,
+            "refuse" => next_held(&held).abort()?,
+            "load" => page.goto(&wanted, LONG)?,
+            "ask" | "post" => {
+                let method = if words[0] == "post" { "POST" } else { "GET" };
+                let ask = format!("(path) => {{ window.ask(path, {{ method: '{method}' }}); }}");
+                page.evaluate(&ask, &json!(step.split_once(' ').map(|two| two.1)), LONG)?;
+            }
+            "tell" if place == "page" => {
+                let look = "() => [document.title, window.ran ?? null]";
+                told.push(page.evaluate(look, &Value::Null, LONG)?);
+            }
+            "tell" => {
+                page.wait_for_function(answer_of, &json!(place), LONG)?;
+                told.push(page.evaluate(answer_of, &json!(place), LONG)?);
+            }
+            "heard" => {
+                page.hear_out(LONG)?;
+                let mut lines =
+                    std::mem::take(&mut *heard.lock().unwrap_or_else(PoisonError::into_inner));
+                lines.sort();
+                told.push(json!(lines));
+            }
+            other => panic!("nothing is called {other}"),
+        }
+    }
+    Ok(json!(told))
+}
+
+/// Who answers a request, and what is heard of it.
+pub fn answers_in_place_of_a_server(browser: &Browser) {
+    let address = serve();
+    compare(
+        answers("requests"),
+        || new_page(browser, PAGE),
+        true,
+        |page, row| match asked(page, &address, row) {
+            Ok(got) => differs(&row["steps"], &row["ends"], &got, ""),
+            Err(error) => Some(format!("{}: {error}", row["steps"])),
         },
     );
 }

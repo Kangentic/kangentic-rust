@@ -1,4 +1,4 @@
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
 use _rustwright::{
@@ -7,7 +7,9 @@ use _rustwright::{
 use serde_json::{Value, json};
 
 use crate::browser::{ContextOptions, fonts};
+use crate::clock::Installed;
 use crate::keyboard::Hands;
+use crate::requests::Routes;
 use crate::{Error, Result};
 
 /// What a single command of the browser may take. Nothing that waits for a page is a single command.
@@ -96,11 +98,13 @@ pub struct Page {
     engine: RustwrightPage,
     hands: Arc<Mutex<Hands>>,
     ears: Arc<Mutex<Vec<RustwrightListener>>>,
+    clock: Arc<Mutex<Option<Installed>>>,
+    routes: Arc<Mutex<Routes>>,
     scale: f64,
 }
 
 /// What a listener is told when the browser spoke faster than it could hear. An error of the page can be among it.
-fn lost(event: &Value) -> String {
+pub(crate) fn lost(event: &Value) -> String {
     format!(
         "{} messages of the browser were lost, so nobody knows what the page said in them",
         event["missed"]
@@ -133,15 +137,6 @@ fn console_line(method: &str, event: &Value) -> Option<(String, String)> {
     Some((text(&event["type"]), parts.join(" ")))
 }
 
-/// The address in a request. One that has its data in the address asks nobody for anything.
-fn requested(method: &str, event: &Value) -> Option<String> {
-    if method == RUSTWRIGHT_EVENTS_LOST {
-        return Some(lost(event));
-    }
-    let address = event["request"]["url"].as_str().unwrap_or_default();
-    (!address.starts_with("data:")).then(|| address.to_owned())
-}
-
 fn page_error(method: &str, event: &Value) -> String {
     if method == RUSTWRIGHT_EVENTS_LOST {
         return lost(event);
@@ -164,6 +159,8 @@ impl Page {
             engine,
             hands: Arc::default(),
             ears: Arc::default(),
+            clock: Arc::default(),
+            routes: Arc::default(),
             scale: options.device_scale_factor,
         };
         page.send("Page.setFontFamilies", fonts())?;
@@ -187,6 +184,18 @@ impl Page {
 
     pub(crate) fn hands(&self) -> MutexGuard<'_, Hands> {
         self.hands.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn installed_clock(&self) -> MutexGuard<'_, Option<Installed>> {
+        self.clock.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn routes(&self) -> MutexGuard<'_, Routes> {
+        self.routes.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn weak_routes(&self) -> Weak<Mutex<Routes>> {
+        Arc::downgrade(&self.routes)
     }
 
     /// Sends a command of the DevTools protocol, for what has no function here.
@@ -250,17 +259,6 @@ impl Page {
         Ok(self.engine.arm_console_capture()?)
     }
 
-    /// Hands the address of each file that the page asks for to the listener, those of its frames too. A frame of another site has
-    /// requests of its own, which nobody hears here.
-    pub fn on_request(&self, listener: impl Fn(&str) + Send + 'static) -> Result<()> {
-        self.on_event(&["Network.requestWillBeSent"], move |method, event| {
-            if let Some(address) = requested(method, event) {
-                listener(&address);
-            }
-        });
-        self.send("Network.enable", json!({})).map(drop)
-    }
-
     /// Runs before the scripts of each page that is loaded from now on, in the order they were added.
     pub fn add_init_script(&self, script: &str) -> Result<()> {
         self.send(
@@ -307,13 +305,15 @@ impl Page {
         limit: Duration,
     ) -> Result<()> {
         let end = Instant::now() + limit;
-        // Some frames at a time, so that a page that loads anew in between is no end.
+        // Some frames at a time, so that a page that loads anew in between is no end. The frames are the browser's, also where the page
+        // has a clock that stands still.
         let look = format!(
             "async (argument) => {{
               const look = ({function}\n);
+              const draw = globalThis.__pwClock?.builtins.requestAnimationFrame ?? requestAnimationFrame;
               for (let frame = 0; frame < 30; frame += 1) {{
                 if (await look(argument)) return true;
-                await new Promise((resolve) => requestAnimationFrame(resolve));
+                await new Promise((resolve) => draw(resolve));
               }}
               return false;
             }}"
@@ -381,6 +381,7 @@ impl Page {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::requests::requested;
 
     #[test]
     fn what_was_lost_is_an_error() {
@@ -390,8 +391,8 @@ mod tests {
         assert_eq!(page_error(RUSTWRIGHT_EVENTS_LOST, &missed), words);
         let line = console_line(RUSTWRIGHT_EVENTS_LOST, &missed);
         assert_eq!(line, Some(("error".to_owned(), words.to_owned())));
-        let address = requested(RUSTWRIGHT_EVENTS_LOST, &missed);
-        assert_eq!(address.as_deref(), Some(words));
+        let request = requested(RUSTWRIGHT_EVENTS_LOST, &missed);
+        assert_eq!(request.map(|request| request.url).as_deref(), Some(words));
     }
 
     #[test]

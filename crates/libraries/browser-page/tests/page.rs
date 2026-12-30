@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use kangentic_browser_page::{
-    Area, Browser, Button, Check, Click, ContextOptions, Error, Launch, Media, Page, Text,
+    Area, Browser, Button, Check, Click, ContextOptions, Error, Launch, Media, Page, Route, Text,
 };
 use serde_json::{Value, json};
 
@@ -281,7 +281,7 @@ pub fn hears_what_the_page_asks_for(browser: &Browser) {
     let address = empty_page();
     let page = open(browser, "");
     let (asked, hear) = ears();
-    page.on_request(move |address| hear(address.to_owned()))
+    page.on_request(move |request| hear(request.url.clone()))
         .expect("the ears");
     page.goto(&address, LONG).expect("the page");
     read(
@@ -346,6 +346,52 @@ pub fn waits_for_a_function_of_the_page(browser: &Browser) {
     let again = "() => performance.getEntriesByType('navigation')[0].type === 'reload'";
     page.wait_for_function(again, &Value::Null, LONG)
         .expect("the page after it");
+}
+
+pub fn a_page_without_a_clock_cannot_be_paused(browser: &Browser) {
+    let page = open(browser, "");
+    let refused = page.clock().pause_at(1).expect_err("it has none");
+    assert_eq!(
+        refused.to_string(),
+        "the page has no clock of its own, so install one first"
+    );
+    // A function that is waited for is asked with each frame of the browser, also when the page draws none.
+    page.clock().install(0, 0).expect("a clock");
+    page.clock().pause_at(100_000).expect("it stands still");
+    page.wait_for_function(
+        "() => { window.looks = (window.looks ?? 0) + 1; return window.looks > 3; }",
+        &Value::Null,
+        LONG,
+    )
+    .expect("some looks");
+}
+
+/// A test can keep a request for ever. Its page must not stay because of it.
+pub fn a_page_that_answers_for_a_server_goes_when_nobody_has_it(browser: &Browser) {
+    let address = empty_page();
+    let page = open(browser, "");
+    page.goto(&address, LONG).expect("the page");
+    let (sender, held) = std::sync::mpsc::channel();
+    let kept: Arc<Mutex<Vec<Route>>> = Arc::default();
+    let keeps = Arc::clone(&kept);
+    page.route(
+        |request| request.url.ends_with("/asked"),
+        move |route| {
+            keeps
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(route);
+            sender.send(()).expect("the test listens");
+        },
+    )
+    .expect("a route");
+    drop(kept);
+    read(&page, "() => { fetch('/asked'); }");
+    held.recv_timeout(LONG).expect("it is held back");
+    drop(page);
+    // The handler goes with the page, and its sender with it.
+    let gone = held.recv_timeout(LONG);
+    assert_eq!(gone, Err(std::sync::mpsc::RecvTimeoutError::Disconnected));
 }
 
 pub fn has_the_size_the_medium_and_the_words_it_was_given(browser: &Browser) {

@@ -20,6 +20,7 @@ name = "all"
 path = "tests/main.rs"
 
 [dependencies]
+base64.workspace = true
 # Ours to change, see its README. Nothing but this crate calls it, so a new version is one place.
 rustwright-core = { path = "../../../vendor/rustwright-core", default-features = false }
 serde_json.workspace = true

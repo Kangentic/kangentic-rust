@@ -6,16 +6,20 @@
 //! questions is recorded in `fixtures/answers.json`, and `tests/` puts the same questions to this crate.
 mod browser;
 mod check;
+mod clock;
 mod elements;
 mod keyboard;
 mod keys;
 mod page;
+mod requests;
 mod text;
 
 pub use browser::{Browser, Context, ContextOptions, Launch, sends_telemetry};
 pub use check::{Check, Unmet};
+pub use clock::Clock;
 pub use elements::{Area, Click};
 pub use page::{Button, EVENTS_LOST, Media, Page};
+pub use requests::{Request, Route, RouteId};
 pub use text::Text;
 
 /// Why something could not be done.

@@ -66,6 +66,26 @@ fn a_busy_page_shows_what_is_in_its_frame() {
 }
 
 #[test]
+fn tells_the_time_as_playwright_does() {
+    with_browser(answers::tells_the_time);
+}
+
+#[test]
+fn answers_in_place_of_a_server_as_playwright_does() {
+    with_browser(answers::answers_in_place_of_a_server);
+}
+
+#[test]
+fn a_page_without_a_clock_cannot_be_paused() {
+    with_browser(page::a_page_without_a_clock_cannot_be_paused);
+}
+
+#[test]
+fn a_page_that_answers_for_a_server_goes_when_nobody_has_it() {
+    with_browser(page::a_page_that_answers_for_a_server_goes_when_nobody_has_it);
+}
+
+#[test]
 fn a_moving_element_never_stands_still_on_a_busy_page() {
     with_browser(page::a_moving_element_never_stands_still_on_a_busy_page);
 }
