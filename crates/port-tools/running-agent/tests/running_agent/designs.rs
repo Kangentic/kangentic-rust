@@ -90,8 +90,9 @@ struct Studio {
 }
 
 /// Has the agent keep its conversations in the folder that is named after the project's path. A
-/// Design agent only goes on with a conversation that is there.
-fn keep_conversations_by_project(core: &AgentRun, project: &Project) {
+/// Design agent only goes on with a conversation that is there. The app looks there each time, and
+/// in any other folder only once in 30 seconds.
+pub(super) fn keep_conversations_by_project(core: &AgentRun, project: &Project) {
     let is_other = |sign: char| !sign.is_ascii_alphanumeric();
     let kept_in = json!(project.path.replace(is_other, "-")).to_string();
     let agent = core.folder.path().join("claude.js");
@@ -607,6 +608,8 @@ async fn without_a_design_agent_a_note_goes_to_the_tasks_agent_or_waits_for_its_
     let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
     let project = core.project().await;
     let (task, own) = task_with_agent(&core, &project).await;
+    // A note that comes while the agent starts is kept back for a moment too.
+    core.agent_with("Fix the door").await;
     let session = session_of(&core, &project.id, &task);
     let page = Path::new(&project.path).join("door.html");
     fs::write(&page, "<h1>A door</h1>").unwrap();
@@ -616,10 +619,9 @@ async fn without_a_design_agent_a_note_goes_to_the_tasks_agent_or_waits_for_its_
     let sent = owner_notes(&core, &project, &task, &id, "Make it blue.").await;
     assert_eq!(sent["outcome"], "sent", "{sent}");
     assert_eq!(sent["sessionId"], json!(session), "{sent}");
-    until("the agent has the note", LIMIT, || {
-        core.has_read("Make it blue.")
-    })
-    .await;
+    // The answer comes after the Enter, so the pause cannot take this note back.
+    let read = fs::read_to_string(&core.read).unwrap_or_default();
+    assert!(read.contains("Make it blue."), "{sent}, but read: {read:?}");
 
     core.send::<sessions::Suspend>(json!({ "taskId": task.id, "projectId": null }))
         .await;
@@ -629,11 +631,28 @@ async fn without_a_design_agent_a_note_goes_to_the_tasks_agent_or_waits_for_its_
     owner
         .does("kangentic_resume_task", json!({ "taskId": task.id }))
         .await;
-    until("the note is in the opening message", LIMIT, || {
-        core.started_with("Make it green.") > 0
-    })
-    .await;
-    assert_eq!(core.started_with("Make it green."), 1);
-    assert!(!core.has_read("Make it green."));
+    let asked = json!({ "taskId": task.id });
+    let messages = async || {
+        let log = "kangentic_get_session_messages_sent";
+        owner.does(log, asked.clone()).await
+    };
+    let landing = async {
+        while !messages().await.contains("\"delivered_from_hold\"") {
+            sleep(Duration::from_millis(200)).await;
+        }
+    };
+    let has_landed = timeout(NEXT_WRITE, landing).await.is_ok();
+    let read = fs::read_to_string(&core.read).unwrap();
+    let starts = fs::read_to_string(core.folder.path().join(STARTS)).unwrap();
+    let log = messages().await;
+    let seen = format!("messages: {log}\nstarts: {starts}\nread: {read:?}");
+    assert!(has_landed, "the note did not land\n{seen}");
+    // The design guide is in a held note. That is more than the 6,000 characters which go with the
+    // command of a resume, so the note is typed.
+    assert_eq!(core.started_with("--resume "), 1, "{seen}");
+    assert_eq!(core.started_with("Make it green."), 0, "{seen}");
+    assert_eq!(read.matches("Make it green.").count(), 1, "{seen}");
+    // The first note was not held, and does not come once more.
+    assert_eq!(read.matches("Make it blue.").count(), 1, "{seen}");
     core.finish_run().await;
 }
