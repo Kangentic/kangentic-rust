@@ -751,6 +751,12 @@ describe('the end to end files inside', () => {
     ]);
   });
 
+  it('counts the cases of a file in Rust like any other', () => {
+    const text = 'passed  ui/one.rs: opens\nfailed [port]  ui/one.rs: closes  (no screen)\n';
+    expect(groupNumbers(text, new Map(), ['ui/one.rs'])).toEqual(['all: 1 files, 2 cases: 1 failed, 1 passed']);
+    expect(specsStatus(0, 'passed  ui/one.rs: opens\n', ['ui/one.rs'])).toBe(0);
+  });
+
   it('keeps the end of what each start logged', () => {
     const text = '== e2e/one.spec.ts\nfirst\nsecond\nthird\n== e2e/one.spec.ts\n\n== e2e/two.spec.ts\nonly\n';
     expect(lastOfEach(text, { ofOne: 2 })).toEqual([

@@ -33,7 +33,7 @@ import { fileURLToPath } from 'node:url';
 import { buildOriginalPage, buildPortPage } from './port-spec/build-page.mjs';
 import { CAUSES, causeOf, drawnIds, withSetupErrors } from './port-spec/causes.mjs';
 import { mayRunHere, mayStartAgents } from './port-spec/end-to-end.mjs';
-import { allSpecs, changedSpecs, fileOf, isRustOnly, leftOutEntry, readGroups, readLeftOut, specsNamed } from './port-spec/files.mjs';
+import { allSpecs, changedSpecs, fileOf, isRustOnly, leftOutEntry, readGroups, readLeftOut, rustCases, specsNamed } from './port-spec/files.mjs';
 import { buildKey, listCases, openResults, runKey, takeTurn } from './port-spec/results.mjs';
 import { isRust, playRust, rustProgram } from './port-spec/rust-screens.mjs';
 import { startServer } from './port-spec/serve.mjs';
@@ -183,7 +183,7 @@ const LINE = { passed: 'passed', skipped: 'skipped by the test' };
 
 /** The port's program ended. The page stands still after it, so "nothing changed" is true for the wrong reason. */
 const PANIC = /RuntimeError: unreachable|panicked at/;
-const panicOf = ({ pageErrors = [], console = [] }) => [...pageErrors, ...console].find((text) => PANIC.test(text));
+export const panicOf = ({ pageErrors = [], console = [] }) => [...pageErrors, ...console].find((text) => PANIC.test(text));
 
 /**
  * Node ends itself on Windows now and then, with this code and no word, on a busy computer above all. It takes the
@@ -215,6 +215,12 @@ export function judge(one, { leftOut, isOriginal, isDrawn }) {
   if (LINE[one.status]) return { status: LINE[one.status], about: '' };
   const { cause, about } = causeOf(one, { isDrawn });
   return { status: 'failed', cause: isOriginal ? 'original' : cause, about };
+}
+
+/** The cases that a file in Rust has and the program did not play, or the other way round. Then the program is an old one. */
+export function otherCases(listed, cases) {
+  const played = cases.map(({ name }) => name);
+  return [...listed.filter((name) => !played.includes(name)), ...played.filter((name) => !listed.includes(name))];
 }
 
 function percent(part, whole) {
@@ -320,6 +326,7 @@ async function main() {
     await writeVmFolder(ROOT, path.resolve(wishes.vm), { targetFolder: () => cargoMetadata().target_directory });
     return 0;
   }
+  if (wishes.webkit) console.log('The files in Rust stay out, because only Chromium plays them.');
   const specs = allSpecs(ROOT);
   const chosen = chosenSpecs(wishes, { specs, groups: readGroups(ROOT), changed: () => changedSpecs(ROOT, specs) });
   if (chosen.length === 0) {
@@ -350,6 +357,7 @@ async function main() {
   const isDrawn = !wishes.original && fs.existsSync(drawn) ? drawnIds(fs.readFileSync(drawn, 'utf8')) : () => true;
   const names = listCases(ROOT, chosen.filter((spec) => !playable.includes(spec)));
   const judged = [];
+  let isOldProgram = false;
   for (const spec of chosen) {
     if (!mayPlay(spec)) {
       for (const name of names.get(spec)) judged.push({ spec, name, status: 'needs the VM', about: '' });
@@ -359,6 +367,11 @@ async function main() {
     } else {
       const cases = results.casesOf(spec);
       if (!cases) console.log(`${spec} has not been played.`);
+      const others = cases && isRust(spec) ? otherCases(rustCases(ROOT, spec), cases) : [];
+      if (others.length > 0) {
+        isOldProgram = true;
+        console.log(`${spec} was played by a program with other cases: ${others.join(', ')}`);
+      }
       for (const one of withSetupErrors(cases ?? [])) {
         judged.push({ spec, name: one.name, ...judge({ ...one, spec }, { leftOut, isOriginal: wishes.original, isDrawn }) });
       }
@@ -378,7 +391,7 @@ async function main() {
   const isUnplayed = !wishes.report && playable.some((spec) => !results.casesOf(spec));
   const elsewhere = wishes.whole ? judged.filter(({ status }) => status === 'needs the VM').length : 0;
   if (elsewhere > 0) console.log(`${elsewhere} cases were not played, because they need the test container: npm run test:end-to-end`);
-  return isUnplayed || elsewhere > 0 || judged.some(({ status }) => status === 'failed') ? 1 : 0;
+  return isUnplayed || isOldProgram || elsewhere > 0 || judged.some(({ status }) => status === 'failed') ? 1 : 0;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

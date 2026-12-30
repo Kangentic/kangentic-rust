@@ -58,6 +58,7 @@ fn compare(
     is_fresh: bool,
     ask: impl Fn(&Page, &Value) -> Option<String> + Sync,
 ) {
+    assert!(!rows.is_empty(), "there are no questions of this kind");
     let next = AtomicUsize::new(0);
     let mut wrong: Vec<String> = std::thread::scope(|scope| {
         let workers: Vec<_> = (0..PAGES.min(rows.len()))
@@ -241,7 +242,8 @@ pub fn clicks(browser: &Browser) {
                 let at = row["at"].as_f64().expect("a place");
                 how.position = Some((at, at));
             }
-            _ => {}
+            Some("click" | "hover") => {}
+            other => panic!("nothing is called {other:?}"),
         }
         let done = match row["does"].as_str() {
             Some("hover") => page.hover(selector, limit),
@@ -250,6 +252,23 @@ pub fn clicks(browser: &Browser) {
         let what = json!([row["selector"], row["does"]]);
         ends(page, &what, &row["ends"], done, "() => window.told()")
     });
+}
+
+/// What a page tells of a click, without what its fonts decide: how far it had scrolled, and the place inside an element. The answers were
+/// recorded on Windows, so only there these count.
+fn without_places(mut told: Value) -> Value {
+    if cfg!(windows) {
+        return told;
+    }
+    let has_places = told
+        .as_object_mut()
+        .is_some_and(|told| told.remove("scrolled").is_some());
+    if has_places && let Some(heard) = told["heard"].as_array_mut() {
+        for event in heard.iter_mut().filter_map(Value::as_array_mut) {
+            event.truncate(4);
+        }
+    }
+    told
 }
 
 fn ends(
@@ -265,9 +284,20 @@ fn ends(
                 .expect("what it heard"),
             String::new(),
         ),
-        Err(error) => (Value::Null, error.to_string()),
+        Err(error) => {
+            // It must be the element that could not be used, and not a page that is no longer there.
+            if let Err(gone) = page.evaluate("() => 1", &Value::Null, LONG) {
+                return Some(format!("{what}: {error}, and the page says {gone}"));
+            }
+            (Value::Null, error.to_string())
+        }
     };
-    differs(what, wanted, &got, &why)
+    differs(
+        what,
+        &without_places(wanted.clone()),
+        &without_places(got),
+        &why,
+    )
 }
 
 pub fn fills_and_types(browser: &Browser) {
@@ -293,7 +323,8 @@ pub fn fills_and_types(browser: &Browser) {
             Some("check") => page.set_checked(selector, true, limit),
             Some("uncheck") => page.set_checked(selector, false, limit),
             Some("select") => page.select_option(selector, text, limit),
-            _ => keys(),
+            Some("keys") => keys(),
+            other => panic!("nothing is called {other:?}"),
         };
         let what = json!([row["selector"], row["does"], text]);
         ends(page, &what, &row["ends"], done, "() => window.written()")

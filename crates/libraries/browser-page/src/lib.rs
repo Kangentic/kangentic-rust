@@ -2,7 +2,7 @@
 //! itself and the browser.
 //!
 //! The functions have the names of Playwright's for Python. A selector is the text that Playwright's own clients send, so
-//! `internal:role=button[name="Save"i]` and `css >> nth=0` mean what they mean there. What Playwright answers to some 5,000
+//! `internal:role=button[name="Save"i]` and `css >> nth=0` mean what they mean there. What Playwright answers to some 6,000
 //! questions is recorded in `fixtures/answers.json`, and `tests/` puts the same questions to this crate.
 mod browser;
 mod check;

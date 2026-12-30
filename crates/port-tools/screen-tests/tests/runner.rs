@@ -17,7 +17,9 @@ use serde_json::{Value, json};
 
 use crate::page::{Said, are_browsers_well, close_browsers, picture_as, take_said};
 use crate::screens::FILES;
-use crate::steps::{Failure, apart, attempt, from_script, keep_failures, set_failing, start_limit};
+use crate::steps::{
+    Failure, apart, attempt, from_script, is_over, keep_failures, set_failing, start_limit,
+};
 
 /// What a case may take, and what may be made for all cases of a file.
 const CASE_TIME: Duration = Duration::from_secs(15);
@@ -54,6 +56,10 @@ impl File {
         }
     }
 
+    #[expect(
+        dead_code,
+        reason = "files that are still in TypeScript need it, and none here does"
+    )]
     pub const fn in_order(cases: &'static [Case]) -> Self {
         Self {
             cases,
@@ -131,14 +137,6 @@ pub fn chosen() -> Vec<Chosen> {
             Chosen { wanted, file }
         })
         .collect()
-}
-
-pub fn print_names(files: &[Chosen]) {
-    for Chosen { wanted, file } in files {
-        for (name, _) in file.cases {
-            println!("{}", json!({ "spec": wanted.spec, "name": name }));
-        }
-    }
 }
 
 struct Stretch {
@@ -232,7 +230,11 @@ impl Run<'_> {
         take_said();
         let start = Instant::now();
         start_limit(Some(CASE_TIME));
-        let mut ended = attempt(case);
+        let mut ended = attempt(|| {
+            case();
+            // Not every step looks at the time, such as one that only reads.
+            assert!(!is_over(), "it did all it should, but its time was over");
+        });
         start_limit(None);
         let took = start.elapsed().as_millis();
         if let Err(failure) = &mut ended {
@@ -248,6 +250,7 @@ impl Run<'_> {
             console,
             page_errors,
             drawn,
+            ..
         } = take_said();
         self.keep_drawn(drawn);
         let outcome = json!({

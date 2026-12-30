@@ -285,8 +285,9 @@ pub const REPO_ONLY: &[Part] = &[
         texts: Texts::Files(&["vendor/rustwright-core/LICENSE"]),
     },
     Part {
-        name: "Playwright (Apache-2.0), its table of fonts and the key commands of a Mac. Copyright (c) Microsoft Corporation. It has code derived from Puppeteer (Apache-2.0). https://github.com/microsoft/playwright",
+        name: "Playwright (Apache-2.0), its table of fonts, the key commands of a Mac and the switches it starts Chromium with. Copyright (c) Microsoft Corporation. It has code derived from Puppeteer (Apache-2.0). https://github.com/microsoft/playwright",
         at: &[
+            "crates/libraries/browser-page/src/browser.rs",
             "crates/libraries/browser-page/src/fonts.json",
             "crates/libraries/browser-page/src/keys.rs",
         ],

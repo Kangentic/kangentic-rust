@@ -6,11 +6,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { chosenSpecs, readArguments } from '../../scripts/port-spec.mjs';
+import { chosenSpecs, otherCases, readArguments } from '../../scripts/port-spec.mjs';
 import { allSpecs, fileOf, isRustOnly, specOf, specsForTexts, specsNamed } from '../../scripts/port-spec/files.mjs';
 import { listCases } from '../../scripts/port-spec/results.mjs';
 import { casesIn, chromiumProgram, isRust, RUST_SCREENS, rustTextKey } from '../../scripts/port-spec/rust-screens.mjs';
-import { BREAKS, compareBroken, differentNames, explained, namesInLists, pairOf, unnoticedLines } from '../../scripts/port-spec/same-tests.mjs';
+import { BREAKS, compareBroken, differentNames, explained, namesInLists, NO_BREAK, pairOf, roundProblems, unnoticedLines } from '../../scripts/port-spec/same-tests.mjs';
 import { COPIED } from '../../scripts/port-spec/vm-folder.mjs';
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -98,12 +98,13 @@ describe('screen tests in Rust', () => {
     write(`${RUST_SCREENS}/../screens.rs`, 'mod toast;');
     write(`${RUST_SCREENS}/../page.rs`, 'one');
     write('vendor/rustwright-core/src/lib.rs', 'one');
+    write('vendor/rustwright-core/src/selector/parse.rs', 'one');
     write('crates/libraries/browser-page/src/page.rs', 'one');
     const first = rustTextKey(folder, own);
     write(`${RUST_SCREENS}/board.rs`, 'other');
     write(`${RUST_SCREENS}/../screens.rs`, 'mod toast; mod board;');
     expect(rustTextKey(folder, own)).toBe(first);
-    for (const name of [`${RUST_SCREENS}/toast.rs`, `${RUST_SCREENS}/seeds/toast.js`, `${RUST_SCREENS}/../page.rs`, 'vendor/rustwright-core/src/lib.rs', 'crates/libraries/browser-page/src/page.rs']) {
+    for (const name of [`${RUST_SCREENS}/toast.rs`, `${RUST_SCREENS}/seeds/toast.js`, `${RUST_SCREENS}/../page.rs`, 'vendor/rustwright-core/src/lib.rs', 'vendor/rustwright-core/src/selector/parse.rs', 'crates/libraries/browser-page/src/page.rs']) {
       const before = rustTextKey(folder, own);
       write(name, 'changed');
       expect(rustTextKey(folder, own), name).not.toBe(before);
@@ -117,6 +118,12 @@ describe('screen tests in Rust', () => {
     expect(chosen('--all', '--webkit')).toEqual([specs[0]]);
     expect(chosen('--all')).toEqual(specs);
     expect(() => chosen('toast_behavior', '--webkit')).toThrow('Only Chromium plays ui/toast_behavior.rs');
+  });
+
+  it('sees that the program is older than a file, by a case that only one of them has', () => {
+    const played = [{ name: 'a' }, { name: 'gone' }];
+    expect(otherCases(['a', 'new'], played)).toEqual(['new', 'gone']);
+    expect(otherCases(['a', 'gone'], played)).toEqual([]);
   });
 
   it('takes the Chromium that Playwright installed, and says how to get one', () => {
@@ -145,16 +152,27 @@ describe('screen tests in Rust', () => {
     });
 
     it('takes a difference for explained only on the one page, in the one file and for the one case that was looked at', () => {
-      const one = {
-        spec: 'ui/segmented_control.rs',
-        broken: 'no labels and states',
-        text: "only the old one fails: SegmentedControl on a fresh project > the Backlog count centers its digits' ink, which only an inner span can do",
-      };
+      const one = { spec: 'ui/toast_behavior.rs', broken: 'no labels and states', text: 'only the old one fails: opens' };
+      const known = [{ ...one, why: 'its clean-up' }, { spec: one.spec, broken: NO_BREAK, text: 'opens', why: 'it reads a color' }];
       expect(Object.keys(BREAKS)).toContain(one.broken);
-      expect(explained(one)).toContain('afterEach');
+      expect(Object.keys(BREAKS)).not.toContain(NO_BREAK);
+      expect(explained(one, known)).toBe('its clean-up');
       for (const other of [{ spec: 'ui/asana_auth.rs' }, { broken: 'no key arrives' }, { text: one.text.replace('old', 'new') }]) {
-        expect(explained({ ...one, ...other })).toBeNull();
+        expect(explained({ ...one, ...other }, known)).toBeNull();
       }
+      expect(explained({ spec: one.spec, broken: NO_BREAK, text: 'opens' }, known)).toBe('it reads a color');
+      expect(explained({ spec: one.spec, broken: NO_BREAK, text: 'closes' }, known)).toBeNull();
+    });
+
+    it('takes a round for good only when each case was played, passed, and had a page that still ran', () => {
+      const passed = { name: 'a', status: 'passed', errors: [] };
+      expect(roundProblems(['a'], [passed])).toEqual([]);
+      expect(roundProblems(['a', 'b'], [passed])).toEqual(['not played: b']);
+      expect(roundProblems(['a'], undefined)).toEqual(['not played: a']);
+      expect(roundProblems(['a'], [{ ...passed, status: 'timedOut', errors: ['too late\nat line 3'] }])).toEqual(['timedOut: a: too late']);
+      expect(roundProblems(['a'], [{ ...passed, pageErrors: ['RuntimeError: unreachable\nat x'] }])).toEqual([
+        'passed on a page whose program had ended: a: RuntimeError: unreachable',
+      ]);
     });
 
     it('names a case that only one of them fails on a broken page', () => {

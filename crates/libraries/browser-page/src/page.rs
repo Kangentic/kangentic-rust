@@ -1,7 +1,9 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use _rustwright::{RustwrightPage, RwError, decode_wire_value};
+use _rustwright::{
+    RUSTWRIGHT_EVENTS_LOST, RustwrightListener, RustwrightPage, RwError, decode_wire_value,
+};
 use serde_json::{Value, json};
 
 use crate::browser::{ContextOptions, fonts};
@@ -90,7 +92,57 @@ impl Default for Media {
 pub struct Page {
     engine: RustwrightPage,
     hands: Arc<Mutex<Hands>>,
+    ears: Arc<Mutex<Vec<RustwrightListener>>>,
     scale: f64,
+}
+
+/// What a listener is told when the browser spoke faster than it could hear. An error of the page can be among it.
+fn lost(event: &Value) -> String {
+    format!(
+        "{} messages of the browser were lost, so nobody knows what the page said in them",
+        event["missed"]
+    )
+}
+
+/// The kind of a line in the console and its words. What the browser itself writes there, such as a file that was not found, counts
+/// too, but not what it says about a worker.
+fn console_line(method: &str, event: &Value) -> Option<(String, String)> {
+    let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
+    if method == RUSTWRIGHT_EVENTS_LOST {
+        return Some(("error".to_owned(), lost(event)));
+    }
+    if method == "Log.entryAdded" {
+        let entry = &event["entry"];
+        let is_of_the_page = entry["source"] != "worker";
+        return is_of_the_page.then(|| (text(&entry["level"]), text(&entry["text"])));
+    }
+    let words = |value: &Value| match &value["value"] {
+        Value::String(words) => words.clone(),
+        Value::Null => ["description", "unserializableValue", "subtype", "type"]
+            .iter()
+            .find_map(|part| value[*part].as_str())
+            .unwrap_or_default()
+            .to_owned(),
+        plain => plain.to_string(),
+    };
+    let parts = event["args"].as_array().map(Vec::as_slice);
+    let parts: Vec<String> = parts.unwrap_or_default().iter().map(words).collect();
+    Some((text(&event["type"]), parts.join(" ")))
+}
+
+fn page_error(method: &str, event: &Value) -> String {
+    if method == RUSTWRIGHT_EVENTS_LOST {
+        return lost(event);
+    }
+    let details = &event["exceptionDetails"];
+    let thrown = &details["exception"];
+    let text = [&thrown["description"], &thrown["value"], &details["text"]]
+        .into_iter()
+        .find_map(Value::as_str)
+        .unwrap_or_default();
+    // The lines of the stack name files of the build.
+    let words = text.split("\n    at ").next();
+    words.unwrap_or_default().to_owned()
 }
 
 impl Page {
@@ -99,6 +151,7 @@ impl Page {
         let page = Self {
             engine,
             hands: Arc::default(),
+            ears: Arc::default(),
             scale: options.device_scale_factor,
         };
         page.send("Page.setFontFamilies", fonts())?;
@@ -127,37 +180,45 @@ impl Page {
 
     /// Hands each line that the page writes to its console to the listener: its kind, such as `error`, and its words.
     pub fn on_console(&self, listener: impl Fn(&str, &str) + Send + 'static) -> Result<()> {
-        self.engine
-            .on_protocol_event(&["Runtime.consoleAPICalled"], move |_, event| {
-                let words = |value: &Value| match &value["value"] {
-                    Value::String(words) => words.clone(),
-                    Value::Null => ["description", "unserializableValue", "subtype", "type"]
-                        .iter()
-                        .find_map(|part| value[*part].as_str())
-                        .unwrap_or_default()
-                        .to_owned(),
-                    plain => plain.to_string(),
-                };
-                let parts = event["args"].as_array().map(Vec::as_slice);
-                let text: Vec<String> = parts.unwrap_or_default().iter().map(words).collect();
-                listener(event["type"].as_str().unwrap_or_default(), &text.join(" "));
-            });
+        self.hear(
+            &["Runtime.consoleAPICalled", "Log.entryAdded"],
+            move |method, event| {
+                if let Some((kind, words)) = console_line(method, event) {
+                    listener(&kind, &words);
+                }
+            },
+        );
+        self.send("Log.enable", json!({}))?;
         Ok(self.engine.arm_console_capture()?)
+    }
+
+    fn hear(
+        &self,
+        methods: &'static [&'static str],
+        listener: impl Fn(&str, &Value) + Send + 'static,
+    ) {
+        let ear = self.engine.on_protocol_event(methods, listener);
+        self.ears
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(ear);
+    }
+
+    /// Waits until the listeners have heard all that the page has said until now.
+    pub fn hear_out(&self, limit: Duration) -> Result<()> {
+        let ears = self
+            .ears
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        Ok(self.engine.flush_listeners(&ears, limit)?)
     }
 
     /// Hands each error that no script of the page caught to the listener.
     pub fn on_page_error(&self, listener: impl Fn(&str) + Send + 'static) -> Result<()> {
-        self.engine
-            .on_protocol_event(&["Runtime.exceptionThrown"], move |_, event| {
-                let details = &event["exceptionDetails"];
-                let thrown = &details["exception"];
-                let text = [&thrown["description"], &thrown["value"], &details["text"]]
-                    .into_iter()
-                    .find_map(Value::as_str)
-                    .unwrap_or_default();
-                // The lines of the stack name files of the build.
-                listener(text.split("\n    at ").next().unwrap_or_default());
-            });
+        self.hear(&["Runtime.exceptionThrown"], move |method, event| {
+            listener(&page_error(method, event));
+        });
         Ok(self.engine.arm_console_capture()?)
     }
 
@@ -281,6 +342,27 @@ impl Page {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_was_lost_is_an_error() {
+        let missed = json!({ "missed": 7 });
+        let words =
+            "7 messages of the browser were lost, so nobody knows what the page said in them";
+        assert_eq!(page_error(RUSTWRIGHT_EVENTS_LOST, &missed), words);
+        let line = console_line(RUSTWRIGHT_EVENTS_LOST, &missed);
+        assert_eq!(line, Some(("error".to_owned(), words.to_owned())));
+    }
+
+    #[test]
+    fn the_browser_writes_to_the_console_too() {
+        let line = |source: &str| {
+            let entry = json!({ "source": source, "level": "error", "text": "not found" });
+            console_line("Log.entryAdded", &json!({ "entry": entry }))
+        };
+        let wanted = ("error".to_owned(), "not found".to_owned());
+        assert_eq!(line("network"), Some(wanted));
+        assert_eq!(line("worker"), None);
+    }
 
     #[test]
     fn only_a_page_that_loads_is_looked_at_again() {

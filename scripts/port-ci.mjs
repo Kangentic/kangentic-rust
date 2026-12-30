@@ -159,14 +159,15 @@ const hasPage = () => fs.existsSync(path.join(PAGE, 'index.html'));
 const hasCanvasPage = () => fs.existsSync(CANVAS_PAGE);
 const hasScreenProgram = () => fs.existsSync(SCREEN_PROGRAM);
 
-const playScreens = (label, files) => play([{
+/** `program` is the one with the tests in Rust. Without it port-spec.mjs builds them, so no test plays that is older than its file. */
+const playScreens = (label, files, program = null) => play([{
   label,
   command: 'node',
   args: ['scripts/port-spec.mjs', ...files, '--whole', '--devtools'],
   // The list of what is left out asks which page this is. port-spec.mjs sets it only when it builds one itself.
   environment: {
     PORT_SPEC_PAGE: PAGE, CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS: 'true', ...(hasCanvasPage() ? { PORT_SPEC_VIEWER: CANVAS_PAGE } : {}),
-    ...(hasScreenProgram() ? { PORT_SPEC_TESTS: SCREEN_PROGRAM } : {}),
+    ...(program ? { PORT_SPEC_TESTS: program } : {}),
   },
 }]);
 
@@ -179,7 +180,7 @@ async function screens(words) {
   if (files.includes(CANVAS_FILE) && !hasCanvasPage()) throw new Error('There is no page in dist/port-ci/app-page/viewer. Run: node scripts/port-ci.mjs canvas-page');
   if (files.some(isRust) && !hasScreenProgram()) throw new Error('There is no program in dist/port-ci/screen-program. Run: node scripts/port-ci.mjs screen-program');
   console.log(`== ${files.length} files, about ${Math.round(seconds)} seconds of cases`);
-  return playScreens(`screen tests, part ${words[0]}`, files);
+  return playScreens(`screen tests, part ${words[0]}`, files, hasScreenProgram() ? SCREEN_PROGRAM : null);
 }
 
 async function specs(words) {

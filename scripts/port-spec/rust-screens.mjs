@@ -32,16 +32,16 @@ export function casesIn(text) {
 export function rustTextKey(root, file) {
   if (!fs.existsSync(file)) return null;
   const own = path.basename(file, '.rs');
-  const inFolder = (folder, isWanted) => fs.readdirSync(path.join(root, folder), { withFileTypes: true })
+  const inFolder = (folder, isWanted, options = {}) => fs.readdirSync(path.join(root, folder), { withFileTypes: true, ...options })
     .filter((entry) => entry.isFile() && isWanted(entry.name))
-    .map((entry) => path.join(root, folder, entry.name));
+    .map((entry) => path.join(entry.parentPath, entry.name));
   const seeds = `${RUST_SCREENS}/seeds`;
   const files = [
     file,
     // The list of all files changes with each new one, and no case with it.
     ...inFolder(RUST_PROGRAM, (name) => name !== 'screens.rs'),
     ...(fs.existsSync(path.join(root, seeds)) ? inFolder(seeds, (name) => name.startsWith(own)) : []),
-    ...ENGINE.filter((folder) => fs.existsSync(path.join(root, folder))).flatMap((folder) => inFolder(folder, () => true)),
+    ...ENGINE.filter((folder) => fs.existsSync(path.join(root, folder))).flatMap((folder) => inFolder(folder, () => true, { recursive: true })),
   ];
   const hash = createHash('sha256');
   for (const one of files.sort()) hash.update(path.basename(one)).update(fs.readFileSync(one));

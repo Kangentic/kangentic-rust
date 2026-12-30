@@ -111,6 +111,16 @@ pub fn tells_what_the_page_says_and_what_it_did_not_catch(browser: &Browser) {
     // Chromium has only these words for a script without an address.
     let wanted = "Uncaught TypeError: nobody caught it";
     assert_eq!(wait_for(&errors, 1), [wanted]);
+    // Without waiting for a line, all of them are there once the page was heard out.
+    lines.lock().unwrap_or_else(PoisonError::into_inner).clear();
+    read(
+        &page,
+        "() => { for (let count = 0; count < 500; count += 1) console.log(count); }",
+    );
+    page.hear_out(LONG).expect("all it said");
+    let said = lines.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let wanted: Vec<String> = (0..500).map(|count| format!("log: {count}")).collect();
+    assert_eq!(said, wanted);
     page.goto(
             "data:text/html,<script>throw new TypeError('its own')</script><script>throw 'only words'</script>",
             LONG,
@@ -120,6 +130,25 @@ pub fn tells_what_the_page_says_and_what_it_did_not_catch(browser: &Browser) {
         wait_for(&errors, 3).split_off(1),
         ["TypeError: its own", "only words"]
     );
+}
+
+/// A page that closes right after its last words, and a listener that is still at the first of them.
+pub fn a_page_that_has_gone_is_heard_to_its_end(browser: &Browser) {
+    let page = open(browser, "");
+    let (lines, hear) = ears();
+    page.on_console(move |_, words| {
+        std::thread::sleep(Duration::from_millis(5));
+        hear(words.to_owned());
+    })
+    .expect("the ears");
+    read(
+        &page,
+        "() => { for (let count = 0; count < 50; count += 1) console.log(count); }",
+    );
+    page.close().expect("a page that closes");
+    page.hear_out(SHORT).expect_err("nobody is there to ask");
+    drop(page);
+    assert_eq!(wait_for(&lines, 50).len(), 50);
 }
 
 pub fn loads_pages_with_the_scripts_that_come_first(browser: &Browser) {
@@ -467,6 +496,20 @@ pub fn an_assertion_tells_what_it_saw_when_a_property_is_another_one(browser: &B
     page.expect("css=input", &check, false, LONG)
         .expect("an answer")
         .expect("it is 3");
+    let own = json!({ "list": [1, 1.5, null, "a"], "is": true });
+    let give = "(element, own) => { element.own = own; }";
+    page.eval_on_selector("css=input", give, &own, LONG)
+        .expect("a property");
+    for (name, value) in [
+        ("own", own.clone()),
+        ("own.list", own["list"].clone()),
+        ("own.is", json!(true)),
+    ] {
+        let check = Check::JsProperty(name.to_owned(), value);
+        page.expect("css=input", &check, false, LONG)
+            .expect("an answer")
+            .expect(name);
+    }
 }
 
 pub fn a_browser_that_has_ended_answers_no_more(program: PathBuf) {

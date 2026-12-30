@@ -246,7 +246,7 @@ function shown(program, args, environment = {}) {
 
 /** The cases in the lines `port-spec.mjs` writes. */
 function casesIn(text) {
-  return [...text.matchAll(/^(passed|failed|needs the VM|left out|skipped by the test)(?: \[[^\]]*\])? {2}(\S+\.spec\.ts): /gm)]
+  return [...text.matchAll(/^(passed|failed|needs the VM|left out|skipped by the test)(?: \[[^\]]*\])? {2}(\S+\.(?:spec\.ts|rs)): /gm)]
     .map(([, status, spec]) => ({ status, spec }));
 }
 
@@ -571,17 +571,19 @@ async function tools(...words) {
 async function specs(...words) {
   const { allSpecs, isRustOnly, readGroups, specsNamed } = await import('../port-spec/files.mjs');
   const { resultsFolder } = await import('../port-spec.mjs');
+  const { isRust } = await import('../port-spec/rust-screens.mjs');
   const isOriginal = words.includes('--original');
+  const isWebKit = words.includes('--webkit');
   const hasScreens = words.includes('--screens');
   const tier = hasScreens ? 'ui' : 'e2e';
   const switches = words.filter((word) => word.startsWith('--') && word !== '--screens');
   const named = words.filter((word) => !word.startsWith('--'));
   const known = { specs: allSpecs(ROOT), groups: readGroups(ROOT) };
   const files = [...new Set((named.length > 0 ? named : [tier]).flatMap((word) => specsNamed(word, known)))]
-    .filter((spec) => spec.startsWith(`${tier}/`) && !(isOriginal && isRustOnly(spec)));
+    .filter((spec) => spec.startsWith(`${tier}/`) && !(isOriginal && isRustOnly(spec)) && !(isWebKit && isRust(spec)));
   if (files.length === 0) throw new Error(`That names no file of ${tier} to play`);
   if (!isOriginal && !hasScreens && !await portForSpecs(words)) return 2;
-  const output = path.join(ROOT, 'dist', 'port-spec', resultsFolder({ original: isOriginal, webkit: words.includes('--webkit') }));
+  const output = path.join(ROOT, 'dist', 'port-spec', resultsFolder({ original: isOriginal, webkit: isWebKit }));
   // The volume keeps what an earlier commit gave, and these results are said to be of this one.
   fs.rmSync(output, { recursive: true, force: true });
   const { status } = await shown('xvfb-run', [

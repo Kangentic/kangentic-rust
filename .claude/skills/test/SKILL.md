@@ -58,7 +58,7 @@ This says nothing about the crates that use yours.
 
 ## Screens and end to end
 
-`npm run test:screens` plays all of `tests/app/screens/` again, whatever was played before, and fails when a chosen case was
+`npm run test:screens` plays all of `crates/port-tools/screen-tests/` and `tests/app/screens/` again, whatever was played before, and fails when a chosen case was
 not played. It takes longer than 10 minutes, so start it in the background. `npm run test:end-to-end` plays
 `tests/app/end-to-end/` in the container, so commit first. After `-- --original` either plays the kept files on 0.74.0.
 Where a new test goes and how it is written: `docs/contributing/rust-app.md`.

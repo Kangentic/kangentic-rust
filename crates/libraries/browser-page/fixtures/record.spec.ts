@@ -92,6 +92,12 @@ function asks(ids: string[]): Ask[] {
     words('box', 'css', '200px', { name: '--nothing' }), words('box', 'css', '', { name: '--nothing' }),
     { selector: '#v-text', to: 'property', name: 'value', value: '  two  spaces ' }, { selector: '#c-radio', to: 'property', name: 'checked', value: true }, { selector: '#c-radio', to: 'property', name: 'checked', value: false },
     { selector: '#c-mixed', to: 'property', name: 'indeterminate', value: true }, { selector: '#plain', to: 'property', name: 'tabIndex', value: 0 }, { selector: '#plain', to: 'property', name: 'nothing', value: 'x' },
+    // null, a fraction, a list and an object, right and wrong, and a name that goes on into the property.
+    ...([['own.none', null], ['own.none', 0], ['own.none', false], ['own.none', ''], ['nothing', null], ['own.half', 1.5], ['own.half', 1], ['own.whole', 2], ['own.whole', 2.5], ['own.whole', '2'], ['own.whole', null], ['own.text', 'words'], ['own.text', 'word'],
+      ['own.list', [1, 1.5, null, 'a']], ['own.list', [1, 1.5, null]], ['own.list', [1, 1.5, 0, 'a']], ['own.list', { 0: 1, 1: 1.5, 2: null, 3: 'a' }], ['own.list', []], ['own.list.length', 4], ['own.list.1', 1.5],
+      ['own.deep', { down: [{ is: true }] }], ['own.deep', { down: [{ is: false }] }], ['own.deep', { down: [{ is: true }], more: 1 }], ['own.deep', {}], ['own.deep.down.0.is', true], ['own.empty', {}], ['own.empty', []], ['own.empty', null], ['own.day', {}],
+      ['own.nothing', null], ['own.nothing.more', 1], ['own.text.length', 5], ['own.half.more', 1], ['id', 'v-own'], ['dataset', {}], ['id', null], ['parentElement.localName', 'section']] as [string, unknown][])
+      .map(([name, value]): Ask => ({ selector: '#v-own', to: 'property', name, value })),
     { selector: '#half', to: 'in-viewport', value: 0.4 }, { selector: '#half', to: 'in-viewport', value: 0.9 },
     words('plain', 'name', 'Save'), words('plain', 'name', 'save'), words('plain', 'name', pattern('^sav', 'i')), words('plain', 'name', 'Sav'), words('d-children', 'description', 'Outer bold'), words('d-children', 'description', 'Outer'),
   );
@@ -105,10 +111,10 @@ const FOCUS: Ask[] = [
 
 const PRESSES: Press[] = [
   ...['plain', 'r-covered', 'r-through', 'r-no-events', 'r-moving', 'r-crawling', 'r-label', 'r-in-label', 'r-child', 'r-off', 'r-lines', 'r-wrapped', 'e-aria', 'e-aria-parent', 'e-legend', 'e-fieldset',
-    's-off', 's-unseen', 's-clear', 's-flat', 's-in-flat', 's-contents', 'b-first', 'b-last', 'half', 'beside', 'far-one', 'far-two', 'in-shadow', 'nobody', 'around', 'link', 'e-label-off', 'e-in-off', 'e-in-role-off', 'e-label-check', 'e-in-check', 'e-inert', 'n-label-select', 'n-inner-svg', 'n-flex']
+    's-off', 's-unseen', 's-clear', 's-flat', 's-in-flat', 's-contents', 'b-first', 'b-last', 'half', 'beside', 'far-one', 'far-two', 'in-shadow', 'nobody', 'around', 'link', 'e-label-off', 'e-in-off', 'e-in-role-off', 'e-label-check', 'e-in-check', 'e-inert', 'n-label-select', 'n-inner-svg', 'n-flex', 'r-lid-comes', 'r-lid-goes']
     .map((name): Press => ({ selector: id(name), does: 'click' })),
-  ...['plain', 'r-covered', 'r-off', 'r-moving', 'b-last'].map((name): Press => ({ selector: id(name), does: 'hover' })),
-  ...['plain', 'r-covered', 'r-off', 's-off'].map((name): Press => ({ selector: id(name), does: 'force' })),
+  ...['plain', 'r-covered', 'r-off', 'r-moving', 'b-last', 'r-lid-comes', 'r-lid-goes'].map((name): Press => ({ selector: id(name), does: 'hover' })),
+  ...['plain', 'r-covered', 'r-off', 's-off', 'r-lid-comes'].map((name): Press => ({ selector: id(name), does: 'force' })),
   { selector: '.many', does: 'click' }, { selector: '#plain', does: 'right' }, { selector: '#plain', does: 'double' }, { selector: '#box', does: 'place', at: 5 }, { selector: '#far-one', does: 'place', at: 3 },
 ];
 
