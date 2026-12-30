@@ -464,6 +464,8 @@ describe('port-spec', () => {
       expect(cause({ errors: [`waiting for locator('[data-testid="task-detail-dialog"]')`] })).toBe('waiting');
       expect(cause({ errors: [`waiting for locator('[data-testid="task-card"]')`] })).toBe('port');
       expect(cause({ errors: [`waiting for locator('[data-testid^="swimlane-"]')`] })).toBe('port');
+      // What stood there is cut off in the middle, so its last test id can be half of one.
+      expect(cause({ errors: ['waiting for locator(\'[data-testid="task-card"]\')\nit found {"first":["<div data-testid=\\"task-c"]}'] })).toBe('port');
     });
 
     it('is the one of the setup for a case that never ran', () => {

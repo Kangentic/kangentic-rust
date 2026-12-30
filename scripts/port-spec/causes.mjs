@@ -32,9 +32,9 @@ function lookedFor(text) {
   return [...new Set(ids.map((match) => match[1] ?? match[2]))];
 }
 
-/** The part of a failure that says what it waited for. The code around it can name other things. */
+/** The part of a failure that says what it waited for. The code around it can name other things, and so can what a file in Rust found there. */
 function firstLines(error) {
-  const lines = error.split('\n');
+  const lines = error.split('\n').filter((line) => !line.startsWith('it found '));
   return [...lines.slice(0, 12), ...lines.filter((line) => AT.test(line))].join('\n');
 }
 
