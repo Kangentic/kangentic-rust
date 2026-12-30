@@ -21,7 +21,15 @@ mod app;
 mod app_rail;
 mod archived_context_menu;
 mod archived_lazy_load;
+mod artifacts_image_message_outcomes;
+mod artifacts_pop_out_saved_view;
+mod artifacts_view;
 mod asana_auth;
+mod attachment_add_failure;
+mod attachment_open_failure;
+mod auto_name_from_prompt;
+mod automation_run_again_toast;
+mod automation_user_message_unsupported;
 mod board_config;
 mod board_draws_what_shows_rust_only;
 mod board_gaps_projects;
@@ -73,7 +81,27 @@ pub const FILES: &[(&str, &File)] = &[
     ("app_rail", &app_rail::FILE),
     ("archived_context_menu", &archived_context_menu::FILE),
     ("archived_lazy_load", &archived_lazy_load::FILE),
+    (
+        "artifacts_image_message_outcomes",
+        &artifacts_image_message_outcomes::FILE,
+    ),
+    (
+        "artifacts_pop_out_saved_view",
+        &artifacts_pop_out_saved_view::FILE,
+    ),
+    ("artifacts_view", &artifacts_view::FILE),
     ("asana_auth", &asana_auth::FILE),
+    ("attachment_add_failure", &attachment_add_failure::FILE),
+    ("attachment_open_failure", &attachment_open_failure::FILE),
+    ("auto_name_from_prompt", &auto_name_from_prompt::FILE),
+    (
+        "automation_run_again_toast",
+        &automation_run_again_toast::FILE,
+    ),
+    (
+        "automation_user_message_unsupported",
+        &automation_user_message_unsupported::FILE,
+    ),
     ("board_config", &board_config::FILE),
     (
         "board_draws_what_shows_rust_only",
