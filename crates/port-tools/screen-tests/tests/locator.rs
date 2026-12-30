@@ -107,6 +107,11 @@ pub trait Find {
     /// By a CSS selector, or `text=` and the words.
     fn locator(&self, selector: &str) -> Locator;
 
+    /// What stands inside of the one frame with this selector, of whatever site it is.
+    fn frame_locator(&self, selector: &str) -> Locator {
+        self.locator(&format!("{selector} >> internal:control=enter-frame"))
+    }
+
     fn get_by_test_id(&self, id: &str) -> Locator {
         let id = in_attribute(&Text::from(id), true);
         self.locator(&format!("internal:testid=[data-testid={id}]"))

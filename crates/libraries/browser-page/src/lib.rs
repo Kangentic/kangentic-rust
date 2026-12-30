@@ -15,7 +15,7 @@ mod text;
 pub use browser::{Browser, Context, ContextOptions, Launch, sends_telemetry};
 pub use check::{Check, Unmet};
 pub use elements::{Area, Click};
-pub use page::{Button, Media, Page};
+pub use page::{Button, EVENTS_LOST, Media, Page};
 pub use text::Text;
 
 /// Why something could not be done.

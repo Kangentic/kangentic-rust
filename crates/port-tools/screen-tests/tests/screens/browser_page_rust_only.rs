@@ -22,6 +22,8 @@ pub const FILE: File = File::free(&[
     ),
     ("a page that has gone is heard to its end", gone_page),
     ("a page listens while others close", others_close),
+    ("hears the events of the protocol", protocol_events),
+    ("hears what the page asks for", requests),
     ("loads pages with the scripts that come first", loading),
     ("waits for a function of the page", waiting),
     (
@@ -120,6 +122,14 @@ fn gone_page() {
 
 fn others_close() {
     page::a_page_listens_while_others_close(&plain_browser());
+}
+
+fn protocol_events() {
+    page::hears_the_events_of_the_protocol(&plain_browser());
+}
+
+fn requests() {
+    page::hears_what_the_page_asks_for(&plain_browser());
 }
 
 fn loading() {

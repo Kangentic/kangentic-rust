@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use kangentic_browser_page::{
-    Area, Browser, Button, Check, Click, ContextOptions, Error, Launch, Media, Page,
+    Area, Browser, Button, Check, Click, ContextOptions, EVENTS_LOST, Error, Launch, Media, Page,
 };
 use serde_json::{Value, json};
 
@@ -171,6 +171,61 @@ pub fn a_page_listens_while_others_close(browser: &Browser) {
     listened.expect("the ears of each page");
 }
 
+/// The frames that the browser draws come as events, and the next one only when the last was answered.
+pub fn hears_the_events_of_the_protocol(browser: &Browser) {
+    let page = open(
+        browser,
+        "<style>@keyframes along { to { transform: translateX(300px); } }</style>
+             <p style='animation: along 3s linear infinite'>moving</p>",
+    );
+    let (names, hear) = ears();
+    let (sender, frames) = std::sync::mpsc::channel();
+    page.on_event(&["Page.screencastFrame"], move |name, event| {
+        hear(name.to_owned());
+        // The last ones come when nobody waits any more.
+        let _ = sender.send(event["sessionId"].clone());
+    });
+    page.send("Page.startScreencast", json!({ "format": "jpeg" }))
+        .expect("the first frame");
+    for _ in 0..3 {
+        let session = frames.recv_timeout(LONG).expect("a frame");
+        let heard = json!({ "sessionId": session });
+        page.send("Page.screencastFrameAck", heard)
+            .expect("the next frame");
+    }
+    let names = names.lock().unwrap_or_else(PoisonError::into_inner);
+    assert!(
+        names.iter().all(|name| name == "Page.screencastFrame"),
+        "{names:?}"
+    );
+    assert_ne!(EVENTS_LOST, "Page.screencastFrame");
+}
+
+pub fn hears_what_the_page_asks_for(browser: &Browser) {
+    let address = empty_page();
+    let page = open(browser, "");
+    let (asked, hear) = ears();
+    page.on_request(move |address| hear(address.to_owned()))
+        .expect("the ears");
+    page.goto(&address, LONG).expect("the page");
+    read(
+        &page,
+        "async () => {
+          await fetch('data:text/plain,own');
+          await fetch('/file');
+          const frame = document.createElement('iframe');
+          frame.src = '/frame';
+          const isThere = new Promise((resolve) => { frame.onload = resolve; });
+          document.body.append(frame);
+          await isThere;
+        }",
+    );
+    page.hear_out(LONG).expect("all it asked for");
+    let asked = asked.lock().unwrap_or_else(PoisonError::into_inner);
+    let wanted = ["", "file", "frame"].map(|path| format!("{address}{path}"));
+    assert_eq!(*asked, wanted);
+}
+
 pub fn loads_pages_with_the_scripts_that_come_first(browser: &Browser) {
     let page = open(browser, "");
     page.add_init_script("window.order = ['first'];")
@@ -222,6 +277,7 @@ pub fn has_the_size_the_medium_and_the_words_it_was_given(browser: &Browser) {
         viewport: (800, 600),
         device_scale_factor: 2.0,
         locale: Some("de-DE".to_owned()),
+        timezone: Some("Pacific/Auckland".to_owned()),
         permissions: vec![
             "clipboard-read".to_owned(),
             "clipboard-write".to_owned(),
@@ -239,6 +295,9 @@ pub fn has_the_size_the_medium_and_the_words_it_was_given(browser: &Browser) {
         read(&page, told),
         json!([800, 600, 2, "de-DE", "0,5", false, false])
     );
+    // It is summer there, thirteen hours before Greenwich.
+    let zone = "() => [Intl.DateTimeFormat().resolvedOptions().timeZone, new Date(Date.UTC(2026, 0, 1)).getHours()]";
+    assert_eq!(read(&page, zone), json!(["Pacific/Auckland", 13]));
     page.set_viewport_size(500, 400).expect("another size");
     let how = Media {
         media: "print".to_owned(),
@@ -536,8 +595,13 @@ pub fn a_browser_that_has_ended_answers_no_more(program: PathBuf) {
     let how = Launch {
         program: Some(program),
         switches: vec!["--window-name=ours".to_owned()],
+        without: vec!["--hide-scrollbars".to_owned()],
     };
     let browser = Browser::launch(&how).expect("Chromium starts");
+    // The other browsers here draw none, and there a page is as wide as its window.
+    let page = open(&browser, "<style>html { overflow-y: scroll; }</style>");
+    let has_scrollbar = "() => document.documentElement.clientWidth < innerWidth";
+    assert_eq!(read(&page, has_scrollbar), true);
     assert!(browser.is_connected());
     assert!(browser.answers(LONG));
     let context = browser

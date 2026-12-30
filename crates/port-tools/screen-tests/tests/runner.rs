@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+#[path = "runner/proof.rs"]
 mod proof;
 pub use proof::prove;
 
@@ -31,6 +32,26 @@ const CASE_TIME: Duration = Duration::from_secs(15);
 /// A name and its test. The names of a group stand before it: `The board > opens a card`.
 pub type Case = (&'static str, fn());
 
+/// One of those that a file makes from a list as it runs, such as one for each scene of the web demo.
+pub struct MadeCase {
+    name: String,
+    test: Box<dyn Fn() + Send + Sync>,
+}
+
+impl MadeCase {
+    pub fn new(name: impl Into<String>, test: impl Fn() + Send + Sync + 'static) -> Self {
+        Self {
+            name: name.into(),
+            test: Box::new(test),
+        }
+    }
+}
+
+enum Cases {
+    Named(&'static [Case]),
+    Made(fn() -> Vec<MadeCase>),
+}
+
 enum Order {
     /// Any case on any worker.
     Free,
@@ -41,23 +62,37 @@ enum Order {
 }
 
 pub struct File {
-    cases: &'static [Case],
+    cases: Cases,
     order: Order,
+    /// What a case may take.
+    time: Duration,
 }
 
 impl File {
-    pub const fn free(cases: &'static [Case]) -> Self {
+    const fn new(cases: Cases, order: Order) -> Self {
         Self {
             cases,
-            order: Order::Free,
+            order,
+            time: CASE_TIME,
         }
     }
 
+    pub const fn free(cases: &'static [Case]) -> Self {
+        Self::new(Cases::Named(cases), Order::Free)
+    }
+
+    /// The function makes the cases anew each time, and always the same ones.
+    pub const fn made(cases: fn() -> Vec<MadeCase>) -> Self {
+        Self::new(Cases::Made(cases), Order::Free)
+    }
+
+    /// Another time for each case of the file.
+    pub const fn lasting(self, time: Duration) -> Self {
+        Self { time, ..self }
+    }
+
     pub const fn sharing(cases: &'static [Case]) -> Self {
-        Self {
-            cases,
-            order: Order::Stretches,
-        }
+        Self::new(Cases::Named(cases), Order::Stretches)
     }
 
     #[expect(
@@ -65,19 +100,21 @@ impl File {
         reason = "files that are still in TypeScript need it, and none here does"
     )]
     pub const fn in_order(cases: &'static [Case]) -> Self {
-        Self {
-            cases,
-            order: Order::OneByOne,
+        Self::new(Cases::Named(cases), Order::OneByOne)
+    }
+
+    fn cases(&self) -> Vec<MadeCase> {
+        match self.cases {
+            Cases::Named(cases) => cases
+                .iter()
+                .map(|&(name, test)| MadeCase::new(name, test))
+                .collect(),
+            Cases::Made(make) => make(),
         }
     }
 
-    /// How many cases a worker takes at once.
-    fn stretch(&self, workers: usize) -> usize {
-        match self.order {
-            Order::Free => 1,
-            Order::Stretches => self.cases.len().div_ceil(workers).max(1),
-            Order::OneByOne => self.cases.len().max(1),
-        }
+    pub fn names(&self) -> Vec<String> {
+        self.cases().into_iter().map(|case| case.name).collect()
     }
 }
 
@@ -101,12 +138,9 @@ pub fn shared<T: 'static>(make: fn() -> T) -> Rc<T> {
 pub fn check_lists() -> usize {
     let mut count = 0;
     for (name, file) in FILES {
-        let names: HashSet<&str> = file.cases.iter().map(|(name, _)| *name).collect();
-        assert_eq!(
-            names.len(),
-            file.cases.len(),
-            "{name} has two cases of one name"
-        );
+        let all = file.names();
+        let names: HashSet<&String> = all.iter().collect();
+        assert_eq!(names.len(), all.len(), "{name} has two cases of one name");
         assert!(!names.is_empty(), "{name} has no cases");
         count += names.len();
     }
@@ -123,6 +157,26 @@ struct Wanted {
 pub struct Chosen {
     wanted: Wanted,
     file: &'static File,
+    cases: Vec<MadeCase>,
+}
+
+impl Chosen {
+    fn new(wanted: Wanted, file: &'static File) -> Self {
+        Self {
+            wanted,
+            file,
+            cases: file.cases(),
+        }
+    }
+
+    /// How many cases a worker takes at once.
+    fn stretch(&self, workers: usize) -> usize {
+        match self.file.order {
+            Order::Free => 1,
+            Order::Stretches => self.cases.len().div_ceil(workers).max(1),
+            Order::OneByOne => self.cases.len().max(1),
+        }
+    }
 }
 
 pub fn chosen() -> Vec<Chosen> {
@@ -138,7 +192,7 @@ pub fn chosen() -> Vec<Chosen> {
             let (_, file) = known.unwrap_or_else(|| {
                 panic!("{name} has no line in the list of screens.rs, or the program is an old one")
             });
-            Chosen { wanted, file }
+            Chosen::new(wanted, file)
         })
         .collect()
 }
@@ -176,7 +230,7 @@ fn play_in(files: &[Chosen], output: PathBuf, workers: usize) -> bool {
         outcomes: Mutex::new(
             files
                 .iter()
-                .map(|chosen| vec![Value::Null; chosen.file.cases.len()])
+                .map(|chosen| vec![Value::Null; chosen.cases.len()])
                 .collect(),
         ),
         drawn: Mutex::default(),
@@ -186,9 +240,9 @@ fn play_in(files: &[Chosen], output: PathBuf, workers: usize) -> bool {
     let _ = fs::remove_dir_all(run.output.join("failures"));
     let mut stretches = Vec::new();
     for (file, chosen) in files.iter().enumerate() {
-        let size = chosen.file.stretch(workers);
-        for first in (0..chosen.file.cases.len()).step_by(size) {
-            let count = size.min(chosen.file.cases.len() - first);
+        let size = chosen.stretch(workers);
+        for first in (0..chosen.cases.len()).step_by(size) {
+            let count = size.min(chosen.cases.len() - first);
             stretches.push(Stretch { file, first, count });
         }
     }
@@ -221,9 +275,10 @@ impl Run<'_> {
     fn play_case(&self, file: usize, place: usize) {
         let Chosen {
             wanted,
-            file: cases,
+            file: how,
+            cases,
         } = &self.files[file];
-        let (name, case) = cases.cases[place];
+        let MadeCase { name, test } = &cases[place];
         let spec = wanted
             .spec
             .trim_start_matches("ui/")
@@ -240,9 +295,9 @@ impl Run<'_> {
         take_said();
         take_counted();
         let start = Instant::now();
-        start_limit(Some(CASE_TIME));
+        start_limit(Some(how.time));
         let mut ended = attempt(|| {
-            case();
+            test();
             // Not every step looks at the time, such as one that only reads.
             std::assert!(!is_over(), "it did all it should, but its time was over");
         });

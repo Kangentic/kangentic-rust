@@ -1,0 +1,211 @@
+//! The terminals of a frame: how many columns each has, what is played into it, and how it fills its place.
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::expect::poll;
+use crate::frame::Demo;
+
+/// The columns of the recordings that were made for two windows side by side.
+pub const TILED_COLUMNS: u32 = 115;
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+pub struct Grid {
+    pub cols: u32,
+    pub rows: u32,
+}
+
+/// Every grid that the app told the core for this session. A terminal that is held at a grid goes on asking for its own, so the last one
+/// is not the one it shows.
+#[track_caller]
+pub fn sent_grids(demo: &Demo, session: &str) -> Vec<Grid> {
+    demo.page.read(
+        "(session) => (window.electronAPI.sessions.__resizeCalls ?? [])
+          .filter((call) => call.sessionId === session).map(({ cols, rows }) => ({ cols, rows }))",
+        session,
+    )
+}
+
+/// The last one of them.
+#[track_caller]
+pub fn mounted_grid(demo: &Demo, session: &str) -> Option<Grid> {
+    sent_grids(demo, session).pop()
+}
+
+/// What fits into the place of the terminal at the usual type.
+#[track_caller]
+pub fn natural_grid(demo: &Demo, session: &str) -> Option<Grid> {
+    demo.page.read(
+        "(session) => window.__demoNaturalGeometry?.[session] ?? null",
+        session,
+    )
+}
+
+/// How a session gets into its terminal.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct Replay {
+    /// `bytes` is the recording as it is. `frames` are pictures of it, made for another grid.
+    pub mode: Option<String>,
+    /// The grid at which it is held with a smaller type.
+    pub held: Option<Grid>,
+}
+
+#[track_caller]
+pub fn replay(demo: &Demo, session: &str) -> Replay {
+    demo.page.read(
+        "(session) => ({
+          mode: window.__demoReplayMode?.[session] ?? null,
+          held: window.__demoHeldGrid?.[session] ?? null,
+        })",
+        session,
+    )
+}
+
+/// The bytes of a recording name rows of its own grid, so on another one they would draw nonsense. Which way a terminal goes depends on
+/// the fonts of the computer. So this looks at the one it took: a held terminal really has that grid, and bytes go only to a grid that
+/// was recorded.
+#[track_caller]
+pub fn is_faithful(demo: &Demo, session: &str) -> Replay {
+    let replay = poll(|| replay(demo, session))
+        .timeout(15_000)
+        .until(|replay| replay.mode.is_some());
+    if let Some(held) = replay.held {
+        poll(|| sent_grids(demo, session))
+            .timeout(10_000)
+            .until(|sent| sent.contains(&held));
+    }
+    if replay.mode.as_deref() == Some("bytes") {
+        let recorded: Vec<Grid> = demo.page.read(
+            "(session) => {
+              const own = window.__demoRecordings?.sessions[session];
+              return [own, own?.tiled].filter(Boolean).map(({ cols, rows }) => ({ cols, rows }));
+            }",
+            session,
+        );
+        let shown = replay.held.or_else(|| natural_grid(demo, session));
+        let shown = shown.expect("the terminal has a grid");
+        assert!(
+            recorded.is_empty() || recorded.contains(&shown),
+            "{session} got its bytes on {shown:?}, and was recorded on {recorded:?}"
+        );
+    }
+    replay
+}
+
+/// The most that may stay empty beside and below the rows, in pixels. Whole cells always leave a little, and a held terminal twice. A
+/// larger type has larger cells, so two of them are allowed too.
+const MOST_BESIDE: u32 = 16;
+const MOST_BELOW: u32 = 30;
+
+/// The inset that the app draws around a terminal is wanted, so it does not count.
+const EMPTY: &str = "([beside, below]) => {
+  const all = [...document.querySelectorAll('.xterm')].flatMap((xterm) => {
+    const viewport = xterm.querySelector('.xterm-viewport');
+    const screen = xterm.querySelector('.xterm-screen');
+    if (!xterm.parentElement || !viewport || !screen) return [];
+    const place = xterm.parentElement.getBoundingClientRect();
+    if (place.width === 0 || place.height === 0) return [];
+    const style = getComputedStyle(xterm);
+    const rows = screen.getBoundingClientRect();
+    const pixels = (text) => parseFloat(text ?? '') || 0;
+    const cell = xterm.querySelector('.xterm-helper-textarea')?.style;
+    return [{
+      right: Math.round(place.width - pixels(style.paddingLeft) - pixels(style.paddingRight) - (viewport.offsetWidth - viewport.clientWidth) - rows.width),
+      below: Math.round(place.height - pixels(style.paddingTop) - pixels(style.paddingBottom) - rows.height),
+      cellWidth: pixels(cell?.width),
+      cellHeight: pixels(cell?.height),
+    }];
+  });
+  if (all.length === 0) return ['there is no terminal'];
+  return all.filter((one) => one.right > Math.max(beside, 2 * one.cellWidth) || one.below > Math.max(below, 2 * one.cellHeight));
+}";
+
+/// Every terminal of the page fills its place. A held one takes its type a moment after it is there.
+#[track_caller]
+pub fn fill_their_places(demo: &Demo) {
+    poll(|| demo.page.evaluate_with(EMPTY, [MOST_BESIDE, MOST_BELOW]))
+        .timeout(15_000)
+        .to_be(json!([]));
+}
+
+/// How many letters come for a session in this time. With a count it stops as soon as there are so many.
+#[track_caller]
+pub fn streamed_bytes(demo: &Demo, session: &str, time: u64, enough: Option<u64>) -> u64 {
+    demo.page.read(
+        "({ session, time, enough }) => new Promise((resolve) => {
+          let count = 0;
+          const end = () => { stop(); clearTimeout(ceiling); resolve(count); };
+          const stop = window.electronAPI.sessions.onData((id, data) => {
+            if (id === session) count += data.length;
+            if (enough !== null && count >= enough) end();
+          });
+          const ceiling = setTimeout(end, time);
+        })",
+        json!({ "session": session, "time": time, "enough": enough }),
+    )
+}
+
+/// The cells of each row of a painted frame. A frame stands between two marks that switch the wrapping of rows off and on. A new row
+/// begins with a line break, or with a jump to the first column of a row.
+pub fn frame_row_widths(frame: &str) -> Option<Vec<u32>> {
+    let start = frame.find("\u{1b}[?7l")? + 5;
+    let end = frame.rfind("\u{1b}[?7h")?;
+    let mut rows = Vec::new();
+    for line in frame.get(start..end)?.split("\r\n") {
+        let mut from = 0;
+        for (at, _) in line.match_indices("\u{1b}[") {
+            if at < from {
+                continue;
+            }
+            let rest = &line[at + 2..];
+            let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+            if digits > 0 && rest[digits..].starts_with(";1H") {
+                // A picture that begins with a jump has no row before it.
+                if at > 0 {
+                    rows.push(cells(&line[from..at]));
+                }
+                from = at + 2 + digits + 3;
+            }
+        }
+        rows.push(cells(&line[from..]));
+    }
+    Some(rows)
+}
+
+/// The letters of a row, and the cells over which its cursor jumps. The recordings here have no wide letters.
+fn cells(row: &str) -> u32 {
+    let mut count = 0;
+    let mut letters = row.chars();
+    while let Some(letter) = letters.next() {
+        if letter != '\u{1b}' {
+            count += 1;
+            continue;
+        }
+        // After the bracket come the numbers, and then one letter that says what it does.
+        letters.next();
+        let mut number = String::new();
+        for part in letters.by_ref() {
+            if part.is_ascii_alphabetic() {
+                if part == 'C' {
+                    count += number.parse().unwrap_or(1);
+                }
+                break;
+            }
+            number.push(part);
+        }
+    }
+    count
+}
+
+/// None of this needs a build or a browser.
+pub fn prove() {
+    assert_eq!(cells("ab c"), 4);
+    assert_eq!(cells("\u{1b}[1;31ma\u{1b}[3Cb\u{1b}[C\u{1b}[0m"), 6);
+    let frame = "before\u{1b}[?7lab\r\n\u{1b}[2Cc\u{1b}[?7hafter";
+    assert_eq!(frame_row_widths(frame), Some(vec![2, 3]));
+    assert_eq!(frame_row_widths("ab\r\nc"), None);
+    let in_place = "\u{1b}[?7l\u{1b}[1;1Habc\u{1b}[12;1H\u{1b}[4Cd\u{1b}[?7h";
+    assert_eq!(frame_row_widths(in_place), Some(vec![3, 5]));
+    let none: Replay = serde_json::from_value(json!({ "mode": Value::Null, "held": Value::Null }))
+        .expect("a session that nobody plays");
+    assert_eq!(none.mode, None);
+}

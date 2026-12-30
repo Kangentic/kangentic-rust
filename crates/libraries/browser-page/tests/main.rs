@@ -36,6 +36,16 @@ fn checks_as_playwright_does() {
 }
 
 #[test]
+fn checks_in_frames_as_playwright_does() {
+    with_browser(answers::checks_in_frames);
+}
+
+#[test]
+fn acts_in_frames_as_playwright_does() {
+    with_browser(answers::acts_in_frames);
+}
+
+#[test]
 fn tells_the_focus_as_playwright_does() {
     with_browser(answers::tells_the_focus);
 }
@@ -68,6 +78,16 @@ fn a_page_that_has_gone_is_heard_to_its_end() {
 #[test]
 fn a_page_listens_while_others_close() {
     with_browser(page::a_page_listens_while_others_close);
+}
+
+#[test]
+fn hears_the_events_of_the_protocol() {
+    with_browser(page::hears_the_events_of_the_protocol);
+}
+
+#[test]
+fn hears_what_the_page_asks_for() {
+    with_browser(page::hears_what_the_page_asks_for);
 }
 
 #[test]

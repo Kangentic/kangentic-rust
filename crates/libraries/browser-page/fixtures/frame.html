@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- What stands in each frame of `frames.html`. It writes down what it heard. -->
+<style>body { margin: 5px } #press { margin-left: 20px }</style>
+<p id="who"></p>
+<button id="press">Press</button>
+<input id="field" aria-label="A field">
+<span hidden id="hidden">hidden</span>
+<iframe id="deeper" style="border: 0; margin-left: 7px; width: 120px; height: 40px" srcdoc="<button id='low' onclick='this.textContent += ` ${event.isTrusted} ${event.button}`'>Low</button>"></iframe>
+<script>
+  const who = document.getElementById('who');
+  who.textContent = location.search.slice(1);
+  document.getElementById('press').addEventListener('click', (event) => { who.textContent += ` pressed ${event.isTrusted} ${event.button}`; });
+  document.getElementById('press').addEventListener('mousemove', () => { who.dataset.moved = 'yes'; });
+  document.getElementById('field').addEventListener('input', (event) => { who.textContent += ` ${event.target.value}`; });
+</script>

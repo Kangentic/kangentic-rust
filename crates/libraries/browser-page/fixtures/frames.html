@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- A page with frames, of its own site and of another one. FAR is the address of the other one. -->
+<title>Frames</title>
+<style>body { margin: 0 } iframe { border: 3px solid; margin: 10px 0 0 40px; width: 300px; height: 90px; display: block }</style>
+<h1 id="title">Host</h1>
+<button id="press">In the host</button>
+<iframe id="near" src="/frame.html?near"></iframe>
+<iframe id="far" src="FAR/frame.html?far"></iframe>
+<iframe class="two" src="/frame.html?one"></iframe>
+<iframe class="two" src="FAR/frame.html?other"></iframe>
+<iframe id="late"></iframe>
+<iframe id="gone" src="/frame.html?gone" hidden></iframe>
+<script>
+  setTimeout(() => { document.getElementById('late').src = '/frame.html?late'; }, 300);
+</script>

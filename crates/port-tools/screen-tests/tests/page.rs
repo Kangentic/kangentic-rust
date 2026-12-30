@@ -40,6 +40,8 @@ pub struct Said {
     pub drawn: Vec<String>,
     /// Every error, also one that came twice.
     all_errors: Vec<String>,
+    /// Every error in the console, whole and also one that came twice.
+    all_console_errors: Vec<String>,
 }
 
 fn keep(list: &mut Vec<String>, text: &str) {
@@ -89,6 +91,18 @@ pub fn page_errors() -> Vec<String> {
     })
 }
 
+/// The errors that stand in the console since the case began, whoever wrote them.
+#[must_use]
+pub fn console_errors() -> Vec<String> {
+    hear_open_pages();
+    SAID.with(|said| {
+        said.lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .all_console_errors
+            .clone()
+    })
+}
+
 /// The start of the path for the pictures of the case that runs.
 pub fn picture_as(path: String) {
     PICTURES.set(Some((path, 0)));
@@ -104,11 +118,11 @@ pub fn are_browsers_well() -> bool {
     are_well
 }
 
-/// The browser of this worker with these switches. All cases of a worker share it: each page has a context of its own, so
-/// nothing goes from one case to the next but the clipboard.
+/// The browser of this worker with these switches, and without the others. All cases of a worker share it: each page has a context of
+/// its own, so nothing goes from one case to the next but the clipboard.
 #[track_caller]
-fn browser(switches: &[&str]) -> Browser {
-    let key = switches.join(" ");
+fn browser(switches: &[&str], without: &[&str]) -> Browser {
+    let key = format!("{} without {}", switches.join(" "), without.join(" "));
     let running = BROWSERS.with_borrow(|browsers| browsers.get(&key).cloned());
     if let Some(browser) = running.filter(Browser::is_connected) {
         return browser;
@@ -116,6 +130,7 @@ fn browser(switches: &[&str]) -> Browser {
     let how = Launch {
         program: Some(from_script("PORT_SPEC_CHROMIUM").into()),
         switches: switches.iter().map(ToString::to_string).collect(),
+        without: without.iter().map(ToString::to_string).collect(),
     };
     let started = must("Chromium", Browser::launch(&how));
     BROWSERS.with_borrow_mut(|browsers| browsers.insert(key, started.clone()));
@@ -125,7 +140,7 @@ fn browser(switches: &[&str]) -> Browser {
 /// The browser that most cases have, for what is not about a page of the app.
 #[track_caller]
 pub fn plain_browser() -> Browser {
-    browser(&[])
+    browser(&[], &[])
 }
 
 /// Ends the browsers of this worker.
@@ -194,9 +209,15 @@ pub struct Page(Rc<Tab>);
 #[derive(Default)]
 pub struct Open {
     pub switches: &'static [&'static str],
+    /// Left out of those that every browser has.
+    pub without: &'static [&'static str],
     pub size: Option<(u32, u32)>,
     pub scale: Option<f64>,
     pub permissions: &'static [&'static str],
+    /// `en-US` without it.
+    pub locale: Option<&'static str>,
+    /// That of the computer without it.
+    pub timezone: Option<&'static str>,
 }
 
 impl Page {
@@ -206,10 +227,14 @@ impl Page {
         let options = ContextOptions {
             viewport: how.size.unwrap_or((1280, 720)),
             device_scale_factor: how.scale.unwrap_or(1.0),
-            locale: Some("en-US".to_owned()),
+            locale: Some(how.locale.unwrap_or("en-US").to_owned()),
+            timezone: how.timezone.map(ToOwned::to_owned),
             permissions: how.permissions.iter().map(ToString::to_string).collect(),
         };
-        let context = must("a new context", browser(how.switches).new_context(options));
+        let context = must(
+            "a new context",
+            browser(how.switches, how.without).new_context(options),
+        );
         Self::new_in(Rc::new(context))
     }
 
@@ -217,10 +242,11 @@ impl Page {
     fn new_in(context: Rc<Context>) -> Self {
         let inner = must("a new page", context.new_page());
         must("the ears of a page", hear(&inner));
-        // First of all scripts, so that the page and what a test puts into it have one date.
-        let shift = from_script("PORT_SPEC_DATE_SHIFT");
-        let date = format!("({})({shift})", MOVE_DATE.trim_end());
-        must("the date of a page", inner.add_init_script(&date));
+        // First of all scripts, so that the page and what a test puts into it have one date. The web demo has a date of its own.
+        if let Ok(shift) = std::env::var("PORT_SPEC_DATE_SHIFT") {
+            let date = format!("({})({shift})", MOVE_DATE.trim_end());
+            must("the date of a page", inner.add_init_script(&date));
+        }
         let tab = Rc::new(Tab { inner, context });
         OPEN.with_borrow_mut(|open| open.push(Rc::downgrade(&tab)));
         Self(tab)
@@ -416,6 +442,7 @@ fn hear(page: &kangentic_browser_page::Page) -> Result<(), Error> {
             keep(&mut said.notes, note);
         } else if kind == "error" {
             keep(&mut said.console, text);
+            said.all_console_errors.push(text.to_owned());
             if text.starts_with(EDITOR_ERROR) {
                 said.all_errors.push(text.to_owned());
             }
