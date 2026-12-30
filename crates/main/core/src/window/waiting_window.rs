@@ -283,6 +283,7 @@ impl Outside for ThisProgram {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::startup::from_app::{FromApp, hand_in};
     use kangentic_core_link::{Role, Window, claim};
     use tokio::io::{DuplexStream, duplex, split};
     use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -303,6 +304,47 @@ mod tests {
         assert!(after.locale.ends_with("ja"), "{after:?}");
         // No app has said what its browser takes.
         assert_eq!(after.browser, "");
+    }
+
+    /// Set in the program that plays the test below.
+    const PLAYED: &str = "KANGENTIC_TEST_LOOK_PLAYED";
+
+    /// As an app would hand it in: here a file of the data folder says what the browser takes.
+    fn as_the_file_says(guard: &RunGuard) -> String {
+        std::fs::read_to_string(guard.data_dir().join("browser-words")).unwrap_or_default()
+    }
+
+    // runs-here: It starts only this test program again, which ends by itself, and no window.
+    #[test]
+    fn a_window_that_waits_is_out_of_date_once_its_browser_would_take_other_arguments() {
+        if std::env::var_os(PLAYED).is_none() {
+            // What an app hands in stays for the whole program, so another one plays this.
+            let (_, module) = module_path!().split_once("::").unwrap();
+            let name =
+                "a_window_that_waits_is_out_of_date_once_its_browser_would_take_other_arguments";
+            let ended = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([&format!("{module}::{name}"), "--exact", "--nocapture"])
+                .env(PLAYED, "1")
+                .output()
+                .unwrap();
+            let said = String::from_utf8_lossy(&ended.stdout);
+            let errors = String::from_utf8_lossy(&ended.stderr);
+            assert!(ended.status.success(), "{said}{errors}");
+            assert!(said.contains("1 passed"), "{said}");
+            return;
+        }
+        hand_in(FromApp {
+            browser_arguments: Some(as_the_file_says),
+            ..FromApp::default()
+        });
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let words = guard.data_dir().join("browser-words");
+        let program = ThisProgram { guard };
+        std::fs::write(&words, "--one").unwrap();
+        assert_eq!(program.look().browser, "--one");
+        std::fs::write(&words, "--one --disable-gpu").unwrap();
+        assert_eq!(program.look().browser, "--one --disable-gpu");
     }
 
     /// And its other end.
