@@ -17,6 +17,8 @@ mod between_agents;
 mod by_itself;
 #[path = "running_agent/columns.rs"]
 mod columns;
+#[path = "running_agent/designs.rs"]
+mod designs;
 #[path = "running_agent/dictated.rs"]
 mod dictated;
 #[path = "running_agent/each_agent.rs"]
@@ -28,6 +30,11 @@ mod ending;
 #[path = "running_agent/failures.rs"]
 mod failures;
 #[cfg(target_os = "linux")]
+#[path = "running_agent/hosts.rs"]
+mod hosts;
+#[path = "running_agent/news.rs"]
+mod news;
+#[cfg(target_os = "linux")]
 #[path = "../../../main/error-sender/tests/stand_in.rs"]
 #[expect(dead_code, reason = "the tests of the sender use all of it")]
 mod stand_in;
@@ -37,6 +44,10 @@ mod task_services;
 mod task_window;
 #[path = "running_agent/tools.rs"]
 mod tools;
+#[path = "running_agent/typed.rs"]
+mod typed;
+#[path = "running_agent/workflows.rs"]
+mod workflows;
 
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};

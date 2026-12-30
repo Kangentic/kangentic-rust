@@ -82,8 +82,11 @@ export function hasIgnored(folder) {
   });
 }
 
-/** The app starts it beside itself, as the hook of an agent. It is of another crate, so Cargo does not build it for the app's tests. */
-const HOOK_PROGRAM = { label: 'the hook program of the app', args: ['build', '-p', 'kangentic-agent-core', '--bins'] };
+/**
+ * The app starts the first beside itself, as the hook of an agent, and puts the second on an SSH host. They are of other crates, so Cargo
+ * does not build them for the app's tests.
+ */
+const PROGRAMS_BESIDE = { label: 'the programs beside the app', args: ['build', '-p', 'kangentic-agent-core', '-p', 'kangentic-remote-host-program', '--bins'] };
 
 /** The step that compiles the tests, and the app's program with them, which they start. In one build, so that both have the same libraries. */
 const withTheApp = (step) => (step.label === 'compile'
@@ -103,6 +106,8 @@ const LONG_TESTS = {
   'running_agent::agents::the_monitor_hears_of_an_agent_that_gets_a_prompt_and_its_usage_is_written_while_it_runs': 45,
   'running_agent::between_agents::a_conversation_goes_on_under_the_account_that_the_owner_or_its_agent_picks': 26,
   'running_agent::between_agents::a_question_of_search_is_answered_by_the_agent_that_was_chosen': 25,
+  'running_agent::hosts::an_older_program_on_a_host_is_replaced_and_its_agent_goes_on_with_its_conversation': 40,
+  'running_agent::hosts::an_agent_on_a_host_goes_on_through_a_cut_and_a_restart_until_its_task_is_done': 35,
   'running_agent::by_itself::a_workflow_runs_waits_for_a_reopened_task_and_tells_when_it_is_complete': 21,
   'running_agent::by_itself::a_worktree_is_made_ahead_of_time_and_the_next_task_takes_it': 16,
   'running_agent::by_itself::the_agent_of_a_workflow_opens_pauses_and_goes_on': 14,
@@ -168,7 +173,7 @@ export function ignoredSteps(packages, crate, hasOne = ({ manifest_path: manifes
   const at = steps.findIndex(({ label }) => label === 'tests');
   const args = [...steps[at].args, '--', '--ignored', ...LEFT_OUT.flatMap((name) => ['--skip', name])];
   const all = { label: 'tests with #[ignore]', args };
-  const before = args.includes(RUNNING_AGENT) ? [...steps.slice(0, at).map(withTheApp), HOOK_PROGRAM] : steps.slice(0, at);
+  const before = args.includes(RUNNING_AGENT) ? [...steps.slice(0, at).map(withTheApp), PROGRAMS_BESIDE] : steps.slice(0, at);
   return [...before, part === undefined ? all : cutStep(all, part)];
 }
 

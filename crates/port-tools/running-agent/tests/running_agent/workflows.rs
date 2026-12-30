@@ -1,0 +1,566 @@
+//! What a workflow does with the agents of its tasks: a pause that also holds over a restart of the
+//! core, a start and a resume that fail, an agent that pauses its own workflow, the message that
+//! gets a stopped agent going after a restart, the agent that plans the workflow, and a plan that
+//! an agent saves.
+//!
+//! The expected words are those of `workflow-commands.ts`, `workflow-service.ts`,
+//! `workflow-recovery.ts`, `workflow-nudge.ts` and `agent-cli-not-found.ts` of 0.74.0.
+
+use kangentic_artifact_viewer::bridge::messages::{tasks as task_messages, workflows};
+
+#[cfg(unix)]
+use super::agents::runs;
+use super::agents::{also_in_the_agent, found};
+use super::between_agents::tell_hooks;
+use super::by_itself::{Plan, plan};
+use super::columns::{TURN_OVER, heard};
+use super::designs::{READ_BY_CONVERSATION, begin_again, begins_a_turn, read_by, word_after};
+use super::tools::Caller;
+use super::*;
+
+/// Writes down which process has which conversation.
+const PROCESS_BY_CONVERSATION: &str = r"{
+  const at = process.argv.findIndex((word) => word === '--session-id' || word === '--resume');
+  const file = require('node:path').join(__dirname, 'process-' + process.argv[at + 1] + '.txt');
+  if (at > 0) require('node:fs').writeFileSync(file, String(process.pid));
+}";
+
+/// Has the agent say something in its first turn, which begins after 1.5 seconds. The app reads it
+/// when the terminal was quiet for 1.5 seconds after the turn. The agent of a task that is about a
+/// color asks its owner.
+const SAYS_SOMETHING: &str = r"{
+  const { appendFileSync } = require('node:fs');
+  const { join } = require('node:path');
+  const at = process.argv.indexOf('--session-id');
+  const home = process.env.CLAUDE_CONFIG_DIR || join(require('node:os').homedir(), '.claude');
+  const file = join(home, 'projects/w', process.argv[at + 1] + '.jsonl');
+  const asks = process.argv.join(' ').includes('Choose the color');
+  const text = asks ? 'Needs owner: Which color?' : 'There is no paint left.';
+  const message = { role: 'assistant', content: [{ type: 'text', text }] };
+  const say = () => {
+    const timestamp = new Date().toISOString();
+    const line = { type: 'assistant', uuid: 'said', timestamp, message };
+    appendFileSync(file, JSON.stringify(line) + '\n');
+  };
+  if (at > 0) setTimeout(say, 2400);
+}";
+
+/// Writes down a variable that the app gives this agent beside its command.
+const VARIABLE: &str = r"{
+  const file = require('node:path').join(__dirname, 'variable.txt');
+  const value = String(process.env.CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG);
+  if (process.argv.includes('--session-id')) require('node:fs').writeFileSync(file, value);
+}";
+
+/// The beginning of the message that a workflow's own agent starts with.
+const PLANNING: &str = "You are planning a workflow for";
+
+/// What the user reads when the agent's program is not there.
+const NOT_FOUND: &str =
+    "Claude Code not found on PATH. Install it, or set its path in Settings > Agent.";
+
+/// `/proc` is only in the container, where these tests run.
+#[cfg(not(unix))]
+const fn runs(_: u64) -> bool {
+    false
+}
+
+/// The newest session of a task, as the database has it.
+#[derive(Debug, PartialEq)]
+struct Left {
+    status: String,
+    suspended_by: Option<String>,
+    conversation: String,
+}
+
+fn left(core: &AgentRun, project_id: &str, task_id: &str) -> Left {
+    let file = format!("data/projects/{project_id}.db");
+    let file = core.folder.path().join(file);
+    let database = Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    let sql = "SELECT status, suspended_by, agent_session_id FROM sessions WHERE task_id = ? \
+               ORDER BY rowid DESC LIMIT 1";
+    let read = |row: &rusqlite::Row<'_>| {
+        Ok(Left {
+            status: row.get(0)?,
+            suspended_by: row.get(1)?,
+            conversation: row.get(2)?,
+        })
+    };
+    database.query_row(sql, [task_id], read).unwrap()
+}
+
+/// A session that the user's pause ended, with its conversation kept.
+fn paused(conversation: &str) -> Left {
+    Left {
+        status: "suspended".to_owned(),
+        suspended_by: Some("user".to_owned()),
+        conversation: conversation.to_owned(),
+    }
+}
+
+/// Whether the agent with this conversation still runs. Needs [`PROCESS_BY_CONVERSATION`].
+fn is_running(core: &AgentRun, conversation: &str) -> bool {
+    let file = format!("process-{conversation}.txt");
+    let process = fs::read_to_string(core.folder.path().join(file)).unwrap();
+    runs(process.parse().unwrap())
+}
+
+fn resumes_of(core: &AgentRun, conversation: &str) -> usize {
+    core.started_with(&format!("--resume {conversation}"))
+}
+
+/// Starts a workflow whose tasks wait for nothing, and answers the id of each once its first turn
+/// is over.
+async fn start_with(plan: &Plan<'_>, titles: &[&str]) -> Vec<String> {
+    for title in titles {
+        plan.add(title).await;
+    }
+    plan.ask("workflow:start", json!({ "resetTaskIds": [] }))
+        .await;
+    for title in titles {
+        until(title, LIMIT, || plan.core.started_with(title) > 0).await;
+    }
+    sleep(TURN_OVER).await;
+    let mut ids = Vec::new();
+    for title in titles {
+        ids.push(plan.task(title).await.unwrap());
+    }
+    ids
+}
+
+async fn title_of(plan: &Plan<'_>) -> String {
+    let detail = plan.ask("workflow:get", json!({})).await;
+    detail["workflow"]["title"].as_str().unwrap().to_owned()
+}
+
+/// The number that the user reads on a task's card.
+async fn number_of(core: &AgentRun, task_id: &str) -> i64 {
+    let tasks = core.ask("task:list", json!({ "swimlaneId": null })).await;
+    let mut tasks = tasks.as_array().unwrap().iter();
+    let task = tasks.find(|task| task["id"] == json!(task_id)).unwrap();
+    task["display_id"].as_i64().unwrap()
+}
+
+async fn change_executing(core: &AgentRun, mut fields: Value) {
+    fields["id"] = json!(core.column("Executing").await);
+    let asked = json!({ "input": fields, "projectId": null });
+    core.ask("swimlane:update", asked).await;
+}
+
+/// After a restart a paused workflow stays paused, while the agent of an ordinary task comes back.
+/// The resume brings the agents back in a column that starts none by itself too, because it was the
+/// pause that ended them.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_paused_workflow_keeps_its_conversations_over_a_restart_and_goes_on_in_them() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    also_in_the_agent(&core, PROCESS_BY_CONVERSATION);
+    let project = core.project().await;
+    let the_plan = plan(&core).await;
+    let place = the_plan.place.clone();
+    let tasks = start_with(&the_plan, &["Paint the door", "Hang the door"]).await;
+    let ordinary = core.new_task("Oil the hinge").await;
+    core.move_to(&ordinary, "Executing").await;
+    core.agent_with("Oil the hinge").await;
+    let conversation_of = |task: &String| left(&core, &project.id, task).conversation;
+    let conversations: Vec<String> = tasks.iter().map(conversation_of).collect();
+    let ordinary = conversation_of(&ordinary);
+    assert!(conversations.iter().all(|one| is_running(&core, one)));
+
+    let report = the_plan.ask("workflow:pause", json!({})).await;
+    assert_eq!(
+        report,
+        json!({ "paused": 2, "notLive": 0, "failed": [] }),
+        "{report}"
+    );
+    until("both agents have ended", LIMIT, || {
+        !conversations.iter().any(|one| is_running(&core, one))
+    })
+    .await;
+    for (task, conversation) in tasks.iter().zip(&conversations) {
+        assert_eq!(left(&core, &project.id, task), paused(conversation));
+    }
+    assert!(is_running(&core, &ordinary));
+
+    core.finish_run().await;
+    begin_again(&mut core, &project).await;
+    until("the ordinary task goes on", LIMIT, || {
+        resumes_of(&core, &ordinary) == 1
+    })
+    .await;
+    sleep(TURN_OVER).await;
+    for (task, conversation) in tasks.iter().zip(&conversations) {
+        assert_eq!(resumes_of(&core, conversation), 0);
+        assert_eq!(left(&core, &project.id, task), paused(conversation));
+    }
+    let plan = Plan { core: &core, place };
+    assert_eq!(plan.state().await, "paused");
+
+    change_executing(&core, json!({ "auto_spawn": false })).await;
+    let report = plan.ask("workflow:resume", json!({})).await;
+    assert_eq!(
+        report,
+        json!({ "resumed": 2, "started": 0, "alreadyRunning": 0, "failed": [] }),
+        "{report}"
+    );
+    until("both conversations go on", LIMIT, || {
+        conversations.iter().all(|one| resumes_of(&core, one) == 1)
+    })
+    .await;
+    for (task, conversation) in tasks.iter().zip(&conversations) {
+        let now = left(&core, &project.id, task);
+        assert_eq!(
+            (now.status.as_str(), &now.conversation),
+            ("running", conversation)
+        );
+    }
+    assert_eq!(plan.state().await, "running");
+    core.finish_run().await;
+}
+
+/// The user hears of both on the board. A tool hears of the resume, and by the number of the task.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_start_and_a_resume_that_fail_are_told_and_the_task_keeps_its_place() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let project = core.project().await;
+    let program = core.folder.path().join("claude.js");
+    let nowhere = core.folder.path().join("nowhere/claude");
+    let agent_is_at = |path: &Path| json!({ "agent": { "cliPaths": { "claude": path } } });
+    let mut pushes = core.window.follow::<Pushes>().await.unwrap();
+    let plan = plan(&core).await;
+    plan.add("Paint the door").await;
+
+    core.set(agent_is_at(&nowhere)).await;
+    plan.ask("workflow:start", json!({ "resetTaskIds": [] }))
+        .await;
+    let blocked = task_messages::OnSpawnBlocked::METHOD;
+    let told = heard(&mut pushes, blocked).await;
+    let task = plan.task("Paint the door").await.unwrap();
+    let expected = json!({
+        "taskId": task, "taskTitle": "Paint the door", "message": NOT_FOUND,
+        "projectId": project.id,
+    });
+    assert_eq!(told, expected);
+    assert!(core.is_in(&task, "To Do").await);
+    assert_eq!(plan.state().await, "running");
+    assert_eq!(core.started_with("--session-id"), 0);
+
+    // The next try comes after half a minute, or with a pause and a resume.
+    core.set(agent_is_at(&program)).await;
+    plan.ask("workflow:pause", json!({})).await;
+    plan.ask("workflow:resume", json!({})).await;
+    core.agent_with("Paint the door").await;
+    assert!(core.is_in(&task, "Executing").await);
+    let conversation = left(&core, &project.id, &task).conversation;
+
+    plan.ask("workflow:pause", json!({})).await;
+    core.set(agent_is_at(&nowhere)).await;
+    let owner = Caller::of(Path::new(&project.path), None).await;
+    let of_the_workflow = json!({ "workflow": plan.place["workflowId"] });
+    let resume = "kangentic_resume_workflow";
+    let answer = owner.does(resume, of_the_workflow.clone()).await;
+    let (title, number) = (title_of(&plan).await, number_of(&core, &task).await);
+    let words = format!(
+        "Resumed \"{title}\" (0 agents resumed, 0 started, 0 already running). \
+         #{number} could not be brought back."
+    );
+    assert!(answer.starts_with(&words), "{answer}");
+    assert_eq!(heard(&mut pushes, blocked).await, expected);
+    assert!(core.is_in(&task, "Executing").await);
+    assert_eq!(left(&core, &project.id, &task), paused(&conversation));
+
+    core.set(agent_is_at(&program)).await;
+    plan.ask("workflow:pause", json!({})).await;
+    let answer = owner.does(resume, of_the_workflow).await;
+    let words = format!("Resumed \"{title}\" (1 agent resumed, 0 started, 0 already running).");
+    assert!(answer.starts_with(&words), "{answer}");
+    assert!(!answer.contains("could not"), "{answer}");
+    until("the conversation goes on", LIMIT, || {
+        resumes_of(&core, &conversation) == 1
+    })
+    .await;
+    core.finish_run().await;
+}
+
+/// Its agent still has to read the answer to its call, so its own session goes last.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn an_agent_that_pauses_its_own_workflow_ends_its_turn_first() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    also_in_the_agent(&core, PROCESS_BY_CONVERSATION);
+    let project = core.project().await;
+    let plan = plan(&core).await;
+    let tasks = start_with(&plan, &["Paint the door", "Hang the door"]).await;
+    let session = {
+        let live = core.send::<sessions::List>(json!({})).await;
+        let mut live = live.into_iter();
+        live.find(|one| one.task_id == tasks[0]).unwrap().id
+    };
+    let folder = Path::new(&project.path);
+    let own = Caller::of(folder, Some(&session)).await;
+    let [its_own, other] =
+        [&tasks[0], &tasks[1]].map(|task| left(&core, &project.id, task).conversation);
+
+    begins_a_turn(&core, &project, &session).await;
+    let asked = json!({ "workflow": plan.place["workflowId"] });
+    let answer = own.does("kangentic_pause_workflow", asked).await;
+    let title = title_of(&plan).await;
+    let words = format!(
+        "Paused \"{title}\" (2 agents paused). The workflow starts and moves nothing until it is \
+         resumed. Your own session pauses when this turn ends."
+    );
+    assert!(answer.starts_with(&words), "{answer}");
+    until("the other agent has ended", LIMIT, || {
+        !is_running(&core, &other)
+    })
+    .await;
+    assert_eq!(left(&core, &project.id, &tasks[1]), paused(&other));
+    sleep(Duration::from_secs(2)).await;
+    assert_eq!(left(&core, &project.id, &tasks[0]).status, "running");
+    assert!(is_running(&core, &its_own));
+
+    let settings = folder.join(".kangentic/sessions").join(&session);
+    let settings = fs::read_to_string(settings.join("settings.json")).unwrap();
+    let settings: Value = serde_json::from_str(&settings).unwrap();
+    tell_hooks(folder, &settings, &json!({ "hook_event_name": "Stop" }));
+    // Half of the time after which the app ends it in the middle of a turn.
+    until("its own agent has ended", Duration::from_secs(15), || {
+        !is_running(&core, &its_own)
+    })
+    .await;
+    found("its own session is paused", async || {
+        let now = left(&core, &project.id, &tasks[0]);
+        (now == paused(&its_own)).then_some(())
+    })
+    .await;
+    core.finish_run().await;
+}
+
+/// While the core runs, the first such message comes after five minutes. After a restart it comes
+/// at once, but not to an agent that waits for an answer of its owner.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn after_a_restart_a_stopped_agent_is_told_to_go_on_and_one_that_asked_is_not() {
+    let mut core = AgentRun::begin_answering().await;
+    also_in_the_agent(&core, &READ_BY_CONVERSATION.replace('\n', " "));
+    also_in_the_agent(&core, SAYS_SOMETHING);
+    core.set(json!({ "automation": { "agent": "claude", "model": "haiku" } }))
+        .await;
+    let project = core.project().await;
+    let the_plan = plan(&core).await;
+    // The agent that judges says no of a task with this word in its title.
+    let titles = ["Paint it needs-you", "Choose the color"];
+    let tasks = start_with(&the_plan, &titles).await;
+    let has_run = async |core: &AgentRun, task: &str, start: &str| {
+        found(start, async || {
+            let runs = core.runs(task).await;
+            runs.iter().any(|run| run.starts_with(start)).then_some(())
+        })
+        .await;
+    };
+    has_run(&core, &tasks[0], "Workflow step: skipped, Not done yet").await;
+    let asked = "Waiting on you: skipped, Waiting on you: Which color";
+    has_run(&core, &tasks[1], asked).await;
+    let [stopped, asking] =
+        [&tasks[0], &tasks[1]].map(|task| left(&core, &project.id, task).conversation);
+
+    core.finish_run().await;
+    let restarted = "Kangentic restarted, so the background commands you started before it";
+    assert!(!read_by(&core, &stopped).contains(restarted));
+    begin_again(&mut core, &project).await;
+    until("the stopped agent is told", NEXT_WRITE, || {
+        read_by(&core, &stopped).contains(restarted)
+    })
+    .await;
+    let told = "Workflow recovery: succeeded, Recovery 1 of 4: asked the agent to carry on.";
+    core.ran(&tasks[0], told).await;
+    // It is typed into the conversation that came back, and is no opening message.
+    assert_eq!(resumes_of(&core, &stopped), 1);
+    assert_eq!(core.started_with(restarted), 0);
+
+    until("the other agent is back too", LIMIT, || {
+        resumes_of(&core, &asking) == 1
+    })
+    .await;
+    sleep(TURN_OVER).await;
+    assert!(!read_by(&core, &asking).contains(restarted));
+    let runs = core.runs(&tasks[1]).await;
+    assert!(
+        !runs.iter().any(|run| run.starts_with("Workflow recovery")),
+        "{runs:?}"
+    );
+    for task in &tasks {
+        assert!(core.is_in(task, "Executing").await);
+    }
+    core.finish_run().await;
+}
+
+/// The agent that plans a workflow only reads, and has the tools of its own workflow. A
+/// conversation that its program no longer has is not asked for twice.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn the_agent_of_a_workflow_starts_over_without_its_conversation_and_goes_with_its_workflow() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    also_in_the_agent(&core, PROCESS_BY_CONVERSATION);
+    also_in_the_agent(&core, VARIABLE);
+    let project = core.project().await;
+    core.set(json!({ "workflows": { "agent": "claude", "model": "haiku" } }))
+        .await;
+    let plan = plan(&core).await;
+    let workflow = plan.place["workflowId"].as_str().unwrap();
+    let size = json!({ "cols": 100, "rows": 30 });
+    let conversation_of = |status: &Value| {
+        status["session"]["agentSessionId"]
+            .as_str()
+            .map(str::to_owned)
+    };
+
+    plan.ask("workflow:agentOpen", size.clone()).await;
+    core.agent_with("--session-id ").await;
+    let starts = fs::read_to_string(core.folder.path().join(STARTS)).unwrap();
+    let first = word_after(&starts, "--session-id ").to_owned();
+    // The message is in the command, and is not typed.
+    assert_eq!(core.started_with(PLANNING), 1);
+    assert!(!core.has_read(PLANNING));
+    let variable = fs::read_to_string(core.folder.path().join("variable.txt"));
+    assert_eq!(variable.unwrap(), "1");
+    let reads = "--tools Read,Grep,Glob,ToolSearch";
+    for option in [reads, "--strict-mcp-config", "--model haiku"] {
+        assert!(starts.contains(option), "{option} is not in {starts}");
+    }
+    let its_folder = Path::new(&project.path).join(".kangentic/sessions");
+    let its_folder = its_folder.join(workflow);
+    let tools = Path::new(word_after(&starts, "--mcp-config "));
+    assert_eq!(tools, its_folder.join("mcp.json"));
+    let tools: Value = serde_json::from_str(&fs::read_to_string(tools).unwrap()).unwrap();
+    let server = &tools["mcpServers"]["kangentic"];
+    let address = server["url"].as_str().unwrap();
+    assert!(address.ends_with(workflow), "{address}");
+    let of_the_project = Path::new(&project.path).join(".kangentic/mcp-config.json");
+    let of_the_project = fs::read_to_string(of_the_project).unwrap();
+    let of_the_project: Value = serde_json::from_str(&of_the_project).unwrap();
+    let token = &of_the_project["mcpServers"]["kangentic"]["headers"]["X-Kangentic-Token"];
+    assert!(token.is_string());
+    assert_eq!(&server["headers"]["X-Kangentic-Token"], token);
+
+    plan.ask("workflow:agentPause", json!({})).await;
+    until("the agent has ended", LIMIT, || !is_running(&core, &first)).await;
+    also_in_the_agent(&core, "process.env.MOCK_CLAUDE_RESUME_MISS = '1';");
+    plan.ask("workflow:agentResume", size.clone()).await;
+    until("the agent starts over", LIMIT, || {
+        core.started_with("--session-id") == 2
+    })
+    .await;
+    assert_eq!(resumes_of(&core, &first), 1);
+    let second = found("the new agent is the one of the workflow", async || {
+        let status = plan.ask("workflow:agentOpen", size.clone()).await;
+        let is_running = status["session"]["status"] == json!("running");
+        conversation_of(&status).filter(|now| is_running && *now != first)
+    })
+    .await;
+    assert_eq!(core.started_with(&format!("--session-id {second}")), 1);
+    sleep(TURN_OVER).await;
+    assert_eq!(core.started_with("--session-id"), 2);
+    assert_eq!(resumes_of(&core, &first), 1);
+    // The new conversation knows nothing, so it gets the first message once more.
+    assert_eq!(core.started_with(PLANNING), 2);
+    assert!(is_running(&core, &second));
+
+    let title = title_of(&plan).await;
+    let owner = Caller::of(Path::new(&project.path), None).await;
+    let answer = owner
+        .does("kangentic_delete_workflow", json!({ "workflow": workflow }))
+        .await;
+    let words = format!("Deleted \"{title}\" and its planned tasks. Nothing else changed.");
+    assert!(answer.starts_with(&words), "{answer}");
+    until("the agent and its files are gone", LIMIT, || {
+        !is_running(&core, &second) && !its_folder.exists()
+    })
+    .await;
+    core.finish_run().await;
+}
+
+/// A plan with something in it that is not there is refused whole. A saved one starts as many
+/// agents as its column allows.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_plan_of_an_agent_is_checked_and_starts_no_more_agents_than_its_column_allows() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let project = core.project().await;
+    let owner = Caller::of(Path::new(&project.path), None).await;
+    let save = "kangentic_save_workflow";
+    let door = core.new_task("Fix the door").await;
+    let door_number = number_of(&core, &door).await;
+    let one_task = |more: Value| {
+        let mut task =
+            json!({ "key": "paint", "title": "Paint the wall", "routeStart": "Executing" });
+        let more = more.as_object().unwrap().clone();
+        task.as_object_mut().unwrap().extend(more);
+        task
+    };
+    for (more, words) in [
+        (
+            json!({ "agentOverride": "nobody" }),
+            "agentOverride \"nobody\" is not a registered agent. Valid values: claude, ",
+        ),
+        (
+            json!({ "effortOverride": "huge" }),
+            "effortOverride \"huge\" is not valid for agent \"claude\"",
+        ),
+        (
+            json!({ "profile": "Nightly" }),
+            "no Board Profile matches \"Nightly\" on that task's board.",
+        ),
+        (
+            json!({ "existingTask": "4711" }),
+            "no task \"4711\" on that board.",
+        ),
+    ] {
+        let asked = json!({ "title": "The house", "tasks": [one_task(more)] });
+        let refused = owner.call(save, asked).await.unwrap_err();
+        assert!(refused.contains(words), "{refused}");
+    }
+
+    let taken_in = json!({
+        "key": "door", "title": "Fix the door", "existingTask": door_number.to_string(),
+        "routeStart": "Executing",
+    });
+    let asked = json!({ "title": "The house", "tasks": [taken_in, one_task(json!({}))] });
+    let saved = owner.does(save, asked).await;
+    let words = "Saved: 2 tasks, 0 links. \"The house\" (id ";
+    assert!(saved.starts_with(words), "{saved}");
+    let workflow = word_after(&saved, "(id ").trim_end_matches(')');
+
+    change_executing(&core, json!({ "max_agents": 1 })).await;
+    // Another workflow of the board, which only hears of what is deleted there.
+    let other = plan(&core).await;
+    let the_house = Plan {
+        core: &core,
+        place: json!({ "projectId": project.id, "workflowId": workflow }),
+    };
+    the_house
+        .ask("workflow:start", json!({ "resetTaskIds": [] }))
+        .await;
+    core.agent_with("Fix the door").await;
+    let paint = the_house.task("Paint the wall").await.unwrap();
+    assert!(core.is_in(&door, "Executing").await);
+    assert!(core.is_in(&paint, "To Do").await);
+    assert_eq!(core.started_with("Paint the wall"), 0);
+
+    let paint_number = number_of(&core, &paint).await;
+    let mut pushes = core.window.follow::<Pushes>().await.unwrap();
+    let asked = json!({ "workflow": workflow, "deleteNeverStarted": true });
+    let answer = owner.does("kangentic_delete_workflow", asked).await;
+    let words = format!(
+        "Deleted \"The house\". #{door_number} stays where it is, as an ordinary task. \
+         Deleted #{paint_number}, which never started."
+    );
+    assert!(answer.starts_with(&words), "{answer}");
+    while heard(&mut pushes, workflows::OnChanged::METHOD).await["event"]["workflowId"]
+        != other.place["workflowId"]
+    {}
+    assert!(core.is_in(&door, "Executing").await);
+    assert!(!core.is_in(&paint, "To Do").await);
+    core.finish_run().await;
+}

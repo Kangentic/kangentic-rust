@@ -669,12 +669,12 @@ describe('the steps inside', () => {
     expect(steps.map(({ label }) => label)).toEqual(['compile', 'examples a test may start', 'tests with #[ignore]']);
     expect(steps.at(-1)!.args).toEqual(['test', '-p', 'kangentic-core-link', '--tests', '--no-fail-fast', '--', '--ignored', ...LEFT_OUT.flatMap((name) => ['--skip', name])]);
     expect(passedTests('test a::b ... ok\ntest a::c ... FAILED\ntest d ... ignored\n')).toEqual(['a::b']);
-    // These start the app's program, and that one an agent with the hook program. Both are of other crates.
+    // These start the app's program, and that one an agent with the hook program and a host with its own. All are of other crates.
     const app = crate('kangentic-app');
     const agents = crate('kangentic-running-agent');
     const ofAgents = ignoredSteps([...packages, app, agents], 'running-agent');
     expect(ofAgents[0].args).toEqual(['build', '-p', 'kangentic-running-agent', '--tests', '--keep-going', '-p', 'kangentic-app', '--bins']);
-    expect(ofAgents.at(-2)!.args).toEqual(['build', '-p', 'kangentic-agent-core', '--bins']);
+    expect(ofAgents.at(-2)!.args).toEqual(['build', '-p', 'kangentic-agent-core', '-p', 'kangentic-remote-host-program', '--bins']);
     expect(ignoredSteps([...packages, app, agents], undefined, ({ name }: { name: string }) => name !== 'kangentic-core-link')[0].args.filter((word: string) => word === 'kangentic-app')).toHaveLength(1);
     expect(ignoredSteps([...packages, app, agents], 'app').flatMap(({ args }) => args)).not.toContain('--bins');
     // Cargo refuses the app's feature there, so only the steps that build the app get it.
