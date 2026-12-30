@@ -108,6 +108,16 @@ pub fn wait_for_board(page: &Page) {
         .wait_visible(5_000);
 }
 
+/// Waits until the page has asked the core for the sessions. What a test tells of one before that is lost.
+#[track_caller]
+pub fn wait_for_sessions(page: &Page) {
+    page.wait_for_function(
+        "() => window.__zustandStores?.session?.getState().sessionsHydrated === true",
+        Value::Null,
+        15_000,
+    );
+}
+
 /// Makes a project the way a user does. The folder's name becomes its name.
 #[track_caller]
 pub fn create_project(page: &Page, name: &str) {
