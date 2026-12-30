@@ -151,10 +151,13 @@ test('a task open on the board moves to the page, and Open on board moves it bac
       // The window covers the card, so the user pushes the canvas aside first, from the free ground below the window.
       const pane = await page.locator('.workflow-canvas .react-flow__pane').boundingBox();
       if (!pane) throw new Error('the canvas has no box');
+      const left = async () => (await card(page, 'run-home').boundingBox())?.x ?? 0;
+      const leftBefore = await left();
       await page.mouse.move(pane.x + 900, pane.y + pane.height - 40);
       await page.mouse.down();
       await page.mouse.move(pane.x + 500, pane.y + pane.height - 40, { steps: 10 });
       await page.mouse.up();
+      await expect.poll(left).toBeLessThan(leftBefore - 300);
       await card(page, 'run-home').click({ button: 'right' });
       await page.locator('[data-testid="workflow-card-menu-open-on-board"]').click();
       await expect(page.locator('[data-testid="workflows-page"]')).toHaveCount(0);

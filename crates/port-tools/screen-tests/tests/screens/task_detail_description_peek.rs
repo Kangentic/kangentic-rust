@@ -246,7 +246,12 @@ fn terminal_stays() {
 }
 
 fn beside_the_cover_of_a_start() {
-    let page = without_agent().launch();
+    // The agent of another task has its terminal in the panel below, which takes keys too.
+    let app = OneAgent {
+        after: include_str!("seeds/task_detail_description_peek.js").to_owned(),
+        ..without_agent()
+    };
+    let page = app.launch();
     // The answer of the core would take the progress away again.
     wait_for_sessions(&page);
     page.evaluate_with(

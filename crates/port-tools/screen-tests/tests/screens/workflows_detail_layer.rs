@@ -128,10 +128,13 @@ fn moves_between_hosts() {
     let pane = page
         .locator(".workflow-canvas .react-flow__pane")
         .bounding_box();
+    let left = || card.bounding_box().x;
+    let left_before = left();
     page.mouse_move(pane.x + 900.0, pane.bottom() - 40.0);
     page.mouse_down();
     page.mouse_move_in(pane.x + 500.0, pane.bottom() - 40.0, 10);
     page.mouse_up();
+    poll(left).until(|left| *left < left_before - 300.0);
     card.right_click();
     page.get_by_test_id("workflow-card-menu-open-on-board")
         .click();

@@ -13,7 +13,7 @@
  */
 import { test, expect, chromium, type Browser, type Page, type Locator } from '@playwright/test';
 import path from 'node:path';
-import { waitForViteReady, gotoVite, launchPage, createProject } from './helpers';
+import { waitForViteReady, gotoVite, launchPage, createProject, letAnyCloseFinish } from './helpers';
 import { TOOLTIP_DWELL_MS, TOOLTIP_WARM_MS, TIP_OFFSET, VIEWPORT_PADDING } from '../../../src/renderer/utils/tooltip';
 
 test.describe.configure({ mode: 'parallel' });
@@ -257,6 +257,7 @@ test('Escape closes only the tip in a task window, and the next Escape closes th
 
     await page.keyboard.press('Escape');
     await expect(tip).toHaveCount(0);
+    await letAnyCloseFinish(page);
     await expect(dialog).toBeVisible();
 
     await parkPointer(page);

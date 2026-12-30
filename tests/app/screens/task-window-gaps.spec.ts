@@ -179,6 +179,7 @@ test('Escape closes a pasted picture open full size and keeps the task window', 
   await expect(pictures).toHaveCount(2);
   await page.keyboard.press('Escape');
   await expect(pictures).toHaveCount(1);
+  await letAnyCloseFinish(page);
   await expect(dialog).toBeVisible();
   await expect(page.getByTestId('task-detail-unsaved-confirm')).toHaveCount(0);
 });
