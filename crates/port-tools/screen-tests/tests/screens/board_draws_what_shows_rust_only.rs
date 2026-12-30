@@ -34,6 +34,10 @@ pub const FILE: File = File::free(&[
         card_of_the_project_before,
     ),
     (
+        "a change on a large board that is whole takes no card away",
+        change_on_a_whole_board,
+    ),
+    (
         "a working mark stands still while it is scrolled out of its column and turns in step again in view",
         mark_out_of_view,
     ),
@@ -204,6 +208,25 @@ fn card_of_the_project_before() {
     change(&page, "Large one");
     expect(&frame).to_have_count(0);
     expect_order(&page, "small", 2);
+}
+
+/// Only another board, or one that comes back, is filled in pieces again. Else each change would take away the cards below
+/// the screen, and the column its place with them.
+fn change_on_a_whole_board() {
+    let page = open();
+    change(&page, "Large one");
+    expect(&cards(&page)).to_have_count(CARDS);
+    watch(&page, "() => {}");
+    page.evaluate(
+        "async () => {
+          await window.electronAPI.tasks.update({ id: 'large-task-299', title: 'renamed' });
+          window.__mockFireTaskUpdatedByAgent('large-task-299', 'renamed', 'large');
+        }",
+    );
+    expect(&card(&page, "large-task-299")).to_contain_text("renamed");
+    let seen = counts(&page).len();
+    let counts = poll(|| counts(&page)).until(|counts| counts.len() > seen + 3);
+    assert!(counts.iter().all(|count| *count == CARDS), "{counts:?}");
 }
 
 fn mark_out_of_view() {
