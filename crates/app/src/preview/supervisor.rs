@@ -1083,6 +1083,7 @@ mod tests {
             let log = Log {
                 file: Arc::new(File::create(worktree.path().join("log")).unwrap()),
                 from: Instant::now(),
+                pace: Pace::Fast,
             };
             let mut started = false;
             sweep_after(&stop, &log, || {
