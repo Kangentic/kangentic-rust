@@ -35,6 +35,7 @@ spec-page = []
 # --features devtools -- screens` builds the page for a program that has them.
 devtools = [
     "dep:tracing-subscriber",
+    "kangentic-app-link/devtools",
     "kangentic-ipc-handlers/devtools",
     "kangentic-artifact-viewer/devtools",
     "kangentic-ui-settings-panel/devtools",
@@ -49,6 +50,7 @@ chromium-in-app = ["dep:kangentic-app-window", "kangentic-chromium-pane/engine"]
 # One package, two programs. Built for the computer it is the window. Built for wasm it is the page in it.
 [dependencies]
 indexmap.workspace = true
+kangentic-app-link.workspace = true
 kangentic-artifact-viewer.workspace = true
 kangentic-core-link.workspace = true
 kangentic-i18n.workspace = true

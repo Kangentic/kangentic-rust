@@ -2,7 +2,7 @@
 paths:
   - "crates/app/Cargo.toml"
   - "crates/app/build.rs"
-  - "crates/app/src/dev.rs"
+  - "crates/shared/app-link/src/dev.rs"
   - "crates/app/src/live.rs"
   - "crates/app/src/core/developer.rs"
   - "crates/app/src/core/developer/**"

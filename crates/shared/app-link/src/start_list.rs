@@ -9,13 +9,6 @@ use kangentic_artifact_viewer::bridge::messages::{
 use kangentic_core_link::Request;
 
 /// The questions of the first board. The one message answers each of them once. Asked again, it goes to the core.
-#[cfg_attr(
-    not(any(target_family = "wasm", test)),
-    expect(
-        dead_code,
-        reason = "the page keeps to it, and a test holds the core to it"
-    )
-)]
 pub const FIRST_BOARD: [&str; 12] = [
     config::Get::NAME,
     config::GetGlobal::NAME,
@@ -34,7 +27,6 @@ pub const FIRST_BOARD: [&str; 12] = [
 
 /// Where the window's program and the core start another program, or work that goes on by itself, how often, and why.
 /// Everything else of that kind belongs in `SERVICES` of `core/services.rs`, and a test there compares this with the code.
-#[cfg(test)]
 pub const OWN_WORK: &[(&str, usize, &str)] = &[
     (
         "app/src/bridge.rs",
@@ -447,7 +439,6 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
 pub const FINISHED_ON_FIRST_BOARD: u32 = 15;
 
 /// Whether a page may ask this before its board can be used.
-#[cfg(any(target_family = "wasm", test))]
 pub fn may_ask_early(name: &str) -> bool {
     FIRST_BOARD.contains(&name)
 }

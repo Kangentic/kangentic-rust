@@ -3,14 +3,10 @@
 //! The original gives a window `additionalArguments`, and its preload reads them from `process.argv`. A page has no
 //! command line. So whoever opens the window puts the same arguments on it, before the page's program runs.
 
-#[cfg(any(target_family = "wasm", test))]
 use kangentic_artifact_viewer::bridge::window_start::WindowStart;
-#[cfg(any(target_family = "wasm", test))]
 use kangentic_shared_domain::pop_out::pop_out_surface;
-#[cfg(any(target_family = "wasm", test))]
 use kangentic_shared_types::ipc;
 
-#[cfg(any(target_family = "wasm", test))]
 use crate::messages::SentPush;
 
 /// The list of texts on `window`. Without it the page is the main window's, in English.
@@ -37,7 +33,6 @@ pub fn with_computer(arguments: &[String]) -> Vec<String> {
 }
 
 /// The platform and the processor type.
-#[cfg(any(target_family = "wasm", test))]
 pub fn computer(arguments: &[String]) -> Option<(&str, &str)> {
     let computer = arguments
         .iter()
@@ -50,7 +45,6 @@ pub fn computer(arguments: &[String]) -> Option<(&str, &str)> {
 pub const PAGE_ARGUMENT_PREFIX: &str = "--kangentic-page=";
 
 /// Which page this is, or the main window's.
-#[cfg(any(target_family = "wasm", test))]
 pub fn page_number(arguments: &[String]) -> u32 {
     let number = arguments
         .iter()
@@ -61,7 +55,6 @@ pub fn page_number(arguments: &[String]) -> u32 {
 
 /// Whether the page with this number hears a push: `sendToWindows`. The main window hears all that name no page. The
 /// one that is built ahead hears only that the settings changed, for its theme.
-#[cfg(any(target_family = "wasm", test))]
 pub fn page_hears(number: u32, start: &WindowStart, push: &SentPush) -> bool {
     if let Some(to) = push.to {
         return to == number;

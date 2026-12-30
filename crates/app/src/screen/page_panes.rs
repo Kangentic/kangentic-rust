@@ -27,6 +27,7 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{future_to_promise, spawn_local};
 use web_sys::{Element, HtmlElement, KeyboardEvent, MouseEvent};
 
+use super::browser::webview_event;
 use crate::pane_messages::{
     ActOnPane, CapturePane, LoadInPane, OnPane, OpenPane, OpenedPane, PageAct, PagePanePlace,
     PagePaneTint, PaneOwner, PaneStill, PaneTells, PixelRect, RunInPane, Wheel,
@@ -713,7 +714,7 @@ impl Webview for PagePane {
     fn hear(&self, listener: Rc<dyn Fn(&WebviewEvent)>) -> Subscription {
         let of_page = Rc::clone(&listener);
         let page = self.hear_all(Rc::new(move |told| {
-            if let Some(event) = told.as_webview_event() {
+            if let Some(event) = webview_event(told) {
                 of_page(&event);
             }
         }));

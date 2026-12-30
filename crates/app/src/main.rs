@@ -24,23 +24,12 @@
 // A release window opens no terminal beside it.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod dev;
 mod menu_click;
-mod messages;
 mod opened_later;
-mod page_logged;
-// As in `lib.rs`. The app is never built with the feature, but a check of it together with a page of `crates/port-tools` turns
-// it on.
-#[cfg_attr(
-    feature = "element-panes",
-    allow(
-        dead_code,
-        reason = "the panes are elements of the page, so nothing asks a core for one"
-    )
-)]
-mod pane_messages;
-mod start_list;
-mod window_arguments;
+
+#[cfg(not(target_family = "wasm"))]
+use kangentic_app_link::window_messages;
+use kangentic_app_link::{dev, messages, page_logged, pane_messages, start_list, window_arguments};
 
 #[cfg(any(target_family = "wasm", test))]
 mod first_link;
@@ -141,8 +130,6 @@ mod window_crashes;
 mod window_files;
 #[cfg(not(target_family = "wasm"))]
 mod window_menu;
-#[cfg(not(target_family = "wasm"))]
-mod window_messages;
 #[cfg(not(target_family = "wasm"))]
 mod window_panes;
 #[cfg(windows)]

@@ -10,7 +10,7 @@ whole app. Each change that joins something adds a little, and no single one loo
 
 ## The rule
 
-`crates/app/src/start_list.rs` says what may run before the board can be used. All else begins after it.
+`crates/shared/app-link/src/start_list.rs` says what may run before the board can be used. All else begins after it.
 
 - **A service** (git, agent search, search, watchers, updates, usage) is a line in `SERVICES` of
   `core/services.rs`. Its `start` returns at once and works in a task or on a thread of its own. It starts when

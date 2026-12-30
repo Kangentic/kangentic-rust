@@ -20,35 +20,33 @@ use super::app::App;
 use super::browser::{AppPane, app_panes};
 use crate::pane_messages::PaneTells;
 
-impl PaneTells {
-    /// As a view of the artifacts knows it. It hears nothing of the others.
-    fn as_guest_event(&self) -> Option<GuestEvent> {
-        Some(match *self {
-            Self::DomReady => GuestEvent::DomReady,
-            Self::DidNavigate => GuestEvent::Navigated,
-            Self::DidNavigateInPage { is_main_frame } => {
-                GuestEvent::NavigatedInPage { is_main_frame }
-            }
-            Self::DidFrameNavigate { is_main_frame } => {
-                GuestEvent::FrameNavigated { is_main_frame }
-            }
-            Self::DidStopLoading => GuestEvent::StoppedLoading,
-            Self::DidFailLoad {
-                code,
-                is_main_frame,
-            } => GuestEvent::LoadFailed {
-                code,
-                is_main_frame,
-            },
-            Self::HistoryChanged
-            | Self::RenderProcessGone { .. }
-            | Self::Close
-            | Self::Focus
-            | Self::Blur
-            | Self::TabbedOut { .. }
-            | Self::Destroyed => return None,
-        })
-    }
+/// What a pane tells, as a view of the artifacts knows it. It hears nothing of the others.
+fn guest_event(told: &PaneTells) -> Option<GuestEvent> {
+    Some(match *told {
+        PaneTells::DomReady => GuestEvent::DomReady,
+        PaneTells::DidNavigate => GuestEvent::Navigated,
+        PaneTells::DidNavigateInPage { is_main_frame } => {
+            GuestEvent::NavigatedInPage { is_main_frame }
+        }
+        PaneTells::DidFrameNavigate { is_main_frame } => {
+            GuestEvent::FrameNavigated { is_main_frame }
+        }
+        PaneTells::DidStopLoading => GuestEvent::StoppedLoading,
+        PaneTells::DidFailLoad {
+            code,
+            is_main_frame,
+        } => GuestEvent::LoadFailed {
+            code,
+            is_main_frame,
+        },
+        PaneTells::HistoryChanged
+        | PaneTells::RenderProcessGone { .. }
+        | PaneTells::Close
+        | PaneTells::Focus
+        | PaneTells::Blur
+        | PaneTells::TabbedOut { .. }
+        | PaneTells::Destroyed => return None,
+    })
 }
 
 /// The page as the views hold it.
@@ -134,7 +132,7 @@ pub fn GuestPageView(page: GuestPage) -> Element {
                 let mut has_document = has_document;
                 has_document.set(true);
             }
-            if let Some(event) = told.as_guest_event() {
+            if let Some(event) = guest_event(told) {
                 onevent.call(event);
             }
         }));

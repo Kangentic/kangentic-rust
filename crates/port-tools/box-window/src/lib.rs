@@ -152,7 +152,7 @@ fn refused(failure: &Failure) -> String {
 fn failure(error: LinkError) -> Failure {
     match error {
         LinkError::Failed(failure) => failure,
-        // As `not_yet` in `crates/app/src/messages.rs`.
+        // As `not_yet` in `crates/shared/app-link/src/messages.rs`.
         LinkError::UnknownName { .. } => {
             Failure::new("RefusalError", "This part of the app is not available yet.")
         }

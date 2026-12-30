@@ -1,0 +1,43 @@
+[package]
+name = "kangentic-app-link"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "What the app's page, its window and its core say to each other beside the original's messages"
+
+# The original has one process for the window and the core, so none of its files says this.
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+[features]
+# The tools for developers. `crates/app` turns it on together with its own.
+devtools = []
+
+[dependencies]
+indexmap.workspace = true
+kangentic-artifact-viewer.workspace = true
+kangentic-core-link.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+js-sys.workspace = true
+web-sys.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+kangentic-browser-pane-link.workspace = true
+kangentic-diagnostics.workspace = true
+kangentic-protocol.workspace = true
+kangentic-run-guard.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+base64.workspace = true
+tempfile.workspace = true
