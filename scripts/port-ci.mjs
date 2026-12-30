@@ -17,6 +17,7 @@
 //   node scripts/port-ci.mjs end-to-end <2/10> the second of ten parts of the end to end tests, in the test container
 //   node scripts/port-ci.mjs macos [names]     compiles all crates, or some, on a Mac and builds no program
 //   node scripts/port-ci.mjs lines             counts the lines that the tests run on Windows, for scripts/port-lines.mjs. The container counts Linux
+//   node scripts/port-ci.mjs own-parts [parts] the tests of our own parts in crates/libraries, those in a page too, and whether they run each line
 //   node scripts/port-ci.mjs breaks            breaks what landed in the last day, in the container, and names what no test noticed
 //   node scripts/port-ci.mjs electron-screens <1/4>
 //                                              a part of the screen tests on the page of the frozen Electron app
@@ -73,9 +74,11 @@ import { CANVAS_FILE, programShards, readSeconds, screenShards, writeSeconds } f
 import {
   APP, buildEnvironment, checkSteps, CLIPPY_PARTS, clippyOf, clippySteps, cratesIn, cratesInPart, cratesOf, namedCrates, recordingSteps, testSteps, TOOLS_GROUP, toolsSteps,
 } from './port-ci/steps.mjs';
-import { fetchBundler, fetchLineCounter, fetchOptimizer, fetchSccache, fetchTools } from './port-ci/tools.mjs';
+import { fetchBindgen, fetchBundler, fetchLineCounter, fetchOptimizer, fetchSccache, fetchTools } from './port-ci/tools.mjs';
 import { IN_PARTS } from './port-box/inside.mjs';
 import { changedHere, cratesToCount, look } from './port-lines.mjs';
+import { HELD } from './port-own-parts.mjs';
+import { bindgenPlace } from './port-page-tests.mjs';
 import { parseShardArgument } from './ui-shard-plan.mjs';
 
 /** On Linux GitHub's checkout stands at the place of the test container too, so both can use one cache. The job says where. */
@@ -298,6 +301,21 @@ async function lines() {
   ]);
 }
 
+/**
+ * Our own parts, each held to all its lines by its native tests and those in its page. Nothing else on GitHub plays the ones in a page.
+ * On Windows, because the libraries answered there: on Linux a text has other fonts, and a menu opens when the button goes down.
+ */
+export const ownPartsSteps = (parts) => [
+  { label: 'the tools that read the counters', command: 'rustup', args: ['component', 'add', 'llvm-tools'], stopsTheRest: true },
+  ...parts.map((part) => ({ label: part, command: 'node', args: ['scripts/port-own-parts.mjs', part] })),
+];
+
+async function ownParts(words) {
+  await fetchLineCounter(path.join(toolsFolder(), 'bin'));
+  await fetchBindgen(bindgenPlace());
+  return play(ownPartsSteps(words.length > 0 ? words : HELD));
+}
+
 /** In parts, as in the container: the program as one piece needs 12 to 16 GB, and the Macs of GitHub have 7. It starts a little later. */
 async function installer() {
   if (process.platform === 'linux') throw new Error('Those of Linux are built in the test container: node scripts/port-box.mjs package');
@@ -439,6 +457,7 @@ const JOBS = {
   specs,
   'electron-screens': electronScreens,
   lines,
+  'own-parts': ownParts,
   installer,
   libraries,
   ours,

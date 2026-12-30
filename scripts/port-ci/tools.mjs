@@ -46,6 +46,13 @@ export const LLVM_COV = {
   sha256: '143edde62449357235268790a7a30577636d977100e37e5177b91ded2c84389f',
 };
 
+/** Makes a page of what the compiler gave, on Windows. It works only with the version of the library in Cargo.lock. `dx` fetches its own. */
+export const BINDGEN_VERSION = '0.2.120';
+export const BINDGEN = {
+  url: `https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${BINDGEN_VERSION}/wasm-bindgen-${BINDGEN_VERSION}-x86_64-pc-windows-msvc.tar.gz`,
+  sha256: 'd8ebacbfdbee70ffdcda0bbfefd99a645aee35ba31ba77dfa3b083f031674977',
+};
+
 /** Tauri's bundler, as crates/app/src/package.rs and the container want it. The container builds its own. */
 export const BUNDLER_VERSION = '2.13.1';
 const bundler = (target, sha256) => ({ url: `https://github.com/tauri-apps/tauri/releases/download/tauri-cli-v${BUNDLER_VERSION}/cargo-tauri-${target}.zip`, sha256 });
@@ -81,6 +88,20 @@ export async function fetchLineCounter(folder) {
   const { status } = spawnSync('tar', ['-xzf', 'cargo-llvm-cov.tar.gz'], { cwd: folder, stdio: 'inherit' });
   fs.rmSync(packed);
   if (status !== 0 || !fs.existsSync(program)) throw new Error('cargo-llvm-cov could not be unpacked');
+  return program;
+}
+
+/** Puts wasm-bindgen at the place where scripts/port-page-tests.mjs looks. One that is there stays. */
+export async function fetchBindgen(program) {
+  if (fs.existsSync(program)) return program;
+  if (process.platform !== 'win32') throw new Error('This one is for Windows. Here a preview gets it: cargo run -p kangentic-app -- live');
+  const folder = path.dirname(program);
+  fs.mkdirSync(folder, { recursive: true });
+  const packed = path.join(folder, 'wasm-bindgen.tar.gz');
+  fs.writeFileSync(packed, await fetched(BINDGEN));
+  const { status } = spawnSync('tar', ['-xzf', 'wasm-bindgen.tar.gz', '--strip-components=1'], { cwd: folder, stdio: 'inherit' });
+  fs.rmSync(packed);
+  if (status !== 0 || !fs.existsSync(program)) throw new Error('wasm-bindgen could not be unpacked');
   return program;
 }
 

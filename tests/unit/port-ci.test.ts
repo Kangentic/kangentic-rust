@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { appPagesSteps, chosen, chosenCommands, crateSteps, groupSteps, linuxPackages, newLines, play, run, rustVersion } from '../../scripts/port-ci.mjs';
+import { appPagesSteps, chosen, chosenCommands, crateSteps, groupSteps, linuxPackages, newLines, ownPartsSteps, play, run, rustVersion } from '../../scripts/port-ci.mjs';
 import { annotate, annotation } from '../../scripts/port-ci/annotate.mjs';
 import { dropUnused, makeFront } from '../../scripts/port-ci/before-sccache.mjs';
 import { conflictsIn } from '../../scripts/port-ci/desktop.mjs';
@@ -18,7 +18,7 @@ import { CANVAS_FILE, isLeftOutCaseByCase, programShards, programSpecs, screenSh
 import { buildEnvironment, checkSteps, clippySteps, cratesIn, cratesInPart, cratesOf, GROUPS, groupOf, groupsOf, namedCrates, partOf, PROGRAMS, recordingSteps, testSteps, TOOLS_GROUP } from '../../scripts/port-ci/steps.mjs';
 import { addedLines, callsBrowser, chooseFiles, judge as judgeBreaks, shareOfNight } from '../../scripts/port-ci/mutants.mjs';
 import { decide, WHOLE_RUNS } from '../../scripts/port-ci/may-ship.mjs';
-import { BINARYEN, BUNDLER, BUNDLER_VERSION, DX_VERSION, LLVM_COV, LLVM_COV_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
+import { BINARYEN, BINDGEN, BINDGEN_VERSION, BUNDLER, BUNDLER_VERSION, DX_VERSION, LLVM_COV, LLVM_COV_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
 import { readArguments as readBoxArguments } from '../../scripts/port-box.mjs';
 import { hasIgnored, LEFT_OUT, testsOfPart } from '../../scripts/port-box/inside.mjs';
 import { EMPTY_PAGE } from '../../scripts/port-spec/build-page.mjs';
@@ -197,7 +197,7 @@ describe('the workflow file', () => {
     expect(copiesOf(jobOf('lint'))).toBe(2);
     expect(cacheJobs.map(({ id }) => id)).toEqual(['compiled', 'compiled-pages', 'image']);
     expect(jobsIn(partWorkflow).map(({ id }) => id)).toEqual(['linux', 'windows', 'new-lines']);
-    expect(jobsIn(nightlyWorkflow).map(({ id }) => id)).toEqual(['unit-tests-macos', 'lines-linux', 'lines-windows', 'lines', 'breaks', 'electron-unit-tests', 'electron-ui-tests', 'electron-e2e-tests', 'web-demo']);
+    expect(jobsIn(nightlyWorkflow).map(({ id }) => id)).toEqual(['unit-tests-macos', 'lines-linux', 'lines-windows', 'lines', 'breaks', 'own-parts', 'electron-unit-tests', 'electron-ui-tests', 'electron-e2e-tests', 'web-demo']);
     expect(jobsIn(installerWorkflow).map(({ id }) => id)).toEqual(['allowed', 'pages', 'linux', 'others']);
   });
 
@@ -999,9 +999,20 @@ describe('what the computers of GitHub get', () => {
     // The page of the app is built here without the app, so what that adds to it is in both.
     expect(live).toContain(`const EMPTY_PAGE: &str = ${JSON.stringify(EMPTY_PAGE)};`);
     expect(read('scripts/port-box/setup.sh')).toContain(`\nLLVM_COV=${LLVM_COV_VERSION}\n`);
+    // Another version refuses the page. So whoever takes a new one of the library changes it, with its hash.
+    expect(read('Cargo.lock')).toContain(`name = "wasm-bindgen"\nversion = "${BINDGEN_VERSION}"`);
     expect(read('scripts/port-box/inside.mjs')).toContain(`'tauri-cli', '--version', '${BUNDLER_VERSION}'`);
     expect(read('crates/app/src/package.rs')).toContain(`TAURI_VERSION: &str = "${BUNDLER_VERSION}"`);
-    for (const { sha256 } of [...Object.values(SCCACHE), ...Object.values(BUNDLER), LLVM_COV, BINARYEN]) expect(sha256).toMatch(/^[0-9a-f]{64}$/);
+    for (const { sha256 } of [...Object.values(SCCACHE), ...Object.values(BUNDLER), LLVM_COV, BINARYEN, BINDGEN]) expect(sha256).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe('the parts of our own by night', () => {
+  it('are played one by one, so a part that fails hides none of the others', () => {
+    const [tools, ...parts] = ownPartsSteps(['drag', 'charts']);
+    expect(tools).toMatchObject({ command: 'rustup', stopsTheRest: true });
+    expect(parts.map(({ label, args }) => [label, ...args])).toEqual([['drag', 'scripts/port-own-parts.mjs', 'drag'], ['charts', 'scripts/port-own-parts.mjs', 'charts']]);
+    expect(parts.some((step) => 'stopsTheRest' in step)).toBe(false);
   });
 });
 

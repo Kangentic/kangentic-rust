@@ -91,6 +91,8 @@ describe('what comes beside the caches', () => {
     expect(browserCommand(lockfile)).toContain(`playwright@${packages['node_modules/@playwright/test'].version}`);
     // Two of apt at once shut each other out, and the Linux packages come at the same time.
     expect(browserCommand(lockfile)).not.toContain('--with-deps');
+    expect(browserCommand(lockfile, 'linux')[0]).toBe('timeout');
+    expect(browserCommand(lockfile, 'win32')[0]).toBe('npx');
     expect(() => browserCommand('{"packages":{}}')).toThrow('no playwright');
   });
 

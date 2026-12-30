@@ -109,9 +109,14 @@ function withClang() {
   return { [name]: `${folder}${path.delimiter}${process.env[name]}`, ...(fs.existsSync(archiver) ? { AR_wasm32_unknown_unknown: archiver } : {}) };
 }
 
-function bindgenTool() {
+/** Where the program that makes a page has to be, in the version of the library in Cargo.lock. */
+export function bindgenPlace() {
   const version = /name = "wasm-bindgen"\nversion = "([^"]+)"/.exec(fs.readFileSync(path.join(ROOT, 'Cargo.lock'), 'utf8').replaceAll('\r', ''))[1];
-  const tool = path.join(process.env.DX_HOME ?? path.join(os.homedir(), '.dx'), 'tools', `wasm-bindgen-${version}`, executable('wasm-bindgen'));
+  return path.join(process.env.DX_HOME ?? path.join(os.homedir(), '.dx'), 'tools', `wasm-bindgen-${version}`, executable('wasm-bindgen'));
+}
+
+function bindgenTool() {
+  const tool = bindgenPlace();
   if (!fs.existsSync(tool)) throw new Error(`port-page-tests: ${tool} is not there. A preview gets it: cargo run -p kangentic-app -- live`);
   return tool;
 }
