@@ -7091,6 +7091,7 @@ dependencies = [
  "kangentic-agent-common",
  "kangentic-agent-launch",
  "kangentic-analytics",
+ "kangentic-library-features",
  "kangentic-pty-host",
  "kangentic-pty-lifecycle",
  "kangentic-pty-output",
