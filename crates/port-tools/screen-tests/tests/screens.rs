@@ -112,6 +112,12 @@ mod column_run_order;
 mod combobox_current_row_check;
 mod combobox_escape_layering;
 mod combobox_portal_clipping;
+mod commit_detail_selection;
+mod commit_graph_hash_link;
+mod commit_graph_panel;
+mod completed_task_changes;
+mod completed_task_tabs_scroll;
+mod completed_task_view;
 mod config_write_failed_toast;
 mod context_bar_effort;
 mod context_bar_fold;
@@ -119,6 +125,11 @@ mod context_bar_shell_pill;
 mod context_bar_version_pill;
 mod cycle_shortcuts;
 mod dictation_settings_search;
+mod diff_file_switch_no_flash;
+mod diff_laid_out_state;
+mod diff_swap_stale_view_model;
+mod diff_view_mode_preference;
+mod diff_viewer_theme_preview;
 mod git_hold_prompt_setting;
 mod handoff_suspend_preserves_spawn_label;
 mod idle_timeout_toast;
@@ -350,6 +361,15 @@ pub const FILES: &[(&str, &File)] = &[
     ),
     ("combobox_escape_layering", &combobox_escape_layering::FILE),
     ("combobox_portal_clipping", &combobox_portal_clipping::FILE),
+    ("commit_detail_selection", &commit_detail_selection::FILE),
+    ("commit_graph_hash_link", &commit_graph_hash_link::FILE),
+    ("commit_graph_panel", &commit_graph_panel::FILE),
+    ("completed_task_changes", &completed_task_changes::FILE),
+    (
+        "completed_task_tabs_scroll",
+        &completed_task_tabs_scroll::FILE,
+    ),
+    ("completed_task_view", &completed_task_view::FILE),
     (
         "config_write_failed_toast",
         &config_write_failed_toast::FILE,
@@ -362,6 +382,23 @@ pub const FILES: &[(&str, &File)] = &[
     (
         "dictation_settings_search",
         &dictation_settings_search::FILE,
+    ),
+    (
+        "diff_file_switch_no_flash",
+        &diff_file_switch_no_flash::FILE,
+    ),
+    ("diff_laid_out_state", &diff_laid_out_state::FILE),
+    (
+        "diff_swap_stale_view_model",
+        &diff_swap_stale_view_model::FILE,
+    ),
+    (
+        "diff_view_mode_preference",
+        &diff_view_mode_preference::FILE,
+    ),
+    (
+        "diff_viewer_theme_preview",
+        &diff_viewer_theme_preview::FILE,
     ),
     ("git_hold_prompt_setting", &git_hold_prompt_setting::FILE),
     (
