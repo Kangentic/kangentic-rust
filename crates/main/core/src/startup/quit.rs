@@ -227,7 +227,7 @@ impl CleanUpApp for CoreParts {
     }
 }
 
-/// `AppUsage` of `startup` for a core that may have no Design agents.
+/// Keeps the usage of what runs at the end, for a core that may have no Design agents.
 pub struct LastNumbers {
     pub metrics: Rc<SessionMetrics>,
     pub design_agents: Option<Arc<DesignAgentUsage>>,
