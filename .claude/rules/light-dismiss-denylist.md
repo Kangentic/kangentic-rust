@@ -109,7 +109,7 @@ to decide dismissal (that would make styling silently change behavior):
   fails on a bare unscoped `data-dismiss-layer`, and fails if the retired `data-dismiss-surface`
   returns. The site list is what stops the bare-attribute scan passing vacuously if a marker is
   deleted - under a denylist, a MISSING marker silently disables background-close for that layer.
-- **Test (behavior):** `tests/app/screens/window-click-outside-close.spec.ts` covers the regions that dismiss,
+- **Test (behavior):** `crates/port-tools/screen-tests/tests/screens/window_click_outside_close.rs` covers the regions that dismiss,
   the exclusions that hold, and the fail-safe (open the settings panel, click its dead space, assert
   the window beneath survives). `crates/port-tools/screen-tests/tests/screens/window_light_dismiss_terminal_panel.rs` exercises the
   `.xterm` and pane-wrapper exclusions separately so neither masks the other. The Workflows pan
