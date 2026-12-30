@@ -124,7 +124,8 @@ impl PaneSystem for ChromiumPanes {
         };
         let folders = match self.data_dir.read_dir() {
             Ok(folders) => folders,
-            Err(error) if is_not_found(&error) => return Ok(Vec::new()),
+            // Windows says of a file in the folder's place that nothing is there.
+            Err(error) if is_not_found(&error) && !self.data_dir.is_file() => return Ok(Vec::new()),
             Err(error) => return Err(unreadable(error)),
         };
         let mut profiles = Vec::new();
