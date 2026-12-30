@@ -152,7 +152,7 @@ fn gone_page() {
 }
 
 fn others_close() {
-    // It opens 40 pages while others open and close all the time, which takes a small computer more than the usual limit.
+    // It opens 40 pages while three others come and go all the time, which takes a small computer longer.
     set_timeout(60_000);
     page::a_page_listens_while_others_close(&plain_browser());
 }
