@@ -6,6 +6,7 @@ use std::rc::Rc;
 
 use jiff::tz::TimeZone;
 use kangentic_database::{SystemStamps, project_in_memory};
+use kangentic_shared_domain::activity_engine::ActivityDisposition;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, ActivityStatsSnapshotRecentTransition, Session,
 };
@@ -17,8 +18,8 @@ use serde_json::{Value, json};
 use super::{Step, json as answer, load, steps};
 use crate::timers::ManualClock;
 use crate::{
-    ActivityIntervalRecorder, ActivityIntervalStore, IntervalError, IntervalHost, IntervalSweep,
-    StoreWork,
+    ActivityIntervalRecorder, ActivityIntervalStore, IntervalAgent, IntervalError, IntervalHost,
+    IntervalSweep, OpenIntervalInput, StoreWork,
 };
 
 fn project_database() -> Connection {
@@ -190,6 +191,43 @@ fn does_not_sweep_again_after_a_failure() {
         &TimeZone::UTC,
     );
     assert!(store.has_open_interval("one").unwrap());
+}
+
+/// The end of a span and the start of the next are one write to the disk. A start that fails takes no end back.
+#[test]
+fn writes_a_change_in_one_go_and_keeps_the_end_when_the_start_fails() {
+    let database = project_database();
+    let store = ActivityIntervalStore::new(&database);
+    let started_at = |started_ms: f64| OpenIntervalInput {
+        session_id: "one".to_owned(),
+        task_id: None,
+        disposition: ActivityDisposition::Active,
+        state: ActivityState::Thinking,
+        previous_state: ActivityState::Idle,
+        enter_trigger: "x".to_owned(),
+        started_ms: started_ms.into(),
+        reason_kind: None,
+        agent: IntervalAgent::Task,
+    };
+    let now = "2026-01-01T00:00:00.000Z";
+    store.open_interval(&started_at(5.0), now).unwrap();
+    let change = |ended_ms: f64, next_ms: f64| {
+        store.in_one_go(|| {
+            store.close_open_interval("one", ended_ms, "y")?;
+            assert!(!database.is_autocommit(), "each write by itself");
+            // Work that is part of a larger one waits for its end.
+            store.in_one_go(|| store.open_interval(&started_at(next_ms), now))
+        })
+    };
+    change(7.0, 7.0).unwrap();
+    assert!(database.is_autocommit());
+    assert_eq!(store.for_session("one").unwrap().len(), 2);
+    assert!(store.has_open_interval("one").unwrap());
+
+    assert!(change(9.0, f64::NAN).is_err());
+    assert!(database.is_autocommit());
+    assert_eq!(store.for_session("one").unwrap().len(), 2);
+    assert!(!store.has_open_interval("one").unwrap());
 }
 
 /// A session manager that knows only what the script told it.
