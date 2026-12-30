@@ -299,11 +299,12 @@ Not every case is worth moving, and whoever moves the file decides:
   mended, or the case goes.
 - **One that nobody would miss** may go: no break makes it fail, it tests its own copy of the logic, or a test at a lower level holds the
   same. Read that test first.
+- **Many that open the same page and only read** become one case with steps. All they check stays.
 - **It stays** when its row in `tests/app/tests-plan.json` has `harm`, when it is the only test of a row that matters, and when nothing else
   shows that the app answers as 0.74.0 does.
 
-Take a case that goes out of the old file before the proof, so that both have the same names. The commit body names it, the reason, and the
-test that holds the behavior now.
+Take a case that goes out of the old file before the proof, and join cases there first too, so that both files have the same names. The commit
+body names each case that goes, the reason, and the test that holds the behavior now.
 
 `node scripts/port-spec.mjs <file> --original` plays the same case on 0.74.0, which is the proof that both do the same. It
 passes over a `.rust.spec.ts` and a `<name>_rust_only.rs`, because 0.74.0 cannot pass it. `npm run test:screens -- --original` does it for all.
