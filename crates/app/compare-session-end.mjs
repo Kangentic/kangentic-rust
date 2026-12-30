@@ -23,6 +23,7 @@ import { sleep } from '../../scripts/port-bench/cdp.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
 import { buildEnvironment, describeProgram, homeFolders, startProgram } from '../../scripts/port-bench/programs.mjs';
 import { executableOf, readProcesses, sendToWindow, windowsOf } from '../../scripts/port-bench/system.mjs';
+import { firstProject } from '../../scripts/port-bench/test-project.mjs';
 
 const WM_QUERYENDSESSION = 0x0011;
 const WM_ENDSESSION = 0x0016;
@@ -96,7 +97,7 @@ async function play(program, { withoutWindow = false } = {}) {
   const { home, folders } = makeHome(name);
   let current = null;
   const start = async () => {
-    const running = await startProgram(program, home, { logFile: path.join(work, `${name}.log`) });
+    const running = await startProgram(program, home, { logFile: path.join(work, `${name}.log`), environment: firstProject() });
     current = running;
     running.sendToBack();
     return running;
