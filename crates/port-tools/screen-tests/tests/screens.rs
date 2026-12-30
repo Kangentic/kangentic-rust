@@ -367,9 +367,19 @@ mod trello_import;
 mod turn_retrying_activity_log;
 mod unarchive_task_optimistic;
 mod updates_page;
+mod usage_dashboard;
 mod use_value_pulse_reset_key;
 mod view_toggle_no_cross_fade;
+mod views_gaps;
+mod window_auto_close_on_done;
+mod window_click_outside_close;
 mod window_drag_free_move;
+mod window_geometry_gaps;
+mod window_hidden_on_backlog;
+mod window_light_dismiss_terminal_panel;
+mod window_no_entrance_animation_on_restore;
+mod window_park_reveal;
+mod window_reveal_grid_width;
 mod workflow_agent_prompt_setting;
 mod workflows_page_reconcile;
 mod write_batcher_integration;
@@ -1119,6 +1129,7 @@ pub const FILES: &[(&str, &File)] = &[
         &unarchive_task_optimistic::FILE,
     ),
     ("updates_page", &updates_page::FILE),
+    ("usage_dashboard", &usage_dashboard::FILE),
     (
         "use_value_pulse_reset_key",
         &use_value_pulse_reset_key::FILE,
@@ -1127,7 +1138,28 @@ pub const FILES: &[(&str, &File)] = &[
         "view_toggle_no_cross_fade",
         &view_toggle_no_cross_fade::FILE,
     ),
+    ("views_gaps", &views_gaps::FILE),
+    (
+        "window_auto_close_on_done",
+        &window_auto_close_on_done::FILE,
+    ),
+    (
+        "window_click_outside_close",
+        &window_click_outside_close::FILE,
+    ),
     ("window_drag_free_move", &window_drag_free_move::FILE),
+    ("window_geometry_gaps", &window_geometry_gaps::FILE),
+    ("window_hidden_on_backlog", &window_hidden_on_backlog::FILE),
+    (
+        "window_light_dismiss_terminal_panel",
+        &window_light_dismiss_terminal_panel::FILE,
+    ),
+    (
+        "window_no_entrance_animation_on_restore",
+        &window_no_entrance_animation_on_restore::FILE,
+    ),
+    ("window_park_reveal", &window_park_reveal::FILE),
+    ("window_reveal_grid_width", &window_reveal_grid_width::FILE),
     (
         "workflow_agent_prompt_setting",
         &workflow_agent_prompt_setting::FILE,
