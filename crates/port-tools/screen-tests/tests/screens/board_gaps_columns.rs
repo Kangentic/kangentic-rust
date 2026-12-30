@@ -138,7 +138,11 @@ fn place_of(names: &[String], wanted: &str) -> usize {
 /// this first waits until they stand where they stay.
 #[track_caller]
 fn drag_column(page: &Page, name: &str, onto: &str) {
-    poll(|| sidebar_style_width(page)).to_be(SAVED_PANEL_WIDTH);
+    page.wait_for_function(
+        "(width) => parseFloat(document.querySelector('[data-testid=\"sidebar-area\"]').style.width) === width",
+        SAVED_PANEL_WIDTH,
+        5_000,
+    );
     settle_frames(page, 2);
     let_any_close_finish(page);
     let from = grip(page, name).bounding_box();

@@ -311,6 +311,8 @@ fn column_grip() {
     // The focus by Tab opens the tip of the grip, and the Space that lifts the column closes it. A tip that stayed would take the
     // Escape, and the column would stay lifted.
     focus_by_keyboard(&page, COLUMN_GRIP);
+    // Focus may scroll the board, and a scroll closes a tip that has just come.
+    settle_frames(&page, 2);
     let tip = page.locator("[data-tooltip]");
     expect(&tip).to_have_text("Drag to reorder");
     lift_with_space(&page, &grip);
