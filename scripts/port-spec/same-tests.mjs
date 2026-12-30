@@ -269,6 +269,90 @@ const EXPLAINED = [
     text: 'only the old one fails: ContextBar tool-call breakdown popover > a refetch whose result-token read rejects keeps the Tokens column and its estimates',
     why: 'The old cases share a page, and each first closes with Escape what the case before left open. Each new case has a page of its own.',
   },
+  {
+    spec: 'ui/context_bar_popover.rs',
+    broken: 'no key arrives',
+    text: 'only the old one fails: ContextBar model/effort popover > picking a different model fires IPC and updates pill optimistically',
+    why: 'The old cases share a page, and each first closes with Escape what the case before left open. Each new case has a page of its own.',
+  },
+  {
+    spec: 'ui/hotkeys_settings.rs',
+    broken: 'no key arrives',
+    text: 'only the old one fails: Hotkeys settings tab > appears below the separator with the OS warning banner and group headers',
+    why: 'The old one ends with an Escape that closes the settings for the case after it, on the same page. Each new case has a page of its own. That Escape closes the settings is a case of combobox_escape_layering.',
+  },
+  {
+    spec: 'ui/hotkeys_settings.rs',
+    broken: 'no key arrives',
+    text: 'only the old one fails: Hotkeys settings tab > lists the header-click close binding with its default mouse button',
+    why: 'The old one ends with an Escape that closes the settings for the case after it, on the same page. Each new case has a page of its own. That Escape closes the settings is a case of combobox_escape_layering.',
+  },
+  {
+    spec: 'ui/hotkeys_settings.rs',
+    broken: 'no key arrives',
+    text: 'only the old one fails: Hotkeys settings tab > terminal (non-rebindable) rows are read-only with no capture input',
+    why: 'The old one ends with an Escape that closes the settings for the case after it, on the same page. Each new case has a page of its own. That Escape closes the settings is a case of combobox_escape_layering.',
+  },
+  {
+    spec: 'ui/hotkeys_settings.rs',
+    broken: 'no key arrives',
+    text: 'only the old one fails: Hotkeys settings tab > lists no row for opening a link, since a click on a link is a setting and not a hotkey',
+    why: 'The old one ends with an Escape that closes the settings for the case after it, on the same page. Each new case has a page of its own. That Escape closes the settings is a case of combobox_escape_layering.',
+  },
+  {
+    spec: 'ui/hotkeys_settings.rs',
+    broken: 'no key arrives',
+    text: 'only the old one fails: Hotkeys settings tab > flags a combo already in use by another app (probe)',
+    why: 'The old one ends with an Escape that closes the settings for the case after it, on the same page. Each new case has a page of its own. That Escape closes the settings is a case of combobox_escape_layering.',
+  },
+  {
+    spec: 'ui/dictation_worker_unavailable.rs',
+    broken: 'no key arrives',
+    text: 'only the old one fails: DictationTab: worker-unavailable banner > shows the crash message with the worker error in parentheses',
+    why: 'The old one ends with an Escape that closes the settings for the case after it, on the same page. Each new case has a page of its own. That Escape closes the settings is a case of combobox_escape_layering.',
+  },
+  {
+    spec: 'ui/dictation_worker_unavailable.rs',
+    broken: 'no key arrives',
+    text: 'only the old one fails: DictationTab: worker-unavailable banner > shows the crash message with no parentheses when there is no worker error',
+    why: 'The old one ends with an Escape that closes the settings for the case after it, on the same page. Each new case has a page of its own. That Escape closes the settings is a case of combobox_escape_layering.',
+  },
+  {
+    spec: 'ui/dictation_worker_unavailable.rs',
+    broken: 'no key arrives',
+    text: 'only the old one fails: DictationTab: model list > is shown when the worker is available and a model is picked',
+    why: 'The old one ends with an Escape that closes the settings for the case after it, on the same page. Each new case has a page of its own. That Escape closes the settings is a case of combobox_escape_layering.',
+  },
+  {
+    spec: 'ui/dictation_worker_unavailable.rs',
+    broken: 'no key arrives',
+    text: 'only the old one fails: DictationTab: model list > is absent when the worker is unavailable, even with a model picked',
+    why: 'The old one ends with an Escape that closes the settings for the case after it, on the same page. Each new case has a page of its own. That Escape closes the settings is a case of combobox_escape_layering.',
+  },
+  {
+    spec: 'ui/dictation_worker_unavailable.rs',
+    broken: 'no key arrives',
+    text: "only the old one fails: DictationTab: a long download error stays behind its line's info tip > names the failure on its line, keeps the whole error on the info tip, and overflows neither the tile nor the scroller",
+    why: 'The old one ends with an Escape that closes the settings for the case after it, on the same page. Each new case has a page of its own. That Escape closes the settings is a case of combobox_escape_layering.',
+  },
+  {
+    spec: 'ui/graphics_recovery.rs',
+    broken: NO_BREAK,
+    text: 'Settings > Performance > says nothing when the user turned it off themselves',
+    why: 'It touches nothing. With an app that explained the switch also to whoever had turned it off, both files failed at the same claim.',
+  },
+  {
+    spec: 'ui/idle_hint_activity_log.rs',
+    broken: NO_BREAK,
+    text: 'ActivityLog - IdleHint event rendering > Activity tab button is visible when a running session exists',
+    why: 'It touches nothing. With an app that had no Activity tab while an agent ran, both files failed at the same claim.',
+  },
+  {
+    spec: 'ui/kimi_subagent_activity_log.rs',
+    broken: NO_BREAK,
+    text: 'ActivityLog - SubagentStart and SubagentStop rendering > Activity tab button is visible when a running session exists',
+    why: 'It touches nothing. With an app that had no Activity tab while an agent ran, both files failed at the same claim.',
+  },
 ];
 
 /** Why a difference is none between the cases, or nothing. */

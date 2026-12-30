@@ -1,7 +1,7 @@
 //! The Column Manager with the automations of a column, and the window that edits one of them.
 use serde_json::{Value, json};
 
-use crate::app::{create_project, launch_page, run_id};
+use crate::app::{create_project, launch_page, run_id, settle_frames};
 use crate::expect::expect;
 use crate::locator::{Find, Locator, Role};
 use crate::page::Page;
@@ -278,6 +278,14 @@ impl Board {
         self.page.press("Escape");
         expect(options).to_have_count(0);
         expect(&self.editor()).to_be_visible();
+        self.leave();
+    }
+
+    /// Presses Cancel. A window that got the Escape too still shows for a moment while it closes, and its button cannot be pressed then.
+    #[track_caller]
+    pub fn leave(&self) {
+        settle_frames(&self.page, 2);
+        self.part("cancel").click();
     }
 
     /// The switch of the column that says whether it starts agents.

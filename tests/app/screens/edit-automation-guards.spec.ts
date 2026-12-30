@@ -334,6 +334,8 @@ test.describe('Edit automation: guards, turn end and Move to column', () => {
   });
 
   test.afterEach(async () => {
+    // A window that closes by mistake still shows for a moment, and its Cancel cannot be pressed then.
+    await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     if (await editDialog().isVisible({ timeout: 200 }).catch(() => false)) {
       await editDialog().locator('[data-testid="edit-automation-cancel"]').click();
     }
