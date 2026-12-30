@@ -193,7 +193,7 @@ counts as logic. The preview skill has a table of what each kind of edit does an
 does `dx`. A dialog that was not open yet does not get it at all. In the app you work in, `crates/app/src/preview/markup.rs` has the crate of the markup
 compiled as soon as the page shows it, so a merged screen stays. A preview does not build that much. There an edit of logic in the same crate brings the markup back.
 
-One preview takes 2.4 GB of memory at rest. While it starts it needs 12 to 15 GB for a minute or two, so
+One preview takes 2.4 GB of memory at rest. While it starts it needs some 12 GB for a minute or two, so
 previews take turns with that part and wait until 20 GB are free, for at most 10 minutes. The log then says `The page waits:` and why. Stop a preview you
 do not look at, and start one again after many edits.
 
