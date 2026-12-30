@@ -14,9 +14,8 @@ use super::agents::runs;
 use super::agents::{also_in_the_agent, found, type_in_terminal};
 use super::between_agents::tell_hooks;
 use super::columns::{TURN_OVER, heard};
-use super::rest::{
-    keeps_conversations_by_project, sessions_that, terminals, two_accounts, used_terminal,
-};
+use super::designs::keep_conversations_by_project;
+use super::rest::{sessions_that, terminals, two_accounts, used_terminal};
 use super::tools::{Caller, session_of};
 use super::*;
 
@@ -119,7 +118,7 @@ async fn a_command_terminal_goes_on_in_its_slot_under_the_account_that_the_owner
     let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
     let project = core.project().await;
     let (first, second) = two_accounts(&core).await;
-    keeps_conversations_by_project(&core, &project.path);
+    keep_conversations_by_project(&core, &project);
     let before = used_terminal(&core, &project).await;
     // Its conversation was written into the home of this one.
     assert_eq!(before["accountId"], first);
@@ -356,8 +355,9 @@ const ASKS_AND_THEN_WORKS: &str = r"{
   const { join } = require('node:path');
   const at = process.argv.indexOf('--session-id');
   const home = process.env.CLAUDE_CONFIG_DIR || join(require('node:os').homedir(), '.claude');
-  const file = join(home, 'projects/w', process.argv[at + 1] + '.jsonl');
   const say = (uuid, text) => {
+    const folder = process.env.MOCK_CLAUDE_TRANSCRIPT_FOLDER;
+    const file = join(home, 'projects', folder, process.argv[at + 1] + '.jsonl');
     const message = { role: 'assistant', content: [{ type: 'text', text }] };
     const line = { type: 'assistant', uuid, timestamp: new Date().toISOString(), message };
     appendFileSync(file, JSON.stringify(line) + '\n');
@@ -376,6 +376,7 @@ async fn an_agent_that_asks_for_its_owner_is_marked_as_stopped_until_it_works_ag
     let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
     also_in_the_agent(&core, ASKS_AND_THEN_WORKS);
     let project = core.project().await;
+    keep_conversations_by_project(&core, &project);
     let task = core.working_task().await;
     core.agent_with("--session-id").await;
     let session = session_of(&core, &project.id, &task);

@@ -9,6 +9,7 @@ use kangentic_artifact_viewer::bridge::messages::accounts;
 
 use super::agents::{also_in_the_agent, conversation_file, found, type_in_terminal};
 use super::columns::heard;
+use super::designs::keep_conversations_by_project;
 use super::task_window::say_in;
 use super::*;
 
@@ -163,15 +164,6 @@ async fn searched(core: &AgentRun, project_id: &str, words: &str) -> Value {
     serde_json::to_value(answer).unwrap()
 }
 
-/// Has the agent keep its conversations in the folder that is named after the project's path, as
-/// Claude does.
-pub(super) fn keeps_conversations_by_project(core: &AgentRun, project_path: &str) {
-    let kept_in = project_path.replace(|sign: char| !sign.is_ascii_alphanumeric(), "-");
-    let agent = core.folder.path().join("claude.js");
-    let text = fs::read_to_string(&agent).unwrap();
-    fs::write(&agent, text.replace("'w'", &json!(kept_in).to_string())).unwrap();
-}
-
 /// A Command Terminal in the second slot in which somebody has typed and an agent has answered.
 pub(super) async fn used_terminal(
     core: &AgentRun,
@@ -205,7 +197,7 @@ async fn a_command_terminal_is_back_after_a_restart_and_is_found_once_it_is_clos
     let test_box = TestBox::here().unwrap();
     let mut core = AgentRun::begin(test_box).await;
     let project = core.project().await;
-    keeps_conversations_by_project(&core, &project.path);
+    keep_conversations_by_project(&core, &project);
     let before = used_terminal(&core, &project).await;
     let conversation = before["agentSessionId"].clone();
     let words = format!("--resume {}", conversation.as_str().unwrap());

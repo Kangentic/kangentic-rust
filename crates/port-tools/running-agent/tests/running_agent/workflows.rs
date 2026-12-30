@@ -14,7 +14,10 @@ use super::agents::{also_in_the_agent, found};
 use super::between_agents::tell_hooks;
 use super::by_itself::{Plan, plan};
 use super::columns::{TURN_OVER, heard};
-use super::designs::{READ_BY_CONVERSATION, begin_again, begins_a_turn, read_by, word_after};
+use super::designs::{
+    READ_BY_CONVERSATION, begin_again, begins_a_turn, keep_conversations_by_project, read_by,
+    word_after,
+};
 use super::tools::Caller;
 use super::*;
 
@@ -33,11 +36,12 @@ const SAYS_SOMETHING: &str = r"{
   const { join } = require('node:path');
   const at = process.argv.indexOf('--session-id');
   const home = process.env.CLAUDE_CONFIG_DIR || join(require('node:os').homedir(), '.claude');
-  const file = join(home, 'projects/w', process.argv[at + 1] + '.jsonl');
   const asks = process.argv.join(' ').includes('Choose the color');
   const text = asks ? 'Needs owner: Which color?' : 'There is no paint left.';
   const message = { role: 'assistant', content: [{ type: 'text', text }] };
   const say = () => {
+    const folder = process.env.MOCK_CLAUDE_TRANSCRIPT_FOLDER;
+    const file = join(home, 'projects', folder, process.argv[at + 1] + '.jsonl');
     const timestamp = new Date().toISOString();
     const line = { type: 'assistant', uuid: 'said', timestamp, message };
     appendFileSync(file, JSON.stringify(line) + '\n');
@@ -58,6 +62,10 @@ const PLANNING: &str = "You are planning a workflow for";
 /// What the user reads when the agent's program is not there.
 const NOT_FOUND: &str =
     "Claude Code not found on PATH. Install it, or set its path in Settings > Agent.";
+
+/// An agent that ends at once leaves its shell behind, so no terminal ends. The app gives a start
+/// 30 seconds and then looks at the processes twice, which took 47 seconds in 0.74.0.
+const MISSED_START: Duration = Duration::from_secs(100);
 
 /// `/proc` is only in the container, where these tests run.
 #[cfg(not(unix))]
@@ -141,6 +149,19 @@ async fn number_of(core: &AgentRun, task_id: &str) -> i64 {
     task["display_id"].as_i64().unwrap()
 }
 
+/// The name of the column that a task is in. One that is done is in no list.
+async fn column_of(core: &AgentRun, task_id: &str) -> String {
+    let tasks = core.ask("task:list", json!({ "swimlaneId": null })).await;
+    let mut tasks = tasks.as_array().unwrap().iter();
+    let Some(task) = tasks.find(|task| task["id"] == json!(task_id)) else {
+        return "not on the board".to_owned();
+    };
+    let asked = json!({ "projectId": null });
+    let mut columns = core.send::<swimlanes::List>(asked).await.into_iter();
+    let column = columns.find(|column| task["swimlane_id"] == json!(column.id));
+    column.unwrap().name
+}
+
 async fn change_executing(core: &AgentRun, mut fields: Value) {
     fields["id"] = json!(core.column("Executing").await);
     let asked = json!({ "input": fields, "projectId": null });
@@ -219,6 +240,7 @@ async fn a_paused_workflow_keeps_its_conversations_over_a_restart_and_goes_on_in
 }
 
 /// The user hears of both on the board. A tool hears of the resume, and by the number of the task.
+/// The card went to its first column before its agent was to start, and stays there without one.
 #[tokio::test]
 #[ignore = "needs the VM"]
 async fn a_start_and_a_resume_that_fail_are_told_and_the_task_keeps_its_place() {
@@ -242,16 +264,21 @@ async fn a_start_and_a_resume_that_fail_are_told_and_the_task_keeps_its_place() 
         "projectId": project.id,
     });
     assert_eq!(told, expected);
-    assert!(core.is_in(&task, "To Do").await);
+    assert_eq!(column_of(&core, &task).await, "Executing");
     assert_eq!(plan.state().await, "running");
     assert_eq!(core.started_with("--session-id"), 0);
 
-    // The next try comes after half a minute, or with a pause and a resume.
+    // The workflow's resume gives an agent to a task that has none.
     core.set(agent_is_at(&program)).await;
     plan.ask("workflow:pause", json!({})).await;
-    plan.ask("workflow:resume", json!({})).await;
+    let report = plan.ask("workflow:resume", json!({})).await;
+    assert_eq!(
+        report,
+        json!({ "resumed": 0, "started": 1, "alreadyRunning": 0, "failed": [] }),
+        "{report}"
+    );
     core.agent_with("Paint the door").await;
-    assert!(core.is_in(&task, "Executing").await);
+    assert_eq!(column_of(&core, &task).await, "Executing");
     let conversation = left(&core, &project.id, &task).conversation;
 
     plan.ask("workflow:pause", json!({})).await;
@@ -267,7 +294,7 @@ async fn a_start_and_a_resume_that_fail_are_told_and_the_task_keeps_its_place() 
     );
     assert!(answer.starts_with(&words), "{answer}");
     assert_eq!(heard(&mut pushes, blocked).await, expected);
-    assert!(core.is_in(&task, "Executing").await);
+    assert_eq!(column_of(&core, &task).await, "Executing");
     assert_eq!(left(&core, &project.id, &task), paused(&conversation));
 
     core.set(agent_is_at(&program)).await;
@@ -348,19 +375,25 @@ async fn after_a_restart_a_stopped_agent_is_told_to_go_on_and_one_that_asked_is_
     core.set(json!({ "automation": { "agent": "claude", "model": "haiku" } }))
         .await;
     let project = core.project().await;
+    keep_conversations_by_project(&core, &project);
     let the_plan = plan(&core).await;
     // The agent that judges says no of a task with this word in its title.
     let titles = ["Paint it needs-you", "Choose the color"];
     let tasks = start_with(&the_plan, &titles).await;
     let has_run = async |core: &AgentRun, task: &str, start: &str| {
-        found(start, async || {
-            let runs = core.runs(task).await;
-            runs.iter().any(|run| run.starts_with(start)).then_some(())
-        })
-        .await;
+        let has_it = |runs: &[String]| runs.iter().any(|run| run.starts_with(start));
+        let waiting = async {
+            while !has_it(&core.runs(task).await) {
+                sleep(Duration::from_millis(200)).await;
+            }
+        };
+        if timeout(NEXT_WRITE, waiting).await.is_err() {
+            let (runs, column) = (core.runs(task).await, column_of(core, task).await);
+            panic!("never {start}, but {runs:?}, and the task is in: {column}");
+        }
     };
     has_run(&core, &tasks[0], "Workflow step: skipped, Not done yet").await;
-    let asked = "Waiting on you: skipped, Waiting on you: Which color";
+    let asked = "Workflow step: skipped, Waiting on you: Which color?";
     has_run(&core, &tasks[1], asked).await;
     let [stopped, asking] =
         [&tasks[0], &tasks[1]].map(|task| left(&core, &project.id, task).conversation);
@@ -391,7 +424,7 @@ async fn after_a_restart_a_stopped_agent_is_told_to_go_on_and_one_that_asked_is_
         "{runs:?}"
     );
     for task in &tasks {
-        assert!(core.is_in(task, "Executing").await);
+        assert_eq!(column_of(&core, task).await, "Executing");
     }
     core.finish_run().await;
 }
@@ -448,11 +481,15 @@ async fn the_agent_of_a_workflow_starts_over_without_its_conversation_and_goes_w
     until("the agent has ended", LIMIT, || !is_running(&core, &first)).await;
     also_in_the_agent(&core, "process.env.MOCK_CLAUDE_RESUME_MISS = '1';");
     plan.ask("workflow:agentResume", size.clone()).await;
-    until("the agent starts over", LIMIT, || {
-        core.started_with("--session-id") == 2
-    })
-    .await;
-    assert_eq!(resumes_of(&core, &first), 1);
+    let starting_over = async {
+        while core.started_with("--session-id") < 2 {
+            sleep(Duration::from_millis(200)).await;
+        }
+    };
+    let starts_over = timeout(MISSED_START, starting_over).await.is_ok();
+    let starts = fs::read_to_string(core.folder.path().join(STARTS)).unwrap();
+    assert!(starts_over, "the agent never started over: {starts}");
+    assert_eq!(resumes_of(&core, &first), 1, "{starts}");
     let second = found("the new agent is the one of the workflow", async || {
         let status = plan.ask("workflow:agentOpen", size.clone()).await;
         let is_running = status["session"]["status"] == json!("running");
@@ -490,6 +527,15 @@ async fn a_plan_of_an_agent_is_checked_and_starts_no_more_agents_than_its_column
     let project = core.project().await;
     let owner = Caller::of(Path::new(&project.path), None).await;
     let save = "kangentic_save_workflow";
+    // The tool takes any effort when the list of the agents does not come within 5 seconds. The
+    // first list waits 8 for the models, which this agent never names, and is kept from then on.
+    let asked = json!({ "forceRefresh": false, "projectPath": null });
+    let agents = core.ask("agent:list", asked).await;
+    let mut agents = agents.as_array().unwrap().iter();
+    let claude = agents.find(|agent| agent["name"] == json!("claude"));
+    let claude = claude.unwrap();
+    let efforts = json!(["low", "medium", "high", "xhigh", "max"]);
+    assert_eq!(claude["capabilities"]["effortLevels"], efforts, "{claude}");
     let door = core.new_task("Fix the door").await;
     let door_number = number_of(&core, &door).await;
     let one_task = |more: Value| {
@@ -518,8 +564,9 @@ async fn a_plan_of_an_agent_is_checked_and_starts_no_more_agents_than_its_column
         ),
     ] {
         let asked = json!({ "title": "The house", "tasks": [one_task(more)] });
-        let refused = owner.call(save, asked).await.unwrap_err();
-        assert!(refused.contains(words), "{refused}");
+        let answer = owner.call(save, asked.clone()).await;
+        let is_refused = answer.as_ref().is_err_and(|why| why.contains(words));
+        assert!(is_refused, "{asked} got {answer:?}");
     }
 
     let taken_in = json!({
