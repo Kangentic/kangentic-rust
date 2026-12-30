@@ -12,6 +12,15 @@ mod agent_driven_invalidation;
 mod agent_monitor;
 mod agent_open_pane_focus;
 mod agent_open_pane_hosting;
+mod agent_tab_auth_warning;
+mod agent_tab_force_refresh;
+mod agent_tab_remote_execution;
+mod agent_tab_wsl_status;
+mod announcements;
+mod app;
+mod app_rail;
+mod archived_context_menu;
+mod archived_lazy_load;
 mod asana_auth;
 mod board_config;
 mod board_draws_what_shows_rust_only;
@@ -52,6 +61,18 @@ pub const FILES: &[(&str, &File)] = &[
     ("agent_monitor", &agent_monitor::FILE),
     ("agent_open_pane_focus", &agent_open_pane_focus::FILE),
     ("agent_open_pane_hosting", &agent_open_pane_hosting::FILE),
+    ("agent_tab_auth_warning", &agent_tab_auth_warning::FILE),
+    ("agent_tab_force_refresh", &agent_tab_force_refresh::FILE),
+    (
+        "agent_tab_remote_execution",
+        &agent_tab_remote_execution::FILE,
+    ),
+    ("agent_tab_wsl_status", &agent_tab_wsl_status::FILE),
+    ("announcements", &announcements::FILE),
+    ("app", &app::FILE),
+    ("app_rail", &app_rail::FILE),
+    ("archived_context_menu", &archived_context_menu::FILE),
+    ("archived_lazy_load", &archived_lazy_load::FILE),
     ("asana_auth", &asana_auth::FILE),
     ("board_config", &board_config::FILE),
     (
