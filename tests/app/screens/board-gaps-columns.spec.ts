@@ -3,7 +3,7 @@
  * column, or the width of the project panel, or see a board that was never stored.
  */
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { loadApp, readSidebarStyleWidth, settleDndKitKeyboardSensor, settleFrames } from './helpers';
+import { loadApp, readSidebarStyleWidth, settleDndKitKeyboardSensor, settleFrames, letAnyCloseFinish } from './helpers';
 
 test.use({ viewport: { width: 1600, height: 900 } });
 
@@ -47,6 +47,11 @@ async function open(page: Page, options: SeedOptions = {}): Promise<void> {
   `;
   await loadApp(page, { beforeLoad: async (target) => { await target.addInitScript(seed); await target.addInitScript(listen); } });
   await expect(column(page, 'To Do')).toBeVisible();
+  if (options.config) return;
+  // The project panel begins wider than the settings have it, and moves the columns when they arrive.
+  await page.waitForFunction(() => document.querySelector<HTMLElement>('[data-testid="sidebar-area"]')?.style.width === '224px');
+  await settleFrames(page);
+  await letAnyCloseFinish(page);
 }
 
 const column = (page: Page, name: string): Locator => page.locator(`[data-testid="swimlane"][data-swimlane-name="${name}"]`);
@@ -59,6 +64,8 @@ const drawnOrder = (page: Page): Promise<string[]> => page.getByTestId('swimlane
 const storedOrder = (page: Page): Promise<string[]> => page.evaluate(async () => (await window.electronAPI.swimlanes.list()).map((lane) => lane.name));
 
 async function dragColumn(page: Page, name: string, onto: string): Promise<void> {
+  // The columns glide after a drop.
+  await letAnyCloseFinish(page);
   const from = await grip(page, name).boundingBox();
   const to = await column(page, onto).boundingBox();
   if (!from || !to) throw new Error('A column has no box');
@@ -66,6 +73,8 @@ async function dragColumn(page: Page, name: string, onto: string): Promise<void>
   await page.mouse.down();
   await page.mouse.move(from.x + 20, from.y + from.height / 2, { steps: 4 });
   await page.mouse.move(to.x + to.width / 2, from.y + from.height / 2, { steps: 12 });
+  // The board has to know which column lies under the last step of the mouse.
+  await settleFrames(page);
   await page.mouse.up();
 }
 
@@ -183,6 +192,8 @@ test('Escape during a keyboard drag of a column saves nothing', async ({ page })
   expect(await reorders()).toBe(0);
   expect(await drawnOrder(page)).toEqual(before);
   await expect(page.locator('.drag-overlay')).toHaveCount(0);
+  // The arrow must not scroll the board as well. Such a scroll begins a few frames after the key.
+  await settleFrames(page, 6);
   await expect.poll(places).toEqual(resting);
   // A drag by pointer afterwards is surely later, and is the only save.
   await dragColumn(page, 'Planning', before[before.indexOf('Planning') + 1]);

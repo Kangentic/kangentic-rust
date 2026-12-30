@@ -67,10 +67,19 @@ const SAVED_PANEL_WIDTH: f64 = 224.0;
 /// The color that the seed gives to Testing, as a style has it. No preset has it.
 const OWN_COLOR: &str = "rgb(18, 52, 86)";
 
-/// Two projects with one board. The first is open.
+/// Two projects with one board. The first is open. The project panel begins wider than the settings have it, so this waits until
+/// the columns stand where they stay.
 #[track_caller]
 fn open() -> Page {
-    open_with(SIZE, 0, &json!({}))
+    let page = open_with(SIZE, 0, &json!({}));
+    page.wait_for_function(
+        "(width) => parseFloat(document.querySelector('[data-testid=\"sidebar-area\"]').style.width) === width",
+        SAVED_PANEL_WIDTH,
+        5_000,
+    );
+    settle_frames(&page, 2);
+    let_any_close_finish(&page);
+    page
 }
 
 #[track_caller]
@@ -134,16 +143,9 @@ fn place_of(names: &[String], wanted: &str) -> usize {
     place.expect("the board has the column")
 }
 
-/// Drags a column by its grip. The project panel begins wider than the settings have it, and the columns glide after a drop, so
-/// this first waits until they stand where they stay.
+/// Drags a column by its grip. The columns glide after a drop, so this first waits until they stand.
 #[track_caller]
 fn drag_column(page: &Page, name: &str, onto: &str) {
-    page.wait_for_function(
-        "(width) => parseFloat(document.querySelector('[data-testid=\"sidebar-area\"]').style.width) === width",
-        SAVED_PANEL_WIDTH,
-        5_000,
-    );
-    settle_frames(page, 2);
     let_any_close_finish(page);
     let from = grip(page, name).bounding_box();
     let to = column(page, onto).bounding_box();
@@ -318,6 +320,8 @@ fn escape_saves_nothing() {
     assert_eq!(reorders(), 0, "Escape saved an order");
     assert_eq!(drawn_order(&page), before);
     expect(&page.locator(".drag-overlay")).to_have_count(0);
+    // The arrow must not scroll the board as well. Such a scroll begins a few frames after the key.
+    settle_frames(&page, 6);
     poll(places).to_be(resting);
 
     // A drag by the pointer is surely later, and is the only save.
