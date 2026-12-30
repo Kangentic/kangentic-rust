@@ -252,6 +252,15 @@ mod tests {
             let found = words(folder, file);
             assert_eq!(found.as_deref(), Some(expected), "{folder}: {file}");
         }
+
+        // UTF-16, as some shells write a file. It cannot even be read as text.
+        let project = tempfile::tempdir().unwrap();
+        let worktree = project.path().join(".kangentic").join("worktrees");
+        let worktree = worktree.join("145");
+        let [folder, name] = TASK_FILE;
+        fs::create_dir_all(worktree.join(folder)).unwrap();
+        fs::write(worktree.join(folder).join(name), [0xff, 0xfe, b'{', 0]).unwrap();
+        assert_eq!(name_of_task(&worktree).as_deref(), Some("#145"));
     }
 
     #[test]
