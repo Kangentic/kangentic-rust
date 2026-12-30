@@ -37,7 +37,6 @@ import { allSpecs, changedSpecs, fileOf, isRustOnly, leftOutEntry, readGroups, r
 import { buildKey, listCases, openResults, runKey, takeTurn } from './port-spec/results.mjs';
 import { isRust, playRust, rustProgram } from './port-spec/rust-screens.mjs';
 import { startServer } from './port-spec/serve.mjs';
-import { startViteServer, VITE_SPECS } from './port-spec/vite-server.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -154,24 +153,18 @@ async function playScreens(files, { wishes, folder, output }) {
   const program = inRust.length > 0 ? rustProgram(ROOT) : null;
   const viewer = viewerFor(files, wishes.original);
   const server = await startServer({ folder, core: !wishes.original });
-  const needVite = wishes.original && files.some((file) => VITE_SPECS.has(file));
-  let vite = null;
   try {
-    if (needVite) vite = await startViteServer(ROOT);
     const environment = {
       PLAYWRIGHT_VITE_PORT: String(server.port),
       PORT_SPEC_PROGRAM: wishes.original ? 'original' : 'port',
       PORT_SPEC_DATE: wishes.date ?? SCREEN_DATE,
       ...viewer,
-      // The specs of the dev server warm it up first in this mode.
-      ...(vite ? { PLAYWRIGHT_VITE_DEV_PORT: String(vite.port), KANGENTIC_UI_BUNDLE: '1' } : {}),
       ...unfinished(wishes),
     };
     // One kind after the other, because each has as many workers as the run may have.
     if (program) await playRust({ root: ROOT, program, specs: inRust, fileOf, output, workers: wishes.workers, environment });
     if (others.length > 0) await play({ files: others, output, workers: wishes.workers, environment });
   } finally {
-    await vite?.close();
     await server.close();
   }
 }

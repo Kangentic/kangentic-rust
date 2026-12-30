@@ -121,7 +121,6 @@ describe('a UI spec that needs the dev server says so', () => {
   it('finds the specs known to need it', () => {
     const onDevServer = files.filter((file) => usesDevServerUrl(file.source)).map((file) => file.name);
     expect(onDevServer).toEqual(expect.arrayContaining([
-      'dev-restart.spec.ts',
       'goto-vite-boot-retry.spec.ts',
       'changes-panel-lazy-retry.spec.ts',
       'stats-lazy-retry.spec.ts',

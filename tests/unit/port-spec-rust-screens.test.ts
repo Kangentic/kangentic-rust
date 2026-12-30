@@ -349,7 +349,6 @@ describe('screen tests in Rust', () => {
     it('says which file it cannot play', () => {
       expect(cannotProve({ old: 'ui/toast-behavior.spec.ts', new: 'ui/toast_behavior.rs' })).toBeNull();
       expect(cannotProve({ old: 'ui/artifact-viewer-page.spec.ts', new: 'ui/artifact_viewer_page.rs' })).toContain('canvases');
-      expect(cannotProve({ old: 'ui/dev-restart.spec.ts', new: 'ui/dev_restart.rs' })).toContain('dev server');
     });
 
     it('moves what a run has proven, and takes no file by its name', () => {

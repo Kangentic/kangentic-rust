@@ -19,7 +19,6 @@ import { buildKey, listCases, openResults, runKey, takeTurn, textKey } from '../
 import { buildShapes, MISSING_IS_ON } from '../../scripts/port-spec/shapes.mjs';
 import { startServer } from '../../scripts/port-spec/serve.mjs';
 import { readTable } from '../../scripts/port-spec/table.mjs';
-import { VITE_SPECS } from '../../scripts/port-spec/vite-server.mjs';
 import { COPIED } from '../../scripts/port-spec/vm-folder.mjs';
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -220,7 +219,6 @@ describe('port-spec', () => {
       const named = [...new Set(leftOut.filter((entry: { case: string }) => entry.case !== '*').map((entry: { file: string }) => entry.file))];
       const cases = listCases(ROOT, named.filter((file) => all.includes(file as string)));
       expect(leftOutProblems(leftOut, (file: string) => (all.includes(file) ? cases.get(file) ?? [] : null))).toEqual([]);
-      expect([...VITE_SPECS].filter((spec) => !leftOut.some((entry: { file: string }) => entry.file === spec))).toEqual([]);
       // Playwright reads the files, which takes longer than the 5 seconds of a test while the computer is busy.
     }, 60_000);
 
