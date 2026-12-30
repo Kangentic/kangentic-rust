@@ -35,7 +35,6 @@ const KNOWN_LAUNCH_SITES = [
   'scripts/hmr-guest-probe.mjs',
   'scripts/port-spec/electron-launcher.ts',
   'scripts/port-tools/program.mjs',
-  'scripts/port-box/three-programs.mjs',
 ];
 
 const IMPORTS_PLAYWRIGHT = /(?:from\s+|require\(\s*)['"](?:@playwright\/test|playwright(?:-core)?)['"]/;
