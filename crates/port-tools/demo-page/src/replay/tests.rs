@@ -7,7 +7,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use super::{ReplayFrame, ReplayTerminal};
+use super::{PART, ReplayFrame, ReplayTerminal, part_end};
 
 /// As in `fixtures/record.ts`.
 const ROWS_ABOVE: [usize; 3] = [0, 7, 500];
@@ -51,6 +51,54 @@ fn a_frame_is_the_one_of_xterm() {
         }
         case.assert_returns(&frames);
     }
+}
+
+/// The parts in which a page writes this text. Half a letter alone would fail.
+fn cut_as_the_page_does(text: &str) -> Vec<String> {
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let last_escape = |place: u32| {
+        let before = &units[..=place as usize];
+        let found = before.iter().rposition(|unit| *unit == 0x1b);
+        found.map(|place| u32::try_from(place).unwrap())
+    };
+    let length = u32::try_from(units.len()).unwrap();
+    let mut parts = Vec::new();
+    let mut start = 0;
+    while start < length {
+        let end = part_end(length, start, last_escape, |place| {
+            units[place as usize].into()
+        });
+        assert!(end > start, "it goes no further than {start}");
+        let part = &units[start as usize..end as usize];
+        parts.push(String::from_utf16(part).unwrap());
+        start = end;
+    }
+    parts
+}
+
+#[test]
+fn a_long_text_is_cut_between_two_codes_or_two_letters() {
+    let size = PART as usize;
+    let lengths = |text: &str| -> Vec<usize> {
+        let parts = cut_as_the_page_does(text);
+        assert_eq!(parts.concat(), text);
+        let units = |part: &String| part.encode_utf16().count();
+        parts.iter().map(units).collect()
+    };
+    let letters = |count: usize| "a".repeat(count);
+    assert_eq!(lengths(""), [0; 0]);
+    assert_eq!(lengths(&letters(size)), [size]);
+    assert_eq!(lengths(&letters(size + 1)), [size, 1]);
+    // A code that lies over the cut, and one that begins at it.
+    let over = format!("{}\x1b[?25l{}", letters(size - 3), letters(9));
+    assert_eq!(lengths(&over), [size - 3, 15]);
+    let at = format!("{}\x1b[?25l{}", letters(size), letters(9));
+    assert_eq!(lengths(&at), [size, 15]);
+    // The only code is the one with which the part begins.
+    let first = format!("\x1b[0m{}", letters(size));
+    assert_eq!(lengths(&first), [size, 4]);
+    let wide = format!("{}\u{1f600}{}", letters(size - 1), letters(9));
+    assert_eq!(lengths(&wide), [size - 1, 11]);
 }
 
 #[test]

@@ -7,11 +7,7 @@ use js_sys::{JsString, Object, Promise, Reflect};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::closure::Closure;
 
-use super::{ReplayFrame, ReplayTerminal};
-
-/// A session's start comes as one text of up to 4 million letters. The page's memory never shrinks again, so it takes
-/// this many at a time.
-const PART: u32 = 64 * 1024;
+use super::{ReplayFrame, ReplayTerminal, part_end};
 
 type Shared = Rc<RefCell<Option<ReplayTerminal>>>;
 
@@ -59,27 +55,18 @@ fn handle(terminal: Shared) -> JsValue {
 }
 
 fn write_in_parts(terminal: &mut ReplayTerminal, text: &JsString) {
+    let last_escape = |place| {
+        let place = i32::try_from(place).ok()?;
+        u32::try_from(text.last_index_of("\x1b", place)).ok()
+    };
     let mut start = 0;
     while start < text.length() {
-        let end = part_end(text, start);
+        let end = part_end(text.length(), start, last_escape, |place| {
+            text.char_code_at(place) as u32
+        });
         terminal.write(&String::from(text.slice(start, end)));
         start = end;
     }
-}
-
-/// Where a part ends: ahead of an escape code, so that none is cut in two, or else between two letters.
-fn part_end(text: &JsString, start: u32) -> u32 {
-    let end = start + PART;
-    if end >= text.length() {
-        return text.length();
-    }
-    let code = i32::try_from(end).map_or(-1, |end| text.last_index_of("\x1b", end));
-    if let Some(code) = u32::try_from(code).ok().filter(|code| *code > start) {
-        return code;
-    }
-    // The second half of a letter that JavaScript has as two.
-    let is_half = (0xDC00..0xE000).contains(&(text.char_code_at(end) as u32));
-    if is_half { end - 1 } else { end }
 }
 
 fn shown(frame: ReplayFrame) -> JsValue {

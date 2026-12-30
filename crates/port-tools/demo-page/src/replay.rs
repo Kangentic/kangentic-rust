@@ -16,6 +16,11 @@ pub use web::loader;
 /// The rows kept above the screen, as the visitor's own terminal keeps them.
 const HISTORY: usize = 5000;
 
+/// A session's start comes as one text of up to 4 million letters. The page's memory never shrinks again, so it takes
+/// this many at a time.
+#[cfg(any(test, target_family = "wasm"))]
+const PART: u32 = 64 * 1024;
+
 const SHOW_CURSOR: &str = "\x1b[?25h";
 const HIDE_CURSOR: &str = "\x1b[?25l";
 const CLEAR_HISTORY: &str = "\x1b[3J";
@@ -79,6 +84,27 @@ impl ReplayTerminal {
             history_cleared: std::mem::take(&mut self.history_cleared),
         }
     }
+}
+
+/// Where a part of a long text ends: ahead of an escape code, so that none is cut in two, or else between two letters. The
+/// text is JavaScript's. `last_escape` finds the last escape sign at a place or before it, and `unit` gives what is at one.
+#[cfg(any(test, target_family = "wasm"))]
+fn part_end(
+    length: u32,
+    start: u32,
+    last_escape: impl Fn(u32) -> Option<u32>,
+    unit: impl Fn(u32) -> u32,
+) -> u32 {
+    let end = start + PART;
+    if end >= length {
+        return length;
+    }
+    if let Some(code) = last_escape(end).filter(|code| *code > start) {
+        return code;
+    }
+    // The second half of a letter that JavaScript has as two.
+    let is_half = (0xDC00..0xE000).contains(&unit(end));
+    if is_half { end - 1 } else { end }
 }
 
 #[cfg(test)]

@@ -246,6 +246,11 @@ impl Demo {
         self.page.locator("html")
     }
 
+    /// The card of a task on the board.
+    pub fn card(&self, task: &str) -> Locator {
+        self.page.locator(&format!("[data-task-id=\"{task}\"]"))
+    }
+
     pub fn error_card(&self) -> Locator {
         self.page.get_by_test_id("demo-error")
     }
@@ -323,7 +328,10 @@ pub fn assert_hashed(address: &str, name: &str, ending: &str) {
         .split_once(name)
         .and_then(|(_, rest)| rest.strip_suffix(ending));
     let is_hash = hash.is_some_and(|hash| {
-        hash.len() == 8 && hash.bytes().all(|letter| letter.is_ascii_hexdigit())
+        hash.len() == 8
+            && hash
+                .bytes()
+                .all(|letter| matches!(letter, b'0'..=b'9' | b'a'..=b'f'))
     });
     assert!(is_hash, "{address} is not {name}<hash>{ending}");
 }

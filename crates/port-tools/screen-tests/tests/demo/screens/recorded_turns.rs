@@ -105,7 +105,7 @@ fn note_of_the_browser() {
     let back = joined(of_agent(), "reset");
     assert!(!back.is_empty(), "the terminal keeps what was sent");
     assert!(!plain(&back).contains("browser_context"), "{back}");
-    assert_eq!(joined(of_agent(), "in"), "");
+    assert!(!of_agent().any(|text| text.phase == "in"));
     expect_no_errors();
 }
 
@@ -195,7 +195,7 @@ fn request_for_a_workflow() {
         shown.contains("kangentic_save_workflow"),
         "no plan is saved"
     );
-    assert_eq!(joined(&end.texts, "in"), "");
+    assert!(!end.texts.iter().any(|text| text.phase == "in"));
     expect_no_errors();
 }
 

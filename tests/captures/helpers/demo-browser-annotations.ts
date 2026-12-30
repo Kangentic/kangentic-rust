@@ -10,7 +10,7 @@
  * page, and the rect and computed styles measured in the built frame. The notes are the one
  * authored part, as a user's typing always is. The pane re-resolves each element by its selector,
  * so a guest page edit that drops a target leaves its row "Not on page";
- * `scenes.rs` of the demo's tests checks every selector still names one element, and
+ * `scene_boots.rs` of the demo's tests checks every selector still names one element, and
  * `tests/unit/demo-browser-annotations-seeded.test.ts` holds the draft to main's validator.
  *
  * Elements only, no drawing: an element is found again at any guest width, and a stroke is fixed

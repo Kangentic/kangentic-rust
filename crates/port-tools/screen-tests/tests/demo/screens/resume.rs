@@ -49,10 +49,6 @@ const STARTS: &str = "/recordings/resume-";
 /// The one card that is paused when the frame opens.
 const PAUSED: &str = "[data-task-id=\"task-cw-empty-states\"]";
 
-fn card(demo: &Demo, task: &str) -> Locator {
-    demo.page.locator(&format!("[data-task-id=\"{task}\"]"))
-}
-
 fn session_of(id: &str) -> &'static Value {
     let mut all = list("sessions").iter();
     all.find(|session| session["id"] == id)
@@ -92,7 +88,7 @@ impl Toggle<'_> {
 
     #[track_caller]
     fn open_paused(&self) {
-        card(self.demo, self.task).click();
+        self.demo.card(self.task).click();
         expect(&self.button()).to_have_accessible_name("Resume session");
     }
 
@@ -131,7 +127,7 @@ fn comes_back() {
     let demo = Demo::open();
     let asked = demo.requests();
     demo.goto_ready(&[("view", "session-resume"), ("embed", "1")]);
-    let card = card(&demo, id("TASK_WEBSOCKET"));
+    let card = demo.card(id("TASK_WEBSOCKET"));
     let bar = card.get_by_test_id("usage-bar");
     let opening = bar.text_content();
     assert!(opening.contains("Resuming agent..."), "{opening}");
@@ -229,7 +225,7 @@ fn resume_at_the_end(demo: &Demo) -> (Toggle<'_>, Row) {
     demo.goto_ready(&[("view", "board"), ("embed", "1")]);
     let (task, session) = (id("TASK_WEBSOCKET"), id("SESSION_WEBSOCKET"));
     let toggle = Toggle { demo, task };
-    card(demo, task).click();
+    demo.card(task).click();
     expect(&toggle.button()).to_have_accessible_name("Pause session");
     toggle.pause(session);
     toggle.resume();
@@ -243,7 +239,7 @@ fn resume_at_the_end(demo: &Demo) -> (Toggle<'_>, Row) {
 
 #[track_caller]
 fn has_model(demo: &Demo, task: &str) {
-    expect(&card(demo, task).get_by_test_id("usage-bar-model"))
+    expect(&demo.card(task).get_by_test_id("usage-bar-model"))
         .timeout(10_000)
         .to_be_visible();
 }

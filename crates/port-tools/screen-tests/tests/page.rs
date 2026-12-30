@@ -251,7 +251,8 @@ impl Page {
         let inner = must("a new page", context.new_page());
         must("the ears of a page", hear(&inner));
         // First of all scripts, so that the page and what a test puts into it have one date. The web demo has a date of its own.
-        if let Ok(shift) = std::env::var("PORT_SPEC_DATE_SHIFT") {
+        let shift = from_script("PORT_SPEC_DATE_SHIFT");
+        if shift != "none" {
             let date = format!("({})({shift})", MOVE_DATE.trim_end());
             must("the date of a page", inner.add_init_script(&date));
         }

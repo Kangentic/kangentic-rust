@@ -552,10 +552,6 @@ fn board_workflow(demo: &Demo) {
         .to_have_attribute("data-tone", "working");
 }
 
-fn card(demo: &Demo, task: &str) -> Locator {
-    demo.page.locator(&format!("[data-task-id=\"{task}\"]"))
-}
-
 /// The cards are in the sample install anyway, so their bars are read. A card that the scene does not name stays as it was, which shows
 /// that no change landed on another one.
 fn session_states(demo: &Demo) {
@@ -566,7 +562,7 @@ fn session_states(demo: &Demo) {
         ("task-cw-rate-limit", queued, "Queued", "queued"),
     ];
     for (task, session, words, status) in both {
-        expect(&card(demo, task).get_by_test_id("status-bar")).to_contain_text(words);
+        expect(&demo.card(task).get_by_test_id("status-bar")).to_contain_text(words);
         // The Monitor says the same, and shows the description of a task whose agent does not run.
         let row = demo.monitor_row(session);
         assert_eq!(row["status"], status, "{session}");
@@ -576,7 +572,7 @@ fn session_states(demo: &Demo) {
             .expect("the task");
         assert_eq!(row["description"], own["description"], "{session}");
     }
-    let running = card(demo, id("TASK_MIDDLEWARE"));
+    let running = demo.card(id("TASK_MIDDLEWARE"));
     expect(&running.get_by_test_id("usage-bar")).to_be_visible();
     expect(&running.get_by_test_id("status-bar")).to_have_count(0);
     // One that waits has never run, so there is nothing to tell of it.
@@ -597,13 +593,13 @@ fn has_no_usage(row: &Value) {
 
 /// An agent that comes back has no usage until its status line is there, and keeps what it said before.
 fn session_resume(demo: &Demo) {
-    let resuming = card(demo, id("TASK_WEBSOCKET"));
+    let resuming = demo.card(id("TASK_WEBSOCKET"));
     expect(&resuming.get_by_test_id("usage-bar")).to_contain_text("Resuming agent...");
     expect(&resuming.get_by_test_id("usage-bar-model")).to_have_count(0);
     expect(&resuming.get_by_test_id("task-card-trail")).to_be_visible();
-    let paused = card(demo, "task-cw-empty-states");
+    let paused = demo.card("task-cw-empty-states");
     expect(&paused.get_by_test_id("status-bar")).to_contain_text("Paused");
-    let other = card(demo, id("TASK_MIDDLEWARE"));
+    let other = demo.card(id("TASK_MIDDLEWARE"));
     expect(&other.get_by_test_id("usage-bar-model")).to_be_visible();
     let row = demo.monitor_row(id("SESSION_WEBSOCKET"));
     assert_eq!(row["status"], "running");

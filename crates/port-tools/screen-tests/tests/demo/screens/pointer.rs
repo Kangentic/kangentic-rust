@@ -4,7 +4,7 @@ use std::time::Duration;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::cycles::{RATE, is_playing, open_loop, set_rate};
+use crate::cycles::{RATE, is_playing, open_loop, rate_script, set_rate};
 use crate::expect::{expect, poll};
 use crate::frame::{Demo, READY, expect_no_errors};
 use crate::locator::Find;
@@ -178,7 +178,8 @@ fn one_ring_each(scene: &str, check: fn(&Presses)) {
 /// The site draws a frame smaller than it is, and tells it by how much. The pointer then stays as large as elsewhere on the page.
 fn scale_of_the_host() {
     let demo = Demo::open();
-    set_rate(&demo, f64::from(RATE));
+    // The frame is another site than its host here, so a script of the page does not reach it.
+    demo.server.begin_page_with(&rate_script(f64::from(RATE)));
     let address = demo.address(&[("view", "board-filter"), ("embed", "1"), ("loop", "1")]);
     demo.host_address(&address);
     let root = demo.hosted().locator("html");
@@ -288,12 +289,9 @@ fn pressed_core() {
     open_loop(&demo, "card-drag");
     ends_a_cycle(&demo);
     let cores: Cores = demo.page.read("() => window.__cores", Value::Null);
-    assert_eq!(cores.at_rest.len(), 1, "{cores:?}");
-    for (sizes, wanted) in [
-        (&cores.at_rest, 0.7),
-        (&cores.pressed, 0.7),
-        (&cores.released, 1.0),
-    ] {
+    // It is drawn pressed from the start, and does not get there.
+    assert_eq!(cores.at_rest, [0.7], "{cores:?}");
+    for (sizes, wanted) in [(&cores.pressed, 0.7), (&cores.released, 1.0)] {
         assert!(!sizes.is_empty(), "{cores:?}");
         let is_right = |size: &f64| (size - wanted).abs() <= 0.01;
         assert!(sizes.iter().all(is_right), "{sizes:?} and not {wanted}");
