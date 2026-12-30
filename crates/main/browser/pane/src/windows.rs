@@ -269,9 +269,11 @@ impl PaneSystem for WindowsPanes {
         let unreadable = |error: io::Error| PaneError::ProfilesUnreadable {
             message: error.to_string(),
         };
-        let folders = match self.home.data_dir.join(PROFILES_FOLDER).read_dir() {
+        let root = self.home.data_dir.join(PROFILES_FOLDER);
+        let folders = match root.read_dir() {
             Ok(folders) => folders,
-            Err(error) if is_not_found(&error) => return Ok(Vec::new()),
+            // Windows says of a file in the folder's place that nothing is there.
+            Err(error) if is_not_found(&error) && !root.is_file() => return Ok(Vec::new()),
             Err(error) => return Err(unreadable(error)),
         };
         let is_deleted = deleted::is_noted(&self.home.data_dir).map_err(unreadable)?;
@@ -409,6 +411,12 @@ mod tests {
         let data = tempfile::tempdir().unwrap();
         let panes = WindowsPanes::apart(Arc::new(NoThread), data.path());
         assert_eq!(panes.saved_profiles(), Ok(Vec::new()));
+        // What cannot be read is no empty list.
+        std::fs::write(data.path().join(PROFILES_FOLDER), "").unwrap();
+        assert!(matches!(
+            panes.saved_profiles(),
+            Err(PaneError::ProfilesUnreadable { .. })
+        ));
     }
 
     #[test]
