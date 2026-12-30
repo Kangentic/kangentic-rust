@@ -109,6 +109,16 @@ pub fn a_moving_element_never_stands_still_on_a_busy_page(browser: &Browser) {
     assert!(clicked.is_err(), "it was clicked while it moved");
 }
 
+pub fn a_value_that_is_undefined_is_not_in_the_answer(browser: &Browser) {
+    let page = open(browser, "<p>text</p>");
+    let function = "() => ({ gone: undefined, none: null, kept: { gone: undefined, one: 1 }, list: [undefined, { gone: undefined }] })";
+    assert_eq!(
+        read(&page, function),
+        json!({ "none": null, "kept": { "one": 1 }, "list": [null, {}] })
+    );
+    assert_eq!(read(&page, "() => undefined"), Value::Null);
+}
+
 pub fn tells_what_the_page_says_and_what_it_did_not_catch(browser: &Browser) {
     let page = open(browser, "<p>text</p>");
     let (lines, hear) = ears();

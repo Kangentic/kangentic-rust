@@ -25,6 +25,10 @@ pub const FILE: File = File::free(&[
         console_and_errors,
     ),
     ("hears a frame of another site", far_frame),
+    (
+        "a value that is undefined is not in the answer",
+        undefined_value,
+    ),
     ("a page that has gone is heard to its end", gone_page),
     ("a page listens while others close", others_close),
     ("hears the events of the protocol", protocol_events),
@@ -135,6 +139,10 @@ fn console_and_errors() {
 
 fn far_frame() {
     page::hears_a_frame_of_another_site(&plain_browser());
+}
+
+fn undefined_value() {
+    page::a_value_that_is_undefined_is_not_in_the_answer(&plain_browser());
 }
 
 fn gone_page() {
