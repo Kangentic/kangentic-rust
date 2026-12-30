@@ -81,6 +81,11 @@ test.describe('Welcome screen readiness', () => {
     // No subtext when ready: the button plus its folder icon already says it,
     // and the native picker repeats the same line one click later.
     await expect(page.getByText('You can look around now and install an agent later.')).toHaveCount(0);
+
+    // The app version renders beside the wordmark.
+    const version = page.locator('[data-testid="welcome-app-version"]');
+    await expect(version).toBeVisible();
+    await expect(version).toHaveText('v0.1.0');
   });
 
   test('blocked (no agent found): CTA stays enabled, panel auto-expands, blocked subtext shown', async () => {
@@ -214,14 +219,6 @@ test.describe('Welcome screen readiness', () => {
       restFrameAnimationName,
       'prefers-reduced-motion emulation never took effect, so this test was exercising the normal animated path',
     ).toBe('none');
-  });
-
-  test('the app version renders beside the wordmark', async () => {
-    ({ browser, page } = await launchWithOverrides({}));
-
-    const version = page.locator('[data-testid="welcome-app-version"]');
-    await expect(version).toBeVisible();
-    await expect(version).toHaveText('v0.1.0');
   });
 
   test('ember theme: the CTA text uses the accent-on token, not hardcoded white', async () => {

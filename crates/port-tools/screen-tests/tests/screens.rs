@@ -198,13 +198,28 @@ mod kebab_menu_escape_guard;
 mod kimi_subagent_activity_log;
 mod knowledge_graph;
 mod knowledge_graph_context;
+mod label_input;
+mod languages_gaps;
+mod linear_import;
 mod notifications_tab;
+mod obsidian_import;
+mod onboarding_welcome_screen;
+mod pattern_lines_field;
 mod playwright_answers_rust_only;
+mod pr_link_badge;
+mod pr_link_resolve_toast;
+mod pr_url;
+mod project_open_not_found;
 mod project_sidebar_search;
 mod segmented_control;
+mod setting_text_input_commit;
 mod settings_artifacts;
 mod settings_pausing_agents;
 mod settings_stay_awake;
+mod sidebar_divider;
+mod sidebar_paused_count;
+mod task_card_context_window;
+mod task_card_display_id;
 mod view_toggle_no_cross_fade;
 mod window_drag_free_move;
 mod workflow_agent_prompt_setting;
@@ -576,16 +591,37 @@ pub const FILES: &[(&str, &File)] = &[
     ),
     ("knowledge_graph", &knowledge_graph::FILE),
     ("knowledge_graph_context", &knowledge_graph_context::FILE),
+    ("label_input", &label_input::FILE),
+    ("languages_gaps", &languages_gaps::FILE),
+    ("linear_import", &linear_import::FILE),
     ("notifications_tab", &notifications_tab::FILE),
+    ("obsidian_import", &obsidian_import::FILE),
+    (
+        "onboarding_welcome_screen",
+        &onboarding_welcome_screen::FILE,
+    ),
+    ("pattern_lines_field", &pattern_lines_field::FILE),
     (
         "playwright_answers_rust_only",
         &playwright_answers_rust_only::FILE,
     ),
+    ("pr_link_badge", &pr_link_badge::FILE),
+    ("pr_link_resolve_toast", &pr_link_resolve_toast::FILE),
+    ("pr_url", &pr_url::FILE),
+    ("project_open_not_found", &project_open_not_found::FILE),
     ("project_sidebar_search", &project_sidebar_search::FILE),
     ("segmented_control", &segmented_control::FILE),
+    (
+        "setting_text_input_commit",
+        &setting_text_input_commit::FILE,
+    ),
     ("settings_artifacts", &settings_artifacts::FILE),
     ("settings_pausing_agents", &settings_pausing_agents::FILE),
     ("settings_stay_awake", &settings_stay_awake::FILE),
+    ("sidebar_divider", &sidebar_divider::FILE),
+    ("sidebar_paused_count", &sidebar_paused_count::FILE),
+    ("task_card_context_window", &task_card_context_window::FILE),
+    ("task_card_display_id", &task_card_display_id::FILE),
     (
         "view_toggle_no_cross_fade",
         &view_toggle_no_cross_fade::FILE,
