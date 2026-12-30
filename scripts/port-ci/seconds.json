@@ -272,11 +272,11 @@
    "seconds": 0.1,
    "tests": 1
   },
-  "ui/activity-marks-gaps.spec.ts": {
+  "ui/activity_marks_gaps.rs": {
    "seconds": 5.7,
    "tests": 3
   },
-  "ui/activity-marks.spec.ts": {
+  "ui/activity_marks.rs": {
    "seconds": 21.6,
    "tests": 14
   },
@@ -284,7 +284,7 @@
    "seconds": 10.6,
    "tests": 8
   },
-  "ui/add-remote-project.spec.ts": {
+  "ui/add_remote_project.rs": {
    "seconds": 26.8,
    "tests": 23
   },
@@ -292,19 +292,19 @@
    "seconds": 13.2,
    "tests": 10
   },
-  "ui/agent-driven-invalidation.spec.ts": {
+  "ui/agent_driven_invalidation.rs": {
    "seconds": 31.6,
    "tests": 16
   },
-  "ui/agent-monitor.spec.ts": {
+  "ui/agent_monitor.rs": {
    "seconds": 92.5,
    "tests": 55
   },
-  "ui/agent-open-pane-focus.spec.ts": {
+  "ui/agent_open_pane_focus.rs": {
    "seconds": 4.6,
    "tests": 5
   },
-  "ui/agent-open-pane-hosting.spec.ts": {
+  "ui/agent_open_pane_hosting.rs": {
    "seconds": 12.5,
    "tests": 5
   },
@@ -324,7 +324,7 @@
    "seconds": 7.3,
    "tests": 4
   },
-  "ui/announcements.spec.ts": {
+  "ui/announcements.rs": {
    "seconds": 3.7,
    "tests": 12
   },
@@ -340,7 +340,7 @@
    "seconds": 18.1,
    "tests": 12
   },
-  "ui/archived-lazy-load.spec.ts": {
+  "ui/archived_lazy_load.rs": {
    "seconds": 11.2,
    "tests": 5
   },
@@ -352,11 +352,11 @@
    "seconds": 4.2,
    "tests": 1
   },
-  "ui/artifacts-pop-out-saved-view.spec.ts": {
+  "ui/artifacts_pop_out_saved_view.rs": {
    "seconds": 8.1,
    "tests": 4
   },
-  "ui/artifacts-view.spec.ts": {
+  "ui/artifacts_view.rs": {
    "seconds": 189.1,
    "tests": 55
   },
@@ -388,7 +388,7 @@
    "seconds": 19.5,
    "tests": 23
   },
-  "ui/backlog-list-columns.spec.ts": {
+  "ui/backlog_list_columns.rs": {
    "seconds": 5.6,
    "tests": 1
   },
@@ -400,7 +400,7 @@
    "seconds": 40.3,
    "tests": 23
   },
-  "ui/base-ref-picker.spec.ts": {
+  "ui/base_ref_picker.rs": {
    "seconds": 19.8,
    "tests": 15
   },
@@ -408,7 +408,7 @@
    "seconds": 2.2,
    "tests": 1
   },
-  "ui/board-collapse.spec.ts": {
+  "ui/board_collapse.rs": {
    "seconds": 16.9,
    "tests": 15
   },
@@ -420,7 +420,7 @@
    "seconds": 3.6,
    "tests": 2
   },
-  "ui/board-cross-column-drop-gap.spec.ts": {
+  "ui/board_cross_column_drop_gap.rs": {
    "seconds": 27.8,
    "tests": 16
   },
@@ -432,7 +432,7 @@
    "seconds": 3.3,
    "tests": 12
   },
-  "ui/board-gaps-cards.spec.ts": {
+  "ui/board_gaps_cards.rs": {
    "seconds": 17.9,
    "tests": 12
   },
@@ -448,7 +448,7 @@
    "seconds": 24.9,
    "tests": 14
   },
-  "ui/board-manager-agent-gate.spec.ts": {
+  "ui/board_manager_agent_gate.rs": {
    "seconds": 5.5,
    "tests": 2
   },
@@ -456,19 +456,19 @@
    "seconds": 45.8,
    "tests": 38
   },
-  "ui/board-manager-dialog-ext.spec.ts": {
+  "ui/board_manager_dialog_ext.rs": {
    "seconds": 19.7,
    "tests": 27
   },
-  "ui/board-manager-dialog.spec.ts": {
+  "ui/board_manager_dialog.rs": {
    "seconds": 18.7,
    "tests": 19
   },
-  "ui/board-manager-legacy-role.spec.ts": {
+  "ui/board_manager_legacy_role.rs": {
    "seconds": 3.6,
    "tests": 2
   },
-  "ui/board-manager-profiles.spec.ts": {
+  "ui/board_manager_profiles.rs": {
    "seconds": 19.5,
    "tests": 12
   },
@@ -476,11 +476,11 @@
    "seconds": 0.1,
    "tests": 1
   },
-  "ui/board-prompts-settings.spec.ts": {
+  "ui/board_prompts_settings.rs": {
    "seconds": 25,
    "tests": 9
   },
-  "ui/board-prompts.spec.ts": {
+  "ui/board_prompts.rs": {
    "seconds": 58.5,
    "tests": 30
   },
@@ -488,59 +488,59 @@
    "seconds": 25.4,
    "tests": 17
   },
-  "ui/browser-crashed-marks.spec.ts": {
+  "ui/browser_crashed_marks.rs": {
    "seconds": 3.1,
    "tests": 2
   },
-  "ui/browser-download-toast.spec.ts": {
+  "ui/browser_download_toast.rs": {
    "seconds": 0.4,
    "tests": 3
   },
-  "ui/browser-empty-state.spec.ts": {
+  "ui/browser_empty_state.rs": {
    "seconds": 3.6,
    "tests": 6
   },
-  "ui/browser-offscreen-surface.spec.ts": {
+  "ui/browser_offscreen_surface.rs": {
    "seconds": 14.3,
    "tests": 8
   },
-  "ui/browser-pane-active.spec.ts": {
+  "ui/browser_pane_active.rs": {
    "seconds": 8.3,
    "tests": 10
   },
-  "ui/browser-pane-agent-input-focus.spec.ts": {
+  "ui/browser_pane_agent_input_focus.rs": {
    "seconds": 73.5,
    "tests": 19
   },
-  "ui/browser-pane-close.spec.ts": {
+  "ui/browser_pane_close.rs": {
    "seconds": 13.4,
    "tests": 5
   },
-  "ui/browser-pane-crashed.spec.ts": {
+  "ui/browser_pane_crashed.rs": {
    "seconds": 0.7,
    "tests": 1
   },
-  "ui/browser-pane-hold-on-hide.spec.ts": {
+  "ui/browser_pane_hold_on_hide.rs": {
    "seconds": 9.3,
    "tests": 9
   },
-  "ui/browser-pane-jar-sync-gate.spec.ts": {
+  "ui/browser_pane_jar_sync_gate.rs": {
    "seconds": 12.6,
    "tests": 5
   },
-  "ui/browser-pane-park-on-close.spec.ts": {
+  "ui/browser_pane_park_on_close.rs": {
    "seconds": 19.2,
    "tests": 12
   },
-  "ui/browser-pane-refetch-guard.spec.ts": {
+  "ui/browser_pane_refetch_guard.rs": {
    "seconds": 1.9,
    "tests": 1
   },
-  "ui/browser-pane-registration.spec.ts": {
+  "ui/browser_pane_registration.rs": {
    "seconds": 9,
    "tests": 10
   },
-  "ui/browser-pane-request-bridge.spec.ts": {
+  "ui/browser_pane_request_bridge.rs": {
    "seconds": 6,
    "tests": 7
   },
@@ -548,7 +548,7 @@
    "seconds": 18.9,
    "tests": 14
   },
-  "ui/browser-pane-viewport-chip.spec.ts": {
+  "ui/browser_pane_viewport_chip.rs": {
    "seconds": 10.2,
    "tests": 7
   },
