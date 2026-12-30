@@ -206,6 +206,15 @@ mod tests {
         assert_eq!(chromium.panes().processes().await, Ok(Vec::new()));
     }
 
+    // runs-here: nothing starts before the first pane.
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn a_program_without_windows_of_its_own_can_show_panes() {
+        let data = tempfile::tempdir().unwrap();
+        let panes = app_panes(Arc::new(AtOnce), data.path().to_owned(), false);
+        assert!(panes.is_available());
+    }
+
     #[test]
     fn a_resolved_path_is_written_the_plain_way() {
         for (resolved, plain) in [

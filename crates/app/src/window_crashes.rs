@@ -79,6 +79,7 @@ mod in_chromium {
     }
 
     /// Whether a window shows nothing after it.
+    #[cfg(any(windows, test))]
     pub fn ends_the_page(failure: &ProcessFailure) -> bool {
         read(failure).is_some_and(|(process, _)| process != Process::Graphics)
     }

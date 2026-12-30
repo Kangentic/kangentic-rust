@@ -107,7 +107,11 @@ fn as_pane_error(error: &io::Error) -> PaneError {
 /// Remove a folder, waiting for a browser that has just ended to let go of it. One that is not there is
 /// not an error.
 fn remove_folder(folder: &Path) -> Result<(), PaneError> {
-    let end = Instant::now() + FILES_LIMIT;
+    remove_within(folder, FILES_LIMIT)
+}
+
+fn remove_within(folder: &Path, limit: Duration) -> Result<(), PaneError> {
+    let end = Instant::now() + limit;
     loop {
         match remove_tree(folder) {
             Ok(()) => return Ok(()),
@@ -255,7 +259,10 @@ mod tests {
         let mut alone = std::fs::File::options();
         alone.write(true).create_new(true).share_mode(0);
         let held = alone.open(profile.join("Cookies")).unwrap();
-        assert!(remove_tree(&profile).is_err());
+        assert!(matches!(
+            remove_within(&profile, Duration::ZERO),
+            Err(PaneError::System { .. })
+        ));
         let ends = std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(150));
             drop(held);

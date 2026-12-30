@@ -484,6 +484,7 @@ mod tests {
         };
         assert_eq!(pane.take_input(false).await, Ok(()));
         assert_eq!(pane.tint(tint).await, Ok(()));
+        assert_eq!(pane.rest(true).await, Ok(()));
         assert_eq!(pane.number(), None);
         assert_eq!(pane.0.load(std::sync::atomic::Ordering::SeqCst), 0);
         // Where it cannot say at which end Tab came in, the page gets the keyboard all the same.

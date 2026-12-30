@@ -44,6 +44,7 @@ enum Window {
     /// The areas that move the window, and those in them that do not.
     Framed(Host, Vec<(bool, Rect)>, f64),
     TakesInput(Host, bool),
+    Tinted(Host, [u8; 3]),
 }
 
 struct FakeWindows {
@@ -95,6 +96,10 @@ impl HostWindows for FakeWindows {
     }
     fn take_input(&self, host: Host, takes: bool) -> Result<(), PaneError> {
         self.note(Window::TakesInput(host, takes));
+        Ok(())
+    }
+    fn tint(&self, host: Host, tint: Tint) -> Result<(), PaneError> {
+        self.note(Window::Tinted(host, tint.color));
         Ok(())
     }
     fn set_parent(&self, _: Host, _: WindowHandle) -> Result<(), PaneError> {
@@ -606,6 +611,36 @@ async fn the_users_mouse_is_held_back_from_the_page_and_given_again() {
         pane.take_input(takes).await.unwrap();
         assert_eq!(next(&rig.windows), Window::TakesInput(host, takes));
     }
+}
+
+#[tokio::test]
+async fn a_color_lies_over_the_window_of_its_own_pane() {
+    let rig = rig();
+    let (pane, _helper, page) = opened(&rig, setup(false, None).0).await;
+    next(&rig.windows);
+    let tint = Tint {
+        color: [9, 8, 7],
+        opacity: 0.5,
+        fade: Duration::ZERO,
+    };
+    pane.tint(tint).await.unwrap();
+    let tinted = Window::Tinted(Host(page.window), [9, 8, 7]);
+    assert_eq!(next(&rig.windows), tinted);
+}
+
+#[tokio::test]
+async fn a_pane_that_is_still_being_made_closes_with_the_others() {
+    let rig = rig();
+    let (goes_on, held) = channel();
+    rig.thread.run(Box::new(move || next(&held)));
+    // Its window waits for the thread of the windows.
+    let pane = rig.panes.create(&profile(), setup(false, None).0);
+    let closed = rig.panes.shut_down();
+    assert!(pane.await.is_err());
+    goes_on.send(()).unwrap();
+    assert_eq!(closed.await, Ok(()));
+    assert_eq!(next(&rig.windows), Window::Destroyed(Host(1)));
+    assert!(rig.helpers.try_recv().is_err(), "no browser starts for it");
 }
 
 fn file() -> Question {

@@ -176,9 +176,85 @@ extern "system" fn procedure(strip: HWND, message: u32, w: WPARAM, l: LPARAM) ->
 
 #[cfg(test)]
 mod tests {
-    use windows::Win32::UI::WindowsAndMessaging::WS_CAPTION;
+    use tauri_runtime::RuntimeInitArgs;
+    use tauri_runtime::dpi::PhysicalSize;
+    use tauri_runtime::window::WindowBuilder as _;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        ChildWindowFromPoint, GW_CHILD, GetWindow, MSG, PM_REMOVE, PeekMessageW, SendMessageW,
+        WINDOW_EX_STYLE, WS_CAPTION, WS_VISIBLE,
+    };
 
     use super::*;
+    use crate::builder::Builder;
+
+    fn is_shown(strip: HWND) -> bool {
+        // SAFETY: it only reads, and takes any window.
+        let style = unsafe { GetWindowLongPtrW(strip, GWL_STYLE) } as u32;
+        style & WS_VISIBLE.0 != 0
+    }
+
+    fn place_of(strip: HWND) -> RECT {
+        let mut place = RECT::default();
+        // SAFETY: `place` outlives the call.
+        unsafe { GetWindowRect(strip, &mut place) }.unwrap();
+        place
+    }
+
+    // runs-here: its window is never on the screen, and goes with the test
+    #[test]
+    fn the_strip_stays_over_the_page_and_hands_a_press_to_the_window() {
+        let events = super::super::events::<()>(RuntimeInitArgs::default(), true);
+        let window = Builder::new().visible(false).decorations(false);
+        let window = window.inner_size(300.0, 200.0).build(&events).unwrap();
+        let whole = HWND(window.hwnd() as *mut _);
+        // SAFETY: it only reads, and the window is of this thread.
+        let strip = unsafe { GetWindow(whole, GW_CHILD) }.unwrap();
+        assert!(is_shown(strip));
+
+        window.set_inner_size(PhysicalSize::new(500, 200));
+        let place = place_of(strip);
+        assert_eq!(place.right - place.left, 500);
+
+        // SAFETY: the class is one of Windows, and the window is of this thread.
+        let page = unsafe {
+            let style = WS_CHILD | WS_VISIBLE;
+            let class = w!("STATIC");
+            let none = WINDOW_EX_STYLE(0);
+            let parent = Some(whole);
+            CreateWindowExW(
+                none, class, None, style, 0, 0, 500, 200, parent, None, None, None,
+            )
+        }
+        .unwrap();
+        // SAFETY: it only reads, and the window is of this thread.
+        let at = |y| unsafe { ChildWindowFromPoint(whole, POINT { x: 250, y }) };
+        assert_eq!([at(0), at(100)], [strip, page]);
+
+        let on_the_edge = |x: i32| LPARAM(((place.top << 16) | (x & 0xFFFF)) as isize);
+        for (x, part) in [
+            (place.left, HTTOPLEFT),
+            (place.left + 250, HTTOP),
+            (place.right - 1, HTTOPRIGHT),
+        ] {
+            // SAFETY: the strip is of this thread, and the message takes any numbers.
+            let hit = unsafe { SendMessageW(strip, WM_NCHITTEST, None, Some(on_the_edge(x))) };
+            assert_eq!(hit.0, part as isize);
+        }
+        let press = (WPARAM(HTTOP as usize), on_the_edge(place.left + 250));
+        let mut got = MSG::default();
+        // SAFETY: both windows are of this thread, and `got` outlives the call.
+        let is_there = unsafe {
+            SendMessageW(strip, WM_NCLBUTTONDOWN, Some(press.0), Some(press.1));
+            let one = (WM_NCLBUTTONDOWN, WM_NCLBUTTONDOWN);
+            PeekMessageW(&mut got, Some(whole), one.0, one.1, PM_REMOVE).as_bool()
+        };
+        assert!(is_there);
+        assert_eq!((got.wParam, got.lParam), press);
+
+        // Windows has an edge of its own above a title bar.
+        window.set_decorations(true);
+        assert!(!is_shown(strip));
+    }
 
     #[test]
     fn only_a_window_without_a_title_bar_that_changes_its_size_has_the_edge() {

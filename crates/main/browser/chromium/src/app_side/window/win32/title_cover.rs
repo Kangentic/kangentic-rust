@@ -170,7 +170,9 @@ extern "system" fn procedure(cover: HWND, message: u32, w: WPARAM, l: LPARAM) ->
 #[cfg(test)]
 mod tests {
     use windows::Win32::Foundation::POINT;
-    use windows::Win32::UI::WindowsAndMessaging::{ChildWindowFromPoint, SendMessageW};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        ChildWindowFromPoint, GetParent, MSG, PM_REMOVE, PeekMessageW, SendMessageW,
+    };
 
     use super::super::{Win32Windows, handle};
     use super::*;
@@ -215,6 +217,25 @@ mod tests {
         // SAFETY: the cover is a window of this thread, and the message takes any numbers.
         let hit = unsafe { SendMessageW(cover, WM_NCHITTEST, None, None) };
         assert_eq!(hit.0, HTCAPTION as isize);
+
+        // The window around it gets each press, and shows its menu after one with the right button.
+        // SAFETY: it only reads, and the host is a window of this thread.
+        let around = unsafe { GetParent(handle(host)) }.unwrap();
+        let press = (WPARAM(HTCAPTION as usize), LPARAM(10 << 16 | 10));
+        for (message, told) in [
+            (WM_NCLBUTTONDOWN, WM_NCLBUTTONDOWN),
+            (WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDBLCLK),
+            (WM_NCRBUTTONUP, WM_POPUPSYSTEMMENU),
+        ] {
+            let mut got = MSG::default();
+            // SAFETY: both windows are of this thread, and `got` outlives the call.
+            let is_there = unsafe {
+                SendMessageW(cover, message, Some(press.0), Some(press.1));
+                PeekMessageW(&mut got, Some(around), told, told, PM_REMOVE).as_bool()
+            };
+            assert!(is_there);
+            assert_eq!((got.wParam, got.lParam), press);
+        }
 
         // A page that is drawn anew says so again, with other areas or none.
         let lower = (true, Rect::new(0, 100, 300, 20));

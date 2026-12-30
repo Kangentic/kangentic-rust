@@ -375,11 +375,14 @@ await check('the wheel zooms a Browser pane while Ctrl is held, unless its page 
     await until('a larger page', near(first * 1.1));
     hand.turnWheel(-1);
     await until('the size from before', near(first));
-    await run("window.turns = 0; addEventListener('wheel', (event) => { event.preventDefault(); window.turns += 1; }, { passive: false }); 1");
+    await run("window.turns = []; addEventListener('wheel', (event) => { event.preventDefault(); window.turns.push(event.cancelable); }, { passive: false }); 1");
+    // Of turns that follow each other closely Chromium lets a page take only the first, and this one is a new turn.
+    await sleep(1_500);
     hand.turnWheel(1);
-    await until('the page to take the wheel', async () => Number(await run('window.turns')) > 0);
+    await until('the page to hear the wheel', async () => Number(await run('window.turns.length')) > 0);
     await sleep(500);
   });
+  assert.equal(await run('window.turns.join()'), 'true', 'the page can take the wheel');
   assert.equal(await scale(), first);
 }));
 
