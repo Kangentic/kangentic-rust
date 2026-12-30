@@ -377,8 +377,8 @@ fn ask(name: &str, waits: &Rc<RefCell<Waits>>) -> Option<()> {
         }
         "watch-none" => waits.borrow_mut().watch = None,
         "seen" => {
-            let watch = SeenWatch::new(|is_seen| told(&format!("in view {is_seen}")))?;
-            watch.watch(&find("item-5")?);
+            let item = find("item-5")?;
+            let watch = SeenWatch::new(&item, |is_seen| told(&format!("in view {is_seen}")))?;
             waits.borrow_mut().seen = Some(watch);
         }
         "seen-none" => waits.borrow_mut().seen = None,

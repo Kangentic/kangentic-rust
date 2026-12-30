@@ -190,7 +190,9 @@ impl ActivityIntervalRecorder {
             store.in_one_go(|| {
                 store.close_open_interval(session_id, at, &transition.trigger)?;
                 self.open(store, session_id, subject, &opening)
-            })
+            })?;
+            self.note_what_holds(session_id, &opening);
+            Ok(())
         })
     }
 
@@ -215,7 +217,9 @@ impl ActivityIntervalRecorder {
                 started_ms: self.clock.now_ms(),
                 reason_kind: self.host.activity_reason(session_id).as_ref().map(kind_of),
             };
-            self.open(store, session_id, subject, &opening)
+            self.open(store, session_id, subject, &opening)?;
+            self.note_what_holds(session_id, &opening);
+            Ok(())
         })
     }
 
@@ -255,7 +259,9 @@ impl ActivityIntervalRecorder {
             store.in_one_go(|| {
                 store.close_open_interval(session_id, now, trigger)?;
                 self.open(store, session_id, &subject, &opening)
-            })
+            })?;
+            self.note_what_holds(session_id, &opening);
+            Ok(())
         })
     }
 
@@ -284,7 +290,11 @@ impl ActivityIntervalRecorder {
                 IntervalAgent::Task
             },
         };
-        store.open_interval(&input, &iso_text(self.clock.now_ms())?)?;
+        store.open_interval(&input, &iso_text(self.clock.now_ms())?)
+    }
+
+    /// Call it once the row is written for good. One that was not written leaves the note as it was.
+    fn note_what_holds(&self, session_id: &str, opening: &Opening<'_>) {
         let mut held_by_shell = self.held_by_shell.borrow_mut();
         if opening.state == ActivityState::Thinking {
             let by_shell = opening.reason_kind == Some(ReasonKind::BackgroundShell);
@@ -292,7 +302,6 @@ impl ActivityIntervalRecorder {
         } else {
             held_by_shell.remove(session_id);
         }
-        Ok(())
     }
 }
 

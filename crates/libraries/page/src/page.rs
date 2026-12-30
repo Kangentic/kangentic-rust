@@ -306,8 +306,8 @@ impl Drop for SizeWatch {
     }
 }
 
-/// Calls back when an element it watches comes into view or leaves it, and once right after it starts to watch one. What a
-/// box around the element cuts off is out of view too.
+/// Calls back when its element comes into view or leaves it, and once right after it is made. What a box around the element
+/// cuts off is out of view too.
 #[must_use = "it stops watching when it is dropped"]
 pub struct SeenWatch {
     observer: IntersectionObserver,
@@ -315,7 +315,7 @@ pub struct SeenWatch {
 }
 
 impl SeenWatch {
-    pub fn new(mut call: impl FnMut(bool) + 'static) -> Option<Self> {
+    pub fn new(element: &WebElement, mut call: impl FnMut(bool) + 'static) -> Option<Self> {
         window()?;
         let call = here(move |entries: js_sys::Array| {
             // An element that came and went between two frames has more entries than one.
@@ -326,14 +326,11 @@ impl SeenWatch {
         });
         let call = Closure::<dyn FnMut(js_sys::Array)>::new(call);
         let observer = IntersectionObserver::new(call.as_ref().unchecked_ref()).ok()?;
+        observer.observe(element);
         Some(Self {
             observer,
             _call: call,
         })
-    }
-
-    pub fn watch(&self, element: &WebElement) {
-        self.observer.observe(element);
     }
 }
 

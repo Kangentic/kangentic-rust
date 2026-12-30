@@ -139,7 +139,8 @@ impl<'db> ActivityIntervalStore<'db> {
         Self { db }
     }
 
-    /// Writes what `work` writes in one go, so that the disk is asked once. What was written before a failure stays.
+    /// Writes what `work` writes in one go, so that the disk is asked once. When `work` fails, what it wrote before
+    /// that stays. When the database cannot keep it, nothing of it does.
     ///
     /// # Errors
     /// When `work` fails, or the database cannot be written.
@@ -152,8 +153,9 @@ impl<'db> ActivityIntervalStore<'db> {
         }
         let writing = self.db.unchecked_transaction()?;
         let done = work();
-        writing.commit()?;
-        done
+        let kept = writing.commit();
+        done?;
+        Ok(kept?)
     }
 
     /// `recorded_at` is the time now, as `toISOString()` writes it.

@@ -1,6 +1,5 @@
 //! What a task's card shows, and the facts it shows them from.
 
-use std::cell::RefCell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
@@ -23,7 +22,7 @@ use kangentic_ui_common::issue_links::issue_links_focus::open_issue_links_editor
 use kangentic_ui_common::marks::ActivityMarkName;
 use kangentic_ui_common::outside::use_outside;
 use kangentic_ui_common::pr_link::{PrCardRow, PrLink, PrLinkVariant};
-use kangentic_ui_hooks::reactive::{use_memo_with, use_store};
+use kangentic_ui_hooks::reactive::{use_followed, use_memo_with, use_store};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{
     CIRCLE_EXCLAMATION_POINT, CIRCLE_PAUSE, CLOCK, GLOBE, LOADER_CIRCLE, PAPERCLIP,
@@ -39,7 +38,7 @@ use kangentic_ui_utils_text::strip_markdown::strip_markdown;
 
 use crate::agent_wait::{CardTitleMark, TitleRowMark, card_title_mark, title_row_mark};
 use crate::automations_disabled_strip::AutomationsDisabledStrip;
-use crate::board_page::use_board_page;
+use crate::board_page::{BoardPage, use_board_page};
 use crate::card_message_trail::{
     CardMessageTrail, ExcerptLines, TrailMode, excerpt_lines_for, trail_mode_for,
 };
@@ -333,20 +332,28 @@ struct CardSettings {
     trail_mode: Option<TrailMode>,
 }
 
-/// The id of a project, and its agent.
-type CardProject = (String, String);
-
-/// The project a card was drawn in. When another one opens, the cards of the old board are still there for a moment, and
-/// none of them has to be drawn again before it goes.
-fn own_project(own: &mut Option<CardProject>, open: Option<CardProject>) -> Option<CardProject> {
-    let is_of_another = match (&*own, &open) {
-        (Some((own, _)), Some((open, _))) => own != open,
-        _ => false,
-    };
-    if open.is_some() && !is_of_another {
-        *own = open;
-    }
-    own.clone()
+/// `useTaskPoppedOut`. It reads the answer and not the project, so another project that opens draws no card again for it.
+fn use_task_popped_out(page: &BoardPage, task_id: &str) -> bool {
+    let (projects, pop_outs) = (page.projects.store().clone(), page.pop_outs.store().clone());
+    let task_id = task_id.to_owned();
+    use_followed(
+        |changed| {
+            let project_changed = Rc::clone(&changed);
+            vec![
+                page.projects
+                    .store()
+                    .subscribe(move |_, _| project_changed()),
+                page.pop_outs.store().subscribe(move |_, _| changed()),
+            ]
+        },
+        move || {
+            let projects = projects.get();
+            projects.current_project.as_ref().is_some_and(|project| {
+                let key = task_detail_pop_out_key(&project.id, &task_id);
+                pop_outs.get().open_instance_keys.contains(&key)
+            })
+        },
+    )
 }
 
 /// `useTaskCardViewModel`
@@ -367,23 +374,14 @@ pub fn use_task_card_view_model(task: &Task) -> TaskCardViewModel {
         show_task_numbers: state.config.show_task_numbers,
         trail_mode: trail_mode_for(&state.config.card_preview),
     });
-    let own = use_memo_with(task.id.clone(), |_| Rc::new(RefCell::new(None)));
-    let project = use_store(page.projects.store(), move |state| {
-        let open = state.current_project.as_ref();
-        let open = open.map(|project| (project.id.clone(), project.default_agent.clone()));
-        own_project(&mut own.borrow_mut(), open)
+    let popped_out = use_task_popped_out(&page, &task.id);
+    let own_agent = task.agent.clone();
+    let agent_name = use_store(page.projects.store(), move |state| {
+        let project = state.current_project.as_ref();
+        let of_project = || project.map(|project| project.default_agent.clone());
+        own_agent.clone().or_else(of_project)
     });
-    let window_key = project
-        .as_ref()
-        .map(|(project_id, _)| task_detail_pop_out_key(project_id, &task.id));
-    let popped_out = use_store(page.pop_outs.store(), move |state| {
-        window_key
-            .as_ref()
-            .is_some_and(|key| state.open_instance_keys.contains(key))
-    });
-    let default_agent = project.map(|(_, default_agent)| default_agent);
-    let agent_name = task.agent.as_ref().or(default_agent.as_ref());
-    let live_telemetry_unsupported = use_live_telemetry_unsupported(agent_name.map(String::as_str));
+    let live_telemetry_unsupported = use_live_telemetry_unsupported(agent_name.as_deref());
     let archived_age_at = use_memo_with(task.archived_at.clone(), |_| page.others.local_time().now);
 
     let is_live = matches!(facts.display_state, SessionDisplayState::Running { .. });
@@ -946,28 +944,5 @@ pub fn TaskCardCompactBody(task: Shared<Task>, view: TaskCardViewModel) -> Eleme
                 span { class: "text-xs text-fg-disabled", {archived_age} }
             }
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_card_keeps_the_project_it_was_drawn_in() {
-        let project = |id: &str, agent: &str| Some((id.to_owned(), agent.to_owned()));
-        let mut own = None;
-        assert_eq!(own_project(&mut own, None), None);
-        assert_eq!(
-            own_project(&mut own, project("a", "claude")),
-            project("a", "claude")
-        );
-        let changed = own_project(&mut own, project("a", "codex"));
-        assert_eq!(changed, project("a", "codex"), "its agent changed");
-        assert_eq!(
-            own_project(&mut own, project("b", "claude")),
-            project("a", "codex")
-        );
-        assert_eq!(own_project(&mut own, None), project("a", "codex"));
     }
 }

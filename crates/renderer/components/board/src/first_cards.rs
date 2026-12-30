@@ -127,33 +127,41 @@ impl CardFill {
     #[must_use]
     pub fn begin(&self, tasks: usize) -> u64 {
         let (_, height) = page::window_size();
-        let _before = self.0.hurries.take();
-        self.limit_to(first_limit(tasks, height));
+        let limit = first_limit(tasks, height);
+        // A press on the board before this one holds nothing up here.
+        self.0.rests_until.set(0.0);
+        let hurries = limit.map_or_else(Vec::new, |_| self.hear_hurries());
+        let _before = self.0.hurries.replace(hurries);
+        self.limit_to(limit);
         self.0.turns.next()
     }
 
-    /// Adds the others, once the first ones are on the screen. `longest` is how many the longest column has. Scrolling a
-    /// column, pressing into one or a key in one brings all of them at once. A press elsewhere is answered first.
+    /// Scrolling a column, pressing into one, a key in one or a Tab anywhere brings all cards at once. A press elsewhere is
+    /// answered first.
+    fn hear_hurries(&self) -> Vec<Listener> {
+        let Some(window) = page::window() else {
+            return Vec::new();
+        };
+        let hear = |name| {
+            let fill = self.clone();
+            Listener::capture(&window, name, move |event| {
+                if !is_in_a_column(&event) && !walks_the_page(&event) {
+                    fill.0.rests_until.set(page::now() + AFTER_A_PRESS_MS);
+                    return;
+                }
+                fill.limit_to(None);
+                // This is one of them, so they go after it.
+                let hurries = fill.0.hurries.take();
+                next_frame(move || drop(hurries));
+            })
+        };
+        vec![hear("wheel"), hear("pointerdown"), hear("keydown")]
+    }
+
+    /// Adds the others, once the first ones are on the screen. `longest` is how many the longest column has.
     pub fn draw_the_rest(&self, turn: u64, longest: impl Fn() -> usize + 'static) {
         if !self.0.turns.is_newest(turn) || self.limit().is_none() {
             return;
-        }
-        if let Some(window) = page::window() {
-            let hear = |name| {
-                let fill = self.clone();
-                Listener::capture(&window, name, move |event| {
-                    if !is_in_a_column(&event) {
-                        fill.0.rests_until.set(page::now() + AFTER_A_PRESS_MS);
-                        return;
-                    }
-                    fill.limit_to(None);
-                    // This is one of them, so they go after it.
-                    let hurries = fill.0.hurries.take();
-                    next_frame(move || drop(hurries));
-                })
-            };
-            let hurries = vec![hear("wheel"), hear("pointerdown"), hear("keydown")];
-            self.0.hurries.replace(hurries);
         }
         let rest = Rest {
             fill: self.clone(),
@@ -228,6 +236,14 @@ impl Rest {
             self.go_on();
         }
     }
+}
+
+/// Whether this is the key that goes from one element to the next. From outside it can lead to the last card of a column.
+fn walks_the_page(event: &web_sys::Event) -> bool {
+    use wasm_bindgen::JsCast as _;
+
+    let key = event.dyn_ref::<web_sys::KeyboardEvent>();
+    key.is_some_and(|key| key.key() == "Tab" && !key.ctrl_key())
 }
 
 fn is_in_a_column(event: &web_sys::Event) -> bool {

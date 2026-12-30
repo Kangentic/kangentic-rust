@@ -53,7 +53,7 @@ const SLOW_FRAMES = 2.5;
 function installWatch({ harmless, heldBack, longestMs, ticking }) {
   const { core } = window.__TAURI__;
   const ask = core.invoke;
-  const watch = { held: [], pressedAt: null, sign: null, shownAt: null, isArmed: false, presses: 0, ticking: new Set(ticking) };
+  const watch = { held: [], pressedAt: null, sign: null, shownAt: null, isArmed: false, presses: 0, learns: false, ticking: new Set(ticking) };
   window.__firstSign = watch;
   const isHeld = new RegExp(heldBack);
   core.invoke = (command, members, ...rest) => {
@@ -86,7 +86,7 @@ function installWatch({ harmless, heldBack, longestMs, ticking }) {
   const isText = ({ type }) => type === 'characterData';
   const note = (sign) => { watch.sign ??= { sign, at: performance.now() }; };
   new MutationObserver((changes) => {
-    if (watch.pressedAt === null) for (const change of changes.filter(isText)) watch.ticking.add(placeOf(change));
+    if (watch.learns) for (const change of changes.filter(isText)) watch.ticking.add(placeOf(change));
     if (watch.pressedAt === null || watch.sign) return;
     const change = changes.find((one) => isSeen(one) && !(isText(one) && watch.ticking.has(placeOf(one))));
     if (change) note(`${change.type}${change.attributeName ? ` ${change.attributeName}` : ''} of ${change.target.getAttribute?.('data-testid') ?? change.target.nodeName}`);
@@ -150,9 +150,9 @@ function armOn({ mark }) {
   return true;
 }
 
-/** Ends the watch of the last press, and names the texts that changed with no press since the page was loaded. */
+/** Names the texts that changed since `learns` was set, and those known before. */
 function readTicking() {
-  window.__firstSign.pressedAt = null;
+  window.__firstSign.learns = false;
   return [...window.__firstSign.ticking];
 }
 
@@ -229,6 +229,8 @@ for (const [place, program] of programs.entries()) {
     for (const one of SCREENS.filter(({ name }) => wanted.length === 0 || wanted.some((part) => name.includes(part)))) {
       try {
         await enter(one);
+        // Only now. On the way here the presses changed texts too.
+        await page.evaluate(() => { window.__firstSign.learns = true; });
         await sleep(TICK_MS);
         ticking = await page.evaluate(readTicking);
       } catch (error) {

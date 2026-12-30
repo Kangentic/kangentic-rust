@@ -23,12 +23,10 @@ fn anchor_motion_to_timeline(group: &WebElement) {
 fn rest_out_of_view(group: &WebElement) -> Option<SeenWatch> {
     let mark = group.parent_element()?;
     let watched = mark.clone();
-    let watch = SeenWatch::new(move |is_seen| {
+    SeenWatch::new(&mark, move |is_seen| {
         // Fails only for a name that is none. `app.css` has the rest of a mark with it.
         let _ = watched.toggle_attribute_with_force("data-out-of-view", !is_seen);
-    })?;
-    watch.watch(&mark);
-    Some(watch)
+    })
 }
 
 /// One mark. A screen reader skips it unless it has a `label` or children.

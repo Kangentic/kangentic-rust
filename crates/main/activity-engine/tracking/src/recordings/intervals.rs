@@ -19,7 +19,7 @@ use super::{Step, json as answer, load, steps};
 use crate::timers::ManualClock;
 use crate::{
     ActivityIntervalRecorder, ActivityIntervalStore, IntervalAgent, IntervalError, IntervalHost,
-    IntervalSweep, OpenIntervalInput, StoreWork,
+    IntervalSweep, OpenIntervalInput, SessionActivityInterval, StoreWork,
 };
 
 fn project_database() -> Connection {
@@ -272,6 +272,88 @@ impl IntervalHost for FakeSessions {
         }
         work(&ActivityIntervalStore::new(&self.database))
     }
+}
+
+/// A change that the database could not keep leaves the record as it was, in the table and in memory.
+#[test]
+fn goes_on_from_the_last_row_that_was_kept() {
+    let sessions = Rc::new(FakeSessions {
+        facts: RefCell::default(),
+        database: project_database(),
+    });
+    let database = &sessions.database;
+    database
+        .execute_batch(
+            "PRAGMA foreign_keys = ON;
+             CREATE TABLE empty_one (id INTEGER PRIMARY KEY);
+             CREATE TABLE refused (id INTEGER REFERENCES empty_one(id) DEFERRABLE INITIALLY DEFERRED);",
+        )
+        .unwrap();
+    let (clock, _timers) = ManualClock::with_timers();
+    let recorder = ActivityIntervalRecorder::new(sessions.clone(), clock);
+    let change = |from: &str, to: &str, ts: i64| {
+        let transition = json!({
+            "from": from, "to": to, "ts": ts, "trigger": to, "reasonKind": "turn-active",
+        });
+        let mut facts = sessions.facts.borrow_mut();
+        facts.insert("transitions:one".to_owned(), json!([transition]));
+        drop(facts);
+        recorder.on_activity("one", serde_json::from_value(json!(to)).unwrap());
+    };
+    let by_shell = || {
+        let reason = serde_json::from_value(
+            json!({ "kind": "background-shell", "count": 1, "ids": ["b1"] }),
+        );
+        recorder.on_reason("one", ActivityState::Thinking, &reason.unwrap());
+    };
+    let rows = || {
+        let rows = ActivityIntervalStore::new(database)
+            .for_session("one")
+            .unwrap();
+        let row = |row: SessionActivityInterval| (row.enter_trigger, row.exit_trigger);
+        rows.into_iter().map(row).collect::<Vec<_>>()
+    };
+    let text = |text: &str| Some(text.to_owned());
+    {
+        let mut facts = sessions.facts.borrow_mut();
+        let session = json!({
+            "id": "one", "taskId": "task-a", "projectId": "project", "pid": 1, "status": "running", "shell": "bash",
+            "cwd": "/home/dev", "startedAt": "2026-01-01T00:00:00.000Z", "exitCode": null, "resuming": false, "agentSessionId": null,
+        });
+        facts.insert("session:one".to_owned(), session);
+        facts.insert("project:one".to_owned(), json!("project"));
+    }
+    // The disk refuses only as the whole is kept, as a full one does.
+    let refuses = |refuses: bool| {
+        let change = if refuses {
+            "CREATE TRIGGER refuse AFTER INSERT ON session_activity_intervals
+             BEGIN INSERT INTO refused VALUES (1); END;"
+        } else {
+            "DROP TRIGGER refuse;"
+        };
+        database.execute_batch(change).unwrap();
+    };
+
+    refuses(true);
+    change("idle", "thinking", 5);
+    assert!(database.is_autocommit());
+    refuses(false);
+    by_shell();
+    assert_eq!(rows(), [], "there is no span to split");
+
+    change("idle", "thinking", 6);
+    refuses(true);
+    change("thinking", "idle", 7);
+    refuses(false);
+    assert_eq!(rows(), [("thinking".to_owned(), None)], "it still runs");
+    by_shell();
+    assert_eq!(
+        rows(),
+        [
+            ("reason:background-shell".to_owned(), None),
+            ("thinking".to_owned(), text("reason:background-shell")),
+        ]
+    );
 }
 
 #[test]
