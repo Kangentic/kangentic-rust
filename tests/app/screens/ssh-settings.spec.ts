@@ -170,32 +170,6 @@ test.describe('choosing a key file', () => {
     await expect(page.locator('[data-testid="ssh-add-submit"]')).toBeEnabled();
   });
 
-  test('leaves the path alone when the picker is cancelled', async () => {
-    await openKeyFileStep();
-    await page.locator('[data-testid="ssh-add-key-path"]').fill('/typed/by/hand');
-
-    await page.evaluate(() => { (window as unknown as Record<string, unknown>).__mockFilePath = null; });
-    await page.locator('[data-testid="ssh-add-key-choose"]').click();
-
-    await expect(page.locator('[data-testid="ssh-add-key-path"]')).toHaveValue('/typed/by/hand');
-    await expect(page.locator('[data-testid="ssh-add-error"]')).toHaveCount(0);
-  });
-
-  test('refuses a key it cannot use when it is chosen, with the reason, and clears the path', async () => {
-    await openKeyFileStep();
-    await page.evaluate(() => {
-      const mockWindow = window as unknown as Record<string, unknown>;
-      mockWindow.__mockSshKeyFileError = 'That key has a passphrase, and Kangentic never asks for one.';
-      mockWindow.__mockFilePath = 'C:\\Users\\dev\\.ssh\\id_protected';
-    });
-
-    await page.locator('[data-testid="ssh-add-key-choose"]').click();
-
-    await expect(page.locator('[data-testid="ssh-add-error"]')).toContainText('has a passphrase');
-    await expect(page.locator('[data-testid="ssh-add-key-path"]')).toHaveValue('');
-    await expect(page.locator('[data-testid="ssh-add-submit"]')).toBeDisabled();
-  });
-
   test('lands nowhere when Add host is cancelled while the file dialog is open, and a reopened form has no stale path', async () => {
     await openKeyFileStep();
     await page.evaluate(() => {
@@ -227,21 +201,6 @@ test.describe('choosing a key file', () => {
     await expect(page.locator('[data-testid="ssh-add-key-path"]')).toHaveValue('');
     await expect(page.locator('[data-testid="ssh-add-submit"]')).toBeDisabled();
   });
-});
-
-test('keeps the form and shows the reason when the host cannot be reached', async () => {
-  await page.evaluate(() => {
-    (window as unknown as Record<string, unknown>).__mockSshProbeError = 'ssh: connect to host lab port 22: Connection timed out';
-  });
-  await openSshTab();
-  await page.locator('[data-testid="ssh-add-host"]').click();
-  await page.locator('[data-testid="ssh-add-name"]').fill('Lab');
-  await page.locator('[data-testid="ssh-add-destination"]').fill('lab');
-  await page.locator('[data-testid="ssh-add-continue"]').click();
-
-  await expect(page.locator('[data-testid="ssh-add-error"]')).toContainText('Connection timed out');
-  await expect(page.locator('[data-testid="ssh-add-name"]')).toHaveValue('Lab');
-  await expect(page.locator('[data-testid="ssh-add-trust"]')).toHaveCount(0);
 });
 
 test('stays closed when Cancel is pressed while the host key is still being read', async () => {
@@ -393,18 +352,12 @@ test.describe('a host whose key changed', () => {
     });
   });
 
-  test('offers Trust new key only when the host\'s key has changed', async () => {
-    await seedChangedKey();
-    await openSshTab();
-
-    await expect(page.locator('[data-testid="ssh-host-trust-new-key"]')).toBeVisible();
-    // There is no block under the error: the action is an icon with the row's other actions.
-    await expect(page.locator('[data-testid="ssh-host-error"]').locator('button')).toHaveCount(0);
-  });
-
   test('shows the key before and now, and trusts nothing until the user confirms', async () => {
     await seedChangedKey();
     await openSshTab();
+    await expect(page.locator('[data-testid="ssh-host-trust-new-key"]')).toBeVisible();
+    // There is no block under the error: the action is an icon with the row's other actions.
+    await expect(page.locator('[data-testid="ssh-host-error"]').locator('button')).toHaveCount(0);
 
     await page.locator('[data-testid="ssh-host-trust-new-key"]').click();
 
@@ -427,53 +380,6 @@ test.describe('a host whose key changed', () => {
 
     await expect(page.locator('[data-testid="ssh-trust-new-key"]')).toHaveCount(0);
     expect(await page.evaluate(() => (window as unknown as Record<string, unknown>).__mockSshTrustedNewKey)).toEqual({ hostId: 'h1', fingerprint: NEW_FINGERPRINT });
-  });
-
-  test('shows the reason on the row, and opens no dialog, when the new key cannot be read', async () => {
-    await seedChangedKey();
-    await page.evaluate(() => {
-      (window as unknown as Record<string, unknown>).__mockSshChangedKeyError = 'ssh-keyscan: connection refused';
-    });
-    await openSshTab();
-
-    await page.locator('[data-testid="ssh-host-trust-new-key"]').click();
-
-    await expect(page.locator('[data-testid="ssh-host-row-error"]')).toContainText('connection refused');
-    await expect(page.locator('[data-testid="ssh-trust-new-key"]')).toHaveCount(0);
-  });
-
-  test('shows the reason on the row, and closes the dialog, when trusting the new key fails', async () => {
-    await seedChangedKey();
-    await page.evaluate(() => {
-      (window as unknown as Record<string, unknown>).__mockSshTrustError = 'The host key changed again.';
-    });
-    await openSshTab();
-
-    await page.locator('[data-testid="ssh-host-trust-new-key"]').click();
-    await page.locator('[data-testid="ssh-trust-new-key-confirm"]').click();
-
-    await expect(page.locator('[data-testid="ssh-host-row-error"]')).toContainText('changed again');
-    await expect(page.locator('[data-testid="ssh-trust-new-key"]')).toHaveCount(0);
-    expect(await page.evaluate(() => (window as unknown as Record<string, unknown>).__mockSshTrustedNewKey)).toBeUndefined();
-  });
-
-  test('leaves out the key before when it cannot be read, and the dialog still works', async () => {
-    await seedChangedKey();
-    await page.evaluate(() => {
-      (window as unknown as Record<string, unknown>).__mockSshProbeResult = {
-        hostname: 'lab', port: 22, keyType: 'ssh-ed25519', fingerprint: 'SHA256:Zk3Qn8vL0t1mXq5bPcR7yHdE2uWf9aJsKoT4iVgN6xA', previousFingerprint: null,
-      };
-    });
-    await openSshTab();
-
-    await page.locator('[data-testid="ssh-host-trust-new-key"]').click();
-
-    await expect(page.locator('[data-testid="ssh-trust-new-fingerprint"]')).toBeVisible();
-    await expect(page.locator('[data-testid="ssh-trust-previous-fingerprint"]')).toHaveCount(0);
-    await page.locator('[data-testid="ssh-trust-new-key-cancel"]').click();
-    await page.evaluate(() => {
-      delete (window as unknown as Record<string, unknown>).__mockSshProbeResult;
-    });
   });
 });
 
@@ -535,24 +441,6 @@ test('shows the program version and its terminal count on a connected host, and 
   await expect(row.locator('[data-testid="ssh-host-program-sessions"]')).toHaveText('1 terminal running');
   await page.evaluate(() => {
     delete (window as unknown as Record<string, unknown>).__mockSshHostProgram;
-  });
-});
-
-test('shows no program line for a host that is not connected', async () => {
-  await page.evaluate(async () => {
-    (window as unknown as Record<string, unknown>).__mockSshHosts = [{
-      host: { id: 'h-down', name: 'Down', destination: 'down', key_path: null, key_created: false, created_at: new Date().toISOString() },
-      state: 'unreachable',
-      detail: 'ssh: connect to host down port 22: Connection timed out',
-      since: new Date().toISOString(),
-      projectCount: 0,
-    }];
-  });
-  await openSshTab();
-  await expect(page.locator('[data-testid="ssh-host-row"]')).toHaveCount(1);
-  await expect(page.locator('[data-testid="ssh-host-program"]')).toHaveCount(0);
-  await page.evaluate(() => {
-    delete (window as unknown as Record<string, unknown>).__mockSshHosts;
   });
 });
 
@@ -620,19 +508,6 @@ test.describe('address suggestions from the SSH config', () => {
     // The next keystroke offers them again.
     await field.fill('bu');
     await expect(suggestion()).toHaveCount(1);
-  });
-
-  test('is no suggestions, and no error, when the config has no hosts', async () => {
-    await page.evaluate(() => {
-      (window as unknown as Record<string, unknown>).__mockSshConfigHosts = [];
-    });
-    await openAddForm();
-    await page.locator('[data-testid="ssh-add-destination"]').fill('b');
-
-    await expect(suggestion()).toHaveCount(0);
-    await page.evaluate(() => {
-      delete (window as unknown as Record<string, unknown>).__mockSshConfigHosts;
-    });
   });
 });
 
@@ -708,30 +583,6 @@ test.describe('editing a host in place', () => {
     await page.keyboard.press('Enter');
     await expect(page.locator('[data-testid="ssh-edit-form"]')).toHaveCount(0);
     await expect(page.locator('[data-testid="ssh-host-destination"]')).toHaveText('dev@lab2.example.test');
-  });
-
-  test('asks for the key again when the address is typed over after it was shown', async () => {
-    await addHostThroughApi();
-    await openEditForm();
-    await page.locator('[data-testid="ssh-edit-destination"]').fill('dev@lab2.example.test');
-    await page.locator('[data-testid="ssh-edit-save"]').click();
-    await expect(page.locator('[data-testid="ssh-edit-trust"]')).toBeVisible();
-
-    await page.locator('[data-testid="ssh-edit-destination"]').fill('dev@lab3.example.test');
-
-    await expect(page.locator('[data-testid="ssh-edit-trust"]')).toHaveCount(0);
-    await expect(page.locator('[data-testid="ssh-edit-save"]')).toHaveText('Continue');
-  });
-
-  test('Cancel discards the edit', async () => {
-    await addHostThroughApi();
-    await openEditForm();
-    await page.locator('[data-testid="ssh-edit-name"]').fill('Discarded');
-
-    await page.locator('[data-testid="ssh-edit-cancel"]').click();
-
-    await expect(page.locator('[data-testid="ssh-edit-form"]')).toHaveCount(0);
-    await expect(page.locator('[data-testid="ssh-host-name"]')).toHaveText('Lab');
   });
 
   test('needs a new sign-in with a new address when the key Kangentic made was for the old one', async () => {

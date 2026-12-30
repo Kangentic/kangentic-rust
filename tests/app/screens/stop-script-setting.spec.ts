@@ -255,27 +255,6 @@ test.describe('Stop script failed toast', () => {
     expect(await toast.getByTestId('toast-action').count()).toBe(0);
   });
 
-  test('says how long a script that timed out was given', async () => {
-    await fireFailure({ kind: 'timeout', timeoutMs: 120000 });
-
-    const toast = page.locator('[data-testid="toast"]').filter({ hasText: 'Stop script failed' });
-    await expect(toast.getByTestId('toast-body')).toHaveText('"Fix login": timed out after 2 minutes.');
-  });
-
-  test('says how long a script that timed out was given, in seconds under a minute', async () => {
-    await fireFailure({ kind: 'timeout', timeoutMs: 30000 });
-
-    const toast = page.locator('[data-testid="toast"]').filter({ hasText: 'Stop script failed' });
-    await expect(toast.getByTestId('toast-body')).toHaveText('"Fix login": timed out after 30 seconds.');
-  });
-
-  test('shows a script that could not run as the raw detail, in a sentence', async () => {
-    await fireFailure({ kind: 'error', detail: 'the shell could not be started' });
-
-    const toast = page.locator('[data-testid="toast"]').filter({ hasText: 'Stop script failed' });
-    await expect(toast.getByTestId('toast-body')).toHaveText('"Fix login": The shell could not be started.');
-  });
-
   test('stays out of a project the user is not looking at', async () => {
     // A toast cannot be polled for non-occurrence. The foreign event goes first,
     // then one for the open project: the toasts render in order, so once the

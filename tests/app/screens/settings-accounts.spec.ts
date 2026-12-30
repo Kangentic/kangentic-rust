@@ -455,6 +455,9 @@ test.describe('Settings > Accounts', () => {
       await openAccounts(page);
       const row = page.getByTestId('account-row-account-1');
       const toastWithTitle = (title: string) => page.getByTestId('toast').filter({ has: page.getByTestId('toast-title').filter({ hasText: title }) });
+      // With no other account to take over, Try again is the only way back.
+      await expect(row.getByTestId('account-status')).toHaveText('No subscription');
+      await expect(row.getByTestId('account-try-again')).toBeVisible();
 
       await test.step('Try again whose call rejects shows the error toast, and the button is Try again again', async () => {
         await page.evaluate(() => { (window as unknown as { __mockRejectAccountPlanCheck: boolean }).__mockRejectAccountPlanCheck = true; });
@@ -487,23 +490,6 @@ test.describe('Settings > Accounts', () => {
         await expect(waitingToast).toBeVisible();
         await expect(waitingToast).toHaveAttribute('data-variant', 'warning');
       });
-    } finally {
-      await browser.close();
-    }
-  });
-
-  test('a one-account agent whose plan ran out still offers Try again, its only way back', async () => {
-    const { browser, page } = await launchPage({
-      beforeLoad: seedAccounts([{
-        agent: 'claude',
-        accounts: [{ id: 'account-1', kind: 'default', email: 'own@example.com', plan: 'Max', lastUsage: [sevenDay(1, DAY)], refusedAt: '2026-12-01T16:38:46.000Z' }],
-      }]),
-    });
-    try {
-      await openAccounts(page);
-      const row = page.getByTestId('account-row-account-1');
-      await expect(row.getByTestId('account-status')).toHaveText('No subscription');
-      await expect(row.getByTestId('account-try-again')).toBeVisible();
     } finally {
       await browser.close();
     }
@@ -650,7 +636,7 @@ test.describe('Settings > Accounts', () => {
       await page.getByTestId('accounts-add-claude').click();
       const dialog = page.getByTestId('account-login-dialog');
       await expect(dialog).toBeVisible();
-      await expect(dialog.getByTestId('account-login-terminal')).toContainText('Opening your browser to sign in');
+      await expect(dialog.getByTestId('account-login-terminal').locator('.xterm-helper-textarea')).toBeFocused();
 
       await page.evaluate(() => {
         (window as unknown as { __mockFinishAccountLogin: (identity: { email: string; plan: string }) => void })
@@ -696,7 +682,7 @@ test.describe('Settings > Accounts', () => {
       await openAccounts(page);
       await page.getByTestId('accounts-add-claude').click();
       const terminal = page.getByTestId('account-login-terminal');
-      await expect(terminal).toContainText('Opening your browser to sign in');
+      await expect(terminal.locator('.xterm-helper-textarea')).toBeFocused();
       const typed = async (): Promise<string> => (await accountCalls(page, 'loginInput')).map((call) => String(call.args[1])).join('');
 
       // The dialog opened for this sign-in, so its terminal has the keyboard with no click.

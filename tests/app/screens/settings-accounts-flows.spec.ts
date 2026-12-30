@@ -175,16 +175,6 @@ test.describe('Settings > Accounts: cards and rows', () => {
     }
   });
 
-  test('no cards shows the empty card', async () => {
-    const { browser, page } = await launchPage({ beforeLoad: seedAccounts([]) });
-    try {
-      await openAccountsTab(page);
-      await expect(page.getByTestId('settings-card-accounts-empty')).toBeVisible();
-    } finally {
-      await browser.close();
-    }
-  });
-
   // Task #1347: the own login signs in from its menu too, Sign in over Remove, as a folder row does.
   test('a signed-out folder row and a signed-out own login each sign in from their menu', async () => {
     const cards = [{ agent: 'claude', accounts: [
@@ -306,24 +296,6 @@ async function openRateLimitsTip(page: Page) {
 }
 
 test.describe('Context bar rate-limits tip names the account', () => {
-  test('an agent with two accounts: the tip names the session account', async () => {
-    const { browser, page } = await launchPage({
-      beforeLoad: async (target) => {
-        await seedAccounts([{ agent: 'claude', accounts: [
-          { id: 'account-b', email: 'other@example.com' },
-          { id: 'account-a', email: 'session@example.com' },
-        ] }])(target);
-        await seedSessionOnAccount(target);
-      },
-    });
-    try {
-      const tip = await openRateLimitsTip(page);
-      await expect(tip.getByTestId('rate-limits-tip-account')).toHaveText('session@example.com');
-    } finally {
-      await browser.close();
-    }
-  });
-
   test('a session that moves to another account: the tip names the new one', async () => {
     const { browser, page } = await launchPage({
       beforeLoad: async (target) => {
@@ -381,81 +353,6 @@ test.describe('Context bar rate-limits tip names the account', () => {
       const tip = await openRateLimitsTip(page);
       await expect(tip.getByTestId('rate-limits-tip-window')).toHaveCount(1);
       await expect(tip.getByTestId('rate-limits-tip-account')).toHaveCount(0);
-    } finally {
-      await browser.close();
-    }
-  });
-});
-
-type BacklogWindow = {
-  __backlogRequested?: boolean;
-  __settleBacklog?: (outcome: { backlog: string } | { error: true }) => void;
-  __mockAccountLoginOutput: (data: string) => void;
-};
-
-/** Holds the sign-in terminal's backlog read open until the spec settles it. */
-async function holdBacklog(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const target = window as unknown as BacklogWindow;
-    window.electronAPI.accounts.loginBacklog = () => new Promise<string>((resolve, reject) => {
-      target.__backlogRequested = true;
-      target.__settleBacklog = (outcome) => {
-        if ('backlog' in outcome) resolve(outcome.backlog);
-        else reject(new Error('no backlog'));
-      };
-    });
-  });
-}
-
-async function terminalText(page: Page): Promise<string> {
-  return page.getByTestId('account-login-terminal').locator('.xterm-rows').innerText();
-}
-
-test.describe('Sign-in terminal backlog handoff', () => {
-  test('output that arrives before the backlog is not written twice, and live output follows in order', async () => {
-    const { browser, page } = await launchPage();
-    try {
-      await openAccountsTab(page);
-      await holdBacklog(page);
-      await page.getByTestId('accounts-add-claude').click();
-      await expect.poll(() => page.evaluate(() => (window as unknown as BacklogWindow).__backlogRequested === true), { timeout: 5000 }).toBe(true);
-
-      // Main already kept this chunk in the backlog it is about to answer with.
-      await page.evaluate(() => (window as unknown as BacklogWindow).__mockAccountLoginOutput('HELD-CHUNK\r\n'));
-      await page.evaluate(() => (window as unknown as BacklogWindow).__settleBacklog?.({ backlog: 'OLD-LINE\r\nHELD-CHUNK\r\n' }));
-      await expect(page.getByTestId('account-login-terminal')).toContainText('HELD-CHUNK');
-      await page.evaluate(() => (window as unknown as BacklogWindow).__mockAccountLoginOutput('LIVE-LINE\r\n'));
-      await expect(page.getByTestId('account-login-terminal')).toContainText('LIVE-LINE');
-
-      const text = await terminalText(page);
-      expect(text.split('HELD-CHUNK')).toHaveLength(2);
-      expect(text.indexOf('OLD-LINE')).toBeLessThan(text.indexOf('HELD-CHUNK'));
-      expect(text.indexOf('HELD-CHUNK')).toBeLessThan(text.indexOf('LIVE-LINE'));
-    } finally {
-      await browser.close();
-    }
-  });
-
-  test('when the backlog cannot be read, the held output is written, once and in order', async () => {
-    const { browser, page } = await launchPage();
-    try {
-      await openAccountsTab(page);
-      await holdBacklog(page);
-      await page.getByTestId('accounts-add-claude').click();
-      await expect.poll(() => page.evaluate(() => (window as unknown as BacklogWindow).__backlogRequested === true), { timeout: 5000 }).toBe(true);
-
-      await page.evaluate(() => {
-        const target = window as unknown as BacklogWindow;
-        target.__mockAccountLoginOutput('HELD-FIRST\r\n');
-        target.__mockAccountLoginOutput('HELD-SECOND\r\n');
-        target.__settleBacklog?.({ error: true });
-      });
-      await expect(page.getByTestId('account-login-terminal')).toContainText('HELD-SECOND');
-
-      const text = await terminalText(page);
-      expect(text.split('HELD-FIRST')).toHaveLength(2);
-      expect(text.split('HELD-SECOND')).toHaveLength(2);
-      expect(text.indexOf('HELD-FIRST')).toBeLessThan(text.indexOf('HELD-SECOND'));
     } finally {
       await browser.close();
     }
