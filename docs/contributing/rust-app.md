@@ -286,6 +286,9 @@ fn finds_by_title() {
   the other.
 - **What fills the stand-in** is a script in `tests/screens/seeds/<name>.js`, taken with `include_str!` and `launch_seeded`.
 - **A function that runs in the page stays JavaScript,** as a text. Keep it small, and compare in Rust.
+- **Never wait until no toast is there.** Most go by themselves while the test waits, so it would pass also when one came that should not. The layer
+  fails such an assertion. `assert_eq!(page.get_by_test_id("toast").count(), 0)` looks once, after something that shows that the step is over. For a toast
+  that only a click closes, say `expect(&toast).that_stays().to_have_count(0)`.
 - **What a page cannot do yet is built in `browser-page`,** with a question to Playwright beside it. The clock of a page and the answers in
   place of a server are missing there. Never look for a way around it in a test.
 
