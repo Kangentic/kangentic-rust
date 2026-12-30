@@ -109,25 +109,13 @@ export function countProblems(old, now) {
   });
 }
 
-/** Cases that say what does not happen, so none of the breaks makes them fail. Each was tried on a page that is broken where it looks. */
-const NOT_BROKEN = {
-  'ui/sidebar_divider.rs': {
-    why: 'On a page where a press on the divider folds the sidebar, both files fail in it',
-    cases: [
-      'Sidebar resize divider > a plain click on the divider does not collapse the sidebar',
-      'Sidebar resize divider > a sub-threshold "dead drag" is a no-op (no collapse, no resize)',
-    ],
-  },
-};
-
 /**
  * What somebody looked at, with the reason why it is no difference: `{ spec, broken, text, why }`. `spec` is the new file, `broken` a name
  * in `BREAKS` and `text` the difference. For a case that no break makes fail, `broken` is `NO_BREAK` and `text` its name. For another number
  * of assertions it is `COUNTS`, and `text` has both numbers, so an entry ends when one of them changes. Any other difference keeps the
  * old file. An entry goes with the old file.
  */
-const EXPLAINED = Object.entries(NOT_BROKEN)
-  .flatMap(([spec, { why, cases }]) => cases.map((name) => ({ spec, broken: NO_BREAK, text: name, why })));
+const EXPLAINED = [];
 
 /** Why a difference is none between the cases, or nothing. */
 export function explained({ spec, broken, text }, known = EXPLAINED) {

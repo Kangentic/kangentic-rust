@@ -1040,11 +1040,11 @@
    "seconds": 203.5,
    "tests": 101
   },
-  "ui/label-input.spec.ts": {
+  "ui/label_input.rs": {
    "seconds": 5.5,
    "tests": 3
   },
-  "ui/languages-gaps.spec.ts": {
+  "ui/languages_gaps.rs": {
    "seconds": 2.5,
    "tests": 1
   },
@@ -1160,7 +1160,7 @@
    "seconds": 72.2,
    "tests": 28
   },
-  "ui/onboarding-welcome-screen.spec.ts": {
+  "ui/onboarding_welcome_screen.rs": {
    "seconds": 19.1,
    "tests": 14
   },
@@ -1344,11 +1344,11 @@
    "seconds": 24.3,
    "tests": 20
   },
-  "ui/sidebar-divider.spec.ts": {
+  "ui/sidebar_divider.rs": {
    "seconds": 6.2,
    "tests": 6
   },
-  "ui/sidebar-paused-count.spec.ts": {
+  "ui/sidebar_paused_count.rs": {
    "seconds": 6.8,
    "tests": 4
   },
@@ -1396,11 +1396,11 @@
    "seconds": 0.3,
    "tests": 9
   },
-  "ui/task-card-context-window.spec.ts": {
+  "ui/task_card_context_window.rs": {
    "seconds": 4.5,
    "tests": 4
   },
-  "ui/task-card-display-id.spec.ts": {
+  "ui/task_card_display_id.rs": {
    "seconds": 0.1,
    "tests": 3
   },
