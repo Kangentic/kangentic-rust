@@ -1,7 +1,7 @@
 //! Presses, drags and focus moves that need more than one step to be sure of.
 use serde_json::Value;
 
-use crate::expect::{poll, until_it_passes};
+use crate::expect::{expect, poll, until_it_passes};
 use crate::locator::{Area, Find, Locator};
 use crate::page::Page;
 
@@ -25,6 +25,26 @@ pub fn press_resize_handle(page: &Page, selector: &str) -> Area {
         page.mouse_up();
     }
     panic!("{selector} did not begin its drag after {TRIES} presses");
+}
+
+/// Presses the port of a card on the Workflows canvas and takes a first step, and returns once the canvas draws a link. It takes a press only
+/// while the agent of the workflow does not work.
+#[track_caller]
+pub fn press_port_to_start_link(page: &Page, port: &Locator) {
+    let linking = page.locator(r#"[data-testid="workflow-canvas"][data-linking]"#);
+    expect(&page.get_by_test_id("workflow-agent-working"))
+        .to_have_attribute("data-working", "false");
+    for _ in 0..TRIES {
+        port.hover();
+        let (x, y) = port.bounding_box().middle();
+        page.mouse_down();
+        page.mouse_move_in(x + 8.0, y + 8.0, 2);
+        if linking.comes_to_be("attached", 5_000) {
+            return;
+        }
+        page.mouse_up();
+    }
+    panic!("the port did not begin a link after {TRIES} presses");
 }
 
 /// Opens History in the Changes panel. Its resize handle is there only while it is open. The graph below it is no sign, because a

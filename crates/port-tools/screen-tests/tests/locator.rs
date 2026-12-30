@@ -516,6 +516,24 @@ impl Locator {
         self.evaluate("(element) => { element.scrollIntoViewIfNeeded(); }");
     }
 
+    /// A picture of it as PNG, in base64. It has to be in view.
+    #[track_caller]
+    pub fn screenshot(&self) -> String {
+        let Area {
+            x,
+            y,
+            width,
+            height,
+        } = self.bounding_box();
+        let clip = json!({ "x": x, "y": y, "width": width, "height": height, "scale": 1 });
+        let how = json!({ "format": "png", "clip": clip });
+        let answer = self.page.send("Page.captureScreenshot", how);
+        match answer["data"].as_str() {
+            Some(picture) => picture.to_owned(),
+            None => panic!("no picture of {}", self.selector),
+        }
+    }
+
     /// Where it is on the page. An element that is there and drawn nowhere has none.
     #[track_caller]
     pub fn try_bounding_box(&self) -> Option<Area> {

@@ -51,6 +51,8 @@ pub struct Said {
     all_errors: Vec<String>,
     /// Every error in the console, whole and also one that came twice.
     all_console_errors: Vec<String>,
+    /// Every line of the console with its kind, such as `warning`.
+    all_console_lines: Vec<(String, String)>,
 }
 
 fn keep(list: &mut Vec<String>, text: &str) {
@@ -116,6 +118,18 @@ pub fn console_errors() -> Vec<String> {
         said.lock()
             .unwrap_or_else(PoisonError::into_inner)
             .all_console_errors
+            .clone()
+    })
+}
+
+/// All that stands in the console since the case began, each line after its kind, such as `log` or `warning`.
+#[must_use]
+pub fn console_lines() -> Vec<(String, String)> {
+    hear_open_pages();
+    SAID.with(|said| {
+        said.lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .all_console_lines
             .clone()
     })
 }
@@ -555,7 +569,11 @@ fn hear(page: &kangentic_browser_page::Page) -> Result<(), Error> {
             said.drawn.extend(ids);
         } else if let Some(note) = text.strip_prefix(NOTE) {
             keep(&mut said.notes, note);
-        } else if kind == "error" {
+        } else {
+            said.all_console_lines
+                .push((kind.to_owned(), text.to_owned()));
+        }
+        if kind == "error" {
             keep(&mut said.console, text);
             said.all_console_errors.push(text.to_owned());
             if text.starts_with(EDITOR_ERROR) {
