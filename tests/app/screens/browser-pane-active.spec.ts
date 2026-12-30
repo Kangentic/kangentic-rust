@@ -171,11 +171,19 @@ async function openBrowserPane(page: Page): Promise<void> {
 }
 
 test.describe('BrowserPaneActive - URL bar', () => {
-  test('URL bar renders with the seeded URL', async () => {
+  test('the pane opens with the seeded URL, an empty note and a Send that can be pressed', async () => {
     await openBrowserPane(sharedPage);
     const urlInput = sharedPage.locator('[data-testid="browser-url-input"]');
     await expect(urlInput).toBeVisible();
     await expect(urlInput).toHaveValue(TASK_URL);
+
+    const noteInput = sharedPage.locator('[data-testid="browser-note-input"]');
+    await expect(noteInput).toBeVisible();
+    await expect(noteInput).toHaveAttribute('placeholder', 'What should the agent do with this?');
+
+    const sendButton = sharedPage.locator('[data-testid="browser-send"]');
+    await expect(sendButton).toBeVisible();
+    await expect(sendButton).not.toBeDisabled();
   });
 
   test('non-http/https URL (ftp://) shows inline protocol error', async () => {
@@ -234,13 +242,6 @@ test.describe('BrowserPaneActive - Mark toggle', () => {
 });
 
 test.describe('BrowserPaneActive - note input', () => {
-  test('note input shows default placeholder with nothing queued', async () => {
-    await openBrowserPane(sharedPage);
-    const noteInput = sharedPage.locator('[data-testid="browser-note-input"]');
-    await expect(noteInput).toBeVisible();
-    await expect(noteInput).toHaveAttribute('placeholder', 'What should the agent do with this?');
-  });
-
   test('note input accepts typing without crashing the pane', async () => {
     // Verify the note input is functional.
     await openBrowserPane(sharedPage);
@@ -253,14 +254,6 @@ test.describe('BrowserPaneActive - note input', () => {
 });
 
 test.describe('BrowserPaneActive - pin button', () => {
-  test('pin button is visible and enabled when URL does not match project default', async () => {
-    // Project default is not set, so any URL in the current field is "new".
-    await openBrowserPane(sharedPage);
-    const pinButton = sharedPage.locator('[data-testid="browser-pin-project"]');
-    await expect(pinButton).toBeVisible();
-    await expect(pinButton).not.toBeDisabled();
-  });
-
   test('clicking pin saves URL as project default and disables button', async () => {
     // After clicking pin, saveForProject(currentUrl) is called.
     // currentUrl starts as effectiveUrl = TASK_URL (from the initial state).
@@ -304,13 +297,6 @@ test.describe('BrowserPaneActive - pin button', () => {
 });
 
 test.describe('BrowserPaneActive - send button', () => {
-  test('send button is visible and not disabled initially', async () => {
-    await openBrowserPane(sharedPage);
-    const sendButton = sharedPage.locator('[data-testid="browser-send"]');
-    await expect(sendButton).toBeVisible();
-    await expect(sendButton).not.toBeDisabled();
-  });
-
   test('clicking send does not crash the pane (headless null-guard path)', async () => {
     // In headless Chromium webviewRef.current is a DOM node but lacks
     // the `getBoundingClientRect` method on the canvas overlay or a null
