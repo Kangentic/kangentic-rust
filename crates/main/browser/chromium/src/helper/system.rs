@@ -13,6 +13,10 @@ use self::windows_system::is_held;
 #[cfg(windows)]
 pub(super) use self::windows_system::*;
 
+/// Only Windows lets a page that comes back take the front.
+#[cfg(not(windows))]
+pub(super) const fn hold_front(_: bool) {}
+
 /// What only differs on macOS, where the app turns Chromium's loop and Chromium outlives a browser.
 #[cfg(not(target_os = "macos"))]
 mod own_program {
@@ -78,11 +82,11 @@ mod windows_system {
     use windows::Win32::System::Threading::{CreateEventW, GetCurrentThreadId, SetEvent};
     use windows::Win32::UI::WindowsAndMessaging::{
         CWPRETSTRUCT, CallNextHookEx, DestroyWindow, GW_CHILD, GWL_STYLE, GetClientRect, GetWindow,
-        GetWindowLongPtrW, IsChild, IsWindowVisible, MSG, MsgWaitForMultipleObjects,
-        PEEK_MESSAGE_REMOVE_TYPE, PM_NOREMOVE, PM_QS_SENDMESSAGE, PeekMessageW, QS_SENDMESSAGE,
-        SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, SetWindowLongPtrW,
-        SetWindowPos, SetWindowsHookExW, WH_CALLWNDPROCRET, WM_KILLFOCUS, WM_SETFOCUS,
-        WS_THICKFRAME,
+        GetWindowLongPtrW, IsChild, IsWindowVisible, LSFW_LOCK, LSFW_UNLOCK,
+        LockSetForegroundWindow, MSG, MsgWaitForMultipleObjects, PEEK_MESSAGE_REMOVE_TYPE,
+        PM_NOREMOVE, PM_QS_SENDMESSAGE, PeekMessageW, QS_SENDMESSAGE, SWP_FRAMECHANGED,
+        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos,
+        SetWindowsHookExW, WH_CALLWNDPROCRET, WM_KILLFOCUS, WM_SETFOCUS, WS_THICKFRAME,
     };
 
     use super::super::{on_ui, page};
@@ -116,6 +120,16 @@ mod windows_system {
         size: (i32, i32),
     ) -> Option<(sys::cef_window_handle_t, (i32, i32))> {
         Some((sys::HWND(handle as *mut _), size))
+    }
+
+    /// Chromium gives the keyboard to each page that comes back after a crash, and brings the app to the front for it. Nobody can answer
+    /// that. Windows only does it for a program that may take the front, and the same ones may lock it. A person who clicks or
+    /// presses Alt opens the lock.
+    pub(crate) fn hold_front(holds: bool) {
+        let how = if holds { LSFW_LOCK } else { LSFW_UNLOCK };
+        // It fails for a program that may not take the front. Then there is nothing to hold.
+        // SAFETY: the call takes no pointer.
+        let _ = unsafe { LockSetForegroundWindow(how) };
     }
 
     fn native(window: sys::cef_window_handle_t) -> HWND {
