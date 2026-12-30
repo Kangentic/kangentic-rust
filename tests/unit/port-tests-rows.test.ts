@@ -121,6 +121,19 @@ describe('port-tests-rows', () => {
     expect(problems('crates/renderer/board/tests/lists.spec.ts#a row is dragged')).toHaveLength(1);
   });
 
+  it('takes a screen test in Rust at each level, by its title with or without the group', () => {
+    const file = 'crates/port-tools/screen-tests/tests/screens/drag.rs';
+    const text = 'pub const FILE: File = File::free(&[\n    ("The board > a card is dragged", dragged),\n    ("Settings > Behavior shows one value", shown),\n]);\n// a card is thrown\n';
+    const textOf = (asked: string) => (asked === file ? text : undefined);
+    for (const level of ['logic', 'markup', 'screen']) {
+      const problems = (test: string) => problemsOfTests([row({ level, tests: [test] })], tests, { textOf });
+      for (const name of ['a card is dragged', 'The board > a card is dragged', 'Settings > Behavior shows one value']) expect(problems(`${file}#${name}`), name).toEqual([]);
+      expect(problems(`${file}#a card is thrown`)).toEqual([`fetch-ends: there is no test ${file}#a card is thrown`]);
+      expect(problems(`${file}#a card`)).toHaveLength(1);
+      expect(problems(`${file.replace('drag', 'gone')}#a card is dragged`)).toHaveLength(1);
+    }
+  });
+
   it('finds the sentence of a check of the real window in its program', () => {
     const texts = new Map([['crates/app/drive.mjs', "// said('moved nothing');\nsaid('moved a card\\'s place');"], ['crates/main/pane/checks.rs', 'check("a page is drawn")']]);
     const problems = (test: string) => problemsOfTests([row({ level: 'screen', tests: [test] })], tests, { textOf: (file: string) => texts.get(file) });
