@@ -43,7 +43,7 @@
   }
 }
 
-/* What has the keyboard gets a ring in Chromium's own orange in Electron. WebView2 gives it Edge's black and white.
+/* What has the keyboard gets a ring in Chromium's own orange in Electron. A browser of another maker gives it other colors.
    The original names no color where it leaves the ring to the browser. The Mac draws both in the system's color. */
 @supports not (font: -apple-system-body) {
   @layer base {

@@ -22,7 +22,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{PCWSTR, w};
 
+use super::title::title_areas;
 use super::{Host, HostWindows};
+
+mod title_cover;
 
 const CLASS: PCWSTR = w!("AppChromiumPane");
 
@@ -223,6 +226,16 @@ impl HostWindows for Win32Windows {
         std::mem::forget(region);
         Ok(())
     }
+
+    fn frame(
+        &self,
+        host: Host,
+        bounds: Rect,
+        areas: &[(bool, Rect)],
+        scale: f64,
+    ) -> Result<(), PaneError> {
+        title_cover::lay(handle(host), bounds, &title_areas(areas, scale))
+    }
 }
 
 struct Region(HRGN);
@@ -241,7 +254,7 @@ impl Region {
 
 impl Drop for Region {
     fn drop(&mut self) {
-        // SAFETY: this is the only owner. `cut` forgets the one region it hands to Windows.
+        // SAFETY: this is the only owner. A region that Windows takes over is forgotten.
         let _ = unsafe { DeleteObject(self.0.into()) };
     }
 }

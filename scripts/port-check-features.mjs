@@ -178,12 +178,6 @@ export function featuresFor(graph, named, { tests = false, asked = new Map() } =
  */
 export const ONLY_TESTS = { tokio: ['test-util'], rusqlite: ['hooks', 'wal'], tauri: ['test'] };
 
-/**
- * What a library may have in one build and not in another. On Linux the app has no WebKit, and only a window in the examples of the
- * panes does. In our lists these would link the app with it, so the tests of that crate compile Tauri once more.
- */
-const MAY_DIFFER = { [LINUX]: { tauri: ['tauri-runtime-wry', 'webkit2gtk', 'webview2-com', 'wry', 'x11'] } };
-
 const CARRIER = 'kangentic-library-features';
 const CARRIER_FILE = 'crates/port-tools/library-features/Cargo.toml';
 /** The systems, and the sections of that file which --write fills for each. The first one builds for the page too. */
@@ -251,14 +245,12 @@ export function differing(graph, builds) {
     const all = featuresFor(graph, named, { tests, asked });
     const part = isForTests(graph, all) ? inTests : shipped;
     for (const [key, every] of all) {
-      const { name, source } = graph.packages.get(splitKey(key).id);
+      const { source } = graph.packages.get(splitKey(key).id);
       if (source === null) continue;
-      const free = MAY_DIFFER[graph.triple]?.[name] ?? [];
-      const features = every.split(',').filter((one) => !free.includes(one)).join(',');
       if (!part.has(key)) part.set(key, new Map());
       const sets = part.get(key);
-      if (!sets.has(features)) sets.set(features, new Set());
-      sets.get(features).add(graph.packages.get(named[0]).name);
+      if (!sets.has(every)) sets.set(every, new Set());
+      sets.get(every).add(graph.packages.get(named[0]).name);
     }
   }
   return new Map([...inTests, ...shipped].filter(([, sets]) => sets.size > 1));

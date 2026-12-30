@@ -137,23 +137,6 @@ impl Drop for CdpEvents {
     }
 }
 
-/// The error for a refused command, from the browser's own answer: `{"error":{"code":..,"message":..}}`.
-#[cfg(any(windows, test))]
-pub(crate) fn command_error(answer: &str, system_message: &str) -> PaneError {
-    let answer = read_json(answer).unwrap_or_default();
-    let refusal = &answer["error"];
-    match refusal.get("message").and_then(Value::as_str) {
-        Some(message) => PaneError::Command {
-            code: refusal.get("code").and_then(Value::as_i64),
-            message: message.to_owned(),
-        },
-        None => PaneError::Command {
-            code: None,
-            message: system_message.to_owned(),
-        },
-    }
-}
-
 fn read_json(text: &str) -> Result<Value, PaneError> {
     if text.is_empty() {
         return Ok(Value::Null);
@@ -292,26 +275,6 @@ mod tests {
                 Err(PaneError::Unreadable { .. })
             ));
         }
-    }
-
-    #[test]
-    fn a_refused_command_keeps_the_browsers_code_and_words() {
-        let refused = command_error(
-            r#"{"error":{"code":-32601,"message":"'Foo.bar' wasn't found"},"id":8}"#,
-            "E_INVALIDARG",
-        );
-        assert_eq!(refused.to_string(), "'Foo.bar' wasn't found");
-        assert!(matches!(
-            refused,
-            PaneError::Command {
-                code: Some(-32601),
-                ..
-            }
-        ));
-        assert_eq!(
-            command_error("", "Unspecified error").to_string(),
-            "Unspecified error"
-        );
     }
 
     #[tokio::test]

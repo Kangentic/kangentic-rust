@@ -1,14 +1,20 @@
-// Gets the Chromium of the browser pane on macOS and Linux: the archives that the framework's project (CEF) builds itself.
+// Gets the Chromium that draws the app and its browser panes: the archives that the framework's project (CEF) builds itself.
 //
-//   node scripts/port-chromium.mjs newest          the versions there are, beside the one we use
+//   node scripts/port-chromium.mjs newest [--at-most <days>]
+//                                                  the versions there are, beside the one we use. With days it fails when a newer
+//                                                  one has been out for longer. The nightly run asks it with 7
 //   node scripts/port-chromium.mjs pin <version>   takes another one, such as 156.0.35
 //   node scripts/port-chromium.mjs get [systems] [--to <folder>] [--from <folder>]
 //                                                  gets the one we use, checks it and unpacks it
+//   node scripts/port-chromium.mjs ready [--profile <name>]
+//                                                  Windows: gets it, builds this checkout's browser and lays both together, for the
+//                                                  programs of that profile (dev). See port-chromium/ready.mjs
 //
 // crates/main/browser/chromium/chromium.json has the version and the checksums, and is the only place that does. `pin` writes it.
 // The build of the crate stops when the files it is given are others.
 //
-// `get` takes this computer's system when none is named, else linux_x86_64, linux_aarch64, macos_aarch64 or macos_x86_64.
+// `get` takes this computer's system when none is named, else linux_x86_64, linux_aarch64, macos_aarch64, macos_x86_64 or
+// windows_x86_64.
 // It unpacks into the folder CEF_PATH names, or into the port's folder for tools, and prints what CEF_PATH has to be.
 // Archives stay in `archives` in there, or in the folder of --from.
 //
@@ -27,15 +33,16 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
+import { ready } from './port-chromium/ready.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PIN = path.join(ROOT, 'crates', 'main', 'browser', 'chromium', 'chromium.json');
 const SOURCE = 'https://cef-builds.spotifycdn.com';
 
 /** The systems a package is made for, as the crate names them, and as the project does. */
-export const SYSTEMS = { linux_x86_64: 'linux64', linux_aarch64: 'linuxarm64', macos_aarch64: 'macosarm64', macos_x86_64: 'macosx64' };
+export const SYSTEMS = { linux_x86_64: 'linux64', linux_aarch64: 'linuxarm64', macos_aarch64: 'macosarm64', macos_x86_64: 'macosx64', windows_x86_64: 'windows64' };
 
-const USAGE = `port-chromium: use newest, pin <version>, or get [${Object.keys(SYSTEMS).join(', ')}] [--to <folder>] [--from <folder>]`;
+const USAGE = `port-chromium: use newest [--at-most <days>], pin <version>, ready [--profile <name>], or get [${Object.keys(SYSTEMS).join(', ')}] [--to <folder>] [--from <folder>]`;
 
 export const readPin = () => JSON.parse(fs.readFileSync(PIN, 'utf8'));
 
@@ -80,10 +87,29 @@ export function newestOf(index) {
   return [...lines.values()];
 }
 
+/**
+ * The version we should have taken first, with the days since it came out: of our line or a later one, and newer than ours by its day.
+ * A line that gets no more fixes shows the same way, because the next one gets them.
+ */
+export function missed(index, pinned, now = Date.now()) {
+  const versions = (index[SYSTEMS.windows_x86_64]?.versions ?? []).filter(({ channel }) => channel === 'stable').map(({ cef_version: version, files }) => {
+    const day = Date.parse(files.find(({ type }) => type === 'minimal')?.last_modified);
+    if (Number.isNaN(day)) throw new Error(`port-chromium: the project does not say when ${version} came out`);
+    return { version, day };
+  });
+  const ours = versions.find(({ version }) => version === pinned);
+  if (!ours) throw new Error(`port-chromium: the project has no ${pinned} any more`);
+  const [first] = versions.filter(({ version, day }) => numbers(version)[0] >= numbers(pinned)[0] && day > ours.day).sort((one, other) => one.day - other.day);
+  return first && { version: first.version, days: Math.floor((now - first.day) / (24 * 60 * 60 * 1000)) };
+}
+
 export function readArguments(words) {
   const [command, ...rest] = words;
+  if (command === 'newest' && rest.length === 2 && rest[0] === '--at-most' && /^\d+$/.test(rest[1])) return { command, atMost: Number(rest[1]) };
   if (command === 'newest' && rest.length === 0) return { command };
   if (command === 'pin' && rest.length === 1 && /^\d+\.\d+\.\d+$/.test(rest[0])) return { command, version: rest[0] };
+  if (command === 'ready' && rest.length === 0) return { command, profile: 'dev' };
+  if (command === 'ready' && rest.length === 2 && rest[0] === '--profile' && /^[a-z][a-z-]*$/.test(rest[1])) return { command, profile: rest[1] };
   if (command !== 'get') throw new Error(USAGE);
   const wishes = { command, systems: [], to: undefined, from: undefined };
   for (let at = 0; at < rest.length; at += 1) {
@@ -177,18 +203,20 @@ export function toolsFolder() {
 }
 
 function systemHere() {
-  const system = `${process.platform === 'darwin' ? 'macos' : process.platform}_${{ x64: 'x86_64', arm64: 'aarch64' }[process.arch]}`;
-  if (!(system in SYSTEMS)) throw new Error('port-chromium: Windows has WebView2 and needs none of this. For another system name it');
+  const system = `${{ darwin: 'macos', win32: 'windows' }[process.platform] ?? process.platform}_${{ x64: 'x86_64', arm64: 'aarch64' }[process.arch]}`;
+  if (!(system in SYSTEMS)) throw new Error(`port-chromium: there are no files for ${system}. For another system name it`);
   return system;
 }
 
-async function get({ systems, to, from }) {
+/** Answers what CEF_PATH has to be, and the folder of the files for the last of the systems. */
+async function get({ systems = [], to, from }) {
   const crate = crateVersion(fs.readFileSync(path.join(ROOT, 'Cargo.lock'), 'utf8'));
   const { version, archives } = readPin();
   const folder = path.resolve(to ?? (process.env.CEF_PATH || path.join(toolsFolder(), 'cef')));
+  let target;
   for (const system of systems.length > 0 ? systems : [systemHere()]) {
     const started = Date.now();
-    const target = path.join(folder, crate, `cef_${system}`);
+    target = path.join(folder, crate, `cef_${system}`);
     if (recordIn(target)?.sha1 === archives[system].sha1) {
       console.log(`${target} has ${version} already`);
       continue;
@@ -197,16 +225,28 @@ async function get({ systems, to, from }) {
     unpack(archive, archives[system], target, crate);
     console.log(`${target} has ${version}, after ${Math.round((Date.now() - started) / 1000)} s`);
   }
-  console.log(`CEF_PATH=${folder}`);
+  return { cef: folder, files: target };
 }
 
 async function main() {
   const wishes = readArguments(process.argv.slice(2));
-  if (wishes.command === 'get') return get(wishes);
+  if (wishes.command === 'get') {
+    const { cef } = await get(wishes);
+    return console.log(`CEF_PATH=${cef}`);
+  }
+  if (wishes.command === 'ready') {
+    if (process.platform !== 'win32') throw new Error('port-chromium: ready is for Windows. docs/contributing/developer-guide.md has the commands for Linux');
+    const folder = ready({ root: ROOT, profile: wishes.profile, ...await get({}) });
+    return console.log(`The browser is in ${folder}`);
+  }
   const index = await (await fetched(`${SOURCE}/index.json`)).json();
   if (wishes.command === 'newest') {
     console.log(`we use          ${readPin().version}`);
-    return newestOf(index).slice(0, 4).forEach((version) => console.log(`newest of ${numbers(version)[0]}   ${version}`));
+    newestOf(index).slice(0, 4).forEach((version) => console.log(`newest of ${numbers(version)[0]}   ${version}`));
+    const first = missed(index, readPin().version);
+    console.log(first ? `${first.version} came out after ours, ${first.days} days ago` : 'nothing newer came out since ours');
+    if (first && first.days > wishes.atMost) throw new Error(`port-chromium: ours is more than ${wishes.atMost} days behind. The head of scripts/port-chromium.mjs says how to take a new version`);
+    return undefined;
   }
   const pin = pinOf(index, wishes.version, crateVersion(fs.readFileSync(path.join(ROOT, 'Cargo.lock'), 'utf8')));
   fs.writeFileSync(PIN, `${JSON.stringify(pin, null, 2)}\n`);

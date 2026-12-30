@@ -1,18 +1,17 @@
-//! Browser panes drawn by a Chromium of the app's own, so macOS and Linux get the pane Windows has.
+//! The ready-made Chromium of the CEF project, which draws the app's own pages and the Browser panes.
 //!
 //! Chromium (the Chromium Embedded Framework, through the `cef` crate) runs in a program of its own,
-//! `kangentic-chromium`. The app starts it at the first pane and talks to it over its standard input and output.
-//! So nothing of Chromium loads before the first pane, a browser that crashes leaves the app alive, and the
-//! browser can end and start again while the app runs, which Chromium cannot do inside one process.
+//! `kangentic-chromium`. The app starts it and talks to it over its standard input and output. So a browser that crashes
+//! leaves the app alive, and it can end and start again while the app runs, which Chromium cannot do inside one process.
 //!
 //! macOS is the exception. No window of another program can sit inside one of the app there, so Chromium runs in the
-//! app itself. It loads at the first pane too, and stays until the app ends: see `in_app`.
+//! app itself, and stays until the app ends: see `in_app`.
 //!
-//! - [`app_panes`] picks the engine of this computer.
+//! - [`AppChromium`] draws the app and its panes. [`app_panes`] gives panes alone, to a program that something else draws.
 //! - `app_side` is the app's half. It links nothing of Chromium.
 //! - `helper` is the other half, behind the feature `engine`.
 //!
-//! Chromium takes 250 to 500 ms to start and some 170 MB. That is why it waits for the first pane.
+//! Chromium takes 250 to 500 ms to start and some 170 MB. So panes alone start it with the first of them.
 
 mod app_side;
 #[cfg(feature = "engine")]
@@ -29,7 +28,9 @@ mod rights;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use kangentic_browser_pane::{Pane, PaneSetup, PaneSystem, ProfileName, Reply, WindowThread};
+use kangentic_browser_pane::{
+    Pane, PaneSetup, PaneSystem, ProfileName, Reply, UnavailablePanes, WindowThread,
+};
 
 pub use own_page::{OWN_ORIGIN, OwnFile, OwnPage, OwnPageClient, Speaker, Word, origin_of};
 
@@ -49,8 +50,7 @@ pub(crate) const WITHOUT_GRAPHICS_CARD: [&str; 2] = ["disable-gpu", "in-process-
 /// compiles with no other.
 const CHROMIUM: [i32; 4] = [156, 0, 8078, 100];
 
-/// The browser panes of this computer, as [`kangentic_browser_pane::browser_panes`] gives them. This one line
-/// picks the engine: the app's own Chromium on Linux and macOS, and WebView2 on Windows. On macOS the app has to be
+/// Browser panes in a browser of their own, for a program whose windows something else draws. On macOS that program has to be
 /// built with the feature `engine`. Without it panes say there that they are not available.
 #[must_use]
 pub fn app_panes(
@@ -58,17 +58,14 @@ pub fn app_panes(
     data_dir: PathBuf,
     without_graphics_card: bool,
 ) -> Arc<dyn PaneSystem> {
-    if cfg!(any(
-        target_os = "linux",
-        all(target_os = "macos", feature = "engine")
-    )) {
+    if cfg!(any(not(target_os = "macos"), feature = "engine")) {
         chromium_panes(thread, data_dir, without_graphics_card)
     } else {
-        kangentic_browser_pane::browser_panes(thread, data_dir)
+        Arc::new(UnavailablePanes)
     }
 }
 
-/// Panes of the app's own Chromium, whatever the system. The helper is the one beside this program. On macOS there is
+/// Panes of the ready-made Chromium, whatever the system. The helper is the one beside this program. On macOS there is
 /// none, and Chromium's own parts are found in the app's bundle.
 #[must_use]
 pub fn chromium_panes(

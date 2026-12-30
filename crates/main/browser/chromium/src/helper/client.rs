@@ -606,7 +606,7 @@ fn is_taken(pane: PaneId, event: &KeyEvent, is_an_agents: bool) -> bool {
 }
 
 /// Whether the app wants to hear of a key. One that only types goes to the page unasked, and so do Backspace, Tab and
-/// Enter, as WebView2 has it. So typing waits for nobody.
+/// Enter. So typing waits for nobody.
 fn can_be_shortcut(key: &KeyPress) -> bool {
     let types = matches!(
         key.virtual_key,
@@ -631,6 +631,15 @@ wrap_jsdialog_handler! {
             callback: Option<&mut JsdialogCallback>,
             _suppress_message: Option<&mut i32>,
         ) -> i32 {
+            // On macOS a page has no window that could hold the box, so the app is asked there.
+            let is_for_the_person = !cfg!(target_os = "macos")
+                && with(self.pane, |page| {
+                    page.had_box |= page.shows_boxes;
+                    page.shows_boxes
+                }) == Some(true);
+            if is_for_the_person {
+                return 0;
+            }
             let kind = if dialog_type == JsdialogType::ALERT {
                 DialogKind::Alert
             } else if dialog_type == JsdialogType::PROMPT {

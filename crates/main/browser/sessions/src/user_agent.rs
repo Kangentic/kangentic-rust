@@ -5,7 +5,7 @@ use kangentic_shared_domain::js;
 const TOKEN: &str = " Electron/";
 
 /// Takes the `Electron/` token out, because some web application firewalls answer it with a block page.
-/// WebView2 sends no such token, so on Windows this changes nothing.
+/// The browser here sends no such token, so this changes nothing.
 #[must_use]
 pub fn strip_electron_token(user_agent: &str) -> String {
     let mut from = 0;

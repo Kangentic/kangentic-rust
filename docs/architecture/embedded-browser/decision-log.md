@@ -60,7 +60,7 @@ Each task has a persistent cookie jar of its own, `persist:kng-<projectId>-<task
 
 The key was the worktree path at first (`persist:kngbrowser-<hash(worktreePath)>`), and has been the task's identity since decision 32. Decision 33 narrows this one: `localhost` cookies stay apart, and the cookies of all other hosts are shared in the project, so a Google login is entered once per project and not once per task.
 
-A jar is a profile of the browser that draws the pane. WebView2 allows 64 characters in a profile's name and a jar's name has 69, so `ProfileName` (`crates/main/browser/pane/src/profile.rs`) writes a shorter one and reads the jar's name back.
+A jar is a profile of the browser that draws the pane. The app allows 64 characters in a profile's name and a jar's name has 69, so `ProfileName` (`crates/main/browser/pane/src/profile.rs`) writes a shorter one and reads the jar's name back.
 
 ## 2. Host renderer CSP
 
@@ -68,7 +68,7 @@ Not added when the pane was built. The page of a pane runs in processes of its o
 
 ## 3. DevTools exposure
 
-Not enabled. Mark covers the common need, and the tools would be one more way into the page. A pane also has no right-click menu of the browser. Both are switched off where the pane is made (`crates/main/browser/pane/src/windows/pane.rs` for WebView2).
+Not enabled. Mark covers the common need, and the tools would be one more way into the page. A pane also has no right-click menu of the browser. Both are switched off in `crates/main/browser/chromium/src/helper/client.rs`.
 
 ## 4. File downloads
 
@@ -94,7 +94,7 @@ A page that crashed is not moved, and neither is one whose app page loads again.
 
 A task-detail window whose Browser pane is open is RETAINED when its project goes to the background. It stays in the window map, drawn in place but invisible (`opacity: 0`) and inert, so its page keeps running and the task's agent can go on driving it. It draws from a frozen task row, because the board store holds one project, and drops its terminal. Returning to the project ADOPTS the retained window and does not build it again, which keeps the page.
 
-The page is a window over the app's page, not an element in it. `crates/renderer/components/browser/src/page_place.rs` reads the opacity and puts the page's window out of sight. The page keeps its size and goes on running, and a screenshot of it still works (23 to 29 ms on WebView2). What ends a page is its pane being taken out of the app's page, which is why the window is kept. A page out of sight costs as much memory as one that shows.
+The page is a window over the app's page, not an element in it. `crates/renderer/components/browser/src/page_place.rs` reads the opacity and puts the page's window out of sight. The page keeps its size and goes on running, and a screenshot of it still works (26 to 34 ms). What ends a page is its pane being taken out of the app's page, which is why the window is kept. A page out of sight costs as much memory as one that shows.
 
 On 0.74.0 the way of hiding mattered more: `visibility: hidden` and a place off the screen both stopped the compositor, and `Page.captureScreenshot` then hung until its 5 s bound.
 
@@ -138,7 +138,7 @@ Allowed, and saved without a question to the user's Downloads folder, with ` (1)
 
 `crates/main/browser/sessions/src/downloads.rs` picks the path. The window that hosted the page when the download began shows its progress on the taskbar button and gets `browser:downloadDone` at the end, which shows a toast that names the file. A click on the toast shows the file in its folder. A page that closes with a download running is hidden until the file is there, because the browser says nothing about the end of a download whose page is gone.
 
-Two things differ from 0.74.0. WebView2 suggests a name it has already numbered by its own folder, so a file can be called `a (1).pdf` with no `a.pdf` beside it. And on a computer without a Downloads folder a download is refused, where 0.74.0 let the browser ask where to save. A download in a popup shows no progress on the popup's taskbar button.
+One thing differs from 0.74.0. On a computer without a Downloads folder a download is refused, where 0.74.0 let the browser ask where to save. A download in a popup shows no progress on the popup's taskbar button.
 
 ## 14. Permissions on the popup
 
@@ -172,13 +172,13 @@ Giving the focus back after a drive leaves tens to hundreds of milliseconds in w
 
 If the page had the keyboard when the drive began, keys that the browser tells the app about, such as Escape and the arrows, do not reach the page. `GuestRules::takes_key` (`crates/main/startup/src/windows/guest.rs`) encodes them for the terminal (`crates/main/browser/sessions/src/terminal_keys.rs`) and DROPS what has no safe form.
 
-The pane also takes no click of the user while its drive mark shows. On Windows the page's window is turned off for that time (`take_input` in `crates/main/browser/pane/src/windows/pane.rs`). The bundled Chromium of Linux and macOS does the same in its own windows. On Linux the pane's window gets an empty shape for input (`crates/main/browser/chromium/src/app_side/window/x11.rs`), and on macOS the pane's view answers that a click hits nothing of it (`crates/main/browser/chromium/src/in_app/mac/views.rs`). An agent's clicks go to Chromium without the window, so they still arrive. Nobody has tried it on a Mac.
+The pane also takes no click of the user while its drive mark shows. On Windows the pane's window is turned off for that time (`crates/main/browser/chromium/src/app_side/window/win32.rs`). On Linux the pane's window gets an empty shape for input (`crates/main/browser/chromium/src/app_side/window/x11.rs`), and on macOS the pane's view answers that a click hits nothing of it (`crates/main/browser/chromium/src/in_app/mac/views.rs`). An agent's clicks go to Chromium without the window, so they still arrive. Nobody has tried it on a Mac.
 
 0.74.0 reached the same end another way. Its page did take the keyboard, and it caught every key in the page. That worked because `Input.dispatchKeyEvent` fires no `before-input-event` while a real key does: zero events in a drive of about 3400 dispatched keys, measured again on Electron 45.0.0 (2026-10-22, Windows).
 
 ## 18. Selector-less `type` / `keypress` are a known limitation, not a bug to fix with focus management
 
-**In the app a key with no selector reaches the page.** WebView2 and the app's own Chromium give a key of the driver to the page it was sent to, wherever the keyboard is, and never to the app. That is a difference from 0.74.0 on purpose. A selector is still the better call, because it also says which element of the page gets the key.
+**In the app a key with no selector reaches the page.** The app's browser gives a key of the driver to the page it was sent to, wherever the keyboard is, and never to the app. That is a difference from 0.74.0 on purpose. A selector is still the better call, because it also says which element of the page gets the key.
 
 The driver keeps the check that 0.74.0 needed, `keyboard_focus_is_in_host` (`crates/main/browser/cdp/src/keyboard_focus.rs`), and refuses a key with `pane-not-focused` when it says yes. A pane of the app always answers that the focus is not in the window around it, so no tool gives that refusal today.
 
@@ -318,7 +318,7 @@ The names also say whose jar it is. A deleted task or project leaves a jar behin
 
 It ABSTAINS when in doubt. A project list that cannot be read ends the whole sweep, and tasks that cannot be read keep that project's jars. A jar younger than 10 minutes stays, so the sweep does not race a pane that just made one. Nothing runs when a worktree is removed, because the jar has to SURVIVE a round trip through Done. The delete of a task is the right moment, and the next start covers it.
 
-On Windows the browser that draws the app holds a jar's folder for as long as it runs. So a delete empties the jar and notes its name, and the folder goes at the next start (`crates/main/browser/pane/src/deleted.rs`).
+On Windows and Linux the browser that draws the app holds a jar's folder for as long as it runs. So a delete empties the jar and notes its name, and the folder goes at the next start (`crates/main/browser/chromium/src/app_side/deleted.rs`).
 
 ## 33. A project's IdP login is shared across its tasks; the dev app stays isolated
 
@@ -447,7 +447,7 @@ An agent was asked to scroll 600px and could not (#697). So the tools were compa
 
 Some web application firewalls take any user agent with an Electron token for a bot. Such a firewall answers a stylesheet with an HTML page, Chromium throws it away (`net::ERR_BLOCKED_BY_ORB`), and the page shows without styles while Chrome shows it right. Measured on 2026-09-22 with curl, changing only the user agent: 0.74.0's default was refused, and the same one without the token got the CSS.
 
-So a pane never sends that token. In the app there is none to drop: WebView2 and the bundled Chromium send a user agent of their own, for a pane, its popups and a hidden page alike. `crates/main/browser/sessions/src/user_agent.rs` keeps the rule for one that would come with it.
+So a pane never sends that token. In the app there is none to drop: the bundled Chromium sends a user agent of its own, for a pane, its popups and a hidden page alike. `crates/main/browser/sessions/src/user_agent.rs` keeps the rule for one that would come with it.
 
 *This reverses decision 15, which gave three reasons.* No product is misrepresented, because nothing is added. There is no list of tokens to look after. Google's reason against embedded browsers stands, and it is accepted knowingly: a pane that an agent drives looks less like a bot. The detector of a refusal and its message box stay for whatever Google still refuses.
 
@@ -483,7 +483,7 @@ Three tasks each opened an Agent Browser while their windows were closed, and ea
 
 *Rejected: a lane for every page out of sight.* Taking it back loads the page again and loses `sessionStorage`.
 
-*Captures.* In the app a page is drawn for a capture whether or not anybody sees it. On WebView2 a pane that is out of sight gave its picture in 23 to 29 ms and a covered one in 13 ms. A picture while the whole window is minimized has not been measured. `crates/main/browser/cdp/src/capture_hold.rs` still marks the time of a capture, and the panes answer it at once because they need no help.
+*Captures.* In the app a page is drawn for a capture whether or not anybody sees it. On Windows a pane that was never shown gave its picture in 34 ms, and a covered one in 26 ms, as one that is seen. A picture while the whole window is minimized has not been measured. `crates/main/browser/cdp/src/capture_hold.rs` still marks the time of a capture, and the panes answer it at once because they need no help.
 
 *What bounds a capture* (`crates/main/browser/cdp/src/capture.rs`, `page_read.rs` and `screenshot.rs`):
 

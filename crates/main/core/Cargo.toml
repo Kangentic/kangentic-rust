@@ -77,6 +77,7 @@ kangentic-browser-cdp.workspace = true
 kangentic-browser-pane-link.workspace = true
 kangentic-browser-pane.workspace = true
 kangentic-browser-sessions.workspace = true
+kangentic-chromium-pane.workspace = true
 kangentic-config.workspace = true
 kangentic-core-link.workspace = true
 kangentic-crash-reports.workspace = true
@@ -136,9 +137,6 @@ uuid.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows.workspace = true
-
-[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
-kangentic-chromium-pane.workspace = true
 
 [dev-dependencies]
 kangentic-library-features = { workspace = true, features = ["tests"] }

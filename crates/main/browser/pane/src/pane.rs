@@ -52,7 +52,7 @@ pub struct PaneSetup {
     /// Scripts that run in every page and frame before the page's own.
     pub start_scripts: Vec<String>,
     /// The person answers the page's `alert`, `confirm` and `prompt` in the browser's own box, and
-    /// [`PaneClient::dialog`] is not asked. Only WebView2 has such a box. Elsewhere the client is still asked.
+    /// [`PaneClient::dialog`] is not asked. On macOS a page has no window for one, so the client is asked there.
     pub shows_dialogs: bool,
 }
 

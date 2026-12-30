@@ -39,6 +39,8 @@ node scripts/port-preview.mjs --live
 
 That opens the window with live updates, and stays in the terminal until you close it. In a worktree below `.kangentic/worktrees/`, `preview` opens it on copies of the worktree's repository.
 
+On Windows that builds the [browser of the window](../platforms/chromium.md) too. To run the program by itself, build it with `node scripts/port-chromium.mjs ready`.
+
 On Linux the window is drawn by `kangentic-chromium`, which is not built with the rest. Build it once first, and again when `crates/main/browser/chromium` changed.
 `CEF_PATH` is what the first command prints:
 
@@ -64,7 +66,7 @@ CEF_PATH=<folder> cargo build -p kangentic-chromium-pane --features engine --bin
 | `crates/main/db` | `database` (schema and opening) and `repositories` (one for each table) |
 | `crates/main/git` | `core` (every git call) and `worktrees` |
 | `crates/main/ipc` | The handlers of the messages: `handlers`, `helpers`, `task-handlers`, `session-handlers` |
-| `crates/main/browser` | The Browser pane: `pane`, `pane-link`, `sessions` (cookies), `cdp` (the driver) and `chromium` (the program that draws it on Linux and macOS). `app-window` puts the whole app into that Chromium on Linux and in a package for macOS |
+| `crates/main/browser` | The Browser pane: `pane`, `pane-link`, `sessions` (cookies), `cdp` (the driver) and `chromium` (what draws it). `app-window` puts the whole app into that Chromium, on a Mac only in a package |
 | `crates/main/remote` | Projects on an SSH host: `hosts`, `link`, and `host-program`, which runs there |
 | `crates/main/retrieval` | Search and the Knowledge Graph: `index`, `worker`, `embedder` |
 | `crates/main/` (the rest) | One crate for each subsystem: `boards`, `pr`, `automations`, `workflows`, `mobile-bridge`, `config`, `accounts`, `artifacts`, `transcription`, `startup` and more |
@@ -192,7 +194,7 @@ A store is a `GlobalSignal` with a plain struct in it, and its logic is methods 
 | `KANGENTIC_ANNOUNCEMENTS_URL` | The app | Names another feed of announcements |
 | `KANGENTIC_BG_SHELL_WATCHER` | The app | Turns the watcher of background shells off. See [Background shells](../architecture/activity/background-shells.md) |
 | `KANGENTIC_PORT_NEWER_CONSOLE` | The app, Windows | `0` takes the console that is built into Windows in place of the one the app ships |
-| `CEF_PATH` | `package`, macOS and Linux | The folder with Chromium |
+| `CEF_PATH` | `package`, and a build of the browser | The folder with Chromium |
 | `HEADED` | Tests of the original | `1` shows the Electron windows of its end to end tests |
 | `VITE_PORT`, `PLAYWRIGHT_VITE_PORT`, `PLAYWRIGHT_VITE_DEV_PORT` | Tests of the original | The ports its screen tests load the app from |
 | `KANGENTIC_UI_BUNDLE` | Tests of the original | `1` serves its screen tests the bundle of `npm run build:ui-bundle` |
@@ -429,6 +431,6 @@ inside the program. Beside it are:
 | `speech/` and `search/` | The libraries of dictation and of search by meaning. Each has its own build of `onnxruntime` under one file name, so neither may lie beside the program, where Windows would give it to whoever asks first. A Mac with Intel has no `search/`, because there is no such library for it |
 | `conpty/` (Windows) | Microsoft's newer console. Its two files are a pair |
 | `spawn-helper` (macOS) | Starts a shell with the exception ports of the app taken out |
-| `chromium/` (Linux) | The program that draws the window and the Browser pane, with Chromium. macOS has it as a framework in the bundle |
+| `chromium/` (Windows, Linux) | The program that draws the window and the Browser pane, with Chromium. macOS has it as a framework in the bundle |
 
 What the installers do, and what is signed, is in [Packaging and security](../platforms/packaging-and-security.md) and [Deployment](../releases/deployment.md).

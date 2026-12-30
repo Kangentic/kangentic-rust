@@ -15,9 +15,9 @@ use objc2_app_kit::{
     NSView, NSWindow, NSWindowStyleMask,
 };
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
-use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri::Manager;
 
-use crate::app_window::handle_of;
+use crate::app_window::{AppHandle, WebviewWindow, handle_of};
 use crate::rig::{LIMIT, Outcome};
 
 static APP: OnceLock<(AppHandle, WindowHandle)> = OnceLock::new();

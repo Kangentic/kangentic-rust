@@ -200,7 +200,7 @@ The **Artifacts** button in the header, left of Search, covers the window body w
 
 Tasks can host an embedded browser inside the task detail dialog. Use it to preview your dev server, capture screenshots with annotations, and submit framed prompts back to the agent without leaving Kangentic. Each task gets its own persistent cookie jar, so two tasks logged into dev servers on the same localhost host don't clobber each other's sessions. Non-localhost logins are shared: signing into an identity provider (Google, GitHub, your SSO) in one task's pane carries to the project's other tasks through a per-project identity jar, so you sign in once per project rather than once per task. Holding two different accounts at the same provider across tasks at the same time is unsupported; the Clear Browser Data action wipes every jar, identity included.
 
-The pane's engine is WebView2 on Windows and a Chromium of the app's own on Linux and macOS. The app's own Chromium plays no H.264, H.265 or AAC, and shows no message about it.
+The pane's engine is a Chromium that the app brings along. It plays no H.264, H.265 or AAC, and shows no message about it.
 
 Settings > Browser turns the pane on or off for a project and holds the project's default URL, which is saved the first time you navigate the pane. Clear browser data is there too.
 

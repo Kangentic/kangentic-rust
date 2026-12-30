@@ -8,6 +8,8 @@ use serde_json::{Value, json};
 use tao::platform::macos::WindowExtMacOS as _;
 #[cfg(target_os = "linux")]
 use tao::platform::unix::WindowExtUnix as _;
+#[cfg(windows)]
+use tao::platform::windows::WindowExtWindows as _;
 use tao::window::{Fullscreen, Window};
 use tauri_runtime::dpi::{PhysicalPosition, PhysicalSize, Position, Rect, Size};
 use tauri_runtime::monitor::Monitor;
@@ -27,7 +29,7 @@ use url::Url;
 use crate::builder::Builder;
 use crate::runtime::{Message, Way, Windows, no_second_page, screen_with};
 use crate::shapes::{
-    attention_of, constraints_of, cursor_of, direction_of, icon_of, middle_of, monitor_from,
+    Picture, attention_of, constraints_of, cursor_of, direction_of, middle_of, monitor_from,
     progress_of, theme_from, theme_of,
 };
 use crate::system;
@@ -183,8 +185,8 @@ impl<T: UserEvent> WindowDispatch<T> for WindowCalls<T> {
         let number = self.ask(system::number_of).ok().flatten();
         let handle = number.and_then(system::handle_from);
         let handle = handle.ok_or(HandleError::Unavailable)?;
-        // SAFETY: on Linux it is a number, and X11 refuses one whose window is gone. On macOS it is the view of a window that
-        // the app has open, and as with Tauri's own runtime nobody keeps it past that.
+        // SAFETY: on Windows and Linux it is a number, and the system refuses one whose window is gone. On macOS it is the
+        // view of a window that the app has open, and as with Tauri's own runtime nobody keeps it past that.
         Ok(unsafe { WindowHandle::borrow_raw(handle) })
     }
 
@@ -286,7 +288,13 @@ impl<T: UserEvent> WindowDispatch<T> for WindowCalls<T> {
         self.tell(move |window| window.set_decorations(decorations))
     }
 
+    #[cfg(windows)]
+    fn set_shadow(&self, shadow: bool) -> Result<()> {
+        self.tell(move |window| window.set_undecorated_shadow(shadow))
+    }
+
     /// The window manager draws it.
+    #[cfg(not(windows))]
     fn set_shadow(&self, _: bool) -> Result<()> {
         Ok(())
     }
@@ -354,8 +362,8 @@ impl<T: UserEvent> WindowDispatch<T> for WindowCalls<T> {
     }
 
     fn set_icon(&self, icon: Icon<'_>) -> Result<()> {
-        let icon = icon_of(icon)?;
-        self.tell(move |window| window.set_window_icon(Some(icon)))
+        let picture = Picture::of(icon)?;
+        self.tell(move |window| window.set_window_icon(picture.icon()))
     }
 
     fn set_skip_taskbar(&self, skip: bool) -> Result<()> {
@@ -396,23 +404,33 @@ impl<T: UserEvent> WindowDispatch<T> for WindowCalls<T> {
         self.tell(move |window| system::set_badge_count(window, count, desktop_file))
     }
 
+    #[cfg(windows)]
+    fn set_overlay_icon(&self, icon: Option<Icon<'_>>) -> Result<()> {
+        let picture = icon.map(Picture::of).transpose()?;
+        self.tell(move |window| {
+            let icon = picture.and_then(|picture| picture.icon());
+            window.set_overlay_icon(icon.as_ref());
+        })
+    }
+
     /// Windows alone has it.
+    #[cfg(not(windows))]
     fn set_overlay_icon(&self, _: Option<Icon<'_>>) -> Result<()> {
         Ok(())
     }
 
-    /// Linux has none of these three.
-    #[cfg(target_os = "linux")]
+    /// macOS alone has these three.
+    #[cfg(not(target_os = "macos"))]
     fn set_badge_label(&self, _: Option<String>) -> Result<()> {
         Ok(())
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(not(target_os = "macos"))]
     fn set_title_bar_style(&self, _: TitleBarStyle) -> Result<()> {
         Ok(())
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(not(target_os = "macos"))]
     fn set_traffic_light_position(&self, _: Position) -> Result<()> {
         Ok(())
     }

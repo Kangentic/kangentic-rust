@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 use kangentic_browser_pane::{Rect, WindowHandle};
-use tauri::{Webview, WebviewWindow};
+use tauri::Webview;
 use x11rb::connection::Connection;
 use x11rb::protocol::xproto::{
     BUTTON_PRESS_EVENT, BUTTON_RELEASE_EVENT, ConnectionExt, CreateWindowAux, ImageFormat,
@@ -20,7 +20,7 @@ use x11rb::protocol::xtest;
 use x11rb::rust_connection::RustConnection;
 use x11rb::{COPY_DEPTH_FROM_PARENT, COPY_FROM_PARENT, CURRENT_TIME, NONE};
 
-use crate::app_window::handle_of;
+use crate::app_window::{WebviewWindow, Wry, handle_of};
 use crate::rig::Outcome;
 
 fn display() -> &'static (RustConnection, Window) {
@@ -84,7 +84,7 @@ pub fn focus_app(window: &WebviewWindow) -> Outcome {
         .0
         .set_input_focus(InputFocus::PARENT, top, CURRENT_TIME)?
         .check()?;
-    AsRef::<Webview>::as_ref(window).set_focus()?;
+    AsRef::<Webview<Wry>>::as_ref(window).set_focus()?;
     Ok(())
 }
 

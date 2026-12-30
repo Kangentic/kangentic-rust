@@ -55,7 +55,8 @@ export function installProbes(options) {
     /** Find the block on any canvas under the selector. Resolves its place and which color it has. */
     block: () => {
       for (const canvas of document.querySelectorAll(`${options.terminal} canvas`)) {
-        if (canvas.width === 0 || canvas.height === 0) continue;
+        // A small canvas beside the text can show a copy of the block that no later key changes.
+        if (canvas.width < 100 || canvas.height < 100) continue;
         const pixels = readPixels(canvas, 0, 0, canvas.width, canvas.height);
         if (!pixels) continue;
         for (let color = 0; color < options.colors.length; color += 1) {

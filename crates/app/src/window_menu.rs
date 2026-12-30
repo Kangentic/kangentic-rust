@@ -68,30 +68,6 @@ impl TextMenuPage for ClickedPage<'_> {
     }
 }
 
-/// `webContents.paste()`. A script of the page may not paste, and the browser around it may.
-#[cfg(windows)]
-fn paste(page: &WebviewWindow) -> tauri::Result<()> {
-    use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
-    use windows::core::h;
-
-    page.with_webview(|webview| {
-        let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_, _| Ok(())));
-        // SAFETY: this is the web view's thread, and WebView2 keeps its own reference to the handler.
-        let sent = unsafe {
-            webview.controller().CoreWebView2().and_then(|view| {
-                view.CallDevToolsProtocolMethod(
-                    h!("Input.dispatchKeyEvent"),
-                    h!(r#"{"type":"rawKeyDown","commands":["paste"]}"#),
-                    &done,
-                )
-            })
-        };
-        if let Err(error) = sent {
-            eprintln!("kangentic-app: could not paste: {error}");
-        }
-    })
-}
-
 #[cfg(own_browser)]
 use crate::own_browser::paste;
 #[cfg(webkit)]

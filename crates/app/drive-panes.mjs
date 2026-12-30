@@ -21,7 +21,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { stopAtTheEnd } from '../../scripts/port-bench/app-window.mjs';
+import { stopAtTheEnd, withDebugging } from '../../scripts/port-bench/app-window.mjs';
 import { attachToPage, freePort, sleep } from '../../scripts/port-bench/cdp.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
 import { foregroundPid, shownInside } from '../../scripts/port-bench/system.mjs';
@@ -48,14 +48,10 @@ const site = http.createServer((request, response) => {
 await new Promise((resolve) => { site.listen(0, '127.0.0.1', resolve); });
 const address = (name) => `http://127.0.0.1:${site.address().port}/${name}`;
 
-async function openWebView2() {
+async function openWindows() {
   const port = await freePort();
   const app = spawn(program, ['--unfocused'], {
-    env: {
-      ...env,
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:
-        `--disable-features=CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --remote-debugging-port=${port}`,
-    },
+    env: withDebugging(env, port),
     stdio: 'inherit',
   });
   const watching = setInterval(() => { tookKeyboard ||= foregroundPid() === app.pid; }, 20);
@@ -80,7 +76,7 @@ async function openWebView2() {
 }
 
 async function open() {
-  const opened = await (isLinux ? openLinuxWindow({ executable: program, args: ['--unfocused'], env }) : openWebView2());
+  const opened = await (isLinux ? openLinuxWindow({ executable: program, args: ['--unfocused'], env }) : openWindows());
   opened.page.socket.on('message', (text) => {
     const message = JSON.parse(text.toString());
     if (message.method === 'Runtime.exceptionThrown') say(`page error: ${message.params.exceptionDetails.exception?.description}`);
@@ -94,14 +90,14 @@ const boardOf = async ({ page }) => {
   return page;
 };
 const endOf = (started) => Promise.race([started.ended(), sleep(15_000).then(() => 'still there')]);
-/** A script closes a window only on Windows. The cross asks the core, and this is what the core asks. */
-const close = (page) => page.evaluate(() => { setTimeout(() => (window.chrome?.webview ? window.close() : window.__TAURI__.core.invoke('window_close')), 0); });
+/** The cross asks the core, and this is what the core asks. */
+const close = (page) => page.evaluate(() => { setTimeout(() => window.__TAURI__.core.invoke('window_close'), 0); });
 
 /** Asked on Windows alone, where the window is opened behind the others. */
 let tookKeyboard = false;
 let app = null;
 // A page is never told that it is hidden, so only its window says it.
-const shownPages = (size) => (isLinux ? shownOfSize(size) : shownInside(app.pid, 'AppBrowserPane'));
+const shownPages = (size) => (isLinux ? shownOfSize(size) : shownInside(app.pid, 'AppChromiumPane', size));
 
 try {
   app = await open();

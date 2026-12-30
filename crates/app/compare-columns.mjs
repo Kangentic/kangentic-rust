@@ -536,7 +536,7 @@ async function compareLook(name, base, programs, isSettings, only) {
         if (one !== other && !isNear(one ?? '', other ?? '')) words.push(`line ${place + 1}: ${one} and ${other}`);
       }
     }
-    // A key that a script sends leaves the page of the port at its end, for one stop. WebView2 looks for another window there.
+    // A key that a script sends can leave the page of the port at its end, for one stop.
     const [stops, others] = [first, second].map(({ keyboard }) => keyboard.filter((stop) => stop !== 'body'));
     stops.slice(0, others.length).forEach((stop, place) => { if (stop !== others[place]) words.push(`Tab ${place + 1}: ${stop} and ${others[place]}`); });
     // More than that one stop is a keyboard that does not come back.

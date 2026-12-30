@@ -93,6 +93,13 @@ pub async fn edges(rig: &Rig) -> Outcome {
 
 /// The user types in the app while an agent opens, clicks and types in a pane.
 async fn focus(rig: &Rig, two: &Tab) -> Outcome {
+    // No Chromium takes a key for a page that it has not drawn yet.
+    let is_drawn = "performance.getEntriesByType('paint').length > 0";
+    let drawn = until(LIMIT, || {
+        let drawn = desktop::app_eval(&rig.window, is_drawn).ok()?;
+        (drawn == true).then_some(())
+    });
+    drawn.await.ok_or("the app's page was never drawn")?;
     desktop::focus_app(&rig.window)?;
     desktop::app_eval(&rig.window, "document.getElementById('mine').focus()")?;
     pause(200).await;
@@ -337,7 +344,7 @@ async fn popup(rig: &Rig, two: &Tab) -> Outcome {
     );
     drop(popup);
 
-    // WebView2 does not say that this asks for a background tab. Whoever sent the click knows.
+    // A pane is not told that this asks for a background tab. Whoever sent the click knows.
     two.eval("{ const link = document.createElement('a'); link.id = 'tab'; link.href = '/green'; link.style = 'position:absolute;left:20px;top:120px;width:80px;height:30px;background:white'; document.body.append(link) } 1").await?;
     two.click(60, 135, "middle").await?;
     let tab = until(LIMIT, || lock(&two.client.popups).pop()).await;
@@ -642,7 +649,7 @@ async fn refusals(rig: &Rig, one: &Tab) -> Outcome {
     one.go(&rig.pages.here("/blue")).await?;
     for url in [
         "file:///C:/Windows/win.ini",
-        "edge://version",
+        "chrome://version",
         "data:text/html,x",
     ] {
         let refused = one.go_within(url, LIMIT).await;
@@ -691,6 +698,7 @@ async fn refusals(rig: &Rig, one: &Tab) -> Outcome {
             format!("{lost:?}"),
         );
     }
+    let from = one.client.heard();
     let answer = one
         .send(
             None,
@@ -703,6 +711,8 @@ async fn refusals(rig: &Rig, one: &Tab) -> Outcome {
         answer["errorText"] == "net::ERR_CONNECTION_REFUSED",
         &answer,
     );
+    // Its error page can come after the answer, and the next page would be taken for it.
+    let _ = one.loaded(from, LIMIT).await;
     let refused = one
         .send(
             None,
@@ -1700,7 +1710,10 @@ pub async fn crash(rig: &Rig) -> Outcome {
     let waiting = [one.send_and_wait_for_ever(), two.send_and_wait_for_ever()];
     pause(100).await;
     let from = [one.client.heard(), two.client.heard()];
-    let asked = one.pane.navigate("edge://inducebrowsercrashforrealz").await;
+    let asked = one
+        .pane
+        .navigate("chrome://inducebrowsercrashforrealz")
+        .await;
     let mut heard = Vec::new();
     for (tab, from) in [&one, &two].into_iter().zip(from) {
         let is_browser = |event: &PaneEvent| matches!(event, PaneEvent::ProcessFailed(failure) if failure.kind == ProcessKind::Browser);

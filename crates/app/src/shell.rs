@@ -1,5 +1,5 @@
-//! Tauri with the runtime that opens the windows of this system. On Linux and in a package for macOS that is ours, whose
-//! pages our own Chromium draws (`crates/main/browser/app-window`). Elsewhere it is Tauri's own.
+//! Tauri with the runtime that opens the windows of this system. That is ours, whose pages the ready-made Chromium draws
+//! (`crates/main/browser/app-window`). In a checkout on macOS it is Tauri's own.
 //!
 //! Tauri names its own runtime in its types only where that one is compiled in. So whatever holds a window, a page or the
 //! app takes it from here, and has the right one on each system.

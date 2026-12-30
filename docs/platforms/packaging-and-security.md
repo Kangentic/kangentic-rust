@@ -33,7 +33,7 @@ The screens, the texts of every language, the sounds and SQLite are inside the p
 | `search/`: ONNX Runtime, on Windows with `DirectML.dll` | All but a Mac with Intel, for which `onnxruntime-node` has none | The npm package `onnxruntime-node` ([Knowledge Graph](../architecture/knowledge-graph.md)). |
 | `conpty/`: `conpty.dll` and `OpenConsole.exe` | Windows | Microsoft's newer console, out of `node-pty`. The two are a pair, and a test knows their hashes. Without them the terminals keep the console of Windows. |
 | `spawn-helper` | macOS | Compiled by the command from the original's own source. |
-| `chromium/`: `kangentic-chromium` and Chromium itself | Linux | Built in this workspace, and the Chromium Embedded Framework in the folder that `CEF_PATH` names. It draws the window and the Browser panes. On macOS it is a framework inside the app, for the same two. Windows needs none, because WebView2 draws both. |
+| `chromium/`: the program with Chromium, and Chromium itself | Windows, Linux | [The browser of the window](chromium.md). Built in this workspace, and the Chromium Embedded Framework in the folder that `CEF_PATH` names. It is some 130 MB of a Windows installer. On macOS it is a framework inside the app. `CREDITS.html` in it has the licenses of all that is in Chromium. |
 | `icon.ico`, `icon.png`, `LICENSE`, `THIRD-PARTY-NOTICES.txt` | All | The checkout. `cargo tools notices` writes the last one. |
 
 The npm packages are taken as files. No JavaScript of them runs, and only the two OpenCode plugins are JavaScript that ships. The models for dictation and search
@@ -64,7 +64,7 @@ Tauri's bundler makes the installers of Windows and macOS from `crates/app/tauri
 
 | Platform | Format | What its installer does |
 |----------|--------|---------|
-| Windows | NSIS installer | Installs for the user alone, with no pages, and opens the app at the end. It asks only when the app still runs. When WebView2 is missing it downloads Microsoft's installer of it. |
+| Windows | NSIS installer | Installs for the user alone, with no pages, and opens the app at the end. It asks only when the app still runs. It downloads nothing. |
 | macOS | DMG | macOS 13 or newer, with the hardened runtime and the four rights of `crates/app/installer/entitlements.plist`. |
 | Linux | deb, rpm | Runs no script. `chrome-sandbox` lies in the package as root's file that runs as root, which Chromium needs to shut its pages in. |
 
@@ -85,7 +85,7 @@ Both were read from the script, and nobody has run them.
 
 ## Linux System Dependencies
 
-`crates/app/tauri.linux.conf.json` has them for both packages. They are what GTK and [our own Chromium](linux.md) load.
+`crates/app/tauri.linux.conf.json` has them for both packages. They are what GTK and [Chromium](chromium.md) load.
 
 - **The deb names packages,** with both names where Ubuntu 24.04 renamed one (`libasound2t64 | libasound2`).
 - **The C library has to be as new as the build's.** One built on Ubuntu 22.04 runs there, on Debian 12 and on everything newer. One built on

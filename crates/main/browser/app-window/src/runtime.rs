@@ -19,6 +19,8 @@ use tao::platform::macos::{EventLoopExtMacOS as _, EventLoopWindowTargetExtMacOS
 use tao::platform::run_return::EventLoopExtRunReturn as _;
 #[cfg(target_os = "linux")]
 use tao::platform::unix::WindowExtUnix as _;
+#[cfg(windows)]
+use tao::platform::windows::WindowExtWindows as _;
 use tao::window::{Window, WindowId as LibraryId};
 #[cfg(target_os = "macos")]
 use tauri_runtime::ActivationPolicy;
@@ -35,7 +37,7 @@ use tauri_runtime::{
 use tauri_utils::Theme;
 
 use crate::page::{Page, Parts};
-use crate::shapes::{monitor_at, monitor_from, theme_from, theme_of};
+use crate::shapes::{filter_of, monitor_at, monitor_from, theme_from, theme_of};
 use crate::system;
 use crate::window::{PageCalls, WindowCalls};
 
@@ -315,6 +317,8 @@ fn make<T: UserEvent, F: Fn(RawWindow<'_>)>(
             gtk_window: window.gtk_window(),
             #[cfg(target_os = "linux")]
             default_vbox: window.default_vbox(),
+            #[cfg(windows)]
+            hwnd: window.hwnd(),
             _marker: &std::marker::PhantomData,
         });
     }
@@ -359,7 +363,7 @@ pub fn window_thread() -> Arc<dyn WindowThread> {
     Arc::new(ThreadOfWindows)
 }
 
-/// The app's windows: a runtime of Tauri's whose pages our own Chromium draws.
+/// The app's windows: a runtime of Tauri's whose pages the ready-made Chromium draws.
 pub struct Windows<T: UserEvent> {
     events: EventLoop<Message<T>>,
     way: Way<T>,
@@ -602,7 +606,7 @@ impl<T: UserEvent> tauri_runtime::Runtime<T> for Windows<T> {
         Ok(Self::start(arguments, false))
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(any(windows, target_os = "linux"))]
     fn new_any_thread(arguments: RuntimeInitArgs) -> Result<Self> {
         Ok(Self::start(arguments, true))
     }
@@ -655,8 +659,9 @@ impl<T: UserEvent> tauri_runtime::Runtime<T> for Windows<T> {
         self.events.set_theme(theme.map(theme_of));
     }
 
-    /// Windows alone has one.
-    fn set_device_event_filter(&mut self, _: DeviceEventFilter) {}
+    fn set_device_event_filter(&mut self, filter: DeviceEventFilter) {
+        self.events.set_device_event_filter(filter_of(filter));
+    }
 
     #[cfg(target_os = "macos")]
     fn set_activation_policy(&mut self, policy: ActivationPolicy) {
@@ -801,7 +806,10 @@ impl<T: UserEvent> RuntimeHandle<T> for Handle<T> {
         let _ = self.ask(move |target| target.set_theme(theme.map(theme_of)));
     }
 
-    fn set_device_event_filter(&self, _: DeviceEventFilter) {}
+    fn set_device_event_filter(&self, filter: DeviceEventFilter) {
+        // Fails only when the loop is over.
+        let _ = self.ask(move |target| target.set_device_event_filter(filter_of(filter)));
+    }
 
     #[cfg(target_os = "macos")]
     fn set_activation_policy(&self, policy: ActivationPolicy) -> Result<()> {
@@ -825,7 +833,29 @@ impl<T: UserEvent> RuntimeHandle<T> for Handle<T> {
         self.ask(|target| target.hide_application())
     }
 
-    // These four are about what WebKit keeps, and there is none here.
+    // Tauri has these six for the browsers that it can take by itself. None of them is here.
+    #[cfg(windows)]
+    fn fetch_profile_identifiers<F: FnOnce(Vec<[u8; 16]>) + Send + 'static>(
+        &self,
+        _: Vec<std::path::PathBuf>,
+        hears: F,
+    ) -> Result<()> {
+        hears(Vec::new());
+        Ok(())
+    }
+
+    #[cfg(windows)]
+    fn remove_profile<F: FnOnce(Result<()>) + Send + 'static>(
+        &self,
+        _: Vec<std::path::PathBuf>,
+        _: [u8; 16],
+        hears: F,
+    ) -> Result<()> {
+        let none = std::io::ErrorKind::NotFound.into();
+        hears(Err(Error::FailedToRemoveProfile(none)));
+        Ok(())
+    }
+
     #[cfg(target_os = "macos")]
     fn fetch_data_store_identifiers<F: FnOnce(Vec<[u8; 16]>) + Send + 'static>(
         &self,

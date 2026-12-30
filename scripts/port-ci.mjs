@@ -26,6 +26,7 @@
 //                                              the same for the end to end tests, in the test container
 //   node scripts/port-ci.mjs installer         builds the installer of Windows or macOS with screens that `screens --small` left. The container builds
 //                                              those of Linux: node scripts/port-box.mjs package
+//   node scripts/port-ci.mjs window [parts]    the app's real window on Windows (scripts/port-ci/window.mjs). The page is built before
 //   node scripts/port-ci.mjs desktop           says whether the desktop repo's main still merges. It never fails
 //
 //   node scripts/port-ci.mjs crates [2/3] <names>
@@ -79,6 +80,7 @@ import { CANVAS_FILE, programShards, proofShards, readSeconds, screenShards, wri
 import {
   APP, buildEnvironment, checkSteps, CLIPPY_PARTS, clippyOf, clippySteps, CORE, cratesIn, cratesInPart, cratesOf, namedCrates, recordingSteps, testSteps, TOOLS_GROUP, toolsSteps, WITH_TOOLS,
 } from './port-ci/steps.mjs';
+import { windowSteps } from './port-ci/window.mjs';
 import { ChangedFile, fetchBindgen, fetchBundler, fetchLineCounter, fetchOptimizer, fetchSccache, fetchTools } from './port-ci/tools.mjs';
 import { IN_PARTS } from './port-box/inside.mjs';
 import { changedHere, cratesToCount, look } from './port-lines.mjs';
@@ -374,9 +376,14 @@ async function installer() {
   await fetchBundler(path.join(toolsFolder(), 'bin'));
   const chromium = process.env.CEF_PATH || path.join(toolsFolder(), 'cef');
   return play([
-    ...(process.platform === 'darwin' ? [{ label: 'the files of Chromium', command: 'node', args: ['scripts/port-chromium.mjs', 'get', '--to', chromium], stopsTheRest: true }] : []),
+    { label: 'the files of Chromium', command: 'node', args: ['scripts/port-chromium.mjs', 'get', '--to', chromium], stopsTheRest: true },
     { label: 'the installer', command: 'cargo', args: ['run', '-p', APP, '--', 'package', '--built-screens'], environment: { ...IN_PARTS, CEF_PATH: chromium } },
   ]);
+}
+
+function realWindow(words) {
+  if (process.platform !== 'win32') throw new Error('Linux plays its window in the test container: node scripts/port-box.mjs window');
+  return play(windowSteps(words, path.join(ROOT, 'dist', 'port-ci', 'window')));
 }
 
 function breaks() {
@@ -531,6 +538,7 @@ const JOBS = {
   lines,
   'own-parts': ownParts,
   installer,
+  window: realWindow,
   libraries,
   ours,
 };

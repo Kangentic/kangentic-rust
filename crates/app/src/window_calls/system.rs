@@ -1,12 +1,10 @@
 //! What each system does in its own way: a notice, a picture of a page, and a window that is shown without the keyboard.
 
 use super::Error;
-#[cfg(windows)]
-use crate::window_messages::Place;
 use crate::window_messages::{NoticeEnd, ShownNotice};
 
 #[cfg(windows)]
-pub use on_windows::{capture, show_notice};
+pub use on_windows::show_notice;
 #[cfg(all(windows, test))]
 pub use quietly::NoneActivated;
 #[cfg(all(windows, feature = "devtools"))]
@@ -97,12 +95,7 @@ mod quietly {
 
 #[cfg(windows)]
 mod on_windows {
-    use std::sync::{Mutex, PoisonError};
-
-    use crate::shell::WebviewWindow;
-    use serde_json::{Value, json};
-    use tokio::sync::{mpsc, oneshot};
-    use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
+    use tokio::sync::mpsc;
     use windows::Data::Xml::Dom::XmlDocument;
     use windows::Foundation::TypedEventHandler;
     use windows::UI::Notifications::{
@@ -111,7 +104,7 @@ mod on_windows {
     };
     use windows::core::{HSTRING, IInspectable};
 
-    use super::{Error, NoticeEnd, Place, ShownNotice};
+    use super::{Error, NoticeEnd, ShownNotice};
 
     /// Shows it, and waits until the person clicks it or puts it away. One that only slid into the list of Windows can
     /// still be clicked there.
@@ -198,43 +191,6 @@ mod on_windows {
             }
         }
         xml
-    }
-
-    /// The part of the page as a JPEG in base64, as sharp as it is on the screen.
-    pub async fn capture(window: &WebviewWindow, place: Place) -> Result<Option<String>, Error> {
-        let clip = json!({ "x": place.x, "y": place.y, "width": place.width, "height": place.height, "scale": 1 });
-        let asked = json!({ "format": "jpeg", "quality": 90, "clip": clip }).to_string();
-        let (tell, told) = oneshot::channel();
-        let tell = Mutex::new(Some(tell));
-        window.with_webview(move |webview| {
-            let answered = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(
-                move |code, answer| {
-                    let answer = code.map(|()| answer);
-                    if let Some(tell) = tell.lock().unwrap_or_else(PoisonError::into_inner).take() {
-                        // Fails only when nobody waits any more.
-                        let _ = tell.send(answer);
-                    }
-                    Ok(())
-                },
-            ));
-            // SAFETY: Tauri runs this on the thread of the web view. Both texts outlive the call, and WebView2 keeps
-            // its own reference to the handler.
-            let sent = unsafe {
-                webview.controller().CoreWebView2().and_then(|view| {
-                    let method = HSTRING::from("Page.captureScreenshot");
-                    view.CallDevToolsProtocolMethod(&method, &HSTRING::from(asked), &answered)
-                })
-            };
-            if let Err(error) = sent {
-                // The handler went with the call, so the one who waits hears that nobody answers.
-                eprintln!("kangentic-app: no picture of the page: {error}");
-            }
-        })?;
-        let answer: Value = serde_json::from_str(&told.await??)?;
-        Ok(answer
-            .get("data")
-            .and_then(Value::as_str)
-            .map(str::to_owned))
     }
 }
 

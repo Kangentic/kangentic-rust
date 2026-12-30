@@ -1,17 +1,30 @@
 //! What the helper asks of the system itself: its streams, the windows Chromium made, and who has the keyboard.
 
 #[cfg(target_os = "linux")]
+use self::linux_system::is_held;
+#[cfg(target_os = "linux")]
 pub(super) use self::linux_system::*;
 #[cfg(target_os = "macos")]
 pub(super) use self::mac_system::*;
 #[cfg(not(target_os = "macos"))]
 pub(super) use self::own_program::*;
 #[cfg(windows)]
+use self::windows_system::is_held;
+#[cfg(windows)]
 pub(super) use self::windows_system::*;
 
 /// What only differs on macOS, where the app turns Chromium's loop and Chromium outlives a browser.
 #[cfg(not(target_os = "macos"))]
 mod own_program {
+    use std::path::Path;
+    use std::thread;
+    use std::time::{Duration, Instant};
+
+    use kangentic_crash_reports::{Hook, ProgramName};
+    use kangentic_run_guard::{RunGuard, TestBox};
+
+    use super::is_held;
+
     /// Chromium turns its own loop, and never asks.
     pub(crate) const fn turn_in(_: i64) {}
 
@@ -22,6 +35,31 @@ mod own_program {
 
     pub(crate) fn end(_: u64) {
         cef::quit_message_loop();
+    }
+
+    /// Writes each panic of this program down for the app's core, when it reports any. `data_dir` is the folder of the
+    /// panes, in the one of the app. A page of the user is in another process, and nothing is written of that.
+    pub(crate) fn hear_panics(data_dir: &Path) {
+        let guard = data_dir.parent().map(RunGuard::new);
+        let Some(Ok(guard)) = guard else { return };
+        let is_test_box = || TestBox::here().is_ok();
+        if let Some(hook) =
+            Hook::of_small_program(ProgramName::Chromium, guard.data_dir(), is_test_box)
+        {
+            hook.listen();
+        }
+    }
+
+    /// How long the browser of the app's last run may take to end.
+    const LAST_LIMIT: Duration = Duration::from_secs(10);
+
+    /// Chromium starts on no folder that another one still has. The app can be back before its last browser has ended, as
+    /// after a crash of it.
+    pub(crate) fn wait_for_the_last(data_dir: &Path) {
+        let end = Instant::now() + LAST_LIMIT;
+        while is_held(data_dir) && Instant::now() < end {
+            thread::sleep(Duration::from_millis(20));
+        }
     }
 }
 
@@ -55,10 +93,13 @@ mod windows_system {
         false
     }
 
-    /// The app is not shipped with this program here.
-    pub(crate) const fn hear_panics(_: &Path) {}
-
-    pub(crate) const fn wait_for_the_last(_: &Path) {}
+    /// Whether a browser that still runs has the folder. Chromium keeps a file open there and lets nobody else write it. Windows
+    /// takes the file away with the process, also after a crash.
+    pub(super) fn is_held(data_dir: &Path) -> bool {
+        const ERROR_SHARING_VIOLATION: i32 = 32;
+        let lock = File::options().write(true).open(data_dir.join("lockfile"));
+        lock.is_err_and(|error| error.raw_os_error() == Some(ERROR_SHARING_VIOLATION))
+    }
 
     /// The streams to the app, without the lock and the buffer Rust puts around them. Nothing else in this program
     /// reads or writes them.
@@ -190,6 +231,29 @@ mod windows_system {
             page::set_focus(pane, has_focus);
         }
     }
+
+    #[cfg(test)]
+    mod tests {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        use super::{File, is_held};
+
+        #[test]
+        fn a_folder_is_held_while_a_browser_has_its_file_and_not_by_one_left_behind() {
+            const FILE_SHARE_READ: u32 = 1;
+            let folder = tempfile::tempdir().unwrap();
+            assert!(!is_held(folder.path()));
+            let mut as_chromium_does = File::options();
+            as_chromium_does.write(true).create(true).truncate(true);
+            as_chromium_does.share_mode(FILE_SHARE_READ);
+            let browser = as_chromium_does
+                .open(folder.path().join("lockfile"))
+                .unwrap();
+            assert!(is_held(folder.path()));
+            drop(browser);
+            assert!(!is_held(folder.path()));
+        }
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -204,11 +268,10 @@ mod linux_system {
     use std::sync::OnceLock;
     use std::sync::mpsc::Receiver;
     use std::thread;
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
 
     use cef::sys;
-    use kangentic_crash_reports::{Hook, ProgramName};
-    use kangentic_run_guard::{RunGuard, TestBox};
+    use kangentic_run_guard::TestBox;
     use x11rb::connection::Connection;
     use x11rb::protocol::Event;
     use x11rb::protocol::xinput::{self, ConnectionExt as _, Device, XIEventMask};
@@ -230,34 +293,9 @@ mod linux_system {
         TestBox::here().is_err()
     }
 
-    /// Writes each panic of this program down for the app's core, when it reports any. `data_dir` is the folder of the
-    /// panes, in the one of the app. A page of the user is in another process, and nothing is written of that.
-    pub(crate) fn hear_panics(data_dir: &Path) {
-        let guard = data_dir.parent().map(RunGuard::new);
-        let Some(Ok(guard)) = guard else { return };
-        let is_test_box = || TestBox::here().is_ok();
-        if let Some(hook) =
-            Hook::of_small_program(ProgramName::Chromium, guard.data_dir(), is_test_box)
-        {
-            hook.listen();
-        }
-    }
-
-    /// How long the browser of the app's last run may take to end.
-    const LAST_LIMIT: Duration = Duration::from_secs(10);
-
-    /// Chromium starts on no folder that another one still has. The app can be back before its last browser has ended, as
-    /// after a crash of it.
-    pub(crate) fn wait_for_the_last(data_dir: &Path) {
-        let end = Instant::now() + LAST_LIMIT;
-        while is_held(data_dir) && Instant::now() < end {
-            thread::sleep(Duration::from_millis(20));
-        }
-    }
-
     /// Whether a program of this name has the folder. Chromium writes `<computer>-<process>` into a link there, and a link
     /// that a crash left behind can name a process that is another program by now.
-    fn is_held(data_dir: &Path) -> bool {
+    pub(super) fn is_held(data_dir: &Path) -> bool {
         let name = |process: &str| std::fs::read(format!("/proc/{process}/comm")).ok();
         let holder = std::fs::read_link(data_dir.join("SingletonLock")).ok();
         let holder = holder.as_deref().and_then(Path::to_str);

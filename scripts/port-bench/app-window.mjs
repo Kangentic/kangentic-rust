@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { attachToPage, freePort, sleep } from './cdp.mjs';
 import { openLinuxWindow } from './linux-window.mjs';
+import { DRIVEN_PORT } from './programs.mjs';
 import { commandLineOf, endProcesses, executableOf, identify, programProcesses, readProcesses } from './system.mjs';
 import { firstProject } from './test-project.mjs';
 
@@ -28,11 +29,7 @@ export const environmentOf = (data) => ({
 });
 
 /** The environment of a program on Windows whose page answers on this port. */
-export const withDebugging = (env, port) => ({
-  ...env,
-  WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:
-    `--disable-features=CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --remote-debugging-port=${port}`,
-});
+export const withDebugging = (env, port) => ({ ...env, [DRIVEN_PORT]: String(port) });
 
 /** What the script has opened and not ended yet, by its data folder. */
 const opened = new Map();
@@ -131,7 +128,7 @@ export function stopAtTheEnd(program, env) {
   return said.join('\n');
 }
 
-async function openWebView2(program, args, env) {
+async function openWindowsWindow(program, args, env) {
   const port = await freePort();
   const window = spawn(program, args, { env: withDebugging(env, port), stdio: 'inherit' });
   const ended = new Promise((resolve) => { window.once('exit', resolve); });
@@ -151,7 +148,7 @@ export async function openWindow({ program, env, args = [] }) {
   const own = rememberToEnd(program, env);
   const parts = process.platform === 'linux'
     ? await openLinuxWindow({ executable: program, args: given, env })
-    : await openWebView2(program, given, env);
+    : await openWindowsWindow(program, given, env);
   own.kills.push(parts.kill);
   const root = identify(parts.pid);
   if (root) own.windows.push(root);
@@ -186,7 +183,7 @@ export class AppWindow {
   /** Closes it as its cross does, and waits until its program has ended. The core stays. */
   async close() {
     // A script closes a window only on Windows. The cross asks the core, and this is what the core asks.
-    await this.page.evaluate(() => { setTimeout(() => (window.chrome?.webview ? window.close() : window.__TAURI__.core.invoke('window_close')), 0); });
+    await this.page.evaluate(() => { setTimeout(() => window.__TAURI__.core.invoke('window_close'), 0); });
     const code = await Promise.race([this.ended(), sleep(LONGEST_END_MS).then(() => 'still there')]);
     this.page.close();
     assert.equal(code, 0, 'the program ends with its window');

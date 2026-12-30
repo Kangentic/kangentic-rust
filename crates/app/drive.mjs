@@ -20,7 +20,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
-import { stopAtTheEnd } from '../../scripts/port-bench/app-window.mjs';
+import { stopAtTheEnd, withDebugging } from '../../scripts/port-bench/app-window.mjs';
 import { attachToPage, freePort, sleep } from '../../scripts/port-bench/cdp.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
 import { openLinuxWindow } from '../../scripts/port-bench/linux-window.mjs';
@@ -97,7 +97,7 @@ function holdTheRest() {
 /** Opens the window. One that shows no page is ended here, because nothing else knows of it. */
 async function open({ early = watchPresses } = {}) {
   const started = performance.now();
-  const { window: opened, page: shown } = process.platform === 'linux' ? await openLinux() : await openWebView2();
+  const { window: opened, page: shown } = process.platform === 'linux' ? await openLinux() : await openWindows();
   await listenTo(opened, shown, early);
   const { page } = app;
   await page.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the board' });
@@ -114,16 +114,9 @@ async function openLinux() {
   return { window: { ended, kill }, page };
 }
 
-async function openWebView2() {
+async function openWindows() {
   const port = await freePort();
-  const window = spawn(program, [], {
-    env: {
-      ...env,
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:
-        `--disable-features=CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --remote-debugging-port=${port}`,
-    },
-    stdio: 'inherit',
-  });
+  const window = spawn(program, [], { env: withDebugging(env, port), stdio: 'inherit' });
   const page = await attachToPage(port, { timeoutMs: 60_000, isAlive: () => window.exitCode === null })
     .catch((error) => {
       window.kill();
@@ -159,7 +152,7 @@ async function close({ window, page, thrown }) {
   const ended = window.ended?.() ?? window.exitCode ?? new Promise((resolve) => window.once('exit', resolve));
   const asked = performance.now();
   // The cross asks the core, and this is what the core asks. A script closes a window only on Windows.
-  await page.evaluate(() => { setTimeout(() => (window.chrome?.webview ? window.close() : window.__TAURI__.core.invoke('window_close')), 0); });
+  await page.evaluate(() => { setTimeout(() => window.__TAURI__.core.invoke('window_close'), 0); });
   const code = await Promise.race([ended, sleep(15_000).then(() => 'still there')]);
   page.close();
   assert.equal(code, 0, 'the window closes by itself');

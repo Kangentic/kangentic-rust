@@ -99,7 +99,6 @@ impl KeptClipboard {
     }
 
     /// The files that were copied. None when something else was.
-    #[cfg(not(windows))]
     pub fn files(&self) -> Vec<std::path::PathBuf> {
         self.with(|clipboard| clipboard.get().file_list())
             .unwrap_or_default()
@@ -461,7 +460,7 @@ impl WindowCalls {
     }
 
     /// What the script gives, or what its promise ends with.
-    #[cfg(not(own_browser))]
+    #[cfg(webkit)]
     async fn run_script(&self, page: Option<u32>, script: String) -> Done {
         let window = self.window(page)?;
         let (tell, told) = oneshot::channel();

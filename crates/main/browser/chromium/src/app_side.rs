@@ -1,5 +1,6 @@
 //! The app's side of the panes. Nothing in here links Chromium.
 
+mod deleted;
 mod desk;
 mod devtools;
 mod pane;
@@ -30,15 +31,7 @@ use crate::{CHROMIUM, OwnPage, plain_path};
 /// How long a browser that ended may still hold its files.
 const FILES_LIMIT: Duration = Duration::from_secs(10);
 
-/// What WebView2 puts before the name of a profile's folder. Kept, so `ProfileName::from_folder` reads these
-/// folders too.
-const FOLDER_PREFIX: &str = "WV2Profile_";
-
-fn folder_of(profile: &ProfileName) -> String {
-    format!("{FOLDER_PREFIX}{}", profile.as_str())
-}
-
-/// Browser panes drawn by the app's own Chromium.
+/// Browser panes drawn by the ready-made Chromium.
 pub(crate) struct ChromiumPanes {
     line: Arc<Line>,
     data_dir: PathBuf,
@@ -102,6 +95,13 @@ impl ChromiumPanes {
     }
 }
 
+fn as_pane_error(error: &io::Error) -> PaneError {
+    PaneError::System {
+        code: error.raw_os_error().unwrap_or_default(),
+        message: error.to_string(),
+    }
+}
+
 /// Remove a folder, waiting for a browser that has just ended to let go of it. One that is not there is
 /// not an error.
 fn remove_folder(folder: &Path) -> Result<(), PaneError> {
@@ -110,10 +110,7 @@ fn remove_folder(folder: &Path) -> Result<(), PaneError> {
         match remove_tree(folder) {
             Ok(()) => return Ok(()),
             Err(error) if Instant::now() > end => {
-                return Err(PaneError::System {
-                    code: error.raw_os_error().unwrap_or_default(),
-                    message: error.to_string(),
-                });
+                return Err(as_pane_error(&error));
             }
             Err(_) => std::thread::sleep(Duration::from_millis(100)),
         }
@@ -147,6 +144,7 @@ impl PaneSystem for ChromiumPanes {
             Err(error) if is_not_found(&error) && !self.data_dir.is_file() => return Ok(Vec::new()),
             Err(error) => return Err(unreadable(error)),
         };
+        let is_deleted = deleted::is_noted(&self.data_dir).map_err(unreadable)?;
         let mut profiles = Vec::new();
         for folder in folders {
             let folder = folder.map_err(unreadable)?;
@@ -157,6 +155,9 @@ impl PaneSystem for ChromiumPanes {
             else {
                 continue;
             };
+            if is_deleted(&name) {
+                continue;
+            }
             let modified = folder.metadata().and_then(|folder| folder.modified()).ok();
             profiles.push(SavedProfile { name, modified });
         }
@@ -203,10 +204,7 @@ mod tests {
     #[test]
     fn a_profiles_folder_reads_back() {
         let profile = ProfileName::from_jar("kng-one").unwrap();
-        assert_eq!(
-            ProfileName::from_folder(&folder_of(&profile)),
-            Some(profile)
-        );
+        assert_eq!(ProfileName::from_folder(&profile.folder()), Some(profile));
     }
 
     #[test]
@@ -220,12 +218,15 @@ mod tests {
         assert!(panes.is_available());
         assert_eq!(panes.saved_profiles(), Ok(Vec::new()));
         let profile = ProfileName::from_jar("kng-one").unwrap();
-        for folder in [folder_of(&profile), "Cache".to_owned()] {
+        for folder in [profile.folder(), "Cache".to_owned()] {
             std::fs::create_dir(data.path().join(folder)).unwrap();
         }
         let saved = panes.saved_profiles().unwrap();
         assert_eq!(saved.len(), 1, "{saved:?}");
         assert!(saved[0].name == profile && saved[0].modified.is_some());
+        // Its browser runs still, and the folder goes at the next start.
+        deleted::note(data.path(), &profile).unwrap();
+        assert_eq!(panes.saved_profiles(), Ok(Vec::new()));
 
         // No browser ran yet, and so there is no folder.
         assert_eq!(

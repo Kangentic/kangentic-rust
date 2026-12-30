@@ -1,12 +1,14 @@
 //! Tauri's words for what a window has, in those of the window library, and the other way round.
 
+use tao::event_loop::DeviceEventFilter as LibraryFilter;
 use tao::monitor::MonitorHandle;
 use tao::window as library;
 use tauri_runtime::dpi::{PhysicalPosition, PhysicalRect, PhysicalSize, Position};
 use tauri_runtime::monitor::Monitor;
 use tauri_runtime::window::{CursorIcon, WindowSizeConstraints};
 use tauri_runtime::{
-    Error, Icon, ProgressBarState, ProgressBarStatus, ResizeDirection, Result, UserAttentionType,
+    DeviceEventFilter, Error, Icon, ProgressBarState, ProgressBarStatus, ResizeDirection, Result,
+    UserAttentionType,
 };
 use tauri_utils::Theme;
 
@@ -26,9 +28,45 @@ pub fn theme_from(theme: library::Theme) -> Theme {
     }
 }
 
-pub fn icon_of(icon: Icon<'_>) -> Result<library::Icon> {
-    library::Icon::from_rgba(icon.rgba.into_owned(), icon.width, icon.height)
-        .map_err(|error| Error::InvalidIcon(Box::new(error)))
+/// Windows alone has one.
+pub const fn filter_of(filter: DeviceEventFilter) -> LibraryFilter {
+    match filter {
+        DeviceEventFilter::Always => LibraryFilter::Always,
+        DeviceEventFilter::Unfocused => LibraryFilter::Unfocused,
+        DeviceEventFilter::Never => LibraryFilter::Never,
+    }
+}
+
+/// A picture that can become an icon on the thread of the windows. The icon itself stays on its thread on Windows.
+#[derive(Clone)]
+pub struct Picture {
+    rgba: Vec<u8>,
+    width: u32,
+    height: u32,
+}
+
+impl Picture {
+    /// Refuses one that can be no icon.
+    pub fn of(icon: Icon<'_>) -> Result<Self> {
+        let picture = Self {
+            rgba: icon.rgba.into_owned(),
+            width: icon.width,
+            height: icon.height,
+        };
+        picture
+            .try_icon()
+            .map_err(|error| Error::InvalidIcon(Box::new(error)))?;
+        Ok(picture)
+    }
+
+    fn try_icon(&self) -> std::result::Result<library::Icon, library::BadIcon> {
+        library::Icon::from_rgba(self.rgba.clone(), self.width, self.height)
+    }
+
+    /// None only when the system has no room for one more.
+    pub fn icon(&self) -> Option<library::Icon> {
+        self.try_icon().ok()
+    }
 }
 
 pub fn constraints_of(limits: WindowSizeConstraints) -> library::WindowSizeConstraints {

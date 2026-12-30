@@ -328,8 +328,8 @@ describe('what the memory is made of', () => {
     expect(kindOfProcess('kangentic-app.exe', `${program} --unfocused`)).toBe('window');
     expect(kindOfProcess('kangentic-app.exe', `${program} core 1234`)).toBe('core');
     expect(kindOfProcess('kangentic-app.exe', 'kangentic-app.exe terminals')).toBe('terminal host');
-    expect(kindOfProcess('msedgewebview2.exe', '"msedgewebview2.exe" --embedded-browser-webview=1')).toBe('browser');
-    expect(kindOfProcess('msedgewebview2.exe', '"msedgewebview2.exe" --type=gpu-process')).toBe('graphics');
+    expect(kindOfProcess('kangentic_chromium_pane.exe', '"kangentic_chromium_pane.exe" data')).toBe('browser');
+    expect(kindOfProcess('kangentic_chromium_pane.exe', '"kangentic_chromium_pane.exe" --type=gpu-process')).toBe('graphics');
     expect(kindOfProcess('electron.exe', '"electron.exe" index.js')).toBe('main process');
     expect(kindOfProcess('electron.exe', '"electron.exe" --type=utility --utility-sub-type=node.mojom.NodeService')).toBe('worker');
     expect(kindOfProcess('electron.exe', '"electron.exe" --type=utility --utility-sub-type=network.mojom.NetworkService')).toBe('helper: network');

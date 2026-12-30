@@ -4,7 +4,7 @@ use crate::{
     Pane, PaneError, PaneProcess, PaneSetup, PaneSystem, ProfileName, Reply, SavedProfile,
 };
 
-/// The panes of a system that has none yet: macOS and Linux. Creating one answers
+/// The panes of a build that has no browser, as a checkout on macOS. Creating one answers
 /// [`PaneError::Unavailable`]. There is no data to list, clear or delete, so those succeed.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct UnavailablePanes;

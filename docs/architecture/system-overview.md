@@ -36,8 +36,8 @@ sources:
 The app is one program, `crates/app`. It starts itself again with another word for each process it needs
 (`Command` in `crates/app/src/command.rs`). Three of them always run while the app is open:
 
-- **The window** (no word) holds a web view: WebView2 on Windows, [our own Chromium](../platforms/linux.md) on Linux and
-  in a package for macOS. A program built on a Mac without a package has WKWebView. The page in it has all screens. They are Rust too, drawn with Dioxus and compiled to WebAssembly
+- **The window** (no word) holds a page of [the Chromium that the app brings along](../platforms/chromium.md) on Windows, on Linux and
+  in a package for macOS. On the first two that browser is a program beside the window's. A program built on a Mac without a package has WKWebView. The page in it has all screens. They are Rust too, drawn with Dioxus and compiled to WebAssembly
   (`crates/renderer/`). The page opens no file, starts no program and knows no database. It asks the core through the
   window (`crates/app/src/bridge.rs`).
 - **The core** (`core`) has the databases, the settings, git, the session registry, the activity engine, the

@@ -5,16 +5,12 @@ use std::sync::Arc;
 use kangentic_browser_pane::{PaneSystem, WindowThread};
 use kangentic_run_guard::RunGuard;
 
-/// The folder of the browser that draws the app, in the data folder. Live updates have the same one, because the core
-/// looks in it for what the panes have kept, and does not know which of the two opened the window.
+/// The folder of WebKit where it draws the app, in the data folder.
 pub const BROWSER_FOLDER: &str = "browser";
 
-/// The folder of the browser that draws the panes, and the app too but where WebKit does.
-pub const PANES_FOLDER: &str = if cfg!(windows) {
-    BROWSER_FOLDER
-} else {
-    "panes"
-};
+/// The folder of the ready-made Chromium. Live updates have the same one, because the core looks in it for what the panes
+/// have kept, and does not know which of the two opened the window.
+pub const PANES_FOLDER: &str = "panes";
 
 #[cfg(target_os = "macos")]
 pub fn chromium_panes(
@@ -26,7 +22,7 @@ pub fn chromium_panes(
     kangentic_chromium_pane::app_panes(thread, folder, without_graphics_card)
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(not(target_os = "macos"))]
 pub fn chromium_panes(
     guard: &RunGuard,
     thread: Arc<dyn WindowThread>,
@@ -46,14 +42,6 @@ impl WindowThread for NoWindows {
 
 /// What the core knows of the panes by itself: whether this computer can show one, and which data they have kept.
 pub fn panes_without_windows(guard: &RunGuard) -> Arc<dyn PaneSystem> {
-    #[cfg(windows)]
-    {
-        kangentic_browser_pane::browser_panes(
-            Arc::new(NoWindows),
-            guard.data_dir().join(PANES_FOLDER),
-        )
-    }
-    #[cfg(not(windows))]
     chromium_panes(guard, Arc::new(NoWindows), false)
 }
 

@@ -48,6 +48,11 @@ export const KEEP_DRAWING = [
  */
 export const BOX_BROWSER = ['--no-sandbox', '--enable-unsafe-swiftshader'];
 
+/** Where the pages of the port answer on Windows, when its browser was built with the feature `driven`, as in a checkout. */
+export const DRIVEN_PORT = 'KANGENTIC_DRIVEN_PORT';
+/** What such a browser is started with besides, one switch in a line and without its two dashes. */
+export const DRIVEN_SWITCHES = 'KANGENTIC_DRIVEN_SWITCHES';
+
 /** Where things are on the 0.74.0 screens. The port copies the screens, so it starts from the same. */
 export const SCREEN = {
   card: '[data-swimlane-name] [data-task-id]',
@@ -138,10 +143,8 @@ export function describeProgram(argument) {
       label: isEmpty ? 'Empty page' : 'Rust port',
       executable,
       argumentsFor: () => (isEmpty ? ['empty'] : []),
-      environmentFor: (home, port) => ({
-        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: [...KEEP_DRAWING, `--remote-debugging-port=${port}`].join(' '),
-        WEBVIEW2_USER_DATA_FOLDER: path.join(home, 'user-data'),
-      }),
+      // Its browser draws a covered window by itself.
+      environmentFor: (home, port) => ({ [DRIVEN_PORT]: String(port) }),
       shownVersion: appVersion,
       // Its core outlives the window, in a process of its own.
       coreExecutable: fs.realpathSync.native(executable),

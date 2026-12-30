@@ -1,9 +1,7 @@
 //! The cookie jars of the browser panes, each a profile of the browser.
 //!
-//! Only a page can read or write its jar. A jar no page uses gets a hidden one for a moment.
-//!
-//! A cookie with no end lasts as long as the app in the original. Here the browser drops it soon after the
-//! jar's last page closed. So the ones last seen are kept in memory, and go back when the jar opens again.
+//! Only a page can read or write its jar. A jar no page uses gets a hidden one for a moment. The browser keeps what it
+//! has opened until the app ends, so a cookie with no end lasts as long, with a page or without one.
 
 use std::collections::HashMap;
 use std::pin::Pin;
@@ -16,13 +14,9 @@ use kangentic_browser_pane::{
 use serde_json::{Value, json};
 use tokio::time::{sleep, timeout};
 
-use crate::cookies::{
-    Cookie, CookieDetails, CookieJar, CookieJarError, CookieSameSite, JarReply,
-    cookie_to_set_details,
-};
+use crate::cookies::{Cookie, CookieDetails, CookieJar, CookieJarError, CookieSameSite, JarReply};
 use crate::jar_seeder::CookieJars;
 use crate::jar_sweep::{SavedJar, SavedJars};
-use crate::pane_page::PanePage;
 use crate::pane_pages::{HiddenPageHost, PanePages, profile_of};
 use crate::sync::lock;
 
@@ -100,10 +94,6 @@ struct Jars {
     pages: Arc<PanePages>,
     host: Arc<dyn HiddenPageHost>,
     helpers: Mutex<HashMap<ProfileName, Arc<Helper>>>,
-    /// The cookies with no end, as last seen in each jar.
-    session_cookies: Mutex<HashMap<ProfileName, Vec<CookieDetails>>>,
-    /// Those of them that the browser dropped and has not taken back yet.
-    missing: Mutex<HashMap<ProfileName, Vec<CookieDetails>>>,
 }
 
 pub struct PaneCookieJars(Arc<Jars>);
@@ -115,30 +105,7 @@ impl PaneCookieJars {
             pages,
             host,
             helpers: Mutex::default(),
-            session_cookies: Mutex::default(),
-            missing: Mutex::default(),
         }))
-    }
-
-    /// Gives a page the cookies of this run that the browser dropped with the jar's last page. For the first page of a jar
-    /// that this program opens itself.
-    pub async fn put_back(&self, partition: &str, page: &PanePage) {
-        if let Ok(profile) = profile_of(partition) {
-            // Past the limit the page opens without the rest. The next page of the jar tries them again.
-            let _ = timeout(
-                COOKIE_LIMIT,
-                self.0.put_back(&profile, page.pane().as_ref()),
-            )
-            .await;
-        }
-    }
-
-    /// Call it when a jar is emptied, or what it held for this run comes back.
-    pub fn forget(&self, partition: &str) {
-        if let Ok(profile) = profile_of(partition) {
-            lock(&self.0.session_cookies).remove(&profile);
-            lock(&self.0.missing).remove(&profile);
-        }
     }
 }
 
@@ -185,24 +152,6 @@ impl Jars {
         Use::new(self, helper)
     }
 
-    /// Reads the cookies out of an answer, and keeps the ones with no end. One that could not be put back is kept too,
-    /// until the browser has it again. The site may have given it an end since.
-    fn saw(&self, profile: ProfileName, answer: &Value) -> Result<Vec<Cookie>, CookieJarError> {
-        let cookies =
-            read_cookies(answer).ok_or_else(|| jar_error("the browser sent no cookies"))?;
-        let of_this_run = cookies
-            .iter()
-            .filter(|cookie| cookie.expiration_date.is_none());
-        let mut of_this_run: Vec<_> = of_this_run.filter_map(as_details).collect();
-        if let Some(missing) = lock(&self.missing).get_mut(&profile) {
-            let there: Vec<_> = cookies.iter().filter_map(as_details).collect();
-            missing.retain(|lost| !there.iter().any(|other| is_same_cookie(other, lost)));
-            of_this_run.extend(missing.iter().cloned());
-        }
-        lock(&self.session_cookies).insert(profile, of_this_run);
-        Ok(cookies)
-    }
-
     async fn helper_pane(
         &self,
         helper: &Arc<Helper>,
@@ -232,65 +181,8 @@ impl Jars {
             },
         );
         let created = created.await.map_err(jar_error)?;
-        // Past the limit the jar is used without the rest. Its next page tries them again.
-        let _ = timeout(COOKIE_LIMIT, self.put_back(profile, created.as_ref())).await;
         Ok(Arc::clone(pane.insert(created)))
     }
-
-    /// Writes the cookies the browser dropped with the jar's last page.
-    async fn put_back(&self, profile: &ProfileName, pane: &dyn Pane) {
-        let kept = lock(&self.session_cookies).get(profile).cloned();
-        let Some(kept) = kept.filter(|kept| !kept.is_empty()) else {
-            return;
-        };
-        lock(&self.missing).insert(profile.clone(), kept.clone());
-        let answer = match pane.send(None, READ_COOKIES, json!({})).await {
-            Ok(answer) => answer,
-            Err(error) => {
-                tracing::warn!("[browser] the cookies of this run were not put back: {error}");
-                return;
-            }
-        };
-        let there: Vec<_> = read_cookies(&answer).unwrap_or_default();
-        let there: Vec<_> = there.iter().filter_map(as_details).collect();
-        // Before the first write, because a write that never ends is given up together with all that follow it.
-        for cookie in &there {
-            self.is_there(profile, cookie);
-        }
-        let is_lost = |cookie: &CookieDetails| {
-            let mut there = there.iter();
-            !there.any(|other| is_same_cookie(other, cookie))
-        };
-        let mut refused = 0;
-        for cookie in kept.into_iter().filter(is_lost) {
-            let written = write_cookie(cookie.clone());
-            let put = pane.send(None, "Network.setCookie", written).await;
-            if put.is_ok_and(|answer| answer["success"] == true) {
-                self.is_there(profile, &cookie);
-            } else {
-                refused += 1;
-            }
-        }
-        if refused > 0 {
-            tracing::warn!("[browser] {refused} cookies of this run were not put back");
-        }
-    }
-
-    /// The browser has the cookie, so it is not missing.
-    fn is_there(&self, profile: &ProfileName, cookie: &CookieDetails) {
-        if let Some(missing) = lock(&self.missing).get_mut(profile) {
-            missing.retain(|other| !is_same_cookie(other, cookie));
-        }
-    }
-}
-
-fn as_details(cookie: &Cookie) -> Option<CookieDetails> {
-    // The time matters only to a cookie with an end.
-    cookie_to_set_details(cookie, 0).ok()
-}
-
-fn is_same_cookie(one: &CookieDetails, other: &CookieDetails) -> bool {
-    (&one.name, &one.url, &one.domain) == (&other.name, &other.url, &other.domain)
 }
 
 struct PaneCookieJar {
@@ -308,9 +200,10 @@ impl PaneCookieJar {
 /// Not `Storage.getCookies`, which answers for the browser's first profile whichever page asks.
 const READ_COOKIES: &str = "Network.getAllCookies";
 
-fn read_cookies(answer: &Value) -> Option<Vec<Cookie>> {
-    let cookies = answer["cookies"].as_array()?;
-    Some(cookies.iter().filter_map(read_cookie).collect())
+fn read_cookies(answer: &Value) -> Result<Vec<Cookie>, CookieJarError> {
+    let cookies = answer["cookies"].as_array();
+    let cookies = cookies.ok_or_else(|| jar_error("the browser sent no cookies"))?;
+    Ok(cookies.iter().filter_map(read_cookie).collect())
 }
 
 /// A cookie as the protocol writes it, in Electron's words.
@@ -398,8 +291,7 @@ impl CookieJar for PaneCookieJar {
 
     fn cookies(&self) -> JarReply<Vec<Cookie>> {
         let answer = self.ask(READ_COOKIES, json!({}));
-        let (jars, profile) = (Arc::clone(&self.jars), self.profile.clone());
-        Box::pin(async move { jars.saw(profile?, &answer.await?) })
+        Box::pin(async move { read_cookies(&answer.await?) })
     }
 
     fn ask_cookies(&self) -> JarReply<JarReply<Vec<Cookie>>> {
@@ -420,26 +312,17 @@ impl CookieJar for PaneCookieJar {
                 match answer.await.map_err(jar_error)? {
                     // It closed before it answered, and the jar is still there.
                     Err(PaneError::Closed | PaneError::PageCrashed) => cookies.await,
-                    answer => jars.saw(profile, &answer.map_err(jar_error)?),
+                    answer => read_cookies(&answer.map_err(jar_error)?),
                 }
             }) as JarReply<_>)
         })
     }
 
     fn set(&self, details: CookieDetails) -> JarReply<()> {
-        let answer = self.ask("Network.setCookie", write_cookie(details.clone()));
-        let (jars, profile) = (Arc::clone(&self.jars), self.profile.clone());
+        let answer = self.ask("Network.setCookie", write_cookie(details));
         Box::pin(async move {
             if answer.await?["success"] != true {
                 return Err(jar_error("the browser refused the cookie"));
-            }
-            let profile = profile?;
-            jars.is_there(&profile, &details);
-            let mut kept = lock(&jars.session_cookies);
-            let kept = kept.entry(profile).or_default();
-            kept.retain(|other| !is_same_cookie(other, &details));
-            if details.expiration_date.is_none() {
-                kept.push(details);
             }
             Ok(())
         })

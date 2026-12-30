@@ -1,10 +1,10 @@
-//! One page of the app: a page of its own Chromium that fills a window, and the way between the two.
+//! One page of the app: a page of the ready-made Chromium that fills a window, and the way between the two.
 
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::thread;
 use std::time::Duration;
 
@@ -23,7 +23,7 @@ use url::Url;
 
 use crate::calls::{BRIDGE, Call, Kind, answer};
 
-/// Where Tauri says that the page's files are.
+/// Where Tauri says that the page's files are. On Windows it names our own address.
 const TAURI_ORIGIN: &str = "tauri://localhost";
 /// How long a window waits for its page to close.
 const CLOSE_LIMIT: Duration = Duration::from_secs(1);
@@ -33,9 +33,11 @@ type Respond = Box<dyn FnOnce(Response<Cow<'static, [u8]>>) + Send>;
 pub type Protocol = Box<dyn Fn(&str, Request<Vec<u8>>, Respond) + Send + Sync>;
 type Loads = Box<dyn Fn(Url, PageLoadEvent) + Send>;
 type Permits = Box<dyn Fn(PermissionKind) -> PermissionResponse + Send + Sync>;
-type Work = Box<dyn FnOnce(&dyn Pane) + Send>;
+type Work = Box<dyn FnOnce(&Arc<dyn Pane>) + Send>;
 type Hears = Arc<dyn Fn(ProcessFailure) + Send + Sync>;
 type HearsFiles = Arc<dyn Fn(Vec<PathBuf>) + Send + Sync>;
+/// Who follows what a page does.
+type Followers = Arc<Mutex<Vec<Weak<dyn PaneClient>>>>;
 
 /// The Chromium that draws every page, and the profile they have.
 static DRAWN_BY: OnceLock<(AppChromium, ProfileName)> = OnceLock::new();
@@ -112,6 +114,7 @@ pub struct Page {
     stage: Mutex<Stage>,
     speaker: Arc<Mutex<Option<Speaker>>>,
     failures: Arc<Failures>,
+    followers: Followers,
     dragged: Arc<OnceLock<HearsFiles>>,
 }
 
@@ -186,6 +189,7 @@ impl Page {
         let (url, origin) = addresses(&address);
         let speaker = Arc::default();
         let failures = Arc::<Failures>::default();
+        let followers = Followers::default();
         let dragged = Arc::<OnceLock<HearsFiles>>::default();
         let (calls, called) = channel();
         let end = End {
@@ -210,6 +214,7 @@ impl Page {
             stage: Mutex::new(Stage::Opening(Vec::new())),
             speaker,
             failures: Arc::clone(&failures),
+            followers: Arc::clone(&followers),
             dragged,
         });
         locked(&PAGES).insert(label.to_owned(), Arc::clone(&page));
@@ -222,6 +227,7 @@ impl Page {
             client: Arc::new(Client {
                 permits: parts.permits,
                 failures,
+                followers,
             }),
             user_agent: None,
             start_scripts: parts.scripts,
@@ -264,7 +270,7 @@ impl Page {
                 }
             };
             for work in waiting {
-                work(&**pane);
+                work(pane);
             }
         }
     }
@@ -280,13 +286,18 @@ impl Page {
     }
 
     /// Does something with the page, once it is there. Nothing happens when it is gone.
-    pub fn with(&self, work: impl FnOnce(&dyn Pane) + Send + 'static) {
+    pub fn with(&self, work: impl FnOnce(&Arc<dyn Pane>) + Send + 'static) {
         let pane = match &mut *locked(&self.stage) {
             Stage::Opening(waiting) => return waiting.push(Box::new(work)),
             Stage::Open(pane) => Arc::clone(pane),
             Stage::Gone => return,
         };
-        work(&*pane);
+        work(&pane);
+    }
+
+    /// Tells `client` what the page does, for as long as somebody else keeps it. It is asked nothing.
+    pub fn follow(&self, client: &Arc<dyn PaneClient>) {
+        locked(&self.followers).push(Arc::downgrade(client));
     }
 
     /// Hears each time that the page's process, or the whole browser, has ended. Also of one before this call.
@@ -446,10 +457,22 @@ impl Answers {
 struct Client {
     permits: Option<Permits>,
     failures: Arc<Failures>,
+    followers: Followers,
 }
 
 impl PaneClient for Client {
     fn event(&self, event: PaneEvent) {
+        let mut following = Vec::new();
+        locked(&self.followers).retain(|follower| {
+            let follower = follower.upgrade();
+            let stays = follower.is_some();
+            following.extend(follower);
+            stays
+        });
+        // Without the lock, because one of them may ask for the page.
+        for follower in following {
+            follower.event(event.clone());
+        }
         if let PaneEvent::ProcessFailed(failure) = event {
             self.failures.tell(failure);
         }
@@ -534,12 +557,44 @@ mod tests {
         assert_eq!(hears.try_iter().count(), 0);
     }
 
+    struct Counts(Mutex<u32>);
+
+    impl PaneClient for Counts {
+        fn event(&self, _: PaneEvent) {
+            *locked(&self.0) += 1;
+        }
+    }
+
+    #[test]
+    fn whoever_follows_a_page_hears_it_until_nobody_keeps_him() {
+        let client = Client {
+            permits: None,
+            failures: Arc::default(),
+            followers: Followers::default(),
+        };
+        let counts = Arc::new(Counts(Mutex::default()));
+        let follower: Arc<dyn PaneClient> = Arc::clone(&counts) as _;
+        locked(&client.followers).push(Arc::downgrade(&follower));
+        let event = || PaneEvent::NavigationStarted {
+            url: OWN_ORIGIN.to_owned(),
+        };
+        client.event(event());
+        assert_eq!(*locked(&counts.0), 1);
+        drop(follower);
+        client.event(event());
+        assert_eq!(*locked(&counts.0), 2, "somebody keeps it still");
+        drop(counts);
+        client.event(event());
+        assert!(locked(&client.followers).is_empty());
+    }
+
     struct Says(PermissionResponse);
 
     fn is_given(answer: Option<&'static Says>, kind: Asked) -> bool {
         let client = Client {
             permits: answer.map(|says| Box::new(|_| says.0) as Permits),
             failures: Arc::default(),
+            followers: Followers::default(),
         };
         client.permission(&PermissionRequest {
             url: OWN_ORIGIN.to_owned(),

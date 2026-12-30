@@ -50,7 +50,7 @@ fn the_activity_motion_is_the_package_one() {
     }
 }
 
-/// WebView2 draws its own ring, black and white. Only a real window shows it:
+/// A browser of another maker draws a ring of its own. Only a real window shows it:
 /// `scripts/port-trials/board-both.mjs --look`.
 #[test]
 fn what_has_the_keyboard_gets_the_ring_of_electron() {

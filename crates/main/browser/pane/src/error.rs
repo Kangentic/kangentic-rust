@@ -24,6 +24,6 @@ pub enum PaneError {
     Unreadable { message: String },
     #[error("cannot list the browser profiles: {message}")]
     ProfilesUnreadable { message: String },
-    #[error("Windows refused: {message} ({code:#010x})")]
+    #[error("the system refused: {message} ({code:#010x})")]
     System { code: i32, message: String },
 }

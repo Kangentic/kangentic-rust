@@ -2,8 +2,8 @@
 //!
 //! ```text
 //! node scripts/port-chromium/media.mjs <folder>
-//! cargo build -p kangentic-chromium-pane --features engine
-//! cargo run -p kangentic-chromium-pane --features engine --example chromium_media_check -- <folder> [<folder for pictures>]
+//! node scripts/port-chromium.mjs ready
+//! cargo run -p kangentic-chromium-pane --example chromium_media_check -- <folder> [<folder for pictures>]
 //! ```
 //!
 //! The page does the asking and prints one line for each file. A file passes when it plays, or lacks just what `expected`
@@ -34,16 +34,15 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use kangentic_browser_pane::{
     DialogAnswer, DialogRequest, DownloadRequest, KeyPress, NavigationRequest, Pane, PaneClient,
-    PaneEvent, PaneSetup, PermissionRequest, Place, PopupRequest, ProfileName, Rect,
+    PaneEvent, PaneSetup, PaneSystem, PermissionRequest, Place, PopupRequest, ProfileName, Rect,
 };
-use kangentic_chromium_pane::{chromium_panes_with, end_with_app};
-use kangentic_run_guard::RunGuard;
+use kangentic_chromium_pane::end_with_app;
 use serde_json::{Value, json};
 use tauri::test::{mock_context, noop_assets};
 use tauri::webview::PageLoadEvent;
-use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 
-use app_window::{AppThread, handle_of, helper_program};
+use app_window::{RunFolder, WebviewWindow, Wry, handle_of, start_browser};
 
 type Outcome<T = ()> = Result<T, Box<dyn Error + Send + Sync>>;
 
@@ -63,6 +62,9 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Outcome<i32> {
+    let Some(own) = RunFolder::new()? else {
+        return Ok(0);
+    };
     let mut words = std::env::args().skip(1);
     let folder = PathBuf::from(words.next().ok_or("name the folder with the files")?);
     let names = files::names(&folder)?;
@@ -78,11 +80,12 @@ fn run() -> Outcome<i32> {
         names,
         pictures: pictures.map(PathBuf::from),
     };
-    let own = tempfile::tempdir()?;
-    let data = RunGuard::new(own.path())?.data_dir().to_owned();
-    let app = tauri::Builder::default()
+    let data = own.data()?;
+    let app = tauri::Builder::<Wry>::new()
         .setup(move |app| {
             let has_started = AtomicBool::new(false);
+            let panes =
+                start_browser(app, data.join("panes")).map_err(|error| error.to_string())?;
             // The page itself, which does nothing until it is asked. An empty one never says that it has loaded.
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(asked.address.parse()?))
                 .title("Media check, closes itself")
@@ -96,9 +99,9 @@ fn run() -> Outcome<i32> {
                     if load.event() == PageLoadEvent::Finished
                         && !has_started.swap(true, Ordering::SeqCst)
                     {
-                        let (asked, data) = (asked.clone(), data.clone());
+                        let (asked, panes) = (asked.clone(), Arc::clone(&panes));
                         thread::spawn(move || {
-                            let failed = check(&window, &asked, &data).unwrap_or_else(|error| {
+                            let failed = check(&window, &asked, &panes).unwrap_or_else(|error| {
                                 println!("FAILED  stopped early: {error}");
                                 1
                             });
@@ -140,10 +143,7 @@ fn expected(name: &str) -> (bool, bool) {
     (picture, !has("aac"))
 }
 
-fn check(window: &WebviewWindow, asked: &Asked, data: &Path) -> Outcome<usize> {
-    let helper = helper_program()?;
-    let thread = Arc::new(AppThread(window.app_handle().clone()));
-    let panes = chromium_panes_with(thread, data.join("panes"), helper, false);
+fn check(window: &WebviewWindow, asked: &Asked, panes: &Arc<dyn PaneSystem>) -> Outcome<usize> {
     let (says, said) = mpsc::channel();
     let setup = PaneSetup {
         place: Place {

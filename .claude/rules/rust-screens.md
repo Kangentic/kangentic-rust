@@ -120,7 +120,7 @@ three files a crate writes, and how to run it. `crates/renderer/components/dialo
   themselves some seconds after a save, `examples/` and tests included, and the recording is lost.
 - Two `kangentic_browser_wait` calls sent together wait side by side. Send the second when the first has ended.
 
-A browser pane nobody looks at draws once a second, so never measure a time in it. `scripts/port-trials/drag-frames.rs`
+A browser pane nobody looks at draws once a second, so never measure a time in it. `node scripts/port-bench.mjs`
 measures in a real window.
 
 **Tests.**

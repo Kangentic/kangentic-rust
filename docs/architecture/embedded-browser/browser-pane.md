@@ -2,7 +2,7 @@
 type: Reference
 title: Embedded browser pane
 description: Which browser draws the Browser pane on each system and how a page is held apart from the app, how cookie jars are keyed per task, how numbered annotations (selected elements and drawings, each with a note) are drawn into the page, saved as a draft and sent as one XML-tagged prompt through the paste engine, how agents drive the pane with kangentic_browser_* tools, and its settings, limits and zero-quota preview.
-tags: [browser, webview2, chromium, capture, paste-engine, agent-driving]
+tags: [browser, chromium, capture, paste-engine, agent-driving]
 sources:
   - resource: crates/renderer/components/browser/src/
   - resource: crates/main/browser/pane/src/
@@ -86,13 +86,12 @@ A "decision N" below is entry N of the [decision log](decision-log.md).
 
 | System | Browser | Where it runs |
 |---|---|---|
-| Windows | WebView2, in the same browser environment that draws the app's page | `crates/main/browser/pane/src/windows/` |
-| Linux | the Chromium the app brings along (CEF), in a helper program of its own, `kangentic-chromium`, which [draws the app's page](../../platforms/linux.md) too | `crates/main/browser/chromium/src/helper/` |
+| Windows and Linux | the Chromium the app brings along (CEF), in a program of its own, which [draws the app's page](../../platforms/chromium.md) too | `crates/main/browser/chromium/src/helper/` |
 | macOS | the same Chromium inside the app | `crates/main/browser/chromium/src/in_app/`. Nobody has run it on a Mac yet |
 
-All three answer to `PaneSystem` and `Pane` (`crates/main/browser/pane/src/pane.rs`). The window program holds the panes, because a pane is a window inside it. The core decides everything about them: it opens a page, answers what the page asks for, and drives it. The two talk over a line of their own (`crates/main/browser/pane-link`).
+Both answer to `PaneSystem` and `Pane` (`crates/main/browser/pane/src/pane.rs`). The window program holds the panes, because a pane is a window inside it. The core decides everything about them: it opens a page, answers what the page asks for, and drives it. The two talk over a line of their own (`crates/main/browser/pane-link`).
 
-**A pane is a window of the system that lies over the app's page,** not an element in it. The page of the app says where it is and what lies over it (`page_place.rs` and `page_cover.rs`). A menu, a tip, a toast or another task window over the pane shows through a hole in it. A still picture of the page stands in for it in Mark mode, behind a dialog that dims the whole page, and while the pane moves. A pane nobody can see is put out of sight and its page goes on running. On Linux a pane takes no input while a message box is open over its window.
+**A pane is a window of the system that lies over the app's page,** not an element in it. The page of the app says where it is and what lies over it (`page_place.rs` and `page_cover.rs`). A menu, a tip, a toast or another task window over the pane shows through a hole in it. A still picture of the page stands in for it in Mark mode, behind a dialog that dims the whole page, and while the pane moves. A pane nobody can see is put out of sight and its page goes on running. On Windows and Linux a pane takes no input while a message box is open over its window.
 
 **A page is held ready.** When a window with a Browser button has been in front for half a second and its task has no page, the core copies the project's sign-ins into the task's jar and makes one blank page of that jar. The pane takes it when it opens. It costs 9 to 18 MB and goes ten seconds after the window is no longer in front.
 
@@ -106,7 +105,7 @@ What a page may do is decided in the core and not in the app's page:
 - **Popups.** `window.open` and `target=_blank` to http and https open a framed window in the pane's own jar, and every other scheme is refused (decisions 10 to 12). A middle click by an agent opens nothing (decision 53).
 - **Permissions and downloads.** All permission requests are refused but one (decision 14), and a download goes to the Downloads folder (decision 13). `GuestPolicy` answers for a pane, its popups and a hidden page alike.
 - **Dialogs.** The browser draws no JavaScript dialog of a page. It is answered at once by what the agent last armed (see `kangentic_browser_handle_dialog` in [Browser actions](../../integrations/mcp-server/browser-actions.md)).
-- **Zoom** belongs to one pane, so it does not reach the pop-out or another pane on the same dev server. On Linux two panes of one jar on the same site do share it, because Chromium keeps one zoom for each host of a profile.
+- **Zoom** belongs to one pane, so it does not reach the pop-out or another pane on the same dev server. Two panes of one jar on the same site do share it, because Chromium keeps one zoom for each host of a profile.
 - **Links of the app's own page** never open a window of the app. An address with an allowed scheme (`EXTERNAL_OPEN_SCHEMES` in `crates/shared/domain/src/browser.rs`) goes to the system's browser.
 
 Keys that the user types into the page go to the page. `GuestRules::takes_key` takes these first:
@@ -295,15 +294,15 @@ Two things cost time when forgotten:
 - **The driver's protocol:** `crates/main/browser/cdp/tests/` has the mouse and key messages, focus, screenshots and that a watching call cannot act.
 - **The pane on the screen:** `crates/renderer/components/browser/tests/` has the annotation list, the addresses, the scripts, the canvas, the pictures and the markup. `crates/renderer/utils/board/tests/recorded/fields.rs` and `focus.rs` have the text targets, the chip's place and where dictation goes.
 - **The core's side of a pane:** `crates/main/core/src/tests/panes_asked.rs`.
-- **With a real browser,** started by hand: the example `pane_check` in `crates/main/browser/pane` and in `crates/main/browser/chromium`, the example `session_check` in `crates/main/browser/sessions`, and `crates/app/drive-panes.mjs` and `crates/app/drive-agent-page.mjs`, which play the whole app.
+- **With a real browser,** started by hand: the examples `pane_check`, `session_check` and `page_check` in `crates/main/browser/chromium`, and `crates/app/drive-panes.mjs` and `crates/app/drive-agent-page.mjs`, which play the whole app.
 - **Not tested by a machine:** whether Google's refusal address still matches, a real passkey, and everything on a Mac.
 
 ## Files
 
 ```
 crates/main/browser/
-  pane/              one page of a browser: PaneSystem, Pane, WebView2, profiles
-  chromium/          the bundled Chromium: the helper program of Linux, in the app on macOS
+  pane/              what a page of a browser is: PaneSystem, Pane, profiles
+  chromium/          the bundled Chromium: a program of its own, and in the app on macOS
   pane-link/         the line between the core and the window that holds the panes
   cdp/               the one driver: input, keys, DOM, evaluate, screenshots, throttle
   sessions/          who owns which page, and all that a task's browser needs beside it

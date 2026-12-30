@@ -4,8 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { SYSTEMS, archiveIn, crateVersion, fitsCrate, newestOf, pinOf, readArguments, readPin, unpack } from '../../scripts/port-chromium.mjs';
+import { SYSTEMS, archiveIn, crateVersion, fitsCrate, missed, newestOf, pinOf, readArguments, readPin, unpack } from '../../scripts/port-chromium.mjs';
 import { FILES, mediaArguments } from '../../scripts/port-chromium/media.mjs';
+import { FILES as BROWSER_FILES, buildWords, layOut, libraryIn, sweep } from '../../scripts/port-chromium/ready.mjs';
 import { outputsOf, readChecks } from '../../scripts/port-box/chromium.mjs';
 
 const lock = fs.readFileSync(path.join(__dirname, '..', '..', 'Cargo.lock'), 'utf8');
@@ -44,6 +45,20 @@ describe('another version', () => {
   it('is offered once for each line, by its number and not by its letters', () => {
     expect(newestOf(index(all))).toEqual(['158.0.7+d', '156.0.36+c']);
     expect(newestOf(index(all, [entry('156.0.9+a')]))).toEqual(['156.0.9+a']);
+  });
+
+  it('is missed when our line or a later one got it after ours, by the first of them', () => {
+    const now = Date.parse('2026-12-30T12:00:00Z');
+    const cameOut = (version: string, day: string, channel = 'stable') => ({ ...entry(version, channel), files: [{ type: 'minimal', last_modified: `2026-12-${day}T12:00:00Z` }] });
+    const answer = (...versions: object[]) => missed({ windows64: { versions } }, '156.0.35+a', now);
+    const [ours, before] = [cameOut('156.0.35+a', '14'), cameOut('158.0.7+b', '03')];
+    // A line from before ours has fixes of its own, and a beta is for nobody.
+    expect(answer(before, ours, cameOut('150.0.26+c', '20'), cameOut('160.0.1+d', '20', 'beta'))).toBeUndefined();
+    expect(answer(before, ours, cameOut('156.0.37+e', '28'), cameOut('156.0.36+f', '22'))).toEqual({ version: '156.0.36+f', days: 8 });
+    // Our line gets no more fixes, and the next one does.
+    expect(answer(ours, cameOut('160.0.2+g', '18'))).toEqual({ version: '160.0.2+g', days: 12 });
+    expect(() => answer(before)).toThrow('no 156.0.35+a any more');
+    expect(() => missed({ windows64: { versions: [entry('156.0.35+a')] } }, '156.0.35+a', now)).toThrow('does not say when');
   });
 });
 
@@ -95,13 +110,71 @@ describe('an archive', () => {
   });
 });
 
+describe('the browser of a checkout on Windows', () => {
+  let above: string;
+  beforeEach(() => { above = fs.mkdtempSync(path.join(os.tmpdir(), 'port-browser-')); });
+  afterEach(() => { fs.rmSync(above, { recursive: true, force: true }); });
+
+  const write = (name: string, text: string) => {
+    const file = path.join(above, name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+    return file;
+  };
+  const chromium = () => {
+    for (const file of [...BROWSER_FILES, 'bootstrap.exe']) write(`files/${file}`, file);
+    return path.dirname(write('files/archive.json', 'the version'));
+  };
+
+  it('has a folder for what is in it, with links to the one copy of Chromium', () => {
+    const files = chromium();
+    const browsers = path.join(above, 'browsers');
+    const first = layOut(write('one.dll', 'one'), files, browsers);
+    expect(layOut(write('same.dll', 'one'), files, browsers)).toBe(first);
+    const second = layOut(write('two.dll', 'two'), files, browsers);
+    expect(second).not.toBe(first);
+    expect(fs.readdirSync(browsers)).toHaveLength(2);
+    expect(fs.readFileSync(path.join(first, 'kangentic_chromium_pane.dll'), 'utf8')).toBe('one');
+    expect(fs.readFileSync(path.join(first, 'kangentic_chromium_pane.exe'), 'utf8')).toBe('bootstrap.exe');
+    expect(fs.statSync(path.join(files, 'libcef.dll')).nlink).toBe(3);
+    write('files/archive.json', 'the next version');
+    expect(layOut(write('one.dll', 'one'), files, browsers)).not.toBe(first);
+  });
+
+  it('goes when no checkout asked for it in a month, and the files stay', () => {
+    const files = chromium();
+    const browsers = path.join(above, 'browsers');
+    const [old, used] = ['one', 'two'].map((text) => layOut(write(`${text}.dll`, text), files, browsers));
+    const long = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
+    fs.utimesSync(old, long, long);
+    sweep(browsers);
+    expect(fs.readdirSync(browsers)).toEqual([path.basename(used)]);
+    expect(fs.readFileSync(path.join(files, 'libcef.dll'), 'utf8')).toBe('libcef.dll');
+  });
+
+  it('is found by what Cargo says of its build', () => {
+    const line = (reason: string, name: string, filenames: string[]) => JSON.stringify({ reason, target: { name }, filenames });
+    const said = [
+      line('compiler-artifact', 'cef', ['D:\\there\\debug\\deps\\libcef.rlib']),
+      line('compiler-artifact', 'kangentic_chromium_pane', ['D:\\there\\debug\\kangentic_chromium_pane.dll', 'D:\\there\\debug\\kangentic_chromium_pane.dll.lib']),
+      line('build-finished', '', []),
+    ];
+    expect(libraryIn(said.join('\n'))).toBe('D:\\there\\debug\\kangentic_chromium_pane.dll');
+    expect(() => libraryIn(said[0])).toThrow('names no library');
+    expect(buildWords('ship')).toContain('ship');
+  });
+});
+
 describe('the command line', () => {
   it('takes systems and folders', () => {
     expect(readArguments(['get', 'macos_aarch64', '--to', 'here'])).toMatchObject({ systems: ['macos_aarch64'], to: 'here', from: undefined });
+    expect(readArguments(['get', 'windows_x86_64'])).toMatchObject({ systems: ['windows_x86_64'] });
     expect(readArguments(['pin', '156.0.36'])).toEqual({ command: 'pin', version: '156.0.36' });
+    expect(readArguments(['ready'])).toEqual({ command: 'ready', profile: 'dev' });
+    expect(readArguments(['ready', '--profile', 'ship'])).toEqual({ command: 'ready', profile: 'ship' });
   });
 
-  it.each([[[]], [['build']], [['pin']], [['pin', '156']], [['get', 'windows_x86_64']], [['get', 'constructor']], [['get', '--to']], [['get', '--to', '--from']]])('refuses %j', (words: string[]) => {
+  it.each([[[]], [['build']], [['pin']], [['pin', '156']], [['get', 'windows_aarch64']], [['get', 'constructor']], [['get', '--to']], [['get', '--to', '--from'], ['ready', 'ship'], ['ready', '--profile', '--to'], ['newest', '7'], ['newest', '--at-most', 'week']]])('refuses %j', (words: string[]) => {
     expect(() => readArguments(words)).toThrow('port-chromium: use');
   });
 

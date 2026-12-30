@@ -5,8 +5,7 @@
 set -euo pipefail
 
 out=/box/out
-# The windows of the checks are still drawn by WebKit, which draws nothing here without the second one.
-export CEF_PATH=/box/work/chromium WEBKIT_DISABLE_DMABUF_RENDERER=1
+export CEF_PATH=/box/work/chromium
 programs=target/debug/examples
 
 screen() { xvfb-run -a -s '-screen 0 1920x1200x24' "$@"; }
@@ -17,7 +16,7 @@ play() {
   local file=$out/$name.txt
   case "$name" in
     media) mkdir -p "$out/seen"; screen timeout 600 "$programs/chromium_media_check" /box/in/media "$out/seen" > "$file" 2>&1 || status=$? ;;
-    session) screen timeout 600 "$programs/chromium_session_check" > "$file" 2>&1 || status=$? ;;
+    session | page) screen timeout 600 "$programs/chromium_${name}_check" > "$file" 2>&1 || status=$? ;;
     certificate)
       mkdir -p "$out/seen-certificate"
       HOME=$(mktemp -d) screen timeout 600 "$programs/chromium_pane_check" certificate "$out/seen-certificate" > "$file" 2>&1 || status=$? ;;

@@ -138,7 +138,7 @@ async function aNewLanguageStartsItAgain() {
     },
     kill: () => { page.evaluate(() => { setTimeout(() => window.close(), 0); }).catch(() => {}); },
   });
-  await page.waitFor(() => document.documentElement.lang === 'de' && document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the German board' });
+  await page.waitFor(() => document.documentElement?.lang === 'de' && document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the German board' });
   await quit();
   save({ displayLanguage: 'en' });
   say('a new language started it again by itself, in German');

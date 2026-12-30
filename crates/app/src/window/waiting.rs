@@ -21,11 +21,6 @@ use crate::opened_later::OPEN_PAGE;
 use crate::pages::color;
 use crate::shell::{Manager as _, Theme, WebviewWindow};
 use crate::window_calls::show_without_focus;
-use crate::window_crashes::end_with_the_page;
-use crate::window_rest::set_rest;
-
-/// By then the page's program is compiled, and the browser can give back what that took.
-const UNTIL_IT_RESTS: Duration = Duration::from_secs(5);
 
 /// The window, once it is made.
 pub struct Ready {
@@ -115,31 +110,8 @@ fn may_stay<Lock>(mut claim: impl FnMut() -> io::Result<Option<Lock>>, within: D
     }
 }
 
-/// Gives back the memory that loading the page took, and ends the program when its page ends.
-pub fn rest(window: &WebviewWindow, is_open: watch::Receiver<bool>) -> tauri::Result<()> {
-    end_with_the_page(window, is_open.clone())?;
-    let own = window.clone();
-    thread::spawn(move || {
-        thread::sleep(UNTIL_IT_RESTS);
-        let rests = own.with_webview(move |webview| {
-            // Asked here, because it can open on this thread.
-            if !*is_open.borrow() {
-                // It only holds more memory then.
-                let _ = set_rest(&webview.controller(), true);
-            }
-        });
-        // It only holds more memory then.
-        drop(rests);
-    });
-    Ok(())
-}
-
 /// On the thread of the windows. Everything is read now, because a window can have waited for days.
 fn show(window: &WebviewWindow, guard: &RunGuard, unfocused: bool) -> tauri::Result<()> {
-    window.with_webview(|webview| {
-        // It is slower without it, and works.
-        let _ = set_rest(&webview.controller(), false);
-    })?;
     let settings = settings_of(guard);
     let settings = settings.as_deref();
     let is_dark = window.theme()? != Theme::Light;

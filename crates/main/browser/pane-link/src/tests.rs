@@ -489,7 +489,7 @@ async fn a_pane_is_driven_and_heard_over_the_line() {
         .clear_profile(&ProfileName::from_jar("kng-a").unwrap());
     assert_eq!(
         within(refused).await.unwrap_err().to_string(),
-        "Windows refused: kng-a (0xffffffff)"
+        "the system refused: kng-a (0xffffffff)"
     );
     assert_eq!(within(both.panes.processes()).await.unwrap()[0].id, 7);
     let nowhere = both.open(&app, window_of_page(Some(9))).await;

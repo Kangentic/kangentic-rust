@@ -64,11 +64,11 @@ fn open_for_its_time(path: &Path) -> io::Result<File> {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo::rerun-if-changed=build.rs");
-    // Who draws the window: our own Chromium (`own_browser`) or WebKit (`webkit`). Else it is WebView2. On macOS Chromium lies in
-    // the app's bundle, which only a package has.
+    // Who draws the window: the ready-made Chromium (`own_browser`) or WebKit (`webkit`). On macOS Chromium lies in the app's
+    // bundle, which only a package has.
     println!("cargo::rustc-check-cfg=cfg(own_browser, webkit)");
     let drawn_by = match env::var("CARGO_CFG_TARGET_OS").as_deref() {
-        Ok("linux") => "own_browser",
+        Ok("linux" | "windows") => "own_browser",
         Ok("macos") if env::var_os("CARGO_FEATURE_CHROMIUM_IN_APP").is_some() => "own_browser",
         Ok("macos") => "webkit",
         _ => "",

@@ -1,5 +1,4 @@
-//! The app around the checks: a Tauri window that takes no focus, and everything a page asks of the app. This is the
-//! rig of `session_check` in `browser-sessions` with the other engine in it.
+//! What every check has: the window with its pages, and everything a page asks of the app. `page_check` uses it too.
 
 use std::error::Error;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -19,18 +18,16 @@ use kangentic_browser_sessions::guests::{Guest, GuestKind, GuestPage, Guests};
 use kangentic_browser_sessions::pane_jars::PaneCookieJars;
 use kangentic_browser_sessions::pane_page::{PaneApp, PanePage};
 use kangentic_browser_sessions::pane_pages::{HiddenPageHost, HiddenPlace, PageRequest, PanePages};
-use kangentic_chromium_pane::{chromium_panes_with, end_with_app};
-use kangentic_run_guard::RunGuard;
+use kangentic_chromium_pane::end_with_app;
 use kangentic_shared_types::{BrowserDownloadDone, BrowserDownloadDoneState};
 use serde_json::{Value, json};
 use tauri::test::{mock_context, noop_assets};
 use tauri::webview::PageLoadEvent;
-use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 use tokio::runtime::Handle;
 
-use crate::app_window::{AppThread, handle_of, helper_program};
+use crate::app_window::{RunFolder, WebviewWindow, Wry, handle_of, start_browser};
 use crate::checks;
-use crate::numbered::NumberedPanes;
 use crate::pages::Pages;
 
 pub type Outcome<T = ()> = Result<T, Box<dyn Error + Send + Sync>>;
@@ -52,26 +49,22 @@ pub fn main() -> ExitCode {
 }
 
 fn run_window() -> Outcome<i32> {
-    let folder = tempfile::tempdir()?.keep();
-    let code = run_app(RunGuard::new(&folder)?.data_dir());
-    // The browser holds its files for a moment after its last page closed.
-    let until = Instant::now() + LIMIT;
-    while std::fs::remove_dir_all(&folder).is_err() && folder.exists() {
-        if Instant::now() > until {
-            println!("left behind: {}", folder.display());
-            break;
-        }
-        thread::sleep(Duration::from_millis(250));
-    }
-    code
+    let Some(folder) = RunFolder::new()? else {
+        return Ok(0);
+    };
+    run_app(&folder.data()?)
 }
 
 fn run_app(folder: &Path) -> Outcome<i32> {
     let pages = Pages::start()?;
     let (address, folder) = (pages.at("/app").parse()?, folder.to_owned());
-    let app = tauri::Builder::default()
+    let app = tauri::Builder::<Wry>::new()
         .setup(move |app| {
             let has_started = AtomicBool::new(false);
+            // The profile is written before the browser reads it.
+            let strays = keep_strays(&folder).map_err(|error| error.to_string())?;
+            let panes =
+                start_browser(app, folder.join("panes")).map_err(|error| error.to_string())?;
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(address))
                 .title("Browser session check, closes itself")
                 .inner_size(640.0, 420.0)
@@ -84,8 +77,9 @@ fn run_app(folder: &Path) -> Outcome<i32> {
                     if load.event() == PageLoadEvent::Finished
                         && !has_started.swap(true, Ordering::SeqCst)
                     {
-                        let folder = folder.clone();
-                        thread::spawn(move || run_checks(window, pages, &folder));
+                        let (folder, strays, panes) =
+                            (folder.clone(), strays.clone(), Arc::clone(&panes));
+                        thread::spawn(move || run_checks(window, pages, folder, strays, panes));
                     }
                 })
                 .build()?;
@@ -99,11 +93,19 @@ fn run_app(folder: &Path) -> Outcome<i32> {
     }))
 }
 
-fn run_checks(window: WebviewWindow, pages: Pages, folder: &Path) {
+fn run_checks(
+    window: WebviewWindow,
+    pages: Pages,
+    folder: PathBuf,
+    strays: PathBuf,
+    panes: Arc<dyn PaneSystem>,
+) {
     let app = window.app_handle().clone();
     let last = window.clone();
     // Whatever happens, the window has to go.
-    let failed = match catch_unwind(AssertUnwindSafe(|| check(window, pages, folder))) {
+    let failed = match catch_unwind(AssertUnwindSafe(|| {
+        check(window, pages, folder, strays, panes)
+    })) {
         Ok(Ok(failed)) => failed,
         Ok(Err(error)) => {
             println!("FAILED  stopped early: {error}");
@@ -126,22 +128,19 @@ fn run_checks(window: WebviewWindow, pages: Pages, folder: &Path) {
     app.exit(i32::from(failed != 0));
 }
 
-fn check(window: WebviewWindow, pages: Pages, folder: &Path) -> Outcome<u32> {
+fn check(
+    window: WebviewWindow,
+    pages: Pages,
+    folder: PathBuf,
+    strays: PathBuf,
+    panes: Arc<dyn PaneSystem>,
+) -> Outcome<u32> {
     let place = HiddenPlace {
         window: handle_of(&window)?,
         scale_factor: window.scale_factor()?,
     };
     let downloads = folder.join("downloads");
     std::fs::create_dir_all(&downloads)?;
-    let strays = keep_strays(folder)?;
-    let helper = helper_program()?;
-    let panes = chromium_panes_with(
-        Arc::new(AppThread(window.app_handle().clone())),
-        folder.join("panes"),
-        helper,
-        false,
-    );
-    let panes: Arc<dyn PaneSystem> = Arc::new(NumberedPanes(panes));
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_time()
         .build()?;
@@ -168,6 +167,7 @@ fn check(window: WebviewWindow, pages: Pages, folder: &Path) -> Outcome<u32> {
         pages,
         downloads,
         strays,
+        folder,
         failed: AtomicU32::new(0),
     };
     let outcome = runtime.block_on(async {
@@ -175,30 +175,6 @@ fn check(window: WebviewWindow, pages: Pages, folder: &Path) -> Outcome<u32> {
         tokio::time::timeout(LIMIT, panes.shut_down()).await??;
         outcome
     });
-    let own_folder = std::env::home_dir()
-        .unwrap_or_default()
-        .join("Downloads/session-check.txt");
-    rig.check(
-        "nothing came into the user's own downloads",
-        !own_folder.exists(),
-        "",
-    );
-    // The browser writes the settings it runs with when it ends. An empty strays folder says nothing without this.
-    let until = Instant::now() + LIMIT;
-    let kept = loop {
-        let kept: Value = serde_json::from_slice(&std::fs::read(settings_file(folder))?)?;
-        // Chromium goes on in the app on macOS, and writes them a moment later.
-        if kept["profile"].is_object() || Instant::now() > until {
-            break kept;
-        }
-        thread::sleep(Duration::from_millis(100));
-    };
-    let own_downloads = &kept["download"]["default_directory"];
-    rig.check(
-        "the browser's own downloads folder is the one of this check",
-        *own_downloads == json!(plain(&rig.strays)) && kept["profile"].is_object(),
-        own_downloads,
-    );
     outcome?;
     Ok(rig.failed.load(Ordering::SeqCst))
 }
@@ -351,6 +327,7 @@ pub struct Rig {
     pub downloads: PathBuf,
     /// Where the browser puts a file that the app was not asked about.
     pub strays: PathBuf,
+    folder: PathBuf,
     failed: AtomicU32,
 }
 
@@ -363,6 +340,37 @@ impl Rig {
             "{}  {what}  {detail:?}",
             if passed { "ok    " } else { "FAILED" }
         );
+    }
+
+    /// No file came to where a person's own are. The settings say so too: without that an empty folder shows nothing.
+    pub async fn own_downloads(&self) -> Outcome {
+        let own_folder = std::env::home_dir()
+            .unwrap_or_default()
+            .join("Downloads/session-check.txt");
+        self.check(
+            "nothing came into the user's own downloads",
+            !own_folder.exists(),
+            "",
+        );
+        let mut kept = Value::Null;
+        // Chromium writes them some 10 s after a change, and puts a new file in the place of the old one.
+        let is_written = until(|| {
+            let settings = std::fs::read(settings_file(&self.folder)).ok();
+            settings
+                .and_then(|text| serde_json::from_slice::<Value>(&text).ok())
+                .is_some_and(|settings| settings["profile"].is_object())
+        })
+        .await;
+        if is_written {
+            kept = serde_json::from_slice(&std::fs::read(settings_file(&self.folder))?)?;
+        }
+        let folder = &kept["download"]["default_directory"];
+        self.check(
+            "the browser's own downloads folder is the one of this check",
+            *folder == json!(plain(&self.strays)),
+            folder,
+        );
+        Ok(())
     }
 
     pub fn host(&self) -> Arc<dyn HiddenPageHost> {

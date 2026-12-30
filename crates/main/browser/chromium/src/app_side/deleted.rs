@@ -12,12 +12,9 @@ use std::fs::{self, File};
 use std::io::{self, Write as _};
 use std::path::Path;
 
+use kangentic_browser_pane::ProfileName;
 use kangentic_shared_domain::missing_file::{is_not_found, remove_tree};
 
-use crate::ProfileName;
-
-/// The folder WebView2 makes inside the data folder it is given.
-pub(crate) const PROFILES_FOLDER: &str = "EBWebView";
 const LIST: &str = "deleted-profiles.json";
 const NEW_LIST: &str = "deleted-profiles.new";
 /// Where the folders wait until they are deleted.
@@ -49,7 +46,7 @@ fn write(data_dir: &Path, folders: &BTreeSet<String>) -> io::Result<()> {
 }
 
 /// Remember that this profile was deleted.
-pub(crate) fn note(data_dir: &Path, profile: &ProfileName) -> io::Result<()> {
+pub(super) fn note(data_dir: &Path, profile: &ProfileName) -> io::Result<()> {
     let mut folders = read(data_dir)?;
     if folders.insert(profile.folder()) {
         write(data_dir, &folders)?;
@@ -58,7 +55,7 @@ pub(crate) fn note(data_dir: &Path, profile: &ProfileName) -> io::Result<()> {
 }
 
 /// The profile is about to be made again, so its folder stays.
-pub(crate) fn keep(data_dir: &Path, profile: &ProfileName) -> io::Result<()> {
+pub(super) fn keep(data_dir: &Path, profile: &ProfileName) -> io::Result<()> {
     let mut folders = read(data_dir)?;
     if folders.remove(&profile.folder()) {
         write(data_dir, &folders)?;
@@ -66,14 +63,14 @@ pub(crate) fn keep(data_dir: &Path, profile: &ProfileName) -> io::Result<()> {
     Ok(())
 }
 
-pub(crate) fn is_noted(data_dir: &Path) -> io::Result<impl Fn(&ProfileName) -> bool + use<>> {
+pub(super) fn is_noted(data_dir: &Path) -> io::Result<impl Fn(&ProfileName) -> bool + use<>> {
     let folders = read(data_dir)?;
     Ok(move |profile: &ProfileName| folders.contains(&profile.folder()))
 }
 
 /// Move the folders of the deleted profiles out of the browser's way. Only while no browser runs on `data_dir`. One
 /// that cannot be moved waits for the next start.
-pub(crate) fn set_aside(data_dir: &Path) -> io::Result<()> {
+pub(super) fn set_aside(data_dir: &Path) -> io::Result<()> {
     let folders = read(data_dir)?;
     if folders.is_empty() {
         return Ok(());
@@ -87,7 +84,7 @@ pub(crate) fn set_aside(data_dir: &Path) -> io::Result<()> {
             done.insert(folder);
             continue;
         }
-        let from = data_dir.join(PROFILES_FOLDER).join(folder);
+        let from = data_dir.join(folder);
         // One of the same name can still be there from an earlier start.
         let free = (0..).map(|number: u32| aside.join(format!("{number}-{folder}")));
         let Some(to) = free.into_iter().find(|to| !to.exists()) else {
@@ -109,12 +106,12 @@ pub(crate) fn set_aside(data_dir: &Path) -> io::Result<()> {
 }
 
 /// Whether [`remove_aside`] has something to do.
-pub(crate) fn has_aside(data_dir: &Path) -> bool {
+pub(super) fn has_aside(data_dir: &Path) -> bool {
     data_dir.join(ASIDE).exists()
 }
 
 /// Delete what [`set_aside`] moved. A profile can hold thousands of files.
-pub(crate) fn remove_aside(data_dir: &Path) -> io::Result<()> {
+pub(super) fn remove_aside(data_dir: &Path) -> io::Result<()> {
     remove_tree(&data_dir.join(ASIDE))
 }
 
@@ -128,7 +125,7 @@ mod tests {
     }
 
     fn make(data_dir: &Path, profile: &ProfileName) -> PathBuf {
-        let folder = data_dir.join(PROFILES_FOLDER).join(profile.folder());
+        let folder = data_dir.join(profile.folder());
         fs::create_dir_all(folder.join("Network")).unwrap();
         fs::write(folder.join("Network/Cookies"), "login").unwrap();
         folder
@@ -205,9 +202,9 @@ mod tests {
     #[test]
     fn a_list_with_something_else_in_it_deletes_nothing() {
         let data = tempfile::tempdir().unwrap();
-        let app = data.path().join(PROFILES_FOLDER).join("Default");
+        let app = data.path().join("Default");
         fs::create_dir_all(&app).unwrap();
-        for list in [r#"["Default", "..", "../EBWebView"]"#, "half a li"] {
+        for list in [r#"["Default", "..", "../panes"]"#, "half a li"] {
             fs::write(data.path().join(LIST), list).unwrap();
             set_aside(data.path()).unwrap();
             assert!(app.exists(), "{list}");

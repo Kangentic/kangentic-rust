@@ -22,7 +22,7 @@ use super::kept_program;
 use super::options::{Kind, NO_ACTIVITY_HOLD, Open};
 use crate::dev::IS_DEV;
 use crate::error::AppError;
-use crate::live::{Tools, beside_build, finish, missing_beside, plain};
+use crate::live::{Tools, beside_build, browser, finish, missing_beside, plain};
 use crate::only_window::{self, Start};
 use crate::place::{
     COPIED_FROM, DATA_DIR, Place, comparable, folder_in, named_data_dir, original_program,
@@ -105,6 +105,13 @@ pub fn open(place: &Place, open: &Open) -> Result<ExitCode, AppError> {
         }
         this
     });
+    // A program that was kept brings the name of its browser along. That one can have been swept since.
+    if !browser::is_there(&app) {
+        println!(
+            "[preview] The browser that draws the app is built first, which takes some minutes."
+        );
+        finish(browser::build_now(worktree), "the browser")?;
+    }
     wait_for_the_last_one(worktree)?;
     // Until this function ends, and with it the wait for the supervisor.
     let _turn = turn_to_start().map_err(AppError::io("cannot take a turn to start the preview"))?;

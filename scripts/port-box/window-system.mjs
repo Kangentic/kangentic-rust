@@ -173,7 +173,7 @@ await check('nothing of the window goes to what it starts', () => {
   assert.deepEqual(names.filter((name) => /^(GDK_|GTK_|WEBKIT_)/.test(name)), []);
 });
 
-/** The processes of our Chromium, with their words. */
+/** The processes of its Chromium, with their words. */
 const browserProcesses = () => fs.readdirSync('/proc').filter((name) => /^\d+$/.test(name)).flatMap((pid) => {
   try {
     // By the program and not by the first word, which is `/proc/self/exe` for some.
@@ -185,7 +185,7 @@ const browserProcesses = () => fs.readdirSync('/proc').filter((name) => /^\d+$/.
   }
 });
 
-await check('our own Chromium draws the page, and no other browser is there', () => {
+await check('the ready-made Chromium draws the page, and no other browser is there', () => {
   assert.ok(browserProcesses().some(({ words }) => words.includes('--type=renderer')), 'the page has a process');
   const names = fs.readdirSync('/proc').filter((name) => /^\d+$/.test(name)).map((pid) => {
     try { return fs.readFileSync(`/proc/${pid}/comm`, 'utf8').trim(); } catch { return ''; }

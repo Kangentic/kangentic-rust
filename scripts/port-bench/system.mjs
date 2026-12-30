@@ -67,6 +67,7 @@ function api() {
     setWindowPosition: user32.func('int SetWindowPos(intptr_t, intptr_t, int, int, int, int, uint32_t)'),
     showWindow: user32.func('int ShowWindow(intptr_t, int)'),
     windowBox: user32.func('int GetWindowRect(intptr_t, void *)'),
+    toScreen: user32.func('int ClientToScreen(intptr_t, void *)'),
     paintWindow: user32.func('int PrintWindow(intptr_t, intptr_t, uint32_t)'),
     screenContext: user32.func('intptr_t GetDC(intptr_t)'),
     releaseContext: user32.func('int ReleaseDC(intptr_t, intptr_t)'),
@@ -320,16 +321,19 @@ export function foregroundPid() {
   return owner[0];
 }
 
-/** How many windows of a class are on the screen inside the windows of a process. */
-export function shownInside(pid, className) {
-  const { nextWindow, nextOfClass, windowProcess, isVisible } = api();
+/** How many windows of a class, and of a size when one is given, are on the screen inside the windows of a process. */
+export function shownInside(pid, className, size = null) {
+  const { nextWindow, nextOfClass, windowProcess, isVisible, windowBox } = api();
   const owner = [0];
+  const box = Buffer.alloc(16);
+  const isOfSize = (handle) => size === null || (windowBox(handle, box)
+    && Math.abs(box.readInt32LE(8) - box.readInt32LE(0) - size.width) <= 1 && Math.abs(box.readInt32LE(12) - box.readInt32LE(4) - size.height) <= 1);
   let shown = 0;
   for (let handle = nextWindow(0, 0, 0, 0); Number(handle) !== 0; handle = nextWindow(0, handle, 0, 0)) {
     windowProcess(handle, owner);
     if (owner[0] !== pid) continue;
     for (let inside = nextOfClass(handle, 0, className, 0); Number(inside) !== 0; inside = nextOfClass(handle, inside, className, 0)) {
-      if (isVisible(inside)) shown += 1;
+      if (isVisible(inside) && isOfSize(inside)) shown += 1;
     }
   }
   return shown;
@@ -368,6 +372,13 @@ export function windowStatesOf(pid) {
     found.push({ handle, isVisible: isVisible(handle) !== 0, isMinimized: isMinimized(handle) !== 0, hasTitle: titleLength(handle) > 0 });
   }
   return found;
+}
+
+/** Where the inside of a window begins on the screen. The page of a browser may count the unseen border around it too. */
+export function insideOf({ handle }) {
+  const corner = Buffer.alloc(8);
+  if (!api().toScreen(handle, corner)) throw new Error(`Windows does not say where the window ${handle} is`);
+  return [corner.readInt32LE(0), corner.readInt32LE(4)];
 }
 
 /** What the title bar and the taskbar say of a window. */
