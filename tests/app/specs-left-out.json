@@ -198,6 +198,34 @@
     "proof": "crates/renderer/utils/board/tests/recorded/focus.rs has the choice whether a terminal that has just come takes the focus, with the layers of windows and with something open over them."
   },
   {
+    "file": "ui/onboarding_walkthrough.rs",
+    "case": "Onboarding checklist > the Developer settings tab reopens it after it was skipped",
+    "page": "ship",
+    "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
+    "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed."
+  },
+  {
+    "file": "ui/onboarding_walkthrough.rs",
+    "case": "Onboarding checklist > the Developer trigger is disabled, with a reason, when no project is open",
+    "page": "ship",
+    "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
+    "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed."
+  },
+  {
+    "file": "ui/onboarding_walkthrough.rs",
+    "case": "Onboarding checklist > the Developer trigger restarts the flow from step one, not just reopens it",
+    "page": "ship",
+    "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
+    "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed."
+  },
+  {
+    "file": "ui/onboarding_walkthrough.rs",
+    "case": "Onboarding checklist > the Developer trigger opens the checklist only after the reset lands, not before",
+    "page": "ship",
+    "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
+    "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed."
+  },
+  {
     "file": "ui/announcements.rs",
     "case": "Announcements page and the News item > the Developer tab seed button fills every announcement surface at once",
     "page": "ship",
@@ -210,34 +238,6 @@
     "page": "ship",
     "reason": "It needs a development build. The page of the specs is built as the app that ships, which has no such key.",
     "proof": "With `--devtools` the page is a development build, and GitHub plays that one."
-  },
-  {
-    "file": "ui/onboarding-walkthrough.spec.ts",
-    "case": "Onboarding checklist > the Developer settings tab reopens it after it was skipped",
-    "page": "ship",
-    "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
-    "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed."
-  },
-  {
-    "file": "ui/onboarding-walkthrough.spec.ts",
-    "case": "Onboarding checklist > the Developer trigger is disabled, with a reason, when no project is open",
-    "page": "ship",
-    "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
-    "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed."
-  },
-  {
-    "file": "ui/onboarding-walkthrough.spec.ts",
-    "case": "Onboarding checklist > the Developer trigger restarts the flow from step one, not just reopens it",
-    "page": "ship",
-    "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
-    "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed."
-  },
-  {
-    "file": "ui/onboarding-walkthrough.spec.ts",
-    "case": "Onboarding checklist > the Developer trigger opens the checklist only after the reset lands, not before",
-    "page": "ship",
-    "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
-    "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed."
   },
   {
     "file": "ui/usage-dashboard.spec.ts",

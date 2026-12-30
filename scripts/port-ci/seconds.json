@@ -1156,7 +1156,7 @@
    "seconds": 28,
    "tests": 12
   },
-  "ui/onboarding-walkthrough.spec.ts": {
+  "ui/onboarding_walkthrough.rs": {
    "seconds": 72.2,
    "tests": 28
   },

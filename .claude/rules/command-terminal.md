@@ -602,7 +602,7 @@ alternatives live in [docs/architecture/renderer/command-terminal.md](../../docs
   maximize), the rail and Earlier, Expand, Swap, Open in new window (including a page booted as
   the detached window that adopts its running terminal and starts no second one), a removal push
   closing its window, and a branch switch keeping it. `command_terminal_branch.rs` and
-  `sidebar-command-terminals.spec.ts` cover the branch pill and the sidebar indicator.
+  `crates/port-tools/screen-tests/tests/screens/sidebar_command_terminals.rs` cover the branch pill and the sidebar indicator.
 - **Test (empty panel):** `crates/port-tools/screen-tests/tests/screens/command_terminal.rs` ("Opening with nothing running") pins
   that an open starts nothing, that a click, Enter or an Earlier row starts exactly one, that a held
   Enter starts none, that a reattach never shows the target, that a terminal gone live elsewhere
