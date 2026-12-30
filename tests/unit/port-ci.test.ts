@@ -742,6 +742,9 @@ describe('the real window by hand', () => {
     // Its row on memory is known to be red, so nobody gets it without asking.
     expect(labels([])).not.toContain('the browser, soak');
     expect(labels([])).toContain('the browser, sessions');
+    // It takes the mouse and the keyboard of the computer.
+    const usual = (isOnGitHub: boolean) => windowSteps([], 'there', { isOnGitHub }).map(({ label }) => label);
+    expect([usual(true), usual(false)].map((all) => all.includes('the hand of a person'))).toEqual([true, false]);
     expect(() => windowSteps(['agent'], 'there')).toThrow('no part of the window');
     for (const { command, args } of windowSteps(WINDOW_PARTS, 'there')) if (command === 'node') expect(fs.existsSync(path.join(ROOT, args[0])), args[0]).toBe(true);
   });
