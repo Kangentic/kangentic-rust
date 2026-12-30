@@ -5,7 +5,7 @@ use std::cell::{Cell, RefCell};
 use std::panic::{AssertUnwindSafe, Location, catch_unwind, resume_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Where no case runs: a browser that starts or ends.
 pub const OUTSIDE: Duration = Duration::from_secs(30);
@@ -202,4 +202,18 @@ pub fn pause(milliseconds: u64) {
     let time = Duration::from_millis(milliseconds);
     assert!(time < left(), "the time of the test was over");
     std::thread::sleep(time);
+}
+
+/// How far the date of a page is from that of the computer, in milliseconds. The web demo sets a date of its own, so there it is nothing.
+pub fn date_shift() -> Option<i64> {
+    let shift = from_script("PORT_SPEC_DATE_SHIFT");
+    (shift != "none").then(|| shift.parse().expect("a number of milliseconds"))
+}
+
+/// The date of the page in milliseconds. It is not that of the computer.
+pub fn page_now() -> i64 {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("the clock is right");
+    i64::try_from(now.as_millis()).expect("it is not that late") + date_shift().unwrap_or_default()
 }

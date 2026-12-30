@@ -6,7 +6,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::{Rc, Weak};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use kangentic_browser_page::{
     Browser, Button, Context, ContextOptions, Error, Launch, Media, Request, Route, RouteId,
@@ -16,7 +16,9 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::locator::{Find, Locator};
-use crate::steps::{OUTSIDE, apart, from_script, is_failing, must, step_limit};
+use crate::steps::{
+    OUTSIDE, apart, date_shift, from_script, is_failing, must, page_now, step_limit,
+};
 
 /// What the page of the rig says for the run, and which test ids it drew.
 const NOTE: &str = "[port-rig] ";
@@ -66,17 +68,6 @@ thread_local! {
     static OPEN: RefCell<Vec<Weak<Tab>>> = const { RefCell::new(Vec::new()) };
     /// Where a picture of a page goes when its case has failed.
     static PICTURES: RefCell<Option<(String, usize)>> = const { RefCell::new(None) };
-}
-
-/// The date of the page in milliseconds. It is not that of the computer.
-pub fn page_now() -> i64 {
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("the clock is right");
-    let shift: i64 = from_script("PORT_SPEC_DATE_SHIFT")
-        .parse()
-        .expect("a number of milliseconds");
-    i64::try_from(now.as_millis()).expect("it is not that late") + shift
 }
 
 /// Waits until all that the open pages have said is kept.
@@ -277,8 +268,7 @@ impl Page {
         let inner = must("a new page", context.new_page());
         must("the ears of a page", hear(&inner));
         // First of all scripts, so that the page and what a test puts into it have one date. The web demo has a date of its own.
-        let shift = from_script("PORT_SPEC_DATE_SHIFT");
-        if shift != "none" {
+        if let Some(shift) = date_shift() {
             let date = format!("({})({shift})", MOVE_DATE.trim_end());
             must("the date of a page", inner.add_init_script(&date));
         }
