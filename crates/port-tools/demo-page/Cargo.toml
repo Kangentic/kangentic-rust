@@ -15,6 +15,7 @@ workspace = true
 
 [dependencies]
 kangentic-library-features.workspace = true
+kangentic-terminal-view.workspace = true
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 dioxus = { workspace = true, features = ["launch", "web"] }
@@ -29,3 +30,7 @@ web-sys = { workspace = true, features = ["Document", "Element", "Window"] }
 
 [dev-dependencies]
 kangentic-library-features = { workspace = true, features = ["tests"] }
+kangentic-port-fixtures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true

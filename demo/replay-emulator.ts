@@ -15,6 +15,10 @@
  *
  * Loaded on first use (demo/replay-emulator-entry.ts): a page whose terminals all fit their
  * recordings never fetches it.
+ *
+ * Only the build of the Electron app's screens has it. The other one's is in the program
+ * (crates/port-tools/demo-page/src/replay.rs), and its tests compare it with recorded answers of
+ * this file. Record them again after a change here: crates/port-tools/demo-page/fixtures/record.ts.
  */
 import { Terminal } from '@xterm/xterm';
 import { activateUnicode11 } from './from-app/wide-characters';

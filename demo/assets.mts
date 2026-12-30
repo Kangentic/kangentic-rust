@@ -145,7 +145,7 @@ export function hashedName(name: string, source: string | Uint8Array): string {
  * timed stream, the serialized final frame, its last lines, its grid, and how the capture ended),
  * then the classic scripts in the order they must execute. The recording's frame timeline
  * stays in the fixture and is not shipped: a terminal on any other grid plays the stream through
- * the page's own emulator (demo/replay-emulator.ts), and the timeline was a third to half of
+ * the page's own emulator (crates/port-tools/demo-page/src/replay.rs), and the timeline was a third to half of
  * every file. The seed embeds only each
  * session's final frame (a still and a first paint need nothing more); the streams are fetched
  * when a terminal mounts.
