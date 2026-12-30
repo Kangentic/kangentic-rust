@@ -1,0 +1,179 @@
+//! The runner calls a wrong case failed. One that passed it would keep the screen tests green whatever the screens do, so `cargo test`
+//! plays the runner on cases that have to fail. None of them opens a browser.
+use std::fs;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread::sleep;
+use std::time::Duration;
+
+use serde_json::{Value, json};
+
+use super::{Case, Chosen, File, Wanted, play_in, shared};
+use crate::expect::{poll, until_it_passes};
+use crate::steps::{and_then_always, set_timeout};
+
+/// Longer than the times of the waits below.
+const TOO_LONG: Duration = Duration::from_millis(60);
+
+const CASES: &[Case] = &[
+    ("passes, and so do its waits", passes),
+    ("takes what was made before", takes),
+    ("panics", panics),
+    ("gets it anew after one that failed", takes_a_new_one),
+    ("does all, but too late", too_late),
+    ("polls for what never comes", never_right),
+    ("polls for what comes too late", right_too_late),
+    ("waits until what is never right", never_until),
+    ("waits until what is right too late", until_too_late),
+    ("tries what never passes", never_passes),
+    ("tries what passes too late", passes_too_late),
+    ("cleans up and fails as well", two_failures),
+    ("sees no result before the last case", no_line_yet),
+];
+
+/// The first line of each failure, in the order of the cases. An empty one is a case that passes.
+const FAILURES: &[&str] = &[
+    "",
+    "",
+    "broken on purpose",
+    "",
+    "it did all it should, but its time was over",
+    "expect.poll: wanted 2, and it was 1 after 20 ms",
+    "expect.poll: wanted 1, and it was 1 after 20 ms",
+    "expect.poll: still 1 after 20 ms",
+    "expect.poll: only then 1 after 20 ms",
+    "it did not pass in 20 ms: no such row",
+    "it passed only after its 20 ms",
+    "the first",
+    "",
+];
+
+/// One worker takes all of these at once, so they have what one of them made.
+static WRONG: File = File::sharing(CASES);
+static RIGHT: File = File::free(&[("passes", || {})]);
+
+static MADE: AtomicUsize = AtomicUsize::new(0);
+
+fn make() -> usize {
+    MADE.fetch_add(1, Ordering::Relaxed) + 1
+}
+
+fn passes() {
+    assert_eq!(*shared(make), 1);
+    poll(|| 1).to_be(1);
+    assert_eq!(poll(|| 2).until(|seen| *seen == 2), 2);
+    until_it_passes(1_000, || {});
+}
+
+fn takes() {
+    assert_eq!(*shared(make), 1);
+}
+
+fn panics() {
+    panic!("broken on purpose");
+}
+
+fn takes_a_new_one() {
+    assert_eq!(*shared(make), 2);
+}
+
+fn too_late() {
+    set_timeout(20);
+    sleep(TOO_LONG);
+}
+
+fn never_right() {
+    poll(|| 1).timeout(20).pauses(&[5]).to_be(2);
+}
+
+fn late_one() -> u8 {
+    sleep(TOO_LONG);
+    1
+}
+
+fn right_too_late() {
+    poll(late_one).timeout(20).to_be(1);
+}
+
+fn never_until() {
+    poll(|| 1).timeout(20).pauses(&[5]).until(|seen| *seen == 2);
+}
+
+fn until_too_late() {
+    poll(late_one).timeout(20).until(|seen| *seen == 1);
+}
+
+fn never_passes() {
+    until_it_passes(20, || panic!("no such row"));
+}
+
+fn passes_too_late() {
+    until_it_passes(20, || sleep(TOO_LONG));
+}
+
+fn two_failures() {
+    and_then_always::<()>(|| panic!("the first"), || panic!("the second"));
+}
+
+fn no_line_yet() {
+    assert!(!folder().join("cases.jsonl").exists());
+}
+
+fn folder() -> PathBuf {
+    std::env::temp_dir().join(format!("screen-tests-proof-{}", std::process::id()))
+}
+
+fn run(file: &'static File, output: PathBuf) -> bool {
+    let wanted = Wanted {
+        spec: "ui/runner_proof.rs".to_owned(),
+        text: json!(""),
+    };
+    play_in(&[Chosen { wanted, file }], output, 1)
+}
+
+pub fn prove() {
+    let output = folder();
+    // There is one only when a run before had the same number and ended halfway.
+    let _ = fs::remove_dir_all(&output);
+    println!("The runner, on cases that have to fail:");
+    assert!(
+        !run(&WRONG, output.clone()),
+        "a run with failed cases is no pass"
+    );
+
+    let line = fs::read_to_string(output.join("cases.jsonl")).expect("the results");
+    let line: Value = serde_json::from_str(&line).expect("one line for the one file");
+    let cases = line["cases"].as_array().expect("its cases");
+    assert_eq!(cases.len(), FAILURES.len());
+    for (place, (case, wanted)) in cases.iter().zip(FAILURES).enumerate() {
+        let name = CASES[place].0;
+        let error = case["errors"][0].as_str().unwrap_or_default();
+        let status = if wanted.is_empty() {
+            "passed"
+        } else {
+            "failed"
+        };
+        assert_eq!(case["status"], status, "{name}: {error}");
+        assert_eq!(error.lines().next().unwrap_or_default(), *wanted, "{name}");
+        let kept = output
+            .join("failures")
+            .join(format!("runner_proof-{}.json", place + 1));
+        assert_eq!(
+            kept.exists(),
+            !wanted.is_empty(),
+            "{name}: what is kept of a failure"
+        );
+    }
+    let said = cases[2]["errors"][0].as_str().unwrap_or_default();
+    assert!(
+        said.contains("\nat proof.rs:"),
+        "no line of the case: {said}"
+    );
+
+    assert!(
+        run(&RIGHT, output.join("right")),
+        "a run with no failed case is a pass"
+    );
+    // What stays behind is a few small files in the folder for temporary ones.
+    let _ = fs::remove_dir_all(&output);
+}

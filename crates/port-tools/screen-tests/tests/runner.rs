@@ -15,6 +15,9 @@ use std::time::{Duration, Instant};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+mod proof;
+pub use proof::prove;
+
 use crate::page::{Said, are_browsers_well, close_browsers, picture_as, take_said};
 use crate::screens::FILES;
 use crate::steps::{
@@ -160,9 +163,15 @@ pub fn play(files: &[Chosen]) -> bool {
         .parse::<usize>()
         .unwrap_or(1)
         .clamp(1, 3);
+    let output = PathBuf::from(from_script("PORT_SPEC_OUTPUT"));
+    play_in(files, output, workers)
+}
+
+/// The same, with the folder for the results and the number of workers given.
+fn play_in(files: &[Chosen], output: PathBuf, workers: usize) -> bool {
     let run = Run {
         files,
-        output: PathBuf::from(from_script("PORT_SPEC_OUTPUT")),
+        output,
         outcomes: Mutex::new(
             files
                 .iter()

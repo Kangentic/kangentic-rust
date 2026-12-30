@@ -4,9 +4,11 @@
 #[path = "../../../../libraries/browser-page/tests/page.rs"]
 mod page;
 
-use crate::page::plain_browser;
+use crate::expect::expect;
+use crate::locator::Find;
+use crate::page::{Open, Page, plain_browser};
 use crate::runner::File;
-use crate::steps::from_script;
+use crate::steps::{attempt, from_script};
 
 pub const FILE: File = File::free(&[
     (
@@ -42,7 +44,31 @@ pub const FILE: File = File::free(&[
         property,
     ),
     ("a browser that has ended answers no more", ended_browser),
+    ("an assertion that does not hold fails the case", unmet),
 ]);
+
+/// The assertions of the screen tests, around those that the tests above ask the page for.
+fn unmet() {
+    let page = Page::open(&Open::default());
+    page.set_content("<button>Save</button>");
+    let button = page.locator("button");
+    expect(&button).to_be_visible();
+    expect(&button).not().to_be_hidden();
+    let hidden = attempt(|| expect(&button).timeout(200).to_be_hidden())
+        .expect_err("a button that is there was called hidden");
+    assert!(
+        hidden.message.contains("Hidden did not hold"),
+        "{}",
+        hidden.message
+    );
+    let not_visible = attempt(|| expect(&button).not().timeout(200).to_be_visible())
+        .expect_err("a button that is there was called not visible");
+    assert!(
+        not_visible.message.contains("not Visible did not hold"),
+        "{}",
+        not_visible.message
+    );
+}
 
 fn moving_element() {
     page::a_moving_element_never_stands_still_on_a_busy_page(&plain_browser());
