@@ -332,7 +332,7 @@
    "seconds": 15.5,
    "tests": 3
   },
-  "ui/app.spec.ts": {
+  "ui/app.rs": {
    "seconds": 12.3,
    "tests": 36
   },
@@ -428,7 +428,7 @@
    "seconds": 4.1,
    "tests": 2
   },
-  "ui/board-filter.spec.ts": {
+  "ui/board_filter.rs": {
    "seconds": 3.3,
    "tests": 12
   },
@@ -452,7 +452,7 @@
    "seconds": 5.5,
    "tests": 2
   },
-  "ui/board-manager-automations.spec.ts": {
+  "ui/board_manager_automations.rs": {
    "seconds": 45.8,
    "tests": 38
   },
@@ -472,7 +472,7 @@
    "seconds": 19.5,
    "tests": 12
   },
-  "ui/board-pick-box.spec.ts": {
+  "ui/board_pick_box.rs": {
    "seconds": 0.1,
    "tests": 1
   },
@@ -484,7 +484,7 @@
    "seconds": 58.5,
    "tests": 30
   },
-  "ui/browser-annotations.spec.ts": {
+  "ui/browser_annotations.rs": {
    "seconds": 25.4,
    "tests": 17
   },
@@ -544,7 +544,7 @@
    "seconds": 6,
    "tests": 7
   },
-  "ui/browser-pane-shortcuts.spec.ts": {
+  "ui/browser_pane_shortcuts.rs": {
    "seconds": 18.9,
    "tests": 14
   },
@@ -556,7 +556,7 @@
    "seconds": 6,
    "tests": 3
   },
-  "ui/browser-pop-out-pane.spec.ts": {
+  "ui/browser_pop_out_pane.rs": {
    "seconds": 8.1,
    "tests": 12
   },
@@ -572,7 +572,7 @@
    "seconds": 2.6,
    "tests": 2
   },
-  "ui/card-pill-settings.spec.ts": {
+  "ui/card_pill_settings.rs": {
    "seconds": 6.4,
    "tests": 2
   },
@@ -604,11 +604,11 @@
    "seconds": 15.9,
    "tests": 8
   },
-  "ui/changes-history-section.spec.ts": {
+  "ui/changes_history_section.rs": {
    "seconds": 4,
    "tests": 3
   },
-  "ui/changes-line-comment.spec.ts": {
+  "ui/changes_line_comment.rs": {
    "seconds": 7,
    "tests": 7
   },
@@ -672,7 +672,7 @@
    "seconds": 3.8,
    "tests": 3
   },
-  "ui/collect-page-errors.spec.ts": {
+  "ui/collect_page_errors.rs": {
    "seconds": 0.2,
    "tests": 3
   },
@@ -680,7 +680,7 @@
    "seconds": 58.9,
    "tests": 30
   },
-  "ui/column-icon-catalog.spec.ts": {
+  "ui/column_icon_catalog.rs": {
    "seconds": 42.7,
    "tests": 10
   },

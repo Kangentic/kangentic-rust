@@ -30,13 +30,13 @@
     "proof": "The recording `preload-crash-records` in crates/artifact-viewer/src/bridge/crash.rs has the crash record of such a listener."
   },
   {
-    "file": "ui/app.spec.ts",
+    "file": "ui/app.rs",
     "case": "App Launch > window opens with correct title",
     "reason": "It expects the title \"Kangentic\". The port has a name of its own, \"Kangentic Port\", so that it never passes for the real app.",
     "proof": "The case prints the title it got: \"Kangentic Port\", once."
   },
   {
-    "file": "ui/app.spec.ts",
+    "file": "ui/app.rs",
     "case": "App Launch > title bar displays Kangentic branding",
     "page": "ship",
     "reason": "Its last line expects `(dev)`, which the original shows in a development build. The page of the specs is built as the app that ships, which has none in the original either.",
@@ -97,7 +97,7 @@
     "proof": "`a_restart_that_failed_says_why` in crates/renderer/components/common/tests/boundaries.rs."
   },
   {
-    "file": "ui/changes-line-comment.spec.ts",
+    "file": "ui/changes_line_comment.rs",
     "case": "Changes panel: dictating a comment > push-to-talk fills the focused field and auto-submit sends it",
     "reason": "It waits for the editor through `window.__monaco`, the library's own object. The port has an editor of its own and no such object. With a stand-in for that object that answers from what the page draws, which was not kept, all seven cases passed, once a real press beside a removed line reached it.",
     "proof": "With a plain wait of 3 seconds in place of the one for `window.__monaco`, in a copy of the file that was not kept, the case passed. `spoken_words_are_typed_replaced_and_sent` in crates/port-tools/running-agent/tests/running_agent/dictated.rs has the way into a running agent."
