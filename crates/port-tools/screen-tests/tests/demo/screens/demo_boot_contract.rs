@@ -17,8 +17,11 @@ use crate::steps::set_timeout;
 
 pub const FILE: File = File::made(cases).lasting(Duration::from_secs(30));
 
+/// What a host answers in place of a file of the program.
+type Answer = fn() -> Reply;
+
 /// Each way in which a host can serve the page without its program.
-const MISSING_PROGRAMS: [(&str, &str, fn() -> Reply); 3] = [
+const MISSING_PROGRAMS: [(&str, &str, Answer); 3] = [
     ("that is not there", ".wasm", Reply::not_there),
     ("whose script is not there", ".js", Reply::not_there),
     ("whose script throws", ".js", || {

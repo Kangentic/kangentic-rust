@@ -547,22 +547,37 @@ pub fn a_step_that_cannot_be_done_says_what_was_missing(browser: &Browser) {
              <input type='checkbox' onclick='event.preventDefault()'><input id='text'>",
     );
     let ended = |done: Result<(), Error>| done.expect_err("it cannot be done").to_string();
+    // What was missing is known after one look, and that took up to 1.8 seconds beside 29 other browsers.
+    const ONE_LOOK: Duration = Duration::from_secs(3);
     assert_eq!(
-        ended(page.fill("css=.nothing", "a", SHORT)),
-        "Timeout 300 ms exceeded: waiting for locator('css=.nothing'): there is no such element"
+        ended(page.fill("css=.nothing", "a", ONE_LOOK)),
+        "Timeout 3000 ms exceeded: waiting for locator('css=.nothing'): there is no such element"
     );
     assert_eq!(
-        ended(page.fill("css=p", "a", SHORT)),
+        ended(page.fill("css=p", "a", LONG)),
         "strict mode violation: 2 elements"
     );
     assert_eq!(
-        ended(page.fill("css=button", "a", SHORT)),
-        "Timeout 300 ms exceeded: waiting for locator('css=button'): element is not enabled"
+        ended(page.fill("css=button", "a", ONE_LOOK)),
+        "Timeout 3000 ms exceeded: waiting for locator('css=button'): element is not enabled"
     );
     page.inner_text("css=[", LONG)
         .expect_err("no selector ends like that");
-    let radio = page.set_checked("css=[type=radio]", false, SHORT);
-    assert!(ended(radio).starts_with("Cannot uncheck radio button."));
+    let call = |selector: &str, function: &str, limit| {
+        ended(
+            page.eval_on_selector(selector, function, &Value::Null, limit)
+                .map(drop),
+        )
+    };
+    assert_eq!(
+        call("css=.nothing", "(el) => el.id", SHORT),
+        "Timeout 300 ms exceeded: waiting for locator('css=.nothing')"
+    );
+    // One that throws is not tried again until the time is up.
+    let thrown = call("css=#text", "() => { throw new Error('no') }", LONG);
+    assert!(thrown.contains("Error: no"), "{thrown}");
+    let radio = ended(page.set_checked("css=[type=radio]", false, LONG));
+    assert!(radio.starts_with("Cannot uncheck radio button."), "{radio}");
     assert_eq!(
         ended(page.set_checked("css=[type=checkbox]", true, LONG)),
         "Clicking the checkbox did not change its state"
