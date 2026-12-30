@@ -9,8 +9,6 @@ use kangentic_analytics::analytics::handled_report::ErrorReports;
 use kangentic_analytics::analytics::ipc_handler_report::{Began, IpcHandlerReports};
 use kangentic_analytics::outside::SystemClock;
 use kangentic_core_link::Failure;
-use kangentic_ipc_handlers::app::Failure as HandlerFailure;
-use kangentic_ipc_handlers::register_all::messages::link_failure_of;
 use kangentic_shared_content::error_reporting::reported_failure_marker::{
     has_reported_failure_marker, without_reported_failure_marker,
 };
@@ -18,6 +16,8 @@ use kangentic_shared_types::SeenByCore;
 use kangentic_shared_types::ipc;
 
 use super::reported_starts::ReportedStarts;
+use crate::app::Failure as HandlerFailure;
+use crate::register_all::messages::link_failure_of;
 
 /// The messages whose answer the page does not wait for.
 const LISTENERS: [&str; 21] = [

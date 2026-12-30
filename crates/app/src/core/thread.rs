@@ -21,6 +21,7 @@ use std::thread;
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, join_all};
 use kangentic_activity_tracking::{Clock, SystemClock, Timers};
+use kangentic_agent_core::agent_ahead;
 use kangentic_artifact_viewer::bridge::messages::own::CrashReport;
 use kangentic_artifact_viewer::bridge::messages::projects::OnPathMissing;
 use kangentic_core_link::{Failure, LinkError, Request, Services, WindowId};
@@ -41,7 +42,6 @@ use tokio::task::LocalSet;
 
 use kangentic_pty_host::client::transport::HostTransport;
 
-use super::agent_ahead;
 use super::agent_parts::AgentParts;
 use super::agents::AgentSide;
 use super::app_program::{

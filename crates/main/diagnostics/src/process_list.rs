@@ -9,11 +9,12 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
-use kangentic_diagnostics::process_metrics::AppProcesses;
 use kangentic_shared_types::{
     Number, ProcessMetricsProcess, ProcessMetricsProcessCpu, ProcessMetricsProcessMemory,
 };
 use sysinfo::{Pid, Process, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+
+use crate::process_metrics::AppProcesses;
 
 /// The program of the browser that draws the app, on Windows and on Linux. All its processes run from the one file, but for
 /// the last one here, which stands between the browser and its pages where Linux needs it to shut them in.
@@ -154,7 +155,6 @@ fn entry_of(process: &Process, processors: f64) -> ProcessMetricsProcess {
 }
 
 /// `process.ppid`
-#[cfg(feature = "devtools")]
 pub fn parent_of_the_core() -> Option<u32> {
     let own = Pid::from_u32(std::process::id());
     let mut system = System::new();
@@ -166,7 +166,6 @@ pub fn parent_of_the_core() -> Option<u32> {
     system.process(own)?.parent().map(Pid::as_u32)
 }
 
-#[cfg(feature = "devtools")]
 impl ProcessesOfTheApp {
     /// The seconds that each process has used since it started, by what it is told by in the original.
     #[expect(

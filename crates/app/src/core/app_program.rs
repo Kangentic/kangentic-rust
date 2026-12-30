@@ -39,6 +39,7 @@ use kangentic_diagnostics::gpu_health::{
 };
 use kangentic_diagnostics::host_memory::{HostMemory, HostMemoryOptions, HostMemorySampler};
 use kangentic_diagnostics::host_memory_census::HostMemoryCensusTaker;
+use kangentic_diagnostics::process_list::ProcessesOfTheApp;
 use kangentic_diagnostics::process_metrics::node_arch;
 use kangentic_diagnostics::webgl_availability::WebglAvailabilityGate;
 use kangentic_ipc_handlers::i18n::locale_argument;
@@ -90,7 +91,6 @@ use super::news::News;
 use super::outside::Log;
 use super::own_homes::OwnHomes;
 use super::phones::PhonesLater;
-use super::process_list::ProcessesOfTheApp;
 use super::quit::Quit;
 use super::reports::{self, Reports, home_of_the_user};
 use super::shared::{AppProjects, OnTheDesk, Shared};

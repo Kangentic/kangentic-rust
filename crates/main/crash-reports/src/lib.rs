@@ -13,6 +13,7 @@
 mod dump;
 mod modules;
 mod native;
+mod panic_words;
 mod panics;
 mod place;
 mod record;
@@ -24,6 +25,7 @@ mod switches;
 pub use dump::{DumpError, OWN_FOLDER, without_user_data};
 pub use modules::stack_here;
 pub use native::{Catcher, CatcherError, HELPER, become_helper};
+pub use panic_words::without_panic_words;
 pub use panics::Hook;
 pub use place::Place;
 pub use record::{Build, Frame, Kind, Module, ProgramName, Record};

@@ -11,9 +11,10 @@ use std::rc::Rc;
 
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_git_worktrees::WorktreeError;
-use kangentic_ipc_handlers::register_all::messages::caught;
 use kangentic_ipc_helpers::spawn_failure::spawn_failure_of;
 use kangentic_workflows::WorkflowError;
+
+use crate::register_all::messages::caught;
 
 /// How many are kept. One that nobody hands on to a message stays until so many others came after it.
 const KEPT: usize = 16;
@@ -95,11 +96,11 @@ impl ReportedStarts {
 
 #[cfg(test)]
 mod tests {
-    use kangentic_ipc_handlers::app::Failure;
     use kangentic_ipc_helpers::worktree_setup_error::WorktreeSetupError;
     use kangentic_ipc_task_handlers::task_move::workflow_error_of;
 
     use super::*;
+    use crate::app::Failure;
 
     #[test]
     fn an_error_that_is_handed_on_keeps_its_marks_until_its_message_has_failed() {

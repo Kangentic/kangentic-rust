@@ -9,6 +9,7 @@
 
 pub mod agent;
 pub mod clock;
+pub mod elsewhere;
 pub mod files;
 pub mod js_regex;
 mod json;

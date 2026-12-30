@@ -13,13 +13,12 @@ use kangentic_agent_common::shared::child_env::{Environment, child_process_env};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::ExecOptions;
 use kangentic_analytics::analytics::handled_report::ChokepointReporter;
-use kangentic_pty_lifecycle::main_thread::MainThread;
-use kangentic_pty_lifecycle::readers::wsl_hook_inbox::{
-    WslHookInbox, WslHookInboxOptions, WslHooks,
-};
 use kangentic_pty_output::process_tag::tag::{list_in_wslenv, parse_wsl_shell_spec};
 use kangentic_pty_output::process_tag::wsl::{WSL_ENVIRONMENT, WSL_PROGRAM, parse_default_distro};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
+
+use crate::main_thread::MainThread;
+use crate::readers::wsl_hook_inbox::{WslHookInbox, WslHookInboxOptions, WslHooks};
 
 const MOST_OUTPUT: usize = 4 * 1024 * 1024;
 

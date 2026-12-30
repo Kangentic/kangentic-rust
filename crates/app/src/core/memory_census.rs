@@ -19,7 +19,7 @@ use kangentic_ipc_handlers::register_all::messages::caught;
 use kangentic_pty_host::client::transport::HostTransport;
 use kangentic_pty_host::host_transport::UtilityHostTransport;
 
-use super::process_list::ProcessesOfTheApp;
+use kangentic_diagnostics::process_list::ProcessesOfTheApp;
 
 fn requester(host: Option<&Arc<UtilityHostTransport>>) -> Option<HostMemoryCensusRequester> {
     let host = Arc::clone(host?);

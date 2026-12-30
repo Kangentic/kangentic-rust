@@ -5,11 +5,12 @@ use std::cell::RefCell;
 use std::collections::HashSet;
 
 use kangentic_shared_types::WorkflowReopenedTask;
-use kangentic_workflows::WorkflowError;
-use kangentic_workflows::engine_app::{
+
+use crate::WorkflowError;
+use crate::engine_app::{
     ColumnRoom, CoreIntent, CoreLink, CorePlace, CoreTask, CoreWorkflow, PassInput, StartIntent,
 };
-use kangentic_workflows::workflow_engine_core as rules;
+use crate::workflow_engine_core as rules;
 
 /// `planPass`
 ///
@@ -163,9 +164,9 @@ fn intent(intent: rules::CoreIntent) -> CoreIntent {
 #[cfg(test)]
 mod tests {
     use kangentic_shared_types::{Number, OrUnknown, WorkflowState};
-    use kangentic_workflows::engine_app::TaskKey;
 
     use super::*;
+    use crate::engine_app::TaskKey;
 
     fn waiting(task_id: &str) -> CoreTask {
         CoreTask {

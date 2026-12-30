@@ -229,11 +229,18 @@ mod tests {
 
     /// What only the page has. Its questions wait in `first_link.rs`.
     const OF_THE_PAGE: [&str; 5] = [
-        "screen",
-        "screen.rs",
-        "root.rs",
-        "first_board.rs",
-        "first_link.rs",
+        "app/src/screen",
+        "app/src/screen.rs",
+        "app/src/root.rs",
+        "app/src/first_board.rs",
+        "app/src/first_link.rs",
+    ];
+
+    /// What starts work for the core and lies in the crate of its subject.
+    const OF_THE_CORE_ELSEWHERE: [&str; 3] = [
+        "main/agent/common/src/elsewhere.rs",
+        "main/agent/core/src/agent_ahead.rs",
+        "main/pty/lifecycle/src/wsl.rs",
     ];
 
     /// What starts work, or another program.
@@ -251,7 +258,7 @@ mod tests {
             .any(|start| line.starts_with(start))
     }
 
-    /// How often each file of `folder` and of the folders in it starts work, by its path from `src`.
+    /// How often each file of `folder` and of the folders in it starts work, by its path from `crates`.
     fn count_starts(folder: &Path, inside: &str, found: &mut Vec<(String, usize)>) {
         for entry in fs::read_dir(folder).unwrap() {
             let path = entry.unwrap().path();
@@ -263,16 +270,20 @@ mod tests {
             if path.is_dir() {
                 count_starts(&path, &format!("{name}/"), found);
             } else if name.ends_with(".rs") {
-                let code = code_of(&path);
-                let count = code
-                    .lines()
-                    .filter(|line| !is_signature(line))
-                    .map(starts_in)
-                    .sum();
-                if count > 0 {
-                    found.push((name, count));
-                }
+                count_in(&path, name, found);
             }
+        }
+    }
+
+    fn count_in(file: &Path, name: String, found: &mut Vec<(String, usize)>) {
+        let code = code_of(file);
+        let count = code
+            .lines()
+            .filter(|line| !is_signature(line))
+            .map(starts_in)
+            .sum();
+        if count > 0 {
+            found.push((name, count));
         }
     }
 
@@ -305,11 +316,11 @@ mod tests {
     #[test]
     fn nothing_else_starts_work_of_its_own() {
         let mut found = Vec::new();
-        count_starts(
-            &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
-            "",
-            &mut found,
-        );
+        let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        count_starts(&crates.join("app/src"), "app/src/", &mut found);
+        for name in OF_THE_CORE_ELSEWHERE {
+            count_in(&crates.join(name), name.to_owned(), &mut found);
+        }
         found.sort();
         let allowed: Vec<(String, usize)> = OWN_WORK
             .iter()

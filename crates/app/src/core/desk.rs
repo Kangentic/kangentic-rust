@@ -27,6 +27,7 @@ use kangentic_db_repositories::{
     DevPortListeners, ProjectRepository, RepositoryError, WorkflowHomeLinks,
 };
 use kangentic_ipc_handlers::i18n::init_language;
+use kangentic_ipc_handlers::message_failures::MessageFailures;
 use kangentic_pty_lifecycle::main_thread::{MainThread, TokioTasks};
 use kangentic_pty_lifecycle::readers::system_watches::SystemWatches;
 use kangentic_remote_hosts::remote_hosting::system_host_name;
@@ -44,7 +45,6 @@ use super::app_program::facts;
 use super::database_reports::DatabaseReports;
 use super::developer::Developer;
 use super::hosts::HostsLater;
-use super::message_failures::MessageFailures;
 use super::outside::{DeskWatcher, FoldersOfReports, Log, LogUntilQuit, WatchedFiles};
 use super::paths::plain;
 use super::pushes::Pushes;

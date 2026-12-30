@@ -28,12 +28,12 @@ use kangentic_devtools_screens::mcp::bridge::LocalBridgeServers;
 use kangentic_devtools_screens::mcp::{
     FindWorktrees, PreviewToolParts, register_devtools_mcp_tools,
 };
+use kangentic_diagnostics::process_list::parent_of_the_core;
 use kangentic_ipc_helpers::task_cleanup::outside::WorktreePreviews;
 use kangentic_run_guard::RunGuard;
 use kangentic_workflows::app::Projects as _;
 
 use super::sessions::SessionsForTools;
-use crate::core::process_list::parent_of_the_core;
 use crate::core::tools_here::CoreItself;
 
 pub fn lockfiles() -> Lockfiles {
@@ -183,13 +183,13 @@ pub fn clones(
 mod tests {
     use std::path::Path;
 
+    use kangentic_agent_common::elsewhere::Elsewhere;
     use kangentic_config::databases::{Databases, ProjectAccess};
     use kangentic_config::disk::LocalDisk;
     use kangentic_database::SystemStamps;
 
     use super::*;
     use crate::core::desk::app_paths;
-    use crate::core::elsewhere::Elsewhere;
     use crate::core::outside::{FoldersOfReports, Log};
     use crate::core::programs::OnlyGit;
     use crate::core::tests::git_messages::{fill_repository, git};
