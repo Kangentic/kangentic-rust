@@ -130,6 +130,7 @@ fn menu_and_headings() {
     expect(&page.get_by_test_id("notify-sound-play-system")).to_have_count(0);
 
     // Escape closes the menu and not the settings.
+    expect(&menu(&page)).to_be_visible();
     page.press("Escape");
     expect(&menu(&page)).to_be_hidden();
     expect(&trigger(&page)).to_be_visible();
@@ -152,8 +153,9 @@ fn long_names() {
     page.wait_for_selector("text=Kangentic", 15_000);
     page.get_by_test_id("settings-button").click();
     page.get_by_test_id("settings-tab-notifications").click();
-    expect(&page.get_by_test_id("setting-row-notifications.onAgentIdle"))
-        .to_contain_text(pattern("[\u{430}-\u{44f}]", ""));
+    let row = page.get_by_test_id("setting-row-notifications.onAgentIdle");
+    expect(&row).to_be_visible();
+    expect(&row).to_contain_text(pattern("[\u{430}-\u{44f}]", ""));
     let sounds = page.locator(r#"button[data-testid^="notify-sound-on"]"#);
     expect(&sounds).to_have_count(6);
     let past = sounds.evaluate_all(
@@ -164,7 +166,9 @@ fn long_names() {
         })"#,
     );
     let past: Vec<f64> = serde_json::from_value(past).expect("a number for each");
-    assert!(past.iter().all(|pixels| *pixels < 1.0), "{past:?}");
+    for pixels in past {
+        assert!(pixels < 1.0, "a control is {pixels} pixels past its row");
+    }
 }
 
 fn refused_file() {

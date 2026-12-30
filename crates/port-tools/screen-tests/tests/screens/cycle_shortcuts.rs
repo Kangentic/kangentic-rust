@@ -8,6 +8,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::app::{fill, mark_first_output, open_app, run_id, settle_frames, written_to_session};
+use crate::counted::present;
 use crate::expect::{expect, poll};
 use crate::locator::{Click, Find, Locator, Role};
 use crate::page::{Open, Page};
@@ -313,10 +314,8 @@ impl App {
     #[track_caller]
     fn expect_no_tab(&self, session: &str) {
         let written = written_to_session(&self.page, session);
-        assert!(
-            !written.contains('\t') && !written.contains("\x1b[Z"),
-            "it got {written:?}"
-        );
+        assert!(!written.contains('\t'), "it got {written:?}");
+        assert!(!written.contains("\x1b[Z"), "it got {written:?}");
     }
 
     /// Goes to A's Command Terminal. After it in the list of all projects comes project B.
@@ -453,10 +452,8 @@ fn held_keys() {
     }
 
     let state = app.state();
-    assert!(
-        state.shows(&app.session_a2) && !state.is_command_terminal_open,
-        "{state:?}"
-    );
+    assert!(state.shows(&app.session_a2), "{state:?}");
+    assert!(!state.is_command_terminal_open, "{state:?}");
     app.expect_no_tab(&app.session_a2);
 }
 
@@ -579,10 +576,9 @@ impl App {
     #[track_caller]
     fn expect_nothing_changed(&self) {
         let state = self.state();
-        let is_same = state.is_at(&self.project_a)
-            && state.shows(&self.session_a1)
-            && !state.is_command_terminal_open;
-        assert!(is_same, "{state:?}");
+        assert!(state.is_at(&self.project_a), "{state:?}");
+        assert!(state.shows(&self.session_a1), "{state:?}");
+        assert!(!state.is_command_terminal_open, "{state:?}");
     }
 }
 
@@ -677,7 +673,7 @@ fn behind_expanded() {
     assert_eq!(opened.expanded, None);
     let id_of = |slot: &str| {
         let found = opened.windows.iter().find(|one| one.slot == slot);
-        found.expect("both slots have a window").id.clone()
+        present(found, "window of the slot").id.clone()
     };
     let (one, two) = (id_of("slot-1"), id_of("slot-2"));
 
@@ -746,6 +742,7 @@ fn revived() {
     let opened = poll(|| app.window_of(&app.task_a2))
         .timeout(STEP)
         .until(Option::is_some);
+    let opened = present(opened, "window of the task");
 
     // A closed window is only parked while its Browser pane lives. The store is told that there is such a pane.
     app.page.evaluate_with(
@@ -755,7 +752,7 @@ fn revived() {
           stores.session.getState().setBrowserGuest(task, 5151);
           stores.window.getState().parkWindow(id);
         }",
-        json!({ "window": opened.expect("it is open").id, "task": app.task_a2 }),
+        json!({ "window": opened.id, "task": app.task_a2 }),
     );
     let is_parked = || app.window_of(&app.task_a2).map(|window| window.is_parked);
     poll(is_parked).timeout(STEP).to_be(Some(true));
