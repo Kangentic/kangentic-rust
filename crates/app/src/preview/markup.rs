@@ -192,14 +192,19 @@ mod tests {
         asked_for(1, at, heard)
     }
 
-    /// The same for so many crates. Each folder comes and goes.
+    /// The same for so many crates. Each folder comes and goes. They are in the order of their names, because Windows keeps
+    /// none between the folders that it watches.
     fn asked_for(crates: usize, at: &Path, heard: &Receiver<PathBuf>) -> Vec<PathBuf> {
         let mut told = Vec::new();
         for _ in 0..(crates + 1) * 2 {
             told.push(heard.recv_timeout(Duration::from_secs(10)).unwrap());
         }
         assert!(!at.join(BUILDS).exists() && !at.join("crates/board").join(COMPILES).exists());
+        told.sort();
+        let twice = told.chunks(2).all(|pair| pair.first() == pair.last());
+        assert!(twice, "{told:?}");
         told.dedup();
+        assert_eq!(told.len(), crates + 1, "a folder was told of too often");
         told
     }
 
@@ -207,7 +212,7 @@ mod tests {
     fn a_patch_without_the_markup_is_left_out_and_the_next_one_has_it() {
         let (_folder, mut uncompiled, heard, _watcher) = checkout();
         let at = uncompiled.checkout.clone();
-        let wanted = [at.join("crates/board").join(COMPILES), at.join(BUILDS)];
+        let wanted = [at.join(BUILDS), at.join("crates/board").join(COMPILES)];
         assert!(uncompiled.hears(&Heard::Markup, vec![BOARD.to_owned()]));
         assert_eq!(
             asked(&at, &heard),
@@ -245,9 +250,9 @@ mod tests {
         assert!(!uncompiled.hears(&Heard::Patch, Vec::new()));
         assert!(uncompiled.hears(&Heard::Markup, vec![PANEL.to_owned()]));
         let both = [
+            at.join(BUILDS),
             at.join("crates/board").join(COMPILES),
             at.join("crates/panel").join(COMPILES),
-            at.join(BUILDS),
         ];
         assert_eq!(asked_for(2, &at, &heard), both);
         // This one was asked for before, and can be without the second crate.
