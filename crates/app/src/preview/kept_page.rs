@@ -13,12 +13,12 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::SystemTime;
 
+use kangentic_core::copy_with_time;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use super::code::code_of;
 use super::front::Page;
-use crate::core::copy_with_time;
 use crate::page_step;
 
 const FILES: &str = "files";

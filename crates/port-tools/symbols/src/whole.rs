@@ -19,7 +19,7 @@ use crate::page::plain;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Named {
     pub function: String,
-    /// `crates/app/src/core.rs:120`
+    /// `crates/main/core/src/lib.rs:120`
     pub line: Option<String>,
 }
 

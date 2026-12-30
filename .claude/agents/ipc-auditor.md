@@ -11,7 +11,7 @@ description: |
   - crates/shared/types/src/ipc.rs
   - crates/artifact-viewer/src/bridge/messages/table.rs
   - crates/main/ipc/handlers/src/register_all/messages/
-  - crates/app/src/core/pushes.rs, nothing_yet.rs or tests.rs
+  - crates/main/core/src/pushes.rs, nothing_yet.rs or tests.rs
   - a store crate that asks the core something new
 
   <example>
@@ -43,7 +43,7 @@ in the table and answered. Do not repeat those. Look for what they cannot see.
    - its name in `channels!` of `crates/shared/types/src/ipc.rs`, and its method in `src/preload/preload.ts`
    - its line in `crates/artifact-viewer/src/bridge/messages/table.rs`
    - its handler in `crates/main/ipc/handlers/src/register_all/messages/`, or its reason in `nothing_yet.rs` of
-     `crates/app/src/core/`
+     `crates/main/core/`
    - who sends it, or who follows it when it is a push
    - its answer in the `FakeCore` of each crate that asks it
 3. Judge it by the checks below. Open the original's handler under `src/main/ipc/handlers/` where the answer is not clear.

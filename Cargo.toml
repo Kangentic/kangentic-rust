@@ -42,6 +42,7 @@ members = [
     "crates/main/boards/shared",
     "crates/main/browser/*",
     "crates/main/config",
+    "crates/main/core",
     "crates/main/crash-reports",
     "crates/main/error-sender",
     "crates/main/db/*",
@@ -159,6 +160,7 @@ kangentic-charts = { path = "crates/libraries/charts" }
 kangentic-chromium-pane = { path = "crates/main/browser/chromium" }
 kangentic-color-picker = { path = "crates/libraries/color-picker" }
 kangentic-config = { path = "crates/main/config" }
+kangentic-core = { path = "crates/main/core" }
 kangentic-core-link = { path = "crates/shared/core-link" }
 kangentic-crash-reports = { path = "crates/main/crash-reports" }
 kangentic-database = { path = "crates/main/db/database" }
@@ -322,7 +324,8 @@ url = "2"
 uuid = { version = "1", features = ["js", "serde", "v4"] }
 webview2-com = "0.39"
 windows = { version = "0.101", features = [
-    "Wdk_System_Threading", "Win32_Foundation", "Win32_Graphics_Dxgi", "Win32_NetworkManagement_IpHelper",
+    "Wdk_System_Threading", "Win32_Foundation", "Win32_Graphics_Dxgi", "Win32_Graphics_Gdi",
+    "Win32_NetworkManagement_IpHelper",
     "Win32_Networking_WinSock", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Cryptography",
     "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_Diagnostics_Debug",
     "Win32_System_Diagnostics_ToolHelp", "Win32_System_IO", "Win32_System_JobObjects",

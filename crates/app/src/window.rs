@@ -15,6 +15,9 @@ use kangentic_artifact_viewer::bridge::window_start::ERROR_REPORTING_ARGUMENT;
 use kangentic_browser_pane::AppBrowser;
 #[cfg(own_browser)]
 use kangentic_browser_pane::PaneSystem;
+#[cfg(not(own_browser))]
+use kangentic_core::BROWSER_FOLDER;
+use kangentic_core::{CoreProgram, build_of, find_core, open_project, stop_core};
 use kangentic_core_link::{Failure, JoinFrom, Request, SnapshotOf, TerminalId};
 use kangentic_program::ProgramError;
 use kangentic_run_guard::RunGuard;
@@ -30,9 +33,6 @@ use tokio::sync::watch;
 
 use crate::bridge::{Bridge, Heard, TRIES};
 use crate::command::Named;
-#[cfg(not(own_browser))]
-use crate::core::BROWSER_FOLDER;
-use crate::core::{CoreProgram, build_of, find_core, is_test, open_project, stop_core};
 use crate::displays::{as_displays, desks, place, put_at};
 #[cfg(windows)]
 use crate::displays::{corner_for, restore_at, work_area_of};
@@ -329,7 +329,7 @@ pub fn open(
     // The original takes no lock in its tests and its previews. Here a script starts more than one window.
     let is_alone = matches!(shows, Shows::Inside | Shows::Server(_))
         && (like_a_person || !unfocused)
-        && !is_test();
+        && !crate::command::is_test();
     // Live updates change the page and the program while one would wait. One that waited is never minimized.
     let keeps_one_ready = cfg!(windows) && is_alone && !minimized && matches!(shows, Shows::Inside);
     let names_folder = names_data_dir(&named);
@@ -605,7 +605,7 @@ fn open_and_stay(
     let code = {
         // The window a person opened, as `is_alone` of `open` says. A preview ends with its window.
         let has_core = matches!(shows, Shows::Inside | Shows::Server(_));
-        let stays = has_core && preview.is_none() && !how.unfocused && !is_test();
+        let stays = has_core && preview.is_none() && !how.unfocused && !crate::command::is_test();
         app.run_return(move |app, event| crate::mac_app::live_in_dock(app, &event, stays))
     };
     #[cfg(not(target_os = "macos"))]
@@ -782,7 +782,9 @@ fn show(
     let is_dark = true;
     let first_color = if is_dark { dark } else { light };
     // A script's window stays small, as the original's is in its tests. Never saved, it opens maximized.
-    let maximize = saved.as_ref().is_none_or(|saved| saved.maximized) && !unfocused && !is_test();
+    let maximize = saved.as_ref().is_none_or(|saved| saved.maximized)
+        && !unfocused
+        && !crate::command::is_test();
     let at_once = match &saved {
         Some(saved) if !minimized && !how.waits => at_once(app, place(saved.bounds), maximize)?,
         _ => None,
@@ -1042,7 +1044,13 @@ fn settings_of(guard: &RunGuard) -> Option<String> {
 /// never the core. So there is no last run that it ended.
 fn draws_without_graphics_card(settings: Option<&str>) -> bool {
     let settings = settings.and_then(|settings| serde_json::from_str(settings).ok());
-    resolve_graphics_mode(is_test(), &settings.unwrap_or_default(), || None, None).software
+    resolve_graphics_mode(
+        crate::command::is_test(),
+        &settings.unwrap_or_default(),
+        || None,
+        None,
+    )
+    .software
 }
 
 #[cfg(test)]

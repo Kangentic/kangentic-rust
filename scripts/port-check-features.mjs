@@ -23,6 +23,7 @@ export const PAGE = 'wasm32-unknown-unknown';
 /** The computer that builds for a system. A page is looked at as Windows builds it. */
 const builderOf = (triple) => (triple === LINUX ? LINUX : NATIVE);
 const APP = 'kangentic-app';
+const CORE = 'kangentic-core';
 
 /** What Cargo says of a build for one system: the crates, and the conditions that hold there and on the computer that builds. */
 export function readMetadata(root, triple) {
@@ -222,18 +223,19 @@ export function cratesOf(graph, triple) {
 export const isOfPage = ({ dependencies }) => dependencies.some(({ name }) => name === 'dioxus' || name === 'kangentic-ui-kit' || name === 'wasm-bindgen');
 
 /**
- * The builds to compare: each of these crates as it is and with its tests, the app with its tools for developers, and the
+ * The builds to compare: each of these crates as it is and with its tests, the app and its core with their tools for developers, and the
  * tests of each crate in crates/libraries, which a check builds together with ours.
  */
 export function buildsOf(graph, crates, triple) {
   const app = crates.find((id) => graph.packages.get(id).name === APP);
   const builds = [false, true].flatMap((tests) => crates.map((id) => ({ named: [id], tests })));
   if (!app) return builds;
+  const withTools = crates.filter((id) => [APP, CORE].includes(graph.packages.get(id).name));
   const libraries = graph.members.map((id) => graph.packages.get(id))
     .filter((entry) => LIBRARIES.test(entry.manifest_path) && (triple !== PAGE || isOfPage(entry)));
   return [
     ...builds,
-    ...[false, true].map((tests) => ({ named: [app], tests, asked: new Map([[app, ['devtools']]]) })),
+    ...[false, true].flatMap((tests) => withTools.map((id) => ({ named: [id], tests, asked: new Map([[id, ['devtools']]]) }))),
     ...libraries.map(({ id }) => ({ named: [id, app], tests: true })),
   ];
 }

@@ -9,7 +9,7 @@ sources:
   - resource: crates/main/transcription/src/client/late.rs
   - resource: crates/main/transcription/src/service.rs
   - resource: crates/main/transcription/src/service/models.rs
-  - resource: crates/app/src/core/dictation.rs
+  - resource: crates/main/core/src/dictation.rs
   - resource: crates/renderer/hooks/src/use_dictation.rs
   - resource: crates/renderer/utils/board/src/dictation_hold.rs
   - resource: crates/renderer/utils/text/src/push_to_talk_buttons.rs

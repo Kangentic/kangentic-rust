@@ -576,8 +576,9 @@ mod tests {
     use std::rc::Rc;
     use std::sync::mpsc::channel;
 
+    use kangentic_core::build_of;
+
     use super::*;
-    use crate::core::build_of;
     use crate::preview::front::Heard;
     use crate::preview::saves::{SETTLES, TOLD_LATE};
 

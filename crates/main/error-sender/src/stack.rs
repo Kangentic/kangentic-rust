@@ -44,7 +44,7 @@ fn webkit_frame(line: &str) -> Option<Frame> {
     Some(frame)
 }
 
-/// `crates/app/src/core.rs:7:5`, or `name (http://host/app.wasm:wasm-function[12]:0x1f)` in a page.
+/// `crates/main/core/src/lib.rs:7:5`, or `name (http://host/app.wasm:wasm-function[12]:0x1f)` in a page.
 fn frame(line: &str) -> Frame {
     let with_name = line
         .strip_suffix(')')

@@ -96,7 +96,7 @@ The lowest place that can fail for the reason the bug would.
 | beside the code, `mod tests` or `tests.rs` | a function, a state machine, a store. Recordings and fakes | `cargo test -p kangentic-<crate>` |
 | `crates/<place>/tests/` | the crate as others use it, real git in a folder of its own, real SQLite. A new file needs its `mod` line in `tests/main.rs` | the same |
 | markup | what a screen draws: `dioxus_ssr` against `drawn(element)` | the same |
-| `crates/app` | that parts are connected: every message answered, every service in the list | `cargo test -p kangentic-app` |
+| `crates/main/core` | that parts are connected: every message answered, every service in the list | `cargo test -p kangentic-core` |
 | container | a real terminal, a mock agent, the end of a process | `node scripts/port-box.mjs ignored <crate>` |
 | `crates/port-tools/screen-tests/`, and `tests/app/screens/` for old ones | what only a page shows: layout, focus, keys, clipping, dragging | `node scripts/port-spec.mjs <file>` |
 | `tests/app/end-to-end/` | the whole program: a terminal, a restart, a worktree | commit, then `node scripts/port-box.mjs specs <file>` |

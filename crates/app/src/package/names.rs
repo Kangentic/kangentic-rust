@@ -7,10 +7,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::{env, fs};
 
+use kangentic_core::check_address;
 use serde_json::{Value, json};
 
 use super::PROFILE;
-use crate::core::check_address;
 use crate::error::AppError;
 use crate::live::{PAGE_NAMES, PAGE_NUMBER, SYMBOLS_TOOL, cargo, finish, plain};
 

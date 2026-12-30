@@ -103,7 +103,7 @@ impl Request for AskFirstBoard {
 }
 
 /// The page says it when its board can be used, and again to a core that takes the place of another. The core starts
-/// its services then (`core/services.rs`).
+/// its services then (`core/src/startup/services.rs`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BoardCanBeUsed {}
 

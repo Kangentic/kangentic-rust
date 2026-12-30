@@ -42,7 +42,7 @@ granted on the saved credential (`scopes`):
 never block anything, because the create's own 403 still names the fix (below).
 
 The credentials are cached in memory, and a save clears the cache. The core
-warms it when it starts its git services (`crates/app/src/core/git.rs`). The work-state read runs
+warms it when it starts its git services (`crates/main/core/src/git.rs`). The work-state read runs
 often, so it must not decrypt the credential file every time. A load that finishes after a save adds
 its hosts to the connected set instead of replacing it, so the saved host never drops out.
 

@@ -11,6 +11,11 @@ use crate::preview::{self, Kind, KindArguments, PreviewWindow, is_launch_argumen
 
 pub const LIKE_A_PERSON: &str = "--like-a-person";
 
+/// Nobody is there to answer a dialog. The core does not know of a test of this crate.
+pub fn is_test() -> bool {
+    cfg!(test) || kangentic_core::is_played()
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
     /// The window, with the screens inside the program.

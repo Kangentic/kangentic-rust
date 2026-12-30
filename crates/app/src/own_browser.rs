@@ -10,12 +10,12 @@ use image::codecs::jpeg::JpegEncoder;
 use kangentic_app_window::ChannelBody;
 use kangentic_browser_pane::{PaneSystem, ProfileName};
 use kangentic_chromium_pane::AppChromium;
+use kangentic_core::PANES_FOLDER;
 use kangentic_run_guard::RunGuard;
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, InvokeResponseBody};
 use tokio::sync::oneshot;
 
-use crate::core::PANES_FOLDER;
 use crate::error::AppError;
 use crate::shell::{Webview, WebviewWindow};
 #[cfg(target_os = "linux")]

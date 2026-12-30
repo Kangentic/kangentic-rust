@@ -28,6 +28,7 @@ thiserror.workspace = true
 kangentic-agent-common.workspace = true
 kangentic-agent-opencode.workspace = true
 kangentic-artifacts.workspace = true
+kangentic-library-features = { workspace = true, features = ["tests"] }
 kangentic-startup.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true

@@ -8,7 +8,7 @@ sources:
   - resource: crates/protocol/src/
   - resource: crates/shared/domain/src/mobile_bridge.rs
     title: resolve_relay_mode, resolve_relay_url
-  - resource: crates/app/src/core/phones.rs
+  - resource: crates/main/core/src/remote/phones.rs
 ---
 # Mobile bridge overview
 
@@ -53,7 +53,7 @@ crates/main/mobile-bridge/relay/src/
   uploads/                      # files a phone sends
 ```
 
-The core builds the link in `crates/app/src/core/phones.rs` and attaches it after the board is loaded. A quit disposes of it before it ends the terminals (see [Synchronous Shutdown](../../../.claude/rules/synchronous-shutdown.md)). The window talks to it through the `MOBILE_*` messages in `crates/shared/types/src/ipc.rs` (see [Mobile Bridge](../../architecture/ipc/app-channels.md#mobile-bridge-14-channels)). `crates/main/ipc/task-handlers/src/mobile_bridge.rs` handles them, and `crates/renderer/components/settings/tabs/src/mobile_devices_tab.rs` is the settings tab.
+The core builds the link in `crates/main/core/src/remote/phones.rs` and attaches it after the board is loaded. A quit disposes of it before it ends the terminals (see [Synchronous Shutdown](../../../.claude/rules/synchronous-shutdown.md)). The window talks to it through the `MOBILE_*` messages in `crates/shared/types/src/ipc.rs` (see [Mobile Bridge](../../architecture/ipc/app-channels.md#mobile-bridge-14-channels)). `crates/main/ipc/task-handlers/src/mobile_bridge.rs` handles them, and `crates/renderer/components/settings/tabs/src/mobile_devices_tab.rs` is the settings tab.
 
 ## Why a separate package
 

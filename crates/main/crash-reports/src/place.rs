@@ -92,9 +92,9 @@ mod tests {
                 "main/git/core",
             ),
             (
-                "crates/app/src/core/thread.rs",
-                "crates/app/src/core/thread.rs",
-                "app",
+                "crates/main/core/src/thread.rs",
+                "crates/main/core/src/thread.rs",
+                "main/core",
             ),
             (
                 r"C:\Users\dev\work\crates\app\src\main.rs",

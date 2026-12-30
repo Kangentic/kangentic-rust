@@ -12,8 +12,8 @@ sources:
   - resource: crates/shared/domain/src/command_terminal.rs
   - resource: crates/main/agent/launch/src/board_prompts/send.rs
   - resource: crates/main/agent/launch/src/board_prompts/template.rs
-  - resource: crates/app/src/core/pull_requests.rs
-  - resource: crates/app/src/core/command_terminals.rs
+  - resource: crates/main/core/src/git/pull_requests.rs
+  - resource: crates/main/core/src/pty/command_terminals.rs
   - resource: crates/main/ipc/helpers/src/remote_command_terminals.rs
   - resource: crates/main/pty/sessions/src/registry/managed_session.rs
     title: ManagedSession.command_terminal_named_by_user and its mapping in to_session
@@ -143,8 +143,8 @@ Reattachment and restart carry the conversation ID. Only a new saved prompt sele
 the saved text.
 
 A saved prompt can also go to an agent that is already running. `crates/main/agent/launch/src/board_prompts/send.rs` reads
-the prompt, `crates/app/src/core/command_terminals.rs` sends it to a Command Terminal and
-`crates/app/src/core/pull_requests.rs` to a task. A Command Terminal's menu sends it over `session:sendBoardPrompt`, refused unless the session is a
+the prompt, `crates/main/core/src/pty/command_terminals.rs` sends it to a Command Terminal and
+`crates/main/core/src/git/pull_requests.rs` to a task. A Command Terminal's menu sends it over `session:sendBoardPrompt`, refused unless the session is a
 running, writable Command Terminal whose agent has shown it started. A task's header and menu send it over `task:sendBoardPrompt`
 with the project stamped at the click. A live, writable session gets the text pasted, with the
 task's template variables filled in (`prompt_template_vars_for_task()`),

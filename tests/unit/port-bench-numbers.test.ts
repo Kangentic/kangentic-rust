@@ -419,7 +419,7 @@ describe('the project of a test window', () => {
   it('reaches the app by the variable that the app reads', () => {
     const [[variable, name]] = Object.entries(firstProject());
     expect(name).toBe(testProjectOfThisRun());
-    const app = fs.readFileSync(path.join(__dirname, '..', '..', 'crates', 'app', 'src', 'core', 'desk.rs'), 'utf8');
+    const app = fs.readFileSync(path.join(__dirname, '..', '..', 'crates', 'main', 'core', 'src', 'desk.rs'), 'utf8');
     expect(app).toContain(`const TEST_PROJECT_IS: &str = "${variable}";`);
   });
 

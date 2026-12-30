@@ -23,5 +23,5 @@ export function purposeOf(script) {
 /** The name for the script that runs now. It stays the same for as long as that runs. */
 export const testProjectOfThisRun = () => testProjectName(purposeOf(process.argv[1]));
 
-/** Names the project that the app makes by itself at a first start (`crates/app/src/core/desk.rs`). */
+/** Names the project that the app makes by itself at a first start (`crates/main/core/src/desk.rs`). */
 export const firstProject = () => ({ KANGENTIC_TEST_PROJECT: testProjectOfThisRun() });

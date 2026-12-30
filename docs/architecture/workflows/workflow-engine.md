@@ -59,7 +59,7 @@ crates/main/workflows/src/
 ```
 
 What the crate asks of the rest of the app is a trait for each part (`app.rs` and the `*_app.rs`
-files). The core connects them in `crates/app/src/core/workflows.rs`.
+files). The core connects them in `crates/main/core/src/workflows.rs`.
 
 - **The workflow agent** that plans a workflow is a transient session with its own MCP scope; see
   [Workflow agent](workflow-agent.md).

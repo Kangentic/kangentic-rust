@@ -1,0 +1,153 @@
+[package]
+name = "kangentic-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "The core process: it opens the databases, connects the parts of the app and answers the page"
+autotests = false
+
+# What connects the parts is new here. The original has it in `src/main/index.ts`, which belongs to a later task.
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+[[test]]
+name = "memory_pools"
+path = "tests/memory_pools.rs"
+
+[features]
+# The tools for developers: the inspection server and its tools for agents. `crates/app` turns it on together with its own.
+devtools = [
+    "kangentic-app-link/devtools",
+    "kangentic-artifact-viewer/devtools",
+    "kangentic-ipc-handlers/devtools",
+    # A preview then takes the libraries and crates that the tests have compiled.
+    "kangentic-library-features/tests",
+]
+
+[dependencies]
+async-trait.workspace = true
+base64.workspace = true
+dirs = "7"
+futures-util.workspace = true
+image.workspace = true
+indexmap.workspace = true
+jiff.workspace = true
+kangentic-accounts.workspace = true
+kangentic-activity-engine.workspace = true
+kangentic-activity-tracking.workspace = true
+kangentic-agent-aider.workspace = true
+kangentic-agent-antigravity.workspace = true
+kangentic-agent-bridge.workspace = true
+kangentic-agent-claude-sessions.workspace = true
+kangentic-agent-claude.workspace = true
+kangentic-agent-codex.workspace = true
+kangentic-agent-commands.workspace = true
+kangentic-agent-common.workspace = true
+kangentic-agent-copilot.workspace = true
+kangentic-agent-core.workspace = true
+kangentic-agent-droid.workspace = true
+kangentic-agent-gemini.workspace = true
+kangentic-agent-launch.workspace = true
+kangentic-agent-mcp-http.workspace = true
+kangentic-agent-ollama.workspace = true
+kangentic-agent-opencode.workspace = true
+kangentic-agent-warp.workspace = true
+kangentic-analytics.workspace = true
+kangentic-app-link.workspace = true
+kangentic-artifact-viewer.workspace = true
+kangentic-artifacts.workspace = true
+kangentic-automations.workspace = true
+kangentic-boards-asana.workspace = true
+kangentic-boards-azure-devops.workspace = true
+kangentic-boards-bitbucket.workspace = true
+kangentic-boards-github-issues.workspace = true
+kangentic-boards-gitlab.workspace = true
+kangentic-boards-import-script.workspace = true
+kangentic-boards-jira.workspace = true
+kangentic-boards-linear.workspace = true
+kangentic-boards-obsidian.workspace = true
+kangentic-boards-registry.workspace = true
+kangentic-boards-shared.workspace = true
+kangentic-boards-trello.workspace = true
+kangentic-browser-cdp.workspace = true
+kangentic-browser-pane-link.workspace = true
+kangentic-browser-pane.workspace = true
+kangentic-browser-sessions.workspace = true
+kangentic-config.workspace = true
+kangentic-core-link.workspace = true
+kangentic-crash-reports.workspace = true
+kangentic-database.workspace = true
+kangentic-db-repositories.workspace = true
+kangentic-design-serve.workspace = true
+kangentic-devtools-screens.workspace = true
+kangentic-devtools.workspace = true
+kangentic-diagnostics.workspace = true
+kangentic-error-sender.workspace = true
+kangentic-git-core.workspace = true
+kangentic-git-worktrees.workspace = true
+kangentic-i18n.workspace = true
+kangentic-ipc-handlers.workspace = true
+kangentic-ipc-helpers.workspace = true
+kangentic-ipc-session-handlers.workspace = true
+kangentic-ipc-task-handlers.workspace = true
+kangentic-library-features.workspace = true
+kangentic-mobile-bridge-relay.workspace = true
+kangentic-mobile-bridge.workspace = true
+kangentic-monitor.workspace = true
+kangentic-notifications.workspace = true
+kangentic-pop-out.workspace = true
+kangentic-pr.workspace = true
+kangentic-program.workspace = true
+kangentic-protocol.workspace = true
+kangentic-pty-host.workspace = true
+kangentic-pty-lifecycle.workspace = true
+kangentic-pty-output.workspace = true
+kangentic-pty-screen-grid.workspace = true
+kangentic-pty-sessions.workspace = true
+kangentic-remote-hosts.workspace = true
+kangentic-remote-link.workspace = true
+kangentic-retrieval-embedder.workspace = true
+kangentic-retrieval-index.workspace = true
+kangentic-retrieval-worker.workspace = true
+kangentic-run-guard.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
+kangentic-startup.workspace = true
+kangentic-task-detail.workspace = true
+kangentic-transcription.workspace = true
+kangentic-transition-engine-session-startup.workspace = true
+kangentic-transition-engine.workspace = true
+kangentic-usage-stats.workspace = true
+kangentic-workflows.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio-util.workspace = true
+tokio.workspace = true
+tracing-subscriber.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+kangentic-chromium-pane.workspace = true
+
+[dev-dependencies]
+kangentic-library-features = { workspace = true, features = ["tests"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+junction.workspace = true

@@ -277,7 +277,7 @@ const ENDS_A_PROGRAM: [(&str, &str, &str); 23] = [
         "a job for its own children",
     ),
     (
-        "app/src/core/git.rs",
+        "main/core/src/git.rs",
         ".kill()",
         "a count of lines in the core itself, and no program",
     ),
@@ -482,10 +482,10 @@ fn every_real_processes_ends_a_tree_by_itself() {
         .collect();
     for known in [
         "main/agent/common/src/process/system.rs",
-        "app/src/core/developer/here.rs",
+        "main/core/src/developer/here.rs",
         "main/agent/common/src/elsewhere.rs",
-        "app/src/core/preview_programs.rs",
-        "app/src/core/programs.rs",
+        "main/core/src/agent/preview_programs.rs",
+        "main/core/src/agent/programs.rs",
         "devtools/main/src/spawn_tracer.rs",
     ] {
         assert!(real.contains_key(known), "nothing was found in {known}");
@@ -599,11 +599,14 @@ fn every_field_of_a_column_is_for_tools_or_has_a_reason() {
 
 /// Files of the app that only a build with the tools for developers has, as a whole. Their module is behind the feature.
 const FOR_DEVELOPERS: [&str; 4] = [
-    "app/src/core/developer.rs",
-    "app/src/core/developer/",
-    "app/src/core/workers/developer.rs",
+    "main/core/src/developer.rs",
+    "main/core/src/developer/",
+    "main/core/src/retrieval/workers/developer.rs",
     "app/src/screen/developer.rs",
 ];
+
+/// The program and its core.
+const OF_THE_PROGRAM: [&str; 2] = ["app/src/", "main/core/src/"];
 
 fn has_the_switch(code: &str) -> bool {
     code.contains("IS_DEV") || code.contains("feature = \"devtools\"")
@@ -615,11 +618,11 @@ fn the_tools_for_developers_are_behind_their_feature() {
     let uses = |code: &str| code.contains("kangentic_devtools");
     let app: Vec<_> = all_sources()
         .into_iter()
-        .filter(|(file, _)| file.starts_with("app/src/"))
+        .filter(|(file, _)| OF_THE_PROGRAM.iter().any(|folder| file.starts_with(folder)))
         .collect();
     assert!(
         app.iter()
-            .any(|(file, code)| file == "app/src/core/developer/here.rs" && uses(code))
+            .any(|(file, code)| file == "main/core/src/developer/here.rs" && uses(code))
     );
     let open = app.iter().filter(|(file, code)| {
         uses(code)
@@ -635,14 +638,26 @@ fn the_tools_for_developers_are_behind_their_feature() {
 
 /// What a debug build does in another way than a release, and why that is no tool for developers.
 const DEBUG_BUILDS_DIFFER: [(&str, &str); 15] = [
-    ("app/src/core/app_program.rs", "whether the app is packaged"),
     (
-        "app/src/core/dictation.rs",
+        "main/core/src/startup/app_program.rs",
+        "whether the app is packaged",
+    ),
+    (
+        "main/core/src/dictation.rs",
         "what its worker writes goes to the console, which an installed app has not",
     ),
-    ("app/src/core/news.rs", "whether the app is packaged"),
-    ("app/src/core/passes.rs", "whether the app is packaged"),
-    ("app/src/core/search.rs", "whether the app is packaged"),
+    (
+        "main/core/src/startup/news.rs",
+        "whether the app is packaged",
+    ),
+    (
+        "main/core/src/startup/passes.rs",
+        "whether the app is packaged",
+    ),
+    (
+        "main/core/src/retrieval/search.rs",
+        "whether the app is packaged",
+    ),
     ("app/src/main.rs", "a release opens no console"),
     (
         "main/browser/app-window/src/window.rs",
@@ -874,7 +889,7 @@ fn no_build_can_send_what_a_user_does_or_what_broke() {
     };
     assert_eq!(
         naming("kangentic_error_sender"),
-        ["app/src/core/reports.rs"]
+        ["main/core/src/reports.rs"]
     );
     // `release.rs` reads it when a program is built. What builds one has to be told it, and nothing here tells.
     const ADDRESS: &str = "KANGENTIC_ERROR_REPORT_ADDRESS";
@@ -950,8 +965,8 @@ fn what_takes_a_report_or_writes_the_log_reaches_no_other_computer() {
         .filter(|(_, code)| of_the_log.iter().any(|name| code.contains(name)));
     takes.extend(logs.map(|(file, _)| file.clone()));
     for file in [
-        "app/src/core/outside.rs",
-        "app/src/core/log.rs",
+        "main/core/src/outside.rs",
+        "main/core/src/log.rs",
         "main/diagnostics/src/log_mirror.rs",
         "main/pty/sessions/src/reports/launch.rs",
     ] {
@@ -991,7 +1006,10 @@ fn sorted<T: Ord>(mut list: Vec<T>) -> Vec<T> {
 /// version, so nothing unchecked is installed. What comes in its place has to show here how it checks the signer.
 #[test]
 fn nothing_installs_a_new_version() {
-    let engine = ("app/src/core/news.rs".to_owned(), "NoFeed".to_owned());
+    let engine = (
+        "main/core/src/startup/news.rs".to_owned(),
+        "NoFeed".to_owned(),
+    );
     assert_eq!(stand_for("UpdateEngine", &all_sources()), [engine]);
 }
 
@@ -1113,7 +1131,10 @@ fn what_one_part_needs_of_another_is_handed_in_once() {
     // Two setters with one name belong to two parts.
     let twice: Vec<_> = slots
         .iter()
-        .filter(|(slot, parts)| calls_below("app/src/", slot) > **parts)
+        .filter(|(slot, parts)| {
+            let calls = OF_THE_PROGRAM.map(|folder| calls_below(folder, slot));
+            calls.iter().sum::<usize>() > **parts
+        })
         .collect();
     assert!(
         twice.is_empty(),

@@ -5,13 +5,13 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use kangentic_agent_common::shared::inherited_session::is_of_a_session;
+use kangentic_core::CARRIES_ON;
 use kangentic_startup::program::LaunchArguments;
 use kangentic_startup::relaunch::DEV_RESTART_FILE_FLAG;
 use kangentic_startup::start::BACKGROUND_LAUNCH_ARG;
 
 use super::PreviewAgents;
 use super::ask::{PATIENCE, Question};
-use crate::core::CARRIES_ON;
 use crate::error::AppError;
 use crate::place::{COPIED_FROM, DATA_DIR};
 

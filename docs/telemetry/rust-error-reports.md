@@ -23,7 +23,7 @@ sources:
   - resource: crates/main/program/src/failures/on_purpose.rs
   - resource: crates/app/src/page_recovery.rs
   - resource: crates/app/src/window_crashes.rs
-  - resource: crates/app/src/core/reports.rs
+  - resource: crates/main/core/src/reports.rs
   - resource: crates/main/ipc/handlers/src/message_failures.rs
   - resource: crates/main/ipc/handlers/src/reported_starts.rs
   - resource: crates/app/src/screen/reports.rs
@@ -50,7 +50,7 @@ without a network, and a panic or a crash ends one of them.
    the server did not take waits there, at most 30 of them, and is tried again each minute. A refusal deletes it. A time-out (408) or a server in
    trouble (429, 5xx) does not. The app keeps a pause that the server asks for, for a day at most.
 
-A failure that the code caught skips the first step. It goes from `Log` in `core/outside.rs` to the core's one `ErrorReporting`. What came before that one
+A failure that the code caught skips the first step. It goes from `Log` in `core/src/outside.rs` to the core's one `ErrorReporting`. What came before that one
 has started waits in a list, and is sent with the time it happened.
 
 Once the server has taken the report of a crash, the main window says so, one time in a run. A window that was open before the report left hears of it too.

@@ -4,8 +4,9 @@ paths:
   - "crates/app/build.rs"
   - "crates/shared/app-link/src/dev.rs"
   - "crates/app/src/live.rs"
-  - "crates/app/src/core/developer.rs"
-  - "crates/app/src/core/developer/**"
+  - "crates/main/core/src/developer.rs"
+  - "crates/main/core/src/developer/**"
+  - "crates/main/core/Cargo.toml"
   - "crates/app/src/preview.rs"
   - "crates/app/src/preview/**"
   - "crates/app/src/screen/developer.rs"
@@ -25,7 +26,7 @@ feature `devtools` does, and a preview is nothing without it.
   in a build that has none.
 - **Another crate** with something of the kind gets a feature `devtools` of its own, off by default, and `crates/app/Cargo.toml`
   turns it on together with its own.
-- **The code has its places:** `crates/devtools/main`, `crates/devtools/screens`, `core/developer/` and `screen/developer.rs`.
+- **The code has its places:** `crates/devtools/main`, `crates/devtools/screens`, `crates/main/core/src/developer/` and `screen/developer.rs`.
   `Developer` has the same functions with and without the feature, so a shared file calls it and needs no condition. Add a
   function to both `here.rs` and `nothing.rs`.
 - **Nothing exists twice for the tools.** They ask the artifacts, sessions, index and engine that the app has running.
@@ -41,7 +42,7 @@ feature `devtools` does, and a preview is nothing without it.
 
 - **Test:** `crates/app/tests/rules.rs` fails on a file of the app that uses the tools' crates without the switch, on a new use
   of `debug_assertions`, and on a crate that has `devtools` on by default.
-- **Test:** `crates/app/src/core/tests/developer_asked.rs` asks a build with and one without the feature for the tools and for
+- **Test:** `crates/main/core/src/tests/developer_asked.rs` asks a build with and one without the feature for the tools and for
   each `dev:*` message. `node scripts/port-check.mjs` runs the app's tests in both.
 - **Build:** `crates/app/build.rs` stops a release program without the tools around a page that has them.
 - **Script:** `node crates/app/preview-check.mjs board` works in a minimized preview through the server, before and after a

@@ -57,7 +57,7 @@ impl Saves {
     pub fn watch(checkout: &Path, settles: Duration) -> io::Result<Self> {
         let from = SystemTime::now();
         // As the system names it when it tells of a file in it.
-        let checkout = crate::core::plain_path(&checkout.canonicalize()?);
+        let checkout = kangentic_core::plain_path(&checkout.canonicalize()?);
         let (tell, heard) = channel();
         let tell_all = move |event: notify::Result<Event>| {
             // Fails once the other end is gone, and then nobody has to know.

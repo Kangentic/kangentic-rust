@@ -27,9 +27,13 @@
 mod menu_click;
 mod opened_later;
 
+#[cfg(target_family = "wasm")]
+use kangentic_app_link::page_logged;
+#[cfg(any(target_family = "wasm", test))]
+use kangentic_app_link::start_list;
 #[cfg(not(target_family = "wasm"))]
 use kangentic_app_link::window_messages;
-use kangentic_app_link::{dev, messages, page_logged, pane_messages, start_list, window_arguments};
+use kangentic_app_link::{dev, messages, pane_messages, window_arguments};
 #[cfg(not(target_family = "wasm"))]
 use kangentic_program::{failures, marks, place, shipped};
 
@@ -66,8 +70,6 @@ mod clean;
 mod command;
 #[cfg(not(target_family = "wasm"))]
 mod compiler;
-#[cfg(not(target_family = "wasm"))]
-mod core;
 #[cfg(not(target_family = "wasm"))]
 mod displays;
 #[cfg(not(target_family = "wasm"))]
@@ -181,17 +183,18 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
 
 /// What the core cannot know by itself, because it lies in this program.
 #[cfg(not(target_family = "wasm"))]
-fn for_the_core() -> core::FromApp {
+fn for_the_core() -> kangentic_core::FromApp {
     #[cfg(feature = "devtools")]
-    let page_behind: Option<core::AsksThePreview> =
+    let page_behind: Option<kangentic_core::AsksThePreview> =
         Some(|restart_file| Box::new(preview::page_behind(restart_file)));
     #[cfg(not(feature = "devtools"))]
     let page_behind = None;
     #[cfg(windows)]
-    let browser_arguments: Option<core::BrowserArguments> = Some(window::browser_arguments_now);
+    let browser_arguments: Option<kangentic_core::BrowserArguments> =
+        Some(window::browser_arguments_now);
     #[cfg(not(windows))]
     let browser_arguments = None;
-    core::FromApp {
+    kangentic_core::FromApp {
         page_number: option_env!("KANGENTIC_PAGE_NUMBER"),
         page_behind,
         browser_arguments,
@@ -234,18 +237,20 @@ fn carry_out(
         Command::PreviewWindow(preview) => window::open_preview(guard, &preview),
         Command::Core { build } => {
             marks::mark("core-runs");
-            let ended = core::run(guard, build, for_the_core());
+            let ended = kangentic_core::run(guard, build, for_the_core());
             if let Err(error) = &ended {
-                core::write_failure(guard, error);
+                kangentic_core::write_failure(guard, error);
             }
             Ok(ended?)
         }
-        Command::Terminals => terminal_host::run(core::MayStart::here(guard)?, guard, place),
-        Command::SearchWorker => Ok(core::become_search_worker(guard)?),
-        Command::EmbedWorker => Ok(core::become_embed_worker()?),
-        Command::DictationWorker => Ok(core::become_dictation_worker()?),
+        Command::Terminals => {
+            terminal_host::run(kangentic_core::MayStart::here(guard)?, guard, place)
+        }
+        Command::SearchWorker => Ok(kangentic_core::become_search_worker(guard)?),
+        Command::EmbedWorker => kangentic_core::become_embed_worker(),
+        Command::DictationWorker => Ok(kangentic_core::become_dictation_worker()?),
         Command::Stop => {
-            let was_there = tauri::async_runtime::block_on(core::stop_core(guard))?;
+            let was_there = tauri::async_runtime::block_on(kangentic_core::stop_core(guard))?;
             println!(
                 "{}",
                 if was_there {

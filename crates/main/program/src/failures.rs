@@ -1,4 +1,4 @@
-//! What each program of the app writes down when it fails. The core sends it (`core/reports.rs`), and nobody else does.
+//! What each program of the app writes down when it fails. The core sends it (`core/src/reports.rs`), and nobody else does.
 //!
 //! Without an address in the build, or with a switch off, nothing here exists: no hook, no thread, no file.
 

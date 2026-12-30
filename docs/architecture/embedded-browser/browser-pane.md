@@ -34,8 +34,8 @@ sources:
   - resource: crates/main/browser/sessions/src/throttle.rs
   - resource: crates/main/browser/sessions/src/viewport.rs
   - resource: crates/artifact-viewer/src/bridge/guest.rs
-  - resource: crates/app/src/core/browsers.rs
-  - resource: crates/app/src/core/panes/
+  - resource: crates/main/core/src/browser/browsers.rs
+  - resource: crates/main/core/src/browser/panes/
   - resource: crates/app/src/window_panes.rs
   - resource: crates/app/src/screen/page_panes.rs
   - resource: crates/main/startup/src/windows/guest.rs
@@ -294,7 +294,7 @@ Two things cost time when forgotten:
 - **Sessions of the browser:** `crates/main/browser/sessions/tests/sessions/` has the driver and its refusals (`driving.rs`), turns (`turns.rs`), opening and closing (`opening.rs`), the registry, hidden pages, cookies, jars, downloads, drafts, passkeys, sizes and the terminal's keys, all with a fake page.
 - **The driver's protocol:** `crates/main/browser/cdp/tests/` has the mouse and key messages, focus, screenshots and that a watching call cannot act.
 - **The pane on the screen:** `crates/renderer/components/browser/tests/` has the annotation list, the addresses, the scripts, the canvas, the pictures and the markup. `crates/renderer/utils/board/tests/recorded/fields.rs` and `focus.rs` have the text targets, the chip's place and where dictation goes.
-- **The core's side of a pane:** `crates/app/src/core/tests/panes_asked.rs`.
+- **The core's side of a pane:** `crates/main/core/src/tests/panes_asked.rs`.
 - **With a real browser,** started by hand: the example `pane_check` in `crates/main/browser/pane` and in `crates/main/browser/chromium`, the example `session_check` in `crates/main/browser/sessions`, and `crates/app/drive-panes.mjs` and `crates/app/drive-agent-page.mjs`, which play the whole app.
 - **Not tested by a machine:** whether Google's refusal address still matches, a real passkey, and everything on a Mac.
 
@@ -330,8 +330,8 @@ crates/main/browser/
 
 crates/main/startup/src/windows/   what a page may open, ask for and do with keys; popups
 crates/main/ipc/handlers/src/browser.rs   the messages of the pane
-crates/app/src/core/browsers.rs    connects all of it in the core
-crates/app/src/core/panes/         pages that show, and the windows of popups
+crates/main/core/src/browser/browsers.rs    connects all of it in the core
+crates/main/core/src/browser/panes/   pages that show, and the windows of popups
 crates/app/src/window_panes.rs     the panes in the window program
 crates/app/src/screen/page_panes.rs   the panes as the app's page sees them
 

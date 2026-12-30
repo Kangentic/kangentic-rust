@@ -8,13 +8,13 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use kangentic_core::build_of;
 use kangentic_program::ProgramError;
 use kangentic_run_guard::RunGuard;
 
 use super::core_updates::named_in;
 use super::kept_page::{Contents, Found, MadeFrom, Part, parts_of, put};
 use super::shelf::Shelf;
-use crate::core::build_of;
 use crate::error::AppError;
 use crate::live::{FOLDER, beside, tools_of_program};
 use crate::place::{Place, folder_in, original_program};

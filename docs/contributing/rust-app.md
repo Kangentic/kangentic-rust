@@ -5,7 +5,7 @@ description: How to build, run, preview, inspect and test the Rust app from a cl
 tags: [contributing, rust, preview, testing]
 sources:
   - resource: crates/app/src/command.rs
-  - resource: crates/app/src/core/may_start.rs
+  - resource: crates/main/core/src/agent/may_start.rs
   - resource: crates/main/program/src/place.rs
   - resource: crates/app/src/live.rs
   - resource: crates/app/src/preview.rs
@@ -151,12 +151,12 @@ On Windows a preview opens terminals and starts agents, and it can end only what
 - **One door ends programs:** `Fence` in `crates/main/run-guard`. It opens the process, asks Windows whether that very process is in the job, and
   ends it through the same handle. What is outside is refused and logged. A test in `crates/app/tests/rules.rs` finds code that ends a
   program in another way.
-- **`MayStart` in `crates/app/src/core/may_start.rs` is the guard.** It asks for that job, or for the test container. A build for
+- **`MayStart` in `crates/main/core/src/agent/may_start.rs` is the guard.** It asks for that job, or for the test container. A build for
   users, `live`, the tests and the benches have neither, so they start nothing. `node scripts/port-preview.mjs --as-live` opens a preview that takes changes as
   `live` does, to see what a restart does to agents.
-- **`core/preview_programs.rs` is the list of what starts:** Git, shells, and the mock agent or the real one. Each command line of a real one is
+- **`core/src/agent/preview_programs.rs` is the list of what starts:** Git, shells, and the mock agent or the real one. Each command line of a real one is
   checked before its terminal opens: model, effort, and a permission mode that asks no larger model (`cheap_start.rs` of `agent-claude`). What the app types or pastes into it
-  later is checked too (`core/live_typing.rs`). WSL and SSH stay off, because what they start is outside the job.
+  later is checked too (`core/src/pty/live_typing.rs`). WSL and SSH stay off, because what they start is outside the job.
 - **The mock agent has a home folder in the preview's data.** A real one uses the user's own, where the app then changes only what
   `.claude.json` says of the preview's own folders.
 - **No program of the Microsoft Store starts by its name.** Windows puts each of them in a job of its own, outside of the preview's. So
