@@ -16,6 +16,7 @@ use kangentic_browser_pane::AppBrowser;
 #[cfg(own_browser)]
 use kangentic_browser_pane::PaneSystem;
 use kangentic_core_link::{Failure, JoinFrom, Request, SnapshotOf, TerminalId};
+use kangentic_program::ProgramError;
 use kangentic_run_guard::RunGuard;
 use kangentic_shared_types::ipc;
 use kangentic_startup::program::resolve_graphics_mode;
@@ -530,7 +531,7 @@ fn open_and_stay(
             let program = tauri::async_runtime::spawn_blocking(move || {
                 let core = (*of_core).as_ref();
                 let core =
-                    core.ok_or_else(|| AppError::Core("this page has no core".to_owned()))?;
+                    core.ok_or_else(|| ProgramError::Core("this page has no core".to_owned()))?;
                 core.program(&of_guard, replace)
             });
             let found = find_core(&guard, &program.await??, replace).await?;

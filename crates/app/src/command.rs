@@ -1,17 +1,15 @@
 //! What the program was asked to do.
 
+use kangentic_crash_reports::ProgramName;
+use kangentic_program::words::{DICTATION_WORKER, EMBED_WORKER, SEARCH_WORKER, UNFOCUSED};
+
+pub use kangentic_program::words::WAITING_WINDOW;
+
 use crate::dev::IS_DEV;
 use crate::error::AppError;
 use crate::preview::{self, Kind, KindArguments, PreviewWindow, is_launch_argument};
 
-/// The words the core starts its workers with.
-pub const SEARCH_WORKER: &str = "search-worker";
-pub const EMBED_WORKER: &str = "embed-worker";
-/// The word for the window that waits for the next start.
-pub const WAITING_WINDOW: &str = "waiting-window";
-pub const UNFOCUSED: &str = "--unfocused";
 pub const LIKE_A_PERSON: &str = "--like-a-person";
-pub const DICTATION_WORKER: &str = "dictation-worker";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
@@ -89,6 +87,27 @@ pub enum Screens {
 }
 
 impl Command {
+    /// The name of the program that this command makes, when it is a part of the app that users have.
+    pub const fn program(&self) -> Option<ProgramName> {
+        match self {
+            Self::Open { .. } | Self::Empty | Self::PreviewWindow(_) => Some(ProgramName::Window),
+            Self::WaitingWindow { .. } => Some(ProgramName::WaitingWindow),
+            Self::Core { .. } => Some(ProgramName::Core),
+            Self::Terminals => Some(ProgramName::Terminals),
+            Self::SearchWorker => Some(ProgramName::SearchWorker),
+            Self::EmbedWorker => Some(ProgramName::EmbedWorker),
+            Self::DictationWorker => Some(ProgramName::DictationWorker),
+            Self::Live { .. }
+            | Self::Preview(_)
+            | Self::PreviewServer { .. }
+            | Self::PreviewSweep
+            | Self::Screens(_)
+            | Self::Package { .. }
+            | Self::Clean { .. }
+            | Self::Stop => None,
+        }
+    }
+
     pub fn parse(arguments: impl Iterator<Item = String>) -> Result<Self, AppError> {
         let mut arguments = arguments.peekable();
         let known = [

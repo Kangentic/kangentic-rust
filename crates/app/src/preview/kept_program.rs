@@ -8,6 +8,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use kangentic_program::ProgramError;
 use kangentic_run_guard::RunGuard;
 
 use super::core_updates::named_in;
@@ -40,7 +41,7 @@ pub fn shelf_of(
 ) -> Result<Shelf, AppError> {
     let failed = || AppError::io("cannot use the folder that the previews share");
     // Beside the tools, which every checkout has in common, because the data can be in a folder that somebody named.
-    let port = place.tools_dir.parent().ok_or(AppError::NoCheckout)?;
+    let port = place.tools_dir.parent().ok_or(ProgramError::NoCheckout)?;
     let shared = folder_in(&RunGuard::new(&port.join(SHARED))?, kind).map_err(failed())?;
     Ok(Shelf::new(own, shared, needs))
 }

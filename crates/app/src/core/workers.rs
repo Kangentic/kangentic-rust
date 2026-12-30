@@ -9,6 +9,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
+use kangentic_program::ProgramError;
 use kangentic_retrieval_embedder::embedder::EmbedWorkerLauncher;
 use kangentic_retrieval_embedder::embedder::worker::{open_onnx_model, run_embed_worker};
 use kangentic_retrieval_index::retrieval_client::RetrievalWorkerLauncher;
@@ -23,7 +24,6 @@ use super::agents::{AgentSide, NothingStarts};
 use super::desk::{Desk, app_paths};
 use super::starting::Starting;
 use crate::dev::IS_DEV;
-use crate::error::AppError;
 
 #[cfg(feature = "devtools")]
 mod developer;
@@ -45,7 +45,7 @@ impl Workers {
         use kangentic_retrieval_embedder::embedder::EmbedWorkerProgram;
         use kangentic_retrieval_worker::launcher::SearchWorkerProgram;
 
-        use crate::command::{EMBED_WORKER, SEARCH_WORKER};
+        use kangentic_program::words::{EMBED_WORKER, SEARCH_WORKER};
 
         let program = std::env::current_exe()?;
         let kills = starting.may_start.is_some();
@@ -79,7 +79,7 @@ impl Workers {
 }
 
 /// Becomes the worker with the index. It comes back only when it could not begin.
-pub fn become_search_worker(guard: &RunGuard) -> Result<ExitCode, AppError> {
+pub fn become_search_worker(guard: &RunGuard) -> Result<ExitCode, ProgramError> {
     let setup = search_setup(guard)?;
     run_search_worker(move || setup)
 }
@@ -101,7 +101,7 @@ fn development() -> Option<MakeDevelopmentMethods> {
     None
 }
 
-fn search_setup(guard: &RunGuard) -> Result<WorkerSetup, AppError> {
+fn search_setup(guard: &RunGuard) -> Result<WorkerSetup, ProgramError> {
     let paths = app_paths(guard)?;
     let folder = paths.config_dir().to_owned();
     let started = Starting::new(guard, &folder).and_then(|starting| {
@@ -109,7 +109,7 @@ fn search_setup(guard: &RunGuard) -> Result<WorkerSetup, AppError> {
         Ok((starting, agents))
     });
     let (starting, agents) =
-        started.map_err(AppError::io("the search cannot open its data folder"))?;
+        started.map_err(ProgramError::io("the search cannot open its data folder"))?;
     Ok(WorkerSetup {
         agents: WorkerAgents {
             registry: agents.registry,

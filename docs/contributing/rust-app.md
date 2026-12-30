@@ -6,7 +6,7 @@ tags: [contributing, rust, preview, testing]
 sources:
   - resource: crates/app/src/command.rs
   - resource: crates/app/src/core/may_start.rs
-  - resource: crates/app/src/place.rs
+  - resource: crates/main/program/src/place.rs
   - resource: crates/app/src/live.rs
   - resource: crates/app/src/preview.rs
   - resource: crates/app/src/preview/updates.rs
@@ -198,7 +198,7 @@ stays. `crates/app/src/preview/parts.rs` says which part of the app each module 
 ## Data, and what the app refuses
 
 The port's folder is `%LOCALAPPDATA%\kangentic-port` on Windows, `~/Library/Application Support/kangentic-port` on macOS and
-`$XDG_DATA_HOME/kangentic-port` (or `~/.local/share/kangentic-port`) on Linux (`crates/app/src/place.rs`). An installed app keeps its
+`$XDG_DATA_HOME/kangentic-port` (or `~/.local/share/kangentic-port`) on Linux (`crates/main/program/src/place.rs`). An installed app keeps its
 data in `app` there. `KANGENTIC_DATA_DIR` names another folder.
 
 Each checkout has a data folder of its own below the port's folder, and a preview has one beside it. The app refuses to

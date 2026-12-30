@@ -4,7 +4,7 @@ title: Packaging and security
 description: "What an installer of the Rust app holds and where each file comes from, how the package command compares the finished installer with that list, the C++ runtime on Windows, what the installer of each system does, the Linux deb and rpm dependencies, the auto-update platform guard, and what keeps a page of the app apart from the system."
 tags: [packaging, installer, linux, auto-update, security]
 sources:
-  - resource: crates/app/src/shipped.rs
+  - resource: crates/main/program/src/shipped.rs
   - resource: crates/app/src/package.rs
   - resource: crates/app/src/package/libraries.rs
   - resource: crates/app/src/package/linux.rs
@@ -22,7 +22,7 @@ The screens, the texts of every language, the sounds and SQLite are inside the p
 
 ## Native Modules
 
-`list` in `crates/app/src/shipped.rs` is the only list of the files beside the program. One more file is one more line there.
+`list` in `crates/main/program/src/shipped.rs` is the only list of the files beside the program. One more file is one more line there.
 
 | Files | Systems | Where they come from |
 |--------|---------|----------------------|

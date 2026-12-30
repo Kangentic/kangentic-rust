@@ -48,6 +48,8 @@ mod window;
 
 use std::process::ExitCode;
 
+use kangentic_program::ProgramError;
+
 pub use self::agents::{PreviewAgents, mock_agent};
 pub use self::data::{SWEEPER, TRASH};
 pub use self::files::{is_alive, shared_folder, turn_to_start_if_free};
@@ -106,11 +108,12 @@ pub fn supervise(port: u16, kind: Kind) -> Result<ExitCode, AppError> {
 
 /// Somebody who works in the app can name the folder of its data. A preview has one of its own, whatever is named.
 fn home_of_kind(kind: Kind) -> Result<Place, AppError> {
-    if kind.is_live() {
+    let home = if kind.is_live() {
         Place::find(None)
     } else {
         Place::of_checkout()
-    }
+    };
+    Ok(home?)
 }
 
 /// Deletes what every preview moved aside.
@@ -125,5 +128,5 @@ fn worktree(place: &Place) -> Result<std::path::PathBuf, AppError> {
         return Ok(checkout.clone());
     }
     let here = std::env::current_dir().map_err(AppError::io("cannot tell where this runs"))?;
-    checkout_around(&here.join("here")).ok_or(AppError::NoCheckout)
+    checkout_around(&here.join("here")).ok_or(ProgramError::NoCheckout.into())
 }

@@ -14,7 +14,7 @@ const TAILWIND = 'tailwindcss-4.3.5';
 const PACKAGE = 'kangentic-spec-page';
 const APP = 'kangentic-app';
 
-/** The folder of the port's tools: `Place::tools_dir` in `crates/app/src/place.rs`. */
+/** The folder of the port's tools: `Place::tools_dir` in `crates/main/program/src/place.rs`. */
 function toolsFolder() {
   if (process.platform === 'win32') return path.join(process.env.LOCALAPPDATA, 'kangentic-port', 'tools');
   if (process.platform === 'darwin') return path.join(os.homedir(), 'Library', 'Application Support', 'kangentic-port', 'tools');

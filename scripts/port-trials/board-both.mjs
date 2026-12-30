@@ -289,7 +289,7 @@ const withBrowsersApart = (program) => ({
   },
 });
 
-/** Copies the port's program, with the files of `crates/app/src/shipped.rs` that it opens beside it as an installed one has them. */
+/** Copies the port's program, with the files of `crates/main/program/src/shipped.rs` that it opens beside it as an installed one has them. */
 function layOutProgram(from, to) {
   fs.copyFileSync(from, to);
   const beside = path.dirname(to);

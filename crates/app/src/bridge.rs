@@ -567,6 +567,7 @@ async fn say_last(
 mod tests {
     use super::*;
     use kangentic_core_link::{OutputLimits, Request, Role, Services, SharedState, Topic, claim};
+    use kangentic_program::ProgramError;
     use kangentic_run_guard::RunGuard;
     use serde::{Deserialize, Serialize};
     use std::sync::mpsc::{Receiver, channel};
@@ -951,7 +952,7 @@ mod tests {
                         state.0
                     };
                     if number == DOES_NOT_START {
-                        return Err(AppError::Core("it does not start".to_owned()));
+                        return Err(ProgramError::Core("it does not start".to_owned()).into());
                     }
                     while claim(&guard, Role::Core).is_err() {
                         tokio::time::sleep(Duration::from_millis(5)).await;
@@ -1007,7 +1008,7 @@ mod tests {
                         let mut state = state.lock().unwrap();
                         state.0 += 1;
                         if state.0 == 1 {
-                            return Err(AppError::Core("it does not start".to_owned()));
+                            return Err(ProgramError::Core("it does not start".to_owned()).into());
                         }
                     }
                     let (_, _, stop) = core(&guard);
@@ -1036,7 +1037,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn without_a_core_a_message_fails_with_the_reason() {
-        let find = |_| async { Err(AppError::Core("no database".to_owned())) };
+        let find = |_| async { Err(ProgramError::Core("no database".to_owned()).into()) };
         let bridge = Bridge::start(Handle::current(), Some(TRIES), find);
         let failed = bridge.request("add".to_owned(), "1".to_owned()).await;
         assert_eq!(failed.unwrap_err().message, "no database");

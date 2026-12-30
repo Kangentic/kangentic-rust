@@ -32,7 +32,7 @@ const program = process.platform === 'win32' ? 'kangentic-app.exe' : 'kangentic-
 /** The one that stays in this terminal. */
 const isLive = process.argv.includes('--live');
 
-/** `data_home` of crates/app/src/place.rs. */
+/** `data_home` of crates/main/program/src/place.rs. */
 function dataHome() {
   if (process.platform === 'win32') return process.env.LOCALAPPDATA;
   if (process.platform === 'darwin') return path.join(os.homedir(), 'Library', 'Application Support');

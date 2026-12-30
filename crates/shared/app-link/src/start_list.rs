@@ -303,12 +303,12 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
         "the window for the next start and the wait for it, 3 s after the last window was closed, and a look at the settings when a start asks for it",
     ),
     (
-        "app/src/failures.rs",
+        "main/program/src/failures.rs",
         1,
         "on Windows, in a build that reports: the wait for the end of the core, which has no other way to tell of some crashes",
     ),
     (
-        "app/src/failures/on_purpose.rs",
+        "main/program/src/failures/on_purpose.rs",
         2,
         "in a build for developers that reports to a stand-in: the look for a file that says how to fail, and a thread that panics",
     ),

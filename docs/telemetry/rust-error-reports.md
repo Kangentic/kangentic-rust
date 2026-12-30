@@ -19,8 +19,8 @@ sources:
   - resource: crates/main/error-sender/src/unsent.rs
   - resource: crates/main/error-sender/src/words.rs
   - resource: crates/shared/content/src/error_reporting/switch.rs
-  - resource: crates/app/src/failures.rs
-  - resource: crates/app/src/failures/on_purpose.rs
+  - resource: crates/main/program/src/failures.rs
+  - resource: crates/main/program/src/failures/on_purpose.rs
   - resource: crates/app/src/page_recovery.rs
   - resource: crates/app/src/window_crashes.rs
   - resource: crates/app/src/core/reports.rs
@@ -188,6 +188,6 @@ A build with `devtools` can be told to send to a server on this computer, and to
 1. Start any server on `127.0.0.1` that answers Sentry's envelopes with `{"id": "..."}`.
 2. `node scripts/port-preview.mjs --env KANGENTIC_ERROR_REPORTING=1 --env KANGENTIC_ERROR_REPORT_STAND_IN=http://<32 hex digits>@127.0.0.1:<port>/1`
 3. Write one word into `fail-now/<program>` of the preview's data folder: `panic`, `a-thousand-panics`, `access`, `full-stack`, `abort` or `exit`.
-   The programs and the ways are in `crates/app/src/failures/on_purpose.rs`. The page panics on the window's event `kangentic-fail-now`.
+   The programs and the ways are in `crates/main/program/src/failures/on_purpose.rs`. The page panics on the window's event `kangentic-fail-now`.
 
 `crates/app/tests/running_agent/failures.rs` does the same in the test container.

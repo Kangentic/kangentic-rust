@@ -300,7 +300,7 @@ mod tests {
     /// The crates that open these libraries keep the names to themselves, so this looks into their source.
     #[test]
     fn has_the_libraries_under_the_names_the_app_opens() {
-        let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let openers = [
             (SPEECH_FOLDER, "main/transcription/src/speech/sherpa.rs"),
             (
@@ -351,7 +351,7 @@ mod tests {
                 "7fa560be0c9b6c81db5d1b855a4a6e0f3ee5a2ea75d36eebb3ae44443b8d4866",
             ),
         ];
-        let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
         let checkout = checkout.canonicalize().unwrap();
         for (processor, name, expected) in hashes {
             let to = format!("{CONSOLE_FOLDER}/{name}");
@@ -373,7 +373,7 @@ mod tests {
     /// `embedding-runtime-gaps.json` names the systems the original packs without the search library.
     #[test]
     fn goes_without_search_only_where_the_original_does() {
-        let gaps = include_str!("../../../src/shared/retrieval/embedding-runtime-gaps.json");
+        let gaps = include_str!("../../../../src/shared/retrieval/embedding-runtime-gaps.json");
         let gaps: Vec<String> = serde_json::from_str(gaps).unwrap();
         for (system, node_system) in [
             ("windows", "win32"),
@@ -418,7 +418,7 @@ mod tests {
 
     #[test]
     fn the_files_of_the_checkout_are_there() {
-        let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
         for file in list("windows", "x86_64") {
             if let Source::Checkout(path) = file.from {
                 assert!(checkout.join(&path).is_file(), "{path}");
@@ -466,12 +466,12 @@ mod tests {
     #[test]
     fn the_settings_name_the_product_and_none_of_the_files() {
         let settings = |text: &str| serde_json::from_str::<serde_json::Value>(text).unwrap();
-        let main = settings(include_str!("../tauri.conf.json"));
+        let main = settings(include_str!("../../../app/tauri.conf.json"));
         assert_eq!(main["productName"], PRODUCT);
         assert_eq!(main["identifier"], kangentic_startup::running::APP_ID);
         let systems = [
-            include_str!("../tauri.macos.conf.json"),
-            include_str!("../tauri.linux.conf.json"),
+            include_str!("../../../app/tauri.macos.conf.json"),
+            include_str!("../../../app/tauri.linux.conf.json"),
         ];
         for settings in systems.map(settings).iter().chain([&main]) {
             assert!(settings["bundle"]["resources"].is_null());

@@ -9,10 +9,10 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use kangentic_core_link::{LinkError, Role, Window, find_or_start, start_watched};
 use kangentic_crash_reports::ProgramName;
+use kangentic_program::ProgramError;
 use kangentic_run_guard::RunGuard;
 
 use super::app_program::CARRIES_ON;
-use crate::error::AppError;
 use crate::messages::{AskBuild, StopCore};
 use crate::place::{COPIED_FROM, DATA_DIR, folder_in, original_program, runs_from_copies};
 
@@ -153,7 +153,7 @@ pub async fn find_core(
     guard: &RunGuard,
     core: &CoreProgram,
     replace: bool,
-) -> Result<Window, AppError> {
+) -> Result<Window, ProgramError> {
     if replace {
         of_build(&core.build, || connect(guard, core)).await
     } else {
@@ -162,9 +162,9 @@ pub async fn find_core(
 }
 
 /// Connects until the core is of this build, and asks every other one to stop.
-async fn of_build<F>(build: &str, connect: impl Fn() -> F) -> Result<Window, AppError>
+async fn of_build<F>(build: &str, connect: impl Fn() -> F) -> Result<Window, ProgramError>
 where
-    F: Future<Output = Result<Window, AppError>>,
+    F: Future<Output = Result<Window, ProgramError>>,
 {
     for _ in 0..=REPLACES {
         let window = connect().await?;
@@ -178,10 +178,10 @@ where
         ask_to_stop(&window).await?;
     }
     let why = "a window of another build keeps starting its own core. Close that window first";
-    Err(AppError::Core(why.to_owned()))
+    Err(ProgramError::Core(why.to_owned()))
 }
 
-async fn connect(guard: &RunGuard, core: &CoreProgram) -> Result<Window, AppError> {
+async fn connect(guard: &RunGuard, core: &CoreProgram) -> Result<Window, ProgramError> {
     let failure = guard.data_dir().join(FAILURE);
     let start = {
         let (core, data_dir, failure) =
@@ -194,7 +194,7 @@ async fn connect(guard: &RunGuard, core: &CoreProgram) -> Result<Window, AppErro
     };
     match find_or_start(guard, Role::Core, PATIENCE, start).await {
         Err(error @ LinkError::NotRunning { .. }) => Err(match fs::read_to_string(&failure) {
-            Ok(why) => AppError::Core(why),
+            Ok(why) => ProgramError::Core(why),
             Err(_) => error.into(),
         }),
         found => Ok(found?),
@@ -213,7 +213,7 @@ pub async fn answers_as(guard: &RunGuard, build: &str) -> bool {
 }
 
 /// Asks the core of this data folder to stop, and says whether there was one.
-pub async fn stop_core(guard: &RunGuard) -> Result<bool, AppError> {
+pub async fn stop_core(guard: &RunGuard) -> Result<bool, ProgramError> {
     match Window::connect(guard, Role::Core).await {
         Err(LinkError::NotRunning { .. }) => Ok(false),
         window => {
@@ -223,7 +223,7 @@ pub async fn stop_core(guard: &RunGuard) -> Result<bool, AppError> {
     }
 }
 
-async fn ask_to_stop(window: &Window) -> Result<(), AppError> {
+async fn ask_to_stop(window: &Window) -> Result<(), ProgramError> {
     match window.request(&StopCore {}).await {
         // It can be gone before its answer is here.
         Ok(()) | Err(LinkError::ConnectionLost) => {}
@@ -231,11 +231,11 @@ async fn ask_to_stop(window: &Window) -> Result<(), AppError> {
     }
     tokio::time::timeout(PATIENCE, window.lost())
         .await
-        .map_err(|_| AppError::Core("the core was asked to stop and still runs".to_owned()))
+        .map_err(|_| ProgramError::Core("the core was asked to stop and still runs".to_owned()))
 }
 
 /// For the window that waits for this core.
-pub fn write_failure(guard: &RunGuard, error: &AppError) {
+pub fn write_failure(guard: &RunGuard, error: &ProgramError) {
     // With no file the window says that no core runs.
     let _ = fs::write(guard.data_dir().join(FAILURE), error.to_string());
 }
@@ -312,7 +312,7 @@ mod tests {
     }
 
     /// Connects to a new core of the next build each time, as when another window is always first.
-    async fn find(guard: &RunGuard, builds: &[&str]) -> (Result<String, AppError>, usize) {
+    async fn find(guard: &RunGuard, builds: &[&str]) -> (Result<String, ProgramError>, usize) {
         let asked = std::sync::atomic::AtomicUsize::new(0);
         let connect = || {
             let at = asked.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -354,7 +354,7 @@ mod tests {
         let (found, asked) = find(&guard, &["old", "old", "new"]).await;
         assert_eq!((found.unwrap().as_str(), asked), ("new", 3));
         let (found, _) = find(&guard, &["old"; 4]).await;
-        assert!(matches!(found, Err(AppError::Core(_))), "{found:?}");
+        assert!(matches!(found, Err(ProgramError::Core(_))), "{found:?}");
     }
 
     #[tokio::test]

@@ -30,6 +30,8 @@ mod opened_later;
 #[cfg(not(target_family = "wasm"))]
 use kangentic_app_link::window_messages;
 use kangentic_app_link::{dev, messages, page_logged, pane_messages, start_list, window_arguments};
+#[cfg(not(target_family = "wasm"))]
+use kangentic_program::{failures, marks, place, shipped};
 
 #[cfg(any(target_family = "wasm", test))]
 mod first_link;
@@ -70,8 +72,6 @@ mod core;
 mod displays;
 #[cfg(not(target_family = "wasm"))]
 mod error;
-#[cfg(not(target_family = "wasm"))]
-mod failures;
 #[cfg(windows)]
 mod first_look;
 #[cfg(not(target_family = "wasm"))]
@@ -84,8 +84,6 @@ mod left_out;
 mod live;
 #[cfg(target_os = "macos")]
 mod mac_app;
-#[cfg(not(target_family = "wasm"))]
-mod marks;
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 mod memory_pools;
 #[cfg(not(target_family = "wasm"))]
@@ -103,13 +101,9 @@ mod page_step;
 #[cfg(not(target_family = "wasm"))]
 mod pages;
 #[cfg(not(target_family = "wasm"))]
-mod place;
-#[cfg(not(target_family = "wasm"))]
 mod preview;
 #[cfg(not(target_family = "wasm"))]
 mod shell;
-#[cfg(not(target_family = "wasm"))]
-mod shipped;
 #[cfg(windows)]
 mod taskbar;
 #[cfg(not(target_family = "wasm"))]
@@ -179,7 +173,7 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
     if !matches!(&command, Command::PreviewWindow(preview) if !preview.is_live()) {
         kangentic_run_guard::Fence::enter(&guard);
     }
-    if let Some(program) = failures::program_of(&command) {
+    if let Some(program) = command.program() {
         failures::hear(program, &guard);
     }
     let ended = carry_out(command, &place, &guard);
@@ -227,12 +221,12 @@ fn carry_out(
             if let Err(error) = &ended {
                 core::write_failure(guard, error);
             }
-            ended
+            Ok(ended?)
         }
         Command::Terminals => terminal_host::run(core::MayStart::here(guard)?, guard, place),
-        Command::SearchWorker => core::become_search_worker(guard),
-        Command::EmbedWorker => core::become_embed_worker(),
-        Command::DictationWorker => core::become_dictation_worker(),
+        Command::SearchWorker => Ok(core::become_search_worker(guard)?),
+        Command::EmbedWorker => Ok(core::become_embed_worker()?),
+        Command::DictationWorker => Ok(core::become_dictation_worker()?),
         Command::Stop => {
             let was_there = tauri::async_runtime::block_on(core::stop_core(guard))?;
             println!(

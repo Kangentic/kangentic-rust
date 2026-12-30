@@ -9,17 +9,13 @@ use std::process::ExitCode;
 use std::sync::OnceLock;
 use std::thread;
 
+use kangentic_app_link::dev::IS_DEV;
 use kangentic_core_link::Ending;
 use kangentic_crash_reports::{
-    Build, Catcher, HELPER, Hook, ProgramName, Spool, Switches, become_helper, is_crash,
+    Build, Catcher, HELPER, Hook, Kind, ProgramName, Record, Spool, Switches, become_helper,
+    is_crash,
 };
-#[cfg(any(windows, own_browser))]
-use kangentic_crash_reports::{Kind, Record};
 use kangentic_run_guard::{RunGuard, TestBox};
-
-use crate::command::Command;
-use crate::core::facts;
-use crate::dev::IS_DEV;
 
 mod on_purpose;
 
@@ -43,7 +39,7 @@ pub fn this_build() -> Build {
 
 /// Where the programs write their failures down. None when nothing is reported.
 pub fn spool(guard: &RunGuard) -> Option<Spool> {
-    let switches = Switches::of_this_process(address().is_some(), facts().is_packaged);
+    let switches = Switches::of_this_process(address().is_some(), !cfg!(debug_assertions));
     let spool = switches.spool(guard.data_dir())?;
     is_own_folder(guard, spool.folder()).then_some(spool)
 }
@@ -59,29 +55,6 @@ pub fn forget(guard: &RunGuard) {
     let spool = Spool::in_data_folder(guard.data_dir());
     if is_own_folder(guard, spool.folder()) {
         spool.forget_all();
-    }
-}
-
-/// The name of the program that this command makes, when it is a part of the app that users have.
-pub const fn program_of(command: &Command) -> Option<ProgramName> {
-    match command {
-        Command::Open { .. } | Command::Empty | Command::PreviewWindow(_) => {
-            Some(ProgramName::Window)
-        }
-        Command::WaitingWindow { .. } => Some(ProgramName::WaitingWindow),
-        Command::Core { .. } => Some(ProgramName::Core),
-        Command::Terminals => Some(ProgramName::Terminals),
-        Command::SearchWorker => Some(ProgramName::SearchWorker),
-        Command::EmbedWorker => Some(ProgramName::EmbedWorker),
-        Command::DictationWorker => Some(ProgramName::DictationWorker),
-        Command::Live { .. }
-        | Command::Preview(_)
-        | Command::PreviewServer { .. }
-        | Command::PreviewSweep
-        | Command::Screens(_)
-        | Command::Package { .. }
-        | Command::Clean { .. }
-        | Command::Stop => None,
     }
 }
 
@@ -117,7 +90,6 @@ pub fn are_heard() -> bool {
 }
 
 /// The browser that draws every window has ended with this code, and the window's program ends with it.
-#[cfg(any(windows, own_browser))]
 pub fn browser_ended(code: i32) {
     let Some(heard) = HEARD.get() else {
         return;
