@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { chosenSpecs, otherCases, readArguments } from '../../scripts/port-spec.mjs';
-import { allSpecs, fileOf, isRustOnly, specOf, specsForTexts, specsNamed } from '../../scripts/port-spec/files.mjs';
+import { allSpecs, fileOf, isRustOnly, specOf, specsForTexts, specsNamed, textOf } from '../../scripts/port-spec/files.mjs';
 import { listCases, openResults } from '../../scripts/port-spec/results.mjs';
 import { casesIn, chromiumProgram, isRust, partsOf, RUST_SCREENS, rustTextKey } from '../../scripts/port-spec/rust-screens.mjs';
 import { joined, listLines, pairOf, runProblem, versionsOf, whyItStays, WORKFLOW } from '../../scripts/port-spec/proof.mjs';
@@ -125,6 +125,22 @@ describe('screen tests in Rust', () => {
     expect(rustTextKey(folder, path.join(folder, 'gone.rs'))).toBeNull();
   });
 
+  it('plays a file again when a text has changed that it or the base takes in from another folder', () => {
+    const own = write(`${RUST_SCREENS}/toast.rs`, 'const TOOLS: &str =\n    include_str!("../../fixtures/tools.json");\n');
+    write(`${RUST_SCREENS}/../layout.rs`, 'const WATCH: &str = include_str!("layout/watch.js");\n');
+    write(`${RUST_SCREENS}/../layout/watch.js`, '1');
+    write(`${RUST_SCREENS}/../../fixtures/tools.json`, '[]');
+    write(`${RUST_SCREENS}/../../fixtures/other.json`, '[]');
+    for (const name of ['../layout/watch.js', '../../fixtures/tools.json']) {
+      const before = rustTextKey(folder, own);
+      write(`${RUST_SCREENS}/${name}`, 'changed');
+      expect(rustTextKey(folder, own), name).not.toBe(before);
+    }
+    const before = rustTextKey(folder, own);
+    write(`${RUST_SCREENS}/../../fixtures/other.json`, 'changed');
+    expect(rustTextKey(folder, own)).toBe(before);
+  });
+
   it('knows the parts of a file, and the other files that one of them takes something from', () => {
     const own = write(`${RUST_SCREENS}/toast.rs`, 'mod inner;\n');
     write(`${RUST_SCREENS}/toast/inner.rs`, 'use super::super::board::open;\nuse super::words;\n');
@@ -190,6 +206,9 @@ describe('screen tests in Rust', () => {
     const read = () => 'page.get_by_test_id("toast-close").click();';
     expect(specsForTexts(['rsx! { button { "data-testid": "toast-close" } }'], { specs, read })).toEqual(specs);
     expect(specsForTexts(['rsx! { button { "data-testid": "toast-open" } }'], { specs, read })).toEqual([]);
+    write(`${RUST_SCREENS}/toast_behavior.rs`, 'mod closing;');
+    write(`${RUST_SCREENS}/toast_behavior/closing.rs`, read());
+    expect(textOf(folder, specs[0])).toBe(`mod closing;\n${read()}`);
   });
 
   describe('the proof that an old file can go', () => {

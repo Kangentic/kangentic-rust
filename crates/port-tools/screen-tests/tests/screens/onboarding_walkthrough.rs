@@ -370,7 +370,7 @@ fn trigger_without_a_project() {
 }
 
 /// It forgets the steps that were done. What the checklist compares the settings with is forgotten too, and the stand-in for the
-/// core cannot show that: a test of the settings holds it.
+/// core cannot show that. A test of the settings holds it.
 fn trigger_starts_from_one() {
     let page = open_first_project();
     expect(&progress(&page)).to_have_text("0 of 5 done");
@@ -736,7 +736,7 @@ fn ring_is_centred() {
     assert!((around.1 - button.1).abs() < 2.0);
 }
 
-/// The dark part takes no click. This one goes to a column beside the one that the step is about.
+/// The step is about a column, and the button for a new task in To Do still takes a click.
 fn click_through() {
     let page = open_spotlight();
     let add = page.locator(r#"[data-swimlane-name="To Do"] [data-testid="swimlane-add-task"]"#);

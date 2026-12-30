@@ -18,8 +18,8 @@ pub(crate) struct Installed {
 
 /// The clock of a page. All times are in milliseconds, and a date counts from 1970.
 ///
-/// What was done to it is told to each page that is loaded later, so that it goes on from there. A frame gets a clock too when it is
-/// loaded after this one was installed, but what is done later reaches the page itself alone.
+/// What was done to it is told to each page that is loaded later, so that it goes on from there. A frame that is loaded later begins there
+/// too. But a step reaches only the page itself and no frame that is already there, where in Playwright it reaches them all.
 pub struct Clock<'page> {
     page: &'page Page,
 }

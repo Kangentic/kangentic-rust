@@ -238,7 +238,10 @@ fn beside_the_agents() {
     // Two parts draw them, each with a size of its own, and the row looks ragged when they differ.
     let mark = row.locator(r#"[data-mark="agent-idle"]"#);
     expect(&mark).to_be_visible();
-    let size = present(mark.get_attribute("width"), "width of the agent's mark");
+    let size = present(
+        mark.get_attribute("width").filter(|text| !text.is_empty()),
+        "width of the agent's mark",
+    );
     let icon = row.get_by_test_id(&format!("project-terminal-icon-{ALPHA}"));
     assert_eq!(icon.get_attribute("width"), Some(size));
 }

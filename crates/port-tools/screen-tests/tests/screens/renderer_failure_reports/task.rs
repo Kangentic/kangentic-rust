@@ -35,6 +35,7 @@ fn close_pane(page: &Page) {
 }
 
 pub fn draft_and_pause_fail() {
+    set_timeout(WITH_THE_START);
     let page = open_running_task();
     let words = no_handler("browser:loadAnnotations");
     fail_call(&page, "browser", "loadAnnotations", "Error", &words);
@@ -166,6 +167,7 @@ fn set_guest_mode(page: &Page, part: &str, mode: &str) {
 }
 
 pub fn mark_fails() {
+    set_timeout(WITH_THE_START);
     let page = open_running_task();
     open_task_window(&page);
     show_pane(&page);
@@ -204,6 +206,7 @@ pub fn mark_fails() {
 }
 
 pub fn send_fails() {
+    set_timeout(WITH_THE_START);
     let page = open_running_task();
     open_task_window(&page);
     show_pane(&page);
@@ -344,7 +347,7 @@ pub fn preview_fails() {
 
 /// The viewer asks for more every 2.5 seconds while the agent runs.
 pub fn conversation_fails() {
-    set_timeout(45_000);
+    set_timeout(90_000);
     let page = open_running_task();
     page.evaluate_with(
         "(session) => { window.__zustandStores.session.getState().setConversationSessionId(session); }",

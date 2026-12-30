@@ -484,9 +484,12 @@ impl Locator {
         serde_json::from_value(texts).expect("a list of texts")
     }
 
-    /// Marks the whole text, of a field or of any other element.
+    /// Marks the whole text, of a field or of any other element. It waits until that shows.
     #[track_caller]
     pub fn select_text(&self) {
+        self.must("a text to mark", |page, selector, limit| {
+            page.wait_for_selector(selector, "visible", true, limit)
+        });
         self.evaluate(
             "(element) => {
               element.scrollIntoViewIfNeeded();

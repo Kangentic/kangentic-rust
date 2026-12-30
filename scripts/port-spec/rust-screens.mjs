@@ -48,6 +48,13 @@ export function partsOf(root, name, seen = new Set()) {
   return [...seen];
 }
 
+/** The texts that a file of the program takes in, but for those whose path is put together by a macro. */
+function takenIn(file) {
+  return [...fs.readFileSync(file, 'utf8').matchAll(/include_str!\(\s*"([^"]+)"/g)]
+    .map((match) => path.join(path.dirname(file), match[1]))
+    .filter((one) => fs.existsSync(one));
+}
+
 /** What a file is played with beside the page: itself, its seeds, what lies around it in the program, and what drives the browser. */
 export function rustTextKey(root, file) {
   if (!fs.existsSync(file)) return null;
@@ -61,14 +68,18 @@ export function rustTextKey(root, file) {
   const around = fs.readdirSync(path.join(root, RUST_PROGRAM), { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && !['screens', 'demo'].includes(entry.name))
     .map((entry) => `${RUST_PROGRAM}/${entry.name}`);
-  const files = [
+  const programs = [
     ...parts.map((one) => path.join(root, one)),
     // The list of all files changes with each new one, and no case with it.
     ...inFolder(RUST_PROGRAM, (name) => name !== 'screens.rs'),
     ...around.flatMap((folder) => inFolder(folder, () => true, { recursive: true })),
+  ];
+  const files = [...new Set([
+    ...programs,
+    ...programs.filter(isRust).flatMap(takenIn),
     ...(fs.existsSync(path.join(root, seeds)) ? inFolder(seeds, (name) => own.some((one) => name.startsWith(one))) : []),
     ...ENGINE.filter((folder) => fs.existsSync(path.join(root, folder))).flatMap((folder) => inFolder(folder, () => true, { recursive: true })),
-  ];
+  ])];
   const hash = createHash('sha256');
   for (const one of files.sort()) hash.update(path.basename(one)).update(fs.readFileSync(one));
   return hash.digest('hex').slice(0, 16);

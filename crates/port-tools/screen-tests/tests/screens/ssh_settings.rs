@@ -670,4 +670,8 @@ fn refused_edit() {
     expect(&page.get_by_test_id("ssh-edit-error")).to_contain_text("Stop the terminals");
     expect(&page.get_by_test_id("ssh-edit-form")).to_be_visible();
     expect(&password).to_have_value("");
+
+    page.get_by_test_id("ssh-edit-cancel").click();
+    expect(&page.get_by_test_id("ssh-edit-form")).to_have_count(0);
+    expect(&page.get_by_test_id("ssh-host-name")).to_have_text("Lab");
 }

@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDevelopmentPage } from './build-page.mjs';
-import { casesIn, isRust, RUST_PROGRAM, RUST_SCREENS } from './rust-screens.mjs';
+import { casesIn, isRust, partsOf, RUST_PROGRAM, RUST_SCREENS } from './rust-screens.mjs';
 
 /**
  * Where the files of each kind are. In the rig, its lists and its results a file is `ui/<name>` or `e2e/<name>`, and
@@ -101,6 +101,12 @@ export function specsForTexts(texts, { specs, read }) {
   });
 }
 
+/** The text of a spec, and for one in Rust that of its parts too. */
+export function textOf(root, spec) {
+  const files = isRust(spec) ? partsOf(root, path.posix.basename(spec, '.rs')) : [fileOf(spec)];
+  return files.map((file) => fs.readFileSync(path.join(root, file), 'utf8')).join('\n');
+}
+
 export function changedSpecs(root, specs) {
   const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const base = git('merge-base', 'main', 'HEAD').trim();
@@ -111,7 +117,7 @@ export function changedSpecs(root, specs) {
   const texts = [...new Set(changed)]
     .filter((file) => /^crates\/(?:[^/]+\/)+src\/.*\.rs$/.test(file) && fs.existsSync(path.join(root, file)))
     .map((file) => fs.readFileSync(path.join(root, file), 'utf8'));
-  return specsForTexts(texts, { specs, read: (spec) => fs.readFileSync(path.join(root, fileOf(spec)), 'utf8') });
+  return specsForTexts(texts, { specs, read: (spec) => textOf(root, spec) });
 }
 
 /** The cases of a file in Rust, by the names in its list. */

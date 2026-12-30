@@ -84,7 +84,7 @@ pub fn hosted() {
     close_settings(&page);
 }
 
-/// Nobody but a screen reader hears the label, and nobody but who sees has the shield. So both have to say the same in each mode.
+/// A screen reader reads the label, and everybody else sees the shield. So both have to say the same in each mode.
 pub fn mark_of_the_hosted_relay() {
     let page = hosted_tab();
     let field = address(&page);
