@@ -28,6 +28,7 @@ mod counted;
 #[path = "../runner.rs"]
 mod runner;
 
+mod cycles;
 mod frame;
 mod scenes;
 mod screens;

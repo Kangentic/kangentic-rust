@@ -16,12 +16,15 @@ page.expect("css=.toast", &Check::Visible, false, limit)??;
 - **The names are those of Playwright for Python,** where it has the function.
 - **An assertion has two kinds of failure.** `Err(Error)` says that it could not look. `Ok(Err(Unmet))` says that it looked, and what it saw.
 - **It sends nothing.** The engine can tell its makers that it was started. That part is a feature that is off here, and a test holds it.
+- **A function gets the window of its element.** In a frame `window` and `document` are the frame's own. A place is always one on the whole page.
+- **Two frames for one name are an error,** also for a count, where Playwright takes the first of them.
 - **It has no** clock for the page, no answers in place of a server, no dialogs and no uploads yet.
 
 ## Playwright is the judge
 
-`fixtures/answers.json` has what Playwright 1.66.1 answered to 5,868 questions about `fixtures/page.html` and `fixtures/screen.html`: what a
-selector finds, how an element is called and described, which assertion holds, where a click lands and which events the page hears.
+`fixtures/answers.json` has what Playwright 1.66.1 answered to 6,184 questions about the pages in `fixtures/`: what a selector finds, how an element is
+called and described, which assertion holds, where a click lands and which events the page hears, and the same inside of frames, of the page's own site
+and of another one.
 `tests/answers.rs` asks this crate the same. Many of the questions have to fail, so a crate that says yes to everything does not pass. They were
 recorded on Windows. Another system has other fonts, so there the place of a click inside an element does not count,
 and the menu of a right click comes before the button goes up.

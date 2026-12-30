@@ -4,20 +4,19 @@
 //! what the terminal really has.
 use std::time::Duration;
 
-use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::scene_boots::{board, task};
 use crate::expect::{expect, poll};
-use crate::frame::{Demo, Requests, USUAL, encode_state, expect_no_errors};
+use crate::frame::{Demo, Requests, USUAL, expect_no_errors};
 use crate::locator::Find;
 use crate::page::Open;
 use crate::runner::{File, MadeCase};
 use crate::scenes::id;
 use crate::steps::set_timeout;
 use crate::terminals::{
-    Grid, fill_their_places, frame_row_widths, is_faithful, mounted_grid, natural_grid, replay,
-    sent_grids, streamed_bytes,
+    Grid, Place, USUAL_PLACE, fill_their_places, frame_row_widths, is_faithful, mounted_grid,
+    natural_grid, replay, sent_grids, streamed_bytes, window_at,
 };
 
 pub const FILE: File = File::made(cases).lasting(Duration::from_secs(120));
@@ -253,44 +252,6 @@ fn opened_with_scrollbars() {
         fill_their_places(&demo);
     }
     expect_no_errors();
-}
-
-/// A window's place, as parts of the frame.
-#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
-struct Place {
-    x: f64,
-    y: f64,
-    w: f64,
-    h: f64,
-}
-
-/// Where a window opens when nobody has moved it.
-const USUAL_PLACE: Place = Place {
-    x: 0.21,
-    y: 0.15,
-    w: 0.58,
-    h: 0.7,
-};
-
-/// One window of a task at this place, as `state=` takes it.
-fn window_at(task: &str, title: &str, place: Place) -> String {
-    let window = json!({
-        "taskId": task,
-        "kind": "task-detail",
-        "title": title,
-        "geometry": place,
-        "restoreGeometry": null,
-        "state": "floating",
-    });
-    let workspace = json!({
-        "version": 1,
-        "windows": [window],
-        "tileTree": null,
-        "tileTreeRect": { "x": 0, "y": 0, "w": 1, "h": 1 },
-        "focusedTaskId": task,
-    });
-    let by_project = json!({ id("PROJECT_CONTOSO"): workspace });
-    encode_state(&json!({ "config": { "workspaceByProject": by_project } }))
 }
 
 /// A usual window is one short on one font alone. So this takes the fitted one and makes it a letter narrower, which is one short on any.

@@ -13,6 +13,10 @@ use crate::steps::{attempt, from_script};
 
 pub const FILE: File = File::free(&[
     (
+        "a busy page shows what is in its frame",
+        busy_page_with_a_frame,
+    ),
+    (
         "a moving element never stands still on a busy page",
         moving_element,
     ),
@@ -106,6 +110,10 @@ fn no_toast() {
     expect(&toast).that_stays().to_have_count(0);
     expect(&toast).that_goes().to_have_count(0);
     expect(&page.get_by_test_id("toasts")).to_have_count(0);
+}
+
+fn busy_page_with_a_frame() {
+    page::a_busy_page_shows_what_is_in_its_frame(&plain_browser());
 }
 
 fn moving_element() {

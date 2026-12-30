@@ -1,9 +1,10 @@
 //! The terminals of a frame: how many columns each has, what is played into it, and how it fills its place.
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::expect::poll;
-use crate::frame::Demo;
+use crate::frame::{Demo, encode_state};
+use crate::scenes::id;
 
 /// The columns of the recordings that were made for two windows side by side.
 pub const TILED_COLUMNS: u32 = 115;
@@ -144,6 +145,30 @@ pub fn streamed_bytes(demo: &Demo, session: &str, time: u64, enough: Option<u64>
     )
 }
 
+/// Keeps from now on which sessions get text. Those that run already are left out, because they paint whenever they like.
+#[track_caller]
+pub fn note_new_streams(demo: &Demo) {
+    demo.page.evaluate(
+        "() => {
+          const old = new Set((window.__mockMonitorRows ?? []).map((row) => row.sessionId));
+          window.__newStreams = [];
+          window.electronAPI.sessions.onData((id, data) => { if (data && !old.has(id)) window.__newStreams.push(id); });
+        }",
+    );
+}
+
+/// The first of them.
+#[track_caller]
+pub fn first_new_stream(demo: &Demo, limit: u64) -> String {
+    let first = poll(|| -> Option<String> {
+        demo.page
+            .read("() => window.__newStreams[0] ?? null", Value::Null)
+    })
+    .timeout(limit)
+    .until(Option::is_some);
+    first.expect("a session that got text")
+}
+
 /// The cells of each row of a painted frame. A frame stands between two marks that switch the wrapping of rows off and on. A new row
 /// begins with a line break, or with a jump to the first column of a row.
 pub fn frame_row_widths(frame: &str) -> Option<Vec<u32>> {
@@ -169,6 +194,71 @@ pub fn frame_row_widths(frame: &str) -> Option<Vec<u32>> {
         rows.push(cells(&line[from..]));
     }
     Some(rows)
+}
+
+/// A window's place, as parts of the frame.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+pub struct Place {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+/// Where a window opens when nobody has moved it.
+pub const USUAL_PLACE: Place = Place {
+    x: 0.21,
+    y: 0.15,
+    w: 0.58,
+    h: 0.7,
+};
+
+/// One window of a task at this place.
+pub fn task_window(task: &str, title: &str, place: Place) -> Value {
+    json!({
+        "taskId": task,
+        "kind": "task-detail",
+        "title": title,
+        "geometry": place,
+        "restoreGeometry": null,
+        "state": "floating",
+    })
+}
+
+/// The first project with this window alone, as `state=` takes it.
+pub fn with_window(window: &Value) -> String {
+    let workspace = json!({
+        "version": 1,
+        "windows": [window],
+        "tileTree": null,
+        "tileTreeRect": { "x": 0, "y": 0, "w": 1, "h": 1 },
+        "focusedTaskId": window["taskId"],
+    });
+    let by_project = json!({ id("PROJECT_CONTOSO"): workspace });
+    encode_state(&json!({ "config": { "workspaceByProject": by_project } }))
+}
+
+pub fn window_at(task: &str, title: &str, place: Place) -> String {
+    with_window(&task_window(task, title, place))
+}
+
+/// The letters alone. A picture moves its cursor over a space, so two words are one here.
+pub fn plain(text: &str) -> String {
+    let mut parts = text.split('\u{1b}');
+    let mut plain = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let rest = if let Some(command) = part.strip_prefix('[') {
+            // Its numbers end at the letter that says what it does.
+            command.split_once(|letter: char| letter.is_ascii_alphabetic() || letter == '~')
+        } else if let Some(title) = part.strip_prefix(']') {
+            // It ends at a bell, or at the next mark, whose sign is taken off below.
+            title.split_once('\u{7}')
+        } else {
+            part.split_at_checked(1)
+        };
+        plain.push_str(rest.map_or("", |(_, letters)| letters));
+    }
+    plain
 }
 
 /// The letters of a row, and the cells over which its cursor jumps. The recordings here have no wide letters.
@@ -200,6 +290,8 @@ fn cells(row: &str) -> u32 {
 pub fn prove() {
     assert_eq!(cells("ab c"), 4);
     assert_eq!(cells("\u{1b}[1;31ma\u{1b}[3Cb\u{1b}[C\u{1b}[0m"), 6);
+    let text = "a\u{1b}[1;31mb\u{1b}[?25lc\u{1b}]0;title\u{7}d\u{1b}]8;;link\u{1b}\\e\u{1b}[3~f";
+    assert_eq!(plain(text), "abcdef");
     let frame = "before\u{1b}[?7lab\r\n\u{1b}[2Cc\u{1b}[?7hafter";
     assert_eq!(frame_row_widths(frame), Some(vec![2, 3]));
     assert_eq!(frame_row_widths("ab\r\nc"), None);

@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use kangentic_browser_page::{
     Area, Browser, Button, Check, Click, ContextOptions, EVENTS_LOST, Error, Launch, Media, Page,
+    Text,
 };
 use serde_json::{Value, json};
 
@@ -62,6 +63,27 @@ fn wait_for(heard: &Mutex<Vec<String>>, count: usize) -> Vec<String> {
         }
         std::thread::sleep(Duration::from_millis(10));
     }
+}
+
+/// A page that is busy answers late. A look into a frame has to wait for it as long as it was told to.
+pub fn a_busy_page_shows_what_is_in_its_frame(browser: &Browser) {
+    let page = open(browser, "<iframe srcdoc='<p>inside</p>'></iframe>");
+    let inside = "css=iframe >> internal:control=enter-frame >> css=p";
+    let look = |words: &str| page.expect(inside, &Check::Text(Text::from(words)), false, LONG);
+    look("inside").expect("a look").expect("the text");
+    // Another frame makes what is known of the frames old, and then the page has no time for a second.
+    read(
+        &page,
+        "() => {
+          const frame = document.createElement('iframe');
+          frame.srcdoc = '<p>later</p>';
+          document.querySelector('iframe').replaceWith(frame);
+          setTimeout(() => { const end = Date.now() + 1000; while (Date.now() < end); }, 0);
+        }",
+    );
+    look("later")
+        .expect("a look that waits")
+        .expect("the new text");
 }
 
 /// An animation moves on only when a frame is drawn. A page that is busy draws few, so two looks between two frames see the same place.

@@ -147,7 +147,8 @@ const IN_FRAMES: Ask[] = FRAMES.flatMap((frame) => [
   { selector: inside(frame, '#nobody'), to: 'count', value: 0 }, { selector: inside(frame, 'button'), to: 'count', value: 1 }, { selector: inside(frame, '#who'), to: 'text', text: frame.slice(1) },
   { selector: inside(frame, 'internal:role=button[name="Press"s]'), to: 'visible' }, { selector: inside(frame, 'internal:label="A field"s'), to: 'value', text: '' }, { selector: inside(frame, inside('#deeper', '#low')), to: 'text', text: 'Low' },
   { selector: inside(frame, '#field'), to: 'name', text: 'A field' }, { selector: inside(frame, '#press'), to: 'in-viewport' }, { selector: inside(frame, '#who'), to: 'css', name: 'display', text: 'block' },
-]);
+  // A count takes the first of two frames without a word. Ours refuses them, as Playwright does for every other question.
+]).filter((one) => one.to !== 'count' || !one.selector.startsWith('.two >> internal'));
 /** What is done inside of a frame, and where its page writes down what it heard. */
 type Touch = { selector: string; does: 'click' | 'right' | 'hover' | 'fill' | 'press'; told: string; ends?: unknown };
 const TOUCHES: Touch[] = FRAMES.flatMap((frame): Touch[] => [
@@ -165,6 +166,17 @@ async function serveFrames(): Promise<{ address: string; close: () => void }> {
   });
   await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
   return { address: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`, close: () => { server.closeAllConnections(); server.close(); } };
+}
+
+/** What the page in a frame wrote down, whose window a function gets that is handed one element or all of them, and how far the element lies from
+ * the corner of its frame. */
+async function heard(page: Page, selector: string) {
+  const told = page.locator(selector);
+  const [text, moved, search] = await told.evaluate((element) => [element.textContent, element.dataset.moved ?? null, window.location.search]);
+  const own = await told.boundingBox();
+  const frame = await page.locator(selector.slice(0, selector.lastIndexOf(' >> internal:control=enter-frame'))).boundingBox();
+  if (!own || !frame) throw new Error(`${selector} is drawn nowhere`);
+  return [text, moved, search, await told.evaluateAll(() => window.location.search), Math.round(own.x - frame.x), Math.round(own.y - frame.y)];
 }
 
 function touch(page: Page, one: Touch) {
@@ -291,7 +303,7 @@ for (let part = 0; part < parts; part += 1) {
     for (const { one, place } of mine(TOUCHES)) {
       await openFrames();
       const done = await touch(page, one);
-      touches.push({ place, ...one, ends: done ? await page.locator(one.told).evaluate((told) => [told.textContent, told.dataset.moved ?? null]) : null });
+      touches.push({ place, ...one, ends: done ? await heard(page, one.told) : null });
     }
     frames.close();
     fs.mkdirSync(test.info().project.outputDir, { recursive: true });

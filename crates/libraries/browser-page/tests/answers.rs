@@ -211,6 +211,10 @@ fn holds(page: &Page, row: &Value) -> Option<String> {
     let (got, why) = match answer {
         Ok(Ok(())) => (true, String::new()),
         Ok(Err(unmet)) => (false, unmet.to_string()),
+        // Playwright's assertion fails with the same words, and never holds.
+        Err(error) if error.to_string().contains("<iframe> was expected") => {
+            (false, error.to_string())
+        }
         Err(error) => return Some(format!("{row}: {error}")),
     };
     differs(row, &json!(wanted), &json!(got), &why)
@@ -309,9 +313,24 @@ pub fn acts_in_frames(browser: &Browser) {
         let (got, why) = match done {
             Ok(()) => {
                 let told = row["told"].as_str().expect("a selector");
-                let tell = "(told) => [told.textContent, told.dataset.moved ?? null]";
+                let tell = "(told) => [told.textContent, told.dataset.moved ?? null, window.location.search]";
                 let answer = page.eval_on_selector(told, tell, &Value::Null, LONG);
-                (answer.expect("what it heard"), String::new())
+                let mut answer = answer.expect("what it heard");
+                let search = page.eval_on_selector_all(told, "() => window.location.search");
+                let heard = answer.as_array_mut().expect("a list");
+                heard.push(search.expect("the address of the frame"));
+                let place = |selector: &str| {
+                    let area = page.bounding_box(selector, LONG).expect("an answer");
+                    area.expect("a place on the page")
+                };
+                let (frame, _) = told
+                    .rsplit_once(" >> internal:control=enter-frame")
+                    .expect("a frame");
+                let (own, frame) = (place(told), place(frame));
+                // The recording has whole numbers, and a place is a few pixels from its frame.
+                heard.push(json!((own.x - frame.x).round() as i64));
+                heard.push(json!((own.y - frame.y).round() as i64));
+                (answer, String::new())
             }
             Err(error) => (Value::Null, error.to_string()),
         };

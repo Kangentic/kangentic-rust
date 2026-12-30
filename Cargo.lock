@@ -7175,6 +7175,7 @@ dependencies = [
 name = "kangentic-screen-tests"
 version = "0.74.0"
 dependencies = [
+ "base64 0.23.1",
  "kangentic-browser-page",
  "kangentic-library-features",
  "serde",

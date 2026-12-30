@@ -121,14 +121,20 @@ pub fn are_browsers_well() -> bool {
 /// The browser of this worker with these switches, and without the others. All cases of a worker share it: each page has a context of
 /// its own, so nothing goes from one case to the next but the clipboard.
 #[track_caller]
-fn browser(switches: &[&str], without: &[&str]) -> Browser {
-    let key = format!("{} without {}", switches.join(" "), without.join(" "));
+fn browser(whole: bool, switches: &[&str], without: &[&str]) -> Browser {
+    let program = if whole {
+        "PORT_SPEC_WHOLE_CHROMIUM"
+    } else {
+        "PORT_SPEC_CHROMIUM"
+    };
+    let (with, without_them) = (switches.join(" "), without.join(" "));
+    let key = format!("{program} {with} without {without_them}");
     let running = BROWSERS.with_borrow(|browsers| browsers.get(&key).cloned());
     if let Some(browser) = running.filter(Browser::is_connected) {
         return browser;
     }
     let how = Launch {
-        program: Some(from_script("PORT_SPEC_CHROMIUM").into()),
+        program: Some(from_script(program).into()),
         switches: switches.iter().map(ToString::to_string).collect(),
         without: without.iter().map(ToString::to_string).collect(),
     };
@@ -140,7 +146,7 @@ fn browser(switches: &[&str], without: &[&str]) -> Browser {
 /// The browser that most cases have, for what is not about a page of the app.
 #[track_caller]
 pub fn plain_browser() -> Browser {
-    browser(&[], &[])
+    browser(false, &[], &[])
 }
 
 /// Ends the browsers of this worker.
@@ -208,6 +214,8 @@ pub struct Page(Rc<Tab>);
 /// How a page is opened. `Open::default()` is a window of 1280 by 720, which is what Playwright gives.
 #[derive(Default)]
 pub struct Open {
+    /// The browser that people have, without its window. The usual one is a shell that starts sooner and leaves some parts out.
+    pub whole: bool,
     pub switches: &'static [&'static str],
     /// Left out of those that every browser has.
     pub without: &'static [&'static str],
@@ -233,7 +241,7 @@ impl Page {
         };
         let context = must(
             "a new context",
-            browser(how.switches, how.without).new_context(options),
+            browser(how.whole, how.switches, how.without).new_context(options),
         );
         Self::new_in(Rc::new(context))
     }

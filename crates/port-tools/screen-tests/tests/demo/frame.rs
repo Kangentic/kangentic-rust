@@ -19,6 +19,7 @@ pub const READY: u64 = 25_000;
 pub const SITE_FRAME: (u32, u32) = (1600, 1000);
 /// The browser that nearly all cases have.
 pub const USUAL: Open = Open {
+    whole: false,
     switches: &[],
     without: &[],
     size: Some(SITE_FRAME),
@@ -123,7 +124,12 @@ impl Demo {
     /// Goes there and does not wait for the files of the page.
     #[track_caller]
     pub fn start_goto(&self, wishes: Wishes) {
-        let address = json!({ "url": self.address(wishes) });
+        self.start_address(&self.address(wishes));
+    }
+
+    #[track_caller]
+    pub fn start_address(&self, address: &str) {
+        let address = json!({ "url": address });
         must(
             "a new address",
             self.page.engine().send("Page.navigate", address),
@@ -227,6 +233,15 @@ impl Demo {
         row
     }
 
+    /// One field of that. It is null as long as the session is no row, so this can be waited for.
+    #[track_caller]
+    pub fn monitor_field(&self, session: &str, field: &str) -> Value {
+        self.page.evaluate_with(
+            "([session, field]) => (window.__mockMonitorRows ?? []).find((row) => row.sessionId === session)?.[field] ?? null",
+            [session, field],
+        )
+    }
+
     pub fn root(&self) -> Locator {
         self.page.locator("html")
     }
@@ -239,7 +254,13 @@ impl Demo {
     #[track_caller]
     pub fn host(&self, wishes: Wishes) {
         let still = [wishes, &[("embed", "1"), ("still", "1")]].concat();
-        let address = self.address(&still).replace('&', "&amp;");
+        self.host_address(&self.address(&still));
+    }
+
+    /// The same with any address of the demo.
+    #[track_caller]
+    pub fn host_address(&self, address: &str) {
+        let address = address.replace('&', "&amp;");
         let (width, height) = SITE_FRAME;
         self.page.set_content(&format!(
             "<script>window.__demoMessages = []; window.addEventListener('message', (event) => {{ window.__demoMessages.push(event.data); }});</script>\

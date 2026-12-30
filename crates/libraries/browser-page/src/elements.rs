@@ -3,7 +3,7 @@
 //! Whatever needs one element fails when there are more, and waits when there is none yet.
 use std::time::{Duration, Instant};
 
-use _rustwright::{RustwrightAct, RustwrightPointer, RustwrightWorld, RwError, decode_wire_value};
+use _rustwright::{RustwrightAct, RustwrightPointer, RwError, decode_wire_value};
 use serde_json::{Value, json};
 
 use crate::page::{Button, sleep_until_next_look, unless_loading};
@@ -53,6 +53,9 @@ impl Default for Click {
         }
     }
 }
+
+/// Stands in a selector between a frame and what is looked for inside of it.
+const ENTER_FRAME: &str = " >> internal:control=enter-frame >> ";
 
 /// Before each body below. A body ends with what it did, or with what it still waits for, or with why it will never do it.
 const ONE: &str = "
@@ -153,14 +156,9 @@ return ['done', null];
 ";
 
 impl Page {
-    /// Runs a body on the one element until it is done. Without `limit` left it says what the element still lacked.
-    fn on_one(
-        &self,
-        selector: &str,
-        body: &str,
-        world: RustwrightWorld,
-        limit: Duration,
-    ) -> Result<Value> {
+    /// Runs a body on the one element, beside the scripts of the page, until it is done. Without `limit` left it says what the element
+    /// still lacked.
+    fn beside(&self, selector: &str, body: &str, limit: Duration) -> Result<Value> {
         let end = Instant::now() + limit;
         let script = format!("{ONE}{body}");
         let mut lacks = format!("waiting for locator('{selector}')");
@@ -172,7 +170,7 @@ impl Page {
                 .max(Duration::from_millis(1));
             let answer = self
                 .engine()
-                .evaluate_selector(selector, &script, world, true, left);
+                .evaluate_selector(selector, &script, true, left);
             let wire = match answer {
                 Ok(wire) => Some(wire),
                 Err(RwError::Timeout(_)) => break,
@@ -197,10 +195,6 @@ impl Page {
             limit: limit.as_millis(),
             reason: lacks,
         })
-    }
-
-    fn beside(&self, selector: &str, body: &str, limit: Duration) -> Result<Value> {
-        self.on_one(selector, body, RustwrightWorld::Isolated, limit)
     }
 
     /// Clicks on the element as soon as it is ready. When the pointer comes and something else is there by then, that hears nothing of
@@ -351,18 +345,18 @@ impl Page {
     }
 
     /// Reads something from all elements right now. `body` sees them as `matches`.
-    fn read_all(&self, selector: &str, body: &str, world: RustwrightWorld) -> Result<Value> {
+    fn read_all(&self, selector: &str, body: &str) -> Result<Value> {
         let limit = Duration::from_secs(30);
         let wire = self
             .engine()
-            .evaluate_selector(selector, body, world, false, limit)?;
+            .evaluate_selector(selector, body, false, limit)?;
         Ok(serde_json::from_str(&decode_wire_value(&wire)?).map_err(RwError::from)?)
     }
 
     /// Right now, without waiting.
     pub fn is_visible(&self, selector: &str) -> Result<bool> {
         let body = "return matches.length > 1 ? matches.length : !!el && visible(el);";
-        match self.read_all(selector, body, RustwrightWorld::Isolated)? {
+        match self.read_all(selector, body)? {
             Value::Number(count) => Err(Error::Refused(format!(
                 "strict mode violation: {count} elements"
             ))),
@@ -373,7 +367,7 @@ impl Page {
     /// Right now, without waiting.
     pub fn count(&self, selector: &str) -> Result<usize> {
         let body = "return matches.length;";
-        let count = self.read_all(selector, body, RustwrightWorld::Isolated)?;
+        let count = self.read_all(selector, body)?;
         let count = count.as_u64().and_then(|count| usize::try_from(count).ok());
         Ok(count.unwrap_or_default())
     }
@@ -415,6 +409,28 @@ impl Page {
         self.text_of(selector, &body, limit)
     }
 
+    /// Calls a function among the scripts of the element's own frame.
+    fn call(
+        &self,
+        selector: &str,
+        function: &str,
+        argument: &Value,
+        all: bool,
+        limit: Duration,
+    ) -> Result<Value> {
+        let wire = self
+            .engine()
+            .call_on_selector(selector, function, argument, all, limit);
+        let wire = wire.map_err(|error| match error {
+            RwError::Timeout(_) => Error::Timeout {
+                limit: limit.as_millis(),
+                reason: format!("waiting for locator('{selector}')"),
+            },
+            error => error.into(),
+        })?;
+        Ok(serde_json::from_str(&decode_wire_value(&wire)?).map_err(RwError::from)?)
+    }
+
     /// The answer of a function of the page that gets the element. It waits until there is one.
     pub fn eval_on_selector(
         &self,
@@ -423,16 +439,13 @@ impl Page {
         argument: &Value,
         limit: Duration,
     ) -> Result<Value> {
-        let body = format!(
-            "return Promise.resolve(({function}\n)(el, {argument})).then((value) => ['done', value]);"
-        );
-        self.on_one(selector, &body, RustwrightWorld::Page, limit)
+        self.call(selector, function, argument, false, limit)
     }
 
     /// The answer of a function of the page that gets a list of all of them, which can be empty.
     pub fn eval_on_selector_all(&self, selector: &str, function: &str) -> Result<Value> {
-        let body = format!("return ({function}\n)(matches);");
-        self.read_all(selector, &body, RustwrightWorld::Page)
+        let limit = Duration::from_secs(30);
+        self.call(selector, function, &Value::Null, true, limit)
     }
 
     /// Where it is on the page. An element that is there and drawn nowhere has none.
@@ -440,15 +453,25 @@ impl Page {
         let body = "if (!el.getClientRects().length) return ['done', null];
             const { x, y, width, height } = el.getBoundingClientRect();
             return ['done', [x, y, width, height]];";
-        let found = self.beside(selector, body, limit)?;
-        let numbers: Vec<f64> = found
-            .as_array()
-            .map(|all| all.iter().filter_map(Value::as_f64).collect())
-            .unwrap_or_default();
-        Ok(match numbers[..] {
+        let numbers = |found: Value| -> Vec<f64> {
+            let all = found.as_array().map(Vec::as_slice).unwrap_or_default();
+            all.iter().filter_map(Value::as_f64).collect()
+        };
+        let found = numbers(self.beside(selector, body, limit)?);
+        // An element counts from the corner of its own frame, and each frame from the one around it.
+        let content = "const { x, y } = el.getBoundingClientRect();
+            const { paddingLeft, paddingTop } = getComputedStyle(el);
+            return ['done', [x + el.clientLeft + parseFloat(paddingLeft), y + el.clientTop + parseFloat(paddingTop)]];";
+        let mut corner = (0.0, 0.0);
+        for (end, _) in selector.match_indices(ENTER_FRAME) {
+            if let [x, y] = numbers(self.beside(&selector[..end], content, limit)?)[..] {
+                corner = (corner.0 + x, corner.1 + y);
+            }
+        }
+        Ok(match found[..] {
             [x, y, width, height] => Some(Area {
-                x,
-                y,
+                x: corner.0 + x,
+                y: corner.1 + y,
                 width,
                 height,
             }),

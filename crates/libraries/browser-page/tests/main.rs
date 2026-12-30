@@ -61,6 +61,11 @@ fn fills_and_types_as_playwright_does() {
 }
 
 #[test]
+fn a_busy_page_shows_what_is_in_its_frame() {
+    with_browser(page::a_busy_page_shows_what_is_in_its_frame);
+}
+
+#[test]
 fn a_moving_element_never_stands_still_on_a_busy_page() {
     with_browser(page::a_moving_element_never_stands_still_on_a_busy_page);
 }
