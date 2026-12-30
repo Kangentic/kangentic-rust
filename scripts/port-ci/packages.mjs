@@ -5,14 +5,15 @@
 //
 // Kept files need no server. But apt also has the lists that came with the computer, and with a list of mirrors it asks a server for
 // each file whose version is in them, though the same file was given to it. One job stood there for 32 minutes. So it gets no list, and then
-// knows only what is installed and what it was given. That step can reach no server either, and begins again after a while.
+// knows only what is installed and what it was given. That step can reach no server either, so nothing is left there to wait for. It once
+// had a limit of 90 seconds all the same. On a computer with a busy disk that cut dpkg off between two packages, and no later try could mend it.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const SECONDS = [60, 120, 240];
-/** Unpacking all of them takes 40 seconds. */
-const KEPT_SECONDS = [90, 90];
+/** Unpacking all of them takes 40 to 60 seconds, and more beside something that writes a lot. This is only for one that stands still. */
+const KEPT_SECONDS = 480;
 /** Nobody answers there, so apt fails at once in place of waiting. Its own `--no-download` also refuses the files given by their place. */
 const NO_SERVER = ['-o', 'Acquire::http::Proxy=http://127.0.0.1:9', '-o', 'Acquire::https::Proxy=http://127.0.0.1:9', '-o', 'Acquire::Retries=0'];
 /** An empty folder in place of the lists, and none of what apt made of the old ones. */
@@ -55,12 +56,9 @@ export function installPackages(packages, folder, run = shown) {
   if (kept.length > 0) {
     const empty = path.join(folder, 'no-lists');
     fs.mkdirSync(empty, { recursive: true });
-    for (const seconds of KEPT_SECONDS) {
-      if (run(['timeout', '-k', '5', String(seconds), 'apt-get', 'install', ...FROM_KEPT, ...noLists(empty), ...kept]) === 0) return `${kept.length} from the cache`;
-      console.log(`The kept files could not be installed, or not within ${seconds} seconds`);
-      finishInstalls(run);
-    }
-    console.log('So all are fetched');
+    if (run(['timeout', '-k', '5', String(KEPT_SECONDS), 'apt-get', 'install', ...FROM_KEPT, ...noLists(empty), ...kept]) === 0) return `${kept.length} from the cache`;
+    console.log(`The kept files could not be installed, or not within ${KEPT_SECONDS} seconds. So all are fetched`);
+    finishInstalls(run);
   }
   fetchAll(packages, run);
   if (run(['apt-get', 'install', ...QUIET, ...packages]) !== 0) throw new Error('The packages could not be installed');

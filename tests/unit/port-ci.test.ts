@@ -208,13 +208,14 @@ describe('the Linux packages', () => {
     expect(fs.readdirSync(lists)).toEqual([]);
   }));
 
-  it('are tried once more when they took too long, and what was cut off is finished first', () => withFolder(['xvfb.deb'], (folder) => {
-    let tries = 0;
-    const { asked, run: answer } = answering((text) => text.startsWith('timeout ') && ++tries === 1);
-    expect(installPackages(['xvfb'], folder, answer)).toBe('1 from the cache');
+  it('are not cut off by a slow disk, and are fetched when apt refuses the kept ones', () => withFolder(['xvfb.deb'], (folder) => {
+    const { asked, run: answer } = answering((text) => text.includes('xvfb.deb'));
+    expect(installPackages(['xvfb'], folder, answer)).toBe('fetched');
+    // One cut off in the middle leaves packages that no later try can mend. It takes a minute, and three beside a disk at work.
+    expect(Number(/^timeout -k 5 (\d+) /.exec(asked[1])![1])).toBeGreaterThanOrEqual(300);
     expect(asked[2]).toBe('dpkg --configure -a');
-    expect(asked[3]).toBe(asked[1]);
-    expect(asked).toHaveLength(4);
+    expect(asked[3]).toContain('apt-get update');
+    expect(asked.filter((text) => text.includes('xvfb.deb'))).toHaveLength(1);
   }));
 
   it('are fetched when none is kept or the kept ones do not fit, and leave out a server that is slow', () => withFolder(['old.deb'], (folder) => {
