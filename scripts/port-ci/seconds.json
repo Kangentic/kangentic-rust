@@ -772,7 +772,7 @@
    "seconds": 5,
    "tests": 3
   },
-  "ui/context-bar-popover.spec.ts": {
+  "ui/context_bar_popover.rs": {
    "seconds": 9.3,
    "tests": 13
   },
@@ -780,7 +780,7 @@
    "seconds": 3.8,
    "tests": 2
   },
-  "ui/context-bar-tool-breakdown.spec.ts": {
+  "ui/context_bar_tool_breakdown.rs": {
    "seconds": 9.7,
    "tests": 19
   },
@@ -816,7 +816,7 @@
    "seconds": 3.2,
    "tests": 2
   },
-  "ui/conversation-route-tabs.spec.ts": {
+  "ui/conversation_route_tabs.rs": {
    "seconds": 42.4,
    "tests": 23
   },
@@ -828,11 +828,11 @@
    "seconds": 11.5,
    "tests": 6
   },
-  "ui/conversation-viewer.spec.ts": {
+  "ui/conversation_viewer.rs": {
    "seconds": 31.9,
    "tests": 22
   },
-  "ui/conversation-window-workspace-restore.spec.ts": {
+  "ui/conversation_window_workspace_restore.rs": {
    "seconds": 3.3,
    "tests": 3
   },
@@ -852,7 +852,7 @@
    "seconds": 11.7,
    "tests": 7
   },
-  "ui/description-editor-file-mentions.spec.ts": {
+  "ui/description_editor_file_mentions.rs": {
    "seconds": 17,
    "tests": 20
   },
@@ -872,7 +872,7 @@
    "seconds": 54.5,
    "tests": 21
   },
-  "ui/dictation-live-chip.spec.ts": {
+  "ui/dictation_live_chip.rs": {
    "seconds": 7,
    "tests": 9
   },
@@ -904,7 +904,7 @@
    "seconds": 7.5,
    "tests": 4
   },
-  "ui/dictation-worker-unavailable.spec.ts": {
+  "ui/dictation_worker_unavailable.rs": {
    "seconds": 3.5,
    "tests": 5
   },
@@ -928,7 +928,7 @@
    "seconds": 1.3,
    "tests": 2
   },
-  "ui/display-language.spec.ts": {
+  "ui/display_language.rs": {
    "seconds": 23.3,
    "tests": 17
   },
@@ -952,7 +952,7 @@
    "seconds": 27,
    "tests": 9
   },
-  "ui/edit-automation-guards.spec.ts": {
+  "ui/edit_automation_guards.rs": {
    "seconds": 58.6,
    "tests": 42
   },
@@ -984,7 +984,7 @@
    "seconds": 29,
    "tests": 14
   },
-  "ui/graphics-recovery.spec.ts": {
+  "ui/graphics_recovery.rs": {
    "seconds": 19.3,
    "tests": 13
   },
@@ -992,11 +992,11 @@
    "seconds": 2.7,
    "tests": 2
   },
-  "ui/hotkeys-settings.spec.ts": {
+  "ui/hotkeys_settings.rs": {
    "seconds": 12.4,
    "tests": 12
   },
-  "ui/idle-hint-activity-log.spec.ts": {
+  "ui/idle_hint_activity_log.rs": {
    "seconds": 0.1,
    "tests": 4
   },
@@ -1004,7 +1004,7 @@
    "seconds": 2.9,
    "tests": 2
   },
-  "ui/idle-toast.spec.ts": {
+  "ui/idle_toast.rs": {
    "seconds": 16.7,
    "tests": 11
   },
@@ -1032,11 +1032,11 @@
    "seconds": 2.1,
    "tests": 1
   },
-  "ui/kimi-subagent-activity-log.spec.ts": {
+  "ui/kimi_subagent_activity_log.rs": {
    "seconds": 0.2,
    "tests": 4
   },
-  "ui/knowledge-graph.spec.ts": {
+  "ui/knowledge_graph.rs": {
    "seconds": 203.5,
    "tests": 101
   },
