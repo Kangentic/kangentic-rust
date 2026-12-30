@@ -108,11 +108,21 @@ mod changes_stale_selection;
 mod collect_page_errors;
 mod column_agent_limit;
 mod column_icon_catalog;
+mod column_run_order;
 mod combobox_current_row_check;
+mod combobox_escape_layering;
+mod combobox_portal_clipping;
+mod config_write_failed_toast;
+mod context_bar_effort;
+mod context_bar_fold;
+mod context_bar_shell_pill;
+mod context_bar_version_pill;
 mod cycle_shortcuts;
 mod dictation_settings_search;
 mod git_hold_prompt_setting;
 mod handoff_suspend_preserves_spawn_label;
+mod idle_timeout_toast;
+mod kebab_menu_escape_guard;
 mod knowledge_graph_context;
 mod notifications_tab;
 mod playwright_answers_rust_only;
@@ -333,10 +343,21 @@ pub const FILES: &[(&str, &File)] = &[
     ("collect_page_errors", &collect_page_errors::FILE),
     ("column_agent_limit", &column_agent_limit::FILE),
     ("column_icon_catalog", &column_icon_catalog::FILE),
+    ("column_run_order", &column_run_order::FILE),
     (
         "combobox_current_row_check",
         &combobox_current_row_check::FILE,
     ),
+    ("combobox_escape_layering", &combobox_escape_layering::FILE),
+    ("combobox_portal_clipping", &combobox_portal_clipping::FILE),
+    (
+        "config_write_failed_toast",
+        &config_write_failed_toast::FILE,
+    ),
+    ("context_bar_effort", &context_bar_effort::FILE),
+    ("context_bar_fold", &context_bar_fold::FILE),
+    ("context_bar_shell_pill", &context_bar_shell_pill::FILE),
+    ("context_bar_version_pill", &context_bar_version_pill::FILE),
     ("cycle_shortcuts", &cycle_shortcuts::FILE),
     (
         "dictation_settings_search",
@@ -347,6 +368,8 @@ pub const FILES: &[(&str, &File)] = &[
         "handoff_suspend_preserves_spawn_label",
         &handoff_suspend_preserves_spawn_label::FILE,
     ),
+    ("idle_timeout_toast", &idle_timeout_toast::FILE),
+    ("kebab_menu_escape_guard", &kebab_menu_escape_guard::FILE),
     ("knowledge_graph_context", &knowledge_graph_context::FILE),
     ("notifications_tab", &notifications_tab::FILE),
     (
