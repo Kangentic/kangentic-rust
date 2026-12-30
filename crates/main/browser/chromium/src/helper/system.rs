@@ -60,7 +60,11 @@ mod own_program {
     /// Chromium starts on no folder that another one still has. The app can be back before its last browser has ended, as
     /// after a crash of it.
     pub(crate) fn wait_for_the_last(data_dir: &Path) {
-        let end = Instant::now() + LAST_LIMIT;
+        wait_while_held(data_dir, LAST_LIMIT);
+    }
+
+    pub(super) fn wait_while_held(data_dir: &Path, limit: Duration) {
+        let end = Instant::now() + limit;
         while is_held(data_dir) && Instant::now() < end {
             thread::sleep(Duration::from_millis(20));
         }
@@ -80,6 +84,7 @@ mod windows_system {
     use cef::sys;
     use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, LRESULT, RECT, WPARAM};
     use windows::Win32::System::Threading::{CreateEventW, GetCurrentThreadId, SetEvent};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL};
     use windows::Win32::UI::WindowsAndMessaging::{
         CWPRETSTRUCT, CallNextHookEx, DestroyWindow, GW_CHILD, GWL_STYLE, GetClientRect, GetWindow,
         GetWindowLongPtrW, IsChild, IsWindowVisible, LSFW_LOCK, LSFW_UNLOCK,
@@ -176,6 +181,12 @@ mod windows_system {
                 let _ = ShowWindow(page, how);
             }
         }
+    }
+
+    /// Whether somebody holds Ctrl on the keyboard now.
+    pub(crate) fn holds_control() -> bool {
+        // SAFETY: the call only reads. A number below 0 means that the key is down.
+        unsafe { GetAsyncKeyState(i32::from(VK_CONTROL.0)) < 0 }
     }
 
     /// Whether this window and every one around it are shown.
@@ -283,23 +294,51 @@ mod windows_system {
     #[cfg(test)]
     mod tests {
         use std::os::windows::fs::OpenOptionsExt;
+        use std::path::Path;
+        use std::thread;
+        use std::time::{Duration, Instant};
 
+        use super::super::own_program::wait_while_held;
         use super::{File, is_held};
 
-        #[test]
-        fn a_folder_is_held_while_a_browser_has_its_file_and_not_by_one_left_behind() {
+        /// The file of a browser that runs, opened as Chromium does.
+        fn browser_on(folder: &Path) -> File {
             const FILE_SHARE_READ: u32 = 1;
-            let folder = tempfile::tempdir().unwrap();
-            assert!(!is_held(folder.path()));
             let mut as_chromium_does = File::options();
             as_chromium_does.write(true).create(true).truncate(true);
             as_chromium_does.share_mode(FILE_SHARE_READ);
-            let browser = as_chromium_does
-                .open(folder.path().join("lockfile"))
-                .unwrap();
+            as_chromium_does.open(folder.join("lockfile")).unwrap()
+        }
+
+        #[test]
+        fn a_folder_is_held_while_a_browser_has_its_file_and_not_by_one_left_behind() {
+            let folder = tempfile::tempdir().unwrap();
+            assert!(!is_held(folder.path()));
+            let browser = browser_on(folder.path());
             assert!(is_held(folder.path()));
             drop(browser);
             assert!(!is_held(folder.path()));
+        }
+
+        #[test]
+        fn a_start_waits_for_the_last_browser_and_not_for_ever() {
+            let folder = tempfile::tempdir().unwrap();
+            let browser = browser_on(folder.path());
+            let limit = Duration::from_millis(60);
+            let start = Instant::now();
+            wait_while_held(folder.path(), limit);
+            assert!(start.elapsed() >= limit);
+            assert!(is_held(folder.path()));
+
+            let ends = thread::spawn(move || {
+                thread::sleep(Duration::from_millis(60));
+                drop(browser);
+            });
+            let start = Instant::now();
+            wait_while_held(folder.path(), Duration::from_secs(30));
+            assert!(start.elapsed() < Duration::from_secs(30));
+            assert!(!is_held(folder.path()));
+            ends.join().unwrap();
         }
     }
 }
@@ -325,7 +364,7 @@ mod linux_system {
     use x11rb::protocol::xinput::{self, ConnectionExt as _, Device, XIEventMask};
     use x11rb::protocol::xproto::{
         ChangeWindowAttributesAux, ConfigureWindowAux, ConnectionExt, EventMask, InputFocus,
-        MapState, Window,
+        KeyButMask, MapState, Window,
     };
     use x11rb::rust_connection::RustConnection;
 
@@ -395,6 +434,16 @@ mod linux_system {
 
     /// Nobody asks for it here.
     pub(crate) const fn rest(_: sys::cef_window_handle_t, _: bool) {}
+
+    /// Whether somebody holds Ctrl on the keyboard now.
+    pub(crate) fn holds_control() -> bool {
+        let held = |display: &RustConnection| {
+            let root = display.setup().roots.first()?.root;
+            let pointer = display.query_pointer(root).ok()?.reply().ok()?;
+            Some(pointer.mask.contains(KeyButMask::CONTROL))
+        };
+        display().and_then(held).unwrap_or_default()
+    }
 
     /// Whether this window and every one around it are shown.
     pub(crate) fn is_shown(window: sys::cef_window_handle_t) -> bool {

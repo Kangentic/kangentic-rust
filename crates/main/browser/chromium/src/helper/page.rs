@@ -98,6 +98,40 @@ thread_local! {
     /// The profiles in use, by folder. One stays until the browser ends.
     static PROFILES: RefCell<HashMap<String, RequestContext>> = RefCell::default();
     static IS_ENDING: RefCell<bool> = const { RefCell::new(false) };
+    static COMING_BACK: RefCell<ComingBack> = RefCell::default();
+}
+
+/// The pages that crashed and load again, each with the number of its last load. The front has one lock for all of them.
+#[derive(Default)]
+struct ComingBack {
+    loads: HashMap<PaneId, u64>,
+    last: u64,
+}
+
+impl ComingBack {
+    fn starts(&mut self, pane: PaneId) -> u64 {
+        self.last += 1;
+        self.loads.insert(pane, self.last);
+        self.last
+    }
+
+    /// A document is there. Answers whether no other page is on its way.
+    fn arrived(&mut self, pane: PaneId) -> bool {
+        self.loads.remove(&pane);
+        self.loads.is_empty()
+    }
+
+    /// The time of a load is over. A later load of the same page has a time of its own.
+    fn is_late(&mut self, pane: PaneId, load: u64) -> bool {
+        if self.loads.get(&pane) == Some(&load) {
+            self.loads.remove(&pane);
+        }
+        self.loads.is_empty()
+    }
+}
+
+fn coming_back<T>(work: impl FnOnce(&mut ComingBack) -> T) -> T {
+    COMING_BACK.with(|pages| work(&mut pages.borrow_mut()))
 }
 
 /// Read or change a page. `work` must not call Chromium.
@@ -233,7 +267,9 @@ pub(super) fn crashed(pane: PaneId) {
 
 /// A document is there.
 pub(super) fn is_back(pane: PaneId) {
-    if with(pane, |page| std::mem::take(&mut page.has_crashed)) == Some(true) {
+    if with(pane, |page| std::mem::take(&mut page.has_crashed)) == Some(true)
+        && coming_back(|pages| pages.arrived(pane))
+    {
         system::hold_front(false);
     }
 }
@@ -243,8 +279,13 @@ fn act(pane: PaneId, message: ToHelper, body: &[u8]) {
         return;
     };
     if with(pane, |page| page.has_crashed) == Some(true) && loads(&message, body) {
+        let load = coming_back(|pages| pages.starts(pane));
         system::hold_front(true);
-        on_ui_after(FRONT_LIMIT_MS, || system::hold_front(false));
+        on_ui_after(FRONT_LIMIT_MS, move || {
+            if coming_back(|pages| pages.is_late(pane, load)) {
+                system::hold_front(false);
+            }
+        });
     }
     match message {
         ToHelper::Size { width, height, .. } => system::resize(host.window_handle(), width, height),
@@ -824,7 +865,25 @@ pub(super) fn clearing_crashed(pane: PaneId) {
 
 #[cfg(test)]
 mod tests {
-    use super::{OWN_ORIGIN, Own, ToHelper, loads, needs_cookies, origin_of};
+    use super::{ComingBack, OWN_ORIGIN, Own, ToHelper, loads, needs_cookies, origin_of};
+
+    #[test]
+    fn the_front_is_held_until_the_last_page_that_crashed_is_back_or_late() {
+        let mut pages = ComingBack::default();
+        let first = pages.starts(1);
+        let second = pages.starts(2);
+        assert!(
+            !pages.is_late(1, first),
+            "the second one is still on its way"
+        );
+        assert!(pages.arrived(2));
+        assert!(pages.is_late(2, second), "its time ends after it came");
+
+        let before = pages.starts(1);
+        let after = pages.starts(1);
+        assert!(!pages.is_late(1, before), "a later load has its own time");
+        assert!(pages.is_late(1, after));
+    }
 
     #[test]
     fn a_page_comes_back_by_a_load_of_the_person_and_of_an_agent() {

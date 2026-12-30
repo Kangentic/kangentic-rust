@@ -440,11 +440,12 @@ impl Request for KeepOneReady {
     type Answer = ();
 }
 
-/// Somebody starts the app, and no window is open. The core shows the one that waits, and says whether it did.
+/// Somebody starts the app, and no window is open. The core shows the one that waits, and says whether it did. One that does not
+/// fit ends, because its browser has the folder that the browser of the next window needs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpenWaiting {
-    /// Of the program that was started.
-    pub build: String,
+    /// Of the program that was started. None for a start that no window fits, such as one that names a project.
+    pub build: Option<String>,
     pub kind: OpenKind,
 }
 

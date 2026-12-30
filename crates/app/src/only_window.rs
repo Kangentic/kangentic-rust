@@ -46,6 +46,11 @@ async fn show_the_other(guard: &RunGuard) -> bool {
     ask(guard, &SecondStart {}, ANSWERS_WITHIN).await
 }
 
+/// For a start that takes no lock. The browser of the window that waits has the folder that the one of this start needs.
+pub async fn end_the_waiting_one(guard: &RunGuard, asked: &OpenWaiting) {
+    ask(guard, asked, SHOWS_WITHIN).await;
+}
+
 async fn ask(guard: &RunGuard, message: &impl Request<Answer = bool>, within: Duration) -> bool {
     let asked = async {
         let core = Window::connect(guard, Role::Core).await?;
@@ -61,7 +66,8 @@ pub enum Start {
     IsOpen,
 }
 
-/// `waiting` asks for the window that the core may have ready. It takes the lock from this program, which ends then.
+/// `waiting` asks for the window that the core may have ready. It takes the lock from this program, which ends then. One that does
+/// not fit ends itself.
 ///
 /// # Errors
 /// When the file cannot be used, which says nothing about another window.
@@ -116,7 +122,7 @@ mod tests {
             let core = kangentic_core_link::claim(&guard, Role::Core).unwrap();
             tokio::spawn(core.serve(services, std::future::pending()));
             let asked = OpenWaiting {
-                build: "1".to_owned(),
+                build: Some("1".to_owned()),
                 kind: OpenKind {
                     unfocused: false,
                     names_folder: false,
@@ -127,6 +133,31 @@ mod tests {
             // The window that waited takes it now.
             assert_eq!(claim(guard.data_dir()).unwrap().is_some(), is_shown);
         }
+    }
+
+    #[tokio::test]
+    async fn a_start_without_the_lock_has_the_core_end_the_window_that_waits() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let (told, mut hears) = tokio::sync::mpsc::unbounded_channel();
+        let mut services = Services::new();
+        services
+            .answer(move |_, asked: OpenWaiting| {
+                let _ = told.send(asked);
+                async move { Ok::<_, Failure>(false) }
+            })
+            .unwrap();
+        let core = kangentic_core_link::claim(&guard, Role::Core).unwrap();
+        tokio::spawn(core.serve(services, std::future::pending()));
+        let asked = OpenWaiting {
+            build: None,
+            kind: OpenKind {
+                unfocused: true,
+                names_folder: true,
+            },
+        };
+        end_the_waiting_one(&guard, &asked).await;
+        assert_eq!(hears.recv().await, Some(asked));
     }
 
     #[tokio::test]

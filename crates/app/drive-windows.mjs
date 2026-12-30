@@ -4,6 +4,7 @@
  * window closes. The main window opens where the settings
  * say. The program in front keeps the keyboard all the time.
  *
+ *   node scripts/port-chromium.mjs ready     (its browser, on Windows)
  *   cargo run -p kangentic-app -- screens
  *   cargo build -p kangentic-app
  *   node crates/app/drive-windows.mjs [the program]

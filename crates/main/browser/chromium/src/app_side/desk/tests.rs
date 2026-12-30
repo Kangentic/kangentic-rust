@@ -1305,6 +1305,63 @@ async fn an_answer_that_is_still_under_way_does_not_keep_the_browser() {
     speaker.say(word, true, b"late".to_vec());
 }
 
+/// How the process for the graphics ended, as the thread that watches it says it.
+#[cfg(windows)]
+fn graphics_end(rig: &Rig, generation: Option<u64>) {
+    rig.panes.line.post(move |desk| {
+        let Browser::Running {
+            generation: now, ..
+        } = &desk.browser
+        else {
+            panic!("no browser runs");
+        };
+        let generation = generation.unwrap_or(*now);
+        let failure = ProcessFailure {
+            kind: ProcessKind::Gpu,
+            reason: ProcessFailureReason::Crashed,
+            exit_code: Some(5),
+        };
+        desk.graphics_ended(generation, failure);
+    });
+}
+
+#[cfg(windows)]
+fn graphics_heard(heard: &Heard) -> usize {
+    let is_graphics = |event: &PaneEvent| matches!(event, PaneEvent::ProcessFailed(failure) if failure.kind == ProcessKind::Gpu);
+    heard.events.try_iter().filter(is_graphics).count()
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn the_app_s_own_pages_hear_of_the_graphics_and_no_pane_does() {
+    let rig = rig();
+    // The browser of the app runs before there is a window, and its graphics can fail that early.
+    rig.panes.keep_warm();
+    let helper = next(&rig.helpers);
+    assert!(matches!(helper.hear(), ToHelper::Start { .. }));
+    graphics_end(&rig, None);
+    graphics_end(&rig, None);
+    let (pane, of_pane) = setup(false, None);
+    let pane = rig.panes.create(&profile(), pane);
+    helper.make();
+    let _pane = pane.await.unwrap();
+    let (own, of_own) = setup(false, None);
+    let own = rig
+        .panes
+        .open_own(&profile(), own, Own::that_hears_nothing(None));
+    helper.make();
+    let _own = own.await.unwrap();
+    rig.is_quiet().await;
+    assert_eq!(graphics_heard(&of_own), 2, "it hears what came before it");
+    graphics_end(&rig, None);
+    // One of an earlier browser.
+    graphics_end(&rig, Some(0));
+    // This helper is no process, so nobody watches one.
+    helper.say(ToApp::GraphicsStarts);
+    rig.is_quiet().await;
+    assert_eq!([graphics_heard(&of_own), graphics_heard(&of_pane)], [1, 0]);
+}
+
 #[tokio::test]
 async fn a_title_bar_that_no_window_takes_leaves_the_page_as_it_is() {
     let rig = rig();

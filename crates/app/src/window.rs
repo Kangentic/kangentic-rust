@@ -298,9 +298,22 @@ fn start_threads() -> io::Result<()> {
     Ok(())
 }
 
-/// The window that waits opens with the project that was open last.
-fn fits_the_waiting_one(named: &Named) -> bool {
-    named.project.is_none()
+/// What a start asks of the window that waits. That one opens with the project that was open last and is never minimized. Any
+/// other start names no build, and then the core ends it.
+fn asked_of_the_waiting_one(
+    named: &Named,
+    minimized: bool,
+    unfocused: bool,
+    build: impl FnOnce() -> Option<String>,
+) -> OpenWaiting {
+    let may_fit = named.project.is_none() && !minimized;
+    OpenWaiting {
+        build: may_fit.then(build).flatten(),
+        kind: OpenKind {
+            unfocused,
+            names_folder: names_data_dir(named),
+        },
+    }
 }
 
 /// Opens the window and stays until it is closed. The core goes on after that. One that is `minimized` never shows.
@@ -321,19 +334,12 @@ pub fn open(
     // Live updates change the page and the program while one would wait. One that waited is never minimized.
     let keeps_one_ready = cfg!(windows) && is_alone && !minimized && matches!(shows, Shows::Inside);
     let names_folder = names_data_dir(&named);
-    let waiting = (keeps_one_ready && fits_the_waiting_one(&named)).then(|| {
-        original_program()
-            .and_then(|program| build_of(&program))
-            .map(|build| OpenWaiting {
-                build,
-                kind: OpenKind {
-                    unfocused,
-                    names_folder,
-                },
-            })
+    let waiting = (cfg!(windows) && matches!(shows, Shows::Inside)).then(|| {
+        asked_of_the_waiting_one(&named, minimized || !is_alone, unfocused, || {
+            // Without its build it opens a window of its own.
+            build_of(&original_program().ok()?).ok()
+        })
     });
-    // Without its build it opens a window of its own.
-    let waiting = waiting.and_then(Result::ok);
     let _only = if is_alone {
         match tauri::async_runtime::block_on(only_window::start(guard, waiting.as_ref())) {
             Ok(Start::Opens(only)) => Some(only),
@@ -344,6 +350,9 @@ pub fn open(
             }
         }
     } else {
+        if let Some(asked) = &waiting {
+            tauri::async_runtime::block_on(only_window::end_the_waiting_one(guard, asked));
+        }
         None
     };
     let how = How {
@@ -1012,18 +1021,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_start_that_names_a_project_leaves_the_waiting_window_alone() {
+    fn a_start_that_names_a_project_or_is_minimized_ends_the_waiting_window() {
         let project = Some("C:/a project".to_owned());
         let data_dir = Some("C:/data".to_owned());
-        assert!(fits_the_waiting_one(&Named::default()));
-        assert!(fits_the_waiting_one(&Named {
+        let asked = |named: &Named, minimized| {
+            asked_of_the_waiting_one(named, minimized, true, || Some("1".to_owned()))
+        };
+        let build = Some("1".to_owned());
+        assert_eq!(asked(&Named::default(), false).build, build);
+        let in_a_folder = Named {
             data_dir,
-            project: None
-        }));
-        assert!(!fits_the_waiting_one(&Named {
+            project: None,
+        };
+        let fits = asked(&in_a_folder, false);
+        assert_eq!(fits.build, build);
+        assert!(fits.kind.names_folder && fits.kind.unfocused);
+        let with_a_project = Named {
             data_dir: None,
-            project
-        }));
+            project,
+        };
+        assert_eq!(asked(&with_a_project, false).build, None);
+        assert_eq!(asked(&Named::default(), true).build, None);
     }
 
     /// The page says `inBytes` (`crates/app/src/screen`), and whoever does not gets text.

@@ -2,6 +2,7 @@
  * What the window looks like when the program starts again: its place, its language and its theme. Each of these is read
  * from the settings before the page is there, so no test of a page sees it. And that its page rests while it is minimized.
  *
+ *   node scripts/port-chromium.mjs ready     (its browser, on Windows)
  *   cargo run -p kangentic-app -- screens
  *   cargo build -p kangentic-app
  *   node crates/app/drive-places.mjs [the program]

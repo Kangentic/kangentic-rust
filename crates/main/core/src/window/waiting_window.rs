@@ -202,7 +202,8 @@ impl WaitingWindow {
         let shared = Arc::clone(&self.shared);
         let now = tokio::task::spawn_blocking(move || shared.outside.look()).await;
         let is_as_set = now.is_ok_and(|now| now == look);
-        let fits = asked.build == self.shared.build && asked.kind == kind && is_as_set;
+        let is_same_build = asked.build.as_ref() == Some(&self.shared.build);
+        let fits = is_same_build && asked.kind == kind && is_as_set;
         let shows = line.open(fits).await;
         let mut inner = self.shared.inner();
         // Its page can have been there first.
@@ -441,7 +442,10 @@ mod tests {
         }
 
         async fn open(&self, build: &str, kind: OpenKind) -> bool {
-            let build = build.to_owned();
+            self.open_like(Some(build.to_owned()), kind).await
+        }
+
+        async fn open_like(&self, build: Option<String>, kind: OpenKind) -> bool {
             self.window()
                 .await
                 .request(&OpenWaiting { build, kind })
@@ -524,6 +528,18 @@ mod tests {
             let (opened, ()) = tokio::join!(core.open(build, kind), ends);
             assert!(!opened, "{build} {kind:?} {locale}");
         }
+    }
+
+    #[tokio::test]
+    async fn a_start_that_no_window_fits_ends_the_one_that_waits() {
+        let mut core = core();
+        let mut next = BufReader::new(core.window_comes_and_goes().await);
+        let ends = async {
+            assert_eq!(word(&mut next).await, "", "its input closes");
+            drop(next);
+        };
+        let (opened, ()) = tokio::join!(core.open_like(None, PERSON), ends);
+        assert!(!opened);
     }
 
     #[tokio::test(start_paused = true)]

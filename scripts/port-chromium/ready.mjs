@@ -55,7 +55,9 @@ export function layOut(library, files, above) {
   const hash = createHash('sha256').update(fs.readFileSync(library));
   const record = fs.readFileSync(path.join(files, 'archive.json'));
   const folder = path.join(above, hash.update(record).digest('hex').slice(0, 16));
-  if (!fs.existsSync(folder)) {
+  // `sweep` takes the program first, so a folder without it is what was left of one.
+  const isWhole = () => fs.existsSync(path.join(folder, `${BROWSER}.exe`));
+  if (!isWhole()) {
     const part = `${folder}.${process.pid}.part`;
     fs.rmSync(part, { recursive: true, force: true });
     fs.mkdirSync(path.join(part, 'locales'), { recursive: true });
@@ -63,11 +65,12 @@ export function layOut(library, files, above) {
     fs.linkSync(path.join(files, STARTER), path.join(part, `${BROWSER}.exe`));
     fs.copyFileSync(library, path.join(part, `${BROWSER}.dll`));
     try {
+      if (!isWhole()) fs.rmSync(folder, { recursive: true, force: true });
       fs.renameSync(part, folder);
     } catch (error) {
       fs.rmSync(part, { recursive: true, force: true });
       // Another checkout made the same one meanwhile.
-      if (!fs.existsSync(folder)) throw error;
+      if (!isWhole()) throw error;
     }
   }
   const now = new Date();
@@ -79,7 +82,9 @@ export function layOut(library, files, above) {
 export function sweep(above, now = Date.now()) {
   for (const name of fs.readdirSync(above)) {
     const folder = path.join(above, name);
-    if (now - fs.statSync(folder).mtimeMs < KEPT_MS) continue;
+    // Another checkout may take one away meanwhile, or give its own the right name.
+    const about = fs.statSync(folder, { throwIfNoEntry: false });
+    if (!about || now - about.mtimeMs < KEPT_MS) continue;
     try {
       // Its program first: while that cannot go, the rest stays whole.
       fs.rmSync(path.join(folder, `${BROWSER}.exe`), { force: true });
@@ -90,12 +95,20 @@ export function sweep(above, now = Date.now()) {
   }
 }
 
+/** Writes the file that names the folder. Its time is that of the build's start, so a source saved during the build is newer. */
+export function point(beside, folder, began) {
+  const pointer = path.join(beside, POINTER);
+  fs.writeFileSync(pointer, folder);
+  fs.utimesSync(pointer, began, began);
+}
+
 /** `files` is the folder with Chromium's files for this computer, two below `cef`. */
 export function ready({ root, profile, cef, files }) {
+  const began = new Date();
   const library = build(root, profile, cef);
   const above = path.join(cef, 'browsers');
   const folder = layOut(library, files, above);
-  fs.writeFileSync(path.join(path.dirname(library), POINTER), folder);
+  point(path.dirname(library), folder, began);
   sweep(above);
   return folder;
 }

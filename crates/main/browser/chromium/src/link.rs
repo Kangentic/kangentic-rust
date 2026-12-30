@@ -187,11 +187,13 @@ pub(crate) enum ToApp {
         file: FileId,
         path: String,
     },
+    /// Chromium starts a process for the graphics card. Only Windows says so.
+    GraphicsStarts,
     /// The app's own page has a title bar.
     TitleBar {
         pane: PaneId,
         areas: Vec<TitleArea>,
-        /// How many pixels of the screen one of the page's is.
+        /// How many pixels of the main screen one of the page's is.
         scale: f64,
     },
     /// Files are dragged over the app's own page. The page itself hears no path of them.
@@ -307,6 +309,9 @@ enum PaneEventWire {
     ZoomChanged {
         factor: f64,
     },
+    WheelZoomed {
+        is_in: bool,
+    },
     Focused,
     Blurred,
     TabbedOut {
@@ -375,7 +380,6 @@ struct ProcessFailureWire {
 enum ProcessKindWire {
     Browser,
     Page,
-    Frame,
     Gpu,
     Utility,
     Other,
@@ -389,7 +393,6 @@ enum ProcessFailureReasonWire {
     Crashed,
     LaunchFailed,
     OutOfMemory,
-    ProfileDeleted,
     Unexpected,
 }
 

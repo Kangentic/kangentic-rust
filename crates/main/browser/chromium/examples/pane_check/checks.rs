@@ -1681,6 +1681,46 @@ pub async fn hang(rig: &Rig) -> Outcome {
     Ok(())
 }
 
+/// Chromium starts the process for the graphics again and tells nobody, so the app watches it by itself.
+#[cfg(windows)]
+async fn crashed_graphics(rig: &Rig, pane: &Tab) -> Outcome {
+    let heard = Arc::<std::sync::Mutex<Vec<_>>>::default();
+    let page = kangentic_app_window::page(rig.window.label()).ok_or("the window has no page")?;
+    let hears = Arc::clone(&heard);
+    page.on_failure(move |failure| lock(&hears).push(failure));
+    let graphics = async || -> Outcome<Option<u32>> {
+        let all = rig.panes.processes().await?;
+        let found = all.iter().find(|one| one.kind == ProcessKind::Gpu);
+        Ok(found.map(|one| one.id))
+    };
+    let first = graphics()
+        .await?
+        .ok_or("the browser has no process for the graphics")?;
+    desktop::crash(first)?;
+    let told = until(LIMIT, || lock(&heard).first().cloned()).await;
+    rig.check(
+        "the app hears that the graphics process crashed",
+        told.as_ref().is_some_and(|failure| {
+            failure.kind == ProcessKind::Gpu
+                && failure.reason == ProcessFailureReason::Crashed
+                && failure.exit_code == Some(0xC000_0005_u32.cast_signed())
+        }),
+        format!("{told:?}"),
+    );
+    let drawn = still_picture(&*pane.pane, LIMIT).await;
+    let next = graphics().await?;
+    rig.check(
+        "another one comes, and the pages go on",
+        drawn.is_ok()
+            && next.is_some_and(|next| next != first)
+            && pane.eval("1").await? == 1
+            && desktop::app_eval(&rig.window, "1")? == 1
+            && !pane.pane.state().is_crashed,
+        format!("{first} and then {next:?}, {:?}", drawn.err()),
+    );
+    Ok(())
+}
+
 pub async fn crash(rig: &Rig) -> Outcome {
     let client = Watcher {
         opens_any_address: true,
@@ -1726,6 +1766,9 @@ pub async fn crash(rig: &Rig) -> Outcome {
             && one.eval("document.title").await? == "signed in",
         format!("{milliseconds:.0} ms"),
     );
+
+    #[cfg(windows)]
+    crashed_graphics(rig, &one).await?;
 
     // The browser writes cookies to disk about every 30 seconds.
     pause(35_000).await;

@@ -87,10 +87,16 @@ fn forms(name: &str) -> Vec<String> {
 mod tests {
     use super::*;
 
+    /// The variables of a session, and the languages it names.
+    type Session = (
+        &'static [(&'static str, &'static str)],
+        &'static [&'static str],
+    );
+
     /// Each answer is what Electron 0.74.0 gave on Linux with these variables, asked on 2026-12-30.
     #[test]
     fn a_linux_session_names_its_languages_as_it_did_in_the_original() {
-        let recorded: [(&[(&str, &str)], &[&str]); 15] = [
+        let recorded: [Session; 15] = [
             (&[("LANG", "de_DE.UTF-8")], &["de-DE", "de-DE", "de", "de"]),
             (&[("LANG", "zh_TW.UTF-8")], &["zh-TW", "zh-TW", "zh", "zh"]),
             (&[("LANGUAGE", "de"), ("LANG", "C")], &["de"]),

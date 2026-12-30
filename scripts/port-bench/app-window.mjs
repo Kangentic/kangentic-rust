@@ -182,7 +182,7 @@ export class AppWindow {
 
   /** Closes it as its cross does, and waits until its program has ended. The core stays. */
   async close() {
-    // A script closes a window only on Windows. The cross asks the core, and this is what the core asks.
+    // The cross asks the core, and this is what the core asks.
     await this.page.evaluate(() => { setTimeout(() => window.__TAURI__.core.invoke('window_close'), 0); });
     const code = await Promise.race([this.ended(), sleep(LONGEST_END_MS).then(() => 'still there')]);
     this.page.close();

@@ -11,8 +11,9 @@
 //! The modes: `basics`, `edges`, `profiles`, `overlaps`, `covered`, `hang`, `crash` and `soak` are what a pane has to do with any
 //! browser. `own` asks what this one has to answer beyond that. `numbers` stops with none, one and ten panes for another
 //! program to count the memory. `speed` times what an agent does on a page. `certificate` is for Linux, and answers the box
-//! that asks for a client certificate. `crash` is for Windows and Linux: on macOS the browser is the app. There the checks run in
-//! a bundle, which `mac_bundle.sh` makes.
+//! that asks for a client certificate. `restart` is for Windows, and looks at what the next start finds of the sign-ins and of
+//! the deleted ones. `crash` is for Windows and Linux: on macOS the browser is the app. There the checks run in a bundle, which
+//! `mac_bundle.sh` makes.
 //!
 //! The window never takes the keyboard, and closes itself.
 
@@ -25,6 +26,7 @@ mod desktop;
 mod numbers;
 mod own;
 mod pages;
+mod restart;
 mod rig;
 mod soak;
 mod speed;

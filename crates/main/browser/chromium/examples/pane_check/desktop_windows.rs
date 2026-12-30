@@ -15,6 +15,7 @@ use windows::Win32::System::ProcessStatus::{
 };
 use windows::Win32::System::Threading::{
     GetCurrentProcessId, GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+    PROCESS_TERMINATE, TerminateProcess,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DestroyWindow, GUITHREADINFO, GetClientRect, GetForegroundWindow,
@@ -214,6 +215,18 @@ pub struct Usage {
     pub working_set: usize,
     /// Processor time since the process started.
     pub processor: Duration,
+}
+
+/// Ends a process with the code of one that crashed. Only for one of the browser that this check started.
+pub fn crash(process: u32) -> Outcome {
+    // SAFETY: the handle is closed here, and nothing else has it.
+    unsafe {
+        let opened = OpenProcess(PROCESS_TERMINATE, false, process)?;
+        let ended = TerminateProcess(opened, 0xC000_0005);
+        // It fails only for a handle that is none.
+        let _ = CloseHandle(opened);
+        Ok(ended?)
+    }
 }
 
 /// Read what one process uses. It only looks.

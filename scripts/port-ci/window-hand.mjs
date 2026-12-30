@@ -235,6 +235,14 @@ await check('its edges make it wider and higher', async () => {
   const below = { x: left + 300, y: hand.placeOf(handle).y + hand.placeOf(handle).height - 4 };
   await hand.pull(below, { x: below.x, y: below.y - 50 });
   await until('a lower edge that follows', () => hand.placeOf(handle).height <= before.height + 25);
+  const uncornered = hand.placeOf(handle);
+  const [cornerLeft, cornerTop] = insideOf({ handle });
+  const corner = { x: cornerLeft + 4, y: cornerTop + 1 };
+  await hand.pull(corner, { x: corner.x - 50, y: corner.y - 40 });
+  await until('the upper corner to pull two edges', () => {
+    const { width, height } = hand.placeOf(handle);
+    return width >= uncornered.width + 40 && height >= uncornered.height + 30;
+  });
   const now = hand.insideSizeOf(handle);
   await until('the page to fill it', () => page.evaluate((size) => innerWidth === size.width && innerHeight === size.height, now));
 });
@@ -315,8 +323,8 @@ await check('the buttons at the side of the mouse leave the page of the app alon
   assert.deepEqual(await page.evaluate(() => [window.sides.join(), window.steps]), ['down 3,up 3,down 4,up 4', 0]);
 });
 
-// The step back is the screen's to take, and this pane has no screen.
-await check('a Browser pane hears the buttons at the side, and leaves its page by none', async () => {
+/** Opens a Browser pane over the board, with some pages behind it. */
+async function withPane(work) {
   const site = http.createServer((request, response) => {
     response.setHeader('content-type', 'text/html');
     response.end(`<title>${request.url}</title><body style="margin:0;background:#1a7f37;height:3000px">`);
@@ -336,19 +344,44 @@ await check('a Browser pane hears the buttons at the side, and leaves its page b
     await sleep(1_000);
     const [left, top] = insideOf({ handle });
     const middle = { x: left + bounds.x + bounds.width / 2, y: top + bounds.y + bounds.height / 2 };
-    const run = (script) => app.ask('pane.run', { key: pane, script });
-    await run("window.sides = []; addEventListener('auxclick', (event) => window.sides.push(event.button))");
-    await hand.click(middle, 'back');
-    await sleep(1_000);
-    await hand.click(middle, 'forward');
-    await sleep(1_000);
-    assert.equal(await title(), '/third');
-    assert.equal(await run('window.sides.join()'), '3,4');
+    await work({ middle, title, run: (script) => app.ask('pane.run', { key: pane, script }) });
   } finally {
     await app.ask('pane.act', { key: pane, act: 'close' });
     site.close();
   }
-});
+}
+
+// The step back is the screen's to take, and this pane has no screen.
+await check('a Browser pane hears the buttons at the side, and leaves its page by none', () => withPane(async ({ middle, title, run }) => {
+  await run("window.sides = []; addEventListener('auxclick', (event) => window.sides.push(event.button))");
+  await hand.click(middle, 'back');
+  await sleep(1_000);
+  await hand.click(middle, 'forward');
+  await sleep(1_000);
+  assert.equal(await title(), '/third');
+  assert.equal(await run('window.sides.join()'), '3,4');
+}));
+
+await check('the wheel zooms a Browser pane while Ctrl is held, unless its page takes the wheel', () => withPane(async ({ middle, run }) => {
+  const scale = async () => Number(await run('devicePixelRatio'));
+  await hand.click(middle);
+  const first = await scale();
+  hand.turnWheel(-1);
+  await until('the page to scroll', async () => Number(await run('scrollY')) > 0);
+  assert.equal(await scale(), first, 'the wheel alone zooms nothing');
+  const near = (wanted) => async () => Math.abs(await scale() - wanted) < 0.01;
+  await hand.whileHeld(KEY.Control, async () => {
+    hand.turnWheel(1);
+    await until('a larger page', near(first * 1.1));
+    hand.turnWheel(-1);
+    await until('the size from before', near(first));
+    await run("window.turns = 0; addEventListener('wheel', (event) => { event.preventDefault(); window.turns += 1; }, { passive: false }); 1");
+    hand.turnWheel(1);
+    await until('the page to take the wheel', async () => Number(await run('window.turns')) > 0);
+    await sleep(500);
+  });
+  assert.equal(await scale(), first);
+}));
 
 const dropped = path.join(home, 'dropped file \u00e9.txt');
 fs.writeFileSync(dropped, 'twelve bytes');

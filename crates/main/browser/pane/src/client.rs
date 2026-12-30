@@ -84,6 +84,11 @@ pub enum PaneEvent {
     ZoomChanged {
         factor: f64,
     },
+    /// The user turned the wheel by one step with Ctrl held, and the page left that to the browser. The page has the zoom it
+    /// had, and the app decides on another. macOS never says it.
+    WheelZoomed {
+        is_in: bool,
+    },
     /// The page has the keyboard.
     Focused,
     Blurred,
@@ -146,8 +151,6 @@ pub enum ProcessKind {
     Browser,
     /// The process that runs a page.
     Page,
-    /// The process that runs a frame from another site.
-    Frame,
     Gpu,
     Utility,
     Other,
@@ -160,7 +163,6 @@ pub enum ProcessFailureReason {
     Crashed,
     LaunchFailed,
     OutOfMemory,
-    ProfileDeleted,
     Unexpected,
 }
 

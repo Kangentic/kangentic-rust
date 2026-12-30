@@ -15,6 +15,7 @@ use kangentic_browser_pane::{
     ProfileName, Rect, WindowHandle,
 };
 use kangentic_chromium_pane::end_with_app;
+use kangentic_run_guard::RunGuard;
 use serde_json::{Value, json};
 use tauri::test::{mock_context, noop_assets};
 use tauri::webview::PageLoadEvent;
@@ -24,7 +25,7 @@ use crate::app_window::{RunFolder, WebviewWindow, Wry, handle_of, start_browser}
 #[cfg(target_os = "linux")]
 use crate::certificate;
 use crate::pages::Pages;
-use crate::{checks, desktop, numbers, own, soak, speed};
+use crate::{checks, desktop, numbers, own, restart, soak, speed};
 
 pub type Outcome<T = ()> = Result<T, Box<dyn Error + Send + Sync>>;
 
@@ -43,10 +44,14 @@ pub fn main() -> ExitCode {
 }
 
 fn run_window() -> Outcome<i32> {
+    let mode = std::env::args().nth(1).unwrap_or_default();
+    if restart::HALVES.contains(&mode.as_str()) {
+        let folder = std::env::args_os().nth(2).ok_or("name the folder")?;
+        return run_app(&mode, RunGuard::new(Path::new(&folder))?.data_dir());
+    }
     let Some(folder) = RunFolder::new()? else {
         return Ok(0);
     };
-    let mode = std::env::args().nth(1).unwrap_or_default();
     if ![
         "basics",
         "edges",
@@ -60,11 +65,12 @@ fn run_window() -> Outcome<i32> {
         "numbers",
         "speed",
         "certificate",
+        "restart",
     ]
     .contains(&mode.as_str())
     {
         return Err(
-            "name a check: basics, edges, profiles, overlaps, covered, hang, crash, soak, own, numbers, speed or certificate"
+            "name a check: basics, edges, profiles, overlaps, covered, hang, crash, soak, own, numbers, speed, certificate or restart"
                 .into(),
         );
     }
@@ -77,6 +83,12 @@ fn run_window() -> Outcome<i32> {
         return Err(
             "only Linux has a store for certificates that a check can make for itself".into(),
         );
+    }
+    if mode == "restart" {
+        if cfg!(not(windows)) {
+            return Err("only on Windows does a browser hold the folder of a profile".into());
+        }
+        return restart::play_both(&folder.data()?);
     }
     run_app(&mode, &folder.data()?)
 }
@@ -202,6 +214,8 @@ fn check(
             "certificate" => certificate::run(&rig).await,
             "numbers" => numbers::run(&rig).await,
             "speed" => speed::run(&rig).await,
+            "restart-first" => restart::first(&rig).await,
+            "restart-second" => restart::second(&rig).await,
             _ => soak::run(&rig).await,
         };
         let (ended, time) = timed(tokio::time::timeout(LIMIT, rig.panes.shut_down())).await;

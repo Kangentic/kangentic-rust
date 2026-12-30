@@ -712,6 +712,9 @@ describe('the real window by hand', () => {
   it('is played on Windows too, with a page that Linux built', () => {
     const [page, played] = ['window-page', 'window-windows'].map((id) => jobsIn(partWorkflow).find((job) => job.id === id)!);
     expect(page.condition).toContain("inputs.run == 'window'");
+    // There is no package of Windows, and to ask for one is an error and no green run of nothing.
+    expect(page.condition).toContain("(inputs.names != 'package' || inputs.system == 'windows')");
+    expect(page.body).toMatch(/if: inputs\.names == 'package'\n {8}run: \|\n {10}echo "::error::.*\n {10}exit 1\n/);
     expect(played.needs).toEqual(['window-page']);
     expect(played.body).toContain('- run: node scripts/port-ci.mjs window $PARTS\n        shell: bash');
   });

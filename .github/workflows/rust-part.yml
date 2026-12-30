@@ -83,7 +83,7 @@ jobs:
       - run: node scripts/port-ci.mjs chosen
 
   # The app's real window with the ready-made Chromium, in the test container. `package` as the name builds the deb and the rpm in place of it,
-  # and installs and opens each on the systems it is for. Nothing else opens a window: the other jobs play pages and programs.
+  # and installs and opens each on the systems it is for. `window-windows` below is the window on Windows.
   window:
     name: Chosen part (Linux window)
     if: inputs.run == 'window' && inputs.system != 'windows'
@@ -157,10 +157,16 @@ jobs:
   # fetched for Linux only.
   window-page:
     name: Page of the window
-    if: inputs.run == 'window' && inputs.system != 'linux' && inputs.names != 'package'
+    if: inputs.run == 'window' && inputs.system != 'linux' && (inputs.names != 'package' || inputs.system == 'windows')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      # Else a run that was asked for it would play nothing and be green.
+      - name: Windows has no package here
+        if: inputs.names == 'package'
+        run: |
+          echo "::error::A package is built for Linux only. Take 'linux' or 'both' as the system"
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/rust-setup
         with:

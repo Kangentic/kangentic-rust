@@ -3,6 +3,7 @@
  * signed out: the two messages go to one window of the program that this script started, and to no other.
  *
  *   npm run build
+ *   node scripts/port-chromium.mjs ready     (its browser, on Windows)
  *   cargo run -p kangentic-app -- screens
  *   cargo build -p kangentic-app
  *   node crates/app/compare-session-end.mjs [a debug build of the port]

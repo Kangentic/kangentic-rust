@@ -45,8 +45,8 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
     ),
     (
         "main/core/src/startup/app_program.rs",
-        13,
-        "what the program does after its start, which `SERVICES` starts: its own work, the memory it measures, how long it runs, the notice of a crash, a signal, what Windows or systemd tells every program, a wake, a shutdown, and a restart",
+        14,
+        "what the program does after its start, which `SERVICES` starts: its own work, the memory it measures, how long it runs, the notice of a crash, a signal, what Windows or systemd tells every program, a wake, a shutdown, the languages of the system when a page asks, and a restart",
     ),
     (
         "main/core/src/artifacts.rs",
@@ -399,13 +399,13 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
     ),
     (
         "app/src/window.rs",
-        3,
-        "the program of the core, which a preview copies when there is a newer one, the restart that a preview is asked for, and the folders of cookie jars that were deleted in an earlier run, 5 s after the window opened",
+        2,
+        "the program of the core, which a preview copies when there is a newer one, and the restart that a preview is asked for",
     ),
     (
         "app/src/window/waiting.rs",
-        2,
-        "a window that waits for the next start: hearing the core, and giving memory back after 5 s",
+        1,
+        "a window that waits for the next start: hearing the core",
     ),
     (
         "app/src/window_calls.rs",

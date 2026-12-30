@@ -119,6 +119,7 @@ impl PaneState {
                 self.is_loading = false;
             }
             PaneEvent::DomReady
+            | PaneEvent::WheelZoomed { .. }
             | PaneEvent::Focused
             | PaneEvent::Blurred
             | PaneEvent::TabbedOut { .. }

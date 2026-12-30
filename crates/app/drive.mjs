@@ -4,6 +4,7 @@
  * the test container: `node scripts/port-box.mjs specs check-agents` draws one there and types into it.
  * On Linux `node scripts/port-box.mjs window` runs this in the container.
  *
+ *   node scripts/port-chromium.mjs ready     (its browser, on Windows)
  *   cargo run -p kangentic-app -- screens
  *   cargo build -p kangentic-app
  *   node crates/app/drive.mjs [the program] [a folder for pictures]
@@ -151,7 +152,7 @@ async function listenTo(window, page, early) {
 async function close({ window, page, thrown }) {
   const ended = window.ended?.() ?? window.exitCode ?? new Promise((resolve) => window.once('exit', resolve));
   const asked = performance.now();
-  // The cross asks the core, and this is what the core asks. A script closes a window only on Windows.
+  // The cross asks the core, and this is what the core asks.
   await page.evaluate(() => { setTimeout(() => window.__TAURI__.core.invoke('window_close'), 0); });
   const code = await Promise.race([ended, sleep(15_000).then(() => 'still there')]);
   page.close();

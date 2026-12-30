@@ -185,6 +185,14 @@ wrap_browser_process_handler! {
             system::turn_in(delay_ms);
         }
 
+        /// Chromium tells nobody of a process for the graphics that ended, so the app watches each one.
+        fn on_before_child_process_launch(&self, command_line: Option<&mut CommandLine>) {
+            let kind = command_line.map(|line| owned(&line.switch_value(Some(&"type".into()))));
+            if cfg!(windows) && kind.as_deref() == Some("gpu-process") {
+                say(ToApp::GraphicsStarts);
+            }
+        }
+
         // Another copy on the same data folder. Chromium would open a window of its own for it.
         fn on_already_running_app_relaunch(
             &self,

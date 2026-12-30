@@ -1,12 +1,14 @@
 /**
  * What happens around a window of the Rust app, which 0.74.0 has not: a core that goes on without a window.
  *
+ *   node scripts/port-chromium.mjs ready     (its browser, on Windows)
  *   cargo run -p kangentic-app -- screens
  *   cargo build -p kangentic-app
  *   node crates/app/drive-starts.mjs [the program] [a folder for pictures]
  *
  * On Windows the core has the next window ready once the first is closed. The next start shows that very window, with
- * what changed meanwhile. Another program can close it, also when its message goes to the window that nobody sees.
+ * what changed meanwhile. A start that names a project opens a window of its own, and the one that waited ends. Another program
+ * can close it, also when its message goes to the window that nobody sees.
  *
  * On Linux, in the container (`node scripts/port-box.mjs window starts`), because this ends a process and asks for the
  * keyboard: a second start brings no second window, and a core that is killed under an open window comes back under it, with
@@ -107,6 +109,27 @@ async function theNextWindowWaits() {
   await until('the window to go after a close message to the hidden one', isGone);
   app = null;
   say('a close message to the hidden window closed the app');
+}
+
+/** The browser of the window that waits has the folder that the browser of the next window needs. */
+async function aStartThatNamesAProjectOpensItsOwn() {
+  app = await openWindow({ program, env, args: [LIKE_A_PERSON] });
+  const first = app.pid;
+  const core = readProcesses().find((entry) => entry.parentPid === first && / core [\da-f]+-/.test(commandLineOf(entry.pid)));
+  assert.ok(core, 'the window has a core');
+  await app.close();
+  app = null;
+  const waiting = await until('a window that waits', () => findWaitingWindow({ kind: 'port', executable: program }, core), 30_000);
+  endWaiting = () => endProcesses([waiting.root]);
+  // Its browser runs by then.
+  await sleep(2_000);
+  // No project lies there, so the board is the one that was open last.
+  app = await openWindow({ program, env, args: [LIKE_A_PERSON, `--cwd=${path.join(home, 'no project')}`] });
+  assert.notEqual(app.pid, waiting.root.pid);
+  await until('the window that waited to end', () => identify(waiting.root.pid)?.startedAt !== waiting.root.startedAt);
+  await app.close();
+  app = null;
+  say('a start that names a project opened its own window, and the one that waited ended');
 }
 
 async function aProgramThatClosesAllClosesIt() {
@@ -247,6 +270,8 @@ try {
     await aFolderThatCannotBeUsedIsNamed();
   } else {
     await theNextWindowWaits();
+    execFileSync(program, ['stop'], { env, stdio: 'ignore' });
+    await aStartThatNamesAProjectOpensItsOwn();
     execFileSync(program, ['stop'], { env, stdio: 'ignore' });
     await aProgramThatClosesAllClosesIt();
     execFileSync(program, ['stop'], { env, stdio: 'ignore' });

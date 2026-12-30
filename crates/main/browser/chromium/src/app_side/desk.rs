@@ -25,6 +25,8 @@ use kangentic_browser_pane::{
 };
 
 use super::devtools::{self, Message};
+#[cfg(windows)]
+use super::graphics::Graphics;
 use super::pane::{ChromiumPane, Fate, HeldPopup};
 use super::window::{Host, HostWindows, holes_in_pane};
 use super::{as_pane_error, deleted, remove_folder};
@@ -172,6 +174,11 @@ pub(super) struct Desk {
     keeps_warm: bool,
     /// No browser ran yet, so nothing holds the folder of a profile.
     is_first: bool,
+    #[cfg(windows)]
+    graphics: Graphics,
+    /// The ends of a process for the graphics that no page of the app's own was there to hear.
+    #[cfg(windows)]
+    untold: Vec<ProcessFailure>,
 }
 
 pub(super) fn start(
@@ -199,6 +206,10 @@ pub(super) fn start(
         idle_since: None,
         keeps_warm: false,
         is_first: true,
+        #[cfg(windows)]
+        graphics: Graphics::default(),
+        #[cfg(windows)]
+        untold: Vec::new(),
     };
     thread::spawn(move || desk.run(&jobs));
     line
@@ -517,6 +528,39 @@ impl Desk {
         }
     }
 
+    /// Watches the process for the graphics that starts now. Chromium starts another when it ends, and tells nobody.
+    #[cfg(windows)]
+    fn watch_graphics(&self, generation: u64) {
+        let Browser::Running { helper, .. } = &self.browser else {
+            return;
+        };
+        let Some(browser) = helper.process() else {
+            return;
+        };
+        let line = self.line.clone();
+        self.graphics.watch(browser, move |failure| {
+            if let Some(line) = line.upgrade() {
+                line.post(move |desk| desk.graphics_ended(generation, failure));
+            }
+        });
+    }
+
+    /// Only the app's own pages hear of it. One that ends with its browser is a part of that end.
+    #[cfg(windows)]
+    fn graphics_ended(&mut self, generation: u64, failure: ProcessFailure) {
+        if !self.is_running(generation) {
+            return;
+        }
+        let own = self.panes.iter().filter(|(_, live)| live.own.is_some());
+        let own: Vec<PaneId> = own.map(|(pane, _)| *pane).collect();
+        if own.is_empty() {
+            return self.untold.push(failure);
+        }
+        for pane in own {
+            self.tell(pane, PaneEvent::ProcessFailed(failure.clone()));
+        }
+    }
+
     // ---- Panes ----
 
     pub(super) fn create(
@@ -612,7 +656,15 @@ impl Desk {
                 place.bounds,
             )
         };
+        #[cfg(windows)]
+        let is_own = live.own.is_some();
         self.panes.insert(pane, live);
+        #[cfg(windows)]
+        if is_own {
+            for failure in std::mem::take(&mut self.untold) {
+                self.tell(pane, PaneEvent::ProcessFailed(failure));
+            }
+        }
         self.with_browser(
             move |desk| desk.panes.contains_key(&pane),
             move |desk, started| match started {
@@ -1140,6 +1192,10 @@ impl Desk {
                 question,
             } => self.asked(generation, ask, pane, question),
             ToApp::File { file, path } => self.give_file(generation, file, path),
+            #[cfg(windows)]
+            ToApp::GraphicsStarts => self.watch_graphics(generation),
+            #[cfg(not(windows))]
+            ToApp::GraphicsStarts => {}
             ToApp::TitleBar { pane, areas, scale } => self.title_bar(pane, &areas, scale),
             ToApp::Dragged { pane, files } => {
                 let own = self.panes.get(&pane).and_then(|live| live.own.as_ref());

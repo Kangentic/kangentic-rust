@@ -566,6 +566,19 @@ fn a_pane_that_navigates_or_closes_is_written_down() {
     assert!(done.contains(&json!(["registry.unregister", PAGE])));
 }
 
+/// The browser only says that somebody turned the wheel with Ctrl held.
+#[test]
+fn a_step_of_the_wheel_zooms_the_page_of_a_pane() {
+    let (page, log) = quiet_page();
+    let rules = GuestRules::new(page, Platform::Windows, false);
+    for (is_in, factor) in [(true, 1.1), (false, 1.0)] {
+        lock(&log).clear();
+        rules.pane_event(&PaneEvent::WheelZoomed { is_in });
+        let told = json!(["send", 1, "browser:zoomChanged", Number::new(factor), PAGE]);
+        assert!(lock(&log).contains(&told), "{:?}", lock(&log));
+    }
+}
+
 #[test]
 fn a_size_for_a_page_that_is_gone_is_told_to_no_pane() {
     let (page, log) = quiet_page();

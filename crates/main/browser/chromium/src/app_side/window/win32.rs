@@ -22,7 +22,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{PCWSTR, w};
 
-use super::title::title_areas;
 use super::{Host, HostWindows};
 
 mod tint;
@@ -40,6 +39,7 @@ thread_local! {
 extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     if message == WM_DESTROY {
         let gone = GONE.with(|gone| gone.borrow_mut().remove(&(window.0 as isize)));
+        title_cover::forget(window);
         if let Some(gone) = gone {
             gone();
         }
@@ -173,7 +173,7 @@ impl HostWindows for Win32Windows {
         }
         .map_err(|error| system_error(&error))?;
         tint::fit(handle(host));
-        Ok(())
+        title_cover::fit(handle(host), bounds)
     }
 
     fn raise(&self, host: Host) -> Result<(), PaneError> {
@@ -239,9 +239,9 @@ impl HostWindows for Win32Windows {
         host: Host,
         bounds: Rect,
         areas: &[(bool, Rect)],
-        scale: f64,
+        _: f64,
     ) -> Result<(), PaneError> {
-        title_cover::lay(handle(host), bounds, &title_areas(areas, scale))
+        title_cover::frame(handle(host), bounds, areas)
     }
 }
 
