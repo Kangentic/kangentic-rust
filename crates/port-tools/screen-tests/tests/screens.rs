@@ -164,8 +164,14 @@ mod diff_swap_stale_view_model;
 mod diff_view_mode_preference;
 mod diff_viewer_theme_preview;
 mod done_card_labels;
+mod edit_automation_condition_list;
+mod edit_automation_guards;
 mod feature_usage_telemetry;
+mod git_actions_dialogs;
 mod git_hold_prompt_setting;
+mod git_pull_pull_request;
+mod git_state_and_actions;
+mod gitlab_import;
 mod graphics_recovery;
 mod handoff_suspend_preserves_spawn_label;
 mod hotkeys_settings;
@@ -173,6 +179,10 @@ mod idle_hint_activity_log;
 mod idle_timeout_toast;
 mod idle_toast;
 mod image_compression;
+mod import_connect_dialog;
+mod import_filter;
+mod import_sources;
+mod jira_import;
 mod kebab_menu_escape_guard;
 mod kimi_subagent_activity_log;
 mod knowledge_graph_context;
@@ -505,8 +515,14 @@ pub const FILES: &[(&str, &File)] = &[
         &diff_viewer_theme_preview::FILE,
     ),
     ("done_card_labels", &done_card_labels::FILE),
+    ("edit_automation_condition_list", &edit_automation_condition_list::FILE),
+    ("edit_automation_guards", &edit_automation_guards::FILE),
     ("feature_usage_telemetry", &feature_usage_telemetry::FILE),
+    ("git_actions_dialogs", &git_actions_dialogs::FILE),
     ("git_hold_prompt_setting", &git_hold_prompt_setting::FILE),
+    ("git_pull_pull_request", &git_pull_pull_request::FILE),
+    ("git_state_and_actions", &git_state_and_actions::FILE),
+    ("gitlab_import", &gitlab_import::FILE),
     ("graphics_recovery", &graphics_recovery::FILE),
     (
         "handoff_suspend_preserves_spawn_label",
@@ -517,6 +533,10 @@ pub const FILES: &[(&str, &File)] = &[
     ("idle_timeout_toast", &idle_timeout_toast::FILE),
     ("idle_toast", &idle_toast::FILE),
     ("image_compression", &image_compression::FILE),
+    ("import_connect_dialog", &import_connect_dialog::FILE),
+    ("import_filter", &import_filter::FILE),
+    ("import_sources", &import_sources::FILE),
+    ("jira_import", &jira_import::FILE),
     ("kebab_menu_escape_guard", &kebab_menu_escape_guard::FILE),
     (
         "kimi_subagent_activity_log",
