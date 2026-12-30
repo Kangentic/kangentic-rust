@@ -79,6 +79,7 @@ wasm-bindgen-futures.workspace = true
 web-sys.workspace = true
 
 [dev-dependencies]
+dioxus-html.workspace = true
 dioxus-ssr.workspace = true
 jiff.workspace = true
 kangentic-port-fixtures.workspace = true

@@ -1,14 +1,18 @@
 //! What the layout does by itself, step by step: `fixtures/record/layout-effects.ts`.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use dioxus::core::{NoOpMutations, ScopeId};
+use dioxus::core::{AttributeValue, ElementId, Mutation, Mutations, NoOpMutations, ScopeId};
 use dioxus::prelude::*;
+use dioxus_html::{
+    PlatformEventData, SerializedHtmlEventConverter, SerializedMouseData, set_event_converter,
+};
 use futures_util::FutureExt;
 use kangentic_shared_types::Number;
 use kangentic_ui_board::prompts_button::PromptLaunch;
 use kangentic_ui_conversation::layout::app_layout::AppLayout;
+use kangentic_ui_hooks::input::{InputKind, InputPage, InputTarget};
 use kangentic_ui_utils_board::page::Spawn;
 use kangentic_ui_window_manager::store::window_store::OpenWindow;
 use kangentic_ui_window_manager::window_managers;
@@ -284,17 +288,12 @@ fn does_what_the_original_does_by_itself() {
 #[test]
 fn restarts_a_development_build_from_outside() {
     let restarts = |activity: &str| {
-        let session = json!({
-            "id": "session-1", "taskId": "task-1", "projectId": "project-1", "pid": 1, "status": "running", "shell": "pwsh",
-            "cwd": "/mock/sample", "startedAt": "2026-01-02T11:00:00.000Z", "exitCode": null, "resuming": false, "agentSessionId": null,
-        });
-        let state = json!({ "sessions": [session], "sessionActivity": { "session-1": activity } });
         let build = Build {
             is_dev: true,
             ..Build::default()
         };
         let window = Rc::new(FakeWindow::default());
-        let scene = Scene::new(&window, &state, build);
+        let scene = Scene::new(&window, &one_agent(activity), build);
         scene.dom.borrow_mut().rebuild_in_place();
         scene.draw();
         scene.app.restart.borrow().as_ref().unwrap()();
@@ -306,4 +305,100 @@ fn restarts_a_development_build_from_outside() {
     };
     assert_eq!(restarts("idle"), (true, false));
     assert_eq!(restarts("thinking"), (false, true));
+}
+
+/// The state with one agent, which does what `activity` says.
+fn one_agent(activity: &str) -> Value {
+    let session = json!({
+        "id": "session-1", "taskId": "task-1", "projectId": "project-1", "pid": 1, "status": "running", "shell": "pwsh",
+        "cwd": "/mock/sample", "startedAt": "2026-01-02T11:00:00.000Z", "exitCode": null, "resuming": false, "agentSessionId": null,
+    });
+    json!({ "sessions": [session], "sessionActivity": { "session-1": activity } })
+}
+
+/// Draws until nothing is left to do, and gives the new element with this name.
+fn drawn_element(scene: &Scene, name: &str) -> Option<ElementId> {
+    let mut drawn = Mutations::default();
+    let mut dom = scene.dom.borrow_mut();
+    while dom.wait_for_work().now_or_never().is_some() {
+        dom.render_immediate(&mut drawn);
+    }
+    drawn.edits.iter().find_map(|edit| match edit {
+        Mutation::SetAttribute {
+            name: "data-testid",
+            value: AttributeValue::Text(value),
+            id,
+            ..
+        } if value == name => Some(*id),
+        _ => None,
+    })
+}
+
+fn click(scene: &Scene, element: ElementId) {
+    set_event_converter(Box::new(SerializedHtmlEventConverter));
+    let data = PlatformEventData::new(Box::new(SerializedMouseData::default()));
+    let event = Event::new(Rc::new(data) as Rc<dyn std::any::Any>, true);
+    let runtime = scene.dom.borrow().runtime();
+    runtime.handle_event("click", event, element);
+}
+
+/// Else a restart cuts off the turn of an agent, or the agent gets the key as input.
+#[test]
+fn a_restart_waits_for_an_answer_while_an_agent_works() {
+    let build = Build {
+        is_dev: true,
+        ..Build::default()
+    };
+    let window = Rc::new(FakeWindow::default());
+    let scene = Scene::new(&window, &one_agent("thinking"), build);
+    scene.dom.borrow_mut().rebuild_in_place();
+    scene.draw();
+
+    // Listens where a terminal does, which is after everything that listens first.
+    let typed = Rc::new(Cell::new(0));
+    let hears = Rc::clone(&typed);
+    let _terminal = window.listen(
+        InputTarget::Document,
+        InputKind::KeyDown,
+        false,
+        Rc::new(move |_| hears.set(hears.get() + 1)),
+    );
+    let press = || {
+        let fields = json!({
+            "key": "F5", "code": "F5", "ctrlKey": true, "metaKey": false, "altKey": false, "shiftKey": true, "repeat": false,
+        });
+        window.send("keydown", &fields);
+    };
+    let restarts = || {
+        let asked = scene.app.dialogs.window.asked.borrow();
+        asked
+            .iter()
+            .filter(|(name, _)| *name == "app.restart")
+            .count()
+    };
+    let page = || dioxus_ssr::render(&scene.dom.borrow());
+
+    press();
+    let cancel = drawn_element(&scene, "dev-restart-confirm-cancel").unwrap();
+    assert!(page().contains("1 agent is working"), "{}", page());
+    click(&scene, cancel);
+    scene.draw();
+    assert!(!page().contains("dev-restart-confirm"), "{}", page());
+    assert_eq!(restarts(), 0);
+
+    press();
+    let confirm = drawn_element(&scene, "dev-restart-confirm-confirm").unwrap();
+    // The turn ends while the question is open. A second press counts nobody at work, and still waits for the answer.
+    scene.app.fill(&one_agent("idle"));
+    scene.draw();
+    press();
+    scene.draw();
+    assert!(page().contains("dev-restart-confirm"), "{}", page());
+    assert_eq!(restarts(), 0);
+
+    click(&scene, confirm);
+    scene.draw();
+    assert!(!page().contains("dev-restart-confirm"), "{}", page());
+    assert_eq!(restarts(), 1);
+    assert_eq!(typed.get(), 0);
 }
