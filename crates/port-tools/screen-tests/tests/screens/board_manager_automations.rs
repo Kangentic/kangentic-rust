@@ -1430,7 +1430,7 @@ fn labels_condition() {
     let condition = board.of_first("card-condition");
     board.of_first("card-condition-header").click();
     expect(&condition).to_have_attribute("data-open", "true");
-    expect(&board.of_first("condition-hint"))
+    expect(&condition.get_by_test_id("first-message-condition-hint"))
         .to_have_text("Other tasks open on the column's next message that matches them.");
     condition
         .get_by_test_id("edit-automation-add-condition")
@@ -1478,7 +1478,8 @@ fn labels_condition() {
 
     // Opened again, the dialog still has it, so a second Done keeps it.
     board.of_built_in("edit").click();
-    expect(&board.of_first("card-condition-switch")).to_have_attribute("aria-checked", "true");
+    expect(&condition.get_by_test_id("first-message-card-condition-switch"))
+        .to_have_attribute("aria-checked", "true");
     board.of_first("card-condition-header").click();
     let line = condition.get_by_test_id("edit-automation-condition-line-labels-without");
     expect(&line).to_be_visible();
@@ -1531,7 +1532,7 @@ fn evaluation_condition() {
     // Switched off, the sentence has to go. Kept, it would still hold the first message back.
     board.open_column("Executing");
     board.of_built_in("edit").click();
-    let switch = board.of_first("card-condition-switch");
+    let switch = condition.get_by_test_id("first-message-card-condition-switch");
     switch.click();
     expect(&switch).to_have_attribute("aria-checked", "false");
     board.of_first("done").click();

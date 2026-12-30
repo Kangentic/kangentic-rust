@@ -3,6 +3,7 @@
 use serde_json::{Value, json};
 
 use crate::app::{fill, open_app};
+use crate::artifacts::stub_viewer;
 use crate::expect::{expect, poll};
 use crate::locator::Find;
 use crate::page::{Open, Page};
@@ -42,38 +43,6 @@ fn open(patch: &Value, script: &str) -> Page {
         &[("TASK_PATCH", &patch.to_string())],
     );
     open_app(&how, &[&seed, script])
-}
-
-/// Stands in for the page inside the viewer, which the mock has not. It answers the commands, and gives an event to whoever waits
-/// for the next one.
-#[track_caller]
-fn stub_viewer(page: &Page) {
-    page.get_by_test_id("artifact-viewer-webview")
-        .wait_attached(15_000);
-    page.evaluate(
-        r#"() => {
-          const element = document.querySelector('[data-testid="artifact-viewer-webview"]');
-          const queued = [];
-          let waiter = null;
-          window.__pushViewerEvent = (event) => {
-            if (waiter) {
-              const resolve = waiter;
-              waiter = null;
-              resolve([event]);
-            } else queued.push(event);
-          };
-          element.getWebContentsId = () => 11;
-          element.executeJavaScript = (code) => {
-            if (code.includes('.show(')) return Promise.resolve({ ok: true });
-            if (!code.includes('.next()')) return Promise.resolve(undefined);
-            return new Promise((resolve) => {
-              if (queued.length > 0) resolve(queued.splice(0));
-              else waiter = resolve;
-            });
-          };
-          element.dispatchEvent(new Event('dom-ready'));
-        }"#,
-    );
 }
 
 /// A change of the view is saved half a second later. The new window reads the task at once, so the save has to come first.

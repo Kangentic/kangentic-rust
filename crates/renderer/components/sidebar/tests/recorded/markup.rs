@@ -206,7 +206,7 @@ fn pointing_at_the_icon_button_or_focusing_it_loads_the_icons_once() {
         .find(shows_button)
         .expect("a recording of a column's page");
     for event in ["pointerenter", "focus"] {
-        let (page, loads) = counted_manager(case);
+        let (mut page, loads) = counted_manager(case);
         // The dialog alone asks for nothing.
         assert_eq!(loads.get(), 0);
         for _ in 0..2 {
@@ -216,6 +216,8 @@ fn pointing_at_the_icon_button_or_focusing_it_loads_the_icons_once() {
             }
         }
         assert_eq!(loads.get(), 1, "{event}");
+        // An open picker is in the markup only once it is drawn.
+        page.render_immediate(&mut NoOpMutations);
         assert!(
             !dioxus_ssr::render(&page).contains("icon-picker"),
             "{event}"

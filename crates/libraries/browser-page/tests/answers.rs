@@ -551,7 +551,9 @@ fn serve() -> String {
     let server = TcpListener::bind("127.0.0.1:0").expect("a server");
     let address = server.local_addr().expect("its address");
     std::thread::spawn(move || {
+        let kept = Arc::new(AtomicUsize::new(0));
         for mut asked in server.incoming().flatten() {
+            let kept = Arc::clone(&kept);
             std::thread::spawn(move || {
                 let mut head = [0; 4096];
                 let length = asked.read(&mut head).unwrap_or_default();
@@ -559,15 +561,16 @@ fn serve() -> String {
                 let mut words = head.split(' ');
                 let (method, path) = (words.next(), words.next());
                 let (method, path) = (method.unwrap_or_default(), path.unwrap_or_default());
-                let how_long = if path == "/kept" {
-                    "max-age=600"
+                let (how_long, time) = if path == "/kept" {
+                    let time = kept.fetch_add(1, Ordering::Relaxed) + 1;
+                    ("max-age=600", format!(" for the time {time}"))
                 } else {
-                    "no-store"
+                    ("no-store", String::new())
                 };
                 let answer = if path == "/moved" {
                     "HTTP/1.1 302 Found\r\nlocation: /there\r\ncontent-length: 0\r\nconnection: close\r\n\r\n".to_owned()
                 } else {
-                    let body = format!("server {method} {path}");
+                    let body = format!("server {method} {path}{time}");
                     let length = body.len();
                     format!(
                         "HTTP/1.1 200 OK\r\ncontent-type: text/html\r\ncache-control: {how_long}\r\ncontent-length: {length}\r\nconnection: close\r\n\r\n{body}"
@@ -637,6 +640,7 @@ fn asked(page: &Page, address: &str, row: &Value) -> Result<Value> {
                 }))?;
             }
             "unroute" => page.unroute(routes.pop().expect("a route"))?,
+            "unroute_first" => page.unroute(routes.remove(0))?,
             "held" | "waits" => {
                 let route = next_held(&held);
                 held.lock()

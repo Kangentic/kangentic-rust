@@ -137,14 +137,14 @@ Two more causes were found by live testing, neither visible to any DOM-presence 
 
 ## Enforcement (self-maintaining)
 
-- **Test (identity, load-bearing):** `tests/app/screens/browser-pane-registration.spec.ts` asserts the
+- **Test (identity, load-bearing):** `crates/port-tools/screen-tests/tests/screens/browser_pane_registration.rs` asserts the
   registered `webContentsId` is unchanged and that no unregister carries it (across a zoom
-  broadcast and a session rotation), and `tests/app/screens/browser-pane-park-on-close.spec.ts` asserts
+  broadcast and a session rotation), and `crates/port-tools/screen-tests/tests/screens/browser_pane_park_on_close.rs` asserts
   the same across a close and reopen: the parked window keeps its id, its webview element, and
   its guest, and un-parks in place. It also pins that a guest computes `visible` under the Backlog
   view, parked or in a window left open, and that the edit form keeps a live pane's guest: no
   unregister going into the form or coming back, a full-size hidden slot, and a window closed from
-  its form reopening on its view with the same guest. `tests/app/screens/browser-pane-hold-on-hide.spec.ts` asserts it
+  its form reopening on its view with the same guest. `crates/port-tools/screen-tests/tests/screens/browser_pane_hold_on_hide.rs` asserts it
   across a pill hide and show, across Changes opening over the pane, and that the hold parks on
   close, ends when the session stops, and yields to an agent's `close_pane`. These are the only
   assertions that separate "survived" from "silently replaced"; a DOM-presence check passes

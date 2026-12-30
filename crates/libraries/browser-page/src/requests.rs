@@ -41,6 +41,7 @@ pub(crate) fn requested(method: &str, event: &Value) -> Option<Request> {
 
 /// A request that waits for its answer. One that never gets any waits for as long as the page is there, so a test can hold it back.
 pub struct Route {
+    /// Its kind is `xhr` for a `fetch` too, because the browser does not tell them apart here. `Page::on_request` does.
     pub request: Request,
     id: Value,
     engine: RustwrightPage,
@@ -105,6 +106,12 @@ impl Routes {
     }
 }
 
+/// Whether an event tells of a request that waits. In place of events that were lost comes one that tells of none. Their requests wait
+/// for ever, so whoever waits for such an answer fails.
+fn is_paused(method: &str) -> bool {
+    method != EVENTS_LOST
+}
+
 /// Hands each request that waits to who answers it, until the page is gone. It holds neither the page nor its rules, because a rule can
 /// hold a request, and that one its page.
 fn answer_all(
@@ -149,6 +156,7 @@ impl Page {
 
     /// Hands each request that `is_wanted` says yes to over to the handler, in place of the server. Of two that want it, the one that was
     /// added last gets it. The handler runs on a thread of the page, one request after the other: to answer later, it keeps the `Route`.
+    /// One that panics is the last, and all requests after it wait for ever. So a test makes its claims outside of it.
     ///
     /// It hears the page itself and its frames from the same site.
     pub fn route(
@@ -159,9 +167,11 @@ impl Page {
         let mut routes = self.routes();
         if routes.added == 0 {
             let (paused, waiting) = mpsc::channel();
-            self.on_event(&["Fetch.requestPaused"], move |_, event| {
-                // The other end goes only with the page.
-                drop(paused.send(event.clone()));
+            self.on_event(&["Fetch.requestPaused"], move |method, event| {
+                if is_paused(method) {
+                    // The other end goes only with the page.
+                    drop(paused.send(event.clone()));
+                }
             });
             let (engine, known) = (self.engine().downgrade(), self.weak_routes());
             std::thread::spawn(move || answer_all(&waiting, &engine, &known));
@@ -196,5 +206,16 @@ impl Page {
             self.send("Network.setCacheDisabled", kept)?;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lost_events_are_no_request_that_waits() {
+        assert!(is_paused("Fetch.requestPaused"));
+        assert!(!is_paused(EVENTS_LOST));
     }
 }

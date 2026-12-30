@@ -2313,8 +2313,6 @@ fn many(count: usize, name: impl Fn(usize) -> String) -> Value {
     of_task(&artifacts)
 }
 
-/// Nearly all of the element is in view. For `to_be_in_viewport` alone any part of it is enough.
-#[track_caller]
 fn new_canvas_in_reach() {
     set_timeout(45_000);
     let page = open_task(

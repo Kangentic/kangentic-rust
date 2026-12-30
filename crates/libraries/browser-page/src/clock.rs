@@ -18,8 +18,8 @@ pub(crate) struct Installed {
 
 /// The clock of a page. All times are in milliseconds, and a date counts from 1970.
 ///
-/// What was done to it is told to each page that is loaded later, so that it goes on from there. It reaches the page itself, and those
-/// frames that are loaded after it was installed.
+/// What was done to it is told to each page that is loaded later, so that it goes on from there. A frame gets a clock too when it is
+/// loaded after this one was installed, but what is done later reaches the page itself alone.
 pub struct Clock<'page> {
     page: &'page Page,
 }
@@ -69,7 +69,7 @@ impl Clock<'_> {
         self.tell("fastForward", Some(ticks))
     }
 
-    /// Goes ahead, and rings each timer as often as it is due.
+    /// Goes ahead, and rings each timer as often as it is due. All of that has to be done in 30 seconds of the computer's time.
     pub fn run_for(&self, ticks: i64) -> Result<()> {
         self.tell("runFor", Some(ticks))
     }

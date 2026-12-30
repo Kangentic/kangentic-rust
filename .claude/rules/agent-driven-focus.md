@@ -491,7 +491,7 @@ reveals what that one cannot avoid.
   `assertMayActOnPage` first (comments stripped, so a commented-out guard does not count). Verified
   red-green. `tests/unit/mcp-tool-list-parity.test.ts` fails a tool description whose lock note
   does not match its tier, and a docs list in browser-panes.md that does not.
-- **Test (visible):** `tests/app/screens/browser-pane-agent-input-focus.spec.ts` pins that a drive marks the
+- **Test (visible):** `crates/port-tools/screen-tests/tests/screens/browser_pane_agent_input_focus.rs` pins that a drive marks the
   pane, un-marks it when the drive ends, says it in words, takes no pointer events, and never marks
   a pane whose guest is not the one being driven, and that it swallows the pointer while driving
   and HANDS IT BACK afterwards (both the scrim and the guest's own `pointerEvents`, since a pane
@@ -563,14 +563,14 @@ reveals what that one cannot avoid.
 - **Test (store):** `tests/unit/window-store-parked-open.test.ts` pins that a parked open moves
   nothing, that it is one store write, that an existing window is left as it is, and that it never
   reaches the persisted workspace.
-- **Test (behavior):** `tests/app/screens/agent-open-pane-focus.spec.ts` focuses task A's terminal, fires the
+- **Test (behavior):** `crates/port-tools/screen-tests/tests/screens/agent_open_pane_focus.rs` focuses task A's terminal, fires the
   `open_pane` push for task B, and asserts B is not shown, A keeps focus and the top of the stack,
   and no `requestOpen` went out, which is the proof no agent open reaches `focusWindowOf`. It repeats
   that with B already parked and pushed twice, plus the CONVERSE, that a user's click raises B on the
   same guest with its terminal focused (a "fix" that merely stopped windows opening would pass the
   first and break the app). Verified red-green: putting `setDetailTaskId` back in the bridge fails
   four of its five cases and leaves the user's own open passing.
-  `tests/app/screens/browser-pane-agent-input-focus.spec.ts` covers the guard and the keystroke routing, to
+  `crates/port-tools/screen-tests/tests/screens/browser_pane_agent_input_focus.rs` covers the guard and the keystroke routing, to
   a terminal AND to the pane's note input, plus that an intercepted Enter still does not Send.
 - **Test (dictation, real flow):** `tests/app/screens/dictation-note-input.spec.ts` drives the actual
   push-to-talk hotkey against the real note input, so it exercises both things a store write cannot

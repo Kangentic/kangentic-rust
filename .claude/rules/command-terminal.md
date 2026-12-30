@@ -609,10 +609,10 @@ alternatives live in [docs/architecture/renderer/command-terminal.md](../../docs
   takes its window, that a start of this renderer's own that lands late takes one beside others while
   a phone's does not, that a start whose slot is taken begins in the next one (and toasts once all
   are) and takes a later Earlier click with it, and Add terminal absent at zero; the detached window has a case of its own.
-- **Test (the two controls):** `tests/app/screens/app-rail.spec.ts` (the item's place, tone, tip, lit state and
+- **Test (the two controls):** `crates/port-tools/screen-tests/tests/screens/app_rail.rs` (the item's place, tone, tip, lit state and
   the rail's 600px floor) and `tests/app/screens/toolbar-narrow-window.spec.ts` (the button dropping its word,
   then tightening with the chevron at the narrow end on both views).
-- **Test (a picked prompt):** `tests/app/screens/board-prompts.spec.ts` pins that the panel and the overlay
+- **Test (a picked prompt):** `crates/port-tools/screen-tests/tests/screens/board_prompts.rs` pins that the panel and the overlay
   show while the start is held, that the New conversation target never appears, that a prompt still
   being delivered shows its terminal, that a taken slot moves the prompt to the next one, that a
   switch, a hide, a page that spans projects and a detached window each run it once in its own

@@ -2,7 +2,7 @@
 //! an agent whose tasks cannot start, and learns it only from a task.
 use serde_json::{Value, json};
 
-use crate::app::{WINDOW, create_project, open_app_after, open_settings};
+use crate::app::{WINDOW, close_settings, create_project, open_app_after, open_settings};
 use crate::expect::{expect, poll};
 use crate::locator::{Find, Locator, Role};
 use crate::page::{Open, Page};
@@ -94,13 +94,6 @@ fn open_tab(agent: &Agent, is_signed_in: Option<bool>) -> Page {
     open_settings(&page);
     page.get_by_role(&Role::exactly("button", "Agent")).click();
     page
-}
-
-#[track_caller]
-fn close_settings(page: &Page) {
-    page.press("Escape");
-    page.locator(r#"h2:has-text("Settings")"#)
-        .wait_hidden(2_000);
 }
 
 fn not_signed_in(page: &Page) -> Locator {

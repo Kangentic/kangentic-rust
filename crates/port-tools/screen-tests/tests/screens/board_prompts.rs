@@ -3,7 +3,7 @@
 use serde_json::{Value, json};
 
 use crate::app::{WINDOW_FLOOR, fill, open_app_after, settle_frames};
-use crate::board::toast_count_right_now;
+use crate::board::{open_also, toast_count_right_now};
 use crate::expect::{expect, poll};
 use crate::locator::{Find, Locator, Role};
 use crate::page::{Open, Page};
@@ -378,10 +378,7 @@ fn pick(page: &Page, prompt: &str) {
 /// Opens the window of a task. A second one comes beside the first, and the newest is the last.
 #[track_caller]
 fn open_task(page: &Page, task: &str) -> Locator {
-    page.evaluate_with(
-        "(id) => { window.__zustandStores.session.getState().setDetailTaskId(id); }",
-        task,
-    );
+    open_also(page, task);
     let window = page.get_by_test_id("task-detail-dialog").last();
     expect(&window).to_be_visible();
     window

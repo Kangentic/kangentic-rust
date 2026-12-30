@@ -115,7 +115,7 @@ can do all of this, so the check lives in the app, not in a warning to whoever r
   `tests/app/end-to-end/project-folder-ownership.spec.ts` replays the incident across real launches: a second
   instance on a copied `index.db` sweeps nothing, the owner then does, and a card whose worktree went
   while the app was closed reads Worktree missing and comes back through Resume.
-  `tests/app/screens/card-start-blocked.spec.ts` pins each footer and tip, and
+  `crates/port-tools/screen-tests/tests/screens/card_start_blocked.rs` pins each footer and tip, and
   `session-queue-folder-recheck.test.ts` that every refusal leaves the reason on a row.
 - **Review:** `/code-review` flags a new pass that removes folders on a row's absence with no proof.
   Row-driven cleanup (a To Do reset, a Done retry) acts on what a row names and is not a guess.

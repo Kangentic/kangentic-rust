@@ -117,6 +117,9 @@ pub fn a_value_that_is_undefined_is_not_in_the_answer(browser: &Browser) {
         json!({ "none": null, "kept": { "one": 1 }, "list": [null, {}] })
     );
     assert_eq!(read(&page, "() => undefined"), Value::Null);
+    let of_element = "(element) => ({ gone: undefined, tag: element.localName })";
+    let answer = page.eval_on_selector("css=p", of_element, &Value::Null, LONG);
+    assert_eq!(answer.expect("an answer"), json!({ "tag": "p" }));
 }
 
 pub fn tells_what_the_page_says_and_what_it_did_not_catch(browser: &Browser) {
@@ -385,7 +388,7 @@ pub fn a_page_that_answers_for_a_server_goes_when_nobody_has_it(browser: &Browse
     let kept: Arc<Mutex<Vec<Route>>> = Arc::default();
     let keeps = Arc::clone(&kept);
     page.route(
-        |request| request.url.ends_with("/asked"),
+        |request| request.url.ends_with("/asked") && request.kind == "xhr",
         move |route| {
             keeps
                 .lock()

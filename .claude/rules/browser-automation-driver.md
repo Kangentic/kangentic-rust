@@ -429,13 +429,13 @@ the two surfaces forking the CDP driver (so click/type/screenshot semantics drif
   `browser-crashed-surfaces-push.test.ts` that a crash of the page is never pushed,
   `browser-passkey-guard.test.ts` that no mark is set, `pane-original.test.ts` that a capture
   opens the page for a Designer and never for a task's agent, and
-  `tests/app/screens/browser-offscreen-surface.spec.ts` that the globe and the Browser button stay dark for
+  `crates/port-tools/screen-tests/tests/screens/browser_offscreen_surface.rs` that the globe and the Browser button stay dark for
   the key.
 - **Test (detached window):** `tests/unit/browser-pane-detach.test.ts` pins that every failure
   after the window opens closes it, before waiting for the pane to come back, and names the surface
   left (red-green: returning the failure as is fails every case in its "cannot finish" block).
   `tests/unit/browser-pane-opener.test.ts` pins that `close_pane` clears the open flag before it
-  closes a window, so the close cannot turn into a dock. `tests/app/screens/browser-pop-out-pane.spec.ts`
+  closes a window, so the close cannot turn into a dock. `crates/port-tools/screen-tests/tests/screens/browser_pop_out_pane.rs`
   boots a real Browser pop-out and pins that it mounts and registers its pane.
 - **Test (capture out of sight):** `tests/unit/guest-capture-hold.test.ts` pins that the hold repeats
   for the length of the capture, ends with it on a timeout too, never asks to stay awake, stays off a
@@ -490,7 +490,7 @@ the two surfaces forking the CDP driver (so click/type/screenshot semantics drif
   driver and pins the tags its report carries, and that `capture_overshoot` and `capture_replan`
   stay out of the latch key. The required `surface` field makes a new call site
   decide at typecheck.
-- **Test (visible in the UI):** `tests/app/screens/browser-offscreen-surface.spec.ts` drives the real board
+- **Test (visible in the UI):** `crates/port-tools/screen-tests/tests/screens/browser_offscreen_surface.rs` drives the real board
   and task detail: the card globe and the Browser button's badge light for an offscreen surface and go
   dark when it closes, only the holding task lights, the set is read on mount as well as pushed,
   and the task menu's Close reaches it with this task's project. Each case carries its converse,

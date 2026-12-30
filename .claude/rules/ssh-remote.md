@@ -421,7 +421,7 @@ process, a path tested against the wrong disk, an environment that overwrites th
   dropped link, a timeout and a refusal as unknown with the reason), that the host's inventory never
   calls a local `detect`, that only a whole answer is kept, that a link coming back, a forced refresh
   and another host each ask again, and that a spawn is refused with the host and CLI named on
-  `missing` and goes on for `unknown`. `tests/app/screens/add-remote-project.spec.ts` pins the Agent tab for a
+  `missing` and goes on for `unknown`. `crates/port-tools/screen-tests/tests/screens/add_remote_project.rs` pins the Agent tab for a
   remote project (the host's version, a read-only path, and "Not checked" in place of "Not found").
 - **Tests (program update):** `tests/unit/remote-program-update.test.ts` drives the swap against a fake
   host: an empty program at once, never a newer, equal or null one, never with an unheld terminal, the
