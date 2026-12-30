@@ -146,6 +146,7 @@ impl ReportedProcesses for LiveSessions {
 #[cfg(test)]
 mod tests {
     use kangentic_ipc_session_handlers::app_thread::app_thread;
+    use kangentic_shared_types::{SessionStatus, ShellPaneOwner, StartBlockedReason, SuspendedBy};
 
     use super::*;
 
@@ -154,5 +155,47 @@ mod tests {
     async fn sessions_that_are_gone_end_what_listens_to_them() {
         let gone = SessionsAfar(app_thread().0);
         assert_eq!(gone.signals().recv().await, None);
+    }
+
+    #[tokio::test]
+    async fn sessions_that_are_gone_leave_the_monitor_empty() {
+        let gone = SessionsAfar(app_thread().0);
+        assert!(MonitorSessions::list(&gone).is_empty());
+        assert_eq!(MonitorSessions::activity(&gone, "s"), None);
+        assert_eq!(gone.activity_reason("s"), None);
+        assert_eq!(gone.last_event("s"), None);
+        assert_eq!(gone.usage("s"), None);
+        assert!(gone.output_peek("s").await.unwrap().is_empty());
+    }
+
+    /// A field in another's place would name the wrong task, branch or agent in the monitor.
+    #[test]
+    fn a_row_of_the_monitor_has_each_value_at_its_place() {
+        let text = |text: &str| Some(text.to_owned());
+        let summary = ManagedSessionSummary {
+            id: "session".to_owned(),
+            task_id: "task".to_owned(),
+            project_id: "project".to_owned(),
+            status: SessionStatus::Suspended,
+            started_at: "2026-01-02T03:04:05.000Z".to_owned(),
+            exit_code: None,
+            start_blocked_reason: Some(StartBlockedReason::FolderMissing),
+            suspended_by: Some(SuspendedBy::LowMemory),
+            agent_name: text("agent"),
+            isolated_swimlane_id: text("column"),
+            transient: true,
+            workflow_id: text("workflow"),
+            shell_for: Some(ShellPaneOwner::Task {
+                task_id: "of the shell".to_owned(),
+            }),
+            design_agent_for: text("drawn for"),
+            command_terminal_slot: text("slot"),
+            command_terminal_branch: text("branch"),
+            command_terminal_label: text("label"),
+        };
+        // The two are one type in the original, but for the exit code, which the monitor does not ask for.
+        let mut expected = serde_json::to_value(&summary).unwrap();
+        expected.as_object_mut().unwrap().remove("exitCode");
+        assert_eq!(serde_json::to_value(row(summary)).unwrap(), expected);
     }
 }

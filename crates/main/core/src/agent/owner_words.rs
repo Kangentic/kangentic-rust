@@ -210,3 +210,91 @@ impl TerminalConversations for OwnerWords {
         self.whose(session, messages)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_retrieval_index::calls::CallError;
+    use serde_json::json;
+
+    use super::*;
+    use crate::artifacts::design_app::gone::{Gone, gone};
+
+    fn session(project_id: &str) -> Session {
+        serde_json::from_value(json!({
+            "id": "session", "taskId": "task", "projectId": project_id, "pid": null,
+            "status": "running", "shell": "bash", "cwd": "/work", "exitCode": null,
+            "startedAt": "2026-01-02T03:04:05.000Z", "resuming": false, "agentSessionId": null,
+        }))
+        .unwrap()
+    }
+
+    fn facts() -> ConversationFacts<StoredCliTarget> {
+        ConversationFacts {
+            session_type: "type".to_owned(),
+            agent_session_id: "conversation".to_owned(),
+            cwd: "/work".to_owned(),
+            cli_target: None,
+            transcript_path: Some("/transcript".to_owned()),
+        }
+    }
+
+    /// A yes that nobody can look up any more is no yes, or running tasks would be reset without the owner.
+    // runs-here: it makes the parts that know the agents, and starts none of them.
+    #[tokio::test]
+    async fn a_core_that_ends_takes_no_word_for_the_owners() {
+        let Gone { app, project, .. } = &gone().await;
+        let words = OwnerWords::new(app);
+        let (session, texts) = (session(&project.id), vec!["yes".to_owned()]);
+        let asked = ApprovalHost::are_owners(&words, &session, texts.clone()).await;
+        assert_eq!(asked.unwrap_err().to_string(), "Kangentic is closing.");
+        let asked = TerminalConversations::are_owners(&words, &session, &texts);
+        assert_eq!(asked.unwrap_err().to_string(), "Kangentic is closing.");
+
+        assert!(!words.turn_started_by_owner("session").await);
+        assert_eq!(words.session("session"), None);
+        assert!(words.agent("session").is_none());
+        assert_eq!(words.cli_target("session"), None);
+        assert_eq!(words.transcript_path("session"), None);
+        assert_eq!(words.project_name(&project.id), Some(project.name.clone()));
+        assert_eq!(words.project_name("unknown"), None);
+    }
+
+    // runs-here: it makes the parts that know the agents, and starts none of them.
+    #[tokio::test]
+    async fn what_the_owner_wrote_is_read_by_the_search_worker() {
+        let Gone { app, index, .. } = &gone().await;
+        let words = OwnerWords::new(app);
+        let answer = |answer| *index.answer.lock().unwrap() = answer;
+        let of_conversation = json!({
+            "sessionType": "type", "agentSessionId": "conversation", "cwd": "/work",
+            "cliTarget": null, "transcriptPath": "/transcript",
+        });
+
+        assert_eq!(words.owner_replies(&facts(), "mark").await.unwrap(), None);
+        answer(Ok(
+            json!([{ "kind": "message", "text": "yes", "shown": "Reset?" }]),
+        ));
+        let replies = words.owner_replies(&facts(), "mark").await.unwrap();
+        let expected = OwnerReply::Message {
+            text: "yes".to_owned(),
+            shown: "Reset?".to_owned(),
+        };
+        assert_eq!(replies, Some(vec![expected]));
+        answer(Ok(json!(["change it"])));
+        let typed = words.latest_turn_messages(&facts()).await.unwrap();
+        assert_eq!(typed, Some(vec!["change it".to_owned()]));
+        answer(Err(CallError::Unavailable("It is not there.".to_owned())));
+        let failed = words.owner_replies(&facts(), "mark").await.unwrap_err();
+        assert_eq!(failed.to_string(), "It is not there.");
+
+        let replies = json!({ "facts": of_conversation, "marker": "mark", "remoteTargets": [] });
+        let typed = json!({ "facts": of_conversation, "remoteTargets": [] });
+        let expected = [
+            ("transcript.ownerReplies", replies.clone()),
+            ("transcript.ownerReplies", replies.clone()),
+            ("transcript.latestTurnMessages", typed),
+            ("transcript.ownerReplies", replies),
+        ];
+        assert_eq!(*index.asked.lock().unwrap(), expected);
+    }
+}

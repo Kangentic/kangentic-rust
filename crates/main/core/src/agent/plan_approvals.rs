@@ -533,3 +533,190 @@ impl PlanApprovalHost for PlansFromDesk {
         )
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_shared_types::{PermissionMode, PlanApproval};
+    use serde_json::{Value, json};
+
+    use super::*;
+    use crate::artifacts::design_app::gone::{Gone, gone};
+
+    /// What the writer has once the desk is gone, and a task and the columns of its board from before.
+    struct Closing {
+        folder: tempfile::TempDir,
+        project: std::path::PathBuf,
+        plans: PlansFromDesk,
+        task: Task,
+        columns: Vec<Swimlane>,
+    }
+
+    async fn closing() -> Closing {
+        let Gone {
+            project,
+            desk,
+            shared,
+            known,
+            folder,
+            ..
+        } = gone().await;
+        let database = shared.projects.get(&project.id).unwrap();
+        let columns = SwimlaneRepository::new(&database, &SystemStamps)
+            .list()
+            .unwrap();
+        let input = json!({
+            "title": "Paint it", "description": "", "swimlane_id": columns[0].id,
+        });
+        let task = TaskRepository::new(&database, &SystemStamps)
+            .create(serde_json::from_value(input).unwrap())
+            .unwrap();
+        let plans = PlansFromDesk {
+            desk: app_thread().0,
+            registry: known.registry,
+            settings: shared.settings.clone(),
+            files: Arc::clone(&desk.writer),
+            open_reads: Arc::clone(&desk.open_reads),
+        };
+        Closing {
+            folder,
+            project: project.path.into(),
+            plans,
+            task,
+            columns,
+        }
+    }
+
+    fn says_closing<T>(answer: Answer<T>) -> bool {
+        answer.is_err_and(|failure| {
+            failure.to_string() == "Kangentic is closing."
+                && !PlansFromDesk::is_database_failure(&failure)
+        })
+    }
+
+    /// An empty answer would read as "the board has no such column or task", and a plan could be approved by it.
+    // runs-here: it makes the parts that know the agents, and starts none of them.
+    #[tokio::test]
+    async fn nobody_approves_a_plan_for_a_board_that_cannot_be_asked_any_more() {
+        let Closing {
+            folder: _folder,
+            plans,
+            task,
+            columns,
+            ..
+        } = closing().await;
+        assert!(!plans.agent_can_approve("session"));
+        let draft = WorkflowDraft {
+            tasks: Vec::new(),
+            links: Vec::new(),
+        };
+        let approval = StoredApproval::Known(PlanApproval::Automatic);
+        let unanswered = [
+            ("the database", says_closing(plans.has_database("p"))),
+            ("the workflow", says_closing(plans.workflow("p", "w"))),
+            ("its tasks", says_closing(plans.workflow_tasks("p", "w"))),
+            (
+                "the draft",
+                says_closing(plans.write_adopted_draft("p", "w", &draft)),
+            ),
+            (
+                "the old column",
+                says_closing(plans.clear_legacy_plan_approval("p", "w")),
+            ),
+            (
+                "the task's own answer",
+                says_closing(plans.set_task_plan_approval("p", &task.id, &approval)),
+            ),
+            ("the members", says_closing(plans.memberships("p"))),
+            ("the projects", says_closing(plans.project_ids())),
+            ("open workflows", says_closing(plans.open_workflows("p"))),
+            ("the task", says_closing(plans.task("p", &task.id))),
+            ("the columns", says_closing(plans.board_columns("p"))),
+            (
+                "the task's workflow",
+                says_closing(plans.workflow_of_task(&task, "p")),
+            ),
+            (
+                "where a person moves it",
+                says_closing(plans.board_waits("p", &columns, &task)),
+            ),
+        ];
+        for (question, is_refused) in unanswered {
+            assert!(is_refused, "{question}");
+        }
+
+        assert_eq!(plans.project("p"), None);
+        assert_eq!(plans.task_profile(&task.id, None, None), None);
+        assert_eq!(plans.agent_plans("claude"), None);
+        assert_eq!(plans.plan_exit_target(&task, &columns, None), None);
+        assert_eq!(plans.with_profile(&columns[1], None, &columns), columns[1]);
+        assert!(plans.columns("p").is_empty());
+        let choice = AgentChoice {
+            task_override: Some("claude"),
+            column: None,
+            task: None,
+            project_default: None,
+        };
+        assert_eq!(plans.target_agent(choice), "");
+    }
+
+    /// The hook of the agent reads this file. A folder that is gone belongs to a session that ended.
+    // runs-here: it makes the parts that know the agents, and starts none of them.
+    #[tokio::test]
+    async fn a_decision_is_written_only_into_a_folder_that_is_there() {
+        let Closing { folder, plans, .. } = closing().await;
+        let decision = PlanApprovalDecision {
+            approve: true,
+            mode: StoredMode::Known(PermissionMode::AcceptEdits),
+            detail: Some("Moved to Executing".to_owned()),
+        };
+        let file = folder.path().join("decision.json");
+        assert!(plans.write_decision(&file.display().to_string(), &decision));
+        let written: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        let expected = json!({
+            "approve": true, "mode": "acceptEdits", "detail": "Moved to Executing",
+        });
+        assert_eq!(written, expected);
+
+        let gone = folder.path().join("ended");
+        let file = gone.join("decision.json");
+        assert!(!plans.write_decision(&file.display().to_string(), &decision));
+        assert!(!gone.exists());
+    }
+
+    /// After an approval the agent goes on in this mode, and a project may be stricter than the app.
+    // runs-here: it makes the parts that know the agents, and starts none of them.
+    #[tokio::test]
+    async fn an_agent_goes_on_in_the_mode_of_its_project_or_of_the_app() {
+        let Closing {
+            folder: _own,
+            project,
+            plans,
+            ..
+        } = closing().await;
+        let app = plans.global_permission_mode(None);
+        assert_eq!(app, StoredMode::Known(PermissionMode::AcceptEdits));
+        std::fs::create_dir_all(project.join(".kangentic")).unwrap();
+        let settings = json!({ "agent": { "permissionMode": "dontAsk" } });
+        let file = project.join(".kangentic").join("config.json");
+        std::fs::write(file, settings.to_string()).unwrap();
+        let strict = plans.global_permission_mode(Some(&project.display().to_string()));
+        assert_eq!(strict, StoredMode::Known(PermissionMode::DontAsk));
+    }
+
+    /// The writer goes on past a database that cannot be read. Any other failure ends its work.
+    #[test]
+    fn only_a_failure_of_the_database_counts_as_one() {
+        let broken = rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(11), None);
+        for (error, is_database) in [
+            (WorkflowError::from(broken), true),
+            (WorkflowError::DatabaseClosed, false),
+            (WorkflowError::Refused("no such project".to_owned()), false),
+        ] {
+            let failure = PlanFailure::of(&error);
+            let counts = PlansFromDesk::is_database_failure(&failure);
+            assert_eq!(counts, is_database, "{error}");
+        }
+        let refused = PlanFailure::of(&WorkflowError::Refused("no such project".to_owned()));
+        assert_eq!(refused.to_string(), "no such project");
+    }
+}

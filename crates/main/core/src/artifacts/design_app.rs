@@ -685,6 +685,120 @@ impl DesignAgentHost for DesignApp {
     }
 }
 
+/// The app after its desk and its sessions are gone, for the tests of what asks it.
+#[cfg(test)]
+pub mod gone {
+    use std::sync::Mutex;
+
+    use kangentic_activity_tracking::{SystemClock, Timers};
+    use kangentic_ipc_session_handlers::app_thread::app_thread;
+    use kangentic_retrieval_index::calls::CallError;
+    use kangentic_run_guard::RunGuard;
+    use kangentic_shared_types::Project;
+    use serde_json::Value;
+    use tokio::task::LocalSet;
+
+    use super::*;
+    use crate::agent::agent_parts::AgentParts;
+    use crate::agent::agents::{AgentSide, NothingStarts};
+    use crate::agent::no_agents::NoAgents;
+    use crate::agent::starting::Starting;
+    use crate::artifacts::local_artifacts;
+    use crate::desk::Desk;
+    use crate::git::GitSide;
+    use crate::shared::Shared;
+    use crate::window::desktop::PageNumbers;
+
+    /// Stands in for the search worker: what it was asked, and what it answers.
+    pub struct Index {
+        pub asked: Mutex<Vec<(&'static str, Value)>>,
+        pub answer: Mutex<std::result::Result<Value, CallError>>,
+    }
+
+    impl RetrievalCalls for Index {
+        fn send(
+            &self,
+            method: &'static str,
+            params: Value,
+            _timeout: CallTimeout,
+        ) -> kangentic_config::outside::Later<std::result::Result<Value, CallError>> {
+            self.asked.lock().unwrap().push((method, params));
+            let answer = self.answer.lock().unwrap().clone();
+            Box::pin(async move { answer })
+        }
+
+        fn notify_running(&self, _method: &'static str, _params: Value) {}
+
+        fn unavailable_reason(&self) -> Option<String> {
+            None
+        }
+    }
+
+    pub struct Gone {
+        pub app: DesignApp,
+        pub index: Arc<Index>,
+        pub project: Project,
+        pub desk: Desk,
+        pub shared: Shared,
+        pub known: AgentSide,
+        pub guard: RunGuard,
+        /// Last, because it has the databases of the others.
+        pub folder: tempfile::TempDir,
+    }
+
+    pub async fn gone() -> Gone {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let starting = Starting::new(&guard, folder.path()).unwrap();
+        let known = AgentSide::new(&starting, folder.path(), Arc::new(NothingStarts)).unwrap();
+        let (desk, shared, git) = LocalSet::new()
+            .run_until(async {
+                let timers = Rc::new(Timers::new(Rc::new(SystemClock::default())));
+                let desk = Desk::new(&guard, Handle::current(), timers).unwrap();
+                let agents = AgentParts::none(NoAgents);
+                let shared = Shared::new(&desk, PageNumbers::default(), agents);
+                let git = GitSide::new(&desk, &shared, &starting).unwrap();
+                (desk, shared, git)
+            })
+            .await;
+        let index = Arc::new(Index {
+            asked: Mutex::default(),
+            answer: Mutex::new(Ok(Value::Null)),
+        });
+        let app = DesignApp(Arc::new(DesignAppParts {
+            desk: app_thread().0,
+            sessions: SessionsAfar(app_thread().0),
+            registry: Arc::clone(&known.registry),
+            runtime: Handle::current(),
+            projects: shared.projects.clone(),
+            settings: shared.settings.clone(),
+            worktrees: git.worktrees.clone(),
+            artifacts: local_artifacts(&git.worktrees, desk.hosts.project_hosts()),
+            hosts: desk.hosts.clone(),
+            ports: PortsOfTasks {
+                databases: Arc::clone(&desk.databases),
+                listeners: Arc::clone(&desk.dev_ports),
+            },
+            index: index.clone(),
+            remotes: WorkerAgents {
+                registry: Arc::clone(&known.registry),
+                places: known.targets.clone(),
+            },
+            browser: OnceLock::new(),
+        }));
+        Gone {
+            app,
+            index,
+            project: desk.first_project().unwrap().unwrap(),
+            desk,
+            shared,
+            known,
+            guard,
+            folder,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

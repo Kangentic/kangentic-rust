@@ -11,23 +11,27 @@ use image::{DynamicImage, ImageFormat};
 use jiff::Timestamp;
 use kangentic_artifact_viewer::bridge::messages::{
     backlog, backlog_attachments, backlog_bitbucket, backlog_gitlab, backlog_jira, backlog_linear,
-    backlog_trello, clipboard, crash_notice, dialog, gpu_health, keybindings, notifications, shell,
-    window as page_window,
+    backlog_trello, clipboard, crash_notice, dialog, gpu_health, keybindings, language,
+    notifications, shell, window as page_window,
 };
+use kangentic_ipc_handlers::ipc_context::AppWindow as _;
 use kangentic_ipc_helpers::clipboard_image::{read_clipboard_image, write_clipboard_image};
-use kangentic_shared_types::ipc;
+use kangentic_pop_out::OpenOptions;
+use kangentic_shared_types::{PopOutDescriptor, ipc};
 use kangentic_startup::relaunch::RelaunchContext;
 use kangentic_startup::windows::{MessageBox, MessageKind};
 
+use super::shared_asked::page_of;
 use super::*;
 use crate::log::Records;
 use crate::messages::MAIN_PAGE;
 use crate::startup::app_program::{GPU_HEALTH_FILE, app_here};
 use crate::window::desktop::{Desktop as DesktopOfCore, PageNumbers};
 use crate::window::desktop_side::badge_display;
+use crate::window::pop_outs;
 use crate::window_messages::{
-    Happened, Overlay, Place, ShownMessage, Standing, WindowAct, WindowAnswer, WindowAsks,
-    WindowCall, WindowHappened, WindowStands,
+    DisplayPlace, Happened, Overlay, Place, ShownMessage, Standing, WindowAct, WindowAnswer,
+    WindowAsks, WindowCall, WindowHappened, WindowStands,
 };
 
 struct Shown {
@@ -453,6 +457,25 @@ async fn the_buttons_of_a_page_reach_its_window() {
     assert_eq!(nothing, None);
 }
 
+/// A notice of the core lets the window flash only while the user looks elsewhere.
+// runs-here: the window only says how it stands, and writes down what it is to do
+#[tokio::test(flavor = "multi_thread")]
+async fn a_part_of_the_core_sees_whether_the_window_has_the_focus_and_lets_it_flash() {
+    let mut shown = shown().await;
+    let is_focused = |desk: &Desk| Ok(page_of(desk).is_focused());
+    assert!(shown.desk.ask(is_focused).await.unwrap());
+    let now = Standing::default();
+    let stands = WindowStands { page: None, now };
+    shown.program.request(&stands).await.unwrap();
+    assert!(!shown.desk.ask(is_focused).await.unwrap());
+    let flashes = |desk: &Desk| {
+        page_of(desk).flash_frame();
+        Ok(())
+    };
+    shown.desk.ask(flashes).await.unwrap();
+    assert_eq!(shown.told_to().await, WindowAct::Flash);
+}
+
 /// A picture as the clipboard has it.
 fn png(width: u32, height: u32) -> String {
     let mut png = Cursor::new(Vec::new());
@@ -517,7 +540,7 @@ async fn what_is_copied_goes_through_the_windows_program() {
 }
 
 /// The way of the core's parts to the window of this test.
-fn desktop_of(desk: &Desk) -> DesktopOfCore {
+pub fn desktop_of(desk: &Desk) -> DesktopOfCore {
     let (link, pushes) = (desk.window.clone(), desk.pushes.clone());
     DesktopOfCore::new(link, pushes, PageNumbers::default())
 }
@@ -587,23 +610,98 @@ fn asks_for_webgl(call: &WindowCall) -> bool {
     matches!(call, WindowCall::RunScript { page: None, script } if script.contains("webgl2"))
 }
 
+/// An agent opens the second one while the user types in another window.
+// runs-here: the windows are only written down
+#[tokio::test(flavor = "multi_thread")]
+async fn a_window_that_leaves_the_keyboard_opens_a_step_beside_the_one_of_its_kind() {
+    let area = |width, height| Place {
+        width,
+        height,
+        ..Place::default()
+    };
+    let mut shown = shown_with(move |call| {
+        let display = DisplayPlace {
+            bounds: area(1920.0, 1080.0),
+            work_area: area(1920.0, 1040.0),
+            scale: 1.0,
+        };
+        let desks = json!({ "displays": [display], "platform": "" });
+        (*call == WindowCall::Displays).then_some(desks)
+    })
+    .await;
+    let opens = |desk: &Desk| {
+        let desktop = desktop_of(desk);
+        let windows = pop_outs::manager(desk, &desktop);
+        for (page, focus) in [(1_u32, true), (2, false)] {
+            let of = json!({ "kind": "browser", "params": { "taskId": page.to_string(), "projectId": "p" } });
+            let of: PopOutDescriptor = serde_json::from_value(of).unwrap();
+            let options = OpenOptions {
+                focus,
+                ..OpenOptions::default()
+            };
+            let window = windows.open(of, options).unwrap().unwrap();
+            assert!(window.web_contents_id() == page && window.is_loading_main_frame());
+            desktop.happened(Some(page), Happened::Hears);
+            assert!(!window.is_loading_main_frame());
+            window.set_title("Notes").unwrap();
+        }
+        Ok(())
+    };
+    shown.desk.ask(opens).await.unwrap();
+    let act = |act| WindowCall::OnWindow { page: Some(2), act };
+    // The first one is in the middle, at 360 and 120.
+    let to = Place {
+        x: 388.0,
+        y: 148.0,
+        ..area(1200.0, 800.0)
+    };
+    let title = "Notes".to_owned();
+    for expected in [
+        WindowCall::SetPlace { page: 2, place: to },
+        act(WindowAct::ShowInactive),
+        WindowCall::SetTitle { page: 2, title },
+    ] {
+        let of_second = |call: &WindowCall| match call {
+            WindowCall::SetPlace { page, .. } | WindowCall::SetTitle { page, .. } => *page == 2,
+            WindowCall::OnWindow { page, .. } => *page == Some(2),
+            _ => false,
+        };
+        let asked = shown.asked(|call| of_second(&call).then_some(call)).await;
+        assert_eq!(asked, expected);
+    }
+}
+
 // runs-here: the core is a task of this test, and the script is only written down
 #[tokio::test(flavor = "multi_thread")]
 async fn a_page_that_cannot_draw_with_webgl_is_asked_once_and_says_so() {
-    let answers = |call: &WindowCall| asks_for_webgl(call).then(|| json!("disabled_off"));
+    let answers = |call: &WindowCall| match call {
+        WindowCall::RunScript { script, .. } if script.contains("languages") => {
+            Some(json!(["xx", "de-CH", "fr"]))
+        }
+        _ => asks_for_webgl(call).then(|| json!("disabled_off")),
+    };
     let mut shown = shown_with(answers).await;
     shown.starts().await;
     for _ in 0..2 {
+        let info = shown.send::<language::GetInfo>(json!({})).await;
+        assert_eq!(
+            json!(info.suggestion),
+            "de",
+            "the first one that the app has"
+        );
         let status = shown.send::<gpu_health::ReadStatus>(json!({})).await;
         assert!(!status.webgl_available);
         assert_eq!(status.webgl_feature_status, "disabled_off");
         assert!(!status.software_rendering && !status.notice_pending);
     }
-    let mut asked = 0;
+    let (mut asked, mut asked_languages) = (0, 0);
     while let Ok(call) = shown.asks.try_recv() {
         asked += usize::from(asks_for_webgl(&call));
+        let asks_languages =
+            matches!(call, WindowCall::RunScript { script, .. } if script.contains("languages"));
+        asked_languages += usize::from(asks_languages);
     }
-    assert_eq!(asked, 1);
+    assert_eq!((asked, asked_languages), (1, 1));
 }
 
 /// The file is what `noteGpuCrash` leaves behind, and the run before it ended with no word.
