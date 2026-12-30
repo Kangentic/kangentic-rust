@@ -368,6 +368,7 @@ wrap_request_handler! {
             error_code: i32,
             _error_string: Option<&CefString>,
         ) {
+            page::crashed(self.pane);
             page::clearing_crashed(self.pane);
             page::blank_loaded(self.pane);
             with(self.pane, |page| page.loads.crash());
@@ -435,6 +436,7 @@ wrap_load_handler! {
             _transition_type: TransitionType,
         ) {
             if let Some(frame) = frame && frame.is_main() != 0 && !page::is_blank(self.pane) {
+                page::is_back(self.pane);
                 page::left(self.pane);
                 page::forget_answered(self.pane);
                 let url = owned(&frame.url());

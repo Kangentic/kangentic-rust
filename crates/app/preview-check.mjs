@@ -115,6 +115,8 @@ async function isOutOfTheWay(preview, when) {
     assert.notEqual(foregroundPid(), preview.window, `${when}: the window does not have the keyboard`);
     await sleep(500);
   }
+  const width = await preview.page.evaluate(() => innerWidth);
+  assert.ok(width >= 900, `${when}: the page keeps its size, and has a width of ${width}`);
   say(`${when} the window is minimized and does not have the keyboard`);
 }
 

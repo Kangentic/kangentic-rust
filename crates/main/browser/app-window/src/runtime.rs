@@ -567,12 +567,19 @@ fn happened<T: UserEvent>(
     event: &Happened<'_>,
 ) -> bool {
     let page = with(id, |window| window.page.clone()).flatten();
+    let is_minimized = || {
+        let window = with(id, |window| window.window.clone()).flatten();
+        window.is_some_and(|window| window.is_minimized())
+    };
     let has_no_keyboard = || {
         let window = with(id, |window| window.window.clone()).flatten();
         window.is_some_and(|window| system::gives_nobody_the_keyboard(&window))
     };
     match (event, page) {
-        (Happened::Resized(size), Some(page)) => page.fill(size.width, size.height),
+        // Windows makes a minimized window a few pixels large. An agent works in a page like that, and it is not laid out twice.
+        (Happened::Resized(size), Some(page)) if !is_minimized() => {
+            page.fill(size.width, size.height)
+        }
         (Happened::Focused(true), Some(page)) if has_no_keyboard() => {
             // A page that is gone needs no keyboard.
             page.with(|pane| drop(pane.focus()));

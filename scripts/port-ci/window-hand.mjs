@@ -198,8 +198,12 @@ await check('its buttons make it large, small, and minimize it', async () => {
   await hand.click(await onScreen(control(2)));
   await until('a small window', () => !hand.isLarge(handle));
   await sleep(700);
+  const size = () => page.evaluate(() => [innerWidth, innerHeight]);
+  const shown = await size();
   await hand.click(await onScreen(control(1)));
   await until('a minimized window', () => hand.isMinimized(handle));
+  await sleep(700);
+  assert.deepEqual(await size(), shown, 'its page keeps its size');
 });
 
 await check('a second start brings the minimized window back, and opens no other', async () => {
@@ -311,7 +315,8 @@ await check('the buttons at the side of the mouse leave the page of the app alon
   assert.deepEqual(await page.evaluate(() => [window.sides.join(), window.steps]), ['down 3,up 3,down 4,up 4', 0]);
 });
 
-await check('the button at the side goes back once in a Browser pane', async () => {
+// The step back is the screen's to take, and this pane has no screen.
+await check('a Browser pane hears the buttons at the side, and leaves its page by none', async () => {
   const site = http.createServer((request, response) => {
     response.setHeader('content-type', 'text/html');
     response.end(`<title>${request.url}</title><body style="margin:0;background:#1a7f37;height:3000px">`);
@@ -331,12 +336,14 @@ await check('the button at the side goes back once in a Browser pane', async () 
     await sleep(1_000);
     const [left, top] = insideOf({ handle });
     const middle = { x: left + bounds.x + bounds.width / 2, y: top + bounds.y + bounds.height / 2 };
+    const run = (script) => app.ask('pane.run', { key: pane, script });
+    await run("window.sides = []; addEventListener('auxclick', (event) => window.sides.push(event.button))");
     await hand.click(middle, 'back');
-    await until('an earlier page', async () => await title() !== '/third');
     await sleep(1_000);
-    assert.equal(await title(), '/second');
     await hand.click(middle, 'forward');
-    await until('the last page again', async () => await title() === '/third');
+    await sleep(1_000);
+    assert.equal(await title(), '/third');
+    assert.equal(await run('window.sides.join()'), '3,4');
   } finally {
     await app.ask('pane.act', { key: pane, act: 'close' });
     site.close();

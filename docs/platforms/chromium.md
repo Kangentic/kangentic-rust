@@ -40,7 +40,8 @@ window, puts a page of Chromium into it, and answers what Tauri asks. The rest o
   program type into a terminal.
 - **The debugging protocol listens nowhere.** The feature `driven` of `crates/main/browser/chromium` can open a port for tests. The browser of a
   checkout has it, and `package` refuses such a browser.
-- **The app's page has a profile of its own,** `kng-app`, in the folder `panes` of the data folder. Cleaning up the jars of a project leaves it alone.
+- **The app's page has a profile of its own,** `kng-app`, in the folder `panes` of the data folder. Cleaning up the jars of a project leaves it alone. It keeps no
+  cookies, except in a preview, whose server learns from one which build the page runs.
 - **The sandbox is on.** On Windows CEF gives it only to a program that its own `bootstrap.exe` started, which is why that file ships.
 
 ## The side buttons of the mouse
@@ -55,7 +56,9 @@ goes back.
   keep its folder for five seconds more.
 - **When the window's program is gone without a word,** the browser ends within a second.
 - **A start in that time waits.** Two of Chromium cannot share a folder. The new one waits up to ten seconds for the last one.
-- **A page that crashed** is loaded again. **When the browser itself ends,** the window's program waits at most 2 seconds until the core has heard of it, and
+- **A page that crashed** is loaded again. Chromium gives such a page the keyboard, and on Windows it brings the app to the front for that. So the browser locks the
+  front until the page is there (`hold_front` in `helper/system.rs`).
+- **When the browser itself ends,** the window's program waits at most 2 seconds until the core has heard of it, and
   ends with code 1. The core and the agents go on, and the next start opens a window on them.
 
 ## Where a checkout has it

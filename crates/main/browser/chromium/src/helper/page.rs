@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use super::{asks, client, on_ui, on_ui_after, own, path_text, say, say_with, system};
 use crate::link::{NewPage, PaneId, ToApp, ToHelper};
 use crate::loads::Loads;
-use crate::own_page::origin_of;
+use crate::own_page::{OWN_ORIGIN, origin_of};
 
 /// The helper's own DevTools commands count from here. The app's count from 1 for each pane.
 const OWN_COMMANDS: i32 = 1_000_000_000;
@@ -26,6 +26,8 @@ const CLOSE_LIMIT_MS: i64 = 5000;
 /// The same when the app has ended without a word. Its windows went with it, so no page can close as it should.
 #[cfg(not(target_os = "macos"))]
 const ALONE_LIMIT_MS: i64 = 1000;
+/// How long nobody comes to the front while a page that crashed gets a new process, when no document comes of it.
+const FRONT_LIMIT_MS: i64 = 1000;
 /// How long a page that closes may take to leave its document, which a page that hangs never does.
 const LEAVE_LIMIT_MS: i64 = 2000;
 
@@ -54,6 +56,8 @@ pub(super) struct Page {
     pub(super) had_box: bool,
     /// It closes once it has left its document.
     is_leaving: bool,
+    /// Its process is gone, and no document has come since.
+    has_crashed: bool,
     /// Whether the app heard that the page has the keyboard.
     has_focus: bool,
     zoom: f64,
@@ -99,6 +103,13 @@ thread_local! {
 /// Read or change a page. `work` must not call Chromium.
 pub(super) fn with<T>(pane: PaneId, work: impl FnOnce(&mut Page) -> T) -> Option<T> {
     PAGES.with(|pages| pages.borrow_mut().get_mut(&pane).map(work))
+}
+
+/// Chromium reads the cookies before it takes a file from us, and on Linux they wait until the keyring is open. The app has
+/// none, and its board does not wait for a password. A page that comes from the server of a preview tells it with a cookie
+/// which build it runs.
+fn needs_cookies(own: Option<&Own>) -> bool {
+    own.is_none_or(|own| own.origin != origin_of(OWN_ORIGIN))
 }
 
 pub(super) fn is_own(pane: PaneId) -> bool {
@@ -201,10 +212,39 @@ pub(super) fn handle(message: ToHelper, body: Vec<u8>) {
     }
 }
 
+/// Whether a document comes of it, in a new process when the last one is gone. The tools of an agent load one through DevTools.
+fn loads(message: &ToHelper, body: &[u8]) -> bool {
+    match message {
+        ToHelper::Reload { .. }
+        | ToHelper::Navigate { .. }
+        | ToHelper::Back { .. }
+        | ToHelper::Forward { .. } => true,
+        ToHelper::DevTools { .. } => [&b"\"Page.navigate\""[..], b"\"Page.reload\""]
+            .iter()
+            .any(|method| body.windows(method.len()).any(|part| part == *method)),
+        _ => false,
+    }
+}
+
+pub(super) fn crashed(pane: PaneId) {
+    with(pane, |page| page.has_crashed = true);
+}
+
+/// A document is there.
+pub(super) fn is_back(pane: PaneId) {
+    if with(pane, |page| std::mem::take(&mut page.has_crashed)) == Some(true) {
+        system::hold_front(false);
+    }
+}
+
 fn act(pane: PaneId, message: ToHelper, body: &[u8]) {
     let (Some(browser), Some(host)) = (browser(pane), host(pane)) else {
         return;
     };
+    if with(pane, |page| page.has_crashed) == Some(true) && loads(&message, body) {
+        system::hold_front(true);
+        on_ui_after(FRONT_LIMIT_MS, || system::hold_front(false));
+    }
     match message {
         ToHelper::Size { width, height, .. } => system::resize(host.window_handle(), width, height),
         ToHelper::Moved { .. } => {
@@ -369,8 +409,7 @@ pub(super) fn devtools(pane: PaneId, message: &[u8]) {
 
 // ---- Pages that come and go ----
 
-/// With `is_apps` it is the profile of the app's own pages.
-fn profile(folder: &str, is_apps: bool) -> Option<RequestContext> {
+fn profile(folder: &str, has_cookies: bool) -> Option<RequestContext> {
     if let Some(profile) = PROFILES.with(|profiles| profiles.borrow().get(folder).cloned()) {
         return Some(profile);
     }
@@ -378,9 +417,7 @@ fn profile(folder: &str, is_apps: bool) -> Option<RequestContext> {
         .and_then(|_| DATA_DIR.with(|data_dir| data_dir.borrow().clone()))?;
     let settings = RequestContextSettings {
         cache_path: path_text(&root.join(folder)),
-        // Chromium reads the cookies before it takes a file from us, and on Linux they wait until the keyring is open. The
-        // app has none, and its board does not wait for a password.
-        cookieable_schemes_exclude_defaults: i32::from(is_apps),
+        cookieable_schemes_exclude_defaults: i32::from(!has_cookies),
         ..Default::default()
     };
     let profile = request_context_create_context(Some(&settings), None)?;
@@ -491,7 +528,8 @@ fn open(pane: PaneId, folder: &str, window: isize, (width, height): (i32, i32), 
     let mut profile = if is_ending {
         None
     } else {
-        profile(folder, is_own(pane))
+        let has_cookies = with(pane, |page| needs_cookies(page.own.as_ref()));
+        profile(folder, has_cookies.unwrap_or(true))
     };
     let known = with(pane, |page| {
         let own = page.own.as_ref();
@@ -777,5 +815,36 @@ fn own_answer(pane: PaneId, message: &[u8]) {
 pub(super) fn clearing_crashed(pane: PaneId) {
     if pane & CLEARS != 0 {
         on_ui(move || close(pane));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{OWN_ORIGIN, Own, ToHelper, loads, needs_cookies, origin_of};
+
+    #[test]
+    fn a_page_comes_back_by_a_load_of_the_person_and_of_an_agent() {
+        let devtools = |method: &str| {
+            let body = format!("{{\"id\":1,\"method\":\"{method}\",\"params\":{{}}}}");
+            loads(&ToHelper::DevTools { pane: 1 }, body.as_bytes())
+        };
+        assert!(loads(&ToHelper::Reload { pane: 1 }, b""));
+        assert!(devtools("Page.navigate") && devtools("Page.reload"));
+        assert!(!devtools("Page.enable") && !devtools("Runtime.evaluate"));
+        assert!(!loads(&ToHelper::Focus { pane: 1 }, b""));
+    }
+
+    #[test]
+    fn only_the_app_s_page_that_comes_from_the_app_has_no_cookies() {
+        let own = |url: &str| Own {
+            bridge: String::new(),
+            origin: origin_of(url).to_owned(),
+            background: None,
+        };
+        assert!(!needs_cookies(Some(&own(&format!(
+            "{OWN_ORIGIN}index.html"
+        )))));
+        assert!(needs_cookies(Some(&own("http://127.0.0.1:5174/"))));
+        assert!(needs_cookies(None), "a pane");
     }
 }
