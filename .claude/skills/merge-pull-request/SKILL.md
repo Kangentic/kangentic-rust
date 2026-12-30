@@ -11,7 +11,7 @@ of the next tasks begin on. This is the **Merge column** skill. It assumes the
 **Testing column** (`/pull-request`) already created the PR and drove its CI checks to all-green and
 flake-free.
 
-It verifies the CI checks are green and merges the way GitHub allows: `main` needs the check `Rust app` and a
+It verifies the CI checks are green and merges the way GitHub allows: `main` needs the check `Complete` and a
 branch that is up to date, and no review. It never uses `--admin`, which would also waive a red check, and
 `.claude/settings.json` refuses it. The rule on `main` lets an admin past, so this skill reads both by itself and does not count on
 GitHub to refuse.
@@ -133,12 +133,12 @@ All else, such as an unclear comment, is a line in the report and holds nothing 
 3. Re-read the PR state: `gh pr view <pr> --repo Kangentic/kangentic-rust --json headRefOid,mergeable,mergeStateStatus,statusCheckRollup`.
    **Require EVERY check in the rollup to be green** - the whole set, not the
    branch-protection-required subset. That is the real gate; do not rely on the merge command to
-   enforce it. Green is SUCCESS, or SKIPPED: `rust-ci.yml` leaves out the jobs that the change cannot break, and `Rust app`
-   is red when one was skipped that should have run. So `Rust app` itself has to read SUCCESS. Record `<testedHead>` = `headRefOid`, which has to equal `git rev-parse HEAD`.
+   enforce it. Green is SUCCESS, or SKIPPED: `rust-ci.yml` leaves out the jobs that the change cannot break, and `Complete`
+   is red when one was skipped that should have run. So `Complete` itself has to read SUCCESS. Record `<testedHead>` = `headRefOid`, which has to equal `git rev-parse HEAD`.
 
-   **Never gate on `gh pr checks --required`.** Only `Rust app` is required, and a check beside it can still be
+   **Never gate on `gh pr checks --required`.** Only `Complete` is required, and a check beside it can still be
    running. Use `gh pr checks <pr> --repo Kangentic/kangentic-rust --json name,state` and confirm that every
-   row reads SUCCESS or SKIPPED, and `Rust app` SUCCESS.
+   row reads SUCCESS or SKIPPED, and `Complete` SUCCESS.
 
    `mergeStateStatus` has to read `CLEAN`. It reads `BEHIND` when another PR landed on `<sourceBranch>` since item 2, so go
    back to item 1. It reads `BLOCKED` when a check that `main` needs is failing, pending or missing: send a red one back now

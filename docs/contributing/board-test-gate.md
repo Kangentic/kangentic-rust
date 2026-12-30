@@ -18,7 +18,7 @@ none of it: [CONTRIBUTING.md](../../CONTRIBUTING.md) has the way in through a pu
 Moving it into **Merge** runs `/merge-pull-request`: it merges the pull request when every check is green and the branch is up to date,
 then fast-forwards local `main`. `/test` is for **manual local runs** only and is not wired to a column.
 
-What the checks are, and how to run one of them here, is in [Checks on GitHub](github-checks.md). `main` needs the check `Rust app` and a
+What the checks are, and how to run one of them here, is in [Checks on GitHub](github-checks.md). `main` needs the check `Complete` and a
 branch that is up to date. So the tree that lands is the tree that was tested, and the push to `main` does not test it again.
 
 One way goes past that. `/merge-back` pushes a small change straight to `main`, such as the board file or a document, and only when a

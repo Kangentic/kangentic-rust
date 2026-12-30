@@ -7,7 +7,7 @@ allowed-tools: Read, Glob, Grep, Write, Bash(git:*), Bash(node:*), Bash(gh run:*
 # Run on GitHub
 
 Starts the whole check (`.github/workflows/rust-ci.yml`) or a part of it (`rust-part.yml`) by hand on a branch of its own, waits for it and says
-what failed. It opens no pull request, merges nothing and changes no code. A run by hand has no job named `Rust app`, so it never counts as the
+what failed. It opens no pull request, merges nothing and changes no code. A run by hand has no job named `Complete`, so it never counts as the
 check of a pull request.
 
 **Usage:** `/run-on-github [what] [names]`

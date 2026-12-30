@@ -57,7 +57,7 @@ Asking for `/merge-back` is the go-ahead for the commit. Three points matter mor
   - **Everything else,** `RELEASE_NOTES.md` too, which is compiled into the app: no such line. The whole check runs on `main`
     after the push.
 
-  `[skip ci]` belongs to this skill alone. In a pull request the check `Rust app` would never start, and the merge would wait forever.
+  `[skip ci]` belongs to this skill alone. In a pull request the check `Complete` would never start, and the merge would wait forever.
 
 ## Step 2 - Rebase
 

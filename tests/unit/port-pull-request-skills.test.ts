@@ -81,7 +81,7 @@ describe('the skills that talk to GitHub', () => {
     const merge = readSkill('merge-pull-request').replace(/\s+/g, ' ');
     expect(merge).toContain('**Require EVERY check in the rollup to be green**');
     expect(merge).toContain('Green is SUCCESS, or SKIPPED');
-    expect(merge).toContain('`Rust app` itself has to read SUCCESS');
+    expect(merge).toContain('`Complete` itself has to read SUCCESS');
     // tests/unit/port-ci-watch.test.ts holds the same for the script that `/pull-request` waits with.
     expect(readSkill('pull-request')).toContain('node scripts/port-ci/watch.mjs pr <pr>');
   });
