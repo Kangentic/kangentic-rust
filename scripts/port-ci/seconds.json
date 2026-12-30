@@ -444,7 +444,7 @@
    "seconds": 16.4,
    "tests": 8
   },
-  "ui/board-keyboard-drag-intent.spec.ts": {
+  "ui/board_keyboard_drag_intent.rs": {
    "seconds": 24.9,
    "tests": 14
   },

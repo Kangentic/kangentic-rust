@@ -142,11 +142,6 @@ const EXPLAINED = [
     'a panel saved as hidden is shown again at start, at the saved width',
     'the core always says that the project panel is 260 pixels wide',
   ],
-  [
-    'ui/board_keyboard_drag_intent.rs',
-    'column wrappers are not Tab stops and only custom columns carry a grip',
-    'Tab stops at each column',
-  ],
 ].map(([spec, text, what]) => ({ spec, broken: NO_BREAK, text, why: `played on a page where ${what}. Both files fail in it, where it looks at that` }));
 
 /** Why a difference is none between the cases, or nothing. */

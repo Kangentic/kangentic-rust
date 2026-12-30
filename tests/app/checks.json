@@ -106,7 +106,7 @@
       "tests/ui/base_ref_picker.rs",
       "tests/ui/board_cross_column_drop_gap.rs",
       "tests/ui/board_drag_skips_card_content.rs",
-      "tests/ui/board-keyboard-drag-intent.spec.ts",
+      "tests/ui/board_keyboard_drag_intent.rs",
       "tests/ui/board_pick_box.rs",
       "tests/ui/bulk_delete_failures.rs",
       "tests/ui/bulk_delete_progress.rs",
