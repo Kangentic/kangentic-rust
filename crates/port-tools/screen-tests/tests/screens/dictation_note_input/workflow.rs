@@ -1,6 +1,5 @@
 //! The back button on the page of a workflow, where no Browser pane is open. A short press goes back to the board, and a long one is for
 //! talking. Without these a short press shows the chip and types nothing, or the workflow stays open.
-use std::time::Duration;
 
 use serde_json::json;
 
@@ -11,6 +10,7 @@ use super::talk::{
 use super::{App, WAIT};
 use crate::expect::{expect, poll};
 use crate::locator::Find;
+use crate::steps::pause;
 
 const IN_WORKFLOW: Talk = Talk {
     in_workflow: true,
@@ -93,7 +93,7 @@ pub fn hold_shows_the_chip() {
     // Now the engine takes longer to start than a short press lasts, which is 200 ms. The chip has to be there as soon as it has started.
     steer(&app.page, "__holdStarts", &json!([]));
     point(&app.page, &[BACK_DOWN]);
-    std::thread::sleep(Duration::from_millis(400));
+    pause(400);
     steer(&app.page, "__releaseStart", &json!([0, "mock-dictation-2"]));
     app.expect_status("recording");
     expect(&app.chip()).to_be_visible();

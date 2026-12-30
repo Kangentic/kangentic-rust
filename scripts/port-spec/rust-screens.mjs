@@ -40,7 +40,10 @@ export function partsOf(root, name, seen = new Set()) {
   const inside = fs.existsSync(folder) ? fs.readdirSync(folder, { recursive: true }).filter((one) => one.endsWith('.rs')).sort() : [];
   for (const one of inside) seen.add(`${RUST_SCREENS}/${name}/${one.replaceAll('\\', '/')}`);
   for (const one of [own, ...inside.map((part) => `${RUST_SCREENS}/${name}/${part}`)]) {
-    for (const [, other] of fs.readFileSync(path.join(root, one), 'utf8').matchAll(/\bsuper::(?!super\b)(\w+)/g)) partsOf(root, other, seen);
+    // One `use` can name several of them in braces, and a name in there that is no file is left out.
+    for (const [, other, several = ''] of fs.readFileSync(path.join(root, one), 'utf8').matchAll(/\bsuper::(?!super\b)(?:(\w+)|\{([^;]*)\};)/g)) {
+      for (const each of other ? [other] : several.match(/\w+/g) ?? []) partsOf(root, each, seen);
+    }
   }
   return [...seen];
 }
@@ -54,10 +57,15 @@ export function rustTextKey(root, file) {
     .filter((entry) => entry.isFile() && isWanted(entry.name))
     .map((entry) => path.join(entry.parentPath, entry.name));
   const seeds = `${RUST_SCREENS}/seeds`;
+  // The parts of what lies around the files, such as the scripts of `layout_change`. The demo is a program of its own.
+  const around = fs.readdirSync(path.join(root, RUST_PROGRAM), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !['screens', 'demo'].includes(entry.name))
+    .map((entry) => `${RUST_PROGRAM}/${entry.name}`);
   const files = [
     ...parts.map((one) => path.join(root, one)),
     // The list of all files changes with each new one, and no case with it.
     ...inFolder(RUST_PROGRAM, (name) => name !== 'screens.rs'),
+    ...around.flatMap((folder) => inFolder(folder, () => true, { recursive: true })),
     ...(fs.existsSync(path.join(root, seeds)) ? inFolder(seeds, (name) => own.some((one) => name.startsWith(one))) : []),
     ...ENGINE.filter((folder) => fs.existsSync(path.join(root, folder))).flatMap((folder) => inFolder(folder, () => true, { recursive: true })),
   ];

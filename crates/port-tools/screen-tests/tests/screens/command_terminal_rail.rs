@@ -3,7 +3,6 @@
 //! Its edge can be dragged between 200 and 400 pixels. A pull past half the least width folds it. The rail gets its room from the panel,
 //! so no terminal gets another size, which would make its agent draw again. Only a maximized panel has no room to give.
 use std::collections::BTreeMap;
-use std::time::Duration;
 
 use serde::Deserialize;
 use serde_json::json;
@@ -14,7 +13,7 @@ use crate::layout_change::is_manager_resize_gate_open;
 use crate::locator::{Area, Click, Find, Locator, Role, pattern};
 use crate::page::{Open, Page};
 use crate::runner::File;
-use crate::steps::set_timeout;
+use crate::steps::{pause, set_timeout};
 use crate::terminal::open_command_terminal;
 
 pub const FILE: File = File::free(&[
@@ -163,6 +162,7 @@ pub fn earlier(project: &str, conversations: &[(String, String)], minutes_apart:
 
 /// The saved place of the rail.
 #[derive(Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
 struct Saved {
     width: f64,
     collapsed: bool,
@@ -752,7 +752,7 @@ fn pushes_the_panel() {
         "the second terminal",
     );
     // A terminal is told of another size only after a pause, so this looks at a stretch of time.
-    std::thread::sleep(Duration::from_millis(600));
+    pause(600);
     assert_eq!(panel.resized(), [""; 0]);
 }
 

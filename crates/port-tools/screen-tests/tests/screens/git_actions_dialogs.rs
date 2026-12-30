@@ -1,6 +1,5 @@
 //! The edges of the git dialogs: what a dialog keeps while the state of the checkout changes under it, how a create that failed or
 //! went through reads, when an action is off and why, and when the page asks git at all.
-use std::time::Duration;
 
 use serde_json::{Value, json};
 
@@ -11,7 +10,7 @@ use crate::locator::{Find, Locator, Role};
 use crate::one_agent::{OneAgent, SESSION, TASK};
 use crate::page::Page;
 use crate::runner::File;
-use crate::steps::set_timeout;
+use crate::steps::{pause, set_timeout};
 use crate::terminal::open_command_terminal;
 
 pub const FILE: File = File::free(&[
@@ -326,11 +325,6 @@ impl<'a> Reads<'a> {
         cause();
         poll(|| self.count()).timeout(10_000).to_be(before + 1);
     }
-}
-
-/// Only time can show that nothing happens. Between two reads are at most 3 seconds.
-fn let_time_pass(milliseconds: u64) {
-    std::thread::sleep(Duration::from_millis(milliseconds));
 }
 
 /// There is something to commit, to push and to open a pull request for.
@@ -711,7 +705,7 @@ fn when_it_reads() {
         }
     });
     // A second read would have started by now.
-    let_time_pass(500);
+    pause(500);
     assert_eq!(reads.count(), before + 1);
 
     set_activity(&page, "thinking", &Value::Null);
@@ -744,7 +738,7 @@ fn older_answer() {
     expect(&badge).to_have_attribute("data-badge", "uncommitted");
     // The older one comes last and says that all is clean. Nobody may listen to it.
     reads.answer(0, json!({}));
-    let_time_pass(300);
+    pause(300);
     expect(&badge).to_have_attribute("data-badge", "uncommitted");
 }
 
@@ -783,7 +777,8 @@ fn parked_window() {
     poll(is_parked).to_be(true);
     let before = reads.count();
     fire_diff(&page, WORKTREE);
-    let_time_pass(3_500);
+    // Between two reads are at most 3 seconds.
+    pause(3_500);
     assert_eq!(reads.count(), before);
 }
 

@@ -575,11 +575,11 @@ reveals what that one cannot avoid.
 - **Test (dictation, real flow):** `crates/port-tools/screen-tests/tests/screens/dictation_note_input.rs` drives the actual
   push-to-talk hotkey against the real note input, so it exercises both things a store write cannot
   reach: the target resolved from `document.activeElement` inside the capture-phase press handler,
-  and the native-setter write reaching React rather than only the DOM node. It is the only spec in
-  the tree that needs a microphone, so it launches its own browser with Chromium's fake media
-  device; no assertion depends on the audio content. Its converse case (focus a terminal, and the
-  transcript still goes to the PTY with the note input untouched) is what stops a "fix" that merely
-  stopped routing to terminals from passing.
+  and the native-setter write reaching React rather than only the DOM node. It needs a
+  microphone, so it launches its own browser with Chromium's fake media device; no assertion
+  depends on the audio content. Its converse case (focus a terminal, and the transcript
+  still goes to the PTY with the note input untouched) is what stops a "fix" that merely stopped
+  routing to terminals from passing.
 - **Test (real guest):** `tests/app/end-to-end/browser-popup-window.spec.ts` is the only tier with a live
   `<webview>`, so it is the only place the popup's origin title and shared `Session` can be checked.
 - **Review:** `/code-review` flags a new agent-reachable path that focuses, and a new `openWindow`

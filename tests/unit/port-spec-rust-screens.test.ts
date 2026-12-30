@@ -107,14 +107,17 @@ describe('screen tests in Rust', () => {
     write(`${RUST_SCREENS}/seeds/toast.js`, '1');
     write(`${RUST_SCREENS}/../screens.rs`, 'mod toast;');
     write(`${RUST_SCREENS}/../page.rs`, 'one');
+    write(`${RUST_SCREENS}/../layout_change/watch.js`, 'one');
+    write(`${RUST_SCREENS}/../demo/main.rs`, 'one');
     write('vendor/rustwright-core/src/lib.rs', 'one');
     write('vendor/rustwright-core/src/selector/parse.rs', 'one');
     write('crates/libraries/browser-page/src/page.rs', 'one');
     const first = rustTextKey(folder, own);
     write(`${RUST_SCREENS}/board.rs`, 'other');
     write(`${RUST_SCREENS}/../screens.rs`, 'mod toast; mod board;');
+    write(`${RUST_SCREENS}/../demo/main.rs`, 'other');
     expect(rustTextKey(folder, own)).toBe(first);
-    for (const name of [`${RUST_SCREENS}/toast.rs`, `${RUST_SCREENS}/seeds/toast.js`, `${RUST_SCREENS}/../page.rs`, 'vendor/rustwright-core/src/lib.rs', 'vendor/rustwright-core/src/selector/parse.rs', 'crates/libraries/browser-page/src/page.rs']) {
+    for (const name of [`${RUST_SCREENS}/toast.rs`, `${RUST_SCREENS}/seeds/toast.js`, `${RUST_SCREENS}/../page.rs`, `${RUST_SCREENS}/../layout_change/watch.js`, 'vendor/rustwright-core/src/lib.rs', 'vendor/rustwright-core/src/selector/parse.rs', 'crates/libraries/browser-page/src/page.rs']) {
       const before = rustTextKey(folder, own);
       write(name, 'changed');
       expect(rustTextKey(folder, own), name).not.toBe(before);
@@ -126,12 +129,13 @@ describe('screen tests in Rust', () => {
     const own = write(`${RUST_SCREENS}/toast.rs`, 'mod inner;\n');
     write(`${RUST_SCREENS}/toast/inner.rs`, 'use super::super::board::open;\nuse super::words;\n');
     write(`${RUST_SCREENS}/toast/inner/deep.rs`, '');
-    write(`${RUST_SCREENS}/board.rs`, 'use super::toast::inner;\n');
+    write(`${RUST_SCREENS}/board.rs`, 'use super::{\n    list::{first, second},\n    toast::inner,\n};\n');
+    write(`${RUST_SCREENS}/list.rs`, '');
     write(`${RUST_SCREENS}/board/card.rs`, '');
     write(`${RUST_SCREENS}/other.rs`, '');
     write(`${RUST_SCREENS}/seeds/board.js`, '1');
     const parts = partsOf(folder, 'toast');
-    expect(parts.toSorted()).toEqual(['board.rs', 'board/card.rs', 'toast.rs', 'toast/inner.rs', 'toast/inner/deep.rs'].map((name) => `${RUST_SCREENS}/${name}`));
+    expect(parts.toSorted()).toEqual(['board.rs', 'board/card.rs', 'list.rs', 'toast.rs', 'toast/inner.rs', 'toast/inner/deep.rs'].map((name) => `${RUST_SCREENS}/${name}`));
     write(`${RUST_SCREENS}/../page.rs`, 'one');
     for (const name of [...parts, `${RUST_SCREENS}/seeds/board.js`]) {
       const before = rustTextKey(folder, own);

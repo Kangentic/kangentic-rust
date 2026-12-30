@@ -44,6 +44,7 @@ impl Deref for Panel {
 
 /// The place of the panel as it is saved, in parts of the room between the bars at the top and at the bottom.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
 struct Place {
     x: f64,
     y: f64,
