@@ -7,8 +7,17 @@
 const IS_TEST = /(?:^|\/|_)tests?\.rs$|\/tests\//;
 /** Code that calls the browser. Only the tests in a page run it, and a break is tried with the native ones. */
 export const callsBrowser = (text) => /\b(?:web_sys|js_sys|wasm_bindgen|dioxus)\b/.test(text);
-/** The day's largest files. Some 1000 lines take an hour or two. */
+/** The day's largest files. */
 const MOST_FILES = 3;
+/** About an hour. In the first night 1810 lines had 402 breaks, and each took 20 seconds. A crate with slow tests takes longer. */
+const LINES_A_NIGHT = 800;
+const DAY = 24 * 60 * 60 * 1000;
+
+/** The part of the breaks that this night makes, as port-box.mjs takes it. The next night makes the next part, when the files are the same. */
+export function shareOfNight(lines, now) {
+  const shares = Math.max(1, Math.ceil(lines / LINES_A_NIGHT));
+  return shares === 1 ? [] : [`--shard=${Math.floor(now / DAY) % shares}/${shares}`];
+}
 
 /** The rows of `git log --numstat`, added up: file -> lines that came in. A file that was renamed is under no name of today. */
 export function addedLines(numstat) {

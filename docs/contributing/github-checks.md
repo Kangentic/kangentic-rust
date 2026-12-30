@@ -112,7 +112,7 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
   `scripts/port-lines.mjs`, or when one of the two counts is missing or from another commit. A line in `tests/app/lines-not-run.json` counts as run. The
   number only goes up: the job says when it can be raised. New lines are held before that, by `port-check.mjs` in Code Review.
 - **`Breaks`** takes the crate that grew most in the last day, leaves out screens and files that call the browser, breaks its three largest changed files in one place after the other,
-  and plays its tests each time. A break that no test noticed is a notice at the job and no failure. `node scripts/port-box.mjs mutants <crate>`
+  and plays its tests each time. It takes as many breaks as fit in about an hour, and another share the next night. A break that no test noticed is a notice at the job and no failure. `node scripts/port-box.mjs mutants <crate>`
   does it for any crate.
 - **`Electron`** plays the frozen app's own unit tests, and the shared specs of `tests/app/` on that app. Its code never changes, and the specs, the
   helpers and the packages do. A spec that no longer tells what 0.74.0 does fails only here. The unit tests get a newer Node than all other

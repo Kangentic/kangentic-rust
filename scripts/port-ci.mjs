@@ -64,7 +64,7 @@ import { dropUnused, makeFront } from './port-ci/before-sccache.mjs';
 import { desktopMerge } from './port-ci/desktop.mjs';
 import { brokenLibraries, librarySteps, makeRefuser, ownSteps } from './port-ci/libraries.mjs';
 import { macosSteps } from './port-ci/macos.mjs';
-import { addedLines, callsBrowser, chooseFiles, judge } from './port-ci/mutants.mjs';
+import { addedLines, callsBrowser, chooseFiles, judge, shareOfNight } from './port-ci/mutants.mjs';
 import { computerLine, meterLine, openMeter } from './port-ci/meter.mjs';
 import { brokenCrates } from './port-ci/ours.mjs';
 import { installPackages, keepPackages } from './port-ci/packages.mjs';
@@ -318,8 +318,10 @@ function breaks() {
     return 0;
   }
   const { name, files, left } = chosenFiles;
-  console.log(`== ${name}: ${files.join(', ')}${left.length > 0 ? `. Left out: ${left.join(', ')}` : ''}`);
-  const status = statusOf(['scripts/port-box.mjs', 'mutants', name, ...files]);
+  const lines = files.reduce((sum, file) => sum + fs.readFileSync(path.join(ROOT, file), 'utf8').split('\n').length, 0);
+  const share = shareOfNight(lines, Date.now());
+  console.log(`== ${name}: ${[...files, ...share].join(', ')}${left.length > 0 ? `. Left out: ${left.join(', ')}` : ''}`);
+  const status = statusOf(['scripts/port-box.mjs', 'mutants', name, ...files, ...share]);
   const said = path.join(ROOT, 'dist', 'port-box', 'results.txt');
   const { passed, missed } = judge(status, fs.existsSync(said) ? fs.readFileSync(said, 'utf8') : '');
   annotate(`${name}: ${missed.length} breaks that no test noticed`, missed.join('\n'), { kind: 'notice' });

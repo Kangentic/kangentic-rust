@@ -16,9 +16,10 @@ import { JOBS as PLANNED } from '../../scripts/port-ci/plan.mjs';
 import { BUILD, keepPrograms, programFiles } from '../../scripts/port-ci/programs.mjs';
 import { CANVAS_FILE, isLeftOutCaseByCase, programShards, programSpecs, screenShards, screenSpecs, secondsFrom, secondsFromLog } from '../../scripts/port-ci/screens.mjs';
 import { buildEnvironment, checkSteps, clippySteps, cratesIn, cratesInPart, cratesOf, GROUPS, groupOf, groupsOf, namedCrates, partOf, PROGRAMS, recordingSteps, testSteps, TOOLS_GROUP } from '../../scripts/port-ci/steps.mjs';
-import { addedLines, callsBrowser, chooseFiles, judge as judgeBreaks } from '../../scripts/port-ci/mutants.mjs';
+import { addedLines, callsBrowser, chooseFiles, judge as judgeBreaks, shareOfNight } from '../../scripts/port-ci/mutants.mjs';
 import { decide, WHOLE_RUNS } from '../../scripts/port-ci/may-ship.mjs';
 import { BINARYEN, BUNDLER, BUNDLER_VERSION, DX_VERSION, LLVM_COV, LLVM_COV_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
+import { readArguments as readBoxArguments } from '../../scripts/port-box.mjs';
 import { hasIgnored, LEFT_OUT, testsOfPart } from '../../scripts/port-box/inside.mjs';
 import { EMPTY_PAGE } from '../../scripts/port-spec/build-page.mjs';
 import { allSpecs, readGroups, readLeftOut, specsNamed } from '../../scripts/port-spec/files.mjs';
@@ -745,6 +746,16 @@ describe('the breaks of the night', () => {
   it('are in no file that calls the browser, which only a page runs', () => {
     for (const text of ['use web_sys::MouseEvent;', 'use wasm_bindgen::JsCast;', 'let now = js_sys::Date::now();', 'use dioxus::prelude::*;']) expect(callsBrowser(text)).toBe(true);
     expect(callsBrowser('use crate::web_system::Row;\n// Like the original, without dioxusly words.')).toBe(false);
+  });
+
+  it('are about an hour of them, and another share the next night', () => {
+    const day = 24 * 60 * 60 * 1000;
+    expect(shareOfNight(800, day)).toEqual([]);
+    expect(shareOfNight(0, day)).toEqual([]);
+    const nights = [30, 31, 32, 33].map((night) => shareOfNight(1810, night * day + 1));
+    expect(nights).toEqual([['--shard=0/3'], ['--shard=1/3'], ['--shard=2/3'], ['--shard=0/3']]);
+    // The container refuses any other words.
+    expect(readBoxArguments(['mutants', 'git', 'crates/main/git/src/a.rs', ...nights[1]])).toMatchObject({ inside: ['git', 'crates/main/git/src/a.rs', '--shard=1/3'] });
   });
 
   it('are red only when nothing could be broken', () => {
