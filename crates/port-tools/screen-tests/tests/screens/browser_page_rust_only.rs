@@ -65,6 +65,10 @@ pub const FILE: File = File::free(&[
         page_with_routes,
     ),
     ("a route that fails does not stop the next", broken_route),
+    (
+        "a command fails at once when its page closes under it",
+        closed_under_a_command,
+    ),
     ("a browser that has ended answers no more", ended_browser),
     ("an assertion that does not hold fails the case", unmet),
     ("nobody waits until a toast is gone by itself", no_toast),
@@ -219,6 +223,10 @@ fn page_with_routes() {
 
 fn broken_route() {
     page::a_route_that_fails_does_not_stop_the_next(&plain_browser());
+}
+
+fn closed_under_a_command() {
+    page::a_command_fails_at_once_when_its_page_closes_under_it(&plain_browser());
 }
 
 fn ended_browser() {

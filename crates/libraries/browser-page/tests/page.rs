@@ -481,6 +481,35 @@ pub fn a_route_that_fails_does_not_stop_the_next(browser: &Browser) {
     }
 }
 
+/// A command that is on its way when its page closes gets no answer from the browser. It fails all the same, and at once.
+pub fn a_command_fails_at_once_when_its_page_closes_under_it(browser: &Browser) {
+    for in_a_row in [false, false, false, true, true, true] {
+        let page = open(browser, "");
+        let other = page.clone();
+        let sender = std::thread::spawn(move || {
+            loop {
+                let kept = json!({ "cacheDisabled": true });
+                let asked = Instant::now();
+                let answer = if in_a_row {
+                    let both = vec![kept.clone(), kept];
+                    other
+                        .send_together("Network.setCacheDisabled", both)
+                        .map(drop)
+                } else {
+                    other.send("Network.setCacheDisabled", kept).map(drop)
+                };
+                if answer.is_err() {
+                    return asked.elapsed();
+                }
+            }
+        });
+        page.close().expect("a page that closes");
+        let took = sender.join().expect("the sender");
+        // Unanswered, it waits for the 30 seconds that a command has.
+        assert!(took < LONG, "it waited {took:?}");
+    }
+}
+
 pub fn has_the_size_the_medium_and_the_words_it_was_given(browser: &Browser) {
     let options = ContextOptions {
         viewport: (800, 600),
