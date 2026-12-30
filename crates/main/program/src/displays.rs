@@ -31,3 +31,30 @@ pub fn as_displays(desks: &Desks) -> Vec<Display> {
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_place_goes_there_and_back_with_each_side_where_it_was() {
+        let there = Place {
+            x: -1.5,
+            y: 2.0,
+            width: 300.25,
+            height: 40.0,
+        };
+        let taken = rect(there);
+        let sides =
+            |x: f64, y: f64, width: f64, height: f64| [x, y, width, height].map(f64::to_bits);
+        assert_eq!(
+            sides(taken.x, taken.y, taken.width, taken.height),
+            sides(-1.5, 2.0, 300.25, 40.0)
+        );
+        let back = place(taken);
+        assert_eq!(
+            sides(back.x, back.y, back.width, back.height),
+            sides(-1.5, 2.0, 300.25, 40.0)
+        );
+    }
+}

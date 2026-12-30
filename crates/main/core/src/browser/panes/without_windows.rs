@@ -56,3 +56,16 @@ pub fn panes_without_windows(guard: &RunGuard) -> Arc<dyn PaneSystem> {
     #[cfg(not(windows))]
     chromium_panes(guard, Arc::new(NoWindows), false)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nothing_is_done_on_the_thread_of_a_window_that_is_not_there() {
+        let (done, is_done) = std::sync::mpsc::channel::<()>();
+        NoWindows.run(Box::new(move || done.send(()).unwrap()));
+        // It let go of the work without doing it.
+        assert!(is_done.recv().is_err());
+    }
+}

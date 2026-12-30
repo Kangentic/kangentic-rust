@@ -375,6 +375,66 @@ mod tests {
         assert!(matches!(found, Err(ProgramError::Core(_))), "{found:?}");
     }
 
+    #[test]
+    fn a_core_that_could_not_start_writes_down_why() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        write_failure(&guard, &ProgramError::Core("the disk is full".to_owned()));
+        let written = fs::read_to_string(guard.data_dir().join(FAILURE)).unwrap();
+        assert_eq!(written, "the disk is full");
+    }
+
+    /// The program of a core that cannot start, because no file has this name.
+    fn no_program(folder: &Path, build: &str) -> CoreProgram {
+        CoreProgram {
+            program: folder.join("no-program"),
+            copied_from: None,
+            build: build.to_owned(),
+            launch: Vec::new(),
+        }
+    }
+
+    // runs-here: the core is a task of this test, no program has the name of the other one, and the only process is git.
+    #[tokio::test]
+    async fn a_window_takes_the_core_that_runs_and_starts_none_beside_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let program = no_program(folder.path(), "new");
+        let refused = find_core(&guard, &program, false).await;
+        assert!(refused.is_err(), "there is none, and it cannot start");
+        let claim = kangentic_core_link::claim(&guard, Role::Core).unwrap();
+        let desk = crate::DeskThread::start(&guard, tokio::runtime::Handle::current()).unwrap();
+        let core = tokio::spawn(async move { crate::serve(claim, &desk, "new".to_owned()).await });
+        for replace in [true, false] {
+            let window = find_core(&guard, &program, replace).await.unwrap();
+            assert_eq!(window.request(&AskBuild {}).await.unwrap(), "new");
+        }
+        // Later on a window stays with the core of another build.
+        let older = no_program(folder.path(), "old");
+        assert!(find_core(&guard, &older, false).await.is_ok());
+        assert!(stop_core(&guard).await.unwrap());
+        core.await.unwrap().unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_folder_that_never_opens_does_not_hold_the_window() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let claim = kangentic_core_link::claim(&guard, Role::Core).unwrap();
+        let mut services = kangentic_core_link::Services::new();
+        services
+            .answer(|_, OpenNamed { .. }| std::future::pending())
+            .unwrap();
+        let core = tokio::spawn(claim.serve(services, std::future::pending()));
+        let window = Window::connect(&guard, Role::Core).await.unwrap();
+        // From here on the clock goes on by itself once nothing else is to do.
+        tokio::time::pause();
+        let asked = tokio::time::Instant::now();
+        open_project(&window, "a folder".to_owned()).await;
+        assert!(asked.elapsed() >= OPENS_WITHIN);
+        core.abort();
+    }
+
     #[tokio::test]
     async fn there_is_nothing_to_stop_without_a_core() {
         let folder = tempfile::tempdir().unwrap();
