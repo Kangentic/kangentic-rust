@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use _rustwright::{RustwrightPointer, RustwrightWorld, RwError, decode_wire_value};
 use serde_json::{Value, json};
 
-use crate::page::{Button, sleep_until_next_look};
+use crate::page::{Button, sleep_until_next_look, unless_loading};
 use crate::{Check, Error, Page, Result, Unmet};
 
 /// Where an element is, from the left upper corner of the window.
@@ -171,23 +171,24 @@ impl Page {
             let answer = self
                 .engine()
                 .evaluate_selector(selector, &script, world, true, left);
-            match answer {
-                Ok(wire) => {
-                    let answer: Value =
-                        serde_json::from_str(&decode_wire_value(&wire)?).map_err(RwError::from)?;
-                    let words = || answer[1].as_str().unwrap_or_default().to_owned();
-                    match answer[0].as_str() {
-                        Some("done") => return Ok(answer[1].clone()),
-                        Some("never") => return Err(Error::Refused(words())),
-                        _ => {
-                            lacks = format!("waiting for locator('{selector}'): {}", words());
-                        }
-                    }
-                }
-                // The frame is not there yet, or the page was just loading another one.
-                Err(RwError::FrameNotReady(_) | RwError::EvaluationNotDispatched) => {}
+            let wire = match answer {
+                Ok(wire) => Some(wire),
                 Err(RwError::Timeout(_)) => break,
-                Err(error) => return Err(error.into()),
+                Err(error) => unless_loading(error, false)?,
+            };
+            let answer = wire.map(|wire| decode_wire_value(&wire)).transpose()?;
+            // No answer at all is `null`, and then the last one still says what was missing.
+            let answer: Value =
+                serde_json::from_str(answer.as_deref().unwrap_or("null")).map_err(RwError::from)?;
+            let words = answer[1].as_str();
+            match answer[0].as_str() {
+                Some("done") => return Ok(answer[1].clone()),
+                Some("never") => return Err(Error::Refused(words.unwrap_or_default().to_owned())),
+                _ => {
+                    lacks = words.map_or(lacks, |words| {
+                        format!("waiting for locator('{selector}'): {words}")
+                    });
+                }
             }
             if !sleep_until_next_look(turn, end) {
                 break;
@@ -367,15 +368,10 @@ impl Page {
 
     /// Right now, without waiting.
     pub fn count(&self, selector: &str) -> Result<usize> {
-        let count = self.read_all(
-            selector,
-            "return matches.length;",
-            RustwrightWorld::Isolated,
-        )?;
-        Ok(count
-            .as_u64()
-            .and_then(|count| usize::try_from(count).ok())
-            .unwrap_or_default())
+        let body = "return matches.length;";
+        let count = self.read_all(selector, body, RustwrightWorld::Isolated)?;
+        let count = count.as_u64().and_then(|count| usize::try_from(count).ok());
+        Ok(count.unwrap_or_default())
     }
 
     pub fn is_enabled(&self, selector: &str, limit: Duration) -> Result<bool> {

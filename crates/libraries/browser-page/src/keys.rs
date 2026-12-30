@@ -201,4 +201,52 @@ mod tests {
         assert_eq!(stroke("Enter", false).map(|key| key.text), Some("\r"));
         assert_eq!(stroke("nothing", false), None);
     }
+
+    #[test]
+    fn a_place_has_its_number_and_its_side() {
+        let shifted = pad("Numpad7", 36, "Home", "7", 103).stroke(true);
+        assert_eq!(Some(shifted), stroke("Numpad7", true));
+        assert_eq!(
+            (shifted.key, shifted.number, shifted.location),
+            ("7", 103, 3)
+        );
+        let right = at(2, "ShiftRight", 16, "Shift").stroke(false);
+        assert_eq!(Some(right), stroke("ShiftRight", false));
+        let letter = both("KeyA", 65, "a", "A").stroke(true);
+        assert_eq!((letter.key, letter.number), ("A", 65));
+        assert_eq!(Some(key("F2", 113, "F2").stroke(true)), stroke("F2", true));
+    }
+
+    /// The names are those of Playwright 1.66.1.
+    #[test]
+    fn a_mac_edits_a_text_with_its_own_keys() {
+        for (held, code, wanted) in [
+            ("", "Backspace", "deleteBackward"),
+            ("Shift", "Backspace", "deleteBackward"),
+            ("", "Delete", "deleteForward"),
+            ("", "ArrowLeft", "moveLeft"),
+            ("", "ArrowRight", "moveRight"),
+            ("", "ArrowUp", "moveUp"),
+            ("", "ArrowDown", "moveDown"),
+            ("Shift", "ArrowLeft", "moveLeftAndModifySelection"),
+            ("Shift", "ArrowRight", "moveRightAndModifySelection"),
+            ("Shift", "ArrowUp", "moveUpAndModifySelection"),
+            ("Shift", "ArrowDown", "moveDownAndModifySelection"),
+            ("Alt", "ArrowLeft", "moveWordLeft"),
+            ("Alt", "ArrowRight", "moveWordRight"),
+            ("Alt", "Backspace", "deleteWordBackward"),
+            ("Meta", "ArrowLeft", "moveToLeftEndOfLine"),
+            ("Meta", "ArrowRight", "moveToRightEndOfLine"),
+            ("Meta", "Backspace", "deleteToBeginningOfLine"),
+            ("Meta", "KeyA", "selectAll"),
+            ("Meta", "KeyC", "copy"),
+            ("Meta", "KeyX", "cut"),
+            ("Meta", "KeyV", "paste"),
+            ("Meta", "KeyZ", "undo"),
+            ("Shift+Meta", "KeyZ", "redo"),
+        ] {
+            assert_eq!(mac_command(held, code), Some(wanted), "{held} {code}");
+        }
+        assert_eq!(mac_command("", "KeyA"), None);
+    }
 }

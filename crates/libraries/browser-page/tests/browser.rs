@@ -1,10 +1,13 @@
 //! The Chromium that these tests use.
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex, PoisonError, Weak};
+use std::time::Duration;
 
-use kangentic_browser_page::{Browser, Launch};
+use kangentic_browser_page::{Browser, ContextOptions, Launch};
+use serde_json::Value;
 
 /// The one that `BROWSER_PAGE_CHROMIUM` names, or the newest that `npx playwright install` left on this computer.
-fn chromium() -> Option<PathBuf> {
+pub fn chromium() -> Option<PathBuf> {
     if let Some(program) = std::env::var_os("BROWSER_PAGE_CHROMIUM") {
         return Some(program.into());
     }
@@ -36,18 +39,41 @@ fn chromium() -> Option<PathBuf> {
         .find(|program| program.is_file())
 }
 
-/// Runs a test with a browser of its own. A computer without Chromium says so and passes: the program of the screen tests asks
-/// the same questions, and never starts without one.
+/// Runs a test with the browser that all tests at that moment share. The last one of them ends it. A computer without Chromium says so
+/// and passes: the program of the screen tests asks the same questions, and never starts without one.
 pub fn with_browser(test: impl FnOnce(&Browser)) {
+    static SHARED: Mutex<Weak<Browser>> = Mutex::new(Weak::new());
     let Some(program) = chromium() else {
         println!("no Chromium here, so nothing was asked");
         return;
     };
+    let browser = {
+        let mut shared = SHARED.lock().unwrap_or_else(PoisonError::into_inner);
+        let running = shared.upgrade();
+        let browser = running.unwrap_or_else(|| Arc::new(launch(program)));
+        *shared = Arc::downgrade(&browser);
+        browser
+    };
+    test(&browser);
+    if let Some(browser) = Arc::into_inner(browser) {
+        browser.close().expect("Chromium ends");
+    }
+}
+
+/// A browser that has drawn its first frame. On a busy computer that takes seconds, and no test is about it.
+fn launch(program: PathBuf) -> Browser {
     let how = Launch {
         program: Some(program),
         ..Launch::default()
     };
     let browser = Browser::launch(&how).expect("Chromium starts");
-    test(&browser);
-    browser.close().expect("Chromium ends");
+    let context = browser
+        .new_context(ContextOptions::default())
+        .expect("a context");
+    let page = context.new_page().expect("a page");
+    let frame = "() => new Promise((resolve) => requestAnimationFrame(() => resolve()))";
+    page.evaluate(frame, &Value::Null, Duration::from_secs(60))
+        .expect("the first frame");
+    context.close().expect("a context that closes");
+    browser
 }

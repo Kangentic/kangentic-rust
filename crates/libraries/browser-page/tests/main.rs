@@ -7,6 +7,7 @@
 
 mod answers;
 mod browser;
+mod page;
 
 use browser::with_browser;
 
