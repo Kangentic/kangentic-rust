@@ -3,6 +3,7 @@
 //! - [`TranscriptCache`] keeps what was parsed of a file until the file changes.
 //! - [`Transcripts`] finds a session's conversation, joins those of a task, and pages back through a long one.
 //! - [`TurnReader`] reads the newest messages, for a card's message trail and for what an automation matches.
+//! - [`on_hosts`] says where each agent keeps its conversations on a host.
 //! - [`MessageTrailTracker`] keeps each running session's newest messages, and says when there are new ones.
 //!
 //! All but the last run where the search index is, in the search worker.
@@ -18,6 +19,7 @@ use serde_json::Value;
 
 mod cache;
 mod history;
+pub mod on_hosts;
 mod resolve;
 mod stitch;
 mod trail;

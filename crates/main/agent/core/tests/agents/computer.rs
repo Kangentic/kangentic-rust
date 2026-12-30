@@ -55,6 +55,9 @@ use kangentic_agent_core::adapter::opencode::OpenCodeAgent;
 use kangentic_agent_core::adapter::qwen::QwenAgent;
 use kangentic_agent_core::adapter::warp::WarpAgent;
 use kangentic_agent_core::registry::{AgentRegistry, BuiltInAgents};
+use kangentic_agent_core::transcripts::on_hosts::{
+    AgentsWithTranscripts, HostTranscripts, host_transcripts,
+};
 use kangentic_agent_droid::DroidAdapter;
 use kangentic_agent_launch::conversation::TranscriptTailCache;
 use kangentic_agent_ollama::OllamaAdapter;
@@ -200,6 +203,7 @@ pub struct Made {
     pub grok: Arc<GrokAgent>,
     pub antigravity: Arc<AntigravityAgent>,
     pub kilo: Arc<KiloAgent>,
+    pub on_hosts: Arc<HostTranscripts>,
 }
 
 pub struct Computer {
@@ -470,7 +474,17 @@ fn agents(
         hook: hook.clone(),
         tails: tails.clone(),
     };
-    let made = Made {
+    let aider = Arc::new(AiderAgent::new(AiderServices {
+        machine: codex_machine.clone(),
+        detection: detection.clone(),
+        runs: runs.clone(),
+        hook,
+        tails,
+    }));
+    let cursor = Arc::new(CursorAgent::new(services.clone()));
+    let copilot = Arc::new(CopilotAgent::new(services.clone()));
+    let goose = Arc::new(GooseAgent::new(stored.clone()));
+    let mut made = Made {
         claude: Arc::new(ClaudeAgent::new(claude)),
         claude_machine: claude_machine.clone(),
         codex: Arc::new(CodexAgent::new(codex)),
@@ -480,27 +494,37 @@ fn agents(
         qwen: Arc::new(QwenAgent::new(google.clone())),
         kimi: Arc::new(KimiAgent::new(services.clone())),
         droid: Arc::new(DroidAgent::new(droid)),
-        grok: Arc::new(GrokAgent::new(services.clone())),
+        grok: Arc::new(GrokAgent::new(services)),
         antigravity: Arc::new(AntigravityAgent::new(google)),
-        kilo: Arc::new(KiloAgent::new(stored.clone())),
+        kilo: Arc::new(KiloAgent::new(stored)),
+        on_hosts: Arc::default(),
     };
+    made.on_hosts = Arc::new(host_transcripts(&AgentsWithTranscripts {
+        claude: &made.claude,
+        codex: &made.codex,
+        gemini: &made.gemini,
+        aider: &aider,
+        cursor: &cursor,
+        copilot: &copilot,
+        qwen: &made.qwen,
+        droid: &made.droid,
+        grok: &made.grok,
+        antigravity: &made.antigravity,
+        kimi: &made.kimi,
+        opencode: &made.opencode,
+        goose: &goose,
+    }));
     let registry = BuiltInAgents {
         claude: made.claude.clone(),
         codex: made.codex.clone(),
         gemini: made.gemini.clone(),
-        aider: Arc::new(AiderAgent::new(AiderServices {
-            machine: codex_machine,
-            detection: detection.clone(),
-            runs: runs.clone(),
-            hook,
-            tails,
-        })),
-        cursor: Arc::new(CursorAgent::new(services.clone())),
+        aider,
+        cursor,
         warp: Arc::new(WarpAgent::new(WarpAdapter::new(
             claude_machine,
             detection.clone(),
         ))),
-        copilot: Arc::new(CopilotAgent::new(services)),
+        copilot,
         opencode: made.opencode.clone(),
         qwen: made.qwen.clone(),
         kimi: made.kimi.clone(),
@@ -508,7 +532,7 @@ fn agents(
         ollama: Arc::new(OllamaAgent::new(OllamaAdapter::new(detection, runs, &home))),
         grok: made.grok.clone(),
         antigravity: made.antigravity.clone(),
-        goose: Arc::new(GooseAgent::new(stored)),
+        goose,
         kilo: made.kilo.clone(),
     };
     (registry.into(), made)

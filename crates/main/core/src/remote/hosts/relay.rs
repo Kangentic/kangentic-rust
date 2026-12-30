@@ -24,7 +24,7 @@ use kangentic_remote_hosts::remote_session_relay::{
 };
 use tokio::runtime::Handle;
 
-use super::transcripts::HostTranscripts;
+use kangentic_agent_core::transcripts::on_hosts::HostTranscripts;
 
 pub struct SessionRelay {
     pub relay: RemoteSessionRelay,

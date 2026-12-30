@@ -10,6 +10,7 @@ mod conversations;
 mod distro_runs;
 mod droid_records;
 mod least;
+mod on_hosts;
 mod records;
 mod registry;
 mod runs;

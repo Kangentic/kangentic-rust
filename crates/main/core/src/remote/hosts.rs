@@ -9,7 +9,6 @@ mod answers;
 mod relay;
 pub mod rows;
 mod takes_back;
-mod transcripts;
 mod updates;
 mod worktrees;
 
@@ -97,12 +96,10 @@ use crate::remote::hosts::absent::NoHost;
 use crate::remote::hosts::relay::{SessionRelay, SettleRefusals};
 use crate::remote::hosts::rows::{HostTable, unreadable};
 pub use crate::remote::hosts::takes_back::TakesBack;
-pub use crate::remote::hosts::transcripts::{
-    AgentsWithTranscripts, HostTranscripts, host_transcripts,
-};
 use crate::remote::hosts::updates::{Restarts, UpdatesAfar, UpdatesOnDesk, live_remote_ptys};
 use crate::shared::{AppProjects, OnTheDesk, Shared};
 use crate::shipped::beside_this_program;
+use kangentic_agent_core::transcripts::on_hosts::HostTranscripts;
 
 /// A question about a project on a host, in a core that reaches none.
 fn no_hosting() -> HostError {
