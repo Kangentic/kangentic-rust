@@ -2413,27 +2413,19 @@ test.describe('Command Terminal', () => {
       }).__zustandStores.session.getState().commandBarVisible);
     }
 
-    /** Count every `setCommandBarVisible(true)`, which is the one place an open shows the panel. */
+    /** Counts how often the panel comes into the page. */
     async function countPanelShows(page: Page): Promise<void> {
       await page.evaluate(() => {
-        const win = window as unknown as {
-          __panelShowCount: number;
-          __zustandStores: {
-            session: {
-              getState: () => { setCommandBarVisible: (visible: boolean) => void };
-              setState: (partial: { setCommandBarVisible: (visible: boolean) => void }) => void;
-            };
-          };
-        };
-        const sessionStore = win.__zustandStores.session;
-        const original = sessionStore.getState().setCommandBarVisible;
-        win.__panelShowCount = 0;
-        sessionStore.setState({
-          setCommandBarVisible: (visible: boolean) => {
-            if (visible) win.__panelShowCount += 1;
-            original(visible);
-          },
-        });
+        const counter = window as unknown as { __panelShowCount: number };
+        const panel = '[data-testid="command-terminal-layer"]';
+        counter.__panelShowCount = 0;
+        new MutationObserver((changes) => {
+          for (const added of changes.flatMap((change) => [...change.addedNodes])) {
+            if (!(added instanceof Element)) continue;
+            if (added.matches(panel)) counter.__panelShowCount += 1;
+            counter.__panelShowCount += added.querySelectorAll(panel).length;
+          }
+        }).observe(document.body, { childList: true, subtree: true });
       });
     }
 

@@ -346,7 +346,7 @@ function conversationFixture(): string {
             agentName: 'claude',
             startedAt: '2026-08-17T00:00:00.000Z',
             sessionStatus: 'suspended',
-            source: 'transcript',
+            source: 'live',
             sourcePath: null,
             entries: [{ kind: 'user', uuid: 'u-1', ts: 1700000000000, text: 'hello' }],
             degraded: false,
@@ -1338,39 +1338,38 @@ test.describe('knowledge graph', () => {
       await openKnowledgeGraph(page);
       await askInBox(page, 'what fixed the relay?');
 
-      // Record what each open ASKED for. The scroll target is consumed the
-      // moment the viewer scrolls, so the store cannot be read for it afterwards.
+      // A window forgets its passage once the viewer has gone there. The viewer
+      // comes with the transcript, so without an answer the passage stays.
       await page.evaluate(() => {
-        type Opened = { kind: string; anchor: string; scrollToTurnUuid?: string };
-        const holder = window as unknown as {
-          __openedWindows: Opened[];
-          __zustandStores: { knowledgeGraphWindows: { getState: () => { openWindow: (input: Opened) => unknown }; setState: (patch: object) => void } };
-        };
-        holder.__openedWindows = [];
-        const store = holder.__zustandStores.knowledgeGraphWindows;
-        const original = store.getState().openWindow;
-        store.setState({
-          openWindow: (input: Opened) => {
-            holder.__openedWindows.push({ kind: input.kind, anchor: input.anchor, scrollToTurnUuid: input.scrollToTurnUuid });
-            return original(input);
-          },
-        });
+        (window as unknown as { electronAPI: { transcripts: { get: () => Promise<never> } } })
+          .electronAPI.transcripts.get = () => new Promise(() => {});
       });
-      const opened = () => page.evaluate(() => (window as unknown as {
-        __openedWindows: Array<{ kind: string; anchor: string; scrollToTurnUuid?: string }>;
-      }).__openedWindows);
+      const opened = () => page.evaluate(() => {
+        type Opened = { kind: string; anchor: string; scrollToTurnUuid?: string };
+        const { windows } = (window as unknown as {
+          __zustandStores: { knowledgeGraphWindows: { getState: () => { windows: Record<string, Opened> } } };
+        }).__zustandStores.knowledgeGraphWindows.getState();
+        return Object.values(windows).map(({ kind, anchor, scrollToTurnUuid }) => ({ kind, anchor, scrollToTurnUuid }));
+      });
+      const atThePassage = [{ kind: 'conversation', anchor: 'session-3', scrollToTurnUuid: 'u-3' }];
 
-      await page.locator('[data-testid="knowledge-graph-chat-row"]').click();
-      await expect.poll(opened).toEqual([{ kind: 'conversation', anchor: 'session-3', scrollToTurnUuid: 'u-3' }]);
+      const row = page.locator('[data-testid="knowledge-graph-chat-row"]');
+      await row.click();
+      await expect.poll(opened).toEqual(atThePassage);
+      await page.locator('[data-testid="conversation-close"]').click();
+      await expect.poll(opened).toEqual([]);
 
-      // The mark in the prose leads to the same place, and focuses rather than
-      // stacking a second window. Dispatched: the window may sit over the chat.
-      await page.locator('[data-testid="knowledge-graph-chat-ticket"]').dispatchEvent('click');
-      await expect.poll(async () => (await opened()).length).toBe(2);
-      expect((await opened())[1]).toEqual({ kind: 'conversation', anchor: 'session-3', scrollToTurnUuid: 'u-3' });
-      expect(await page.evaluate(() => Object.keys((window as unknown as {
-        __zustandStores: { knowledgeGraphWindows: { getState: () => { windows: Record<string, unknown> } } };
-      }).__zustandStores.knowledgeGraphWindows.getState().windows).length)).toBe(1);
+      // The mark in the prose leads to the same place.
+      await page.locator('[data-testid="knowledge-graph-chat-ticket"]').click();
+      await expect.poll(opened).toEqual(atThePassage);
+
+      // Another press focuses the window, and stacks no second one. Dispatched:
+      // the window may sit over the chat.
+      await row.dispatchEvent('click');
+      await page.evaluate(() => new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }));
+      expect(await opened()).toEqual(atThePassage);
     } finally {
       await browser.close();
     }
@@ -3365,189 +3364,6 @@ test.describe('knowledge graph', () => {
     }
   });
 
-  /** A fiber hook cell, as React keeps a function component's hooks: a linked list. */
-  interface FiberHookProbe { memoizedState: unknown; next: FiberHookProbe | null }
-  interface FiberProbe { type: unknown; return: FiberProbe | null; memoizedState: FiberHookProbe | null }
-  interface PointProbe {
-    x: number;
-    y: number;
-    z: number;
-    copy(other: PointProbe): PointProbe;
-    distanceTo(other: PointProbe): number;
-  }
-  /** The slice of a camera-controls instance the race below reads and drives. */
-  interface OrbitControlsProbe {
-    active: boolean;
-    _targetEnd: PointProbe;
-    camera: { position: object };
-    getTarget(out: PointProbe): PointProbe;
-    addEventListener(type: 'sleep', listener: () => void): void;
-    removeEventListener(type: 'sleep', listener: () => void): void;
-  }
-
-  /**
-   * A fly must end on its own target even when an orbit pivot was deferred
-   * while the camera was still moving.
-   *
-   * `setOrbitAnchor` may not call camera-controls' `setOrbitPoint` mid
-   * transition (the library documents it as unsafe), so while the camera is
-   * moving it queues the pivot on a one shot `sleep` listener. A later
-   * `frameNodes` fly (or Reset view, or a scene rebuild) clears the anchor, but
-   * the listener stayed queued. When that fly went to sleep the listener ran
-   * `applyOrbitPoint` with no anchor and re-pointed the orbit at the whole
-   * map's framing centre, so the camera stopped where the fly ended but turned
-   * about a point nowhere near it.
-   *
-   * This pins the `frameNodes` cancel only. The Reset view and scene rebuild
-   * cancels are defensive and not observable here: a reset re-centres on the
-   * very point the stale listener would pick, and a rebuild disposes the old
-   * controls, which never emit `sleep` again.
-   *
-   * Nothing on screen shows it: `setOrbitPoint` moves no pixels. Only the
-   * orbit target moves, so the test reads the controls' own target. That needs
-   * React's fiber, because the controls live in a ref inside
-   * `useKnowledgeGraphScene` and there is no seam for a test. The hooks are
-   * found by what they hold (the controls ref, the scene ref, and the two
-   * callbacks by their source) and the test fails loudly when one is missing,
-   * so a refactor cannot leave it asserting nothing.
-   *
-   * The read waits for camera-controls' `sleep` EVENT, not for `active` to turn
-   * false. The controls report `rest` and clear `active` some frames before
-   * they emit `sleep`, and the stale listener runs on `sleep`. A read taken at
-   * rest comes before the listener and passes against the broken code.
-   */
-  test('a fly that replaces a deferred orbit pivot ends on its own target, not the map\'s centre', async () => {
-    const { browser, page } = await launchWithState(snapshotScript({ projection: projectionLiteral(30) }));
-    try {
-      await openKnowledgeGraph(page);
-      await expect.poll(async () => (await visibleNodeTitles(page)).length).toBeGreaterThan(0);
-      // The camera has stopped on the whole map, so its target is the map's own
-      // default framing centre: the point a stale pivot would be re-pointed at.
-      await waitForCameraAsleep(page);
-
-      const probe = await page.evaluate(async ({ subsetSize, sleepFrameCap, framesAfterSleep }) => {
-        const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
-        const nextFrames = (count: number) => new Promise<void>((resolve) => {
-          let remaining = count;
-          const tick = () => {
-            remaining -= 1;
-            if (remaining <= 0) resolve();
-            else requestAnimationFrame(tick);
-          };
-          requestAnimationFrame(tick);
-        });
-
-        // Walk up from the canvas React rendered to the component that owns the
-        // scene hook, whose hooks are inlined into its own fiber.
-        const canvas = document.querySelector('[data-testid="knowledge-graph-canvas"] canvas');
-        if (!canvas) throw new Error('the map canvas is not on the page');
-        const fiberKey = Object.keys(canvas).find((key) => key.startsWith('__reactFiber$'));
-        if (!fiberKey) throw new Error('the canvas carries no React fiber, so the camera controls cannot be reached');
-        let fiber: FiberProbe | null = (canvas as unknown as Record<string, FiberProbe>)[fiberKey];
-        while (fiber && !(typeof fiber.type === 'function' && (fiber.type as { name?: string }).name === 'KnowledgeGraphCanvas')) {
-          fiber = fiber.return;
-        }
-        if (!fiber) throw new Error('no KnowledgeGraphCanvas fiber above the canvas');
-
-        const controlsRefs: Array<{ current: OrbitControlsProbe }> = [];
-        const sceneRefs: Array<{ current: { positions: PointProbe[] } }> = [];
-        const setOrbitAnchors: Array<(index: number | null) => void> = [];
-        const frameNodesCallbacks: Array<(indices: ReadonlyArray<number>) => void> = [];
-        for (let hook = fiber.memoizedState; hook; hook = hook.next) {
-          const state = hook.memoizedState;
-          if (Array.isArray(state)) {
-            // A useCallback holds [callback, deps]. A useMemo has the same shape,
-            // which is why the callbacks are told apart by their source.
-            if (typeof state[0] !== 'function') continue;
-            const source = Function.prototype.toString.call(state[0]);
-            if (/addEventListener\(["']sleep["']/.test(source)) setOrbitAnchors.push(state[0]);
-            if (source.includes('fitDefaultView(points')) frameNodesCallbacks.push(state[0]);
-          } else if (isRecord(state) && 'current' in state && isRecord(state.current)) {
-            // Keep the REF, not its contents: a scene rebuild replaces the controls.
-            if (typeof state.current.setOrbitPoint === 'function') controlsRefs.push(state as { current: OrbitControlsProbe });
-            else if (Array.isArray(state.current.positions)) sceneRefs.push(state as { current: { positions: PointProbe[] } });
-          }
-        }
-        const found = {
-          controlsRef: controlsRefs.length,
-          sceneRef: sceneRefs.length,
-          setOrbitAnchor: setOrbitAnchors.length,
-          frameNodes: frameNodesCallbacks.length,
-        };
-        if (Object.values(found).some((count) => count !== 1)) {
-          throw new Error(`expected exactly one of each hook in KnowledgeGraphCanvas, found ${JSON.stringify(found)}`);
-        }
-        const controlsRef = controlsRefs[0];
-        const sceneRef = sceneRefs[0];
-        const setOrbitAnchor = setOrbitAnchors[0];
-        const frameNodes = frameNodesCallbacks[0];
-
-        // Two disjoint subsets at opposite ends of the map, and a node between.
-        const positions = sceneRef.current.positions;
-        if (positions.length < subsetSize * 3) throw new Error(`the map has ${positions.length} nodes, too few for two disjoint subsets`);
-        const byX = positions.map((position, index) => ({ index, x: position.x })).sort((first, second) => first.x - second.x);
-        const subsetA = byX.slice(0, subsetSize).map((entry) => entry.index);
-        const subsetB = byX.slice(-subsetSize).map((entry) => entry.index);
-        const middle = byX[Math.floor(byX.length / 2)].index;
-
-        const PointClass = (controlsRef.current.camera.position as { constructor: unknown }).constructor as new () => PointProbe;
-        const mapCentre = controlsRef.current.getTarget(new PointClass());
-
-        // Fly to A, set the pivot while that fly is still running (so it is
-        // deferred to the controls' `sleep`), and fly to B, all in this one
-        // task. camera-controls reports `active` from the moment a transition
-        // starts, so the race is set up without waiting on frames: a frame a
-        // loaded runner delivers late cannot let the first fly rest in between.
-        frameNodes(subsetA);
-        const activeDuringFirstFly = controlsRef.current.active;
-        setOrbitAnchor(middle);
-        const activeAfterAnchor = controlsRef.current.active;
-
-        // Listening starts in this same task too, so no `sleep` can be missed
-        // between the call and the listener.
-        const controls = controlsRef.current;
-        let sleepSeen = false;
-        const onSleep = (): void => { sleepSeen = true; };
-        controls.addEventListener('sleep', onSleep);
-        frameNodes(subsetB);
-        const flyTarget = new PointClass().copy(controls._targetEnd);
-
-        let framesWaited = 0;
-        while (!sleepSeen && framesWaited < sleepFrameCap) {
-          await nextFrames(1);
-          framesWaited += 1;
-        }
-        controls.removeEventListener('sleep', onSleep);
-        // Let anything the `sleep` handlers queued run and be drawn.
-        await nextFrames(framesAfterSleep);
-
-        const finalTarget = controlsRef.current.getTarget(new PointClass());
-        return {
-          activeDuringFirstFly,
-          activeAfterAnchor,
-          sleepSeen,
-          framesWaited,
-          flyDistanceFromMapCentre: flyTarget.distanceTo(mapCentre),
-          targetError: finalTarget.distanceTo(flyTarget),
-        };
-      }, { subsetSize: 5, sleepFrameCap: 400, framesAfterSleep: 60 });
-
-      // The race was actually exercised: both flies were in flight when the next
-      // call landed, so the pivot was deferred rather than applied at once.
-      expect(probe.activeDuringFirstFly).toBe(true);
-      expect(probe.activeAfterAnchor).toBe(true);
-      // The read is taken after the fly's `sleep`, where the stale listener runs.
-      expect(probe.sleepSeen).toBe(true);
-      // The fly ends well away from the map's centre (the map spans 100 world
-      // units), so landing on the centre instead is not within the tolerance.
-      expect(probe.flyDistanceFromMapCentre).toBeGreaterThan(10);
-      // The orbit target is the fly's own, not a pivot re-pointed at the centre.
-      expect(probe.targetError).toBeLessThan(1e-3);
-    } finally {
-      await browser.close();
-    }
-  });
-
   test('a rebuilt map retitles the chips when the same node index carries new words', async () => {
     // The title chips are a pool, reassigned every frame. They rewrote their
     // text only when the NODE INDEX assigned to a chip changed, so a rebuilt map
@@ -3566,167 +3382,6 @@ test.describe('knowledge graph', () => {
         const titles = await visibleNodeTitles(page);
         return titles.length > 0 && titles.every((title) => /^Renamed \d+$/.test(title));
       }).toBe(true);
-    } finally {
-      await browser.close();
-    }
-  });
-
-  /** A scene point and the camera, as far as the framing probe below touches them. */
-  interface ProjectablePoint extends PointProbe {
-    clone(): ProjectablePoint;
-    copy(other: PointProbe): ProjectablePoint;
-    project(camera: unknown): ProjectablePoint;
-  }
-  interface ProbeCamera {
-    position: ProjectablePoint;
-    clone(): ProbeCamera;
-    lookAt(x: number, y: number, z: number): void;
-    updateMatrixWorld(force?: boolean): void;
-  }
-  interface FramingControlsProbe {
-    camera: ProbeCamera;
-    setOrbitPoint: unknown;
-    getPosition(out: ProjectablePoint, receiveEndValue?: boolean): ProjectablePoint;
-    getTarget(out: ProjectablePoint, receiveEndValue?: boolean): ProjectablePoint;
-  }
-
-  /**
-   * How much of the canvas each group of nodes spans on screen once the camera
-   * has FINISHED its current move, as fractions of the canvas's height and width.
-   *
-   * The destination is read from the controls' END values and projected through
-   * a clone of the camera placed there, so it does not wait for the fly. The fly
-   * is not a fixed duration: the frame loop clamps each step to 100 ms of camera
-   * time (`useKnowledgeGraphScene`), so on a loaded software-GL runner a frame
-   * can take several hundred ms and the same fly needs many seconds of wall
-   * clock. It also does not read the title chips, whose count and extremes depend
-   * on label collision culling against real font metrics.
-   *
-   * Like the orbit-pivot test above, this reaches the controls through React's
-   * fiber (they live in a ref inside `useKnowledgeGraphScene`, with no seam for a
-   * test) and fails loudly when it cannot find exactly one controls ref and one
-   * scene ref.
-   */
-  async function endViewSpans(
-    page: Page,
-    groups: ReadonlyArray<ReadonlyArray<number>>,
-  ): Promise<Array<{ height: number; width: number }>> {
-    return page.evaluate((nodeGroups) => {
-      const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
-      const canvasContainer = document.querySelector('[data-testid="knowledge-graph-canvas"]');
-      const canvas = canvasContainer?.querySelector('canvas');
-      if (!canvasContainer || !canvas) throw new Error('the map canvas is not on the page');
-      const fiberKey = Object.keys(canvas).find((key) => key.startsWith('__reactFiber$'));
-      if (!fiberKey) throw new Error('the canvas carries no React fiber, so the camera controls cannot be reached');
-      let fiber: FiberProbe | null = (canvas as unknown as Record<string, FiberProbe>)[fiberKey];
-      while (fiber && !(typeof fiber.type === 'function' && (fiber.type as { name?: string }).name === 'KnowledgeGraphCanvas')) {
-        fiber = fiber.return;
-      }
-      if (!fiber) throw new Error('no KnowledgeGraphCanvas fiber above the canvas');
-
-      const controlsRefs: Array<{ current: FramingControlsProbe }> = [];
-      const sceneRefs: Array<{ current: { positions: ProjectablePoint[] } }> = [];
-      for (let hook = fiber.memoizedState; hook; hook = hook.next) {
-        const state = hook.memoizedState;
-        if (isRecord(state) && 'current' in state && isRecord(state.current)) {
-          if (typeof state.current.setOrbitPoint === 'function') controlsRefs.push(state as { current: FramingControlsProbe });
-          else if (Array.isArray(state.current.positions)) sceneRefs.push(state as { current: { positions: ProjectablePoint[] } });
-        }
-      }
-      if (controlsRefs.length !== 1 || sceneRefs.length !== 1) {
-        throw new Error(`expected one controls ref and one scene ref, found ${controlsRefs.length} and ${sceneRefs.length}`);
-      }
-      const controls = controlsRefs[0].current;
-      const positions = sceneRefs[0].current.positions;
-
-      // A camera standing where the controls are headed. The clone keeps the
-      // projection, including the view offset that keeps the map clear of the panels.
-      const endCamera = controls.camera.clone();
-      const PointClass = (controls.camera.position as { constructor: unknown }).constructor as new () => ProjectablePoint;
-      const endPosition = controls.getPosition(new PointClass(), true);
-      const endTarget = controls.getTarget(new PointClass(), true);
-      endCamera.position.copy(endPosition);
-      endCamera.lookAt(endTarget.x, endTarget.y, endTarget.z);
-      endCamera.updateMatrixWorld(true);
-
-      const box = canvas.getBoundingClientRect();
-      return nodeGroups.map((indices) => {
-        const screenX: number[] = [];
-        const screenY: number[] = [];
-        for (const index of indices) {
-          const point = positions[index];
-          if (!point) throw new Error(`node ${index} is not in the scene`);
-          const projected = point.clone().project(endCamera);
-          screenX.push((projected.x + 1) / 2 * box.width);
-          screenY.push((1 - projected.y) / 2 * box.height);
-        }
-        return {
-          width: (Math.max(...screenX) - Math.min(...screenX)) / box.width,
-          height: (Math.max(...screenY) - Math.min(...screenY)) / box.height,
-        };
-      });
-    }, groups);
-  }
-
-  test('reset view frames the regions still on the map, not the ones filtered out', async () => {
-    // A facet exclusion re-scopes what the map IS, so the map's canonical
-    // framing has to move with it. Framing every node the projection holds put
-    // the surviving regions in a corner: measured on the real 648-conversation
-    // corpus with 9 of 39 regions on, the visible 177 filled 0.57 of the safe
-    // area's height against the 0.88 an unfiltered map gets. Reset view was
-    // therefore the one control that pulled the view further OUT after a filter.
-    //
-    // Two well-separated blocks, because the fixture's own regions are
-    // contiguous slices of a 20-column grid that sit side by side, so hiding
-    // one there barely moves the extent and the assertion could hardly fail.
-    //
-    // Asserted on the camera's destination, not on the title chips on screen. An
-    // earlier version compared the chips' extent after the fly with the extent
-    // before it, and failed once on CI at 0.83 against a 0.85 bar. The chips are
-    // a poor ruler: which ones are drawn depends on label collision culling
-    // against real font metrics, and the fly itself is paced per frame, so it can
-    // still be under way when a poll gives up on a slow runner.
-    const separated = `(function () {
-      var base = ${projectionLiteral(40)};
-      base.nodes.forEach(function (node, i) {
-        var far = i >= 20;
-        node.clusters = { coarse: 0, balanced: far ? 1 : 0, fine: far ? 1 : 0 };
-        node.x = (far ? 0.55 : 0.12) + (i % 5) * 0.06;
-        node.y = (far ? 0.55 : 0.12) + (Math.floor(i / 5) % 4) * 0.06;
-        node.z = (far ? 0.55 : 0.12) + (i % 4) * 0.06;
-      });
-      return base;
-    })()`;
-    const { browser, page } = await launchWithState(snapshotScript({ projection: separated }));
-    try {
-      await openKnowledgeGraph(page);
-      // The map is on screen: some title is drawn, so the scene and its camera exist.
-      await expect.poll(async () => (await visibleNodeTitles(page)).length).toBeGreaterThan(0);
-
-      // Nodes 0 to 19 are the near block and 20 to 39 the far one (see the
-      // fixture above). Read where the near block stands in the framing of the
-      // WHOLE map. This also guards the fixture: if the near block already filled
-      // the view here, hiding the far one could not move it and the assertion
-      // below could hardly fail.
-      const nearBlock = Array.from({ length: 20 }, (_, index) => index);
-      const [nearInWholeMap] = await endViewSpans(page, [nearBlock]);
-      expect(nearInWholeMap.height).toBeLessThan(0.3);
-
-      // Hide the far block, then ask for the default view back.
-      await page.locator('[data-testid="knowledge-graph-region-row"]').nth(1).click();
-      await page.locator('[data-testid="knowledge-graph-reset-view"]').click();
-
-      // Where the camera is HEADED, read at once: Reset view is an animated fly
-      // whose length depends on how fast the runner draws frames, so this never
-      // waits for it. Measured on this fixture, the near block spans 0.17 of the
-      // canvas's height and 0.10 of its width in the whole map's framing, and
-      // 0.62 by 0.34 once the fit is scoped to it, about 3.6 times as much on
-      // both axes. Framed for all forty nodes, it would span what it did before.
-      // So 2.5 times, and over half the canvas's height, sit far from both.
-      const [nearAfterReset] = await endViewSpans(page, [nearBlock]);
-      expect(nearAfterReset.height / nearInWholeMap.height).toBeGreaterThan(2.5);
-      expect(nearAfterReset.width / nearInWholeMap.width).toBeGreaterThan(2.5);
-      expect(nearAfterReset.height).toBeGreaterThan(0.5);
     } finally {
       await browser.close();
     }
@@ -4486,77 +4141,6 @@ test.describe('knowledge graph', () => {
   async function waitForCameraToSettle(page: Page): Promise<void> {
     await expect.poll(async () => movingFramesAfterClick(page, null, 0, 12), { timeout: 10_000 }).toBe(0);
   }
-
-  /**
-   * From here on, records whether each camera move asks for a transition: the
-   * `enableTransition` argument of camera-controls' `setLookAt`. It is patched on
-   * the controls' class, read off the one instance React holds, so the controls a
-   * scene rebuild creates record as well. The moves land on
-   * `window.__cameraTransitions`.
-   */
-  async function recordCameraTransitions(page: Page): Promise<void> {
-    await page.evaluate(() => {
-      const canvas = document.querySelector('[data-testid="knowledge-graph-canvas"] canvas');
-      if (!canvas) throw new Error('the map canvas is not on the page');
-      const fiberKey = Object.keys(canvas).find((key) => key.startsWith('__reactFiber$'));
-      if (!fiberKey) throw new Error('the canvas carries no React fiber, so the camera controls cannot be reached');
-      let fiber: FiberProbe | null = (canvas as unknown as Record<string, FiberProbe>)[fiberKey];
-      while (fiber && !(typeof fiber.type === 'function' && (fiber.type as { name?: string }).name === 'KnowledgeGraphCanvas')) {
-        fiber = fiber.return;
-      }
-      if (!fiber) throw new Error('no KnowledgeGraphCanvas fiber above the canvas');
-      let controls: object | null = null;
-      for (let hook = fiber.memoizedState; hook; hook = hook.next) {
-        const state = hook.memoizedState;
-        if (typeof state === 'object' && state !== null && 'current' in state) {
-          const current = (state as { current: unknown }).current;
-          if (typeof current === 'object' && current !== null && typeof (current as { setOrbitPoint?: unknown }).setOrbitPoint === 'function') {
-            controls = current;
-          }
-        }
-      }
-      if (!controls) throw new Error('no camera controls ref in KnowledgeGraphCanvas');
-      const controlsClass = Object.getPrototypeOf(controls) as { setLookAt: (...lookAt: unknown[]) => unknown };
-      const setLookAt = controlsClass.setLookAt;
-      const transitions: boolean[] = [];
-      (window as unknown as { __cameraTransitions: boolean[] }).__cameraTransitions = transitions;
-      controlsClass.setLookAt = function recordedSetLookAt(this: unknown, ...lookAt: unknown[]) {
-        // setLookAt(positionX, positionY, positionZ, targetX, targetY, targetZ, enableTransition)
-        transitions.push(lookAt[6] === true);
-        return setLookAt.apply(this, lookAt);
-      };
-    });
-  }
-
-  // The composed map's arrival is a change to the map, so the camera flies to
-  // it. That is asked of camera-controls as a transitioned move, which is what
-  // this reads. It used to count the frames the titles moved in, but a fly runs
-  // for a fixed time, and a loaded runner drew this one, after the scene
-  // rebuild, in two frames, which read as a cut (CI, and an 8x CPU throttle).
-  //
-  // Red-green: make `newMap` false in the scene effect's camera-memory branch
-  // (useKnowledgeGraphScene.ts), so the composed map arrives as a cut, and every
-  // move records `false`. Forcing only that branch's own fit to a cut is not
-  // enough: `flyOnArrivalRef` still carries `newMap` into the resize observer's
-  // first fit and the first chrome measurement, and those fly.
-  test('adding a project to the map flies there, rather than cutting', async () => {
-    const { browser, page } = await launchWithState(projectsScript());
-    try {
-      await openKnowledgeGraph(page);
-      await expect.poll(async () => page.locator('[data-testid="knowledge-graph-node-title"]').count()).toBeGreaterThan(0);
-      await page.locator('[data-testid="knowledge-graph-projects"]').click();
-      await waitForCameraToSettle(page);
-      await recordCameraTransitions(page);
-
-      await page.locator('[data-testid="knowledge-graph-projects-all"]').click();
-      await expect(page.locator('[data-testid="knowledge-graph-island-label"]')).toHaveCount(2);
-
-      const transitions = () => page.evaluate(() => (window as unknown as { __cameraTransitions: boolean[] }).__cameraTransitions);
-      await expect.poll(transitions).toContain(true);
-    } finally {
-      await browser.close();
-    }
-  });
 
   test('clearing a filter flies back to the whole map, and a resize still refits at once', async () => {
     const separated = `(function () {

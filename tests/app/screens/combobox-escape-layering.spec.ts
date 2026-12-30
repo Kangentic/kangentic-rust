@@ -103,80 +103,64 @@ test('Settings > Agent: Escape closes the agent menu, not the panel, from the in
   }
 });
 
-/**
- * Wraps `useConfigStore`'s `rescanModels` action in place, so every call
- * ModelCombobox's `onOpen` makes is counted directly.
- *
- * This does NOT count through `window.electronAPI.agents.list`'s
- * `forceRefresh` calls (the pattern `task-level-overrides.spec.ts` uses): that
- * count is confounded here by `rescanModels`'s OWN in-flight lock + 60s
- * cooldown (`config-store.ts`), which blocks a second real IPC call within the
- * window regardless of whether ModelCombobox's refocus guard exists - so a
- * `forcedCallCount` assertion cannot discriminate the guard being present from
- * it being removed. Wrapping the store action observes the call `onOpen` makes
- * BEFORE that cooldown gate runs, so it counts every invocation attempt.
- */
-async function instrumentRescanModelsCalls(page: Page): Promise<void> {
+/** How long the store waits before it asks the core for the models again. */
+const RESCAN_COOLDOWN_MS = 60_000;
+
+/** Counts how often the app asks the core to look the models up again. */
+async function countModelRescans(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const stores = (window as unknown as {
-      __zustandStores?: { config: { getState: () => { rescanModels: () => void }; setState: (partial: object) => void } };
-    }).__zustandStores;
-    const store = stores?.config;
-    if (!store) throw new Error('__zustandStores.config is not available (dev-mode only)');
-    const original = store.getState().rescanModels;
-    (window as Record<string, unknown>).__rescanModelsCallCount = 0;
-    store.setState({
-      rescanModels: () => {
-        (window as Record<string, unknown>).__rescanModelsCallCount =
-          ((window as Record<string, unknown>).__rescanModelsCallCount as number) + 1;
-        return original();
-      },
-    });
+    const { agents } = (window as unknown as { electronAPI: { agents: { list: (forceRefresh?: boolean, ...rest: unknown[]) => unknown } } }).electronAPI;
+    const original = agents.list;
+    (window as unknown as { __modelRescans: number }).__modelRescans = 0;
+    agents.list = (forceRefresh, ...rest) => {
+      if (forceRefresh) (window as unknown as { __modelRescans: number }).__modelRescans += 1;
+      return original(forceRefresh, ...rest);
+    };
   });
 }
 
-async function readRescanModelsCallCount(page: Page): Promise<number> {
-  return page.evaluate(() => (window as Record<string, unknown>).__rescanModelsCallCount as number ?? 0);
+async function readModelRescans(page: Page): Promise<number> {
+  return page.evaluate(() => (window as unknown as { __modelRescans: number }).__modelRescans);
 }
 
 test('Settings > Agent: Escape closes the model menu, not the panel, from the input and from an option, without re-firing the rescan', async () => {
   const { browser, page } = await launchPage();
   try {
+    await page.clock.install();
     await createProject(page, `EscapeLayeringModel ${Date.now()}`);
     await openSettingsTab(page, 'Agent');
     const input = page.locator('input[data-testid="project-default-model"]');
     await expect(input).toBeVisible({ timeout: 3000 });
-    await instrumentRescanModelsCalls(page);
+    await countModelRescans(page);
 
-    // From the input. A user-driven open fires onOpen (the chevron currently
-    // fires it twice: once from `handleToggleDropdown`, once more from the
-    // `inputRef.focus()` it makes right after, which legitimately runs
-    // `handleInputFocus`). The counts below are relative to that baseline
-    // rather than pinned to it, since the double fire is not the contract here.
+    // From the input. The store asks the core at most once a minute. So the page's clock goes past
+    // that before each Escape, and a rescan the key set off would reach the core and be counted.
     await openMenu(page, 'project-default-model');
-    await expect.poll(() => readRescanModelsCallCount(page)).toBeGreaterThan(0);
+    await expect.poll(() => readModelRescans(page)).toBeGreaterThan(0);
+    await page.clock.fastForward(RESCAN_COOLDOWN_MS);
     // Escape from the input never refocuses (activeElement is already the
     // input, not a menu child), so it never touches the guard.
-    const countAfterFirstOpen = await readRescanModelsCallCount(page);
+    const countAfterFirstOpen = await readModelRescans(page);
     await expectEscapeClosesOnlyTheMenu(page, 'project-default-model');
-    await expect.poll(() => readRescanModelsCallCount(page)).toBe(countAfterFirstOpen);
+    await expect.poll(() => readModelRescans(page)).toBe(countAfterFirstOpen);
 
     // From a focused option: ArrowDown moves focus into the portaled menu.
     // Reopening the menu (a real user action) fires the rescan again.
     await openMenu(page, 'project-default-model');
-    await expect.poll(() => readRescanModelsCallCount(page)).toBeGreaterThan(countAfterFirstOpen);
+    await expect.poll(() => readModelRescans(page)).toBeGreaterThan(countAfterFirstOpen);
+    await page.clock.fastForward(RESCAN_COOLDOWN_MS);
     await page.keyboard.press('ArrowDown');
     const firstOption = page.locator('[data-testid="project-default-model-menu"] [data-model-option]').first();
     await expect(firstOption).toBeFocused();
     await expectNoTipFromArrowFocus(page, 'project-default-model');
-    const countBeforeEscape = await readRescanModelsCallCount(page);
+    const countBeforeEscape = await readModelRescans(page);
 
     // Escape there hands focus back to the input WITHOUT the focus handler
     // re-firing onOpen (and so the rescan) for a focus the user did not give
     // it: the call count must not move.
     await expectEscapeClosesOnlyTheMenu(page, 'project-default-model');
     await expect(input).toBeFocused();
-    await expect.poll(() => readRescanModelsCallCount(page)).toBe(countBeforeEscape);
+    await expect.poll(() => readModelRescans(page)).toBe(countBeforeEscape);
 
     // With no menu showing, Escape reaches the panel again. This is also the
     // proof the refocus did not silently reopen the menu: an open menu would

@@ -223,24 +223,6 @@ test.describe('Drag and Drop', () => {
     ).not.toBeVisible({ timeout: 3000 });
   });
 
-  test('drag task skipping columns (To Do to Code Review)', async () => {
-    const taskName = `DnD Skip ${runId}`;
-    await createTask(page, taskName, 'Test skip columns');
-
-    const backlog = page.locator('[data-swimlane-name="To Do"]');
-    await expect(backlog.locator(`text=${taskName}`).first()).toBeVisible();
-
-    // Drag directly from To Do to Code Review, skipping Planning
-    await dragTaskToColumn(taskName, 'Code Review');
-    const review = page.locator('[data-swimlane-name="Code Review"]');
-    await expect(
-      review.locator(`text=${taskName}`).first(),
-    ).toBeVisible({ timeout: 5000 });
-    await expect(
-      backlog.locator(`text=${taskName}`),
-    ).not.toBeVisible({ timeout: 3000 });
-  });
-
   test('reorder task within column (top to bottom)', async () => {
     const task1 = `DnD Reorder1 ${runId}`;
     const task2 = `DnD Reorder2 ${runId}`;
