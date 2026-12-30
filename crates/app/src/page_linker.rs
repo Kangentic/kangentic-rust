@@ -53,32 +53,11 @@ pub fn link_page() -> ExitCode {
     let words = words_in(&arguments);
     let code = match (wanted(&words), live_folder()) {
         (Wanted::Nothing(file), _) => {
-            let named = env::var_os(WORDS_OF_CARGO)
-                .map_or(Ok(()), |asked| name_as_cargo(Path::new(&asked), file));
-            if let Err(error) = named {
-                say(&format!(
-                    "Logic edits may draw the page anew, because its libraries could not be named: {error}"
-                ));
-            }
-            match fs::write(file, EMPTY_MODULE) {
-                Ok(()) => Some(0),
-                Err(error) => {
-                    eprintln!("cannot write {}: {error}", file.display());
-                    None
-                }
-            }
+            link_nothing(file, env::var_os(WORDS_OF_CARGO).as_ref().map(Path::new))
         }
-        (Wanted::Page, Some(folder)) => {
-            let left_out = beside_the_archive(&words);
-            if left_out > 0 {
-                say(&format!(
-                    "Each logic edit draws the page anew, because dx took {left_out} of its crates for libraries of the compiler. Is Cargo's folder outside of the checkout?"
-                ));
-            }
-            link_and_note(&words, &folder.join(FIRST_BUILD), || {
-                pass_on(&real, &arguments)
-            })
-        }
+        (Wanted::Page, Some(folder)) => link_and_note(&words, &folder.join(FIRST_BUILD), || {
+            pass_on(&real, &arguments)
+        }),
         (Wanted::Patch, Some(folder)) => match link_small(&words, &folder, &real) {
             Ok(Some(0)) => Some(0),
             Ok(_) => pass_on(&real, &arguments),
@@ -125,6 +104,22 @@ fn wanted(words: &[String]) -> Wanted<'_> {
         Wanted::Page
     } else {
         Wanted::Other
+    }
+}
+
+/// Cargo's own link of the page into `file`. `asked` has its words for `dx`. When they cannot be mended the page is still built.
+fn link_nothing(file: &Path, asked: Option<&Path>) -> Option<i32> {
+    if let Some(Err(error)) = asked.map(|asked| name_as_cargo(asked, file)) {
+        say(&format!(
+            "Logic edits may draw the page anew, because its libraries could not be named: {error}"
+        ));
+    }
+    match fs::write(file, EMPTY_MODULE) {
+        Ok(()) => Some(0),
+        Err(error) => {
+            eprintln!("cannot write {}: {error}", file.display());
+            None
+        }
     }
 }
 
@@ -245,6 +240,12 @@ fn link_and_note(
     // That of an earlier page would take what is old for unchanged. Mostly there is none, and a disk that does not let go
     // of it refuses the new one below too, which is said.
     let _ = fs::remove_file(note);
+    let left_out = beside_the_archive(words);
+    if left_out > 0 {
+        say(&format!(
+            "Each logic edit draws the page anew, because dx took {left_out} of its crates for libraries of the compiler. Is Cargo's folder outside of the checkout?"
+        ));
+    }
     let written = |words: &[String]| -> Result<(), PatchError> {
         let files = Files::read(&files_in(words, &["a", "o"]), |name| name.starts_with(OURS))?;
         FirstBuild::of(&files)?
@@ -427,12 +428,25 @@ mod tests {
         };
         let asked = linked.named.with_file_name("asked");
         fs::write(&asked, words(&linked.named, &linked.real)).unwrap();
-        name_as_cargo(&asked, &out).unwrap();
+        assert_eq!(link_nothing(&out, Some(&asked)), Some(0));
+        assert_eq!(fs::read(&out).unwrap(), EMPTY_MODULE);
         let all_as_cargo = words(&linked.named, &linked.named);
         assert_eq!(fs::read_to_string(&asked).unwrap(), all_as_cargo);
         fs::write(&asked, words(&linked.real, &linked.real)).unwrap();
         name_as_cargo(&asked, &out).unwrap();
         assert_eq!(fs::read_to_string(&asked).unwrap(), all_as_cargo);
+    }
+
+    #[test]
+    fn words_that_cannot_be_mended_stop_no_build() {
+        let folder = tempfile::tempdir().unwrap();
+        let out = folder.path().join("app-1.wasm");
+        for asked in [None, Some(folder.path().join("gone"))] {
+            assert_eq!(link_nothing(&out, asked.as_deref()), Some(0));
+            assert_eq!(fs::read(&out).unwrap(), EMPTY_MODULE);
+            fs::remove_file(&out).unwrap();
+        }
+        assert_eq!(link_nothing(folder.path(), None), None);
     }
 
     /// `dx` would take it again, because the names, sizes and times of the libraries are the same.
@@ -501,7 +515,8 @@ mod tests {
         fs::write(&note, "of an earlier page").unwrap();
         let archive = folder.path().join("libdeps.a");
         fs::write(&archive, "no archive").unwrap();
-        let words = vec![archive.display().to_string()];
+        let beside = "libkangentic_ui_kit-1.rlib".to_owned();
+        let words = vec![archive.display().to_string(), beside];
         assert_eq!(link_and_note(&words, &note, || Some(0)), Some(0));
         assert!(!note.exists());
         fs::write(&archive, "!<arch>\n").unwrap();
