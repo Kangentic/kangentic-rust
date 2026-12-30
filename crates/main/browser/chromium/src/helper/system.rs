@@ -84,9 +84,10 @@ mod windows_system {
         CWPRETSTRUCT, CallNextHookEx, DestroyWindow, GW_CHILD, GWL_STYLE, GetClientRect, GetWindow,
         GetWindowLongPtrW, IsChild, IsWindowVisible, LSFW_LOCK, LSFW_UNLOCK,
         LockSetForegroundWindow, MSG, MsgWaitForMultipleObjects, PEEK_MESSAGE_REMOVE_TYPE,
-        PM_NOREMOVE, PM_QS_SENDMESSAGE, PeekMessageW, QS_SENDMESSAGE, SWP_FRAMECHANGED,
-        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos,
-        SetWindowsHookExW, WH_CALLWNDPROCRET, WM_KILLFOCUS, WM_SETFOCUS, WS_THICKFRAME,
+        PM_NOREMOVE, PM_QS_SENDMESSAGE, PeekMessageW, QS_SENDMESSAGE, SW_HIDE, SW_SHOWNOACTIVATE,
+        SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, SetWindowLongPtrW,
+        SetWindowPos, SetWindowsHookExW, ShowWindow, WH_CALLWNDPROCRET, WM_KILLFOCUS, WM_SETFOCUS,
+        WS_THICKFRAME,
     };
 
     use super::super::{on_ui, page};
@@ -162,6 +163,19 @@ mod windows_system {
         // A window that is gone needs no size.
         // SAFETY: the window is Chromium's own, on this thread.
         let _ = unsafe { SetWindowPos(native(window), None, 0, 0, width, height, flags) };
+    }
+
+    /// Hide the page's own window, or show it. Chromium tells a page that it is hidden for this one alone: it does not look at the
+    /// windows around it, which are the app's.
+    pub(crate) fn rest(window: sys::cef_window_handle_t, rests: bool) {
+        let how = if rests { SW_HIDE } else { SW_SHOWNOACTIVATE };
+        // SAFETY: both windows are Chromium's own, on this thread.
+        unsafe {
+            if let Ok(page) = GetWindow(native(window), GW_CHILD) {
+                // It answers whether the window was shown before.
+                let _ = ShowWindow(page, how);
+            }
+        }
     }
 
     /// Whether this window and every one around it are shown.
@@ -378,6 +392,9 @@ mod linux_system {
                 .map(|changed| changed.check());
         }
     }
+
+    /// Nobody asks for it here.
+    pub(crate) const fn rest(_: sys::cef_window_handle_t, _: bool) {}
 
     /// Whether this window and every one around it are shown.
     pub(crate) fn is_shown(window: sys::cef_window_handle_t) -> bool {
@@ -669,6 +686,9 @@ mod mac_system {
     pub(crate) fn resize(window: sys::cef_window_handle_t, _: i32, _: i32) {
         views::fill(window.cast());
     }
+
+    /// Nobody asks for it here.
+    pub(crate) const fn rest(_: sys::cef_window_handle_t, _: bool) {}
 
     pub(crate) fn is_shown(window: sys::cef_window_handle_t) -> bool {
         views::is_shown(window.cast())

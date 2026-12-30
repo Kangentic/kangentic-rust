@@ -8,6 +8,7 @@
 //! What the app does before the first window:
 //!
 //! - [`draw_with`] says which browser draws the pages. That one gets [`window_thread`].
+//! - [`keep_drawing`] says that somebody works in the pages while their windows are minimized. Else they rest then, on Windows.
 //! - Tauri's builder gets [`CALLS`] as `invoke_system`, and [`send_to_channel`] as `channel_interceptor`.
 //!
 //! On Linux a window needs X11, because Chromium lays a page only into a window of X11. On a desktop with Wayland it goes
@@ -23,5 +24,5 @@ mod system;
 mod window;
 
 pub use calls::CALLS;
-pub use page::{ChannelBody, Page, draw_with, page, send_to_channel};
+pub use page::{ChannelBody, Page, draw_with, keep_drawing, page, send_to_channel};
 pub use runtime::{Handle, Windows, window_thread};

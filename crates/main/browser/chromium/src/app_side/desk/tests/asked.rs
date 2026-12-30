@@ -182,6 +182,8 @@ async fn what_the_app_asks_of_a_page_reaches_the_browser_in_its_order() {
     pane.set_muted(true).await.unwrap();
     pane.set_user_agent("Agent/1").await.unwrap();
     pane.window_moved().await.unwrap();
+    pane.rest(true).await.unwrap();
+    pane.rest(false).await.unwrap();
     pane.focus().await.unwrap();
     for expected in [
         ToHelper::Navigate {
@@ -201,6 +203,14 @@ async fn what_the_app_asks_of_a_page_reaches_the_browser_in_its_order() {
             user_agent: "Agent/1".into(),
         },
         ToHelper::Moved { pane: id },
+        ToHelper::Rest {
+            pane: id,
+            rests: true,
+        },
+        ToHelper::Rest {
+            pane: id,
+            rests: false,
+        },
         ToHelper::Focus { pane: id },
     ] {
         assert_eq!(helper.hear(), expected);

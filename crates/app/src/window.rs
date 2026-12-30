@@ -772,6 +772,11 @@ fn show(
     if is_preview {
         arguments.push(preview::EPHEMERAL_ARGUMENT.to_owned());
     }
+    #[cfg(windows)]
+    if is_preview || minimized {
+        // An agent works in it while it is minimized, and looks at what it draws.
+        kangentic_app_window::keep_drawing();
+    }
     arguments.extend(of_task.as_deref().map(preview::task_title_argument));
     let title = of_task.unwrap_or_else(|| TITLE.to_owned());
     if failures::are_heard() {

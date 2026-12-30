@@ -171,6 +171,7 @@ pub(super) fn handle(message: ToHelper, body: Vec<u8>) {
         ToHelper::Size { pane, .. }
         | ToHelper::Moved { pane }
         | ToHelper::Focus { pane }
+        | ToHelper::Rest { pane, .. }
         | ToHelper::Close { pane }
         | ToHelper::DevTools { pane }
         | ToHelper::Listen { pane, .. }
@@ -253,7 +254,10 @@ fn act(pane: PaneId, message: ToHelper, body: &[u8]) {
         }
         // The app hid the pane meanwhile. The keyboard would be in a page nobody sees.
         ToHelper::Focus { .. } if !system::is_shown(host.window_handle()) => {}
+        ToHelper::Rest { rests, .. } => system::rest(host.window_handle(), rests),
         ToHelper::Focus { .. } => {
+            // Windows can give the keyboard back before it says that the window is no longer minimized.
+            system::rest(host.window_handle(), false);
             host.set_focus(1);
             #[cfg(target_os = "linux")]
             system::give_keyboard(pane, host.window_handle());

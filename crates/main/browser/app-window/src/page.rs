@@ -3,6 +3,7 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::thread;
@@ -41,6 +42,8 @@ type Followers = Arc<Mutex<Vec<Weak<dyn PaneClient>>>>;
 
 /// The Chromium that draws every page, and the profile they have.
 static DRAWN_BY: OnceLock<(AppChromium, ProfileName)> = OnceLock::new();
+/// See [`keep_drawing`].
+static KEEPS_DRAWING: AtomicBool = AtomicBool::new(false);
 static PAGES: LazyLock<Mutex<HashMap<String, Arc<Page>>>> = LazyLock::new(Mutex::default);
 
 /// Nothing under these locks can be left half written, so a poisoned one is still good.
@@ -51,6 +54,16 @@ fn locked<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
 /// Says which Chromium draws the pages. Call it before the first window. Only the first call counts.
 pub fn draw_with(chromium: AppChromium, profile: ProfileName) {
     let _ = DRAWN_BY.set((chromium, profile));
+}
+
+/// From now on a page draws while its window is minimized too, for whoever works in it from outside.
+pub fn keep_drawing() {
+    KEEPS_DRAWING.store(true, Ordering::Relaxed);
+}
+
+/// Whether a page rests in a window like this. Only Windows says that a window was minimized, and that it is back.
+fn may_rest(is_minimized: bool, keeps_drawing: bool) -> bool {
+    cfg!(windows) && is_minimized && !keeps_drawing
 }
 
 /// The page in the window with this label. None for a window without one, and once the window is gone.
@@ -116,6 +129,7 @@ pub struct Page {
     failures: Arc<Failures>,
     followers: Followers,
     dragged: Arc<OnceLock<HearsFiles>>,
+    rests: AtomicBool,
 }
 
 /// Who wants to hear that the page's process ended, and the last such word, for one who comes later.
@@ -216,6 +230,7 @@ impl Page {
             failures: Arc::clone(&failures),
             followers: Arc::clone(&followers),
             dragged,
+            rests: AtomicBool::new(false),
         });
         locked(&PAGES).insert(label.to_owned(), Arc::clone(&page));
         let setup = PaneSetup {
@@ -331,6 +346,15 @@ impl Page {
         let bounds = filling(width, height);
         // A page that is gone has no size.
         self.with(move |pane| drop(pane.place(bounds)));
+    }
+
+    /// The window was minimized, or is back. The page draws nothing in between.
+    pub(crate) fn rest(&self, is_minimized: bool) {
+        let rests = may_rest(is_minimized, KEEPS_DRAWING.load(Ordering::Relaxed));
+        if self.rests.swap(rests, Ordering::Relaxed) != rests {
+            // A page that is gone draws nothing.
+            self.with(move |pane| drop(pane.rest(rests)));
+        }
     }
 
     /// Closes the page, and says when that is done. A page that hangs does not keep its window.
@@ -536,6 +560,13 @@ mod tests {
         ] {
             assert_eq!(addresses(url), (address.to_owned(), origin.to_owned()));
         }
+    }
+
+    #[test]
+    fn a_page_rests_in_a_minimized_window_unless_somebody_works_in_it() {
+        assert_eq!(may_rest(true, false), cfg!(windows));
+        assert!(!may_rest(true, true));
+        assert!(!may_rest(false, false));
     }
 
     #[test]

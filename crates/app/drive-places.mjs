@@ -1,6 +1,6 @@
 /**
  * What the window looks like when the program starts again: its place, its language and its theme. Each of these is read
- * from the settings before the page is there, so no test of a page sees it.
+ * from the settings before the page is there, so no test of a page sees it. And that its page rests while it is minimized.
  *
  *   cargo run -p kangentic-app -- screens
  *   cargo build -p kangentic-app
@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { AppWindow, environmentOf, openWindow, stopAtTheEnd, until } from '../../scripts/port-bench/app-window.mjs';
 import { attachToPage, sleep } from '../../scripts/port-bench/cdp.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
-import { foregroundPid, placeWindow, windowStatesOf } from '../../scripts/port-bench/system.mjs';
+import { colorsInTheMiddle, foregroundPid, minimizeWindows, placeWindow, windowStatesOf } from '../../scripts/port-bench/system.mjs';
 
 const program = path.resolve(process.argv[2] ?? fileURLToPath(new URL('../../target/debug/kangentic-app.exe', import.meta.url)));
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'drive-windows-places-'));
@@ -66,6 +66,39 @@ async function theWindowComesBackWhereItWas() {
   assert.deepEqual(await placeNow(), moved);
   await quit();
   say(`it came back where it was left: ${JSON.stringify(moved)}`);
+}
+
+/** What the page hears of its window, and how often it draws in half a second. */
+const drawing = () => app.page.evaluate(() => new Promise((resolve) => {
+  let frames = 0;
+  let next = 0;
+  const count = () => { frames += 1; next = requestAnimationFrame(count); };
+  next = requestAnimationFrame(count);
+  setTimeout(() => { cancelAnimationFrame(next); resolve({ state: document.visibilityState, frames, width: innerWidth }); }, 500);
+}));
+
+async function aMinimizedWindowDrawsNothing() {
+  save({ windowBounds: { x: 60, y: 40, width: 1000, height: 700 }, windowMaximized: false });
+  await start();
+  const before = await drawing();
+  assert.equal(before.state, 'visible');
+  assert.ok(before.frames > 5, JSON.stringify(before));
+  const window = windowStatesOf(app.pid).find((one) => one.isVisible && one.hasTitle);
+  // A window with nothing in it has one color.
+  const colors = colorsInTheMiddle(window);
+  assert.ok(colors > 1, 'the middle of the board has more than one color');
+  for (const time of ['first', 'second']) {
+    minimizeWindows(app.pid, true);
+    await until(`the page to rest the ${time} time`, async () => (await drawing()).state === 'hidden');
+    const resting = await drawing();
+    assert.deepEqual(resting, { state: 'hidden', frames: 0, width: before.width });
+    minimizeWindows(app.pid, false);
+    await until(`the page to draw again the ${time} time`, async () => (await drawing()).frames > 5);
+    assert.equal((await drawing()).width, before.width);
+    await until('the window to show its page', () => colorsInTheMiddle(window) >= colors);
+  }
+  await quit();
+  say('its page rests while the window is minimized, and draws again when it is back');
 }
 
 /** The original takes a place only when it is 400 by 300 or more and lies on a screen. */
@@ -172,6 +205,7 @@ async function aThemeReachesEveryWindow() {
 
 try {
   await theWindowComesBackWhereItWas();
+  await aMinimizedWindowDrawsNothing();
   await aPlaceThatIsNoPlaceIsNotTaken();
   await thePlaceIsLeftAloneWhenAsked();
   await theLanguageIsTheSavedOne();
