@@ -161,6 +161,18 @@ function shownAndKept(command, args, environment) {
   });
 }
 
+/**
+ * Puts the plugins of the agents beside the programs, as an installed app has them. A program in target/debug finds them in the sources
+ * two folders up, and one in target/lines/debug does not.
+ */
+export function putPlugins(build, root = ROOT) {
+  const adapters = path.join(root, 'src', 'main', 'agent', 'adapters');
+  for (const agent of fs.readdirSync(adapters)) {
+    const plugin = path.join(adapters, agent, 'plugin');
+    if (fs.existsSync(plugin)) fs.cpSync(plugin, path.join(build, 'debug', 'plugins', agent), { recursive: true });
+  }
+}
+
 function countersOf(build) {
   const own = path.join(toolsFolder(), 'bin', executable('cargo-llvm-cov'));
   const tool = fs.existsSync(own) ? own : executable('cargo-llvm-cov');
@@ -216,6 +228,7 @@ export async function measure({ crates = [], name = process.platform, features =
     if (status !== 0) throw new Error('port-lines: the tests do not compile. The reason is above');
     programs.push(...programsOf(text));
   }
+  if (build === BUILD) putPlugins(build);
   const started = Date.now();
   const { status, text: said } = await shownAndKept('cargo', ['test', ...options, ...selected, '--tests', '--no-fail-fast', ...(forTests.length > 0 ? ['--', ...forTests] : [])], counters);
   console.log(`== tests with counters: ${status === 0 ? 'passed' : 'FAILED'} in ${Math.round((Date.now() - started) / 1000)} s`);

@@ -64,7 +64,7 @@ import { dropUnused, makeFront } from './port-ci/before-sccache.mjs';
 import { desktopMerge } from './port-ci/desktop.mjs';
 import { brokenLibraries, librarySteps, makeRefuser, ownSteps } from './port-ci/libraries.mjs';
 import { macosSteps } from './port-ci/macos.mjs';
-import { addedLines, chooseFiles, judge } from './port-ci/mutants.mjs';
+import { addedLines, callsBrowser, chooseFiles, judge } from './port-ci/mutants.mjs';
 import { computerLine, meterLine, openMeter } from './port-ci/meter.mjs';
 import { brokenCrates } from './port-ci/ours.mjs';
 import { installPackages, keepPackages } from './port-ci/packages.mjs';
@@ -311,7 +311,8 @@ async function installer() {
 
 function breaks() {
   const added = addedLines(execFileSync('git', ['-C', ROOT, 'log', '--since=24.hours', '--numstat', '--format=', '--', 'crates'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }));
-  const chosenFiles = chooseFiles({ added, crates: crates(), exists: (file) => fs.existsSync(path.join(ROOT, file)) });
+  const canBreak = (file) => fs.existsSync(path.join(ROOT, file)) && !callsBrowser(fs.readFileSync(path.join(ROOT, file), 'utf8'));
+  const chosenFiles = chooseFiles({ added, crates: crates(), canBreak });
   if (!chosenFiles) {
     console.log('== no code landed in the last day whose own tests could notice a break');
     return 0;

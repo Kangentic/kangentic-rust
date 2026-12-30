@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { asRanges, changedLines, codeOfApp, fromRanges, functionAt, functionsIn, joinRuns, readLcov, testParts, withoutListed } from '../../scripts/port-lines-code.mjs';
-import { answerForChanged, answerForLimit, cratesToCount, filesAt, isHeld, joinKept, markOf, notSeenAmongChanged, openAmongChanged, programsOf, readEnvironment, rowsOf, stillTrue, testsMarkOf, toKeep } from '../../scripts/port-lines.mjs';
+import { answerForChanged, answerForLimit, cratesToCount, filesAt, isHeld, joinKept, markOf, notSeenAmongChanged, openAmongChanged, programsOf, putPlugins, readEnvironment, rowsOf, stillTrue, testsMarkOf, toKeep } from '../../scripts/port-lines.mjs';
 
 const rust = (...lines: string[]): string => `${lines.join('\n')}\n`;
 
@@ -98,6 +101,21 @@ describe('what the counters say', () => {
     expect([...filesAt(files, undefined)]).toEqual(files);
     for (const place of ['crates/a', 'crates\\a\\', './crates/a/src/lib.rs']) expect([...filesAt(files, place)]).toEqual([files[0]]);
     expect(() => filesAt(files, 'crates/b')).toThrow('no code of the app at crates/b');
+  });
+
+  it('puts the plugins of the agents beside the programs', () => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'port-lines-'));
+    try {
+      const plugin = path.join(folder, 'src', 'main', 'agent', 'adapters', 'opencode', 'plugin');
+      fs.mkdirSync(plugin, { recursive: true });
+      fs.mkdirSync(path.join(folder, 'src', 'main', 'agent', 'adapters', 'codex'));
+      fs.writeFileSync(path.join(plugin, 'activity.mjs'), 'export {};');
+      putPlugins(path.join(folder, 'lines'), folder);
+      expect(fs.readdirSync(path.join(folder, 'lines', 'debug', 'plugins'))).toEqual(['opencode']);
+      expect(fs.readdirSync(path.join(folder, 'lines', 'debug', 'plugins', 'opencode'))).toEqual(['activity.mjs']);
+    } finally {
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   it('reads the environment and the programs', () => {

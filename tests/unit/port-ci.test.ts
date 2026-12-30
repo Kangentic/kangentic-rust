@@ -16,7 +16,7 @@ import { JOBS as PLANNED } from '../../scripts/port-ci/plan.mjs';
 import { BUILD, keepPrograms, programFiles } from '../../scripts/port-ci/programs.mjs';
 import { CANVAS_FILE, isLeftOutCaseByCase, programShards, programSpecs, screenShards, screenSpecs, secondsFrom, secondsFromLog } from '../../scripts/port-ci/screens.mjs';
 import { buildEnvironment, checkSteps, clippySteps, cratesIn, cratesInPart, cratesOf, GROUPS, groupOf, groupsOf, namedCrates, partOf, PROGRAMS, recordingSteps, testSteps, TOOLS_GROUP } from '../../scripts/port-ci/steps.mjs';
-import { addedLines, chooseFiles, judge as judgeBreaks } from '../../scripts/port-ci/mutants.mjs';
+import { addedLines, callsBrowser, chooseFiles, judge as judgeBreaks } from '../../scripts/port-ci/mutants.mjs';
 import { decide, WHOLE_RUNS } from '../../scripts/port-ci/may-ship.mjs';
 import { BINARYEN, BUNDLER, BUNDLER_VERSION, DX_VERSION, LLVM_COV, LLVM_COV_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
 import { hasIgnored, LEFT_OUT, testsOfPart } from '../../scripts/port-box/inside.mjs';
@@ -729,7 +729,7 @@ describe('an installer for users', () => {
 
 describe('the breaks of the night', () => {
   const all = [{ name: 'git', folder: 'crates/main/git', drawsScreens: false }, { name: 'pty', folder: 'crates/main/pty', drawsScreens: false }, { name: 'board', folder: 'crates/renderer/board', drawsScreens: true }];
-  const chosenFrom = (rows: string[]) => chooseFiles({ added: addedLines(rows.join('\n')), crates: all, exists: (file: string) => !file.includes('gone') });
+  const chosenFrom = (rows: string[]) => chooseFiles({ added: addedLines(rows.join('\n')), crates: all, canBreak: (file: string) => !file.includes('gone') });
 
   it('are in the crate that grew most, and in its largest files', () => {
     expect(chosenFrom([
@@ -740,6 +740,11 @@ describe('the breaks of the night', () => {
 
   it('are in no test, no text, no file that is gone, and nowhere when only those landed', () => {
     expect(chosenFrom(['9\t0\tcrates/main/git/src/a_tests.rs', '9\t0\tcrates/main/git/src/a/tests.rs', '9\t0\tcrates/main/git/tests/main.rs', '9\t0\tcrates/main/git/src/a/tests/one.rs', '-\t-\tcrates/main/git/src/x.png', '9\t0\tcrates/main/git/src/gone.rs', '0\t4\tcrates/main/git/src/a.rs'])).toBeUndefined();
+  });
+
+  it('are in no file that calls the browser, which only a page runs', () => {
+    for (const text of ['use web_sys::MouseEvent;', 'use wasm_bindgen::JsCast;', 'let now = js_sys::Date::now();', 'use dioxus::prelude::*;']) expect(callsBrowser(text)).toBe(true);
+    expect(callsBrowser('use crate::web_system::Row;\n// Like the original, without dioxusly words.')).toBe(false);
   });
 
   it('are red only when nothing could be broken', () => {
