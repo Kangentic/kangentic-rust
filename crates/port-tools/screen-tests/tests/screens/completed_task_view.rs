@@ -328,7 +328,7 @@ impl Completed {
         let seed = fill(seed, &[("SEED", &json!(self).to_string())]);
         let how = Open {
             size: Some(WINDOW),
-            time_zone: self.time_zone,
+            timezone: self.time_zone,
             ..Open::default()
         };
         let page = open_app(&how, &[self.before, &seed]);
