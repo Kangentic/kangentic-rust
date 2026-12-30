@@ -246,6 +246,7 @@ const tools = WITH_TOOLS.filter((name) => affected.has(name));
 const failedBefore = failures.length;
 step('no test that runs here starts or ends a process', 'cargo', ['tools', 'safety']);
 step('no result is thrown away without a reason', process.execPath, ['scripts/port-dropped.mjs']);
+step('the crates that have to stay small are small', process.execPath, ['scripts/port-crate-size.mjs']);
 checkFeatures();
 for (const { label, args } of formatCommands([...members.keys()], { check: true })) step(label, 'cargo', args);
 if (affected.size > 0 && !cratesOnGitHub) {

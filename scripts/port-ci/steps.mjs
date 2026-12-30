@@ -204,6 +204,7 @@ export function checkSteps(crates, unitTests) {
   return [
     cargo('no test that runs here starts or ends a process', ['tools', 'safety']),
     node('no result is thrown away without a reason', ['scripts/port-dropped.mjs']),
+    node('the crates that have to stay small are small', ['scripts/port-crate-size.mjs']),
     ...formatCommands(crates.map(({ name }) => name), { check: true }).map(({ label, args }) => cargo(label, args)),
     node('one set of features for each library', ['scripts/port-check-features.mjs']),
     cargo('licenses', ['tools', 'licenses']),
