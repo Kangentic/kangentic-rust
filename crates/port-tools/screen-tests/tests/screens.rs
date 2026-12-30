@@ -62,6 +62,18 @@ mod browser_download_toast;
 mod browser_empty_state;
 mod browser_offscreen_surface;
 mod browser_page_rust_only;
+mod browser_pane_active;
+mod browser_pane_agent_input_focus;
+mod browser_pane_close;
+mod browser_pane_crashed;
+mod browser_pane_hold_on_hide;
+mod browser_pane_jar_sync_gate;
+mod browser_pane_park_on_close;
+mod browser_pane_refetch_guard;
+mod browser_pane_registration;
+mod browser_pane_request_bridge;
+mod browser_pane_shortcuts;
+mod browser_pane_viewport_chip;
 mod changes_menus_escape;
 mod changes_panel_keyboard_nav;
 mod combobox_current_row_check;
@@ -186,6 +198,42 @@ pub const FILES: &[(&str, &File)] = &[
         &browser_offscreen_surface::FILE,
     ),
     ("browser_page_rust_only", &browser_page_rust_only::FILE),
+    ("browser_pane_active", &browser_pane_active::FILE),
+    (
+        "browser_pane_agent_input_focus",
+        &browser_pane_agent_input_focus::FILE,
+    ),
+    ("browser_pane_close", &browser_pane_close::FILE),
+    ("browser_pane_crashed", &browser_pane_crashed::FILE),
+    (
+        "browser_pane_hold_on_hide",
+        &browser_pane_hold_on_hide::FILE,
+    ),
+    (
+        "browser_pane_jar_sync_gate",
+        &browser_pane_jar_sync_gate::FILE,
+    ),
+    (
+        "browser_pane_park_on_close",
+        &browser_pane_park_on_close::FILE,
+    ),
+    (
+        "browser_pane_refetch_guard",
+        &browser_pane_refetch_guard::FILE,
+    ),
+    (
+        "browser_pane_registration",
+        &browser_pane_registration::FILE,
+    ),
+    (
+        "browser_pane_request_bridge",
+        &browser_pane_request_bridge::FILE,
+    ),
+    ("browser_pane_shortcuts", &browser_pane_shortcuts::FILE),
+    (
+        "browser_pane_viewport_chip",
+        &browser_pane_viewport_chip::FILE,
+    ),
     ("changes_menus_escape", &changes_menus_escape::FILE),
     (
         "changes_panel_keyboard_nav",
