@@ -21,10 +21,17 @@ name = "screens"
 path = "tests/main.rs"
 harness = false
 
+# The finished web demo, played by `node demo/tests.mjs` on the same runner.
+[[test]]
+name = "demo"
+path = "tests/demo/main.rs"
+harness = false
+
 [dependencies]
 kangentic-library-features.workspace = true
 
 [dev-dependencies]
+base64.workspace = true
 kangentic-browser-page.workspace = true
 kangentic-library-features = { workspace = true, features = ["tests"] }
 serde.workspace = true

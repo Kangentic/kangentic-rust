@@ -196,10 +196,6 @@ pub fn must<T, E: std::fmt::Display>(what: &str, answer: Result<T, E>) -> T {
 }
 
 /// Stands still. A test waits for what it looks for. This is for the few that look at what happens in a stretch of time.
-#[expect(
-    dead_code,
-    reason = "files that are still in TypeScript need it, and none here does"
-)]
 #[track_caller]
 pub fn pause(milliseconds: u64) {
     let time = Duration::from_millis(milliseconds);

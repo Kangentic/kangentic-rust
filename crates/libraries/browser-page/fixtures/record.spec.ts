@@ -5,6 +5,8 @@
  *   npx playwright test --config crates/libraries/browser-page/fixtures/playwright.config.ts
  */
 import fs from 'node:fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
@@ -137,6 +139,44 @@ const FILLS: Fill[] = [
   ...['a', 'b', 'First', 'Second one', 'Second  one', 'c', 'Third', 'nothing', ''].map((text): Fill => ({ selector: '#i-select', does: 'select', text })), { selector: '#i-many', does: 'select', text: 'y' }, { selector: '#n-label-select', does: 'select', text: 'a' }, { selector: '#plain', does: 'select', text: 'a' },
 ];
 
+/** What stands inside of a frame. Playwright's `frameLocator` writes it like this. */
+const inside = (frame: string, rest: string) => `${frame} >> internal:control=enter-frame >> ${rest}`;
+const FRAMES = ['#near', '#far', '.two >> nth=0', '.two >> nth=1', '#late', '#gone', 'iframe >> nth=1', '.two', '#title', '#nobody'];
+const IN_FRAMES: Ask[] = FRAMES.flatMap((frame) => [
+  { selector: inside(frame, '#who'), to: 'visible' }, { selector: inside(frame, '#who'), to: 'attached' }, { selector: inside(frame, '#hidden'), to: 'hidden' }, { selector: inside(frame, '#nobody'), to: 'hidden' },
+  { selector: inside(frame, '#nobody'), to: 'count', value: 0 }, { selector: inside(frame, 'button'), to: 'count', value: 1 }, { selector: inside(frame, '#who'), to: 'text', text: frame.slice(1) },
+  { selector: inside(frame, 'internal:role=button[name="Press"s]'), to: 'visible' }, { selector: inside(frame, 'internal:label="A field"s'), to: 'value', text: '' }, { selector: inside(frame, inside('#deeper', '#low')), to: 'text', text: 'Low' },
+  { selector: inside(frame, '#field'), to: 'name', text: 'A field' }, { selector: inside(frame, '#press'), to: 'in-viewport' }, { selector: inside(frame, '#who'), to: 'css', name: 'display', text: 'block' },
+]);
+/** What is done inside of a frame, and where its page writes down what it heard. */
+type Touch = { selector: string; does: 'click' | 'right' | 'hover' | 'fill' | 'press'; told: string; ends?: unknown };
+const TOUCHES: Touch[] = FRAMES.flatMap((frame): Touch[] => [
+  ...(['click', 'right', 'hover'] as const).map((does): Touch => ({ selector: inside(frame, '#press'), does, told: inside(frame, '#who') })),
+  { selector: inside(frame, '#field'), does: 'fill', told: inside(frame, '#who') }, { selector: inside(frame, '#field'), does: 'press', told: inside(frame, '#who') },
+  { selector: inside(frame, inside('#deeper', '#low')), does: 'click', told: inside(frame, inside('#deeper', '#low')) },
+]);
+
+/** Serves the page with the frames. `localhost` is another site than `127.0.0.1`. */
+async function serveFrames(): Promise<{ address: string; close: () => void }> {
+  const server = http.createServer((asked, answer) => {
+    const name = asked.url?.startsWith('/frame.html') ? 'frame.html' : 'frames.html';
+    const text = fs.readFileSync(path.join(HERE, name), 'utf8').replaceAll('FAR', `http://localhost:${(server.address() as AddressInfo).port}`);
+    answer.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(text);
+  });
+  await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  return { address: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`, close: () => { server.closeAllConnections(); server.close(); } };
+}
+
+function touch(page: Page, one: Touch) {
+  const target = page.locator(one.selector);
+  const options = { timeout: LOOK };
+  const run = {
+    click: () => target.click(options), right: () => target.click({ ...options, button: 'right' }), hover: () => target.hover(options),
+    fill: () => target.fill('some words', options), press: () => target.press('a', options),
+  };
+  return holds(run[one.does]());
+}
+
 async function write(page: Page, one: Fill) {
   const target = page.locator(one.selector);
   const options = { timeout: LOOK };
@@ -239,7 +279,22 @@ for (let part = 0; part < parts; part += 1) {
       name: await said(expect(controls.nth(one)).toHaveAccessibleName('no element has this', { timeout: LOOK })),
       description: await said(expect(controls.nth(one)).toHaveAccessibleDescription('no element has this', { timeout: LOOK })),
     })));
+    const frames = await serveFrames();
+    // The first look also waits for the frame that comes late.
+    const openFrames = async () => {
+      await page.goto(frames.address);
+      await expect(page.locator(inside('#late', '#who'))).toHaveText('late');
+    };
+    await openFrames();
+    const inFrames = await Promise.all(mine(both(IN_FRAMES)).map(async ({ one, place }) => ({ place, ...one, holds: await ask(page, one) })));
+    const touches = [];
+    for (const { one, place } of mine(TOUCHES)) {
+      await openFrames();
+      const done = await touch(page, one);
+      touches.push({ place, ...one, ends: done ? await page.locator(one.told).evaluate((told) => [told.textContent, told.dataset.moved ?? null]) : null });
+    }
+    frames.close();
     fs.mkdirSync(test.info().project.outputDir, { recursive: true });
-    fs.writeFileSync(path.join(test.info().project.outputDir, `part-${part}.json`), JSON.stringify({ found, names, checks, focused, presses, fills, screen }));
+    fs.writeFileSync(path.join(test.info().project.outputDir, `part-${part}.json`), JSON.stringify({ found, names, checks, focused, presses, fills, screen, inFrames, touches }));
   });
 }

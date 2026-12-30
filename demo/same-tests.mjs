@@ -1,0 +1,187 @@
+/**
+ * Proves that a file of demo tests in Rust can take the place of the one in TypeScript. Only then the old one goes. This script goes
+ * with the last of them. It does for the demo what `scripts/port-spec/same-tests.mjs` does for the screens.
+ *
+ *   node demo/same-tests.mjs frame-clock demo-boot-contract
+ *
+ *   --rounds <n>     how often the new one plays on each build, 3 without it. The old one plays once
+ *   --only <break>   plays only this broken build, to look at one that differs
+ *   --move           deletes each old file whose pair is proven
+ *
+ * Both have the same cases. On `dist/demo` all pass, and on the original's `dist/demo-original` both fail the same ones, because
+ * some cases were written for the Rust screens. Then the build is broken in several ways, and each time both fail the same cases. The
+ * breaks change a word in a built file, so the frame still starts and a case fails at what it looks at. A case that no break makes
+ * fail is named.
+ */
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { compareBroken, differentNames, unnoticedLines } from '../scripts/port-spec/same-tests.mjs';
+import { demoTests, listRust, playRust, prepareRust } from './tests.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const BUILDS = { port: path.join(ROOT, 'dist', 'demo'), original: path.join(ROOT, 'dist', 'demo-original') };
+const BROKEN = path.join(ROOT, 'dist', 'demo-broken');
+const WORKERS = 3;
+
+const BOOT = /\/demo-boot-[^/]*\.js$/;
+const SEED = /\/demo-(?:seed|preconfig)[^/]*\.js$/;
+const PLAYER = /\/choreography[^/]*\.js$/;
+
+/** Each is a list of `[file, words, other words]`. The words are those in the built file, which has no spaces to spare. */
+export const BREAKS = {
+  'the host hears another ready': [[BOOT, 'kangentic-demo-ready', 'kangentic-demo-reedy']],
+};
+
+/** The old and the new file that a word names. */
+function pairOf(word, { rust, typescript }) {
+  const plain = word.replaceAll('_', '-');
+  const pair = { old: `${plain}.spec.ts`, new: `${plain.replaceAll('-', '_')}.rs` };
+  if (!typescript.includes(pair.old) || !rust.includes(pair.new)) throw new Error(`${word} is not there in both kinds`);
+  return pair;
+}
+
+/** Copies the build and changes words in it. A break that finds no words would prove nothing, so it is an error. */
+function breakBuild(changes) {
+  fs.rmSync(BROKEN, { recursive: true, force: true });
+  fs.cpSync(BUILDS.port, BROKEN, { recursive: true });
+  const files = fs.readdirSync(BROKEN, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
+    .map((entry) => path.join(entry.parentPath, entry.name));
+  for (const [which, words, others] of changes) {
+    const wanted = files.filter((file) => which.test(file.replaceAll('\\', '/')));
+    const holding = wanted.filter((file) => fs.readFileSync(file, 'utf8').includes(words));
+    if (holding.length === 0) throw new Error(`No file like ${which} has the words ${words}. It looked at ${wanted.join(', ') || 'none'}`);
+    for (const file of holding) fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replaceAll(words, others));
+  }
+  return BROKEN;
+}
+
+/** Runs Playwright over the old files, and gives back the cases of each. */
+function playTypescript(files, { build, isList = false }) {
+  const output = path.join(ROOT, 'test-results', 'demo-same-tests.json');
+  fs.rmSync(output, { force: true });
+  const { stderr, stdout } = spawnSync(process.execPath, [
+    path.join(ROOT, 'node_modules', 'playwright', 'cli.js'), 'test', '--config', path.join('demo', 'playwright.config.ts'), '--project=demo',
+    '--reporter=json', '--retries=0', `--workers=${WORKERS}`, ...(isList ? ['--list'] : []), ...files,
+  ], {
+    cwd: ROOT, encoding: 'utf8', windowsHide: true, maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, KANGENTIC_DEMO_DIST: build, PLAYWRIGHT_JSON_OUTPUT_FILE: output },
+  });
+  if (!fs.existsSync(output)) throw new Error(`Playwright wrote no results:\n${stdout}${stderr}`);
+  const report = JSON.parse(fs.readFileSync(output, 'utf8'));
+  if (report.errors.length > 0) throw new Error(report.errors.map(({ message }) => message).join('\n'));
+  const played = new Map(files.map((file) => [file, []]));
+  const read = (suite, file, groups) => {
+    for (const { title, tests } of suite.specs ?? []) {
+      const result = tests[0].results.at(-1);
+      played.get(file).push({
+        name: [...groups, title].join(' > '),
+        status: result?.status ?? 'not-run',
+        errors: (result?.errors ?? []).map(({ message }) => message ?? ''),
+      });
+    }
+    for (const inner of suite.suites ?? []) read(inner, file, [...groups, inner.title]);
+  };
+  for (const suite of report.suites) read(suite, path.basename(suite.file), []);
+  return played;
+}
+
+function readArguments(given) {
+  const wishes = { words: [], rounds: 3, only: null, move: false };
+  for (let place = 0; place < given.length; place += 1) {
+    const word = given[place];
+    if (!word.startsWith('--')) wishes.words.push(word);
+    else if (word === '--move') wishes.move = true;
+    else if (word === '--only') wishes.only = given[place += 1];
+    else if (word === '--rounds') wishes.rounds = Number(given[place += 1]);
+    else throw new Error(`There is no option ${word}`);
+  }
+  if (!Number.isInteger(wishes.rounds) || wishes.rounds < 0) throw new Error('--rounds is a number');
+  if (wishes.only && !BREAKS[wishes.only]) throw new Error(`--only is one of: ${Object.keys(BREAKS).join(', ')}`);
+  if (wishes.move && (wishes.rounds < 3 || wishes.only)) throw new Error('--move needs the whole proof: three rounds and every broken build');
+  if (wishes.words.length === 0) throw new Error('Name a file that is there in both kinds');
+  return wishes;
+}
+
+async function main() {
+  const wishes = readArguments(process.argv.slice(2));
+  const all = demoTests();
+  const pairs = wishes.words.map((word) => pairOf(word, all));
+  const [old, now] = [pairs.map((pair) => pair.old), pairs.map((pair) => pair.new)];
+  const prepared = await prepareRust();
+  const names = listRust(prepared);
+  const oldNames = playTypescript(old, { build: BUILDS.port, isList: true });
+
+  /** The new files with something that differs. The others are proven. */
+  const open = new Set();
+  const problems = [];
+  const say = (pair, text) => {
+    open.add(pair.new);
+    problems.push(`${pair.new}: ${text}`);
+  };
+  for (const pair of pairs) {
+    for (const text of differentNames(oldNames.get(pair.old).map(({ name }) => name), names.get(pair.new))) say(pair, text);
+  }
+  if (problems.length > 0) return tell(problems, wishes);
+
+  const firstLine = ({ name, status, errors }) => `${status}: ${name}: ${errors[0]?.split('\n')[0] ?? ''}`;
+  for (const [app, build] of Object.entries(BUILDS)) {
+    if (wishes.rounds === 0) break;
+    const before = playTypescript(old, { build });
+    for (const pair of pairs) if (app === 'port') for (const one of before.get(pair.old)) if (one.status !== 'passed') say(pair, `the old one on the port: ${firstLine(one)}`);
+    for (let round = 1; round <= wishes.rounds; round += 1) {
+      const after = playRust(prepared, now, { build, workers: WORKERS });
+      for (const pair of pairs) {
+        const { differences, noticed } = compareBroken(before.get(pair.old), after.get(pair.new));
+        const why = after.get(pair.new).filter(({ status }) => status !== 'passed').map(firstLine);
+        console.log(`Round ${round} on the ${app}, ${pair.new}: ${why.length} failed, ${noticed.length} of them in both`);
+        for (const text of differences) say(pair, `round ${round} on the ${app}: ${text}`);
+        if (differences.length > 0 || app === 'port') for (const text of why) say(pair, `round ${round} on the ${app}: ${text}`);
+      }
+    }
+  }
+
+  const unnoticed = new Map(pairs.map((pair) => [pair.new, new Set(names.get(pair.new))]));
+  for (const [name, changes] of Object.entries(BREAKS)) {
+    if (wishes.only && wishes.only !== name) continue;
+    const build = breakBuild(changes);
+    const before = playTypescript(old, { build });
+    const after = playRust(prepared, now, { build, workers: WORKERS });
+    for (const pair of pairs) {
+      const { differences, noticed } = compareBroken(before.get(pair.old), after.get(pair.new));
+      for (const one of noticed) unnoticed.get(pair.new).delete(one);
+      for (const text of differences) say(pair, `${name}: ${text}`);
+      console.log(`${name}, ${pair.new}: both fail ${noticed.length} of ${names.get(pair.new).length}, and differ in ${differences.length}`);
+    }
+  }
+  fs.rmSync(BROKEN, { recursive: true, force: true });
+  if (!wishes.only) {
+    const total = pairs.reduce((sum, pair) => sum + names.get(pair.new).length, 0);
+    for (const line of unnoticedLines(unnoticed, total)) console.log(line);
+    for (const pair of pairs) if (unnoticed.get(pair.new).size > 0) say(pair, `no break makes ${unnoticed.get(pair.new).size} cases fail`);
+  }
+  if (wishes.move) {
+    for (const pair of pairs.filter((one) => !open.has(one.new))) {
+      fs.rmSync(path.join(ROOT, 'tests', 'demo', pair.old));
+      console.log(`${pair.new} has taken the place of ${pair.old}`);
+    }
+  }
+  return tell(problems, wishes);
+}
+
+function tell(problems, { rounds, only }) {
+  for (const problem of problems) console.log(problem);
+  const good = rounds > 0 && !only ? 'proven' : 'no difference, and only a part was played';
+  console.log(`Same demo tests: ${problems.length === 0 ? good : `${problems.length} differences`}`);
+  return problems.length === 0 ? 0 : 1;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    process.exitCode = await main();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 2;
+  }
+}

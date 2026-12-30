@@ -78,6 +78,8 @@ pub struct Launch {
     pub program: Option<PathBuf>,
     /// Added to those that every browser here has.
     pub switches: Vec<String>,
+    /// Left out of those that every browser here has, such as `--hide-scrollbars`.
+    pub without: Vec<String>,
 }
 
 /// A Chromium without a window. It ends with `close`, or with the last copy.
@@ -93,6 +95,8 @@ pub struct ContextOptions {
     pub device_scale_factor: f64,
     /// Such as `en-US`, or nothing for that of the computer.
     pub locale: Option<String>,
+    /// Such as `Pacific/Auckland`, or nothing for that of the computer.
+    pub timezone: Option<String>,
     /// What a page may do without asking, such as `clipboard-read`, by the names that Playwright has for them.
     pub permissions: Vec<String>,
 }
@@ -103,6 +107,7 @@ impl Default for ContextOptions {
             viewport: (1280, 720),
             device_scale_factor: 1.0,
             locale: None,
+            timezone: None,
             permissions: Vec::new(),
         }
     }
@@ -131,6 +136,7 @@ impl Browser {
         let switches: Vec<&str> = SWITCHES
             .iter()
             .copied()
+            .filter(|switch| !how.without.iter().any(|one| one == switch))
             .chain(how.switches.iter().map(String::as_str))
             .collect();
         let mut options = json!({

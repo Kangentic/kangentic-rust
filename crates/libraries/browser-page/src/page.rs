@@ -13,6 +13,9 @@ use crate::{Error, Result};
 /// What a single command of the browser may take. Nothing that waits for a page is a single command.
 pub(crate) const COMMAND: Duration = Duration::from_secs(30);
 
+/// The name of the event that `on_event` gives a listener in place of those it was too slow for.
+pub const EVENTS_LOST: &str = RUSTWRIGHT_EVENTS_LOST;
+
 /// The pauses between two looks, in milliseconds. The last one stays.
 const PAUSES: [u64; 5] = [0, 20, 50, 100, 100];
 
@@ -130,6 +133,15 @@ fn console_line(method: &str, event: &Value) -> Option<(String, String)> {
     Some((text(&event["type"]), parts.join(" ")))
 }
 
+/// The address in a request. One that has its data in the address asks nobody for anything.
+fn requested(method: &str, event: &Value) -> Option<String> {
+    if method == RUSTWRIGHT_EVENTS_LOST {
+        return Some(lost(event));
+    }
+    let address = event["request"]["url"].as_str().unwrap_or_default();
+    (!address.starts_with("data:")).then(|| address.to_owned())
+}
+
 fn page_error(method: &str, event: &Value) -> String {
     if method == RUSTWRIGHT_EVENTS_LOST {
         return lost(event);
@@ -162,6 +174,10 @@ impl Page {
             page.send("Emulation.setUserAgentOverride", languages)?;
             page.send("Emulation.setLocaleOverride", json!({ "locale": locale }))?;
         }
+        if let Some(timezone) = &options.timezone {
+            let zone = json!({ "timezoneId": timezone });
+            page.send("Emulation.setTimezoneOverride", zone)?;
+        }
         Ok(page)
     }
 
@@ -180,7 +196,7 @@ impl Page {
 
     /// Hands each line that the page writes to its console to the listener: its kind, such as `error`, and its words.
     pub fn on_console(&self, listener: impl Fn(&str, &str) + Send + 'static) -> Result<()> {
-        self.hear(
+        self.on_event(
             &["Runtime.consoleAPICalled", "Log.entryAdded"],
             move |method, event| {
                 if let Some((kind, words)) = console_line(method, event) {
@@ -192,7 +208,10 @@ impl Page {
         Ok(self.engine.arm_console_capture()?)
     }
 
-    fn hear(
+    /// Hands each event of the DevTools protocol with one of these names to the listener, in their order. Its domain has to be enabled with
+    /// `send`. The listener must not ask the browser anything, because the browser's answers wait for it. One that is too slow hears
+    /// `EVENTS_LOST` in place of what it missed.
+    pub fn on_event(
         &self,
         methods: &'static [&'static str],
         listener: impl Fn(&str, &Value) + Send + 'static,
@@ -216,10 +235,21 @@ impl Page {
 
     /// Hands each error that no script of the page caught to the listener.
     pub fn on_page_error(&self, listener: impl Fn(&str) + Send + 'static) -> Result<()> {
-        self.hear(&["Runtime.exceptionThrown"], move |method, event| {
+        self.on_event(&["Runtime.exceptionThrown"], move |method, event| {
             listener(&page_error(method, event));
         });
         Ok(self.engine.arm_console_capture()?)
+    }
+
+    /// Hands the address of each file that the page asks for to the listener, those of its frames too. A frame of another site has
+    /// requests of its own, which nobody hears here.
+    pub fn on_request(&self, listener: impl Fn(&str) + Send + 'static) -> Result<()> {
+        self.on_event(&["Network.requestWillBeSent"], move |method, event| {
+            if let Some(address) = requested(method, event) {
+                listener(&address);
+            }
+        });
+        self.send("Network.enable", json!({})).map(drop)
     }
 
     /// Runs before the scripts of each page that is loaded from now on, in the order they were added.
@@ -351,6 +381,8 @@ mod tests {
         assert_eq!(page_error(RUSTWRIGHT_EVENTS_LOST, &missed), words);
         let line = console_line(RUSTWRIGHT_EVENTS_LOST, &missed);
         assert_eq!(line, Some(("error".to_owned(), words.to_owned())));
+        let address = requested(RUSTWRIGHT_EVENTS_LOST, &missed);
+        assert_eq!(address.as_deref(), Some(words));
     }
 
     #[test]

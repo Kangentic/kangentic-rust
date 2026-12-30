@@ -9,10 +9,10 @@ use std::time::Duration;
 use kangentic_browser_page::Check;
 use serde_json::{Value, json};
 
-use super::{Case, Chosen, File, Wanted, play_in, shared};
+use super::{Case, Chosen, File, MadeCase, Wanted, play_in, shared};
 use crate::counted::present;
 use crate::expect::{poll, until_it_passes, waits_out_a_toast};
-use crate::steps::{and_then_always, set_timeout};
+use crate::steps::{and_then_always, pause, set_timeout};
 
 /// Longer than the times of the waits below.
 const TOO_LONG: Duration = Duration::from_millis(60);
@@ -55,6 +55,14 @@ const FAILURES: &[&str] = &[
 /// One worker takes all of these at once, so they have what one of them made.
 static WRONG: File = File::sharing(CASES);
 static RIGHT: File = File::free(&[("passes", || {})]);
+/// Two that a list makes, and a time that only one of them keeps.
+static MADE_CASES: File = File::made(made_cases).lasting(Duration::from_millis(300));
+
+fn made_cases() -> Vec<MadeCase> {
+    [("stays in its time", 1), ("takes longer", 310)]
+        .map(|(name, time)| MadeCase::new(name, move || sleep(Duration::from_millis(time))))
+        .into()
+}
 
 static MADE: AtomicUsize = AtomicUsize::new(0);
 
@@ -68,6 +76,7 @@ fn passes() {
     poll(|| 1).to_be(1);
     assert_eq!(poll(|| 2).until(|seen| *seen == 2), 2);
     until_it_passes(1_000, || {});
+    pause(1);
 }
 
 fn takes() {
@@ -190,7 +199,7 @@ fn run(file: &'static File, output: PathBuf) -> bool {
         spec: "ui/runner_proof.rs".to_owned(),
         text: json!(""),
     };
-    play_in(&[Chosen { wanted, file }], output, 1)
+    play_in(&[Chosen::new(wanted, file)], output, 1)
 }
 
 pub fn prove() {
@@ -244,6 +253,14 @@ pub fn prove() {
         run(&RIGHT, output.join("right")),
         "a run with no failed case is a pass"
     );
+    assert_eq!(MADE_CASES.names(), ["stays in its time", "takes longer"]);
+    let made = output.join("made");
+    assert!(!run(&MADE_CASES, made.clone()), "one of them is too late");
+    let line = fs::read_to_string(made.join("cases.jsonl")).expect("the results");
+    let line: Value = serde_json::from_str(&line).expect("one line for the one file");
+    assert_eq!(line["cases"][0]["status"], "passed");
+    assert_eq!(line["cases"][1]["name"], "takes longer");
+    assert_eq!(line["cases"][1]["status"], "failed");
     // What stays behind is a few small files in the folder for temporary ones.
     let _ = fs::remove_dir_all(&output);
 }

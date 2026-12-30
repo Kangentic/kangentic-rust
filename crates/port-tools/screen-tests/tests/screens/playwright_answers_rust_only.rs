@@ -19,6 +19,8 @@ pub const FILE: File = File::free(&[
     ("checks as Playwright does, part 2", checks_second),
     ("checks as Playwright does, part 3", checks_third),
     ("checks as Playwright does, part 4", checks_last),
+    ("checks in frames as Playwright does", checks_in_frames),
+    ("acts in frames as Playwright does", acts_in_frames),
     ("tells the focus as Playwright does", tells_the_focus),
     ("clicks as Playwright does", clicks),
     ("fills and types as Playwright does", fills),
@@ -57,6 +59,16 @@ fn checks_third() {
 
 fn checks_last() {
     checks(3);
+}
+
+fn checks_in_frames() {
+    set_timeout(60_000);
+    answers::checks_in_frames(&plain_browser());
+}
+
+fn acts_in_frames() {
+    set_timeout(60_000);
+    answers::acts_in_frames(&plain_browser());
 }
 
 fn tells_the_focus() {

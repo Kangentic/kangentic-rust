@@ -48,20 +48,20 @@ export function rustTextKey(root, file) {
   return hash.digest('hex').slice(0, 16);
 }
 
-/** Builds the program and gives back where it is. `PORT_SPEC_TESTS` names one that another computer has built. */
-export function rustProgram(root) {
-  if (process.env.PORT_SPEC_TESTS) {
+/** Builds one of the programs and gives back where it is. `PORT_SPEC_TESTS` names one of the screens that another computer has built. */
+export function rustProgram(root, target = 'screens') {
+  if (process.env.PORT_SPEC_TESTS && target === 'screens') {
     const given = path.resolve(process.env.PORT_SPEC_TESTS);
     // An artifact of GitHub keeps no permissions.
     if (process.platform !== 'win32') fs.chmodSync(given, 0o755);
     return given;
   }
   const { status, stdout } = spawnSync('cargo', [
-    'test', '-p', 'kangentic-screen-tests', '--test', 'screens', '--no-run', '--message-format', 'json-render-diagnostics',
+    'test', '-p', 'kangentic-screen-tests', '--test', target, '--no-run', '--message-format', 'json-render-diagnostics',
   ], { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] });
   if (status !== 0) throw new Error('The program of the screen tests did not build');
   const built = stdout.split('\n').filter((line) => line.includes('"executable":"')).map((line) => JSON.parse(line));
-  const program = built.find(({ target }) => target.name === 'screens')?.executable;
+  const program = built.find((one) => one.target.name === target)?.executable;
   if (!program) throw new Error('Cargo did not say where the program of the screen tests is');
   return program;
 }

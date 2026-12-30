@@ -1,6 +1,8 @@
 //! Puts each question of `fixtures/answers.json` to this crate, and lists the answers that are not Playwright's.
 //!
 //! The program of the screen tests has this file too. There it always has a browser.
+use std::io::{Read, Write};
+use std::net::TcpListener;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
@@ -10,6 +12,8 @@ use serde_json::{Value, json};
 
 const PAGE: &str = include_str!("../fixtures/page.html");
 const SCREEN: &str = include_str!("../fixtures/screen.html");
+const FRAMES: &str = include_str!("../fixtures/frames.html");
+const FRAME: &str = include_str!("../fixtures/frame.html");
 const LISTEN: &str = include_str!("../fixtures/listen.js");
 const HEAR: &str = include_str!("../fixtures/hear.js");
 const CONTROLS: &str = "button, input, a[href], [role], [aria-label], [aria-describedby]";
@@ -31,14 +35,18 @@ fn answers(kind: &str) -> &'static [Value] {
     all[kind].as_array().expect("a list of answers")
 }
 
-fn new_page(browser: &Browser, html: &str) -> Page {
+fn empty_page(browser: &Browser) -> Page {
     let options = ContextOptions {
         viewport: (1000, 700),
         locale: Some("en-US".to_owned()),
         ..ContextOptions::default()
     };
     let context = browser.new_context(options).expect("a context");
-    let page = context.new_page().expect("a page");
+    context.new_page().expect("a page")
+}
+
+fn new_page(browser: &Browser, html: &str) -> Page {
+    let page = empty_page(browser);
     page.set_content(html).expect("the page's own text");
     // What moves stands still in its first frames, and a click then is no mistake.
     let begun = "async () => {
@@ -50,11 +58,52 @@ fn new_page(browser: &Browser, html: &str) -> Page {
     page
 }
 
+/// The page with the frames, for as long as the tests run. `localhost` is another site than `127.0.0.1`.
+fn frames_address() -> &'static str {
+    static ADDRESS: OnceLock<String> = OnceLock::new();
+    ADDRESS.get_or_init(|| {
+        let server = TcpListener::bind("127.0.0.1:0").expect("a server");
+        let address = server.local_addr().expect("its address");
+        let far = format!("http://localhost:{}", address.port());
+        let answer = |html: &str| {
+            let html = html.replace("FAR", &far);
+            let length = html.len();
+            format!(
+                "HTTP/1.1 200 OK\r\ncontent-type: text/html; charset=utf-8\r\n\
+                 content-length: {length}\r\nconnection: close\r\n\r\n{html}"
+            )
+        };
+        let (host, frame) = (answer(FRAMES), answer(FRAME));
+        std::thread::spawn(move || {
+            for mut asked in server.incoming().flatten() {
+                let (host, frame) = (host.clone(), frame.clone());
+                // A browser opens some connections before it knows what to ask.
+                std::thread::spawn(move || {
+                    let mut words = [0; 2048];
+                    let count = asked.read(&mut words).unwrap_or_default();
+                    let is_frame = words[..count].starts_with(b"GET /frame.html");
+                    let _ = asked.write_all(if is_frame { &frame } else { &host }.as_bytes());
+                });
+            }
+        });
+        format!("http://{address}/")
+    })
+}
+
+fn page_with_frames(browser: &Browser) -> Page {
+    let page = empty_page(browser);
+    page.goto(frames_address(), WHOLE).expect("the page");
+    let late = "#late >> internal:control=enter-frame >> #who";
+    page.expect(late, &Check::Text(Text::from("late")), false, WHOLE)
+        .expect("a look")
+        .expect("the frame that comes late");
+    page
+}
+
 /// Asks all rows of a kind on some pages at once. `ask` says what differs, if anything.
 fn compare(
-    browser: &Browser,
     rows: &[Value],
-    html: &str,
+    open: impl Fn() -> Page + Sync,
     is_fresh: bool,
     ask: impl Fn(&Page, &Value) -> Option<String> + Sync,
 ) {
@@ -65,14 +114,14 @@ fn compare(
             .map(|_| {
                 scope.spawn(|| {
                     let mut wrong = Vec::new();
-                    let mut page = new_page(browser, html);
+                    let mut page = open();
                     while let Some(row) = rows.get(next.fetch_add(1, Ordering::Relaxed)) {
                         if let Some(words) = ask(&page, row) {
                             wrong.push(words);
                         }
                         if is_fresh {
                             page.close().expect("a page that closes");
-                            page = new_page(browser, html);
+                            page = open();
                         }
                     }
                     page.close().expect("a page that closes");
@@ -190,71 +239,131 @@ fn names(page: &Page, selector: &str, row: &Value) -> Option<String> {
 
 /// Which elements each selector finds, and in which order.
 pub fn finds(browser: &Browser) {
-    compare(browser, answers("found"), PAGE, false, |page, row| {
-        let tell = "(all) => all.map((element) => element.id || `${element.localName}:${(element.textContent ?? '').trim().slice(0, 30)}`)";
-        let selector = row["selector"].as_str().expect("a selector");
-        match page.eval_on_selector_all(selector, tell) {
-            Ok(got) => differs(&row["selector"], &row["found"], &got, ""),
-            Err(error) => Some(format!("{selector}: {error}")),
-        }
-    });
+    compare(
+        answers("found"),
+        || new_page(browser, PAGE),
+        false,
+        |page, row| {
+            let tell = "(all) => all.map((element) => element.id || `${element.localName}:${(element.textContent ?? '').trim().slice(0, 30)}`)";
+            let selector = row["selector"].as_str().expect("a selector");
+            match page.eval_on_selector_all(selector, tell) {
+                Ok(got) => differs(&row["selector"], &row["found"], &got, ""),
+                Err(error) => Some(format!("{selector}: {error}")),
+            }
+        },
+    );
 }
 
 pub fn names_and_describes(browser: &Browser) {
-    compare(browser, answers("names"), PAGE, false, |page, row| {
-        let id = row["id"].as_str().expect("an id");
-        names(page, &format!("#{id}"), row)
-    });
+    compare(
+        answers("names"),
+        || new_page(browser, PAGE),
+        false,
+        |page, row| {
+            let id = row["id"].as_str().expect("an id");
+            names(page, &format!("#{id}"), row)
+        },
+    );
 }
 
 pub fn names_a_whole_screen(browser: &Browser) {
-    compare(browser, answers("screen"), SCREEN, false, |page, row| {
-        names(page, &format!("{CONTROLS} >> nth={}", row["at"]), row)
-    });
+    compare(
+        answers("screen"),
+        || new_page(browser, SCREEN),
+        false,
+        |page, row| names(page, &format!("{CONTROLS} >> nth={}", row["at"]), row),
+    );
 }
 
 /// One of `parts` parts of all checks, so that each part is a case of its own.
 pub fn checks(browser: &Browser, part: usize, parts: usize) {
     let rows = answers("checks").iter().skip(part).step_by(parts);
     let rows: Vec<Value> = rows.cloned().collect();
-    compare(browser, &rows, PAGE, false, holds);
+    compare(&rows, || new_page(browser, PAGE), false, holds);
+}
+
+/// The same inside of frames, of the page's own site and of another one.
+pub fn checks_in_frames(browser: &Browser) {
+    let rows = answers("inFrames");
+    compare(rows, || page_with_frames(browser), false, holds);
+}
+
+pub fn acts_in_frames(browser: &Browser) {
+    let open = || page_with_frames(browser);
+    compare(answers("touches"), open, true, |page, row| {
+        let selector = row["selector"].as_str().expect("a selector");
+        let limit = if row["ends"].is_null() { SOME } else { LONG };
+        let right = Click {
+            button: Button::Right,
+            ..Click::default()
+        };
+        let done = match row["does"].as_str() {
+            Some("click") => page.click(selector, Click::default(), limit),
+            Some("right") => page.click(selector, right, limit),
+            Some("hover") => page.hover(selector, limit),
+            Some("fill") => page.fill(selector, "some words", limit),
+            Some("press") => page.press(selector, "a", limit),
+            other => panic!("nothing is called {other:?}"),
+        };
+        let what = json!([row["selector"], row["does"]]);
+        let (got, why) = match done {
+            Ok(()) => {
+                let told = row["told"].as_str().expect("a selector");
+                let tell = "(told) => [told.textContent, told.dataset.moved ?? null]";
+                let answer = page.eval_on_selector(told, tell, &Value::Null, LONG);
+                (answer.expect("what it heard"), String::new())
+            }
+            Err(error) => (Value::Null, error.to_string()),
+        };
+        differs(&what, &row["ends"], &got, &why)
+    });
 }
 
 pub fn tells_the_focus(browser: &Browser) {
-    compare(browser, answers("focused"), PAGE, false, |page, row| {
-        let selector = row["focus"].as_str().expect("an element");
-        let focus = "(element) => { document.activeElement?.blur(); element.focus(); }";
-        page.eval_on_selector(selector, focus, &Value::Null, LONG)
-            .expect("the focus");
-        holds(page, row)
-    });
+    compare(
+        answers("focused"),
+        || new_page(browser, PAGE),
+        false,
+        |page, row| {
+            let selector = row["focus"].as_str().expect("an element");
+            let focus = "(element) => { document.activeElement?.blur(); element.focus(); }";
+            page.eval_on_selector(selector, focus, &Value::Null, LONG)
+                .expect("the focus");
+            holds(page, row)
+        },
+    );
 }
 
 pub fn clicks(browser: &Browser) {
-    compare(browser, answers("presses"), PAGE, true, |page, row| {
-        page.evaluate(&format!("() => {{ {LISTEN} }}"), &Value::Null, LONG)
-            .expect("the listener");
-        let selector = row["selector"].as_str().expect("a selector");
-        let limit = if row["ends"].is_null() { SOME } else { LONG };
-        let mut how = Click::default();
-        match row["does"].as_str() {
-            Some("right") => how.button = Button::Right,
-            Some("double") => how.count = 2,
-            Some("force") => how.force = true,
-            Some("place") => {
-                let at = row["at"].as_f64().expect("a place");
-                how.position = Some((at, at));
+    compare(
+        answers("presses"),
+        || new_page(browser, PAGE),
+        true,
+        |page, row| {
+            page.evaluate(&format!("() => {{ {LISTEN} }}"), &Value::Null, LONG)
+                .expect("the listener");
+            let selector = row["selector"].as_str().expect("a selector");
+            let limit = if row["ends"].is_null() { SOME } else { LONG };
+            let mut how = Click::default();
+            match row["does"].as_str() {
+                Some("right") => how.button = Button::Right,
+                Some("double") => how.count = 2,
+                Some("force") => how.force = true,
+                Some("place") => {
+                    let at = row["at"].as_f64().expect("a place");
+                    how.position = Some((at, at));
+                }
+                Some("click" | "hover") => {}
+                other => panic!("nothing is called {other:?}"),
             }
-            Some("click" | "hover") => {}
-            other => panic!("nothing is called {other:?}"),
-        }
-        let done = match row["does"].as_str() {
-            Some("hover") => page.hover(selector, limit),
-            _ => page.click(selector, how, limit),
-        };
-        let what = json!([row["selector"], row["does"]]);
-        ends(page, &what, &row["ends"], done, "() => window.told()")
-    });
+            let done = match row["does"].as_str() {
+                Some("hover") => page.hover(selector, limit),
+                _ => page.click(selector, how, limit),
+            };
+            let what = json!([row["selector"], row["does"]]);
+            ends(page, &what, &row["ends"], done, "() => window.told()")
+        },
+    );
 }
 
 /// What a page tells of a click, without what its fonts decide: how far it had scrolled, and the place inside an element. The answers were
@@ -316,32 +425,37 @@ fn ends(
 }
 
 pub fn fills_and_types(browser: &Browser) {
-    compare(browser, answers("fills"), PAGE, true, |page, row| {
-        page.evaluate(&format!("() => {{ {HEAR} }}"), &Value::Null, LONG)
-            .expect("the listener");
-        let selector = row["selector"].as_str().expect("a selector");
-        let text = row["text"].as_str().expect("a text");
-        let limit = if row["ends"].is_null() { SOME } else { LONG };
-        let keys = || {
-            page.focus(selector, limit)?;
-            text.split(' ')
-                .try_for_each(|key| match (key.get(..1), key.get(1..)) {
-                    (Some("+"), Some(key)) => page.key_down(key),
-                    (Some("-"), Some(key)) => page.key_up(key),
-                    _ => page.keyboard_press(key),
-                })
-        };
-        let done = match row["does"].as_str() {
-            Some("fill") => page.fill(selector, text, limit),
-            Some("press") => page.press(selector, text, limit),
-            Some("type") => page.press_sequentially(selector, text, limit),
-            Some("check") => page.set_checked(selector, true, limit),
-            Some("uncheck") => page.set_checked(selector, false, limit),
-            Some("select") => page.select_option(selector, text, limit),
-            Some("keys") => keys(),
-            other => panic!("nothing is called {other:?}"),
-        };
-        let what = json!([row["selector"], row["does"], text]);
-        ends(page, &what, &row["ends"], done, "() => window.written()")
-    });
+    compare(
+        answers("fills"),
+        || new_page(browser, PAGE),
+        true,
+        |page, row| {
+            page.evaluate(&format!("() => {{ {HEAR} }}"), &Value::Null, LONG)
+                .expect("the listener");
+            let selector = row["selector"].as_str().expect("a selector");
+            let text = row["text"].as_str().expect("a text");
+            let limit = if row["ends"].is_null() { SOME } else { LONG };
+            let keys = || {
+                page.focus(selector, limit)?;
+                text.split(' ')
+                    .try_for_each(|key| match (key.get(..1), key.get(1..)) {
+                        (Some("+"), Some(key)) => page.key_down(key),
+                        (Some("-"), Some(key)) => page.key_up(key),
+                        _ => page.keyboard_press(key),
+                    })
+            };
+            let done = match row["does"].as_str() {
+                Some("fill") => page.fill(selector, text, limit),
+                Some("press") => page.press(selector, text, limit),
+                Some("type") => page.press_sequentially(selector, text, limit),
+                Some("check") => page.set_checked(selector, true, limit),
+                Some("uncheck") => page.set_checked(selector, false, limit),
+                Some("select") => page.select_option(selector, text, limit),
+                Some("keys") => keys(),
+                other => panic!("nothing is called {other:?}"),
+            };
+            let what = json!([row["selector"], row["does"], text]);
+            ends(page, &what, &row["ends"], done, "() => window.written()")
+        },
+    );
 }
