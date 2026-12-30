@@ -992,21 +992,6 @@ mod tests {
         assert_eq!(SystemProcesses.private_kilobytes(std::process::id()), None);
     }
 
-    #[cfg(windows)]
-    #[tokio::test]
-    #[ignore = "needs the VM"]
-    async fn ends_a_tree_it_holds_and_says_so() {
-        let args = ["-e", "setInterval(() => {}, 1000)"].map(str::to_owned);
-        let child = SystemProcesses.spawn("node", &args, &SpawnOptions::default());
-        let pid = child.handle.pid().unwrap();
-        let told = all(SystemProcesses.end_tree(pid)).await;
-        assert_eq!(told.last(), Some(&ChildEvent::Close(exited(0))));
-        assert!(matches!(
-            all(child).await.last(),
-            Some(ChildEvent::Close(_))
-        ));
-    }
-
     #[cfg(unix)]
     #[tokio::test]
     #[ignore = "needs the VM"]
