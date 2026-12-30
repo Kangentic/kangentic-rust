@@ -278,11 +278,12 @@ impl Repository {
 /// How long a test waits at the most. One start of git was seen to take a second while other programs were built.
 pub(crate) const LONG_ENOUGH: Duration = Duration::from_mins(10);
 
-/// Shell code that waits until `condition` holds, for some minutes at the most. The test that would let it go on can
-/// have failed, and nothing else ends what git started.
+/// Shell code that waits until `condition` holds, in the folder of a checkout or of a work tree. It ends too when the
+/// `.git` of that folder is gone: a test that is over takes its folder away, also before the loop saw what let it go
+/// on, and its runtime waits for whatever git started. After some minutes it gives up.
 pub(crate) fn waits_until(condition: &str) -> String {
     format!(
-        "n=0; until {condition}; do n=$((n+1)); [ $n -lt 5000 ] || exit 1; sleep 0.06; done >&2"
+        "n=0; until {condition} || [ ! -e .git ]; do n=$((n+1)); [ $n -lt 5000 ] || exit 1; sleep 0.06; done >&2"
     )
 }
 
