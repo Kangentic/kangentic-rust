@@ -538,9 +538,16 @@ impl fmt::Debug for AppRecovery {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
+    use kangentic_config::config::{AppPaths, LaunchEnvironment};
+    use kangentic_config::databases::ProjectAccess;
+    use kangentic_config::disk::LocalDisk;
+    use kangentic_database::SystemStamps;
+    use kangentic_shared_types::{LeftoverProcessOutcome, LeftoverProcessPlace};
     use kangentic_transition_engine::cleanup_outside::{CleanupApp, SessionEnds};
 
-    use super::CleanedApp;
+    use super::*;
     use crate::tests::cleanup_world::{Cleanup, run, task};
 
     // runs-here: the only process is git, in a temp folder. The terminals are made up.
@@ -581,5 +588,87 @@ mod tests {
             let refused = app.kill("s-4").unwrap_err();
             assert!(refused.to_string().contains("no such session"), "{refused}");
         });
+    }
+
+    /// A task whose program still runs in its worktree keeps that worktree.
+    // runs-here: the only process is git, in a temp folder. The programs are made up.
+    #[test]
+    fn the_sweep_knows_which_task_still_runs_something_in_its_worktree() {
+        run(async {
+            let app = CleanedApp(Cleanup::new().cleanup.clone());
+            let left = |task_id: &str, outcome, place| LeftoverEntry {
+                task_id: task_id.to_owned(),
+                pid: 7,
+                start_key: "key".to_owned(),
+                label: "server".to_owned(),
+                outcome,
+                reason: None,
+                because: None,
+                place,
+            };
+            let running = app.left_running(&[
+                left(
+                    "runs",
+                    LeftoverProcessOutcome::Kept,
+                    LeftoverProcessPlace::Worktree,
+                ),
+                left(
+                    "ended",
+                    LeftoverProcessOutcome::Stopped,
+                    LeftoverProcessPlace::Worktree,
+                ),
+            ]);
+            assert!(running.contains("runs"));
+            assert!(!running.contains("ended"));
+        });
+    }
+
+    /// The token proves whose folder it is. Without it a sweep would take another's folder for its own. A database that
+    /// was closed answers nothing, and is not opened anew for a project that is being removed.
+    #[test]
+    fn the_owner_of_a_folder_is_asked_of_the_database_that_was_open_and_of_no_new_one() {
+        let folder = tempfile::tempdir().unwrap();
+        let inside = |name: &str| folder.path().join(name).to_string_lossy().into_owned();
+        let paths = AppPaths::new(&LaunchEnvironment {
+            arguments: Vec::new(),
+            data_dir: Some(inside("data")),
+            app_data: Some(inside("settings")),
+            home: inside("home"),
+        });
+        let databases = Arc::new(Databases::new(
+            paths.unwrap(),
+            Arc::new(LocalDisk),
+            Arc::new(SystemStamps),
+            ProjectAccess::Owner,
+        ));
+        let file = PathBuf::from(database_path(&databases, "project-1"));
+        assert_eq!(file, folder.path().join("data/projects/project-1.db"));
+
+        let kept = KeptDatabase::open(&databases, "project-1").unwrap();
+        assert!(file.exists());
+        assert_eq!(kept.token().unwrap(), None);
+        kept.set_token("token-1").unwrap();
+        assert_eq!(kept.token().unwrap().as_deref(), Some("token-1"));
+
+        let rows = "PRAGMA foreign_keys = OFF; \
+                    INSERT INTO tasks (id, title, swimlane_id, position, created_at, updated_at, display_id) \
+                    VALUES ('task-1', 'Fix it', 'column', 0, 't', 't', 12); \
+                    INSERT INTO sessions (id, task_id, session_type, command, cwd, started_at, status) \
+                    VALUES ('session-1', 'task-1', 'claude_agent', 'claude', '/p', 't', 'exited')";
+        let database = databases.project("project-1").unwrap();
+        database.execute_batch(rows).unwrap();
+        drop(database);
+        // What is not in these two lists is an orphan, and its folder is moved away.
+        let tasks = kept.tasks().unwrap();
+        assert_eq!(tasks.len(), 1);
+        assert_eq!(tasks[0].id, "task-1");
+        assert_eq!(kept.session_ids().unwrap(), ["session-1"]);
+
+        databases.close_project("project-1");
+        assert!(kept.token().is_err());
+        assert!(kept.set_token("token-2").is_err());
+        assert!(kept.tasks().is_err());
+        assert!(kept.session_ids().is_err());
+        assert!(databases.open_project("project-1").is_none());
     }
 }

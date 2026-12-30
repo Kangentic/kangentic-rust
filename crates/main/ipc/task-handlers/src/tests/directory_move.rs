@@ -2,9 +2,11 @@
 //! tree, so the errors, times and links of a copy are what `fs.promises.cp` of Node 24.15 gave for the same folders.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::Duration;
 
 use kangentic_agent_common::Platform;
+use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::{Files, SystemFiles};
 use kangentic_git_worktrees::disk::{LinkKind, WorktreeDisk};
 use kangentic_git_worktrees::worktrees::DirectoryMoves;
@@ -130,6 +132,27 @@ async fn copies_to_another_disk_and_leaves_the_folder() {
         .await
         .unwrap();
     assert!(!moves.folder.exists("old"));
+}
+
+/// Each look at it is 50 ms after the one before.
+#[derive(Default)]
+struct SteppingClock(AtomicI64);
+
+impl Clock for SteppingClock {
+    fn now_ms(&self) -> i64 {
+        self.0.fetch_add(50, Ordering::Relaxed)
+    }
+}
+
+/// The start and the end are always told, and what lies between them each 100 ms.
+#[tokio::test]
+async fn a_copy_tells_how_far_it_is_ten_times_a_second() {
+    let mut moves = moves();
+    moves.mover.clock = Arc::new(SteppingClock::default());
+    moves.disk.fail_always("rename", "old", "EXDEV");
+    let (moved, told) = moves.to("new").await;
+    assert_eq!(moved.unwrap(), MovedBy::Copy { total_entries: 3 });
+    assert_eq!(told, [(0, 3), (2, 3), (3, 3)]);
 }
 
 #[tokio::test]
