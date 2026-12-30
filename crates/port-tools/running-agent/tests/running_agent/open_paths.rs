@@ -29,7 +29,7 @@ const fn runs(_: u64) -> bool {
 }
 
 /// What the agent that was started last has in its settings.
-fn settings_of_last_start(core: &AgentRun) -> Value {
+pub(super) fn settings_of_last_start(core: &AgentRun) -> Value {
     let starts = fs::read_to_string(core.folder.path().join(STARTS)).unwrap();
     let (_, after) = starts.rsplit_once("--settings ").unwrap();
     let file = after.split_whitespace().next().unwrap();
@@ -37,7 +37,7 @@ fn settings_of_last_start(core: &AgentRun) -> Value {
 }
 
 /// Waits until an agent is in this state.
-async fn is_now(core: &AgentRun, session: &str, state: &str) {
+pub(super) async fn is_now(core: &AgentRun, session: &str, state: &str) {
     found(state, async || {
         let asked = json!({ "projectId": null });
         let activity = core.send::<sessions::GetActivity>(asked).await;
@@ -48,14 +48,14 @@ async fn is_now(core: &AgentRun, session: &str, state: &str) {
 }
 
 /// Tells the app through the hooks of an agent that a turn begins.
-async fn begins_a_turn(core: &AgentRun, folder: &Path, settings: &Value, session: &str) {
+pub(super) async fn begins_a_turn(core: &AgentRun, folder: &Path, settings: &Value, session: &str) {
     let prompt = json!({ "hook_event_name": "UserPromptSubmit", "prompt": "Paint the door." });
     tell_hooks(folder, settings, &prompt);
     is_now(core, session, "thinking").await;
 }
 
 /// Tells the app that the turn is over.
-fn ends_its_turn(folder: &Path, settings: &Value) {
+pub(super) fn ends_its_turn(folder: &Path, settings: &Value) {
     tell_hooks(folder, settings, &json!({ "hook_event_name": "Stop" }));
 }
 

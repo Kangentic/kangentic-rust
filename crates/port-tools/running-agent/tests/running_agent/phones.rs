@@ -43,7 +43,7 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::{WebSocketStream, accept_async, client_async};
 
-use super::agents::{conversation_file, found, type_in_terminal};
+use super::agents::{also_in_the_agent, conversation_file, found, type_in_terminal};
 use super::columns::heard;
 use super::task_window::say_in;
 use super::*;
@@ -662,7 +662,7 @@ async fn a_phone_is_paired_watches_an_agent_loses_a_right_and_is_let_go() {
     );
     core.turn_the_link(true, &relay).await;
     let status = core.link_status().await;
-    assert_eq!(status["relayUrl"], json!(relay.url));
+    assert_eq!(status["relayUrl"], json!(format!("{}/", relay.url)));
     assert_eq!(status["secureStorageAvailable"], json!(true));
 
     let phone = core.pair_a_phone(&mut pushes, "Phone of the test").await;
@@ -817,6 +817,11 @@ async fn sends_a_file(
 #[ignore = "needs the VM"]
 async fn a_phone_hears_what_is_new_in_a_conversation_and_sends_a_file_to_its_agent() {
     let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    // Bash turns the paste mode off for the program it starts, and an agent turns it on again.
+    also_in_the_agent(
+        &core,
+        r"if (process.stdout.isTTY) process.stdout.write('\x1b[?2004h');",
+    );
     let relay = Relay::start().await;
     let mut pushes = core.window.follow::<Pushes>().await.unwrap();
     let project = core.project().await;
