@@ -324,24 +324,4 @@ test.describe('Move to To Do - Pending Changes Confirmation', () => {
       await browser.close();
     }
   });
-
-  test('shows worktree deletion warning for worktree tasks', async () => {
-    const { browser, page } = await launchWithState(
-      makePreConfig({ hasPendingChanges: true, hasWorktree: true, uncommittedFileCount: 1, unpushedCommitCount: 0 }),
-    );
-
-    try {
-      await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
-
-      await dragTaskToColumn(page, 'Feature With Changes', 'To Do');
-
-      await expect(page.locator('text=Reset task?')).toBeVisible({ timeout: 3000 });
-
-      // Worktree-specific message
-      await expect(page.locator('text=delete its worktree')).toBeVisible();
-      await expect(page.locator('text=1 uncommitted file')).toBeVisible();
-    } finally {
-      await browser.close();
-    }
-  });
 });

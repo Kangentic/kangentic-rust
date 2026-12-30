@@ -201,6 +201,19 @@ mod knowledge_graph_context;
 mod label_input;
 mod languages_gaps;
 mod linear_import;
+mod move_stale_reload_no_lane_flash;
+mod move_to_done_archives;
+mod move_to_done_completion_store;
+mod move_to_done_confirm;
+mod move_to_done_confirm_animation;
+mod move_to_done_continuous_visibility;
+mod move_to_done_cross_project;
+mod move_to_done_no_snapback;
+mod move_to_done_reload_no_source_flash;
+mod move_to_done_worktree_await_no_source_flash;
+mod move_to_done_worktree_rect_fallback;
+mod move_to_todo_confirm;
+mod non_done_drop_settle;
 mod notifications_tab;
 mod obsidian_import;
 mod onboarding_welcome_screen;
@@ -211,6 +224,7 @@ mod pr_link_resolve_toast;
 mod pr_url;
 mod project_open_not_found;
 mod project_sidebar_search;
+mod restore_from_done_shows_progress;
 mod segmented_control;
 mod setting_text_input_commit;
 mod settings_artifacts;
@@ -594,6 +608,43 @@ pub const FILES: &[(&str, &File)] = &[
     ("label_input", &label_input::FILE),
     ("languages_gaps", &languages_gaps::FILE),
     ("linear_import", &linear_import::FILE),
+    (
+        "move_stale_reload_no_lane_flash",
+        &move_stale_reload_no_lane_flash::FILE,
+    ),
+    ("move_to_done_archives", &move_to_done_archives::FILE),
+    (
+        "move_to_done_completion_store",
+        &move_to_done_completion_store::FILE,
+    ),
+    ("move_to_done_confirm", &move_to_done_confirm::FILE),
+    (
+        "move_to_done_confirm_animation",
+        &move_to_done_confirm_animation::FILE,
+    ),
+    (
+        "move_to_done_continuous_visibility",
+        &move_to_done_continuous_visibility::FILE,
+    ),
+    (
+        "move_to_done_cross_project",
+        &move_to_done_cross_project::FILE,
+    ),
+    ("move_to_done_no_snapback", &move_to_done_no_snapback::FILE),
+    (
+        "move_to_done_reload_no_source_flash",
+        &move_to_done_reload_no_source_flash::FILE,
+    ),
+    (
+        "move_to_done_worktree_await_no_source_flash",
+        &move_to_done_worktree_await_no_source_flash::FILE,
+    ),
+    (
+        "move_to_done_worktree_rect_fallback",
+        &move_to_done_worktree_rect_fallback::FILE,
+    ),
+    ("move_to_todo_confirm", &move_to_todo_confirm::FILE),
+    ("non_done_drop_settle", &non_done_drop_settle::FILE),
     ("notifications_tab", &notifications_tab::FILE),
     ("obsidian_import", &obsidian_import::FILE),
     (
@@ -610,6 +661,10 @@ pub const FILES: &[(&str, &File)] = &[
     ("pr_url", &pr_url::FILE),
     ("project_open_not_found", &project_open_not_found::FILE),
     ("project_sidebar_search", &project_sidebar_search::FILE),
+    (
+        "restore_from_done_shows_progress",
+        &restore_from_done_shows_progress::FILE,
+    ),
     ("segmented_control", &segmented_control::FILE),
     (
         "setting_text_input_commit",
