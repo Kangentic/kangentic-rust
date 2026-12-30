@@ -350,6 +350,13 @@ mod tests {
                 "usr/share/icons/hicolor/512x512/apps/kangentic-app.png",
             ]
         );
+        // The desktop starts what the entry names, and knows the window and its icon by the name of that program.
+        let menu = tree.join("usr/share/applications/KangenticPort.desktop");
+        let menu = fs::read_to_string(menu).unwrap();
+        let name = program.file_name().unwrap().to_str().unwrap();
+        for key in ["Exec", "StartupWMClass", "Icon"] {
+            assert!(menu.contains(&format!("\n{key}={name}\n")), "{menu}");
+        }
     }
 
     #[test]
