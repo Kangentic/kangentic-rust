@@ -205,7 +205,7 @@ Each checkout has a data folder of its own below the port's folder, and a previe
 start on the data folder of the released app, and it opens no project outside the test projects of its data folder. Both
 checks are in `crates/main/run-guard`. Neither has a switch.
 
-The scripts that open a real window to measure or to check it make a project whose name says what they do and for which task, such as
+The scripts that open a real window on your computer, to measure or to check it, make a project whose name says what they do and for which task, such as
 `speed-test-145` or `drive-panes-145`. The number is the worktree's folder (`scripts/port-bench/test-project.mjs`). In the main checkout and in the container
 the name has no number.
 

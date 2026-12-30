@@ -751,9 +751,7 @@ fn show(
     };
     app.add_capability(may_ask)?;
     let checkout = Place::of_checkout()?.checkout;
-    // The app that somebody works in is no preview, and keeps its name.
-    let of_task = checkout.as_deref().filter(|_| is_preview);
-    let of_task = of_task.and_then(preview::name_of_task);
+    let of_task = preview::task_of_window(checkout.as_deref(), is_preview);
     let app_id = if checkout.is_some() {
         DEV_PROCESS_APP_ID
     } else {

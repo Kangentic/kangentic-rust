@@ -1,7 +1,4 @@
 //! What Tauri asks a window and its page.
-//!
-//! The words of a title come from `crates/app`: `window.rs` gives the first ones, and `preview/window.rs` changes them later
-//! through `set_title`.
 
 use std::any::Any;
 

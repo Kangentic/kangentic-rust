@@ -233,7 +233,7 @@ if (!fs.existsSync(seedFile)) {
   }
 }
 const seeded = JSON.parse(fs.readFileSync(seedFile, 'utf8'));
-if (seeded.projects.bench.path !== homeFolders(home).project) fail(`${root} was seeded at another path. Seed it again.`);
+if (seeded.projects.bench.path !== homeFolders(home).project) fail(`${root} was seeded at another path or for another task. Seed it again.`);
 
 const startKinds = [...new Set(actions.map((action) => action.starts))];
 try {

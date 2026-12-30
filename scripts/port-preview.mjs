@@ -8,7 +8,8 @@
  *   node scripts/port-preview.mjs --stop [--port=<port>]
  *
  * The window is called after the task of the worktree, `#<number> - <title>`. `/preview` writes both into `.kangentic/task-of-preview.json`, and
- * the window reads them there (crates/app/src/preview/window.rs), so no title goes through a shell. Without the file it shows the folder's name.
+ * the window reads them there (crates/app/src/preview/window.rs), so no title goes through a shell. Without the file it shows
+ * `#<number>`, or the folder's name when that is no number.
  *
  * With `--live` it starts the app that somebody works in, in any checkout, on that checkout's lasting data, and stays with it until
  * the window is closed or Ctrl+C is pressed: what `npm start` is to the original (docs/contributing/rust-app.md).

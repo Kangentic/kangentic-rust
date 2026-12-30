@@ -1,6 +1,6 @@
 //! The window of a preview, as far as it differs from the app's.
 
-use std::io::{BufRead, ErrorKind};
+use std::io::BufRead;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::{fs, thread};
@@ -8,6 +8,7 @@ use std::{fs, thread};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use kangentic_config::platform::{MinimizableWindow, show_minimized_inactive};
+use kangentic_shared_domain::missing_file::is_not_found;
 use serde::Deserialize;
 
 use crate::place::project_of;
@@ -51,14 +52,19 @@ struct TaskOfWorktree {
     title: Option<String>,
 }
 
+/// The task that a window names. Only a preview does: the app that somebody works in keeps its name.
+pub fn task_of_window(checkout: Option<&Path>, is_preview: bool) -> Option<String> {
+    checkout.filter(|_| is_preview).and_then(name_of_task)
+}
+
 /// The task that this worktree is of, as `#<number> - <title>`. With less in the file, or none, it is the number or the name of the
 /// folder. `None` for a checkout that is no worktree. A file that cannot be read costs the title, and never the window.
-pub fn name_of_task(checkout: &Path) -> Option<String> {
+fn name_of_task(checkout: &Path) -> Option<String> {
     let [folder, name] = TASK_FILE;
     let file = checkout.join(folder).join(name);
     let said = match fs::read_to_string(&file) {
         Ok(text) => serde_json::from_str(&text).map_err(|error| error.to_string()),
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(TaskOfWorktree::default()),
+        Err(error) if is_not_found(&error) => Ok(TaskOfWorktree::default()),
         Err(error) => Err(error.to_string()),
     };
     let task = said.unwrap_or_else(|error| {
@@ -94,8 +100,13 @@ pub fn task_title_argument(name: &str) -> String {
     format!("{TASK_TITLE_PREFIX}{}", STANDARD.encode(name))
 }
 
-fn title_with_earlier_page(name: &str) -> String {
-    format!("{name} ({OF_EARLIER_PAGE})")
+/// The title that a word of the supervisor asks for, and `None` for a word that is about something else.
+fn title_after(word: &str, name: &str) -> Option<String> {
+    match word {
+        EARLIER_PAGE => Some(format!("{name} ({OF_EARLIER_PAGE})")),
+        NEWEST_PAGE => Some(name.to_owned()),
+        _ => None,
+    }
 }
 
 /// What the supervisor can ask of the core.
@@ -111,22 +122,16 @@ pub fn hear_the_supervisor(window: &WebviewWindow, name: String, core: OfTheCore
     thread::spawn(move || {
         for line in std::io::stdin().lock().lines() {
             let Ok(line) = line else { break };
-            let named = match line.trim() {
+            match line.trim() {
                 QUIT => break,
-                NEW_CORE => {
-                    (core.renew)();
-                    continue;
+                NEW_CORE => (core.renew)(),
+                RESTART => (core.restart)(),
+                word => {
+                    let named = title_after(word, &name).map(|title| window.set_title(&title));
+                    if let Some(Err(error)) = named {
+                        eprintln!("kangentic-app: the window keeps its title: {error}");
+                    }
                 }
-                RESTART => {
-                    (core.restart)();
-                    continue;
-                }
-                EARLIER_PAGE => window.set_title(&title_with_earlier_page(&name)),
-                NEWEST_PAGE => window.set_title(&name),
-                _ => continue,
-            };
-            if let Err(error) = named {
-                eprintln!("kangentic-app: the window keeps its title: {error}");
             }
         }
         if let Err(error) = window.close() {
@@ -267,10 +272,27 @@ mod tests {
     }
 
     #[test]
-    fn an_earlier_page_is_said_behind_the_name() {
+    fn only_a_preview_is_named_after_a_task() {
+        let project = tempfile::tempdir().unwrap();
+        let worktree = project
+            .path()
+            .join(".kangentic")
+            .join("worktrees")
+            .join("145");
         assert_eq!(
-            title_with_earlier_page("#145 - Drag cards faster"),
-            "#145 - Drag cards faster (earlier page, the new one is being built)"
+            task_of_window(Some(&worktree), true).as_deref(),
+            Some("#145")
         );
+        assert_eq!(task_of_window(Some(&worktree), false), None);
+        assert_eq!(task_of_window(None, true), None);
+    }
+
+    #[test]
+    fn an_earlier_page_is_said_behind_the_name() {
+        let name = "#145 - Drag cards faster";
+        let earlier = "#145 - Drag cards faster (earlier page, the new one is being built)";
+        assert_eq!(title_after(EARLIER_PAGE, name).as_deref(), Some(earlier));
+        assert_eq!(title_after(NEWEST_PAGE, name).as_deref(), Some(name));
+        assert_eq!(title_after("a later word", name), None);
     }
 }
