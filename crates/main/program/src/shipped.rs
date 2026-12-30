@@ -140,6 +140,8 @@ pub fn list(system: &str, processor: &str) -> Vec<Shipped> {
     }
     if system == "macos" {
         files.push(shipped(Source::Made(SPAWN_HELPER.to_owned()), SPAWN_HELPER));
+        // The framework that `package/chromium.rs` packs does not have it.
+        files.push(shipped(Source::Chromium(CREDITS), CREDITS));
     }
     if system == "linux" {
         let program = format!("{CHROMIUM_FOLDER}/{CHROMIUM_PROGRAM}");
@@ -494,6 +496,18 @@ mod tests {
     }
 
     #[test]
+    fn every_package_has_the_licenses_of_what_is_in_chromium() {
+        for (system, folder) in [
+            ("windows", "chromium/"),
+            ("linux", "chromium/"),
+            ("macos", ""),
+        ] {
+            let place = format!("/app/{folder}{CREDITS}");
+            assert!(places(system).contains(&place), "{system}: {place}");
+        }
+    }
+
+    #[test]
     fn a_package_of_windows_has_what_a_checkout_there_starts_its_browser_with() {
         let script = include_str!("../../../../scripts/port-chromium/ready.mjs");
         let list = script.split_once("export const FILES = [").unwrap().1;
@@ -506,8 +520,10 @@ mod tests {
             assert!(script.contains(of_script), "{of_script}");
         }
         #[cfg(windows)]
-        assert_eq!(STARTER, format!("{CHROMIUM_STARTED}.exe"));
-        assert_eq!(STARTER, kangentic_chromium_pane::HELPER);
+        {
+            assert_eq!(STARTER, format!("{CHROMIUM_STARTED}.exe"));
+            assert_eq!(STARTER, kangentic_chromium_pane::HELPER);
+        }
         let places = places("windows");
         for place in ["kangentic_chromium_pane.exe", "kangentic_chromium_pane.dll"] {
             assert!(

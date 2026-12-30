@@ -33,7 +33,7 @@ The screens, the texts of every language, the sounds and SQLite are inside the p
 | `search/`: ONNX Runtime, on Windows with `DirectML.dll` | All but a Mac with Intel, for which `onnxruntime-node` has none | The npm package `onnxruntime-node` ([Knowledge Graph](../architecture/knowledge-graph.md)). |
 | `conpty/`: `conpty.dll` and `OpenConsole.exe` | Windows | Microsoft's newer console, out of `node-pty`. The two are a pair, and a test knows their hashes. Without them the terminals keep the console of Windows. |
 | `spawn-helper` | macOS | Compiled by the command from the original's own source. |
-| `chromium/`: the program with Chromium, and Chromium itself | Windows, Linux | [The browser of the window](chromium.md). Built in this workspace, and the Chromium Embedded Framework in the folder that `CEF_PATH` names. It is some 130 MB of a Windows installer. On macOS it is a framework inside the app. `CREDITS.html` in it has the licenses of all that is in Chromium. |
+| `chromium/`: the program with Chromium, and Chromium itself | Windows, Linux | [The browser of the window](chromium.md). Built in this workspace, and the Chromium Embedded Framework in the folder that `CEF_PATH` names. It is some 130 MB of a Windows installer. On macOS it is a framework inside the app. `CREDITS.html` has the licenses of all that is in Chromium: in this folder, and among the resources of the app on macOS. |
 | `icon.ico`, `icon.png`, `LICENSE`, `THIRD-PARTY-NOTICES.txt` | All | The checkout. `cargo tools notices` writes the last one. |
 
 The npm packages are taken as files. No JavaScript of them runs, and only the two OpenCode plugins are JavaScript that ships. The models for dictation and search
