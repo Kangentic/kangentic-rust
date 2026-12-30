@@ -6,7 +6,6 @@ license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The core process: it opens the databases, connects the parts of the app and answers the page"
-autotests = false
 
 # What connects the parts is new here. The original has it in `src/main/index.ts`, which belongs to a later task.
 [package.metadata.port]
@@ -15,9 +14,10 @@ sources = []
 [lints]
 workspace = true
 
-[[test]]
-name = "memory_pools"
-path = "tests/memory_pools.rs"
+# There is none. Looking for one compiles this crate a second time, beside its tests, and each takes gigabytes of memory.
+# For the same reason it has no `tests` folder: its tests are in `src/tests`.
+[lib]
+doctest = false
 
 [features]
 # The tools for developers: the inspection server and its tools for agents. `crates/app` turns it on together with its own.

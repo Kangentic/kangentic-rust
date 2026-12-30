@@ -16,6 +16,7 @@
 //!   says whether a page can draw with WebGL.
 //! - [`host_memory`] reads the computer's memory once a minute. [`host_memory_census`] says who holds it
 //!   when it runs low, and [`process_metrics`] what each process of the app uses. [`process_list`] finds them.
+//! - `memory_pools`, on Linux only, keeps the core small while agents work.
 //! - [`sqlite_busy`] says who held the database when a write had to wait too long.
 //!
 //! Two originals leave nothing here. `source-map-resolver.ts` hands every record back as it got it.
@@ -35,6 +36,8 @@ pub mod install;
 pub mod ipc_recorder;
 pub mod linux_gpu_zygote;
 pub mod log_mirror;
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+pub mod memory_pools;
 pub mod process_list;
 pub mod process_metrics;
 pub mod project_log;
