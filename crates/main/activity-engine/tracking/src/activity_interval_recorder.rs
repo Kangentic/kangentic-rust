@@ -180,7 +180,6 @@ impl ActivityIntervalRecorder {
         }
         self.host.with_store(&subject.project_id, &mut |store| {
             let at = transition.ts.get();
-            store.close_open_interval(session_id, at, &transition.trigger)?;
             let opening = Opening {
                 state: transition.to,
                 previous_state: transition.from,
@@ -188,7 +187,10 @@ impl ActivityIntervalRecorder {
                 started_ms: at,
                 reason_kind: Some(transition.reason_kind),
             };
-            self.open(store, session_id, subject, &opening)
+            store.in_one_go(|| {
+                store.close_open_interval(session_id, at, &transition.trigger)?;
+                self.open(store, session_id, subject, &opening)
+            })
         })
     }
 
@@ -243,7 +245,6 @@ impl ActivityIntervalRecorder {
         };
         self.host.with_store(&subject.project_id, &mut |store| {
             let now = self.clock.now_ms();
-            store.close_open_interval(session_id, now, trigger)?;
             let opening = Opening {
                 state: activity,
                 previous_state: activity,
@@ -251,7 +252,10 @@ impl ActivityIntervalRecorder {
                 started_ms: now,
                 reason_kind: Some(reason_kind),
             };
-            self.open(store, session_id, &subject, &opening)
+            store.in_one_go(|| {
+                store.close_open_interval(session_id, now, trigger)?;
+                self.open(store, session_id, &subject, &opening)
+            })
         })
     }
 

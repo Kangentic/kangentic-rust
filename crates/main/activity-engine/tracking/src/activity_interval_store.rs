@@ -139,6 +139,23 @@ impl<'db> ActivityIntervalStore<'db> {
         Self { db }
     }
 
+    /// Writes what `work` writes in one go, so that the disk is asked once. What was written before a failure stays.
+    ///
+    /// # Errors
+    /// When `work` fails, or the database cannot be written.
+    pub fn in_one_go(
+        &self,
+        work: impl FnOnce() -> Result<(), IntervalError>,
+    ) -> Result<(), IntervalError> {
+        if !self.db.is_autocommit() {
+            return work();
+        }
+        let writing = self.db.unchecked_transaction()?;
+        let done = work();
+        writing.commit()?;
+        done
+    }
+
     /// `recorded_at` is the time now, as `toISOString()` writes it.
     ///
     /// # Errors
