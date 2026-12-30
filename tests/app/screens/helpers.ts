@@ -345,6 +345,8 @@ export interface TransientTerminalSetup {
   browserEnabled?: boolean;
   /** Seeds the global `linkClickTarget` ("Click opens links in") before the app mounts. Absent leaves it unset, which reads as the default browser. */
   linkClickTarget?: 'default' | 'kangentic';
+  /** Runs after the mock is injected and before the app loads, as in `launchPage`. */
+  beforeLoad?: (page: Page) => Promise<unknown>;
 }
 
 /**
@@ -414,6 +416,7 @@ export async function launchWithTransientTerminal(setup: TransientTerminalSetup)
   }
   await page.addInitScript({ path: MOCK_SCRIPT });
   await page.addInitScript(preConfigScript);
+  if (setup.beforeLoad) await setup.beforeLoad(page);
   await gotoVite(page);
   await page.waitForLoadState('load');
   await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });

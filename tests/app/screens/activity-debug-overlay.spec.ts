@@ -52,6 +52,14 @@ const STATS_SCRIPT = `
   };
 `;
 
+/**
+ * The stand-in core says that this is Windows. xterm asks the browser itself, and on Linux a terminal with the keyboard keeps
+ * Ctrl+Alt+Shift+D for its agent. So the browser says the same as the core, on every computer.
+ */
+const sayWindows = (page: Page) => page.addInitScript(() => {
+  Object.defineProperty(navigator, 'platform', { get: () => 'Win32' });
+});
+
 /** Two projects: two running sessions in the first, one in the second. */
 async function launchWithSessions(settings: { isOn: boolean; projectOverride?: boolean }): Promise<{ browser: Browser; page: Page }> {
   const seed = `
@@ -81,7 +89,10 @@ async function launchWithSessions(settings: { isOn: boolean; projectOverride?: b
       return { currentProjectId: '${FIRST_PROJECT}' };
     });
   `;
-  const launched = await launchPage({ beforeLoad: (page) => page.addInitScript(seed) });
+  const launched = await launchPage({ beforeLoad: async (page) => {
+    await sayWindows(page);
+    await page.addInitScript(seed);
+  } });
   await launched.page.locator('[data-task-id="task-one"]').waitFor({ state: 'visible', timeout: 15000 });
   return launched;
 }
@@ -180,7 +191,7 @@ test('sessions the core knows nothing of are named, and Resync asks for the list
 
 test('the shortcut works while a Command Terminal has the keyboard, and a terminal just started has its row', async () => {
   const sessionId = 'session-overlay-terminal';
-  const { browser, page } = await launchWithTransientTerminal({ projectId: FIRST_PROJECT, projectName: 'Overlay First', sessionId });
+  const { browser, page } = await launchWithTransientTerminal({ projectId: FIRST_PROJECT, projectName: 'Overlay First', sessionId, beforeLoad: sayWindows });
   try {
     const answer = snapshotOf(sessionId);
     await page.evaluate((snapshot) => {
