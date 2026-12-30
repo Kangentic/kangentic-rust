@@ -314,6 +314,19 @@ impl Page {
         must("a page's own text", self.engine().set_content(html));
     }
 
+    /// Adds these rules to the page that is loaded now.
+    #[track_caller]
+    pub fn add_style_tag(&self, rules: &str) {
+        self.evaluate_with(
+            "(rules) => {
+              const style = document.createElement('style');
+              style.append(rules);
+              document.head.append(style);
+            }",
+            rules,
+        );
+    }
+
     /// The answer of a function that runs in the page.
     #[track_caller]
     pub fn evaluate(&self, function: &str) -> Value {
