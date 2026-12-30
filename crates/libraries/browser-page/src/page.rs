@@ -395,10 +395,16 @@ fn is_undefined(value: &Value) -> bool {
     value.get("__rustwright_cdp_undefined__") == Some(&Value::Bool(true))
 }
 
-/// As `JSON.stringify` does it: a key without a value goes, and in a list its place holds `null`.
+/// The engine writes a zero with a sign as an object too, such as the answer of `Math.round(-0.2)`.
+fn is_zero(value: &Value) -> bool {
+    value.get("__rustwright_cdp_unserializable_value__") == Some(&Value::from("-0"))
+}
+
+/// As `JSON.stringify` does it: a key without a value goes, in a list its place holds `null`, and a zero has no sign.
 fn without_undefined(value: Value) -> Value {
     match value {
         value if is_undefined(&value) => Value::Null,
+        value if is_zero(&value) => Value::from(0),
         Value::Array(items) => items.into_iter().map(without_undefined).collect(),
         Value::Object(entries) => entries
             .into_iter()
