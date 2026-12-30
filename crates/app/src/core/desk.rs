@@ -46,12 +46,12 @@ use super::database_reports::DatabaseReports;
 use super::developer::Developer;
 use super::hosts::HostsLater;
 use super::outside::{DeskWatcher, FoldersOfReports, Log, LogUntilQuit, WatchedFiles};
+use super::panes::panes_without_windows;
 use super::paths::plain;
 use super::pushes::Pushes;
 use super::shared::{AppProjects, OpenNow};
 use super::window_link::{News, WindowLink};
 use super::workflows::WorkflowsLater;
-use crate::window_panes::panes_without_windows;
 
 /// The folder and the name of the project the first start makes.
 const TEST_PROJECT: (&str, &str) = ("test-project", "Test project");

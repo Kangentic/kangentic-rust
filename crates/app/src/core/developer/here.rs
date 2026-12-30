@@ -64,12 +64,13 @@ use super::{DeveloperFrom, StartsPrograms, TracesOfSessions, traces};
 use crate::core::agents::home_folder;
 use crate::core::app_program::{carries_on, facts, previewed_worktree, started_for};
 use crate::core::desk::Desk;
+use crate::core::from_app::from_app;
 use crate::core::log::Records;
 use crate::core::memory_census::census;
 use crate::core::outside::{FoldersOfReports, Log};
+use crate::core::preview_agents::PreviewAgents;
 use crate::core::shared::OpenNow;
 use crate::core::thread::Registry;
-use crate::preview::PreviewAgents;
 
 /// Times the starts of programs on the desk's thread. A start elsewhere holds up no window, and the original does not see
 /// those of its other processes either.
@@ -142,6 +143,14 @@ struct Inside {
 /// See the module above. A copy is the same one.
 #[derive(Clone, Default)]
 pub struct Developer(Rc<Inside>);
+
+/// Without a preview around it no page is ever behind.
+fn page_behind() -> Arc<dyn Fn() -> Option<String> + Send + Sync> {
+    match from_app().page_behind {
+        Some(asks) => Arc::from(asks(facts().launch.dev_restart_file.as_deref())),
+        None => Arc::new(|| None),
+    }
+}
 
 impl Developer {
     /// Before any part of the core is made.
@@ -431,9 +440,7 @@ impl Developer {
                 clock: Arc::new(SystemClock),
                 platform,
                 profile_directory: profiles,
-                page_behind: Arc::new(crate::preview::page_behind(
-                    facts().launch.dev_restart_file.as_deref(),
-                )),
+                page_behind: page_behind(),
             },
         );
         SystemMachinery {

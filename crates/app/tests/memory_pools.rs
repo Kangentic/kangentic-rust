@@ -2,7 +2,7 @@
 #![cfg(all(target_os = "linux", target_env = "gnu"))]
 #![expect(clippy::unwrap_used, reason = "a test stops where it goes wrong")]
 
-#[path = "../src/memory_pools.rs"]
+#[path = "../src/core/memory_pools.rs"]
 mod memory_pools;
 
 use std::sync::{Arc, Barrier};

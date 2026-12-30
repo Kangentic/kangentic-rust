@@ -15,12 +15,12 @@ use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, InvokeResponseBody};
 use tokio::sync::oneshot;
 
+use crate::core::PANES_FOLDER;
 use crate::error::AppError;
 use crate::shell::{Webview, WebviewWindow};
 #[cfg(target_os = "linux")]
 use crate::shipped::chromium_program;
 use crate::window_messages::Place;
-use crate::window_panes::PANES_FOLDER;
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 

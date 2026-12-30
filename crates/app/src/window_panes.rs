@@ -16,21 +16,12 @@ use kangentic_run_guard::RunGuard;
 #[cfg(not(target_os = "macos"))]
 use raw_window_handle::{HasWindowHandle as _, RawWindowHandle};
 
+#[cfg(webkit)]
+use crate::core::chromium_panes;
 use crate::pages::{Opening, Pages, page_of};
 use crate::pane_messages::{PagePanePlace, PagePaneTint, PixelRect};
 use crate::shell::{AppHandle, State, WebviewWindow};
 use crate::window_messages::PanesSaid;
-
-/// The folder of the browser that draws the app, in the data folder. Live updates have the same one, because the core
-/// looks in it for what the panes have kept, and does not know which of the two opened the window.
-pub const BROWSER_FOLDER: &str = "browser";
-
-/// The folder of the browser that draws the panes, and the app too but where WebKit does.
-pub const PANES_FOLDER: &str = if cfg!(windows) {
-    BROWSER_FOLDER
-} else {
-    "panes"
-};
 
 /// The panes of a window. They are in the browser that draws the app: WebView2 on Windows and our Chromium on Linux, which
 /// is a program that lies with the app's other files. On macOS it is in this program, and without a bundle WebKit draws the app.
@@ -55,27 +46,6 @@ fn panes_of(
     }
 }
 
-#[cfg(target_os = "macos")]
-fn chromium_panes(
-    guard: &RunGuard,
-    thread: Arc<dyn WindowThread>,
-    without_graphics_card: bool,
-) -> Arc<dyn PaneSystem> {
-    let folder = guard.data_dir().join(PANES_FOLDER);
-    kangentic_chromium_pane::app_panes(thread, folder, without_graphics_card)
-}
-
-#[cfg(target_os = "linux")]
-fn chromium_panes(
-    guard: &RunGuard,
-    thread: Arc<dyn WindowThread>,
-    without_graphics_card: bool,
-) -> Arc<dyn PaneSystem> {
-    let folder = guard.data_dir().join(PANES_FOLDER);
-    let program = crate::shipped::chromium_program();
-    kangentic_chromium_pane::chromium_panes_with(thread, folder, program, without_graphics_card)
-}
-
 pub struct ThreadOfWindows(pub AppHandle);
 
 impl WindowThread for ThreadOfWindows {
@@ -83,26 +53,6 @@ impl WindowThread for ThreadOfWindows {
         // It fails once the program ends, and drops the work, as it has to.
         let _ = self.0.run_on_main_thread(work);
     }
-}
-
-/// For a program that has no windows. A pane cannot be made there.
-struct NoWindows;
-
-impl WindowThread for NoWindows {
-    fn run(&self, _: Box<dyn FnOnce() + Send>) {}
-}
-
-/// What the core knows of the panes by itself: whether this computer can show one, and which data they have kept.
-pub fn panes_without_windows(guard: &RunGuard) -> Arc<dyn PaneSystem> {
-    #[cfg(windows)]
-    {
-        kangentic_browser_pane::browser_panes(
-            Arc::new(NoWindows),
-            guard.data_dir().join(PANES_FOLDER),
-        )
-    }
-    #[cfg(not(windows))]
-    chromium_panes(guard, Arc::new(NoWindows), false)
 }
 
 /// The line back to the core.

@@ -30,7 +30,9 @@ use tokio::sync::watch;
 
 use crate::bridge::{Bridge, Heard, TRIES};
 use crate::command::Named;
-use crate::core::{CoreProgram, build_of, find_core, is_test, stop_core};
+#[cfg(not(own_browser))]
+use crate::core::BROWSER_FOLDER;
+use crate::core::{CoreProgram, build_of, find_core, is_test, open_project, stop_core};
 use crate::displays::{as_displays, desks, place, put_at};
 #[cfg(windows)]
 use crate::displays::{corner_for, restore_at, work_area_of};
@@ -68,9 +70,7 @@ use crate::window_crashes;
 use crate::window_crashes::page_ended;
 use crate::window_files::{self, DroppedFiles, tell_paths};
 use crate::window_menu;
-use crate::window_messages::{Happened, KeepOneReady, OpenKind, OpenNamed, OpenWaiting};
-#[cfg(not(own_browser))]
-use crate::window_panes::BROWSER_FOLDER;
+use crate::window_messages::{Happened, KeepOneReady, OpenKind, OpenWaiting};
 use crate::window_panes::{self, WindowPanes};
 #[cfg(windows)]
 use crate::window_rest::rest_while_minimized;
@@ -80,9 +80,6 @@ mod waiting;
 
 /// `productName` in `tauri.conf.json` has no space, because it names the installed app's folder.
 pub const TITLE: &str = "Kangentic Port";
-
-/// How long the window waits for the folder that its start names, before it shows the project that was open last.
-const OPENS_WITHIN: std::time::Duration = std::time::Duration::from_secs(15);
 
 /// The board is there long before, and the core's own services start as late when no page says so.
 #[cfg(windows)]
@@ -418,20 +415,6 @@ type AnswersTheCore = Arc<dyn Fn(&WebviewWindow) + Send + Sync>;
 
 fn names_data_dir(named: &Named) -> bool {
     named.data_dir.is_some() || named_data_dir().is_some()
-}
-
-/// `openProjectByPath` for the folder that the start names. It is done before the page asks for its first board, so that
-/// the page shows this project at once. The core may have run for long, so this is no argument of its start.
-pub async fn open_project(core: &kangentic_core_link::Window, path: String) {
-    let asked = OpenNamed { path };
-    let opened = core.request(&asked);
-    let why = match tokio::time::timeout(OPENS_WITHIN, opened).await {
-        Ok(Ok(_)) => return,
-        Ok(Err(error)) => error.to_string(),
-        Err(_) => "it takes too long".to_owned(),
-    };
-    // The project that was open last is shown.
-    eprintln!("kangentic-app: the folder was not opened: {why}");
 }
 
 /// The same for a preview, and for the app that somebody works in while it is updated. Its core ends with the window, because

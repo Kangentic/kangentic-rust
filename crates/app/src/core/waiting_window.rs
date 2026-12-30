@@ -26,6 +26,7 @@ use tokio::process::Command;
 use tokio::runtime::Handle;
 use tokio::time::{Instant, timeout};
 
+use super::from_app::from_app;
 use crate::place::DATA_DIR;
 use crate::window_arguments::locale_argument;
 use crate::window_messages::{KeepOneReady, OpenKind, OpenWaiting};
@@ -271,7 +272,9 @@ impl Outside for ThisProgram {
 
     fn look(&self) -> Look {
         Look {
-            browser: crate::window::browser_arguments_now(&self.guard),
+            browser: from_app()
+                .browser_arguments
+                .map_or_else(String::new, |now| now(&self.guard)),
             locale: locale_argument(&self.guard),
         }
     }

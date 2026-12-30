@@ -84,8 +84,6 @@ mod left_out;
 mod live;
 #[cfg(target_os = "macos")]
 mod mac_app;
-#[cfg(all(target_os = "linux", target_env = "gnu"))]
-mod memory_pools;
 #[cfg(not(target_family = "wasm"))]
 mod only_window;
 #[cfg(own_browser)]
@@ -181,6 +179,25 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
     ended
 }
 
+/// What the core cannot know by itself, because it lies in this program.
+#[cfg(not(target_family = "wasm"))]
+fn for_the_core() -> core::FromApp {
+    #[cfg(feature = "devtools")]
+    let page_behind: Option<core::AsksThePreview> =
+        Some(|restart_file| Box::new(preview::page_behind(restart_file)));
+    #[cfg(not(feature = "devtools"))]
+    let page_behind = None;
+    #[cfg(windows)]
+    let browser_arguments: Option<core::BrowserArguments> = Some(window::browser_arguments_now);
+    #[cfg(not(windows))]
+    let browser_arguments = None;
+    core::FromApp {
+        page_number: option_env!("KANGENTIC_PAGE_NUMBER"),
+        page_behind,
+        browser_arguments,
+    }
+}
+
 #[cfg(not(target_family = "wasm"))]
 fn carry_out(
     command: command::Command,
@@ -217,7 +234,7 @@ fn carry_out(
         Command::PreviewWindow(preview) => window::open_preview(guard, &preview),
         Command::Core { build } => {
             marks::mark("core-runs");
-            let ended = core::run(guard, build);
+            let ended = core::run(guard, build, for_the_core());
             if let Err(error) = &ended {
                 core::write_failure(guard, error);
             }

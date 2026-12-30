@@ -15,9 +15,13 @@ use kangentic_run_guard::RunGuard;
 use super::app_program::CARRIES_ON;
 use crate::messages::{AskBuild, StopCore};
 use crate::place::{COPIED_FROM, DATA_DIR, folder_in, original_program, runs_from_copies};
+use crate::window_messages::OpenNamed;
 
 /// How long a core may take to answer after it was started, and to end after it was asked to.
 const PATIENCE: Duration = Duration::from_secs(15);
+
+/// How long the window waits for the folder that its start names, before it shows the project that was open last.
+const OPENS_WITHIN: Duration = Duration::from_secs(15);
 
 /// How often a window that opens asks a core of another build to stop. A window of that build looks for its core
 /// too, and can start it again first.
@@ -232,6 +236,20 @@ async fn ask_to_stop(window: &Window) -> Result<(), ProgramError> {
     tokio::time::timeout(PATIENCE, window.lost())
         .await
         .map_err(|_| ProgramError::Core("the core was asked to stop and still runs".to_owned()))
+}
+
+/// `openProjectByPath` for the folder that the start names. It is done before the page asks for its first board, so that
+/// the page shows this project at once. The core may have run for long, so this is no argument of its start.
+pub async fn open_project(core: &Window, path: String) {
+    let asked = OpenNamed { path };
+    let opened = core.request(&asked);
+    let why = match tokio::time::timeout(OPENS_WITHIN, opened).await {
+        Ok(Ok(_)) => return,
+        Ok(Err(error)) => error.to_string(),
+        Err(_) => "it takes too long".to_owned(),
+    };
+    // The project that was open last is shown.
+    eprintln!("kangentic-app: the folder was not opened: {why}");
 }
 
 /// For the window that waits for this core.

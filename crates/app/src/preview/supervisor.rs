@@ -19,7 +19,8 @@ use std::time::{Duration, Instant, SystemTime};
 use kangentic_run_guard::RunGuard;
 use kangentic_startup::start::DEV_RESTART_BACKGROUND_LINE;
 
-use super::agents::{PreviewAgents, write_mock_agent};
+use super::PreviewAgents;
+use super::agents::{give, write_mock_agent};
 use super::children::{Builder, Pace};
 use super::core_updates::{Build, CoreUpdates};
 use super::data;
@@ -945,7 +946,7 @@ impl<'a> Preview<'a> {
         );
         let mut command = plain(&copy().map_err(failed())?, &std::env::temp_dir());
         if let Kind::Preview { agents, .. } = self.kind {
-            agents.give(&mut command, self.guard.data_dir());
+            give(agents, &mut command, self.guard.data_dir());
             command.env(CEILING, self.ceiling()?);
         }
         command

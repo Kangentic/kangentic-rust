@@ -61,6 +61,7 @@ use tokio::runtime::Handle;
 
 use super::app_program::{CLIENT_ID_FILE, RUN_UPTIME_FILE, facts};
 use super::desk::Desk;
+use super::from_app::from_app;
 use super::git::NoUsage;
 use super::window_link::WindowLink;
 use crate::failures;
@@ -521,7 +522,7 @@ fn sender_to(address: String, spool: Spool) -> Option<Sender> {
         system: system(),
         started_at: facts.started_at.as_millisecond(),
         spool,
-        page: option_env!("KANGENTIC_PAGE_NUMBER").map(str::to_owned),
+        page: from_app().page_number.map(str::to_owned),
         pace: Pace::default(),
     });
     sender

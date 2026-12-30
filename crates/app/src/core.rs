@@ -29,6 +29,7 @@ mod diagnostics;
 mod dictation;
 mod first_board;
 mod folder_check;
+mod from_app;
 mod git;
 mod hosts;
 mod import_scripts;
@@ -42,6 +43,8 @@ mod live_typing;
 mod log;
 mod may_start;
 mod memory_census;
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+mod memory_pools;
 mod moves;
 mod naming;
 mod news;
@@ -60,6 +63,7 @@ mod paths;
 mod phones;
 mod plan_approvals;
 mod pop_outs;
+mod preview_agents;
 mod preview_programs;
 mod program_answers;
 mod programs;
@@ -114,13 +118,18 @@ pub use self::agents::home_folder;
 pub use self::app_program::{CARRIES_ON, facts, is_test};
 pub use self::desk::app_paths;
 pub use self::dictation::become_dictation_worker;
+pub use self::from_app::{AsksThePreview, BrowserArguments, FromApp};
 pub use self::may_start::{MayNotStart, MayStart};
+#[cfg(not(windows))]
+pub use self::panes::chromium_panes;
+pub use self::panes::{BROWSER_FOLDER, PANES_FOLDER};
 pub use self::paths::plain as plain_path;
+pub use self::preview_agents::{PreviewAgents, REAL, WHICH, mock_agent};
 pub use self::preview_programs::PreviewTerminals;
 pub use self::reports::check_address;
 pub use self::start::{
-    COPY, CoreProgram, answers_as, build_of, copy_of, copy_with_time, find_core, stop_core,
-    write_failure,
+    COPY, CoreProgram, answers_as, build_of, copy_of, copy_with_time, find_core, open_project,
+    stop_core, write_failure,
 };
 pub use self::starting::{programs_of_host, user_home};
 #[cfg(windows)]
@@ -136,9 +145,14 @@ use crate::marks::mark;
 use crate::messages::{AskBuild, AskFirstBoard, BoardCanBeUsed, StopCore};
 
 /// Runs until somebody asks it to stop. `build` is what it says when a window asks which build it is.
-pub fn run(guard: &RunGuard, build: String) -> std::result::Result<ExitCode, ProgramError> {
+pub fn run(
+    guard: &RunGuard,
+    build: String,
+    from_app: FromApp,
+) -> std::result::Result<ExitCode, ProgramError> {
+    from_app::hand_in(from_app);
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
-    let shares_pools = crate::memory_pools::share_memory_pools();
+    let shares_pools = memory_pools::share_memory_pools();
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .worker_threads(2)
