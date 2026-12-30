@@ -1432,11 +1432,11 @@
    "seconds": 6.6,
    "tests": 6
   },
-  "ui/task-detail-changes-markdown-links.spec.ts": {
+  "ui/task_detail_changes_markdown_links.rs": {
    "seconds": 9.9,
    "tests": 8
   },
-  "ui/task-detail-changes-panel.spec.ts": {
+  "ui/task_detail_changes_panel.rs": {
    "seconds": 1.1,
    "tests": 1
   },
@@ -1468,11 +1468,11 @@
    "seconds": 81.1,
    "tests": 28
   },
-  "ui/task-detail-move-column-hotkeys.spec.ts": {
+  "ui/task_detail_move_column_hotkeys.rs": {
    "seconds": 8.7,
    "tests": 12
   },
-  "ui/task-detail-prespawn-layout.spec.ts": {
+  "ui/task_detail_prespawn_layout.rs": {
    "seconds": 0.4,
    "tests": 1
   },
@@ -1484,7 +1484,7 @@
    "seconds": 2.9,
    "tests": 1
   },
-  "ui/task-detail-split-divider.spec.ts": {
+  "ui/task_detail_split_divider.rs": {
    "seconds": 11.2,
    "tests": 15
   },
@@ -1492,7 +1492,7 @@
    "seconds": 1.6,
    "tests": 4
   },
-  "ui/task-detail-update-from-base.spec.ts": {
+  "ui/task_detail_update_from_base.rs": {
    "seconds": 7.2,
    "tests": 6
   },
@@ -1500,7 +1500,7 @@
    "seconds": 4.1,
    "tests": 2
   },
-  "ui/task-issue-links.spec.ts": {
+  "ui/task_issue_links.rs": {
    "seconds": 20.7,
    "tests": 11
   },
@@ -1516,7 +1516,7 @@
    "seconds": 11.1,
    "tests": 9
   },
-  "ui/task-move-revert-on-spawn-failure.spec.ts": {
+  "ui/task_move_revert_on_spawn_failure.rs": {
    "seconds": 2.1,
    "tests": 2
   },
@@ -1532,7 +1532,7 @@
    "seconds": 14.6,
    "tests": 9
   },
-  "ui/task-window-write-then-close.spec.ts": {
+  "ui/task_window_write_then_close.rs": {
    "seconds": 8.9,
    "tests": 5
   },
@@ -1556,7 +1556,7 @@
    "seconds": 2.7,
    "tests": 2
   },
-  "ui/terminal-dispose-mouse-tracking.spec.ts": {
+  "ui/terminal_dispose_mouse_tracking.rs": {
    "seconds": 3.8,
    "tests": 2
   },
@@ -1568,7 +1568,7 @@
    "seconds": 6.8,
    "tests": 6
   },
-  "ui/terminal-held-grid-conform.spec.ts": {
+  "ui/terminal_held_grid_conform.rs": {
    "seconds": 13.8,
    "tests": 7
   },
@@ -1576,7 +1576,7 @@
    "seconds": 1.9,
    "tests": 1
   },
-  "ui/terminal-image-paste-reference.spec.ts": {
+  "ui/terminal_image_paste_reference.rs": {
    "seconds": 25,
    "tests": 12
   },
@@ -1600,7 +1600,7 @@
    "seconds": 5.4,
    "tests": 3
   },
-  "ui/terminal-panel-collapsed-focus.spec.ts": {
+  "ui/terminal_panel_collapsed_focus.rs": {
    "seconds": 1.8,
    "tests": 1
   },
@@ -1612,7 +1612,7 @@
    "seconds": 2.6,
    "tests": 2
   },
-  "ui/terminal-panel-reveal.spec.ts": {
+  "ui/terminal_panel_reveal.rs": {
    "seconds": 28.4,
    "tests": 14
   },
@@ -1620,7 +1620,7 @@
    "seconds": 1.4,
    "tests": 1
   },
-  "ui/terminal-replay-veil.spec.ts": {
+  "ui/terminal_replay_veil.rs": {
    "seconds": 3.2,
    "tests": 2
   },
@@ -1656,7 +1656,7 @@
    "seconds": 26,
    "tests": 14
   },
-  "ui/toast-click-through.spec.ts": {
+  "ui/toast_click_through.rs": {
    "seconds": 20.7,
    "tests": 10
   },
@@ -1688,7 +1688,7 @@
    "seconds": 28.5,
    "tests": 11
   },
-  "ui/trello-import.spec.ts": {
+  "ui/trello_import.rs": {
    "seconds": 52.2,
    "tests": 24
   },
@@ -1716,15 +1716,15 @@
    "seconds": 5.4,
    "tests": 3
   },
-  "ui/views-gaps.spec.ts": {
+  "ui/views_gaps.rs": {
    "seconds": 19.8,
    "tests": 11
   },
-  "ui/window-auto-close-on-done.spec.ts": {
+  "ui/window_auto_close_on_done.rs": {
    "seconds": 0.5,
    "tests": 1
   },
-  "ui/window-click-outside-close.spec.ts": {
+  "ui/window_click_outside_close.rs": {
    "seconds": 21.4,
    "tests": 21
   },
@@ -1732,7 +1732,7 @@
    "seconds": 14.8,
    "tests": 8
   },
-  "ui/window-geometry-gaps.spec.ts": {
+  "ui/window_geometry_gaps.rs": {
    "seconds": 31.4,
    "tests": 15
   },
@@ -1748,7 +1748,7 @@
    "seconds": 3.3,
    "tests": 2
   },
-  "ui/window-park-reveal.spec.ts": {
+  "ui/window_park_reveal.rs": {
    "seconds": 4.7,
    "tests": 2
   },
@@ -1764,11 +1764,11 @@
    "seconds": 11.4,
    "tests": 4
   },
-  "ui/workflow-back-guards.spec.ts": {
+  "ui/workflow_back_guards.rs": {
    "seconds": 12.6,
    "tests": 5
   },
-  "ui/workflow-complete-toast.spec.ts": {
+  "ui/workflow_complete_toast.rs": {
    "seconds": 3.5,
    "tests": 3
   },
@@ -1784,7 +1784,7 @@
    "seconds": 103.8,
    "tests": 51
   },
-  "ui/workflows-canvas-card-fit.spec.ts": {
+  "ui/workflows_canvas_card_fit.rs": {
    "seconds": 11,
    "tests": 6
   },

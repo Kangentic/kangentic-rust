@@ -61,7 +61,7 @@ Manager's Save. `addToast` (`stores/toast-store.ts`) now takes one shape, and th
   hold on a click-through card, a card click that opens, a card with a button that stays after it
   opens, the dialog gate including a panel opened by keyboard, the stepped line with Animations
   off, a toast in a pop-out);
-  `tests/app/screens/toast-click-through.spec.ts` pins that a card that opens nothing never eats a click on
+  `crates/port-tools/screen-tests/tests/screens/toast_click_through.rs` pins that a card that opens nothing never eats a click on
   what is under it.
 - **Test (reported line):** `tests/unit/toast-reported-fields.test.ts` scans every renderer `.ts`
   and `.tsx` and fails on a toast body built from `describeIpcError` that does not pass

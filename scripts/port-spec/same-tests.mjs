@@ -117,12 +117,6 @@ export function countProblems(old, now) {
  */
 const EXPLAINED = [
   {
-    spec: 'ui/task_issue_links.rs',
-    broken: NO_BREAK,
-    text: 'Issues on a board card > a task with no issues draws no issue pill, and a card with no links draws no row',
-    why: 'It touches nothing. With a core that says of every task that it has an issue, both files failed at the pill that should not be there.',
-  },
-  {
     spec: 'ui/terminal_panel_gaps.rs',
     broken: NO_BREAK,
     text: 'a panel switched off in the settings is not there at start, and the board takes its place',

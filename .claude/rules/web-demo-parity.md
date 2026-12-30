@@ -402,7 +402,7 @@ protect holds as it did. Read them with this in mind:
   plus which recording a pane takes; `tests/unit/demo-tiled-frames-loaded.test.ts` checks each
   tiled still against an independent replay of the tiled stream and refuses a tiled recording
   whose open frame is missing or cut for another moment. Run via `npm run test:unit`.
-- **Test (behavior, CI):** `tests/app/screens/terminal-held-grid-conform.spec.ts` drives the renderer's
+- **Test (behavior, CI):** `crates/port-tools/screen-tests/tests/screens/terminal_held_grid_conform.rs` drives the renderer's
   conform against the mock's held answer: a held grid is taken at a smaller font, at the LARGEST
   quarter-pixel size that still holds it (one step up must not fit), an accepted probe releases
   it, and a plain refusal conforms nothing.
