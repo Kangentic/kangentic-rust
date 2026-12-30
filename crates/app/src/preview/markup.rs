@@ -145,6 +145,8 @@ mod tests {
 
     const BOARD: &str = "crates/board/src/lane.rs";
     const PANEL: &str = "crates/panel/src/tab.rs";
+    /// Nobody has said anything for this long, so nothing more comes of what was just done.
+    const SILENCE: Duration = Duration::from_millis(300);
 
     /// A checkout with two crates for screens, and somebody who hears what `dx` would: the folder of the app, the one above
     /// each other crate, and all that lies in a crate. macOS also tells of folders that were made just before the watch
@@ -194,20 +196,21 @@ mod tests {
         asked_for(1, at, heard)
     }
 
-    /// The same for so many crates. Each folder comes and goes. They are in the order of their names, because Windows keeps
-    /// none between the folders that it watches.
+    /// The same for so many crates, in the order of their names, because Windows keeps none between the folders that it
+    /// watches. macOS tells of one folder more than once when it came and went before. So it listens until each was
+    /// named and then until nobody says any more, and counts the folders and not the words.
     fn asked_for(crates: usize, at: &Path, heard: &Receiver<PathBuf>) -> Vec<PathBuf> {
-        let mut told = Vec::new();
-        for _ in 0..(crates + 1) * 2 {
-            told.push(heard.recv_timeout(Duration::from_secs(10)).unwrap());
+        let mut told = BTreeSet::new();
+        while told.len() <= crates {
+            let named = heard.recv_timeout(Duration::from_secs(10));
+            told.insert(named.unwrap_or_else(|_| panic!("only {told:?} were named")));
+        }
+        while let Ok(named) = heard.recv_timeout(SILENCE) {
+            told.insert(named);
         }
         assert!(!at.join(BUILDS).exists() && !at.join("crates/board").join(COMPILES).exists());
-        told.sort();
-        let twice = told.chunks(2).all(|pair| pair.first() == pair.last());
-        assert!(twice, "{told:?}");
-        told.dedup();
-        assert_eq!(told.len(), crates + 1, "a folder was told of too often");
-        told
+        assert_eq!(told.len(), crates + 1, "{told:?}");
+        told.into_iter().collect()
     }
 
     #[test]
@@ -237,7 +240,7 @@ mod tests {
         // It is compiled now, so a later patch has it.
         assert!(uncompiled.hears(&Heard::Building, Vec::new()));
         assert!(uncompiled.hears(&Heard::Patch, Vec::new()));
-        assert!(heard.recv_timeout(Duration::from_millis(300)).is_err());
+        assert!(heard.recv_timeout(SILENCE).is_err());
     }
 
     /// The patch that is left out is there, and the build that was asked for has not begun.
@@ -303,6 +306,6 @@ mod tests {
         assert!(uncompiled.asks_again_at().is_none());
         assert!(uncompiled.hears(&Heard::Building, Vec::new()));
         assert!(!uncompiled.leaves_out());
-        assert!(heard.recv_timeout(Duration::from_millis(300)).is_err());
+        assert!(heard.recv_timeout(SILENCE).is_err());
     }
 }
