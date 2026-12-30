@@ -108,11 +108,6 @@ test.describe('Browser pill gate (browser.enabled = true)', () => {
     await openBoard(page, true);
   });
 
-  test('pill is visible when browser.enabled is true', async ({ page }) => {
-    await openTaskDialog(page);
-    await expect(page.locator('[data-testid="browser-toggle"]')).toBeVisible();
-  });
-
   test('Browser and Changes are mutually exclusive', async ({ page }) => {
     // Pre-seed a task URL so BrowserPane mounts the active branch
     // (data-testid="browser-pane"); without it we'd hit the empty state

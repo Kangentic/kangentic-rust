@@ -74,6 +74,16 @@ mod browser_pane_registration;
 mod browser_pane_request_bridge;
 mod browser_pane_shortcuts;
 mod browser_pane_viewport_chip;
+mod browser_pill_gate;
+mod browser_pop_out_pane;
+mod bulk_delete_failures;
+mod bulk_delete_progress;
+mod card_link_row_fit;
+mod card_pill_settings;
+mod card_start_blocked;
+mod changes_blame_gutter;
+mod changes_commit_selection_bar;
+mod changes_diff_scroll_memory;
 mod changes_menus_escape;
 mod changes_panel_keyboard_nav;
 mod combobox_current_row_check;
@@ -233,6 +243,22 @@ pub const FILES: &[(&str, &File)] = &[
     (
         "browser_pane_viewport_chip",
         &browser_pane_viewport_chip::FILE,
+    ),
+    ("browser_pill_gate", &browser_pill_gate::FILE),
+    ("browser_pop_out_pane", &browser_pop_out_pane::FILE),
+    ("bulk_delete_failures", &bulk_delete_failures::FILE),
+    ("bulk_delete_progress", &bulk_delete_progress::FILE),
+    ("card_link_row_fit", &card_link_row_fit::FILE),
+    ("card_pill_settings", &card_pill_settings::FILE),
+    ("card_start_blocked", &card_start_blocked::FILE),
+    ("changes_blame_gutter", &changes_blame_gutter::FILE),
+    (
+        "changes_commit_selection_bar",
+        &changes_commit_selection_bar::FILE,
+    ),
+    (
+        "changes_diff_scroll_memory",
+        &changes_diff_scroll_memory::FILE,
     ),
     ("changes_menus_escape", &changes_menus_escape::FILE),
     (
