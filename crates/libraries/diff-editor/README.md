@@ -16,10 +16,10 @@ there (`LICENSE-monaco.txt`).
 ## Where it differs from monaco
 
 Left out on purpose are the list of all commands, the color picker, and what needs a language worker, such as the paler color of a name
-that nothing uses. Some keys do nothing here: `F7` (the view for screen readers), `F8` (the next error), `Shift+Alt+Right` and `Left`
-(selecting by syntax), and all that begin with `Ctrl+K`. In the window of a task the app takes `F7` itself, for the next change. Kangentic
-0.74.0 did not take it in the changes window that a card's menu opens, nor beside a Command Terminal, so there it opened monaco's view. The
-differences below are smaller, and the tests leave out only what is named here.
+that nothing uses. Some keys do nothing here: `F7` and `Shift+F7` (the view for screen readers, or the next marked word when the caret
+stands on one), `F8` (the next error), `Shift+Alt+Right` and `Left` (selecting by syntax), and all that begin with `Ctrl+K`. In the window
+of a task the app takes `F7` itself, for the next change. Kangentic 0.74.0 did not take it in the changes window that a card's menu opens,
+nor beside a Command Terminal, so there monaco got it. The differences below are smaller, and the tests leave out only what is named here.
 
 - **Hatched rows beside long lines.** Monaco says how wide they are when it first draws them. When the comparison is done before
   it knows its longest line, as from the second diff on, they end where the view ends, and scrolling right shows a gap. Which
