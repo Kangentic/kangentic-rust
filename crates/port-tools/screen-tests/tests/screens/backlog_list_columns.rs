@@ -101,23 +101,6 @@ fn spread(numbers: &[f64]) -> f64 {
     highest - lowest
 }
 
-/// Waits until the rows have these titles, in this order.
-#[track_caller]
-fn expect_order(page: &Page, wanted: [&str; 3]) {
-    let texts = || -> Vec<String> {
-        let texts = rows(page).evaluate_all(
-            r"(rows) => rows.map((row) => row.textContent.replace(/\s+/g, ' ').trim())",
-        );
-        serde_json::from_value(texts).expect("the text of each row")
-    };
-    poll(texts).until(|seen| {
-        let mut left = seen.iter();
-        wanted
-            .iter()
-            .all(|wanted| left.any(|text| text.contains(*wanted)))
-    });
-}
-
 /// The longest name of a level is one that a user typed.
 #[track_caller]
 fn meters_fit(page: &Page) {
@@ -322,9 +305,9 @@ fn sorts_by_updated(page: &Page) {
     expect(&header).to_have_text(pattern("updated", "i"));
     expect(&page.locator(r#"th[data-column-key="created"]"#)).to_have_count(0);
     header.click();
-    expect_order(page, [NEWEST, VENDOR, SPRING]);
+    expect(&rows(page)).to_contain_texts(&[NEWEST, VENDOR, SPRING]);
     header.click();
-    expect_order(page, [SPRING, VENDOR, NEWEST]);
+    expect(&rows(page)).to_contain_texts(&[SPRING, VENDOR, NEWEST]);
     // The third click ends the sorting, and only then can a row be dragged.
     header.click();
 }
@@ -351,7 +334,7 @@ fn drag_changes_updated(page: &Page) {
     page.mouse_move_in(x, last.y + last.height * 0.75, 15);
     page.mouse_up();
 
-    expect_order(page, [VENDOR, NEWEST, SPRING]);
+    expect(&rows(page)).to_contain_texts(&[VENDOR, NEWEST, SPRING]);
     expect(&updated_of(page, SPRING))
         .not()
         .to_have_text(spring_before);

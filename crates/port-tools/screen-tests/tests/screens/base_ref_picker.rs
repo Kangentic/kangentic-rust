@@ -5,6 +5,7 @@
 use std::rc::Rc;
 
 use crate::app::{create_project, launch_page, run_id};
+use crate::board::let_any_close_finish;
 use crate::expect::{expect, poll};
 use crate::locator::{Find, Locator, Role};
 use crate::page::Page;
@@ -216,6 +217,8 @@ fn unknown_ref() {
     // Escape closes the menu, and not the form below it.
     page.press("Escape");
     expect(&menu(&page)).to_be_hidden();
+    // A form that closed too would still be there while it fades.
+    let_any_close_finish(&page);
     expect(&title(&page)).to_be_visible();
     close_form(&page);
 }
@@ -318,6 +321,8 @@ fn answer_after_escape() {
 
         page.press("Escape");
         expect(&menu(&page)).to_be_hidden();
+        // The form is still there, and not on its way out.
+        let_any_close_finish(&page);
         release_checks(&page);
         expect_base_unchanged(&page);
     });
