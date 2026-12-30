@@ -30,6 +30,10 @@ pub mod spawn_progress_feed;
 pub mod transcripts;
 
 #[cfg(test)]
+#[path = "../../../agent/core/tests/agents/stand_in.rs"]
+#[expect(dead_code, reason = "these tests need less of it")]
+mod stand_in;
+#[cfg(test)]
 mod testing;
 #[cfg(test)]
 mod tests;

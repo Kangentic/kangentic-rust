@@ -611,13 +611,9 @@ mod tests {
     use kangentic_shared_types::{Number, OrUnknown, PRState, TaskMoveInput};
     use serde_json::json;
 
-    use self::stand_in::{StandIn, plain_facts};
     use super::*;
     use crate::phone_tasks::LinkedPullRequest;
-
-    #[path = "../../../../../agent/core/tests/agents/stand_in.rs"]
-    #[expect(dead_code, reason = "these tests need less of it")]
-    mod stand_in;
+    use crate::stand_in::{StandIn, plain_facts};
 
     fn owner() -> WorktreeOwner {
         WorktreeOwner {
