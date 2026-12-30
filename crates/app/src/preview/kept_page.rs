@@ -664,6 +664,7 @@ mod tests {
     /// Else `--live` starts no program that was kept, and a changed comment can ask for a restart.
     /// `scripts/port-preview.mjs` reads the list by these names too.
     #[test]
+    // runs-here: it only reads and writes files of a temporary folder.
     fn the_code_of_the_sources_is_kept_with_the_list() {
         const PART: &str = "crates/screen/src/part.rs";
         let checkout = Checkout::new();
