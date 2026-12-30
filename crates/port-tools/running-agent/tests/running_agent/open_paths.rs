@@ -13,7 +13,7 @@ use kangentic_artifact_viewer::bridge::messages::accounts;
 use super::agents::runs;
 use super::agents::{also_in_the_agent, found, type_in_terminal};
 use super::between_agents::tell_hooks;
-use super::columns::{TURN_OVER, heard};
+use super::columns::{TURN_OVER, heard, row};
 use super::designs::keep_conversations_by_project;
 use super::rest::{sessions_that, terminals, two_accounts, used_terminal};
 use super::tools::{Caller, session_of};
@@ -377,6 +377,10 @@ async fn an_agent_that_asks_for_its_owner_is_marked_as_stopped_until_it_works_ag
     also_in_the_agent(&core, ASKS_AND_THEN_WORKS);
     let project = core.project().await;
     keep_conversations_by_project(&core, &project);
+    // Only a column with something to do at the end of a turn looks at what the agent said.
+    let notice = json!({ "title": "The turn is over", "body": "" });
+    core.give_rows("Executing", &[row("Notice", "notify", "turn_end", notice)])
+        .await;
     let task = core.working_task().await;
     core.agent_with("--session-id").await;
     let session = session_of(&core, &project.id, &task);
