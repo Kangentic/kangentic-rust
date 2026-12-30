@@ -97,6 +97,25 @@ impl RustwrightBrowser {
     }
 }
 
+/// The sessions of a page and of its frames of other sites. The page itself may not have seen the last events yet.
+fn frames_of(page: &PageInner) -> PageEventStreamState {
+    let came_and_went = |event: &Value| {
+        event["method"]
+            .as_str()
+            .is_some_and(|method| method.starts_with("Target."))
+    };
+    let events: Vec<Value> = {
+        let log = page.browser.client.event_log.lock().unwrap();
+        let kept = log.iter_since(0).map(|(_, event)| event);
+        kept.filter(|event| came_and_went(event)).cloned().collect()
+    };
+    let mut frames = PageEventStreamState::for_page(page);
+    for event in &events {
+        frames.apply_target_transition(event, &page.session_id);
+    }
+    frames
+}
+
 impl RustwrightPage {
     /// Sends one command of the DevTools protocol to the page and returns its answer.
     pub fn send_command(&self, method: &str, params: Value, timeout: Duration) -> RwResult<Value> {
@@ -118,11 +137,50 @@ impl RustwrightPage {
         methods: &'static [&'static str],
         listener: impl Fn(&str, &Value) + Send + 'static,
     ) -> RustwrightListener {
+        self.listen(methods, false, listener)
+    }
+
+    /// The same, and hears the page's frames of other sites too. Such a frame has a session of its own. Its console is on as soon as
+    /// the page's is. With an event of `Log` among the methods, that domain is turned on in the frames as well.
+    pub fn on_protocol_event_in_all_frames(
+        &self,
+        methods: &'static [&'static str],
+        listener: impl Fn(&str, &Value) + Send + 'static,
+    ) -> RustwrightListener {
+        self.listen(methods, true, listener)
+    }
+
+    fn listen(
+        &self,
+        methods: &'static [&'static str],
+        in_all_frames: bool,
+        listener: impl Fn(&str, &Value) + Send + 'static,
+    ) -> RustwrightListener {
         let (flushes, flushed) = tokio::sync::watch::channel(0);
         let page = Arc::downgrade(&self.inner);
+        let client = Arc::downgrade(&self.inner.browser.client);
         let session_id = self.inner.session_id.clone();
         let mut events = self.inner.browser.client.subscribe();
+        // Read when the events are heard already, so that no frame is missed in between.
+        let mut frames = in_all_frames.then(|| frames_of(&self.inner));
+        let hears_log = methods.iter().any(|method| method.starts_with("Log."));
+        let enable_log = move |session: String| {
+            let Some(client) = client.upgrade().filter(|_| hears_log) else {
+                return;
+            };
+            tokio::spawn(async move {
+                // It fails when the frame has gone, and then nobody has to hear it.
+                let _ = client
+                    .send("Log.enable", json!({}), Some(&session), Duration::from_secs(5))
+                    .await;
+            });
+        };
         self.inner.browser.runtime.handle().spawn(async move {
+            for session in frames.iter().flat_map(|frames| &frames.owned_sessions) {
+                if *session != session_id {
+                    enable_log(session.clone());
+                }
+            }
             loop {
                 let next = if page.strong_count() == 0 {
                     match events.try_recv() {
@@ -141,14 +199,33 @@ impl RustwrightPage {
                         // A flush can be among them, and nobody has to wait for it any longer.
                         let last = *FLUSHES.lock().unwrap();
                         flushes.send_replace(last);
+                        // So can the coming and going of a frame.
+                        if let (Some(frames), Some(page)) = (frames.as_mut(), page.upgrade()) {
+                            *frames = frames_of(&page);
+                        }
                         continue;
                     }
                     Err(broadcast::error::RecvError::Closed) => break,
                 };
                 let method = event["method"].as_str().unwrap_or_default();
+                if let Some(frames) = frames.as_mut() {
+                    frames.apply_target_transition(&event, &session_id);
+                    let came = event["params"]["sessionId"].as_str().filter(|session| {
+                        method == "Target.attachedToTarget" && frames.owns_session(session)
+                    });
+                    if let Some(session) = came {
+                        enable_log(session.to_owned());
+                    }
+                }
+                let is_ours = event["sessionId"].as_str().is_some_and(|session| {
+                    session == session_id
+                        || frames
+                            .as_ref()
+                            .is_some_and(|frames| frames.owns_session(session))
+                });
                 if method == FLUSH {
                     flushes.send_replace(event["id"].as_u64().unwrap_or_default());
-                } else if event["sessionId"] == *session_id && methods.contains(&method) {
+                } else if is_ours && methods.contains(&method) {
                     listener(method, &event["params"]);
                 }
             }

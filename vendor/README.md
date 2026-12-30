@@ -22,6 +22,7 @@ The core of [Rustwright](https://github.com/Skyvern-AI/rustwright), a browser en
   - The page looks once more at the moment the pointer comes. When something else is there by then, it hears nothing of the click, and the click
     is tried again.
   - A listener can be asked whether it has heard all, and hears of it when events were lost.
+  - A listener can hear the frames of other sites too, as Playwright does with the console and with errors.
   - A page that starts to listen to its console no longer stands still for five seconds when another page closes at that moment.
   - A look into a frame of a busy page waits as long as it was told to, not 250 ms.
   - An element counts as still only after two frames that were drawn. No timer ends that wait, so a click in a window that draws none runs into
