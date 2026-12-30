@@ -621,7 +621,7 @@ alternatives live in [docs/architecture/renderer/command-terminal.md](../../docs
   `tests/unit/command-terminal-resume-request.test.ts` pins that each hand-off is taken once, and
   `transient-session-board-prompt-and-remote-slots.test.ts` that main frees the slot of a prompt
   still being typed in once, never the next start's.
-- **Test (pages that span projects):** `tests/app/screens/workflows-page.spec.ts` ("the page has no
+- **Test (pages that span projects):** `crates/port-tools/screen-tests/tests/screens/workflows_page.rs` ("the page has no
   Command Terminal") and `crates/port-tools/screen-tests/tests/screens/cross_project_pages_command_terminal.rs` (Usage, Monitor,
   Graph) assert the title bar shows no project name on the page and one on the board, that the page
   covers the toolbar's button while the rail's item stays and opens the panel, that the shortcut leaves the panel shut and the page open, and that an open from

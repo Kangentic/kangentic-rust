@@ -1444,7 +1444,7 @@
    "seconds": 3.9,
    "tests": 2
   },
-  "ui/task-detail-close-on-pause.spec.ts": {
+  "ui/task_detail_close_on_pause.rs": {
    "seconds": 16.6,
    "tests": 10
   },
@@ -1456,7 +1456,7 @@
    "seconds": 7.7,
    "tests": 11
   },
-  "ui/task-detail-header-overflow.spec.ts": {
+  "ui/task_detail_header_overflow.rs": {
    "seconds": 11.9,
    "tests": 5
   },
@@ -1476,7 +1476,7 @@
    "seconds": 0.4,
    "tests": 1
   },
-  "ui/task-detail-save-hotkey.spec.ts": {
+  "ui/task_detail_save_hotkey.rs": {
    "seconds": 13.5,
    "tests": 18
   },
@@ -1488,7 +1488,7 @@
    "seconds": 11.2,
    "tests": 15
   },
-  "ui/task-detail-suspended-self-heal.spec.ts": {
+  "ui/task_detail_suspended_self_heal.rs": {
    "seconds": 1.6,
    "tests": 4
   },
@@ -1496,7 +1496,7 @@
    "seconds": 7.2,
    "tests": 6
   },
-  "ui/task-detail-view-state-persistence.spec.ts": {
+  "ui/task_detail_view_state_persistence.rs": {
    "seconds": 4.1,
    "tests": 2
   },
@@ -1508,7 +1508,7 @@
    "seconds": 54.1,
    "tests": 55
   },
-  "ui/task-menu-session-toggle-hosts.spec.ts": {
+  "ui/task_menu_session_toggle_hosts.rs": {
    "seconds": 33.2,
    "tests": 18
   },
@@ -1520,7 +1520,7 @@
    "seconds": 2.1,
    "tests": 2
   },
-  "ui/task-priority-field.spec.ts": {
+  "ui/task_priority_field.rs": {
    "seconds": 1.6,
    "tests": 1
   },
@@ -1548,11 +1548,11 @@
    "seconds": 2.6,
    "tests": 2
   },
-  "ui/terminal-arrival-focus.spec.ts": {
+  "ui/terminal_arrival_focus.rs": {
    "seconds": 12.8,
    "tests": 4
   },
-  "ui/terminal-ctrl-c-interrupt.spec.ts": {
+  "ui/terminal_ctrl_c_interrupt.rs": {
    "seconds": 2.7,
    "tests": 2
   },
@@ -1580,15 +1580,15 @@
    "seconds": 25,
    "tests": 12
   },
-  "ui/terminal-init-timing-trace.spec.ts": {
+  "ui/terminal_init_timing_trace.rs": {
    "seconds": 1.7,
    "tests": 1
   },
-  "ui/terminal-link-click.spec.ts": {
+  "ui/terminal_link_click.rs": {
    "seconds": 38,
    "tests": 23
   },
-  "ui/terminal-link-task-window.spec.ts": {
+  "ui/terminal_link_task_window.rs": {
    "seconds": 13.8,
    "tests": 6
   },
@@ -1596,7 +1596,7 @@
    "seconds": 12.4,
    "tests": 7
   },
-  "ui/terminal-osc52-copy.spec.ts": {
+  "ui/terminal_osc52_copy.rs": {
    "seconds": 5.4,
    "tests": 3
   },
@@ -1636,11 +1636,11 @@
    "seconds": 1.3,
    "tests": 3
   },
-  "ui/terminal-webgl-retry.spec.ts": {
+  "ui/terminal_webgl_retry.rs": {
    "seconds": 4.8,
    "tests": 1
   },
-  "ui/terminal-webgl-subpixel-font.spec.ts": {
+  "ui/terminal_webgl_subpixel_font.rs": {
    "seconds": 4.2,
    "tests": 2
   },
@@ -1652,7 +1652,7 @@
    "seconds": 20.2,
    "tests": 16
   },
-  "ui/toast-behavior.spec.ts": {
+  "ui/toast_behavior.rs": {
    "seconds": 26,
    "tests": 14
   },
@@ -1672,7 +1672,7 @@
    "seconds": 15.2,
    "tests": 23
   },
-  "ui/toolbar-collapse-remeasure.spec.ts": {
+  "ui/toolbar_collapse_remeasure.rs": {
    "seconds": 3.5,
    "tests": 1
   },
@@ -1696,7 +1696,7 @@
    "seconds": 0.1,
    "tests": 4
   },
-  "ui/unarchive-task-optimistic.spec.ts": {
+  "ui/unarchive_task_optimistic.rs": {
    "seconds": 10.7,
    "tests": 5
   },
@@ -1708,7 +1708,7 @@
    "seconds": 52,
    "tests": 32
   },
-  "ui/use-value-pulse-reset-key.spec.ts": {
+  "ui/use_value_pulse_reset_key.rs": {
    "seconds": 7.2,
    "tests": 3
   },
@@ -1740,7 +1740,7 @@
    "seconds": 1.5,
    "tests": 1
   },
-  "ui/window-light-dismiss-terminal-panel.spec.ts": {
+  "ui/window_light_dismiss_terminal_panel.rs": {
    "seconds": 7,
    "tests": 4
   },
@@ -1752,11 +1752,11 @@
    "seconds": 4.7,
    "tests": 2
   },
-  "ui/window-reveal-grid-width.spec.ts": {
+  "ui/window_reveal_grid_width.rs": {
    "seconds": 2.4,
    "tests": 1
   },
-  "ui/workflow-agent-pane.spec.ts": {
+  "ui/workflow_agent_pane.rs": {
    "seconds": 55.4,
    "tests": 33
   },
@@ -1772,11 +1772,11 @@
    "seconds": 3.5,
    "tests": 3
   },
-  "ui/workflow-planned-task-form.spec.ts": {
+  "ui/workflow_planned_task_form.rs": {
    "seconds": 17.7,
    "tests": 7
   },
-  "ui/workflow-stalled-toast.spec.ts": {
+  "ui/workflow_stalled_toast.rs": {
    "seconds": 3.5,
    "tests": 2
   },
@@ -1792,7 +1792,7 @@
    "seconds": 60.8,
    "tests": 28
   },
-  "ui/workflows-canvas.spec.ts": {
+  "ui/workflows_canvas.rs": {
    "seconds": 12.7,
    "tests": 10
   },
@@ -1804,11 +1804,11 @@
    "seconds": 4.6,
    "tests": 3
   },
-  "ui/workflows-page.spec.ts": {
+  "ui/workflows_page.rs": {
    "seconds": 16.9,
    "tests": 9
   },
-  "ui/workflows-view.spec.ts": {
+  "ui/workflows_view.rs": {
    "seconds": 115.5,
    "tests": 59
   },

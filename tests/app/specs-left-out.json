@@ -152,7 +152,7 @@
     "proof": "The recording `footprint-drag` in crates/renderer/window-manager/tests/recorded/gestures.rs has an outer edge whose button is found up, the size it had reached written down as a layout change, and the next drag of the same edge."
   },
   {
-    "file": "ui/window-reveal-grid-width.spec.ts",
+    "file": "ui/window_reveal_grid_width.rs",
     "case": "Reveal replay writes at the grid width > a Board -> Backlog -> Board round trip fits on the renderer it keeps",
     "page": "ship",
     "reason": "It reads the log of the terminal through `window.__kangenticTerminalTrace`, which only a development page has. The page of the specs is built as the app that ships.",
