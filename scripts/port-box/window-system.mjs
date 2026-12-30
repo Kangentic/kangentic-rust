@@ -199,35 +199,29 @@ const onlyOwnPort = () => {
 await check('nothing listens for the page but the port of this check', onlyOwnPort);
 
 await check('a frame in the page cannot ask the app anything', async () => {
-  // One of another site says itself what it has. One of the app's own address holds a style sheet, and the page looks into it.
+  // One that is shut in belongs to no site and says itself what it has. One of the app's own address holds a style sheet, and
+  // the page looks into it.
   const names = ['__TAURI__', '__TAURI_INTERNALS__', '__KANGENTIC_CALL__'];
-  const site = http.createServer((request, response) => {
-    response.setHeader('content-type', 'text/html');
-    response.end(`<script>parent.postMessage(${JSON.stringify(names)}.filter((name) => name in window), '*')</script>`);
-  });
-  await new Promise((resolve) => { site.listen(0, '127.0.0.1', resolve); });
-  try {
-    const found = await page.evaluate(async ([src, wanted]) => {
-      const open = async (address, wait) => {
-        const frame = document.createElement('iframe');
-        const said = wait(frame);
-        frame.src = address;
-        document.body.append(frame);
-        const answer = await said;
-        frame.remove();
-        return answer;
-      };
-      const other = await open(src, () => new Promise((resolve) => { window.addEventListener('message', ({ data }) => resolve(data), { once: true }); }));
-      const sheet = document.querySelector('link[rel="stylesheet"]').href;
-      const own = await open(sheet, (frame) => new Promise((resolve) => {
-        frame.addEventListener('load', () => resolve({ at: frame.contentWindow.location.href === sheet, has: wanted.filter((name) => name in frame.contentWindow) }));
-      }));
-      return { page: '__TAURI__' in window, other, own };
-    }, [`http://127.0.0.1:${site.address().port}/`, names]);
-    assert.deepEqual(found, { page: true, other: [], own: { at: true, has: [] } });
-  } finally {
-    site.close();
-  }
+  const found = await page.evaluate(async (wanted) => {
+    const open = (what, fill, listen) => new Promise((resolve, reject) => {
+      const frame = document.createElement('iframe');
+      const late = setTimeout(() => reject(new Error(`${what} did not answer in 10 s`)), 10_000);
+      listen(frame, (answer) => { clearTimeout(late); frame.remove(); resolve(answer); });
+      fill(frame);
+      document.body.append(frame);
+    });
+    const other = await open('the frame that is shut in', (frame) => {
+      frame.sandbox = 'allow-scripts';
+      frame.srcdoc = `<script>parent.postMessage({ origin, has: ${JSON.stringify(wanted)}.filter((name) => name in window) }, '*')</script>`;
+    }, (frame, answer) => window.addEventListener('message', ({ source, data }) => { if (source === frame.contentWindow) answer(data); }));
+    const sheet = document.querySelector('link[rel="stylesheet"]').href;
+    const own = await open('the frame of the app', (frame) => { frame.src = sheet; }, (frame, answer) => frame.addEventListener('load', () => {
+      const inside = frame.contentWindow;
+      answer({ at: inside.location.href === sheet, has: wanted.filter((name) => name in inside) });
+    }));
+    return { page: '__TAURI__' in window, other, own };
+  }, names);
+  assert.deepEqual(found, { page: true, other: { origin: 'null', has: [] }, own: { at: true, has: [] } });
 });
 
 await check('without a graphics card the page gets no WebGL, as in 0.74.0', async () => {
