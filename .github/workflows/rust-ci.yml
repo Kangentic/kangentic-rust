@@ -1,5 +1,5 @@
-name: Rust app
-run-name: ${{ inputs.id && format('Rust app ({0})', inputs.id) || '' }}
+name: CI
+run-name: ${{ inputs.id && format('CI ({0})', inputs.id) || '' }}
 
 # The whole check of the Rust app. Each job is one command of scripts/port-ci.mjs or scripts/port-box.mjs, which runs on a computer
 # of a person too. So this file says where and in which order, and the scripts say what.
