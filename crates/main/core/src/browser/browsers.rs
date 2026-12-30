@@ -105,6 +105,11 @@ pub struct BrowserSide {
     pub app: AppBrowser,
     /// The guests that show a live page an agent saved.
     pub live_links: Arc<LiveLinkGuests>,
+    #[cfg_attr(
+        not(feature = "devtools"),
+        expect(dead_code, reason = "only the tools for developers read it")
+    )]
+    pub jars: Arc<PaneCookieJars>,
     pub upkeep: BrowserUpkeep,
     passkeys: Arc<PasskeyGuard>,
     shown: Arc<ShownPanes>,
@@ -350,6 +355,7 @@ impl BrowserSide {
             },
             app,
             live_links,
+            jars,
             passkeys,
             shown,
             _popups: popups,

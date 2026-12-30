@@ -422,7 +422,7 @@ impl Developer {
             Arc::new(app),
             InspectionParts {
                 cookie_jars: CookieJars {
-                    profiles: Arc::new(JarsOfPanes(Arc::clone(&from.browsers.app.jars))),
+                    profiles: Arc::new(JarsOfPanes(Arc::clone(&from.browsers.jars))),
                     files: Arc::new(SystemFiles),
                     clock: Arc::new(SystemClock),
                     platform,
