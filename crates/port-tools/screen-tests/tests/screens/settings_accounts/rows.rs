@@ -6,6 +6,7 @@ use super::{
     row, seed_cards, seven_day, three_accounts, usage_grid,
 };
 use crate::app::launch_seeded;
+use crate::board::let_any_close_finish;
 use crate::expect::expect;
 use crate::locator::{Find, Role, pattern};
 
@@ -58,6 +59,8 @@ pub fn three_accounts_and_one_without_a_window() {
     expect(&menu_items(&page)).to_have_texts(&["Remove"]);
     page.press("Escape");
     expect(&menu_items(&page)).to_have_count(0);
+    // Escape closes the menu and never the settings.
+    let_any_close_finish(&page);
 
     let order = page.get_by_test_id("setting-row-accounts.orderMode");
     expect(&order).to_contain_text("Soonest reset first, full accounts last.");

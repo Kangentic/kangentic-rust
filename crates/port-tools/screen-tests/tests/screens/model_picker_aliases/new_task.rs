@@ -70,27 +70,6 @@ impl NewTask {
             }",
         )
     }
-
-    /// Closes the dialog, which asks first. A tip that came with the focus takes the first Escape, and an open menu the next.
-    #[track_caller]
-    fn discard(&self) {
-        let tip = self.page.locator("[data-tooltip]");
-        if tip.count() == 1 && tip.is_visible() {
-            self.page.press("Escape");
-            tip.first().wait_hidden(5_000);
-        }
-        let chevron = self
-            .page
-            .locator(r#"button[aria-label="Close dropdown"]"#)
-            .first();
-        if chevron.is_visible() {
-            self.page.press("Escape");
-            chevron.wait_hidden(2_000);
-        }
-        self.page.press("Escape");
-        self.page.locator(r#"button:has-text("Discard")"#).click();
-        self.title.wait_hidden(2_000);
-    }
 }
 
 /// The model that the task with this title was made with.
@@ -132,7 +111,6 @@ pub fn latest_group() {
     .to_have_count(1);
     expect(&model.version("sonnet")).to_have_count(0);
     expect(&model.version("sonnet[1m]")).to_have_text(pattern(r"Sonnet \(1M\)", ""));
-    dialog.discard();
 }
 
 pub fn picked_alias() {
@@ -171,7 +149,6 @@ pub fn shift_tab() {
     dialog.page.press("Shift+Tab");
     assert_eq!(dialog.is_focus_outside(), true);
     dialog.model.expect_description(OPUS_TARGET);
-    dialog.discard();
 }
 
 /// This way goes over the buttons of the field, Clear and the arrow, and only then out of it.
@@ -195,7 +172,6 @@ pub fn forward_tab() {
     }
     assert_eq!(is_inside(), false);
     dialog.model.expect_description(OPUS_TARGET);
-    dialog.discard();
 }
 
 /// A real click would move the focus too, and that alone stores the text. This press moves nothing.
@@ -211,7 +187,6 @@ pub fn press_outside() {
     expect(&model.menu).timeout(3_000).to_be_hidden();
     model.expect_description(OPUS_TARGET);
     expect(&model.input).to_be_focused();
-    dialog.discard();
 }
 
 pub fn older_version() {
@@ -226,7 +201,6 @@ pub fn older_version() {
     model.input.click();
     expect(&model.version("claude-sonnet-5")).to_be_visible();
     expect(&model.menu.locator("[data-model-newer]")).to_have_text("Sonnet 5.5 available");
-    dialog.discard();
 }
 
 pub fn query_of_a_version() {
@@ -236,7 +210,6 @@ pub fn query_of_a_version() {
     expect(&model.version("claude-opus-4-8")).to_be_visible();
     expect(&model.versions()).to_have_count(0);
     expect(&model.aliases()).to_have_count(0);
-    dialog.discard();
 }
 
 /// The focus stays in the input, so nothing but Escape can store the text.

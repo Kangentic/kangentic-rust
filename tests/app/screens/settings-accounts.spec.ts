@@ -120,6 +120,8 @@ test.describe('Settings > Accounts', () => {
         await expect(page.getByRole('menu').getByRole('button')).toHaveText(['Remove']);
         await page.keyboard.press('Escape');
         await expect(page.getByRole('menu').getByRole('button')).toHaveCount(0);
+        // Escape closes the menu and never the settings.
+        await letAnyCloseFinish(page);
       });
 
       await test.step('the Order row shows its description inline, with no info tip', async () => {
