@@ -51,6 +51,7 @@ pub fn follow(files: &Files, pid: u32, asked: &Asked) -> ExitCode {
         let runs = files.runs(pid, is_alive);
         // After the question, so its last words are printed too.
         if let Some(log) = &mut log {
+            // A terminal that is gone takes no words, and the log file keeps them all.
             let _ = print_what_came(log, &mut io::stdout().lock());
         }
         if !runs || asked.is_impatient() {
