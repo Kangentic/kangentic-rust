@@ -47,15 +47,13 @@ fn split(keys: &str) -> Vec<String> {
     parts
 }
 
-fn commands(modifiers: i64, code: &str) -> Vec<&'static str> {
-    if !cfg!(target_os = "macos") {
-        return Vec::new();
-    }
+fn commands(modifiers: i64, code: &str, is_mac: bool) -> Vec<&'static str> {
     let held: Vec<&str> = ["Shift", "Control", "Alt", "Meta"]
         .into_iter()
         .filter(|name| modifiers & part_of(name) != 0)
         .collect();
-    mac_command(&held.join("+"), code).into_iter().collect()
+    let command = mac_command(&held.join("+"), code);
+    command.into_iter().filter(|_| is_mac).collect()
 }
 
 impl Page {
@@ -78,7 +76,7 @@ impl Page {
             "modifiers": hands.modifiers,
             "windowsVirtualKeyCode": found.number,
             "code": found.code,
-            "commands": commands(hands.modifiers, found.code),
+            "commands": commands(hands.modifiers, found.code, cfg!(target_os = "macos")),
             "key": found.key,
             "text": found.text,
             "unmodifiedText": found.text,
@@ -148,18 +146,16 @@ impl Page {
         drop(hands);
         for step in 1..=steps.max(1) {
             let part = f64::from(step) / f64::from(steps.max(1));
-            self.send(
-                "Input.dispatchMouseEvent",
-                json!({
-                    "type": "mouseMoved",
-                    "button": button.map_or("none", Button::name),
-                    "buttons": buttons,
-                    "x": from_x + (x - from_x) * part,
-                    "y": from_y + (y - from_y) * part,
-                    "modifiers": modifiers,
-                    "force": if buttons == 0 { 0.0 } else { 0.5 },
-                }),
-            )?;
+            let event = json!({
+                "type": "mouseMoved",
+                "button": button.map_or("none", Button::name),
+                "buttons": buttons,
+                "x": from_x + (x - from_x) * part,
+                "y": from_y + (y - from_y) * part,
+                "modifiers": modifiers,
+                "force": if buttons == 0 { 0.0 } else { 0.5 },
+            });
+            self.send("Input.dispatchMouseEvent", event)?;
         }
         Ok(())
     }
@@ -227,5 +223,13 @@ mod tests {
         assert_eq!(split("Control++"), ["Control", "+"]);
         assert_eq!(split("+"), ["+"]);
         assert_eq!(split(" "), [" "]);
+    }
+
+    #[test]
+    fn only_a_mac_is_told_what_a_key_does_to_a_text() {
+        assert_eq!(commands(4, "KeyA", true), ["selectAll"]);
+        assert_eq!(commands(4 + SHIFT, "KeyZ", true), ["redo"]);
+        assert_eq!(commands(0, "KeyA", true), [""; 0]);
+        assert_eq!(commands(4, "KeyA", false), [""; 0]);
     }
 }

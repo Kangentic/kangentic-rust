@@ -22,6 +22,16 @@ pub(crate) fn sleep_until_next_look(turn: usize, end: Instant) -> bool {
     !left.is_zero()
 }
 
+/// Lets a look be done again when the page was just loading another one, or has a frame that is not there yet. What only reads may
+/// also have been cut off in the middle. All else is the end.
+pub(crate) fn unless_loading<T>(error: RwError, only_reads: bool) -> Result<Option<T>> {
+    match error {
+        RwError::FrameNotReady(_) | RwError::EvaluationNotDispatched => Ok(None),
+        RwError::ExecutionContextDestroyed if only_reads => Ok(None),
+        error => Err(error.into()),
+    }
+}
+
 fn millis(limit: Duration) -> Option<f64> {
     // 0 would be no limit at all.
     Some((limit.as_secs_f64() * 1000.0).max(1.0))
@@ -95,10 +105,8 @@ impl Page {
         page.set_viewport_size(options.viewport.0, options.viewport.1)?;
         page.emulate_media(&Media::default())?;
         if let Some(locale) = &options.locale {
-            page.send(
-                "Emulation.setUserAgentOverride",
-                json!({ "userAgent": "", "acceptLanguage": locale }),
-            )?;
+            let languages = json!({ "userAgent": "", "acceptLanguage": locale });
+            page.send("Emulation.setUserAgentOverride", languages)?;
             page.send("Emulation.setLocaleOverride", json!({ "locale": locale }))?;
         }
         Ok(page)
@@ -210,21 +218,18 @@ impl Page {
               return false;
             }}"
         );
-        for turn in 0.. {
-            let left = end.saturating_duration_since(Instant::now());
-            let answer = self.evaluate(&look, argument, left.max(Duration::from_millis(1)));
-            match answer {
-                Ok(answer) if answer == true => return Ok(()),
-                Ok(_) => {}
-                Err(Error::Engine(error)) => match *error {
-                    RwError::Timeout(_) => break,
-                    RwError::ExecutionContextDestroyed | RwError::EvaluationNotDispatched => {}
-                    error => return Err(error.into()),
-                },
-                Err(error) => return Err(error),
-            }
-            if !sleep_until_next_look(turn.min(1), end) {
-                break;
+        let argument = argument.to_string();
+        let mut turn = 0;
+        while turn == 0 || sleep_until_next_look(turn.min(1), end) {
+            turn += 1;
+            let left = millis(end.saturating_duration_since(Instant::now()));
+            let answer = match self.engine.evaluate(&look, Some(&argument), left) {
+                Ok(answer) => Some(answer),
+                Err(RwError::Timeout(_)) => break,
+                Err(error) => unless_loading(error, true)?,
+            };
+            if answer.is_some_and(|answer| answer == "true") {
+                return Ok(());
             }
         }
         Err(Error::Timeout {
@@ -270,5 +275,23 @@ impl Page {
 
     pub fn close(&self) -> Result<()> {
         Ok(self.engine.close(millis(COMMAND), false)?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_page_that_loads_is_looked_at_again() {
+        let again = |error, only_reads| unless_loading::<()>(error, only_reads).is_ok();
+        for only_reads in [true, false] {
+            assert!(again(RwError::EvaluationNotDispatched, only_reads));
+            assert!(again(RwError::FrameNotReady(String::new()), only_reads));
+            assert!(!again(RwError::Message(String::new()), only_reads));
+        }
+        // A click that was cut off may have arrived.
+        assert!(again(RwError::ExecutionContextDestroyed, true));
+        assert!(!again(RwError::ExecutionContextDestroyed, false));
     }
 }

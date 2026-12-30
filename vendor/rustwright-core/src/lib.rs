@@ -39692,10 +39692,10 @@ if (state.strict_violation || !el || !el.isConnected) return state;
 state.attached = true;
 const ownerDocument = el.ownerDocument;
 const ownerWindow = ownerDocument.defaultView || window;
-// A page nobody sees draws no frames. The timer then ends the wait.
+// Says whether a frame was drawn. A page that nobody sees draws none, and one that is busy draws them late. The timer then ends the wait.
 const frame = () => new Promise(resolve => {{
-  const timer = ownerWindow.setTimeout(resolve, 300);
-  ownerWindow.requestAnimationFrame(() => {{ ownerWindow.clearTimeout(timer); resolve(); }});
+  const timer = ownerWindow.setTimeout(() => resolve(false), 300);
+  ownerWindow.requestAnimationFrame(() => {{ ownerWindow.clearTimeout(timer); resolve(true); }});
 }});
 const boxOf = node => {{ const box = node.getBoundingClientRect(); return [box.left, box.top, box.width, box.height]; }};
 const same = (one, other) => one.every((value, index) => value === other[index]);
@@ -39728,12 +39728,13 @@ const isHit = point => {{
 return (async () => {{
   if (!force) {{
     const moving = buttonAround(el);
-    await frame();
+    // What an animation moves has another place only in another frame, so both looks have to be in one of their own.
+    const isFirstFrame = await frame();
     const before = boxOf(moving);
-    await frame();
+    const isNextFrame = await frame();
     resetObservation();
     if (!el.isConnected) return {{ ...state, attached: false }};
-    state.stable = same(before, boxOf(moving));
+    state.stable = isFirstFrame && isNextFrame && same(before, boxOf(moving));
     state.visible = visible(el);
     state.enabled = !disabledState(controlOf(el)) && !(needsEnabled && inertState(controlOf(el)));
     if (!state.stable || !state.visible || (needsEnabled && !state.enabled)) return state;

@@ -15,6 +15,8 @@ const HEAR: &str = include_str!("../fixtures/hear.js");
 const CONTROLS: &str = "button, input, a[href], [role], [aria-label], [aria-describedby]";
 /// For what comes to hold. A busy computer needs some of it.
 const LONG: Duration = Duration::from_secs(5);
+/// For a page that has just been opened. The first frame of a new browser can take seconds on a busy computer.
+const WHOLE: Duration = Duration::from_secs(30);
 /// For what never holds. One look is enough, and the second one is for nothing.
 const SHORT: Duration = Duration::from_millis(30);
 /// For an action that never comes off. It takes some looks to be sure.
@@ -38,6 +40,13 @@ fn new_page(browser: &Browser, html: &str) -> Page {
     let context = browser.new_context(options).expect("a context");
     let page = context.new_page().expect("a page");
     page.set_content(html).expect("the page's own text");
+    // What moves stands still in its first frames, and a click then is no mistake.
+    let begun = "async () => {
+      await Promise.all(document.getAnimations().map((animation) => animation.ready));
+      for (let frame = 0; frame < 2; frame += 1) await new Promise(requestAnimationFrame);
+    }";
+    page.evaluate(begun, &Value::Null, WHOLE)
+        .expect("the first frames");
     page
 }
 
