@@ -209,6 +209,78 @@ const EXPLAINED = [
     text: 'conversation window persistence across a project switch > clearing the conversation signal directly (no project switch) leaves the window open',
     why: 'It touches nothing. With an app that closed the window when the name was taken back, both files failed at the same claim.',
   },
+  {
+    spec: 'ui/context_bar_tool_breakdown.rs',
+    broken: NO_BREAK,
+    text: 'ContextBar tool-call breakdown popover > getToolBreakdown is not called when popover is closed',
+    why: 'It touches nothing. With an app that asked for the tools with each new number of calls, the list open or not, both files failed at the same claim.',
+  },
+  {
+    spec: 'ui/dictation_live_chip.rs',
+    broken: NO_BREAK,
+    text: 'useDictation: a fresh mount > sends no prewarm(null) before config lands, then warms the saved config',
+    why: 'It touches nothing. With an app that let the engine go before it had read the settings, both files failed at the same claim.',
+  },
+  {
+    spec: 'ui/dictation_live_chip.rs',
+    broken: NO_BREAK,
+    text: 'useDictation: releasing the warm engine > a launch whose saved config has dictation off releases once config lands and never warms',
+    why: 'It touches nothing. With an app that warmed the engine while dictation was off, both files failed at the same claim.',
+  },
+  {
+    spec: 'ui/dictation_live_chip.rs',
+    broken: NO_BREAK,
+    text: 'useDictation: releasing the warm engine > turning dictation off after it warmed releases the warm engine',
+    why: 'It touches nothing. With an app that never let the engine go once it was warm, both files failed at the same claim.',
+  },
+  {
+    spec: 'ui/idle_toast.rs',
+    broken: NO_BREAK,
+    text: 'Agent Idle toast > no toast when the setting is off',
+    why: 'It touches nothing. With an app that did not read the setting, both files failed at the same claim.',
+  },
+  {
+    spec: 'ui/idle_toast.rs',
+    broken: NO_BREAK,
+    text: 'Agent Idle toast > no toast while the task detail window owns the terminal',
+    why: 'It touches nothing. With an app that did not look who shows the terminal, both files failed at the same claim.',
+  },
+  {
+    spec: 'ui/idle_toast.rs',
+    broken: NO_BREAK,
+    text: 'Auto-focus reads the same ownedSessionIds as the toast > a mobile-streamed session going idle does not steal the bottom panel, unlike the same session once unstreamed',
+    why: 'It touches nothing. With an app that did not look who shows the terminal, both files failed at the same claim.',
+  },
+  {
+    spec: 'ui/context_bar_tool_breakdown.rs',
+    broken: 'no key arrives',
+    text: 'only the old one fails: ContextBar tool-call breakdown popover > the tool-calls trigger reads its count in its accessible name',
+    why: 'The old cases share a page, and each first closes with Escape what the case before left open. Each new case has a page of its own.',
+  },
+  {
+    spec: 'ui/context_bar_tool_breakdown.rs',
+    broken: 'no key arrives',
+    text: 'only the old one fails: ContextBar tool-call breakdown popover > populated state: overridden mock returns rows and ByToolTable renders them',
+    why: 'The old cases share a page, and each first closes with Escape what the case before left open. Each new case has a page of its own.',
+  },
+  {
+    spec: 'ui/context_bar_tool_breakdown.rs',
+    broken: 'no key arrives',
+    text: 'only the old one fails: ContextBar tool-call breakdown popover > populated popover lists tools by call count, most first',
+    why: 'The old cases share a page, and each first closes with Escape what the case before left open. Each new case has a page of its own.',
+  },
+  {
+    spec: 'ui/context_bar_tool_breakdown.rs',
+    broken: 'no key arrives',
+    text: 'only the old one fails: ContextBar tool-call breakdown popover > a sort on a column that a refetch removes falls back to Calls, most first',
+    why: 'The old cases share a page, and each first closes with Escape what the case before left open. Each new case has a page of its own.',
+  },
+  {
+    spec: 'ui/context_bar_tool_breakdown.rs',
+    broken: 'no key arrives',
+    text: 'only the old one fails: ContextBar tool-call breakdown popover > a refetch whose result-token read rejects keeps the Tokens column and its estimates',
+    why: 'The old cases share a page, and each first closes with Escape what the case before left open. Each new case has a page of its own.',
+  },
 ];
 
 /** Why a difference is none between the cases, or nothing. */

@@ -716,7 +716,14 @@ test.describe('ContextBar tool-call breakdown popover', () => {
       };
     });
 
-    // Confirm no calls happened just by navigating (popover is closed).
+    // An open popover asks again for each new number of calls.
+    const trigger = page.locator('[data-testid="context-bar-tool-calls-trigger"]');
+    await seedUsage(page, 7);
+    await expect(trigger).toHaveText('7');
+    await seedUsage(page, 8);
+    await expect(trigger).toHaveText('8');
+
+    // Confirm no calls happened while the popover is closed.
     // A call made for a closed popover would come with what is drawn now.
     await page.evaluate(() => new Promise<void>((resolve) => {
       requestAnimationFrame(() => requestAnimationFrame(() => resolve()));

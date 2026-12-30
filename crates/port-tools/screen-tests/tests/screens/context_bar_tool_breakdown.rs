@@ -479,7 +479,11 @@ fn asks_nothing_while_closed() {
           window.electronAPI.sessions.getToolBreakdown = async () => { window.__breakdownReads += 1; return []; };
         }",
     );
-    // Whoever asks while it is closed does so with what is drawn next.
+    // An open one asks again for each new number of calls. Whoever asks while it is closed does so with what is drawn next.
+    bar.say(7);
+    expect(&bar.button).to_have_text("7");
+    bar.say(8);
+    expect(&bar.button).to_have_text("8");
     settle_frames(&bar.page, 2);
     let reads = bar.page.evaluate("() => window.__breakdownReads");
     assert_eq!(reads, json!(0));
