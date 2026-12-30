@@ -120,7 +120,31 @@ const EXPLAINED = [
     spec: 'ui/column_run_order.rs',
     broken: NO_BREAK,
     text: 'the running card is on top, then the line, then the rest, and each change slides only what moved',
-    why: 'It touches nothing. The stand-in says what the agents do, and the case reads the order of the cards and their slides. No break changes those.',
+    why: 'It touches nothing: the stand-in says what the agents do. With the order of the column turned around in the app, both files failed.',
+  },
+  {
+    spec: 'ui/completed_task_view.rs',
+    broken: NO_BREAK,
+    text: 'Done Column > completed section is always visible with header',
+    why: 'It touches nothing. With another number in the header, both files failed.',
+  },
+  {
+    spec: 'ui/completed_task_view.rs',
+    broken: NO_BREAK,
+    text: 'Done Column > empty state shows when no completed tasks exist',
+    why: 'It touches nothing. With another number in the header and other words in the empty column, both files failed.',
+  },
+  {
+    spec: 'ui/commit_detail_selection.rs',
+    broken: COUNTS,
+    text: 'value: 1 in the old file and 0 in the new one: Changes panel: restored commit selection > a saved commit that a rebase took away says why nothing shows, and the x leads back to the files',
+    why: 'The old one looked whether its own seed has the words that it replaces. The new one gives its seed the commit as a value.',
+  },
+  {
+    spec: 'ui/diff_view_mode_preference.rs',
+    broken: 'no key arrives',
+    text: 'only the old one fails: diffViewMode: in-diff toggle persists across panel reopen > default is split; switching to inline persists after panel reopen',
+    why: 'The old one ends with an Escape that closes the window for the case after it, on the same page. Each new case has a page of its own. The other case still closes the window so.',
   },
 ];
 
