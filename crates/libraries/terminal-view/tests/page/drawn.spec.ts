@@ -1,6 +1,6 @@
 /** What is on the screen: each picture is the one of xterm's WebGL addon, pixel for pixel. */
 import { expect, test } from '../../../../../scripts/port-page/test';
-import { drag, hurry, open, oursAlone, picture, settle, SOFTWARE, write } from './page';
+import { drag, hurry, open, oursAlone, picture, pretend, settle, SOFTWARE, write } from './page';
 
 test.use({ launchOptions: SOFTWARE });
 
@@ -170,6 +170,7 @@ test('a cursor that blinks', async ({ page, same }) => {
 });
 
 test('a cursor that blinked for five minutes stays', async ({ page, same }) => {
+  await pretend(page);
   await hurry(page, 5 * 60 * 1000, 100);
   await open(page, { rows: 1, columns: 4, blink: true });
   await page.evaluate(() => window.terminal.focus());

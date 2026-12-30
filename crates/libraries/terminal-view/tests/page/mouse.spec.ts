@@ -1,7 +1,7 @@
 /** A real mouse and real fingers on the text, the scrollbar and links. xterm.js is the judge. */
 import { expect, test } from '../../../../../scripts/port-page/test';
 import type { Page } from 'playwright/test';
-import { box, cell, classes, drag, fingers, heard, open, oursAlone, picture, send, settle, SOFTWARE, styles, write } from './page';
+import { box, cell, classes, drag, fingers, heard, open, oursAlone, picture, pretend, send, settle, SOFTWARE, styles, write } from './page';
 
 test.use({ launchOptions: SOFTWARE });
 
@@ -300,6 +300,7 @@ test.describe('fingers', () => {
 
 test('no finger can touch this screen', async ({ page }) => {
   oursAlone('it asks for the listeners of our page');
+  await pretend(page);
   await page.evaluate(() => {
     const names: string[] = [];
     Object.assign(window, { names });

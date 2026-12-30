@@ -39,7 +39,7 @@ function optionsOf({ font, size, weight, boldWeight, lineHeight, letterSpacing, 
 
 export class Shown {
   private readonly terminal: Terminal;
-  private readonly search = new SearchAddon();
+  private search = new SearchAddon();
   private webgl?: WebglAddon;
   private isSlow = false;
   private asked: (() => void)[] = [];
@@ -49,7 +49,7 @@ export class Shown {
     this.terminal = terminal;
     activateUnicode11(terminal);
     swallowXtversionQuery(terminal);
-    terminal.loadAddon(this.search);
+    this.loadSearch();
     terminal.onData((text) => told('send', text));
     terminal.onBinary((bytes) => told('bytes', [...bytes].map((byte) => byte.charCodeAt(0)).join(' ')));
     terminal.onBell(() => told('bell', ''));
@@ -59,7 +59,6 @@ export class Shown {
     terminal.buffer.onBufferChange(() => told('screen', ''));
     terminal.onScroll(() => told('scrolled', ''));
     terminal.onSelectionChange(() => told('selection', ''));
-    this.search.onDidChangeResults(({ resultIndex, resultCount }) => told('found', `${resultIndex} of ${resultCount}`));
     const links = {
       activate: (event: MouseEvent, text: string) => told('open', `${text} at ${event.clientX}`),
       hover: (event: MouseEvent, text: string) => told('enter', `${text} at ${event.clientX}`),
@@ -78,6 +77,11 @@ export class Shown {
       },
     });
     terminal.open(parent);
+  }
+
+  private loadSearch(): void {
+    this.terminal.loadAddon(this.search);
+    this.search.onDidChangeResults(({ resultIndex, resultCount }) => this.told('found', `${resultIndex} of ${resultCount}`));
   }
 
   /** `done` runs once all of it was read. */
@@ -104,7 +108,7 @@ export class Shown {
     this.webgl = undefined;
     if (!isWanted) return;
     const webgl = new WebglAddon();
-    // As the app does, which goes on without it.
+    // The app draws without it as well then, and tries again later.
     webgl.onContextLoss(() => {
       webgl.dispose();
       this.webgl = undefined;
@@ -160,9 +164,12 @@ export class Shown {
     else this.search.findNext(term, { decorations: MARKS });
   }
 
+  /** As the app does it. Only without the addon does its timer end, which would search again. */
   closeFind(): void {
-    this.search.clearDecorations();
+    this.search.dispose();
     this.terminal.clearSelection();
+    this.search = new SearchAddon();
+    this.loadSearch();
   }
 
   /** From now on the page's links are found only when `answer` is called. */

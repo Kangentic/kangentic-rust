@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { markOf } from '../../scripts/port-lines.mjs';
-import { ELSEWHERE, ONLY_ON, partsOf, resultOf, splitAt } from '../../scripts/port-own-parts.mjs';
+import { ELSEWHERE, ONLY_ON, fromContainer, notCounted, partsOf, resultOf, splitAt } from '../../scripts/port-own-parts.mjs';
 import { alone, partsWithPages, readArguments, serve, withoutAnswers } from '../../scripts/port-page-tests.mjs';
 
 const folders: string[] = [];
@@ -43,8 +43,10 @@ describe('a part is held to its own tests', () => {
   it('finds the part of a changed file, also outside of crates/libraries', () => {
     expect(partsOf(['docs/index.md', 'crates/libraries/drag/src/lib.rs', 'crates/libraries/drag/README.md', 'crates/main/git/core/tests/main.rs'])).toEqual(['drag', 'git-core']);
     expect(partsOf(['crates/main/pty/host/src/system_terminals/posix.rs'])).toEqual(['pty-host']);
+    // A test that is gone can leave a line open too.
+    expect(partsOf(['crates/main/pty/host/tests/node_pty.rs'])).toEqual(['pty-host']);
     expect(partsOf(['crates/main/pty/host/src/lib.rs', 'crates/main/git/worktrees/src/lib.rs'])).toEqual([]);
-    for (const start of Object.values(ELSEWHERE)) expect(fs.existsSync(start) || fs.existsSync(`${start}.rs`), start).toBe(true);
+    for (const start of Object.values(ELSEWHERE).flat()) expect(fs.existsSync(start) || fs.existsSync(`${start}.rs`), start).toBe(true);
   });
 
   it('asks for a file of one system on that system alone', () => {
@@ -55,6 +57,26 @@ describe('a part is held to its own tests', () => {
     const counted = { [windows]: { mark: markOf(text), run: '1-3', open: '4-7' } };
     expect(resultOf([{ file: windows, text }], [counted], [], undefined, 'linux').rows).toEqual([`${windows}: two: 4-7`]);
     for (const only of Object.keys(ONLY_ON)) expect(fs.existsSync(only), only).toBe(true);
+  });
+
+  it('takes from the container only what nothing here compiles, and only with the tests of now', () => {
+    const container = { [file]: { ...seen('1-5,8-10', '6-7')[file], tests: 'now' } };
+    // Here a test ran one(), and two() was compiled and not run. Only three() is for the container.
+    const here = seen('1-3', '4-7');
+    expect(fromContainer(container, [here], 'now')).toEqual({ [file]: { ...container[file], run: '8-10', open: '' } });
+    expect(resultOf(files, [here, fromContainer(container, [here], 'now')], []).rows).toEqual([`${file}: two: 4-7`]);
+    expect(fromContainer(container, [here], 'other tests')).toEqual({});
+    // A count here of an older text says nothing about the lines of now.
+    expect(fromContainer(container, [seen('1-3', '4-7', 'of another text')], 'now')[file].run).toBe('1-5,8-10');
+  });
+
+  it('names a file that waits for the container', () => {
+    const linux = { file: 'crates/main/pty/host/src/system_terminals/posix.rs', text };
+    const counted = (mark: string) => ({ [linux.file]: { mark, run: '1-3', open: '' } });
+    expect(notCounted([linux, ...files], {}, 'win32')).toEqual([linux.file]);
+    expect(notCounted([linux], counted('of another text'), 'win32')).toEqual([linux.file]);
+    expect(notCounted([linux], counted(markOf(text)), 'win32')).toEqual([]);
+    expect(notCounted([linux], {}, 'linux')).toEqual([]);
   });
 
   it('leaves out what the list names, and no row of another part is a problem', () => {

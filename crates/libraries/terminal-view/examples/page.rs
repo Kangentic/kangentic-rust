@@ -1,7 +1,8 @@
-//! Hands a terminal to a page's own script, to look at it, to test it or to measure it beside another one.
+//! Hands a terminal to a page's own script, to look at it, to test it or to measure it beside another
+//! one.
 //!
-//! `node scripts/port-page-tests.mjs terminal-view` builds it and plays `tests/page`. `examples/original/main.ts` has
-//! the same `Shown` on xterm.js, and says what each function does.
+//! `node scripts/port-page-tests.mjs terminal-view` builds it and plays `tests/page`.
+//! `examples/original/main.ts` has the same `Shown` on xterm.js, and says what each function does.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
