@@ -52,7 +52,6 @@ use tokio_util::sync::CancellationToken;
 
 use super::cases;
 use crate::agent_spawn::CommitReads;
-#[cfg(unix)]
 use crate::project_folder_removal::{ProjectFolders, WorktreeFolders};
 use crate::task_cleanup::outside::RemovableWorktrees;
 use crate::task_git::outside::{
@@ -825,6 +824,30 @@ fn a_folder_that_will_not_go_says_who_holds_it() {
     holder.kill().unwrap();
     holder.wait().unwrap();
     assert_eq!(held, "kangentic");
+}
+
+/// What a project leaves on the disk is gone after its removal, and only then does the app say so. The user's own files stay.
+// runs-here: the only process is git, in a temp folder
+#[test]
+fn the_folder_of_a_removed_project_is_there_until_it_is_deleted() {
+    let project = Project::new();
+    let folder = format!("{}/.kangentic", project.path);
+    std::fs::create_dir_all(format!("{folder}/sessions/one")).unwrap();
+    std::fs::write(format!("{folder}/sessions/one/status.json"), "{}").unwrap();
+    let own = format!("{}/notes.txt", project.path);
+    std::fs::write(&own, "mine").unwrap();
+    let reaper = kangentic_git_core::zombie_reaper::ZombieReaper::new(
+        project.worktrees.git(),
+        std::process::id(),
+    );
+    let folders = WorktreeFolders {
+        worktrees: project.worktrees.clone(),
+        reaper: Arc::new(reaper),
+    };
+    assert!(folders.exists(&folder));
+    run(async { folders.remove(&folder, None).await }).unwrap();
+    assert!(!folders.exists(&folder));
+    assert_eq!(std::fs::read_to_string(&own).unwrap(), "mine");
 }
 
 /// `readCommitsSince` for the recap of a start: the newest commits since a session ended, and how many older ones
