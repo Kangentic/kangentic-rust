@@ -16,7 +16,7 @@ use kangentic_ipc_helpers::program_update_sessions::{
 use kangentic_ipc_session_handlers::app_thread::AppThread;
 use kangentic_ipc_task_handlers::projects::ProjectMessages;
 use kangentic_ipc_task_handlers::session_pause::{PauseOptions, SessionPauses};
-use kangentic_pty_sessions::events::EventKind;
+use kangentic_pty_sessions::events::{EventKind, Events};
 use kangentic_pty_sessions::typing::safe_point::{QuickSafePoint, quick_safe_point};
 use kangentic_remote_hosts::error::Result;
 use kangentic_remote_hosts::program_update::{
@@ -217,38 +217,68 @@ impl UpdateSessions for UpdatesAfar {
     /// a turn of its own.
     fn on_session_change(&self, listener: Arc<dyn Fn() + Send + Sync>) -> Release {
         let (stop, stopped) = oneshot::channel::<()>();
-        self.sessions.0.tell(move |manager| {
-            let changed = Rc::new(tokio::sync::Notify::new());
-            let kinds = [
-                EventKind::Activity,
-                EventKind::TurnEnded,
-                EventKind::Event,
-                EventKind::SessionChanged,
-                EventKind::SessionRemoved,
-            ];
-            let listening = kinds.map(|kind| {
-                let changed = Rc::clone(&changed);
-                manager.events().on(kind, move |_| changed.notify_one())
-            });
-            tokio::task::spawn_local(async move {
-                let telling = async {
-                    loop {
-                        changed.notified().await;
-                        listener();
-                    }
-                };
-                tokio::select! {
-                    () = telling => {}
-                    _ = stopped => {}
-                }
-                drop(listening);
-            });
-        });
+        self.sessions
+            .0
+            .tell(move |manager| tell_of_changes(manager.events(), listener, stopped));
         Box::new(move || {
             // The sessions are gone when nobody hears it.
             let _ = stop.send(());
         })
     }
+}
+
+/// Tells the listener of a change until `stopped`. Has to be called inside the desk's `LocalSet`.
+fn tell_of_changes(
+    events: &Events,
+    listener: Arc<dyn Fn() + Send + Sync>,
+    stopped: oneshot::Receiver<()>,
+) {
+    let changed = Rc::new(tokio::sync::Notify::new());
+    let is_queued = Rc::new(Cell::new(false));
+    let kinds = [
+        EventKind::Activity,
+        EventKind::TurnEnded,
+        EventKind::Event,
+        EventKind::SessionChanged,
+        EventKind::SessionRemoved,
+    ];
+    let listening = kinds.map(|kind| {
+        let (changed, is_queued) = (Rc::clone(&changed), Rc::clone(&is_queued));
+        events.on(kind, move |_| {
+            if !is_queued.replace(true) {
+                changed.notify_one();
+            }
+        })
+    });
+    tokio::task::spawn_local(async move {
+        let telling = async {
+            loop {
+                changed.notified().await;
+                is_queued.set(false);
+                listener();
+            }
+        };
+        tokio::select! {
+            () = telling => {}
+            _ = stopped => {}
+        }
+        drop(listening);
+    });
+}
+
+/// What an update hears of a pause. A question that failed paused nothing, and its failure is the answer.
+fn outcome_for_update(
+    outcome: PauseOutcome,
+    failed: Option<Failure>,
+) -> std::result::Result<SuspendOutcome, Failure> {
+    if let Some(error) = failed {
+        return Err(error);
+    }
+    Ok(match outcome {
+        PauseOutcome::Paused => SuspendOutcome::Paused,
+        PauseOutcome::NotLive => SuspendOutcome::NotLive,
+        PauseOutcome::Declined => SuspendOutcome::Declined,
+    })
 }
 
 /// `sessionManager.liveRemotePtys(hostId)`
@@ -297,7 +327,6 @@ impl SessionRestarts for Restarts {
     ) -> LocalBoxFuture<'static, std::result::Result<SuspendOutcome, Failure>> {
         let pauses = Rc::clone(&self.pauses);
         Box::pin(async move {
-            // A question that fails pauses nothing, and its failure is the answer.
             let failed = RefCell::new(None);
             let options = PauseOptions {
                 project_id: Some(&pause.project_id),
@@ -311,14 +340,7 @@ impl SessionRestarts for Restarts {
                 })),
             };
             let outcome = pauses.pause(&pause.task_id, options).await?;
-            if let Some(error) = failed.take() {
-                return Err(error);
-            }
-            Ok(match outcome {
-                PauseOutcome::Paused => SuspendOutcome::Paused,
-                PauseOutcome::NotLive => SuspendOutcome::NotLive,
-                PauseOutcome::Declined => SuspendOutcome::Declined,
-            })
+            outcome_for_update(outcome, failed.take())
         })
     }
 
@@ -360,12 +382,15 @@ impl SessionRestarts for Restarts {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
     use kangentic_ipc_helpers::app::{SessionPathContext, Sessions};
     use kangentic_ipc_helpers::program_update_sessions::{EndedRestart, PendingWork};
     use kangentic_ipc_session_handlers::app_thread::app_thread;
+    use kangentic_pty_sessions::events::{ManagerEvent, TurnEnded};
     use kangentic_remote_hosts::error::HostError;
     use kangentic_remote_hosts::program_update::HeldSessionKind;
-    use kangentic_shared_types::{Session, StoredCliTarget};
+    use kangentic_shared_types::{ActivityState, Session, StoredCliTarget};
     use serde_json::json;
     use tokio::task::LocalSet;
 
@@ -635,5 +660,100 @@ mod tests {
         assert_eq!(end.err(), Some(app_is_gone()));
         let paused = updates.suspend_task(&session, may(true)).await;
         assert_eq!(paused, Err(app_is_gone()));
+    }
+
+    /// Lets the tasks of the `LocalSet` do what they can do now.
+    async fn settle() {
+        for _ in 0..5 {
+            tokio::task::yield_now().await;
+        }
+    }
+
+    /// Whatever moves a session to its safe point or away from it.
+    fn changes() -> [ManagerEvent; 5] {
+        let session_id = || "one".to_owned();
+        let session = || Box::new(World::default().get("one").unwrap());
+        let hook = json!({ "ts": 1, "type": "tool_start" });
+        [
+            ManagerEvent::Activity {
+                session_id: session_id(),
+                activity: ActivityState::Idle,
+                reason: None,
+            },
+            ManagerEvent::TurnEnded(Box::new(TurnEnded {
+                session_id: session_id(),
+                task_id: "task".to_owned(),
+                project_id: "project".to_owned(),
+                agent_session_id: None,
+                isolated_swimlane_id: None,
+                turn_started_at: None,
+                work_serial: 1,
+                transcript_anchor: None,
+                held_reported: false,
+            })),
+            ManagerEvent::Event {
+                session_id: session_id(),
+                event: Box::new(serde_json::from_value(hook).unwrap()),
+            },
+            ManagerEvent::SessionChanged {
+                session_id: session_id(),
+                session: session(),
+            },
+            ManagerEvent::SessionRemoved {
+                session_id: session_id(),
+                session: session(),
+            },
+        ]
+    }
+
+    /// An update that misses one waits for ever, and one that still listens stops agents it has no business with.
+    #[tokio::test]
+    async fn an_update_looks_again_after_each_change_of_a_session_until_it_lets_go() {
+        let test = async {
+            let events = Events::default();
+            let (stop, stopped) = oneshot::channel();
+            let told = Arc::new(AtomicUsize::new(0));
+            let counted = Arc::clone(&told);
+            let listener = move || {
+                counted.fetch_add(1, Ordering::Relaxed);
+            };
+            tell_of_changes(&events, Arc::new(listener), stopped);
+            for (index, change) in changes().iter().enumerate() {
+                events.emit(change);
+                // The listener asks about the sessions, so it never runs inside the event.
+                assert_eq!(told.load(Ordering::Relaxed), index, "{change:?}");
+                settle().await;
+                assert_eq!(told.load(Ordering::Relaxed), index + 1, "{change:?}");
+            }
+            events.emit(&ManagerEvent::OutputSeen {
+                session_id: "one".to_owned(),
+            });
+            settle().await;
+            assert_eq!(told.load(Ordering::Relaxed), 5);
+            for change in changes() {
+                events.emit(&change);
+            }
+            settle().await;
+            assert_eq!(told.load(Ordering::Relaxed), 6, "once for a burst");
+
+            stop.send(()).unwrap();
+            settle().await;
+            assert_eq!(events.listener_count(), 0);
+        };
+        LocalSet::new().run_until(test).await;
+    }
+
+    /// After a refusal the update waits for another moment. A failure has to end it.
+    #[test]
+    fn a_pause_whose_question_failed_is_no_refusal() {
+        for (outcome, expected) in [
+            (PauseOutcome::Paused, SuspendOutcome::Paused),
+            (PauseOutcome::NotLive, SuspendOutcome::NotLive),
+            (PauseOutcome::Declined, SuspendOutcome::Declined),
+        ] {
+            assert_eq!(outcome_for_update(outcome, None).unwrap(), expected);
+        }
+        let failed = outcome_for_update(PauseOutcome::Declined, Some("no answer".into()));
+        assert_eq!(failed.unwrap_err().to_string(), "no answer");
     }
 }
