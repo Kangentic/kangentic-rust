@@ -34,7 +34,8 @@ test container are left to the pull request. A whole check here fills the comput
 
 The size of the card decides where. When it changed more than three crates, or the app, `port-check.mjs` plays only the short steps here and names the command
 for GitHub, and Code Review reads the code while that runs. It takes three computers: Linux, Windows, and one more on Windows that counts whether
-a test runs each new line. One crate takes a minute here when nothing else builds. With five other cards at it the same check took 29 minutes.
+a test runs each new line. All tests of a changed part that stands in for a library, the ones in its page too, still run here, because no job on GitHub
+plays those. One crate takes a minute here when nothing else builds. With five other cards at it the same check took 29 minutes.
 
 Code Review does not start the whole check. That takes 46 of the 60 computers of the account.
 

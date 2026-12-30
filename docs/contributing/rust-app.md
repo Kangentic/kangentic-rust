@@ -194,7 +194,7 @@ checks are in `crates/main/run-guard`. Neither has a switch.
 | `cargo test -p <crate>` | The tests of one crate, recordings of the original included. |
 | `cargo clippy --all-targets -p <crate>` | The lints of one crate. |
 | `node scripts/port-format.mjs` | Formats what changed. |
-| `node scripts/port-check.mjs main --own` | What Code Review checks before the pull request: format, clippy and tests of the crates the card changed. It ends on `Rust checks: passed`. With more than three changed crates, or the app, it names the command that plays them on GitHub. `--here` plays them here. |
+| `node scripts/port-check.mjs main --own` | What Code Review checks before the pull request: format, clippy and tests of the crates the card changed. It ends on `Rust checks: passed`. With more than three changed crates, or the app, it names the command that plays them on GitHub, and only the parts that stand in for a library run all their tests here. `--here` plays them all here. |
 | `node scripts/port-check.mjs main` | The same, and each crate that uses a changed one. GitHub does that for a pull request. |
 | `node scripts/port-tests-plan.mjs find <words>` | The rows of `tests/app/tests-plan.json`: each behavior, the ways it can fail, and the tests that prove it. |
 | `node scripts/port-lines.mjs run <crate>` | Counts the lines the tests of a crate run. `--missing <folder>` then lists the others. |
