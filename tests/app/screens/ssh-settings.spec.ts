@@ -11,7 +11,7 @@
  * that survives a failed attempt, or a host removed with one click.
  */
 import { test, expect } from '@playwright/test';
-import { launchPage, createProject } from './helpers';
+import { launchPage, createProject, letAnyCloseFinish } from './helpers';
 import type { Browser, Page } from '@playwright/test';
 
 test.describe.configure({ mode: 'parallel' });
@@ -502,6 +502,7 @@ test.describe('address suggestions from the SSH config', () => {
     await field.press('Escape');
 
     await expect(suggestion()).toHaveCount(0);
+    await letAnyCloseFinish(page);
     await expect(page.locator('[data-testid="ssh-add-panel"]')).toBeVisible();
     await expect(page.locator('h2:has-text("Settings")')).toBeVisible();
 

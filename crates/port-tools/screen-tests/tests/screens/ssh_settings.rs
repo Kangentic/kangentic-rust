@@ -5,6 +5,7 @@
 use serde_json::{Value, json};
 
 use crate::app::{create_project, launch_page, launch_with, run_id, settle_frames};
+use crate::board::let_any_close_finish;
 use crate::expect::expect;
 use crate::locator::{Find, Locator, Role};
 use crate::page::Page;
@@ -571,6 +572,7 @@ fn suggestions_closed_by_escape() {
 
     destination.press("Escape");
     expect(&suggestions).to_have_count(0);
+    let_any_close_finish(&page);
     expect(&page.get_by_test_id("ssh-add-panel")).to_be_visible();
     expect(&page.locator(r#"h2:has-text("Settings")"#)).to_be_visible();
 

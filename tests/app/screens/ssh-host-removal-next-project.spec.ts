@@ -12,7 +12,7 @@ import { test, expect } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
 import { launchPage, createProject, dismissOnboardingChecklist, clickAddProject } from './helpers';
 
-test.describe.configure({ mode: 'serial' });
+test.describe.configure({ mode: 'parallel' });
 
 let browser: Browser;
 let page: Page;

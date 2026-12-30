@@ -109,13 +109,235 @@ export function countProblems(old, now) {
   });
 }
 
+/** Cases that say what does not happen, so none of the breaks makes them fail. Each was tried on a page that is broken where it looks. */
+const NOT_BROKEN = {
+  'ui/pr_link_badge.rs': [
+    {
+      why: 'On a page whose tip names another place to sign in, both files fail in it',
+      cases: [
+        'PR pill on a host with no sign-in > the tip names where to connect, and a saved sign-in removes the line and re-reads the PR',
+      ],
+    },
+  ],
+  'ui/move_to_done_completion_store.rs': [
+    {
+      why: 'On a page where no flight into Done lands, both files fail in it',
+      cases: [
+        'FlyingCard - timer and immediate-finalize paths > finalizeCompletion fires immediately when [data-done-drop-zone] is absent',
+        'FlyingCard - timer and immediate-finalize paths > stale fallback timer does not trigger an extra tasks.move after completingTask is replaced',
+      ],
+    },
+  ],
+  'ui/move_to_done_confirm.rs': [
+    {
+      why: 'On a page whose question has other words, both files fail in it',
+      cases: [
+        'Move to Done - Delete Worktree Confirmation > requestDoneConfirmDirect with pending changes shows danger dialog',
+      ],
+    },
+  ],
+  'ui/restore_from_done_shows_progress.rs': [
+    {
+      why: 'On a page that says Paused in place of what goes on, both files fail in it',
+      cases: [
+        'Restore from Done reports progress on both surfaces > the card shows the spawn label instead of Paused',
+        'Restore from Done reports progress on both surfaces > the detail shows the launch overlay, not the dead terminal and not a Resume button',
+      ],
+    },
+  ],
+  'ui/monitor_writes_reach_board.rs': [
+    {
+      why: 'On a page that does not hear of a change in another window, both files fail in it',
+      cases: [
+        'the main window hears about a write from the detached monitor > task:changedInOtherWindow for the open project reloads the board',
+      ],
+    },
+  ],
+  'ui/task_activity_indicators.rs': [
+    {
+      why: 'On a page where a card without an agent has a bar, both files fail in it',
+      cases: [
+        'Task Activity Indicators > exited idle without usage > exited session does not show initializing bar',
+        'Task Activity Indicators > exited idle without usage > stale exited session with null session_id does not show initializing bar',
+      ],
+    },
+    {
+      why: 'On a page whose bar for a paused or waiting agent does not show, both files fail in it',
+      cases: [
+        'Task Activity Indicators > suspended idle without usage > suspended task shows neither activity icon, and a "Paused" bottom bar with pause icon',
+        'Task Activity Indicators > queued idle without usage > queued task shows "Queued..." bottom bar with a still clock',
+      ],
+    },
+  ],
+  'ui/notification_events.rs': [
+    {
+      why: 'On a page that does not hear which sound to play, both files fail in it',
+      cases: [
+        'A desktop notice leaves its sound to this window > main\'s play-sound push starts that event\'s chosen sound, and a desktop notice carries its event key',
+      ],
+    },
+  ],
+  'ui/session_fork_toast.rs': [
+    {
+      why: 'On a page that shows the toast at each change of a session, both files fail in it',
+      cases: [
+        'First id capture stays quiet (null -> id) > does not toast when a session captures its first agent id',
+        'Fork on a background (non-current) project stays quiet (project gate) > does not toast when the forked session belongs to a non-current project',
+        'Transient session (Command Terminal) fork stays quiet (transient gate) > does not toast when a transient (Command Terminal) session forks',
+        'Fork on a non-running session stays quiet (status gate) > does not toast when the id-flip push also reports a non-running status',
+      ],
+    },
+  ],
+  'ui/spawn_stall_toast.rs': [
+    {
+      why: 'On a page whose bar has another word for what goes on, both files fail in it',
+      cases: [
+        'spawn stall: waiting label + notification > renders the distinct git-queue waiting label on the card',
+      ],
+    },
+  ],
+  'ui/remember_active_task.rs': [
+    {
+      why: 'On a page where no tab is the one that shows, both files fail in it',
+      cases: [
+        'Remember Active Task Tab > when remembered task has no running session the fallback auto-select takes over',
+      ],
+    },
+  ],
+  'ui/project_session_scope.rs': [
+    {
+      why: 'On a page where an agent works in each project, both files fail in it',
+      cases: [
+        'Project Session Scope > sidebar shows green spinning loader for project with thinking sessions',
+        'Project Session Scope > sidebar shows no activity indicator for project with no running sessions',
+        'Project Session Scope > count digits render next to icon for each activity type',
+        'Project Session Scope > permission-blocked sessions count as idle, not active, in the sidebar',
+        'Project Session Scope > transient sessions are excluded from sidebar activity counts',
+        'Project Session Scope > non-running sessions are excluded from sidebar activity counts',
+      ],
+    },
+  ],
+  'ui/sidebar_command_terminals.rs': [
+    {
+      why: 'On a page where each project has a terminal, both files fail in it',
+      cases: [
+        'Sidebar Command Terminal indicator > no indicator for a project with no Command Terminals',
+        'Sidebar Command Terminal indicator > a background project\'s terminals are visible without switching to it',
+      ],
+    },
+    {
+      why: 'On a page that does not hear of a click on a notice, both files fail in it',
+      cases: [
+        'Notification click reopen (App.tsx sibling of the sidebar indicator) > a notification click for a task on a different project defers the open instead of setting detail directly',
+        'Notification click reopen (App.tsx sibling of the sidebar indicator) > a notification click with no task switches the project without opening any detail',
+      ],
+    },
+  ],
+  'ui/popout_loading_states.rs': [
+    {
+      why: 'On a page whose notice has other words, both files fail in it',
+      cases: [
+        'the Knowledge Graph window names the read, draws no pulsing bar, and lets the notice go',
+      ],
+    },
+    {
+      why: 'On a page that reads the figures of all projects too, both files fail in it',
+      cases: [
+        'the Usage window sends one first read, for the saved range and the current project',
+      ],
+    },
+  ],
+  'ui/popout_terminal_webgl_unavailable.rs': [
+    {
+      why: 'On a page that hears that the graphics card may draw, both files fail in it',
+      cases: [
+        'a pop-out page keeps terminals on the DOM renderer with no retry when the status says WebGL is off',
+      ],
+    },
+  ],
+  'ui/reduced_motion_animate_pulse.rs': [
+    {
+      why: 'On a page that pulses only for whoever wants no motion, both files fail in it',
+      cases: [
+        'prefers-reduced-motion: Tailwind stock .animate-pulse > animates normally without the OS preference',
+        'prefers-reduced-motion: Tailwind stock .animate-pulse > stops animating under prefers-reduced-motion: reduce',
+      ],
+    },
+  ],
+  'ui/task_artifacts.rs': [
+    {
+      why: 'On a page whose chip has another size and is on compact cards too, both files fail in it',
+      cases: [
+        'Artifacts on a board card > a stacked artifacts pill whose first name is cut keeps its chevron whole and inside the pill (#1349)',
+        'Artifacts on a board card > beside a PR pill at the Fill floor, the stacked artifacts pill keeps one line and the first name',
+        'Artifacts on a board card > beside a PR pill, one artifact and the PR split the row in halves',
+        'Artifacts on a board card > compact density hides the chip',
+      ],
+    },
+  ],
+  'ui/renderer_failure_reports.rs': [
+    {
+      why: 'On a page that never hears that the language could not be read, both files fail in it',
+      cases: [
+        'failure reports from the renderer, on a first launch > language/suggestion reports a system language that could not be read, and the app starts as it was',
+      ],
+    },
+  ],
+};
+
+/** Differences that come from what an old file does for its next case on the same page. Each case in Rust has a page of its own. */
+const CLEANED_UP = {
+  'ui/ssh_settings.rs': [
+    {
+      broken: 'no key arrives',
+      why: 'After each case the old file closes the settings with Escape',
+      cases: [
+        'shows an empty list and the ssh client it found',
+        'asks for the ssh client again when the tab opens, past the answer main has kept',
+        'adds a host through the fingerprint step and shows it connected',
+        'choosing a key file > fills the path from the picker, and keeps Add host disabled until there is one',
+        'choosing a key file > lands nowhere when Add host is cancelled while the file dialog is open, and a reopened form has no stale path',
+        'stays closed when Cancel is pressed while the host key is still being read',
+        'locks the address field of Add host while its key is being read, so the answer cannot land on another address',
+        'locks the address field of a host edit while the new address\'s key is being read',
+        'clears the password after a refused add, and keeps the rest of the form',
+        'shows an unreachable host with ssh\'s words, and reconnecting clears it',
+        'a host whose key changed > shows the key before and now, and trusts nothing until the user confirms',
+        'a host whose key changed > trusts the fingerprint it showed, and closes',
+        'asks before removing a host, and removing takes the row away',
+        'address suggestions from the SSH config > suggests names from the config as you type, with the machine each one is, and a pick fills the address',
+        'address suggestions from the SSH config > offers nothing for an address that is not a config name, and Continue is not covered by a list',
+        'editing a host in place > saves a new name at once, with no key to trust',
+        'editing a host in place > shows the new address\'s key first, and saves the address only once it is trusted',
+        'editing a host in place > needs a new sign-in with a new address when the key Kangentic made was for the old one',
+        'editing a host in place > keeps the form open with the reason in place when saving is refused, and drops the password',
+      ],
+    },
+  ],
+  'ui/mobile_devices_settings.rs': [
+    {
+      broken: 'half of the test ids are gone',
+      why: 'The project that the old file makes for its other cases cannot be made, and this case has a page without one',
+      cases: [
+        'Mobile Devices settings tab > tab appears below the separator and is visible with no project open',
+      ],
+    },
+  ],
+};
+
 /**
  * What somebody looked at, with the reason why it is no difference: `{ spec, broken, text, why }`. `spec` is the new file, `broken` a name
  * in `BREAKS` and `text` the difference. For a case that no break makes fail, `broken` is `NO_BREAK` and `text` its name. For another number
  * of assertions it is `COUNTS`, and `text` has both numbers, so an entry ends when one of them changes. Any other difference keeps the
  * old file. An entry goes with the old file.
  */
-const EXPLAINED = [];
+const EXPLAINED = [
+  ...Object.entries(NOT_BROKEN)
+    .flatMap(([spec, groups]) => groups.flatMap(({ why, cases }) => cases.map((name) => ({ spec, broken: NO_BREAK, text: name, why })))),
+  ...Object.entries(CLEANED_UP)
+    .flatMap(([spec, groups]) => groups.flatMap(({ broken, why, cases }) => cases
+      .map((name) => ({ spec, broken, text: `only the old one fails: ${name}`, why })))),
+];
 
 /** Why a difference is none between the cases, or nothing. */
 export function explained({ spec, broken, text }, known = EXPLAINED) {
