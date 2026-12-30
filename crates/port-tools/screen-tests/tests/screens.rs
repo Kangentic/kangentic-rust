@@ -149,6 +149,11 @@ mod conversation_window_workspace_restore;
 mod cross_project_pages_command_terminal;
 mod cursor_context_bar;
 mod cycle_shortcuts;
+mod delete_task_optimistic;
+mod description_editor_file_mentions;
+mod design_agent_work_on_task;
+mod design_guide_settings;
+mod dialog_save_hotkey;
 mod dictation_live_chip;
 mod dictation_mouse_hold;
 mod dictation_note_input;
@@ -163,9 +168,14 @@ mod diff_laid_out_state;
 mod diff_swap_stale_view_model;
 mod diff_view_mode_preference;
 mod diff_viewer_theme_preview;
+mod display_language;
 mod done_card_labels;
+mod drag_and_drop;
+mod drag_coalesce;
+mod drag_prefetch_remotes;
 mod edit_automation_condition_list;
 mod edit_automation_guards;
+mod embedding_model_picker;
 mod feature_usage_telemetry;
 mod git_actions_dialogs;
 mod git_hold_prompt_setting;
@@ -185,6 +195,7 @@ mod import_sources;
 mod jira_import;
 mod kebab_menu_escape_guard;
 mod kimi_subagent_activity_log;
+mod knowledge_graph;
 mod knowledge_graph_context;
 mod notifications_tab;
 mod playwright_answers_rust_only;
@@ -479,6 +490,17 @@ pub const FILES: &[(&str, &File)] = &[
     ),
     ("cursor_context_bar", &cursor_context_bar::FILE),
     ("cycle_shortcuts", &cycle_shortcuts::FILE),
+    ("delete_task_optimistic", &delete_task_optimistic::FILE),
+    (
+        "description_editor_file_mentions",
+        &description_editor_file_mentions::FILE,
+    ),
+    (
+        "design_agent_work_on_task",
+        &design_agent_work_on_task::FILE,
+    ),
+    ("design_guide_settings", &design_guide_settings::FILE),
+    ("dialog_save_hotkey", &dialog_save_hotkey::FILE),
     ("dictation_live_chip", &dictation_live_chip::FILE),
     ("dictation_mouse_hold", &dictation_mouse_hold::FILE),
     ("dictation_note_input", &dictation_note_input::FILE),
@@ -514,9 +536,17 @@ pub const FILES: &[(&str, &File)] = &[
         "diff_viewer_theme_preview",
         &diff_viewer_theme_preview::FILE,
     ),
+    ("display_language", &display_language::FILE),
     ("done_card_labels", &done_card_labels::FILE),
-    ("edit_automation_condition_list", &edit_automation_condition_list::FILE),
+    ("drag_and_drop", &drag_and_drop::FILE),
+    ("drag_coalesce", &drag_coalesce::FILE),
+    ("drag_prefetch_remotes", &drag_prefetch_remotes::FILE),
+    (
+        "edit_automation_condition_list",
+        &edit_automation_condition_list::FILE,
+    ),
     ("edit_automation_guards", &edit_automation_guards::FILE),
+    ("embedding_model_picker", &embedding_model_picker::FILE),
     ("feature_usage_telemetry", &feature_usage_telemetry::FILE),
     ("git_actions_dialogs", &git_actions_dialogs::FILE),
     ("git_hold_prompt_setting", &git_hold_prompt_setting::FILE),
@@ -542,6 +572,7 @@ pub const FILES: &[(&str, &File)] = &[
         "kimi_subagent_activity_log",
         &kimi_subagent_activity_log::FILE,
     ),
+    ("knowledge_graph", &knowledge_graph::FILE),
     ("knowledge_graph_context", &knowledge_graph_context::FILE),
     ("notifications_tab", &notifications_tab::FILE),
     (
