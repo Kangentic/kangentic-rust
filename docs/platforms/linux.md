@@ -8,6 +8,8 @@ sources:
   - resource: crates/app/src/window_crashes.rs
   - resource: crates/app/src/window_calls/gtk_message_box.rs
   - resource: crates/main/browser/app-window/src/
+  - resource: crates/main/browser/chromium/src/app_side/window/frame.rs
+  - resource: crates/main/browser/chromium/src/app_side/window/x11/frames.rs
   - resource: crates/main/browser/chromium/src/helper/own.rs
   - resource: crates/main/browser/chromium/src/helper/driven.rs
   - resource: crates/main/browser/chromium/src/helper/system.rs
@@ -55,8 +57,8 @@ same way.
 
 ## Message boxes
 
-A question of the app is a box of GTK over the window, as in Electron (`window_calls/gtk_message_box.rs`), and needs no other program. The window and its page take no input until it
-is answered. The choice of a file or folder goes through the desktop's portal, or through `zenity` on a desktop that has none.
+A question of the app is a box of GTK over the window, as in Electron (`window_calls/gtk_message_box.rs`), and needs no other program. The window, its page and its panes take no input
+until it is answered. The choice of a file or folder goes through the desktop's portal, or through `zenity` on a desktop that has none.
 
 ## What its processes are called
 

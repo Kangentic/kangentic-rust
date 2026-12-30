@@ -3,7 +3,7 @@
 use std::any::Any;
 
 use raw_window_handle::{HandleError, WindowHandle};
-use serde_json::json;
+use serde_json::{Value, json};
 #[cfg(target_os = "macos")]
 use tao::platform::macos::WindowExtMacOS as _;
 #[cfg(target_os = "linux")]
@@ -227,6 +227,7 @@ impl<T: UserEvent> WindowDispatch<T> for WindowCalls<T> {
     fn set_enabled(&self, enabled: bool) -> Result<()> {
         if let Ok(page) = self.way.page(self.id) {
             let ignored = json!({ "ignore": !enabled });
+            // It fails for a page that is gone, and nobody clicks into that one.
             page.with(move |pane| drop(pane.send(None, "Input.setIgnoreInputEvents", ignored)));
         }
         self.tell(move |window| system::set_enabled(window, enabled))
@@ -361,6 +362,7 @@ impl<T: UserEvent> WindowDispatch<T> for WindowCalls<T> {
         self.tell(move |window| system::set_skip_taskbar(window, skip))
     }
 
+    // Here and in the four below that drop an answer: the window manager refuses, and Tauri has no word for that.
     fn set_cursor_grab(&self, grab: bool) -> Result<()> {
         self.tell(move |window| drop(window.set_cursor_grab(grab)))
     }
@@ -594,11 +596,42 @@ impl<T: UserEvent> WebviewDispatch<T> for PageCalls<T> {
         Ok(())
     }
 
-    fn set_background_color(&self, _: Option<Color>) -> Result<()> {
+    /// What shows where the page has drawn nothing, also while it loads again.
+    fn set_background_color(&self, color: Option<Color>) -> Result<()> {
+        let wanted = background(color);
+        self.way.page(self.id)?.with(move |pane| {
+            // It fails for a page that is gone, which shows no color.
+            drop(pane.send(None, "Emulation.setDefaultBackgroundColorOverride", wanted));
+        });
         Ok(())
     }
 
     fn clear_all_browsing_data(&self) -> Result<()> {
         not_here()
+    }
+}
+
+/// As the `DevTools` take it. Without a color the page has the one it was made with.
+fn background(color: Option<Color>) -> Value {
+    color.map_or_else(
+        || json!({}),
+        |Color(red, green, blue, alpha)| {
+            let alpha = f64::from(alpha) / 255.0;
+            json!({ "color": { "r": red, "g": green, "b": blue, "a": alpha } })
+        },
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_color_reaches_the_page_in_the_words_of_the_devtools() {
+        assert_eq!(
+            background(Some(Color(250, 128, 3, 255))),
+            json!({ "color": { "r": 250, "g": 128, "b": 3, "a": 1.0 } })
+        );
+        assert_eq!(background(None), json!({}));
     }
 }

@@ -1080,6 +1080,8 @@ impl Desk {
                     if failure.kind == ProcessKind::Page && failure.reason != ProcessFailureReason::Unresponsive);
                 self.tell(pane, event);
                 if has_crashed && let Some(live) = self.panes.get_mut(&pane) {
+                    // What should follow an answer is not said to the page that comes next.
+                    live.afterwards.clear();
                     for to in std::mem::take(&mut live.waiting).into_values() {
                         to.send(Err(PaneError::PageCrashed));
                     }

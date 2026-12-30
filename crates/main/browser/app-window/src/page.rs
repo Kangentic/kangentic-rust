@@ -294,8 +294,8 @@ impl Page {
         self.failures.add(Arc::new(hears));
     }
 
-    /// Hears where the files are that somebody drags over the page, each time some come over it. The page hears of them
-    /// after that. Only the first call counts.
+    /// Hears where the files are that somebody drags over the page, each time something comes over it. There are none when it is
+    /// no file. The page hears of them after that. Only the first call counts.
     pub fn on_dragged(&self, hears: impl Fn(Vec<PathBuf>) + Send + Sync + 'static) {
         let _ = self.dragged.set(Arc::new(hears));
     }
@@ -318,6 +318,7 @@ impl Page {
 
     pub(crate) fn fill(&self, width: u32, height: u32) {
         let bounds = filling(width, height);
+        // A page that is gone has no size.
         self.with(move |pane| drop(pane.place(bounds)));
     }
 
@@ -428,7 +429,8 @@ impl Answers {
             Ok(call) => call,
             Err(error) => return eprintln!("kangentic-app-window: not a call: {error}"),
         };
-        // The answer goes to the page that asked, and to none that came after it.
+        // A page that was loaded again meanwhile gets the answer of the one before. Tauri gives each call a number by chance, so
+        // nothing waits for that one there.
         let Some(speaker) = locked(&self.speaker).clone() else {
             return;
         };

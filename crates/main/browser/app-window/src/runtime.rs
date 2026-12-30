@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::thread::{self, ThreadId};
@@ -71,8 +71,6 @@ pub enum Message<T> {
     /// Its page is closed, so the window can go too.
     Gone(WindowId),
     Exit(i32),
-    /// Every page is closed, so the program can end.
-    End(i32),
 }
 
 /// A window, on the thread that made it.
@@ -82,9 +80,43 @@ struct OneWindow {
     window: Option<Rc<Window>>,
     listeners: Vec<Listener>,
     page: Option<Arc<Page>>,
+    /// Its page is on its way out, and the window goes after it.
+    is_closing: bool,
+}
+
+/// The pages that are on their way out, and whether the program ends after them.
+#[derive(Default)]
+struct Closing {
+    pages: usize,
+    /// The code to end with. The first one counts.
+    ends_with: Option<i32>,
+}
+
+impl Closing {
+    const fn page_begins(&mut self) {
+        self.pages += 1;
+    }
+
+    const fn page_is_done(&mut self) {
+        self.pages = self.pages.saturating_sub(1);
+    }
+
+    fn end_with(&mut self, code: i32) {
+        self.ends_with.get_or_insert(code);
+    }
+
+    /// The code, once the program may end.
+    const fn end(&self) -> Option<i32> {
+        if self.pages == 0 {
+            self.ends_with
+        } else {
+            None
+        }
+    }
 }
 
 thread_local! {
+    static CLOSING: RefCell<Closing> = RefCell::default();
     static WINDOWS: RefCell<HashMap<WindowId, OneWindow>> = RefCell::default();
     static IDS: RefCell<HashMap<LibraryId, WindowId>> = RefCell::default();
     /// What a window is made from, an `EventLoopWindowTarget` of the loop's own messages.
@@ -301,6 +333,7 @@ fn make<T: UserEvent, F: Fn(RawWindow<'_>)>(
         window: Some(Rc::new(window)),
         listeners: Vec::new(),
         page,
+        is_closing: false,
     };
     WINDOWS.with(|windows| windows.borrow_mut().insert(id, window));
     Ok(())
@@ -391,21 +424,32 @@ fn close_requested<T: UserEvent>(hear: &mut dyn FnMut(RunEvent<T>), way: &Way<T>
     }
 }
 
-/// The page first, while its window is still there. Chromium takes five seconds for a page whose window went before it.
+/// The page first, while its window is still there. Chromium takes five seconds for a page whose window went before it. A
+/// window that is closing already goes on with that.
 fn destroy<T: UserEvent>(way: &Way<T>, id: WindowId) {
-    let parts = with(id, |window| {
-        let page = window.page.take();
-        (window.label.clone(), window.window.clone(), page)
-    });
-    match parts {
-        Some((label, Some(window), Some(page))) => {
-            window.set_visible(false);
-            let way = way.clone();
-            page.close(&label, move || drop(way.send(Message::Gone(id))));
-        }
-        Some((_, Some(_), None)) => gone(id),
-        _ => {}
+    if with(id, |window| window.is_closing) == Some(false) && !close_page(way, id) {
+        gone(id);
     }
+}
+
+/// Whether the window has a page to close. `Gone` comes when that is done.
+fn close_page<T: UserEvent>(way: &Way<T>, id: WindowId) -> bool {
+    let parts = with(id, |one| {
+        let page = one.page.take()?;
+        one.is_closing = true;
+        Some((one.label.clone(), one.window.clone(), page))
+    });
+    let Some((label, window, page)) = parts.flatten() else {
+        return false;
+    };
+    if let Some(window) = window {
+        window.set_visible(false);
+    }
+    CLOSING.with_borrow_mut(Closing::page_begins);
+    let way = way.clone();
+    // It fails when the loop has ended, and the window with it.
+    page.close(&label, move || drop(way.send(Message::Gone(id))));
+    true
 }
 
 /// The library says `Destroyed` of it in one of the loop's next turns.
@@ -414,32 +458,13 @@ fn gone(id: WindowId) {
     drop(window);
 }
 
-/// Every page before the program ends. Chromium keeps its files for seconds when the windows go without a word, and what a
-/// page has just stored may be lost.
+/// Every page before the program ends, and those that were closing before too. Chromium keeps its files for seconds when
+/// the windows go without a word, and what a page has just stored may be lost.
 fn close_all<T: UserEvent>(way: &Way<T>, code: i32) {
-    let open: Vec<_> = WINDOWS.with(|windows| {
-        let mut windows = windows.borrow_mut();
-        let all = windows.values_mut();
-        all.filter_map(|one| Some((one.label.clone(), one.window.clone(), one.page.take()?)))
-            .collect()
-    });
-    if open.is_empty() {
-        // It fails when the loop has ended, and then the program ends anyway.
-        drop(way.send(Message::End(code)));
-        return;
-    }
-    let left = Arc::new(AtomicUsize::new(open.len()));
-    for (label, window, page) in open {
-        if let Some(window) = window {
-            window.set_visible(false);
-        }
-        let (left, way) = (Arc::clone(&left), way.clone());
-        page.close(&label, move || {
-            if left.fetch_sub(1, Ordering::AcqRel) == 1 {
-                // As above.
-                drop(way.send(Message::End(code)));
-            }
-        });
+    CLOSING.with_borrow_mut(|closing| closing.end_with(code));
+    let all: Vec<_> = WINDOWS.with_borrow(|windows| windows.keys().copied().collect());
+    for id in all {
+        close_page(way, id);
     }
 }
 
@@ -497,13 +522,18 @@ fn turn<T: UserEvent>(
             Message::User(event) => hear(RunEvent::UserEvent(event)),
             Message::Close(id) => close_requested(hear, way, id),
             Message::Destroy(id) => destroy(way, id),
-            Message::Gone(id) => gone(id),
+            Message::Gone(id) => {
+                CLOSING.with_borrow_mut(Closing::page_is_done);
+                // The windows of a program that ends go with it.
+                if CLOSING.with_borrow(|closing| closing.ends_with.is_none()) {
+                    gone(id);
+                }
+            }
             Message::Exit(code) => {
                 if !is_exit_prevented(hear, Some(code)) {
                     close_all(way, code);
                 }
             }
-            Message::End(code) => *flow = ControlFlow::ExitWithCode(code),
         },
         Event::WindowEvent {
             window_id, event, ..
@@ -512,11 +542,16 @@ fn turn<T: UserEvent>(
             if let Some(id) = id
                 && happened(hear, way, id, &event)
             {
-                IDS.with(|ids| ids.borrow_mut().remove(&window_id));
                 *flow = ControlFlow::Exit;
+            }
+            if matches!(event, Happened::Destroyed) {
+                IDS.with(|ids| ids.borrow_mut().remove(&window_id));
             }
         }
         _ => {}
+    }
+    if let Some(code) = CLOSING.with_borrow(Closing::end) {
+        *flow = ControlFlow::ExitWithCode(code);
     }
 }
 
@@ -535,6 +570,7 @@ fn happened<T: UserEvent>(
     match (event, page) {
         (Happened::Resized(size), Some(page)) => page.fill(size.width, size.height),
         (Happened::Focused(true), Some(page)) if has_no_keyboard() => {
+            // A page that is gone needs no keyboard.
             page.with(|pane| drop(pane.focus()));
         }
         _ => {}
@@ -835,4 +871,35 @@ pub fn screen_with(
     position: PhysicalPosition<f64>,
 ) -> Option<tao::monitor::MonitorHandle> {
     monitor_at(window.available_monitors(), position.into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Closing;
+
+    #[test]
+    fn the_program_ends_after_every_page_that_is_on_its_way_out() {
+        let mut closing = Closing::default();
+        // Nobody asked for the end, so a window that closes ends nothing.
+        closing.page_begins();
+        closing.page_is_done();
+        assert_eq!(closing.end(), None);
+        // One page was closing before somebody asked, and one closes for it.
+        closing.page_begins();
+        closing.end_with(1);
+        closing.page_begins();
+        closing.page_is_done();
+        // A second wish cuts nothing short, and the first code stays.
+        closing.end_with(0);
+        assert_eq!(closing.end(), None);
+        closing.page_is_done();
+        assert_eq!(closing.end(), Some(1));
+    }
+
+    #[test]
+    fn a_program_without_a_page_ends_at_once() {
+        let mut closing = Closing::default();
+        closing.end_with(3);
+        assert_eq!(closing.end(), Some(3));
+    }
 }

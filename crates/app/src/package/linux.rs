@@ -6,7 +6,7 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 use serde_json::Value;
 
@@ -98,6 +98,8 @@ impl Package {
         sums.arg("--").args(files.keys());
         sums.stdout(fs::File::create(about.join("md5sums")).map_err(failed())?);
         finish(sums, "md5sum")?;
+        // `dpkg-deb` refuses a folder that others may not read.
+        set_modes(&about).map_err(failed())?;
         let name = format!("{PRODUCT}_{}_{processor}.deb", self.version);
         let mut pack = plain(Path::new("dpkg-deb"), tree);
         // Every dpkg reads gzip. What Ubuntu takes by itself, the one of Debian 11 does not.
@@ -191,6 +193,40 @@ impl Package {
         fs::create_dir_all(&programs).map_err(failed())?;
         Ok(programs.join(PROGRAM))
     }
+}
+
+/// Without the right owner and mode Chromium starts no page on a system that lets no program shut itself in.
+pub fn check_sandbox(package: &Path) -> Result<(), AppError> {
+    let folder = package.parent().unwrap_or(Path::new("."));
+    let mut list = if package.extension().is_some_and(|ending| ending == "deb") {
+        let mut list = plain(Path::new("dpkg-deb"), folder);
+        list.arg("--contents");
+        list
+    } else {
+        let mut list = plain(Path::new("rpm"), folder);
+        list.args(["--query", "--package", "--list", "--verbose"]);
+        list
+    };
+    let listed = list.arg(package).stdin(Stdio::null()).output();
+    let listed = listed.map_err(AppError::io("cannot list what the package holds"))?;
+    if is_sandbox_whole(&String::from_utf8_lossy(&listed.stdout)) {
+        return Ok(());
+    }
+    Err(AppError::NotWhole(format!(
+        "{SANDBOX} does not run as root in {}",
+        package.display()
+    )))
+}
+
+/// Reads a list as `ls -l` writes it. `dpkg-deb` has the owner and the group in one word, and `rpm` in two behind a number.
+fn is_sandbox_whole(list: &str) -> bool {
+    let place = format!("/{CHROMIUM_FOLDER}/{SANDBOX}");
+    let line = list.lines().find(|line| line.trim_end().ends_with(&place));
+    line.is_some_and(|line| {
+        let words: Vec<_> = line.split_whitespace().collect();
+        let is_of_root = matches!(&*words, [_, "root/root", ..] | [_, _, "root", "root", ..]);
+        words.first() == Some(&"-rwsr-xr-x") && is_of_root
+    })
 }
 
 /// `KangenticPort` is `kangentic-port` to a package manager.
@@ -314,6 +350,24 @@ mod tests {
                 "usr/share/icons/hicolor/512x512/apps/kangentic-app.png",
             ]
         );
+    }
+
+    #[test]
+    fn a_package_whose_sandbox_does_not_run_as_root_is_not_whole() {
+        let place = "/usr/lib/KangenticPort/chromium/chrome-sandbox";
+        let deb = |mode: &str, owner: &str| {
+            format!(
+                "drwxr-xr-x root/root 0 2027-01-01 00:00 ./usr/\n{mode} {owner} 15 2027-01-01 00:00 .{place}\n"
+            )
+        };
+        let rpm =
+            |mode: &str, owner: &str| format!("{mode}    1 {owner}  15 Jan  1 00:00 {place}\n");
+        assert!(is_sandbox_whole(&deb("-rwsr-xr-x", "root/root")));
+        assert!(is_sandbox_whole(&rpm("-rwsr-xr-x", "root     root")));
+        assert!(!is_sandbox_whole(&deb("-rwxr-xr-x", "root/root")));
+        assert!(!is_sandbox_whole(&deb("-rwsr-xr-x", "dev/dev")));
+        assert!(!is_sandbox_whole(&rpm("-rwsr-xr-x", "dev      dev")));
+        assert!(!is_sandbox_whole(""));
     }
 
     #[cfg(unix)]

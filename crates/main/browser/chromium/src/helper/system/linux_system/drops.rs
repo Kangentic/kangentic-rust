@@ -197,7 +197,11 @@ thread_local! {
 pub(super) fn stand_before(display: &'static RustConnection, windows: &[Window]) {
     DOOR.with_borrow_mut(|door| {
         if door.is_none() {
-            *door = Door::new(display).ok();
+            *door = Door::new(display)
+                .inspect_err(|error| {
+                    eprintln!("kangentic-chromium: nothing can be dropped on the app: {error}");
+                })
+                .ok();
         }
         for window in windows {
             if let Some(door) = door.as_ref().filter(|door| door.is_of_a_program(*window)) {

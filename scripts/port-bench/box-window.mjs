@@ -1,6 +1,6 @@
 /**
- * The port's window in the test container: its real core behind `crates/port-tools/box-window`, and its page in Chromium, because
- * the web view there has no debugging port. No Playwright drives this browser, so both programs are driven alike.
+ * The port's page in the test container without its window: the real core behind `crates/port-tools/box-window`, and the page in a
+ * Chromium beside it. `linux-window.mjs` has the real window. No Playwright drives this browser, so both programs are driven alike.
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';

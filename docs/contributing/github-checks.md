@@ -79,8 +79,8 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
   a run of some `crates` by hand on Windows. A recording that changes after Code Review is not compared again by itself:
   `node scripts/port-record.mjs <record.ts> --check` does it.
 - **`macOS Compile` compiles and builds no program.** A pull request plays it when a changed file has a condition that is true on a Mac, when a
-  library changed, and when the job itself did. The account has five of these computers. The tests run there each night, without
-  those that start agents, and no merge waits for them.
+  library changed, and when the job itself did. It compiles the app a second time as a package has it, with our Chromium in it. The account has
+  five of these computers. The tests run there each night, without those that start agents, and no merge waits for them.
 - **The merge with the desktop repo is tried by night and never fails.** The log names the files in conflict, for the day of that merge.
 - **No test gets a second try.**
 - **`node scripts/port-ci/watch.mjs pr <number>` waits for the checks,** and `run <run-id>` for one run. It says each result once and ends on

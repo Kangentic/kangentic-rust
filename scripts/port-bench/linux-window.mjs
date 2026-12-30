@@ -1,6 +1,6 @@
 /**
  * The port's real window on Linux, in the test container. Our own Chromium draws it, and lets a script in there through
- * the port that this gives it (`crates/main/browser/chromium/src/helper.rs`). The page answers as the one of Windows does.
+ * the port that this gives it (`crates/main/browser/chromium/src/helper/driven.rs`). The page answers as the one of Windows does.
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';

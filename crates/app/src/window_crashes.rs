@@ -283,6 +283,10 @@ mod tests {
             read(ProcessKind::Browser, LaunchFailed),
             Some((Process::Browser, "launch-failed"))
         );
+        assert_eq!(
+            read(ProcessKind::Browser, ProcessFailureReason::Unexpected),
+            Some((Process::Browser, "abnormal-exit"))
+        );
         assert_eq!(read(ProcessKind::Page, Unresponsive), None);
         assert_eq!(read(ProcessKind::Gpu, Crashed), None);
     }

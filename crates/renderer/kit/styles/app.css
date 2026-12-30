@@ -31,7 +31,7 @@
 }
 
 /* The two arrows of a number field show under the mouse and while the field has the keyboard, as Chromium's own rule has
-   it. WebKitGTK always shows them, in white. */
+   it. WebKit, which draws the window of a checkout on macOS, can have another rule. */
 @layer base {
   input::-webkit-inner-spin-button {
     opacity: 0;

@@ -550,7 +550,7 @@ Task #1226. A page ran out of memory. The pane kept its last look and stopped an
 
 *The agent.* `PaneDriver::with_guest` looks right after it has found the page and answers `page-crashed` at once, with the reason. The refusal tells the agent to navigate, so `navigate` starts the page again first and then runs as usual.
 
-*When the whole browser stops* and not one page: on Windows and macOS it is the browser that draws the app, so the window goes and comes back at the next start, while the core and the agents live on. On Linux only the helper program ends, and Reload opens a new page.
+*When the whole browser stops* and not one page: it is the browser that draws the app, so the window goes and comes back at the next start, while the core and the agents live on.
 
 ## 49. A page that closes itself closes the pane, like a tab
 

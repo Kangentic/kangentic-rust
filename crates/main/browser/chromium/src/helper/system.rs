@@ -462,7 +462,11 @@ mod linux_system {
             while let Ok(event) = display.wait_for_event() {
                 match event {
                     Event::FocusIn(_) | Event::FocusOut(_) => on_ui(tell_focus),
-                    Event::XinputRawButtonPress(press) if press.detail < WHEEL => on_ui(pressed),
+                    Event::XinputRawButtonPress(press) if press.detail < WHEEL => {
+                        // Now, because the mouse can be elsewhere before Chromium has time.
+                        let windows = under_the_mouse();
+                        on_ui(move || pressed(&windows));
+                    }
                     Event::ClientMessage(message) => on_ui(move || drops::heard(&message)),
                     _ => {}
                 }
@@ -470,23 +474,33 @@ mod linux_system {
         });
     }
 
-    /// Somebody pressed the mouse. The page under it takes the keyboard, and what lies over a page is none.
-    fn pressed() {
-        let windows = page::all_windows();
+    /// The windows under the mouse, from the outermost to the innermost.
+    fn under_the_mouse() -> Vec<Window> {
         let under = |window: Window| {
             let pointer = display()?.query_pointer(window).ok()?.reply().ok()?;
             Some(pointer.child).filter(|child| *child != x11rb::NONE)
         };
         let screens = display().map(|display| &display.setup().roots);
+        let mut found = Vec::new();
         for screen in screens.into_iter().flatten() {
             let mut next = under(screen.root);
             while let Some(window) = next {
-                let page = windows.iter().find(|(_, page)| native(*page) == window);
-                if let Some((pane, page)) = page {
-                    return take_keyboard(*pane, *page);
-                }
+                found.push(window);
                 next = under(window);
             }
+        }
+        found
+    }
+
+    /// Somebody pressed the mouse over these. The page among them takes the keyboard, and what lies over a page is none.
+    fn pressed(under: &[Window]) {
+        let windows = page::all_windows();
+        let page = under.iter().find_map(|window| {
+            let mut pages = windows.iter();
+            pages.find(|(_, page)| native(*page) == *window)
+        });
+        if let Some((pane, page)) = page {
+            take_keyboard(*pane, *page);
         }
     }
 

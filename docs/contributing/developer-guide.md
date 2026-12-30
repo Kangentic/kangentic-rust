@@ -62,7 +62,7 @@ CEF_PATH=<folder> cargo build -p kangentic-chromium-pane --features engine --bin
 | `crates/main/db` | `database` (schema and opening) and `repositories` (one for each table) |
 | `crates/main/git` | `core` (every git call) and `worktrees` |
 | `crates/main/ipc` | The handlers of the messages: `handlers`, `helpers`, `task-handlers`, `session-handlers` |
-| `crates/main/browser` | The Browser pane: `pane`, `pane-link`, `sessions` (cookies), `cdp` (the driver) and `chromium` (the program that draws it on Linux and macOS). `app-window` puts the whole app into that Chromium on Linux |
+| `crates/main/browser` | The Browser pane: `pane`, `pane-link`, `sessions` (cookies), `cdp` (the driver) and `chromium` (the program that draws it on Linux and macOS). `app-window` puts the whole app into that Chromium on Linux and in a package for macOS |
 | `crates/main/remote` | Projects on an SSH host: `hosts`, `link`, and `host-program`, which runs there |
 | `crates/main/retrieval` | Search and the Knowledge Graph: `index`, `worker`, `embedder` |
 | `crates/main/` (the rest) | One crate for each subsystem: `boards`, `pr`, `automations`, `workflows`, `mobile-bridge`, `config`, `accounts`, `artifacts`, `transcription`, `startup` and more |

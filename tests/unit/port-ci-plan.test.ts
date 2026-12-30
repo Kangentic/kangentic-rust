@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { JOBS as ALL_JOBS, lastGreen, planOf, readsOutside, wholeRun } from '../../scripts/port-ci/plan.mjs';
+import { macosSteps } from '../../scripts/port-ci/macos.mjs';
 import { cratesOf } from '../../scripts/port-ci/steps.mjs';
 import { closest } from '../../scripts/port-check-base.mjs';
 
@@ -35,6 +36,8 @@ const sources: Record<string, string> = {
   'crates/main/host/src/main.rs': '#[cfg(target_os = "macos")]\nmod mac;',
   'crates/main/gitlab/src/other.rs': 'if cfg!(not(windows)) {}',
   'crates/main/registry/src/lib.rs': '#[cfg(all(unix, not(test)))]\nmod posix;',
+  'crates/renderer/board/src/window.rs': '#[cfg(webkit)]\nfn watch() {}',
+  'crates/renderer/board/src/pages.rs': '#[cfg(any(own_browser, test))]\nmod in_chromium;',
   'crates/main/jira/src/lib.rs': '// It says macos and unix, and has no code for either.',
   'crates/main/git/fixtures/record.ts': "import { answers } from '../../jira/fixtures/answers';",
 };
@@ -118,9 +121,16 @@ describe('what a pull request plays', () => {
 
   it('compiles for macOS only when a changed file has code for it, or makes that job', () => {
     const asks = (...changed: string[]) => plan(...changed).jobs.includes('macos-check');
-    for (const file of ['crates/main/host/src/main.rs', 'crates/main/registry/src/lib.rs', 'Cargo.lock', '.github/workflows/rust-ci.yml', '.github/actions/rust-setup/action.yml', 'scripts/port-ci/macos.mjs', 'crates/main/gitlab/src/other.rs']) expect(asks(file), file).toBe(true);
+    for (const file of ['crates/main/host/src/main.rs', 'crates/main/registry/src/lib.rs', 'Cargo.lock', '.github/workflows/rust-ci.yml', '.github/actions/rust-setup/action.yml', 'scripts/port-ci/macos.mjs', 'crates/main/gitlab/src/other.rs', 'crates/renderer/board/src/window.rs', 'crates/renderer/board/src/pages.rs']) expect(asks(file), file).toBe(true);
     // The last one is gone, so nobody can read it.
     for (const file of ['crates/main/jira/src/lib.rs', 'crates/main/git/src/lib.rs', 'scripts/port-ci/plan.mjs', 'docs/index.md', 'crates/main/git/src/gone.rs']) expect(asks(file), file).toBe(false);
+  });
+
+  it('compiles the app for macOS as a package has it too, whenever the app is among the crates', () => {
+    const features = (crateNames: string[]) => macosSteps(crateNames).map(({ args }) => args[args.indexOf('--features') + 1]).filter((words) => words.includes('chromium-in-app'));
+    expect(features([])).toHaveLength(1);
+    expect(features(['kangentic-git', 'kangentic-app'])).toHaveLength(1);
+    expect(features(['kangentic-git'])).toHaveLength(0);
   });
 
   it('names at least one crate, because no name means all of them', () => {

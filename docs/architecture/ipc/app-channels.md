@@ -129,7 +129,7 @@ Machine-global like the mobile bridge, so none takes a trailing `projectId`: a h
 | `shell:exec` | invoke | Run a shortcut command in a folder. It starts in the terminal host, detached and shown, and the app never stops it. Answers `{ pid }` once the start is confirmed, and `{ pid: undefined }`, never a rejection, for a command that could not start. An empty command or a folder that does not exist is refused |
 
 ## Fonts (no channel)
-The Terminal tab's Font Family picker has no channel. `font.getAvailable` in the page reads the installed font families and keeps those that measure fixed width (`crates/artifact-viewer/src/bridge/local_fonts.rs`), so listing fonts starts no process. On Windows WebView2 names them (`window.queryLocalFonts()`, which only the app's own page may use). On Linux and macOS the web view cannot, so the window program names them (`crates/app/src/screen/installed_fonts.rs`).
+The Terminal tab's Font Family picker has no channel. `font.getAvailable` in the page reads the installed font families and keeps those that measure fixed width (`crates/artifact-viewer/src/bridge/local_fonts.rs`), so listing fonts starts no process. Chromium names them (`window.queryLocalFonts()`, which only the app's own page may use). WebKit cannot, which draws the window of a checkout on macOS, so there the window program names them (`crates/app/src/screen/installed_fonts.rs`).
 
 ## Git (27 channels)
 | Channel | Pattern | Purpose |

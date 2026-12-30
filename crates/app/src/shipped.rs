@@ -158,7 +158,7 @@ pub fn list(system: &str, processor: &str) -> Vec<Shipped> {
 /// What Chromium needs beside its program on Linux. macOS has it in a framework, which `package/chromium.rs` packs.
 const CHROMIUM_FILES: [&str; 12] = [
     CHROMIUM_LIBRARY,
-    // Root owns it, and it runs as root (`installer/sandbox-of-chromium.sh`).
+    // Root owns it, and it runs as root (`package/linux.rs`).
     "chrome-sandbox",
     "chrome_100_percent.pak",
     "chrome_200_percent.pak",

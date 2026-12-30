@@ -5,6 +5,7 @@
 //! own does too, which only a developer has.
 
 use std::collections::HashSet;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
@@ -14,8 +15,9 @@ use kangentic_shared_types::{
 };
 use sysinfo::{Pid, Process, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
-/// The program of the browser that draws the app, on Windows and on Linux. All its processes run from the one file.
-const BROWSER_PROGRAMS: [&str; 2] = ["msedgewebview2", "kangentic-chromium"];
+/// The program of the browser that draws the app, on Windows and on Linux. All its processes run from the one file, but for
+/// the last one here, which stands between the browser and its pages where Linux needs it to shut them in.
+const BROWSER_PROGRAMS: [&str; 3] = ["msedgewebview2", "kangentic-chromium", "chrome-sandbox"];
 
 /// Remembers the last look, because the use of the processor is counted from there.
 #[derive(Default)]
@@ -33,6 +35,20 @@ impl Row {
         let name = self.program.as_deref().and_then(Path::file_stem);
         name.is_some_and(|name| BROWSER_PROGRAMS.iter().any(|program| name == *program))
     }
+}
+
+/// The program of a process. Linux tells nobody which file a page of Chromium runs from, because the page is shut in. Its
+/// words are open, and begin with the file. They are asked for a browser alone: a program can write anything there.
+fn program_of(file: Option<&Path>, words: &[OsString]) -> Option<PathBuf> {
+    if let Some(file) = file {
+        return Some(file.to_path_buf());
+    }
+    // Chromium writes the words of a page's process anew, as one text with spaces in it.
+    let first = words.first()?.to_str()?;
+    let named = Path::new(first.split(" --").next()?);
+    let name = named.file_stem()?;
+    let is_browser = BROWSER_PROGRAMS.iter().any(|program| name == *program);
+    is_browser.then(|| named.to_path_buf())
 }
 
 /// The app's own of all the processes.
@@ -108,10 +124,9 @@ fn entry_of(process: &Process, processors: f64) -> ProcessMetricsProcess {
         .map(|argument| argument.to_string_lossy().into_owned())
         .collect();
     let pid = process.pid().as_u32();
-    let program = process
-        .exe()
-        .and_then(Path::file_stem)
-        .and_then(|name| name.to_str());
+    let program = program_of(process.exe(), process.cmd());
+    let program = program.as_deref().and_then(Path::file_stem);
+    let program = program.and_then(|name| name.to_str());
     let (kind, name) = kind_of(pid == std::process::id(), program, &arguments);
     let working_set = number(process.memory() / 1024);
     ProcessMetricsProcess {
@@ -176,6 +191,14 @@ impl AppProcesses for ProcessesOfTheApp {
         // First which there are, and then the numbers of the app's own alone.
         let names = ProcessRefreshKind::nothing().with_exe(UpdateKind::OnlyIfNotSet);
         system.refresh_processes_specifics(ProcessesToUpdate::All, true, names);
+        if cfg!(target_os = "linux") {
+            let all = system.processes().values();
+            let of_no_file = all.filter(|one| one.exe().is_none() && one.thread_kind().is_none());
+            let of_no_file: Vec<Pid> = of_no_file.map(Process::pid).collect();
+            let words = ProcessRefreshKind::nothing().with_cmd(UpdateKind::Always);
+            let these = ProcessesToUpdate::Some(&of_no_file);
+            system.refresh_processes_specifics(these, false, words);
+        }
         let rows: Vec<Row> = system
             .processes()
             .values()
@@ -183,7 +206,7 @@ impl AppProcesses for ProcessesOfTheApp {
             .map(|process| Row {
                 pid: process.pid().as_u32(),
                 parent: process.parent().map(Pid::as_u32),
-                program: process.exe().map(Path::to_path_buf),
+                program: program_of(process.exe(), process.cmd()),
             })
             .collect();
         // Behind a link `current_exe` spells the path in another way than the list does.
@@ -237,6 +260,42 @@ mod tests {
         ];
         let found = of_the_app(&rows, Path::new("app/kangentic.exe"));
         assert_eq!(found, HashSet::from([1, 2, 8, 9]));
+    }
+
+    // runs-here: it only compares texts.
+    #[test]
+    fn a_page_that_is_shut_in_is_known_by_its_words() {
+        let program = |file: Option<&str>, words: &[&str]| {
+            let words: Vec<OsString> = words.iter().map(OsString::from).collect();
+            program_of(file.map(Path::new), &words)
+        };
+        let browser = Some(PathBuf::from("/my app/kangentic-chromium"));
+        let of_page = "/my app/kangentic-chromium --type=renderer --lang=en";
+        assert_eq!(program(None, &[of_page]), browser);
+        assert_eq!(
+            program(None, &["/my app/kangentic-chromium", "--type=zygote"]),
+            browser
+        );
+        // The file counts where it is known, and no other program can name itself the app.
+        assert_eq!(
+            program(Some("/bin/one"), &[of_page]),
+            Some(PathBuf::from("/bin/one"))
+        );
+        assert_eq!(program(None, &["/usr/bin/kangentic-app"]), None);
+        assert_eq!(program(None, &[]), None);
+
+        let page = Row {
+            program: browser,
+            ..row(4, 3, "")
+        };
+        let rows = [
+            row(1, 0, "/bin/app"),
+            row(2, 1, "/lib/kangentic-chromium"),
+            row(3, 2, "/lib/chrome-sandbox"),
+            page,
+        ];
+        let found = of_the_app(&rows, Path::new("/bin/app"));
+        assert_eq!(found, HashSet::from([1, 2, 3, 4]));
     }
 
     // runs-here: it only compares texts.
