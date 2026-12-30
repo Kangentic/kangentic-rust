@@ -22,9 +22,9 @@ const ENGINE = ['crates/libraries/browser-page/src', 'crates/libraries/browser-p
 
 /** The names in the list at the top of a file. Reading them takes no build, so a script on any computer can. */
 export function casesIn(text) {
-  const list = /^pub const FILE: File = File::\w+\(&\[\n([\s\S]*?)^\]\);/m.exec(text);
+  const list = /^pub const FILE: File = File::\w+\(&\[([\s\S]*?)\]\);$/m.exec(text);
   if (!list) return [];
-  // A comma ends each part of a case, so a name that has brackets or quotes in it does not end one.
+  // A list with one case begins on the line of its bracket. A comma ends each part of a case, so a name that has brackets or quotes in it does not end one.
   return [...list[1].matchAll(/\(\s*"((?:[^"\\]|\\.)*)",\s*\w+,?\s*\)/g)].map((match) => JSON.parse(`"${match[1]}"`));
 }
 

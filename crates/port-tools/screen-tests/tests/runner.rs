@@ -95,10 +95,6 @@ impl File {
         Self::new(Cases::Named(cases), Order::Stretches)
     }
 
-    #[expect(
-        dead_code,
-        reason = "files that are still in TypeScript need it, and none here does"
-    )]
     pub const fn in_order(cases: &'static [Case]) -> Self {
         Self::new(Cases::Named(cases), Order::OneByOne)
     }

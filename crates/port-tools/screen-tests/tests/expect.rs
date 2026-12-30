@@ -141,6 +141,12 @@ impl Expect<'_> {
         self.check(&Check::InViewport(0.0));
     }
 
+    /// So much of it as `share` says, from 0 to 1.
+    #[track_caller]
+    pub fn to_be_in_viewport_by(&self, share: f64) {
+        self.check(&Check::InViewport(share));
+    }
+
     #[track_caller]
     pub fn to_have_count(&self, count: usize) {
         self.check(&Check::Count(count));
