@@ -27,11 +27,13 @@ devtools = ["kangentic-app/devtools"]
 kangentic-library-features.workspace = true
 
 [dev-dependencies]
+futures-util.workspace = true
 # The program itself is started, and never linked. This says that a change of the app reaches these tests.
 kangentic-app.workspace = true
 kangentic-artifact-viewer.workspace = true
 kangentic-core-link.workspace = true
 kangentic-library-features = { workspace = true, features = ["tests"] }
+kangentic-protocol.workspace = true
 kangentic-run-guard.workspace = true
 kangentic-shared-types.workspace = true
 rusqlite.workspace = true
@@ -41,3 +43,4 @@ serde_json.workspace = true
 tauri = { workspace = true, features = ["test"] }
 tempfile.workspace = true
 tokio.workspace = true
+tokio-tungstenite.workspace = true

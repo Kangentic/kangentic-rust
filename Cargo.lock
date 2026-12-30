@@ -7301,10 +7301,12 @@ dependencies = [
 name = "kangentic-running-agent"
 version = "0.74.0"
 dependencies = [
+ "futures-util",
  "kangentic-app",
  "kangentic-artifact-viewer",
  "kangentic-core-link",
  "kangentic-library-features",
+ "kangentic-protocol",
  "kangentic-run-guard",
  "kangentic-shared-types",
  "rusqlite",
@@ -7313,6 +7315,7 @@ dependencies = [
  "tauri",
  "tempfile",
  "tokio",
+ "tokio-tungstenite 0.30.0",
 ]
 
 [[package]]
