@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use kangentic_browser_pane::{
     Answer, CdpEvents, Pane, PaneError, PaneSetup, PaneState, Place, PopupOpener, Rect, Reply,
-    ReplyTo, cdp_events, reply, scroll_bars_back,
+    ReplyTo, Tint, cdp_events, reply, scroll_bars_back,
 };
 use serde_json::Value;
 
@@ -79,6 +79,11 @@ impl Pane for ChromiumPane {
     fn take_input(&self, takes: bool) -> Reply<()> {
         let pane = self.id;
         self.ask(move |desk, to| desk.take_input(pane, takes, to))
+    }
+
+    fn tint(&self, tint: Tint) -> Reply<()> {
+        let pane = self.id;
+        self.ask(move |desk, to| desk.tint(pane, tint, to))
     }
 
     fn hide(&self) -> Reply<()> {

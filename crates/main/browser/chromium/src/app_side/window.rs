@@ -12,7 +12,7 @@ mod x11;
 
 use std::sync::Arc;
 
-use kangentic_browser_pane::{PaneError, Rect, WindowHandle};
+use kangentic_browser_pane::{PaneError, Rect, Tint, WindowHandle};
 
 /// A pane's window, by the system's own handle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -37,6 +37,10 @@ pub(crate) trait HostWindows: Send + Sync {
     /// Whether the user's mouse reaches the page. Without, it goes to what is under the window. Chromium gets an
     /// agent's clicks without the window, so they reach the page all the same.
     fn take_input(&self, host: Host, takes: bool) -> Result<(), PaneError>;
+    /// Put a color over the page. X11 has no see-through window inside a window, and macOS has none here either.
+    fn tint(&self, _host: Host, _tint: Tint) -> Result<(), PaneError> {
+        Ok(())
+    }
     fn set_parent(&self, host: Host, parent: WindowHandle) -> Result<(), PaneError>;
     /// Show the window everywhere except under these holes, measured from its own corner. The holes also let the
     /// mouse through.

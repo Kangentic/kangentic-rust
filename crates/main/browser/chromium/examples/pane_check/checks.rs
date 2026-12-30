@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use kangentic_browser_pane::{
     DialogKind, PaneError, PaneEvent, PaneSetup, PaneState, PermissionKind, Place,
-    ProcessFailureReason, ProcessKind, ProfileName, Rect, SavedProfile, WindowHandle,
+    ProcessFailureReason, ProcessKind, ProfileName, Rect, SavedProfile, Tint, WindowHandle,
     still_picture,
 };
 use serde_json::{Value, json};
@@ -803,6 +803,38 @@ async fn controls(rig: &Rig, one: &Tab) -> Outcome {
     Ok(())
 }
 
+/// The grey over a page that an agent drives. Only Windows has it, and an agent never sees it.
+async fn tinted(rig: &Rig, one: &Tab) -> Outcome {
+    let grey = [113, 113, 122];
+    let tint = |opacity| Tint {
+        color: grey,
+        opacity,
+        fade: Duration::from_millis(100),
+    };
+    let seen = async || {
+        pause(400).await;
+        Outcome::Ok(desktop::picture(&rig.window, rig.top)?.at(250, 300))
+    };
+    let plain = still_picture(&*one.pane, LIMIT).await?;
+    one.pane.tint(tint(0.5)).await?;
+    let under_it = seen().await?;
+    let of_agent = still_picture(&*one.pane, LIMIT).await?;
+    one.pane.tint(tint(0.0)).await?;
+    let without = seen().await?;
+    let expected = if cfg!(windows) {
+        std::array::from_fn(|part| u8::midpoint(BLUE[part], grey[part]))
+    } else {
+        BLUE
+    };
+    let is_near = |(one, other): (u8, u8)| one.abs_diff(other) <= 2;
+    rig.check(
+        "a color lies over the page and goes again, and no picture for an agent has it",
+        under_it.into_iter().zip(expected).all(is_near) && without == BLUE && of_agent == plain,
+        format!("{under_it:?} {without:?}"),
+    );
+    Ok(())
+}
+
 async fn still(rig: &Rig, one: &Tab) -> Outcome {
     one.go(&rig.pages.here("/blue")).await?;
     let ((picture, hidden), swap) = timed(async {
@@ -833,6 +865,7 @@ async fn still(rig: &Rig, one: &Tab) -> Outcome {
     pause(200).await;
     let shown = desktop::picture(&rig.window, rig.top)?.at(250, 300);
     rig.check("and it comes back", shown == BLUE, format!("{shown:?}"));
+    tinted(rig, one).await?;
     one.eval("document.body.style.height = '3000px', 1").await?;
     let width = "document.documentElement.clientWidth";
     let before = one.eval(width).await?;

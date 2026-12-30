@@ -651,6 +651,13 @@
     "reason": "It makes real windows and cuts holes in them. The examples of this crate play it, by hand and in the window job of GitHub. Where a hole is cut has tests in window.rs."
   },
   {
+    "file": "crates/main/browser/chromium/src/app_side/window/win32/tint.rs",
+    "function": "*",
+    "kind": "library",
+    "most": 92,
+    "reason": "It makes a real see-through window in the one of a page. The basics of chromium_pane_check look at it, by hand and in the window job of GitHub. The fade has tests in the file."
+  },
+  {
     "file": "crates/main/browser/chromium/src/app_side/window/x11.rs",
     "function": "*",
     "kind": "container",

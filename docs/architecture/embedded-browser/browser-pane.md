@@ -209,7 +209,7 @@ Agents drive THIS pane with 27 tools (`crates/main/agent/mcp-http/src/browser_to
 | Windows | The agent's path to a capture on another drive | The absolute path, with a warning in the log |
 | Windows | A dev server in WSL that `localhost` does not reach | The empty state gives the hint `wsl hostname -I` |
 | Linux | Grey tint over the page while an agent drives | None. X11 has no see-through window inside a window. The ring and the label show |
-| Linux, macOS | Sound and video in H.264, H.265 and AAC | Not played, because the bundled Chromium comes without them |
+| All | Sound and video in H.264, H.265 and AAC | Not played, because the bundled Chromium comes without them |
 | Linux | Wayland | The app runs through X11 there too |
 | macOS | The whole pane | Built and never run on a Mac |
 | All | A dev server with its own HTTPS certificate | The browser shows its warning page |
