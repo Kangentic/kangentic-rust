@@ -468,13 +468,17 @@ test('all of the deleted lines are selected by the browser', async ({ page, same
   await size(page, 940, 500);
 });
 
-/** Tells a text of a move of the pointer that no mouse made, so that nothing follows it when the page changes. */
-const moveOver = (page: Page, side: Side, at: { x: number; y: number }) => page.evaluate(([name, x, y]) => {
+/**
+ * Tells a text of a move of the pointer that no mouse made, so that nothing follows it when the page changes. The viewer gets the new
+ * height in the same step. In a step of its own the box could be there first, on a busy computer.
+ */
+const moveOver = (page: Page, side: Side, at: { x: number; y: number }, height = 0) => page.evaluate(([name, x, y, newHeight]) => {
   const place = { clientX: x, clientY: y, bubbles: true, composed: true, view: window };
   const target = document.elementFromPoint(x, y);
   if (!target?.closest(`.editor.${name}`)) throw new Error('the text is not there');
   target.dispatchEvent(new MouseEvent('mousemove', place));
-}, [side, at.x, at.y] as const);
+  if (newHeight > 0) window.stage.size(940, newHeight);
+}, [side, at.x, at.y, height] as const);
 
 test('what is told is gone before its box is there', async ({ page, same }) => {
   await open(page, plain((own) => { own[24] = 'see http://a.example/b for it'; }));
@@ -486,8 +490,7 @@ test('what is told is gone before its box is there', async ({ page, same }) => {
   await page.evaluate(() => window.stage.scrollTo('modified', 0, 20));
   await page.evaluate(() => window.stage.scrollTo('modified', 0, 0));
   await expect.poll(async () => (await card(page))?.hovers.length).toBe(0);
-  await moveOver(page, 'modified', link);
-  await page.evaluate(() => window.stage.size(940, 200));
+  await moveOver(page, 'modified', link, 200);
   await page.waitForTimeout(600);
   await still(page);
   same('the line is out of view', await card(page));
