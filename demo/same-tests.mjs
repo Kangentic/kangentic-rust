@@ -65,6 +65,12 @@ export const BREAKS = {
 /** They look at the list of scenes or at the recordings and open no page, so no broken build makes them fail. */
 const LOOKS_AT_NO_PAGE = /^the registry carries |^every deep marker names a scene|^the sample install has a working session whose recording /;
 
+/** The cases of a pair without an answer. Such a case has not failed, so it would look like one that noticed nothing. */
+export function notPlayed(pair, wanted, before, after) {
+  return [[pair.old, before], [pair.new, after]].flatMap(([file, played]) => wanted
+    .filter((name) => !played.get(file)?.some((one) => one.name === name)).map((name) => `${file} has no answer for: ${name}`));
+}
+
 /** The old and the new file that a word names. */
 function pairOf(word, { rust, typescript }) {
   const plain = word.replaceAll('_', '-');
@@ -176,7 +182,7 @@ async function main() {
         const { differences, noticed } = compareBroken(before.get(pair.old), after.get(pair.new));
         const why = after.get(pair.new).filter(({ status }) => status !== 'passed').map(firstLine);
         console.log(`Round ${round} on the ${app}, ${pair.new}: ${why.length} failed, ${noticed.length} of them in both`);
-        for (const text of differences) say(pair, `round ${round} on the ${app}: ${text}`);
+        for (const text of [...notPlayed(pair, names.get(pair.new), before, after), ...differences]) say(pair, `round ${round} on the ${app}: ${text}`);
         if (differences.length > 0 || app === 'port') for (const text of why) say(pair, `round ${round} on the ${app}: ${text}`);
       }
     }
@@ -193,7 +199,7 @@ async function main() {
     for (const pair of playing) {
       const { differences, noticed } = compareBroken(before.get(pair.old), after.get(pair.new));
       for (const one of noticed) unnoticed.get(pair.new).delete(one);
-      for (const text of differences) say(pair, `${name}: ${text}`);
+      for (const text of [...notPlayed(pair, names.get(pair.new), before, after), ...differences]) say(pair, `${name}: ${text}`);
       console.log(`${name}, ${pair.new}: both fail ${noticed.length} of ${names.get(pair.new).length}, and differ in ${differences.length}`);
     }
   }
