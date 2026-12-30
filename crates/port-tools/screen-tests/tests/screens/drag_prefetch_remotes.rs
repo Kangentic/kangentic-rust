@@ -162,6 +162,9 @@ fn survives_a_failed_fetch() {
         .timeout(3_000)
         .to_have_count(0);
     assert_eq!(unexpected_errors(), [""; 0]);
-    // The user hears nothing of it either.
-    expect(&page.get_by_test_id("toast")).to_have_count(0);
+    // The user hears nothing of it either. The notices of the two tasks made before can still be there.
+    let others = page
+        .get_by_test_id("toast")
+        .having_text(pattern("^(?!Task created)", ""));
+    assert_eq!(others.count(), 0);
 }

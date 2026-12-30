@@ -75,6 +75,11 @@ impl Drag<'_> {
     #[track_caller]
     fn drop_here(self) {
         self.page.mouse_up();
+        self.expect_over();
+    }
+
+    #[track_caller]
+    fn expect_over(&self) {
         expect(&self.page.locator(".drag-overlay")).to_have_count(0);
     }
 }
@@ -314,8 +319,10 @@ fn drags_inside() {
         board.drawn_in("Merge"),
         json!([RUNNING, NEXT, SECOND, IDLE, PAUSED])
     );
+    // The key alone ends it, before the mouse lets go.
     board.page.press("Escape");
-    drag.drop_here();
+    drag.expect_over();
+    board.page.mouse_up();
     board.expect_drawn(&[NEXT, SECOND, RUNNING, IDLE, PAUSED]);
 }
 

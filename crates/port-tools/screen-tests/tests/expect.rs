@@ -9,7 +9,7 @@ use kangentic_browser_page::{Check, Text};
 use serde::Serialize;
 
 use crate::counted::{count, uncounted};
-use crate::locator::{Find, Locator};
+use crate::locator::Locator;
 use crate::page::Page;
 use crate::steps::{attempt, is_over, left, step_limit};
 
@@ -29,11 +29,11 @@ pub fn expect(locator: &Locator) -> Expect<'_> {
 
 /// Waits until the page has this title.
 #[track_caller]
-pub fn expect_title(page: &Page, title: impl Into<Text>) {
-    // The browser takes the title from there, and a drawing can have elements of that name too.
-    let title_of_page = page.locator("head > title");
+pub fn expect_title(page: &Page, title: &str) {
     count("toHaveTitle");
-    uncounted(|| expect(&title_of_page).to_have_text(title));
+    // No text claim reads what is in the head of a page.
+    let read = || page.evaluate("() => document.title.replace(/\\s+/g, ' ').trim()");
+    uncounted(|| poll(read).to_be(title));
 }
 
 #[must_use]
