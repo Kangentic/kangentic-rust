@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { launchPage, waitForBoard, createProject, createTask, collectPageErrors } from './helpers';
+import { launchPage, waitForBoard, createProject, createTask, collectPageErrors, toastCountRightNow } from './helpers';
 import type { Browser, Page } from '@playwright/test';
 
 /**
@@ -218,7 +218,8 @@ test('a rejecting prefetchRemotes does not break the drag: the drop still lands 
   // forget prefetch call.
   expect(getPageErrors()).toEqual([]);
   // Nor does the user hear of it, as with a remote that asks for a password.
-  await expect(page.getByTestId('toast')).toHaveCount(0);
+  // The toasts of the two tasks made before can still be there.
+  expect(await toastCountRightNow(page, /^(?!Task created)/)).toBe(0);
 
   await page.evaluate(() => {
     delete (window as unknown as { __mockPrefetchRemotesShouldReject?: boolean }).__mockPrefetchRemotesShouldReject;

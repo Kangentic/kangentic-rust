@@ -359,10 +359,11 @@ mod tests {
         saves.begin(Saves::contents_of(folder.path()));
         // The first look can come much later.
         std::thread::sleep(TOLD_LATE + SETTLES);
-        assert_eq!(
-            next(&mut saves),
-            ["crates/screen/src/card.rs", "crates/screen/src/lane.rs"]
-        );
+        // macOS also tells a new watch of what was written right before it, here the files of the checkout.
+        let saved = next(&mut saves);
+        for name in ["crates/screen/src/card.rs", "crates/screen/src/lane.rs"] {
+            assert!(saved.iter().any(|one| one == name), "{name} in {saved:?}");
+        }
         write("crates/screen/src/card.rs", "two");
         assert!(is_quiet(&mut saves), "later on only a change counts");
 
