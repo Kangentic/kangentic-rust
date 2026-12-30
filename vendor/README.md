@@ -17,6 +17,8 @@ The core of [Rustwright](https://github.com/Skyvern-AI/rustwright), a browser en
   - `src/native_locators.rs` is ours. It opens to a Rust program what only the Python side could reach.
   - Names, descriptions, states and the place of a click are those of Playwright 1.66.1.
   - An assertion always ends its first look.
+  - An element counts as still only after two frames that were drawn. No timer ends that wait, so a click in a window that draws none runs into
+    its limit, as in Playwright.
   - The report of its use to its makers is a feature, `telemetry`. We build without it.
   - So is `tls`, for a browser on another computer. With it, our programs would come to a second library for encryption.
 - **What holds it:** the tests of `crates/libraries/browser-page` ask it 4,956 questions that Playwright has answered.
