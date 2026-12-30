@@ -40496,8 +40496,11 @@ async fn wait_for_guarded_locator_point(
         if force && state.attached && !actionable {
             return Err(ActionabilityError::NotVisible.into());
         }
+        // One that is still moving was not scrolled yet, so the first way to scroll is still to come.
+        if force || (state.stable && state.visible && (state.enabled || !requires_enabled)) {
+            attempt = attempt.wrapping_add(1);
+        }
         last_state = Some(state);
-        attempt = attempt.wrapping_add(1);
         if let Some(hit_tested) = hit_tested.filter(|_| actionable && !framed) {
             // The page itself sends its input, so the point it named is the point of the browser.
             return Ok(ResolvedLocatorPoint {
