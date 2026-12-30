@@ -35,6 +35,17 @@ struct Disk {
     refused: Mutex<Vec<(&'static str, String)>>,
     /// Put before the path a link names.
     link_prefix: Mutex<&'static str>,
+    /// A path, how many more looks at it are answered as the disk has it, and what becomes of the one after.
+    changes: Mutex<Vec<(String, usize, Change)>>,
+}
+
+/// What another program does to a path between two looks at it.
+#[derive(Clone, Copy)]
+enum Change {
+    /// The path is removed.
+    Gone,
+    /// The path cannot be asked about.
+    Held,
 }
 
 impl Disk {
@@ -44,6 +55,32 @@ impl Disk {
 
     fn refuse_nothing(&self) {
         lock(&self.refused).clear();
+    }
+
+    fn change_after(&self, looks: usize, path: &str, change: Change) {
+        lock(&self.changes).push((path.to_owned(), looks, change));
+    }
+
+    fn look(&self, path: &str) -> io::Result<()> {
+        let mut changes = lock(&self.changes);
+        let Some((_, looks, change)) = changes.iter_mut().find(|(about, ..)| about == path) else {
+            return Ok(());
+        };
+        if *looks > 0 {
+            *looks -= 1;
+            return Ok(());
+        }
+        match change {
+            Change::Gone => {
+                // Only a file or a link, which this removes without what it leads to.
+                SystemFiles
+                    .remove_file(path)
+                    .or_else(|_| SystemFiles.remove_directory(path))
+                    .ok();
+                Err(io::ErrorKind::NotFound.into())
+            }
+            Change::Held => Err(io::Error::other("resource busy")),
+        }
     }
 
     fn ask(&self, call: &'static str, path: &str) -> io::Result<()> {
@@ -64,6 +101,7 @@ impl Files for Disk {
     }
     fn link_stat(&self, path: &str) -> io::Result<FileStat> {
         self.ask("lstat", path)?;
+        self.look(path)?;
         SystemFiles.link_stat(path)
     }
     fn real_path(&self, path: &str) -> io::Result<String> {
@@ -572,6 +610,26 @@ async fn links_a_folder_through_a_junction() {
     assert!(junction::exists(link).unwrap());
 }
 
+/// A folder that could not become a junction would look like the account's own, and hide what the home has.
+#[cfg(windows)]
+#[test]
+fn leaves_no_folder_behind_when_a_junction_cannot_be_made() {
+    let temporary = tempfile::tempdir().unwrap();
+    let link = temporary
+        .path()
+        .join("projects")
+        .to_string_lossy()
+        .into_owned();
+    // Longer than a junction can hold.
+    let target = format!(r"C:\{}", "a".repeat(10_000));
+    assert!(SystemFiles.link_directory(&target, &link).is_err());
+    assert!(!SystemFiles.exists(&link));
+    // A folder that was there before stays.
+    SystemFiles.create_new_directory(&link).unwrap();
+    assert!(SystemFiles.link_directory(&target, &link).is_err());
+    assert!(SystemFiles.exists(&link));
+}
+
 #[tokio::test]
 async fn drops_an_inherited_home_that_leads_to_an_account_through_a_link() {
     let bench = bench();
@@ -820,6 +878,77 @@ async fn reports_a_link_the_disk_does_not_make() {
     assert_eq!(bench.provision(&entries).await, CLEAN);
     assert!(bench.leads_to(&links[0], "home/projects"));
     assert_eq!(bench.read(&links[2]), "of the account\n");
+}
+
+/// What another program does between the look at a link and its removal is left as it is.
+#[tokio::test]
+async fn leaves_a_link_that_changed_while_it_was_about_to_be_replaced() {
+    for change in [Change::Gone, Change::Held] {
+        let bench = bench();
+        let (link, plan_link) = (format!("{ACCOUNT}/projects"), format!("{ACCOUNT}/plans"));
+        bench.link("accounts/claude/3/projects", &link);
+        bench.link("home/plans", &plan_link);
+        for held in [&link, &plan_link] {
+            bench.disk.change_after(1, &bench.path(held), change);
+        }
+        let report = bench
+            .provision_with("home", &[projects(), plans()], bench.known(None))
+            .await;
+        match change {
+            Change::Gone => {
+                assert_eq!(report, CLEAN);
+                assert!(!bench.exists(&link) && !bench.exists(&plan_link));
+            }
+            Change::Held => {
+                assert_eq!(codes(&report), [AccountFolderProblemCode::LinkFailed; 2]);
+                for problem in &report.problems {
+                    let detail = &problem.detail;
+                    assert!(detail.starts_with("Could not remove the link "), "{detail}");
+                }
+                assert!(report.conversation_link_failed);
+                bench.disk.changes.lock().unwrap().clear();
+                assert!(bench.leads_to(&link, "accounts/claude/3/projects"));
+                assert!(bench.leads_to(&plan_link, "home/plans"));
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn reports_a_folder_of_its_own_that_cannot_be_made() {
+    let bench = bench();
+    let folder = format!("{ACCOUNT}/plans");
+    bench.disk.refuse("mkdir", &bench.path(&folder));
+    let report = bench.provision(&[plans()]).await;
+    assert_eq!(codes(&report), [AccountFolderProblemCode::LinkFailed]);
+    assert!(report.problems[0].detail.starts_with("Could not create "));
+    assert!(!report.conversation_link_failed);
+    assert!(!bench.exists(&folder));
+}
+
+/// A conversation that its CLI removes while the folder moves into the home is no clash, and nothing is kept aside.
+#[tokio::test]
+async fn passes_over_a_file_that_went_away_while_the_folder_was_cleared() {
+    let bench = bench();
+    let held = format!("{ACCOUNT}/projects/session-1.jsonl");
+    bench.write(&held, "one");
+    bench.disk.change_after(0, &bench.path(&held), Change::Gone);
+    assert_eq!(bench.provision(&[projects()]).await, CLEAN);
+    assert!(bench.leads_to(&format!("{ACCOUNT}/projects"), "home/projects"));
+    assert_eq!(bench.aside("projects"), None);
+}
+
+#[tokio::test]
+async fn adds_nothing_to_the_history_of_the_home_that_has_every_line() {
+    let bench = bench();
+    bench.write("home/history.jsonl", "first\nsecond\n");
+    bench.write(&format!("{ACCOUNT}/history.jsonl"), "second\n\nfirst\n");
+    assert_eq!(bench.provision(&[history()]).await, CLEAN);
+    assert_eq!(bench.read("home/history.jsonl"), "first\nsecond\n");
+    assert_eq!(
+        bench.read(&format!("{ACCOUNT}/history.jsonl")),
+        "first\nsecond\n"
+    );
 }
 
 #[tokio::test]
@@ -1119,6 +1248,8 @@ async fn refuses_a_folder_of_the_user_that_overlaps_the_home() {
     let platform = Platform::current();
     bench.make_folder("home/inner");
     bench.make_folder("claude-work");
+    // A link of the user that leads elsewhere refuses nothing.
+    bench.link("elsewhere", "claude-work/notes");
     bench.link("home/projects", "linking/projects");
     bench.write("a-file", "");
     let home = bench.path("home");

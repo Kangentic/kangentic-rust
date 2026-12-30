@@ -29,12 +29,6 @@ impl OllamaAgent {
         }
     }
 
-    /// The adapter itself, for what only Ollama has.
-    #[must_use]
-    pub const fn adapter(&self) -> &Arc<OllamaAdapter> {
-        &self.adapter
-    }
-
     fn declared() -> AgentFacts {
         AgentFacts {
             name: OllamaAdapter::NAME,

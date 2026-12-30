@@ -41,9 +41,7 @@ pub trait FreshSessionAgent: Send + Sync + 'static {
     fn supports_caller_session_id(&self) -> bool;
 
     /// Whether the CLI can make an empty conversation and say its id.
-    fn can_create_session_id(&self) -> bool {
-        false
-    }
+    fn can_create_session_id(&self) -> bool;
 
     /// Whether this launch reports the id by itself, so that none has to be made.
     fn reports_launch_session_id(&self, _launch: &FreshLaunch) -> bool {

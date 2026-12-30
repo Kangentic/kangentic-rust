@@ -1329,3 +1329,81 @@ async fn reads_the_help_again_of_a_claude_that_was_replaced() {
         assert_eq!(help_count(), helps_read);
     }
 }
+
+const CLI_IN_DISTRO: &str = r"\\wsl.localhost\Ubuntu\usr\bin\claude";
+
+/// A Claude of a distro has its picker opened there, through `wsl.exe`.
+#[tokio::test(start_paused = true)]
+async fn opens_the_claude_of_a_distro_through_wsl() {
+    let bench = ClaudeBench::new(Platform::Windows, Environment::default());
+    bench.bench.disk.put_folder(r"C:\Temp");
+    bench
+        .bench
+        .disk
+        .put_folder(r"\\wsl.localhost\Ubuntu\home\dev");
+    bench.bench.programs.have_a_distro("");
+    bench.plays_pipes();
+    bench.played.in_terminal(|_, claude| claude.exits(0));
+    let models = models_of(&bench, ProbeTimings::default());
+    assert!(models.probe(CLI_IN_DISTRO, false).await.is_none());
+    let claude = bench.played.terminal();
+    assert!(claude.file.ends_with("wsl.exe"), "{}", claude.file);
+    for argument in ["Ubuntu", "/usr/bin/claude", "--safe-mode"] {
+        assert!(
+            claude.args.iter().any(|known| known == argument),
+            "{:?}",
+            claude.args
+        );
+    }
+}
+
+/// A terminal whose output ends before Claude says it left is still killed after the grace.
+#[tokio::test(start_paused = true)]
+async fn kills_a_claude_whose_terminal_went_quiet() {
+    let (bench, models) = search();
+    let picker = picker_2_1_170();
+    bench.played.in_terminal(move |keys, claude| {
+        picker(keys, claude);
+        if keys == "\x1b" {
+            claude.hangs_up();
+        }
+    });
+    assert!(models.probe(CLI, false).await.is_some());
+    let claude = bench.played.terminal();
+    let closed_at = Instant::now();
+    claude.ends_by_kill().await;
+    assert!(closed_at.elapsed() >= ProbeTimings::default().exit_grace);
+}
+
+/// Output of a Claude that answered is not its end. It is stopped all the same when it stays.
+#[tokio::test(start_paused = true)]
+async fn stops_a_claude_that_talks_on_and_does_not_leave() {
+    let (bench, _) = search();
+    bench.played.over_pipes(|talk| talk.prints(answer(&opus())));
+    ask(&bench).await.unwrap();
+    bench.played.talk().prints("more\n");
+    tokio::time::sleep(Duration::from_millis(5100)).await;
+    assert_eq!(bench.played.talk().stops(), 1);
+}
+
+/// The history of a conversation is in the home of the Claude. A distro that cannot be read has none to give, and the
+/// history of this computer does not stand for it.
+#[tokio::test(start_paused = true)]
+async fn takes_no_history_of_this_computer_for_a_claude_it_cannot_reach() {
+    let bench = ClaudeBench::new(Platform::Windows, Environment::default());
+    bench
+        .bench
+        .programs
+        .no_distro
+        .store(true, Ordering::Relaxed);
+    bench.plays_pipes();
+    let line = json!({ "type": "assistant", "message": { "model": "claude-opus-4-8" } });
+    bench.bench.disk.put(
+        "C:/Users/dev/.claude/projects/-p/c-1.jsonl",
+        format!("{line}\n"),
+    );
+    let found = capabilities_of(&bench)
+        .rescan_models(CLI_IN_DISTRO, false)
+        .await;
+    assert!(found.is_none(), "{found:?}");
+}

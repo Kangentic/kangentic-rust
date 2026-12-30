@@ -28,3 +28,44 @@ pub fn resolve_known_project(
         project_path: project.path,
     }))
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_shared_types::Project;
+
+    use super::*;
+
+    /// Any question about an empty id could make a database for it.
+    struct NeverAsked;
+
+    impl Projects for NeverAsked {
+        fn list(&self) -> Result<Vec<Project>, WorkflowError> {
+            unreachable!("nobody asks")
+        }
+
+        fn list_hidden(&self) -> Result<Vec<Project>, WorkflowError> {
+            unreachable!("nobody asks")
+        }
+
+        fn get(&self, _project_id: &str) -> Result<Option<Project>, WorkflowError> {
+            unreachable!("nobody asks")
+        }
+
+        fn is_hidden(&self, _project_id: &str) -> Result<bool, WorkflowError> {
+            unreachable!("nobody asks")
+        }
+
+        fn list_including_hidden(&self) -> Result<Vec<Project>, WorkflowError> {
+            unreachable!("nobody asks")
+        }
+
+        fn context_path(&self, _project_id: &str) -> Result<Option<String>, WorkflowError> {
+            unreachable!("nobody asks")
+        }
+    }
+
+    #[test]
+    fn an_empty_project_id_from_a_phone_is_nobodys() {
+        assert!(matches!(resolve_known_project(&NeverAsked, ""), Ok(None)));
+    }
+}

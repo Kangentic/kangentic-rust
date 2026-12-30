@@ -394,4 +394,93 @@ mod tests {
         state.apply(&committed(false));
         assert!(!state.is_crashed);
     }
+
+    /// Has what every browser has to have, and notes when it was given the keyboard.
+    #[derive(Default)]
+    struct Plain(std::sync::atomic::AtomicU32);
+
+    fn done() -> Reply<()> {
+        Reply::ready(Ok(()))
+    }
+
+    impl Pane for Plain {
+        fn state(&self) -> PaneState {
+            PaneState::default()
+        }
+        fn place(&self, _: Rect) -> Reply<()> {
+            done()
+        }
+        fn cut(&self, _: Vec<Rect>) -> Reply<()> {
+            done()
+        }
+        fn show(&self) -> Reply<()> {
+            done()
+        }
+        fn hide(&self) -> Reply<()> {
+            done()
+        }
+        fn raise(&self) -> Reply<()> {
+            done()
+        }
+        fn focus(&self) -> Reply<()> {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            done()
+        }
+        fn move_to(&self, _: Place) -> Reply<()> {
+            done()
+        }
+        fn window_moved(&self) -> Reply<()> {
+            done()
+        }
+        fn close(&self) -> Reply<()> {
+            done()
+        }
+        fn send(&self, _: Option<&str>, _: &str, _: Value) -> Answer {
+            Answer::from_text(Reply::ready(Err(PaneError::Closed)))
+        }
+        fn events(&self, _: &[&str]) -> Reply<CdpEvents> {
+            Reply::ready(Err(PaneError::Closed))
+        }
+        fn navigate(&self, _: &str) -> Reply<()> {
+            done()
+        }
+        fn reload(&self) -> Reply<()> {
+            done()
+        }
+        fn stop(&self) -> Reply<()> {
+            done()
+        }
+        fn go_back(&self) -> Reply<()> {
+            done()
+        }
+        fn go_forward(&self) -> Reply<()> {
+            done()
+        }
+        fn set_zoom(&self, _: f64) -> Reply<()> {
+            done()
+        }
+        fn set_muted(&self, _: bool) -> Reply<()> {
+            done()
+        }
+        fn set_user_agent(&self, _: &str) -> Reply<()> {
+            done()
+        }
+    }
+
+    #[tokio::test]
+    async fn a_browser_that_can_do_no_more_leaves_the_page_as_it_is() {
+        let pane = Plain::default();
+        let tint = Tint {
+            color: [0, 0, 0],
+            opacity: 0.5,
+            fade: Duration::ZERO,
+        };
+        assert_eq!(pane.take_input(false).await, Ok(()));
+        assert_eq!(pane.tint(tint).await, Ok(()));
+        assert_eq!(pane.number(), None);
+        assert_eq!(pane.0.load(std::sync::atomic::Ordering::SeqCst), 0);
+        // Where it cannot say at which end Tab came in, the page gets the keyboard all the same.
+        assert_eq!(pane.tab_into(true).await, Ok(()));
+        assert_eq!(pane.0.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
 }

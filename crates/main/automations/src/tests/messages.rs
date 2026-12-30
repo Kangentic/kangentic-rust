@@ -951,3 +951,23 @@ fn a_session_that_starts_after_the_wait_was_called_off_is_no_answer() {
         assert_eq!(started.now_or_never(), Some(false));
     }
 }
+
+/// A recap that never ends lets what waited for it go, and the log says why it went.
+#[test]
+fn says_in_the_log_that_a_recap_turn_did_not_end() {
+    kangentic_port_fixtures::keep_every_line();
+    let lines = super::held::Lines::default();
+    let _listening = tracing::subscriber::set_default(lines.clone());
+    replay("recap-turns", App::new, App::call);
+    assert!(lines.say("[recap-turns] The recap turn of session "));
+}
+
+/// A saved prompt that goes out as it was written, because its variables could not be read, is named in the log.
+#[test]
+fn says_in_the_log_that_a_held_prompt_kept_its_variables() {
+    kangentic_port_fixtures::keep_every_line();
+    let lines = super::held::Lines::default();
+    let _listening = tracing::subscriber::set_default(lines.clone());
+    replay("held-messages", App::new, App::call);
+    assert!(lines.say("[held-messages] Could not resolve a held prompt's variables for task "));
+}

@@ -82,5 +82,6 @@ dioxus-ssr.workspace = true
 kangentic-port-fixtures.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+kangentic-browser-sessions.workspace = true
 kangentic-remote-hosts.workspace = true
 tempfile.workspace = true

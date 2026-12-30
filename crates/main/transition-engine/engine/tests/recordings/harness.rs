@@ -2,6 +2,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_executor::LocalPool;
@@ -17,6 +18,9 @@ use rusqlite::Connection;
 use rusqlite::types::ValueRef;
 use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Value, json};
+use tracing::field::{Field, Visit};
+use tracing::span::{Attributes, Id, Record};
+use tracing::{Metadata, Subscriber};
 
 use super::cleanup_world::NOW_MS;
 
@@ -227,4 +231,72 @@ pub fn select(rows: &TestRows, query: &str) -> Vec<Value> {
 /// A value that may be `null`, apart from one that is missing.
 pub fn stated<'de, D: Deserializer<'de>>(value: D) -> Result<Option<Option<String>>, D::Error> {
     Option::deserialize(value).map(Some)
+}
+
+/// The lines this thread writes to the log, each behind its level.
+pub struct Written {
+    lines: Arc<Mutex<Vec<String>>>,
+    _listening: tracing::subscriber::DefaultGuard,
+}
+
+impl Written {
+    pub fn listen() -> Self {
+        kangentic_port_fixtures::keep_every_line();
+        let lines = Arc::default();
+        Self {
+            _listening: tracing::subscriber::set_default(Lines(Arc::clone(&lines))),
+            lines,
+        }
+    }
+
+    /// The lines since the last call.
+    pub fn take(&self) -> Vec<String> {
+        std::mem::take(&mut *self.lines.lock().unwrap())
+    }
+}
+
+/// Fails when a line is not among the written ones. `%` at the end of `line` stands for any rest.
+pub fn assert_written(lines: &[String], line: &str) {
+    let found = match line.strip_suffix('%') {
+        Some(start) => lines.iter().any(|one| one.starts_with(start)),
+        None => lines.iter().any(|one| one == line),
+    };
+    assert!(found, "{line}\nis not in\n{}", lines.join("\n"));
+}
+
+struct Message(String);
+
+impl Visit for Message {
+    fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+        if field.name() == "message" {
+            self.0 = format!("{value:?}");
+        }
+    }
+}
+
+struct Lines(Arc<Mutex<Vec<String>>>);
+
+impl Subscriber for Lines {
+    fn enabled(&self, _: &Metadata<'_>) -> bool {
+        true
+    }
+
+    fn new_span(&self, _: &Attributes<'_>) -> Id {
+        Id::from_u64(1)
+    }
+
+    fn record(&self, _: &Id, _: &Record<'_>) {}
+
+    fn record_follows_from(&self, _: &Id, _: &Id) {}
+
+    fn event(&self, event: &tracing::Event<'_>) {
+        let mut message = Message(String::new());
+        event.record(&mut message);
+        let line = format!("{} {}", event.metadata().level(), message.0);
+        self.0.lock().unwrap().push(line);
+    }
+
+    fn enter(&self, _: &Id) {}
+
+    fn exit(&self, _: &Id) {}
 }

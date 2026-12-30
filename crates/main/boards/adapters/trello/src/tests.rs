@@ -348,8 +348,11 @@ async fn a_board_that_fails_leaves_the_other_read_running() {
 async fn keeps_trellos_error_when_the_file_cannot_be_deleted() {
     let rig = Rig::answering([(401, json!("invalid token"))]).await;
     rig.outside.files.refuse_writes();
+    let log = crate::testing_log::Log::listen();
     let error = rig.trello.list_boards().await.unwrap_err();
     assert_eq!(error.to_string(), "invalid token");
+    let named = ["WARN", "could not delete the dead credential", "error="];
+    log.assert_says(&named, &["ATTA1"]);
     assert!(rig.connection().clear_credential().await.is_err());
 }
 
@@ -669,4 +672,60 @@ async fn saves_a_browser_sign_in_only_when_it_worked() {
         (saved.kind, saved.api_key),
         (TrelloConnectKind::KangenticKey, secret(API_KEY))
     );
+}
+
+/// "Open the page again" must open the page of this service's waiting sign-in, not another one.
+// runs-here: it listens on a port of this computer.
+#[tokio::test]
+async fn opens_the_waiting_page_again_when_asked() {
+    let rig = Rig::new(None, FakeHttp::default()).await;
+    let browser = Arc::new(FakeBrowser::default());
+    let connection = rig.connection_with(browser.clone());
+    let asked_again = async {
+        while browser.opened().is_empty() {
+            tokio::task::yield_now().await;
+        }
+        connection.reopen_sign_in().await.unwrap();
+        connection.cancel_sign_in();
+    };
+    let signing_in = async { tokio::join!(connection.sign_in(), asked_again).0 };
+    let limit = std::time::Duration::from_secs(30);
+    tokio::time::timeout(limit, signing_in)
+        .await
+        .unwrap()
+        .unwrap();
+    let opened = browser.opened();
+    assert_eq!(opened.len(), 2);
+    assert_eq!(opened[0], opened[1]);
+}
+
+/// A network that is down is not a refusal of the token, so it does not read as one.
+#[tokio::test(start_paused = true)]
+async fn passes_on_a_network_failure_at_the_end_of_a_sign_in() {
+    let down = FakeHttp::with([Err(NetworkFailure::TimedOut)]);
+    let rig = Rig::new(None, down).await;
+    let options = sign_in_options(rig.trello.clone(), Arc::new(FakeBrowser::default())).unwrap();
+    let ended = (options.finish)(secret("ATTA-token")).await;
+    assert!(
+        ended.is_err() && !matches!(ended, Err(BoardError::SignInFailed(_))),
+        "{ended:?}"
+    );
+}
+
+#[tokio::test]
+async fn writes_the_sign_in_again_when_the_secret_store_asks_for_it() {
+    let rig = Rig::new(Some(("key-1", "ATTA1")), FakeHttp::default()).await;
+    let written = rig.outside.store.encrypted().len();
+    rig.outside
+        .store
+        .set(|state| state.should_re_encrypt = true);
+    assert!(rig.trello.credential().await.is_some());
+    assert_eq!(rig.outside.store.encrypted().len(), written + 1);
+}
+
+#[tokio::test]
+async fn lists_no_board_without_an_error_when_the_account_has_none() {
+    let rig = Rig::answering([(200, json!([]))]).await;
+    let listed = rig.connection().list_boards().await.unwrap();
+    assert_eq!(to_json(listed), json!({ "boards": [] }));
 }

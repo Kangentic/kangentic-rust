@@ -9,6 +9,9 @@ pub use kangentic_ipc_helpers::app::{
     AppState, Failure, FixedTags, HANDLER_STEP, MainWindow, McpConnection, OpenProject, Reports,
     SessionPathContext, Sessions, ToolServer,
 };
+// The stand-ins of a start, which the tests take from `kangentic-ipc-helpers`, name these here.
+#[cfg(test)]
+pub(crate) use kangentic_ipc_helpers::app::{Agents, BackgroundStopper, ServiceAgent};
 pub use kangentic_ipc_helpers::project_repos::{ProjectContext, ProjectRepos, Repos};
 pub use kangentic_ipc_helpers::task_write_announce::{
     SenderPage, TaskBoardChange, TaskWriteAnnouncer,

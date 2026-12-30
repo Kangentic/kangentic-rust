@@ -27,7 +27,7 @@ use kangentic_devtools::preview::clones::{
 use kangentic_shared_types::Project;
 use tokio::time::{Instant, sleep, timeout};
 
-use crate::fakes::{TestData, memory};
+use crate::fakes::{Log, TestData, memory};
 
 /// Every folder an agent was told of.
 #[derive(Default)]
@@ -35,6 +35,8 @@ pub struct Agents {
     told: Mutex<Vec<String>>,
     /// Whether the agent's settings take no folder.
     refuse: AtomicBool,
+    /// Whether it takes the answer about instructions from outside too.
+    declines: AtomicBool,
 }
 
 #[async_trait]
@@ -59,7 +61,10 @@ impl PreviewAgents for Agents {
             .lock()
             .unwrap()
             .push(format!("decline {agent} {folder}"));
-        Err("a clone is made all the same".to_owned())
+        match self.declines.load(Ordering::SeqCst) {
+            true => Ok(()),
+            false => Err("a clone is made all the same".to_owned()),
+        }
     }
 }
 
@@ -467,4 +472,59 @@ async fn keeps_the_ceilings_the_app_was_started_with() {
         rig.git.run(&text(&folder), &["status"], &[]).await.unwrap();
         assert_eq!(seen.lock().unwrap().pop(), Some(expected));
     }
+}
+
+/// The original leaves a column in plan mode. A preview with a real agent takes that out too. A board that names
+/// no column by id, or that cannot be read, gets no file beside it, and only the second is worth a warning.
+// runs-here: git is a closure here, and only the repository of the test is made with a real one.
+#[tokio::test]
+async fn writes_the_file_of_this_computer_for_the_columns_of_the_board() {
+    let log = Log::listen();
+    let rig = Rig::new();
+    rig.agents.declines.store(true, Ordering::SeqCst);
+    let board = Arc::new(Mutex::new(String::new()));
+    let given = Arc::clone(&board);
+    let executor = move |request: HostExecRequest, _| {
+        let ExecCommand::File { args, .. } = request.command else {
+            panic!("a line of the shell")
+        };
+        match args[0].as_str() {
+            "clone" => fs::create_dir_all(Path::new(args.last().unwrap()).join(".git")).unwrap(),
+            _ => {
+                let folder = PathBuf::from(request.options.cwd.unwrap());
+                fs::write(folder.join("kangentic.json"), &*given.lock().unwrap()).unwrap();
+            }
+        }
+        Box::pin(async { Ok(ExecOutput::default()) }) as _
+    };
+    rig.off_main.set_executor(Some(Arc::new(executor)));
+    let strict = rig.clones_with(Arc::new(SystemFiles)).without_plan_mode();
+    let worktree = text(&rig.worktree);
+    let local = async |clones: &PreviewClones, text: &str| {
+        *board.lock().unwrap() = text.to_owned();
+        let project = clones.create(&worktree).await.unwrap();
+        fs::read_to_string(Path::new(&project.path).join("kangentic.local.json")).ok()
+    };
+    let plan = r#"{"columns":[{"id":"a","permissionMode":"plan"}]}"#;
+
+    let written = local(&strict, plan).await.unwrap();
+    assert!(
+        written.contains("\"permissionMode\": \"acceptEdits\""),
+        "{written}"
+    );
+    assert_eq!(
+        local(&strict, r#"{"columns":[{"name":"No id"}]}"#).await,
+        None
+    );
+    let warned = log.holding("[DEV] Preview");
+    assert!(warned.is_empty(), "{warned:?}");
+
+    assert_eq!(local(&strict, "not a board").await, None);
+    let warned = log.holding("[DEV] Preview cheap-model override failed for ");
+    assert_eq!(warned.len(), 1, "{warned:?}");
+
+    // The same board in a preview with a mock agent keeps its plan mode.
+    let original = rig.clones_with(Arc::new(SystemFiles));
+    let written = local(&original, plan).await.unwrap();
+    assert!(!written.contains("permissionMode"), "{written}");
 }

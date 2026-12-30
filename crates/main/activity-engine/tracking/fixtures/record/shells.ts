@@ -319,9 +319,20 @@ const behindShim: Step[] = [
   ...cycles(3),
 ];
 
+/** A shell that is already followed is named once more between two looks, and the next look comes when it was
+ *  due. And the watcher is ended twice. */
+const namedAgain: Step[] = [
+  ...watched([...TERMINAL, row(12, 11, 'bash')]),
+  ['set', 'shells', { one: { named: ['b1'], unnamed: 0 } }], ['registerShellPid', 'one', 'b1', 12],
+  ...cycles(8), ['advance', 1000],
+  ['noteBackgroundShellStarted', 'one', 'b1', false],
+  ...cycles(4),
+  ['dispose'], ['dispose'],
+];
+
 const ODD_STORIES = [
   fewMissing(false, 'first'), fewMissing(false, 'second'), fewMissing(true, 'first'), fewMissing(true, 'second'),
-  ...['101', '0101', '+101', '101 '].map(namedByNumber), shrinkingFile, listWithoutTerminal, noTerminal, behindShim,
+  ...['101', '0101', '+101', '101 '].map(namedByNumber), shrinkingFile, listWithoutTerminal, noTerminal, behindShim, namedAgain,
 ].map((told): [Step[]] => [told]);
 
 /** Runs a story. Each step gives the calls the watcher made back, with their times, and how often it listed the processes. */

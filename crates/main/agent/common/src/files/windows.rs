@@ -28,3 +28,15 @@ pub(super) fn device_and_inode(file: &File) -> io::Result<(u64, u64)> {
     let inode = u64::from(information.nFileIndexHigh) << 32 | u64::from(information.nFileIndexLow);
     Ok((u64::from(information.dwVolumeSerialNumber), inode))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A file that is on no disk has no number on one. It is not given zero for it.
+    #[test]
+    fn refuses_to_number_what_is_on_no_disk() {
+        let device = open_to_ask("NUL").unwrap();
+        assert!(device_and_inode(&device).is_err());
+    }
+}

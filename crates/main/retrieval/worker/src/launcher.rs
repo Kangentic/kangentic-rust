@@ -15,8 +15,8 @@ use kangentic_retrieval_index::retrieval_client::{
     RetrievalWorkerEvent, RetrievalWorkerLauncher, RetrievalWorkerProcess, StartedRetrievalWorker,
 };
 use kangentic_retrieval_index::worker_messages::ToWorkerMessage;
-use tokio::io::{AsyncBufReadExt as _, AsyncRead, AsyncWriteExt as _, BufReader};
-use tokio::process::{Child, ChildStdin, Command};
+use tokio::io::{AsyncBufReadExt as _, AsyncRead, AsyncWrite, AsyncWriteExt as _, BufReader};
+use tokio::process::{Child, Command};
 use tokio::runtime::Handle;
 use tokio::sync::mpsc;
 use tokio::time::timeout;
@@ -110,7 +110,7 @@ impl RetrievalWorkerProcess for RealProcess {
 }
 
 async fn write_messages(
-    mut input: ChildStdin,
+    mut input: impl AsyncWrite + Unpin,
     mut messages: mpsc::UnboundedReceiver<ToWorkerMessage>,
 ) {
     while let Some(message) = messages.recv().await {
@@ -186,6 +186,45 @@ mod tests {
 
     use super::*;
 
+    #[tokio::test(start_paused = true)]
+    async fn what_a_worker_wrote_last_still_comes_after_its_end() {
+        let (output, mut worker) = tokio::io::duplex(1024);
+        let (events, mut received) = mpsc::unbounded_channel();
+        // It writes and ends at once, so the end is seen before the line is read.
+        let end = async {
+            worker.write_all(b"{\"type\":\"ready\"}\n").await.unwrap();
+            Some(0)
+        };
+        read_messages(output, end, events).await;
+        assert_eq!(
+            received.recv().await,
+            Some(RetrievalWorkerEvent::Message(FromWorkerMessage::Ready))
+        );
+        assert_eq!(
+            received.recv().await,
+            Some(RetrievalWorkerEvent::Exited(Some(0)))
+        );
+    }
+
+    /// As Electron gives the code of a worker.
+    #[cfg(windows)]
+    #[test]
+    fn the_code_of_a_worker_is_unsigned() {
+        use std::os::windows::process::ExitStatusExt as _;
+
+        let crashed = ExitStatus::from_raw(0xC000_0005);
+        assert_eq!(exit_code(crashed), Some(3_221_225_477));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_worker_that_was_ended_by_a_signal_has_it_for_its_code() {
+        use std::os::unix::process::ExitStatusExt as _;
+
+        assert_eq!(exit_code(ExitStatus::from_raw(9)), Some(9));
+        assert_eq!(exit_code(ExitStatus::from_raw(3 << 8)), Some(3));
+    }
+
     /// On Windows a program the worker started can hold its output open.
     #[tokio::test(start_paused = true)]
     async fn an_output_that_stays_open_does_not_hide_the_end() {
@@ -208,5 +247,19 @@ mod tests {
         ];
         assert_eq!(told, expected);
         drop(worker);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn nothing_more_is_taken_once_the_worker_reads_nothing() {
+        let (input, worker) = tokio::io::duplex(1024);
+        drop(worker);
+        let (messages, to_write) = mpsc::unbounded_channel();
+        messages.send(ToWorkerMessage::Shutdown).unwrap();
+
+        // The sender stays, so only the failed write ends it.
+        let written = write_messages(input, to_write);
+        timeout(Duration::from_secs(30), written).await.unwrap();
+
+        assert!(messages.send(ToWorkerMessage::Shutdown).is_err());
     }
 }

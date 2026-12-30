@@ -132,6 +132,47 @@ mod tests {
         assert_eq!(caught.name.as_deref(), Some("SqliteError"));
     }
 
+    /// What no database said is reported as a plain `Error` with its own words.
+    #[test]
+    fn a_failure_that_sqlite_did_not_make_keeps_its_words() {
+        let refused = OpenError::Initialize("no".into());
+        let caught = caught_error(&refused);
+        assert_eq!(
+            (caught.name.as_deref(), caught.message.as_str()),
+            (Some("Error"), "no")
+        );
+        let unusable = kangentic_database::DatabaseError::ProjectId("..".to_owned());
+        let caught = caught_error(&unusable);
+        assert_eq!(
+            (caught.name.as_deref(), caught.message),
+            (Some("Error"), unusable.to_string())
+        );
+    }
+
+    /// The words are the `stage` tags of the original's reports, and none is sent for a folder.
+    #[test]
+    fn a_report_says_which_database_and_which_step() {
+        for (stage, step, word) in [
+            (OpenStage::Open, OpenStep::Open, "open"),
+            (OpenStage::Pragma, OpenStep::Pragma, "pragma"),
+            (OpenStage::Migrate, OpenStep::Migrate, "migrate"),
+        ] {
+            let failed = OpenError::from(OpenFailure {
+                database: DatabaseKind::Project,
+                stage,
+                error: sqlite(10, "disk I/O error").into(),
+            });
+            assert_eq!(failed.step(), Some((DatabaseKind::Project, step)));
+            assert_eq!(step.word(), word);
+        }
+        let refused = OpenError::Initialize("no".into());
+        assert_eq!(
+            refused.step(),
+            Some((DatabaseKind::Project, OpenStep::Initialize))
+        );
+        assert_eq!(OpenStep::Initialize.word(), "initialize");
+    }
+
     #[test]
     fn any_other_error_is_shown_by_its_text() {
         // The name better-sqlite3 gives an unknown code does not start with SQLITE_.

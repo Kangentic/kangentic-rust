@@ -327,8 +327,12 @@ pub struct Setup {
     pub is_focused: bool,
     pub agent_working: Option<AgentWorking>,
     pub has_fallback: bool,
+    /// The fallback is there and does not start.
+    pub fallback_fails: bool,
+    /// Whether the app has set what hears of events and of the hosts yet.
+    pub listens: bool,
     pub is_packaged: bool,
-    /// Where the stall at quit goes below the test's folder.
+    /// Where the stall at quit goes below the test's folder. Empty for an app that names no file.
     pub stall_file: &'static str,
 }
 
@@ -339,6 +343,8 @@ impl Default for Setup {
             is_focused: false,
             agent_working: None,
             has_fallback: false,
+            fallback_fails: false,
+            listens: true,
             is_packaged: false,
             stall_file: PTY_HOST_STALL_AT_QUIT_FILE_NAME,
         }
@@ -441,9 +447,16 @@ impl Rig {
         let fallback = Arc::new(Fallback::default());
         let monitor = Arc::new(LagMonitor::new(Arc::new(SystemMeasuringClock::default())));
         let ping_failures = Arc::<Mutex<Vec<RemoteError>>>::default();
+        let fails = setup.fallback_fails;
         let start_fallback = setup.has_fallback.then(|| {
             let fallback = Arc::clone(&fallback);
-            Box::new(move || Ok(Arc::clone(&fallback) as Arc<dyn HostTransport>)) as StartFallback
+            let start = move || {
+                if fails {
+                    return Err(io::Error::other("no thread left"));
+                }
+                Ok(Arc::clone(&fallback) as Arc<dyn HostTransport>)
+            };
+            Box::new(start) as StartFallback
         });
         let failures = Arc::clone(&ping_failures);
         let processes = Arc::new(FakeProcesses::default());
@@ -463,7 +476,7 @@ impl Rig {
             home_directory: "/home/dev".to_owned(),
             platform: Platform::Linux,
             is_packaged: setup.is_packaged,
-            stall_at_quit_file: Some(stall_file.clone()),
+            stall_at_quit_file: (!setup.stall_file.is_empty()).then(|| stall_file.clone()),
             is_agent_working: setup.agent_working,
             start_fallback,
             report_ping_failure: Box::new(move |error| lock(&failures).push(error.clone())),
@@ -471,9 +484,11 @@ impl Rig {
         let transport = UtilityHostTransport::new(parts, Handle::current());
         let events = Arc::<Mutex<Vec<HostEvent>>>::default();
         let heard = Arc::clone(&events);
-        transport.set_event_listener(Arc::new(move |event| lock(&heard).push(event)));
         let lifecycle = Arc::new(Lifecycle::default());
-        transport.set_lifecycle_listener(lifecycle.clone());
+        if setup.listens {
+            transport.set_event_listener(Arc::new(move |event| lock(&heard).push(event)));
+            transport.set_lifecycle_listener(lifecycle.clone());
+        }
         Self {
             transport,
             launcher,

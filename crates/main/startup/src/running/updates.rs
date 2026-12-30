@@ -106,6 +106,7 @@ mod tests {
     use kangentic_activity_tracking::{OpenWork, Timers};
     use kangentic_pty_sessions::events::{ManagerEvent, TurnEnded};
     use kangentic_pty_sessions::typing::safe_point::SafePointReader;
+    use kangentic_quiet_sessions::{QuietSessions, play};
     use kangentic_shared_types::{ActivityState, ActivityStatsSnapshot, Session};
     use kangentic_transition_engine::spawn_progress::SpawnPhase;
     use serde_json::json;
@@ -270,5 +271,33 @@ mod tests {
         assert_eq!(world.changes.get(), 0);
         world.starts.emit("task", SpawnPhase::StartingAgent);
         assert_eq!(world.changes.get(), 1);
+    }
+
+    // runs-here: the terminal host is a fake, so no process starts or ends.
+    #[test]
+    fn asks_the_real_session_manager_which_agents_run_here_and_hears_it() {
+        play(async {
+            let quiet = QuietSessions::new().await.unwrap();
+            for (session, task) in [("s-1", "task-1"), ("s-2", "task-2")] {
+                let input = quiet.input(session, task, "project").unwrap();
+                quiet.start(input).await.unwrap();
+            }
+            let manager: &SessionManager = &quiet.manager;
+            let running = || {
+                let mut ids = WorkingAgentReader::local_running_session_ids(manager);
+                ids.sort();
+                ids
+            };
+            assert_eq!(running(), ["s-1", "s-2"]);
+
+            let exits = Rc::new(Cell::new(0));
+            let heard = exits.clone();
+            let _listening = SessionsOfUpdater::events(manager)
+                .on(EventKind::Exit, move |_| heard.set(heard.get() + 1));
+            quiet.exit("s-1", 0).await;
+            assert_eq!(exits.get(), 1);
+            assert_eq!(running(), ["s-2"]);
+        })
+        .unwrap();
     }
 }

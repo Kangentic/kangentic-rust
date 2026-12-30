@@ -117,7 +117,8 @@ impl Previews {
         blocking(move || lockfiles.read(&root)).await
     }
 
-    fn task_worktrees(&self, project_path: &str) -> Vec<String> {
+    /// The folders of a project's tasks. It reads the disk on the thread that asks.
+    pub fn task_worktrees(&self, project_path: &str) -> Vec<String> {
         let (files, platform) = (&self.lockfiles.files, self.lockfiles.platform);
         let root = worktrees_root_for(project_path, platform);
         match files.names_in(&root) {

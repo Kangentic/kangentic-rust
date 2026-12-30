@@ -1,5 +1,7 @@
 //! The recordings of `fixtures/record/service.ts`: one service on a database and a disk in memory.
 
+use std::fmt::{Debug, Write};
+use std::io::ErrorKind;
 use std::sync::atomic::{AtomicI64, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
@@ -10,7 +12,8 @@ use kangentic_accounts::accounts::SpawnAccounts;
 use kangentic_accounts::background_stop::stop_background_session_on_account;
 use kangentic_accounts::error::AccountError;
 use kangentic_accounts::folder::{
-    AccountFolderReport, AccountFolders, FolderDisk, FolderError, FolderHost, ProvisionInput,
+    AccountFolderProblem, AccountFolderProblemCode, AccountFolderReport, AccountFolders,
+    FolderDisk, FolderError, FolderHost, ProvisionInput,
 };
 use kangentic_accounts::inherited_home::{DefaultHomeOrigin, InheritedHomes};
 use kangentic_accounts::report::AccountReports;
@@ -601,6 +604,15 @@ impl AccountServiceHost for Host {
             refreshing.fetch_sub(1, Ordering::SeqCst);
             if let (Ok(report), Some(is_private)) = (&mut report, is_private) {
                 report.history_private = is_private;
+                if is_private {
+                    report.problems.push(AccountFolderProblem {
+                        entry: "projects".to_owned(),
+                        code: AccountFolderProblemCode::HistoryPrivate,
+                        detail: String::new(),
+                        shape: None,
+                        link_target: None,
+                    });
+                }
             }
             report
         })
@@ -1130,6 +1142,8 @@ fn keeps_whether_the_history_of_a_folder_is_private() {
         [kept(0), kept(2), kept(3), kept(5)],
         [Value::Null, json!(true), Value::Null, json!(false)]
     );
+    // A private history is shown in the list. It is no problem to report.
+    assert_eq!(steady[2]["reports"], json!([]));
 }
 
 /// A promise that is settled still answers after its caller went on. An answer of the host can be there at once here.
@@ -1226,5 +1240,130 @@ fn finds_the_account_of_a_conversation_as_the_original() {
             env: Environment::new(),
         });
         case.assert_returns(&resume_account_match(ran_on, resolved.as_ref()));
+    });
+}
+
+#[test]
+fn adds_no_account_when_its_folder_cannot_be_made() {
+    let disk = Arc::new(FakeDisk::default());
+    let folder = "/config/accounts/claude/2";
+    disk.fail("write", folder, ErrorKind::PermissionDenied);
+    let steps = vec![json!({ "call": "createFolderAccount", "values": ["claude"] })];
+    let steady = replay(run(disk, "DELETE FROM agent_accounts;", &json!({}), steps));
+    assert!(steady[0]["answers"][0][1]["failed"].is_string());
+    let rows = steady[0]["rows"].as_array().unwrap();
+    assert!(rows.iter().all(|row| row["kind"] == "default"));
+}
+
+#[test]
+fn starts_no_session_on_a_file_of_keys_of_an_agent_that_signs_in_to_folders() {
+    let sql = "INSERT INTO agent_accounts (id, agent, kind, key_file_path, status, position, created_at) \
+               VALUES ('k', 'claude', 'key-file', '/keys/claude.env', 'ok', 1, 't');";
+    let start = json!({ "config": { "orderMode": "manual", "autoSwitchAtLimit": true } });
+    let steps = vec![json!({ "call": "resolveForSpawn", "values": ["claude", "k"] })];
+    let steady = replay(run(Arc::new(FakeDisk::default()), sql, &start, steps));
+    let resolved = &steady[0]["answers"][0][1];
+    assert_eq!(
+        (&resolved["kind"], &resolved["env"]),
+        (&json!("default"), &json!({}))
+    );
+}
+
+#[test]
+fn asks_no_cli_who_a_file_of_keys_is_signed_in_as() {
+    let sql = "INSERT INTO agent_accounts (id, agent, kind, key_file_path, status, position, created_at) \
+               VALUES ('k', 'claude', 'key-file', '/keys/claude.env', 'ok', 1, 't'); \
+               INSERT INTO agent_accounts (id, agent, kind, status, position, created_at) \
+               VALUES ('own', 'keys', 'default', 'ok', 1, 't');";
+    let steps = vec![
+        json!({ "call": "refreshIdentity", "values": ["k"] }),
+        json!({ "call": "checkHomeIdentity", "values": ["own"] }),
+    ];
+    let steady = replay(run(Arc::new(FakeDisk::default()), sql, &json!({}), steps));
+    for step in &steady {
+        assert_eq!((&step["told"], &step["rows"]), (&json!([]), &json!([])));
+    }
+}
+
+/// Keeps the message of each line of the log.
+#[derive(Clone, Default)]
+pub struct Log(pub Arc<Mutex<Vec<String>>>);
+
+struct Message<'a>(&'a mut String);
+
+impl tracing::field::Visit for Message<'_> {
+    fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn Debug) {
+        if field.name() == "message" {
+            write!(self.0, "{value:?}").unwrap();
+        }
+    }
+}
+
+impl tracing::Subscriber for Log {
+    fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool {
+        metadata.target().starts_with("kangentic_accounts")
+    }
+
+    fn new_span(&self, _span: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+
+    fn record(&self, _span: &tracing::span::Id, _values: &tracing::span::Record<'_>) {}
+
+    fn record_follows_from(&self, _span: &tracing::span::Id, _follows: &tracing::span::Id) {}
+
+    fn event(&self, event: &tracing::Event<'_>) {
+        let mut line = String::new();
+        event.record(&mut Message(&mut line));
+        lock(&self.0).push(line);
+    }
+
+    fn enter(&self, _span: &tracing::span::Id) {}
+
+    fn exit(&self, _span: &tracing::span::Id) {}
+}
+
+#[test]
+fn says_in_the_log_that_an_account_signed_out_and_why_its_usage_is_not_read() {
+    let log = Log::default();
+    kangentic_port_fixtures::keep_every_line();
+    let _listening = tracing::subscriber::set_default(log.clone());
+    let sql = "INSERT INTO agent_accounts (id, agent, kind, folder_path, status, position, created_at) \
+               VALUES ('two', 'claude', 'folder', '/config/accounts/claude/two', 'ok', 1, 't');";
+    let steps = vec![
+        json!({ "call": "refreshIdentity", "values": ["two"] }),
+        json!({ "call": "refreshUsage", "values": ["two"] }),
+    ];
+    replay(run(Arc::new(FakeDisk::default()), sql, &json!({}), steps));
+    let lines = lock(&log.0);
+    for line in [
+        "[ACCOUNTS] A folder account of claude is now signed-out",
+        "[ACCOUNTS] Usage read skipped: a folder account is signed-out",
+    ] {
+        assert!(lines.iter().any(|one| one == line), "{line}: {lines:?}");
+    }
+}
+
+/// The picks are read after the accounts, so only that read fails here.
+#[test]
+fn fails_the_list_when_the_picks_cannot_be_read() {
+    let sql = "INSERT INTO agent_accounts (id, agent, kind, folder_path, status, position, created_at) \
+               VALUES ('two', 'claude', 'folder', '/config/accounts/claude/two', 'ok', 1, 't'); \
+               ALTER TABLE agent_accounts RENAME COLUMN picked_at TO gone;";
+    let start = json!({
+        "listed": [{ "agent": "claude", "unsupportedTarget": false }],
+        "answersAtOnce": true,
+    });
+    replay(async {
+        let host = host(Arc::new(FakeDisk::default()), sql, &start);
+        let shown = Arc::new(Shown::default());
+        let service = AccountService::new(
+            Arc::new(host),
+            Arc::new(AccountReports::new(shown.clone(), shown, Platform::Linux)),
+            Platform::Linux,
+            "/config".to_owned(),
+            Handle::current(),
+        );
+        assert!(service.list_for_tab().await.is_err());
     });
 }

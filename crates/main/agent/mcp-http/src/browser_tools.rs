@@ -55,7 +55,7 @@ use tokio::runtime::Handle;
 use tokio::time::{Instant, sleep, timeout_at};
 
 use crate::browser_capture_file::{
-    CaptureFileFields, CapturePrefix, Captures, evaluated_value_text,
+    CaptureCopy, CaptureFileFields, CapturePrefix, Captures, evaluated_value_text,
 };
 use crate::caller_task::CallerSessions;
 use crate::error::ToolError;
@@ -760,20 +760,7 @@ impl BrowserTools {
                 Err(error) => save_failed("The screenshot", &error),
             });
         }
-        let copy = captures.copy_screenshot(prefix, &shot).await?;
-        let mut shot = shot;
-        if let (
-            ScreenshotImage::File {
-                file_path,
-                file_uri,
-                ..
-            },
-            Some(copy),
-        ) = (&mut shot.image, &copy)
-        {
-            file_path.clone_from(&copy.file_path);
-            file_uri.clone_from(&copy.file_uri);
-        }
+        let (shot, copy) = captures.copy_and_name(prefix, shot).await?;
         Ok(screenshot_tool_result(shot.into(), copy.as_ref()))
     }
 
@@ -1469,5 +1456,107 @@ impl BrowserTools {
                 Map::new(),
             )
             .await)
+    }
+}
+
+impl Captures {
+    /// Copies a picture to where the agent may read it, and answers with the picture as the agent is told of it.
+    ///
+    /// # Errors
+    /// When the caller cannot be looked up.
+    pub async fn copy_and_name(
+        &self,
+        prefix: CapturePrefix,
+        shot: Screenshot,
+    ) -> Result<(Screenshot, Option<CaptureCopy>), ToolError> {
+        let copy = self.copy_screenshot(prefix, &shot).await?;
+        Ok((named_by_its_copy(shot, copy.as_ref()), copy))
+    }
+}
+
+/// A picture in a file is named by its copy, which the agent may open. A picture in the answer stays as it is.
+fn named_by_its_copy(mut shot: Screenshot, copy: Option<&CaptureCopy>) -> Screenshot {
+    if let (
+        ScreenshotImage::File {
+            file_path,
+            file_uri,
+            ..
+        },
+        Some(copy),
+    ) = (&mut shot.image, copy)
+    {
+        file_path.clone_from(&copy.file_path);
+        file_uri.clone_from(&copy.file_uri);
+    }
+    shot
+}
+
+#[cfg(test)]
+mod tests {
+    use kangentic_browser_cdp::{FileReason, ImageFormat, Screenshot, ScreenshotImage};
+
+    use super::{invalid_viewport_input, named_by_its_copy};
+    use crate::browser_capture_file::CaptureCopy;
+
+    fn shot_in(image: ScreenshotImage) -> Screenshot {
+        Screenshot {
+            image,
+            format: ImageFormat::Png,
+            byte_length: 0,
+            width: 0,
+            height: 0,
+            viewport_width: 0.0,
+            viewport_height: 0.0,
+            device_scale_factor: 1.0,
+            pixels_per_css_pixel: 1.0,
+            metrics_available: true,
+            scale: 1.0,
+            full_page: false,
+            element_clip: None,
+            retries: 0,
+            note: None,
+        }
+    }
+
+    fn in_file(path: &str) -> ScreenshotImage {
+        ScreenshotImage::File {
+            file_path: path.to_owned(),
+            file_uri: format!("file://{path}"),
+            reason: FileReason::Requested,
+        }
+    }
+
+    /// The driver's own folder is one an agent needs approval for, so the answer names the copy.
+    #[test]
+    fn a_picture_in_a_file_is_named_by_its_copy() {
+        let copy = CaptureCopy {
+            file_path: "/tmp/copies/b.png".to_owned(),
+            file_uri: "file:///tmp/copies/b.png".to_owned(),
+        };
+        let named = named_by_its_copy(shot_in(in_file("/shots/a.png")), Some(&copy));
+        assert_eq!(named.image, in_file("/tmp/copies/b.png"));
+        let kept = named_by_its_copy(shot_in(in_file("/shots/a.png")), None);
+        assert_eq!(kept.image, in_file("/shots/a.png"));
+        let inline = ScreenshotImage::Inline {
+            base64: "aGk=".to_owned(),
+        };
+        let kept = named_by_its_copy(shot_in(inline.clone()), Some(&copy));
+        assert_eq!(kept.image, inline);
+    }
+
+    /// The schema refuses these first. This is the second look, with the words of the original: a size outside
+    /// the limits becomes a surface of the compositor and no error.
+    #[test]
+    fn refuses_a_size_outside_the_limits_of_a_viewport() {
+        assert_eq!(invalid_viewport_input(Some(128.0), Some(8192.0)), None);
+        assert_eq!(invalid_viewport_input(None, None), None);
+        assert_eq!(
+            invalid_viewport_input(Some(127.0), None).as_deref(),
+            Some("width must be a whole number of CSS pixels between 128 and 8192. Got 127.")
+        );
+        assert_eq!(
+            invalid_viewport_input(Some(200.0), Some(8193.0)).as_deref(),
+            Some("height must be a whole number of CSS pixels between 128 and 8192. Got 8193.")
+        );
     }
 }

@@ -229,6 +229,20 @@ mod tests {
     }
 
     #[test]
+    fn an_expected_failure_is_a_warning_and_any_other_an_error() {
+        let log = crate::testing_log::Log::listen();
+        let database = setup().database;
+        let expected = SoftlyOptions {
+            expected: true,
+            ..SoftlyOptions::default()
+        };
+        database.softly("quiet", vec![], fails, expected);
+        database.softly("loud", vec![], fails, SoftlyOptions::default());
+        log.assert_says(&["WARN", "(quiet)", "Query returned no rows"], &[]);
+        log.assert_says(&["ERROR", "(loud)", "Query returned no rows"], &[]);
+    }
+
+    #[test]
     fn each_operation_is_logged_once() {
         let database = setup().database;
         assert_eq!(

@@ -180,3 +180,19 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod gate_tests {
+    use kangentic_shared_types::StartBlockedReason;
+
+    use super::{AgentStartRefusedError, StartRefusal};
+
+    /// A start that a preview's gate refuses leaves a reason on the task's card, as any refused start does.
+    #[test]
+    fn a_start_that_a_gate_refuses_has_a_name_and_a_reason() {
+        let why = "not in this preview".to_owned();
+        let refused = AgentStartRefusedError::from(StartRefusal::ByGate { why });
+        assert_eq!(refused.name(), "AgentStartRefusedError");
+        assert_eq!(refused.reason(), StartBlockedReason::SpawnFailed);
+    }
+}

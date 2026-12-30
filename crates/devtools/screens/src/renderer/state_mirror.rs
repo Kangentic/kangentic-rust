@@ -346,6 +346,22 @@ mod tests {
     use kangentic_port_fixtures::load;
 
     use super::*;
+    use crate::renderer::store_state::sanitize_for_serialization;
+
+    /// The original keeps such a field as an object with `true` under each name.
+    #[test]
+    fn flags_are_read_as_an_object_of_the_names_that_are_set() {
+        let listed = StateValue::from(serde_json::json!(["one", 2, "two"]));
+        let flags = kept_as(listed, Kept::Flags);
+        assert_eq!(
+            sanitize_for_serialization(&flags),
+            serde_json::json!({ "one": true, "two": true })
+        );
+        // A field that is not kept in that way stays as it is.
+        let number = StateValue::from(serde_json::json!(1));
+        let kept = kept_as(number, Kept::Flags);
+        assert_eq!(sanitize_for_serialization(&kept), serde_json::json!(1));
+    }
 
     #[test]
     fn a_summary_has_what_the_original_picks() {

@@ -560,3 +560,64 @@ fn project_of(entry: &Value) -> ProjectWorktrees {
         worktrees: vec![serde_json::from_value::<WorktreeRecord>(entry.clone()).unwrap()],
     }
 }
+
+/// What the request says of a server that reads this much and closes the connection.
+async fn told_of_a_server_that_closes(reads_all: bool) -> Result<Reply, NoReply> {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        let (mut connection, _) = listener.accept().await.unwrap();
+        let mut read = Vec::new();
+        let mut part = [0; 4096];
+        while !read.windows(4).any(|end| end == b"\r\n\r\n") {
+            // With the rest of the request unread, closing resets the connection.
+            let wanted = if reads_all { part.len() } else { 1 };
+            let length = connection.read(&mut part[..wanted]).await.unwrap();
+            assert!(length > 0);
+            read.extend_from_slice(&part[..length]);
+            if !reads_all {
+                break;
+            }
+        }
+    });
+    let asked = Asked {
+        port: port.to_string(),
+        method: Method::Get,
+        path: "/info".to_owned(),
+        body: None,
+        timeout: Duration::from_secs(30),
+    };
+    LocalBridgeServers::new().unwrap().ask(asked).await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_that_drops_the_request_is_told_in_the_words_of_node() {
+    assert_eq!(
+        told_of_a_server_that_closes(true).await,
+        Err(NoReply::Request("socket hang up".to_owned()))
+    );
+    assert_eq!(
+        told_of_a_server_that_closes(false).await,
+        Err(NoReply::Request("read ECONNRESET".to_owned()))
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_call_tells_of_a_request_that_failed_and_a_screenshot_that_was_refused() {
+    let desk = Desk::new(|request| match request {
+        _ if request.starts_with("GET /console") => "nonsense\r\n\r\n".to_owned(),
+        _ if request.starts_with("GET /screenshot") => http(
+            "500 Internal Server Error",
+            r#"{"error":{"kind":"screenshot-failed","detail":"No frame."}}"#,
+        ),
+        other => answer(other),
+    })
+    .await;
+    desk.lock();
+    let (kind, _) = desk.failure("console", json!({})).await;
+    assert_eq!(kind, "request-error");
+    // No copy is looked for, and the reason of the preview reaches the caller.
+    let answered = desk.call("screenshot", json!({})).await;
+    assert_eq!(answered["isError"], true, "{answered}");
+    assert!(answered.to_string().contains("No frame."), "{answered}");
+}

@@ -200,9 +200,6 @@ impl StderrSource for StderrTail {
 
 impl State {
     fn append(&mut self, decoded: &str) {
-        if decoded.is_empty() {
-            return;
-        }
         self.text.push_str(decoded);
         self.collapse_not_scheduled_lines();
         self.trim_to_budget();
@@ -534,5 +531,47 @@ mod tests {
         tail.when_drained(Duration::from_millis(500)).unwrap().await;
         assert_eq!(started.elapsed(), Duration::from_millis(500));
         assert!(tail.when_drained(Duration::from_millis(500)).is_some());
+    }
+
+    #[test]
+    fn keeps_a_cut_character_when_a_stream_that_was_never_opened_is_said_to_end() {
+        let tail = tail();
+        tail.append(b"caf\xC3");
+        tail.mark_stream_ended();
+        tail.append(b"\xA9");
+        assert_eq!(tail.snapshot(), "caf\u{e9}");
+    }
+
+    /// Set for the copy of this test program that does the printing.
+    const PRINT: &str = "KANGENTIC_TEST_PRINTS_STDERR";
+
+    // runs-here: It starts this test program again, which prints one line and ends.
+    #[test]
+    fn prints_what_the_worker_said_too_when_it_is_passed_through() {
+        if std::env::var_os(PRINT).is_some() {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_time()
+                .build()
+                .unwrap();
+            runtime.block_on(async {
+                let (mut worker, stderr) = tokio::io::duplex(64);
+                let tail = tail();
+                capture_worker_stderr(Some(stderr), &tail, true);
+                let drained = tail.when_drained(Duration::from_secs(30)).unwrap();
+                worker.write_all(b"a line of the worker\n").await.unwrap();
+                drop(worker);
+                drained.await;
+            });
+            return;
+        }
+        let (_, module) = module_path!().split_once("::").unwrap();
+        let name = format!("{module}::prints_what_the_worker_said_too_when_it_is_passed_through");
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([name.as_str(), "--exact", "--nocapture", "--test-threads=1"])
+            .env(PRINT, "1")
+            .output()
+            .unwrap();
+        let printed = String::from_utf8_lossy(&output.stderr);
+        assert!(printed.contains("a line of the worker"), "{printed}");
     }
 }

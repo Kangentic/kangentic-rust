@@ -1063,3 +1063,19 @@ impl PrConnector for BitbucketConnector {
         }))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Cloud cuts the hashes in a pull request to twelve characters.
+    #[test]
+    fn a_hash_that_bitbucket_cut_short_still_names_its_commit() {
+        let whole = "0123456789abcdef0123456789abcdef01234567";
+        assert!(is_same_commit(Some("0123456789AB"), whole));
+        assert!(is_same_commit(Some(whole), "0123456"));
+        assert!(!is_same_commit(Some("012345"), whole));
+        assert!(!is_same_commit(Some("1123456789ab"), whole));
+        assert!(!is_same_commit(None, whole));
+    }
+}

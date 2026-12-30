@@ -80,7 +80,7 @@ impl HostedProjects for Hosted {
 
 /// Ids that count up from 1, on any thread.
 #[derive(Default)]
-struct Counted(AtomicU32);
+pub(super) struct Counted(AtomicU32);
 
 impl Stamps for Counted {
     fn now(&self) -> String {

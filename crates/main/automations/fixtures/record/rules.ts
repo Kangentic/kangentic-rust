@@ -118,6 +118,8 @@ export default {
       ...[null, 'Done', 'Executing', 'Testing', 'To Do', 'Planning', 'Code Review', 'Nowhere'].flatMap((name) => [
         [board, 'planning', name, route(null, null, ['executing'])], [board, 'planning', name, route('planning', 'review')], [board, 'planning', name, route(null, 'planning')], [board, 'gone', name, route(null, null)],
       ]),
+      // The next column of a task with a route, up to where there is none.
+      ...['planning', 'testing', 'done', 'gone'].map((from) => [board, from, null, route(null, null)]),
       [[], 'planning', 'Done', null],
     ],
   },

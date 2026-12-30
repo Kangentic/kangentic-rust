@@ -6,6 +6,7 @@
 use std::convert::Infallible;
 use std::fmt::Display;
 use std::io;
+use std::sync::Arc;
 
 use kangentic_agent_antigravity::antigravity;
 use kangentic_agent_antigravity::antigravity::print::PrintError;
@@ -68,8 +69,10 @@ fn with_code(error: &impl Display, code: Option<ErrorCode>) -> Caught {
 
 /// The code of the disk's error an error was made from.
 fn disk_code(error: &dyn std::error::Error) -> Option<ErrorCode> {
-    let source = error.source()?.downcast_ref::<io::Error>()?;
-    Some(ErrorCode::Text(code_of(source)))
+    let source = error.source()?;
+    let shared = || source.downcast_ref::<Arc<io::Error>>().map(AsRef::as_ref);
+    let disk = source.downcast_ref::<io::Error>().or_else(shared)?;
+    Some(ErrorCode::Text(code_of(disk)))
 }
 
 /// A refusal the user can do something about. It is shown, and never reported.
@@ -336,5 +339,73 @@ mod tests {
             .cause()
             .map(|cause| cause.error().code.clone());
         assert_eq!(cause, Some(text("EACCES")));
+    }
+
+    /// Each way a run on another computer or from the disk fails has a class of its own in a report.
+    #[test]
+    fn an_error_of_a_run_is_reported_under_its_class() {
+        use kangentic_agent_common::agent::hook_utils::HookCommandError;
+        use kangentic_agent_common::utility_process::off_main_exec::ExecError;
+
+        let late = ExecError::HostTimeout {
+            method: "exec".to_owned(),
+        };
+        let unreached = NodeError {
+            message: "read ECONNRESET".to_owned(),
+            code: Some("ECONNRESET".to_owned()),
+        };
+        let host = HostCommandError {
+            message: "It failed.".to_owned(),
+            stdout: String::new(),
+            stderr: String::new(),
+            code: None,
+            exit_code: Some(1),
+            killed: false,
+        };
+        let quote = ClaudeCommandError::Hook(HookCommandError::NotBare("a b".to_owned()));
+        let malformed = antigravity::hooks::HooksError::Malformed("mine".to_owned());
+        let kilo = KiloCommandError("No server.".to_owned());
+        let cases: [(Caught, &str, bool); 9] = [
+            (
+                CliRunError::Exec(late).caught(),
+                "PtyHostTimeoutError",
+                false,
+            ),
+            (
+                CliRunError::Host(Box::new(host)).caught(),
+                "HostCommandError",
+                false,
+            ),
+            (CliRunError::Unreached(unreached).caught(), "Error", false),
+            (
+                AnswerDirectoryError::from(denied()).caught(),
+                "Error",
+                false,
+            ),
+            (GrokCommandError::from(denied()).caught(), "Error", false),
+            (ClaudeTrustError::Disk(denied()).caught(), "Error", false),
+            (quote.caught(), "Error", false),
+            (malformed.caught(), "TypeError", false),
+            (kilo.caught(), "UserConfigurationError", true),
+        ];
+        for (caught, name, is_refusal) in cases {
+            let error = caught.error();
+            let message = &error.message;
+            assert!(!message.is_empty(), "{name}");
+            assert_eq!(error.name.as_deref(), Some(name), "{message}");
+            assert_eq!(
+                caught.facts().is_user_configuration,
+                is_refusal,
+                "{message}"
+            );
+        }
+        for disk in [
+            ClaudeTrustError::Disk(denied()).caught(),
+            AnswerDirectoryError::from(denied()).caught(),
+            GrokCommandError::from(denied()).caught(),
+        ] {
+            let code = Some(ErrorCode::Text("EACCES".to_owned()));
+            assert_eq!(disk.error().code, code, "{}", disk.error().message);
+        }
     }
 }

@@ -501,4 +501,19 @@ mod tests {
             .unwrap_err();
         assert_eq!(error.to_string(), "Unsupported source type: jira");
     }
+
+    /// A board can name what it prepared without this version knowing how to read its links.
+    #[test]
+    fn a_source_nobody_can_name_is_called_what_it_covers() {
+        let (_, store) = rig(json!({}));
+        let found = PreparedSource {
+            label: String::new(),
+            repository: Some("ACME".to_owned()),
+            ..Default::default()
+        };
+        let added = store
+            .add(ExternalSource::Jira, URL, Some(&found), None, None)
+            .unwrap();
+        assert_eq!(added.label, "ACME");
+    }
 }

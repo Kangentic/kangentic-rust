@@ -514,6 +514,7 @@ const autoCases: Case[] = [
   [oneTask({}, ended), { cliPaths: { claude: null } }, [AUTO]],
   [oneTask({}, ended), { config: { agent: { cliPaths: { claude: '/opt/claude' } } } }, [AUTO]],
   [oneTask({ agent: 'nobody' }, ended), {}, [AUTO]],
+  [oneTask({ agent_override: 'nobody' }, ended), {}, [AUTO]],
   [oneTask({ agent_override: 'gemini' }, ended), { mcp: null }, [AUTO]],
   [oneTask({}, ended, { agent_override: 'codex', permission_mode: 'plan', model_override: 'big', effort_override: 'high', session_target: 'isolated' }), {}, [AUTO]],
   [oneTask({ permission_mode: 'bypassPermissions', model_override: 'small' }, ended, { model_override: 'big', effort_override: 'high' }), { account: { id: 'acc-1', agent: 'claude', kind: 'folder', env: { CLAUDE_CONFIG_DIR: '/acc/1' } } }, [AUTO]],

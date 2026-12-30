@@ -75,3 +75,14 @@ pub(crate) fn iso_string(now_ms: i64) -> String {
 pub(crate) fn file_time(now_ms: i64) -> String {
     iso_string(now_ms).replace([':', '.'], "-")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    #[should_panic(expected = "the work went wrong")]
+    async fn a_panic_of_the_work_reaches_whoever_waits_for_it() {
+        blocking(|| panic!("the work went wrong")).await;
+    }
+}

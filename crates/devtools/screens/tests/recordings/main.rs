@@ -9,6 +9,7 @@
 #[path = "../../examples/pages/fake_app.rs"]
 mod fake_app;
 mod install;
+mod machinery;
 mod page;
 #[path = "../../../../renderer/components/settings/panel/tests/drawn/pieces.rs"]
 mod pieces;

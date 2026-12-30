@@ -162,6 +162,17 @@ impl FreshSessionAgent for AgentCore {
 struct Status;
 
 impl StatusFile for Status {
+    fn parse_session_start(&self, _: &str) -> Option<kangentic_shared_types::SessionStartReport> {
+        None
+    }
+
+    fn confirms_background_move<'a>(
+        &'a self,
+        _: kangentic_transition_engine::agent::BackgroundMove<'a>,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, bool>> {
+        None
+    }
+
     fn parse_status(&self, status: &str) -> Option<SessionUsage> {
         status
             .starts_with('{')
@@ -228,6 +239,48 @@ pub fn agent_that_stops(name: &str, stops: bool) -> Rc<dyn LaunchAgent> {
 }
 
 impl Agent for FakeAgent {
+    fn stated_permission_mode_wins_on_resume(&self) -> bool {
+        false
+    }
+
+    fn resume_keeps_session_model(&self) -> bool {
+        false
+    }
+
+    fn can_verify_slash_submission(&self) -> bool {
+        true
+    }
+
+    fn can_escalate_on_verification_failure(&self) -> bool {
+        true
+    }
+
+    fn resolve_resumable_session_id<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, String>> {
+        None
+    }
+
+    fn locate_resume_history_file<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, Option<String>>> {
+        None
+    }
+
+    fn on_project_relocated<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, ()>> {
+        None
+    }
+
     fn stops_background_sessions(&self) -> bool {
         self.core.has("stopsBackgroundSessions")
     }

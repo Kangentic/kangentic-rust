@@ -727,6 +727,37 @@ mod update {
         assert_eq!(*detector.detect(None, LIVE).await, found(SHIM, "1.2.3"));
         assert_eq!(bench.times_asked(), 1);
     }
+
+    /// Whoever hears of a replaced CLI drops what it knew of it, once for one update.
+    #[tokio::test]
+    async fn tells_once_of_a_replacement_that_two_callers_see_together() {
+        let bench = a_cli();
+        let detector = bench.testcli();
+        let told = Arc::new(Mutex::new(0));
+        let heard = Arc::clone(&told);
+        detector.on_cli_replaced(Some(Arc::new(move |_| *lock(&heard) += 1)));
+        detector.detect(Some(CLI), LIVE).await;
+        bench.write(CLI, "echo 1.2.4 from the update");
+        bench.prints(CLI, "1.2.4");
+        let (first, second) = tokio::join!(
+            detector.detect(Some(CLI), LIVE),
+            detector.detect(Some(CLI), LIVE),
+        );
+        assert_eq!(*first, found(CLI, "1.2.4"));
+        assert_eq!(*second, found(CLI, "1.2.4"));
+        assert_eq!((*lock(&told), bench.times_asked()), (1, 2));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn asks_again_when_the_cache_is_invalidated_while_the_file_is_looked_at() {
+        let (bench, detector) = an_install(Platform::Windows, LONG).await;
+        bench.prints(SHIM, "2.0.0");
+        let mut live = Box::pin(detector.detect(None, LIVE));
+        // The look at the disk has only begun.
+        assert!((&mut live).now_or_never().is_none());
+        detector.invalidate_cache();
+        assert_eq!(*live.await, found(SHIM, "2.0.0"));
+    }
 }
 
 mod matches_on_path {
@@ -1491,6 +1522,57 @@ mod remembered {
         let detector = bench.testcli();
         assert_eq!(*detector.detect(Some(CLI), LIST).await, found(CLI, "1.2.3"));
         assert_eq!(detector.cached_version(Some(CLI)).as_deref(), Some("1.2.3"));
+    }
+
+    #[tokio::test]
+    async fn gives_two_lists_at_once_one_answer_from_the_last_launch() {
+        let bench = after_a_launch().await;
+        let detector = bench.detector(strict("testcli"));
+        let (first, second) =
+            tokio::join!(detector.detect(None, LIST), detector.detect(None, LIST),);
+        assert_eq!(*first, remembered(CLI, "1.2.3"));
+        assert!(Arc::ptr_eq(&first, &second));
+    }
+
+    /// What was asked of the program before an update is not the answer of the program after it.
+    #[tokio::test]
+    async fn keeps_no_answer_of_a_cli_that_changed_while_it_was_asked() {
+        let bench = a_cli();
+        bench.put_on_path("testcli", &[CLI]);
+        bench.services.store.enable(STORE);
+        let release = bench.hold();
+        let detector = bench.detector(strict("testcli"));
+        let detection = start(&detector, None);
+        bench.until_asked(1).await;
+        bench.write(CLI, "echo 1.2.4 from the update");
+        release.send("1.2.3".to_owned()).unwrap();
+        assert_eq!(*detection.await.unwrap(), found(CLI, "1.2.3"));
+        let next = relaunch(bench).await;
+        next.detector(strict("testcli")).detect(None, LIST).await;
+        assert_eq!(next.times_asked(), 1);
+    }
+
+    /// Without the file that would be asked there is nothing to tell a later change by.
+    #[tokio::test]
+    async fn keeps_no_answer_of_a_cli_whose_launch_file_cannot_be_read() {
+        const LAUNCH: &str = "/lib/testcli.js";
+        let with_launch = || AgentDetectorConfig {
+            version_launch: Some(Arc::new(|_| {
+                Some(VersionLaunch {
+                    file: LAUNCH.to_owned(),
+                    ..VersionLaunch::default()
+                })
+            })),
+            ..strict("testcli")
+        };
+        let bench = a_cli();
+        bench.prints(LAUNCH, "1.2.3");
+        bench.put_on_path("testcli", &[CLI]);
+        bench.services.store.enable(STORE);
+        bench.detector(with_launch()).detect(None, LIVE).await;
+        let next = relaunch(bench).await;
+        next.detector(with_launch()).detect(None, LIST).await;
+        assert_eq!(next.times_asked(), 1);
     }
 }
 

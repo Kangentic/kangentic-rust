@@ -546,3 +546,58 @@ async fn does_what_the_original_does() {
         }
     }
 }
+
+/// A removal that could not run must not pass as done, because the text would stay searchable.
+#[test]
+fn says_that_a_document_could_not_be_removed() {
+    for table in ["memory_index_state", "memory_chunks"] {
+        let database = Shared::project();
+        database.on(|connection| {
+            let store = RetrievalStore::new(connection);
+            assert!(store.delete_document("conversation", "a").is_ok());
+            connection
+                .execute_batch(&format!("DROP TABLE {table}"))
+                .unwrap();
+            assert!(
+                store.delete_document("conversation", "a").is_err(),
+                "{table}"
+            );
+        });
+    }
+}
+
+/// A removal that fails halfway must not leave a document that counts as indexed and has no pieces, or the other way round.
+#[test]
+fn keeps_a_document_whole_when_removing_it_fails_halfway() {
+    let database = Shared::project();
+    database.on(|connection| {
+        let store = RetrievalStore::new(connection);
+        let document: CorpusDocumentRef =
+            serde_json::from_value(json!({ "corpus": "conversation", "docId": "a" })).unwrap();
+        let chunk: ChunkInput = serde_json::from_value(json!({
+            "seq": 0, "text": "words", "contentHash": "h", "tokenEstimate": 1, "role": "user",
+        }))
+        .unwrap();
+        store
+            .upsert_document(&document, &[chunk], 0, &RecordedStamps)
+            .unwrap();
+        let state: IndexStateRow = serde_json::from_value(json!({
+            "corpus": "conversation", "docId": "a", "entryCount": 1, "chunkCount": 1,
+            "status": "ok", "indexedAt": "2026-11-17T12:00:00.000Z",
+        }))
+        .unwrap();
+        store.set_index_state(&state).unwrap();
+        connection
+            .execute_batch(
+                "CREATE TRIGGER keep BEFORE DELETE ON memory_chunks
+                 BEGIN SELECT RAISE(ABORT, 'kept'); END",
+            )
+            .unwrap();
+        assert!(store.delete_document("conversation", "a").is_err());
+        let pieces: i64 = connection
+            .query_row("SELECT count(*) FROM memory_chunks", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(pieces, 1);
+        assert!(store.index_state("conversation", "a").unwrap().is_some());
+    });
+}

@@ -117,6 +117,17 @@ pub struct Scene {
     trace: Vec<TerminalTraceEvent>,
     menu: Option<MenuPlan>,
     files: BTreeMap<String, String>,
+    /// What the workflow engine and the index worker answer: `"absent"` for neither, or what the worker
+    /// counted. Without it the engine answers and the worker fails.
+    engines: Option<Value>,
+}
+
+impl Scene {
+    fn has_no_engines(&self) -> bool {
+        self.engines
+            .as_ref()
+            .is_some_and(|engines| engines == "absent")
+    }
 }
 
 /// The native menu that is open, or opens at a later time. The time decides, because two timers of one
@@ -648,11 +659,19 @@ impl InspectedApp for SceneApp {
     }
 
     fn workflow_engine_stats(&self) -> Option<Map<String, Value>> {
-        json!({ "ticks": 3 }).as_object().cloned()
+        let ticks = json!({ "ticks": 3 });
+        ticks
+            .as_object()
+            .cloned()
+            .filter(|_| !self.scene.has_no_engines())
     }
 
     async fn retrieval_sync_work(&self) -> Option<Result<Value, Unexpected>> {
-        Some(Err(Unexpected("the worker is busy".to_owned())))
+        match &self.scene.engines {
+            None => Some(Err(Unexpected("the worker is busy".to_owned()))),
+            Some(_) if self.scene.has_no_engines() => None,
+            Some(work) => Some(Ok(work.clone())),
+        }
     }
 
     fn terminal_trace(&self, session_id: Option<&str>) -> Vec<TerminalTraceEvent> {

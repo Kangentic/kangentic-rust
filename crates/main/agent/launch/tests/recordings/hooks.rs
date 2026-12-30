@@ -345,3 +345,19 @@ fn moves_a_copy_that_runs_out_of_the_way_on_windows() {
         (3, "new", "old")
     );
 }
+
+/// The hooks of a running session name the copy, so an old one is better than none.
+#[test]
+fn puts_the_old_copy_back_when_the_new_one_gets_no_place() {
+    let disk = FakeDisk::default();
+    disk.put(PROGRAM, "new");
+    disk.put(COPY, "old");
+    // Once while the old copy is there, and once after it moved out of the way.
+    disk.refuse_renames_onto(COPY, 2);
+    assert_eq!(
+        copied(&disk, WINDOWS).unwrap_err().kind(),
+        ErrorKind::PermissionDenied
+    );
+    let files = disk.files();
+    assert_eq!((files.len(), &*files[COPY]), (2, "old"));
+}

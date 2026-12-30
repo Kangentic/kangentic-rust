@@ -325,29 +325,19 @@ pub trait DesignAdapter: ArtifactAgent {
     fn default_permission(&self) -> PermissionMode;
 
     /// `designModel`
-    fn design_model(&self) -> Option<String> {
-        None
-    }
+    fn design_model(&self) -> Option<String>;
 
     /// `designEffort`
-    fn design_effort(&self) -> Option<String> {
-        None
-    }
+    fn design_effort(&self) -> Option<String>;
 
     /// `takesSystemPrompt`
-    fn takes_system_prompt(&self) -> bool {
-        false
-    }
+    fn takes_system_prompt(&self) -> bool;
 
     /// `artifactPublishing`
-    fn artifact_publishing(&self) -> Option<Arc<dyn ArtifactPublishing>> {
-        None
-    }
+    fn artifact_publishing(&self) -> Option<Arc<dyn ArtifactPublishing>>;
 
     /// `kangenticMcpBlockedReason(cwd, place)`: why the agent would not reach the app's tools.
-    fn tools_blocked_reason(&self, _cwd: &str, _place: Option<&CliPlace>) -> Option<String> {
-        None
-    }
+    fn tools_blocked_reason(&self, cwd: &str, place: Option<&CliPlace>) -> Option<String>;
 
     /// `ensureTrust(cwd, place)`
     ///
@@ -401,9 +391,7 @@ pub trait DesignAdapter: ArtifactAgent {
 
     /// `namesMissingConversation(finalOutput, agentSessionId)`: whether the output says there is no such
     /// conversation. `None` for an agent that cannot tell.
-    fn names_missing_conversation(&self, _output: &str, _agent_session_id: &str) -> Option<bool> {
-        None
-    }
+    fn names_missing_conversation(&self, output: &str, agent_session_id: &str) -> Option<bool>;
 
     /// How a conversation of the agent is found again.
     fn conversation_resume(&self) -> ConversationResume;

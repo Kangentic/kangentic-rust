@@ -513,4 +513,10 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn a_tool_is_told_the_words_of_the_refusal_itself() {
+        let refused: StepError = Box::new(ToolError::refused("Task not found.".to_owned()));
+        assert_eq!(tool_error(refused).to_string(), "Task not found.");
+    }
 }

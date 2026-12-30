@@ -6,6 +6,8 @@ mod bench;
 #[expect(dead_code, reason = "these tests need less of it")]
 mod fake_disk;
 mod fake_server;
+#[path = "../../../antigravity/tests/recordings/log.rs"]
+mod log;
 mod opencode;
 mod opencode_adapter;
 mod opencode_answers;

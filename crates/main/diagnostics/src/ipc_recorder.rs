@@ -398,3 +398,20 @@ fn cap_oversized_payload(value: &Value) -> Option<IpcPayloadTruncated> {
     let chars = js::length(&json);
     (chars > MAX_SERIALIZED_PAYLOAD_CHARS).then(|| marker(chars, None, &json))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A payload that nests without end costs no more than one that is small.
+    #[test]
+    fn nothing_below_the_depth_limit_is_counted_or_kept() {
+        let mut value = serde_json::json!("x".repeat(10_000));
+        for _ in 0..=MAX_MEASURE_DEPTH {
+            value = serde_json::json!({ "a": value });
+        }
+        assert!(serialized_chars_up_to(&value, 100_000) < 10_000);
+        let kept = prune_to_budget(&value, 100_000).to_string();
+        assert!(!kept.contains('x'), "{kept}");
+    }
+}

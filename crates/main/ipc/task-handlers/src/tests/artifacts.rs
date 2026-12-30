@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use futures_util::future::{BoxFuture, LocalBoxFuture};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::artifact_publishing::{
-    ArtifactPublishing, PublishCalls, PublishCallsInput, PublishLimits,
+    ArtifactPublishing, FlatBoard, PublishCalls, PublishCallsInput, PublishFile, PublishLimits,
 };
 use kangentic_agent_common::clock::Clock;
 use kangentic_analytics::analytics::caught::Caught;
@@ -294,6 +294,14 @@ impl ArtifactPublishing for Publishing {
 
     fn limits(&self) -> PublishLimits {
         unreachable!()
+    }
+
+    fn has_canvas(&self) -> bool {
+        false
+    }
+
+    fn canvas_files(&self, _: &str, _: &[FlatBoard]) -> Option<Vec<PublishFile>> {
+        None
     }
 
     fn calls(&self, _: &PublishCallsInput) -> PublishCalls {

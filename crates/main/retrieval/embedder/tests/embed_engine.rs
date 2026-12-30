@@ -14,10 +14,10 @@ use kangentic_retrieval_embedder::embedder::worker::{EmbedWorker, LibraryFailure
 use kangentic_retrieval_embedder::embedder::{
     CentralEmbedEngine, EmbedEngineParts, EmbedNextBatch, EmbedPacing, EmbedStoreAccess,
     EmbedWorkerClient, EmbedWrite, LocalEmbedStore, ModelError, RATE_MIN_BATCHES,
-    RECORD_PROGRESS_INTERVAL, SentenceModel, compute_embed_sleep_ms,
+    RECORD_PROGRESS_INTERVAL, SentenceModel, WorkerEmbedStore, compute_embed_sleep_ms,
 };
 use kangentic_retrieval_index::app::{Caught, KnownProjects, SearchSettings};
-use kangentic_retrieval_index::calls::{CallError, WorkerFailure};
+use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, WorkerFailure};
 use kangentic_retrieval_index::connection::{IndexDatabase, IndexError, ProjectDatabases};
 use kangentic_retrieval_index::retrieval_service::{
     EmbedEngine as _, EmbeddingModels, OnDownloadProgress,
@@ -198,6 +198,8 @@ struct FakeApp {
     is_supported: bool,
     is_present: AtomicBool,
     during_look: Mutex<Option<DuringLook>>,
+    /// What happens as the next client is made.
+    as_made: Mutex<Option<DuringLook>>,
     /// The passages of each project that wait.
     waiting: Mutex<HashMap<String, Vec<StoredChunk>>>,
     visits: Mutex<Vec<String>>,
@@ -333,6 +335,7 @@ fn setup(options: Options) -> Setup {
         is_supported: options.is_supported,
         is_present: AtomicBool::new(true),
         during_look: Mutex::default(),
+        as_made: Mutex::default(),
         waiting: Mutex::new(
             projects
                 .map(|(id, chunks)| (id.to_owned(), chunks))
@@ -356,6 +359,10 @@ fn setup(options: Options) -> Setup {
             tokio::runtime::Handle::current();
             let client = Arc::new(make(model));
             clients.clients.lock().unwrap().push(Arc::clone(&client));
+            let as_made = clients.as_made.lock().unwrap().take();
+            if let Some(as_made) = as_made {
+                as_made();
+            }
             client
         }),
         pacing: EmbedPacing {
@@ -1010,6 +1017,115 @@ async fn says_that_a_project_was_closed_meanwhile() {
     store.projects.opens_left.store(1, Ordering::Relaxed);
     let closed = store.next_batch(&next_batch(4, "one@4")).await.unwrap_err();
     assert!(matches!(closed, IndexError::Closed(_)), "{closed:?}");
+}
+
+/// A switch that lands while a question looks for the model wins over the question.
+#[tokio::test(start_paused = true)]
+async fn a_question_gets_no_client_from_an_engine_that_ended_or_was_switched_off_meanwhile() {
+    let ended = setup(Options::default());
+    let engine = ended.engine.clone();
+    *ended.app.during_look.lock().unwrap() = Some(Box::new(move || engine.dispose()));
+    assert!(ended.engine.embedder().is_none());
+    assert_eq!(ended.clients(), 0);
+
+    let off = setup(Options::default());
+    let app = Arc::clone(&off.app);
+    *off.app.during_look.lock().unwrap() = Some(Box::new(move || {
+        app.settings.lock().unwrap().enabled = Some(false);
+    }));
+    assert!(off.engine.embedder().is_none());
+    assert_eq!(off.clients(), 1);
+    assert_eq!(off.client(0).disposals.load(Ordering::Relaxed), 1);
+}
+
+/// The project whose client was let go of as it was made still waits when the switch is on again.
+#[tokio::test(start_paused = true)]
+async fn a_project_switched_off_as_its_client_is_made_is_embedded_later() {
+    let setup = setup(Options {
+        projects: vec![("a", conversation([1]))],
+        ..Options::default()
+    });
+    let app = Arc::clone(&setup.app);
+    *setup.app.as_made.lock().unwrap() = Some(Box::new(move || {
+        app.settings.lock().unwrap().enabled = Some(false);
+    }));
+    setup.drains(&["a"]).await;
+    assert!(setup.written().is_empty());
+    setup.app.settings.lock().unwrap().enabled = Some(true);
+    setup.engine.reconcile();
+    setup.goes_on().await;
+    assert_eq!(setup.written(), [1]);
+}
+
+#[derive(Default)]
+struct Asked(Mutex<Vec<(&'static str, CallTimeout)>>);
+
+impl RetrievalCalls for Asked {
+    fn send(
+        &self,
+        method: &'static str,
+        _: serde_json::Value,
+        timeout: CallTimeout,
+    ) -> Later<Result<serde_json::Value, CallError>> {
+        self.0.lock().unwrap().push((method, timeout));
+        Box::pin(std::future::ready(Ok(serde_json::Value::Null)))
+    }
+
+    fn notify_running(&self, _: &'static str, _: serde_json::Value) {
+        panic!("both calls wait for their answer");
+    }
+
+    fn unavailable_reason(&self) -> Option<String> {
+        None
+    }
+}
+
+/// The first batch of another model empties the tables, which takes as long as the index is large.
+#[tokio::test]
+async fn the_batch_is_waited_for_without_a_limit_and_the_write_with_one() {
+    let asked = Arc::new(Asked::default());
+    let store = WorkerEmbedStore(asked.clone());
+    assert_eq!(
+        store.next_batch(next_batch(4, "one@4")).await.unwrap(),
+        None
+    );
+    let write = EmbedWrite {
+        project_id: "p".to_owned(),
+        rows: Vec::new(),
+        model_tag: "one@4".to_owned(),
+    };
+    store.write(write).await.unwrap();
+    let expected = [
+        ("embed.nextBatch", CallTimeout::Never),
+        ("embed.write", CallTimeout::Interactive),
+    ];
+    assert_eq!(*asked.0.lock().unwrap(), expected);
+}
+
+/// Without its table of vectors a project keeps none, and the engine leaves it.
+#[tokio::test(start_paused = true)]
+async fn an_index_whose_vector_table_cannot_be_made_has_no_batch() {
+    let store = index_with_two_passages(true);
+    let request = next_batch(4, "one@4");
+    assert!(store.next_batch(&request).await.unwrap().is_some());
+    {
+        let connection = store.projects.connection.lock().unwrap();
+        let table: String = connection
+            .query_row(
+                "SELECT name FROM sqlite_master
+                 WHERE sql LIKE 'CREATE VIRTUAL TABLE%vec0%' AND name LIKE '%conversation%'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        // An index takes the name, so the table cannot be made again.
+        connection
+            .execute_batch(&format!(
+                "DROP TABLE {table}; CREATE INDEX {table} ON memory_chunks (id);"
+            ))
+            .unwrap();
+    }
+    assert_eq!(store.next_batch(&request).await.unwrap(), None);
 }
 
 #[test]

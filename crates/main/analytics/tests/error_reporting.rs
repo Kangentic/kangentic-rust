@@ -830,3 +830,32 @@ async fn a_warning_about_another_program_has_no_folders_of_the_user() {
         "in ~\\x"
     );
 }
+
+/// A build with no address starts and takes what it is told, so no part of the app hears of a failure.
+#[test]
+fn a_build_with_no_address_takes_everything_and_fails_nowhere() {
+    let sink = ErrorSinkOff;
+    assert!(sink.start(&SDK_OPTIONS).is_ok());
+    sink.set_user("client");
+    sink.set_context("host", Map::new());
+    sink.add_breadcrumb(Breadcrumb::default());
+    let capture = Capture {
+        what: Captured::Message("a failure".to_owned()),
+        level: CaptureLevel::Error,
+        tags: Tags::default(),
+        contexts: HandledErrorContexts::default(),
+        fingerprint: None,
+    };
+    assert!(sink.capture(capture).is_ok());
+}
+
+/// The one who reports a failure reads what it wrapped from the error itself.
+#[test]
+fn a_caught_error_names_what_it_wrapped() {
+    let cause = Caught::named("Error", "disk I/O error");
+    let outer = Caught::new(Facts::default(), Some(cause));
+    let source = std::error::Error::source(&outer).unwrap();
+    assert_eq!(source.to_string(), "disk I/O error");
+    let alone = Caught::named("Error", "alone");
+    assert!(std::error::Error::source(&alone).is_none());
+}

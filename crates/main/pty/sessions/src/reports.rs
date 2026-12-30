@@ -52,3 +52,18 @@ pub(crate) fn settled_host_gap(
         host_gap.since(&mark)
     })
 }
+
+#[cfg(test)]
+mod log_line_tests {
+    use super::*;
+
+    /// A line of the log says what kind of error it was, and only its message when it has no kind.
+    #[test]
+    fn a_line_of_the_log_has_the_kind_of_an_error_when_there_is_one() {
+        let named = Caught::named("TypeError", "it broke");
+        assert_eq!(logged(&named), "TypeError: it broke");
+        let mut facts = named.facts().clone();
+        facts.error.name = None;
+        assert_eq!(logged(&Caught::new(facts, None)), "it broke");
+    }
+}

@@ -354,7 +354,10 @@ mod tests {
         // On Linux the vault first encrypts a probe, and that one would fail instead.
         file.vault.is_genuine_encryption_available().await.unwrap();
         store.set(|state| state.fail_next_encrypt = true);
+        let log = crate::testing_log::Log::listen();
         file.rewrite(&read).await;
         assert!(files.writes().is_empty());
+        let named = ["WARN", "[test/widget-secret] could not rewrite the widget"];
+        log.assert_says(&named, &["plain-secret"]);
     }
 }

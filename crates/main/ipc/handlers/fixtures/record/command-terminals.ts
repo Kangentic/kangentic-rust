@@ -121,6 +121,8 @@ const resumes: Array<[TerminalWorld, Call[]]> = [
   // Its agent moved it to the background.
   [world({ agents: agents({ background: true, stops: true, resumes: true }), 'background-of': 'short', resumable: TWO, 'stop-background': true }, {}, [stored(ONE), stored(TWO)]), [resume(ONE), ['list', 'p'], ['rows']]],
   [world({ agents: agents({ background: true, stops: true, resumes: true }), 'background-of': 'short', resumable: TWO, 'stop-background': true, sessions: [used('s', { agentSessionId: TWO })] }, {}, [stored(ONE), open(TWO, 'slot-1')]), [resume(ONE), ['live']]],
+  // It moved to a conversation that another start is bringing back.
+  [world({ agents: agents({ background: true, stops: true, resumes: true }), 'background-of': 'short', resumable: TWO, 'stop-background': true, spawn: after(50) }, {}, [stored(ONE), stored(TWO)]), [resume(TWO), resume(ONE), ['list', 'p'], ['tick', 50], ['rows']]],
   // The app's own claim, which the start gives back.
   [world({}, {}, [stored(ONE)]), [resume(ONE, { slot: 'slot-2' }, restored), ['rows']]],
 ];
@@ -158,6 +160,8 @@ const hosts: Array<[TerminalWorld, Call[]]> = [
   [onHost({ spawn: throws('no link'), snapshot: [alive()] }), [start(), ['remotes'], start()]],
   [onHost({ spawn: throws('no link'), 'host-state': 'reconnecting' }), [start(), ['remotes']]],
   [onHost({ spawn: { status: 'exited' } }), [start(), ['remotes']]],
+  // A terminal that cannot be written down is not started, and its command is let go.
+  [onHost(), [['sql', 'p', "CREATE TRIGGER refused BEFORE INSERT ON remote_command_terminals BEGIN SELECT RAISE(ABORT, 'refused'); END"], start(), ['live'], ['slot-starting', 'p', 'slot-1']]],
   // A host that says no is no failure to report. One without the agent is.
   ...['old program', 'no agent there'].flatMap((why) => ['find-cli', 'pull-files'].map((name): [TerminalWorld, Call[]] => [onHost({ [name]: throws(why) }), [start()]])),
   [onHost({ 'saved-prompt': 'say "it"\nand more' }), [prompt()]],
@@ -228,6 +232,8 @@ const restarts: Array<[TerminalWorld, Call[]]> = [
   [moving({ 'await-exit': after(100) }), [['restart-on', 's', 'new', null, null], ['kill', 's'], ['tick', 100], ['live'], ['slot-starting', 'p', 'slot-1'], ['list', 'p']]],
   [moving({ 'await-exit': after(100) }), [['restart-on', 's', 'new', null, null], ['kill', 's', { respawn: true }], ['tick', 100], ['live']]],
   [moving({ spawn: after(100) }), [['restart-on', 's', 'new', null, null], ['kill', 's'], ['tick', 100], ['live']]],
+  // Another terminal has the same conversation open, so it cannot be claimed for this one.
+  [moving({ sessions: [used('s', { taskId: 'tag', accountId: 'old' }), used('u', { commandTerminalSlot: 'slot-2' })] }), [['restart-on', 's', 'new', null, null], ['slot-starting', 'p', 'slot-1'], ['live']]],
   // For a host's new program.
   [moving(), [['end-for-restart', 's'], ['live'], ['slot-starting', 'p', 'slot-1'], ['start-again', {}], ['live'], ['start-again', {}], ['give-up'], ['live']]],
   [moving(), [['end-for-restart', 's'], ['give-up'], ['slot-starting', 'p', 'slot-1'], ['start-again', {}], ['list', 'p'], ['live']]],
@@ -265,6 +271,10 @@ const restoring: Array<[TerminalWorld, Call[]]> = [
   // Only a part of its size is known.
   [world({}, {}, [open(ONE, 'slot-1', { last_pty_cols: 100 }), open(TWO, 'slot-2', { last_pty_rows: 40 })]), [['claim', 'p'], ['start-restore', 'p'], ['live']]],
   // What does not come back.
+  // The folder of the project went away while the terminal host was lost.
+  [lostWorld({ paths: ['/other'] }), [['lose', 's'], ['restore-lost', 'p'], ['live'], ['rows'], ['list', 'p']]],
+  // A second app that is told to leave the terminals, after this one began to bring them back.
+  [world({ spawn: after(100) }, {}, [open(ONE, 'slot-1')]), [['start-restore', 'p'], ['skip-restore', 'p'], ['wait', 'p'], ['tick', 100], ['live']]],
   [world({ available: each(false, true) }, {}, [open(ONE, 'slot-1'), open(TWO, 'slot-2')]), [['start-restore', 'p'], ['live'], ['rows'], ['list', 'p']]],
   [world({ spawn: throws('no terminal') }, {}, [open(ONE, 'slot-1')]), [['start-restore', 'p'], ['rows'], ['list', 'p']]],
   [world({ sessions: [terminal('phone')] }, {}, [open(ONE, 'slot-1')]), [['start-restore', 'p'], ['live']]],
@@ -294,6 +304,8 @@ const windows: Array<[TerminalWorld, Call[]]> = [
   [{ ...world({ 'find-cli': { cliPath: 'C:\\npm\\claude.cmd' }, shell: 'pwsh', 'saved-prompt': 'one\ntwo' }), files: { 'C:/npm/claude.cmd': '@echo off' } }, [prompt()]],
   [{ ...world({ 'find-cli': { cliPath: 'C:\\npm\\claude.cmd' }, shell: 'pwsh', 'saved-prompt': 'x'.repeat(9000), agents: agents({ typed: true }) }), files: { 'C:/npm/claude.cmd': '@echo off' } }, [prompt()]],
   [world({ 'find-cli': { cliPath: 'C:\\claude.exe' }, shell: 'pwsh', 'saved-prompt': 'say "it"' }), [prompt()]],
+  // A shim that cannot be read gets no words on its command line. They are typed.
+  [world({ 'find-cli': { cliPath: 'C:\\gone\\claude.cmd' }, shell: 'pwsh', 'saved-prompt': 'one\ntwo', agents: agents({ typed: true }) }), [prompt()]],
   [world({ 'find-cli': { cliPath: 'C:\\claude.exe' }, shell: 'C:\\Program Files\\Git\\bin\\bash.exe', 'saved-prompt': 'say "it"' }), [prompt()]],
   [world({ 'find-cli': { cliPath: 'C:\\claude.exe' }, shell: 'cmd.exe', 'saved-prompt': 'one\ntwo' }), [prompt()]],
   [world({ 'find-cli': { target: WSL }, 'saved-prompt': 'say "it"' }, {}, [stored(ONE, { cli_target: JSON.stringify(WSL) }), stored(TWO)]), [start(), resume(ONE), resume(TWO), prompt()]],

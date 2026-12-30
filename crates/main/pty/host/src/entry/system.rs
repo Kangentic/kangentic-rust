@@ -1,7 +1,7 @@
 //! The host on this computer: `initialize(message)` with real terminals, programs and files.
 //!
-//! Nothing here decides anything, and no test runs it. It can start agents and end processes. What it may start is the choice of
-//! the program that runs it ([`Starts`]).
+//! Nothing here decides anything. It can start agents and end processes. What it may start is the choice of the program that runs
+//! it ([`Starts`]).
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -240,9 +240,7 @@ fn core_parts<G>(
     let monitor = Arc::clone(LagMonitor::global());
     // First, so that it also sees what holds the thread while the rest is made.
     watch_the_thread(&outbox, &monitor);
-    if is_development {
-        tell_of_slow_work(&outbox, &monitor);
-    }
+    tell_of_slow_work(is_development, &outbox, &monitor);
     let screens = make_screens();
     let on_slow_span = is_development
         .then(|| relay_worker_span(Arc::clone(&monitor), slow_spans_to(Arc::clone(&outbox))));
@@ -324,7 +322,11 @@ fn slow_spans_to(outbox: Arc<Outbox>) -> SpanRelay {
     })
 }
 
-fn tell_of_slow_work(outbox: &Arc<Outbox>, monitor: &Arc<LagMonitor>) {
+/// Only a build for developers asks for it.
+fn tell_of_slow_work(is_development: bool, outbox: &Arc<Outbox>, monitor: &Arc<LagMonitor>) {
+    if !is_development {
+        return;
+    }
     monitor.relay_slow_sync_spans(Some(slow_spans_to(Arc::clone(outbox))));
     monitor.start();
     let outbox = Arc::clone(outbox);
@@ -422,4 +424,201 @@ fn parent_pid() -> Option<u32> {
 #[cfg(not(windows))]
 fn parent_pid() -> Option<u32> {
     Some(std::os::unix::process::parent_id())
+}
+
+#[cfg(test)]
+mod tests {
+    use kangentic_diagnostics::event_loop_lag::{EventLoopLagSpike, LagRecord};
+    use kangentic_remote_link::process::ProgramInput;
+    use serde_json::{Map, json};
+
+    use super::*;
+    use crate::host_link::OutboxItem;
+
+    async fn said(outbox: &Outbox) -> Vec<OutboxItem> {
+        outbox.close();
+        let items = outbox.next(0).await;
+        items
+            .iter()
+            .map(|item| serde_json::from_str(item.get()).unwrap())
+            .collect()
+    }
+
+    /// A preview starts its host like this, so that it reaches no other computer.
+    // runs-here: without ssh there is nothing that could start a program.
+    #[tokio::test]
+    async fn a_host_without_ssh_starts_no_program_for_another_computer() {
+        let start = ProgramStart {
+            // Should the refusal ever go, this still names nothing that could run.
+            program: "kangentic-no-such-program".to_owned(),
+            args: Vec::new(),
+            folder: None,
+            env: Default::default(),
+            input: ProgramInput::Closed,
+            reads_output: false,
+            leads_group: false,
+        };
+        let Err(error) = remote_parts(false).programs.start(start) else {
+            panic!("a program was started");
+        };
+        assert_eq!(error.message, "spawn ssh EPERM");
+    }
+
+    #[tokio::test]
+    async fn the_app_hears_how_long_a_slow_step_of_the_host_took_in_whole_milliseconds() {
+        let outbox = Arc::<Outbox>::default();
+        slow_spans_to(Arc::clone(&outbox))("pty:spawn", 12.6);
+        assert_eq!(
+            said(&outbox).await,
+            [OutboxItem::Message(FromHost::SlowSpan {
+                label: "pty:spawn".to_owned(),
+                ms: 13_u32.into(),
+            })]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_step_of_a_terminal_reaches_the_app_with_the_time_it_happened() {
+        let outbox = Arc::<Outbox>::default();
+        let mut detail = Map::new();
+        detail.insert("cols".to_owned(), json!(80));
+        traces_to(Arc::clone(&outbox))("session-1", "resize", detail.clone());
+        let items = said(&outbox).await;
+        let [
+            OutboxItem::Message(FromHost::Event(HostEvent::Trace {
+                session_id,
+                event,
+                detail: told,
+                ts,
+            })),
+        ] = &items[..]
+        else {
+            panic!("{items:?}");
+        };
+        assert_eq!(
+            (session_id.as_str(), event.as_str()),
+            ("session-1", "resize")
+        );
+        assert_eq!(told.as_ref(), Some(&detail));
+        assert!(serde_json::to_value(ts).unwrap().as_f64().unwrap() > 0.0);
+    }
+
+    /// A slow span travels by itself, so only a stall is passed on as a record.
+    #[tokio::test]
+    async fn a_development_build_tells_the_app_of_slow_spans_and_of_stalls() {
+        let outbox = Arc::<Outbox>::default();
+        let monitor = Arc::new(LagMonitor::new(Arc::new(SystemMeasuringClock::default())));
+        tell_of_slow_work(false, &outbox, &monitor);
+        assert!(!monitor.is_timing_sync_work());
+
+        tell_of_slow_work(true, &outbox, &monitor);
+        monitor.record_sync_span("pty:write", 500.0);
+        let spike: EventLoopLagSpike =
+            serde_json::from_value(json!({ "at": "2026-11-23T19:22:34.471Z", "lagMs": 95 }))
+                .unwrap();
+        monitor.relay_record("worker", &LagRecord::Spike(spike.clone()));
+        monitor.stop();
+        assert_eq!(
+            said(&outbox).await,
+            [
+                OutboxItem::Message(FromHost::SlowSpan {
+                    label: "pty:write".to_owned(),
+                    ms: 500_u32.into(),
+                }),
+                OutboxItem::Message(FromHost::LagRecord(LagRecord::Spike(spike))),
+            ]
+        );
+    }
+
+    // runs-here: it reads the list of processes and starts none.
+    #[test]
+    fn the_host_knows_itself_and_its_parent_as_processes_it_may_never_end() {
+        let own = own_pids();
+        assert_eq!(own.len(), 2);
+        assert_eq!(own[0], std::process::id());
+        assert_ne!(own[1], own[0]);
+        #[cfg(unix)]
+        assert_eq!(own[1], std::os::unix::process::parent_id());
+    }
+
+    // runs-here: its one child ends by itself when its input is closed.
+    #[cfg(windows)]
+    #[test]
+    fn a_run_can_be_held_on_to_once_the_calls_of_windows_are_loaded() {
+        let (load, pin_run) = orphan_api();
+        let mut child = std::process::Command::new("cmd.exe")
+            .args(["/d", "/c", "set /p line="])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        assert!(pin_run(child.id()).is_none());
+        assert!(load().is_ok());
+        assert!(pin_run(child.id()).is_some());
+        // Another program may have the id of one that this host did not start.
+        assert!(pin_run(std::process::id()).is_none());
+        drop(child.stdin.take());
+        child.wait().unwrap();
+    }
+
+    // runs-here: it reads the list of processes and starts none.
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn the_list_of_processes_of_windows_has_this_program() {
+        let programs: Rc<dyn SpawnService> = Rc::new(LocalSpawnService::new(
+            Arc::new(|_| {}),
+            Arc::new(|_| None),
+            crate::spawn::testing::starter_over(&Arc::default(), Platform::current()),
+        ));
+        let errors = Arc::new(HostHandledErrors::new(Arc::new(|_| {})));
+        let table = Rc::new(process_table(&programs, &errors));
+        let rows = HostProcessTable::lister(&table)().await;
+        assert!(rows.iter().any(|row| row.pid == std::process::id()));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    #[ignore = "needs the VM"]
+    async fn the_core_on_an_ssh_host_runs_a_shell_and_tells_how_it_ended() {
+        use crate::core::tests::Drafts;
+        use crate::core::tests::screen::ScreenGrid;
+
+        let folder = tempfile::tempdir().unwrap();
+        let (tell, mut told) = tokio::sync::mpsc::unbounded_channel();
+        let core = core_on_a_host(
+            // The test is over when nothing listens any more.
+            Arc::new(move |event| drop(tell.send(event))),
+            Duration::from_millis(10),
+            || ScreenParts {
+                new_grid: Box::new(ScreenGrid::new),
+                drafts: Box::<Drafts>::default(),
+                agent_of: Box::new(|_| None),
+            },
+        )
+        .unwrap();
+        let params = json!({
+            "ptyId": 1, "sessionId": "session-1", "projectId": "project-1", "agentName": null,
+            "transient": false, "file": "/bin/sh", "args": ["-c", "exit 7"],
+            "cwd": folder.path(), "env": { "PATH": "/usr/bin:/bin" }, "cols": 120, "rows": 30,
+            "carryoverFromSessionId": null, "agentSessionIdKnown": false,
+        });
+        assert!(core.handle_request("spawn", params).await.is_ok());
+        let ended = tokio::time::timeout(Duration::from_secs(30), async {
+            loop {
+                let event = told.recv().await.unwrap();
+                if event.kind() == "exit" {
+                    break event;
+                }
+            }
+        })
+        .await
+        .unwrap();
+        let code = ended.get("exitCode").and_then(serde_json::Value::as_i64);
+        assert_eq!(code, Some(7));
+        // The list it ends what a shell left by has this program in it.
+        let listed = core.handle_request("listProcesses", json!({})).await;
+        let listed = listed.unwrap().unwrap();
+        let rows = listed.as_array().unwrap();
+        assert!(rows.iter().any(|row| row["pid"] == std::process::id()));
+    }
 }

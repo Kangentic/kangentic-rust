@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 use std::io::{self, ErrorKind};
-use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use kangentic_agent_claude::claude::transcript_parser::{ClaudeTranscripts, ParseLimits};
@@ -21,7 +21,7 @@ use kangentic_agent_core::adapter::{
 use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageReadRequest};
 use kangentic_agent_launch::disk::{Disk, OpenFile};
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_shared_types::{AgentCapabilities, Number};
+use kangentic_shared_types::{AgentCapabilities, Number, TranscriptPageUnavailableReason};
 use serde_json::{Value, json};
 
 use super::super::stand_in::{held, plain_facts};
@@ -35,6 +35,8 @@ pub struct Conversations {
     files: Mutex<BTreeMap<String, Vec<u8>>>,
     /// How long after the recorder's time every file was changed.
     pub changed_ns: AtomicI64,
+    /// Set for a disk that takes no more files.
+    pub is_full: AtomicBool,
 }
 
 /// A recording names every file with `/`, a Windows one too.
@@ -123,6 +125,9 @@ impl Files for Conversations {
     }
 
     fn write(&self, path: &str, contents: &[u8]) -> io::Result<()> {
+        if self.is_full.load(Ordering::SeqCst) {
+            return Err(io::Error::other("the disk is full"));
+        }
         held(&self.files).insert(key(path), contents.to_vec());
         Ok(())
     }
@@ -195,6 +200,10 @@ pub struct World {
     pub page_bytes: AtomicU64,
     /// How much a file has left when the next window of it is read.
     pub shrink_to: Mutex<Option<usize>>,
+    /// Set for a file whose looks at single places give nothing.
+    pub fails_probes: AtomicBool,
+    /// Set for a file whose pages cannot be read.
+    pub fails_pages: AtomicBool,
     pub asked: Mutex<Vec<Value>>,
 }
 
@@ -212,6 +221,8 @@ impl World {
             tick_ms: 0.into(),
             page_bytes: 900.into(),
             shrink_to: Mutex::default(),
+            fails_probes: false.into(),
+            fails_pages: false.into(),
             asked: Mutex::default(),
         })
     }
@@ -298,6 +309,7 @@ pub fn agents(world: &Arc<World>, window_bytes: Option<u64>) -> Vec<Arc<Scripted
         agent("mute", "The mute", "mute_agent", &[]),
         agent("placed", "The placed", "placed_agent", parses),
         agent("broken", "The broken", "broken_agent", broken),
+        agent("unplaced", "The unplaced", "unplaced_agent", broken),
     ]
 }
 
@@ -339,6 +351,7 @@ impl AgentAdapter for ScriptedAgent {
 
     fn parse_transcript(&self, conversation: Conversation) -> Option<Asked<ParsedTranscript>> {
         let total_position = (self.facts.name == "placed").then_some(Number::new(77.0));
+        let has_no_file = self.facts.name == "unplaced";
         self.answer(Feature::ParsesTranscript, move |world, transcripts| {
             world.ask("parse", &conversation, &[]);
             let path = path_of(&conversation);
@@ -347,7 +360,7 @@ impl AgentAdapter for ScriptedAgent {
                     true => transcripts.parse(&path),
                     false => Arc::default(),
                 },
-                source_path: Some(path),
+                source_path: Some(path).filter(|_| !has_no_file),
                 total_position,
             }
         })
@@ -432,6 +445,16 @@ impl AgentAdapter for ScriptedAgent {
             request.max_bytes = request
                 .max_bytes
                 .min(world.page_bytes.load(Ordering::SeqCst));
+            let fails = if request.probe {
+                &world.fails_probes
+            } else {
+                &world.fails_pages
+            };
+            if fails.load(Ordering::SeqCst) {
+                return TranscriptPageRead::Unavailable(
+                    TranscriptPageUnavailableReason::ReadFailed,
+                );
+            }
             transcripts.read_page(&path_of(&conversation), &request)
         })
     }

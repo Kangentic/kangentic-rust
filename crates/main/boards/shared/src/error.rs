@@ -208,3 +208,21 @@ impl BoardError {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A report is grouped by the name, which is JavaScript's for the same fault.
+    #[test]
+    fn a_fault_of_the_program_keeps_the_name_it_has_in_javascript() {
+        for (kind, name) in [
+            (DefectKind::Type, "TypeError"),
+            (DefectKind::Range, "RangeError"),
+            (DefectKind::Reference, "ReferenceError"),
+        ] {
+            let message = String::new();
+            assert_eq!(BoardError::Defect { kind, message }.name(), name);
+        }
+    }
+}

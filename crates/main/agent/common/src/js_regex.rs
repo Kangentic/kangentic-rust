@@ -319,27 +319,24 @@ impl<'source> Translator<'source> {
             self.written.push('^');
         }
         while let Some(character) = self.rest.next() {
-            let start = match character {
-                ']' => break,
-                '\\' => match self.read_escape() {
-                    Some(Escape::Class(characters, false)) => {
-                        self.written.push_str(characters);
-                        continue;
-                    }
-                    Some(Escape::Class(characters, true)) => {
-                        self.written.push_str(&format!("[^{characters}]"));
-                        continue;
-                    }
-                    Some(Escape::Literal(character)) => character,
-                    None => continue,
-                },
-                other => other,
-            };
-            match self.range_end() {
-                Some(end) => self.class_range(start, end),
-                None => {
-                    for spelling in self.spellings(start) {
-                        push_escaped(&mut self.written, spelling);
+            if character == ']' {
+                break;
+            }
+            let start = self.class_atom(character);
+            if !self.range_follows() {
+                if let Some(start) = start {
+                    self.class_member(start);
+                }
+                continue;
+            }
+            self.rest.next();
+            let end = self.rest.next().and_then(|next| self.class_atom(next));
+            match (start, end) {
+                (Some(start), Some(end)) => self.class_range(start, end),
+                // A class escape at one end makes no range: both ends and the `-` are members.
+                (start, end) => {
+                    for member in start.into_iter().chain(['-']).chain(end) {
+                        self.class_member(member);
                     }
                 }
             }
@@ -347,20 +344,31 @@ impl<'source> Translator<'source> {
         self.written.push(']');
     }
 
-    /// The `z` of `a-z`, when a range follows the character just read.
-    fn range_end(&mut self) -> Option<char> {
+    /// One character of a class. A class escape is written at once, as it cannot bound a range.
+    fn class_atom(&mut self, character: char) -> Option<char> {
+        if character != '\\' {
+            return Some(character);
+        }
+        match self.read_escape()? {
+            Escape::Class(characters, false) => self.written.push_str(characters),
+            Escape::Class(characters, true) => {
+                self.written.push_str(&format!("[^{characters}]"));
+            }
+            Escape::Literal(character) => return Some(character),
+        }
+        None
+    }
+
+    fn class_member(&mut self, character: char) {
+        for spelling in self.spellings(character) {
+            push_escaped(&mut self.written, spelling);
+        }
+    }
+
+    /// Whether a `-` and the other end of a range follow the character just read.
+    fn range_follows(&self) -> bool {
         let mut ahead = self.rest.clone();
-        if ahead.next() != Some('-') || matches!(ahead.next(), None | Some(']')) {
-            return None;
-        }
-        self.rest.next();
-        match self.rest.next()? {
-            '\\' => match self.read_escape()? {
-                Escape::Literal(character) => Some(character),
-                Escape::Class(..) => None,
-            },
-            other => Some(other),
-        }
+        ahead.next() == Some('-') && !matches!(ahead.next(), None | Some(']'))
     }
 
     fn class_range(&mut self, start: char, end: char) {
@@ -476,5 +484,11 @@ mod tests {
             ["a", "", "b\r"]
         );
         assert_eq!(JsRegex::new(r"\s+", "").split(" a b"), ["", "a", "b"]);
+    }
+
+    #[test]
+    fn reads_the_rare_escapes_of_a_class_as_javascript_does() {
+        let regex = JsRegex::new(r"[\v\f\b]+", "");
+        assert_eq!(regex.all("a\u{B}\u{C}\u{8}b v f"), ["\u{B}\u{C}\u{8}"]);
     }
 }

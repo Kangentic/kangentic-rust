@@ -392,3 +392,21 @@ impl fmt::Debug for AutomationAgent {
             .finish_non_exhaustive()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::AutomationAgentJob::{Check, Drafting};
+
+    /// The words a user reads where the chosen agent cannot do the job.
+    #[test]
+    fn says_which_job_the_automation_agent_cannot_do() {
+        assert_eq!(
+            Check.unsupported("Aider"),
+            r#"The Automation agent "Aider" cannot answer checks."#
+        );
+        assert_eq!(
+            Drafting.unsupported("Aider"),
+            r#"The Automation agent "Aider" cannot draft commit and pull request text."#
+        );
+    }
+}

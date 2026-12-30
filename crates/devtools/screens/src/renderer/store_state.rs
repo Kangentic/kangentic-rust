@@ -107,16 +107,11 @@ pub fn sanitize_for_serialization(value: &StateValue) -> Value {
 }
 
 fn sanitize(value: &StateValue, depth: usize) -> Value {
-    if let StateValue::Plain(plain) = value {
-        return plain.clone();
-    }
-    if depth >= MAX_DEPTH {
-        return "[Truncated: max depth]".into();
-    }
     let member =
         |(name, member): (&String, &StateValue)| (name.clone(), sanitize(member, depth + 1));
     match value {
         StateValue::Plain(plain) => plain.clone(),
+        _ if depth >= MAX_DEPTH => "[Truncated: max depth]".into(),
         StateValue::Object(members) => Value::Object(members.iter().map(member).collect()),
         StateValue::Map(members) => {
             let mut kept: Map<String, Value> =

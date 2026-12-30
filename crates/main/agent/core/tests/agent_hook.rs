@@ -577,3 +577,128 @@ fn the_relay_ends_with_its_stdin_while_a_call_runs() {
     seen.recv_timeout(PATIENCE).expect("the call arrives");
     assert_eq!(relay.end(), (Some(0), Vec::new()));
 }
+
+/// `{"field":"a","otherField":"b"}`
+const DROP_WHEN_A_AND_B_DIFFER: &str =
+    "dropWhenFieldsDiffer:eyJmaWVsZCI6ImEiLCJvdGhlckZpZWxkIjoiYiJ9";
+
+/// A refusal of the tools of another browser, with a settings file that is not there.
+const REFUSES_PLAYWRIGHT: &str = "eyJyZXBseSI6eyJzYWlkIjoibm8ifSwidG9vbEZpZWxkIjoidG9vbF9uYW1lIiwidG9vbFByZWZpeCI6Im1jcF9fIiwic2VydmVyU2VwYXJhdG9yIjoiX18iLCJzZXJ2ZXJzIjpbInBsYXl3cmlnaHQiXSwiY29uZmlnUGF0aCI6Im5vLXN1Y2gtZm9sZGVyL2NvbmZpZy5qc29uIiwiZW5hYmxlZERlZmF1bHQiOnRydWV9";
+
+// runs-here: it starts only this crate's own hook program, which ends with its stdin.
+#[test]
+fn an_error_of_an_events_file_with_another_name_lands_in_that_file() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let file = folder.path().join("seen.log");
+    let path = file.to_str().expect("a path");
+    let output = run("event-bridge", &[path, "idle", "nonsense"], "{}");
+    assert_eq!(output.status.code(), Some(0));
+    let text = std::fs::read_to_string(&file).expect("the file");
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), 2, "{text}");
+    assert!(
+        lines[0].ends_with(" idle malformed directive: nonsense"),
+        "{text}"
+    );
+    assert!(lines[1].starts_with('{'), "{text}");
+}
+
+// runs-here: it starts only this crate's own hook program, which ends with its stdin.
+#[test]
+fn a_dropped_event_and_a_plan_with_no_spec_leave_no_file() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let file = folder.path().join("events.jsonl");
+    let path = file.to_str().expect("a path");
+    let differs = r#"{"a":"x","b":"y"}"#;
+    let dropped = run(
+        "event-bridge",
+        &[path, "idle", DROP_WHEN_A_AND_B_DIFFER],
+        differs,
+    );
+    let unasked = run("plan-approval-bridge", &[path], "{}");
+    for output in [dropped, unasked] {
+        assert_eq!(output.status.code(), Some(0));
+        assert_eq!((output.stdout.len(), output.stderr.len()), (0, 0));
+    }
+    let left = std::fs::read_dir(folder.path()).expect("the folder");
+    assert_eq!(left.count(), 0);
+}
+
+/// Runs a hook whose answer nobody reads any more.
+fn run_unread(script: &str, arguments: &[&str], input: &str) -> Output {
+    let mut child = hook(script)
+        .args(arguments)
+        .spawn()
+        .expect("the hook starts");
+    drop(child.stdout.take());
+    // A hook that has read enough may close its stdin first.
+    let _ = child
+        .stdin
+        .take()
+        .expect("a stdin")
+        .write_all(input.as_bytes());
+    child.wait_with_output().expect("the hook ends")
+}
+
+// runs-here: it starts only this crate's own hook program, which ends with its stdin.
+#[test]
+fn a_refusal_nobody_reads_still_blocks_a_drawing_and_is_an_error_elsewhere() {
+    let drawing = run_unread("design-edit-bridge", &[], "{}");
+    assert_eq!(drawing.status.code(), Some(2));
+    assert!(!drawing.stderr.is_empty());
+    let other = run_unread(
+        "browser-policy-bridge",
+        &[REFUSES_PLAYWRIGHT],
+        r#"{"tool_name":"mcp__playwright__click"}"#,
+    );
+    assert_eq!(other.status.code(), Some(1));
+}
+
+// runs-here: it starts only this crate's own hook program, which ends with its stdin.
+#[test]
+fn the_relay_ends_when_nobody_reads_its_answers() {
+    let mut child = hook("mcp-relay-bridge").spawn().expect("the relay starts");
+    drop(child.stdout.take());
+    let mut input = child.stdin.take().expect("a stdin");
+    let line = format!("{}\n", call(1, "tools/list"));
+    input.write_all(line.as_bytes()).expect("the relay reads");
+    // Its stdin stays open, so only the answer that nobody takes can end it.
+    let started = std::time::Instant::now();
+    let status = loop {
+        if let Some(status) = child.try_wait().expect("the relay") {
+            break status;
+        }
+        assert!(started.elapsed() < PATIENCE, "the relay went on");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert_eq!(status.code(), Some(0));
+}
+
+// runs-here: it starts only this crate's own hook program, which ends with its stdin.
+#[test]
+fn the_relay_calls_a_connection_that_closes_with_no_answer_a_hang_up() {
+    // One server reads the whole call and closes. The other closes with all of it unread, which resets.
+    let closes = start_server(|_, _| {});
+    let resets = TcpListener::bind("127.0.0.1:0").expect("a port");
+    let reset_origin = format!("http://{}", resets.local_addr().expect("an address"));
+    std::thread::spawn(move || {
+        for stream in resets.incoming().flatten() {
+            // It looks until the whole call is here, so the relay is done sending, and takes none of it.
+            let mut seen = [0; 4096];
+            while let Ok(length @ 1..) = stream.peek(&mut seen) {
+                if seen[..length].ends_with(b"}") {
+                    break;
+                }
+                std::thread::yield_now();
+            }
+        }
+    });
+    for origin in [closes.origin.clone(), reset_origin] {
+        let mut relay = Relay::start(Some(&format!("{origin}/mcp/project")));
+        relay.send(&call(1, "tools/list"));
+        assert_eq!(
+            error_message(&relay.answer(), 1),
+            "Kangentic's MCP server could not be reached (ECONNRESET). Retry in a moment. If it keeps failing, the Kangentic app may be restarting."
+        );
+    }
+}

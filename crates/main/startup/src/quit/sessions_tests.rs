@@ -510,3 +510,31 @@ fn tells_the_sessions_that_the_app_quits() {
     shutdown.flag.set();
     assert!(shutdown.is_shutting_down());
 }
+
+/// An agent reads its keys one after the other. Sent without the pause, the command can be lost.
+#[test]
+fn types_the_keys_of_an_exit_with_their_pauses() {
+    let clock = ManualClock::at(0);
+    let timers = Rc::new(Timers::new(clock.clone()));
+    let log = Log::new(clock.clone(), 0);
+    let pty: Rc<dyn PtyHandle> = Rc::new(FakePty {
+        name: "a".to_owned(),
+        number: 1,
+        pid: None,
+        is_gone: false,
+        log: log.clone(),
+    });
+    let steps: Vec<ExitSequenceStep> =
+        serde_json::from_value(json!(["x", { "delayMs": 200 }, "/exit\r"])).unwrap();
+    shutdown(&timers).write_exit_sequence(&pty, &steps);
+    clock.pass(&timers, 199);
+    assert_eq!(log.done.borrow().as_slice(), [json!([0, r#"write a "x""#])]);
+    clock.pass(&timers, 1);
+    assert_eq!(
+        log.done.take(),
+        [
+            json!([0, r#"write a "x""#]),
+            json!([200, r#"write a "/exit\r""#]),
+        ]
+    );
+}

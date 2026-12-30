@@ -171,6 +171,16 @@ mod tests {
         entries.iter().map(|entry| entry.event.as_str()).collect()
     }
 
+    /// A window can let go of its listening after the trace is gone, which holds nothing of it by then.
+    #[test]
+    fn a_listener_goes_with_the_trace_it_listens_to() {
+        let trace = TerminalTrace::new(true);
+        let (received, listening) = collecting(&trace);
+        drop(trace);
+        assert_eq!(Rc::strong_count(&received), 1);
+        drop(listening);
+    }
+
     #[test]
     fn a_release_keeps_nothing() {
         let trace = TerminalTrace::new(false);

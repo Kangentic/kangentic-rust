@@ -434,7 +434,14 @@ async fn leaves_the_scratch_folder_to_a_server_that_still_runs() {
         tokio::time::sleep(Duration::from_secs(9)).await;
         assert!(has_scratch(&checked));
         if exits {
-            checked.servers.started()[0].exits(0);
+            let server = &checked.servers.started()[0];
+            // Output is not its end.
+            server.tell(kangentic_agent_common::process::ChildEvent::Stdout(
+                b"bye\n".to_vec(),
+            ));
+            others_go_on().await;
+            assert!(has_scratch(&checked));
+            server.exits(0);
         } else {
             tokio::time::sleep(Duration::from_secs(2)).await;
         }

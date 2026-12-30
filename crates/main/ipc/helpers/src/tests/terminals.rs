@@ -23,12 +23,16 @@ use kangentic_transition_engine::agent::{
 use kangentic_transition_engine::transition_engine::{
     FreshConversation, LaunchAgent, SpawnCommandOptions,
 };
+use kangentic_workflows::WorkflowError;
+use kangentic_workflows::app::{Database, Databases};
+use rusqlite::Connection;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use super::bench::{Answer, Bench, Values, replay};
 use super::cases;
+use super::testing_log::Log;
 use super::world::{FakeApp, World};
 use crate::app::{
     AgentSessionReport, Agents, BackgroundStop, BackgroundStopper, EventListener, Failure,
@@ -200,6 +204,47 @@ impl StatusFile for FakeAgent {
 }
 
 impl Agent for FakeAgent {
+    fn types_fresh_prompt(&self) -> bool {
+        false
+    }
+
+    fn can_verify_slash_submission(&self) -> bool {
+        true
+    }
+
+    fn can_escalate_on_verification_failure(&self) -> bool {
+        true
+    }
+
+    fn locate_resume_history_file<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, Option<String>>> {
+        None
+    }
+
+    fn on_project_relocated<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, ()>> {
+        None
+    }
+
+    fn prove_conversation_gone<'a>(
+        &'a self,
+        _: kangentic_transition_engine::agent::GoneConversation<'a>,
+    ) -> Option<
+        kangentic_transition_engine::agent::Asked<
+            'a,
+            kangentic_transition_engine::agent::ConversationProof,
+        >,
+    > {
+        None
+    }
+
     fn status_file(&self) -> Option<&dyn StatusFile> {
         self.facts.starts.then_some(self as _)
     }
@@ -252,6 +297,14 @@ impl AgentParser for NamedParser {
 }
 
 impl LaunchAgent for FakeAgent {
+    fn tells_if_first_prompt_may_be_typed(&self) -> bool {
+        false
+    }
+
+    fn first_prompt_may_be_typed(&self, _: &SpawnCommandOptions) -> bool {
+        false
+    }
+
     fn name(&self) -> &str {
         &self.name
     }
@@ -355,6 +408,10 @@ impl ServiceAgent for FakeAgent {
     fn sweep_removed_folder_trust(&self) -> Option<Asked<'_, usize>> {
         let sweep = || asked(self.fake.later("sweep-trust", json!([self.name])));
         self.facts.sweeps.then(sweep)
+    }
+
+    fn has_tools_on_first_turn(&self) -> bool {
+        false
     }
 }
 
@@ -862,4 +919,115 @@ fn a_first_prompt_is_one_line() {
     for case in cases("first-prompt-lines") {
         case.assert_returns(&first_prompt_line(&case.argument::<String>(0)));
     }
+}
+
+/// The pages of a terminal that is gone are set back to their own size and speed. What cannot be is written to the
+/// log.
+// runs-here: every terminal and browser is a stand-in that writes down what it was asked.
+#[test]
+fn says_when_the_pages_of_a_closed_terminal_cannot_be_set_back() {
+    let log = Log::listen();
+    let bench = Bench::new();
+    let world = json!({
+        "open": { "id": "p", "path": "/p" },
+        "projects": [{ "id": "p", "path": "/p" }],
+        "sql": { "p": [] },
+        "answers": { "release-viewports": { "$throws": "The page is gone" } },
+    });
+    let app = app(&bench, serde_json::from_value(world).unwrap());
+    call(&app, "install-browser", &Values::of(&[]));
+    let session = json!({
+        "id": "a1", "taskId": "t", "projectId": "p", "pid": 1, "status": "running", "shell": "bash", "cwd": "/p",
+        "startedAt": "t", "exitCode": null, "resuming": false, "agentSessionId": null, "accountId": null,
+        "transient": true, "commandTerminalSlot": "slot-1",
+    });
+    call(&app, "removed", &Values::of(&[json!("a1"), session]));
+    bench.tick(10_000.0);
+    bench.settle();
+    let said = "[browser-release] Could not reset viewports or throttles for session a1:";
+    log.assert_says(&[said, "The page is gone"], &[]);
+}
+
+/// The app's databases, until they no longer open.
+struct UntilShut {
+    fake: Rc<FakeApp>,
+    shut: Cell<bool>,
+}
+
+impl Databases for UntilShut {
+    fn get(&self, project_id: &str) -> Result<Database, WorkflowError> {
+        if self.shut.get() {
+            return Err(WorkflowError::DatabaseClosed);
+        }
+        Databases::get(&*self.fake, project_id)
+    }
+
+    fn existing(&self, project_id: &str) -> Result<Option<Database>, WorkflowError> {
+        Databases::existing(&*self.fake, project_id)
+    }
+
+    fn open(&self, project_id: &str) -> Option<Database> {
+        Databases::open(&*self.fake, project_id)
+    }
+
+    fn peek(
+        &self,
+        project_id: &str,
+        read: &mut dyn FnMut(&Connection) -> Result<(), WorkflowError>,
+    ) -> Result<(), WorkflowError> {
+        Databases::peek(&*self.fake, project_id, read)
+    }
+}
+
+/// When the database of a project no longer opens, the end of one of its terminals is written nowhere, and nobody
+/// is told that its conversation ended.
+// runs-here: every terminal is a stand-in that writes down what it was asked.
+#[test]
+fn says_nothing_of_a_conversation_whose_end_cannot_be_written() {
+    let bench = Bench::new();
+    let session = json!({
+        "id": "s1", "taskId": "t", "projectId": "p", "pid": 1, "status": "running", "shell": "bash",
+        "cwd": "/p", "startedAt": "t", "exitCode": null, "resuming": false, "agentSessionId": null,
+        "accountId": null, "transient": true, "commandTerminalSlot": "slot-1",
+    });
+    let world = json!({
+        "open": { "id": "p", "path": "/p" },
+        "projects": [{ "id": "p", "path": "/p" }],
+        "sql": { "p": [] },
+        "answers": { "sessions": [session] },
+    });
+    let app = app(&bench, serde_json::from_value(world).unwrap());
+    let databases = Rc::new(UntilShut {
+        fake: app.fake.clone(),
+        shut: Cell::new(false),
+    });
+    let history = CommandTerminalHistory::new(CommandTerminalHistoryParts {
+        sessions: app.fake.clone(),
+        events: app.events.clone(),
+        databases: databases.clone(),
+        stamps: bench.clone(),
+        app: app.fake.clone(),
+        reports: app.fake.clone(),
+        background: bench.clone(),
+        timers: bench.timers.clone(),
+        locale: Rc::new(|| Locale::En),
+    });
+    history.start();
+    let report = [json!("s1"), json!("p"), json!("one")];
+    call(&app, "conversation", &Values::of(&report));
+    bench.settle();
+    let events = bench.events();
+    assert!(
+        events.iter().any(|event| event[0] == "history-changed"),
+        "{events:?}"
+    );
+
+    databases.shut.set(true);
+    call(&app, "removed", &Values::of(&[json!("s1"), Value::Null]));
+    bench.settle();
+    let events = bench.events();
+    assert!(
+        !events.iter().any(|event| event[0] == "conversation-ended"),
+        "{events:?}"
+    );
 }

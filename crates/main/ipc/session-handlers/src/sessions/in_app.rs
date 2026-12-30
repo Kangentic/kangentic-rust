@@ -19,8 +19,6 @@ use kangentic_agent_core::adapter::{AgentAdapter, Conversation, Feature};
 use kangentic_agent_core::project_context::AppAgents;
 use kangentic_analytics::analytics::usage::AnalyticsFeature;
 use kangentic_artifacts::artifacts::detection::{ArtifactDetection, PublishedArtifactLinks};
-use kangentic_automations::stop_script::StopScripts;
-use kangentic_automations::turn_end::TurnEndPasses;
 use kangentic_ipc_helpers::app::ColumnSlots;
 use kangentic_ipc_helpers::project_create::AppUsageCounts;
 use kangentic_ipc_helpers::queue_snapshot::read_queue_snapshot;
@@ -37,12 +35,11 @@ use kangentic_shared_types::{
     QueueSnapshot, Session, SessionEvent, SessionUsage, SpawnSessionInput, StartBlockedReason,
     StoredCliTarget, SuspendedBy, Task, TaskArtifactSource,
 };
-use kangentic_transition_engine::terminal_submit_scheduler::TerminalSubmitScheduler;
-use kangentic_workflows::{RecoveryStates, SessionRefresh};
+use kangentic_workflows::SessionRefresh;
 use serde_json::Value;
 
 use super::parts::{
-    ArtifactNews, IdleTasks, LaunchAccounts, LinkPaths, LiveSessions, QueueReads, ResumeMissMarks,
+    ArtifactNews, LaunchAccounts, LinkPaths, LiveSessions, QueueReads, ResumeMissMarks,
     SessionCounts, SessionPullRequests, SessionWindows, StartNotices, StartedAgent, StartedAgents,
     WorkflowRefresh,
 };
@@ -423,33 +420,6 @@ impl ResumeMissMarks for ResumeMisses {
     }
 }
 
-/// What stops with an agent that idled too long.
-#[derive(Clone)]
-pub struct AppIdleTasks {
-    pub recoveries: Rc<RecoveryStates>,
-    pub typing: Rc<TerminalSubmitScheduler>,
-    pub passes: Rc<TurnEndPasses>,
-    pub stop_scripts: Rc<StopScripts>,
-}
-
-impl IdleTasks for AppIdleTasks {
-    fn is_under_recovery(&self, task_id: &str) -> bool {
-        self.recoveries.is_under_recovery(task_id)
-    }
-
-    fn cancel_typing(&self, task_id: &str) {
-        self.typing.cancel(task_id);
-    }
-
-    fn supersede_deliveries(&self, task_id: &str) {
-        self.passes.supersede_deliveries(task_id);
-    }
-
-    fn start_parked_stop(&self, project_id: &str, task_id: &str) {
-        self.stop_scripts.start_parked(project_id, task_id);
-    }
-}
-
 /// The line of agents, with the names of their tasks.
 #[derive(Clone)]
 pub struct AppQueue {
@@ -538,7 +508,6 @@ macro_rules! opaque {
 opaque!(
     AppTerminals,
     AppLaunchAccounts,
-    AppIdleTasks,
     AppQueue,
     AppLinkPaths,
     AppArtifactNews

@@ -7,7 +7,7 @@ use std::time::Duration;
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectOptions;
-use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, SshCliPlace};
 use kangentic_agent_common::agent::hook_utils::AgentHook;
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_launch::conversation::{CallWindow, TranscriptPageRead};
@@ -26,6 +26,7 @@ use serde_json::{Map, Value, json};
 use crate::bench::{Bench, PROGRAM, printed, variables};
 use crate::fake_disk::{FakeDisk, RECORDED_AT_MS};
 use crate::load;
+use crate::log::Log;
 use crate::support::{Launch, PageRequest, place_of, target_of};
 
 const LINUX: Platform = Platform::Linux;
@@ -1046,4 +1047,177 @@ fn remembers_where_a_conversation_is() {
     assert_eq!(disk.count("read"), reads);
     path_at(ID, "/work", 5_000);
     assert!(disk.count("read") > reads);
+}
+
+fn in_a_distro(target: &CliTarget) -> SpawnOptions<'_> {
+    SpawnOptions {
+        events_output_path: Some(r"C:\work\.kangentic\sessions\a\events.jsonl"),
+        cli_target: Some(target),
+        ..SpawnOptions::new("qwen", r"C:\work")
+    }
+}
+
+/// Without its script a Qwen in a distro would call a file that is not there, so it does not start.
+#[test]
+fn starts_no_qwen_in_a_distro_whose_hook_script_cannot_be_copied() {
+    let bench = Bench::new(WINDOWS, Environment::new());
+    bench.disk.fail(
+        "write",
+        "C:/work/.kangentic/qwen-wsl-hook.sh",
+        std::io::ErrorKind::PermissionDenied,
+    );
+    let target = target_of("distro", "/usr/bin/qwen").unwrap();
+    let adapter = QwenAdapter::new(bench.services);
+    assert!(adapter.build_command(&in_a_distro(&target)).is_err());
+    let settings = "C:/work/.qwen/settings.json";
+    assert!(!bench.disk.files().contains_key(settings));
+}
+
+/// A settings folder that cannot be made leaves Qwen without hooks. A settings file that cannot be written stops
+/// the start.
+#[test]
+fn tells_a_settings_folder_that_cannot_be_made_from_a_file_that_cannot_be_written() {
+    for (path, starts) in [("/work/.qwen", true), ("/work/.qwen/settings.json", false)] {
+        let bench = Bench::new(LINUX, Environment::new());
+        bench
+            .disk
+            .fail("write", path, std::io::ErrorKind::PermissionDenied);
+        let adapter = QwenAdapter::new(bench.services);
+        let options = SpawnOptions {
+            events_output_path: Some("/work/.kangentic/sessions/a/events.jsonl"),
+            ..SpawnOptions::new("qwen", "/work")
+        };
+        let (log, _listens) = Log::listen();
+        assert_eq!(adapter.build_command(&options).is_ok(), starts, "{path}");
+        let said = log.heard();
+        assert_eq!(
+            said.contains("Failed to create .qwen directory"),
+            starts,
+            "{said}"
+        );
+        let settings = "/work/.qwen/settings.json";
+        assert!(!bench.disk.files().contains_key(settings));
+    }
+}
+
+/// A torn line, and a record that is neither an answer nor a result, hold no call.
+#[test]
+fn counts_no_tool_call_in_a_torn_line_or_another_record() {
+    let record = |kind: &str, id: &str| {
+        let part = json!({ "functionCall": { "id": id, "name": "read_file", "args": {} } });
+        json!({
+            "type": kind,
+            "timestamp": "2026-11-01T10:00:00.000Z",
+            "message": { "parts": [part] },
+        })
+        .to_string()
+    };
+    let counted = |text: String| {
+        let disk = FakeDisk::default();
+        disk.put(CHAT, text);
+        json!(ToolCalls::default().counts(&disk, CHAT, CallWindow::default()))
+    };
+    let call = record("assistant", "c1");
+    let other = record("system", "c2");
+    let whole = record("assistant", "c3");
+    let torn = &whole[..whole.len() - 3];
+    assert_eq!(
+        counted(format!("{call}\n{other}\n{torn}\n")),
+        counted(format!("{call}\n"))
+    );
+    assert_ne!(counted(format!("{call}\n")), counted(String::new()));
+}
+
+#[test]
+fn gives_a_message_without_a_time_the_time_it_was_read() {
+    let bench = Bench::new(LINUX, Environment::new());
+    let disk = Arc::clone(&bench.disk);
+    let adapter = QwenAdapter::new(bench.services);
+    let path = adapter.home().transcript(ID, "/work", None);
+    let record =
+        json!({ "type": "user", "uuid": "u1", "message": { "parts": [{ "text": "hi" }] } });
+    disk.put(&path, format!("{record}\n"));
+    let now = || {
+        let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+        since.unwrap().as_millis()
+    };
+    let before = now();
+    let parsed = adapter.parse_transcript(ID, "/work", None);
+    let after = now();
+    let read = serde_json::to_value(&parsed.entries).unwrap();
+    let time = read[0]["ts"].as_f64().unwrap();
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a time of this century is exact"
+    )]
+    let asked_between = before as f64..=after as f64;
+    assert!(asked_between.contains(&time), "{read}");
+}
+
+/// A host has variables of its own, so this computer's say nothing about where its conversations are.
+#[test]
+fn looks_for_a_conversation_of_a_host_past_this_computers_variables() {
+    let disk = Arc::new(FakeDisk::default());
+    let home = home_of(&disk, LINUX, variables([("QWEN_RUNTIME_DIR", "/away")]));
+    let place = CliPlace::Ssh(SshCliPlace {
+        host_id: "host-a".to_owned(),
+        home: "/home/kim".to_owned(),
+        shell_name: "bash".to_owned(),
+        local_home: "/home/dev/hosts/host-a".to_owned(),
+        roots: Vec::new(),
+        linux_cli_path: None,
+        files: None,
+    });
+    assert!(home.transcript(ID, "/work", None).starts_with("/away/"));
+    let there = home.transcript(ID, "/work", Some(&place));
+    assert!(!there.starts_with("/away/"), "{there}");
+}
+
+#[test]
+fn says_which_folder_of_a_moved_project_stayed_behind() {
+    let disk = Arc::new(FakeDisk::default());
+    let old = "/home/dev/.qwen/projects/-shop-old";
+    disk.put(&format!("{old}/chats/a.jsonl"), "a");
+    disk.fail("rename", old, std::io::ErrorKind::PermissionDenied);
+    let trust = QwenTrust::new(
+        disk.clone(),
+        LINUX,
+        home_of(&disk, LINUX, Environment::new()),
+    );
+    let (log, _listens) = Log::listen();
+    trust.migrate_project("/shop/old", "/shop/new");
+    assert!(disk.files().contains_key(&format!("{old}/chats/a.jsonl")));
+    let said = log.heard();
+    assert!(
+        said.contains("Failed to migrate a folder of projects"),
+        "{said}"
+    );
+}
+
+/// A CLI in a distro that cannot be read is not asked what it can do.
+#[tokio::test]
+async fn says_that_a_qwen_of_an_unreadable_distro_takes_no_model() {
+    let bench = Bench::new(WINDOWS, Environment::new());
+    let adapter = QwenAdapter::new(bench.services);
+    let path = r"\\wsl.localhost\Gone\usr\bin\qwen";
+    let capabilities = adapter.discover_capabilities(path).await;
+    assert_eq!(capabilities.supports_model_override, Some(false));
+    assert_eq!(bench.programs.asked(), Vec::<String>::new());
+}
+
+/// An entry that is not in Qwen's shape stops the start, also under a list that the settings have for their hooks.
+/// The file stays as the user wrote it.
+#[test]
+fn starts_nothing_over_an_entry_that_is_not_in_qwens_shape() {
+    let bench = Bench::new(LINUX, Environment::new());
+    let settings = "/work/.qwen/settings.json";
+    let written = r#"{"hooks":[[{"hooks":1}]]}"#;
+    bench.disk.put(settings, written);
+    let adapter = QwenAdapter::new(bench.services);
+    let options = SpawnOptions {
+        events_output_path: Some("/work/.kangentic/sessions/a/events.jsonl"),
+        ..SpawnOptions::new("qwen", "/work")
+    };
+    assert!(adapter.build_command(&options).is_err());
+    assert_eq!(bench.disk.files()[settings], written);
 }

@@ -4434,10 +4434,12 @@ dependencies = [
  "kangentic-git-core",
  "kangentic-git-worktrees",
  "kangentic-i18n",
+ "kangentic-mobile-bridge-relay",
  "kangentic-port-fixtures",
  "kangentic-pr",
  "kangentic-protocol",
  "kangentic-pty-host",
+ "kangentic-pty-lifecycle",
  "kangentic-remote-hosts",
  "kangentic-remote-link",
  "kangentic-retrieval-index",
@@ -4454,7 +4456,9 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.24",
  "tokio",
+ "tokio-util",
  "tracing",
+ "tracing-subscriber",
  "url",
 ]
 
@@ -4787,6 +4791,7 @@ dependencies = [
  "kangentic-git-worktrees",
  "kangentic-i18n",
  "kangentic-mcp-server",
+ "kangentic-mobile-bridge-relay",
  "kangentic-port-fixtures",
  "kangentic-protocol",
  "kangentic-remote-hosts",
@@ -4914,6 +4919,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tempfile",
  "thiserror 2.0.24",
  "tokio",
  "tracing",
@@ -5171,8 +5177,6 @@ dependencies = [
  "kangentic-agent-launch",
  "kangentic-analytics",
  "kangentic-artifacts",
- "kangentic-browser-sessions",
- "kangentic-config",
  "kangentic-database",
  "kangentic-db-repositories",
  "kangentic-git-core",
@@ -5989,6 +5993,7 @@ dependencies = [
  "kangentic-agent-mcp-http",
  "kangentic-analytics",
  "kangentic-browser-cdp",
+ "kangentic-browser-sessions",
  "kangentic-core-link",
  "kangentic-database",
  "kangentic-devtools",
@@ -6038,6 +6043,7 @@ dependencies = [
  "kangentic-i18n",
  "kangentic-port-fixtures",
  "kangentic-pty-output",
+ "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",
  "libc",
@@ -6286,6 +6292,7 @@ dependencies = [
  "kangentic-ipc-helpers",
  "kangentic-ipc-session-handlers",
  "kangentic-ipc-task-handlers",
+ "kangentic-pop-out",
  "kangentic-port-fixtures",
  "kangentic-pr",
  "kangentic-protocol",
@@ -6293,6 +6300,7 @@ dependencies = [
  "kangentic-pty-lifecycle",
  "kangentic-pty-output",
  "kangentic-pty-sessions",
+ "kangentic-quiet-sessions",
  "kangentic-remote-hosts",
  "kangentic-remote-link",
  "kangentic-retrieval-index",
@@ -6404,6 +6412,7 @@ dependencies = [
  "kangentic-pty-host",
  "kangentic-pty-lifecycle",
  "kangentic-pty-sessions",
+ "kangentic-quiet-sessions",
  "kangentic-remote-hosts",
  "kangentic-remote-link",
  "kangentic-retrieval-index",
@@ -6421,6 +6430,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.24",
  "tokio",
+ "tokio-util",
  "tracing",
 ]
 
@@ -6433,6 +6443,7 @@ dependencies = [
  "indexmap",
  "jiff",
  "kangentic-activity-tracking",
+ "kangentic-agent-commands",
  "kangentic-agent-common",
  "kangentic-agent-core",
  "kangentic-agent-launch",
@@ -6440,6 +6451,10 @@ dependencies = [
  "kangentic-analytics",
  "kangentic-artifacts",
  "kangentic-automations",
+ "kangentic-boards-azure-devops",
+ "kangentic-boards-bitbucket",
+ "kangentic-boards-github-issues",
+ "kangentic-boards-gitlab",
  "kangentic-boards-shared",
  "kangentic-browser-sessions",
  "kangentic-config",
@@ -6657,10 +6672,12 @@ dependencies = [
  "kangentic-agent-commands",
  "kangentic-agent-common",
  "kangentic-agent-core",
+ "kangentic-agent-launch",
  "kangentic-analytics",
  "kangentic-automations",
  "kangentic-boards-shared",
  "kangentic-config",
+ "kangentic-database",
  "kangentic-db-repositories",
  "kangentic-git-core",
  "kangentic-git-worktrees",
@@ -6676,6 +6693,7 @@ dependencies = [
  "kangentic-pty-host",
  "kangentic-pty-lifecycle",
  "kangentic-pty-sessions",
+ "kangentic-quiet-sessions",
  "kangentic-retrieval-index",
  "kangentic-shared-content",
  "kangentic-shared-domain",
@@ -6685,9 +6703,11 @@ dependencies = [
  "kangentic-workflows",
  "serde",
  "serde_json",
+ "tempfile",
  "thiserror 2.0.24",
  "tokio",
  "tracing",
+ "url",
 ]
 
 [[package]]
@@ -7062,6 +7082,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-quiet-sessions"
+version = "0.74.0"
+dependencies = [
+ "futures-util",
+ "kangentic-activity-engine",
+ "kangentic-activity-tracking",
+ "kangentic-agent-common",
+ "kangentic-agent-launch",
+ "kangentic-analytics",
+ "kangentic-pty-host",
+ "kangentic-pty-lifecycle",
+ "kangentic-pty-output",
+ "kangentic-pty-sessions",
+ "kangentic-shared-types",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "kangentic-remote-host-program"
 version = "0.74.0"
 dependencies = [
@@ -7075,6 +7115,7 @@ dependencies = [
  "kangentic-remote-link",
  "kangentic-run-guard",
  "kangentic-shared-types",
+ "tempfile",
  "tokio",
 ]
 
@@ -7083,6 +7124,7 @@ name = "kangentic-remote-hosts"
 version = "0.74.0"
 dependencies = [
  "base64 0.23.1",
+ "bytes",
  "futures-util",
  "indexmap",
  "jiff",
@@ -7445,7 +7487,6 @@ dependencies = [
  "kangentic-agent-launch",
  "kangentic-agent-mcp-http",
  "kangentic-analytics",
- "kangentic-artifacts",
  "kangentic-automations",
  "kangentic-browser-pane",
  "kangentic-browser-sessions",
@@ -7464,6 +7505,7 @@ dependencies = [
  "kangentic-port-fixtures",
  "kangentic-pty-lifecycle",
  "kangentic-pty-sessions",
+ "kangentic-quiet-sessions",
  "kangentic-remote-hosts",
  "kangentic-run-guard",
  "kangentic-shared-content",
@@ -7618,6 +7660,7 @@ dependencies = [
  "kangentic-pty-lifecycle",
  "kangentic-remote-hosts",
  "kangentic-remote-link",
+ "kangentic-retrieval-index",
  "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",
@@ -8607,6 +8650,7 @@ dependencies = [
  "kangentic-activity-tracking",
  "kangentic-agent-common",
  "kangentic-agent-launch",
+ "kangentic-analytics",
  "kangentic-browser-sessions",
  "kangentic-config",
  "kangentic-database",
@@ -8624,6 +8668,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.24",
+ "tokio",
  "tokio-util",
  "tracing",
 ]

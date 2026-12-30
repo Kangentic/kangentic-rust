@@ -8,6 +8,7 @@
 mod board;
 mod files;
 mod global;
+mod halfway;
 mod harness;
 mod runs;
 mod session_rows;

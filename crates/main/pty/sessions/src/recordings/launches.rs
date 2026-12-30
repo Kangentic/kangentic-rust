@@ -19,6 +19,10 @@ use kangentic_pty_lifecycle::launch_reports::{LaunchPlace, LaunchReports};
 use kangentic_pty_lifecycle::lifecycle::session_id_manager::{
     FolderScanOutcome, NeverSettledBy, SessionIdCaptureOutcome,
 };
+use kangentic_remote_link::error::RemoteError;
+use kangentic_remote_link::link::host_request_unanswered::{
+    HOST_REQUEST_UNANSWERED_ERROR_NAME, HostRequestWait, note_host_request_wait,
+};
 use kangentic_shared_types::{LaunchStartPath, SessionStatus};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -601,4 +605,38 @@ fn the_words_of_a_launch() {
             tags(&reporter)
         ]));
     }
+}
+
+/// A start asks the launch reports how long a request to an SSH host waited, and tells it with its own report.
+#[test]
+fn a_start_on_a_host_that_did_not_answer_says_what_it_waited_for() {
+    let fake = FakeMain::new();
+    let outside = FakeOutside::new(&fake);
+    let reporter = LaunchReporter::new(LaunchParts {
+        main: fake.main(),
+        errors: outside.errors(),
+        usage: outside.usage(),
+        identities: Arc::new(CliIdentities::new(Arc::new(MemoryDisk::default()))),
+        find_program: Arc::new(|_| std::future::ready(Vec::new()).boxed()),
+        network: outside.network_check.clone(),
+        host_gap: outside.gap(),
+        platform: Platform::Linux,
+    });
+    let asked: &dyn LaunchReports = &*reporter;
+    let plain = RemoteError::new("the host refused");
+    assert!(!format!("{:?}", asked.host_request_wait_tags(&plain)).contains("spawn"));
+
+    let mut unanswered = RemoteError::named(HOST_REQUEST_UNANSWERED_ERROR_NAME, "no answer");
+    note_host_request_wait(
+        &mut unanswered,
+        HostRequestWait {
+            method: "spawn".to_owned(),
+            waited_ms: 31_000.0,
+            link_state: None,
+            host_gap: None,
+            host_took_request: None,
+        },
+    );
+    let said = format!("{:?}", asked.host_request_wait_tags(&unanswered));
+    assert!(said.contains("spawn"), "{said}");
 }

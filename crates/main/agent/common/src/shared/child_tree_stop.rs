@@ -245,6 +245,9 @@ mod tests {
             };
             trees.stop_child_tree(&handle, options);
             tokio::task::yield_now().await;
+            // That `taskkill` has started is not that it is done.
+            processes.last().tell(ChildEvent::Spawned);
+            tokio::task::yield_now().await;
             assert_eq!(*crate::lock(&order), ["pin 500, 0 started"]);
             processes.last().tell(ending);
             tokio::task::yield_now().await;

@@ -332,3 +332,18 @@ fn finds_the_cli() {
         assert_eq!(found, (true, Some(path), Some("0.66.0")));
     }
 }
+
+/// An account of a folder of its own holds its login in the data folder below it. Without one, Gemini's own counts.
+#[test]
+fn says_who_is_signed_in_to_the_home_of_a_gemini_account() {
+    let computer = Computer::new(LINUX, FakeDisk::default());
+    computer.disk.put(
+        "/accounts/2/.gemini/oauth_creds.json",
+        r#"{"refresh_token":"made-up"}"#,
+    );
+    let support = gemini_account_support(&computer.machine);
+    let signed_in =
+        |home| finish((support.identify)("gemini", home)).map(|identity| identity.signed_in);
+    assert!(matches!(signed_in(Some("/accounts/2")), Ok(true)));
+    assert!(matches!(signed_in(None), Ok(false)));
+}

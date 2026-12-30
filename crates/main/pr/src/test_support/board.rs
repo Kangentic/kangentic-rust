@@ -150,6 +150,8 @@ pub(crate) struct BoardWorld {
     is_on_checkout: AtomicBool,
     features_used: Mutex<Vec<String>>,
     locks: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    /// The task locks a step holds.
+    held: Mutex<Vec<tokio::sync::OwnedMutexGuard<()>>>,
     started: Instant,
 }
 
@@ -205,6 +207,7 @@ impl BoardWorld {
             is_on_checkout: AtomicBool::default(),
             features_used: Mutex::default(),
             locks: Mutex::default(),
+            held: Mutex::default(),
             started: Instant::now(),
         };
         world.set_up(board.tasks);
@@ -1265,6 +1268,23 @@ impl Player {
             }
             "delete project" => {
                 world.databases.lock().unwrap().remove("p");
+                Value::Null
+            }
+            "hold" => {
+                let lock = Arc::clone(
+                    world
+                        .locks
+                        .lock()
+                        .unwrap()
+                        .entry(first.to_owned())
+                        .or_default(),
+                );
+                let guard = lock.lock_owned().await;
+                world.held.lock().unwrap().push(guard);
+                Value::Null
+            }
+            "release" => {
+                world.held.lock().unwrap().clear();
                 Value::Null
             }
             other => panic!("{other}"),

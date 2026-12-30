@@ -455,3 +455,44 @@ mod tests {
         assert_eq!(table.terminated(), [0_u32; 0]);
     }
 }
+
+#[cfg(all(test, windows))]
+mod system_tests {
+    use kangentic_pty_output::process_tag::scan::ProcessIdentity;
+
+    use super::{OrphanApi, SystemOrphans};
+
+    // runs-here: it looks at its own process and at a child that ends by itself, and asks to end a
+    // process that is not there.
+    #[tokio::test]
+    async fn the_real_calls_name_this_program_and_end_nothing_that_is_not_there() {
+        let orphans = SystemOrphans::load().unwrap();
+        let own = std::process::id();
+
+        let start = orphans.identity_of(own).unwrap();
+        assert!(start.started_at_ms > 0);
+        // Only a program that this one started is held: a shell of somebody else is not ours to follow.
+        assert!(orphans.pin_root(own, 0).is_none());
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+            .arg("--list")
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        child.wait().unwrap();
+        let pin = orphans.pin_root(child.id(), 0).unwrap();
+        assert!(pin.started_at_ms() >= start.started_at_ms);
+        assert!(pin.exited_at_ms().is_some());
+        // Made before the moment that was asked for, so it is another program with its pid.
+        let later = pin.started_at_ms() + 60_000;
+        assert!(orphans.pin_root(child.id(), later).is_none());
+        let unpin = orphans.pin_run(child.id()).unwrap();
+        unpin();
+        let listed = orphans.list_processes().await;
+        assert!(listed.iter().any(|process| process.pid == own));
+        let gone = ProcessIdentity {
+            pid: u32::MAX - 3,
+            start_key: start.start_key,
+        };
+        assert!(!orphans.terminate(&gone));
+    }
+}

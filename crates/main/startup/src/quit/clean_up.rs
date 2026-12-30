@@ -10,10 +10,8 @@ use std::sync::Arc;
 
 use indexmap::IndexMap;
 use kangentic_analytics::analytics::run_state::Tags;
-use kangentic_artifacts::artifacts::design_agent_usage::DesignAgentUsage;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{SessionRepository, TaskRepository};
-use kangentic_ipc_handlers::session_metrics::SessionMetrics;
 use kangentic_pty_sessions::manager::{PtyKillReport, SessionManager};
 use kangentic_remote_hosts::record_host::host_of_record;
 use kangentic_shared_domain::sessions::{is_design_agent_session, is_workflow_agent_session};
@@ -151,33 +149,6 @@ pub trait LastUsage {
 
     /// `captureDesignAgentUsage`
     fn capture_design_agent(&self, database: &Connection, session: &Session);
-}
-
-/// The app's own.
-pub struct AppUsage {
-    pub metrics: Rc<SessionMetrics>,
-    pub design_agents: Arc<DesignAgentUsage>,
-}
-
-impl LastUsage for AppUsage {
-    fn capture_session(&self, session: &Session, record: &SessionRecord) {
-        self.metrics.capture_session_metrics(
-            &session.project_id,
-            &session.id,
-            &record.id,
-            &record.started_at,
-            Some(&record.session_type),
-        );
-    }
-
-    fn capture_workflow_agent(&self, session: &Session) {
-        self.metrics
-            .capture_workflow_agent_usage(&session.project_id, session);
-    }
-
-    fn capture_design_agent(&self, database: &Connection, session: &Session) {
-        self.design_agents.capture(database, session);
-    }
 }
 
 pub struct CleanUpParts {

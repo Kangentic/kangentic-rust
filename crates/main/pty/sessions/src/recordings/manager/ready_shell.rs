@@ -149,6 +149,47 @@ fn the_app_ends_with_a_shell(is_claimed: bool) {
 }
 
 #[test]
+fn a_shell_that_no_start_took_ends_when_it_is_told_to() {
+    on_first_story(async |player, story| {
+        let manager = &player.manager;
+        let start = player.start_input(story.steps[0].get(1));
+        manager.open_ready_shell(start).await.unwrap();
+        rest().await;
+        entries(player);
+
+        manager.end_ready_shell("session-1");
+        rest().await;
+
+        assert!(!manager.is_shell_ready("session-1"));
+        assert!(entries(player).contains(&json!(["post", { "type": "kill", "ptyId": 1 }])));
+    });
+}
+
+#[test]
+fn a_start_on_its_way_still_hears_of_its_shell_when_another_one_is_opened() {
+    on_first_story(async |player, story| {
+        let manager = &player.manager;
+        let start = player.start_input(story.steps[0].get(1));
+        manager.open_ready_shell(start).await.unwrap();
+        rest().await;
+        player
+            .host
+            .tell(json!({ "type": "firstOutput", "sessionId": "session-1", "inAltScreen": false }));
+        assert!(manager.claim_ready_shell("session-1"));
+
+        let mut other = player.start_input(story.steps[0].get(1));
+        other.input.id = Some("session-2".to_owned());
+        manager.open_ready_shell(other).await.unwrap();
+        rest().await;
+        player.take(&story.steps[0]).await;
+        player.take(&story.steps[2]).await;
+
+        let session = manager.sessions().get("session-1").unwrap();
+        assert!(session.first_output_detected.get());
+    });
+}
+
+#[test]
 fn a_shell_on_a_host_is_not_opened_ahead() {
     on_first_story(async |player, story| {
         let mut start = player.start_input(story.steps[0].get(1));

@@ -979,3 +979,59 @@ fn background_writes_keep_their_order() {
     let in_order: Vec<String> = (0..=50).map(|index| index.to_string()).collect();
     assert_eq!(*files.0.lock().unwrap(), in_order);
 }
+
+/// The parts of the app count through this, and ask for the id of the install.
+#[test]
+fn an_event_counted_by_a_part_is_sent_with_the_others() {
+    let (analytics, transport) = analytics(telemetry(Some("1"), false));
+    analytics.init();
+    let events: Arc<dyn UsageEvents> = Arc::clone(&analytics) as Arc<dyn UsageEvents>;
+    assert_eq!(events.client_id(), None);
+    analytics.set_client_id("client");
+    analytics.app_ready(app_facts("en-US"));
+    assert_eq!(events.client_id().as_deref(), Some("client"));
+    events.track_event("from_a_part", None);
+    let sent = transport.events();
+    assert!(sent.contains(&json!(["from_a_part"])), "{sent:?}");
+}
+
+#[test]
+fn a_file_is_moved_on_this_computer() {
+    let folder = tempfile::tempdir().unwrap();
+    let (from, to) = (folder.path().join("from"), folder.path().join("to"));
+    std::fs::write(&from, "flags").unwrap();
+    kangentic_analytics::outside::Files::rename(
+        &kangentic_analytics::outside::SystemFiles,
+        &from,
+        &to,
+    )
+    .unwrap();
+    assert!(!from.exists());
+    assert_eq!(std::fs::read_to_string(&to).unwrap(), "flags");
+}
+
+/// The words of Node's `process.platform`, which the reports are grouped by.
+#[test]
+fn each_platform_has_the_name_node_gives_it() {
+    for (platform, name) in [
+        (Platform::Windows, "win32"),
+        (Platform::MacOs, "darwin"),
+        (Platform::Linux, "linux"),
+    ] {
+        assert_eq!(platform.node_name(), name);
+    }
+}
+
+/// A build of the port can ask for a message to be sent, and nothing leaves.
+#[test]
+fn the_transport_that_is_off_takes_a_message_and_drops_it() {
+    use kangentic_analytics::analytics::umami::UsageTransportOff;
+
+    let request = UmamiRequest {
+        method: "POST",
+        url: "http://127.0.0.1:1/api/send".to_owned(),
+        headers: Vec::new(),
+        body: "{}".to_owned(),
+    };
+    UsageTransportOff.post(request);
+}

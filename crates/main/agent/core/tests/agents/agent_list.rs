@@ -20,6 +20,7 @@ use kangentic_agent_core::agent_list::{
     name_learned_models,
 };
 use kangentic_agent_core::registry::AgentRegistry;
+use kangentic_agent_mcp_http::spawn_override_validation::AgentInventory;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{
     ChokepointReporter, ErrorReports, ReportDetails,
@@ -872,4 +873,26 @@ async fn a_host_is_asked_again_only_when_it_has_to_be() {
         );
         assert_eq!(asked.load(Ordering::SeqCst), once * times);
     }
+}
+
+// runs-here: stand-ins answer for every agent.
+#[tokio::test(start_paused = true)]
+async fn a_tool_that_starts_an_agent_sees_the_agents_that_the_board_sees() {
+    let bench = Bench::new(vec![
+        (
+            plain_facts("alpha"),
+            Some(signed_out(&["fast-1", "deep-2"])),
+        ),
+        (plain_facts("missing"), None),
+    ]);
+
+    let listed = bench.list().await;
+    let asked = AgentInventory::list(&bench.list, &CliPathOverrides::new()).await;
+
+    assert_eq!(AgentInventory::names(&bench.list), ["alpha", "missing"]);
+    assert_eq!(asked.expect("a list"), listed.to_vec());
+
+    // A second read listens to an agent no second time, or each late answer would be told twice.
+    bench.forced().await;
+    assert_eq!(held(&bench.agent("alpha").heard).listeners.len(), 1);
 }

@@ -3,9 +3,11 @@ use kangentic_analytics::analytics::handled_report::RanForBucket;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_pty_lifecycle::remote_sessions::LiveRefusalInput;
 use kangentic_pty_lifecycle::spawn::start_error::LiveRefusalOutcome;
+use kangentic_remote_link::error::RemoteError;
 use kangentic_remote_link::link::host_installer::{
     HostArch, HostAsset, HostInstallErrorCode, HostInstallStep, InstalledHost,
 };
+use kangentic_remote_link::process::{ProgramStart, RunningProgram};
 use kangentic_remote_link::protocol::messages::{HelperMethod, RemoteHostRequest};
 use kangentic_shared_types::SshHost;
 use serde::Deserialize;
@@ -934,3 +936,174 @@ fn only_a_terminal_that_no_record_names_is_hung_up() {
         );
     });
 }
+
+/// Sends one call, lets the host refuse it, and gives what went to the link and the words that came back.
+async fn sent<T: Send + 'static>(world: &World, call: Later<Result<T>>) -> (Value, String) {
+    let waiting = tokio::spawn(async move { call.await.map(drop) });
+    settle_in_order().await;
+    let told = lock(&world.calls).pop().unwrap();
+    let error = waiting.await.unwrap().unwrap_err();
+    (told[2].clone(), error.message().to_owned())
+}
+
+/// What the app asks of a host through its hosting is what it asks the service, which the recordings hold.
+#[test]
+fn what_is_asked_of_a_host_goes_to_that_host_as_it_was_asked() {
+    run_in_order(async {
+        let run = Run::new(Setting::default(), &Default::default(), Platform::Linux);
+        let (hosting, world) = (run.hosting.clone(), run.world.clone());
+        for method in [
+            "hostInfo",
+            "programInfo",
+            "pathPresence",
+            "readFile",
+            "writeFiles",
+            "runCommand",
+            "retireIfIdle",
+        ] {
+            let refusal = Answer {
+                value: None,
+                throws: Some("the host said no".to_owned()),
+                code: None,
+            };
+            world.answers.queue(method, refusal, true);
+        }
+        let service = hosting.service.clone();
+        // Only a program that said its version is asked to retire.
+        let said = Answer {
+            value: Some(json!({
+                "version": APP, "startedAt": "", "liveSessions": 0, "installedVersions": [],
+            })),
+            throws: None,
+            code: None,
+        };
+        world.answers.queue("programInfo", said, false);
+        service.program_info(HOST).await.unwrap();
+        let updates = Updates {
+            service: service.clone(),
+            updating: HeldHosts::default(),
+        };
+        let paths = || vec!["/home/dev/a".to_owned(), "/home/dev/b".to_owned()];
+        let file = || -> Vec<HostFileWrite> {
+            serde_json::from_value(json!([{ "path": "/home/dev/a", "content": "text" }])).unwrap()
+        };
+        let command = || -> HostCommandRequest {
+            serde_json::from_value(json!({ "file": "git", "args": ["status"], "timeoutMs": 5000 }))
+                .unwrap()
+        };
+
+        let asked = sent(&world, AdminHosting::host_info(&*hosting, HOST)).await;
+        let direct = service.clone();
+        let direct: Later<Result<HostInfo>> = Box::pin(async move { direct.host_info(HOST).await });
+        assert_eq!(asked, sent(&world, direct).await);
+        assert_eq!(asked.0["method"], "hostInfo");
+        assert_eq!(asked.1, "the host said no");
+
+        let through = [
+            (
+                sent(&world, AdminHosting::program_info(&*hosting, HOST)).await,
+                "programInfo",
+            ),
+            (
+                sent(
+                    &world,
+                    AdminHosting::path_presence(&*hosting, HOST, paths()),
+                )
+                .await,
+                "pathPresence",
+            ),
+            (
+                sent(
+                    &world,
+                    AdminHosting::read_file(&*hosting, HOST, "/home/dev/a"),
+                )
+                .await,
+                "readFile",
+            ),
+            (
+                sent(&world, AdminHosting::write_files(&*hosting, HOST, file())).await,
+                "writeFiles",
+            ),
+            (
+                sent(
+                    &world,
+                    AdminHosting::run_command(&*hosting, HOST, command()),
+                )
+                .await,
+                "runCommand",
+            ),
+            (
+                sent(&world, updates.retire_if_idle(HOST, 4321)).await,
+                "retireIfIdle",
+            ),
+        ];
+        let direct = [
+            sent(&world, program_info_of(&service, HOST)).await,
+            sent(&world, service.path_presence(HOST, paths())).await,
+            sent(&world, service.read_file(HOST, "/home/dev/a", None)).await,
+            sent(&world, service.write_files(HOST, file(), None)).await,
+            sent(&world, service.run_command(HOST, command())).await,
+            sent(&world, service.retire_if_idle(HOST, 4321)).await,
+        ];
+        for ((asked, method), direct) in through.into_iter().zip(direct) {
+            assert_eq!(asked.0["method"], method);
+            assert_eq!(asked.0["hostId"], HOST);
+            assert_eq!(asked, direct, "{method}");
+        }
+    });
+}
+
+/// A new installation gets an id of its own, which a host shows another installation that wants it.
+#[test]
+fn a_new_installation_names_itself_to_a_host_with_an_id_of_its_own() {
+    run_in_order(async {
+        let run = Run::new(Setting::default(), &Default::default(), Platform::Linux);
+        tokio::spawn(run.hosting.connect_host(HOST));
+        settle_in_order().await;
+        let calls = lock(&run.world.calls).clone();
+        let added = calls
+            .iter()
+            .find(|call| call[1] == "request" && call[2]["op"] == "addHost")
+            .expect("the host is added");
+        let id = added[2]["connection"]["installId"].as_str().unwrap();
+        assert!(Uuid::parse_str(id).is_ok(), "{id}");
+    });
+}
+
+struct NoPrograms;
+
+impl ProgramStarter for NoPrograms {
+    fn start(&self, start: ProgramStart) -> std::result::Result<RunningProgram, RemoteError> {
+        panic!("nothing is started to find {}", start.program)
+    }
+}
+
+/// On Windows the app takes the ssh of Windows, which reads Windows paths, over one that comes first on the PATH.
+// runs-here: it only looks at a disk in memory, and nothing is started.
+#[test]
+fn takes_the_ssh_of_windows_when_it_is_there() {
+    let folder = r"D:\Win\System32\OpenSSH";
+    let files = ["ssh.exe", "ssh-keygen.exe"]
+        .map(|name| (format!(r"{folder}\{name}"), String::new()))
+        .into_iter()
+        .collect();
+    let disk: Arc<dyn Disk> = Arc::new(MemoryDisk::new(&files));
+    let environment: ProgramEnv =
+        Arc::new(|| indexmap::IndexMap::from([("systemroot".to_owned(), r"D:\Win".to_owned())]));
+    let programs: Arc<dyn ProgramStarter> = Arc::new(NoPrograms);
+    let found = |named: Option<&str>| {
+        SshPrograms::of_this_computer(
+            named.map(str::to_owned),
+            Platform::Windows,
+            &environment,
+            &programs,
+            &disk,
+            r"D:\Temp".to_owned(),
+        )
+        .ssh_path
+    };
+    assert_eq!(found(None), format!(r"{folder}\ssh.exe"));
+    assert_eq!(found(Some("my-ssh")), "my-ssh");
+}
+
+mod unreadable_row;

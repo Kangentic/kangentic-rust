@@ -54,6 +54,8 @@ struct State {
     /// When a folder changed, where that is not when the files were recorded.
     folder_times: BTreeMap<String, i64>,
     lists_backwards: bool,
+    /// What is neither a file, a folder nor a link, such as a socket.
+    others: Vec<String>,
     calls: Vec<String>,
 }
 
@@ -150,6 +152,10 @@ impl FakeDisk {
 
     pub fn put_folder(&self, path: &str) {
         self.state.lock().unwrap().folders.insert(key(path));
+    }
+
+    pub fn put_other(&self, path: &str) {
+        self.state.lock().unwrap().others.push(key(path));
     }
 
     pub fn put_link(&self, path: &str, target: &str) {
@@ -468,7 +474,8 @@ impl Disk for FakeDisk {
             .iter()
             .map(|path| (path, EntryKind::Directory));
         let links = state.links.keys().map(|path| (path, EntryKind::Link));
-        for (path, kind) in files.chain(folders).chain(links) {
+        let others = state.others.iter().map(|path| (path, EntryKind::Other));
+        for (path, kind) in files.chain(folders).chain(links).chain(others) {
             let Some(rest) = path.strip_prefix(&start).filter(|rest| !rest.is_empty()) else {
                 continue;
             };

@@ -261,6 +261,16 @@ mod tests {
         assert_eq!(log.read(), ["after"]);
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn a_pane_that_is_made_is_no_longer_waited_for() {
+        let turns = ProfileTurns::default();
+        turns.start_making(1, key(1));
+        turns.start_making(2, key(1));
+        turns.end_making(1);
+        assert!(!turns.is_wanted(1) && turns.is_wanted(2));
+    }
+
     #[test]
     fn an_end_waits_for_what_ran_then_and_not_for_what_came_later() {
         let (uses, log) = (BrowserUses::default(), Log::default());

@@ -314,3 +314,17 @@ pub fn find_project_mentions(
     }
     mentions
 }
+
+#[cfg(test)]
+mod tests {
+    use super::blank_non_prose;
+
+    /// The answer is that of the chain of replacements in the original.
+    #[test]
+    fn leaves_a_space_where_a_path_started_the_text() {
+        assert_eq!(
+            blank_non_prose("/srv/x in the Website board"),
+            " in the Website board"
+        );
+    }
+}

@@ -464,6 +464,24 @@ fn writes_the_effort_the_agent_says_or_the_one_it_was_started_with() {
     assert_eq!(efforts.collect::<Vec<_>>(), expected);
 }
 
+/// A caller that already holds the database, such as the one that links an artifact.
+#[test]
+fn writes_into_a_database_it_is_handed_and_reports_what_it_cannot_write() {
+    let meter = Meter::new();
+    let session = designing("session-1", Some("conversation-1"));
+    meter.capture(&session);
+    assert!(meter.rows().is_empty() && meter.reports.stages().is_empty());
+    meter.reads("session-1", 2.0, 0, None);
+    // The row goes in and the ledger does not.
+    let drop = "DROP TABLE usage_history";
+    meter
+        .databases
+        .connection(|connection| connection.execute_batch(drop).unwrap());
+    meter.capture(&session);
+    assert_eq!(meter.rows().len(), 1);
+    assert_eq!(meter.reports.stages(), ["usage_capture"]);
+}
+
 /// The thread that answers for the sessions may wait for that database.
 #[test]
 fn asks_the_sessions_before_it_takes_the_database() {

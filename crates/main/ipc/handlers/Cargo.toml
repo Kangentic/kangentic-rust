@@ -108,7 +108,9 @@ tracing.workspace = true
 
 [dev-dependencies]
 async-trait.workspace = true
+kangentic-pop-out.workspace = true
 kangentic-port-fixtures.workspace = true
+kangentic-quiet-sessions.workspace = true
 kangentic-remote-link.workspace = true
 regex.workspace = true
 tempfile.workspace = true

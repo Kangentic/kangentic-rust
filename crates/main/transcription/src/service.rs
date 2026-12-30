@@ -543,3 +543,22 @@ fn warm_cap(profile: &DictationHardwareProfile) -> usize {
         2
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// As the original's `warmCap`: a weak computer keeps one engine loaded.
+    #[test]
+    fn a_weak_computer_keeps_one_engine_and_others_keep_two() {
+        let computer = |cores: u32| {
+            let profile = serde_json::json!({
+                "cpuModel": "", "cpuCores": cores, "totalRamGb": 16, "hasAvx2": false,
+                "gpu": "none", "platform": "linux", "arch": "x64"
+            });
+            serde_json::from_value(profile).unwrap()
+        };
+        assert_eq!(warm_cap(&computer(2)), 1);
+        assert_eq!(warm_cap(&computer(8)), 2);
+    }
+}

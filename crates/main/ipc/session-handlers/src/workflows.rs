@@ -18,8 +18,8 @@ use kangentic_shared_types::{
     WorkflowSupersession,
 };
 use kangentic_workflows::{
-    AgentGrid, PauseOptions, ReleasedWorkflowTask, TaskOnBoard, ViewTaskInput, WorkflowError,
-    Workflows,
+    AgentGrid, NeverStartedDeletion, PauseOptions, ReleasedWorkflowTask, TaskOnBoard,
+    ViewTaskInput, WorkflowError, Workflows,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -194,19 +194,7 @@ impl WorkflowRequests for Rc<Workflows> {
         &self,
         released: Vec<ReleasedWorkflowTask>,
     ) -> LocalBoxFuture<'_, (usize, Vec<WorkflowDeleteFailure>)> {
-        Box::pin(async move {
-            let ended = Workflows::delete_never_started(self, released).await;
-            let failed = ended
-                .failed
-                .into_iter()
-                .map(|failed| WorkflowDeleteFailure {
-                    project_id: failed.task.project_id,
-                    task_id: failed.task.task_id,
-                    display_id: failed.task.display_id,
-                    reason: failed.reason,
-                });
-            (ended.deleted.len(), failed.collect())
-        })
+        Box::pin(async move { told(Workflows::delete_never_started(self, released).await) })
     }
 
     fn start<'a>(
@@ -321,6 +309,20 @@ impl WorkflowRequests for Rc<Workflows> {
     fn pause_agent<'a>(&'a self, workflow_id: &'a str) -> Later<'a, ()> {
         Box::pin(Workflows::pause_agent(self, workflow_id))
     }
+}
+
+/// What the page is told of the tasks that were to be deleted: how many are gone, and which are not.
+fn told(ended: NeverStartedDeletion) -> (usize, Vec<WorkflowDeleteFailure>) {
+    let failed = ended
+        .failed
+        .into_iter()
+        .map(|failed| WorkflowDeleteFailure {
+            project_id: failed.task.project_id,
+            task_id: failed.task.task_id,
+            display_id: failed.task.display_id,
+            reason: failed.reason,
+        });
+    (ended.deleted.len(), failed.collect())
 }
 
 /// What a workflow does when its own agent's session changes.
@@ -654,5 +656,42 @@ impl fmt::Debug for WorkflowMessages {
         formatter
             .debug_struct("WorkflowMessages")
             .finish_non_exhaustive()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use kangentic_shared_types::Number;
+    use kangentic_workflows::{FailedDeletion, NeverStartedDeletion, ReleasedWorkflowTask};
+    use serde_json::json;
+
+    use super::told;
+
+    fn task(task_id: &str, display_id: u32) -> ReleasedWorkflowTask {
+        ReleasedWorkflowTask {
+            project_id: "project".to_owned(),
+            task_id: task_id.to_owned(),
+            display_id: Number::new(f64::from(display_id)),
+            board: None,
+            never_started: true,
+        }
+    }
+
+    /// `workflows.ts`, `WORKFLOW_DELETE`: a task that was kept is neither counted nor named as a failure.
+    #[test]
+    fn the_page_hears_how_many_tasks_are_gone_and_which_stayed_and_why() {
+        let (deleted, failed) = told(NeverStartedDeletion {
+            deleted: vec![task("a", 1), task("b", 2)],
+            kept: vec![task("c", 3)],
+            failed: vec![FailedDeletion {
+                task: task("d", 4),
+                reason: "It is busy".to_owned(),
+            }],
+        });
+        assert_eq!(deleted, 2);
+        assert_eq!(
+            json!(failed),
+            json!([{ "projectId": "project", "taskId": "d", "displayId": 4, "reason": "It is busy" }])
+        );
     }
 }

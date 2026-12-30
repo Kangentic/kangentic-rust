@@ -587,6 +587,17 @@ mod tests {
         }
     }
 
+    fn an_inventory(version: &str) -> RememberedInventory {
+        RememberedInventory {
+            agent: "cli".to_owned(),
+            path: r"C:\a.exe".to_owned(),
+            version: Some(version.to_owned()),
+            read_at: "2026-11-23T00:00:00.000Z".to_owned(),
+            authenticated: None,
+            capabilities: None,
+        }
+    }
+
     fn a_probe(version: &str) -> RememberedProbe {
         RememberedProbe {
             detector: "cli".to_owned(),
@@ -638,6 +649,7 @@ mod tests {
         let store = AgentProbeStore::new(files.clone(), Platform::Windows);
         assert!(!store.is_enabled());
         store.record_probe(a_probe("1.0"));
+        store.record_inventory(an_inventory("1.0"));
         store.flush().await;
         assert_eq!(store.remembered_probe(&probe_key("cli")).await, None);
         assert_eq!(files.left(), BTreeMap::new());
@@ -697,5 +709,70 @@ mod tests {
         files.write("cli", b"version two, a longer file").unwrap();
         assert_ne!(read(), before);
         assert_eq!(read_probe_file_identity(&files, "missing"), None);
+    }
+
+    /// A record that comes while the file is being written is not in it, so it is written after.
+    #[test]
+    fn writes_once_more_what_was_recorded_during_a_write_unless_the_file_changed() {
+        // All work on the disk has one thread, so that the test can hold it.
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .max_blocking_threads(1)
+            .build()
+            .unwrap();
+        for changes_file in [false, true] {
+            runtime.block_on(records_during_a_write(changes_file));
+        }
+    }
+
+    async fn records_during_a_write(changes_file: bool) {
+        use futures_util::FutureExt;
+
+        {
+            let files = Arc::new(MemoryFiles::default());
+            let store = store_over(&files);
+            // Reads the file, so that the write starts at once.
+            assert_eq!(store.remembered_probe(&probe_key("cli")).await, None);
+            store.record_probe(a_probe("1.0"));
+            let held = store.current().unwrap();
+            // Without the first record's timer, only the write itself can set one.
+            if let Some(timer) = lock(&held.entries).write_timer.take() {
+                timer.abort();
+            }
+            let (release, released) = std::sync::mpsc::channel::<()>();
+            let disk = tokio::task::spawn_blocking(move || released.recv());
+            let writing = run_write(Arc::downgrade(&store.open), &held);
+            assert!(writing.clone().now_or_never().is_none());
+            store.record_probe(a_probe("2.0"));
+            if changes_file {
+                store.enable(r"C:\other\agent-probe-cache.json");
+            }
+            release.send(()).unwrap();
+            disk.await.unwrap().unwrap();
+            writing.await;
+            let waits = lock(&held.entries).write_timer.is_some();
+            assert_eq!(waits, !changes_file);
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn drops_the_write_that_waits_when_it_gets_another_file() {
+        let files = Arc::new(MemoryFiles::default());
+        let store = store_over(&files);
+        store.record_probe(a_probe("1.0"));
+        store.enable(r"C:\other\agent-probe-cache.json");
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        assert_eq!(files.left(), BTreeMap::new());
+    }
+
+    #[tokio::test]
+    async fn keeps_what_an_agent_offers_in_one_version_at_a_path() {
+        let store = store_over(&Arc::new(MemoryFiles::default()));
+        for version in ["1.0", "2.0"] {
+            store.record_inventory(an_inventory(version));
+        }
+        let of = |version| inventory_key(r"C:\a.exe", Some(version));
+        assert_eq!(store.remembered_inventory(&of("1.0")).await, None);
+        assert!(store.remembered_inventory(&of("2.0")).await.is_some());
     }
 }

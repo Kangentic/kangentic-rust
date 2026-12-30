@@ -297,4 +297,26 @@ mod tests {
             Err(RecvTimeoutError::Disconnected)
         );
     }
+
+    /// Set for the copy of this test program that does the writing.
+    const WRITE: &str = "KANGENTIC_TEST_WRITES_A_WATCHDOG_LINE";
+
+    /// The app reads a worker's stderr, so a line that goes elsewhere is lost.
+    // runs-here: It starts this test program again, which writes one line and ends.
+    #[test]
+    fn writes_to_the_stderr_of_the_process_unless_told_otherwise() {
+        if std::env::var_os(WRITE).is_some() {
+            (EventLoopWatchdogOptions::default().write)("a held loop\n");
+            return;
+        }
+        let (_, module) = module_path!().split_once("::").unwrap();
+        let name = format!("{module}::writes_to_the_stderr_of_the_process_unless_told_otherwise");
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([name.as_str(), "--exact", "--test-threads=1"])
+            .env(WRITE, "1")
+            .output()
+            .unwrap();
+        let printed = String::from_utf8_lossy(&output.stderr);
+        assert!(printed.contains("a held loop"), "{printed}");
+    }
 }

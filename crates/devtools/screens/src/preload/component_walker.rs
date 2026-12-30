@@ -292,3 +292,23 @@ impl<S: Subscriber + for<'span> LookupSpan<'span>> Layer<S> for Drawings {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A drawing that belongs to no component has no place in the tree.
+    #[test]
+    fn a_drawing_outside_every_component_is_left_out() {
+        fn page() -> dioxus::prelude::Element {
+            dioxus::core::VNode::empty()
+        }
+        let walker = ComponentWalker::new(Clock {
+            elapsed: || 0.0,
+            now: || 0.0,
+        });
+        let dom = dioxus::core::VirtualDom::new(page);
+        dom.in_runtime(|| walker.note_mounted("Card"));
+        assert!(walker.tree(10).is_none());
+    }
+}

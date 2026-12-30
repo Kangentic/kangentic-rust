@@ -162,6 +162,9 @@
     {"input":["999999999"],"output":{"$js":"number","value":"NaN"}},
     {"input":["1/1/275761"],"output":{"$js":"number","value":"NaN"}},
     {"input":["1/1/999999999"],"output":{"$js":"number","value":"NaN"}},
-    {"input":["1/1/9999999999999"],"output":{"$js":"number","value":"NaN"}}
+    {"input":["1/1/9999999999999"],"output":{"$js":"number","value":"NaN"}},
+    {"input":["11/20/2026 10:00:00.5"],"output":1795186800500},
+    {"input":["11/20/2026 10:00:00.123"],"output":1795186800123},
+    {"input":["11/20/2026 10:00 5::"],"output":{"$js":"number","value":"NaN"}}
   ]
 }

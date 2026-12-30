@@ -3,6 +3,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
+use kangentic_agent_common::files::SystemFiles;
 use kangentic_devtools::preview::instances::{
     LocalPreviewServers, PreviewLockfileStatus, PreviewServers, Previews, ProjectWorktrees,
 };
@@ -12,7 +13,7 @@ use serde_json::{Map, Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
-use crate::fakes::{Living, lockfiles, memory};
+use crate::fakes::{Living, Log, lockfiles, memory};
 use crate::load;
 
 #[test]
@@ -277,4 +278,24 @@ async fn asks_a_real_server_for_its_info() {
     assert!(servers.answers(&no_json.to_string()).await);
     assert!(!servers.answers(&missing.to_string()).await);
     assert!(!servers.answers(&slow.to_string()).await);
+}
+
+/// No worktrees folder is the usual case. One that cannot be listed is worth a warning.
+#[test]
+fn warns_of_a_worktrees_folder_that_cannot_be_listed() {
+    let log = Log::listen();
+    let (previews, _) = previews(&[]);
+    assert!(previews.task_worktrees("/nowhere").is_empty());
+    assert!(log.holding("[devtools] Could not list").is_empty());
+
+    // No system takes a name with a zero in it, and none says of it that the folder is not there.
+    let mut lockfiles = lockfiles(&memory(&BTreeMap::new()), Arc::default(), 0);
+    lockfiles.files = Arc::new(SystemFiles);
+    let previews = Previews {
+        lockfiles,
+        servers: Arc::new(Answering::default()),
+    };
+    assert!(previews.task_worktrees("/repo\0").is_empty());
+    let warned = log.holding("WARN message=[devtools] Could not list ");
+    assert_eq!(warned.len(), 1, "{warned:?}");
 }

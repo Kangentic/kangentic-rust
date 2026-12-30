@@ -56,17 +56,12 @@ impl fmt::Debug for CountsInApp {
 /// `String(value)`
 fn text_of(value: &Value) -> String {
     match value {
-        Value::Null => "null".to_owned(),
+        // A null alone never gets here, and one in a list is nothing.
+        Value::Null => String::new(),
         Value::Bool(value) => value.to_string(),
         Value::Number(number) => Number::new(number.as_f64().unwrap_or(f64::NAN)).to_string(),
         Value::String(text) => text.clone(),
-        Value::Array(items) => {
-            let texts = items.iter().map(|item| match item {
-                Value::Null => String::new(),
-                item => text_of(item),
-            });
-            texts.collect::<Vec<_>>().join(",")
-        }
+        Value::Array(items) => items.iter().map(text_of).collect::<Vec<_>>().join(","),
         Value::Object(_) => "[object Object]".to_owned(),
     }
 }

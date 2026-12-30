@@ -239,3 +239,92 @@ async fn is_disposed_once_also_from_inside_a_callback() {
         )
     );
 }
+
+#[tokio::test(start_paused = true)]
+async fn is_never_ready_after_a_process_that_ended_without_saying_it_started() {
+    let bench = Bench::on(Platform::Linux);
+    let session = open_stdin_json_session(&bench.runs, options()).unwrap();
+    bench
+        .processes
+        .last()
+        .tell(ChildEvent::Close(ExitStatus::default()));
+    session.exited().await;
+    let ready = tokio::time::timeout(Duration::from_secs(3600), session.ready()).await;
+    assert!(ready.is_err(), "{ready:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn answers_although_a_write_to_the_process_failed() {
+    let (_bench, child, session) = open(options());
+    let answer = session.ask("q", None);
+    child.tell(ChildEvent::StdinFailed(NodeError {
+        message: "write EPIPE".to_owned(),
+        code: Some("EPIPE".to_owned()),
+    }));
+    child.prints("end:ONE\n");
+    assert_eq!(answer.await, Ok("ONE".to_owned()));
+}
+
+/// Whoever is told that no text was seen may ask elsewhere, so none may show up afterwards.
+#[tokio::test(start_paused = true)]
+async fn shows_no_text_of_a_turn_that_was_ended_before_any_was_seen() {
+    let (_bench, child, session) = open(StdinJsonSessionOptions {
+        create_reducer: Box::new(|| {
+            Box::new(|_| {
+                vec![
+                    AnswerStreamEvent::Tool {
+                        name: "read".to_owned(),
+                    },
+                    AnswerStreamEvent::Text {
+                        text: "late".to_owned(),
+                    },
+                ]
+            })
+        }),
+        ..options()
+    });
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let (seen, ends) = (Arc::clone(&heard), Arc::clone(&session));
+    let answer = session.ask(
+        "q",
+        Some(Box::new(move |event| {
+            lock(&seen).push(event);
+            ends.dispose();
+        })),
+    );
+    child.prints("one line\n");
+    assert_eq!(
+        answer.await,
+        failed(
+            "the answering process was stopped",
+            AnswerSessionFailure::Disposed,
+            true
+        )
+    );
+    let tool = AnswerStreamEvent::Tool {
+        name: "read".to_owned(),
+    };
+    assert_eq!(*lock(&heard), [tool]);
+}
+
+/// The line that carries the last text also ends the turn, and whoever reads the text ends the session.
+#[tokio::test(start_paused = true)]
+async fn keeps_the_stop_when_the_session_is_ended_by_the_line_that_ends_the_turn() {
+    let (_bench, child, session) = open(StdinJsonSessionOptions {
+        is_turn_end: Box::new(|_| true),
+        ..options()
+    });
+    let ends = Arc::clone(&session);
+    let answer = session.ask("q", Some(Box::new(move |_| ends.dispose())));
+    child.prints("text:x\n");
+    assert_eq!(
+        answer.await,
+        failed(
+            "the answering process was stopped",
+            AnswerSessionFailure::Disposed,
+            false
+        )
+    );
+    child.exits(0);
+    session.exited().await;
+}

@@ -16,6 +16,7 @@ use std::io::ErrorKind;
 use super::bench::Bench;
 use super::cases;
 use super::fake_disk::FakeDisk;
+use super::testing_log::Log;
 use super::world::{FakeApp, World};
 use crate::app::{Failure, Sessions};
 use crate::attachment_open::{AttachmentPlace, OpenableAttachment, open_attachment_file};
@@ -73,6 +74,49 @@ fn removes_the_folders_of_sessions_that_are_over() {
             .unwrap();
         case.assert_files(&disk.files());
     }
+}
+
+/// Lets no folder of one session go, and writes down what it is asked to remove.
+struct OneStays(RefCell<Vec<String>>);
+
+impl FolderRemoval for OneStays {
+    fn remove(&self, folder: String) -> LocalBoxFuture<'_, Result<(), Failure>> {
+        let stays = folder.ends_with("/first");
+        self.0.borrow_mut().push(folder);
+        Box::pin(async move {
+            if stays {
+                Err("EBUSY: resource busy or locked".into())
+            } else {
+                Ok(())
+            }
+        })
+    }
+}
+
+#[test]
+fn a_session_folder_that_will_not_go_keeps_no_other() {
+    let log = Log::listen();
+    let sessions = FakeApp::new(&Bench::new(), serde_json::from_value(json!({})).unwrap());
+    let sessions: &dyn Sessions = &*sessions;
+    let removal = OneStays(RefCell::default());
+    let ids = ["first".to_owned(), "second".to_owned()];
+    remove_session_folders(Platform::Linux, &removal, sessions, "/p", &ids)
+        .now_or_never()
+        .unwrap();
+    assert_eq!(
+        *removal.0.borrow(),
+        [
+            "/p/.kangentic/sessions/first",
+            "/p/.kangentic/sessions/second"
+        ]
+    );
+    log.assert_says(
+        &[
+            "WARN",
+            "Failed to remove session dir /p/.kangentic/sessions/first",
+        ],
+        &[],
+    );
 }
 
 impl SystemShell for FakeApp {

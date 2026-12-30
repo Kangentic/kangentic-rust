@@ -143,3 +143,16 @@ pub(super) fn without_refused_default_mode(mut settings: Record) -> Record {
     }
     settings
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::union;
+
+    #[test]
+    fn keeps_one_of_a_number_written_in_two_ways() {
+        let both = union(&[json!(1), json!("a")], &[json!(1.0), json!("a")]);
+        assert_eq!(both, json!([1, "a"]));
+    }
+}

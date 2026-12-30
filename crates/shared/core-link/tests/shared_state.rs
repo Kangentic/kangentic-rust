@@ -16,6 +16,18 @@ use kangentic_core_link::{
 use serde::{Deserialize, Serialize};
 use tokio::sync::Semaphore;
 
+#[test]
+fn two_states_of_one_name_are_refused() {
+    let state = || Arc::new(SharedState::<Added>::new(Vec::new()));
+    let mut services = Services::new();
+    services.share(state()).unwrap();
+    let second = services.share(state()).err();
+    assert!(
+        matches!(second, Some(LinkError::DuplicateName { name: "added" })),
+        "{second:?}"
+    );
+}
+
 fn adding(numbers: &Arc<SharedState<Added>>) -> Services {
     let mut services = Services::new();
     services.share(Arc::clone(numbers)).unwrap();
@@ -257,6 +269,14 @@ async fn what_is_too_large_to_send_is_a_failure_and_not_a_silence() {
     ));
     let mut joining = window.follow::<Huge>().await.unwrap();
     too_large(soon(joining.next()).await.err());
+
+    // A request that is itself too large is refused here, and the connection stays.
+    let params = serde_json::value::to_raw_value(&huge()).unwrap();
+    let refused = window.ask_by_name("large", params).await.err();
+    assert!(
+        matches!(refused, Some(LinkError::TooLarge { .. })),
+        "{refused:?}"
+    );
 }
 
 #[derive(Serialize, Deserialize)]
@@ -448,4 +468,29 @@ async fn a_message_can_be_passed_on_by_its_name() {
         soon(unknown.next()).await,
         Err(LinkError::UnknownName { .. })
     ));
+}
+
+/// JSON has no key made of two numbers, so this state cannot be written once it holds one.
+struct Unwritable;
+impl Topic for Unwritable {
+    const NAME: &'static str = "unwritable";
+    type State = HashMap<(u8, u8), u8>;
+    type Change = u8;
+}
+
+#[tokio::test]
+async fn a_window_is_told_when_the_state_it_follows_cannot_be_written() {
+    let folder = DataFolder::new();
+    let guard = folder.guard();
+    let state = Arc::new(SharedState::<Unwritable>::new(HashMap::from([((1, 2), 3)])));
+    let mut services = Services::new();
+    services.share(state).unwrap();
+    let _core = Core::start(&guard, Role::Core, services);
+    let window = Window::connect(&guard, Role::Core).await.unwrap();
+    let mut follower = window.follow::<Unwritable>().await.unwrap();
+    let told = soon(follower.next()).await.err();
+    assert!(
+        matches!(&told, Some(LinkError::Failed(failure)) if failure.name == "LinkJsonError"),
+        "{told:?}"
+    );
 }

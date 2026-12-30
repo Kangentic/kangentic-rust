@@ -212,3 +212,45 @@ fn moves_running_sessions_as_the_original() {
         }));
     });
 }
+
+/// One session of an agent, on the first account.
+fn on_one() -> Vec<Value> {
+    vec![json!({
+        "sessionId": "s1", "kind": "task", "projectId": "p", "ownerId": "t", "agent": "claude",
+        "accountId": "one",
+    })]
+}
+
+/// The turn can go on between the two looks, and then the session is left to run.
+#[test]
+fn restarts_nothing_that_left_its_safe_point_during_the_look_for_a_draft() {
+    let steps = [
+        json!({ "hold": "hasDraft" }),
+        json!({ "request": "two" }),
+        json!({ "session": "s1", "is": { "point": null } }),
+        json!({ "release": "hasDraft" }),
+    ];
+    let steady = replay(run(Vec::new(), on_one(), &steps));
+    let last = &steady[3];
+    assert_eq!(last["pending"], json!(["s1"]));
+    let told = last["told"].as_array().unwrap();
+    assert!(told.iter().all(|one| one[0] != "restartOn"), "{told:?}");
+}
+
+/// Nobody waits for the move that follows a later request, so its failure has to be reported.
+#[test]
+fn reports_a_move_of_a_later_request_that_fails() {
+    let steps = [
+        json!({ "hold": "restartOn" }),
+        json!({ "request": "two" }),
+        json!({ "request": "three" }),
+        json!({ "fail": "safePoint" }),
+        json!({ "release": "restartOn" }),
+    ];
+    let steady = replay(run(Vec::new(), on_one(), &steps));
+    let told = steady[4]["told"].as_array().unwrap();
+    assert!(
+        told.contains(&json!(["reported", "safePoint failed"])),
+        "{told:?}"
+    );
+}

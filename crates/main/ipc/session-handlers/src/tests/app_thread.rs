@@ -41,6 +41,30 @@ fn answers_other_threads_in_the_order_they_ask() {
     assert_eq!(asking.join().unwrap(), Some(vec!["first", "second"]));
 }
 
+/// What was told before the app went does not run on what is left of it.
+#[test]
+fn stops_serving_an_app_that_is_gone() {
+    use futures_util::FutureExt as _;
+
+    let (handle, jobs) = app_thread::<App>();
+    let app = Rc::new(App::default());
+    let served = jobs.serve(&app);
+    let ran = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let flag = std::sync::Arc::clone(&ran);
+    // From another thread, so that it waits in line.
+    let teller = handle.clone();
+    thread::spawn(move || {
+        teller.tell(move |_| flag.store(true, std::sync::atomic::Ordering::SeqCst));
+    })
+    .join()
+    .unwrap();
+    drop(app);
+
+    assert!(served.now_or_never().is_some(), "it still waits for work");
+    assert!(!ran.load(std::sync::atomic::Ordering::SeqCst));
+    drop(handle);
+}
+
 #[test]
 fn leaves_no_thread_waiting_for_an_app_that_is_gone() {
     let (handle, jobs) = app_thread::<App>();

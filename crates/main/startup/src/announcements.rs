@@ -460,4 +460,38 @@ mod tests {
         archive.write(&[]);
         assert!(archive.read().is_empty());
     }
+
+    #[test]
+    fn a_first_check_that_waits_ends_with_the_announcements() {
+        let folder = tempfile::tempdir().unwrap();
+        let clock = ManualClock::at(1_785_000_000_000);
+        let outside = Rc::new(Feeds {
+            answer: RefCell::new(Err("no network".to_owned())),
+            asked: RefCell::default(),
+            clock: clock.clone(),
+        });
+        let timers = Rc::new(Timers::new(clock.clone()));
+        let announcements = Announcements::new(
+            AnnouncementsSettings {
+                archive_file: folder.path().join("announcements.json"),
+                url: None,
+                app_version: "0.74.0".to_owned(),
+                platform: "win32".to_owned(),
+                is_test: false,
+            },
+            Arc::new(LocalDisk),
+            outside.clone(),
+            timers.clone(),
+            Rc::new(NowTasks),
+        );
+        announcements.init(Rc::new(Window {
+            name: "first",
+            destroyed: Cell::default(),
+            sent: Rc::default(),
+        }));
+        drop(announcements);
+        // Far beyond the wait before the first check.
+        clock.pass(&timers, 3_600_000);
+        assert!(outside.asked.borrow().is_empty());
+    }
 }

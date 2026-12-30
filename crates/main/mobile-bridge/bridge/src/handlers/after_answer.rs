@@ -61,3 +61,55 @@ impl Named {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::task::{Context, Poll, Waker};
+
+    use futures_util::FutureExt;
+    use kangentic_analytics::analytics::caught::Caught;
+    use serde_json::json;
+    use tokio::sync::oneshot;
+
+    use super::Named;
+    use crate::phone_tasks::Work;
+    use crate::tests::plain_app;
+
+    fn named() -> Named {
+        Named {
+            stage: "pause_after_accept",
+            request: "pause-session 1a2b3c4d".to_owned(),
+            after: "accept",
+        }
+    }
+
+    #[test]
+    fn work_that_drops_its_signal_is_answered_when_it_ends() {
+        let (app, _background, log) = plain_app();
+        let (certain, signal) = oneshot::channel::<()>();
+        drop(certain);
+        let work: Work<u8> = async { Ok(7) }.boxed_local();
+        let waited = named().until_certain(&app, signal, work).now_or_never();
+        assert!(matches!(waited, Some(Ok(Some(7)))));
+        assert!(log.entries().is_empty());
+    }
+
+    /// The phone is told it was accepted, so the failure goes to the report and not to the answer.
+    #[test]
+    fn work_that_fails_right_after_its_signal_is_reported_and_not_answered() {
+        let (app, _background, log) = plain_app();
+        let (certain, signal) = oneshot::channel::<()>();
+        let work: Work<u8> = async move {
+            certain.send(()).unwrap();
+            Err(Caught::named("TypeError", "it broke").into())
+        }
+        .boxed_local();
+        let mut waiting = named().until_certain(&app, signal, work).boxed_local();
+        let waited = waiting.poll_unpin(&mut Context::from_waker(Waker::noop()));
+        assert!(matches!(waited, Poll::Ready(Ok(None))));
+        assert_eq!(
+            log.entries(),
+            [json!({ "at": 0, "report": "TypeError", "tags": { "stage": "pause_after_accept" } })]
+        );
+    }
+}

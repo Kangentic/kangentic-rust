@@ -1012,3 +1012,63 @@ impl PasteEngine {
         evidence
     }
 }
+
+#[cfg(test)]
+mod report_tests {
+    use kangentic_analytics::analytics::caught::Caught;
+
+    use super::*;
+
+    #[test]
+    fn a_report_of_a_failed_paste_says_why_in_fixed_words() {
+        let facts = |reason| PasteFailureFacts {
+            reason,
+            retried: true,
+            first_window_takes_data: false,
+            paste_mode_off: true,
+            settle_output: false,
+            first_window_bytes: PasteOutputBucket::of(9),
+            retry_window_bytes: Some(PasteOutputBucket::of(10)),
+        };
+        for (reason, word) in [
+            (PasteFailureReason::PasteModeOff, "paste-mode-off"),
+            (PasteFailureReason::NoSignal, "no-signal"),
+        ] {
+            let caught = Caught::from(PasteError::Submit(PasteSubmitError {
+                failure: PasteFailure::NoSubmissionEvidence(facts(reason)),
+                message: "paste-engine: test".to_owned(),
+            }));
+            let paste = format!("{caught:?}");
+            for said in [word, "\"1-9\"", "\"10-49\"", "no-submission-evidence"] {
+                assert!(paste.contains(said), "{said}: {paste}");
+            }
+        }
+        assert_eq!(PasteOutputBucket::of(0).as_str(), "0");
+        assert_eq!(PasteOutputBucket::of(5_000).as_str(), "50+");
+
+        // A paste that was held carries no facts of a paste, and the agent's own failure stays as it is.
+        let held = Caught::from(PasteError::Submit(PasteSubmitError::held(
+            "test",
+            PasteHeldStage::Enter,
+            SESSION_EXITED_REASON,
+        )));
+        assert!(!format!("{held:?}").contains("no-signal"));
+        let own = Caught::named("VerifierError", "the agent's check failed");
+        let kept = Caught::from(PasteError::Verifier(own));
+        assert_eq!(kept.error().name.as_deref(), Some("VerifierError"));
+        assert_eq!(kept.error().message, "the agent's check failed");
+    }
+
+    #[test]
+    fn the_log_says_that_a_paste_lost_its_terminal_or_ran_out_of_time() {
+        assert_eq!(Evidence::Exited.to_string(), "exited");
+        assert_eq!(Evidence::Timeout.to_string(), "timeout");
+    }
+
+    #[test]
+    fn a_paste_is_bracketed_and_unbounded_unless_asked_otherwise() {
+        let options = PasteOnlyOptions::default();
+        assert!(options.bracketed);
+        assert!(options.signal.is_none() && options.source.is_none() && options.timeout.is_none());
+    }
+}

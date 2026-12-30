@@ -228,3 +228,89 @@ fn a_file_published_during_a_drain_waits_for_no_poll() {
     story.main.settle();
     assert_eq!(story.texts()[EVENTS].lines().count(), 1);
 }
+
+fn was_reported(told: &[Value], stage: &str) -> bool {
+    let start = format!("report {stage} ");
+    told.iter()
+        .any(|entry| entry.as_str().is_some_and(|text| text.starts_with(&start)))
+}
+
+#[test]
+fn a_file_that_cannot_be_removed_is_reported() {
+    for (file, content) in [
+        (PUBLISHED, "K1\nsession_end\n\n{}"),
+        (REQUEST, "K1\nplan-approval\nspec\nplan"),
+    ] {
+        let story = Story::new();
+        story.publish(file, content);
+        story.main.disk.set_kept(&format!("{SESSION}/{file}"), true);
+        story.log.with_warnings(|| {
+            story.inbox.start();
+            story.main.settle();
+        });
+        let told = story.log.take();
+        assert!(was_reported(&told, "wsl_hook_remove"), "{file}: {told:?}");
+    }
+}
+
+#[test]
+fn a_request_that_cannot_be_read_does_not_hold_up_the_next() {
+    let story = Story::new();
+    let first = "wsl-hooks/requests/1767225600000000000-7.req";
+    story.publish(first, "K1\nplan-approval\nspec\nplan");
+    story.publish(REQUEST, "K1\nplan-approval\nspec\nplan");
+    let broken = format!("{SESSION}/{first}");
+    story
+        .main
+        .disk
+        .set_broken(&broken, Some(ErrorKind::PermissionDenied));
+    story.inbox.start();
+    story.main.settle();
+    let texts = story.texts();
+    assert!(
+        texts.keys().any(|path| path.contains("responses")),
+        "{texts:?}"
+    );
+    assert!(!texts.contains_key(&format!("{SESSION}/{REQUEST}")));
+}
+
+#[test]
+fn a_call_under_way_is_not_relayed_again() {
+    let story = Story::new();
+    let call = "K1\nmcp\ntoken http://127.0.0.1:1/mcp/project\n{}";
+    story.publish(REQUEST, call);
+    story.inbox.start();
+    story.main.settle();
+    assert_eq!(story.log.take()[0][0], "relay");
+    story.publish(REQUEST, call);
+    story.inbox.schedule_drain();
+    story.main.settle();
+    assert!(story.log.take().is_empty());
+    assert!(story.texts().contains_key(&format!("{SESSION}/{REQUEST}")));
+}
+
+#[test]
+fn an_inbox_that_closed_takes_nothing_in() {
+    let story = Story::new();
+    story.inbox.start();
+    story.main.settle();
+    story.inbox.close();
+    story.publish(PUBLISHED, "K1\nsession_end\n\n{}");
+    story.inbox.schedule_drain();
+    story.main.settle();
+    assert_eq!(story.texts()[EVENTS], "");
+}
+
+/// The session ends between the list of requests and the first of them.
+#[test]
+fn a_request_is_left_when_the_inbox_closes_after_the_list_was_read() {
+    let story = Story::new();
+    story.publish(REQUEST, "K1\nplan-approval\nspec\nplan");
+    story.inbox.start();
+    story.main.tasks.run_tasks();
+    // The requests are listed, and this thread has not seen the answer yet.
+    assert!(story.main.tasks.run_job_only());
+    story.inbox.close();
+    story.main.settle();
+    assert!(story.texts().contains_key(&format!("{SESSION}/{REQUEST}")));
+}

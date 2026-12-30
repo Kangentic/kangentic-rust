@@ -32,14 +32,22 @@ use tokio::sync::mpsc::{self, UnboundedSender};
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
+use crate::common::log::Log;
+
 /// The paused clock of the test, and how much further the time of day went while the app was held up.
 struct TestClock {
     start: Instant,
     held_ms: AtomicI64,
+    /// Runs when the time is asked for next: what happens between a timer and what it does.
+    at_next_reading: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
 
 impl Clock for TestClock {
     fn now_ms(&self) -> i64 {
+        let happens = self.at_next_reading.lock().unwrap().take();
+        if let Some(happens) = happens {
+            happens();
+        }
         let passed = i64::try_from(self.start.elapsed().as_millis()).unwrap();
         1_800_000_000_000 + passed + self.held_ms.load(Ordering::Relaxed)
     }
@@ -154,6 +162,8 @@ struct FakeLauncher {
     workers: Mutex<Vec<Arc<FakeWorker>>>,
     /// How many starts fail before one works.
     failures: Mutex<usize>,
+    /// The next workers can be heard from no more, without ever saying that they ended.
+    hangs_up: AtomicBool,
 }
 
 impl RetrievalWorkerLauncher for FakeLauncher {
@@ -172,6 +182,11 @@ impl RetrievalWorkerLauncher for FakeLauncher {
             stderr: tokio::sync::Mutex::new(stderr),
         });
         self.workers.lock().unwrap().push(Arc::clone(&worker));
+        let receiver = if self.hangs_up.load(Ordering::Relaxed) {
+            mpsc::unbounded_channel().1
+        } else {
+            receiver
+        };
         Ok(StartedRetrievalWorker {
             process: worker,
             events: receiver,
@@ -232,6 +247,8 @@ struct FakeApp {
     may_be_descheduled: AtomicBool,
     first_run: Mutex<FirstRunAfterUpdate>,
     noted: Mutex<Vec<String>>,
+    /// Runs when the client next asks whether the worker may be left unrun.
+    at_question: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
 
 impl RetrievalApp for FakeApp {
@@ -240,6 +257,10 @@ impl RetrievalApp for FakeApp {
     }
 
     fn may_be_descheduled(&self) -> bool {
+        let happens = self.at_question.lock().unwrap().take();
+        if let Some(happens) = happens {
+            happens();
+        }
         self.may_be_descheduled.load(Ordering::Relaxed)
     }
 
@@ -294,9 +315,19 @@ impl Setup {
     }
 
     fn with_wait(max_crashes: usize, backoff_ms: Vec<i64>, wait_before: WaitBeforeWorker) -> Self {
+        Self::build(max_crashes, backoff_ms, wait_before, true)
+    }
+
+    fn build(
+        max_crashes: usize,
+        backoff_ms: Vec<i64>,
+        wait_before: WaitBeforeWorker,
+        is_packaged: bool,
+    ) -> Self {
         let clock = Arc::new(TestClock {
             start: Instant::now(),
             held_ms: AtomicI64::new(0),
+            at_next_reading: Mutex::default(),
         });
         let telemetry = Arc::new(FakeTelemetry::default());
         let options = UtilityRestartPolicyOptions {
@@ -314,6 +345,7 @@ impl Setup {
             may_be_descheduled: AtomicBool::new(false),
             first_run: Mutex::new(FirstRunAfterUpdate::Unknown),
             noted: Mutex::default(),
+            at_question: Mutex::default(),
         });
         let parts = RetrievalClientParts {
             launcher: Arc::clone(&launcher) as _,
@@ -326,7 +358,7 @@ impl Setup {
             home_directory: "/home/dev".to_owned(),
             platform: Platform::Linux,
             // Its stderr is not printed again.
-            is_packaged: true,
+            is_packaged,
             is_checkpoint_hold_line: |line| {
                 ["db:checkpoint-tick", "db:checkpoint-after-write"]
                     .iter()
@@ -1614,4 +1646,211 @@ async fn reports_every_crash_when_it_gives_up() {
         setup.client.unavailable_reason().unwrap(),
         "The retrieval worker stopped (did not answer projects.summaries in time: event loop held 31 s in index.rebuild)"
     );
+}
+
+#[tokio::test(start_paused = true)]
+async fn says_whether_a_worker_runs() {
+    let setup = Setup::new();
+    assert!(!setup.client.is_running());
+    setup.ask().await;
+    assert!(setup.client.is_running());
+    setup.client.dispose();
+    assert!(!setup.client.is_running());
+}
+
+/// No crash has words here, so the reason says only that it restarts.
+#[tokio::test(start_paused = true)]
+async fn refuses_a_call_with_a_reason_when_no_crash_says_more() {
+    let setup = Setup::with_policy(0, vec![0]);
+    let restarting = "The retrieval worker is restarting";
+    assert_eq!(refusal(setup.ask().await).await, restarting);
+    assert_eq!(
+        setup.client.unavailable_reason().as_deref(),
+        Some(restarting)
+    );
+    assert_eq!(setup.started(), 0);
+}
+
+#[tokio::test(start_paused = true)]
+async fn tells_every_listener_in_order_when_one_of_them_ends_the_worker() {
+    let setup = Setup::new();
+    let client = setup.client.clone();
+    setup.client.listen(Arc::new(move |event| {
+        if matches!(event, RetrievalEvent::Ready) {
+            client.dispose();
+        }
+    }));
+    let events = setup.events();
+    setup.ask().await;
+    setup.worker().is_ready().await;
+    assert_eq!(*events.lock().unwrap(), ["ready", "down"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn fails_what_waits_when_nothing_more_can_be_heard_from_a_worker() {
+    let setup = Setup::new();
+    setup.launcher.hangs_up.store(true, Ordering::Relaxed);
+    let answer = setup.ask().await;
+    assert_eq!(
+        refusal(answer).await,
+        "The retrieval worker exited before it was ready"
+    );
+    assert!(setup.has_crashed());
+    assert!(!setup.client.is_running());
+}
+
+const SHUT_DOWN: &str = "The retrieval worker was shut down";
+
+/// The app ends while a timer is on its way. Nothing of that counts against the worker.
+#[tokio::test(start_paused = true)]
+async fn counts_no_crash_for_a_worker_that_the_app_shut_down_while_its_time_ran_out() {
+    // While the start's timer asks the app how it is.
+    let setup = Setup::new();
+    let (answer, worker) = setup.silent_worker().await;
+    worker.was_not_scheduled().await;
+    advance(READY_TIMEOUT).await;
+    let client = setup.client.clone();
+    *setup.app.at_question.lock().unwrap() = Some(Box::new(move || client.dispose()));
+    advance(READY_TIMEOUT).await;
+    assert_eq!(refusal(answer).await, SHUT_DOWN);
+    assert_eq!((worker.kills(), setup.has_crashed()), (1, false));
+
+    // As a call's timer fires.
+    let setup = Setup::new();
+    let worker = setup.ready_worker().await;
+    let answer = setup.ask().await;
+    let client = setup.client.clone();
+    *setup.clock.at_next_reading.lock().unwrap() = Some(Box::new(move || client.dispose()));
+    advance(INTERACTIVE_TIMEOUT).await;
+    assert_eq!(refusal(answer).await, SHUT_DOWN);
+    assert_eq!((worker.kills(), setup.has_crashed()), (1, false));
+
+    // While the call's timer asks the databases who writes.
+    let (setup, worker, answer) = worker_that_is_behind(None).await;
+    let client = setup.client.clone();
+    setup.client.set_write_lock_probe(Some(Arc::new(move || {
+        client.dispose();
+        Ok(false)
+    })));
+    advance(INTERACTIVE_TIMEOUT).await;
+    assert_eq!(refusal(answer).await, SHUT_DOWN);
+    assert_eq!((worker.kills(), setup.has_crashed()), (1, false));
+}
+
+/// Real time and several threads: the answer has to be heard while the timer's thread stands still.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn leaves_a_worker_alone_whose_answer_comes_as_the_time_runs_out() {
+    const TIMEOUT: Duration = Duration::from_millis(500);
+    const PATIENCE: Duration = Duration::from_secs(30);
+    for asks_the_databases in [false, true] {
+        let setup = Setup::new();
+        setup.app.is_unfocused.store(true, Ordering::Relaxed);
+        drop(setup.client.send("first", json!({}), CallTimeout::Never));
+        let worker = setup.worker();
+        for said in [
+            json!({ "type": "appNapState", "state": "held" }),
+            json!({ "type": "ready" }),
+        ] {
+            let said = serde_json::from_value(said).unwrap();
+            worker
+                .events
+                .send(RetrievalWorkerEvent::Message(said))
+                .unwrap();
+        }
+        let deadline = std::time::Instant::now() + PATIENCE;
+        while worker.sent("request").is_empty() {
+            assert!(std::time::Instant::now() < deadline, "it was never sent");
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+
+        let answer = setup
+            .client
+            .send(METHOD, json!({}), CallTimeout::After(TIMEOUT));
+        let (answered, hears) = std::sync::mpsc::channel();
+        let answer = tokio::spawn(async move {
+            let answer = answer.await;
+            answered.send(()).unwrap();
+            answer
+        });
+        let id = worker.sent("request").last().unwrap()["id"].clone();
+        let reply = json!({ "type": "reply", "id": id, "ok": true, "result": "late" });
+        let reply = serde_json::from_value(reply).unwrap();
+        let events = worker.events.clone();
+        let hears = Mutex::new(hears);
+        let answers = move || {
+            // From outside the runtime, or the task that hears it would wait for this very thread.
+            std::thread::spawn(move || events.send(RetrievalWorkerEvent::Message(reply)))
+                .join()
+                .unwrap()
+                .unwrap();
+            hears.lock().unwrap().recv_timeout(PATIENCE).unwrap();
+        };
+        if asks_the_databases {
+            let answers = Mutex::new(Some(answers));
+            setup.client.set_write_lock_probe(Some(Arc::new(move || {
+                if let Some(answers) = answers.lock().unwrap().take() {
+                    answers();
+                }
+                Ok(true)
+            })));
+        } else {
+            *setup.clock.at_next_reading.lock().unwrap() = Some(Box::new(answers));
+        }
+        assert_eq!(answer.await.unwrap(), Ok(json!("late")));
+        // The timer's task goes on for a moment after the answer.
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert_eq!((worker.kills(), setup.has_crashed()), (0, false));
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn writes_what_the_worker_logs_at_its_level() {
+    for is_packaged in [true, false] {
+        let log = Log::listen();
+        let setup = Setup::build(20, vec![0], Arc::new(|| None), is_packaged);
+        let worker = setup.ready_worker().await;
+        for (level, text) in [
+            ("log", "said plainly"),
+            ("info", "said for the record"),
+            ("warn", "said as a warning"),
+            ("error", "said as an error"),
+        ] {
+            worker
+                .says(json!({ "type": "log", "level": level, "text": text }))
+                .await;
+        }
+        log.assert_says(&["INFO", "[retrieval-worker] said plainly"], &[]);
+        log.assert_says(&["INFO", "[retrieval-worker] said for the record"], &[]);
+        log.assert_says(&["WARN", "[retrieval-worker] said as a warning"], &[]);
+        if is_packaged {
+            log.assert_says(&["ERROR", "[retrieval-worker] said as an error"], &[]);
+        } else {
+            // Its stderr is printed already.
+            log.assert_says(&["said as a warning"], &["said as an error"]);
+        }
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn writes_why_a_start_or_a_call_got_more_time() {
+    let log = Log::listen();
+    let setup = Setup::new();
+    let _silent = setup.silent_worker().await;
+    setup.is_held(36_000);
+    advance(READY_TIMEOUT).await;
+    log.assert_says(&["INFO", "ready timer fired 36 s late"], &[]);
+
+    let setup = Setup::new();
+    setup.ready_worker().await;
+    setup.ask().await;
+    setup.is_held(21_000);
+    advance(INTERACTIVE_TIMEOUT).await;
+    log.assert_says(&["INFO", "projects.summaries's timer fired 21 s late"], &[]);
+
+    let (setup, _, _answer) = worker_that_is_behind(Some(Arc::new(|| Ok(false)))).await;
+    advance(INTERACTIVE_TIMEOUT).await;
+    log.assert_says(&["holds no write lock, left running (1 this run)"], &[]);
+    setup.ask().await;
+    advance(INTERACTIVE_TIMEOUT).await;
+    log.assert_says(&["holds no write lock, left running (2 this run)"], &[]);
 }

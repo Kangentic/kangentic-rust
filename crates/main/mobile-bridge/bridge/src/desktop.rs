@@ -169,14 +169,23 @@ impl PhoneWorkflows for DesktopWorkflows {
     }
 
     fn refuses_move(&self, project_id: &str, task: &Task, to_swimlane_id: &str) -> Asked<bool> {
-        let refusal = self.0.check_move(WorkflowMove {
-            project_id,
-            task,
-            to_swimlane_id,
-            origin: WorkflowMoveOrigin::Mobile,
-            mover_is_task_agent: false,
-        })?;
-        Ok(refusal.is_some())
+        let asked = phone_move_check(project_id, task, to_swimlane_id);
+        Ok(self.0.check_move(asked)?.is_some())
+    }
+}
+
+/// A phone moves as a phone, and never as the task's own agent, which a running workflow would let through.
+pub(crate) fn phone_move_check<'move_>(
+    project_id: &'move_ str,
+    task: &'move_ Task,
+    to_swimlane_id: &'move_ str,
+) -> WorkflowMove<'move_> {
+    WorkflowMove {
+        project_id,
+        task,
+        to_swimlane_id,
+        origin: WorkflowMoveOrigin::Mobile,
+        mover_is_task_agent: false,
     }
 }
 
@@ -291,19 +300,82 @@ fn checks_failure(error: &GitActionError, facts: &dyn ErrorFacts) -> ChecksFailu
     ChecksFailure::Other(caught)
 }
 
+/// The checks of a task's pull request, as the desktop reads them and hands them to the task's agent.
+pub(crate) trait TaskChecks {
+    fn listed<'call>(
+        &'call self,
+        task_id: &'call str,
+        project_id: Option<&'call str>,
+    ) -> LocalBoxFuture<'call, Result<Option<PRChecks>, GitActionError>>;
+
+    fn sent<'call>(
+        &'call self,
+        task_id: &'call str,
+        project_id: Option<&'call str>,
+        longest_message: usize,
+    ) -> LocalBoxFuture<'call, Result<PrChecksSendResult, GitActionError>>;
+}
+
+impl TaskChecks for (Rc<PrLinks>, Rc<AgentDelivery>) {
+    fn listed<'call>(
+        &'call self,
+        task_id: &'call str,
+        project_id: Option<&'call str>,
+    ) -> LocalBoxFuture<'call, Result<Option<PRChecks>, GitActionError>> {
+        self.0
+            .list_task_pr_checks(task_id, project_id)
+            .boxed_local()
+    }
+
+    fn sent<'call>(
+        &'call self,
+        task_id: &'call str,
+        project_id: Option<&'call str>,
+        longest_message: usize,
+    ) -> LocalBoxFuture<'call, Result<PrChecksSendResult, GitActionError>> {
+        self.1
+            .send_failed_pr_checks(&self.0, task_id, project_id, longest_message)
+            .boxed_local()
+    }
+}
+
+pub(crate) fn list_checks_for_phone(
+    checks: impl TaskChecks + 'static,
+    facts: Rc<dyn ErrorFacts>,
+    task_id: &str,
+    project_id: &str,
+) -> LocalBoxFuture<'static, Result<Option<PRChecks>, ChecksFailure>> {
+    let (task_id, project_id) = (task_id.to_owned(), project_id.to_owned());
+    async move {
+        let listed = checks.listed(&task_id, Some(&project_id)).await;
+        listed.map_err(|error| checks_failure(&error, &*facts))
+    }
+    .boxed_local()
+}
+
+/// The message goes into an agent, so it names the phone's project and is no longer than a phone's move may carry.
+pub(crate) fn send_checks_for_phone(
+    checks: impl TaskChecks + 'static,
+    facts: Rc<dyn ErrorFacts>,
+    task_id: &str,
+    project_id: &str,
+) -> LocalBoxFuture<'static, Result<PrChecksSendResult, ChecksFailure>> {
+    let (task_id, project_id) = (task_id.to_owned(), project_id.to_owned());
+    async move {
+        let sent = checks.sent(&task_id, Some(&project_id), MOVE_MESSAGE_MAX_CHARS);
+        sent.await.map_err(|error| checks_failure(&error, &*facts))
+    }
+    .boxed_local()
+}
+
 impl PhonePullRequests for DesktopPullRequests {
     fn list_checks(
         &self,
         task_id: &str,
         project_id: &str,
     ) -> LocalBoxFuture<'static, Result<Option<PRChecks>, ChecksFailure>> {
-        let (links, facts) = (Rc::clone(&self.links), Rc::clone(&self.facts));
-        let (task_id, project_id) = (task_id.to_owned(), project_id.to_owned());
-        async move {
-            let listed = links.list_task_pr_checks(&task_id, Some(&project_id)).await;
-            listed.map_err(|error| checks_failure(&error, &*facts))
-        }
-        .boxed_local()
+        let checks = (Rc::clone(&self.links), Rc::clone(&self.delivery));
+        list_checks_for_phone(checks, Rc::clone(&self.facts), task_id, project_id)
     }
 
     fn send_failed_checks(
@@ -311,16 +383,8 @@ impl PhonePullRequests for DesktopPullRequests {
         task_id: &str,
         project_id: &str,
     ) -> LocalBoxFuture<'static, Result<PrChecksSendResult, ChecksFailure>> {
-        let (links, facts) = (Rc::clone(&self.links), Rc::clone(&self.facts));
-        let delivery = Rc::clone(&self.delivery);
-        let (task_id, project_id) = (task_id.to_owned(), project_id.to_owned());
-        async move {
-            let sent = delivery
-                .send_failed_pr_checks(&links, &task_id, Some(&project_id), MOVE_MESSAGE_MAX_CHARS)
-                .await;
-            sent.map_err(|error| checks_failure(&error, &*facts))
-        }
-        .boxed_local()
+        let checks = (Rc::clone(&self.links), Rc::clone(&self.delivery));
+        send_checks_for_phone(checks, Rc::clone(&self.facts), task_id, project_id)
     }
 }
 

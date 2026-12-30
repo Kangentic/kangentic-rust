@@ -616,13 +616,6 @@
     "reason": "It ends the hook that an agent started. tests of the hook play it in the container."
   },
   {
-    "file": "crates/main/automations/src/stop_script/computer.rs",
-    "function": "StopScriptComputer::run_script",
-    "kind": "container",
-    "most": 20,
-    "reason": "It starts a program of the project and hands its options on. What is decided around it has tests with a fake."
-  },
-  {
     "file": "crates/main/boards/shared/src/keyring_secret_store.rs",
     "function": "find_or_make",
     "kind": "other-system",
@@ -1048,5 +1041,4870 @@
     "kind": "library",
     "most": 2,
     "reason": "Only webview2-com takes these two ways, when Windows gives the thread no message any more. A page that is refused comes as the answer, and has a test."
+  },
+  {
+    "file": "crates/main/ipc/task-handlers/src/directory_move.rs",
+    "function": "Copy::copy_entry",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "Only a system where the tests may make a device file, which takes the rights of its administrator, gets here."
+  },
+  {
+    "file": "crates/main/workflows/src/recovery.rs",
+    "function": "Workflows::request_attempt",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only the timer of an entry asks for its attempt, and whatever takes the entry out of the list clears that timer first."
+  },
+  {
+    "file": "crates/main/workflows/src/recovery.rs",
+    "function": "Workflows::is_held_off",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The attempt has just found the schedule not spent. The only wait since then is the judging of a turn, which clears the hold, so the hold has not run out here."
+  },
+  {
+    "file": "crates/main/workflows/src/recovery.rs",
+    "function": "Workflows::open_shell_facts",
+    "kind": "library",
+    "most": 11,
+    "reason": "The body of an async closure has no counter. The test a_nudge_goes_in_or_says_why_it_did_not of src/tests/turns.rs runs it and compares the nudge that names the open commands."
+  },
+  {
+    "file": "crates/main/workflows/src/engine/evaluate.rs",
+    "function": "column_room",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The planner asks only about boards of tasks that it was given, and each was just read from an open database. Nothing waits in between."
+  },
+  {
+    "file": "crates/main/workflows/src/engine/evaluate.rs",
+    "function": "tasks_on_board",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The planner asks only about boards of tasks that it was given, and each was just read from an open database. Nothing waits in between."
+  },
+  {
+    "file": "crates/main/workflows/src/service/read.rs",
+    "function": "StallReader::stalls_on",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A stall is asked for a task that was just read from its project database, with nothing that waits in between, so the database is there."
+  },
+  {
+    "file": "crates/main/workflows/src/home.rs",
+    "function": "Workflows::is_never_started",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Every caller has just read the task from this database, and a project without one has no To Do column, so the function has answered before."
+  },
+  {
+    "file": "crates/main/workflows/src/paused_tasks.rs",
+    "function": "Workflows::paused_at",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The time is asked for a task that was just read from this database, with nothing that waits in between."
+  },
+  {
+    "file": "crates/main/workflows/src/agent_prompt.rs",
+    "function": "describe_trigger",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The repository that reads the rows leaves out each one whose trigger it does not know, as the original does."
+  },
+  {
+    "file": "crates/main/workflows/src/service/read.rs",
+    "function": "Reading::blocker",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The workflow's tasks were just read from every listed board, with nothing that waits in between, so a board that fails has ended the reading there."
+  },
+  {
+    "file": "crates/main/workflows/src/service/screen_read.rs",
+    "function": "Workflows::is_blocker_held",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The workflow's tasks were just read from every listed board, with nothing that waits in between, so a board that fails has ended the reading there."
+  },
+  {
+    "file": "crates/main/workflows/src/service/plan.rs",
+    "function": "Workflows::planned_plan_approval",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The rows of tasks and plans read a value that this version does not know as none, and a tool refuses one. a_card_that_waits_is_added_to_a_task_of_the_plan_that_is_still_in_to_do holds the reading."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/service/outside.rs",
+    "function": "TransportFactory::transport",
+    "kind": "container",
+    "most": 8,
+    "reason": "It only hands the dial to the relay socket. tests/app/end-to-end/phone-link.spec.ts counts the calls a stand-in relay gets and checks that each is open, so it fails without it."
+  },
+  {
+    "file": "crates/main/ipc/handlers/src/register_all/answers/terminals.rs",
+    "function": "LeftoverAnswers::hold_outcome_after_reap",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The arm for a later reap that never ran: task_reap::hold_outcome_after_reap answers only done, failed or none due."
+  },
+  {
+    "file": "crates/main/ipc/helpers/src/session_file_delivery.rs",
+    "function": "SessionFiles::deliver_to",
+    "kind": "library",
+    "most": 8,
+    "reason": "The function around an async closure has no counter of its own. keeps_the_files_the_host_took and several_files_share_one_copy_to_the_host of tests/session_files.rs run both ways through it."
+  },
+  {
+    "file": "crates/main/ipc/helpers/src/session_file_delivery.rs",
+    "function": "SessionFiles::copy_to_host",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "One file is delivered just before, so there is one answer."
+  },
+  {
+    "file": "crates/main/ipc/task-handlers/src/projects/delete.rs",
+    "function": "ProjectMessages::delete",
+    "kind": "library",
+    "most": 6,
+    "reason": "The function around an async closure has no counter of its own. deletes_a_project and a_database_file_that_will_not_go_is_said_and_the_project_still_goes of tests/projects.rs run it."
+  },
+  {
+    "file": "crates/main/db/repositories/src/sessions.rs",
+    "function": "SessionRepository::take_carried_owner_turn",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The turn was there at the first read and is gone once the lock is held. Only a second writer of the same database, between the two reads of one call, gets here."
+  },
+  {
+    "file": "crates/main/db/repositories/src/error.rs",
+    "function": "not_json",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Every value that is stored as JSON is a type of the app with text keys, and those always have a JSON form."
+  },
+  {
+    "file": "crates/main/db/repositories/src/tool_breakdowns.rs",
+    "function": "StoredBreakdown::read",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Every row passed the check for a tool name just before, which only an object passes."
+  },
+  {
+    "file": "crates/main/artifacts/src/flat_board.rs",
+    "function": "BoardFiles::moved_pieces",
+    "kind": "library",
+    "most": 3,
+    "reason": "The compiler puts no counters in the body of an async closure. a_board_is_made_flat_as_in_the_original runs it and compares the CSS."
+  },
+  {
+    "file": "crates/main/artifacts/src/flat_board.rs",
+    "function": "BoardFiles::flat_attributes",
+    "kind": "library",
+    "most": 4,
+    "reason": "The compiler puts no counters in the body of an async closure. a_board_is_made_flat_as_in_the_original runs it and compares the attributes."
+  },
+  {
+    "file": "crates/main/artifacts/src/page_copy/files.rs",
+    "function": "fetch_page_files",
+    "kind": "library",
+    "most": 9,
+    "reason": "The compiler puts no counters in the body of an async closure. a_page_is_copied_as_in_the_original runs it and compares the copied page."
+  },
+  {
+    "file": "crates/main/artifacts/src/drawn_boards.rs",
+    "function": "read_boards",
+    "kind": "library",
+    "most": 3,
+    "reason": "The compiler puts no counters in the body of an async closure. The test of the boards' frames in publish.rs runs it and compares what each board read."
+  },
+  {
+    "file": "crates/main/artifacts/src/page_copy/files.rs",
+    "function": "with_imports",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The reader it is given waits for nothing, so it is done at its first look."
+  },
+  {
+    "file": "crates/main/artifacts/src/store.rs",
+    "function": "LocalArtifactStore::remove_abandoned_artifact",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a folder that another program removes between two looks gets here."
+  },
+  {
+    "file": "crates/main/artifacts/src/server/site.rs",
+    "function": "ViewerFolder::read",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A request with a path that leaves the folder is turned down before it gets here."
+  },
+  {
+    "file": "crates/main/artifacts/src/store/turns.rs",
+    "function": "Turn::drop",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A change that took a place is in the list of its task until this takes it out."
+  },
+  {
+    "file": "crates/main/artifacts/src/design_kit.rs",
+    "function": "holds_whole_sheet",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only an empty sheet gets here, and a capture leaves out empty sheets."
+  },
+  {
+    "file": "crates/main/artifacts/src/originals/office/excel.rs",
+    "function": "to_shown_digits",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "It is given finite numbers only, and one written with an exponent always reads back."
+  },
+  {
+    "file": "crates/main/artifacts/src/delivery_order.rs",
+    "function": "DeliveryTurn::drop",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The line of a turn stays until its last turn is dropped."
+  },
+  {
+    "file": "crates/main/artifacts/src/lib.rs",
+    "function": "blocking",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a runtime that shuts down during the call gets here."
+  },
+  {
+    "file": "crates/main/artifacts/src/markup_lines.rs",
+    "function": "tag_name",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It is given only tags whose name starts with a letter."
+  },
+  {
+    "file": "crates/main/artifacts/src/originals/office/write.rs",
+    "function": "OpenLists::close",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A list is closed only when one is open."
+  },
+  {
+    "file": "crates/main/artifacts/src/picture/decode.rs",
+    "function": "bitmap_picture",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A chunk of four bytes always has a last one."
+  },
+  {
+    "file": "crates/main/artifacts/src/picture/threads.rs",
+    "function": "Line::run",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "The computer would have to refuse a new thread."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/handlers/answer_permission_prompt.rs",
+    "function": "answer_permission_prompt",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The arm for a payload of another verb: parse_capability_request_payload answers the verb it was asked for or an error."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/handlers/board_tool.rs",
+    "function": "board_tool",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The arm for a payload of another verb: parse_capability_request_payload answers the verb it was asked for or an error."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/handlers/command_terminal.rs",
+    "function": "command_terminal",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The arm for a payload of another verb: parse_capability_request_payload answers the verb it was asked for or an error."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/handlers/interactive_terminal.rs",
+    "function": "interactive_terminal",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The arm for a payload of another verb: parse_capability_request_payload answers the verb it was asked for or an error. The ReleaseSize arm of the second match: that action returns before it."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/handlers/move_task.rs",
+    "function": "move_task",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The arm for a payload of another verb: parse_capability_request_payload answers the verb it was asked for or an error."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/handlers/pause_session.rs",
+    "function": "pause_session",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The arm for a payload of another verb: parse_capability_request_payload answers the verb it was asked for or an error."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/handlers/read_board.rs",
+    "function": "read_board",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The arm for a payload of another verb: parse_capability_request_payload answers the verb it was asked for or an error."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/handlers/read_diff.rs",
+    "function": "read_diff",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The arm for a payload of another verb: parse_capability_request_payload answers the verb it was asked for or an error."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/handlers/read_stream.rs",
+    "function": "read_stream",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The arm for a payload of another verb: parse_capability_request_payload answers the verb it was asked for or an error."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/handlers/register_push.rs",
+    "function": "register_push",
+    "kind": "cannot-happen",
+    "most": 5,
+    "reason": "The arm for a payload of another verb: parse_capability_request_payload answers the verb it was asked for or an error. The refusal of a registration without token or key: the payload parser already refuses one, so none gets here. 0.74.0 has the same guard."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/handlers/send_user_message.rs",
+    "function": "send_user_message",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The arm for a payload of another verb: parse_capability_request_payload answers the verb it was asked for or an error. A terminal failure of the paste: the closure handed in only takes the packets and always answers Ok."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/handlers/start_session.rs",
+    "function": "start_session",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The arm for a payload of another verb: parse_capability_request_payload answers the verb it was asked for or an error."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/handlers/upload_attachment.rs",
+    "function": "upload_attachment",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The arm for a payload of another verb: parse_capability_request_payload answers the verb it was asked for or an error."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/session_lifecycle_feed.rs",
+    "function": "SessionLifecycleFeed::on_event",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The feed subscribes to the three kinds it matches."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/service/push.rs",
+    "function": "tell_notifier",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only the notifier events are subscribed."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/spawn_progress_feed.rs",
+    "function": "SpawnProgressFeed::on_change",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "dispose drops the subscription as it sets the flag, and a listener that went is not told."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/spawn_progress_feed.rs",
+    "function": "SpawnProgressFeed::deliver",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A state goes only with its timer cleared, or when no timer was set."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/session/bridge_session.rs",
+    "function": "RekeyHoldReleaseReason::as_str",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A hold released for a failed send was opened in the same call, so it holds nothing and no event names the reason."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/session/bridge_session.rs",
+    "function": "BridgeSession::check_parked_relay_pings",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A frame, a lost connection and dispose each clear the watchdog, so it never fires in those states."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/session/bridge_session.rs",
+    "function": "BridgeSession::on_presence_probe_timeout",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A lost connection and dispose clear the timer."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/session/bridge_session.rs",
+    "function": "BridgeSession::release_rekey_hold",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A lost connection takes the hold itself, so no release finds one while the connection is down."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/session/bridge_session.rs",
+    "function": "BridgeSession::chaining_key_of",
+    "kind": "cannot-happen",
+    "most": 6,
+    "reason": "A KK handshake that read its second message is always finished."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/service.rs",
+    "function": "MobileBridge::grant_new_verbs_by_level",
+    "kind": "cannot-happen",
+    "most": 4,
+    "reason": "It runs only with keys read, and at launch no session is open, so set_device_capabilities of a phone just listed has nothing to fail at."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/service.rs",
+    "function": "MobileBridge::all_project_ids",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It is asked for an open session, and sessions open only on an attached link."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/service/storage.rs",
+    "function": "MobileBridge::ensure_identity",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Everyone who waits for the keys holds the link, so it is there when they are made."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/service/links.rs",
+    "function": "MobileBridge::on_unpaired_by_phone",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "drop_device fails only if signing fails, and the keys are arrays of the right length. A phone gone from the list meanwhile is on the same thread."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/dev_quick_pair.rs",
+    "function": "DevQuickPair::reconcile",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Adopting fails only if signing fails, and the keys are arrays of the right length."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/dev_quick_pair.rs",
+    "function": "DevQuickPair::on_watch_event",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Adopting fails only if signing fails, and the keys are arrays of the right length."
+  },
+  {
+    "file": "crates/main/ipc/handlers/src/register_all/listeners.rs",
+    "function": "count_starting_agents",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The listener is registered for SessionChanged alone, so no other event reaches its other arm."
+  },
+  {
+    "file": "crates/main/ipc/handlers/src/register_all/listeners.rs",
+    "function": "HostLosses::listen",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "Each listener is registered for one kind of event, so no other event reaches its other arm."
+  },
+  {
+    "file": "crates/main/ipc/handlers/src/git_stats_capture.rs",
+    "function": "churn_failure_line",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The arm for a count that was called off: ChurnGit::churn takes no signal, so nothing can call one off."
+  },
+  {
+    "file": "crates/main/ipc/handlers/src/register_all/answers/terminals.rs",
+    "function": "Rc::reap",
+    "kind": "container",
+    "most": 13,
+    "reason": "It only hands the reap on to TaskCleanup. tests/app/end-to-end/command-terminal-restart.spec.ts waits for the process that a Command Terminal's agent left to end, so it fails without it."
+  },
+  {
+    "file": "crates/main/ipc/session-handlers/src/system/notifications.rs",
+    "function": "AppEventSounds::pick",
+    "kind": "library",
+    "most": 16,
+    "reason": "The body of an async block and of the async closure in it, which the counter does not give a count of their own. src/tests/system.rs#a_sound_is_taken_from_the_chosen_file runs it: the chosen file is copied, and a dialog that fails is told."
+  },
+  {
+    "file": "crates/main/ipc/helpers/src/task_cleanup/retries.rs",
+    "function": "Schedule::arm",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A schedule is armed at step 0 only with steps, and a later step only when it is not the last one, so the step is always there."
+  },
+  {
+    "file": "crates/main/ipc/helpers/src/task_cleanup/background_stops.rs",
+    "function": "TaskCleanup::stops_of",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The project was opened only when its database is open, and nothing runs between that check and this one that could close it."
+  },
+  {
+    "file": "crates/main/ipc/helpers/src/task_cleanup/removed_worktrees.rs",
+    "function": "RemovedWorktrees::notify_removed",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The names come from the registry that is asked for them, and it has an agent for every name it lists."
+  },
+  {
+    "file": "crates/main/ipc/helpers/src/task_cleanup/removed_worktrees.rs",
+    "function": "RemovedWorktrees::sweep_removed_folder_trust",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The names come from the registry that is asked for them, and it has an agent for every name it lists."
+  },
+  {
+    "file": "crates/main/ipc/helpers/src/automation_run_again.rs",
+    "function": "AutomationsAgain::execute",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The rows are read without those whose trigger this version does not know, so a row that reaches here has one it knows."
+  },
+  {
+    "file": "crates/main/ipc/task-handlers/src/git_actions.rs",
+    "function": "GitActionMessages::commit",
+    "kind": "library",
+    "most": 1,
+    "reason": "The function around an async closure has no counter of its own. does_what_the_commit_panel_asks_and_tells_of_it of tests/git.rs runs it."
+  },
+  {
+    "file": "crates/main/ipc/task-handlers/src/git_actions.rs",
+    "function": "GitActionMessages::pull_pull_request",
+    "kind": "library",
+    "most": 1,
+    "reason": "The function around an async closure has no counter of its own. does_what_the_commit_panel_asks_and_tells_of_it of tests/git.rs runs it."
+  },
+  {
+    "file": "crates/main/ipc/task-handlers/src/git_actions.rs",
+    "function": "GitActionMessages::create_pull_request",
+    "kind": "library",
+    "most": 1,
+    "reason": "The function around an async closure has no counter of its own. does_what_the_commit_panel_asks_and_tells_of_it of tests/git.rs runs it."
+  },
+  {
+    "file": "crates/shared/types/src/board_config.rs",
+    "function": "(no function)",
+    "kind": "library",
+    "most": 1,
+    "reason": "A line of a derive's attribute. The code the derive writes there has no counter of its own."
+  },
+  {
+    "file": "crates/shared/types/src/automations.rs",
+    "function": "(no function)",
+    "kind": "library",
+    "most": 1,
+    "reason": "A line of a derive's attribute. The code the derive writes there has no counter of its own."
+  },
+  {
+    "file": "crates/shared/types/src/board_config.rs",
+    "function": "KeyOrder::write",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "What is written is a struct, which serde_json always makes an object of."
+  },
+  {
+    "file": "crates/shared/types/src/browser.rs",
+    "function": "BrowserAnnotationItem::serialize",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "An unknown item was returned by the match just above."
+  },
+  {
+    "file": "crates/shared/core-link/src/server.rs",
+    "function": "Shared::welcome",
+    "kind": "other-system",
+    "most": 2,
+    "reason": "The window hung up between its hello and the answer."
+  },
+  {
+    "file": "crates/shared/core-link/src/server.rs",
+    "function": "Shared::refuse",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "The window hung up between its hello and the refusal."
+  },
+  {
+    "file": "crates/shared/core-link/src/server.rs",
+    "function": "Shared::control",
+    "kind": "other-system",
+    "most": 2,
+    "reason": "A write to a window that has just gone fails. The queue outlives whoever reads, so the writer does not end by itself."
+  },
+  {
+    "file": "crates/shared/core-link/src/server.rs",
+    "function": "send",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The failure that says a message was too large is small."
+  },
+  {
+    "file": "crates/shared/core-link/src/server.rs",
+    "function": "follow",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The state is held by the follower itself, so its changes never close."
+  },
+  {
+    "file": "crates/shared/core-link/src/server.rs",
+    "function": "serve_terminal",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A piece of output is far below the frame limit."
+  },
+  {
+    "file": "crates/shared/core-link/src/window.rs",
+    "function": "Window::connect",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "A write to a core that has just gone fails."
+  },
+  {
+    "file": "crates/shared/core-link/src/window.rs",
+    "function": "Window::join_terminal",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The core answers PastEnd only to a join from an offset."
+  },
+  {
+    "file": "crates/shared/core-link/src/window.rs",
+    "function": "write_typed",
+    "kind": "other-system",
+    "most": 2,
+    "reason": "A write to a core that has just gone fails. The other line ends a task that has nothing left to write, which nothing outside can tell."
+  },
+  {
+    "file": "crates/shared/core-link/src/window.rs",
+    "function": "open",
+    "kind": "cannot-happen",
+    "most": 4,
+    "reason": "A core of another version is caught by the number above, so none of this version answers OtherProtocol."
+  },
+  {
+    "file": "crates/shared/core-link/src/endpoint/windows.rs",
+    "function": "Listener::accept",
+    "kind": "other-system",
+    "most": 2,
+    "reason": "Windows refuses another end of the pipe, or a window leaves before it is taken."
+  },
+  {
+    "file": "crates/shared/core-link/src/endpoint/windows.rs",
+    "function": "connect",
+    "kind": "other-system",
+    "most": 3,
+    "reason": "A pipe that another account made, or a failure of the system to open one."
+  },
+  {
+    "file": "crates/shared/core-link/src/endpoint/windows.rs",
+    "function": "Descriptor::parse",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Windows refuses no text of the fixed form that is made here."
+  },
+  {
+    "file": "crates/shared/core-link/src/endpoint/windows.rs",
+    "function": "token_user",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "Windows does not give the user of this process."
+  },
+  {
+    "file": "crates/shared/core-link/src/endpoint/unix.rs",
+    "function": "Listener::accept",
+    "kind": "other-system",
+    "most": 2,
+    "reason": "A window of another user, or a system that fails to take one."
+  },
+  {
+    "file": "crates/shared/core-link/src/endpoint/unix.rs",
+    "function": "connect",
+    "kind": "other-system",
+    "most": 5,
+    "reason": "A socket that another user made or keeps closed."
+  },
+  {
+    "file": "crates/shared/core-link/src/endpoint.rs",
+    "function": "lock",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "The system cannot lock a file for a reason other than that another holds it."
+  },
+  {
+    "file": "crates/shared/core-link/src/output.rs",
+    "function": "OutputReader::delivered",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A reader is taken out of the list only when it is dropped."
+  },
+  {
+    "file": "crates/shared/core-link/src/start/windows.rs",
+    "function": "spawn_free",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "A job of Windows that lets no process leave it."
+  },
+  {
+    "file": "crates/shared/core-link/src/start.rs",
+    "function": "find_or_start",
+    "kind": "other-system",
+    "most": 2,
+    "reason": "A core that ends in the moment it is asked, or a start that panics."
+  },
+  {
+    "file": "crates/main/pr/src/adapters/bitbucket/remote.rs",
+    "function": "BitbucketRemote::of_pull_request",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The part split off has exactly four pieces, so the pattern of four always fits."
+  },
+  {
+    "file": "crates/main/db/database/src/upkeep.rs",
+    "function": "move_from_any_column",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The statement is fixed and the tables were compared with the crate own just before, so only a disk that refuses at this moment gets here."
+  },
+  {
+    "file": "crates/main/db/database/src/upkeep.rs",
+    "function": "record_usage_when_none",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The statement is fixed and the tables were compared with the crate own just before, so only a disk that refuses at this moment gets here."
+  },
+  {
+    "file": "crates/main/db/database/src/upkeep.rs",
+    "function": "seed_columns_when_none",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The statement is fixed and the tables were compared with the crate own just before, so only a disk that refuses at this moment gets here."
+  },
+  {
+    "file": "crates/main/db/database/src/upkeep.rs",
+    "function": "record_missing_design_usage",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The statement is fixed and the tables were compared with the crate own just before, so only a disk that refuses at this moment gets here."
+  },
+  {
+    "file": "crates/main/db/database/src/schema.rs",
+    "function": "Schema::compare",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a database that refuses while its tables are being read, after it just opened, gets here."
+  },
+  {
+    "file": "crates/main/db/database/src/schema.rs",
+    "function": "Schema::changes_not_made",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a database that refuses while its tables are being read, after it just opened, gets here."
+  },
+  {
+    "file": "crates/main/db/database/src/schema.rs",
+    "function": "Table::read",
+    "kind": "cannot-happen",
+    "most": 4,
+    "reason": "Only a database that refuses while its tables are being read, after it just opened, gets here."
+  },
+  {
+    "file": "crates/main/db/database/src/connection.rs",
+    "function": "Opening::configure",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a disk that refuses between two settings of a file that just opened gets here."
+  },
+  {
+    "file": "crates/main/config/src/disk.rs",
+    "function": "DiskError::fmt",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Writing into a text does not fail."
+  },
+  {
+    "file": "crates/main/config/src/disk.rs",
+    "function": "unix_errno",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "The two numbers that macOS has for itself."
+  },
+  {
+    "file": "crates/main/config/src/config/paths.rs",
+    "function": "platform_folder",
+    "kind": "other-system",
+    "most": 3,
+    "reason": "The folder of macOS."
+  },
+  {
+    "file": "crates/main/config/src/config/paths.rs",
+    "function": "LaunchEnvironment::of_this_process",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "macOS has no variable for this folder."
+  },
+  {
+    "file": "crates/main/config/src/config/manager.rs",
+    "function": "Inner::write_in_place",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A project outside the test folder is refused before anything of it is remembered as unwritten."
+  },
+  {
+    "file": "crates/devtools/main/src/seed/knowledge_graph_demo.rs",
+    "function": "write",
+    "kind": "cannot-happen",
+    "most": 8,
+    "reason": "A new board always has To Do and Done. The data set is checked to number its tasks from 1 in order, as a new project does, and to name no task it does not have."
+  },
+  {
+    "file": "crates/devtools/main/src/seed/knowledge_graph.rs",
+    "function": "write_board",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The index of a task is taken modulo the length of the list it is looked up in."
+  },
+  {
+    "file": "crates/devtools/main/src/seed/knowledge_graph_real.rs",
+    "function": "copy_task_facts",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Every task of the source is in the map. Only a task made there between the two reads of one call is not, and nothing runs between them that a caller can reach."
+  },
+  {
+    "file": "crates/devtools/main/src/seed/usage_data.rs",
+    "function": "Run::seed",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Every start time it draws lies before now."
+  },
+  {
+    "file": "crates/devtools/main/src/seed/large_conversation.rs",
+    "function": "Run::line",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Every caller hands a JSON object, and the line it starts with is one."
+  },
+  {
+    "file": "crates/devtools/main/src/terminal/composed_width.rs",
+    "function": "base_width",
+    "kind": "cannot-happen",
+    "most": 5,
+    "reason": "Every candidate is a whole number of 40 and up, so it is one of the widths and explains itself."
+  },
+  {
+    "file": "crates/devtools/main/src/terminal/composed_width_sampler.rs",
+    "function": "ComposedWidthSampler::traced",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a timer that fires while another thread is aborting it for a new resize gets here."
+  },
+  {
+    "file": "crates/devtools/main/src/server/page.rs",
+    "function": "bounding_box",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A box model always turns into a JSON object."
+  },
+  {
+    "file": "crates/devtools/main/src/scroll_latency.rs",
+    "function": "ScrollLatencyParts::host_profile",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a panic of the blocking work gets here, and nothing in it panics."
+  },
+  {
+    "file": "crates/devtools/main/src/server.rs",
+    "function": "accept_connections",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Taking a connection on 127.0.0.1 fails only when the system is out of file handles. A test cannot bring that about without taking them from every other test of its program."
+  },
+  {
+    "file": "crates/devtools/main/src/lib.rs",
+    "function": "blocking",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The work is cancelled only while the runtime shuts down, and then whoever waits is dropped too."
+  },
+  {
+    "file": "crates/devtools/main/src/lag/stall_profiler.rs",
+    "function": "StallProfiler::turn_over",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "There is no next profile only together with an error, so this arm never passes over the log line."
+  },
+  {
+    "file": "crates/main/mobile-bridge/relay/src/pairing/service.rs",
+    "function": "Shared::first_message",
+    "kind": "cannot-happen",
+    "most": 6,
+    "reason": "A phase that waits for a phone has a token and a transport, the handshake is made from keys that are valid, and a handshake whose answer was written has the key of the phone and is finished."
+  },
+  {
+    "file": "crates/main/mobile-bridge/relay/src/pairing/service.rs",
+    "function": "Shared::confirm_frame",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The phase that waits for the yes is only set together with what opens it."
+  },
+  {
+    "file": "crates/main/remote/host-program/src/main.rs",
+    "function": "run",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Only the test container gets past the look at where the program is, and it runs Linux, so the other systems never reach this."
+  },
+  {
+    "file": "crates/shared/content/src/automations/manifest.rs",
+    "function": "AutomationField::new",
+    "kind": "cannot-happen",
+    "most": 26,
+    "reason": "Runs only in the compiler: each call fills a constant."
+  },
+  {
+    "file": "crates/shared/content/src/automations/manifest.rs",
+    "function": "SystemColumns::both",
+    "kind": "cannot-happen",
+    "most": 6,
+    "reason": "Runs only in the compiler: each call fills a constant."
+  },
+  {
+    "file": "crates/shared/content/src/automations/manifest.rs",
+    "function": "http_method",
+    "kind": "cannot-happen",
+    "most": 8,
+    "reason": "Runs only in the compiler: each call fills a constant."
+  },
+  {
+    "file": "crates/shared/content/src/keybindings/registry.rs",
+    "function": "KeybindingDefinition::new",
+    "kind": "cannot-happen",
+    "most": 21,
+    "reason": "Runs only in the compiler: each call fills a constant."
+  },
+  {
+    "file": "crates/shared/content/src/artifacts/design_guide.rs",
+    "function": "DesignGuideRule::fixed",
+    "kind": "cannot-happen",
+    "most": 6,
+    "reason": "Runs only in the compiler: each call fills a constant."
+  },
+  {
+    "file": "crates/shared/content/src/board/label_palette.rs",
+    "function": "color",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Runs only in the compiler: each call fills a constant."
+  },
+  {
+    "file": "crates/shared/domain/src/templates/vars.rs",
+    "function": "variable",
+    "kind": "cannot-happen",
+    "most": 12,
+    "reason": "Runs only in the compiler: each call fills a constant."
+  },
+  {
+    "file": "crates/shared/domain/src/templates/vars.rs",
+    "function": "sometimes",
+    "kind": "cannot-happen",
+    "most": 13,
+    "reason": "Runs only in the compiler: each call fills a constant."
+  },
+  {
+    "file": "crates/shared/types/src/theme.rs",
+    "function": "named",
+    "kind": "cannot-happen",
+    "most": 7,
+    "reason": "Runs only in the compiler: each call fills a constant."
+  },
+  {
+    "file": "crates/shared/types/src/theme.rs",
+    "function": "product",
+    "kind": "cannot-happen",
+    "most": 7,
+    "reason": "Runs only in the compiler: each call fills a constant."
+  },
+  {
+    "file": "crates/shared/content/src/board/prompts.rs",
+    "function": "resolve_clean",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Both callers hand in files whose unknown starters are already left out."
+  },
+  {
+    "file": "crates/main/artifacts/src/store.rs",
+    "function": "LocalArtifactStore::files_under",
+    "kind": "library",
+    "most": 3,
+    "reason": "The compiler puts no counters in the body of an async closure. The store's recorded steps and its race tests run it and compare the files."
+  },
+  {
+    "file": "crates/main/artifacts/src/design_kit.rs",
+    "function": "build_folders",
+    "kind": "library",
+    "most": 2,
+    "reason": "The compiler puts no counters in the body of an async closure. The recorded kit steps run it and compare the records."
+  },
+  {
+    "file": "crates/main/artifacts/src/design_kit.rs",
+    "function": "write_design_kit",
+    "kind": "library",
+    "most": 4,
+    "reason": "The compiler puts no counters in the body of an async closure. The recorded kit steps run it and compare the files."
+  },
+  {
+    "file": "crates/main/artifacts/src/design_kit.rs",
+    "function": "copy_kit_into",
+    "kind": "library",
+    "most": 7,
+    "reason": "The compiler puts no counters in the body of an async closure. The recorded kit steps run it and compare the files."
+  },
+  {
+    "file": "crates/main/artifacts/src/store.rs",
+    "function": "LocalArtifactStore::remove_unrecorded_versions",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a folder that another program removes right after its record was read gets here."
+  },
+  {
+    "file": "crates/main/artifacts/src/store.rs",
+    "function": "LocalArtifactStore::discard_new_artifact",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The ids were checked before anything was written, so the folder always has a name."
+  },
+  {
+    "file": "crates/main/artifacts/src/files.rs",
+    "function": "ArtifactFs::hash_tree",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "Only a file system that says it works hashes out is asked, and the only one that says so answers itself."
+  },
+  {
+    "file": "crates/main/artifacts/src/files/local.rs",
+    "function": "LocalArtifactFs::guard_real_parent",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a project folder that goes between two looks gets here."
+  },
+  {
+    "file": "crates/main/artifacts/src/files/local.rs",
+    "function": "LocalArtifactFs::plain_file_inside",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "Only a file or folder that another program removes between two looks gets here."
+  },
+  {
+    "file": "crates/main/artifacts/src/files/local.rs",
+    "function": "LocalArtifactFs::open_read",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a file that another program removes between the look and the open gets here."
+  },
+  {
+    "file": "crates/main/artifacts/src/server.rs",
+    "function": "accept_connections",
+    "kind": "cannot-happen",
+    "most": 8,
+    "reason": "The system refuses to take a connection only on a computer that has run out of open files, or when the other side left first."
+  },
+  {
+    "file": "crates/main/artifacts/src/server.rs",
+    "function": "serve_connection",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The system takes TCP_NODELAY for every connection that is open."
+  },
+  {
+    "file": "crates/main/artifacts/src/server.rs",
+    "function": "ArtifactServers::get",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Only a close from another thread during the one call that binds the port gets here."
+  },
+  {
+    "file": "crates/main/agent/commands/src/columns.rs",
+    "function": "plan_exit_target",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The database would have to fail between two reads of one command."
+  },
+  {
+    "file": "crates/main/agent/commands/src/columns.rs",
+    "function": "Guards::has_guard_besides_task_lines",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "A column message is resolved with no task here, so nothing filters by one."
+  },
+  {
+    "file": "crates/main/agent/commands/src/columns.rs",
+    "function": "Guards::row_matches_task_filter",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "A column message is resolved with no task here, so no row is matched against one."
+  },
+  {
+    "file": "crates/main/agent/commands/src/columns.rs",
+    "function": "create_column",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The time is read only when a name is taken, and a column that is new has no rows."
+  },
+  {
+    "file": "crates/main/agent/commands/src/attachments.rs",
+    "function": "read_failure",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "A file would have to be found and then refuse to open."
+  },
+  {
+    "file": "crates/main/agent/commands/src/tasks/update.rs",
+    "function": "or_unchanged",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Every failure that reaches it is one the app says no with."
+  },
+  {
+    "file": "crates/main/agent/commands/src/tasks/update.rs",
+    "function": "clearable",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The schema of the tool takes a text or null and nothing else."
+  },
+  {
+    "file": "crates/main/agent/commands/src/transcripts.rs",
+    "function": "find",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The caller has said no already when it names no task, session or workflow."
+  },
+  {
+    "file": "crates/main/agent/commands/src/usage.rs",
+    "function": "background_line",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a kind of job that a later version wrote down has no label."
+  },
+  {
+    "file": "crates/main/artifacts/src/source_files.rs",
+    "function": "Walk::file",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "A file would have to grow between the look at it and its read."
+  },
+  {
+    "file": "crates/main/artifacts/src/server/site.rs",
+    "function": "State::remember",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A cache that is over its size always holds an entry to drop."
+  },
+  {
+    "file": "crates/main/artifacts/src/server/site.rs",
+    "function": "ArtifactSite::report_server_error",
+    "kind": "other-system",
+    "most": 3,
+    "reason": "The system would have to refuse a connection to the listening server."
+  },
+  {
+    "file": "crates/main/design-serve/src/lib.rs",
+    "function": "DesignServes::note_serve_output",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "Another thread would have to stop the server between two locks of one call."
+  },
+  {
+    "file": "crates/shared/domain/src/config.rs",
+    "function": "remove_at",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A split path always has a part, and the function calls itself only with parts left."
+  },
+  {
+    "file": "crates/shared/domain/src/config.rs",
+    "function": "remove_in_list",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It is called only with parts left."
+  },
+  {
+    "file": "crates/shared/domain/src/release.rs",
+    "function": "compare_prereleases",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Two equal prereleases are answered before this is called."
+  },
+  {
+    "file": "crates/shared/domain/src/json_view.rs",
+    "function": "ViewVisitor::expecting",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Serde asks for this text only when a visitor turns a value down, and this one takes every value."
+  },
+  {
+    "file": "crates/shared/domain/src/json_view.rs",
+    "function": "KeyVisitor::expecting",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "A key of a JSON object is always a text, so serde never turns one down."
+  },
+  {
+    "file": "crates/main/activity-engine/tracking/src/usage_accumulator.rs",
+    "function": "empty_usage",
+    "kind": "cannot-happen",
+    "most": 28,
+    "reason": "The compiler works it out: its only caller calls it inside a const block."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/manager/grids.rs",
+    "function": "SessionManager::reassert_grid_of_booting_program",
+    "kind": "cannot-happen",
+    "most": 4,
+    "reason": "A terminal refuses a size only after it has ended, and the manager lets go of it in the same turn that hears of the end."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/manager/grids.rs",
+    "function": "SessionManager::reset_terminal",
+    "kind": "cannot-happen",
+    "most": 4,
+    "reason": "A terminal refuses a size only after it has ended, and the manager lets go of it in the same turn that hears of the end."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/manager/resizing.rs",
+    "function": "SessionManager::resize",
+    "kind": "cannot-happen",
+    "most": 4,
+    "reason": "A terminal refuses a size only after it has ended, and the manager lets go of it in the same turn that hears of the end."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/manager/host_events.rs",
+    "function": "SessionManager::trace_failed_resize",
+    "kind": "cannot-happen",
+    "most": 13,
+    "reason": "A terminal refuses a size only after it has ended, and the manager lets go of it in the same turn that hears of the end."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/manager/outside.rs",
+    "function": "TaskFoldersOnDisk::directories_of",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "Only macOS names itself here."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/manager/outside.rs",
+    "function": "OffMainDistroReaper::reap",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only when the worker thread that runs the reap is gone, which happens as the program ends."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/manager/processes.rs",
+    "function": "SessionManager::settle_late_reap",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The same answer is read a second time for its failure, and the first reading found one."
+  },
+  {
+    "file": "crates/main/pty/output/src/process_tag/plan.rs",
+    "function": "Planning::spare_what_other_work_is_connected_to",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Every process id that is targeted or kept comes from the list the index is made of, and each was found under a task root."
+  },
+  {
+    "file": "crates/main/pty/output/src/process_tag/plan.rs",
+    "function": "Planning::keep_parents_of_what_is_kept",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Every process id that is targeted or kept comes from the list the index is made of, and each was found under a task root."
+  },
+  {
+    "file": "crates/main/pty/output/src/process_tag/plan.rs",
+    "function": "Planning::kept_by_pid",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "Every process id that is targeted or kept comes from the list the index is made of, and each was found under a task root."
+  },
+  {
+    "file": "crates/main/pty/output/src/process_tag/reap/stop.rs",
+    "function": "stop",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The tree under a process holds at least that process, which was just checked to be none of the protected ones."
+  },
+  {
+    "file": "crates/main/pty/output/src/process_tag/readers/system/windows.rs",
+    "function": "SystemTerminator::terminate",
+    "kind": "other-system",
+    "most": 4,
+    "reason": "Windows. It ends a real process, which only a test on a Windows computer set aside for that may do. The decision to call it is tested with a fake terminator."
+  },
+  {
+    "file": "crates/main/run-guard/src/fence/unix.rs",
+    "function": "signal_held",
+    "kind": "other-system",
+    "most": 3,
+    "reason": "A Linux older than 5.3, or one whose rules forbid pidfd_open."
+  },
+  {
+    "file": "crates/main/run-guard/src/fence/windows.rs",
+    "function": "Fence::check",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "Windows. Only a Windows test container, where everything may be ended, gets here. There is none."
+  },
+  {
+    "file": "crates/main/run-guard/src/fence/windows.rs",
+    "function": "Fence::end",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "Windows. Only a Windows test container, where everything may be ended, gets here. There is none."
+  },
+  {
+    "file": "crates/main/crash-reports/src/native/linux.rs",
+    "function": "prepare",
+    "kind": "container",
+    "most": 13,
+    "reason": "It runs in a program that then crashes, so its counters are lost. a_crash_below_rust_leaves_one_record_with_a_dump in tests/crashes.rs fails when it is wrong."
+  },
+  {
+    "file": "crates/main/pty/lifecycle/src/spawn/start_error.rs",
+    "function": "StartError::fmt",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Only an unwrap or the print of a developer writes the value out. The app logs the message alone."
+  },
+  {
+    "file": "crates/main/transition-engine/engine/src/early_agent.rs",
+    "function": "EarlyAgentHandle::fmt",
+    "kind": "cannot-happen",
+    "most": 7,
+    "reason": "Only the print of a developer writes the value out."
+  },
+  {
+    "file": "crates/main/workflows/src/hang_check.rs",
+    "function": "HangCheck::fmt",
+    "kind": "cannot-happen",
+    "most": 6,
+    "reason": "Only the print of a developer writes the value out."
+  },
+  {
+    "file": "crates/main/workflows/src/memory_gate.rs",
+    "function": "WorkflowMemoryGate::fmt",
+    "kind": "cannot-happen",
+    "most": 7,
+    "reason": "Only the print of a developer writes the value out."
+  },
+  {
+    "file": "crates/main/workflows/src/recovery_state.rs",
+    "function": "RecoveryStates::fmt",
+    "kind": "cannot-happen",
+    "most": 7,
+    "reason": "Only the print of a developer writes the value out."
+  },
+  {
+    "file": "crates/main/pr/src/adapters/gitlab/connector.rs",
+    "function": "GitLabConnector::find_by_number",
+    "kind": "library",
+    "most": 4,
+    "reason": "The compiler puts no counters in the body of an async closure. The recording gitlab-merge-request runs it and compares what is asked and answered."
+  },
+  {
+    "file": "crates/main/pr/src/adapters/gitlab/connector.rs",
+    "function": "GitLabConnector::resolve_for_branch",
+    "kind": "library",
+    "most": 3,
+    "reason": "The compiler puts no counters in the body of an async closure. The recording gitlab-merge-request runs it and compares what is asked and answered."
+  },
+  {
+    "file": "crates/main/pr/src/adapters/gitlab/connector.rs",
+    "function": "GitLabConnector::resolve_by_commit",
+    "kind": "library",
+    "most": 3,
+    "reason": "The compiler puts no counters in the body of an async closure. The recording gitlab-commit runs it and compares what is asked and answered."
+  },
+  {
+    "file": "crates/main/pr/src/adapters/gitlab/connector.rs",
+    "function": "GitLabConnector::list_checks",
+    "kind": "library",
+    "most": 2,
+    "reason": "The compiler puts no counters in the body of an async closure. The recording gitlab-checks runs it and compares what is asked and answered."
+  },
+  {
+    "file": "crates/main/pr/src/adapters/gitlab/connector.rs",
+    "function": "GitLabConnector::fetch_check_log",
+    "kind": "library",
+    "most": 3,
+    "reason": "The compiler puts no counters in the body of an async closure. The recording gitlab-checks runs it and compares what is asked and answered."
+  },
+  {
+    "file": "crates/main/pr/src/adapters/gitlab/connector.rs",
+    "function": "GitLabConnector::create_pull_request",
+    "kind": "library",
+    "most": 2,
+    "reason": "The compiler puts no counters in the body of an async closure. The recording gitlab-create-merge-request runs it and compares what is asked and answered."
+  },
+  {
+    "file": "crates/main/pr/src/adapters/gitlab/connector.rs",
+    "function": "GitLabConnector::blocked_reason",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "GitLab is asked for the scopes in the background, and every answer it can give there is an expected one. Only a disk that refuses to save the sign-in at that moment gets here."
+  },
+  {
+    "file": "crates/main/pr/src/adapters/bitbucket/connector.rs",
+    "function": "BitbucketConnector::find_by_number",
+    "kind": "library",
+    "most": 4,
+    "reason": "The compiler puts no counters in the body of an async closure. The recording bitbucket-pull-request runs it and compares what is asked and answered."
+  },
+  {
+    "file": "crates/main/pr/src/adapters/bitbucket/connector.rs",
+    "function": "BitbucketConnector::resolve_for_branch",
+    "kind": "library",
+    "most": 3,
+    "reason": "The compiler puts no counters in the body of an async closure. The recording bitbucket-pull-request runs it and compares what is asked and answered."
+  },
+  {
+    "file": "crates/main/pr/src/adapters/bitbucket/connector.rs",
+    "function": "BitbucketConnector::resolve_by_commit",
+    "kind": "library",
+    "most": 3,
+    "reason": "The compiler puts no counters in the body of an async closure. The recording bitbucket-commit runs it and compares what is asked and answered."
+  },
+  {
+    "file": "crates/main/pr/src/adapters/bitbucket/connector.rs",
+    "function": "BitbucketConnector::list_checks",
+    "kind": "library",
+    "most": 2,
+    "reason": "The compiler puts no counters in the body of an async closure. The recording bitbucket-checks runs it and compares what is asked and answered."
+  },
+  {
+    "file": "crates/main/pr/src/adapters/bitbucket/connector.rs",
+    "function": "BitbucketConnector::fetch_check_log",
+    "kind": "library",
+    "most": 2,
+    "reason": "The compiler puts no counters in the body of an async closure. The recording bitbucket-checks runs it and compares what is asked and answered."
+  },
+  {
+    "file": "crates/main/pr/src/adapters/bitbucket/connector.rs",
+    "function": "BitbucketConnector::create_pull_request",
+    "kind": "library",
+    "most": 2,
+    "reason": "The compiler puts no counters in the body of an async closure. The recording bitbucket-create-pull-request runs it and compares what is asked and answered."
+  },
+  {
+    "file": "crates/main/pr/src/failed_checks.rs",
+    "function": "PrLinks::failed_checks_message",
+    "kind": "library",
+    "most": 10,
+    "reason": "The compiler puts no counters in the body of an async closure. The recording failed-checks-sent runs it and compares the message."
+  },
+  {
+    "file": "crates/main/pr/src/linking.rs",
+    "function": "LookFailure::from",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Only a database that fails in the middle of a look gets here."
+  },
+  {
+    "file": "crates/main/pr/src/linking.rs",
+    "function": "PrLinks::judge",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a database that fails in the middle of a look gets here."
+  },
+  {
+    "file": "crates/main/pr/src/adapters/azure_devops/connector.rs",
+    "function": "AzureDevOpsConnector::resolve_id_in",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A pull request's number comes from its platform's answer or its address, which are positive whole numbers."
+  },
+  {
+    "file": "crates/main/pr/src/adapters/azure_devops/connector.rs",
+    "function": "AzureDevOpsConnector::read_checks",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A pull request's number comes from its platform's answer or its address, which are positive whole numbers."
+  },
+  {
+    "file": "crates/main/pr/src/adapters/azure_devops/connector.rs",
+    "function": "AzureDevOpsConnector::read_check_log",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A pull request's number comes from its platform's answer or its address, which are positive whole numbers."
+  },
+  {
+    "file": "crates/main/pr/src/adapters/github/connector.rs",
+    "function": "GitHubConnector::resolve_number_in",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A pull request's number comes from its platform's answer or its address, which are positive whole numbers."
+  },
+  {
+    "file": "crates/main/pr/src/adapters/github/connector.rs",
+    "function": "GitHubConnector::read_checks",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A pull request's number comes from its platform's answer or its address, which are positive whole numbers."
+  },
+  {
+    "file": "crates/main/pr/src/adapters/github/checks.rs",
+    "function": "started_at",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A check of a kind the app does not know is left out before this is asked about it."
+  },
+  {
+    "file": "crates/main/pr/src/adapters/github/checks.rs",
+    "function": "shown",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A check of a kind the app does not know is left out before this is asked about it."
+  },
+  {
+    "file": "crates/main/pr/src/linking/repolls.rs",
+    "function": "PrLinks::schedule_pending",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A verdict is held only while a wait is left, so no look asks for a third one."
+  },
+  {
+    "file": "crates/main/pr/src/refresh_scheduler.rs",
+    "function": "PrRefreshScheduler::arm",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "A round that was replaced is stopped together with its timer. Only a stop that lands between two steps of another thread gets here."
+  },
+  {
+    "file": "crates/main/pr/src/linking/entry.rs",
+    "function": "PrLinks::open_board",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The databases of the app run the work or answer with an error."
+  },
+  {
+    "file": "crates/main/boards/shared/src/keyring_secret_store.rs",
+    "function": "KeyringSecretStore::key",
+    "kind": "library",
+    "most": 5,
+    "reason": "The compiler puts no counters in the body of an async closure. linux_without_a_keyring_uses_the_password_everybody_knows and a_mac_that_lets_nobody_in_is_asked_again run it."
+  },
+  {
+    "file": "crates/main/boards/shared/src/keyring_secret_store.rs",
+    "function": "SystemKeyring::password",
+    "kind": "other-system",
+    "most": 5,
+    "reason": "It talks to the Secret Service of a desktop. That needs a running, unlocked keyring, and making one asks a person for a password."
+  },
+  {
+    "file": "crates/main/boards/shared/src/keyring_secret_store.rs",
+    "function": "default_collection",
+    "kind": "other-system",
+    "most": 9,
+    "reason": "It talks to the Secret Service of a desktop. That needs a running, unlocked keyring, and making one asks a person for a password."
+  },
+  {
+    "file": "crates/main/boards/shared/src/windows_secret_store.rs",
+    "function": "WindowsSecretStore::cipher",
+    "kind": "library",
+    "most": 3,
+    "reason": "The compiler puts no counters in the body of an async closure. The tests of the Windows store encrypt and decrypt through it."
+  },
+  {
+    "file": "crates/main/boards/shared/src/windows_secret_store.rs",
+    "function": "WindowsSecretStore::encrypt",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "AES-GCM refuses only a text of many gigabytes."
+  },
+  {
+    "file": "crates/main/boards/shared/src/windows_secret_store.rs",
+    "function": "take",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It is called only after Windows says the call worked, and then there is an output."
+  },
+  {
+    "file": "crates/main/boards/shared/src/windows_secret_store.rs",
+    "function": "seal",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "Only a Windows that refuses to seal for its own user gets here."
+  },
+  {
+    "file": "crates/main/boards/shared/src/outside.rs",
+    "function": "network_failure",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "It needs a connection that the system gives up on before the time limit of the request."
+  },
+  {
+    "file": "crates/main/boards/shared/src/shared/loopback_sign_in.rs",
+    "function": "wait_for_browser",
+    "kind": "library",
+    "most": 1,
+    "reason": "The closing of the time limit's part, which never returns."
+  },
+  {
+    "file": "crates/main/boards/shared/src/shared/loopback_sign_in.rs",
+    "function": "accept_connections",
+    "kind": "other-system",
+    "most": 3,
+    "reason": "Taking a connection fails only when the system is out of files or memory."
+  },
+  {
+    "file": "crates/main/boards/shared/src/js_date.rs",
+    "function": "Time::of_day",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The list was made four long on the line above."
+  },
+  {
+    "file": "crates/main/boards/shared/src/js_date.rs",
+    "function": "Day::date",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The list holds at most three parts and was made three long on the line above."
+  },
+  {
+    "file": "crates/main/boards/adapters/asana/src/client.rs",
+    "function": "AsanaClient::attachments_of",
+    "kind": "library",
+    "most": 1,
+    "reason": "The end of a future that the compiler puts no counter on."
+  },
+  {
+    "file": "crates/main/boards/adapters/azure-devops/src/client.rs",
+    "function": "AzureDevOpsClient::detect",
+    "kind": "library",
+    "most": 8,
+    "reason": "The compiler puts no counters in the body of an async closure. The tests that search for az run it."
+  },
+  {
+    "file": "crates/main/boards/adapters/azure-devops/src/client.rs",
+    "function": "AzureDevOpsClient::fetch_comment_sections",
+    "kind": "library",
+    "most": 1,
+    "reason": "The compiler puts no counters in the body of an async closure. The recordings of comment sections run it."
+  },
+  {
+    "file": "crates/main/boards/adapters/github-issues/src/issues.rs",
+    "function": "GitHubIssuesAdapter::look_up",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Every error of viewing an issue is one that gh was unavailable for or did not answer to, which the arm above takes. Any other becomes no title."
+  },
+  {
+    "file": "crates/main/boards/adapters/gitlab/src/accounts.rs",
+    "function": "with_known_scopes",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a question that ends between the two looks, by another thread, gets here."
+  },
+  {
+    "file": "crates/main/boards/adapters/jira/src/connection.rs",
+    "function": "JiraConnection::connect",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Reading a site's address fails only with a refusal, which the arm above takes."
+  },
+  {
+    "file": "crates/main/boards/adapters/jira/src/mapper.rs",
+    "function": "absolutize_urls",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The site of a saved sign-in is an address that was read when it was saved."
+  },
+  {
+    "file": "crates/main/boards/adapters/obsidian/src/vault.rs",
+    "function": "VaultEntryKind::of",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "A junction of Windows. Making one needs a command of Windows, and there is no Windows computer for it."
+  },
+  {
+    "file": "crates/main/boards/adapters/obsidian/src/vault.rs",
+    "function": "resolve",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The path is joined to the working folder first, so it starts with none of these parts."
+  },
+  {
+    "file": "crates/main/startup/src/quit/failsafe.rs",
+    "function": "ThisProcess::kill",
+    "kind": "container",
+    "most": 3,
+    "reason": "a_hung_app_ends_with_its_group_and_alone_when_it_leads_none runs it in the container. The process it runs in is killed with SIGKILL, so its counters are never written."
+  },
+  {
+    "file": "crates/main/startup/src/quit/failsafe.rs",
+    "function": "ThisProcess::kill_group",
+    "kind": "container",
+    "most": 3,
+    "reason": "a_hung_app_ends_with_its_group_and_alone_when_it_leads_none runs it in the container. The process it runs in is killed with SIGKILL, so its counters are never written."
+  },
+  {
+    "file": "crates/main/startup/src/quit/failsafe.rs",
+    "function": "ThisProcess::kill_self",
+    "kind": "container",
+    "most": 3,
+    "reason": "a_hung_app_ends_with_its_group_and_alone_when_it_leads_none runs it in the container. The process it runs in is killed with SIGKILL, so its counters are never written."
+  },
+  {
+    "file": "crates/main/startup/src/quit/failsafe.rs",
+    "function": "ThisProcess::exit",
+    "kind": "container",
+    "most": 2,
+    "reason": "a_hung_app_ends_with_its_group_and_alone_when_it_leads_none runs it in the container. The process it runs in is killed with SIGKILL, so its counters are never written."
+  },
+  {
+    "file": "crates/main/startup/src/quit/failsafe.rs",
+    "function": "end_own_tree",
+    "kind": "other-system",
+    "most": 7,
+    "reason": "On Windows it ends the process that asks and all it started, so a test of it needs a Windows computer that runs ignored tests, and there is none. Elsewhere only the Windows arm would ask, so it is never asked."
+  },
+  {
+    "file": "crates/main/startup/src/quit/failsafe.rs",
+    "function": "ThisProcess::kill_tree",
+    "kind": "other-system",
+    "most": 3,
+    "reason": "On Windows it ends the process that asks and all it started, so a test of it needs a Windows computer that runs ignored tests, and there is none. Elsewhere only the Windows arm would ask, so it is never asked."
+  },
+  {
+    "file": "crates/main/agent/core/src/hook/relay.rs",
+    "function": "post",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The address the app hands a CLI names the port its server got from the system, which is never the one a URL leaves out. A handshake over a connection that has just opened does not fail."
+  },
+  {
+    "file": "crates/main/agent/core/src/hook/relay.rs",
+    "function": "read_lines",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Whoever takes the lines listens until stdin is closed, so a line always has somewhere to go."
+  },
+  {
+    "file": "crates/main/agent/core/src/hook/relay.rs",
+    "function": "run",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a system that gives no runtime at all gets here, and a test cannot make it refuse one."
+  },
+  {
+    "file": "crates/main/agent/core/src/hook/program.rs",
+    "function": "run_script",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The program runs the relay itself and never hands it to this function."
+  },
+  {
+    "file": "crates/main/mobile-bridge/relay/src/transport/relay_client.rs",
+    "function": "RelayClient::connect",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Each dial settles its connect before it is let go, and the client cannot be dropped while a connect borrows it."
+  },
+  {
+    "file": "crates/main/mobile-bridge/relay/src/transport/relay_client.rs",
+    "function": "Shared::arm_dial_watchdog",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A timer is stopped when its owner is dropped or arms it again, so this arm is met only when the timer fires at that very moment on another thread."
+  },
+  {
+    "file": "crates/main/mobile-bridge/relay/src/transport/web_socket.rs",
+    "function": "Dialed::secure",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "The handshake ends well only with a relay whose certificate the computer trusts."
+  },
+  {
+    "file": "crates/main/mobile-bridge/relay/src/transport/web_socket.rs",
+    "function": "Dialed::carry",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A send fails only on a connection that the reading half ends in the same turn, so which of the two is first is not for a test to choose."
+  },
+  {
+    "file": "crates/main/mobile-bridge/relay/src/transport/web_socket.rs",
+    "function": "Connected::poll_ready",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, and the tunnel and SOCKS connectors are only called, never asked whether they are ready."
+  },
+  {
+    "file": "crates/main/mobile-bridge/relay/src/push/notifier.rs",
+    "function": "Shared::schedule",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "Met only when the link is switched off on another thread between two looks, or when a timer fires as it is armed again."
+  },
+  {
+    "file": "crates/main/mobile-bridge/relay/src/push/notifier.rs",
+    "function": "Shared::drop_unregistered_device",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The task that removes a registration fails only if the removal panics."
+  },
+  {
+    "file": "crates/main/mobile-bridge/relay/src/push/registration_store.rs",
+    "function": "PushRegistrationStore::upsert",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A registration is a struct of texts and flags, which always serializes to an object."
+  },
+  {
+    "file": "crates/main/mobile-bridge/relay/src/push/spawn_stall.rs",
+    "function": "SpawnStallWatcher::transition",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A timer is stopped when its owner is dropped or arms it again, so this arm is met only when the timer fires at that very moment on another thread."
+  },
+  {
+    "file": "crates/main/mobile-bridge/relay/src/uploads/store.rs",
+    "function": "Inner::arm_expiry",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A timer is stopped when its owner is dropped or arms it again, so this arm is met only when the timer fires at that very moment on another thread."
+  },
+  {
+    "file": "crates/main/mobile-bridge/relay/src/pairing/service.rs",
+    "function": "Shared::arm_phase_timer",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A timer is stopped when its owner is dropped or arms it again, so this arm is met only when the timer fires at that very moment on another thread."
+  },
+  {
+    "file": "crates/main/remote/hosts/src/host_file_sync.rs",
+    "function": "HostFileSync::push_files",
+    "kind": "cannot-happen",
+    "most": 10,
+    "reason": "The body of the async closure that looks at each file has no counter of its own, though the recordings run it, and the last arm needs two missing texts that differ."
+  },
+  {
+    "file": "crates/main/remote/link/src/system_programs/session.rs",
+    "function": "lead_a_session",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The closure runs between fork and exec, so its counters are lost with the process image."
+  },
+  {
+    "file": "crates/main/remote/link/src/system_programs.rs",
+    "function": "SystemPrograms::run",
+    "kind": "other-system",
+    "most": 7,
+    "reason": "Met only when the system cannot wait for a child it started, or the thread that starts it panics."
+  },
+  {
+    "file": "crates/main/remote/link/src/system_programs/job.rs",
+    "function": "make_job",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "Windows refuses to make a job object only when it is out of handles or memory."
+  },
+  {
+    "file": "crates/main/remote/link/src/link/remote_link.rs",
+    "function": "Core::send_request",
+    "kind": "cannot-happen",
+    "most": 5,
+    "reason": "Each id that is sent was just put in the pending list, and its size was checked when the request was made."
+  },
+  {
+    "file": "crates/main/remote/link/src/link/remote_link.rs",
+    "function": "Core::time_out",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "An answered request stops its timer, so this is met only when both happen at once."
+  },
+  {
+    "file": "crates/main/remote/hosts/src/host_status.rs",
+    "function": "HostStatusBook::later",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The timers are part of the book they look for, and a timer whose owner is gone does not run its work."
+  },
+  {
+    "file": "crates/main/remote/hosts/src/remote_host_service.rs",
+    "function": "RemoteHostService::connect_from",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a panic while the install is sent keeps the answer from coming."
+  },
+  {
+    "file": "crates/main/remote/hosts/src/remote_host_service.rs",
+    "function": "RemoteHostService::ask",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The parameters are structs of texts, numbers and lists, which always serialize."
+  },
+  {
+    "file": "crates/main/remote/link/src/connection.rs",
+    "function": "event",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Every caller writes an object with the json macro."
+  },
+  {
+    "file": "crates/main/transition-engine/engine/src/resume_id_reconcile.rs",
+    "function": "SessionStarts::read_file",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Both callers first ask whether the agent's status file reads session starts, so the file is only read for an agent that does."
+  },
+  {
+    "file": "crates/main/transition-engine/engine/src/transition_engine/start.rs",
+    "function": "AgentStarts::find_opening",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A start resumes only a record with an id that is not empty, and the reconciliation gives such an id back, so there is always an id here."
+  },
+  {
+    "file": "crates/main/transition-engine/engine/src/transition_engine/start.rs",
+    "function": "AgentStarts::commit_session_record",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "A terminal that was just started answers running, queued or exited, never suspended."
+  },
+  {
+    "file": "crates/main/transition-engine/engine/src/terminal_submit_scheduler.rs",
+    "function": "TerminalSubmitScheduler::schedule_after_turn",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a cancel aborts the wait, and it first removes the waiting burst, so the check above has returned."
+  },
+  {
+    "file": "crates/main/transition-engine/engine/src/early_agent.rs",
+    "function": "launch_key_of",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Its only caller passes the options of a start, a struct, which is always written as an object."
+  },
+  {
+    "file": "crates/main/transition-engine/engine/src/turn_completion.rs",
+    "function": "TurnCompletion::as_str",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Its callers name a wait that did not end as completed, so the word for completed is never asked for."
+  },
+  {
+    "file": "crates/main/artifacts/src/artifacts/design_agent.rs",
+    "function": "Abort::until_ended",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The sender lives in the list of starting agents until the start is over."
+  },
+  {
+    "file": "crates/main/artifacts/src/artifacts/design_agent.rs",
+    "function": "Stopping::drop",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The agents can only be gone when the app drops the runtime with an end under way, and nothing is left to update then. The entry it looks up was added when the end began."
+  },
+  {
+    "file": "crates/main/artifacts/src/artifacts/design_agent/launch.rs",
+    "function": "Naming::abandon_fresh_session",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "A Design agent is named with no agent server and its launch is never called off, so no late conversation is dropped."
+  },
+  {
+    "file": "crates/main/artifacts/src/artifacts/design_agent/launch.rs",
+    "function": "DesignAgents::start",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A fresh launch resumes nothing, so it never fails as a resume does."
+  },
+  {
+    "file": "crates/main/artifacts/src/artifacts/outside.rs",
+    "function": "DesignAdapter::abandon_fresh_session",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A Design agent is named with no agent server and its launch is never called off."
+  },
+  {
+    "file": "crates/main/artifacts/src/publish/publisher.rs",
+    "function": "ArtifactPublisher::on_links",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The record was found under the same lock, and the build was just checked to be there."
+  },
+  {
+    "file": "crates/main/artifacts/src/publish/wiring.rs",
+    "function": "AppPublishHost::ended",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The event always serializes."
+  },
+  {
+    "file": "crates/main/agent/commands/src/automations.rs",
+    "function": "config_in_order",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The settings of a row are a struct, which always writes as an object."
+  },
+  {
+    "file": "crates/main/agent/commands/src/prompts.rs",
+    "function": "place_and_scope",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It looks for the prompt that was just saved in the list that the save gave."
+  },
+  {
+    "file": "crates/main/agent/commands/src/board_stats.rs",
+    "function": "stats_of_task",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The summary is a struct, which always writes as an object."
+  },
+  {
+    "file": "crates/main/agent/commands/src/js.rs",
+    "function": "entries",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "An object that is written again is still an object."
+  },
+  {
+    "file": "crates/main/agent/commands/src/query_db.rs",
+    "function": "ReadOnly::drop",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only an open database can be here, and it takes this setting."
+  },
+  {
+    "file": "crates/main/agent/commands/src/structured_transcript.rs",
+    "function": "without_assistant_heading",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The line for a heading with no line break after it: the renderer always breaks the line after a heading."
+  },
+  {
+    "file": "crates/main/artifacts/src/publish/build.rs",
+    "function": "PublishBuilder::canvas",
+    "kind": "library",
+    "most": 10,
+    "reason": "The compiler puts no counters in the body of an async closure. a_publish_is_written_as_in_the_original runs it and compares the written tree."
+  },
+  {
+    "file": "crates/main/artifacts/src/publish/build.rs",
+    "function": "PublishBuilder::build",
+    "kind": "library",
+    "most": 7,
+    "reason": "The compiler puts no counters in the body of an async closure. a_publish_is_written_as_in_the_original runs it and compares the written tree."
+  },
+  {
+    "file": "crates/main/pop-out/src/manager.rs",
+    "function": "PopOutWindowManager::reconcile_warm",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only the window of one changed file is built ahead, so the kind that is wanted is never another one than the kind that waits."
+  },
+  {
+    "file": "crates/main/pty/host/src/core/news.rs",
+    "function": "NewsKeeper::drain_failed",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The trait asks for it. The drain it answers for never fails here."
+  },
+  {
+    "file": "crates/main/pty/host/src/core/requests.rs",
+    "function": "Core::diagnostics",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Each session the buffers list has a size, so the other branch is never taken."
+  },
+  {
+    "file": "crates/main/pty/host/src/core/output.rs",
+    "function": "run_timers",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A timer comes due while its core still lives, because the task holds nothing between the two and the core goes with its thread."
+  },
+  {
+    "file": "crates/main/pty/host/src/core/output.rs",
+    "function": "Core::read_activity",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The reader of a terminal passes no empty text on."
+  },
+  {
+    "file": "crates/main/pty/host/src/core/roots.rs",
+    "function": "Core::share_listing",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only when the core is dropped while a list of processes is being made, and then nothing reads the list."
+  },
+  {
+    "file": "crates/main/pty/host/src/core/terminals.rs",
+    "function": "Core::on_pty_exit",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A terminal tells its end once: the listener is given up with it."
+  },
+  {
+    "file": "crates/main/pty/host/src/core/history_view.rs",
+    "function": "HistoryViews::open",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A closing view loses its mark after the time to write out, and an opening waits twice that long for it."
+  },
+  {
+    "file": "crates/main/pty/host/src/core/agent.rs",
+    "function": "TerminalAgent::session_id_from_output",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Asked only of an agent that says it prints its id, and each adapter that says so answers for itself."
+  },
+  {
+    "file": "crates/main/pty/host/src/entry.rs",
+    "function": "Host::initialize",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The thread of the core is refused only by a system that has none left to give."
+  },
+  {
+    "file": "crates/main/pty/host/src/entry/ssh_programs.rs",
+    "function": "SshProgram::write_stdin",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The trait asks for it. What stops a tree never writes to it."
+  },
+  {
+    "file": "crates/main/pty/host/src/entry/ssh_programs.rs",
+    "function": "SshProgram::end_stdin",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The trait asks for it. What stops a tree never writes to it."
+  },
+  {
+    "file": "crates/main/pty/host/src/spawn/starter.rs",
+    "function": "list_with_a_program",
+    "kind": "other-system",
+    "most": 5,
+    "reason": "The list of Windows, which starts a PowerShell. A test on Windows that may start one would run it."
+  },
+  {
+    "file": "crates/main/pty/host/src/spawn/service.rs",
+    "function": "LocalSpawnService::dispose",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Does nothing. Only the service over a worker has something to let go of."
+  },
+  {
+    "file": "crates/main/pty/host/src/spawn/worker_service.rs",
+    "function": "WorkerSpawnService::ask",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Each caller asks only after it made sure that there is a worker."
+  },
+  {
+    "file": "crates/main/pty/host/src/spawn/worker_service.rs",
+    "function": "listen",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "News for a service that is gone. Nothing is left that could show what became of it."
+  },
+  {
+    "file": "crates/main/pty/host/src/client.rs",
+    "function": "PtyHostClient::new",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "News for a client that is gone. Nothing is left that could show what became of it."
+  },
+  {
+    "file": "crates/main/pty/host/src/client.rs",
+    "function": "PtyHostClient::on_spawned",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Each start is answered once, so its entry is there."
+  },
+  {
+    "file": "crates/main/pty/host/src/host_transport.rs",
+    "function": "UtilityHostTransport::send_request",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Nothing takes a request out of the list between putting it in and noting what the host had written."
+  },
+  {
+    "file": "crates/main/pty/host/src/host_transport.rs",
+    "function": "UtilityHostTransport::on_request_timer",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A timer that no longer counts is dropped, which ends its task. Only a race of two threads reaches this."
+  },
+  {
+    "file": "crates/main/pty/host/src/host_transport.rs",
+    "function": "UtilityHostTransport::on_message",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The requests of a batch are collected and changed under one lock, so each is still there."
+  },
+  {
+    "file": "crates/main/pty/host/src/host_transport.rs",
+    "function": "UtilityHostTransport::on_restart_timer",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A timer that no longer counts is dropped, which ends its task. Only a race of two threads reaches this."
+  },
+  {
+    "file": "crates/main/pty/host/src/host_transport.rs",
+    "function": "UtilityHostTransport::switch_to_fallback",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "What waits for a host never holds its first message, which goes to a host straight away."
+  },
+  {
+    "file": "crates/main/pty/host/src/host_transport/heartbeat.rs",
+    "function": "UtilityHostTransport::start_heartbeat",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The task of the heartbeat is ended with the transport, so it never finds it gone."
+  },
+  {
+    "file": "crates/main/pty/host/src/host_transport/heartbeat.rs",
+    "function": "UtilityHostTransport::on_overdue",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The timer is dropped with its heartbeat. Only a race of two threads reaches this."
+  },
+  {
+    "file": "crates/main/pty/output/src/process_tag/plan.rs",
+    "function": "Children::subtree",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a list that names one process twice queues it twice, and passing it over then changes nothing but the work."
+  },
+  {
+    "file": "crates/main/automations/src/automation_agent.rs",
+    "function": "Candidate::is_found",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. It is read only when the resolver is asked for a found agent, and this crate passes false in both calls."
+  },
+  {
+    "file": "crates/main/automations/src/automation_agent.rs",
+    "function": "Candidate::supports_summarize",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, and neither resolver that this crate calls reads it."
+  },
+  {
+    "file": "crates/main/workflows/src/engine/carry_out.rs",
+    "function": "WorkflowEngine::start",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The engine upgrades a weak pointer to itself while it runs, so the upgrade cannot fail."
+  },
+  {
+    "file": "crates/main/workflows/src/engine/carry_out.rs",
+    "function": "WorkflowEngine::resume_reopened",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The engine upgrades a weak pointer to itself while it runs, so the upgrade cannot fail."
+  },
+  {
+    "file": "crates/main/agent/launch/src/hooks/node.rs",
+    "function": "HookNode::fmt",
+    "kind": "cannot-happen",
+    "most": 6,
+    "reason": "Only the print of a developer writes the value out."
+  },
+  {
+    "file": "crates/main/agent/launch/src/js.rs",
+    "function": "Pattern::new",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Only statics call it, so the compiler runs it and no test does."
+  },
+  {
+    "file": "crates/main/agent/launch/src/js.rs",
+    "function": "Pattern::with_flags",
+    "kind": "cannot-happen",
+    "most": 7,
+    "reason": "Only statics call it, so the compiler runs it and no test does."
+  },
+  {
+    "file": "crates/main/agent/launch/src/launch/fresh_session.rs",
+    "function": "FreshSessionAgent::abandon_fresh_session",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It does nothing. Only an agent that makes no conversation on its server relies on it."
+  },
+  {
+    "file": "crates/main/agent/launch/src/disk.rs",
+    "function": "blocking",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The line is reached only when the runtime ends before the work began, and then the task that waits is dropped with it."
+  },
+  {
+    "file": "crates/main/accounts/src/service.rs",
+    "function": "AccountAdapter::fmt",
+    "kind": "cannot-happen",
+    "most": 7,
+    "reason": "Only the print of a developer writes the value out."
+  },
+  {
+    "file": "crates/main/accounts/src/service.rs",
+    "function": "Inner::ordered",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A pick that was just read is there to clear. Only a change of it between the two reads of one turn gets here."
+  },
+  {
+    "file": "crates/main/accounts/src/service.rs",
+    "function": "Inner::default_home_origin",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Each report that asks comes after a sign-in or a home was read, which only an account in a folder has."
+  },
+  {
+    "file": "crates/main/accounts/src/service/identity.rs",
+    "function": "Inner::apply_identity",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The other account was taken from the list of the same turn, so it is found there."
+  },
+  {
+    "file": "crates/main/accounts/src/service/identity.rs",
+    "function": "Inner::keep_replaced_login",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a sign-in read asks, and there is none for an agent whose accounts are no folders."
+  },
+  {
+    "file": "crates/main/accounts/src/service/identity.rs",
+    "function": "Inner::reconcile_duplicate_logins",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Each account that gives way has the one it gave way to, which is found."
+  },
+  {
+    "file": "crates/main/accounts/src/login_watch.rs",
+    "function": "AccountLoginWatch::fmt",
+    "kind": "cannot-happen",
+    "most": 6,
+    "reason": "Only the print of a developer writes the value out."
+  },
+  {
+    "file": "crates/main/accounts/src/usage.rs",
+    "function": "Inner::arm_reset_timer",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a dispose from another thread between the two looks gets here."
+  },
+  {
+    "file": "crates/main/accounts/src/usage.rs",
+    "function": "AccountUsageRefresher::start",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Dropping the refresher ends both timers, so no tick finds it gone, and the loop has no end of its own."
+  },
+  {
+    "file": "crates/main/accounts/src/session_move.rs",
+    "function": "Inner::schedule_rechecks",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "Only a timer on another thread that is past its wait when it is taken away, or when the mover is dropped, gets here."
+  },
+  {
+    "file": "crates/main/accounts/src/service/spawn.rs",
+    "function": "Inner::resolve_for_spawn",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The same start made the row of the own login just before, and that row is never deleted."
+  },
+  {
+    "file": "crates/main/accounts/src/service/spawn.rs",
+    "function": "Inner::carry_conversation",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only the own login or a folder account whose folder was brought in step gets here, and both have a home."
+  },
+  {
+    "file": "crates/main/accounts/src/service/login.rs",
+    "function": "Inner::complete_new_row_login",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The account that named the login first is a folder or the own login. A file of keys names none."
+  },
+  {
+    "file": "crates/main/agent/adapters/claude/adapter/src/claude/accounts/config.rs",
+    "function": "settings_from_parts",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The map at the key is made an object just before, so there is always one."
+  },
+  {
+    "file": "crates/main/agent/adapters/claude/adapter/src/claude/transcript_locator.rs",
+    "function": "ClaudeTranscriptLocator::peek",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a system that refuses a new thread gets here."
+  },
+  {
+    "file": "crates/main/agent/adapters/claude/adapter/src/claude/transcript_parser.rs",
+    "function": "ClaudeTranscripts::read_byte_range",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a file that got shorter between the look at its size and the read gets here, and the read of its end that follows gives the same answer."
+  },
+  {
+    "file": "crates/main/agent/adapters/claude/sessions/src/claude/command_builder.rs",
+    "function": "ClaudeCommandLines::hooks",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "A hook command fails only for a program path its shell cannot carry. The plan approval command has the same path and shell and is built first."
+  },
+  {
+    "file": "crates/main/agent/adapters/claude/sessions/src/claude/model_picker_probe.rs",
+    "function": "PickerRun::delay",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "It takes output that waits when the time ran out before the task was polled again. Both happen in one tick of the timer, whose order a test cannot set: the lines after it read the same screen either way."
+  },
+  {
+    "file": "crates/main/agent/adapters/codex/src/codex/adapter.rs",
+    "function": "CodexAdapter::discover_capabilities",
+    "kind": "cannot-happen",
+    "most": 6,
+    "reason": "The compiler keeps no counter for the body of this async closure. keeps_an_answer_with_the_list_for_twelve_hours runs it."
+  },
+  {
+    "file": "crates/main/agent/adapters/codex/src/codex/command_builder.rs",
+    "function": "Builder::mcp_bridge_overrides",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It is asked only for a distro that does not reach this computer, and for one the server is always a program."
+  },
+  {
+    "file": "crates/main/agent/adapters/codex/src/codex/transcript_usage.rs",
+    "function": "codex_hook_tool_name",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A namespace that begins with mcp__ still begins so after the join. 0.74.0 has the same check."
+  },
+  {
+    "file": "crates/main/agent/adapters/shared/src/codex_aider/machine.rs",
+    "function": "Machine::blocking",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Work for the disk is cancelled only when the runtime shuts down before it began, and then nobody waits for the answer."
+  },
+  {
+    "file": "crates/main/agent/adapters/shared/src/claude_droid_warp/machine.rs",
+    "function": "Machine::blocking",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Work for the disk is cancelled only when the runtime shuts down before it began, and then nobody waits for the answer."
+  },
+  {
+    "file": "crates/main/agent/adapters/shared/src/claude_kilo_ollama.rs",
+    "function": "answer_of",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Work for the disk is cancelled only when the runtime shuts down before it began, and then nobody waits for the answer."
+  },
+  {
+    "file": "crates/main/agent/adapters/shared/src/claude_droid_warp/machine.rs",
+    "function": "SystemFiles::copy_new",
+    "kind": "other-system",
+    "most": 3,
+    "reason": "On Windows a folder does not open as a file, so no copy fails after the new file is made. leaves_no_half_copy_behind runs the lines on Linux and macOS."
+  },
+  {
+    "file": "crates/main/transcription/src/speech/sherpa.rs",
+    "function": "SherpaOnnx::functions",
+    "kind": "library",
+    "most": 1,
+    "reason": "The line after the library file opened. It needs sherpa-onnx 2.0.4's own library file, such as libsherpa-onnx-c-api.so, which no test computer has."
+  },
+  {
+    "file": "crates/main/transcription/src/speech/ffi.rs",
+    "function": "open",
+    "kind": "library",
+    "most": 20,
+    "reason": "It looks up the functions of the library file that was opened. It needs sherpa-onnx 2.0.4's own library file, such as libsherpa-onnx-c-api.so, which no test computer has."
+  },
+  {
+    "file": "crates/main/transcription/src/speech/ffi.rs",
+    "function": "library_version",
+    "kind": "library",
+    "most": 3,
+    "reason": "It calls the version function of the library file. It needs sherpa-onnx 2.0.4's own library file, such as libsherpa-onnx-c-api.so, which no test computer has."
+  },
+  {
+    "file": "crates/main/transcription/src/models/registry.rs",
+    "function": "file",
+    "kind": "cannot-happen",
+    "most": 7,
+    "reason": "It builds the list of models, which the compiler does. Nothing calls it while the program runs."
+  },
+  {
+    "file": "crates/main/transcription/src/models/registry.rs",
+    "function": "accuracy",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "It builds the list of models, which the compiler does. Nothing calls it while the program runs."
+  },
+  {
+    "file": "crates/main/transcription/src/models/registry.rs",
+    "function": "hosted",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "It builds the list of models, which the compiler does. Nothing calls it while the program runs."
+  },
+  {
+    "file": "crates/main/transcription/src/models/registry.rs",
+    "function": "model",
+    "kind": "cannot-happen",
+    "most": 22,
+    "reason": "It builds the list of models, which the compiler does. Nothing calls it while the program runs."
+  },
+  {
+    "file": "crates/main/transcription/src/models/registry.rs",
+    "function": "ModelDef::live",
+    "kind": "cannot-happen",
+    "most": 4,
+    "reason": "It builds the list of models, which the compiler does. Nothing calls it while the program runs."
+  },
+  {
+    "file": "crates/main/transcription/src/models/registry.rs",
+    "function": "ModelDef::speaks",
+    "kind": "cannot-happen",
+    "most": 4,
+    "reason": "It builds the list of models, which the compiler does. Nothing calls it while the program runs."
+  },
+  {
+    "file": "crates/main/transcription/src/models/download.rs",
+    "function": "Downloader::download",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A file's path is joined to the model's folder, so it always has a parent."
+  },
+  {
+    "file": "crates/main/transcription/src/models/http.rs",
+    "function": "Place::failure",
+    "kind": "library",
+    "most": 1,
+    "reason": "reqwest makes no error by hand. Only a TLS server with a refused certificate gets here, and the crate has no library for such a server. a_refused_certificate_has_nodes_code holds what it answers."
+  },
+  {
+    "file": "crates/main/transcription/src/worker.rs",
+    "function": "run_worker",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The requests are read until the process ends, a reply always turns into JSON, and the reading thread ends the process before the loop returns."
+  },
+  {
+    "file": "crates/main/transcription/src/worker.rs",
+    "function": "Worker::on_request",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The loop returns on a shutdown before it asks this."
+  },
+  {
+    "file": "crates/main/transcription/src/worker.rs",
+    "function": "Worker::on_loaded",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Each load ends once, and only its end takes it out."
+  },
+  {
+    "file": "crates/main/transcription/src/client.rs",
+    "function": "Inner::start_idle_timer",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Both callers hold the lock and have just seen the worker."
+  },
+  {
+    "file": "crates/main/transcription/src/client.rs",
+    "function": "Inner::idle_timer_ended",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a timer that another thread stops between its end and its look at the state gets here."
+  },
+  {
+    "file": "crates/main/transcription/src/client/late.rs",
+    "function": "DictationClient::watch_late",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Every finalize that is taken out of the waiting ones is answered first."
+  },
+  {
+    "file": "crates/main/transcription/src/client/process.rs",
+    "function": "WorkerProgram::launch",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "Only Windows has it. The tests that start a worker are ignored, and there is no Windows computer that runs them."
+  },
+  {
+    "file": "crates/main/transcription/src/client/process.rs",
+    "function": "write_requests",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "A request always turns into JSON. A write fails only to a worker that has gone, and nothing more happens then: read_replies tells the exit."
+  },
+  {
+    "file": "crates/main/transcription/src/client/process.rs",
+    "function": "read_replies",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Asking after a child fails only when something else has reaped it."
+  },
+  {
+    "file": "crates/main/transcription/src/client/process.rs",
+    "function": "exit_code",
+    "kind": "other-system",
+    "most": 3,
+    "reason": "The one of Windows. The tests that start a worker are ignored, and there is no Windows computer that runs them."
+  },
+  {
+    "file": "crates/main/transcription/src/engines/hybrid.rs",
+    "function": "Session::live_fallback",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It is called without a live engine only when there is no final one either, and then there is no engine at all."
+  },
+  {
+    "file": "crates/main/transcription/src/engines/chunked.rs",
+    "function": "run_live_passes",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a stop from another thread between the end of the wait and the start of the pass gets here."
+  },
+  {
+    "file": "crates/main/transcription/src/hardware/system.rs",
+    "function": "graphics_name",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "The name for a Mac with Apple's processor."
+  },
+  {
+    "file": "crates/main/startup/src/program/window.rs",
+    "function": "Program::finished_loading",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A window is made to its end only after the opening of the first project is kept with it."
+  },
+  {
+    "file": "crates/main/startup/src/program/graphics.rs",
+    "function": "Program::report_gpu_escalation",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The facts of a card are always an object."
+  },
+  {
+    "file": "crates/main/startup/src/updater/app_updater.rs",
+    "function": "Updater::spawn",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A method of the updater runs only while it is there."
+  },
+  {
+    "file": "crates/main/startup/src/updater/app_updater.rs",
+    "function": "Waiting::working_count",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The updater owns the waiter that tells it, so it outlives it."
+  },
+  {
+    "file": "crates/main/startup/src/updater/restart_waiter.rs",
+    "function": "RestartWaiter::recount",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A cancel clears the timer, so it rings only while the waiter waits."
+  },
+  {
+    "file": "crates/main/startup/src/announcements.rs",
+    "function": "Announcements::start_check",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A method of the announcements runs only while they are there."
+  },
+  {
+    "file": "crates/main/startup/src/start/boot_settle.rs",
+    "function": "BootSettle::settle",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only the two timers settle a boot, and a settle ends both."
+  },
+  {
+    "file": "crates/main/startup/src/files/open_reads.rs",
+    "function": "Reading::drop",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Each read put its file in the list when it began."
+  },
+  {
+    "file": "crates/main/analytics/src/analytics/client.rs",
+    "function": "Analytics::init",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The client starts only once the address is kept, so a send always has one."
+  },
+  {
+    "file": "crates/main/analytics/src/analytics/umami.rs",
+    "function": "UmamiClient::send_event",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Both callers have just seen or set who sends."
+  },
+  {
+    "file": "crates/main/analytics/src/outside.rs",
+    "function": "Platform::current",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "The answer of macOS."
+  },
+  {
+    "file": "crates/main/monitor/src/peek_tracker.rs",
+    "function": "Shared::listen",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The loop leaves only by its return, so the line after it is never reached."
+  },
+  {
+    "file": "crates/main/pop-out/src/manager.rs",
+    "function": "PopOutWindowManager::save_bounds",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A window that closes clears its timer, so only an open one is saved."
+  },
+  {
+    "file": "crates/main/pop-out/src/manager.rs",
+    "function": "PopOutWindowManager::arm_warm_timer",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The timer rings only while the manager, which owns it, is there."
+  },
+  {
+    "file": "crates/main/pop-out/src/manager.rs",
+    "function": "PopOutWindowManager::build_warm_if_wanted",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The build is planned only while there is a context and no window built ahead."
+  },
+  {
+    "file": "crates/main/diagnostics/src/descriptor_table/system.rs",
+    "function": "SystemDescriptors::lowest_free",
+    "kind": "library",
+    "most": 1,
+    "reason": "Only a descriptor table with no room makes the open of the C library fail. Filling it would fail every other test of the program."
+  },
+  {
+    "file": "crates/main/diagnostics/src/descriptor_table/system.rs",
+    "function": "SystemDescriptors::listed",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "The folder that macOS lists descriptors in."
+  },
+  {
+    "file": "crates/main/diagnostics/src/ipc_recorder.rs",
+    "function": "replace_args",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A list that was made a value stays a list."
+  },
+  {
+    "file": "crates/main/diagnostics/src/process_metrics.rs",
+    "function": "node_arch",
+    "kind": "other-system",
+    "most": 2,
+    "reason": "The words for processors other than the one built for."
+  },
+  {
+    "file": "crates/main/retrieval/embedder/src/embedder/model.rs",
+    "function": "OnnxModel::open",
+    "kind": "library",
+    "most": 32,
+    "reason": "It builds an onnxruntime session from the model file model_quantized.onnx, of hundreds of MB, with the library onnxruntime."
+  },
+  {
+    "file": "crates/main/retrieval/embedder/src/embedder/model.rs",
+    "function": "OnnxModel::embed",
+    "kind": "library",
+    "most": 4,
+    "reason": "It runs the onnxruntime session, which needs the library onnxruntime and the file model_quantized.onnx."
+  },
+  {
+    "file": "crates/main/retrieval/embedder/src/embedder/model.rs",
+    "function": "OnnxModel::run",
+    "kind": "library",
+    "most": 14,
+    "reason": "It gives the tensors to an onnxruntime session and takes its answer, which needs the library onnxruntime and the file model_quantized.onnx."
+  },
+  {
+    "file": "crates/main/ipc/session-handlers/src/sessions/tasks_in_app.rs",
+    "function": "AppTaskResumes::resume_on_open",
+    "kind": "container",
+    "most": 6,
+    "reason": "It hands one call on to a part that needs a running app. tests/app/end-to-end/moves-by-tool-and-drag.spec.ts fails without it: it opens a task and waits for its agent to start."
+  },
+  {
+    "file": "crates/main/ipc/task-handlers/src/pop_out.rs",
+    "function": "Rc::close",
+    "kind": "container",
+    "most": 3,
+    "reason": "It hands one call on to a part that needs a running app. tests/app/end-to-end/terminal-input-second-renderer.spec.ts fails without it: the monitor's own window has to close."
+  },
+  {
+    "file": "crates/main/ipc/task-handlers/src/task_move/in_app.rs",
+    "function": "TaskCleanup::delete_worktree",
+    "kind": "container",
+    "most": 17,
+    "reason": "It hands one call on to a part that needs a running app. tests/app/end-to-end/done-worktree-lifecycle.spec.ts fails without it: a move to Done has to take the worktree's folder away."
+  },
+  {
+    "file": "crates/main/ipc/handlers/src/register_all/messages/tasks.rs",
+    "function": "monitor",
+    "kind": "container",
+    "most": 4,
+    "reason": "It hands one call on to a part that needs a running app. tests/app/end-to-end/terminal-input-second-renderer.spec.ts fails without it: the monitor's own window has to show the card of a session."
+  },
+  {
+    "file": "crates/main/pty/lifecycle/src/lifecycle/deferred_kill.rs",
+    "function": "DeferredKillRegistry::end",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The timer of a terminal is cleared before the terminal leaves the list, and what waits for its exit leaves only together with its timers."
+  },
+  {
+    "file": "crates/main/pty/lifecycle/src/lifecycle/session_spawn_flow.rs",
+    "function": "SpawnFlow::register_on_host",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It is called only with a hold, which only a start on a host gets, so there is always a host."
+  },
+  {
+    "file": "crates/main/pty/output/src/process_tag/reap/queue.rs",
+    "function": "TaggedReaper::request",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The batch that takes a caller answers it, also when the reap panics, so its sender is never dropped without an answer."
+  },
+  {
+    "file": "crates/main/pty/output/src/process_tag/reap.rs",
+    "function": "Surroundings::report",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "ReaperSurroundings of the pty host, the only one in the app, answers this itself."
+  },
+  {
+    "file": "crates/main/pty/output/src/buffer/manager.rs",
+    "function": "BufferManager::fmt",
+    "kind": "cannot-happen",
+    "most": 7,
+    "reason": "Only the print of a developer writes the value out."
+  },
+  {
+    "file": "crates/main/pty/output/src/buffer/grid.rs",
+    "function": "Grid::answer",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "ScreenGrid of crates/main/pty/screen-grid, the grid of the app, answers this itself."
+  },
+  {
+    "file": "crates/main/pty/host/src/worker_thread.rs",
+    "function": "start_thread",
+    "kind": "cannot-happen",
+    "most": 4,
+    "reason": "A runtime is refused only by a system that has nothing left to give, and after that line it is always there."
+  },
+  {
+    "file": "crates/main/pty/host/src/protocol.rs",
+    "function": "object_of",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A message of the host always turns into an object."
+  },
+  {
+    "file": "crates/main/pty/host/src/dev_ports/probe.rs",
+    "function": "connects",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A socket is refused only by a system that has none left to give."
+  },
+  {
+    "file": "crates/main/pty/host/src/dev_ports/probe.rs",
+    "function": "set",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Windows takes this option on each socket that the probe has just made."
+  },
+  {
+    "file": "crates/main/workflows/src/service/removal.rs",
+    "function": "Workflows::delete_workflow",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The weak link to itself is upgraded while a method of the same value runs, so there is always a value to upgrade to."
+  },
+  {
+    "file": "crates/main/workflows/src/service/pause.rs",
+    "function": "Workflows::pause_own_session_after_turn",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The weak link to itself is upgraded while a method of the same value runs, so there is always a value to upgrade to."
+  },
+  {
+    "file": "crates/main/workflows/src/service/pause.rs",
+    "function": "Workflows::pause_workflow",
+    "kind": "library",
+    "most": 6,
+    "reason": "The body of an async closure has no counter. The test a_pause_stops_every_agent of src/tests/service.rs runs it and fails when it pauses nothing."
+  },
+  {
+    "file": "crates/main/workflows/src/engine.rs",
+    "function": "WorkflowEngine::run_pass",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The engine that the pass belongs to is alive while its own pass runs."
+  },
+  {
+    "file": "crates/main/workflows/src/hang_check.rs",
+    "function": "Workflows::start_hang_check",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Workflows owns the timer, so the timer cannot fire after Workflows is gone."
+  },
+  {
+    "file": "crates/main/workflows/src/service/members.rs",
+    "function": "Workflows::membership",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It fails only when a project cannot be read, and the same call has read the same projects just before."
+  },
+  {
+    "file": "crates/main/workflows/src/agent/access.rs",
+    "function": "Workflows::sync_agent_access",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The line above has just found the workflow in the same database, and nothing waits in between."
+  },
+  {
+    "file": "crates/main/workflows/src/agent/start.rs",
+    "function": "Workflows::honor_pause_pressed_during_start",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The session has just been started and nothing waits in between, so it is there to be paused."
+  },
+  {
+    "file": "crates/main/activity-engine/tracking/src/background_shell/process_table.rs",
+    "function": "SystemStarter::start",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "Both pipes are asked for two lines above, and a started program has each pipe it was asked for."
+  },
+  {
+    "file": "crates/main/activity-engine/tracking/src/background_shell/process_table.rs",
+    "function": "SystemProgram::write",
+    "kind": "other-system",
+    "most": 4,
+    "reason": "Only the Windows table keeps a program open and writes to it, and only a real program can be written to. That takes a Windows machine, and there is none yet."
+  },
+  {
+    "file": "crates/main/activity-engine/tracking/src/background_shell/process_table.rs",
+    "function": "SystemProgram::has_ended",
+    "kind": "other-system",
+    "most": 3,
+    "reason": "Only the Windows table keeps a program open and asks whether it ended. That takes a Windows machine, and there is none yet."
+  },
+  {
+    "file": "crates/main/run-guard/src/fence.rs",
+    "function": "Fence::enter",
+    "kind": "other-system",
+    "most": 4,
+    "reason": "Windows only, and only a preview is in the job it looks for. The example prove-fence runs it on a Windows machine."
+  },
+  {
+    "file": "crates/main/run-guard/src/fence/windows.rs",
+    "function": "processes",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Reached only when Windows refuses a list of the running processes. Nothing a test does makes it refuse."
+  },
+  {
+    "file": "crates/main/run-guard/src/fence/windows.rs",
+    "function": "PreviewJobHolder::named",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Reached only when Windows refuses to set the limits of a job it has just made. Nothing a test does makes it refuse."
+  },
+  {
+    "file": "crates/main/pty/host/src/entry/remote_screens.rs",
+    "function": "WindowsPort::send",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "What is sent is this crate's own message type, which always turns into an object that the link's message type holds."
+  },
+  {
+    "file": "crates/main/pty/host/src/entry/remote_screens.rs",
+    "function": "RemoteScreens::snapshot",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The text for a replay that was sent and did not come. Every place that takes a question out of the list sends its answer, and this future holds the list. The same text reaches the window from the link, which a_replay_that_does_not_arrive_is_told_as_lost of entry/remote_tests.rs holds."
+  },
+  {
+    "file": "crates/main/pty/host/src/transcripts/store.rs",
+    "function": "Shared::write",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Each caller has the project in the list: append adds it first, a drain takes the ids from the list, and closing a project ends its timer."
+  },
+  {
+    "file": "crates/main/pty/host/src/transcripts/store.rs",
+    "function": "Shared::write_slice",
+    "kind": "cannot-happen",
+    "most": 6,
+    "reason": "append_chunk runs one statement and can only fail as SQLite does, which the arms above take."
+  },
+  {
+    "file": "crates/main/pty/host/src/transcripts/store.rs",
+    "function": "Shared::open_file",
+    "kind": "other-system",
+    "most": 2,
+    "reason": "A setting of the connection that SQLite refuses on a file it has just opened. It takes a disk that fails at that one moment."
+  },
+  {
+    "file": "crates/main/pty/host/src/transcripts/store.rs",
+    "function": "sqlite_error",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "An error of SQLite without a code. Opening a database and writing a row give none: the one other kind, a name that is no file name, is never reported because no such file exists."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/manager/link.rs",
+    "function": "capture_checks",
+    "kind": "cannot-happen",
+    "most": 5,
+    "reason": "It is asked only for a session whose agent's id did not come in time, and only an agent has one."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/manager/link.rs",
+    "function": "Link::on_turn_ended",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The telemetry tells of turns only for sessions that are in the registry, and drops a session's turn with the session."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/manager/link.rs",
+    "function": "Link::confirm_background_move",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The telemetry asks only for a session that is there and an agent that confirms such moves, so there is a check to wait for."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/manager/spawning.rs",
+    "function": "SessionManager::hold_column_slot",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The place is given up after the manager is gone only as the program ends, when no queue is left to go on."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/manager/spawning.rs",
+    "function": "SessionManager::take_back_remote_session",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "What takes a session back is built from its row, which has an id and a host."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/manager/spawning.rs",
+    "function": "SessionManager::announce_resumed",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It is called right after the session was put in the registry, with nothing in between."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/manager/readiness.rs",
+    "function": "SessionManager::arm_agent_ready_ceiling",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It is called right after the session was put in the registry, with nothing in between."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/manager/ending.rs",
+    "function": "SessionManager::await_exit",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It is called on the manager itself, so the manager is there."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/manager/removal.rs",
+    "function": "SessionManager::end_command_terminal",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The terminal ends after the manager is gone only as the program ends. Its folder is then left for the next start."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/manager/host_events.rs",
+    "function": "DataTapHold::drop",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A hold is dropped after the manager is gone only as the program ends, when no host is left to tell."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/manager.rs",
+    "function": "SessionManager::trace",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Every caller of the trace passes an object."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/manager/launches.rs",
+    "function": "SessionManager::arm_unjudged_launch_check",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It is called right after the session was put in the registry, with nothing in between."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/manager/launches.rs",
+    "function": "SessionManager::arm_launch_start_bound",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "It is called right after the session was put in the registry, and the manager stamps the start of that row itself."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/manager/launches.rs",
+    "function": "SessionManager::look_at_bound",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A look is armed only for a session whose start could be read."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/manager/launches.rs",
+    "function": "SessionManager::retire_agentless_session",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The check above has just found the session in the registry."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/typing/paste_engine.rs",
+    "function": "Watch::start",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The listener is only for terminal output, so it hears nothing else."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/typing/paste_engine.rs",
+    "function": "PasteEngine::submit_in_time",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The wait itself answers an exit with this same error. It takes an exit that comes between its answer and the line after it, a moment no test can choose."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/reports/launch.rs",
+    "function": "LaunchStage::error_name",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A failure of the stage pty-spawn is only counted, never sent by this part: the start of the terminal sends its own."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/reports/launch/session_id.rs",
+    "function": "LaunchReporter::report_session_id_capture_outcome",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Exactly one of the two reads is made: the one above it is made when the agent may have died at its start, and the other when not."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/typing/output_settle.rs",
+    "function": "listen",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The cap timer is cleared when the wait is dropped, so it never runs without it."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/manager/spawning.rs",
+    "function": "SessionManager::refuse_queued_start",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A queued start whose session was removed ends as ended, not as refused."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/manager/reading.rs",
+    "function": "SessionManager::release_turn_stop",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The activity it follows is told only of sessions that are in the registry, and each has a task."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/reports/abandoned.rs",
+    "function": "report_abandoned_launches",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "Another program takes the file between the read and the delete, a moment that no test can choose."
+  },
+  {
+    "file": "crates/main/pty/output/src/buffer/manager.rs",
+    "function": "BufferManager::schedule_flush",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Both callers have just found the session."
+  },
+  {
+    "file": "crates/main/pty/output/src/buffer/manager.rs",
+    "function": "BufferManager::drain",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Both callers have just found the session."
+  },
+  {
+    "file": "crates/main/pty/output/src/buffer/manager.rs",
+    "function": "BufferManager::scrollback",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A session that is not there is silent, which returns before this."
+  },
+  {
+    "file": "crates/main/pty/output/src/buffer/transcript.rs",
+    "function": "TranscriptWriter::on_data",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The entry is put in on the line before it is looked up."
+  },
+  {
+    "file": "crates/main/pty/output/src/buffer/serialize.rs",
+    "function": "ScreenWriter::write_line",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The rows it writes come from the grid's own count of lines."
+  },
+  {
+    "file": "crates/main/pty/output/src/process_tag/readers/linux.rs",
+    "function": "LinuxReader::look_up_owners",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The reaper names each listener once, and the clients already read are left out."
+  },
+  {
+    "file": "crates/main/pty/output/src/process_tag/readers/system/windows.rs",
+    "function": "SystemWindows::list_processes",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "Windows refuses a list of processes only when it is out of resources."
+  },
+  {
+    "file": "crates/main/pty/output/src/process_tag/readers/system/windows.rs",
+    "function": "SystemWindows::read_memory",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "An address of 64 bits always fits on the 64-bit computers the app is built for."
+  },
+  {
+    "file": "crates/main/pty/lifecycle/src/readers/wsl_hook_inbox.rs",
+    "function": "WslHookInbox::start",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The watch belongs to the inbox, so it asks nothing once the inbox is gone."
+  },
+  {
+    "file": "crates/main/pty/lifecycle/src/readers/wsl_hook_inbox.rs",
+    "function": "WslHookInbox::relay",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The inbox that calls this is alive for the call."
+  },
+  {
+    "file": "crates/main/pty/lifecycle/src/readers/status_file_reader.rs",
+    "function": "StatusFileReader::attach",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The watch belongs to the attachment, so it asks nothing once that is gone."
+  },
+  {
+    "file": "crates/main/pty/lifecycle/src/readers/status_file_reader.rs",
+    "function": "StatusFileReader::has_new_events",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only the watch of an events file asks this, and that file has a path."
+  },
+  {
+    "file": "crates/main/pty/lifecycle/src/readers/status_file_reader.rs",
+    "function": "StatusFileReader::on_status_change",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The status file is watched only with a path and a hook."
+  },
+  {
+    "file": "crates/main/pty/lifecycle/src/readers/system_watches.rs",
+    "function": "Watches::start",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "The system gives no watcher only when it has no more of them to give."
+  },
+  {
+    "file": "crates/main/pty/lifecycle/src/readers/system_watches.rs",
+    "function": "Watches::watch",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The watcher was put in on the lines before."
+  },
+  {
+    "file": "crates/main/pty/lifecycle/src/readers/system_watches.rs",
+    "function": "Watches::stop",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A path goes only with its last listener, so a listener that ends finds its path."
+  },
+  {
+    "file": "crates/main/pty/lifecycle/src/lifecycle/ready_shell.rs",
+    "function": "ReadyShells::claim",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The shell was just found ready, and nothing runs in between."
+  },
+  {
+    "file": "crates/main/pty/lifecycle/src/lifecycle/ready_shell.rs",
+    "function": "ReadyShells::end_of_project",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The shells that call this are alive for the call."
+  },
+  {
+    "file": "crates/main/pty/lifecycle/src/lifecycle/session_id_manager.rs",
+    "function": "SessionIdManager::note_exited",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A session is put with the departed only after its departure is noted."
+  },
+  {
+    "file": "crates/main/pty/lifecycle/src/readers/wsl_mcp_relay.rs",
+    "function": "on_server",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The address is the one of the app's own server, which is a URL."
+  },
+  {
+    "file": "crates/main/pty/lifecycle/src/lifecycle/session_spawn_flow.rs",
+    "function": "SpawnFlow::abandon",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The listener is dropped without a call only when the host goes, which is as the app ends."
+  },
+  {
+    "file": "crates/main/pty/lifecycle/src/main_thread.rs",
+    "function": "MainThread::with_files",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Work for the files is dropped unrun only while the app ends."
+  },
+  {
+    "file": "crates/main/pty/lifecycle/src/virtual_screen.rs",
+    "function": "VirtualScreen::put_mark",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The second half of a wide character is never in the first column."
+  },
+  {
+    "file": "crates/main/pty/lifecycle/src/readers/file_watcher.rs",
+    "function": "Watcher::disarm",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Events are counted only while a watch is armed, so there is always one to release."
+  },
+  {
+    "file": "crates/main/remote/link/src/link/remote_link.rs",
+    "function": "Core::take_events",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only an endpoint that vets its peers gives this event, and the link's endpoint does not."
+  },
+  {
+    "file": "crates/main/remote/link/src/link/remote_link.rs",
+    "function": "Core::repair_requests",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The ids are taken from the map of waiting requests, and the loop removes only the one it is at, so each one is still there."
+  },
+  {
+    "file": "crates/main/remote/link/src/link/remote_link.rs",
+    "function": "members_of",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Each caller passes an object made by the json macro."
+  },
+  {
+    "file": "crates/main/remote/link/src/link/remote_link.rs",
+    "function": "Shared::start_timer",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A link that is dropped drops the sender of its timer first, so the sleeping arm does not find the link gone unless both happen at once."
+  },
+  {
+    "file": "crates/main/remote/link/src/helper/helper_server.rs",
+    "function": "FramedPort::post_message",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a helper server that is gone gets here, and the program keeps it until the process ends."
+  },
+  {
+    "file": "crates/main/remote/link/src/helper/helper_server.rs",
+    "function": "Sink::emit",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a helper server that is gone gets here, and the program keeps it until the process ends."
+  },
+  {
+    "file": "crates/main/remote/link/src/helper/helper_server.rs",
+    "function": "Sink::settle",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a helper server that is gone gets here, and the program keeps it until the process ends."
+  },
+  {
+    "file": "crates/main/remote/link/src/helper/helper_server.rs",
+    "function": "HelperServer::new",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a helper server that is gone gets here, and the program keeps it until the process ends."
+  },
+  {
+    "file": "crates/main/remote/link/src/helper/helper_server.rs",
+    "function": "Shared::start",
+    "kind": "cannot-happen",
+    "most": 4,
+    "reason": "The methods of this arm are answered before start is called."
+  },
+  {
+    "file": "crates/main/remote/link/src/protocol/resume_endpoint.rs",
+    "function": "ResumeEndpoint::write",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Each caller writes to a connection it has just found, and stops once a write dropped it."
+  },
+  {
+    "file": "crates/main/remote/link/src/protocol/resume_endpoint.rs",
+    "function": "ResumeEndpoint::handle_frame",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "next_event looks the connection up in the same step, before it calls this."
+  },
+  {
+    "file": "crates/main/remote/link/src/helper/json_patch.rs",
+    "function": "value_at",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The check of the pointer before this call refuses an empty one."
+  },
+  {
+    "file": "crates/main/remote/link/src/helper/hook_watcher.rs",
+    "function": "scan_all",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The repeating timer is aborted when its owner is dropped, so the owner is there when it runs."
+  },
+  {
+    "file": "crates/main/remote/link/src/helper/file_tail.rs",
+    "function": "scan_all",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The repeating timer is aborted when its owner is dropped, so the owner is there when it runs."
+  },
+  {
+    "file": "crates/main/remote/link/src/helper/host_program.rs",
+    "function": "HostProgram::run_relay",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The line after a wait that never ends, which is there so that the relay ends only through the other arms."
+  },
+  {
+    "file": "crates/main/remote/hosts/src/program_update.rs",
+    "function": "Updater::recheck",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The timer is canceled with its host, and by each change of the phase, the removal and the quit, so only another thread between the timer's own check and this one could get here."
+  },
+  {
+    "file": "crates/main/remote/hosts/src/program_update.rs",
+    "function": "Updater::consider_host",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The phase was Idle a few lines before, with no await between."
+  },
+  {
+    "file": "crates/main/remote/hosts/src/program_update/swap.rs",
+    "function": "Updater::swap",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Both callers found the phase Idle or Watching just before, with no await between."
+  },
+  {
+    "file": "crates/main/remote/hosts/src/remote_session_relay/hooks.rs",
+    "function": "Relay::poll_responses",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "A release cancels the timer and the entry owns it, so only another thread between the timer's check and this one could get here."
+  },
+  {
+    "file": "crates/main/remote/hosts/src/remote_session_relay/exports.rs",
+    "function": "Relay::schedule_snapshot",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The entry owns this timer and the relay owns the entry, so both are there when it runs."
+  },
+  {
+    "file": "crates/main/remote/hosts/src/remote_session_relay/exports.rs",
+    "function": "Relay::export_and_tail",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Both callers start an export only for a session that has a way to export."
+  },
+  {
+    "file": "crates/main/remote/hosts/src/host_status.rs",
+    "function": "HostStatusBook::update_outage_timer",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Each change to a status that does not wait cancels this timer, as a removal does, so only another thread between the timer and its lock could get here."
+  },
+  {
+    "file": "crates/main/remote/hosts/src/ssh_config_hosts.rs",
+    "function": "Reading::fill",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A block names only aliases that are in the list of hosts."
+  },
+  {
+    "file": "crates/main/remote/hosts/src/ssh_host_admin/sign_in.rs",
+    "function": "SshHostAdmin::prove_sign_in",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only an unsafe destination fails here, and the caller refused that before."
+  },
+  {
+    "file": "crates/main/remote/hosts/src/host_transfer.rs",
+    "function": "Source::chunk",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The source is taken by mutable reference, so no second read runs beside one, and a transfer that is dropped in a read drops its source."
+  },
+  {
+    "file": "crates/main/remote/hosts/src/lib.rs",
+    "function": "blocking",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "Only a runtime that is shutting down cancels a started job, and then nothing polls the one who waits."
+  },
+  {
+    "file": "crates/main/remote/host-program/src/host.rs",
+    "function": "run",
+    "kind": "cannot-happen",
+    "most": 4,
+    "reason": "Tokio fails to build a runtime only when the system gives it no thread."
+  },
+  {
+    "file": "crates/main/remote/host-program/src/host.rs",
+    "function": "core",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "Only a Linux that gives no terminal makes this fail."
+  },
+  {
+    "file": "crates/main/remote/link/src/helper/system_host.rs",
+    "function": "SystemHost::listen",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "Taking a connection fails only when the system runs out of something, such as open files."
+  },
+  {
+    "file": "crates/main/remote/link/src/link/port_forward.rs",
+    "function": "Shared::start",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The forward was found on this host under the same lock a few lines before, so the host is there."
+  },
+  {
+    "file": "crates/main/retrieval/index/src/store.rs",
+    "function": "whole",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "token_estimate is an INTEGER column, so SQLite keeps a whole number as one, and the app writes only whole ones."
+  },
+  {
+    "file": "crates/main/retrieval/index/src/store/search.rs",
+    "function": "RetrievalStore::search_lexical_per_corpus",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The query returns only the corpora that were asked for, and all of them are known."
+  },
+  {
+    "file": "crates/main/retrieval/worker/src/conversation/indexer.rs",
+    "function": "IndexOutcome::status",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "No row is written for a conversation that was skipped, so nobody asks its status."
+  },
+  {
+    "file": "crates/main/retrieval/worker/src/conversation/indexer.rs",
+    "function": "ConversationIndexer::walk",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "An adapter that says it parses a transcript or a window of one always returns that parse."
+  },
+  {
+    "file": "crates/main/retrieval/worker/src/conversation/indexer.rs",
+    "function": "ConversationIndexer::index_subagent_usage",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "An adapter that says it parses subagent usage always returns that parse."
+  },
+  {
+    "file": "crates/main/retrieval/worker/src/worker/upkeep.rs",
+    "function": "read_legacy",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The column is TEXT NOT NULL, so its value is a text or a blob."
+  },
+  {
+    "file": "crates/main/retrieval/worker/src/archive.rs",
+    "function": "newest_per_conversation",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The query leaves out the sessions without a conversation, which is all the reader turns away."
+  },
+  {
+    "file": "crates/main/agent/commands/src/artifacts/changes.rs",
+    "function": "delete_artifact",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The line is the end of a send that succeeded, and the receiver lives in a future that is joined with this one until it has heard."
+  },
+  {
+    "file": "crates/main/agent/common/src/process/system.rs",
+    "function": "end_held_tree",
+    "kind": "other-system",
+    "most": 5,
+    "reason": "Only Windows ends a tree by holding it. ends_a_tree_it_holds_and_says_so plays it there."
+  },
+  {
+    "file": "crates/main/agent/common/src/process/system.rs",
+    "function": "program",
+    "kind": "library",
+    "most": 3,
+    "reason": "The closure runs in the forked child before exec, where no count is kept. a_detached_child_leads_a_session_of_its_own checks what it does."
+  },
+  {
+    "file": "crates/main/agent/common/src/files/system.rs",
+    "function": "SystemFiles::create_temp_directory",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "Another try needs a name of six random letters to be taken already."
+  },
+  {
+    "file": "crates/main/agent/common/src/node_path.rs",
+    "function": "relative_windows",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It needs a separator right after the shared part once the earlier returns are past, which a resolved path does not have."
+  },
+  {
+    "file": "crates/main/agent/common/src/js_regex.rs",
+    "function": "JsRegex::replace_all_with",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Every match has its group 0."
+  },
+  {
+    "file": "crates/main/agent/common/src/js_regex.rs",
+    "function": "Translator::escape",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A pattern that ends in a backslash is no pattern, and the patterns are the original's constants."
+  },
+  {
+    "file": "crates/main/agent/common/src/js_regex.rs",
+    "function": "Translator::class",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A pattern that ends in a backslash is no pattern, and the patterns are the original's constants."
+  },
+  {
+    "file": "crates/main/agent/common/src/agent/agent_probe_store.rs",
+    "function": "OpenStore::write",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The store holds text, numbers and JSON values, which always serialize."
+  },
+  {
+    "file": "crates/main/agent/commands/src/usage.rs",
+    "function": "without_series",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The stats are a struct, which always writes as an object."
+  },
+  {
+    "file": "crates/main/agent/commands/src/artifacts/changes.rs",
+    "function": "rename_artifact",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The artifact was found a moment before in the same command, so only a delete on another thread in between gives this."
+  },
+  {
+    "file": "crates/main/agent/commands/src/artifacts/save.rs",
+    "function": "save_artifact",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "A version that was just saved has its number and its folder."
+  },
+  {
+    "file": "crates/main/agent/commands/src/workflows.rs",
+    "function": "answer",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Every name that is matched above stands in the list of commands."
+  },
+  {
+    "file": "crates/main/retrieval/embedder/src/embedder/client.rs",
+    "function": "Inner::ask",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The client would have to be disposed on another thread between the wait and the question."
+  },
+  {
+    "file": "crates/main/retrieval/embedder/src/embedder/client.rs",
+    "function": "Inner::idle_timer_ended",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A timer that another task stops while it ends."
+  },
+  {
+    "file": "crates/main/retrieval/embedder/src/embedder/process.rs",
+    "function": "EmbedWorkerProgram::launch",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "It keeps Windows from opening a console window, and the test that starts a real worker plays in the container, which is Linux."
+  },
+  {
+    "file": "crates/main/retrieval/embedder/src/embedder/process.rs",
+    "function": "write_requests",
+    "kind": "container",
+    "most": 2,
+    "reason": "tests/embed_worker.rs a_real_worker_answers_and_ends sends to a worker that has ended, which is the write that fails. The other line is for a request that does not write as JSON, and one of texts and numbers always does."
+  },
+  {
+    "file": "crates/main/retrieval/embedder/src/commit/search.rs",
+    "function": "search_commits",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The ids were just read from the same index, so only a write of another process in between gives this."
+  },
+  {
+    "file": "crates/main/retrieval/embedder/src/summary/pass.rs",
+    "function": "run_summary_pass",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A reply with no summary in it for more than one task always has gaps to tell."
+  },
+  {
+    "file": "crates/main/retrieval/embedder/src/embedder/process.rs",
+    "function": "read_replies",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Asking for the state of a child of its own does not fail."
+  },
+  {
+    "file": "crates/main/retrieval/embedder/src/embedder/process.rs",
+    "function": "exit_code",
+    "kind": "other-system",
+    "most": 3,
+    "reason": "The code as Windows gives it. The test that starts a real worker plays in the container, which is Linux."
+  },
+  {
+    "file": "crates/main/retrieval/embedder/src/embedder/engine.rs",
+    "function": "Inner::run_loop",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only this loop takes a project out of those that wait, and it saw one a moment before."
+  },
+  {
+    "file": "crates/main/retrieval/embedder/src/embedder/worker.rs",
+    "function": "open_onnx_model",
+    "kind": "library",
+    "most": 1,
+    "reason": "It hands on a model, which needs the library onnxruntime and the file model_quantized.onnx."
+  },
+  {
+    "file": "crates/main/retrieval/embedder/src/embedder/worker.rs",
+    "function": "run_embed_worker",
+    "kind": "container",
+    "most": 3,
+    "reason": "It ends its process. tests/embed_worker.rs a_real_worker_passes_over_a_line_that_is_no_request runs it in one of its own. The arm for no reply is for a shutdown, which the thread that reads takes first."
+  },
+  {
+    "file": "crates/main/retrieval/embedder/src/embedder/worker.rs",
+    "function": "post",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A reply always writes as JSON."
+  },
+  {
+    "file": "crates/main/retrieval/embedder/src/summary/pass.rs",
+    "function": "ask_alone",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The count was checked just before, with nothing awaited in between."
+  },
+  {
+    "file": "crates/main/retrieval/embedder/src/embedder/model.rs",
+    "function": "runtime_error",
+    "kind": "library",
+    "most": 3,
+    "reason": "It takes a failure of onnxruntime, which needs that library to be loaded."
+  },
+  {
+    "file": "crates/main/agent/core/src/server_start_failure.rs",
+    "function": "text_of",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A token fails only when the system gives no random bytes, which nothing on a working computer can make happen"
+  },
+  {
+    "file": "crates/main/agent/core/src/transcripts/history.rs",
+    "function": "position_for_time",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The first pair whose second sample is as late as the asked time starts earlier than that time, because every pair before it ended too early, so its span is never zero or less"
+  },
+  {
+    "file": "crates/main/agent/core/src/transcripts/history.rs",
+    "function": "Transcripts::timeline_until",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only an agent that reads transcript pages gets here, and each of those always answers a page read, so there is always a probe"
+  },
+  {
+    "file": "crates/main/agent/core/src/transcripts/turns.rs",
+    "function": "TurnReader::read_to_end",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Both callers first require that the agent reads queued messages of the user, so the read is never missing"
+  },
+  {
+    "file": "crates/main/agent/core/src/transcripts/turns.rs",
+    "function": "TurnReader::read_windows",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "Both callers first require an agent that parses a window of a transcript, so the window is never missing"
+  },
+  {
+    "file": "crates/main/agent/core/src/project_context/commands.rs",
+    "function": "AppCommands::run",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a name from the list of commands is handed on, and a test of the commands crate holds that each of them is answered"
+  },
+  {
+    "file": "crates/main/agent/common/src/agent/answer_session/stdin_json_session.rs",
+    "function": "Session::end_over_turn",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only when the turn ends on another thread in the instant between the two looks at it."
+  },
+  {
+    "file": "crates/main/agent/common/src/agent/agent_detector.rs",
+    "function": "Detector::detect_now",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only another thread can change the answer between the two looks at it."
+  },
+  {
+    "file": "crates/main/agent/common/src/agent/agent_detector.rs",
+    "function": "Detector::is_being_replaced",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Each caller has already asked whether this very result may be replaced."
+  },
+  {
+    "file": "crates/main/agent/common/src/agent/agent_detector/walk.rs",
+    "function": "Detector::detect_wsl_override",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A run for a WSL target fails only as a failed run, which the arm above takes."
+  },
+  {
+    "file": "crates/main/agent/common/src/agent/cli_print.rs",
+    "function": "parse_json_line",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A line that starts with a brace reads as an object or not at all."
+  },
+  {
+    "file": "crates/main/agent/common/src/agent/cli_print.rs",
+    "function": "CliRuns::run_cli_print",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The task is cancelled only when the runtime shuts down, and then nothing waits for the answer."
+  },
+  {
+    "file": "crates/main/agent/common/src/agent/cli_print.rs",
+    "function": "read_run",
+    "kind": "library",
+    "most": 1,
+    "reason": "The head of the match in the read loop has no count of its own. answers_with_what_was_printed_before_the_process_was_lost runs its arms."
+  },
+  {
+    "file": "crates/main/agent/common/src/utility_process/stderr_tail.rs",
+    "function": "PathPattern::replace_all",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The pattern fails only when it runs out of memory."
+  },
+  {
+    "file": "crates/main/agent/common/src/utility_process/event_loop_watchdog.rs",
+    "function": "start_event_loop_watchdog",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "Only when the system refuses one more thread."
+  },
+  {
+    "file": "crates/main/agent/common/src/terminal_links/link_path_service.rs",
+    "function": "present_link_paths",
+    "kind": "library",
+    "most": 3,
+    "reason": "An async closure's parent has no count. answers_in_the_order_asked_and_for_one_row runs it."
+  },
+  {
+    "file": "crates/main/agent/common/src/agent/agent_reply.rs",
+    "function": "final_agent_reply",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The entry was chosen for having a text, and only an entry of the agent has one."
+  },
+  {
+    "file": "crates/main/agent/common/src/agent/answer_run_directory.rs",
+    "function": "is_private_to_user",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The folder was made or was there one line before. Only its removal in between fails the look."
+  },
+  {
+    "file": "crates/main/agent/common/src/shared/paths.rs",
+    "function": "convert_windows_exe_path",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The last of the three heads has the empty quote, which every command starts with."
+  },
+  {
+    "file": "crates/main/agent/common/src/utility_process/restart_policy.rs",
+    "function": "UtilityRestartPolicy::latch_load_failure",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The caller has just seen that no failure is known. Only two threads at once get here."
+  },
+  {
+    "file": "crates/main/agent/common/src/process.rs",
+    "function": "ChildHandle::stop_tree",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a hosted child is stopped this way, and the hosted child of the app has its own body."
+  },
+  {
+    "file": "crates/main/agent/common/src/process/windows.rs",
+    "function": "create_job",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Windows makes no job only when it has no resources left."
+  },
+  {
+    "file": "crates/main/agent/common/src/lib.rs",
+    "function": "blocking",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Blocking work is cancelled only by a runtime that is shutting down."
+  },
+  {
+    "file": "crates/main/agent/mcp-http/src/browser_tools.rs",
+    "function": "BrowserTools::set_viewport",
+    "kind": "cannot-happen",
+    "most": 4,
+    "reason": "The tool's schema has the same limits and refuses first."
+  },
+  {
+    "file": "crates/main/agent/mcp-http/src/browser_tools.rs",
+    "function": "BrowserTools::throttle",
+    "kind": "cannot-happen",
+    "most": 4,
+    "reason": "The tool's schema has every limit that invalid_throttle_input has, and refuses first."
+  },
+  {
+    "file": "crates/main/agent/mcp-http/src/steering_tools.rs",
+    "function": "read_sent_messages",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A call with neither a session nor a task has been answered before."
+  },
+  {
+    "file": "crates/main/agent/mcp-http/src/register_project.rs",
+    "function": "host_board",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "classify_host_team_read never answers that the host is unreachable. A failed read is the error arm."
+  },
+  {
+    "file": "crates/main/agent/mcp-http/src/search_tools.rs",
+    "function": "SearchTools::search",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "search_argument_refusal has refused a call with neither a query nor a task."
+  },
+  {
+    "file": "crates/main/agent/mcp-http/src/session_send.rs",
+    "function": "Place::drop",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A session's queue is removed only when its last place is dropped."
+  },
+  {
+    "file": "crates/main/agent/mcp-http/src/context.rs",
+    "function": "in_database",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Every context either runs the work or answers why it could not."
+  },
+  {
+    "file": "crates/main/agent/mcp-http/src/handler_helpers.rs",
+    "function": "annotate_with_project",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Every answer of a handled command starts with a text block, an empty one included."
+  },
+  {
+    "file": "crates/main/agent/mcp-http/src/browser_capture_file.rs",
+    "function": "Captures::save_screenshot",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Its only caller has just seen that the picture is inline."
+  },
+  {
+    "file": "crates/main/agent/mcp-http/src/workflow_agent_scope.rs",
+    "function": "redefined",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Every tool that is redefined here has arguments."
+  },
+  {
+    "file": "crates/main/agent/bridge/src/app_agent.rs",
+    "function": "AppAgent::background_stopper",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The one adapter with this feature, Claude's, answers every stop."
+  },
+  {
+    "file": "crates/main/agent/mcp-http/src/project_resolver.rs",
+    "function": "RequestResolver::task_of_project",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The project was just found in the list of projects. Only its removal in between leaves it without a board."
+  },
+  {
+    "file": "crates/main/agent/mcp-http/src/turn_wait.rs",
+    "function": "wait_until_decided",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Who sends the changes lives as long as the sessions that the wait borrows, so the channel is never closed."
+  },
+  {
+    "file": "crates/main/agent/adapters/codex/src/codex/adapter.rs",
+    "function": "CodexAdapter::detect",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "A Codex found in a distro always has a version, and the facts of that distro stay cached, so looking for its place again cannot fail."
+  },
+  {
+    "file": "crates/main/agent/adapters/antigravity/src/antigravity/capabilities.rs",
+    "function": "printed_before_failing",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The error of a host comes only from a target over SSH, and this run resolves its path to this computer or a distro."
+  },
+  {
+    "file": "crates/main/agent/adapters/antigravity/src/antigravity/adapter.rs",
+    "function": "AntigravityAdapter::ensure_trust",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The work on the other thread is never cancelled, so waiting for it fails only when it panics."
+  },
+  {
+    "file": "crates/main/agent/adapters/cursor/src/adapter.rs",
+    "function": "CursorAdapter::search_and_answer",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Each caller has already answered without a search when there is no retrieval."
+  },
+  {
+    "file": "crates/main/agent/adapters/cursor/src/capability_discovery.rs",
+    "function": "CursorModels::discover",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The channel closes without a value only when the read panics or the runtime shuts down."
+  },
+  {
+    "file": "crates/main/agent/adapters/cursor/src/hook_config.rs",
+    "function": "without_own_hooks",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Both callers take the hooks from read_hooks, which calls a file unusable when a hook is not a list."
+  },
+  {
+    "file": "crates/main/agent/adapters/droid/src/command_builder.rs",
+    "function": "DroidCommandLines::try_write_hook_settings",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The hooks of Droid are quoted for cmd, which never fails, and the closure for a distro always returns a value."
+  },
+  {
+    "file": "crates/main/agent/adapters/goose/src/adapter.rs",
+    "function": "UsagePoll::run",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The join fails only on a panic, and the loop never ends, so the closing line is never reached."
+  },
+  {
+    "file": "crates/main/agent/adapters/copilot/src/copilot/hooks.rs",
+    "function": "without_kangentic_hooks",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The hooks were checked to be an object two lines above, so taking them out gives that object."
+  },
+  {
+    "file": "crates/main/agent/adapters/kilo/src/adapter.rs",
+    "function": "KiloAdapter::answer_from_context",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The server of an answer has no place, so it is asked over HTTP and starts no hook inbox. Kilo takes no distro."
+  },
+  {
+    "file": "crates/main/agent/adapters/opencode/src/opencode/reads.rs",
+    "function": "earlier_messages_notice",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "What a server sends is mapped to prompts, answers and results alone, so the first entry is one of them."
+  },
+  {
+    "file": "crates/main/agent/adapters/opencode/src/opencode/answer.rs",
+    "function": "parse",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A text that begins with a brace parses to an object or not at all."
+  },
+  {
+    "file": "crates/main/agent/adapters/opencode/src/opencode/transcript.rs",
+    "function": "Conversation::read",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Both readers of the database give prompts, answers and results alone."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/service/pairing.rs",
+    "function": "MobileBridge::pairing_service",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Adding the paired phone fails only if signing fails, and the keys are arrays of the right length."
+  },
+  {
+    "file": "crates/main/transition-engine/session-startup/src/resume_suspended.rs",
+    "function": "take_back",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The arm for a closed question channel. Its sender is held by the dependencies that the rejoin borrows for as long as it runs, so the channel cannot close before the rejoin ends."
+  },
+  {
+    "file": "crates/main/transition-engine/engine/src/resource_cleanup.rs",
+    "function": "disk_facts",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The arm for a numeric error code. Every error that comes here is a disk error through `disk_caught`, whose code is the name of a system error such as ENOENT. A numeric code is the exit code of a program."
+  },
+  {
+    "file": "crates/main/browser/sessions/src/annotation_drafts.rs",
+    "function": "LocalDisk::write",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Every file it is given lies in a folder."
+  },
+  {
+    "file": "crates/main/browser/sessions/src/pane_page.rs",
+    "function": "PanePage::send",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The task that hands the events on runs as long as somebody can still send to the page."
+  },
+  {
+    "file": "crates/main/browser/sessions/src/pane_page/own_page.rs",
+    "function": "NoDisk::exists",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The app's own page has no downloads folder, so nothing asks for a file in it."
+  },
+  {
+    "file": "crates/main/browser/sessions/src/pane_page/load.rs",
+    "function": "name_of",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A server that asks for a password is taken care of before a failure gets its name."
+  },
+  {
+    "file": "crates/main/browser/sessions/src/pane_pages.rs",
+    "function": "HiddenApp::event",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A page asks to be closed only by its own script, and the blank page a hidden pane starts with has none."
+  },
+  {
+    "file": "crates/main/browser/sessions/src/pane_page/pump.rs",
+    "function": "Pump::take",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A load is refused on a closed page. Only a close between that look and the next line gets here."
+  },
+  {
+    "file": "crates/main/browser/sessions/src/drive_queue.rs",
+    "function": "Place::drop",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A queue stays in the list while a call has a place in it."
+  },
+  {
+    "file": "crates/main/browser/sessions/src/agent_input.rs",
+    "function": "AgentInputSignal::end",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only two threads that end the same input at one moment get here."
+  },
+  {
+    "file": "crates/main/browser/sessions/src/idle_sweep.rs",
+    "function": "IdleBrowserSweep::start_once",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It is the end of a loop that does not end."
+  },
+  {
+    "file": "crates/main/browser/sessions/src/app_reports.rs",
+    "function": "AppReports::failure",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A reporter is made for each source in the list, so none is missing."
+  },
+  {
+    "file": "crates/main/browser/sessions/src/drive_failures.rs",
+    "function": "word",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Every value it is given is an enum that writes itself as one word."
+  },
+  {
+    "file": "crates/main/browser/sessions/src/state_files.rs",
+    "function": "CommandTerminalBrowserStore::set",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A switch and a number can always be written as JSON."
+  },
+  {
+    "file": "crates/main/browser/cdp/src/key_combo.rs",
+    "function": "named",
+    "kind": "library",
+    "most": 8,
+    "reason": "The compiler runs it to make the list of named keys, which the test reads_a_key_chord checks."
+  },
+  {
+    "file": "crates/main/browser/cdp/src/passkey.rs",
+    "function": "installed",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The install ends without a word only when the whole program ends."
+  },
+  {
+    "file": "crates/main/browser/cdp/src/screenshot.rs",
+    "function": "PageDriver::screenshot",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only the picture of an element can find nothing, and this call asks for none."
+  },
+  {
+    "file": "crates/main/browser/pane-link/src/remote.rs",
+    "function": "RemotePanes::processes",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The window's program answers this question only with processes."
+  },
+  {
+    "file": "crates/main/browser/pane-link/src/remote.rs",
+    "function": "RemotePopup::open",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Opening takes the request away, so nobody can open it twice."
+  },
+  {
+    "file": "crates/main/browser/pane-link/src/remote.rs",
+    "function": "RemotePane::send",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The window's program answers a command of the protocol only with a text."
+  },
+  {
+    "file": "crates/main/browser/pane-link/src/server.rs",
+    "function": "collect",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The task is stopped before the channel it reads can close."
+  },
+  {
+    "file": "crates/main/browser/pane-link/src/server.rs",
+    "function": "send_news",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The task holds a sender of its own channel, so it ends only when it is stopped."
+  },
+  {
+    "file": "crates/devtools/screens/src/renderer/test_harness/lorem.rs",
+    "function": "shuffled",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The one caller hands it the fixed pool of labels, which has more than one."
+  },
+  {
+    "file": "crates/devtools/screens/src/renderer/state_mirror.rs",
+    "function": "read",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The state of a store is a struct, so it is always read as an object."
+  },
+  {
+    "file": "crates/devtools/screens/src/mcp/bridge.rs",
+    "function": "Bridge::resolve",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a panic of the blocking work gets here, and nothing in it panics."
+  },
+  {
+    "file": "crates/devtools/screens/src/mcp/bridge.rs",
+    "function": "in_node_words",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "A connection to 127.0.0.1 fails by being refused. Any other fault of it needs a computer that is out of ports."
+  },
+  {
+    "file": "crates/main/retrieval/index/src/answer_run.rs",
+    "function": "Candidate::is_found",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The resolver is called without asking for a found agent, so nothing asks this. The trait requires it."
+  },
+  {
+    "file": "crates/main/retrieval/index/src/answer_run.rs",
+    "function": "Candidate::supports_summarize",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The resolver is called without asking for a found agent, so nothing asks this. The trait requires it."
+  },
+  {
+    "file": "crates/main/retrieval/index/src/answer_run.rs",
+    "function": "AnswerRuns::resolve",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The setup check before it found no gap, so an agent is always resolved."
+  },
+  {
+    "file": "crates/main/retrieval/index/src/answer_tasks.rs",
+    "function": "total_cell",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It is only called with the measures that each have their own arm."
+  },
+  {
+    "file": "crates/main/retrieval/index/src/retrieval_service/schedule.rs",
+    "function": "run_timers",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The first timer is there when the next one was read, and the service cannot go between the wait and its arm on one thread."
+  },
+  {
+    "file": "crates/main/retrieval/index/src/retrieval_client.rs",
+    "function": "Inner::post",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "Both callers hold the lock and have seen that there is a worker."
+  },
+  {
+    "file": "crates/main/retrieval/index/src/retrieval_client.rs",
+    "function": "Inner::is_held_in_checkpoint",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Its caller has seen that there is a worker."
+  },
+  {
+    "file": "crates/main/retrieval/worker/src/launcher.rs",
+    "function": "SearchWorkerProgram::launch",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The pipes were asked for when the process was started."
+  },
+  {
+    "file": "crates/main/retrieval/worker/src/launcher.rs",
+    "function": "write_messages",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The messages are plain JSON."
+  },
+  {
+    "file": "crates/main/retrieval/worker/src/worker/checkpoints.rs",
+    "function": "CheckpointRunner::start",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The system gives the program no thread."
+  },
+  {
+    "file": "crates/main/retrieval/worker/src/worker/process.rs",
+    "function": "write_messages",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The messages are plain JSON."
+  },
+  {
+    "file": "crates/main/retrieval/worker/src/worker/development.rs",
+    "function": "DevelopmentParts::build_map",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The pass does not panic, and its task is only cancelled when the worker ends."
+  },
+  {
+    "file": "crates/main/retrieval/worker/src/agents.rs",
+    "function": "WorkerAgents::read_window",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The archive asks only agents that read in windows."
+  },
+  {
+    "file": "crates/main/retrieval/worker/src/archive/read.rs",
+    "function": "read_row",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The blocking read does not panic and nothing cancels it."
+  },
+  {
+    "file": "crates/main/retrieval/worker/src/worker/conversations.rs",
+    "function": "ToolReads::parse",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The reader parses only for an agent that reads transcripts, and each of them returns a parse."
+  },
+  {
+    "file": "crates/main/retrieval/worker/src/graph/service.rs",
+    "function": "push_latest",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Progress is set before anything that pushes it is started."
+  },
+  {
+    "file": "crates/main/retrieval/worker/src/worker/process.rs",
+    "function": "Running::start",
+    "kind": "cannot-happen",
+    "most": 4,
+    "reason": "sqlite-vec is compiled into the program, and loading it into a connection that was just opened fails only without memory. The report it would send has its own test."
+  },
+  {
+    "file": "crates/main/browser/pane/src/deleted.rs",
+    "function": "set_aside",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It looks for a free name among numbers that do not end."
+  },
+  {
+    "file": "crates/main/browser/chromium/src/in_app/bundle.rs",
+    "function": "Bundle::helpers",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "A bundle is made only from a path that has the names and folders it asks for."
+  },
+  {
+    "file": "crates/main/browser/chromium/src/app_side/processes.rs",
+    "function": "processes",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Windows gives the list of processes to any program that asks."
+  },
+  {
+    "file": "crates/main/browser/chromium/src/app_side/processes.rs",
+    "function": "command_line",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "Only a process that opens and then does not give its command line gets here."
+  },
+  {
+    "file": "crates/main/ipc/helpers/src/command_terminal_history.rs",
+    "function": "CommandTerminalHistory::write_first_prompt",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The return for a terminal that is not held. One caller has just put it in the list, and what it calls in between asks about the session or writes to the database, neither of which takes it out. The other asks for it on the line before."
+  },
+  {
+    "file": "crates/main/ipc/helpers/src/agent_spawn/engine.rs",
+    "function": "RowRunner::apply_parked_revision",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The arm for a database that cannot be opened. The run row this looks for was written to the same open database a moment before, with no wait in between."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/service/push.rs",
+    "function": "AskedBridge::read_task_placement",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The notifier is made inside the one attach that sets the app, which nothing clears, and what it asks is answered only after that."
+  },
+  {
+    "file": "crates/main/pr/src/git_actions/actions.rs",
+    "function": "GitActions::deliver_git_failure",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A target without a task is a Command Terminal: resolve_git_target gives a task target its task or refuses it."
+  },
+  {
+    "file": "crates/main/pty/lifecycle/src/lifecycle/session_id_manager.rs",
+    "function": "SessionIdStrategy::find_in_output",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The default of a strategy that reads no output. The manager asks only a strategy that says it reads output, and the app's own strategy has its own method."
+  },
+  {
+    "file": "crates/main/pty/lifecycle/src/lifecycle/session_id_manager.rs",
+    "function": "SessionIdStrategy::scan_folder",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The default of a strategy that scans no folder. The manager asks only a strategy that says it scans one, and the app's own strategy has its own method."
+  },
+  {
+    "file": "crates/main/config/src/platform/app_nap.rs",
+    "function": "Holder::end_after_tail",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A wait that was called off is stopped with it. Only a call off that lands between the end of the sleep and the lock on another thread gets here."
+  },
+  {
+    "file": "crates/main/config/src/config/values.rs",
+    "function": "take",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Both callers pass a path of at least one key."
+  },
+  {
+    "file": "crates/main/config/src/config/values.rs",
+    "function": "platform_name",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "The name of macOS, which no run that counts lines is on."
+  },
+  {
+    "file": "crates/main/ipc/session-handlers/src/transcripts.rs",
+    "function": "TranscriptMessages::page",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "Writing one of this crate's own answers, a plain reason or a plain object, as JSON cannot fail."
+  },
+  {
+    "file": "crates/main/ipc/session-handlers/src/transcripts.rs",
+    "function": "TranscriptMessages::locate",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Writing one of this crate's own answers as JSON cannot fail."
+  },
+  {
+    "file": "crates/main/transition-engine/engine/src/session_disk.rs",
+    "function": "SessionDisk::ask",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The read is cancelled only by a runtime that is closing."
+  },
+  {
+    "file": "crates/main/transition-engine/engine/src/cleanup_worktrees.rs",
+    "function": "ProjectWorktrees::read_task_mark",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The join fails only when the read panics or the app is closing."
+  },
+  {
+    "file": "crates/main/transition-engine/engine/src/project_rows.rs",
+    "function": "ProjectRows::read",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Every implementation of with either calls the work or answers an error."
+  },
+  {
+    "file": "crates/main/automations/src/adapters/run_script.rs",
+    "function": "watch",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Every child that the app starts sends an end or a failure before its events close."
+  },
+  {
+    "file": "crates/main/automations/src/adapters/run_script.rs",
+    "function": "RunScriptAdapter::run_to_completion",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Every child that the app starts sends an end or a failure before its events close."
+  },
+  {
+    "file": "crates/main/automations/src/turn_end/recap.rs",
+    "function": "RecapTurns::arm",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Every way a record goes stops its timer first, and the records live as long as the app."
+  },
+  {
+    "file": "crates/main/activity-engine/tracking/src/background_shell/watcher.rs",
+    "function": "BgShellWatcher::run_cycle",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The timer is cleared when the watcher is disposed and when the last session goes."
+  },
+  {
+    "file": "crates/main/activity-engine/tracking/src/background_shell/watcher.rs",
+    "function": "BgShellWatcher::needs_list",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The id was taken from the sessions just before, and nothing in between forgets one."
+  },
+  {
+    "file": "crates/main/activity-engine/tracking/src/background_shell/watcher.rs",
+    "function": "BgShellWatcher::has_output_grown",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A file that is not new was just read from the same map."
+  },
+  {
+    "file": "crates/main/activity-engine/tracking/src/session_telemetry.rs",
+    "function": "SessionTelemetry::check_idle_timeouts",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The sweep's timer runs only while the limit is over zero, and the list of sessions is taken again after the one call that removes a session."
+  },
+  {
+    "file": "crates/main/activity-engine/tracking/src/user_interrupt_coordinator.rs",
+    "function": "UserInterruptCoordinator::settle",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A window's timer is cleared whenever the window closes."
+  },
+  {
+    "file": "crates/main/ipc/task-handlers/src/session_start.rs",
+    "function": "SessionStarts::resume",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The end of the work wins only if the acceptance channel is still open then. Its one sender is in the options of the resume, which are dropped before the result is sent, on one thread, and the channel is polled first."
+  },
+  {
+    "file": "crates/main/ipc/task-handlers/src/session_start.rs",
+    "function": "SessionStarts::open",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "Every return path of the resume on open decides before it is over, and the decision is polled before the end of the work, so no resume that ends takes these arms. One that is dropped unfinished, with the app, has no end to wait for."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/handlers/pull_request_checks.rs",
+    "function": "SharedChecks::read",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A read is waited for only inside a method that holds the shared reads, so they are there when it ends."
+  },
+  {
+    "file": "crates/main/ipc/handlers/src/strategy_propagation.rs",
+    "function": "name_of",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The only caller gives the plan no plan mode, so no restart for a plan mode is ever named here."
+  },
+  {
+    "file": "crates/main/ipc/handlers/src/notifications/desktop_notifier.rs",
+    "function": "DesktopNotifier::hear",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It listens for activity and exit events alone, and both have their own arm."
+  },
+  {
+    "file": "crates/main/ipc/handlers/src/command_terminals/slots.rs",
+    "function": "SlotReservation::release",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A slot that is held cannot be taken a second time, and each hold gives it up once, so the project has its entry at that time."
+  },
+  {
+    "file": "crates/main/config/src/config/board/manager/host_file.rs",
+    "function": "Turn::host_file_read",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "No code takes a project's host file out of the list, and each caller gets here only after it found the file there."
+  },
+  {
+    "file": "crates/main/config/src/config/board/manager/host_file.rs",
+    "function": "Turn::push",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "No code takes a project's host file out of the list, and each caller gets here only after it found the file there."
+  },
+  {
+    "file": "crates/main/config/src/config/board/manager/host_file.rs",
+    "function": "Turn::pushed",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "No code takes a project's host file out of the list, and each caller gets here only after it found the file there."
+  },
+  {
+    "file": "crates/main/config/src/config/board/manager/host_file.rs",
+    "function": "Turn::take_host_text",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "No code takes a project's host file out of the list, and each caller gets here only after it found the file there."
+  },
+  {
+    "file": "crates/main/config/src/config/board/manager/host_file.rs",
+    "function": "Turn::write_back_after_read",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "No code takes a project's host file out of the list, and each caller gets here only after it found the file there."
+  },
+  {
+    "file": "crates/main/ipc/session-handlers/src/sessions.rs",
+    "function": "AppSessions::hear",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The only listener is set for the kinds of HEARD, and each of them has its own arm."
+  },
+  {
+    "file": "crates/main/retrieval/worker/src/worker/process.rs",
+    "function": "run_search_worker",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The system gives the program no runtime. The reader thread comes back only when a line arrives while the process is already ending."
+  },
+  {
+    "file": "crates/main/ipc/session-handlers/src/workflows.rs",
+    "function": "tell",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "follow_workflow_agents listens for six kinds of news, and each has its own arm."
+  },
+  {
+    "file": "crates/main/ipc/session-handlers/src/system/shell.rs",
+    "function": "ShellMessages::exec",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The child's output is ignored, so before its end it tells only that it started or that it failed."
+  },
+  {
+    "file": "crates/main/ipc/handlers/src/notifications/app_badge.rs",
+    "function": "AppBadge::dispose",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The app disposes a badge once, and a second call would find nothing to call off."
+  },
+  {
+    "file": "crates/main/ipc/handlers/src/notifications/design_agent_hold.rs",
+    "function": "DesignAgentHold::release_soon",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Dispose takes the listeners away, so only an event already on its way finds it disposed, and there is nothing left to release then."
+  },
+  {
+    "file": "crates/main/ipc/handlers/src/notifications/desktop_notifier.rs",
+    "function": "DesktopNotifier::notify",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Dispose takes the listeners and the held notices away, so nothing calls it afterwards."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/service/storage.rs",
+    "function": "MobileBridge::warm_secure_storage",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The load fails only when the key store says it is there and then, in the same call, that it is not."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/handlers/read_stream.rs",
+    "function": "Subscribing::build",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The answer is texts, numbers and switches, which always turn into JSON."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/handlers/read_stream.rs",
+    "function": "Subscribing::shrink",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "No wait lies between the last build that found the session and this one."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/handlers/read_stream.rs",
+    "function": "subscribe",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The session was looked up a line earlier with no wait between, and the start fails only for a session that names no project, which the app never starts."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/handlers/read_stream/feed.rs",
+    "function": "StreamFeed::end",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The end takes every listener of the feed away, so no second end is heard."
+  },
+  {
+    "file": "crates/main/activity-engine/tracking/src/background_shell/watcher.rs",
+    "function": "BgShellWatcher::check_without_list",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The id was taken from the sessions just before. A session whose terminal has ended forgets itself and no other one."
+  },
+  {
+    "file": "crates/main/ipc/helpers/src/agent_spawn/run.rs",
+    "function": "SpawnRun::message_to",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The failure of the look for a paste verifier. It reads the sessions of the task, which the same start has just read without a wait that could change the database."
+  },
+  {
+    "file": "crates/main/ipc/helpers/src/agent_spawn/run.rs",
+    "function": "SpawnRun::deliver",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The guard against a suppressed message, which the original has too. With messages suppressed the rows of the column leave out their message, and no message of the task is set."
+  },
+  {
+    "file": "crates/main/ipc/helpers/src/agent_spawn/run.rs",
+    "function": "SpawnRun::deliver_remainder",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The place an error would leave through. Both closures handed in answer Ok, so there is none to carry."
+  },
+  {
+    "file": "crates/main/ipc/helpers/src/agent_spawn/handoff.rs",
+    "function": "SpawnRun::finish_handoff",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The arm for a task with no session record. It runs after a start, which has written one."
+  },
+  {
+    "file": "crates/main/ipc/helpers/src/task_git/drift.rs",
+    "function": "TaskGit::note_commits_behind",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The return for a task without a worktree. The count runs only for a reused worktree, which git-worktrees answers only for a task that has a path. The original takes the path for granted there."
+  },
+  {
+    "file": "crates/main/ipc/helpers/src/command_terminal_history.rs",
+    "function": "CommandTerminalHistory::on_session_changed",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The return after the history is disposed. Disposing drops the listeners first, so nothing calls this afterwards."
+  },
+  {
+    "file": "crates/main/ipc/helpers/src/command_terminal_history.rs",
+    "function": "CommandTerminalHistory::on_agent_session_id",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The return after the history is disposed. Disposing drops the listeners first, so nothing calls this afterwards."
   }
 ]

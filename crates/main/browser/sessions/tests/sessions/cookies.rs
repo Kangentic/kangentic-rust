@@ -39,6 +39,8 @@ struct JarState {
     unreadable: bool,
     refuses: Vec<String>,
     refuses_flush: bool,
+    /// The question itself fails, and not only its answer.
+    refuses_question: bool,
 }
 
 impl FakeJar {
@@ -83,6 +85,9 @@ impl CookieJar for FakeJar {
         Box::pin(async move {
             let mut state = jar.lock();
             state.reads += 1;
+            if state.refuses_question {
+                return Err(CookieJarError("jar read failed".to_owned()));
+            }
             let cookies = state.cookies.clone();
             let is_unreadable = state.unreadable;
             Ok(Box::pin(async move {
@@ -850,4 +855,68 @@ fn reads_the_tasks_without_touching_the_database() {
         read_task_ids(&path),
         Some(vec!["one".to_owned(), "two".to_owned()])
     );
+}
+
+/// Or what the jar held before would pass for a new sign-in, and go to every other task.
+#[tokio::test(start_paused = true)]
+async fn what_a_jar_held_is_no_news_when_the_question_about_it_failed() {
+    let to = seeding();
+    to.task.lock().cookies = vec![cookie("mine", ".example.com")];
+    to.task.lock().refuses_question = true;
+    to.seeder
+        .sync_from_identity(&to.task_partition, Some(PROJECT))
+        .await;
+    sleep(ANSWERS_AFTER * 2).await;
+    to.task.sign_in(cookie("later", ".example.com"));
+    to.seeder.write_back(&to.task_partition).await;
+    assert_eq!(to.identity.written_names(), ["later"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_expired_cookie_of_a_task_is_not_shared() {
+    let to = seeding();
+    to.seeder
+        .sync_from_identity(&to.task_partition, Some(PROJECT))
+        .await;
+    sleep(ANSWERS_AFTER * 2).await;
+    to.task.sign_in(Cookie {
+        expiration_date: Some(1.0),
+        ..cookie("stale", ".example.com")
+    });
+    to.task.sign_in(cookie("later", ".example.com"));
+    to.seeder.write_back(&to.task_partition).await;
+    assert_eq!(to.identity.written_names(), ["later"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_shared_jar_is_left_alone_when_there_was_nothing_to_share() {
+    let to = seeding();
+    to.seeder
+        .sync_from_identity(&to.task_partition, Some(PROJECT))
+        .await;
+    sleep(ANSWERS_AFTER * 2).await;
+    to.task.sign_in(cookie("devsid", "localhost"));
+    to.seeder.write_back(&to.task_partition).await;
+    sleep(Duration::from_secs(5)).await;
+    assert_eq!(to.identity.lock().flushes, 0);
+}
+
+/// A look that breaks off, as when the app closes, takes no jar away.
+#[tokio::test]
+async fn deletes_no_jar_when_the_look_for_owners_breaks_off() {
+    struct Broken;
+    impl JarOwners for Broken {
+        fn projects(&self) -> Result<Vec<String>, String> {
+            panic!("the look breaks off")
+        }
+        fn task_ids(&self, _project: &str) -> Option<Vec<String>> {
+            None
+        }
+    }
+    let disk = Disk {
+        jars: Some(vec![old(&task_jar(GONE, LIVE_TASK))]),
+        refuses: None,
+    };
+    let summary = sweep_orphaned_jars(Arc::new(disk), Arc::new(Broken), NOW).await;
+    assert_eq!(summary, JarSweepSummary::default());
 }

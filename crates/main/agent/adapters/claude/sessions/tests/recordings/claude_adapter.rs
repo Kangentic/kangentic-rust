@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use indexmap::IndexSet;
+use kangentic_agent_claude::claude::background_sessions::StopBackgroundSession;
 use kangentic_agent_claude::claude::transcript_locator::ClaudeTranscriptQuery;
 use kangentic_agent_claude_sessions::claude::answers::*;
 use kangentic_agent_claude_sessions::claude::permission_rejection_transcript::report_rejected_prompt_tools;
@@ -885,4 +886,86 @@ fn counts_a_message_in_two_windows_once() {
         );
     }
     assert_eq!(adapter.parse_transcript(&query).entries.len(), 3);
+}
+
+/// The one who asks hears which tool Claude uses while it answers.
+#[tokio::test(start_paused = true)]
+async fn tells_which_tool_a_chat_uses() {
+    let bench = ClaudeBench::linux();
+    bench.bench.disk.put_folder("/runs/1");
+    bench.plays_pipes();
+    bench.played.over_pipes(|talk| {
+        talk.tells(kangentic_agent_common::process::ChildEvent::Spawned);
+    });
+    let session = bench.adapter().answers().open_session(chat()).unwrap();
+    let talk = bench.played.talk();
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let events = Arc::clone(&heard);
+    let asked = tokio::spawn(session.ask(
+        "the question",
+        Some(Box::new(move |event| {
+            events.lock().unwrap().push(json!(event))
+        })),
+    ));
+    soon().await;
+    let tool = json!([{ "type": "tool_use", "id": "t-1", "name": "mcp__kangentic__kangentic_search", "input": {} }]);
+    let message =
+        json!({ "type": "assistant", "message": { "role": "assistant", "content": tool } });
+    talk.prints(message.to_string() + "\n");
+    talk.prints(ends_with("the answer"));
+    assert_eq!(asked.await.unwrap().unwrap(), "the answer");
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [json!({ "kind": "tool", "name": "mcp__kangentic__kangentic_search" })]
+    );
+}
+
+/// A session that Claude keeps of the conversation is stopped, and listed again to see that it ended.
+#[tokio::test(start_paused = true)]
+async fn stops_a_background_session_of_a_conversation() {
+    const CONVERSATION: &str = "8c4cb30b-352c-4d33-ba24-3c53324bfd49";
+    let bench = ClaudeBench::linux();
+    let session = |is_alive: bool| {
+        let mut session =
+            json!({ "id": "8c4cb30b", "kind": "background", "sessionId": CONVERSATION });
+        if is_alive {
+            session["pid"] = json!(101);
+        }
+        printed(&json!([session]).to_string())
+    };
+    let answers = [session(true), printed("stopped\n"), session(false)];
+    bench.bench.programs.answers.lock().unwrap().extend(answers);
+    let stop = StopBackgroundSession {
+        agent_session_id: CONVERSATION,
+        cli_path: CLI,
+        env: None,
+    };
+    assert!(bench.adapter().stop_background_session(stop).await);
+    assert_eq!(bench.bench.programs.asked.lock().unwrap().len(), 3);
+}
+
+/// What the user typed while Claude was busy is read from the conversation.
+#[test]
+fn reads_what_was_typed_during_a_turn_of_a_conversation() {
+    let bench = ClaudeBench::linux();
+    let attachment = json!({
+        "type": "queued_command",
+        "prompt": "include the payload as well",
+        "commandMode": "prompt",
+        "origin": { "kind": "human" },
+    });
+    let line = json!({ "type": "attachment", "timestamp": "2026-11-12T19:25:31.758Z", "attachment": attachment });
+    bench
+        .bench
+        .disk
+        .put(&conversation_file("-p", "c-1"), format!("{line}\n"));
+    let query = ClaudeTranscriptQuery::new("c-1", ROOT);
+    let read = bench.adapter().read_queued_user_messages(&query, 0);
+    let read: Vec<_> = read
+        .unwrap()
+        .into_iter()
+        .map(|message| (message.text, message.ts))
+        .collect();
+    let expected = ("include the payload as well".to_owned(), 1_794_511_531_758);
+    assert_eq!(read, [expected]);
 }

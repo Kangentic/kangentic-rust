@@ -228,3 +228,84 @@ async fn a_link_leads_to_the_old_place() {
         b"x"
     );
 }
+
+/// What cannot be asked about the new place is not taken for a free one, and the folder stays.
+#[tokio::test]
+async fn keeps_the_folder_when_the_new_place_cannot_be_asked_about() {
+    for (call, path, target) in [("lstat", "new", "new"), ("stat", "made", "made/new")] {
+        let moves = moves();
+        moves.disk.fail_always("rename", "old", "EXDEV");
+        moves.disk.fail_always(call, path, "EACCES");
+        let error = moves.to(target).await.0.unwrap_err();
+        assert_eq!(error.code(), "EACCES", "{call}");
+        assert!(moves.folder.exists("old/deep/x.txt") && moves.folder.exists("old/y.txt"));
+        assert!(!moves.folder.exists(target), "{call}");
+    }
+}
+
+/// `fs.cp` of Node copies nothing that is not a file, a folder or a link.
+#[tokio::test]
+async fn refuses_a_project_that_holds_something_of_an_unknown_kind() {
+    let moves = moves();
+    moves.disk.make_unknown("y.txt");
+    moves.disk.fail_always("rename", "old", "EXDEV");
+    let error = moves.to("new").await.0.unwrap_err();
+    assert_eq!(error.code(), "ERR_FS_CP_UNKNOWN");
+    assert!(
+        error
+            .to_string()
+            .contains("cannot copy an unknown file type"),
+        "{error}"
+    );
+    assert!(moves.folder.exists("old/y.txt") && !moves.folder.exists("new"));
+}
+
+/// A project that is a link to a folder is copied as a link, which `fs.cp` puts over no folder.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_linked_project_is_not_copied_over_a_folder() {
+    let moves = moves();
+    let (linked, there) = (moves.folder.at("linked"), moves.folder.at("there"));
+    std::os::unix::fs::symlink(moves.folder.at("old"), &linked).unwrap();
+    moves.folder.write("there/kept.txt", "k");
+    moves.disk.fail_always("rename", "linked", "EXDEV");
+    let moved = moves.mover.move_directory(&linked, &there, |_| {}).await;
+    let error = moved.unwrap_err();
+    assert_eq!(error.code(), "ERR_FS_CP_NON_DIR_TO_DIR");
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "Cannot overwrite directory with non-directory: cp returned ENOTDIR \
+             (cannot overwrite directory {there} with non-directory {linked}) {there}"
+        )
+    );
+    assert!(moves.folder.exists("old/deep/x.txt") && moves.folder.exists("linked"));
+}
+
+/// `fs.cp` of Node copies no socket and no pipe.
+#[cfg(unix)]
+#[tokio::test]
+async fn refuses_a_project_that_holds_a_socket_or_a_pipe() {
+    use std::os::unix::ffi::OsStrExt;
+
+    for (name, code, said) in [
+        ("socket", "ERR_FS_CP_SOCKET", "cannot copy a socket file"),
+        ("pipe", "ERR_FS_CP_FIFO_PIPE", "cannot copy a FIFO pipe"),
+    ] {
+        let moves = moves();
+        let path = moves.folder.at(&format!("old/{name}"));
+        let _socket = if name == "socket" {
+            Some(std::os::unix::net::UnixListener::bind(&path).unwrap())
+        } else {
+            let path = std::ffi::CString::new(std::ffi::OsStr::new(&path).as_bytes()).unwrap();
+            // SAFETY: the path ends with a zero and lives through the call.
+            assert_eq!(unsafe { libc::mkfifo(path.as_ptr(), 0o600) }, 0);
+            None
+        };
+        moves.disk.fail_always("rename", "old", "EXDEV");
+        let error = moves.to("new").await.0.unwrap_err();
+        assert_eq!(error.code(), code);
+        assert!(error.to_string().contains(said), "{error}");
+        assert!(moves.folder.exists("old/deep/x.txt") && !moves.folder.exists("new"));
+    }
+}

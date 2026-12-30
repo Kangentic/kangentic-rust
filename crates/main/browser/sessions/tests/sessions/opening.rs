@@ -998,3 +998,23 @@ async fn closes_the_window_a_pane_is_in() {
     assert_eq!(closed.closed_windows.len(), 1);
     assert_eq!(closed.closed_windows[0].task_id, TASK);
 }
+
+/// No window can be asked to close a page of no project, so it stays.
+#[tokio::test(start_paused = true)]
+async fn an_idle_page_of_no_project_stays() {
+    let desk = Desk::new();
+    let (guest, _) = desk.page(APP);
+    let entry = desk.registry.register(RegisterSurface {
+        owner_session_id: None,
+        task_id: TASK.to_owned(),
+        project_id: None,
+        guest: guest.id,
+        url: None,
+        handle: None,
+        kind: None,
+        visibility: None,
+    });
+    assert!(!desk.opener.close_idle(&entry));
+    assert_eq!(desk.registry.len(), 1);
+    assert!(desk.heard().is_empty());
+}

@@ -584,3 +584,29 @@ impl GitActions {
         Ok(open.ok_or(error))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_shared_types::TaskUpdateInput;
+    use serde_json::json;
+
+    use crate::test_support::board::{self, BoardWorld};
+    use crate::test_support::{Answer, ScriptedGit};
+
+    /// A push or a pull ran by then, so a task that is gone must not turn it into a failure.
+    #[tokio::test]
+    async fn a_task_that_was_deleted_meanwhile_does_not_fail_what_was_done() {
+        let world = BoardWorld::open(&json!({ "tasks": [{ "id": "t", "branch_name": "work" }] }));
+        let git = ScriptedGit::local(|_| Answer::printed("")).git;
+        let actions = board::actions_of(&world, git);
+        let target = serde_json::from_value(json!({ "kind": "task", "taskId": "t" })).unwrap();
+        let resolved = actions.resolve_git_target(target, None).unwrap();
+
+        let patch = TaskUpdateInput {
+            pr_head_local_sha: Some(Some("abc".to_owned())),
+            ..TaskUpdateInput::no_change("gone")
+        };
+        actions.update_task_that_is_there("p", &patch).unwrap();
+        actions.record_fork_push(&resolved, "gone").await.unwrap();
+    }
+}

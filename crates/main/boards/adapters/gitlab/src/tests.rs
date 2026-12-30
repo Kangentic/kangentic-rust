@@ -442,6 +442,7 @@ async fn a_server_that_cannot_be_reached_is_told_with_its_reason() {
 async fn connects_without_the_scopes_when_they_cannot_be_read() {
     let input = json!({ "site": "gitlab.com", "token": "glpat-good" });
     let input = serde_json::from_value(input).unwrap();
+    let log = crate::testing_log::Log::listen();
     for (failure, is_reported) in [
         (not_found(), false),
         (NetworkFailure::Failed { code: None }, true),
@@ -463,6 +464,12 @@ async fn connects_without_the_scopes_when_they_cannot_be_read() {
             assert_eq!(tags, [("provider", "gitlab"), ("stage", "connect_scopes")]);
         }
     }
+    let named = [
+        "WARN",
+        "[gitlab/connect] token scopes unavailable",
+        "error=",
+    ];
+    log.assert_says(&named, &["glpat-good"]);
 }
 
 #[tokio::test]
@@ -664,4 +671,100 @@ fn keeps_every_secret_out_of_a_log() {
         !shown.contains("access-old") && !shown.contains("refresh-old"),
         "{shown}"
     );
+}
+
+/// What the import dialog shows of this board, and what a board that lacks a feature says of it.
+#[tokio::test]
+async fn says_of_itself_what_the_original_says() {
+    let adapter = Rig::new(&[], FakeHttp::default()).await.adapter;
+    assert_eq!(
+        (adapter.display_name(), adapter.icon()),
+        ("GitLab", "square-kanban")
+    );
+    assert!(adapter.work_item_type_is_item_type());
+    assert!(adapter.download_file_attachments(&[]).is_none());
+}
+
+/// "Open the page again" must open the page of this service's waiting sign-in, not another one.
+// runs-here: it listens on a port of this computer.
+#[tokio::test]
+async fn opens_the_waiting_page_again_when_asked() {
+    let rig = Rig::new(&[], FakeHttp::default()).await;
+    let browser = Arc::new(crate::testing::KeptBrowser::default());
+    let connection = GitLabConnection::new(
+        rig.accounts.clone(),
+        LoopbackSignIns::default(),
+        browser.clone(),
+        rig.reports.clone(),
+    );
+    let asked_again = async {
+        while browser.opened().is_empty() {
+            tokio::task::yield_now().await;
+        }
+        connection.reopen_sign_in().await.unwrap();
+        connection.cancel_sign_in();
+    };
+    let signing_in =
+        async { tokio::join!(connection.sign_in("https://gitlab.com"), asked_again).0 };
+    let limit = std::time::Duration::from_secs(30);
+    tokio::time::timeout(limit, signing_in)
+        .await
+        .unwrap()
+        .unwrap();
+    let opened = browser.opened();
+    assert_eq!(opened.len(), 2);
+    assert_eq!(opened[0], opened[1]);
+}
+
+/// Any page can call the port a sign-in waits on. A code with another state must not be traded.
+#[tokio::test]
+async fn takes_no_code_that_is_not_for_this_sign_in() {
+    use kangentic_boards_shared::shared::loopback_sign_in::CallbackQuery;
+
+    let rig = Rig::new(&[], FakeHttp::default()).await;
+    let options = sign_in_options(rig.accounts.clone(), Arc::new(NoBrowser)).unwrap();
+    let forged = CallbackQuery::from_pairs(&[("code", "forged"), ("state", "wrong")]);
+    assert_eq!((options.handle_callback)(&forged), LoopbackAnswer::Ignore);
+}
+
+#[tokio::test]
+async fn the_connection_says_who_is_signed_in() {
+    let scopes = FakeHttp::answering([(200, json!({ "scopes": ["api"] }))]);
+    let rig = Rig::new(&[token(COM)], scopes).await;
+    let project = format!("{COM}/acme/web");
+    let asked = rig.connection.auth_status(Some(&project)).await.unwrap();
+    assert_eq!(to_json(asked)["connected"], true);
+    let nobody = Rig::new(&[], FakeHttp::default()).await;
+    let asked = nobody.connection.auth_status(Some(&project)).await.unwrap();
+    assert_eq!(to_json(asked)["connected"], false);
+}
+
+/// An answer that is no list must not show as a project with no issues.
+#[tokio::test]
+async fn refuses_issues_that_are_not_a_list() {
+    let answers = FakeHttp::answering([
+        (200, json!({ "id": 7, "path_with_namespace": "Acme/web" })),
+        (200, json!([])),
+        (200, json!({})),
+    ]);
+    let rig = Rig::new(&[token(COM)], answers).await;
+    let input = serde_json::from_value(json!({
+        "source": "gitlab", "repository": "https://gitlab.com|acme/web", "page": 1, "perPage": 50,
+    }))
+    .unwrap();
+    let find = already_imported(HashSet::new());
+    let refused = rig.adapter.fetch(&input, find, None).await;
+    let told = refused.err().map(|error| error.to_string());
+    assert_eq!(told.as_deref(), Some("the issues are not a list"));
+}
+
+/// The sign-in is used without its scopes, and the log says so without the token.
+#[tokio::test]
+async fn logs_scopes_it_cannot_ask_for_without_the_token() {
+    let rig = Rig::new(&[token(COM)], FakeHttp::with([Err(not_found())])).await;
+    let log = crate::testing_log::Log::listen();
+    let known = crate::accounts::with_known_scopes(&rig.accounts, credential(&token(COM)));
+    assert_eq!(known.await.unwrap().scopes, None);
+    let named = ["WARN", "[gitlab/scopes] token scopes unavailable", "error="];
+    log.assert_says(&named, &["glpat-1"]);
 }

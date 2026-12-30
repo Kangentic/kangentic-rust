@@ -10,6 +10,7 @@ mod common;
 mod embed_client;
 mod embed_engine;
 mod embed_worker;
+mod failures;
 mod records;
 mod summaries;
 mod sweeps;

@@ -13,6 +13,9 @@ mod source;
 #[expect(dead_code, reason = "other crates use more of it")]
 mod testing;
 #[cfg(test)]
+#[path = "../../../shared/src/testing_log.rs"]
+mod testing_log;
+#[cfg(test)]
 mod tests;
 
 // The modules name these as `crate::answer`.

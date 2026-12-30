@@ -7,7 +7,7 @@ use std::sync::Arc;
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, WorkerFailure};
-use kangentic_shared_types::{Number, PerToolStat, SessionUsage};
+use kangentic_shared_types::{Number, PerToolStat, Session, SessionUsage};
 use kangentic_transition_engine::injection_plan::EffortReports;
 use kangentic_workflows::app::{Database, Databases};
 use kangentic_workflows::{AgentEfforts, WorkflowError};
@@ -19,6 +19,7 @@ use tokio::sync::oneshot;
 use super::bench::{Answer, Bench, Values, replay};
 use super::world::{FakeApp, World};
 use crate::app::Background;
+use crate::register_all::answers::{OpenRecords as _, RecordsInApp};
 use crate::session_metrics::{
     MeteredSessions, SessionMetrics, SessionMetricsParts, TranscriptAgents, TranscriptReads,
 };
@@ -280,4 +281,52 @@ fn a_transcript_is_read_when_its_session_ends() {
 #[test]
 fn the_tokens_of_results_are_read_from_transcripts() {
     replay("tool-result-tokens", app, call);
+}
+
+/// Totals that cannot be read are an error, and never taken for a task that had no earlier runs.
+#[test]
+fn earlier_runs_that_cannot_be_read_are_an_error() {
+    let bench = Bench::new();
+    let world: World =
+        serde_json::from_value(json!({ "sql": { "p": ["DROP TABLE sessions"] } })).unwrap();
+    let app = app(&bench, world);
+    let records = RecordsInApp {
+        databases: app.databases.clone(),
+        stamps: app.fake.repos().stamps,
+        metrics: app.metrics.clone(),
+        background: app.fake.bench.clone(),
+    };
+    let session = json!({
+        "id": "s", "taskId": "t", "projectId": "p", "pid": null, "status": "running", "shell": "bash",
+        "cwd": "/p", "startedAt": "t", "exitCode": null, "resuming": false, "agentSessionId": null,
+    });
+    let session: Session = serde_json::from_value(session).unwrap();
+
+    assert!(records.is_open("p"));
+    assert!(records.earlier_tool_totals(&session, None).is_err());
+}
+
+/// The session manager asks about every session, also one of a project that was closed or removed.
+#[test]
+fn a_project_that_is_not_open_has_no_earlier_runs() {
+    let bench = Bench::new();
+    let app = app(&bench, World::default());
+    app.databases.close();
+    let records = RecordsInApp {
+        databases: app.databases.clone(),
+        stamps: app.fake.repos().stamps,
+        metrics: app.metrics.clone(),
+        background: app.fake.bench.clone(),
+    };
+    let session = json!({
+        "id": "s", "taskId": "t", "projectId": "p", "pid": null, "status": "running", "shell": "bash",
+        "cwd": "/p", "startedAt": "t", "exitCode": null, "resuming": false, "agentSessionId": null,
+    });
+    let session: Session = serde_json::from_value(session).unwrap();
+
+    assert!(!records.is_open("p"));
+    assert!(matches!(
+        records.earlier_tool_totals(&session, None),
+        Ok(None)
+    ));
 }

@@ -276,3 +276,65 @@ fn remembers_why_a_page_stopped_and_says_each_change() {
     assert_eq!(crashes.reason(1), None);
     assert_eq!(changes.load(Ordering::SeqCst), 2);
 }
+
+/// A pane that hears of the next page while it still takes the last news would get an end before its start.
+#[tokio::test(start_paused = true)]
+async fn news_of_a_page_waits_until_the_news_before_it_is_taken() {
+    let signal = Arc::new(AgentInputSignal::new(Handle::current()));
+    let heard = Arc::<std::sync::Mutex<Vec<String>>>::default();
+    let (hears, again) = (Arc::clone(&heard), Arc::downgrade(&signal));
+    signal.set_sender(Some(Arc::new(move |guest, _| {
+        hears.lock().unwrap().push(format!("{guest} starts"));
+        if let Some(signal) = again.upgrade().filter(|_| guest == 1) {
+            drop(signal.begin(2, false));
+        }
+        hears.lock().unwrap().push(format!("{guest} ends"));
+    })));
+    drop(signal.begin(1, false));
+    assert_eq!(
+        *heard.lock().unwrap(),
+        ["1 starts", "1 ends", "2 starts", "2 ends"]
+    );
+}
+
+#[test]
+fn a_call_given_up_before_its_turn_came_up_never_runs() {
+    // The calls run on a runtime that stands still until it is driven, so the caller gives up first.
+    let pages = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
+    let caller = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .build()
+        .unwrap();
+    let queues = GuestDriveQueues::new(pages.handle().clone());
+    let log = Log::default();
+    let late = log.clone();
+    let wait = Duration::from_millis(1);
+    let refused = caller.block_on(queues.run(7, wait, async move {
+        late.lock().unwrap().push("ran");
+    }));
+    assert!(!refused.unwrap_err().body_started);
+    // Now the call is taken up.
+    pages.block_on(async {
+        while queues.depth(7) > 0 {
+            tokio::task::yield_now().await;
+        }
+    });
+    assert_eq!(read(&log), [""; 0]);
+}
+
+#[test]
+fn a_call_sent_while_the_app_ends_is_answered() {
+    let ended = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
+    let queues = GuestDriveQueues::new(ended.handle().clone());
+    drop(ended);
+    let caller = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .build()
+        .unwrap();
+    let refused = caller.block_on(queues.run(7, SECOND, async {}));
+    assert!(!refused.unwrap_err().body_started);
+}

@@ -179,4 +179,11 @@ mod tests {
         assert_eq!(parse_meminfo(text), Some(expected));
         assert_eq!(parse_meminfo("MemTotal: 5 kB\n"), None);
     }
+
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn only_macos_says_how_tight_its_memory_is() {
+        assert_eq!(SystemHostMemory.pressure_level(), None);
+        assert_eq!(SystemHostMemory.free_percent(), None);
+    }
 }

@@ -31,6 +31,8 @@ mod failures;
 #[path = "../../../main/error-sender/tests/stand_in.rs"]
 #[expect(dead_code, reason = "the tests of the sender use all of it")]
 mod stand_in;
+#[path = "running_agent/task_services.rs"]
+mod task_services;
 #[path = "running_agent/task_window.rs"]
 mod task_window;
 #[path = "running_agent/tools.rs"]

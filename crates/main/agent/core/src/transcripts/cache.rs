@@ -252,3 +252,30 @@ impl TranscriptCache {
             .map(|record| record.file.clone())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    /// The original cuts the texts of the kinds it knows, and hands any other entry on as it is.
+    #[test]
+    fn a_long_entry_of_a_kind_nobody_knows_is_not_cut() {
+        let long = "a".repeat(MAX_SPAN_CHARS + 1);
+        let unknown = TranscriptEntry::Unknown(json!({ "kind": "later", "text": long }));
+        let said = TranscriptEntry::User {
+            uuid: "u".to_owned(),
+            ts: Number::ZERO,
+            ts_precision: None,
+            text: long.clone(),
+            origin: None,
+            interrupt: None,
+        };
+
+        let cut = truncate_entries(Arc::new(vec![unknown.clone(), said]));
+
+        assert_eq!(cut[0], unknown);
+        assert!(spans(&cut[1]).all(|text| text.ends_with("[truncated 1 chars]")));
+    }
+}

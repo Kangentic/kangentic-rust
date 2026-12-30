@@ -130,3 +130,17 @@ async fn asks_the_user_for_a_file() {
         "Unknown notification event"
     );
 }
+
+/// An earlier sound that stays would be the one that plays, so the user hears that the new one was not taken.
+#[test]
+fn refuses_a_sound_when_the_earlier_one_cannot_be_removed() {
+    let disk = Arc::new(FakeDisk::default());
+    let earlier = "/data/notification-sounds/onAgentIdle.mp3";
+    disk.put(earlier, "old");
+    disk.put(SOURCE, "new");
+    disk.fail("remove", earlier, ErrorKind::PermissionDenied);
+    let told = import(&disk);
+    assert_eq!(told["status"], "refused");
+    let reason = told["reason"].as_str().unwrap();
+    assert!(reason.contains(&format!("unlink '{earlier}'")), "{reason}");
+}

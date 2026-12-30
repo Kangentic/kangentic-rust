@@ -227,10 +227,12 @@ impl Rig {
         let hosts = ProjectHosts {
             platform: Platform::current(),
             remote_of_project: Arc::new(|path| {
-                Ok((path == REMOTE_PROJECT).then(|| ProjectRemote {
-                    host_id: "host-1".to_owned(),
-                    path: "/home/dev/lab".to_owned(),
-                }))
+                Ok(
+                    (path == REMOTE_PROJECT || path == "/p").then(|| ProjectRemote {
+                        host_id: "host-1".to_owned(),
+                        path: "/home/dev/lab".to_owned(),
+                    }),
+                )
             }),
             access: Arc::new(|_| None),
         };
@@ -1375,4 +1377,51 @@ async fn a_delivery_is_in_flight_from_the_call_to_its_end() {
     drop(called_off);
     assert_eq!(next.await, "next");
     assert!(!order.is_in_flight("project-1", "task-1"));
+}
+
+/// Notes on the Original name no version's folder, because no version holds what was marked.
+#[tokio::test]
+async fn notes_on_the_original_send_the_agent_to_no_version() {
+    let rig = Rig::new();
+    let original = json!({
+        "kind": "image", "url": null, "bytes": 10, "savedAt": "2026-01-01T00:00:00.000Z",
+    });
+    let task = rig.task_with(|record| record["original"] = original);
+    let folder = format!("{ARTIFACT}/v1");
+    rig.send(&task, OWN, notes("bluer")).await.unwrap();
+    assert!(rig.pasted()[0].contains(&folder), "{}", rig.pasted()[0]);
+    let on_original = with(notes("greener"), json!({ "version": "original" }));
+    rig.send(&task, OWN, on_original).await.unwrap();
+    assert!(!rig.pasted()[1].contains(&folder), "{}", rig.pasted()[1]);
+}
+
+/// A delivery that is called off does not let the one behind it pass the one before it.
+#[tokio::test]
+async fn a_delivery_still_waits_for_the_first_when_the_one_between_is_called_off() {
+    let order = DeliveryOrder::default();
+    let (end_first, first_ends) = oneshot::channel::<&str>();
+    let first = order.run("project-1", "task-1", first_ends);
+    let second = order.run("project-1", "task-1", ready("second"));
+    let third = order.run("project-1", "task-1", ready("third"));
+    drop(second);
+    let mut third = Box::pin(third);
+    assert!((&mut third).now_or_never().is_none());
+    end_first.send("first").unwrap();
+    assert_eq!(first.await, Ok("first"));
+    assert_eq!(third.await, "third");
+}
+
+/// The store of a host names the host's own paths, so they are not turned into the host's a second time.
+#[tokio::test]
+async fn a_folder_that_the_store_of_a_host_names_is_sent_as_it_is() {
+    let rig = Rig::new();
+    let task = rig.task_with(|_| {});
+    rig.memory.is_on_host();
+    let scope = DeliveryScope {
+        project_path: "/p".to_owned(),
+        ..rig.scope(&task, OWN)
+    };
+    rig.deliver(scope, notes("bluer")).await.unwrap();
+    let there = format!("Its files are in {ROOT}/{task}/{ARTIFACT}/v1.");
+    assert!(rig.pasted()[0].contains(&there), "{}", rig.pasted()[0]);
 }

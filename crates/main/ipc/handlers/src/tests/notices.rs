@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 
 use super::bench::{Answer, Bench, Values, replay};
 use super::cases;
+use super::testing_log::Log;
 use super::world::{FakeApp, World};
 use crate::app::{Failure, WatchedSessions};
 use crate::notifications::app_badge::{AppBadge, AppBadgeParts, OfSession, OfTask};
@@ -28,6 +29,7 @@ use crate::notifications::design_agent_hold::DesignAgentHold;
 use crate::notifications::desktop_notifier::{
     DesktopNotifier, DesktopNotifierParts, NoticeApp, wait_title, workflow_label,
 };
+use kangentic_ipc_session_handlers::system::settings::AppBadge as RefreshedBadge;
 
 /// The sessions of the app, with somebody to tell what happens to them.
 struct Watched {
@@ -252,7 +254,7 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
         }
         "listeners" => return Answer::Now(Ok(json!(app.sessions.events.listener_count()))),
         "badge" => app.badge.start(),
-        "badge-refresh" => app.badge.refresh(),
+        "badge-refresh" => RefreshedBadge::refresh(&*app.badge),
         "badge-over" => app.badge.dispose(),
         "badge-over-after" => {
             app.emit(&[values.get(0), json!("a"), json!("idle")]);
@@ -332,6 +334,55 @@ fn an_overlay_is_drawn_by_the_page() {
     for case in cases("overlay-scripts") {
         case.assert_returns(&overlay_draw_script(&case.argument::<String>(0)));
     }
+}
+
+/// What `desktop-notifier.ts` writes to the log when a notice cannot be made, also for one that was held.
+#[test]
+fn a_notice_that_cannot_be_shown_is_written_to_the_log() {
+    let log = Log::listen();
+    let bench = Bench::new();
+    let of_task = |id: &str, design_agent_for: Option<&str>| {
+        json!({
+            "id": id, "taskId": "t", "projectId": "p", "pid": null, "status": "running", "shell": "bash",
+            "cwd": "/p", "startedAt": "t", "exitCode": null, "resuming": false, "agentSessionId": null,
+            "designAgentFor": design_agent_for,
+        })
+    };
+    let world: World = serde_json::from_value(json!({
+        "answers": {
+            "sessions": [of_task("a", None), of_task("d", Some("t"))],
+            "activity": { "a": "idle", "d": "thinking" },
+            "notice": { "$throws": "no notices here" },
+        },
+    }))
+    .unwrap();
+    let app = app(&bench, world);
+    app.notifier.start();
+
+    // The task's Design agent works, so the notice waits.
+    app.emit(&[json!("activity"), json!("a"), json!("idle")]);
+    bench.settle();
+    assert!(bench.events().iter().all(|event| event[0] != "notice"));
+
+    app.fake
+        .now_answers("activity", json!({ "a": "idle", "d": "idle" }));
+    app.emit(&[json!("activity"), json!("d"), json!("idle")]);
+    bench.settle();
+    assert!(bench.events().iter().any(|event| event[0] == "notice"));
+    log.assert_says(&["held idle notice failed", "no notices here"], &[]);
+
+    // A crash whose project cannot be read says so too, and shows nothing.
+    app.fake
+        .now_answers("project-name", json!({ "$throws": "no list of projects" }));
+    app.emit(&[json!("exit"), json!("a"), json!(1), json!(false)]);
+    assert!(bench.events().iter().all(|event| event[0] != "notice"));
+    log.assert_says(
+        &[
+            "desktop notifier exit handler failed",
+            "no list of projects",
+        ],
+        &[],
+    );
 }
 
 /// A main window, which a rebuilt one replaces.

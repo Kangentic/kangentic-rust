@@ -664,3 +664,22 @@ impl fmt::Debug for TaskBranchMessages {
             .finish_non_exhaustive()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{CarryResult, log_carried};
+    use crate::testing_log::Log;
+
+    /// The files stay in the project folder, and the log is where a user learns why the worktree has none of them.
+    #[test]
+    fn what_could_not_be_carried_into_a_worktree_is_warned_of_by_its_number() {
+        let log = Log::listen();
+        log_carried(&CarryResult {
+            failed_untracked: vec!["a.txt".to_owned(), "b.txt".to_owned()],
+            apply_failed: true,
+            ..CarryResult::default()
+        });
+        log.assert_says(&["WARN", "Could not copy 2 untracked file(s)"], &["a.txt"]);
+        log.assert_says(&["WARN", "They remain in the main repo."], &[]);
+    }
+}

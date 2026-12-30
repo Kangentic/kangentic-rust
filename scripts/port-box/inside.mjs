@@ -69,10 +69,9 @@ export function testSteps(packages, crate, isWanted) {
 }
 
 /**
- * Tests with #[ignore] that do not run here. The first two are the other half of a test, and wait for input on their
- * own. The image has no `ping` for the last.
+ * Tests with #[ignore] that do not run here. They are the other half of a test, and wait for input on their own.
  */
-export const LEFT_OUT = ['the_worker_itself', 'gives_back_its_input', 'ends_a_tool_that_takes_too_long'];
+export const LEFT_OUT = ['the_worker_itself', 'gives_back_its_input'];
 
 /** Whether a file of this crate marks a test with #[ignore]. A crate can lie in the folder of another one, and is not looked at for that. */
 export function hasIgnored(folder) {

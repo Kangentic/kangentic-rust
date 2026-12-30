@@ -183,6 +183,13 @@ mod tests {
     }
 
     #[test]
+    fn an_error_that_is_no_timeout_has_no_facts_of_one() {
+        assert!(timeout_facts_of(&HostRequestError::exited()).is_none());
+        let refused = HostRequestError::Refused(RemoteError::new("no"));
+        assert!(timeout_facts_of(&wrapped(refused)).is_none());
+    }
+
+    #[test]
     fn the_cause_is_read_one_level_down_and_by_type() {
         let timeout = || HostRequestError::timeout("exec");
         let plain = RemoteError::new("The pty host did not answer exec in time");

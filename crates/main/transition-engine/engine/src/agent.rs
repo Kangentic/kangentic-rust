@@ -50,18 +50,12 @@ pub trait StatusFile {
     }
 
     /// `parseSessionStart`
-    fn parse_session_start(&self, _hook_context: &str) -> Option<SessionStartReport> {
-        None
-    }
+    fn parse_session_start(&self, hook_context: &str) -> Option<SessionStartReport>;
 
     /// `confirmsBackgroundMove`: whether the conversation moved, and was not copied. `None` for an agent that
     /// cannot tell.
-    fn confirms_background_move<'a>(
-        &'a self,
-        _moved: BackgroundMove<'a>,
-    ) -> Option<Asked<'a, bool>> {
-        None
-    }
+    fn confirms_background_move<'a>(&'a self, moved: BackgroundMove<'a>)
+    -> Option<Asked<'a, bool>>;
 }
 
 /// A conversation that nobody found where it was.
@@ -85,29 +79,19 @@ pub trait Agent {
     fn resume_prompt_delivery(&self) -> ResumePromptDelivery;
 
     /// `freshPromptDelivery === 'typed'`: a new conversation's first message is typed too.
-    fn types_fresh_prompt(&self) -> bool {
-        false
-    }
+    fn types_fresh_prompt(&self) -> bool;
 
     /// `statedPermissionModeWinsOnResume`: a resume that names a mode runs in it.
-    fn stated_permission_mode_wins_on_resume(&self) -> bool {
-        false
-    }
+    fn stated_permission_mode_wins_on_resume(&self) -> bool;
 
     /// `resumeKeepsSessionModel`: a resume ignores the model and effort it is given.
-    fn resume_keeps_session_model(&self) -> bool {
-        false
-    }
+    fn resume_keeps_session_model(&self) -> bool;
 
     /// `canVerifySlashSubmission`: a slash command leaves a trace in the conversation.
-    fn can_verify_slash_submission(&self) -> bool {
-        true
-    }
+    fn can_verify_slash_submission(&self) -> bool;
 
     /// `canEscalateOnVerificationFailure`: a restart may follow a command that was not confirmed.
-    fn can_escalate_on_verification_failure(&self) -> bool {
-        true
-    }
+    fn can_escalate_on_verification_failure(&self) -> bool;
 
     /// `requiresAgentSessionIdForVerification`
     fn requires_agent_session_id_for_verification(&self) -> bool {
@@ -125,19 +109,15 @@ pub trait Agent {
     }
 
     /// Whether `stopBackgroundSession` is there.
-    fn stops_background_sessions(&self) -> bool {
-        false
-    }
+    fn stops_background_sessions(&self) -> bool;
 
     /// `resolveResumableSessionId`: the conversation a resume of this one opens. `None` for an agent without it.
     fn resolve_resumable_session_id<'a>(
         &'a self,
-        _agent_session_id: &'a str,
-        _cwd: &'a str,
-        _place: Option<&'a CliPlace>,
-    ) -> Option<Asked<'a, String>> {
-        None
-    }
+        agent_session_id: &'a str,
+        cwd: &'a str,
+        place: Option<&'a CliPlace>,
+    ) -> Option<Asked<'a, String>>;
 
     /// `locateSessionHistoryFile`: the file of a conversation.
     fn locate_session_history_file<'a>(
@@ -152,30 +132,24 @@ pub trait Agent {
     /// each place [`locate_session_history_file`](Self::locate_session_history_file) looks in.
     fn locate_resume_history_file<'a>(
         &'a self,
-        _agent_session_id: &'a str,
-        _cwd: &'a str,
-        _place: Option<&'a CliPlace>,
-    ) -> Option<Asked<'a, Option<String>>> {
-        None
-    }
+        agent_session_id: &'a str,
+        cwd: &'a str,
+        place: Option<&'a CliPlace>,
+    ) -> Option<Asked<'a, Option<String>>>;
 
     /// `onProjectRelocated`: takes what the agent keeps for a folder along to its new name. `None` for an agent that
     /// keeps nothing by folder.
     fn on_project_relocated<'a>(
         &'a self,
-        _old_path: &'a str,
-        _new_path: &'a str,
-    ) -> Option<Asked<'a, ()>> {
-        None
-    }
+        old_path: &'a str,
+        new_path: &'a str,
+    ) -> Option<Asked<'a, ()>>;
 
     /// `proveConversationGone`. `None` for an agent that cannot prove it.
     fn prove_conversation_gone<'a>(
         &'a self,
-        _conversation: GoneConversation<'a>,
-    ) -> Option<Asked<'a, ConversationProof>> {
-        None
-    }
+        conversation: GoneConversation<'a>,
+    ) -> Option<Asked<'a, ConversationProof>>;
 
     /// `provesConversationGoneWithoutReportedPath`
     fn proves_conversation_gone_without_reported_path(&self) -> bool {

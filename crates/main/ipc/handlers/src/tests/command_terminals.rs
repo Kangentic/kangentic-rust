@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
 use kangentic_accounts::session_move::RestartOutcome;
 use kangentic_agent_common::platform::Platform;
@@ -30,26 +31,31 @@ use kangentic_ipc_helpers::remote_command_terminals::{
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
 use kangentic_remote_hosts::program_update::Restartability;
 use kangentic_shared_domain::pty::PTY_HOST_LOST_EXIT_CODE;
-use kangentic_shared_types::{SpawnSessionInputRestoredGrid, SpawnTransientSessionInput};
+use kangentic_shared_types::{SpawnSessionInputRestoredGrid, SpawnTransientSessionInput, ipc};
 use kangentic_transition_engine::session_disk::SessionDisk;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::runtime::Runtime;
 
+use super::ask::{One, Said, ask, named};
 use super::bench::{Answer, Bench, Values, replay};
+use super::board::quiet_when_nothing;
+use super::cases;
 use super::fake_disk::FakeDisk;
 use super::terminal_world::{
     DiskWork, Events, FakeAgents, FakeGit, FakeHosts, FakeSessions, FakeSettings, HistoryApp,
     NoPrograms, NoReports, asks_disk, is_slash_command, with,
 };
+use super::testing_log::Log;
 use super::world::{FakeApp, World};
 use crate::accounts::AgentMove;
-use crate::app::{Failure, Sessions};
+use crate::app::{Background as _, Failure, Sessions};
 use crate::command_terminals::{
     CommandTerminalParts, CommandTerminalRestoreStart, CommandTerminalSlots,
     CommandTerminalStartError, CommandTerminals, EndedForRestart, LostCommandTerminal,
     StartAgainOptions, StartCommandTerminalInput, TerminalRestartEnd,
 };
+use crate::register_all::messages as handlers;
 
 #[derive(Deserialize)]
 struct TerminalWorld {
@@ -378,6 +384,51 @@ fn lose(app: &App, session_id: &str) -> Value {
     ])
 }
 
+/// The message through its handler. `None` for what a window cannot send, such as a number for a name.
+fn sent(app: &App, method: &str, values: &Values<'_>) -> Option<Answer> {
+    let row: &[(&str, usize)] = &[("projectId", 0), ("agentSessionId", 1)];
+    let (name, names) = match method {
+        "list" => (ipc::COMMAND_TERMINAL_HISTORY_LIST, &[("projectId", 0)][..]),
+        "search-rows" => (
+            ipc::COMMAND_TERMINAL_HISTORY_SEARCH,
+            &[("projectId", 0), ("query", 1)][..],
+        ),
+        "rename-row" => (
+            ipc::COMMAND_TERMINAL_HISTORY_RENAME,
+            &[("projectId", 0), ("agentSessionId", 1), ("name", 2)][..],
+        ),
+        "remove-row" => (ipc::COMMAND_TERMINAL_HISTORY_REMOVE, row),
+        "set-branch" => (
+            ipc::SESSION_SET_TRANSIENT_BRANCH,
+            &[("sessionId", 0), ("branch", 1)][..],
+        ),
+        "rename-terminal" => (
+            ipc::SESSION_RENAME_TRANSIENT,
+            &[("sessionId", 0), ("name", 1)][..],
+        ),
+        "send-prompt" => (
+            ipc::SESSION_SEND_BOARD_PROMPT,
+            &[("sessionId", 0), ("promptId", 1)][..],
+        ),
+        "kill" => (
+            ipc::SESSION_KILL_TRANSIENT,
+            &[("sessionId", 0), ("options", 1)][..],
+        ),
+        "inject" => (ipc::SESSION_INJECT_SETTINGS, &[("input", 0)][..]),
+        "wait" => (ipc::COMMAND_TERMINAL_RESTORE_WAIT, &[("projectId", 0)][..]),
+        _ => return None,
+    };
+    let register = |to: &mut One| handlers::command_terminals(to, &app.terminals);
+    let said = ask(register, 1, name, named(values, names))?;
+    let now = |said: Said| Answer::Now(said.now_or_never().unwrap());
+    Some(match method {
+        "rename-row" | "remove-row" | "rename-terminal" => now(said),
+        "set-branch" | "kill" => quiet_when_nothing(now(said)),
+        "wait" => Answer::Later(asks_disk(&app.runtime, said)),
+        _ => Answer::later(said),
+    })
+}
+
 fn messages(app: &App, method: &str, values: &Values<'_>) -> Option<Answer> {
     let terminals = app.terminals.clone();
     let [first, second, third]: [Value; 3] = std::array::from_fn(|index| values.get(index));
@@ -413,6 +464,9 @@ fn messages(app: &App, method: &str, values: &Values<'_>) -> Option<Answer> {
 
 fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
     let (fake, terminals) = (&app.fake, &app.terminals);
+    if let Some(answer) = sent(app, method, values) {
+        return answer;
+    }
     if let Some(answer) = starts(app, method, values) {
         return answer;
     }
@@ -533,4 +587,127 @@ fn terminals_come_back() {
 #[test]
 fn terminals_on_windows() {
     replay_terminals("command-terminal-windows", Platform::Windows);
+}
+
+/// Why a terminal did not start again is in the log, with the start of its conversation's id.
+#[test]
+fn the_log_says_why_a_terminal_did_not_come_back_to_its_slot() {
+    let log = Log::listen();
+    replay_terminals("command-terminal-restarts", Platform::Linux);
+    for said in [
+        "aaaaaaaa did not start again: ",
+        "aaaaaaaa could not be claimed to restart it in its slot",
+        "aaaaaaaa lost its slot while restarting: ",
+    ] {
+        log.assert_says(&[said], &[]);
+    }
+}
+
+#[test]
+fn the_log_says_that_leftovers_are_reaped_once_more_and_when() {
+    let log = Log::listen();
+    replay_terminals("command-terminal-restores", Platform::Linux);
+    log.assert_says(&["reap did not finish: reaping once more in 60 s"], &[]);
+}
+
+/// The first recorded case of a fixture that has a step `wanted`.
+fn case_with(fixture: &str, wanted: impl Fn(&[Value]) -> bool) -> (TerminalWorld, Vec<Vec<Value>>) {
+    let found = cases(fixture).into_iter().find(|case| {
+        let steps = case.argument::<Vec<Vec<Value>>>(1);
+        steps.iter().any(|step| wanted(step))
+    });
+    let case = found.unwrap();
+    (case.argument(0), case.argument(1))
+}
+
+/// Does one step of a recording, as far as it can go.
+fn drive(bench: &Rc<Bench>, app: &App, step: &[Value]) {
+    let method = step[0].as_str().unwrap();
+    if method == "tick" {
+        bench.tick(step[1].as_f64().unwrap());
+    } else if let Answer::Later(work) = call(app, method, &Values::of(&step[1..])) {
+        bench.spawn(Box::pin(async move {
+            // What it answers is in the recording's own test.
+            drop(work.await);
+        }));
+    }
+    bench.settle();
+}
+
+/// An update of a host's program hands each terminal back the login to start on.
+// runs-here: every agent, terminal and host is a fake that writes down what it was asked.
+#[test]
+fn a_terminal_that_an_update_ended_starts_again_on_the_login_that_is_named() {
+    use kangentic_ipc_helpers::program_update_sessions::EndedRestart;
+
+    let (world, _) = case_with("command-terminal-restarts", |step| {
+        step[0] == "end-for-restart"
+    });
+    let bench = Bench::new();
+    let app = app(&bench, world, Platform::Linux);
+    drive(&bench, &app, &[json!("end-for-restart"), json!("s")]);
+    let ended = app.ended.borrow().clone().unwrap();
+    bench.events();
+
+    let again = Box::pin(async move { ended.start_again(Some("named")).await.unwrap() });
+    bench.spawn(asks_disk(&app.runtime, again));
+    bench.settle();
+
+    let events = bench.events();
+    let asked_for =
+        |event: &Value| (&event[0], &event[2]) == (&json!("resolve-account"), &json!("named"));
+    assert!(events.iter().any(asked_for), "{events:?}");
+}
+
+/// The wait for a host's terminals reads their rows when the link drops. A read that fails is
+/// reported.
+// runs-here: every agent, terminal and host is a fake that writes down what it was asked.
+#[test]
+fn a_dropped_link_with_rows_that_cannot_be_read_is_reported() {
+    let drops =
+        |step: &[Value]| (&step[0], step.get(2)) == (&json!("link"), Some(&json!("reconnecting")));
+    let (world, steps) = case_with("command-terminal-hosts", drops);
+    let bench = Bench::new();
+    let app = app(&bench, world, Platform::Linux);
+    for step in steps.iter().take_while(|step| step[0] != "link") {
+        drive(&bench, &app, step);
+    }
+    app.fake.execute("p", "DROP TABLE remote_command_terminals");
+    bench.events();
+
+    let link = [json!("link"), json!("host"), json!("reconnecting")];
+    drive(&bench, &app, &link);
+
+    let events = bench.events();
+    let reported = |event: &Value| {
+        (&event[0], &event[3]["step"]) == (&json!("report"), &json!("restore_remote_wait"))
+    };
+    assert!(events.iter().any(reported), "{events:?}");
+}
+
+/// A start that got no answer keeps its row until the host says that the terminal is not there.
+// runs-here: every agent, terminal and host is a fake that writes down what it was asked.
+#[test]
+fn a_failed_start_on_a_host_is_settled_for_the_listeners_of_the_app() {
+    use crate::register_all::listeners::{RemoteRows as _, RowsOfHosts};
+    use kangentic_workflows::app::Projects;
+
+    let (world, steps) = case_with("command-terminal-hosts", |step| step[0] == "start");
+    let bench = Bench::new();
+    let app = app(&bench, world, Platform::Linux);
+    let start = steps.iter().find(|step| step[0] == "start").unwrap();
+    drive(&bench, &app, start);
+    assert_eq!(app.remotes.list("p").unwrap().len(), 1);
+    drive(&bench, &app, &[json!("now"), json!("snapshot"), json!([])]);
+    let session_id = app.remotes.list("p").unwrap()[0].session_id.clone();
+    let project = Projects::get(&*app.fake, "p").unwrap().unwrap();
+    let rows = RowsOfHosts {
+        terminals: app.remotes.clone(),
+        background: bench.clone(),
+    };
+
+    rows.settle_failed(project, session_id);
+    bench.settle();
+
+    assert_eq!(app.remotes.list("p").unwrap().len(), 0);
 }

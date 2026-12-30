@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::Duration;
@@ -23,6 +24,7 @@ use kangentic_boards_shared::shared::secrets::SecretVault;
 use kangentic_ipc_handlers::app::{SessionPathContext, Sessions, WatchedSessions};
 use kangentic_mobile_bridge_relay::push::notifier::WorkflowCompleteNotice;
 use kangentic_mobile_bridge_relay::push::registration_store::PushRegistrationStore;
+use kangentic_protocol::capabilities::levels::MobileAccessLevel;
 use kangentic_protocol::capabilities::verbs::CapabilityVerb;
 use kangentic_protocol::crypto::primitives::{bytes_to_hex, hex_to_bytes};
 use kangentic_protocol::crypto::random::SystemRandom;
@@ -40,7 +42,7 @@ use tokio::runtime::{self, Runtime};
 use tokio::task::{spawn_blocking, yield_now};
 use tokio::time::advance;
 
-use super::logged::LogLines;
+use super::logged::{LogLines, lines_of};
 use super::phone::{VerbReports, app_of};
 use super::quick_pair::{DESKTOP, PHONE, Watches, phone_file};
 use super::relay::{Dialing, FakePushes, FakeRelay, desktop_keys, paired_id};
@@ -51,7 +53,7 @@ use crate::dev_quick_pair::dev_pairing_folder;
 use crate::identity::{IdentityParts, IdentityStore};
 use crate::phone_sessions::PhoneSessions;
 use crate::report::caught_error;
-use crate::roster_store::{RosterError, RosterParts, RosterStore};
+use crate::roster_store::{AddDevice, RosterError, RosterParts, RosterStore};
 use crate::service::push::{AutomationRequest, WaitingWorkflowTask};
 use crate::service::{
     BridgeContext, BridgeNotice, BridgeUsage, DevPairingParts, GrantError, MobileBridge,
@@ -59,7 +61,7 @@ use crate::service::{
 };
 use crate::session::forced_redial_reason::ForcedRedialReason;
 use crate::testing::{
-    FakeSecretStore, Log, ManualClock, MemoryDisk, PlainFacts, TestBackground, cases,
+    FakeSecretStore, FixedDate, Log, ManualClock, MemoryDisk, PlainFacts, TestBackground, cases,
 };
 
 impl Sessions for World {
@@ -663,4 +665,218 @@ fn a_development_build_pairs_the_phone_of_its_files() {
 
     stage.bridge.dispose();
     assert_eq!(watches.open.get(), 0);
+}
+
+fn link_to_the_relay(enabled: bool) -> Config {
+    Config {
+        enabled,
+        relay_url: "wss://relay.example.com".to_owned(),
+    }
+}
+
+/// The files of a computer with its keys and one phone at Full control that holds `verbs`.
+fn paired_at_full_control(verbs: &[CapabilityVerb]) -> BTreeMap<String, String> {
+    let disk = MemoryDisk::with(&BTreeMap::new());
+    let identities = IdentityStore::new(IdentityParts {
+        config_folder: PathBuf::from("/config"),
+        vault: Arc::new(SecretVault::new(Arc::new(FakeSecretStore::default()))),
+        secret_files: disk.clone(),
+        files: disk.clone(),
+        random: Arc::new(SystemRandom),
+        clock: FixedDate::now(),
+    });
+    let runtime = runtime::Builder::new_current_thread().build().unwrap();
+    let identity = runtime.block_on(identities.load_or_create()).unwrap();
+    let phone = AddDevice {
+        device_id: "phone-1".to_owned(),
+        static_public_key: [3; 32],
+        display_name: "Phone".to_owned(),
+        capabilities: verbs.to_vec(),
+        expires_at: None,
+        access_level: Some(MobileAccessLevel::Full),
+        added_by_dev_rig: false,
+    };
+    super::roster::store(&disk, &Arc::default())
+        .add_or_replace(&identity, phone)
+        .unwrap();
+    disk.files()
+}
+
+/// An update can bring new verbs. A phone at a fixed level gets them, and no other list is written.
+#[test]
+fn at_launch_only_a_phone_that_lacks_a_verb_of_its_level_is_written_again() {
+    for (verbs, is_written) in [
+        (CapabilityVerb::ALL, false),
+        (&[CapabilityVerb::ReadBoard][..], true),
+    ] {
+        let files = paired_at_full_control(verbs);
+        let mut stage = Stage::new(json!({}), link_to_the_relay(true), &files, None);
+        let handle = stage.runtime.handle().clone();
+        let _inside = handle.enter();
+        let wrote = Arc::new(AtomicBool::new(false));
+        let noted = Arc::clone(&wrote);
+        *stage.disk.before_write.lock().unwrap() =
+            Some(Box::new(move || noted.store(true, Ordering::SeqCst)));
+        stage.step("attach", &[]);
+        assert_eq!(wrote.load(Ordering::SeqCst), is_written);
+        let devices = serde_json::to_value(stage.bridge.devices()).unwrap();
+        assert_eq!(
+            devices[0]["capabilities"].as_array().unwrap().len(),
+            CapabilityVerb::ALL.len()
+        );
+        stage.dispose();
+    }
+}
+
+/// The settings can change again before the links of the change before are open.
+#[test]
+fn a_change_while_links_are_opened_is_followed_and_so_is_the_next() {
+    let files = paired_at_full_control(CapabilityVerb::ALL);
+    let mut stage = Stage::new(json!({}), link_to_the_relay(false), &files, None);
+    let handle = stage.runtime.handle().clone();
+    let _inside = handle.enter();
+    stage.step("attach", &[]);
+    let at = |relay_url: &str| Config {
+        enabled: true,
+        relay_url: relay_url.to_owned(),
+    };
+
+    stage.bridge.reconcile(at("wss://one.example.com").into());
+    stage.bridge.reconcile(at("wss://two.example.com").into());
+    stage.settle();
+    stage.bridge.reconcile(link_to_the_relay(false).into());
+    stage.bridge.reconcile(at("wss://three.example.com").into());
+    stage.settle();
+
+    let entries = stage.log.entries();
+    let dialed: Vec<&str> = entries
+        .iter()
+        .filter(|entry| !entry["makes"].is_null())
+        .map(|entry| entry["over"].as_str().unwrap())
+        .collect();
+    assert_eq!(dialed, ["wss://two.example.com", "wss://three.example.com"]);
+    stage.dispose();
+}
+
+/// The notice of a start that hangs looks for its task. A project list that cannot be read is no reason to say
+/// nothing about it.
+#[test]
+fn a_stalled_start_whose_task_cannot_be_looked_for_is_reported() {
+    let mut stage = Stage::new(json!({}), link_to_the_relay(true), &BTreeMap::new(), None);
+    let handle = stage.runtime.handle().clone();
+    let _inside = handle.enter();
+    stage.step("attach", &[]);
+    stage.step("now", &[json!({ "projects": "gone" })]);
+    stage.step("words", &[json!("a"), json!("Fetching")]);
+    stage.step("wait", &[json!(9000)]);
+
+    let entries = stage.log.entries();
+    assert!(
+        entries
+            .iter()
+            .any(|entry| entry["tags"]["stage"] == "stalled_start"),
+        "{entries:?}"
+    );
+    stage.dispose();
+}
+
+#[test]
+fn what_a_paired_phone_follows_counts_as_streamed() {
+    let case = cases("service-links").swap_remove(0);
+    let mut stage = Stage::new(case.argument(0), case.argument(2), case.files(), None);
+    let handle = stage.runtime.handle().clone();
+    let _inside = handle.enter();
+    stage.step("attach", &[]);
+    stage.step(
+        "config",
+        &[json!({ "enabled": true, "relayUrl": "wss://relay.example.com" })],
+    );
+    stage.step("answers", &[json!("phone-1")]);
+    stage.step("wait", &[json!(600)]);
+    let subscribe = json!({ "sessionId": "s1", "action": "subscribe" });
+    stage.step("asks", &[json!("phone-1"), json!("read-stream"), subscribe]);
+    assert_eq!(stage.bridge.terminal_streamed_session_ids(), ["s1"]);
+
+    // The words of a start reach a phone that watches the board of the task's project.
+    stage.step(
+        "asks",
+        &[
+            json!("phone-1"),
+            json!("read-board"),
+            json!({ "projectId": "p1" }),
+        ],
+    );
+    stage.step("wait", &[json!(1000)]);
+    let before = stage.log.entries().len();
+    stage.step("words", &[json!("a"), json!("Fetching")]);
+    stage.step("wait", &[json!(1000)]);
+    let told = stage.log.entries().split_off(before);
+    assert!(
+        told.iter().any(|entry| {
+            entry["to"] == "phone-1" && entry["sent"]["event"]["payload"]["ids"] == json!(["a"])
+        }),
+        "{told:?}"
+    );
+    stage.dispose();
+}
+
+#[test]
+fn a_development_pairing_starts_only_while_the_link_is_still_wanted() {
+    for (then, starts) in [("", true), ("switched off", false), ("closed", false)] {
+        let watches = Rc::new(Watches::default());
+        let stage = Stage::new(
+            json!({}),
+            link_to_the_relay(false),
+            &BTreeMap::new(),
+            Some(Rc::clone(&watches)),
+        );
+        let handle = stage.runtime.handle().clone();
+        let _inside = handle.enter();
+        stage.bridge.reconcile(link_to_the_relay(true).into());
+        match then {
+            "switched off" => stage.bridge.reconcile(link_to_the_relay(false).into()),
+            "closed" => stage.bridge.dispose(),
+            _ => {}
+        }
+        stage.settle();
+        assert_eq!(watches.open.get(), u32::from(starts), "{then}");
+        let files = stage.disk.files();
+        assert_eq!(files.contains_key(DESKTOP), starts, "{then}");
+        // Nothing else either: no keys are made for a link that nobody wants.
+        assert_eq!(files.is_empty(), !starts, "{then}");
+        stage.dispose();
+    }
+}
+
+#[test]
+fn a_development_pairing_whose_keys_cannot_be_kept_says_why_it_did_not_start() {
+    let watches = Rc::new(Watches::default());
+    let stage = Stage::new(
+        json!({ "sealing": "gone" }),
+        link_to_the_relay(false),
+        &BTreeMap::new(),
+        Some(Rc::clone(&watches)),
+    );
+    let handle = stage.runtime.handle().clone();
+    let _inside = handle.enter();
+    let lines = lines_of(|| {
+        stage.bridge.reconcile(link_to_the_relay(true).into());
+        stage.settle();
+    });
+    let says = "[mobile-bridge] dev quick pair could not start: ";
+    assert!(lines.iter().any(|line| line.starts_with(says)), "{lines:?}");
+    assert_eq!(watches.open.get(), 0);
+    assert!(!stage.disk.files().contains_key(DESKTOP));
+    stage.dispose();
+}
+
+/// A link that is switched off, what it runs later, what it tells the app, and what keeps that listener.
+pub(crate) fn idle_bridge() -> (Rc<MobileBridge>, Rc<TestBackground>, Arc<Log>, Box<dyn Any>) {
+    let stage = Stage::new(json!({}), link_to_the_relay(false), &BTreeMap::new(), None);
+    (
+        Rc::clone(&stage.bridge),
+        Rc::clone(&stage.background),
+        Arc::clone(&stage.log),
+        Box::new(stage),
+    )
 }

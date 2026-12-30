@@ -2,6 +2,7 @@
 //! the calls asked of everything else. `fixtures/record/app.ts` has the same for the original.
 
 mod engine;
+mod failures;
 mod launch;
 mod service;
 mod turns;
@@ -250,6 +251,11 @@ impl FakeApp {
                     self.set(&call[1]);
                     continue;
                 }
+                // The app opens a database while the engine waits.
+                "open" => {
+                    drop(Databases::existing(self, &values.text(0)));
+                    continue;
+                }
                 "tick" => {
                     tick(&self.stamps.clock, &self.timers, values.get(0));
                     continue;
@@ -381,6 +387,15 @@ impl Databases for FakeApp {
     }
 
     fn existing(&self, project_id: &str) -> Result<Option<crate::app::Database>> {
+        // Set by a test while it runs: the project is gone, or its database cannot be asked for.
+        if self.turns.lists("gone", project_id) {
+            return Ok(None);
+        }
+        if self.turns.lists("closed", project_id) {
+            return Err(WorkflowError::App(
+                "The database connection is not open".into(),
+            ));
+        }
         match self.databases.get(project_id) {
             Some(Database::Open(connection)) => Ok(Some(self.hold(connection))),
             Some(Database::Closed) => Err(WorkflowError::App(
@@ -534,6 +549,10 @@ impl Sessions for FakeApp {
         if let Err(error) = self.fail_if_told("spawn") {
             return soon(Err(error));
         }
+        // Set by a test: the agent ends before its start is answered.
+        if self.turns.get::<bool>("spawnExits") == Some(true) {
+            started["status"] = json!("exited");
+        }
         let started: Session = serde_json::from_value(started).unwrap();
         self.sessions.borrow_mut().push(started.clone());
         let agent = input.agent_name.unwrap();
@@ -570,6 +589,10 @@ impl Sessions for FakeApp {
     }
 
     fn raw_scrollback<'a>(&'a self, session_id: &'a str) -> LocalBoxFuture<'a, Result<String>> {
+        // Set by a test: the output of a session cannot be read.
+        if self.turns.get::<bool>("scrollbackFails") == Some(true) {
+            return soon(Err(WorkflowError::App("no output".into())));
+        }
         soon(Ok(format!("output of {session_id}")))
     }
 

@@ -129,6 +129,35 @@ async fn a_board_is_made_flat_as_in_the_original() {
     }
 }
 
+struct Unreadable;
+
+#[async_trait]
+impl BoardSource for Unreadable {
+    async fn read(&self, _file: &str) -> Result<Option<Vec<u8>>> {
+        Err(super::support::plain_error("the host is gone"))
+    }
+}
+
+/// One that keeps its own page is no failure. One whose file cannot be read is.
+#[tokio::test]
+async fn a_board_whose_file_cannot_be_read_fails_and_does_not_just_keep_its_page() {
+    let sheet = json!({ "styles": [{ "css": null, "href": "page.css", "media": "" }] });
+    let read = ReadBoard {
+        address: format!("{SERVED}/boards/1.html"),
+        height: 480.0,
+        board: Some(DrawnBoard::read(drawn(&sheet)).unwrap()),
+    };
+    let input = FlatBoardInput {
+        title: "Cart",
+        width: 800.0,
+        read: &read,
+        nonce: NONCE,
+        files: &Unreadable,
+    };
+    let error = flat_board(&input).await.map(|_| ()).unwrap_err();
+    assert_eq!(error.to_string(), "the host is gone");
+}
+
 /// What a board's frame does when it is asked.
 #[derive(Clone)]
 enum Answer {

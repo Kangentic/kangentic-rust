@@ -427,3 +427,18 @@ async fn runs_nothing_on_a_host_without_a_connection() {
     let error = targets.cli_invocation_for_target(&target, &[], &RunVariables::new());
     assert_eq!(error, Err(CliRunError::NotOnHost));
 }
+
+/// A place is the same only over the same connection: a new one has to be seen as a change.
+#[test]
+fn two_ways_to_a_host_are_the_same_only_when_they_are_one_connection() {
+    let host = || {
+        Arc::new(FakeHost {
+            answer: HostCommandResult::default(),
+            asked: Mutex::default(),
+        })
+    };
+    let one = host();
+    let files = PlaceFiles(one.clone());
+    assert_eq!(files, PlaceFiles(one));
+    assert_ne!(files, PlaceFiles(host()));
+}

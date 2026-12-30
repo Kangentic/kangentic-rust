@@ -359,7 +359,10 @@ impl AutomationRunner for FakeRunner {
 }
 
 async fn tell(case: &Case) -> Value {
-    let story: Story = case.argument(0);
+    tell_story(case, case.argument(0)).await
+}
+
+async fn tell_story(case: &Case, story: Story) -> Value {
     let rows = TestRows::with_rows(&CARD.map(str::to_owned));
     for statement in &story.sql {
         rows.execute(statement);
@@ -450,7 +453,8 @@ async fn tell(case: &Case) -> Value {
                     rest: (),
                 };
                 let ran = engine.run(&card, column(&run.column), run.trigger, options);
-                ran.await.unwrap()
+                ran.await
+                    .unwrap_or_else(|error| json!({ "error": error.to_string() }))
             }
         });
     }
@@ -484,4 +488,19 @@ fn asks_the_conditions_of_the_rows() {
 #[test]
 fn knows_whether_the_agent_comes_first() {
     tell_again("agent-starts-first");
+}
+
+/// A row that is held back and cannot be written down fails the move, and is never a row that went unsaid.
+#[test]
+fn says_that_a_held_row_could_not_be_written_down() {
+    let case = &cases("automations-that-are-off")[0];
+    let mut story: Value = case.argument(0);
+    let full = "CREATE TRIGGER full BEFORE INSERT ON automation_runs
+        BEGIN SELECT RAISE(FAIL, 'the disk is full'); END";
+    story["sql"].as_array_mut().unwrap().push(json!(full));
+    let story: Story = serde_json::from_value(story).unwrap();
+    let told = wait_for(tell_story(case, story));
+    let error = told["answers"][1]["error"].as_str().unwrap();
+    assert!(error.contains("the disk is full"), "{error}");
+    assert_eq!(told["runs"], json!([]));
 }

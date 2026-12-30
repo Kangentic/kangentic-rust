@@ -170,6 +170,70 @@ mod tests {
         }
     }
 
+    /// Node's words from `util.getSystemErrorMap()`.
+    #[test]
+    fn each_kind_of_file_failure_has_nodes_words() {
+        let denied = if cfg!(windows) {
+            "EPERM: operation not permitted"
+        } else {
+            "EACCES: permission denied"
+        };
+        for (kind, expected) in [
+            (io::ErrorKind::PermissionDenied, denied),
+            (io::ErrorKind::AlreadyExists, "EEXIST: file already exists"),
+            (io::ErrorKind::NotADirectory, "ENOTDIR: not a directory"),
+            (
+                io::ErrorKind::IsADirectory,
+                "EISDIR: illegal operation on a directory",
+            ),
+            (
+                io::ErrorKind::DirectoryNotEmpty,
+                "ENOTEMPTY: directory not empty",
+            ),
+            (
+                io::ErrorKind::StorageFull,
+                "ENOSPC: no space left on device",
+            ),
+            (
+                io::ErrorKind::ReadOnlyFilesystem,
+                "EROFS: read-only file system",
+            ),
+            (
+                io::ErrorKind::ResourceBusy,
+                "EBUSY: resource busy or locked",
+            ),
+            (io::ErrorKind::Other, "UNKNOWN: unknown error"),
+        ] {
+            let failure = NodeError::file_call(&io::Error::from(kind), "write");
+            assert_eq!(failure.message, format!("{expected}, write"), "{kind:?}");
+        }
+        if cfg!(unix) {
+            let refused = io::Error::from_raw_os_error(1);
+            let failure = NodeError::file_call(&refused, "write");
+            assert_eq!(failure.message, "EPERM: operation not permitted, write");
+            assert_eq!(network_code(&refused), Some("EPERM"));
+        }
+    }
+
+    #[test]
+    fn each_kind_of_network_failure_has_nodes_code() {
+        for (kind, code) in [
+            (io::ErrorKind::ConnectionRefused, "ECONNREFUSED"),
+            (io::ErrorKind::ConnectionReset, "ECONNRESET"),
+            (io::ErrorKind::ConnectionAborted, "ECONNABORTED"),
+            (io::ErrorKind::TimedOut, "ETIMEDOUT"),
+            (io::ErrorKind::NetworkUnreachable, "ENETUNREACH"),
+            (io::ErrorKind::HostUnreachable, "EHOSTUNREACH"),
+            (io::ErrorKind::NetworkDown, "ENETDOWN"),
+            (io::ErrorKind::AddrNotAvailable, "EADDRNOTAVAIL"),
+            (io::ErrorKind::BrokenPipe, "EPIPE"),
+            (io::ErrorKind::PermissionDenied, "EACCES"),
+        ] {
+            assert_eq!(network_code(&io::Error::from(kind)), Some(code), "{kind:?}");
+        }
+        assert_eq!(network_code(&io::Error::from(io::ErrorKind::Other)), None);
+    }
+
     #[test]
     fn a_refused_connection_has_nodes_code() {
         let refused = io::Error::from_raw_os_error(if cfg!(windows) { 10013 } else { 13 });

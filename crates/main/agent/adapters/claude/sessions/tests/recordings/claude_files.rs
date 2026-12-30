@@ -24,6 +24,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::bench::{distro_target, variables};
+use crate::claude_bench::ClaudeBench;
 use crate::computer::Computer;
 use crate::fake_disk::{FakeDisk, RECORDED_AT_MS};
 use crate::load;
@@ -938,4 +939,89 @@ async fn asks_a_host_whether_a_conversation_is_gone() {
         let requests = &*host.requests.lock().unwrap();
         case.assert_returns(&json!({ "gone": gone, "requests": requests }));
     }
+}
+
+/// The folder of a project on a host is trusted on the host. No file of this computer stands for it.
+#[tokio::test]
+async fn trusts_a_folder_of_a_host_on_the_host() {
+    let bench = ClaudeBench::linux();
+    let adapter = bench.adapter();
+    let host = Arc::new(FakeHost::new(&BTreeMap::new()));
+    let place = CliPlace::Ssh(host.place());
+    adapter
+        .ensure_trust("/mirror/api", Some(&place))
+        .await
+        .unwrap();
+    assert!(!host.requests.lock().unwrap().is_empty());
+    assert!(!bench.bench.disk.files().contains_key(STATE));
+
+    let mut unconnected = host.place();
+    unconnected.files = None;
+    let unconnected = CliPlace::Ssh(unconnected);
+    let trusted = adapter.ensure_trust("/mirror/api", Some(&unconnected));
+    assert!(trusted.await.is_err());
+}
+
+/// A copy of settings that the host no longer has must go. One that cannot be removed is a failure.
+#[tokio::test]
+async fn says_when_an_old_copy_of_settings_of_a_host_cannot_be_removed() {
+    let computer = Computer::linux(FakeDisk::default());
+    let copy = "/mirror/home/.claude/settings.json";
+    computer.disk.put(copy, "{}");
+    computer
+        .disk
+        .fail("remove", copy, ErrorKind::PermissionDenied);
+    let host = Arc::new(FakeHost::new(&BTreeMap::new()));
+    let trusted =
+        ensure_remote_claude_spawn_config(&computer.machine, "/mirror/api", &host.place()).await;
+    assert!(trusted.is_err());
+}
+
+/// A preview changes entries below its own folder only. A list where the projects belong has none, so the file stays.
+#[tokio::test]
+async fn a_preview_leaves_a_file_whose_projects_are_a_list() {
+    let computer = Computer::linux(FakeDisk::default());
+    computer.disk.put(STATE, r#"{"projects":[]}"#);
+    let (trust, _) = trust_of(&computer);
+    trust.change_only_below("/data-preview");
+    trust
+        .ensure_worktree_trust("/data-preview/clone", None)
+        .await
+        .unwrap();
+    assert_eq!(computer.disk.count("write"), 0);
+    assert_eq!(computer.disk.files()[STATE], r#"{"projects":[]}"#);
+}
+
+/// A lock that somebody holds only leaves the write out. One that cannot be made at all is a failure.
+#[tokio::test(start_paused = true)]
+async fn says_when_the_lock_of_claudes_file_cannot_be_made() {
+    let computer = Computer::linux(FakeDisk::default());
+    computer.disk.put(STATE, "{}");
+    let lock = format!("{STATE}.lock");
+    computer
+        .disk
+        .fail("mkdir", &lock, ErrorKind::ReadOnlyFilesystem);
+    let (trust, _) = trust_of(&computer);
+    let failure = trust.ensure_worktree_trust("/p/repo", None).await;
+    assert!(
+        matches!(failure, Err(ClaudeTrustError::Lock(_))),
+        "{failure:?}"
+    );
+    assert_eq!(computer.disk.files()[STATE], "{}");
+}
+
+/// The home a path was reported in is another one than Claude runs in now, and it cannot be listed.
+#[test]
+fn proves_nothing_about_a_reported_home_that_cannot_be_listed() {
+    let computer = Computer::linux(FakeDisk::default());
+    let projects = "/other-home/projects";
+    computer.disk.put(&format!("{projects}/-other/x.jsonl"), "");
+    computer
+        .disk
+        .fail("list", projects, ErrorKind::PermissionDenied);
+    let paths = [format!("{projects}/-repo/{MISSING}.jsonl")];
+    assert_eq!(
+        is_gone(&computer, &paths, None),
+        json!([{ "gone": false, "refusedBy": "root_unreadable" }, false])
+    );
 }

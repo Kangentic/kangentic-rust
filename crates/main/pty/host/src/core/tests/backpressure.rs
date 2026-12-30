@@ -10,6 +10,7 @@ use kangentic_pty_output::buffer::backpressure::{
 
 use super::*;
 use crate::spawn::testing::on_local_set;
+use crate::test_log::Log;
 
 const READ: usize = 64 * 1024;
 const MEGABYTE: usize = 1024 * 1024;
@@ -250,6 +251,8 @@ async fn a_pause_is_looked_at_only_while_there_is_one() {
 #[tokio::test(start_paused = true)]
 async fn a_pause_nobody_ends_is_let_go_and_the_next_one_comes_later_until_the_window_answers() {
     on_local_set(async {
+        let log = Log::default();
+        let _heard = log.hear();
         let (rig, terminal) = paused_for_nobody().await;
         after(STALE_PAUSE_MS - STALE_PAUSE_CHECK_MS).await;
         assert!(is_paused(&rig).await);
@@ -258,6 +261,15 @@ async fn a_pause_nobody_ends_is_let_go_and_the_next_one_comes_later_until_the_wi
         assert_eq!(
             (&pipeline["paused"], &pipeline["inFlightBytes"]),
             (&json!(false), &json!(0))
+        );
+        let said = log.about("unacknowledged");
+        assert_eq!(said.len(), 1);
+        assert!(
+            said[0].starts_with("WARN [pty-host] session session- paused with ")
+                && said[0].ends_with(
+                    "resuming it with a raised high water until a renderer acknowledges again"
+                ),
+            "{said:?}"
         );
         for _ in 0..BACKPRESSURE_HIGH_WATER / READ * 2 {
             rig.feed(&terminal, &read()).await;

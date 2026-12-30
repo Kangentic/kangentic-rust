@@ -515,6 +515,39 @@ async fn saves_behind_an_open_read_are_written_once_with_the_newest() {
 }
 
 #[tokio::test]
+async fn saves_that_nobody_waits_for_are_written_once_after_the_read_with_the_newest() {
+    let app = app("win32");
+    app.with_open_read().await;
+    let before = app.writer.writes.load(Ordering::Relaxed);
+    for theme in ["ember", "sky"] {
+        app.settings
+            .save_project_overrides_later(&app.project, themed(theme));
+    }
+    assert_eq!(app.theme(), "sky");
+    app.close_read().await;
+    assert!(app.settings.project_overrides_written(&app.project).await);
+    assert_eq!(app.writer.writes.load(Ordering::Relaxed), before + 1);
+    assert_eq!(app.theme_on_disk(), "sky");
+}
+
+#[tokio::test]
+async fn a_file_that_was_only_touched_is_read_once_more_and_then_left() {
+    let app = app("linux");
+    app.write(&app.project, r#"{ "theme": "forest" }"#);
+    assert_eq!(app.theme(), "forest");
+    let before = std::time::SystemTime::now() - Duration::from_secs(60);
+    fs::File::options()
+        .write(true)
+        .open(config_file(&app.project))
+        .unwrap()
+        .set_modified(before)
+        .unwrap();
+    app.checked().await;
+    app.checked().await;
+    assert_eq!((app.theme().as_str(), app.read_count()), ("forest", 1));
+}
+
+#[tokio::test]
 async fn a_waiting_save_that_fails_is_told_and_still_holds() {
     let app = app("win32");
     app.with_open_read().await;

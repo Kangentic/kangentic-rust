@@ -137,6 +137,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_window_gets_the_theme_and_the_pointer_that_the_app_names() {
+        for theme in [Theme::Dark, Theme::Light] {
+            assert_eq!(theme_from(theme_of(theme)), theme);
+        }
+        assert_eq!(theme_of(Theme::Dark), library::Theme::Dark);
+        for (asked, given) in [
+            (CursorIcon::Hand, library::CursorIcon::Hand),
+            (CursorIcon::Text, library::CursorIcon::Text),
+            (CursorIcon::Wait, library::CursorIcon::Wait),
+            (CursorIcon::Progress, library::CursorIcon::Progress),
+            (CursorIcon::Move, library::CursorIcon::Move),
+            (CursorIcon::Help, library::CursorIcon::Default),
+        ] {
+            assert_eq!(cursor_of(asked), given);
+        }
+    }
+
+    #[test]
     fn a_window_stands_in_the_middle_of_the_free_part() {
         let free = PhysicalRect {
             position: PhysicalPosition::new(1920, 40),

@@ -125,6 +125,27 @@ async fn sweeps_on_after_a_defect() {
     );
 }
 
+/// The task is read again once its lock is free. A push that was heard before the task was deleted then writes
+/// nothing and fails nothing.
+#[tokio::test]
+async fn a_pushed_branch_of_a_task_that_is_deleted_meanwhile_is_let_go() {
+    let board = json!({ "tasks": [{ "id": "t", "session_id": "s" }] });
+    let told = play_board(
+        board,
+        json!([
+            ["hold", "t"],
+            ["pushed", "s", "feature"],
+            ["sql", "DELETE FROM tasks"],
+            ["release"]
+        ]),
+    )
+    .await;
+    assert_eq!(told[1]["goesOn"], true, "{}", told[1]);
+    let ended = told[3]["asked"].to_string();
+    assert!(ended.contains("ended 1"), "{ended}");
+    assert!(!ended.contains("rror"), "{ended}");
+}
+
 #[test]
 fn picks_the_one_checked_longest_ago() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "next-due-pr") {

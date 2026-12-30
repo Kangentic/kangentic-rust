@@ -503,3 +503,16 @@ async fn hands_the_rest_on_and_listens_to_the_sessions() {
     ];
     assert_eq!(app.asked(), expected);
 }
+
+#[tokio::test(start_paused = true)]
+async fn starts_the_command_in_a_session_of_the_app_and_waits_between_two_looks() {
+    let (deps, app) = deps_of(FakeApp::default());
+    let target = deps.target(PROJECT, TASK).unwrap().unwrap();
+    let input = crate::serve_spawn_input("session-1", &target, "npm run serve", None);
+    deps.spawn(input).await.unwrap();
+    assert_eq!(app.asked(), ["spawn npm run serve"]);
+
+    let before = tokio::time::Instant::now();
+    deps.sleep(Duration::from_secs(1)).await;
+    assert_eq!(before.elapsed(), Duration::from_secs(1));
+}

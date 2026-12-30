@@ -690,6 +690,40 @@ async fn makes_no_folder_for_a_session() {
     assert!(running.writer.approves("s2"));
 }
 
+/// Without a folder of the project nothing says where the hook of a session looks.
+#[tokio::test(start_paused = true)]
+async fn writes_nothing_for_a_project_without_a_folder() {
+    let running = running();
+    running.app.boards().projects.get_mut("home").unwrap().path = String::new();
+    running.note("s1");
+    assert_eq!(running.writes("s1"), 0);
+    running.assert_file("s1", None);
+    // A start that noted the folder needs no project.
+    let spawned = SpawnedSession {
+        session_dir: folder("s2"),
+        bypass_available: false,
+    };
+    running.spawns.note("s2", spawned);
+    running.note("s2");
+    assert_eq!(running.writes("s2"), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn leaves_a_session_that_ends_in_the_middle_of_a_pass() {
+    let running = running();
+    running.note("s1");
+    running.note("s2");
+    running.set_mode(PermissionMode::Auto);
+    let writer = Arc::clone(&running.writer);
+    *running.app.during_write.lock().unwrap() = Some(Box::new(move || {
+        writer.forget_session("s2");
+    }));
+    running.change_board().await;
+    assert_eq!((running.writes("s1"), running.writes("s2")), (2, 1));
+    assert!(!running.writer.approves("s2"));
+    assert_eq!(running.file("s2").as_deref(), Some(APPROVING));
+}
+
 /// A session whose agent can do something else is written at once, here where the log is heard.
 #[tokio::test(start_paused = true)]
 async fn logs_a_missing_folder_once_until_a_write_works() {

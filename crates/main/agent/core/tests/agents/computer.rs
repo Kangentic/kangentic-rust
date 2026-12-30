@@ -206,6 +206,9 @@ pub struct Computer {
     pub agents: AgentRegistry,
     #[allow(dead_code, reason = "the tests of the bridge have this file too")]
     pub made: Made,
+    /// Where the programs are asked for.
+    #[allow(dead_code, reason = "the tests of the bridge have this file too")]
+    pub off_main: Arc<OffMain>,
     runs: Runs,
     /// Holds the home folder and the temporary one, which are deleted with it.
     folder: TempDir,
@@ -256,10 +259,11 @@ impl Computer {
             })));
         }
         let (home, temp) = (home.to_string_lossy(), temp.to_string_lossy());
-        let (agents, made) = agents(&home, &temp, platform, off_main);
+        let (agents, made) = agents(&home, &temp, platform, Arc::clone(&off_main));
         Self {
             agents,
             made,
+            off_main,
             runs,
             folder,
         }

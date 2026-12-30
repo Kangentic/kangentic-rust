@@ -111,4 +111,20 @@ mod tests {
             case.assert_returns(&json_equal(&case.argument(0), &case.argument(1)));
         }
     }
+
+    /// What a hand-written board file holds is shown in warnings as JavaScript writes it.
+    #[test]
+    fn a_value_reads_as_javascript_writes_it() {
+        for (value, text) in [
+            (serde_json::json!(null), "null"),
+            (serde_json::json!(true), "true"),
+            (serde_json::json!(1.0), "1"),
+            (serde_json::json!(1.5), "1.5"),
+            (serde_json::json!("a b"), "a b"),
+            (serde_json::json!([1, null, [2, 3]]), "1,,2,3"),
+            (serde_json::json!({ "a": 1 }), "[object Object]"),
+        ] {
+            assert_eq!(string_of(&value), text, "{value}");
+        }
+    }
 }

@@ -477,3 +477,30 @@ async fn a_probe_armed_again_leaves_no_timer_behind() {
     assert!(!probe.is_armed());
     assert_eq!(probe.read().events.len(), 1);
 }
+
+/// The parts that have no monitor of their own count on the one of the process.
+#[test]
+fn work_of_a_part_reaches_the_monitor_of_the_process() {
+    use kangentic_diagnostics::event_loop_lag::{is_timing_sync_work, record_sync_span};
+
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    LagMonitor::global().relay_slow_sync_spans(Some(Arc::new({
+        let heard = Arc::clone(&heard);
+        move |label, _| heard.lock().unwrap().push(label.to_owned())
+    })));
+    assert!(is_timing_sync_work());
+    record_sync_span("global:probe", 200.0);
+    LagMonitor::global().relay_slow_sync_spans(None);
+    assert!(
+        heard
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|label| label == "global:probe")
+    );
+
+    // Stopping what never started is nothing.
+    let monitor = LagMonitor::new(HandClock::new());
+    monitor.stop();
+    assert!(!monitor.report().monitoring);
+}

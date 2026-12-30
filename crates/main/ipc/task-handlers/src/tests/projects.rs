@@ -62,6 +62,7 @@ use super::fake_disk::FakeDisk;
 use super::relocations::relocation;
 use super::resumes::held_messages;
 use super::sessions::Signals;
+use super::testing_log::Log;
 use super::world::{FakeApp, World, project};
 use crate::app::{
     AppState, Failure, FixedTags, MainWindow, McpConnection, OpenProject, ProjectRepos, Reports,
@@ -1495,6 +1496,125 @@ fn opens_the_project_of_a_folder() {
 #[test]
 fn deletes_a_project() {
     replay("projects-deleted", app, App::call);
+}
+
+/// `PROJECT_DELETE` for an id with no project: only the row is asked to go, and nothing of a folder is touched.
+#[test]
+fn deleting_a_project_that_is_not_there_takes_only_its_row() {
+    let bench = Bench::new();
+    let given: ProjectWorld = serde_json::from_value(json!({})).unwrap();
+    let app = app(&bench, given);
+    bench.events();
+    let messages = app.messages.clone();
+    let deleted = messages.delete("gone").now_or_never().unwrap().unwrap();
+    assert!(deleted.folder_left.is_none());
+    assert_eq!(bench.events(), [json!(["delete", "gone"])]);
+}
+
+/// The open project `p` in `/p`, with one task that has a worktree, and the files of its database.
+fn one_project(answers: Value) -> ProjectWorld {
+    let task = "INSERT INTO tasks (id, title, swimlane_id, position, created_at, updated_at, \
+                display_id, worktree_path, branch_name) VALUES ('0123abcdef', 'One', \
+                '00000000-0000-4000-8000-000000000003', 0, 't', 't', 1, \
+                '/p/.kangentic/worktrees/1', 'one')";
+    serde_json::from_value(json!({
+        "projects": [{ "id": "p", "name": "One", "path": "/p" }],
+        "files": {
+            "/p/README.md": "x",
+            "/p/.kangentic/worktrees/1/a": "x",
+            "/data/projects/p.db": "x",
+            "/data/projects/p.db-wal": "x",
+        },
+        "sql": { "p": [task] },
+        "open": { "id": "p", "path": "/p" },
+        "answers": answers,
+    }))
+    .unwrap()
+}
+
+/// Deletes `p` to the end: what was left of its folder, and what was asked on the way.
+fn delete_p(bench: &Rc<Bench>, app: &App) -> (Option<ProjectFolderLeft>, Vec<Value>) {
+    use kangentic_workflows::agent_app::Background as _;
+
+    let (messages, told) = (app.messages.clone(), Rc::new(RefCell::new(None)));
+    let keep = told.clone();
+    bench.events();
+    bench.spawn(Box::pin(async move {
+        keep.replace(Some(messages.delete("p").await));
+    }));
+    bench.settle();
+    let answer = told.take().unwrap().unwrap();
+    (answer.folder_left, bench.events())
+}
+
+fn asked(events: &[Value], name: &str) -> bool {
+    events.iter().any(|event| event[0] == name)
+}
+
+/// A link may hide in a folder that nobody could list, and what it points at would go with `.kangentic`.
+#[test]
+fn a_worktree_folder_that_cannot_be_listed_keeps_the_projects_folder_on_disk() {
+    for (failure, keeps) in [
+        (io::ErrorKind::PermissionDenied, true),
+        (io::ErrorKind::NotFound, false),
+    ] {
+        let bench = Bench::new();
+        let app = app(&bench, one_project(json!({})));
+        let listed = "/p/.kangentic/worktrees";
+        app.desk.disk.fail("list", listed, failure);
+        let (left, events) = delete_p(&bench, &app);
+        let left = left.map(|left| left.path);
+        assert_eq!(left.as_deref(), keeps.then_some("/p/.kangentic"));
+        assert_eq!(asked(&events, "remove-folder"), !keeps, "{events:?}");
+        let told = events
+            .iter()
+            .any(|event| event.to_string().contains("delete_links_unreadable"));
+        assert_eq!(told, keeps, "{events:?}");
+    }
+}
+
+#[test]
+fn a_database_file_that_will_not_go_is_said_and_the_project_still_goes() {
+    let bench = Bench::new();
+    let app = app(&bench, one_project(json!({})));
+    let denied = io::ErrorKind::PermissionDenied;
+    app.desk
+        .disk
+        .fail("remove", "/data/projects/p.db-wal", denied);
+    let log = Log::listen();
+    let (left, events) = delete_p(&bench, &app);
+    assert!(left.is_none());
+    assert!(events.contains(&json!(["delete", "p"])), "{events:?}");
+    assert!(!app.desk.disk.files().contains_key("/data/projects/p.db"));
+    // The third file is not there, which is no failure.
+    log.assert_says(
+        &["WARN", "Could not remove /data/projects/p.db-wal"],
+        &["p.db-shm"],
+    );
+}
+
+#[test]
+fn a_worktree_that_does_not_come_off_stops_no_deletion_and_is_said() {
+    let bench = Bench::new();
+    let busy = json!({ "is-git": true, "remove-worktree": { "$throws": "it is busy" } });
+    let app = app(&bench, one_project(busy));
+    let log = Log::listen();
+    let (_, events) = delete_p(&bench, &app);
+    assert!(asked(&events, "discard-spares"), "{events:?}");
+    assert!(events.contains(&json!(["delete", "p"])), "{events:?}");
+    let said = "Failed to detach worktree for task 0123abcd: it is busy";
+    log.assert_says(&["ERROR", said], &[]);
+}
+
+/// A folder that is no repository has no worktrees to ask git about.
+#[test]
+fn a_deleted_project_without_a_repository_asks_git_to_remove_nothing() {
+    let bench = Bench::new();
+    let app = app(&bench, one_project(json!({})));
+    let (_, events) = delete_p(&bench, &app);
+    assert!(!asked(&events, "remove-worktree"), "{events:?}");
+    assert!(!asked(&events, "discard-spares"), "{events:?}");
+    assert!(events.contains(&json!(["delete", "p"])), "{events:?}");
 }
 
 #[test]

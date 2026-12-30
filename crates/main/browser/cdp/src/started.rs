@@ -123,6 +123,27 @@ mod tests {
         assert_eq!(slow.await, 2);
     }
 
+    #[tokio::test]
+    #[should_panic(expected = "the work broke")]
+    async fn a_panic_in_the_work_reaches_whoever_waits() {
+        start(&Handle::current(), async {
+            tokio::task::yield_now().await;
+            panic!("the work broke");
+        })
+        .await;
+    }
+
+    #[test]
+    fn work_cut_off_by_the_end_of_the_program_answers_nobody() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        let mut work = start(runtime.handle(), std::future::pending::<()>());
+        drop(runtime);
+        let mut context = Context::from_waker(Waker::noop());
+        assert!(Pin::new(&mut work).poll(&mut context).is_pending());
+    }
+
     /// A page action deep in work the driver moved to another task still knows it runs for an observe
     /// tool. Losing the tier there would type into the user's page.
     #[tokio::test(start_paused = true)]

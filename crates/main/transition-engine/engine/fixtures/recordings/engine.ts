@@ -58,7 +58,7 @@ interface OutsideFacts {
   pushFails?: string;
   account?: { id: string; kind: 'default' | 'folder'; env: Record<string, string> };
   accountFails?: string;
-  spawns?: 'running' | 'queued';
+  spawns?: 'running' | 'queued' | 'exited';
   spawnFails?: string;
   transcript?: string;
   /** The commit the folder is at. False fails, and one that is left out has nobody to ask. */
@@ -434,6 +434,8 @@ const FRESH: Story[] = [
   },
   // An automation's own agent, which nobody types to.
   { sql: LONG_SQL, agent: { inputBox: true }, steps: [{ legacy: { config: { agent: 'fake', promptTemplate: '{{description}}', nonInteractive: true } } }] },
+  // A terminal that failed to start: the program has not run.
+  { agent: { callerId: true }, outside: { spawns: 'exited' }, steps: [start()] },
 ];
 
 const RESUMES: Story[] = [
@@ -575,6 +577,8 @@ const SHIMS: Story[] = [
   { agent: { ...SHIM, inputBox: true }, outside: { shell: 'cmd.exe' }, steps: [{ legacy: { config: { agent: 'fake', promptTemplate: '{{title}} & go', nonInteractive: true } } }] },
   // The project is on a host.
   { agent: { callerId: true, hostFiles: true }, outside: { host: true, shell: 'cmd.exe' }, steps: [start({ overrides: { firstMessage: '{{title}} & go' } })] },
+  // Too long for cmd, with nothing put under it that could be left out.
+  { agent: SHIM, outside: { shell: 'cmd.exe' }, steps: [start({ overrides: { firstMessage: 'y'.repeat(9_000) } })] },
 ];
 
 const recorded = (stories: Story[], values: object = {}) => ({ call: tell, inputs: stories.map((story) => [story]), files: {}, platform: 'linux', now: NOW, ...values });

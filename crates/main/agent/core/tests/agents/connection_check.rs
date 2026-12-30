@@ -2,6 +2,7 @@
 //! is called and no program is started.
 
 use std::rc::Rc;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -240,6 +241,25 @@ async fn a_folder_that_cannot_be_made_is_the_error() {
     let expected = json!({ "connected": false, "error": error });
     assert_eq!(answer_to(&scenario, &check).await, expected);
     // Neither a relay nor a run follows the read of the distro.
+    assert_eq!(held(&asked).last(), Some(&json!(["facts", "Ubuntu"])));
+}
+
+#[tokio::test]
+async fn a_script_that_cannot_be_written_is_the_error_and_nothing_runs() {
+    let scenario = Scenario {
+        answers: Some(Answers::Status(200)),
+        distros: vec!["Ubuntu".to_owned()],
+        start_stopped: true,
+        ..Scenario::default()
+    };
+    let files = Arc::new(Conversations::default());
+    // A file in the temporary folder, so that the folder of the check can be made.
+    files.write(r"C:\temp\kept", b"").expect("a file");
+    files.is_full.store(true, Ordering::SeqCst);
+    let asked = Asked::default();
+    let check = check_of(&scenario, files, &asked);
+    let expected = json!({ "connected": false, "error": "From Ubuntu: the disk is full" });
+    assert_eq!(answer_to(&scenario, &check).await, expected);
     assert_eq!(held(&asked).last(), Some(&json!(["facts", "Ubuntu"])));
 }
 

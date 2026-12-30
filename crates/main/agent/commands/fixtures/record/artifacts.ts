@@ -179,6 +179,10 @@ const hostSteps: Step[] = [
   ['artifact_list', {}, { host: null }], save({ path: '/home/dev/plan', name: 'Plan' }), draft({ path: '/home/dev/plan' }, CAPTURES), kit({}, { serves: true }), ['local_artifacts_move_refusal', { taskId: 't1' }], ['artifact_list', {}, onHost([['missing']])], ['artifact_list', {}, onHost([['refused', 'ok']])], ['artifact_list', {}, onHost([['error:cd']])],
   save({ path: '/home/dev/plan', name: 'Plan' }, onHost([['refused']])), save({ path: '/home/dev/plan', name: 'Plan' }, onHost([['missing']])), save({ path: '/home/dev/plan', name: 'Plan' }, onHost([['file:../x', 'ok']])), save({ path: '/home/dev/plan', name: 'Plan' }, onHost([['toomany', 'ok']])), save({ path: '/home/dev/plan', name: 'Plan' }, onHost([[]])),
   draft({ path: '/home/dev/plan' }, { ...onHost([LISTED], HOST_FILES), ...seenDraft('a.html', 'canvas.json') }), draft({ path: '/home/dev/plan', file: 'a.html' }, onHost([LISTED], HOST_FILES)),
+  // A move asks for the artifacts of a task: the host says no, and the link is down.
+  ['local_artifacts_move_refusal', { taskId: 't1' }, onHost([['refused', 'ok']])], ['local_artifacts_move_refusal', { taskId: 't1' }, onHost([['error:cd']])],
+  // A board of a draft whose file cannot be read.
+  draft({ path: '/home/dev/plan' }, { ...onHost([LISTED], { listening: [], files: { ...HOST_FILES.files, '/home/dev/plan/a.html': { error: 'The link is down.' } } }), ...seenDraft('a.html') }),
 ];
 
 export const artifacts = {

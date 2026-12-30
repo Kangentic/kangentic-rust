@@ -252,4 +252,13 @@ mod tests {
         assert!(system::processes().iter().any(|process| process.id == me));
         assert!(system::command_line(me).contains("chromium_pane"));
     }
+
+    /// Only reads the list of processes.
+    #[test]
+    fn the_helper_that_runs_comes_first_and_a_process_that_does_not_has_no_line() {
+        let me = std::process::id();
+        let first = of_browser(me).first().map(|one| (one.id, one.kind));
+        assert_eq!(first, Some((me, ProcessKind::Browser)));
+        assert_eq!(system::command_line(0), "");
+    }
 }

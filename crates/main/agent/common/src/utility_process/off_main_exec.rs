@@ -641,4 +641,43 @@ mod tests {
         assert_eq!(asked[1].1, Duration::from_secs(600));
         assert!(processes.started().is_empty());
     }
+
+    /// `execRunFailureOf`: a host that is gone and any other error of it have no exit code to tell.
+    #[test]
+    fn names_the_errors_of_the_host_without_a_code() {
+        for (error, expected) in [
+            (
+                ExecError::HostExited("the pty host exited".to_owned()),
+                ExecFailureKind::HostUnavailable,
+            ),
+            (ExecError::Other("boom".to_owned()), ExecFailureKind::Other),
+        ] {
+            let failure = exec_run_failure_of(&error);
+            assert_eq!((failure.kind, failure.exit_code), (expected, None));
+        }
+    }
+
+    /// What ran a program can be lost without a word of how it ended, which is no success.
+    #[tokio::test]
+    async fn fails_a_run_that_was_lost_without_an_end() {
+        let (_, other) = crate::process::fake::FakeChild::start(
+            "git",
+            &[],
+            &SpawnOptions::default(),
+            None,
+            false,
+        );
+        let command = ExecCommand::Line("git log".to_owned());
+        let failed = run_exec(&command, ExecOptions::default(), |_, _, _| {
+            let (_, events) = tokio::sync::mpsc::unbounded_channel();
+            Child {
+                handle: other.handle,
+                events,
+            }
+        })
+        .await
+        .unwrap_err();
+        assert_eq!(failed.message, "Command failed: git log\n");
+        assert_eq!((failed.exit_code, failed.killed), (None, false));
+    }
 }

@@ -6,10 +6,12 @@ use std::collections::HashSet;
 use std::error::Error;
 use std::future::ready;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::future::{Either, LocalBoxFuture, select};
 use indexmap::IndexMap;
+use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::AgentInfo;
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, WslShellSpec, WslTags};
 use kangentic_agent_common::process::{
@@ -43,14 +45,15 @@ use kangentic_git_core::worktree_head::{CommitSubject, CommitsSince};
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_pty_lifecycle::terminal_submit::{InjectionCommand, InjectionVerifyMode};
 use kangentic_pty_lifecycle::turn_settled::SessionTurns;
-use kangentic_remote_hosts::host_script::HostScriptRunner;
+use kangentic_remote_hosts::host_script::{HostScriptRunner, host_script_runner};
+use kangentic_remote_hosts::host_transfer::ProjectHosts;
 use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls};
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{
     ActivityState, AgentCapabilities, AnswerCapabilities, AppConfig, NotificationInput, Number,
-    ResumeAccountMatch, Session, SessionIdCreationOutcome, SessionRecord, SessionStatus,
-    StoredCliTarget, SubmissionContextType, SwimlaneRole, Task,
+    ProjectRemote, ResumeAccountMatch, Session, SessionIdCreationOutcome, SessionRecord,
+    SessionStatus, StoredCliTarget, SubmissionContextType, SwimlaneRole, Task,
 };
 use kangentic_transition_engine::agent::{Agent, Asked, ResumePromptDelivery, SubmissionVerifier};
 use kangentic_transition_engine::cleanup_outside::SessionEnds;
@@ -70,7 +73,7 @@ use tokio_util::sync::CancellationToken;
 use super::bench::Bench;
 use super::world::FakeApp;
 use crate::agent_spawn::{CommitReads, FinalReplies, OpenBoard, ResumeControllers, StartGit};
-use crate::app::{Agents, Failure, ServiceAgent, SessionPathContext, Sessions};
+use crate::app::{Agents, BackgroundStopper, Failure, ServiceAgent, SessionPathContext, Sessions};
 use crate::owed_message_delivery::{BackgroundMessages, KeystrokeScheduler, OnMessageOutcome};
 
 thread_local! {
@@ -128,6 +131,64 @@ impl FakeAgent {
 }
 
 impl Agent for FakeAgent {
+    fn stated_permission_mode_wins_on_resume(&self) -> bool {
+        false
+    }
+
+    fn resume_keeps_session_model(&self) -> bool {
+        false
+    }
+
+    fn can_verify_slash_submission(&self) -> bool {
+        true
+    }
+
+    fn can_escalate_on_verification_failure(&self) -> bool {
+        true
+    }
+
+    fn stops_background_sessions(&self) -> bool {
+        false
+    }
+
+    fn resolve_resumable_session_id<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, String>> {
+        None
+    }
+
+    fn locate_resume_history_file<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+        _: Option<&'a kangentic_agent_common::agent::cli_target::CliPlace>,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, Option<String>>> {
+        None
+    }
+
+    fn on_project_relocated<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+    ) -> Option<kangentic_transition_engine::agent::Asked<'a, ()>> {
+        None
+    }
+
+    fn prove_conversation_gone<'a>(
+        &'a self,
+        _: kangentic_transition_engine::agent::GoneConversation<'a>,
+    ) -> Option<
+        kangentic_transition_engine::agent::Asked<
+            'a,
+            kangentic_transition_engine::agent::ConversationProof,
+        >,
+    > {
+        None
+    }
+
     fn resume_prompt_delivery(&self) -> ResumePromptDelivery {
         if self.facts.types_resume_prompt {
             ResumePromptDelivery::Typed
@@ -178,6 +239,8 @@ impl AgentParser for NamedParser {
 }
 
 impl LaunchAgent for FakeAgent {
+    fn abandon_fresh_session(&self, _: &str, _: &kangentic_shared_types::ResolvedExecutionTarget) {}
+
     fn name(&self) -> &str {
         &self.name
     }
@@ -257,6 +320,31 @@ impl LaunchAgent for FakeAgent {
 impl ServiceAgent for FakeAgent {
     fn has_tools_on_first_turn(&self) -> bool {
         self.facts.tools.as_deref() == Some("at once")
+    }
+
+    fn background_session_of<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+        _: Option<&'a CliPlace>,
+    ) -> Option<Asked<'a, Option<String>>> {
+        None
+    }
+
+    fn background_stopper(&self) -> Option<BackgroundStopper> {
+        None
+    }
+
+    fn on_worktree_removed<'a>(
+        &'a self,
+        _: &'a str,
+        _: Option<&'a CliPlace>,
+    ) -> Option<Asked<'a, ()>> {
+        None
+    }
+
+    fn sweep_removed_folder_trust(&self) -> Option<Asked<'_, usize>> {
+        None
     }
 }
 
@@ -931,8 +1019,26 @@ impl StartHosts for Outside {
         Box::pin(ready(Ok(None)))
     }
 
-    fn script_runner(&self, _: Option<&str>, _: &str) -> Result<Option<HostScriptRunner>, Caught> {
-        Ok(None)
+    fn script_runner(
+        &self,
+        project_path: Option<&str>,
+        local_folder: &str,
+    ) -> Result<Option<HostScriptRunner>, Caught> {
+        if self.fake.quiet::<bool>("script-host", "") != Some(true) {
+            return Ok(None);
+        }
+        // A project on a host that cannot be reached.
+        let hosts = ProjectHosts {
+            platform: Platform::Linux,
+            remote_of_project: Arc::new(|_: &str| {
+                Ok(Some(ProjectRemote {
+                    host_id: "h".to_owned(),
+                    path: "/srv/repo".to_owned(),
+                }))
+            }),
+            access: Arc::new(|_| None),
+        };
+        Ok(host_script_runner(&hosts, project_path, local_folder).unwrap())
     }
 }
 

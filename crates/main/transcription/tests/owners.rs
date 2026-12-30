@@ -237,3 +237,13 @@ async fn a_stuck_session_stops_blocking_other_windows() {
     owners.send_to_owner("d1", "late");
     assert_eq!(stuck.sent(), ["late"]);
 }
+
+#[tokio::test]
+async fn a_window_that_leaves_after_the_app_let_go_of_dictation_cancels_nothing() {
+    let (sessions, owners) = setup();
+    let window = FakeWindow::default();
+    start(&owners, &sessions, &window, "one").await;
+    drop(owners);
+    window.leave();
+    assert_eq!(sessions.cancelled(), Vec::<String>::new());
+}

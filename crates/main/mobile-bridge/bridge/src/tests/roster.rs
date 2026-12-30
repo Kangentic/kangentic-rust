@@ -1,6 +1,7 @@
 //! The list of paired phones, against the recording and the files it left.
 
 use std::collections::BTreeMap;
+use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -10,6 +11,7 @@ use kangentic_protocol::capabilities::verbs::CapabilityVerb;
 use kangentic_protocol::crypto::primitives::{bytes_to_hex, hex_to_bytes};
 use serde_json::{Value, json};
 
+use super::logged::lines_of;
 use crate::roster_store::{AddDevice, PairedDeviceRoster, RosterError, RosterParts, RosterStore};
 use crate::testing::{FixedDate, KeptReports, MemoryDisk, cases, identity};
 
@@ -147,4 +149,28 @@ fn a_list_on_a_network_share_that_does_not_answer_is_not_written_over() {
     assert_eq!(disk.files(), before);
     disk.lost_share.store(false, Ordering::Relaxed);
     assert_eq!(store.load(&identity()).devices.len(), 1);
+}
+
+#[test]
+fn a_list_that_cannot_be_deleted_stays_and_the_log_says_so() {
+    let disk = MemoryDisk::with(&BTreeMap::new());
+    let store = store(&disk, &Arc::new(KeptReports::default()));
+    let device = AddDevice {
+        device_id: "phone-1".to_owned(),
+        static_public_key: [3; 32],
+        display_name: "Phone".to_owned(),
+        capabilities: Vec::new(),
+        expires_at: None,
+        access_level: None,
+        added_by_dev_rig: false,
+    };
+    store.add_or_replace(&identity(), device).unwrap();
+    let before = disk.files();
+    *disk.remove_fails.lock().unwrap() = Some(io::ErrorKind::PermissionDenied);
+    let lines = lines_of(|| store.clear());
+    assert_eq!(
+        lines,
+        ["[mobile-bridge/roster-store] failed to clear roster"]
+    );
+    assert_eq!(disk.files(), before);
 }

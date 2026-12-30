@@ -68,6 +68,8 @@ const UPDATES: Input[] = [
   update({ description: 'D', descriptionEdits: [{ find: 'a', replace: '' }] }), update({ description: 'D', appendDescription: '' }), update({ descriptionEdits: [{ find: 'a', replace: '' }], appendDescription: 'x' }),
   update({ agent: 'nobody' }), update({ agent: 'codex', effort: 'XHigh' }), update({ model: 'Opus 4.8' }), update({ model: 'Opus 4.7' }), update({ model: ' ' }),
   update({ effort: 'nope' }, PINNED), update({ effort: 'nope', taskId: '#2' }, PINNED), update({ effort: 'nope', taskId: 't3' }, PINNED), update({ effort: 'nope', taskId: '2', agent: '' }, PINNED), update({ effort: 'nope', taskId: '9' }, PINNED), update({ effort: 'nope', taskId: '2', project: 'website' }, PINNED), update({ effort: 'nope' }, BROKEN),
+  // The task can be read and its column cannot, so neither names an agent.
+  update({ effort: 'nope' }, board(task('t1', 1, 'Code Review', 'codex'), 'ALTER TABLE swimlanes RENAME TO gone')),
   update({ description: LONG }, {}, { raw: true }), update({ description: LONG, labels: [] }, {}, { raw: true }), update({ title: 'N' }, answers('update_task', { success: false })),
 ];
 

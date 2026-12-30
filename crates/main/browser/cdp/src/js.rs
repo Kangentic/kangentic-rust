@@ -213,6 +213,15 @@ mod tests {
         }
     }
 
+    /// What JavaScript's `String` and `Math.min` give.
+    #[test]
+    fn numbers_that_are_no_digits_read_as_javascript_writes_them() {
+        let written = [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -0.0].map(number_text);
+        assert_eq!(written, ["NaN", "Infinity", "-Infinity", "0"]);
+        assert!(min(f64::NAN, 1.0).is_nan() && min(1.0, f64::NAN).is_nan());
+        assert_eq!(min(2.0, 1.0), 1.0);
+    }
+
     /// Cut to the millisecond, never rounded up into the next one.
     #[test]
     fn a_moment_has_three_decimals() {

@@ -14,6 +14,7 @@ use kangentic_agent_common::agent::host_files::{
     HostAnswer, HostCommandRequest, HostCommandResult, HostFileContent, HostFileWrite,
     HostFilesChanged, JsonPatchRequest, JsonPatchResult, PathPresence, PlaceFiles, SshPlaceFiles,
 };
+use kangentic_agent_common::utility_process::off_main_exec::ExecError;
 use kangentic_agent_opencode::opencode::*;
 use kangentic_agent_opencode::spawn::{ParsedTranscript, RemoteProgramRun, SpawnOptions};
 use kangentic_agent_opencode::store::TimeWindow;
@@ -561,6 +562,12 @@ async fn reads_a_session_of_this_computer_from_its_database() {
         let file = adapter.locate_session_history_file(&session, FOLDER, None);
         case.assert_returns(&(presence, file.as_deref() == Some(DATABASE)));
     }
+    let case = load("opencode-usage").into_iter().next().unwrap();
+    let session = with_database(&bench, &case);
+    let asked: crate::support::PageRequest =
+        serde_json::from_value(json!({ "maxBytes": 200 })).unwrap();
+    let page = page_answer(adapter.read_transcript_page(&session, FOLDER, &asked.into(), None));
+    assert_eq!(page["status"], "ok", "{page}");
 }
 
 /// The waits the recording has and the adapter can make: nothing is written while it waits, and it is never stopped.
@@ -912,7 +919,7 @@ async fn reads_the_copy_of_a_hosts_export() {
         snapshot(SESSION, 0, "1.19.5").await,
         json!({ "file": "opencode", "args": ["export", SESSION, "--pure"], "cwd": "/home/dev/project/src", "localPath": copy })
     );
-    for id in ["../../x", "--help", "; rm -rf ~", ""] {
+    for id in ["../../x", "--help", "; rm -rf ~", "", "ses.1"] {
         assert_eq!(snapshot(id, 0, "1.19.5").await, Value::Null, "{id}");
     }
     adapter.invalidate_detection_cache();
@@ -1177,4 +1184,124 @@ fn knows_whether_the_plugin_loaded() {
     assert_eq!(read(Some(&distro), Some(EVENTS)), "setup");
     adapter.adopt_targets([(FOLDER.to_owned(), server(None))]);
     assert_eq!(read(None, Some(EVENTS)), "unknown");
+}
+
+/// A server that gave only the newest part, which starts with an answer of the agent.
+#[tokio::test]
+async fn says_that_earlier_messages_are_missing_before_an_answer() {
+    let (bench, adapter) = installed("v2.4.5").await;
+    adapter.adopt_targets([(FOLDER.to_owned(), server(None))]);
+    let answer = json!({
+        "id": "m2", "type": "assistant", "content": [{ "type": "text", "text": "hi" }],
+        "time": { "created": 7 },
+    });
+    let page = json!({ "data": [answer], "cursor": { "next": "older" } });
+    bench.server.answers(200, &page).is_down();
+    let entries = json!(
+        adapter
+            .parse_transcript(SESSION, FOLDER, None)
+            .await
+            .entries
+    );
+    assert_eq!(
+        (&entries[0]["kind"], &entries[0]["ts"]),
+        (&json!("system"), &json!(7))
+    );
+    assert_eq!(entries[1]["kind"], "assistant");
+}
+
+#[tokio::test]
+async fn leaves_out_what_a_server_sends_that_is_no_message() {
+    let (bench, adapter) = installed("1.18.31").await;
+    adapter.adopt_targets([(FOLDER.to_owned(), server(None))]);
+    let message = json!({
+        "info": { "id": "m1", "role": "user", "time": { "created": 5 } },
+        "parts": [{ "type": "text", "text": "hi" }],
+    });
+    let listed = json!([{ "info": 1, "parts": [] }, message]);
+    bench.server.answers(200, &listed);
+    let parsed = adapter.parse_transcript(SESSION, FOLDER, None).await;
+    assert_eq!(parsed.entries.len(), 1);
+}
+
+#[tokio::test]
+async fn reads_a_session_of_a_distro_from_its_export() {
+    let (bench, adapter) = not_installed(Platform::Windows);
+    // Without the path of its OpenCode, a distro cannot be asked.
+    let unknown = distro_target("opencode");
+    let parsed = adapter.parse_transcript(SESSION, FOLDER, Some(unknown.place()));
+    assert_eq!(parsed.await, ParsedTranscript::default());
+
+    prints(&bench, "1.19.5");
+    prints(&bench, EXPORT_1);
+    let place = place_from_stored(&stored_distro()).unwrap();
+    let parsed = adapter
+        .parse_transcript(SESSION, FOLDER, Some(&place))
+        .await;
+    assert!(!parsed.entries.is_empty());
+    let source = format!("/usr/bin/opencode export {SESSION} (WSL: Ubuntu)");
+    assert_eq!(parsed.source_path, Some(source));
+}
+
+#[tokio::test(start_paused = true)]
+async fn finds_the_session_a_terminal_made_in_a_distro() {
+    let (bench, adapter) = not_installed(Platform::Windows);
+    let spawned = 1_000_000;
+    let listed = json!([{
+        "id": SESSION, "directory": "/mnt/c/Users/dev/project", "created": spawned + 1,
+    }]);
+    prints(&bench, "1.19.5");
+    prints(&bench, &listed.to_string());
+    let stored = stored_distro();
+    let wanted: Arc<dyn Fn() -> bool + Send + Sync> = Arc::new(|| true);
+    let cwd = r"C:\Users\dev\project";
+    let id = adapter.session_id_from_filesystem(spawned, cwd, Some(&stored), wanted);
+    assert_eq!(id.await.as_deref(), Some(SESSION));
+}
+
+/// The server cannot be attached to, and the refusal quotes what the CLI here printed.
+#[tokio::test]
+async fn quotes_the_version_it_could_not_read() {
+    let (_bench, adapter) = installed("nightly").await;
+    let server = server(None);
+    let remote = SpawnOptions {
+        execution_target: Some(&server),
+        ..terminal("pty-1")
+    };
+    let refusal = adapter.build_command(&remote).unwrap_err().to_string();
+    assert_eq!(
+        refusal,
+        format!("{OPENCODE_VERSION_UNREADABLE} opencode --version printed: nightly")
+    );
+}
+
+#[tokio::test]
+async fn approves_everything_on_a_server_too() {
+    let (_bench, adapter) = installed("v2.4.5").await;
+    let server = server(None);
+    for (permission_mode, approves) in [
+        (PermissionMode::BypassPermissions, true),
+        (PermissionMode::Plan, false),
+    ] {
+        let remote = SpawnOptions {
+            execution_target: Some(&server),
+            session_id: Some(SESSION),
+            permission_mode: permission_mode.into(),
+            ..terminal("pty-1")
+        };
+        let command = adapter.build_command(&remote).unwrap();
+        assert_eq!(command.contains(" --auto"), approves, "{command}");
+    }
+}
+
+/// The help says that OpenCode takes a model, and the list of them cannot be read.
+#[tokio::test]
+async fn takes_a_model_without_a_list_of_them() {
+    let (bench, adapter) = installed("1.18.31").await;
+    prints(&bench, "  -m, --model        model to use\n");
+    let offline = Err(ExecError::Other("offline".to_owned()));
+    bench.programs.answers.lock().unwrap().push_back(offline);
+    let found = json!(adapter.discover_capabilities(CLI, true).await);
+    assert_eq!(found["supportsModelOverride"], true, "{found}");
+    assert!(found.get("models").is_none(), "{found}");
 }

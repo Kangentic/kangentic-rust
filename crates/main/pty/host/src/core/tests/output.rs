@@ -466,6 +466,22 @@ async fn a_seed_frame_can_wait_for_the_program_to_redraw_after_a_resize() {
     .await;
 }
 
+/// A window that asks to wait for a redraw is not held up when no new size is on its way.
+#[tokio::test(start_paused = true)]
+async fn a_seed_frame_with_no_redraw_to_wait_for_comes_at_once() {
+    on_local_set(async {
+        let rig = rig();
+        let terminal = rig.spawn(json!({})).await;
+        rig.feed(&terminal, "at rest").await;
+        after(100).await;
+        let ask = json!({ "sessionId": "session-1", "settle": true });
+        let seed = rig.answer("getSeedFrame", ask).await;
+        assert_eq!(seed["settleMs"], 0);
+        assert!(rig.core.settles.borrow().is_empty());
+    })
+    .await;
+}
+
 #[tokio::test(start_paused = true)]
 async fn the_tail_of_the_scrollback_never_starts_in_the_middle_of_a_character() {
     on_local_set(async {

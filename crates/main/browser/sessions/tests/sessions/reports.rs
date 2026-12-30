@@ -101,6 +101,11 @@ fn a_failure_is_sent_once_for_each_part_of_the_app() {
     }
     reports.failure(failure(FailureSource::IdleSweep, "no"));
     assert_eq!(sent.take().len(), 1);
+    reports.failure(HandledFailure {
+        level: FailureLevel::Error,
+        ..failure(FailureSource::PasskeyGuard, "no")
+    });
+    assert_eq!(sent.take()[0]["level"], "error");
 
     reports.event(
         "browser_capture_unavailable",
@@ -120,4 +125,24 @@ fn a_failure_is_sent_once_for_each_part_of_the_app() {
     let name = |id| pages.renderer_name(Some(id), Some("window"));
     assert!(name(7).is_some() && name(8).is_some());
     assert_ne!(name(7), name(8));
+}
+
+/// The words a report about a screenshot carries, as 0.74.0 writes them.
+#[test]
+fn names_the_display_server_and_the_gap_as_the_original_does() {
+    use kangentic_browser_sessions::display_server::read_display_server;
+    use kangentic_browser_sessions::outside::HostGap;
+    for (is_linux, platform, said) in [
+        (true, "x11", "x11"),
+        (true, "wayland", "wayland"),
+        (true, "headless", "other"),
+        (false, "x11", "other"),
+    ] {
+        let read = read_display_server(is_linux, platform);
+        assert_eq!(read.as_str(), said, "{is_linux} {platform}");
+    }
+    assert_eq!(
+        [HostGap::Yes, HostGap::No, HostGap::Unknown].map(HostGap::as_str),
+        ["yes", "no", "unknown"]
+    );
 }

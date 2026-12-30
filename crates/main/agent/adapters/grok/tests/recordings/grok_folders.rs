@@ -383,6 +383,7 @@ impl ChildHandle for AgentRun {
                     code: code.as_i64(),
                     signal: None,
                 }),
+                Value::Bool(_) => ChildEvent::Spawned,
                 Value::Null => ChildEvent::Failed(NodeError {
                     message: "spawn /usr/bin/grok ENOENT".to_owned(),
                     code: Some("ENOENT".to_owned()),
@@ -410,7 +411,7 @@ impl ChildHandle for AgentRun {
 }
 
 /// Plays each CLI that is started. `reply` gives what it writes for a message: a line, a text as it is, a number,
-/// which is the code it ends with, or null when it did not start.
+/// which is the code it ends with, a boolean for the news that it started, or null when it did not start.
 fn play(
     off_main: &OffMain,
     reply: impl Fn(&Value) -> Vec<Value> + Send + Sync + 'static,
@@ -546,7 +547,7 @@ fn reads_the_answer_of_grok_from_its_lines() {
         json!({ "id": 2, "error": 0, "result": config }),
     );
     let (answer, run, _) = ask_for_usage(None, move |message| match message["id"].as_u64() {
-        Some(1) => vec![json!("{\"id\":"), json!("1,\"error\":\"\"}\n")],
+        Some(1) => vec![json!(true), json!("{\"id\":"), json!("1,\"error\":\"\"}\n")],
         _ => vec![json!(last)],
     });
     assert_eq!(
@@ -675,4 +676,26 @@ fn finds_the_cli() {
             assert_eq!((info.found, info.path.as_deref()), (true, Some(path)));
         }
     }
+}
+
+/// The accounts of the app ask Grok through the same conversation. A Grok that refuses to greet is not asked about
+/// the plan, and what it writes beside its answers is passed over.
+#[test]
+fn asks_nothing_about_the_plan_of_a_grok_that_refuses_to_greet() {
+    let error = json!({ "code": -32000, "message": "no" });
+    let refused = json!({ "jsonrpc": "2.0", "id": 1, "error": error });
+    let computer = computer();
+    let started = play(&computer.off_main, move |_| vec![refused.clone()]);
+    let support = accounts_on(&computer, "/tmp").support();
+    let read = support.read_idle_usage.unwrap();
+    let (answer, waited) = finish_paused(async {
+        let started = Instant::now();
+        let answer = read("/usr/bin/grok", Some("/accounts/2")).await;
+        (answer, started.elapsed())
+    });
+    assert!(answer.unwrap().is_none());
+    assert!(waited < Duration::from_secs(20), "{waited:?}");
+    let runs = std::mem::take(&mut *started.lock().unwrap());
+    let [run] = runs.try_into().ok().unwrap();
+    assert_eq!(sent_ids(&run), [1]);
 }

@@ -382,3 +382,10 @@ async fn looks_in_the_home_of_the_account() {
         );
     }
 }
+
+/// What never ran has no kind of run to report.
+#[test]
+fn a_run_that_was_refused_before_it_started_is_of_no_kind() {
+    let failed = ClaudeCliError::NotPlain.run_failure();
+    assert_eq!(failed.kind, ExecFailureKind::Other);
+}

@@ -75,6 +75,15 @@ mod tests {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::Duration;
 
+    #[cfg(target_os = "linux")]
+    use kangentic_agent_common::process::SystemProcesses;
+    #[cfg(target_os = "linux")]
+    use kangentic_remote_link::process::{
+        ProgramEvent, ProgramExit, ProgramInput, ProgramStart, ProgramStarter as _,
+    };
+    #[cfg(target_os = "linux")]
+    use kangentic_remote_link::system_programs::SystemPrograms;
+
     use super::*;
     use crate::spawn::testing::FakeProcesses;
 
@@ -98,6 +107,47 @@ mod tests {
         ended.store(true, Ordering::SeqCst);
         tokio::time::sleep(Duration::from_secs(5)).await;
         processes
+    }
+
+    /// Real programs: a shell that leads a group, with a child that holds its output open. The end
+    /// of the events shows that the child is gone too.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    #[ignore = "needs the VM"]
+    async fn a_real_program_and_what_it_started_are_ended_together() {
+        let stop = stop_tree(
+            Arc::new(SystemProcesses),
+            Platform::Linux,
+            Handle::current(),
+        );
+        let programs = SystemPrograms::new(stop);
+        for (mode, signal) in [(StopMode::Tree, "SIGTERM"), (StopMode::TreeNow, "SIGKILL")] {
+            let line = "sleep 60 & echo up; wait";
+            let mut program = programs
+                .start(ProgramStart {
+                    program: "/bin/sh".to_owned(),
+                    args: vec!["-c".to_owned(), line.to_owned()],
+                    folder: None,
+                    env: std::env::vars().collect(),
+                    input: ProgramInput::Closed,
+                    reads_output: true,
+                    leads_group: true,
+                })
+                .unwrap();
+            let limit = Duration::from_secs(30);
+            let ended = tokio::time::timeout(limit, async {
+                while let Some(event) = program.events.recv().await {
+                    match event {
+                        ProgramEvent::Output(_) => program.stop.stop(mode),
+                        ProgramEvent::Closed(exit) => return Some(exit),
+                        _ => {}
+                    }
+                }
+                None
+            });
+            let expected = ProgramExit::Signal(signal.to_owned());
+            assert_eq!(ended.await.unwrap(), Some(expected), "{mode:?}");
+        }
     }
 
     #[tokio::test(start_paused = true)]

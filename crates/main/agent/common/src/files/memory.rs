@@ -22,6 +22,7 @@ struct Entries {
     /// The owner and the mode of a path.
     owners: BTreeMap<String, (u32, u32)>,
     refused_temp_directories: u32,
+    refused_removals: u32,
     refused_writes: BTreeSet<String>,
 }
 
@@ -130,6 +131,11 @@ impl MemoryFiles {
 
     pub fn set_owner(&self, path: &str, user: u32, mode: u32) {
         lock(&self.entries).owners.insert(key(path), (user, mode));
+    }
+
+    /// The next few removals of a folder end with an error, as on one that a program still has open.
+    pub fn refuse_removals(&self, times: u32) {
+        lock(&self.entries).refused_removals = times;
     }
 
     /// The next few times.
@@ -275,6 +281,10 @@ impl Files for MemoryFiles {
                 .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
         };
         let mut entries = lock(&self.entries);
+        if let Some(left) = entries.refused_removals.checked_sub(1) {
+            entries.refused_removals = left;
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
         entries.files.retain(|entry, _| !inside(entry));
         entries.directories.retain(|entry| !inside(entry));
         Ok(())

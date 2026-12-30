@@ -411,11 +411,15 @@ async fn waits(wait: &Value) -> Value {
             if let Some(event) = change[2].as_str() {
                 let session_id = change[3].as_str().unwrap_or("s");
                 let activity = (event == "activity").then(|| sessions.activity(session_id));
+                // A fifth value sends the event that often, all before the waiter runs again.
+                let times = change[4].as_u64().unwrap_or(1);
                 let change = SessionChange {
                     session_id: session_id.into(),
                     activity: activity.flatten(),
                 };
-                sessions.changes.send(change).unwrap();
+                for _ in 0..times {
+                    sessions.changes.send(change.clone()).unwrap();
+                }
             }
             if change[1]["abort"] == true {
                 cancelled.cancel();
@@ -882,4 +886,21 @@ async fn a_wait_ends_when_its_client_takes_it_back() {
     // The wait would go on for 45 seconds, because the agent is busy.
     let ended = tokio::time::timeout(Duration::from_secs(20), reads.recv()).await;
     assert_eq!(ended, Ok(Some(())));
+}
+
+/// Far more changes of other sessions than the channel holds must not leave the waiter deaf to its own.
+/// It would then answer only at its next look a second later.
+#[tokio::test(start_paused = true)]
+async fn still_hears_of_its_own_session_after_it_fell_behind() {
+    let waited = waits(&json!({
+        "since": 0, "timeoutMs": 9000,
+        "sessions": { "s": { "state": "thinking", "changes": [] } },
+        "changes": [
+            [600, {}, "activity", "other", 40],
+            [700, { "sessions": { "s": { "state": "idle", "changes": [[700, "thinking", "idle"]] } } }, "activity"],
+        ],
+    }))
+    .await;
+    assert_eq!(waited["result"]["outcome"], json!("idle"), "{waited}");
+    assert_eq!(waited["result"]["waitedMs"], json!(700), "{waited}");
 }

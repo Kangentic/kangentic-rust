@@ -131,6 +131,10 @@ async fn a_real_worker_answers_and_ends() {
     assert_eq!(next(&mut worker).await, EmbedWorkerEvent::Reply(answer));
     worker.process.send(EmbedRequest::Shutdown);
     assert_eq!(next(&mut worker).await, EmbedWorkerEvent::Exited(Some(0)));
+    // Its input is gone with it. What is sent now goes nowhere, and nothing more is heard.
+    worker.process.send(EmbedRequest::Shutdown);
+    let after = tokio::time::timeout(Duration::from_secs(20), worker.events.recv());
+    assert_eq!(after.await.unwrap(), None);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -162,4 +166,46 @@ async fn a_real_worker_can_be_killed() {
     let mut worker = launch_real_worker(false);
     worker.process.kill();
     assert_eq!(next(&mut worker).await, EmbedWorkerEvent::Exited(Some(0)));
+}
+
+/// A line it cannot read has nobody to answer, and the next one is answered all the same.
+#[test]
+#[ignore = "needs the VM"]
+fn a_real_worker_passes_over_a_line_that_is_no_request() {
+    use std::io::{BufRead as _, Write as _};
+    use std::process::{Command, Stdio};
+
+    let mut worker = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", WORKER, "--ignored", "--nocapture"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let request = EmbedRequest::Embed {
+        id: 7,
+        texts: vec!["x".to_owned()],
+        is_query: false,
+    };
+    let mut input = worker.stdin.take().unwrap();
+    writeln!(input, "not a request").unwrap();
+    writeln!(input, "{}", serde_json::to_string(&request).unwrap()).unwrap();
+    // The harness writes the name of the test on the line the first reply ends up on.
+    let output = std::io::BufReader::new(worker.stdout.take().unwrap());
+    let reply = output.lines().find_map(|line| {
+        let line = line.unwrap();
+        let start = line.find(r#"{"type""#)?;
+        serde_json::from_str::<EmbedReply>(&line[start..]).ok()
+    });
+    let message = "embed before init".to_owned();
+    assert_eq!(
+        reply,
+        Some(EmbedReply::Error {
+            id: Some(7),
+            message
+        })
+    );
+    // Input that is no text ends the worker, though it is still open.
+    input.write_all(b"\xFF\n").unwrap();
+    assert!(worker.wait().unwrap().success());
+    drop(input);
 }

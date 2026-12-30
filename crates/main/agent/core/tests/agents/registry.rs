@@ -387,6 +387,9 @@ fn a_server_that_did_not_start_says_why() {
     failure.record(&refused("127.0.0.1", ErrorKind::AddrInUse));
     let in_use = "listen EADDRINUSE: address already in use 127.0.0.1";
     assert_eq!(failure.get().as_deref(), Some(in_use));
+    failure.record(&refused("", ErrorKind::AddrInUse));
+    let everywhere = "listen EADDRINUSE: address already in use ::";
+    assert_eq!(failure.get().as_deref(), Some(everywhere));
     failure.record(&StartError::UnknownAddress("no.such.host".to_owned()));
     let unknown = "getaddrinfo ENOTFOUND no.such.host";
     assert_eq!(failure.get().as_deref(), Some(unknown));

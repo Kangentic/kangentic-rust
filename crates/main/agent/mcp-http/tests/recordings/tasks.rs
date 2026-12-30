@@ -141,3 +141,48 @@ async fn refuses_a_number_given_as_text() {
     agent.call("kangentic_create_task", &arguments).await;
     assert_ne!(json!(log.take()), json!([]));
 }
+
+/// Two tools of one name would leave it to chance which of them an agent calls.
+#[test]
+fn refuses_two_tools_of_one_name() {
+    let world = World::new(json!({}));
+    let mut tools = Toolbox::new("", Arc::clone(&world.reports), ToolCaller::External);
+    let app = task_tools_of(&world, None, None);
+    task_tools::register(&mut tools, &world.resolver, &app);
+    task_tools::register(&mut tools, &world.resolver, &app);
+    assert!(tools.finish().is_err());
+}
+
+/// The command says why it failed or what it did. The words for one that does not are those of `task-tools.ts`.
+#[tokio::test]
+async fn answers_a_move_that_says_nothing_about_itself() {
+    let agent = Agent::start().await;
+    let done = json!({ "taskId": "t1", "displayId": 1 });
+    for (moved, words, failed) in [
+        (
+            json!({ "success": false }),
+            "Failed to move task to project",
+            true,
+        ),
+        (json!({}), "{}", false),
+        (
+            json!({ "data": done }),
+            r#"{"taskId":"t1","displayId":1}"#,
+            false,
+        ),
+    ] {
+        let world = World::new(json!({ "moved": moved }));
+        agent.give(move || {
+            let mut tools = Toolbox::new("", Arc::clone(&world.reports), ToolCaller::External);
+            let app = task_tools_of(&world, None, None);
+            task_tools::register(&mut tools, &world.resolver, &app);
+            tools.finish().unwrap()
+        });
+        let arguments = json!({ "taskId": "1", "targetProject": "website" });
+        let result = agent
+            .call("kangentic_move_task_to_project", &arguments)
+            .await;
+        assert_eq!(result["content"][0]["text"], words, "{result}");
+        assert_eq!(result["isError"] == true, failed, "{result}");
+    }
+}

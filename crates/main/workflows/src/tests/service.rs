@@ -288,6 +288,9 @@ fn members(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
         "sendBack" => {
             let input: Value = values.get(1);
             let task = selected(&input["task"], &input["project"]);
+            // Whoever asks first hears the column that the task then goes to.
+            let asked = workflows.task_to_send_back("a", &workflow_id, &task)?;
+            assert_eq!(asked.todo_name, "To Do");
             let sent = app.run(workflows.send_task_to_todo("a", &workflow_id, &task))?;
             json!({ "task": task_json(&sent.task), "waitsFor": sent.waits_for })
         }

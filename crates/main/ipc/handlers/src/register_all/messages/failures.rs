@@ -153,7 +153,7 @@ pub fn caught(error: &(dyn Error + 'static)) -> Caught {
     }
     if let Some(error) = error.downcast_ref::<MoveError>() {
         return match error {
-            MoveError::Disk(error) => caught(error),
+            MoveError::Disk(error) => caught_of_git(error),
             MoveError::Refused { code, message } => of_facts(CaughtError {
                 name: Some("Error".to_owned()),
                 message: message.clone(),

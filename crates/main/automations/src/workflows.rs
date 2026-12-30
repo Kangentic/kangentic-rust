@@ -6,6 +6,7 @@ use std::pin::pin;
 use std::rc::Rc;
 
 use futures_util::future::{Either, LocalBoxFuture, select};
+use indexmap::IndexMap;
 use kangentic_agent_common::agent::agent_reply::AgentReply;
 use kangentic_db_repositories::AutomationRunRepository;
 use kangentic_shared_domain::workflows::Route;
@@ -32,7 +33,7 @@ use crate::condition_check::{
     ConditionCheckCall, ConditionCheckGapCause, ConditionCheckJob, ConditionCheckLimits,
     ConditionChecks,
 };
-use crate::condition_prompt::{ConditionPromptInput, ConditionPromptRow};
+use crate::condition_prompt::{ConditionAnswer, ConditionPromptInput, ConditionPromptRow};
 use crate::held_messages::HeldMessages;
 use crate::move_message_outcome::MoveMessageOutcome;
 use crate::move_target::resolve_move_target;
@@ -62,6 +63,17 @@ async fn with_signal<Work: Future>(
     }
 }
 
+/// What the rows' conditions were answered, as a step takes it.
+pub(crate) fn row_answers(
+    answers: IndexMap<String, ConditionAnswer>,
+) -> HashMap<String, RowConditionAnswer> {
+    let answers = answers.into_iter().map(|(row_id, answer)| {
+        let (met, reason) = (answer.met, answer.reason);
+        (row_id, RowConditionAnswer { met, reason })
+    });
+    answers.collect()
+}
+
 /// The app's workflows, as an ended turn asks them.
 #[derive(Debug, Clone)]
 pub struct AppWorkflow(pub Rc<Workflows>);
@@ -83,13 +95,7 @@ impl TurnEndWorkflow for AppWorkflow {
         let workflows = self.0.clone();
         Box::pin(async move {
             let stop = TokenOf::from(&step.signal);
-            let answers = step.row_condition_answers.map(|answers| {
-                let answers = answers.into_iter().map(|(row_id, answer)| {
-                    let (met, reason) = (answer.met, answer.reason);
-                    (row_id, RowConditionAnswer { met, reason })
-                });
-                answers.collect::<HashMap<_, _>>()
-            });
+            let answers = step.row_condition_answers.map(row_answers);
             let reply = step.agent_reply;
             let input = StepInput {
                 turn: &step.turn,

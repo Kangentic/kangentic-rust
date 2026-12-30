@@ -2,7 +2,9 @@
 
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
+use std::pin::pin;
 use std::rc::Rc;
+use std::task::{Context, Poll, Waker};
 
 use futures_util::future::{LocalBoxFuture, pending};
 use indexmap::IndexMap;
@@ -106,6 +108,7 @@ struct Adapter {
     discover: RefCell<VecDeque<Value>>,
     bench: Rc<Bench>,
     held: Rc<RefCell<Vec<Held>>>,
+    stop_at_detect: StopAtDetect,
 }
 
 /// A list whose last item repeats.
@@ -181,6 +184,9 @@ impl AnswerAgent for Adapter {
         Box::pin(async move {
             self.bench
                 .log(json!(["detect", self.fake.name, override_path]));
+            if let Some(stop) = self.stop_at_detect.take() {
+                stop.abort();
+            }
             let path = next_of(&self.detect);
             match path.as_deref() {
                 Some("fails") => return Err("spawn EACCES".into()),
@@ -284,8 +290,12 @@ impl CallRecords for FakeApp {
     }
 }
 
+/// Stopped when the agent is next looked for: a task that moves while the check starts.
+type StopAtDetect = Rc<RefCell<Option<AbortController>>>;
+
 /// The parts of one list of calls.
 pub(super) struct TestApp {
+    stop_at_detect: StopAtDetect,
     agent: Rc<AutomationAgent>,
     pub(super) checks: ConditionChecks,
     pub(super) config: Rc<AppConfig>,
@@ -295,6 +305,7 @@ pub(super) struct TestApp {
 
 pub(super) fn app(bench: &Rc<Bench>, world: World) -> TestApp {
     let held = Rc::<RefCell<Vec<Held>>>::default();
+    let stop_at_detect = StopAtDetect::default();
     let adapters = world.agents.iter().map(|fake| {
         let capabilities = fake.capabilities.as_ref().map(|changes| {
             let mut all =
@@ -313,6 +324,7 @@ pub(super) fn app(bench: &Rc<Bench>, world: World) -> TestApp {
             fake: fake.clone(),
             bench: bench.clone(),
             held: held.clone(),
+            stop_at_detect: stop_at_detect.clone(),
         }) as Rc<dyn AnswerAgent>
     });
     let agents = Rc::new(AgentList(adapters.collect()));
@@ -331,6 +343,7 @@ pub(super) fn app(bench: &Rc<Bench>, world: World) -> TestApp {
     );
     let agent = Rc::new(AutomationAgent::new(agents, fake.clone(), fake, calls));
     TestApp {
+        stop_at_detect,
         checks: ConditionChecks::new(agent.clone()),
         agent,
         config: Rc::new(config),
@@ -505,4 +518,67 @@ fn a_reply_that_leaves_some_out_is_logged_the_same() {
             &consequence,
         ));
     }
+}
+
+/// An agent's account has secrets in its environment, so an agent that lands in a log shows its name alone.
+#[test]
+fn an_agent_that_is_written_to_a_log_shows_neither_its_path_nor_its_account() {
+    use futures_util::FutureExt as _;
+    let bench = Bench::new();
+    let account = json!({ "id": "account-nine", "env": { "SIGN_IN_VARIABLE": "made-up" } });
+    let world = World {
+        agents: vec![FakeAgent {
+            accounts: Some("folder".to_owned()),
+            ..FakeAgent::default()
+        }],
+        account: Some(serde_json::from_value(account).unwrap()),
+        ..World::default()
+    };
+    let app = app(&bench, world);
+    let resolving = app.agent.resolve(&app.config, AutomationAgentJob::Check);
+    let found = resolving.now_or_never().expect("nothing to wait for");
+    let Ok(agent) = found else { panic!("no agent") };
+    assert!(agent.account.is_some());
+    let written = format!("{agent:?}");
+    assert!(written.contains("fake"), "{written}");
+    for hidden in ["/bin/", "account-nine", "SIGN_IN_VARIABLE"] {
+        assert!(!written.contains(hidden), "{written}");
+    }
+}
+
+/// A task that moved while the agent was looked for is not asked about.
+#[test]
+fn a_check_that_is_called_off_while_its_agent_is_looked_for_asks_nothing() {
+    let bench = Bench::new();
+    let app = app(&bench, World::default());
+    let stop = AbortController::new();
+    *app.stop_at_detect.borrow_mut() = Some(stop.clone());
+    let input = serde_json::from_value(json!({
+        "task": { "title": "Retry", "description": "", "labels": [], "prUrl": null, "prState": null,
+            "prMergeReadiness": null },
+        "column": "Review", "trigger": "turn_end", "move": null, "agentReply": null,
+        "rows": [{ "automationId": "row", "name": "Row", "condition": "It is clean" }],
+    }))
+    .unwrap();
+    let limits = ConditionCheckLimits {
+        signal: Some(stop.signal().clone()),
+        timeout_ms: None,
+    };
+    let call = ConditionCheckCall {
+        project_id: Some("project".to_owned()),
+        task_id: Some("task".to_owned()),
+        swimlane_id: Some("column".to_owned()),
+        job: ConditionCheckJob::ConditionCheck,
+    };
+    let mut check = pin!(app.checks.check(app.config.clone(), input, limits, call));
+    let mut context = Context::from_waker(Waker::noop());
+    let Poll::Ready(Err(gap)) = check.as_mut().poll(&mut context) else {
+        panic!("the check goes on");
+    };
+    assert_eq!(
+        gap.reason,
+        "The condition check was stopped because the task moved on."
+    );
+    let events = bench.events();
+    assert!(!events.iter().any(|event| event[0] == "ask"), "{events:?}");
 }

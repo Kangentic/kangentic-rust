@@ -553,6 +553,17 @@ mod tests {
 
     use super::*;
 
+    /// `estimateEntryCost`: a block of a kind that is not known costs its frame and nothing more.
+    #[test]
+    fn a_block_of_a_later_version_still_counts_toward_the_budget() {
+        let entry: TranscriptEntry = serde_json::from_value(serde_json::json!({
+            "kind": "assistant", "uuid": "u", "ts": 0, "blocks": [{ "type": "later" }],
+        }))
+        .unwrap();
+        let cost = estimate_entry_cost(&entry, &IndexMap::new());
+        assert_eq!(cost, SCAFFOLD_PER_ENTRY + SCAFFOLD_PER_BLOCK);
+    }
+
     #[test]
     fn only_two_characters_have_an_ascii_letter_as_lowercase() {
         let others = ('\u{80}'..=char::MAX)

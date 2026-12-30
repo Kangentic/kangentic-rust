@@ -275,4 +275,75 @@ mod tests {
                 .is_err()
         );
     }
+
+    #[test]
+    fn tells_of_a_file_that_was_changed_before_1970() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("old");
+        let file = File::create(&path).unwrap();
+        file.set_modified(UNIX_EPOCH - std::time::Duration::from_secs(1))
+            .unwrap();
+        drop(file);
+        let stat = SystemFiles.stat(path.to_str().unwrap()).unwrap();
+        assert_eq!(stat.modified_ns, -1_000_000_000);
+    }
+
+    /// An answer runs in such a folder, and what it is asked stands in it.
+    #[test]
+    fn makes_a_folder_the_users_own() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("private");
+        let path = path.to_str().unwrap();
+        SystemFiles.create_directories(path).unwrap();
+        SystemFiles.make_private(path).unwrap();
+        #[cfg(unix)]
+        assert_eq!(SystemFiles.stat(path).unwrap().mode.unwrap() & 0o777, 0o700);
+        #[cfg(unix)]
+        assert!(
+            SystemFiles
+                .make_private(&format!("{path}/missing"))
+                .is_err()
+        );
+    }
+
+    /// Windows has no mode, so as with `isexe` there the name decides, and any file may run.
+    #[cfg(not(unix))]
+    #[test]
+    fn counts_any_file_and_no_folder_as_a_program_on_windows() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("program.exe");
+        fs::write(&path, "").unwrap();
+        assert!(SystemFiles.is_executable(path.to_str().unwrap()));
+        assert!(!SystemFiles.is_executable(folder.path().to_str().unwrap()));
+    }
+
+    /// `checkMode` of `isexe`: who may run a file says whether it counts as a program.
+    #[cfg(unix)]
+    #[test]
+    fn counts_a_file_as_a_program_for_whoever_may_run_it() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("program");
+        fs::write(&path, "").unwrap();
+        // The file is this user's, in this user's group. The last digit is for all others.
+        for (mode, expected) in [(0o600, false), (0o601, true), (0o610, true), (0o700, true)] {
+            fs::set_permissions(&path, fs::Permissions::from_mode(mode)).unwrap();
+            let runs = SystemFiles.is_executable(path.to_str().unwrap());
+            assert_eq!(runs, expected, "{mode:o}");
+        }
+    }
+
+    /// Links that lead to each other are a CLI that was changed, and not one that nothing is known of.
+    #[test]
+    fn knows_the_error_of_links_that_lead_to_each_other() {
+        // ERROR_CANT_RESOLVE_FILENAME on Windows.
+        #[cfg(windows)]
+        let (looped, other) = (1921, 2);
+        #[cfg(unix)]
+        let (looped, other) = (libc::ELOOP, libc::ENOENT);
+        let is_loop = |code| crate::files::is_link_loop(&std::io::Error::from_raw_os_error(code));
+        assert!(is_loop(looped));
+        assert!(!is_loop(other));
+    }
 }

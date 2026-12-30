@@ -131,7 +131,7 @@ mod tests {
     use std::sync::Mutex;
 
     use kangentic_analytics::analytics::handled_report::ReportDetails;
-    use kangentic_boards_shared::error::{CommandFailure, DefectKind};
+    use kangentic_boards_shared::error::{CommandFailure, DefectKind, ServiceError};
     use kangentic_boards_shared::shared::unclassified_defect::{
         PrLookupCaller, PrReadProvider, PrReadRun, report_unclassified_defect,
     };
@@ -202,6 +202,43 @@ mod tests {
         ] {
             assert_eq!(tags.get(tag).map(String::as_str), Some(value), "{tag}");
         }
+    }
+
+    /// A report keeps how serious the reader found it, and the codes the failure came with.
+    #[test]
+    fn a_report_keeps_its_level_its_name_and_its_code() {
+        let sent = Arc::new(Sent::default());
+        let reporter = PrReporter::new(sent.clone());
+        let lost = BoardError::Command(CommandFailure {
+            message: "Command failed".to_owned(),
+            stderr: None,
+            code: Some(CommandCode::Name("EACCES".to_owned())),
+            killed: false,
+        });
+        let details = HandledReport {
+            tags: vec![("stage", "list".to_owned())],
+            detail_tags: Vec::new(),
+            level: ReportLevel::Error,
+        };
+        Reporter::report(&reporter, &lost, details);
+        assert_eq!(
+            sent.0.lock().unwrap()[0].2,
+            handled_report::ReportLevel::Error
+        );
+        let file = PrError::from(std::io::Error::other("the disk is gone"));
+        reporter.report_at("create", &caught(&file));
+        assert_eq!(sent.0.lock().unwrap()[1].0, "Error");
+        let code_of = |error: &BoardError| caught_board(error).error().code.clone();
+        let text = |code: &str| Some(ErrorCode::Text(code.to_owned()));
+        assert_eq!(code_of(&lost), text("EACCES"));
+        let refused = BoardError::from(ServiceError {
+            name: "LinearError",
+            message: "no".to_owned(),
+            status: 400,
+            code: Some("RATELIMITED".to_owned()),
+            retry_after_ms: None,
+        });
+        assert_eq!(code_of(&refused), text("RATELIMITED"));
     }
 
     /// `pr-report-behavior.test.ts`: a failure that says nothing about the app is left out.

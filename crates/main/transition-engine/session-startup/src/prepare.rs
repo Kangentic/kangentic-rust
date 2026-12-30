@@ -36,7 +36,7 @@ use kangentic_transition_engine::spawn_preamble::{
 };
 use kangentic_transition_engine::transition_engine::{
     FreshConversation, LaunchAgent, PulledFiles, ResumedConversation, SpawnCommandOptions,
-    StartOverReason,
+    StartOverReason, background_stopper,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -250,12 +250,7 @@ async fn prepare(
 
     let resumed_id = match &resume {
         Some(resume) => {
-            let stop = {
-                let (accounts, adapter) = (Rc::clone(&parts.accounts), Rc::clone(&adapter));
-                move |id: &str, cli_path: &str| {
-                    accounts.stop_background_session(&adapter, id, cli_path)
-                }
-            };
+            let stop = background_stopper(&parts.accounts, &adapter);
             let target = ResumeTarget {
                 agent: &*adapter,
                 disk: &parts.disk,

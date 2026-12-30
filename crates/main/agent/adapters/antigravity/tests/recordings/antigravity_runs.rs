@@ -13,15 +13,14 @@ use kangentic_agent_antigravity::spawn::AnswerOptions;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectOptions;
 use kangentic_agent_common::shared::child_env::Environment;
+use kangentic_agent_common::utility_process::off_main_exec::ExecError;
 use kangentic_agent_launch::conversation::TranscriptPageRead;
 use kangentic_shared_types::SessionIdLoginEvidence;
 use serde_json::{Value, json};
-use tracing::field::{Field, Visit};
-use tracing::span::{Attributes, Id, Record};
-use tracing::{Event, Metadata, Subscriber};
 
 use crate::bench::{Bench, Run, Runs, failed, printed, variables};
 use crate::fake_disk::FakeDisk;
+use crate::log::Log;
 use crate::support::first_page;
 
 const ID: &str = "edb1c8c1-50ba-4f3f-87eb-412d0e9d47c3";
@@ -608,38 +607,6 @@ async fn asks_whether_someone_is_signed_in() {
     assert_eq!(elsewhere, SessionIdLoginEvidence::Unknown);
 }
 
-/// Keeps every word of every line of the log.
-#[derive(Clone, Default)]
-struct Log(Arc<Mutex<Vec<String>>>);
-
-impl Visit for Log {
-    fn record_debug(&mut self, _field: &Field, value: &dyn std::fmt::Debug) {
-        self.0.lock().unwrap().push(format!("{value:?}"));
-    }
-}
-
-impl Subscriber for Log {
-    fn enabled(&self, _metadata: &Metadata<'_>) -> bool {
-        true
-    }
-
-    fn new_span(&self, _span: &Attributes<'_>) -> Id {
-        Id::from_u64(1)
-    }
-
-    fn record(&self, _span: &Id, _values: &Record<'_>) {}
-
-    fn record_follows_from(&self, _span: &Id, _follows: &Id) {}
-
-    fn event(&self, event: &Event<'_>) {
-        event.record(&mut self.clone());
-    }
-
-    fn enter(&self, _span: &Id) {}
-
-    fn exit(&self, _span: &Id) {}
-}
-
 /// agy prints the account's address when someone is signed in, and also beside an error.
 #[tokio::test]
 async fn logs_nothing_of_who_is_signed_in() {
@@ -662,7 +629,7 @@ async fn logs_nothing_of_who_is_signed_in() {
     }
     assert_eq!(bench.programs.asked().len(), 2);
     tracing::info!("the log is heard");
-    let heard = log.0.lock().unwrap().join("\n");
+    let heard = log.heard();
     assert!(heard.contains("the log is heard"));
     assert!(!heard.contains("dev@example.com"), "{heard}");
 }
@@ -793,4 +760,73 @@ fn counts_the_calls_of_a_conversation() {
     ] {
         assert_eq!(tool(path, id), None, "{path:?} {id:?}");
     }
+}
+
+/// The second exit is what a terminal says that is closed after its program ended.
+#[tokio::test(start_paused = true)]
+async fn titles_a_task_after_more_output_than_is_kept() {
+    let agy = agy(Platform::Linux);
+    let (title, _) = agy
+        .title(|run| {
+            run.prints(&"n".repeat(300 * 1024));
+            run.prints(&result("A title"));
+            run.exits(0);
+            run.exits(0);
+        })
+        .await;
+    assert_eq!(title.unwrap(), "A title");
+}
+
+/// Without the id of a conversation there is nothing that is surely this session's, so nothing is removed.
+#[tokio::test(start_paused = true)]
+async fn removes_no_conversation_for_a_session_that_never_named_one() {
+    let agy = agy(Platform::Linux);
+    agy.saves_a_conversation();
+    let session = agy
+        .adapter
+        .open_answer_session("/usr/bin/agy", "/answers", None, None)
+        .unwrap();
+    let exited = session.exited();
+    agy.runs.next().await.exits(0);
+    exited.await;
+    tokio::time::sleep(Duration::from_millis(10)).await;
+    assert_eq!(agy.disk.count("remove"), 0);
+    assert!(agy.disk.files().contains_key(&agy.conversation_file()));
+}
+
+/// An agy that could not be asked can do nothing, and says nothing of who is signed in.
+#[tokio::test(start_paused = true)]
+async fn claims_nothing_of_an_agy_that_did_not_answer() {
+    let bench = Bench::new(Platform::Linux, Environment::new());
+    let adapter = AntigravityAdapter::new(bench.services);
+    let gave_up = || {
+        Err(ExecError::HostTimeout {
+            method: "exec".to_owned(),
+        })
+    };
+    bench.programs.answer(gave_up());
+    let capabilities = adapter.discover_capabilities("/agy", false).await;
+    assert_eq!(capabilities.supports_model_override, Some(false));
+    assert_eq!(capabilities.models, None);
+    assert!(adapter.capabilities().help_features("/agy").is_none());
+    assert_eq!(bench.programs.asked().len(), 1);
+
+    let features = HelpFeatures {
+        login_command: true,
+        ..HelpFeatures::default()
+    };
+    adapter.capabilities().note_help_features("/agy", features);
+    bench.programs.answer(gave_up());
+    let evidence = adapter.login_evidence(Some("/agy"), None).await;
+    assert_eq!(evidence, SessionIdLoginEvidence::Unknown);
+}
+
+#[tokio::test(start_paused = true)]
+async fn asks_nothing_of_an_agy_in_a_distro_that_cannot_be_read() {
+    let bench = Bench::new(Platform::Windows, Environment::new());
+    let adapter = AntigravityAdapter::new(bench.services);
+    let path = r"\\wsl.localhost\Gone\usr\bin\agy";
+    let capabilities = adapter.discover_capabilities(path, true).await;
+    assert_eq!(capabilities.supports_model_override, Some(false));
+    assert_eq!(bench.programs.asked(), Vec::<String>::new());
 }

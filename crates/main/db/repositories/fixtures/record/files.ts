@@ -104,7 +104,7 @@ export default {
   'backlog-attachments-windows': { ...projectCalls(backlog, calls('backlog', backlogRows, setBacklogPath, 'C:\\Projects\\app', 'D:\\Moved\\app')), files: {}, platform: 'win32' },
   'backlog-attachments-linux': { ...projectCalls(backlog, calls('backlog', backlogRows, setBacklogPath, '/home/dev/app', '/srv/app')), files: {}, platform: 'linux' },
 
-  'path-join-windows': { call: join, inputs: joins(windowsJoins), platform: 'win32' },
+  'path-join-windows': { call: join, inputs: [...joins(windowsJoins), ['\\\\srv', ['']]], platform: 'win32' },
   'path-join-linux': { call: join, inputs: joins(linuxJoins), platform: 'linux' },
   'path-split-windows': { call: split, inputs: [['C:\\a\\b.png'], ['C:/a/b\\c d.png'], ['\\\\srv\\share\\a\\b'], ['a\\b\\'], ['C:a\\b.png']], platform: 'win32' },
   'path-split-linux': { call: split, inputs: [['/a/b.png'], ['/a/b\\c.png'], ['a/b/']], platform: 'linux' },

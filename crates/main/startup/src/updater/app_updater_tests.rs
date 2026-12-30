@@ -424,6 +424,76 @@ impl Run {
     }
 }
 
+/// An updater of a build with these settings, and the world around it.
+fn updater_of(
+    platform: Platform,
+    resources: &str,
+    executable: &str,
+    settings: Settings,
+    files: BTreeMap<String, String>,
+) -> (Run, Arc<Told>, Arc<QuitCause>) {
+    let world = Rc::new(World {
+        files,
+        is_locked: settings.locked,
+        calls: RefCell::default(),
+        checks: RefCell::default(),
+        downloads: RefCell::default(),
+        programs: RefCell::default(),
+        installs_on_quit: Cell::new(true),
+        web: RefCell::new(json!({ "status": 500 })),
+        idle_seconds: Cell::default(),
+        working: Cell::default(),
+        is_enabled: Cell::new(settings.auto_update),
+        on_change: Rc::default(),
+    });
+    let clock = ManualClock::at(NOW_MS);
+    let timers = Rc::new(Timers::new(clock.clone()));
+    let tasks = Rc::new(QueuedTasks::default());
+    let told = Arc::new(Told::default());
+    let quit_cause = Arc::new(QuitCause::default());
+    let is_enabled = {
+        let world = world.clone();
+        move || world.is_enabled.get()
+    };
+    let deps = UpdaterDeps {
+        is_auto_update_enabled: Box::new(is_enabled),
+        agents: world.clone(),
+    };
+    let parts = UpdaterParts {
+        settings: UpdaterSettings {
+            is_packaged: !settings.unpackaged,
+            version: settings.version,
+            platform,
+            resources_path: resources.to_owned(),
+            executable: executable.to_owned(),
+        },
+        engine: world.clone(),
+        outside: world.clone(),
+        timers: timers.clone(),
+        tasks: tasks.clone(),
+        quit_cause: quit_cause.clone(),
+        usage: told.clone(),
+        reports: told.clone(),
+    };
+    let sent = Rc::new(RefCell::default());
+    let run = Run {
+        updater: Updater::new(parts, (!settings.no_deps).then_some(deps)),
+        first: Rc::new(Window {
+            name: "first",
+            is_destroyed: Cell::new(false),
+            sent: Rc::clone(&sent),
+        }),
+        world,
+        clock,
+        timers,
+        tasks,
+        setting: Rc::default(),
+        sent,
+        answers: Rc::default(),
+    };
+    (run, told, quit_cause)
+}
+
 fn play(platform: Platform, recording: &str) {
     let (resources, executable) = match platform {
         Platform::Windows => (r"C:\App\resources", r"C:\App\App.exe"),
@@ -435,65 +505,13 @@ fn play(platform: Platform, recording: &str) {
     };
     for case in load(env!("CARGO_MANIFEST_DIR"), recording) {
         let settings: Settings = case.argument(0);
-        let world = Rc::new(World {
-            files: case.files().clone(),
-            is_locked: settings.locked,
-            calls: RefCell::default(),
-            checks: RefCell::default(),
-            downloads: RefCell::default(),
-            programs: RefCell::default(),
-            installs_on_quit: Cell::new(true),
-            web: RefCell::new(json!({ "status": 500 })),
-            idle_seconds: Cell::default(),
-            working: Cell::default(),
-            is_enabled: Cell::new(settings.auto_update),
-            on_change: Rc::default(),
-        });
-        let clock = ManualClock::at(NOW_MS);
-        let timers = Rc::new(Timers::new(clock.clone()));
-        let tasks = Rc::new(QueuedTasks::default());
-        let told = Arc::new(Told::default());
-        let quit_cause = Arc::new(QuitCause::default());
-        let is_enabled = {
-            let world = world.clone();
-            move || world.is_enabled.get()
-        };
-        let deps = UpdaterDeps {
-            is_auto_update_enabled: Box::new(is_enabled),
-            agents: world.clone(),
-        };
-        let parts = UpdaterParts {
-            settings: UpdaterSettings {
-                is_packaged: !settings.unpackaged,
-                version: settings.version,
-                platform,
-                resources_path: resources.to_owned(),
-                executable: executable.to_owned(),
-            },
-            engine: world.clone(),
-            outside: world.clone(),
-            timers: timers.clone(),
-            tasks: tasks.clone(),
-            quit_cause: quit_cause.clone(),
-            usage: told.clone(),
-            reports: told.clone(),
-        };
-        let sent = Rc::new(RefCell::default());
-        let run = Run {
-            updater: Updater::new(parts, (!settings.no_deps).then_some(deps)),
-            first: Rc::new(Window {
-                name: "first",
-                is_destroyed: Cell::new(false),
-                sent: Rc::clone(&sent),
-            }),
-            world,
-            clock,
-            timers,
-            tasks,
-            setting: Rc::default(),
-            sent,
-            answers: Rc::default(),
-        };
+        let (run, told, quit_cause) = updater_of(
+            platform,
+            resources,
+            executable,
+            settings,
+            case.files().clone(),
+        );
         let mut seen = Vec::new();
         for step in case.argument::<Vec<Vec<Value>>>(1) {
             let nothing = Value::Null;
@@ -536,4 +554,35 @@ fn reads_the_list_of_pacman_as_the_original() {
             &case.argument::<String>(1),
         ));
     }
+}
+
+#[test]
+fn each_reason_of_a_check_has_the_word_of_the_original() {
+    for (reason, word) in [
+        (CheckReason::Schedule, "schedule"),
+        (CheckReason::Wake, "wake"),
+        (CheckReason::Network, "network"),
+        (CheckReason::Manual, "manual"),
+    ] {
+        assert_eq!(reason.as_str(), word);
+    }
+}
+
+/// A build that does not update itself has no install to plan for the quit.
+#[test]
+fn the_setting_changes_nothing_in_a_build_that_does_not_update() {
+    let settings = Settings {
+        unpackaged: true,
+        ..Settings::default()
+    };
+    let (run, _, _) = updater_of(
+        Platform::Windows,
+        r"C:\App\resources",
+        r"C:\App\App.exe",
+        settings,
+        Default::default(),
+    );
+    run.updater.init(run.first.clone(), &run.setting);
+    run.updater.follow_auto_update_setting(false);
+    assert!(run.world.installs_on_quit.get());
 }

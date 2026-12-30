@@ -227,6 +227,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn work_that_starts_after_its_signal_was_aborted_is_stopped_from_the_start() {
+        let controller = AbortController::new();
+        let waiting = TokenOf::from(controller.signal());
+        assert!(!waiting.token.is_cancelled());
+        controller.abort();
+        assert!(waiting.token.is_cancelled());
+        assert!(TokenOf::from(controller.signal()).token.is_cancelled());
+    }
+
+    #[test]
     fn a_signal_keeps_its_first_reason_and_tells_each_listener_once() {
         let controller = AbortController::new();
         let heard: Rc<RefCell<Vec<u8>>> = Rc::default();

@@ -224,6 +224,15 @@ mod tests {
         assert_eq!(numbers, [1, 2, 15, 9]);
     }
 
+    /// Whoever is noted can be ended, and nobody is who was gone before the note.
+    #[test]
+    fn a_program_that_is_already_gone_is_not_noted() {
+        const NOBODY: u32 = 0x7FFF_FFF1;
+        OwnChildren::note(NOBODY);
+        let noted = STARTED.lock().unwrap_or_else(PoisonError::into_inner);
+        assert!(!noted.contains_key(&NOBODY));
+    }
+
     /// The number of one that is gone may be another's by now. All tests here share the notes, so this one notes nobody but itself:
     /// whoever is noted can be ended.
     #[test]

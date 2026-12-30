@@ -620,6 +620,10 @@ impl LaunchRules for FakeApp {
 impl Spending for FakeApp {
     fn capture(&self, _: &Session) -> Result<()> {
         self.log.push(json!(["usage"]));
+        // Set by a test: the cost cannot be written.
+        if let Some(reason) = self.turns.get::<String>("captureFails") {
+            return Err(Self::failure(&reason));
+        }
         Ok(())
     }
 
@@ -636,7 +640,12 @@ impl Spending for FakeApp {
 }
 
 impl Messages for FakeApp {
-    fn paste(&self, message: AgentMessage, _: Box<dyn FnOnce(&str)>) {
+    fn paste(&self, message: AgentMessage, on_missed: Box<dyn FnOnce(&str)>) {
+        // Set by a test: the message cannot be typed.
+        if let Some(reason) = self.turns.get::<String>("pasteFails") {
+            on_missed(&reason);
+            return;
+        }
         let log = self.log.clone();
         self.timers.after(Duration::from_secs(1), move || {
             log.push(json!(["paste", message.session_id, message.message]));

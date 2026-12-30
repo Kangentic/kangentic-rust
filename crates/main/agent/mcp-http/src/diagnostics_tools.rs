@@ -575,3 +575,22 @@ pub fn register(
         },
     );
 }
+
+#[cfg(test)]
+mod tests {
+    use std::cmp::Ordering;
+
+    use serde_json::json;
+
+    use super::by_time;
+
+    #[test]
+    fn orders_the_entries_by_their_time_and_one_without_a_time_first() {
+        let (early, late) = (json!({ "ts": "2026-01-01" }), json!({ "ts": "2026-01-02" }));
+        let none = json!({});
+        assert_eq!(by_time(&early, &late), Ordering::Less);
+        assert_eq!(by_time(&none, &early), Ordering::Less);
+        assert_eq!(by_time(&late, &none), Ordering::Greater);
+        assert_eq!(by_time(&none, &none), Ordering::Equal);
+    }
+}

@@ -1,5 +1,6 @@
 //! `fixtures/record/task_cleanup.ts`
 
+use std::cell::RefCell;
 use std::future::poll_fn;
 use std::rc::Rc;
 use std::sync::{Arc, mpsc};
@@ -36,6 +37,7 @@ use super::bench::{Answer, Bench, Values, replay};
 use super::fake_disk::FakeDisk;
 use super::task_git::{FakeWorktrees, GitWorld, with_changes};
 use super::terminals::{FakeAgents, FakeHold};
+use super::testing_log::Log;
 use super::world::FakeApp;
 use crate::app::{Agents as _, Failure, TaskLock, TaskLocks};
 use crate::command_terminal_background_session::BackgroundStops as _;
@@ -44,7 +46,7 @@ use crate::reap_verdict::ReapVerdict;
 use crate::session_folders::FolderRemoval;
 use crate::task_cleanup::outside::{
     ChurnReads, DesignAgentEnds, Distros, DraftRemoval, ReapCaller, ReapRequest,
-    RemovableWorktrees, TaskSessions, TerminalStops, WorktreeRemover,
+    RemovableWorktrees, TaskSessions, TerminalStops, WorktreePreviews, WorktreeRemover,
 };
 use crate::task_cleanup::removed_worktrees::RemovedWorktrees;
 use crate::task_cleanup::{
@@ -821,6 +823,162 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
         other => panic!("no method {other}"),
     }
     Answer::Nothing
+}
+
+/// What a step of the end could not do is said in the log, with the task or the record it was for, as
+/// `task-cleanup.ts` says it.
+#[test]
+fn says_which_task_a_step_of_the_end_failed_for() {
+    let log = Log::listen();
+    for fixture in [
+        "cleanup-reaps",
+        "cleanup-background-stops",
+        "cleanup-resources",
+        "cleanup-worktrees",
+        "cleanup-retries",
+    ] {
+        replay(
+            fixture,
+            |bench, world| app(bench, world, Platform::Linux),
+            call,
+        );
+    }
+    for said in [
+        &["WARN", "Leftover reap failed for 1 task(s) (non-fatal):"][..],
+        &[
+            "WARN",
+            "could not stop a background session for record record-1 before the reap",
+        ],
+        &[
+            "WARN",
+            "background session stops passed 20000 ms; the reap goes ahead (2 still stopping, 1 not started)",
+        ],
+        &[
+            "WARN",
+            "Could not ask the host whose the worktree of task task-123 is:",
+            "The host does not answer",
+        ],
+        &[
+            "WARN",
+            "Failed to remove annotation draft for task task-123:",
+            "The draft is held",
+        ],
+        &[
+            "ERROR",
+            "Failed to clean up worktree for task task-123:",
+            "The folder is held",
+        ],
+        &[
+            "ERROR",
+            "Failed to delete worktree for task task-123:",
+            "It is held",
+        ],
+        &[
+            "WARN",
+            "Worktree removal retry (done_retry_recheck) failed for task-123 (non-fatal):",
+            "The rows are kept",
+        ],
+        &[
+            "INFO",
+            "Deleted worktree for task task-123 on retry 2 after the Done move",
+        ],
+    ] {
+        log.assert_says(said, &[]);
+    }
+}
+
+/// The card keeps what names its worktree when that cannot be written off it, and the caller hears of it.
+#[test]
+fn a_card_that_cannot_be_changed_after_its_worktree_is_gone_fails_the_cleanup() {
+    let columns =
+        "id, title, swimlane_id, position, created_at, updated_at, display_id, worktree_path";
+    let column = "00000000-0000-4000-8000-000000000007";
+    let home = "/app/.kangentic/worktrees/12";
+    let row = format!(
+        "INSERT INTO tasks ({columns}) VALUES ('{TASK}', 'Fix it', '{column}', 0, 't', 't', 12, '{home}')"
+    );
+    let keep = "CREATE TRIGGER keep BEFORE UPDATE ON tasks \
+                WHEN OLD.worktree_path IS NOT NULL AND NEW.worktree_path IS NULL \
+                BEGIN SELECT RAISE(ABORT, 'The rows are kept'); END";
+    let world = json!({
+        "open": { "id": "p", "path": "/app" },
+        "projects": [{ "id": "p", "path": "/app" }],
+        "sql": { "p": [row, keep] },
+    });
+    let world = serde_json::from_value(world).unwrap();
+    let app = app(&Bench::new(), world, Platform::Linux);
+    let task = app.task.clone().unwrap();
+    let project = ProjectOfTask {
+        id: Some("p"),
+        path: Some("/app"),
+    };
+    let options = CleanupOptions::default();
+    let cleaning = app
+        .cleanup
+        .cleanup_task_resources(&task, &app.rows, project, &options);
+    let failed = cleaning.now_or_never().unwrap().unwrap_err();
+    assert_eq!(failed.to_string(), "The rows are kept");
+    let left = app.ending.fake.rows("p", "SELECT worktree_path FROM tasks");
+    assert_eq!(left, json!([{ "worktree_path": home }]));
+}
+
+/// A failure that is not the database's is handed on to the workflow as the app's own, and the card stays.
+#[test]
+fn a_workflow_hears_why_the_app_could_not_delete_a_task() {
+    let columns = "id, title, swimlane_id, position, created_at, updated_at, display_id";
+    let column = "00000000-0000-4000-8000-000000000007";
+    let row = format!(
+        "INSERT INTO tasks ({columns}) VALUES ('{TASK}', 'Fix it', '{column}', 0, 't', 't', 12)"
+    );
+    let world = json!({
+        "open": { "id": "p", "path": "/app" },
+        "projects": [{ "id": "p", "path": "/app" }],
+        "sql": { "p": [row] },
+        "answers": { "end-design-agent": { "$throws": "It will not end" } },
+    });
+    let world = serde_json::from_value(world).unwrap();
+    let app = app(&Bench::new(), world, Platform::Linux);
+    let deleting = TaskRemovals::delete(&app.deletion, "p", Some("/app"), TASK, &|_| true);
+    let failed = deleting.now_or_never().unwrap().unwrap_err();
+    assert!(matches!(failed, WorkflowError::App(_)), "{failed:?}");
+    assert_eq!(failed.to_string(), "It will not end");
+    let left = app.ending.fake.rows("p", "SELECT title FROM tasks");
+    assert_eq!(left, json!([{ "title": "Fix it" }]));
+}
+
+/// Writes down which worktrees it was asked to stop the previews of.
+struct Previews(Rc<RefCell<Vec<Vec<String>>>>);
+
+impl WorktreePreviews for Previews {
+    fn stop<'a>(&'a self, worktree_paths: &'a [String]) -> LocalBoxFuture<'a, ()> {
+        self.0.borrow_mut().push(worktree_paths.to_vec());
+        Box::pin(std::future::ready(()))
+    }
+}
+
+/// `reapTaskLeftovers`: a preview in a task's worktree is asked to stop before the reap, unless the user turned
+/// stopping off. A task without a worktree has none.
+#[test]
+fn the_previews_in_the_worktrees_of_ended_tasks_are_stopped_first() {
+    let home = "/app/.kangentic/worktrees/12";
+    for (stopping, expected) in [(true, vec![vec![home.to_owned()]]), (false, Vec::new())] {
+        let world = json!({ "answers": { "stopping": stopping } });
+        let world = serde_json::from_value(world).unwrap();
+        let mut app = app(&Bench::new(), world, Platform::Linux);
+        let asked: Rc<RefCell<Vec<Vec<String>>>> = Rc::default();
+        app.cleanup.previews = Some(Rc::new(Previews(asked.clone())));
+        let tasks = [Some(home), None, Some("")].map(|worktree_path| TerminalStopTask {
+            id: TASK.to_owned(),
+            worktree_path: worktree_path.map(str::to_owned),
+            title: None,
+        });
+        let options = ReapOptions::of(ReapCaller::DoneMove);
+        let reaping = app
+            .cleanup
+            .reap_task_leftovers(Some("/app"), &tasks, options);
+        reaping.now_or_never().unwrap();
+        assert_eq!(*asked.borrow(), expected, "stopping: {stopping}");
+    }
 }
 
 /// A workflow takes its tasks along when it is deleted, but none that an agent began on meanwhile. The answers are

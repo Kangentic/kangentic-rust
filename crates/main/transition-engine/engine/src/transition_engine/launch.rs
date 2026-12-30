@@ -485,3 +485,16 @@ impl AgentStarts {
         Ok(PreparedLaunch { command, env })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::join_follow_up;
+
+    /// A message that follows nothing goes alone, without empty lines before it.
+    #[test]
+    fn joins_a_follow_up_to_a_prompt_that_says_something() {
+        assert_eq!(join_follow_up(Some("Task"), "Then"), "Task\n\nThen");
+        assert_eq!(join_follow_up(Some(" \n"), "Then"), "Then");
+        assert_eq!(join_follow_up(None, "Then"), "Then");
+    }
+}

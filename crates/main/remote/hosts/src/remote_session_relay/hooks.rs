@@ -348,3 +348,22 @@ impl Relay {
         }
     }
 }
+
+#[cfg(test)]
+mod unknown_folder {
+    use super::*;
+
+    /// The host names the folder, and only the three the hooks write to are read.
+    #[test]
+    fn a_file_from_another_folder_of_a_host_is_no_hook_file() {
+        let event = |folder: &str| -> PtyEvent {
+            serde_json::from_value(serde_json::json!({
+                "type": "hookFile", "sessionId": "s", "folder": folder,
+                "name": "n", "content": "c",
+            }))
+            .unwrap()
+        };
+        assert!(HookFileEvent::read(&event("inbox")).is_some());
+        assert!(HookFileEvent::read(&event("elsewhere")).is_none());
+    }
+}

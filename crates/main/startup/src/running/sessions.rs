@@ -330,4 +330,12 @@ mod tests {
         });
         assert!(!blocker.0.load(Ordering::SeqCst));
     }
+
+    #[test]
+    fn output_of_a_terminal_is_no_news_for_the_mirror() {
+        let output = ManagerEvent::OutputSeen {
+            session_id: "s".to_owned(),
+        };
+        assert!(told(&output).is_none());
+    }
 }

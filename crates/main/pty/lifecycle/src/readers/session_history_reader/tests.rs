@@ -663,3 +663,20 @@ fn a_text_that_cannot_be_parsed_is_reported_and_the_reads_go_on() {
         ]
     );
 }
+
+#[test]
+fn a_read_that_a_detach_overtakes_after_the_size_tells_nothing() {
+    let story = Story::new("a");
+    story.attach([found(FILE)]);
+    story.settled();
+    story.main.disk.append(FILE, "b\n");
+    story.main.watches.fire_at(FILE);
+    // The debounce ends, and no work for the files gets done meanwhile.
+    for _ in 0..100 {
+        story.main.tick_without_disk();
+    }
+    // The size was asked for, and this thread has not seen the answer.
+    assert!(story.main.tasks.run_job_only());
+    story.reader.detach(SESSION);
+    assert!(story.during(|| story.main.settle()).is_empty());
+}

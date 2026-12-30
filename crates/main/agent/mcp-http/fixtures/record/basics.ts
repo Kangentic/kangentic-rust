@@ -36,6 +36,8 @@ const MENTIONS = [
   mentions(['Website'], 'x', '````\n```\nWebsite\n````\nWebsite'),
   mentions(['Website'], 'x', '```\n~~~\nWebsite'),
   mentions(['Website'], 'x', '  ```\nWebsite\n  `````  \nin Website'),
+  // A path that starts the text is blanked like any other.
+  mentions(['Website'], '/srv/x in the Website board', ''), mentions(['Website'], 'x', 'C:\\repos\\app: add it to Website'),
   mentions(['Website'], 'x', 'https://a.example/Website and www.Website.example, x://Website'),
   mentions(['Personal', 'orbit-api'], 'a personal note', 'ORBIT-API and personal'),
   mentions(['Personal'], 'Personal notes'),

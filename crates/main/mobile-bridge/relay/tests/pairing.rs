@@ -20,7 +20,7 @@ use kangentic_protocol::crypto::handshake::{
     Handshake, PairingInitiatorOptions, create_pairing_initiator_handshake,
 };
 use kangentic_protocol::crypto::primitives::{X25519KeyPair, bytes_to_hex};
-use kangentic_protocol::crypto::random::SystemRandom;
+use kangentic_protocol::crypto::random::{RandomError, RandomSource, SystemRandom};
 use kangentic_protocol::crypto::sas::derive_short_authentication_string;
 use kangentic_protocol::pairing::confirm::seal_pairing_confirm;
 use kangentic_protocol::transport::{
@@ -527,4 +527,107 @@ fn a_token_holds_for_ten_minutes_and_once() {
     token.consumed = true;
     assert!(!token.is_valid(now));
     assert!(!format!("{token:?}").contains("token:"));
+}
+
+/// A line on which the user cancels while the desktop begins to listen, and a frame still comes in.
+struct CancelledAsItSubscribes {
+    line: Arc<LineEnd>,
+    service: Arc<PairingService>,
+}
+
+impl Transport for CancelledAsItSubscribes {
+    fn state(&self) -> TransportState {
+        self.line.state()
+    }
+
+    fn connect(&self) -> Connecting<'_> {
+        self.line.connect()
+    }
+
+    fn send(&self, frame: &[u8]) -> Result<(), TransportError> {
+        self.line.send(frame)
+    }
+
+    fn close(&self) {}
+
+    fn on_frame(&self, listener: FrameListener) -> Unsubscribe {
+        let unsubscribe = self.line.on_frame(listener);
+        self.service.cancel(None);
+        self.line.here.hear(&[1, 2, 3]);
+        unsubscribe
+    }
+
+    fn on_state_change(&self, listener: StateListener) -> Unsubscribe {
+        self.line.on_state_change(listener)
+    }
+}
+
+#[tokio::test]
+async fn a_pairing_cancelled_as_it_begins_stops_listening() {
+    let desktop = Desktop::new();
+    desktop.service.mint_token().unwrap();
+    let line = CancelledAsItSubscribes {
+        line: Arc::clone(&desktop.here),
+        service: Arc::clone(&desktop.service),
+    };
+    desktop.service.start(Arc::new(line)).unwrap();
+    assert_eq!(desktop.here.here.count(), 0);
+    let reason = "Cancelled by user".to_owned();
+    assert_eq!(desktop.take_events(), [PairingEvent::Cancelled { reason }]);
+}
+
+/// Random bytes for the token, and none after that.
+struct GivesOnce(AtomicBool);
+
+impl RandomSource for GivesOnce {
+    fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError> {
+        if self.0.swap(true, Ordering::SeqCst) {
+            return Err(RandomError("none left".to_owned()));
+        }
+        SystemRandom.fill(bytes)
+    }
+}
+
+/// From `pairing-service.ts`: an answer that cannot be made ends the pairing with its reason, and is reported.
+#[tokio::test]
+async fn says_so_when_the_answer_cannot_be_made() {
+    let events = Arc::new(Mutex::new(Vec::new()));
+    let reports = Arc::new(KeptReports::default());
+    let static_key_pair = X25519KeyPair::generate(&SystemRandom).unwrap();
+    let static_public_key = static_key_pair.public_key;
+    let kept_events = Arc::clone(&events);
+    let service = PairingService::new(PairingParts {
+        static_key_pair,
+        enroll: Box::new(|_| panic!("nothing is enrolled")),
+        on_event: Box::new(move |event| kept_events.lock().unwrap().push(event)),
+        reports: Arc::clone(&reports) as _,
+        random: Arc::new(GivesOnce(AtomicBool::new(false))),
+        clock: FakeClock::at(START) as Arc<dyn Clock>,
+        runtime: Handle::current(),
+    });
+    let token = service.mint_token().unwrap();
+    let here = Arc::<Listeners>::default();
+    let line = Arc::new(LineEnd {
+        here: Arc::clone(&here),
+        there: Arc::default(),
+        fails: false,
+        arrives_during_send: Mutex::new(None),
+    });
+    service.start(line as Arc<dyn Transport>).unwrap();
+
+    let key = X25519KeyPair::generate(&SystemRandom).unwrap();
+    let options = PairingInitiatorOptions {
+        local_static: &key,
+        remote_static: &static_public_key,
+        pairing_token: &token.token,
+        protocol_version: PROTOCOL_VERSION,
+    };
+    let mut phone = create_pairing_initiator_handshake(&options, Arc::new(SystemRandom)).unwrap();
+    here.hear(&phone.write_message(b"Test Phone").unwrap());
+
+    let reason = "Pairing handshake failed to construct the response".to_owned();
+    assert_eq!(*events.lock().unwrap(), [PairingEvent::Failed { reason }]);
+    let reports = reports.all();
+    assert_eq!(reports.len(), 1);
+    assert_eq!(reports[0]["tags"]["stage"], "pairing_write");
 }

@@ -8,6 +8,7 @@ mod cases;
 #[expect(dead_code, reason = "these tests need less of it")]
 mod computer;
 #[path = "../../../copilot/tests/recordings/fake_disk.rs"]
+#[expect(dead_code, reason = "these tests need less of it")]
 mod fake_disk;
 #[path = "../../../copilot/tests/recordings/inputs.rs"]
 #[expect(dead_code, reason = "these tests need less of it")]

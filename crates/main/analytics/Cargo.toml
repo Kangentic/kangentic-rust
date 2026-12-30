@@ -61,4 +61,5 @@ windows-version = "0.101"
 [dev-dependencies]
 base64.workspace = true
 kangentic-port-fixtures.workspace = true
+tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

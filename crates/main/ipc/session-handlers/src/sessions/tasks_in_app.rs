@@ -84,30 +84,34 @@ pub struct AppTaskResumes {
     pub on_open: ResumesOnOpen,
 }
 
+/// What `resumeTaskSession` is given for a request.
+fn options_of(request: ResumeRequest) -> ResumeOptions {
+    ResumeOptions {
+        project_id: request.project_id,
+        resume_prompt: request.prompt,
+        on_failed: request.on_failed.map(|tell| {
+            Rc::new(move |_, _: &_, _: &_| {
+                tell();
+                Ok(())
+            }) as _
+        }),
+        on_nothing_started: request.on_nothing_started.map(|tell| {
+            Rc::new(move |reason| {
+                tell(match reason {
+                    ResumeWithoutStart::Live => NothingStarted::Live,
+                    ResumeWithoutStart::StartFailed => NothingStarted::StartFailed,
+                });
+                Ok(())
+            }) as _
+        }),
+        start_path: request.start_path,
+        ..ResumeOptions::default()
+    }
+}
+
 impl TaskResumes for AppTaskResumes {
     fn resume(&self, task_id: &str, request: ResumeRequest) -> Work<'static, Option<Session>> {
-        let options = ResumeOptions {
-            project_id: request.project_id,
-            resume_prompt: request.prompt,
-            on_failed: request.on_failed.map(|tell| {
-                Rc::new(move |_, _: &_, _: &_| {
-                    tell();
-                    Ok(())
-                }) as _
-            }),
-            on_nothing_started: request.on_nothing_started.map(|tell| {
-                Rc::new(move |reason| {
-                    tell(match reason {
-                        ResumeWithoutStart::Live => NothingStarted::Live,
-                        ResumeWithoutStart::StartFailed => NothingStarted::StartFailed,
-                    });
-                    Ok(())
-                }) as _
-            }),
-            start_path: request.start_path,
-            ..ResumeOptions::default()
-        };
-        self.resumes.resume(task_id, options)
+        self.resumes.resume(task_id, options_of(request))
     }
 
     fn resume_on_open(&self, task_id: &str, project_id: Option<&str>) -> Work<'static, ()> {
@@ -268,3 +272,75 @@ macro_rules! opaque {
 }
 
 opaque!(AppTaskResumes, AppTaskSessionRefs, AppKeptOfSessions);
+
+#[cfg(test)]
+mod tests {
+    use std::cell::{Cell, RefCell};
+    use std::rc::Rc;
+
+    use futures_util::FutureExt as _;
+    use kangentic_agent_common::shared::abort_utils::AbortError;
+    use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
+    use kangentic_ipc_task_handlers::session_resume::ResumeWithoutStart;
+    use kangentic_ipc_task_handlers::session_resume_controllers::ResumesInFlight;
+    use kangentic_shared_types::{LaunchStartPath, Task};
+
+    use super::super::parts::{NothingStarted, ResumeRequest, RunningResumes};
+    use super::{begun, options_of};
+
+    #[test]
+    fn a_resume_is_asked_for_as_it_was_said_and_tells_what_became_of_it() {
+        let told = Rc::new(RefCell::new(Vec::new()));
+        let (failed, nothing) = (told.clone(), told.clone());
+        let options = options_of(ResumeRequest {
+            project_id: Some("project".to_owned()),
+            prompt: Some("go on".to_owned()),
+            start_path: Some(LaunchStartPath::Board),
+            on_failed: Some(Rc::new(move || failed.borrow_mut().push(None))),
+            on_nothing_started: Some(Rc::new(move |why| nothing.borrow_mut().push(Some(why)))),
+        });
+        assert_eq!(options.project_id.as_deref(), Some("project"));
+        assert_eq!(options.resume_prompt.as_deref(), Some("go on"));
+        assert!(matches!(options.start_path, Some(LaunchStartPath::Board)));
+        assert!(options.on_accepted.is_none() && options.plain.is_none());
+
+        let recorded = concat!(env!("CARGO_MANIFEST_DIR"), "/../helpers");
+        let task: Task = kangentic_port_fixtures::load(recorded, "running-work")[0].argument(0);
+        let on_nothing_started = options.on_nothing_started.unwrap();
+        on_nothing_started(ResumeWithoutStart::StartFailed).unwrap();
+        on_nothing_started(ResumeWithoutStart::Live).unwrap();
+        let on_failed = options.on_failed.unwrap();
+        on_failed(SpawnFailureStep::Agent, &AbortError, &task).unwrap();
+        assert_eq!(
+            *told.borrow(),
+            [
+                Some(NothingStarted::StartFailed),
+                Some(NothingStarted::Live),
+                None
+            ]
+        );
+    }
+
+    #[test]
+    fn a_task_counts_as_resuming_while_its_own_resume_runs() {
+        let resumes = ResumesInFlight::default();
+        let running = resumes.register("one", Default::default());
+        assert!(RunningResumes::is_in_flight(&resumes, "one"));
+        assert!(!RunningResumes::is_in_flight(&resumes, "other"));
+        drop(running);
+        assert!(!RunningResumes::is_in_flight(&resumes, "one"));
+    }
+
+    /// What asks for work sees it done as far as it could be, before it waits for the answer.
+    #[test]
+    fn work_that_needs_no_wait_is_done_at_the_call() {
+        let ran = Rc::new(Cell::new(false));
+        let flag = Rc::clone(&ran);
+        let answer = begun(async move {
+            flag.set(true);
+            7
+        });
+        assert!(ran.get());
+        assert_eq!(answer.now_or_never(), Some(7));
+    }
+}

@@ -77,6 +77,18 @@ async fn a_session_starts_types_and_ends_through_the_transport() {
         pty.write("hello");
         rig.feed(&terminal, "what it printed").await;
         assert_eq!(terminal.written(), ["hello"]);
+        // The windows are given the core itself.
+        let windows = Arc::clone(&transport);
+        let asked = tokio::task::spawn_blocking(move || windows.core().live_child_count());
+        assert_eq!(asked.await.unwrap(), 1);
+        // No host of its own can be lost, so no loss is counted and nothing is left over to end.
+        let tapped = crate::protocol::HostCommand::SetTapped {
+            session_ids: Vec::new(),
+        };
+        assert_eq!(transport.post_start(tapped), 0);
+        transport.stop_lost_pty_tree(ROOT_PID);
+        settle().await;
+        assert_eq!(terminal.count("kill"), 0);
 
         let exits = Rc::<RefCell<Vec<PtyExit>>>::default();
         let kept = Rc::clone(&exits);

@@ -5,7 +5,9 @@ use std::convert::Infallible;
 use std::error::Error;
 
 use kangentic_pty_output::buffer::grid::{Grid, GridLine, GridModes, MouseTracking, Screen, Style};
-use kangentic_pty_output::buffer::manager::{BufferManager, OutputListener, SessionStart};
+use kangentic_pty_output::buffer::manager::{
+    BufferManager, OutputListener, OutputTrace, SessionStart,
+};
 use kangentic_pty_output::buffer::mode_reset::TerminalCursor;
 use kangentic_pty_output::buffer::scrollback::find_safe_start;
 use kangentic_pty_output::buffer::transcript::{TranscriptStore, TranscriptWriter};
@@ -98,6 +100,8 @@ impl OutputListener for Sent {
         Ok(())
     }
     fn drain_failed(&mut self, _: &(dyn Error + Send + Sync)) {}
+    fn trace(&mut self, _: &str, _: OutputTrace) {}
+    fn flush_timer_ran(&mut self, _: &str, _: i64, _: std::time::Instant) {}
     fn alt_screen_entered(&mut self, _: &str) {}
     fn alt_screen_left(&mut self, _: &str) {}
     fn bracketed_paste_changed(&mut self, _: &str, _: bool) {}

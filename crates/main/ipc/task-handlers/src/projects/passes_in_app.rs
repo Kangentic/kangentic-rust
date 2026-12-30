@@ -535,3 +535,51 @@ impl fmt::Debug for AppRecovery {
             .finish_non_exhaustive()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_transition_engine::cleanup_outside::{CleanupApp, SessionEnds};
+
+    use super::CleanedApp;
+    use crate::tests::cleanup_world::{Cleanup, run, task};
+
+    // runs-here: the only process is git, in a temp folder. The terminals are made up.
+    #[test]
+    fn the_sweep_knows_a_task_with_a_pull_request_or_a_pushed_branch_from_one_without() {
+        run(async {
+            let app = CleanedApp(Cleanup::new().cleanup.clone());
+            let with = |members| app.holds_pr_identity(&task(&members));
+
+            assert!(with(serde_json::json!({ "pr_number": 7 })));
+            assert!(with(serde_json::json!({ "pushed_branch": "task/one" })));
+            assert!(!with(serde_json::json!({ "branch_name": "task/one" })));
+        });
+    }
+
+    // runs-here: the only process is git, in a temp folder. The terminals are made up.
+    #[test]
+    fn the_sweep_ends_the_terminal_it_names_and_hears_when_there_is_none() {
+        run(async {
+            let world = Cleanup::new();
+            let app = CleanedApp(world.cleanup.clone());
+
+            app.kill("s-1").unwrap();
+            app.await_exit("s-2").await.unwrap();
+            app.remove("s-3").unwrap();
+            app.wait_for_churn_read("a folder").await;
+            assert_eq!(
+                world.take_asked(),
+                [
+                    "kill s-1",
+                    "await exit s-2",
+                    "remove s-3",
+                    "wait for the count in a folder",
+                ]
+            );
+
+            world.session_is_dead();
+            let refused = app.kill("s-4").unwrap_err();
+            assert!(refused.to_string().contains("no such session"), "{refused}");
+        });
+    }
+}

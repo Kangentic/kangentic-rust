@@ -428,3 +428,22 @@ fn waits_for_the_chat_of_a_session() {
         assert_eq!(started.elapsed(), Duration::from_secs(30));
     });
 }
+
+/// A subagent that starts from earlier messages has them in one line. Only its answers used tokens.
+#[test]
+fn counts_only_the_answers_among_the_messages_a_subagent_starts_from() {
+    let computer = computer();
+    let folder = format!("{}/a", chats());
+    let tokens = json!({ "input": 5, "output": 2, "cached": 0 });
+    let messages = json!([
+        { "id": "u1", "type": "user", "tokens": tokens },
+        "not a message",
+        { "id": "g1", "type": "gemini", "tokens": tokens },
+    ]);
+    computer.disk.put(
+        &format!("{folder}/one.jsonl"),
+        lines(&[json!({ "$set": { "messages": messages } })]),
+    );
+    let usage = parse_gemini_subagent_usage(&computer.machine, "a", CWD, None, None);
+    assert_eq!(turn_names(&usage), ["one:g1"]);
+}

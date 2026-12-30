@@ -363,6 +363,8 @@ mod tests {
         }
         let text = std::io::read_to_string(std::io::stdin()).unwrap();
         println!("given <{text}>");
+        let folder = std::env::current_dir().unwrap();
+        println!("in <{}>", folder.canonicalize().unwrap().display());
     }
 
     // runs-here: it starts only this test program, which lists its tests or echoes its input, and ends nothing.
@@ -450,5 +452,68 @@ mod tests {
         assert_eq!(*lock(&stops), []);
         all_of(program).await;
         assert_eq!(*lock(&stops), [StopMode::TreeNow]);
+    }
+
+    // runs-here: it starts only this test program, which echoes its input, and ends nothing.
+    #[tokio::test]
+    async fn a_program_reads_a_file_as_its_input_in_the_folder_it_is_given() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("input");
+        std::fs::write(&file, "from a file").unwrap();
+        let (programs, _stops) = programs();
+        let mut echo = itself(
+            &["--exact", ECHO, "--ignored", "--nocapture"],
+            ProgramInput::File(file),
+        );
+        echo.env.insert(IS_STARTED.to_owned(), "1".to_owned());
+        echo.folder = Some(folder.path().to_string_lossy().into_owned());
+        let program = programs.start(echo).unwrap();
+        assert!(program.input.is_none());
+        let events = all_of(program).await;
+        assert!(output_of(&events).contains("given <from a file>"));
+        let there = folder.path().canonicalize().unwrap();
+        assert!(output_of(&events).contains(&format!("in <{}>", there.display())));
+    }
+
+    // runs-here: it starts only this test program to list its tests, and the stop is a fake.
+    #[tokio::test]
+    async fn whoever_ends_a_program_can_see_that_it_ended_by_itself() {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let kept = Arc::clone(&seen);
+        let programs = SystemPrograms::new(Arc::new(move |tree: ProgramTree, _| {
+            lock(&kept).push(tree.has_ended());
+        }));
+        let mut list = itself(&["--list"], ProgramInput::Closed);
+        list.reads_output = false;
+        let mut program = programs.start(list).unwrap();
+        let stop = Arc::clone(&program.stop);
+        let mut events = Vec::new();
+        while let Some(event) = program.events.recv().await {
+            events.push(event);
+        }
+        assert_eq!(output_of(&events), "", "its output is not read");
+        stop.stop(StopMode::Tree);
+        assert_eq!(*lock(&seen), [true]);
+    }
+
+    // runs-here: it starts only this test program to list its tests, and ends nothing.
+    #[tokio::test]
+    async fn input_for_a_program_that_does_not_read_it_does_not_stay_waiting() {
+        let (programs, _stops) = programs();
+        let program = programs
+            .start(itself(&["--list"], ProgramInput::Written))
+            .unwrap();
+        let input = program.input.clone().unwrap();
+        input.write(Bytes::from(vec![b'x'; 4 * 1024 * 1024]));
+        input.end();
+        all_of(program).await;
+        let taken = async {
+            while input.waiting_bytes() > 0 {
+                tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+            }
+        };
+        tokio::time::timeout(std::time::Duration::from_secs(30), taken)
+            .await
+            .unwrap();
     }
 }

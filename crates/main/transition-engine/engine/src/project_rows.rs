@@ -75,3 +75,29 @@ pub(crate) fn caught(error: &RepositoryError) -> Caught {
         None,
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_db_repositories::RepositoryError;
+    use kangentic_shared_types::Number;
+
+    use super::caught;
+
+    /// A report tells a refusal from a defect by the name of the error.
+    #[test]
+    fn a_turned_down_change_of_the_board_keeps_the_name_the_original_gave_it() {
+        let cases = [
+            (RepositoryError::Refused("no".to_owned()), "RefusalError"),
+            (
+                RepositoryError::StaleWorkflowRevision {
+                    current: Number::new(3.0),
+                },
+                "StaleWorkflowRevisionError",
+            ),
+            (RepositoryError::Failed("no".to_owned()), "Error"),
+        ];
+        for (error, name) in cases {
+            assert_eq!(caught(&error).error().name.as_deref(), Some(name));
+        }
+    }
+}

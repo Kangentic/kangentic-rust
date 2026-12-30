@@ -147,3 +147,13 @@ async fn ask(args: &[String], deps: &KeyPromptDeps, scratch: &str) -> Option<Str
     let disk = deps.disk.clone();
     blocking(move || disk.read_text(&prompt_file)).await.ok()
 }
+
+#[cfg(test)]
+mod no_arguments {
+    use super::*;
+
+    #[test]
+    fn a_sign_in_without_a_destination_asks_nothing() {
+        assert!(prompting_args(&[]).is_empty());
+    }
+}

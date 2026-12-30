@@ -787,4 +787,239 @@ mod tests {
         };
         assert_eq!(all(child).await.last(), Some(&ChildEvent::Close(killed)));
     }
+
+    // runs-here: Node copies the file it was given and ends by itself. The other file is not there, so nothing starts.
+    #[tokio::test]
+    async fn reads_a_file_as_its_input_and_tells_of_one_that_is_not_there() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder
+            .path()
+            .join("prompt.md")
+            .to_string_lossy()
+            .into_owned();
+        std::fs::write(&file, "from a file").unwrap();
+        let args = ["-e", "process.stdin.pipe(process.stdout)"].map(str::to_owned);
+        let options = SpawnOptions {
+            env: child_process_env([]),
+            stdin_file: Some(file.clone()),
+            ..SpawnOptions::default()
+        };
+        let events = all(SystemProcesses.spawn("node", &args, &options)).await;
+        assert_eq!(output(&events), "from a file");
+
+        std::fs::remove_file(&file).unwrap();
+        let child = SystemProcesses.spawn("node", &args, &options);
+        assert_eq!(child.handle.pid(), None);
+        let missing = NodeError {
+            message: format!("ENOENT: no such file or directory, open '{file}'"),
+            code: Some("ENOENT".to_owned()),
+        };
+        assert_eq!(all(child).await[0], ChildEvent::Failed(missing));
+    }
+
+    // The numbers and names are those of libuv, which Node hands on.
+    // runs-here: It starts nothing.
+    #[cfg(windows)]
+    #[test]
+    fn names_an_error_of_windows_as_node() {
+        for (number, code) in [
+            (2, "ENOENT"),
+            (267, "ENOENT"),
+            (4, "EMFILE"),
+            (5, "EPERM"),
+            (1314, "EPERM"),
+            (740, "EACCES"),
+            (998, "EACCES"),
+            (8, "ENOMEM"),
+            (14, "ENOMEM"),
+            (19, "EROFS"),
+            (39, "ENOSPC"),
+            (112, "ENOSPC"),
+            (32, "EBUSY"),
+            (231, "EBUSY"),
+            (87, "EINVAL"),
+            (109, "EPIPE"),
+            (232, "EPIPE"),
+            (206, "ENAMETOOLONG"),
+            (999_999, "UNKNOWN"),
+        ] {
+            let error = io::Error::from_raw_os_error(number);
+            assert_eq!(code_of(&error), code, "{number}");
+        }
+    }
+
+    // runs-here: It starts nothing.
+    #[cfg(unix)]
+    #[test]
+    fn names_an_error_of_the_system_as_node() {
+        for (number, code) in [
+            (libc::ENOENT, "ENOENT"),
+            (libc::EACCES, "EACCES"),
+            (libc::EAGAIN, "EAGAIN"),
+            (libc::EMFILE, "EMFILE"),
+            (libc::ENFILE, "ENFILE"),
+            (libc::EPERM, "EPERM"),
+            (libc::E2BIG, "E2BIG"),
+            (libc::ENOEXEC, "ENOEXEC"),
+            (libc::ENOTDIR, "ENOTDIR"),
+            (libc::EISDIR, "EISDIR"),
+            (libc::ENOMEM, "ENOMEM"),
+            (libc::EPIPE, "EPIPE"),
+            (libc::EINVAL, "EINVAL"),
+            (libc::ENAMETOOLONG, "ENAMETOOLONG"),
+            (libc::ELOOP, "ELOOP"),
+            (libc::ETXTBSY, "ETXTBSY"),
+            (libc::ENOSPC, "ENOSPC"),
+            (libc::EROFS, "EROFS"),
+            (0, "UNKNOWN"),
+        ] {
+            let error = io::Error::from_raw_os_error(number);
+            assert_eq!(code_of(&error), code, "{number}");
+        }
+    }
+
+    // runs-here: It starts nothing.
+    #[cfg(windows)]
+    #[test]
+    fn names_the_signal_a_child_was_ended_with_or_else_its_code_without_a_sign() {
+        use std::os::windows::process::ExitStatusExt;
+
+        let crashed = std::process::ExitStatus::from_raw(0xC000_0005);
+        assert_eq!(exit_status(Some(crashed), None), exited(3_221_225_477));
+        let ended = ExitStatus {
+            code: None,
+            signal: Some("SIGKILL".to_owned()),
+        };
+        assert_eq!(exit_status(Some(crashed), Some(Signal::Kill)), ended);
+        // A group is a thing of Unix.
+        assert_eq!(
+            SystemProcesses.signal(SignalTarget::Group(0x7FFF_FFF0), None),
+            Err(SignalError::NoSuchProcess)
+        );
+    }
+
+    // runs-here: It starts nothing.
+    #[cfg(unix)]
+    #[test]
+    fn names_the_signal_that_ended_a_child() {
+        use std::os::unix::process::ExitStatusExt;
+
+        for (number, name) in [
+            (libc::SIGHUP, "SIGHUP"),
+            (libc::SIGINT, "SIGINT"),
+            (libc::SIGQUIT, "SIGQUIT"),
+            (libc::SIGILL, "SIGILL"),
+            (libc::SIGTRAP, "SIGTRAP"),
+            (libc::SIGABRT, "SIGABRT"),
+            (libc::SIGBUS, "SIGBUS"),
+            (libc::SIGFPE, "SIGFPE"),
+            (libc::SIGKILL, "SIGKILL"),
+            (libc::SIGUSR1, "SIGUSR1"),
+            (libc::SIGSEGV, "SIGSEGV"),
+            (libc::SIGUSR2, "SIGUSR2"),
+            (libc::SIGPIPE, "SIGPIPE"),
+            (libc::SIGALRM, "SIGALRM"),
+            (libc::SIGTERM, "SIGTERM"),
+            (libc::SIGXCPU, "SIGXCPU"),
+            (libc::SIGXFSZ, "SIGXFSZ"),
+            (libc::SIGVTALRM, "SIGVTALRM"),
+            (libc::SIGPROF, "SIGPROF"),
+            (libc::SIGIO, "SIGIO"),
+            (libc::SIGSYS, "SIGSYS"),
+            (40, "SIG40"),
+        ] {
+            let ended = std::process::ExitStatus::from_raw(number);
+            let status = exit_status(Some(ended), None);
+            assert_eq!(status.signal.as_deref(), Some(name));
+            assert_eq!(status.code, None);
+        }
+        let ran = std::process::ExitStatus::from_raw(3 << 8);
+        assert_eq!(exit_status(Some(ran), None), exited(3));
+    }
+
+    // runs-here: It asks, and sends nothing.
+    #[cfg(unix)]
+    #[test]
+    fn says_of_a_process_of_somebody_else_that_it_may_not_be_signalled() {
+        // SAFETY: The call takes nothing and cannot fail.
+        let is_root = unsafe { libc::getuid() } == 0;
+        let expected = if is_root {
+            Ok(())
+        } else {
+            Err(SignalError::NotPermitted)
+        };
+        assert_eq!(
+            SystemProcesses.signal(SignalTarget::Process(1), None),
+            expected
+        );
+        assert_eq!(
+            SystemProcesses.signal(SignalTarget::Group(0x7FFF_FFF0), None),
+            Err(SignalError::NoSuchProcess)
+        );
+    }
+
+    // runs-here: `cat` prints one line about itself and ends.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_detached_child_leads_a_session_of_its_own() {
+        let options = SpawnOptions {
+            env: child_process_env([]),
+            detached: true,
+            ..SpawnOptions::default()
+        };
+        let args = ["/proc/self/stat".to_owned()];
+        let events = all(SystemProcesses.spawn("cat", &args, &options)).await;
+        let line = output(&events);
+        // The number, the name in brackets, the state, the parent, the group and the session.
+        let number = line.split(' ').next().unwrap();
+        let session = line.rsplit(')').next().unwrap().split_whitespace().nth(3);
+        assert_eq!(session, Some(number));
+    }
+
+    // runs-here: It is this test's own number, and nothing is done to it.
+    #[cfg(not(windows))]
+    #[test]
+    fn says_nothing_of_the_memory_of_a_process_elsewhere_than_on_windows() {
+        use crate::utility_process::commit_ceiling::ProcessMemory;
+
+        assert_eq!(SystemProcesses.private_kilobytes(std::process::id()), None);
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    #[ignore = "needs the VM"]
+    async fn ends_a_tree_it_holds_and_says_so() {
+        let args = ["-e", "setInterval(() => {}, 1000)"].map(str::to_owned);
+        let child = SystemProcesses.spawn("node", &args, &SpawnOptions::default());
+        let pid = child.handle.pid().unwrap();
+        let told = all(SystemProcesses.end_tree(pid)).await;
+        assert_eq!(told.last(), Some(&ChildEvent::Close(exited(0))));
+        assert!(matches!(
+            all(child).await.last(),
+            Some(ChildEvent::Close(_))
+        ));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    #[ignore = "needs the VM"]
+    async fn interrupts_a_child_of_its_own_and_nothing_that_is_not() {
+        let args = ["-e", "setInterval(() => {}, 1000)"].map(str::to_owned);
+        let child = SystemProcesses.spawn("node", &args, &SpawnOptions::default());
+        let pid = child.handle.pid().unwrap();
+        // The fence never lets a program signal itself.
+        let own = SignalTarget::Process(std::process::id());
+        assert_eq!(
+            SystemProcesses.signal(own, Some(Signal::Interrupt)),
+            Err(SignalError::NotPermitted)
+        );
+        let interrupted =
+            SystemProcesses.signal(SignalTarget::Process(pid), Some(Signal::Interrupt));
+        assert_eq!(interrupted, Ok(()));
+        let ended = ExitStatus {
+            code: None,
+            signal: Some("SIGINT".to_owned()),
+        };
+        assert_eq!(all(child).await.last(), Some(&ChildEvent::Close(ended)));
+    }
 }

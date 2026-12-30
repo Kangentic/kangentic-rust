@@ -42,11 +42,13 @@ use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
+use super::ask::{One, Said, ask, named};
 use super::bench::{Answer, Bench, Values, replay};
 use super::board::{announcer_of, quiet_when_nothing, said, sender, soon};
 use super::cases;
 use super::disk::Disk;
 use super::settings::{self, call as settings_call};
+use super::testing_log::Log;
 use super::world::{FakeApp, World};
 use crate::app::Failure;
 use crate::backlog::outside::{
@@ -54,6 +56,7 @@ use crate::backlog::outside::{
     PromotedStarts, TaskEnds, WorkflowOfTask,
 };
 use crate::backlog::{BacklogMessages, ImportParts, Promotions, with_source_task_label};
+use crate::register_all::messages as handlers;
 use crate::task_lifecycle_lock::TaskLifecycleLocks;
 
 type Waiting = LocalBoxFuture<'static, Result<Value, Failure>>;
@@ -563,8 +566,65 @@ fn app(bench: &Rc<Bench>, world: World) -> App {
     }
 }
 
+/// The message through its handler. `None` for what a window cannot send, and for one that no page is named for.
+fn sent(messages: &BacklogMessages, values: &Values<'_>) -> Option<Answer> {
+    let id: &[(&str, usize)] = &[("id", 2)];
+    let input: &[(&str, usize)] = &[("input", 2)];
+    let name = values.text(0);
+    let names = match &*name {
+        ipc::BACKLOG_LIST | ipc::BACKLOG_IMPORT_SOURCES_LIST => &[][..],
+        ipc::BACKLOG_CREATE
+        | ipc::BACKLOG_UPDATE
+        | ipc::BACKLOG_PROMOTE
+        | ipc::BACKLOG_ATTACHMENT_ADD
+        | ipc::BACKLOG_IMPORT_GET_CACHED
+        | ipc::BACKLOG_IMPORT_RECONCILE
+        | ipc::BACKLOG_IMPORT_EXECUTE
+        | ipc::BACKLOG_IMPORT_SOURCES_ADD
+        | ipc::BACKLOG_IMPORT_SOURCES_UPDATE => input,
+        ipc::BACKLOG_DELETE
+        | ipc::BACKLOG_ATTACHMENT_REMOVE
+        | ipc::BACKLOG_ATTACHMENT_GET_DATA_URL
+        | ipc::BACKLOG_ATTACHMENT_OPEN
+        | ipc::BACKLOG_IMPORT_SOURCES_REMOVE => id,
+        ipc::BACKLOG_REORDER => &[("ids", 2), ("movedId", 3)][..],
+        ipc::BACKLOG_BULK_DELETE => &[("ids", 2)][..],
+        ipc::BACKLOG_DEMOTE => &[("input", 2), ("projectId", 3)][..],
+        ipc::BACKLOG_RENAME_LABEL => &[("oldName", 2), ("newName", 3)][..],
+        ipc::BACKLOG_DELETE_LABEL => &[("name", 2)][..],
+        ipc::BACKLOG_REMAP_PRIORITIES => &[("mapping", 2)][..],
+        ipc::BACKLOG_ATTACHMENT_LIST => &[("backlogTaskId", 2)][..],
+        ipc::BACKLOG_IMPORT_CHECK_CLI => &[("source", 2), ("repository", 3)][..],
+        _ => return None,
+    };
+    let page = match &*name {
+        ipc::BACKLOG_DEMOTE => values.get::<Option<u32>>(1)?,
+        _ => 1,
+    };
+    let part = Rc::new(messages.clone());
+    let register = |to: &mut One| handlers::backlog(to, &part);
+    let said = ask(register, page, &name, named(values, names))?;
+    let now = |said: Said| said.now_or_never().unwrap();
+    Some(match &*name {
+        ipc::BACKLOG_DEMOTE
+        | ipc::BACKLOG_ATTACHMENT_OPEN
+        | ipc::BACKLOG_IMPORT_CHECK_CLI
+        | ipc::BACKLOG_IMPORT_RECONCILE
+        | ipc::BACKLOG_IMPORT_EXECUTE => Answer::later(said),
+        ipc::BACKLOG_IMPORT_SOURCES_ADD => Answer::later(async { Ok(tidy(said.await?)) }),
+        ipc::BACKLOG_IMPORT_SOURCES_UPDATE => Answer::Now(now(said).map(tidy)),
+        ipc::BACKLOG_IMPORT_SOURCES_LIST => {
+            Answer::Now(now(said).map(|sources| tidy_all(&sources)))
+        }
+        _ => Answer::Now(now(said)),
+    })
+}
+
 /// A message, as `register-all` connects them. The first value is its name and the second the page that sent it.
 fn message(messages: &BacklogMessages, values: &Values<'_>) -> Answer {
+    if let Some(answer) = sent(messages, values) {
+        return answer;
+    }
     let (this, first) = (messages.clone(), || values.text(2));
     let optional = |index: usize| values.get::<Option<String>>(index);
     match &*values.text(0) {
@@ -678,6 +738,23 @@ fn the_issues_of_a_service_are_kept_up_to_date() {
 #[test]
 fn issues_become_items() {
     replay("import-items", app, call);
+}
+
+/// An issue imported without its comments or files says why in the log, since the item looks complete.
+#[test]
+fn an_import_that_goes_on_without_the_detail_is_in_the_log() {
+    let log = Log::listen();
+    replay("import-items", app, call);
+    let line = "hydrate step failed; importing without deferred detail";
+    log.assert_says(&["WARN", line, "No answer"], &[]);
+}
+
+/// A start that a move called off is in the log, so that a card without an agent can be explained.
+#[test]
+fn a_promotion_that_was_called_off_is_in_the_log() {
+    let log = Log::listen();
+    replay("backlog-promotes", app, call);
+    log.assert_says(&["Aborted promotion for task"], &[]);
 }
 
 #[test]

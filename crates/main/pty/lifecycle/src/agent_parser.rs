@@ -119,3 +119,21 @@ pub trait AgentParser {
         None
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::AgentParser;
+
+    struct Bare;
+
+    impl AgentParser for Bare {}
+
+    #[test]
+    fn an_agent_that_declares_nothing_has_no_id_to_look_for_and_no_files_to_read() {
+        assert!(Bare.session_parser().is_none());
+        assert!(Bare.session_id().is_none());
+        assert!(Bare.status_file().is_none());
+        assert!(Bare.session_history().is_none());
+        assert!(!Bare.pause_loses_conversation());
+    }
+}

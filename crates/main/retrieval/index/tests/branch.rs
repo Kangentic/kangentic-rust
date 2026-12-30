@@ -14,8 +14,8 @@ use kangentic_agent_common::utility_process::off_main_exec::{
     ExecCommand, ExecOutput, HostExecRequest,
 };
 use kangentic_retrieval_index::branch_git::{
-    BranchGit, BranchHead, TreeEntry, parse_batch, parse_ref_list, parse_tree, read_indexed_head,
-    write_indexed_head,
+    BranchGit, BranchGitError, BranchHead, TreeEntry, parse_batch, parse_ref_list, parse_tree,
+    read_indexed_head, write_indexed_head,
 };
 use kangentic_retrieval_index::store::RetrievalStore;
 
@@ -318,4 +318,38 @@ fn keeps_the_head_the_index_was_read_at() {
             assert_eq!(read_indexed_head(&store, "code-head"), None);
         }
     });
+}
+
+// runs-here: it asks to start git in a folder that is not there, so nothing starts.
+#[tokio::test]
+async fn says_why_the_files_could_not_be_read_when_git_does_not_start() {
+    let blobs = ["a".repeat(40)];
+    let failed = real_git().read_blobs("/mock/no-such-folder", &blobs).await;
+    assert!(
+        matches!(failed, Err(BranchGitError::Start(_))),
+        "{failed:?}"
+    );
+}
+
+#[tokio::test]
+async fn finds_no_branch_where_git_names_no_commit() {
+    let off_main = off_main();
+    off_main.set_executor(Some(Arc::new(|_, _| {
+        let output = ExecOutput {
+            stdout: String::new(),
+            stderr: String::new(),
+        };
+        Box::pin(std::future::ready(Ok(output)))
+    })));
+    let git = BranchGit::new(Arc::new(off_main));
+    assert_eq!(git.read_branch_head("/mock/repo", "main").await, None);
+}
+
+#[test]
+fn reads_no_further_than_a_size_that_is_no_number() {
+    let read = parse_batch(b"a blob 1\nx\nb blob many\ny\nc blob 1\nz\n");
+    assert_eq!(
+        read.into_iter().collect::<Vec<_>>(),
+        [("a".to_owned(), b"x".to_vec())]
+    );
 }

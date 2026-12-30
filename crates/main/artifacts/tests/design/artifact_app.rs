@@ -189,6 +189,8 @@ pub struct FakeSessions {
     pub agent_left: Answers<bool>,
     pub exits: Answers<()>,
     pub on_kill: Mutex<Option<OnKill>>,
+    /// What is done as it is asked whether the task of a session is open.
+    pub on_is_open: Mutex<Option<OnKill>>,
     pub activities: Mutex<HashMap<String, ActivityState>>,
     pub draft: Mutex<Option<String>>,
     pub is_open: AtomicBool,
@@ -291,7 +293,11 @@ impl DesignerSessions for FakeSessions {
         self.runs_in_background.load(Ordering::Relaxed)
     }
 
-    fn is_task_open(&self, _session_id: &str) -> bool {
+    fn is_task_open(&self, session_id: &str) -> bool {
+        let on_is_open = self.on_is_open.lock().unwrap().clone();
+        if let Some(on_is_open) = on_is_open {
+            on_is_open(session_id);
+        }
         self.is_open.load(Ordering::Relaxed)
     }
 
@@ -443,10 +449,23 @@ pub struct FakeProjects {
     /// The folder of every project whose id starts as [`PROJECT`]'s does. With none there is no project.
     pub path: Option<String>,
     pub remote: Option<ProjectRemote>,
+    /// The projects cannot be read.
+    pub is_broken: AtomicBool,
+    /// How often a project is still answered for, before it is gone.
+    pub answers_left: Mutex<Option<u32>>,
 }
 
 impl Projects for FakeProjects {
     fn get(&self, project_id: &str) -> Result<Option<Project>, ArtifactError> {
+        if self.is_broken.load(Ordering::Relaxed) {
+            return Err(Caught::named("Error", "the list of projects is gone").into());
+        }
+        if let Some(left) = self.answers_left.lock().unwrap().as_mut() {
+            match left.checked_sub(1) {
+                Some(rest) => *left = rest,
+                None => return Ok(None),
+            }
+        }
         let path = self
             .path
             .as_ref()

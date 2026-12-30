@@ -365,4 +365,17 @@ mod tests {
             case.assert_returns(&seen);
         }
     }
+
+    /// A quit drops what would settle, and nothing that waits for it goes on.
+    #[test]
+    fn a_wait_never_ends_when_the_boot_is_gone() {
+        let settle = BootSettle::new(Rc::new(Timers::new(Rc::new(TestClock(Cell::new(0))))));
+        settle.begin();
+        let mut first_work = Box::pin(settle.first_work_done());
+        let anywhere = settle.anywhere();
+        let mut settled = agent_list::BootSettle::when_settled(&anywhere);
+        drop(settle);
+        assert!((&mut first_work).now_or_never().is_none());
+        assert!((&mut settled).now_or_never().is_none());
+    }
 }

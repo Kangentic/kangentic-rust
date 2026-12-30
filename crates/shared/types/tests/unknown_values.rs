@@ -84,3 +84,55 @@ fn an_unknown_value_is_kept() {
         assert!(is_unknown, "{name} was not read as unknown");
     }
 }
+
+/// The page tells entries apart by their key, also ones written by a later version.
+#[test]
+fn an_entry_that_is_not_known_still_has_a_key_of_its_own() {
+    let key = |text: &str| {
+        let entry: TranscriptEntry = serde_json::from_str(text).unwrap();
+        assert!(matches!(entry, TranscriptEntry::Unknown(_)), "{text}");
+        entry.key().into_owned()
+    };
+    assert_eq!(key(r#"{"kind":"later","uuid":"u1"}"#), "u1");
+    assert_eq!(key(r#"{"kind":"later"}"#), "");
+    // A result is also named by its call, written as a JavaScript template writes it.
+    assert_eq!(
+        key(r#"{"kind":"tool_result","toolUseId":5}"#),
+        "undefined\u{0}5"
+    );
+}
+
+/// A patch of the settings can hold a token, so what a log shows of it is only its keys.
+#[test]
+fn a_patch_of_the_settings_shows_its_keys_and_no_value() {
+    let patch: ConfigPatch = serde_json::from_str(r#"{"terminal":{"shell":"secret"}}"#).unwrap();
+    assert_eq!(format!("{patch:?}"), r#"ConfigPatch(["terminal"])"#);
+}
+
+/// The original writes the icon of an edited prompt before its message, and the team's file is compared as text.
+#[test]
+fn an_edited_prompt_is_written_with_its_icon_before_its_message() {
+    let prompt = OwnPromptEntry {
+        id: "a".to_owned(),
+        name: "A".to_owned(),
+        message: "m".to_owned(),
+        icon: Some("i".to_owned()),
+        is_as_edited: true,
+    };
+    assert_eq!(
+        serde_json::to_string(&prompt).unwrap(),
+        r#"{"id":"a","name":"A","icon":"i","message":"m"}"#
+    );
+}
+
+/// A field that only ever holds `true` refuses anything else, and says what it takes.
+#[test]
+fn a_fixed_value_refuses_another_and_names_the_one_it_takes() {
+    for (other, said) in [
+        ("false", "false instead of true"),
+        (r#""yes""#, "expected true"),
+    ] {
+        let refused = serde_json::from_str::<Is<true>>(other).unwrap_err();
+        assert!(refused.to_string().contains(said), "{refused}");
+    }
+}

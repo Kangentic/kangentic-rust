@@ -33,9 +33,7 @@ pub trait EventSink: Send + Sync {
     fn settle(&self) {}
 
     /// Whether the link has room for more of what can wait.
-    fn may_send(&self) -> bool {
-        true
-    }
+    fn may_send(&self) -> bool;
 }
 
 /// A piece of work that is under way at most once. Whoever asks for it meanwhile waits for that one.
@@ -102,5 +100,30 @@ impl Repeating {
 impl Drop for Repeating {
     fn drop(&mut self) {
         self.0.abort();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Two scans of one file at once would send the same lines twice.
+    #[tokio::test]
+    async fn work_asked_for_while_it_runs_is_not_started_again() {
+        let one = OneAtATime::default();
+        let (let_go, waits) = tokio::sync::oneshot::channel::<()>();
+        let first = one.run(async move {
+            // An end of the sender lets the work go too.
+            let _ = waits.await;
+        });
+        let started = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let second = {
+            let started = std::sync::Arc::clone(&started);
+            one.run(async move { started.store(true, std::sync::atomic::Ordering::SeqCst) })
+        };
+        assert!(let_go.send(()).is_ok());
+        second.await;
+        first.await;
+        assert!(!started.load(std::sync::atomic::Ordering::SeqCst));
     }
 }

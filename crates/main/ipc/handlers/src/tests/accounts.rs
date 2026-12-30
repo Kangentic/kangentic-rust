@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::Duration;
 
+use futures_util::FutureExt as _;
 use kangentic_accounts::config_changed::AccountsConfigChanges;
 use kangentic_accounts::folder::{AccountFolders, FolderHost};
 use kangentic_accounts::login::LoginMachine;
@@ -32,6 +33,7 @@ use super::account_world::{
     Agents, HeldRefreshes, Homes, JsonOn, LiveSessions, NothingRead, OfThisThread, Rows, Starts,
     Terminals, Time, Watches, boot_settled, lock, use_app,
 };
+use super::ask::{One, Said, ask, named};
 use super::bench::{Answer, Bench, NOW, Values, sorted};
 use super::board::{quiet_when_nothing, said, soon};
 use super::cases;
@@ -41,6 +43,7 @@ use super::world::{FakeApp, World};
 use crate::accounts::{AccountMessages, AccountOutside, AccountParts};
 use crate::app::{Background, Failure};
 use crate::detached::detach;
+use crate::register_all::messages as handlers;
 use crate::task_lifecycle_lock::TaskLifecycleLocks;
 
 /// `namesOf`: calls each new id by when it was first seen.
@@ -262,8 +265,49 @@ fn any_session(id: &str) -> Session {
     serde_json::from_value(session).unwrap()
 }
 
+/// The message through its handler. `None` for what a window cannot send, such as a number for an id.
+fn sent(app: &App, method: &str, values: &Values<'_>) -> Option<Answer> {
+    let account: &[(&str, usize)] = &[("accountId", 0)];
+    let login: &[(&str, usize)] = &[("loginId", 0)];
+    let (name, names) = match method {
+        "list" => (ipc::ACCOUNTS_LIST, &[][..]),
+        "start-login" => (ipc::ACCOUNTS_START_LOGIN, &[("request", 0)][..]),
+        "backlog" => (ipc::ACCOUNTS_LOGIN_BACKLOG, login),
+        "input" => (
+            ipc::ACCOUNTS_LOGIN_INPUT,
+            &[("loginId", 0), ("data", 1)][..],
+        ),
+        "resize" => (
+            ipc::ACCOUNTS_LOGIN_RESIZE,
+            &[("loginId", 0), ("cols", 1), ("rows", 2)][..],
+        ),
+        "cancel" => (ipc::ACCOUNTS_CANCEL_LOGIN, login),
+        "add-key-file" => (ipc::ACCOUNTS_ADD_KEY_FILE, &[("agent", 0)][..]),
+        "remove" => (ipc::ACCOUNTS_REMOVE, account),
+        "reorder" => (
+            ipc::ACCOUNTS_REORDER,
+            &[("agent", 0), ("orderedIds", 1)][..],
+        ),
+        "switch-to" => (ipc::ACCOUNTS_SWITCH_TO, account),
+        "refresh" => (ipc::ACCOUNTS_REFRESH_USAGE, &[][..]),
+        "check-plan" => (ipc::ACCOUNTS_CHECK_PLAN, account),
+        _ => return None,
+    };
+    let register = |to: &mut One| handlers::accounts(to, &app.messages);
+    let said = ask(register, 1, name, named(values, names))?;
+    let now = |said: Said| Answer::Now(said.now_or_never().unwrap());
+    Some(match method {
+        "backlog" | "remove" => now(said),
+        "input" | "resize" | "cancel" | "reorder" => quiet_when_nothing(now(said)),
+        _ => Answer::later(said),
+    })
+}
+
 /// The messages themselves.
 fn message(app: &App, method: &str, values: &Values<'_>) -> Option<Answer> {
+    if let Some(answer) = sent(app, method, values) {
+        return Some(answer);
+    }
     let messages = app.messages.clone();
     let value = |index: usize| -> Value { values.get(index) };
     let (first, second, third) = (value(0), value(1), value(2));

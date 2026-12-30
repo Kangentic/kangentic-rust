@@ -18,6 +18,8 @@ struct Entries {
     broken: BTreeMap<String, io::ErrorKind>,
     /// These cannot be removed.
     kept: BTreeSet<String>,
+    /// These are there, and cannot be read.
+    unreadable: BTreeSet<String>,
 }
 
 impl Entries {
@@ -88,6 +90,16 @@ impl MemoryDisk {
         }
     }
 
+    /// Makes every read of the file `path` fail, or work again. It is still there.
+    pub fn set_unreadable(&self, path: &str, is_unreadable: bool) {
+        let mut entries = self.0.lock().unwrap();
+        if is_unreadable {
+            entries.unreadable.insert(key(path));
+        } else {
+            entries.unreadable.remove(&key(path));
+        }
+    }
+
     pub fn append(&self, path: &str, text: &str) {
         SessionFiles::append(self, path, text.as_bytes()).unwrap();
     }
@@ -142,6 +154,9 @@ impl Files for MemoryDisk {
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {
         let entries = self.0.lock().unwrap();
         entries.kind(&key(path))?;
+        if entries.unreadable.contains(&key(path)) {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
         entries
             .files
             .get(&key(path))

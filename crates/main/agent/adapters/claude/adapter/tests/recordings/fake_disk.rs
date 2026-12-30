@@ -29,6 +29,8 @@ struct State {
     links: BTreeMap<String, String>,
     /// What a call about a path fails with, and how often it still does.
     failing: BTreeMap<(&'static str, String), (ErrorKind, usize)>,
+    /// What is neither a file, a folder nor a link, such as a socket.
+    others: BTreeSet<String>,
     /// The files of a network share that does not answer.
     away: BTreeSet<String>,
     calls: Vec<String>,
@@ -126,6 +128,10 @@ impl FakeDisk {
         self.put_folder(path);
         let mut state = self.state.lock().unwrap();
         state.folder_times.insert(key(path), changed_at_ms);
+    }
+
+    pub fn put_other(&self, path: &str) {
+        self.state.lock().unwrap().others.insert(key(path));
     }
 
     pub fn put_link(&self, path: &str, target: &str) {
@@ -233,6 +239,9 @@ impl Files for FakeDisk {
             let mut stat = stat_of(EntryKind::File, Some(file));
             stat.mode = self.modes.lock().unwrap().get(&path).copied();
             return Ok(stat);
+        }
+        if state.others.contains(&path) {
+            return Ok(stat_of(EntryKind::Other, None));
         }
         if !state.has_folder(&path) {
             return error(ErrorKind::NotFound);

@@ -747,3 +747,213 @@ fn a_parser_that_names_nothing_gives_an_empty_source() {
         assert!(source.index.is_none() && source.snapshot.is_none());
     }
 }
+
+#[test]
+fn an_agent_that_exports_without_saying_how_has_nothing_to_export() {
+    struct Exporting;
+    impl TranscriptParser for Exporting {
+        fn exports_transcripts(&self) -> bool {
+            true
+        }
+    }
+    let request = TranscriptRequest {
+        cwd: "/home/dev/app".to_owned(),
+        cli_target: StoredCliTarget::StoredSshCliTarget(StoredSshCliTarget {
+            kind: StoredSshCliTargetKind::Ssh,
+            host_id: "host-1".to_owned(),
+            home: "/home/dev".to_owned(),
+            shell_name: "sh".to_owned(),
+            local_home: String::new(),
+            roots: Vec::new(),
+            linux_cli_path: None,
+        }),
+        session_directory: "/data/session".to_owned(),
+    };
+    let source = remote_transcript_source(Some(Arc::new(Exporting)), request);
+    let export = source.snapshot.expect("the agent exports");
+    run_in_order(async move {
+        let runs_nothing: RemoteProgramRunner = Arc::new(|file, _| panic!("{file} is not to run"));
+        let exported = export("abc".to_owned(), runs_nothing).await;
+        assert!(exported.unwrap().is_none());
+    });
+}
+
+/// A session would else start on its host without its settings, and nobody would know.
+#[test]
+fn a_session_file_that_cannot_be_read_is_not_taken_for_one_that_is_not_there() {
+    run_in_order(async {
+        let folders = Folders {
+            project: "/data/app".to_owned(),
+            mirror: "/data/mirror".to_owned(),
+        };
+        let run = Run::new(folders, Platform::Linux);
+        let file = "/data/app/settings.json";
+        let send = || {
+            run.relay
+                .0
+                .file_to_send(file, "/home/dev/settings.json".to_owned(), 0o600)
+        };
+        assert!(send().await.unwrap().is_none());
+        run.disk.create_directories("/data/app").unwrap();
+        run.disk.write(file, b"{}").unwrap();
+        run.disk.refuse("read", file);
+        assert!(send().await.is_err());
+    });
+}
+
+fn linux_run() -> Run {
+    let folders = Folders {
+        project: "/data/app".to_owned(),
+        mirror: "/data/mirror".to_owned(),
+    };
+    Run::new(folders, Platform::Linux)
+}
+
+async fn play(run: &Run, steps: Value) {
+    for step in serde_json::from_value::<Vec<Step>>(steps).unwrap() {
+        run.step(step.step).await;
+        settle_in_order().await;
+    }
+}
+
+/// How many times the host was asked for something with these words in it.
+fn asked_for(run: &Run, words: &str) -> usize {
+    let calls = lock(&run.files.calls);
+    let has = |call: &&Value| call.to_string().contains(words);
+    calls.iter().filter(has).count()
+}
+
+fn told(run: &Run, words: &str) -> bool {
+    run.result()["told"].to_string().contains(words)
+}
+
+fn exporting(name: &str, session: &str, id: &str) -> Value {
+    json!({
+        "do": "register", "as": name, "session": session, "id": id,
+        "transcripts": { "exports": { "localPath": ".kangentic/export.json" } },
+    })
+}
+
+/// The release of the session before removes the file that the next one of the conversation follows.
+#[test]
+fn an_export_waits_for_the_release_of_the_session_before_it_of_the_same_conversation() {
+    run_in_order(async {
+        let run = linux_run();
+        play(
+            &run,
+            json!([
+                exporting("r1", "s1", "chat"),
+                exporting("r2", "s2", "chat"),
+                { "do": "hold", "method": "runCommand" },
+                { "do": "release", "as": "x1", "session": "s1" },
+                { "do": "release", "as": "x2", "session": "s2" },
+            ]),
+        )
+        .await;
+        assert_eq!(asked_for(&run, "\"export\""), 1);
+        play(
+            &run,
+            json!([{ "do": "unhold", "method": "runCommand" }, { "do": "free" }]),
+        )
+        .await;
+        assert_eq!(asked_for(&run, "\"export\""), 2);
+    });
+}
+
+#[test]
+fn a_conversation_with_an_empty_name_is_not_exported() {
+    run_in_order(async {
+        let run = linux_run();
+        play(
+            &run,
+            json!([
+                exporting("r1", "s1", ""),
+                { "do": "release", "as": "x1", "session": "s1" },
+            ]),
+        )
+        .await;
+        assert_eq!(asked_for(&run, "\"export\""), 0);
+    });
+}
+
+fn indexed(session: &str) -> Value {
+    json!({
+        "do": "register", "as": session, "session": session,
+        "transcripts": {
+            "files": ["~/.agent/{id}.jsonl"],
+            "index": { "path": "~/.agent/index.jsonl", "folder": "/home/dev/app" },
+        },
+    })
+}
+
+fn line_of_the_index() -> Value {
+    json!({ "do": "chunk", "session": "s1", "key": "0", "offset": 0, "text": "mine\n", "size": 5 })
+}
+
+#[test]
+fn a_session_without_an_index_is_no_rival_for_the_name_of_a_conversation() {
+    run_in_order(async {
+        let run = linux_run();
+        let other = json!({ "do": "register", "as": "s2", "session": "s2" });
+        play(&run, json!([indexed("s1"), other, line_of_the_index()])).await;
+        assert!(told(&run, r#"{"found":["s1","mine"]}"#), "{}", run.result());
+    });
+}
+
+#[test]
+fn an_index_that_cannot_be_read_names_no_conversation() {
+    run_in_order(async {
+        let run = linux_run();
+        play(&run, json!([indexed("s1")])).await;
+        let index = run.places.here("~/.agent/index.jsonl");
+        run.disk.refuse("read", &index);
+        play(&run, json!([line_of_the_index()])).await;
+        assert!(!told(&run, "found"), "{}", run.result());
+    });
+}
+
+/// A host asked to tail for a session that was released goes on tailing for ever.
+#[test]
+fn a_line_that_comes_during_a_release_does_not_ask_the_host_to_tail_again() {
+    run_in_order(async {
+        let run = linux_run();
+        play(
+            &run,
+            json!([
+                indexed("s1"),
+                { "do": "answer", "method": "watchFiles", "throws": "no answer" },
+                { "do": "id", "session": "s1", "id": "abc" },
+                { "do": "hold", "method": "unwatchFiles" },
+                { "do": "release", "as": "x1", "session": "s1" },
+            ]),
+        )
+        .await;
+        assert_eq!(asked_for(&run, "unwatchFiles"), 1);
+        let watched = asked_for(&run, "\"watchFiles\"");
+        play(&run, json!([line_of_the_index()])).await;
+        assert_eq!(asked_for(&run, "\"watchFiles\""), watched);
+    });
+}
+
+/// A copy that silently stops growing looks like an agent that stopped talking.
+#[test]
+fn a_copy_that_cannot_be_looked_at_or_written_is_told_of() {
+    for call in ["access", "write"] {
+        run_in_order(async {
+            let run = linux_run();
+            let chunk = |offset: u64| json!({ "do": "chunk", "session": "s1", "key": "0", "offset": offset, "text": "ab" });
+            let register = json!({
+                "do": "register", "as": "r1", "session": "s1", "files": ["~/.agent/t.jsonl"],
+            });
+            play(&run, json!([register, chunk(0)])).await;
+            assert!(!told(&run, "could not write the transcript"));
+            run.disk.refuse(call, &run.places.here("~/.agent/t.jsonl"));
+            play(&run, json!([chunk(2)])).await;
+            assert!(
+                told(&run, "could not write the transcript for s1: "),
+                "{call}: {}",
+                run.result()
+            );
+        });
+    }
+}

@@ -579,3 +579,134 @@ fn keeps_a_connection_it_replays_everything_onto() {
     assert!(!link.connected());
     assert!(link.stats().retained_bytes <= EndpointLimits::default().retain_limit_bytes);
 }
+
+/// A stream whose queue holds what the test says, whatever is written to it.
+#[derive(Clone, Default)]
+struct Stuck {
+    queued: Arc<Mutex<usize>>,
+    ended: Arc<Mutex<bool>>,
+}
+
+impl Stuck {
+    /// From now on nothing drains.
+    fn stops_draining(&self) {
+        *self.queued.lock().unwrap() = 100_000;
+    }
+}
+
+impl LinkStream for Stuck {
+    fn write(&mut self, _bytes: Bytes) {}
+
+    fn queued_bytes(&self) -> usize {
+        *self.queued.lock().unwrap()
+    }
+
+    fn end(&mut self, _destroy_after: Duration) {
+        *self.ended.lock().unwrap() = true;
+    }
+
+    fn destroy(&mut self) {
+        *self.ended.lock().unwrap() = true;
+    }
+}
+
+fn endpoint(role: Role, vets_peers: bool, retain_limit_bytes: usize) -> ResumeEndpoint {
+    ResumeEndpoint::new(EndpointOptions {
+        role,
+        protocol: ProtocolRange { min: 1, max: 1 },
+        identity: Map::new(),
+        vets_peers,
+        limits: EndpointLimits {
+            retain_limit_bytes,
+            max_writable_bytes: 1000,
+            ack_every_bytes: 1_000_000,
+            ..EndpointLimits::default()
+        },
+    })
+}
+
+fn hello(endpoint: &mut ResumeEndpoint, id: ConnectionId, role: &str) {
+    let body = json!({ "protocol": { "min": 1, "max": 1 }, "role": role, "identity": {} });
+    let frame = encode_frame(frame_kind::HELLO, 0, Some(&body), &[]).unwrap();
+    endpoint.receive(id, &frame);
+}
+
+fn drain(endpoint: &mut ResumeEndpoint) -> Vec<Event> {
+    std::iter::from_fn(|| endpoint.next_event(0)).collect()
+}
+
+fn attached(events: &[Event]) -> bool {
+    events
+        .iter()
+        .any(|event| matches!(event, Event::Attached { .. }))
+}
+
+/// Nothing a peer sends counts before its owner has said yes to it.
+#[test]
+fn nothing_is_taken_from_a_peer_until_it_is_let_in() {
+    let mut helper = endpoint(Role::Helper, true, usize::MAX);
+    helper.answer_vet(None, 0);
+    assert!(drain(&mut helper).is_empty());
+    let id = helper.attach(Box::new(Stuck::default()), 0);
+    hello(&mut helper, id, "link");
+    let message = encode_frame(frame_kind::MESSAGE, 0, Some(&json!({ "n": 1 })), &[]).unwrap();
+    helper.receive(id, &message);
+    assert!(matches!(drain(&mut helper).as_slice(), [Event::Vet(_)]));
+    helper.answer_vet(None, 0);
+    let after = drain(&mut helper);
+    assert!(
+        matches!(
+            after.as_slice(),
+            [Event::Attached { .. }, Event::Message { .. }]
+        ),
+        "{}",
+        after.len()
+    );
+}
+
+/// The yes or no for a connection that a newer one replaced is for nobody.
+#[test]
+fn an_answer_for_a_connection_that_was_replaced_touches_no_other() {
+    for refusal in [None, Some("another installation".to_owned())] {
+        let mut helper = endpoint(Role::Helper, true, usize::MAX);
+        let first = helper.attach(Box::new(Stuck::default()), 0);
+        hello(&mut helper, first, "link");
+        drain(&mut helper);
+        let newer = Stuck::default();
+        helper.attach(Box::new(newer.clone()), 0);
+        helper.answer_vet(refusal, 0);
+        assert!(!attached(&drain(&mut helper)));
+        assert!(!helper.connected());
+        assert!(!*newer.ended.lock().unwrap());
+    }
+}
+
+/// A connection that stops draining is let go wherever that shows, so the next one can be resumed.
+#[test]
+fn a_connection_that_stops_draining_is_dropped_at_each_write() {
+    // As an acknowledgement is written.
+    let mut link = endpoint(Role::Link, false, usize::MAX);
+    let stream = Stuck::default();
+    let id = link.attach(Box::new(stream.clone()), 0);
+    hello(&mut link, id, "helper");
+    let message = encode_frame(frame_kind::MESSAGE, 0, Some(&json!({ "n": 1 })), &[]).unwrap();
+    link.receive(id, &message);
+    drain(&mut link);
+    stream.stops_draining();
+    link.tick(id, 1);
+    assert!(!link.connected());
+
+    // As a reset is written, for what is no longer kept, and as the kept frames are.
+    for retain_limit_bytes in [1, usize::MAX] {
+        let mut link = endpoint(Role::Link, false, retain_limit_bytes);
+        for n in 0..3 {
+            link.send(&json!({ "n": n }), &[], 0).unwrap();
+        }
+        let stream = Stuck::default();
+        let id = link.attach(Box::new(stream.clone()), 0);
+        stream.stops_draining();
+        hello(&mut link, id, "helper");
+        assert!(!attached(&drain(&mut link)), "{retain_limit_bytes}");
+        assert!(!link.connected());
+    }
+}

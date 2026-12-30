@@ -445,3 +445,16 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod signal_names {
+    use super::*;
+
+    /// The numbers POSIX gives them, as Node tells them.
+    #[test]
+    fn each_signal_that_ends_the_daemon_has_its_name_and_number() {
+        assert_eq!(EndSignal::Hangup.name_and_number(), ("SIGHUP", 1));
+        assert_eq!(EndSignal::Interrupt.name_and_number(), ("SIGINT", 2));
+        assert_eq!(EndSignal::Terminate.name_and_number(), ("SIGTERM", 15));
+    }
+}

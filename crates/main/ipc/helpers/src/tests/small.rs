@@ -9,6 +9,7 @@ use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_commands::app::TaskWorktreeRead;
 use kangentic_agent_common::Platform;
+use kangentic_analytics::analytics::caught::Caught;
 use kangentic_automations::app::CallRecords;
 use kangentic_automations::turn_end::{RecapKind, RecapTurns};
 use kangentic_automations::{
@@ -19,7 +20,7 @@ use kangentic_git_core::worktree_head::WorktreeWork;
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_shared_types::{
-    AppConfig, AutomationRunFailure, AutomationRunStatus, AutomationTrigger,
+    AppConfig, AutomationRunFailure, AutomationRunStatus, AutomationTrigger, BoardProfile,
     ConversationExpiredNotice, LeftoverProcessOutcome, LeftoverProcessPlace, McpConnectionCheck,
     Number, OrUnknown, SessionRecord, StopScriptFailedEvent, Task,
 };
@@ -29,6 +30,7 @@ use serde_json::{Value, json};
 
 use super::bench::{Answer, Bench, Values, replay, sorted};
 use super::cases;
+use super::testing_log::Log;
 use super::world::{FakeApp, World, project};
 use crate::app::{Failure, OpenProject};
 use crate::automation_agent_deps::automation_agent_config;
@@ -39,6 +41,7 @@ use crate::hide_project::{HideProject, ProjectWork, PullRequestRefresh};
 use crate::idle_pause_lift::{WorkflowHolds, is_liftable_idle_pause};
 use crate::idle_restart::{SettingsRestart, restart_idle_keeping_recap};
 use crate::mcp_connection_watch::{McpConnectionWatch, McpConnectionWatchParts, McpConnections};
+use crate::node_errors::node_code;
 use crate::paste_error_message::{PasteFailure, translate_paste_submit_error};
 use crate::pending_conversation_expired::{
     PendingConversationExpired, keep_notices_for_live_tasks,
@@ -49,6 +52,7 @@ use crate::project_repos::ProjectRepos;
 use crate::reap_verdict::{is_left_in_worktree, reap_verdict_of};
 use crate::recovery_report::{RecoveryPass, report_recovery_pass_failure};
 use crate::session_captures::{PayloadRules, path_for_agent, session_capture_dir};
+use crate::task_profile::{BoardProfileList, load_task_profile};
 use crate::task_running_work::{WorktreeLook, read_task_running_work};
 use crate::task_windows::{PopOutWindows, TaskBrowsers, TaskWindows};
 use crate::task_write_announce::{
@@ -743,4 +747,63 @@ fn announces_the_same_messages() {
     for case in cases("announced-writes") {
         case.assert_returns(&ANNOUNCED_TASK_WRITE_CHANNELS);
     }
+}
+
+/// `error.code` of an error that has none, such as one the app made itself.
+#[test]
+fn an_error_without_a_code_has_none() {
+    assert_eq!(node_code(&Caught::named("Error", "x")), None);
+}
+
+struct BrokenBoardFile;
+
+impl BoardProfileList for BrokenBoardFile {
+    fn list(&self, _: Option<&str>) -> Result<Vec<BoardProfile>, Failure> {
+        Err("The board's file is broken".into())
+    }
+}
+
+/// A task runs without its profile when the board's file cannot be read, and the log says which task.
+#[test]
+fn profiles_that_cannot_be_read_are_logged_and_left_out() {
+    let log = Log::listen();
+    let loaded = load_task_profile(&BrokenBoardFile, "task-1234567890", Some("fast"), None);
+    assert!(loaded.is_none());
+    log.assert_says(
+        &[
+            "WARN",
+            "Could not read Board Profiles for task task-123:",
+            "The board's file is broken",
+        ],
+        &[],
+    );
+}
+
+/// Work on another thread that fails for good fails its caller, who would otherwise wait for ever.
+#[test]
+#[should_panic(expected = "the work broke")]
+fn a_panic_of_work_on_another_thread_reaches_the_caller() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
+    runtime.block_on(async { crate::blocking::<()>(|| panic!("the work broke")).await });
+}
+
+/// `suspendProjectForHiding` of `hide-project.ts`: a task whose agent does not pause is written to the log with
+/// the project it is in.
+#[test]
+fn a_task_that_does_not_pause_for_a_hidden_project_is_logged() {
+    let log = Log::listen();
+    let bench = Bench::new();
+    let answers = json!({ "answers": { "pause-task": { "$throws": "the agent did not answer" } } });
+    let small = app(&bench, serde_json::from_value(answers).unwrap());
+    let hidden = project("p", "/p");
+    let tasks = || Ok(vec!["task-1234567890".to_owned()]);
+    let hiding = small.hiding.suspend(&hidden, tasks).now_or_never();
+    assert!(matches!(hiding, Some(Ok(()))), "{hiding:?}");
+    let said = format!(
+        "[remote] could not suspend task task-123 of {}: the agent did not answer",
+        hidden.name
+    );
+    log.assert_says(&[&said], &[]);
 }

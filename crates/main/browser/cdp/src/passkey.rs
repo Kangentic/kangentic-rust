@@ -139,3 +139,15 @@ impl PageDriver {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn an_install_that_goes_away_without_a_word_is_not_in_place() {
+        let (install, waits) = watch::channel(None);
+        drop(install);
+        assert!(!installed(waits).await);
+    }
+}

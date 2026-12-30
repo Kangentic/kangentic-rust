@@ -304,8 +304,16 @@ impl Bench {
             let terminal = opened.open(file, args, options);
             Box::pin(async move { Ok(terminal) })
         })));
-        let run: WslExec =
-            Arc::new(|args, _| Box::pin(async move { printed(answer_of_the_distro(&args)) }));
+        // A distro named `Gone` cannot be read.
+        let run: WslExec = Arc::new(|args, _| {
+            Box::pin(async move {
+                if args.get(1).is_some_and(|distro| distro == "Gone") {
+                    Err(failed(1, "", "no such distribution"))
+                } else {
+                    printed(answer_of_the_distro(&args))
+                }
+            })
+        });
         let distros = Arc::new(WslDistros::new(run, Arc::new(SystemClock)));
         let targets = CliTargets::new(
             Arc::clone(&off_main),

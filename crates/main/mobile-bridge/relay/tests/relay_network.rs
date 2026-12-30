@@ -615,3 +615,72 @@ async fn pairs_a_phone_over_a_relay_and_ignores_a_wrong_token() {
     desktop.close();
     phone.close();
 }
+
+#[tokio::test]
+async fn speaks_to_each_kind_of_proxy_in_its_own_way() {
+    // The first byte of TLS, SOCKS 5 and SOCKS 4.
+    for (scheme, first) in [("https", 0x16), ("socks5", 0x05), ("socks4", 0x04)] {
+        let (listener, address) = listen().await;
+        let stack = system(Some(&format!("{scheme}://{address}")), None);
+        let watched = Watched::dial(&stack, "ws://127.0.0.1:9");
+        let (mut stream, _) = listener.accept().await.unwrap();
+        assert_eq!(stream.read_u8().await.unwrap(), first, "{scheme}");
+        watched.socket.close();
+    }
+}
+
+#[tokio::test]
+async fn sends_nothing_to_a_proxy_of_a_kind_it_does_not_know() {
+    let (listener, address) = listen().await;
+    let stack = system(Some(&format!("quic://{address}")), None);
+    let watched = Watched::dial(&stack, "ws://127.0.0.1:9");
+    let (mut stream, _) = listener.accept().await.unwrap();
+    let mut sent = Vec::new();
+    stream.read_to_end(&mut sent).await.unwrap();
+    assert_eq!(sent, Vec::<u8>::new());
+    let ended = watched.ended().await;
+    assert!(matches!(
+        ended.last(),
+        Some(SocketEvent::Closed { code: 1006, .. })
+    ));
+}
+
+/// A server of one connection that sends these messages and then reads nothing.
+async fn start_deaf_server(messages: Vec<Message>) -> String {
+    let (listener, address) = listen().await;
+    tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let mut socket = accept_async(stream).await.unwrap();
+        for message in messages {
+            socket.send(message).await.unwrap();
+        }
+        std::future::pending::<()>().await;
+    });
+    format!("ws://{address}")
+}
+
+/// The relay's frames are bytes. The original drops a text.
+#[tokio::test]
+async fn hears_no_frame_in_a_text() {
+    let text = Message::Text("hello".into());
+    let bytes = Message::Binary(vec![1].into());
+    let url = start_deaf_server(vec![text, bytes]).await;
+    let watched = Watched::dial(&direct(), &url);
+    until("the bytes", || watched.events().len() == 2).await;
+    assert_eq!(
+        watched.events(),
+        [SocketEvent::Opened, SocketEvent::Frame(vec![1])]
+    );
+    watched.socket.close();
+}
+
+#[tokio::test]
+async fn gives_up_on_a_relay_that_never_answers_a_goodbye() {
+    let url = start_deaf_server(Vec::new()).await;
+    let watched = Watched::dial(&direct(), &url);
+    watched.opened().await;
+    watched.socket.close();
+    let mut expected = vec![SocketEvent::Opened];
+    expected.extend(abnormal());
+    assert_eq!(watched.ended().await, expected);
+}

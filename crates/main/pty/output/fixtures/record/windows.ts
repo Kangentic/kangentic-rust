@@ -327,6 +327,8 @@ export default {
       [computerOf([madeProcess(700, { tag: TASK })], { ownSession: undefined }), false],
       // A service runs under the same name in another session, and has the tag.
       [computerOf([madeProcess(700, { tag: TASK }), madeProcess(701, { tag: TASK, session: 0 })]), false],
+      // A 64-bit program that does not say where its block is, so neither its tag nor its folder can be read.
+      [computerOf([madeProcess(700, { tag: TASK }), madeProcess(701, { tag: TASK, information: {} })]), false],
     ] as Array<[Computer, boolean]>,
   },
   'windows-connections': {

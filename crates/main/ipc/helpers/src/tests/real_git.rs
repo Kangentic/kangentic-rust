@@ -5,7 +5,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::process::Command;
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_util::future::BoxFuture;
@@ -21,27 +21,43 @@ use kangentic_agent_common::utility_process::restart_policy::UtilityRestartPolic
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_git_core::error::{Cause, PlainError};
+use kangentic_git_core::git_object_reader::{GitObjectRead, GitObjectReadOptions};
 use kangentic_git_core::line_count::line_count_client::line_count_policy_options;
+use kangentic_git_core::remote_git::{
+    RemoteAnswer, RemoteGitResult, RemoteGitRunner, RemoteLineCount, RemoteWorkingFile,
+};
 use kangentic_git_core::spawn_with_abort::ShellLaunch;
 use kangentic_git_core::zombie_reaper::{ReapedProcess, WorktreeHolder};
 use kangentic_git_core::{Git, GitParts};
 use kangentic_git_worktrees::disk::{DiskError, WorktreeDisk};
 use kangentic_git_worktrees::git_queue::{GitQueuePriority, GitWaitProgress};
 use kangentic_git_worktrees::local_only_commits::PullRequests;
+use kangentic_git_worktrees::remote_worktree::{
+    RemotePendingChanges, RemoteWorktreeAnswer, RemoteWorktreeBackend, RemoteWorktreeOwnership,
+    RemoteWorktreeRemoval, WorktreeOwner,
+};
+use kangentic_git_worktrees::spare_worktree::SpareWorktreePool;
 use kangentic_git_worktrees::work_state::{CreatePullRequestAvailability, PullRequestHeadLocation};
 use kangentic_git_worktrees::worktree_copy::worktree_copy_client::{
     WorktreeCopyClient, worktree_copy_policy_options,
 };
 use kangentic_git_worktrees::worktree_manager::{
-    EnsureWorktreeResult, WorktreeGitConfig, WorktreeSkip,
+    CreationOptions, EnsureWorktreeResult, WorktreeGitConfig, WorktreeSkip,
 };
-use kangentic_git_worktrees::worktree_removal::WorktreeProcesses;
+use kangentic_git_worktrees::worktree_removal::{WorktreeProcesses, WorktreeRemovalOptions};
 use kangentic_git_worktrees::worktrees::{AppFiles, DirectoryMoves, Worktrees, WorktreesParts};
 use kangentic_shared_types::{PRState, Task, WorktreeSkipReason};
 use serde_json::{Map, Value};
+use tokio_util::sync::CancellationToken;
 
 use super::cases;
-use crate::task_git::outside::{BranchPlace, LockRequest, TaskWorktrees, Told, place_one_by_one};
+use crate::agent_spawn::CommitReads;
+#[cfg(unix)]
+use crate::project_folder_removal::{ProjectFolders, WorktreeFolders};
+use crate::task_cleanup::outside::RemovableWorktrees;
+use crate::task_git::outside::{
+    BranchPlace, LockRequest, SpareClaims, TaskWorktrees, Told, place_one_by_one,
+};
 
 struct FixedClock;
 
@@ -150,6 +166,7 @@ struct Project {
     folder: tempfile::TempDir,
     path: String,
     worktrees: Worktrees,
+    git_reads: Git,
 }
 
 impl Project {
@@ -181,7 +198,7 @@ impl Project {
         });
         let disk: Arc<dyn WorktreeDisk> = Arc::new(SystemFiles);
         let worktrees = Worktrees::new(WorktreesParts {
-            git,
+            git: git.clone(),
             disk: Arc::clone(&disk),
             pull_requests: Arc::new(NoPullRequests),
             directory_moves: Arc::new(OneMove),
@@ -200,6 +217,7 @@ impl Project {
             folder,
             path,
             worktrees,
+            git_reads: git,
         };
         project.git(&["init", "-q", "-b", "main"]);
         project.git(&["config", "user.email", "dev@example.com"]);
@@ -444,5 +462,394 @@ fn finds_a_branch_and_what_origin_has_of_it() {
             let as_the_original = place_one_by_one(worktrees, &project.path, branch).await;
             assert_eq!(found, as_the_original, "{branch}");
         }
+    });
+}
+
+/// `preferredBranchStartPoint`: a new branch is cut from origin, unless the branch here has all of it and more.
+/// A branch the caller found missing here stays missing.
+// runs-here: the only process is git, in a temp folder
+#[test]
+fn a_new_branch_is_cut_from_the_newer_of_here_and_origin() {
+    let project = Project::new();
+    project.git(&["commit", "-q", "--allow-empty", "-m", "second"]);
+    for (branch, here, origin) in [
+        ("level", Some("HEAD"), Some("HEAD")),
+        ("ahead", Some("HEAD"), Some("HEAD~1")),
+        ("behind", Some("HEAD~1"), Some("HEAD")),
+        ("only-here", Some("HEAD"), None),
+        ("only-there", None, Some("HEAD")),
+    ] {
+        if let Some(here) = here {
+            project.git(&["branch", branch, here]);
+        }
+        if let Some(origin) = origin {
+            let reference = format!("refs/remotes/origin/{branch}");
+            project.git(&["update-ref", &reference, origin]);
+        }
+    }
+    let head = project.git(&["rev-parse", "HEAD"]).trim().to_owned();
+    let before = project.git(&["rev-parse", "HEAD~1"]).trim().to_owned();
+    run(async {
+        let worktrees = project.worktrees();
+        for (branch, local_sha, start) in [
+            ("level", Some(head.clone()), Some("origin/level")),
+            ("ahead", Some(head.clone()), Some("refs/heads/ahead")),
+            ("behind", Some(before), Some("origin/behind")),
+            (
+                "only-here",
+                Some(head.clone()),
+                Some("refs/heads/only-here"),
+            ),
+            ("only-there", None, Some("origin/only-there")),
+            ("ahead", None, Some("origin/ahead")),
+            ("nowhere", None, None),
+        ] {
+            let found = worktrees
+                .preferred_start_point(&project.path, branch, local_sha)
+                .await;
+            assert_eq!(found.as_deref(), start, "{branch}");
+        }
+    });
+}
+
+/// The removal of a worktree stops the setup script that still runs in it.
+// runs-here: no process is started but git, in a temp folder
+#[test]
+fn a_setup_script_in_the_background_can_be_stopped_until_it_is_done() {
+    let project = Project::new();
+    let worktree = Platform::current().join(&[&project.path, ".kangentic", "worktrees", "7"]);
+    let controller = CancellationToken::new();
+    let held = project
+        .worktrees()
+        .register_background_setup(&worktree, controller.clone());
+    assert!(!controller.is_cancelled());
+    assert!(project.worktrees.abort_worktree_setup(&worktree));
+    assert!(controller.is_cancelled());
+    drop(held);
+    assert!(!project.worktrees.abort_worktree_setup(&worktree));
+}
+
+/// What an earlier try left of its installed packages is cleared before the worktree is made again, and that is told.
+// runs-here: the only process is git, in a temp folder
+#[test]
+fn a_leftover_worktree_folder_loses_its_packages_and_the_start_says_it_makes_one() {
+    let (project, mut task) = (Project::new(), a_task());
+    task.worktree_folder = Some("7".to_owned());
+    let module = project
+        .folder
+        .path()
+        .join(".kangentic/worktrees/7/node_modules/x/index.js");
+    std::fs::create_dir_all(module.parent().unwrap()).unwrap();
+    std::fs::write(&module, "x").unwrap();
+    let told: Rc<RefCell<Vec<String>>> = Rc::default();
+    run(async {
+        let hear = Rc::clone(&told);
+        let on_progress = Rc::new(move |phase: &str| hear.borrow_mut().push(phase.to_owned()));
+        project
+            .worktrees()
+            .prepare_stale_worktree(&task, &project.path, true, Some(on_progress))
+            .await;
+    });
+    assert!(!module.exists());
+    assert_eq!(*told.borrow(), ["creating-worktree"]);
+}
+
+/// A spare worktree that no longer fits is taken out of the project.
+// runs-here: the only process is git, in a temp folder
+#[test]
+fn discarding_a_spare_removes_it_and_leaves_the_other_worktrees() {
+    let project = Project::new();
+    let [spare, other] = ["spare", "other"]
+        .map(|name| Platform::current().join(&[&project.path, ".kangentic", "worktrees", name]));
+    for (path, branch) in [(&spare, "kept-branch"), (&other, "other-branch")] {
+        project.git(&["worktree", "add", "-q", "-b", branch, path]);
+    }
+    let pool = SpareWorktreePool::new(project.worktrees.clone());
+    run(async {
+        let spares: &dyn SpareClaims = &pool;
+        spares.discard(&project.path, &spare).await.unwrap();
+    });
+    assert!(!std::path::Path::new(&spare).exists());
+    assert!(std::path::Path::new(&other).exists());
+    // It was detached first, so a new worktree can have the branch.
+    let listed = project.git(&["worktree", "list", "--porcelain"]);
+    assert!(!listed.contains("kept-branch"), "{listed}");
+    assert!(listed.contains("other-branch"), "{listed}");
+}
+
+/// The folders that were set aside to be deleted.
+fn set_aside(project: &Project) -> Vec<std::path::PathBuf> {
+    let aside = std::path::Path::new(&project.path)
+        .join(".kangentic")
+        .join("removed-worktrees");
+    match std::fs::read_dir(aside) {
+        Ok(entries) => entries.map(|entry| entry.unwrap().path()).collect(),
+        Err(_) => Vec::new(),
+    }
+}
+
+/// A move to Done takes the folder out of the way first and deletes it afterwards. Work that was never
+/// committed is in the folder that was set aside, and goes with the deletion.
+// runs-here: no process is started but git, in a temp folder
+#[test]
+fn a_worktree_set_aside_leaves_its_place_at_once_and_is_deleted_afterwards() {
+    let project = Project::new();
+    let worktree =
+        Platform::current().join(&[&project.path, ".kangentic", "worktrees", "done-task"]);
+    project.git(&["worktree", "add", "-q", "-b", "done-branch", &worktree]);
+    std::fs::write(std::path::Path::new(&worktree).join("work.txt"), "work").unwrap();
+    run(async {
+        let removable: &dyn RemovableWorktrees = &project.worktrees;
+        let remover = removable.remover(&project.path).await.unwrap();
+        let options = WorktreeRemovalOptions::of(WorktreeOwner {
+            id: "done-task".to_owned(),
+            branch: Some("done-branch".to_owned()),
+        });
+        assert!(remover.move_aside(&worktree, &options).await.unwrap());
+        assert!(!std::path::Path::new(&worktree).exists());
+        let kept = set_aside(&project);
+        assert_eq!(kept.len(), 1, "{kept:?}");
+        assert!(kept[0].join("work.txt").exists());
+
+        removable.schedule_deletion(&project.path);
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
+        while !set_aside(&project).is_empty() {
+            assert!(tokio::time::Instant::now() < deadline, "it was not deleted");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    });
+    // The branch stays, so that the task can have its worktree again.
+    let branches = project.git(&["branch", "--format=%(refname:short)"]);
+    assert!(branches.lines().any(|branch| branch == "done-branch"));
+}
+
+/// A removal waits for a creation of the same folder, so that it does not delete a worktree half made.
+// runs-here: no process is started but git, in a temp folder
+#[test]
+fn a_removal_waits_until_the_folder_is_no_longer_being_made() {
+    let project = Project::new();
+    let worktree = Platform::current().join(&[&project.path, ".kangentic", "worktrees", "new"]);
+    let hold = project.worktrees.try_hold_worktree_creation(&worktree);
+    assert!(hold.is_some());
+    run(async {
+        let removable: &dyn RemovableWorktrees = &project.worktrees;
+        let mut waiting = removable.wait_for_creation(&worktree);
+        let early = tokio::time::timeout(Duration::from_millis(50), &mut waiting).await;
+        assert!(early.is_err(), "it did not wait");
+        drop(hold);
+        tokio::time::timeout(Duration::from_secs(30), waiting)
+            .await
+            .expect("it ends when the creation does");
+    });
+}
+
+/// A project that is on another computer, which says of every worktree that it is somebody else's.
+#[derive(Default)]
+struct OtherComputer {
+    asked: Mutex<Vec<String>>,
+}
+
+impl RemoteWorktreeBackend for OtherComputer {
+    fn ensure_worktree<'a>(
+        &'a self,
+        _: &'a Task,
+        _: &'a WorktreeGitConfig,
+        _: CreationOptions<'a>,
+    ) -> RemoteWorktreeAnswer<'a, EnsureWorktreeResult> {
+        unreachable!("no worktree is made")
+    }
+
+    fn remove_worktree<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a WorktreeOwner,
+    ) -> RemoteWorktreeAnswer<'a, RemoteWorktreeRemoval> {
+        unreachable!("no worktree is removed")
+    }
+
+    fn worktree_ownership<'a>(
+        &'a self,
+        worktree_path: &'a str,
+        owner: &'a WorktreeOwner,
+    ) -> RemoteWorktreeAnswer<'a, RemoteWorktreeOwnership> {
+        self.asked
+            .lock()
+            .unwrap()
+            .push(format!("{worktree_path} {}", owner.id));
+        Box::pin(async { Ok(RemoteWorktreeOwnership::NotOurs) })
+    }
+
+    fn pending_changes<'a>(
+        &'a self,
+        _: &'a str,
+        _: Option<&'a WorktreeOwner>,
+    ) -> RemoteWorktreeAnswer<'a, RemotePendingChanges> {
+        unreachable!("no changes are asked for")
+    }
+}
+
+fn move_to(project: &Project, computer: &Arc<OtherComputer>) {
+    let computer = Arc::clone(computer);
+    project
+        .worktrees
+        .set_remote_worktree_resolver(Some(Arc::new(move |_| {
+            Some(Arc::clone(&computer) as Arc<dyn RemoteWorktreeBackend>)
+        })));
+}
+
+/// Whose a worktree is, is asked of the computer that has it. Nobody is asked about one that is here.
+// runs-here: the only process is git, in a temp folder
+#[test]
+fn the_computer_that_has_a_worktree_says_whose_it_is() {
+    let project = Project::new();
+    let computer = Arc::new(OtherComputer::default());
+    let owner = WorktreeOwner {
+        id: "task-1".to_owned(),
+        branch: None,
+    };
+    run(async {
+        let removable: &dyn RemovableWorktrees = &project.worktrees;
+        let here = removable.ownership(&project.path, "/w/7", &owner).await;
+        assert_eq!(here.unwrap(), None);
+        move_to(&project, &computer);
+        let there = removable.ownership(&project.path, "/w/7", &owner).await;
+        assert_eq!(there.unwrap(), Some(RemoteWorktreeOwnership::NotOurs));
+    });
+    assert_eq!(*computer.asked.lock().unwrap(), ["/w/7 task-1"]);
+}
+
+/// Git on the other computer, which has `main` only as origin's.
+#[derive(Default)]
+struct OnlyOnOrigin {
+    ran: Mutex<Vec<String>>,
+}
+
+impl RemoteGitRunner for OnlyOnOrigin {
+    fn run<'a>(
+        &'a self,
+        args: &'a [String],
+        _: Option<Duration>,
+    ) -> RemoteAnswer<'a, RemoteGitResult> {
+        self.ran.lock().unwrap().push(args.join(" "));
+        let found = args.last().is_some_and(|name| name == "origin/main");
+        let result = RemoteGitResult {
+            code: if found { 0 } else { 128 },
+            stdout: Vec::new(),
+            stderr: if found {
+                String::new()
+            } else {
+                "fatal: Needed a single revision".to_owned()
+            },
+        };
+        Box::pin(async move { Ok(result) })
+    }
+
+    fn read_object<'a>(
+        &'a self,
+        object_name: &'a str,
+        _: &'a GitObjectReadOptions,
+    ) -> RemoteAnswer<'a, GitObjectRead> {
+        unreachable!("{object_name}")
+    }
+
+    fn read_working_file<'a>(
+        &'a self,
+        relative_path: &'a str,
+        _: u64,
+    ) -> RemoteAnswer<'a, RemoteWorkingFile> {
+        unreachable!("{relative_path}")
+    }
+
+    fn count_untracked<'a>(&'a self, _: &'a [String]) -> RemoteAnswer<'a, Vec<RemoteLineCount>> {
+        unreachable!("nothing is counted")
+    }
+
+    fn fingerprint(&self) -> RemoteAnswer<'_, String> {
+        unreachable!("nothing is watched")
+    }
+}
+
+/// Where a branch is, of a project on another computer, is what git there says. The stand-in folder here has its own
+/// `main`, which counts for nothing.
+// runs-here: the only process is git, in a temp folder
+#[test]
+fn a_branch_of_a_project_on_another_computer_is_looked_for_there() {
+    let project = Project::new();
+    move_to(&project, &Arc::default());
+    let there = Arc::new(OnlyOnOrigin::default());
+    let reached = Arc::clone(&there);
+    project
+        .worktrees
+        .git()
+        .set_remote_git_resolver(Some(Arc::new(move |_| {
+            Some(Arc::clone(&reached) as Arc<dyn RemoteGitRunner>)
+        })));
+    run(async {
+        let place = project
+            .worktrees()
+            .place_of_branch(&project.path, "main")
+            .await;
+        assert_eq!(place, BranchPlace::OnOrigin);
+    });
+    assert_eq!(
+        *there.ran.lock().unwrap(),
+        ["rev-parse --verify main", "rev-parse --verify origin/main"]
+    );
+}
+
+/// `holderTreeOf`: the report of a folder that would not go says whether a program this app started held it.
+#[cfg(unix)]
+#[test]
+#[ignore = "needs the VM"]
+fn a_folder_that_will_not_go_says_who_holds_it() {
+    let project = Project::new();
+    let folder = format!("{}/.kangentic", project.path);
+    let who = || {
+        // A new one each time, because a reaper keeps what it listed for a moment.
+        let reaper = kangentic_git_core::zombie_reaper::ZombieReaper::new(
+            project.worktrees.git(),
+            std::process::id(),
+        );
+        let folders = WorktreeFolders {
+            worktrees: project.worktrees.clone(),
+            reaper: Arc::new(reaper),
+        };
+        run(async { folders.holder_tree(&folder).await })
+    };
+    assert_eq!(who(), "none");
+    let mut holder = Command::new("sh")
+        .args(["-c", "sleep 30; true", &format!("{folder}/server")])
+        .spawn()
+        .unwrap();
+    let held = who();
+    holder.kill().unwrap();
+    holder.wait().unwrap();
+    assert_eq!(held, "kangentic");
+}
+
+/// `readCommitsSince` for the recap of a start: the newest commits since a session ended, and how many older ones
+/// are left out. What is no commit id is answered with nothing.
+// runs-here: the only process is git, in a temp folder
+#[test]
+fn the_commits_since_a_session_are_read_from_the_repository() {
+    let project = Project::new();
+    let ended_at = project.git(&["rev-parse", "HEAD"]).trim().to_owned();
+    project.git(&["commit", "-q", "--allow-empty", "-m", "second"]);
+    project.git(&[
+        "commit",
+        "-q",
+        "--allow-empty",
+        "-m",
+        "third, with a name \u{e4}",
+    ]);
+    run(async {
+        let read = CommitReads::since(&project.git_reads, &project.path, &ended_at, 1);
+        let since = read.await.unwrap();
+        assert_eq!(since.omitted, 1);
+        assert_eq!(since.commits.len(), 1);
+        assert_eq!(since.commits[0].subject, "third, with a name \u{e4}");
+        assert_eq!(since.commits[0].sha, since.head);
+        let no_id = CommitReads::since(&project.git_reads, &project.path, "not-an-id", 1);
+        assert_eq!(no_id.await, None);
     });
 }

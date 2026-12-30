@@ -20,6 +20,7 @@ struct Setup {
     time_limit: Duration,
     browser: FakeBrowser,
     done_page: &'static str,
+    ports: LoopbackPorts,
 }
 
 impl Default for Setup {
@@ -29,6 +30,7 @@ impl Default for Setup {
             time_limit: Duration::from_secs(10),
             browser: FakeBrowser::default(),
             done_page: "done page",
+            ports: LoopbackPorts::Ephemeral,
         }
     }
 }
@@ -39,7 +41,7 @@ fn start(sign_ins: &LoopbackSignIns, provider: LoopbackProvider, setup: Setup) -
     let ended = tokio::spawn(sign_ins.run(LoopbackSignInOptions {
         provider,
         path: "/test/callback",
-        ports: LoopbackPorts::Ephemeral,
+        ports: setup.ports,
         build_authorize_url: Box::new(|port| {
             let _ = bound.send(port);
             Ok(format!("https://approve.example/?port={port}"))
@@ -252,8 +254,11 @@ async fn gives_up_in_time_and_without_a_browser() {
         browser: FakeBrowser::missing(),
         ..Setup::default()
     };
+    let log = crate::testing_log::Log::listen();
     let none = start(&sign_ins, LoopbackProvider::Trello, none);
     assert_eq!(none.ended.await.unwrap(), failed("no browser"));
+    let named = ["WARN", "[test] could not open the browser", "Error"];
+    log.assert_says(&named, &["approve.example"]);
     assert!(lock(&sign_ins.pending).is_empty());
 }
 
@@ -297,4 +302,44 @@ async fn the_page_is_not_kept_and_its_text_is_no_html() {
         assert!(answer.contains(part), "{part} is not in {answer}");
     }
     assert_eq!(started.ended.await.unwrap(), done("finished:x"));
+}
+
+/// A service that only comes back to ports it knows cannot be signed in to while another program has them all.
+// runs-here: it listens on a port of this computer.
+#[tokio::test]
+async fn says_so_when_every_port_it_may_use_is_taken() {
+    let taken = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+    let ports: &'static [u16] = Box::leak(Box::new([taken.local_addr().unwrap().port()]));
+    let setup = Setup {
+        ports: LoopbackPorts::FirstFree(ports),
+        ..Setup::default()
+    };
+    let started = start(&LoopbackSignIns::default(), LoopbackProvider::Jira, setup);
+    assert_eq!(started.ended.await.unwrap(), failed("no port"));
+    assert!(started.browser.opened().is_empty());
+}
+
+/// What the browser sends holds the code of the sign-in, which no log line may repeat.
+// runs-here: it listens on a port of this computer and asks itself.
+#[tokio::test]
+async fn logs_a_broken_request_without_what_it_held() {
+    let sign_ins = LoopbackSignIns::default();
+    let started = start(&sign_ins, LoopbackProvider::Jira, Setup::default());
+    let port = started.port.await.unwrap();
+    let log = crate::testing_log::Log::listen();
+    let mut stream = TcpStream::connect((Ipv4Addr::LOCALHOST, port))
+        .await
+        .unwrap();
+    let request = b"GET /test/callback?ok=s3cret HTTP/1.1\r\nno colon\r\n\r\n";
+    stream.write_all(request).await.unwrap();
+    let mut answer = Vec::new();
+    // It may end with a reset instead of an answer. Either way the connection is over.
+    let _ = stream.read_to_end(&mut answer).await;
+    // The task of the connection writes the line in the same turn in which it closes.
+    log.assert_says(&["DEBUG", "ended early", "error="], &["s3cret"]);
+    sign_ins.cancel(LoopbackProvider::Jira);
+    assert_eq!(
+        started.ended.await.unwrap(),
+        Ok(LoopbackSignInResult::Cancelled)
+    );
 }

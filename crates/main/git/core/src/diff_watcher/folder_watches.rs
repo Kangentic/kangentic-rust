@@ -583,6 +583,30 @@ mod tests {
         assert_eq!(error.code.as_deref(), Some("ENOSPC"));
     }
 
+    /// Windows tells of it once, and Node makes an error of that. Elsewhere the watch goes on without a word.
+    #[test]
+    fn a_watched_folder_that_goes_away_ends_the_watch_on_windows() {
+        let (_outside, root) = folder();
+        let (tell, events) = listener();
+        let translator = Translator::new(root.to_str().unwrap(), tell);
+        let removed = |kind, path: &Path| Event::new(EventKind::Remove(kind)).add_path(path.into());
+        translator.translate(Ok(removed(RemoveKind::File, &root)));
+        assert!(events.try_recv().is_err());
+        translator.translate(Ok(removed(RemoveKind::Folder, &root.join("src"))));
+        assert_eq!(events.try_recv(), Ok(WatchEvent::Changed("src".to_owned())));
+        translator.translate(Ok(removed(RemoveKind::Folder, &root)));
+        let told: Vec<_> = events.try_iter().collect();
+        if cfg!(windows) {
+            let lost = NodeError {
+                message: "EPERM: operation not permitted, watch".to_owned(),
+                code: Some("EPERM".to_owned()),
+            };
+            assert_eq!(told, [WatchEvent::Failed(lost)]);
+        } else {
+            assert_eq!(told, []);
+        }
+    }
+
     /// Notes what is watched. A folder with this name cannot be.
     struct Scripted {
         watched: Vec<String>,

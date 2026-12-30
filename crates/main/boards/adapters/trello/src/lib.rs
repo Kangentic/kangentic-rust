@@ -15,6 +15,9 @@ mod seal;
 #[path = "../../../shared/src/testing.rs"]
 mod testing;
 #[cfg(test)]
+#[path = "../../../shared/src/testing_log.rs"]
+mod testing_log;
+#[cfg(test)]
 mod tests;
 
 // The modules name these as `crate::error`.

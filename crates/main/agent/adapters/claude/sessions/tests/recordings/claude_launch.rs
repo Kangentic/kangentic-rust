@@ -428,3 +428,25 @@ fn looks_for_a_command_in_the_file_the_session_reported() {
         assert!(!adapter.verify_command(&unknown));
     }
 }
+
+/// The log line names the kind of an entry that has no subtype by its kind alone.
+#[test]
+fn names_an_entry_without_a_subtype_by_its_kind() {
+    let computer = Computer::linux(FakeDisk::default());
+    let line = r#"{"type":"user","timestamp":"2025-12-31T23:59:59.000Z"}"#;
+    computer.disk.put(FILE, format!("{line}\n"));
+    let found = verifier_of(&computer).verify(
+        FILE,
+        "/clear",
+        RECORDED_AT_MS,
+        InjectionVerifyMode::CommandMatch,
+    );
+    assert!(!found);
+    let lines = logged();
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("stop=watermark (user @ 2025-12-31T23:59:59.000Z)")),
+        "{lines:?}"
+    );
+}

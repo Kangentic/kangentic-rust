@@ -1,7 +1,7 @@
 //! What a new conversation is told when the agent no longer has the old one.
 
 use std::fmt::Display;
-use std::future::{Future, ready};
+use std::future::Future;
 
 use super::budget::units_i64;
 use super::{
@@ -27,36 +27,27 @@ pub struct RecapGitState {
     pub changes: Vec<String>,
 }
 
-/// Where the recap's parts come from. A source left at its default has nothing to say.
+/// Where the recap's parts come from.
 pub trait ExpiredConversationRecapSources {
     type Failure: Display + Send;
 
     fn read_task_summary(
         &self,
         task_id: &str,
-    ) -> impl Future<Output = Result<Option<String>, Self::Failure>> + Send {
-        let _ = task_id;
-        ready(Ok(None))
-    }
+    ) -> impl Future<Output = Result<Option<String>, Self::Failure>> + Send;
 
     /// The end of the old conversation, in at most `max_chars` UTF-16 units.
     fn read_conversation_tail(
         &self,
         agent_session_id: &str,
         max_chars: usize,
-    ) -> impl Future<Output = Result<Option<String>, Self::Failure>> + Send {
-        let _ = (agent_session_id, max_chars);
-        ready(Ok(None))
-    }
+    ) -> impl Future<Output = Result<Option<String>, Self::Failure>> + Send;
 
     fn read_git_state(
         &self,
         cwd: &str,
         base_branch: &str,
-    ) -> impl Future<Output = Result<Option<RecapGitState>, Self::Failure>> + Send {
-        let _ = (cwd, base_branch);
-        ready(Ok(None))
-    }
+    ) -> impl Future<Output = Result<Option<RecapGitState>, Self::Failure>> + Send;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -117,3 +117,16 @@ pub fn items(value: &Value) -> &[Value] {
 pub fn body_start(answer: &Fetched, units: usize) -> String {
     first_units(&answer.text().unwrap_or_default(), units).to_owned()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A service that answers with something else must not read as a board with nothing on it.
+    #[test]
+    fn a_missing_list_is_empty_and_anything_else_is_refused() {
+        assert!(rows(&Value::Null).unwrap().is_empty());
+        assert_eq!(rows(&serde_json::json!([1])).unwrap().len(), 1);
+        assert!(rows(&serde_json::json!({ "error": "no" })).is_err());
+    }
+}

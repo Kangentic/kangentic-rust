@@ -492,3 +492,32 @@ mod tests {
         .await;
     }
 }
+
+/// What the core asks of the transcripts is done by the worker and its files.
+#[cfg(test)]
+mod as_the_core_asks {
+    use std::fs;
+
+    use super::*;
+    use crate::core::Transcripts;
+    use crate::spawn::testing::on_local_set;
+    use crate::transcripts::store::tests::Folder;
+
+    #[tokio::test]
+    async fn a_project_the_core_closes_has_its_file_let_go() {
+        on_local_set(async {
+            let folder = Folder::with("project-a");
+            let log = folder.projects().join("project-a.db-wal");
+            let transcripts = HostTranscripts::on_a_thread(folder.options.clone(), None);
+            let asked: &dyn Transcripts = &transcripts;
+            asked.append("project-a", "session-1", "before");
+            asked.drain().await;
+            assert!(log.exists());
+            asked.close_project("project-a").await;
+            assert!(!log.exists());
+            fs::remove_file(folder.projects().join("project-a.db")).unwrap();
+            assert_eq!(fs::read_dir(folder.projects()).unwrap().count(), 0);
+        })
+        .await;
+    }
+}

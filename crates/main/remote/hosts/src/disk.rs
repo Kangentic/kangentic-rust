@@ -151,6 +151,24 @@ const fn with_mode(_options: &mut OpenOptions, _mode: u32) {}
 mod tests {
     use super::*;
 
+    /// The keys of a host lie in these folders.
+    #[test]
+    fn a_private_folder_is_made_with_those_above_it_for_its_owner_alone() {
+        let folder = tempfile::tempdir().unwrap();
+        let above = folder.path().join("ssh");
+        let deepest = above.join("host-1");
+        let path = deepest.to_str().unwrap();
+        SystemFiles.create_private_directories(path).unwrap();
+        SystemFiles.create_private_directories(path).unwrap();
+        assert!(deepest.is_dir());
+        #[cfg(unix)]
+        for made in [&above, &deepest] {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(made).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o700, "{}", made.display());
+        }
+    }
+
     /// Node waits 200, 400 and 600 ms, and gives up at the fourth refusal.
     #[tokio::test(start_paused = true)]
     async fn a_folder_that_is_held_gets_three_more_tries() {

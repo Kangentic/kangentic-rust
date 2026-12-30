@@ -7,6 +7,8 @@ use std::rc::Rc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
+use crate::test_log::Log;
+
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::process::{
     Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
@@ -648,4 +650,120 @@ async fn a_host_that_never_answers_counts_as_gone_once_its_process_is() {
         }))
         .is_err()
     );
+}
+
+#[tokio::test]
+async fn a_second_start_from_the_app_is_said_in_the_log_and_changes_nothing() {
+    let log = Log::default();
+    let _heard = log.hear();
+    let mut rig = started().await;
+    rig.spawn("echo").await;
+    rig.init();
+    let window = rig.window().await;
+    assert_eq!(
+        rig.ask("ping", json!({})).await.unwrap(),
+        Some("pong".into())
+    );
+    assert_eq!(
+        log.about("twice"),
+        ["WARN [pty-host] the app initialized the host twice"]
+    );
+    // The terminal of the first start is still there.
+    assert!(snapshot(&window).await.place.is_some());
+}
+
+/// A host that crashed or quit just now may still be ending when the next one starts.
+#[tokio::test]
+async fn a_host_waits_for_the_one_before_it_to_let_go() {
+    let folder = tempfile::tempdir().unwrap();
+    let guard = RunGuard::new(folder.path()).unwrap();
+    let before = claim(&guard, Role::Terminals).unwrap();
+    let waiting = claim_after_the_last_host(&guard);
+    tokio::pin!(waiting);
+    assert!(timeout(CLAIM_AGAIN * 3, &mut waiting).await.is_err());
+    drop(before);
+    assert!(soon(waiting).await.is_ok());
+}
+
+/// The app answers them itself when it runs the core.
+#[tokio::test]
+async fn windows_are_told_of_the_terminals_of_a_core_once_there_is_one() {
+    let folder = tempfile::tempdir().unwrap();
+    let guard = RunGuard::new(folder.path()).unwrap();
+    let held = Arc::<OnceLock<PtyHostCore>>::default();
+    let core = Arc::clone(&held);
+    let mut services = Services::new();
+    answer_windows(&mut services, move || core.get().cloned()).unwrap();
+    assert!(answer_windows(&mut services, || None).is_err());
+    let claim = claim(&guard, Role::Terminals).unwrap();
+    let (stop, stopped) = oneshot::channel::<()>();
+    let serving = tokio::spawn(async move {
+        claim
+            .serve(services, async {
+                // The test lets go of its end when it is over.
+                let _ = stopped.await;
+            })
+            .await;
+    });
+
+    let window = soon(Window::connect(&guard, Role::Terminals))
+        .await
+        .unwrap();
+    let question = SnapshotOf {
+        session_id: "session-1".to_owned(),
+        settle: false,
+    };
+    let early = soon(window.request(&question)).await;
+    let Err(LinkError::Failed(early)) = early else {
+        panic!("{early:?}");
+    };
+    assert_eq!(early.message, "The pty host is not initialized");
+
+    let made = PtyHostCore::start(|| {
+        let programs = Programs {
+            flooded: Arc::default(),
+        };
+        parts_with(Arc::new(|_| {}), None, Box::new(programs))
+    });
+    assert!(held.set(made.unwrap()).is_ok());
+    assert_eq!(soon(window.request(&question)).await.unwrap().place, None);
+    stop.send(()).unwrap();
+    soon(serving).await.unwrap();
+}
+
+#[test]
+fn a_link_to_an_ssh_host_reports_by_the_text_of_a_code() {
+    let told = Arc::new(Mutex::new(Vec::new()));
+    let events = Arc::clone(&told);
+    let errors = HostHandledErrors::new(Arc::new(move |event| lock(&events).push(event)));
+    let report = reports_to(Arc::new(errors));
+    let failed = RemoteError::new("the helper did not say");
+    report("port_forward_poll", &failed);
+    report("a_word_of_a_newer_helper", &failed);
+    let expected = HostEvent::HandledError {
+        code: HandledErrorCode::PortForwardPoll,
+        error: failed.into(),
+    };
+    assert_eq!(*lock(&told), [expected]);
+}
+
+/// The link carries 64 MB at most. The app must not wait for ever on what it could not send.
+#[tokio::test]
+async fn a_message_too_large_for_the_link_fails_its_own_request_alone() {
+    let mut rig = started().await;
+    let huge = rig.post("spawn", spawn_params(&"x".repeat(64 * 1024 * 1024)));
+    let kept = rig.post("spawn", spawn_params("echo"));
+    let (mut refused, mut spawned) = (None, None);
+    loop {
+        match rig.next().await {
+            FromHost::Reply { id, answer } if id == huge => refused = Some(answer),
+            FromHost::Reply { id, answer } if id == kept => spawned = Some(answer),
+            _ => {}
+        }
+        if let (Some(refused), Some(spawned)) = (&refused, &spawned) {
+            assert_eq!(refused.as_ref().unwrap_err().name, "RangeError");
+            assert_eq!(spawned.as_ref().unwrap().as_ref().unwrap()["ok"], true);
+            break;
+        }
+    }
 }

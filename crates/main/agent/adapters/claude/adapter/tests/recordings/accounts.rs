@@ -691,3 +691,28 @@ async fn a_login_that_could_not_be_read_is_read_again() {
     let login = read(Some(HOME)).await.unwrap();
     assert_eq!(login.email, "dev@example.com");
 }
+
+#[test]
+fn the_settings_of_an_account_keep_what_only_the_account_changed() {
+    let support = Accounts::silent(Computer::with(FakeDisk::default(), Platform::Linux)).support;
+    let settings = support
+        .shared_entries
+        .iter()
+        .find(|entry| entry.name == "settings.json")
+        .unwrap();
+    let SharedHow::DeriveJson(derived) = &settings.how else {
+        unreachable!("the settings are made from those of the home");
+    };
+    let record = |value: Value| serde_json::from_value::<Record>(value).unwrap();
+    let source = record(json!({ "env": { "THEME": "dark" } }));
+    let current = record(json!({ "env": { "THEME": "light", "MINE": "a" } }));
+    let mut context = DeriveContext {
+        account_own_parts: IndexSet::from(["env/MINE".to_owned()]),
+        ..DeriveContext::default()
+    };
+    let next = (derived.derive)(&source, &current, &mut context);
+    assert_eq!(
+        next,
+        record(json!({ "env": { "THEME": "dark", "MINE": "a" } }))
+    );
+}

@@ -77,7 +77,7 @@ pub trait OutputListener {
     fn pending_changed(&mut self, session_id: &str, units: usize);
 
     /// For the terminal trace of a development build.
-    fn trace(&mut self, _session_id: &str, _event: OutputTrace) {}
+    fn trace(&mut self, session_id: &str, event: OutputTrace);
 
     /// The time, when a development build measures its flush timers.
     fn flush_probe(&self) -> Option<Instant> {
@@ -85,7 +85,7 @@ pub trait OutputListener {
     }
 
     /// A flush that was to wait `planned_ms` from `armed_at` runs now.
-    fn flush_timer_ran(&mut self, _session_id: &str, _planned_ms: i64, _armed_at: Instant) {}
+    fn flush_timer_ran(&mut self, session_id: &str, planned_ms: i64, armed_at: Instant);
 }
 
 /// A step the terminal trace of a development build shows.

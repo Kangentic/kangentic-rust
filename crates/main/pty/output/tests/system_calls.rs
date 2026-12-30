@@ -134,29 +134,51 @@ fn runs_a_tool_and_says_why_one_failed() {
 #[ignore = "needs the VM"]
 fn ends_a_tool_that_takes_too_long() {
     let tools = SystemTools::new(std::env::vars().collect());
-    let (program, arguments) = if cfg!(windows) {
-        ("ping", ["-n", "60", "127.0.0.1"])
+    // The test container has no `ping`.
+    let (program, arguments): (&str, &[&str]) = if cfg!(windows) {
+        ("ping", &["-n", "60", "127.0.0.1"])
     } else {
-        ("ping", ["-c", "60", "127.0.0.1"])
+        ("sleep", &["60"])
     };
     assert_eq!(
-        tools.run(program, &arguments, 200),
+        tools.run(program, arguments, 200),
         Err(ToolFailureCause::Timeout)
     );
+}
+
+/// A tool that something else ended gave no exit code, and its report says so.
+#[cfg(unix)]
+#[test]
+#[ignore = "needs the VM"]
+fn says_that_a_tool_was_ended_by_a_signal() {
+    let tools = SystemTools::new(std::env::vars().collect());
+    let ended = tools.run("sh", &["-c", "kill -KILL $$"], A_MINUTE);
+    assert_eq!(ended, Err(ToolFailureCause::Signal));
 }
 
 #[cfg(windows)]
 mod windows {
     use std::net::{TcpListener, TcpStream};
     use std::process::Command;
+    use std::time::{SystemTime, UNIX_EPOCH};
 
     use kangentic_pty_output::process_tag::paths::SystemFiles;
-    use kangentic_pty_output::process_tag::readers::system::SystemWindows;
+    use kangentic_pty_output::process_tag::readers::system::{SystemWindows, system_reader};
+    use kangentic_pty_output::process_tag::readers::tool::SystemTools;
     use kangentic_pty_output::process_tag::readers::windows::{
         AddressFamily, Handle, Terminator, WindowsApi, WindowsReader, parse_tcp_owner_pid_table,
     };
     use kangentic_pty_output::process_tag::scan::{CommitRead, ProcessReader, ScanOptions};
     use kangentic_pty_output::process_tag::tag::TASK_PROCESS_TAG_ENV;
+
+    // runs-here: it only looks at processes.
+    #[test]
+    fn the_reader_of_this_computer_finds_this_program() {
+        let reader = system_reader(SystemTools::new(Vec::new()));
+        let scan = reader.scan(ScanOptions { read_commit: false }).unwrap();
+        let own_pid = std::process::id();
+        assert!(scan.processes.iter().any(|process| process.pid == own_pid));
+    }
 
     /// Ends nothing.
     struct Harmless;
@@ -165,6 +187,17 @@ mod windows {
         fn terminate(&self, _: u32, _: Handle) -> bool {
             false
         }
+    }
+
+    #[test]
+    fn tells_the_time_in_milliseconds_since_1970() {
+        let since_1970 = || {
+            let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+            i64::try_from(since.as_millis()).unwrap()
+        };
+        let before = since_1970();
+        let now = SystemWindows.now_ms();
+        assert!((before..=since_1970()).contains(&now), "{now}");
     }
 
     // runs-here: it only looks at processes, and what would end one is a fake. With no tag to find, it starts

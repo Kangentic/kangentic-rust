@@ -67,3 +67,15 @@ pub(crate) async fn blocking<T: Send + 'static>(
         Err(error) => Err(failed(&error.to_string())),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::error::Result;
+
+    #[tokio::test]
+    #[should_panic(expected = "the disk is broken")]
+    async fn a_panic_in_work_that_blocks_reaches_whoever_asked() {
+        // It never answers, so there is nothing to look at.
+        let _ = super::blocking(|| -> Result<()> { panic!("the disk is broken") }).await;
+    }
+}

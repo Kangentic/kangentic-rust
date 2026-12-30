@@ -2,10 +2,13 @@
 //! the rows and the messages that are held are the real ones.
 
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
+use futures_util::FutureExt;
+use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::CliTargets;
@@ -17,13 +20,15 @@ use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::ExecOutput;
 use kangentic_agent_launch::launch::ShimLauncher;
 use kangentic_agent_launch::plan_approval::PlanApprovalSpawns;
+use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::ChokepointReporter;
 use kangentic_automations::adapters::{RunScriptAdapter, WebhookAdapter};
+use kangentic_automations::app::{InjectionOutcome, InjectionReport as SentReport};
 use kangentic_automations::held_messages::{HeldMessages, HeldParts, HoldTaskMessage};
-use kangentic_automations::turn_app::AgentMessage;
+use kangentic_automations::turn_app::{AgentMessage, InjectionVerifiers};
 use kangentic_automations::turn_end::{
-    AgentMessages, ColumnEngine, EngineCheck, EngineRun, EngineSubject, MessageParts, MoveFromRow,
-    RecapKind, RecapTurns, TurnEndPasses, TypedMessages,
+    AgentMessages, ColumnEngine, EngineCheck, EngineRun, EngineSubject, MessageParts, MoveFollowUp,
+    MoveFromRow, RecapKind, RecapTurns, TurnEndPasses, TypedMessages,
 };
 use kangentic_automations::{
     AbortController, AbortSignal, AutomationAgent, AutomationFailureNotices, AutomationRegistry,
@@ -32,13 +37,30 @@ use kangentic_automations::{
 };
 use kangentic_i18n::Locale;
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
-use kangentic_shared_types::{AutomationTrigger, LaunchStartPath, SessionStatus, Swimlane, Task};
+use kangentic_pty_lifecycle::terminal_submit::{
+    InjectionCommand, InjectionVerifyMode, SubmitKeystrokesOptions, SubmitKeystrokesResult,
+};
+use kangentic_shared_types::{
+    ActivityState, AutoCommandMode, AutomationTrigger, LaunchStartPath, SessionStatus, Swimlane,
+    Task,
+};
 use kangentic_transition_engine::early_agent::EarlyAgentHandle;
+use kangentic_transition_engine::keystrokes::Keystrokes;
+use kangentic_transition_engine::main_thread::{Listening, MainThread};
 use kangentic_transition_engine::session_disk::SessionDisk;
-use kangentic_transition_engine::spawn_progress::SpawnProgress;
+use kangentic_transition_engine::spawn_progress::{SpawnPhase, SpawnProgress};
+use kangentic_transition_engine::terminal_submit_scheduler::{InjectionReport, ReportOutcome};
+use kangentic_transition_engine::terminal_submit_scheduler::{
+    ScheduleKeystrokesOptions, SchedulerSessions, StatusListener, TerminalSubmitScheduler,
+};
+use kangentic_transition_engine::turn_completion::{
+    ActivityListener, SessionListener, TurnSessions,
+};
+use kangentic_workflows::agent_app::Background as _;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tokio::runtime::Runtime;
+use tokio_util::sync::CancellationToken;
 
 use super::bench::{Answer, Bench, Values, replay};
 use super::columns::{Report, as_recorded};
@@ -49,18 +71,23 @@ use super::start_world::{
 };
 use super::task_cleanup::{DiskWork, asks_disk};
 use super::task_git::FakeWorktrees;
+use super::testing_log::Log;
 use super::world::{FakeApp, World};
 use crate::agent_spawn::{
     AgentSpawns, AppStarts, AutoSpawnOptions, AutoSpawns, EarlyLauncher, ProjectEngines,
-    ProjectVerifiers, SettingsLane, SpawnRequest, StartServices, resolve_init_script_mode,
-    setup_still_running_for, setup_still_running_note,
+    ProjectVerifiers, RowOptions, SettingsLane, SpawnRequest, StartServices,
+    resolve_init_script_mode, setup_still_running_for, setup_still_running_note,
 };
 use crate::app::Failure;
-use crate::auto_command_outcome::AutoCommandOutcomes;
+use crate::auto_command_outcome::{AutoCommandOutcomes, MessagedTask};
 use crate::automation_run_again::AutomationsAgain;
 use crate::background_call_sink::BackgroundCallSink;
-use crate::owed_message_delivery::{BackgroundMessages, MessagesInBackground, OwedMessages};
+use crate::idle_pause_lift::WorkflowHolds;
+use crate::owed_message_delivery::{
+    BackgroundMessages, KeystrokeScheduler, MessagesInBackground, OwedMessages,
+};
 use crate::pending_conversation_expired::PendingConversationExpired;
+use crate::program_update_sessions::{AppWork, PendingWork};
 use crate::task_git::notices::SpawnNotices;
 use crate::task_git::{InitScriptMode, TaskGit};
 
@@ -758,4 +785,955 @@ fn runs_the_rows_of_a_turn_that_ended() {
 #[test]
 fn starts_the_agent_of_a_task_that_waits() {
     replay("auto-starts", app, call);
+}
+
+/// A terminal that waits for its turn to start, so that keys for it are held back.
+struct QueuedTerminal;
+
+impl TurnSessions for QueuedTerminal {
+    fn activity(&self, _: &str) -> Option<ActivityState> {
+        None
+    }
+
+    fn is_turn_held_by_background_work(&self, _: &str) -> bool {
+        false
+    }
+
+    fn on_activity(&self, _: ActivityListener) -> Listening {
+        Box::new(())
+    }
+
+    fn on_output_seen(&self, _: SessionListener) -> Listening {
+        Box::new(())
+    }
+
+    fn on_exit(&self, _: SessionListener) -> Listening {
+        Box::new(())
+    }
+}
+
+impl SchedulerSessions for QueuedTerminal {
+    fn status(&self, _: &str) -> Option<SessionStatus> {
+        Some(SessionStatus::Queued)
+    }
+
+    fn is_agent_launching(&self, _: &str) -> bool {
+        false
+    }
+
+    fn await_agent_launched(
+        &self,
+        _: &str,
+        _: Duration,
+        _: CancellationToken,
+    ) -> LocalBoxFuture<'static, bool> {
+        Box::pin(std::future::pending())
+    }
+
+    fn read_pending_draft(
+        &self,
+        _: &str,
+    ) -> LocalBoxFuture<'static, Result<Option<String>, Caught>> {
+        Box::pin(std::future::pending())
+    }
+
+    fn on_session_changed(&self, _: StatusListener) -> Listening {
+        Box::new(())
+    }
+}
+
+impl Keystrokes for QueuedTerminal {
+    fn submit_keystrokes(
+        &self,
+        _: &str,
+        _: Vec<InjectionCommand>,
+        _: SubmitKeystrokesOptions,
+    ) -> LocalBoxFuture<'static, Result<SubmitKeystrokesResult, Caught>> {
+        Box::pin(std::future::pending())
+    }
+}
+
+struct Recovering;
+
+impl WorkflowHolds for Recovering {
+    fn is_workflow_paused(&self, _: &Task, _: &str) -> Result<bool, Failure> {
+        Ok(false)
+    }
+
+    fn is_under_recovery(&self, task_id: &str) -> bool {
+        task_id == "recovering"
+    }
+}
+
+/// An agent with something on its way is not restarted. Each kind of it is seen, and only for its own task.
+#[test]
+fn work_on_its_way_to_an_agent_is_seen_for_its_task() {
+    let bench = Bench::new();
+    let app = app(&bench, World::default());
+    let scheduler = TerminalSubmitScheduler::new(
+        MainThread {
+            timers: bench.timers.clone(),
+            spawn: Rc::new(|_| {}),
+        },
+        Rc::new(QueuedTerminal),
+        Rc::new(QueuedTerminal),
+    );
+    let passes = app.spawns.passes.clone();
+    let work = AppWork {
+        held: app.spawns.held.clone(),
+        passes: passes.clone(),
+        keystrokes: scheduler.clone(),
+        starts: app.spawns.progress.clone(),
+        workflows: Rc::new(Recovering),
+    };
+    let asked = |task: &str| {
+        [
+            work.has_held_message("session", Some(task)),
+            work.has_message(task),
+            work.has_keystrokes(task),
+            work.has_move_follow_up(task),
+            work.has_turn_end_group(task),
+            work.is_under_recovery(task),
+        ]
+    };
+    assert_eq!(asked("none"), [false; 6]);
+    assert!(work.starting().is_empty());
+
+    let controller = AbortController::new();
+    let _delivery = passes.track_delivery("message", &controller);
+    let _group = passes.track_group("group", &controller);
+    let follow_up = MoveFollowUp {
+        message: "Next".to_owned(),
+        report: Rc::new(|_| {}),
+    };
+    let _follow_up = passes.track_follow_up("follow", &controller, follow_up);
+    let command = InjectionCommand {
+        text: "/test".to_owned(),
+        verify: InjectionVerifyMode::Submitted,
+        escalatable: None,
+    };
+    scheduler.schedule_keystrokes(
+        "keys",
+        "session",
+        &[command],
+        ScheduleKeystrokesOptions::default(),
+    );
+    app.spawns
+        .progress
+        .emit("starting", SpawnPhase::StartingAgent);
+
+    for (task, seen) in [
+        ("message", 1),
+        ("keys", 2),
+        ("follow", 3),
+        ("group", 4),
+        ("recovering", 5),
+    ] {
+        let mut only = [false; 6];
+        only[seen] = true;
+        assert_eq!(asked(task), only, "{task}");
+    }
+    assert_eq!(work.starting(), ["starting"]);
+    app.spawns.held.defer_until_turn_end("session");
+    assert!(work.has_held_message("session", None));
+}
+
+/// Why a start did less than a person expects is only in the log. The recordings hold what was done.
+#[test]
+fn says_why_a_start_did_not_go_the_usual_way() {
+    let log = Log::listen();
+    replay("agent-starts", app, call);
+    log.assert_says(
+        &[
+            "INFO",
+            "Skipping auto-spawn for task task-123 (paused until the user resumes it)",
+        ],
+        &[],
+    );
+    log.assert_says(&["INFO", "so the task's command is not sent."], &[]);
+
+    replay("starts-with-recap", app, call);
+    log.assert_says(
+        &[
+            "INFO",
+            "Task task-123 returns to its main conversation",
+            "opens the resume (prefix).",
+        ],
+        &[],
+    );
+    log.assert_says(&["INFO", "opens the resume (before-command)."], &[]);
+    log.assert_says(&["INFO", "opens the resume (acknowledge)."], &[]);
+}
+
+#[test]
+fn says_why_an_agent_was_not_started_ahead_of_its_task() {
+    let log = Log::listen();
+    replay("early-agents", app, call);
+    log.assert_says(
+        &[
+            "WARN",
+            "Could not start the agent of task task-123 during its setup script",
+            "It is broken",
+        ],
+        &[],
+    );
+}
+
+#[test]
+fn says_why_a_task_that_waited_got_no_agent() {
+    let log = Log::listen();
+    replay("auto-starts", app, call);
+    log.assert_says(&["INFO", "Aborted in-flight spawn for task task-123"], &[]);
+    log.assert_says(
+        &[
+            "INFO",
+            "Task task-123: a spawn gate changed during the git phase",
+        ],
+        &[],
+    );
+}
+
+#[test]
+fn says_that_a_column_message_with_a_limit_is_left_out_of_a_handoff() {
+    let log = Log::listen();
+    replay("agent-handoffs", app, call);
+    log.assert_says(
+        &[
+            "INFO",
+            "Handoff for task task-123",
+            "has a Condition or Frequency limit",
+        ],
+        &[],
+    );
+    log.assert_says(
+        &[
+            "INFO",
+            "Handoff for task task-123",
+            "so the column's message is not sent.",
+        ],
+        &[],
+    );
+}
+
+/// With no project to record it in, what became of a command is still logged under its task.
+#[test]
+fn an_outcome_that_cannot_be_recorded_is_logged_under_its_task() {
+    let log = Log::listen();
+    let bench = Bench::new();
+    let app = app(&bench, World::default());
+    let task = MessagedTask {
+        project_id: None,
+        id: TASK,
+        title: "Fix it",
+    };
+    let report = InjectionReport {
+        task_id: TASK.to_owned(),
+        session_id: "s".to_owned(),
+        commands: vec!["/test".to_owned()],
+        outcome: ReportOutcome::Cancelled,
+        unconfirmed_commands: vec!["/test".to_owned()],
+        discarded_draft: None,
+        interrupted_turn: false,
+        escalated: false,
+        reason: None,
+        text_reached_agent: false,
+        reached_permission_prompt: false,
+    };
+    app.spawns.owed.outcomes.report(task, &report).unwrap();
+    log.assert_says(
+        &[
+            "ERROR",
+            "Failed to record outcome for task task-123:",
+            "No project is currently open",
+        ],
+        &[],
+    );
+}
+
+/// A project `p` at `/p` whose columns have only the rows that a test gives them, and one task in the column the
+/// agent works in.
+fn a_world(task_columns: &[(&str, &str)], rows: &[String], answers: Value) -> World {
+    let (mut names, mut values) = (String::new(), String::new());
+    for (name, value) in task_columns {
+        names = format!("{names}, {name}");
+        values = format!("{values}, '{value}'");
+    }
+    let card = format!(
+        "INSERT INTO tasks (id, title, swimlane_id, position, created_at, updated_at, display_id{names}) \
+         VALUES ('{TASK}', 'Fix it', '{EXECUTING}', 0, 't', 't', 12{values})"
+    );
+    let mut statements = vec!["DELETE FROM column_automations".to_owned(), card];
+    statements.extend_from_slice(rows);
+    serde_json::from_value(json!({
+        "open": { "id": "p", "path": "/p" },
+        "projects": [{ "id": "p", "path": "/p" }],
+        "sql": { "p": statements },
+        "answers": answers,
+    }))
+    .unwrap()
+}
+
+/// A row of the column that runs when a task enters it.
+fn a_row(id: &str, kind: &str, position: u32, config: &Value, condition: Option<&str>) -> String {
+    let condition = condition.map_or_else(|| "NULL".to_owned(), |text| format!("'{text}'"));
+    format!(
+        "INSERT INTO column_automations (id, swimlane_id, name, type, trigger, position, config_json, condition, \
+         created_at, updated_at) VALUES ('{id}', '{EXECUTING}', 'Row {id}', '{kind}', 'enter', {position}, \
+         '{config}', {condition}, 't', 't')"
+    )
+}
+
+fn a_message(id: &str, text: &str, position: u32) -> String {
+    let config = json!({ "message": text, "mode": "immediate" });
+    a_row(id, "send_message", position, &config, None)
+}
+
+/// Makes each call, lets the app do what it can, and gives all that was asked of it and answered.
+fn run_calls(bench: &Rc<Bench>, app: &App, calls: &[Value]) -> Vec<Value> {
+    let mut events = Vec::new();
+    let answers: Rc<RefCell<Vec<Value>>> = Rc::default();
+    for one in calls {
+        let step = one.as_array().unwrap();
+        let values = Values::of(&step[1..]);
+        match step[0].as_str().unwrap() {
+            "tick" => bench.tick(values.get(0)),
+            method => match call(app, method, &values) {
+                Answer::Nothing => {}
+                Answer::Now(result) => drop(result.unwrap()),
+                Answer::Later(work) => {
+                    let answers = answers.clone();
+                    bench.spawn(Box::pin(async move {
+                        let answer = match work.await {
+                            Ok(_) => json!(["done"]),
+                            Err(error) => json!(["threw", error.to_string()]),
+                        };
+                        answers.borrow_mut().push(answer);
+                    }));
+                }
+            },
+        }
+        bench.settle();
+        events.extend(bench.events());
+        events.extend(answers.take());
+    }
+    events
+}
+
+/// The events of one name.
+fn named<'a>(events: &'a [Value], name: &str) -> Vec<&'a Value> {
+    events.iter().filter(|event| event[0] == name).collect()
+}
+
+/// `deliverToAgent` of `spawn-agent.ts` sends nothing for a task that has no session. A later row of the column
+/// must not reach a terminal that the task let go of while the rows ran.
+// runs-here: every agent, terminal and script is a fake that writes down what it was asked.
+#[test]
+fn a_task_that_loses_its_terminal_between_two_rows_is_sent_no_more_of_them() {
+    for lets_go in [false, true] {
+        let notice = json!({ "title": "Look", "body": "{{title}}" });
+        let mut rows = vec![
+            a_message("one", "One", 0),
+            a_row("told", "notify", 1, &notice, None),
+            a_message("two", "Two", 2),
+        ];
+        if lets_go {
+            rows.push(
+                "CREATE TRIGGER lets_go AFTER INSERT ON automation_runs WHEN NEW.automation_name = 'Row told' \
+                 BEGIN UPDATE tasks SET session_id = NULL; END"
+                    .to_owned(),
+            );
+        }
+        let bench = Bench::new();
+        let app = app(&bench, a_world(&[], &rows, json!({})));
+        let events = run_calls(&bench, &app, &[json!(["spawn", {}])]);
+        let second = named(&events, "message")
+            .into_iter()
+            .filter(|event| event[4] == "Two")
+            .count();
+        assert_eq!(second, usize::from(!lets_go), "{events:?}");
+    }
+}
+
+/// `spawnAgent` sends a task's own command only when there is something left of it once it is filled in. An empty
+/// message would press Enter in the agent.
+// runs-here: every agent, terminal and script is a fake that writes down what it was asked.
+#[test]
+fn a_task_command_that_fills_in_to_nothing_is_not_sent() {
+    let columns = [("auto_command", "{{description}}"), ("description", "")];
+    let bench = Bench::new();
+    let app = app(&bench, a_world(&columns, &[], json!({})));
+    let events = run_calls(&bench, &app, &[json!(["spawn", {}])]);
+    assert_eq!(named(&events, "spawn").len(), 1, "{events:?}");
+    assert!(named(&events, "message").is_empty(), "{events:?}");
+    assert!(named(&events, "schedule").is_empty(), "{events:?}");
+}
+
+/// A move that is called off while the column's rows are still being decided starts no agent.
+// runs-here: every agent, terminal and script is a fake that writes down what it was asked.
+#[test]
+fn a_start_that_is_called_off_while_a_row_is_decided_starts_no_agent() {
+    let config = json!({ "message": "Look", "mode": "immediate" });
+    let rows = [a_row(
+        "sent",
+        "send_message",
+        0,
+        &config,
+        Some("It is Friday"),
+    )];
+    let answers = json!({
+        "agents": { "claude": { "answers": true } },
+        "config": { "automation": { "agent": "claude" } },
+        "answer": { "$after": 20, "$value": "C1: yes - it is" },
+    });
+    let bench = Bench::new();
+    let app = app(&bench, a_world(&[], &rows, answers));
+    let calls = [
+        json!(["spawn", { "signal": true }]),
+        json!(["abort"]),
+        json!(["tick", 20]),
+    ];
+    let events = run_calls(&bench, &app, &calls);
+    assert_eq!(named(&events, "answer").len(), 1, "{events:?}");
+    assert!(named(&events, "spawn").is_empty(), "{events:?}");
+    assert_eq!(named(&events, "threw").len(), 1, "{events:?}");
+}
+
+/// A column can name an agent that this app does not have, such as from a team's board file. Nothing starts, and
+/// the card says so.
+// runs-here: every agent, terminal and script is a fake that writes down what it was asked.
+#[test]
+fn a_column_that_names_an_agent_the_app_does_not_have_starts_nothing_and_says_so() {
+    let rows = [
+        format!("UPDATE swimlanes SET agent_override = 'gone' WHERE id = '{EXECUTING}'"),
+        a_message("sent", "Look", 0),
+    ];
+    let bench = Bench::new();
+    let app = app(&bench, a_world(&[], &rows, json!({})));
+    let events = run_calls(&bench, &app, &[json!(["spawn", {}])]);
+    assert!(named(&events, "spawn").is_empty(), "{events:?}");
+    assert!(named(&events, "message").is_empty(), "{events:?}");
+    let told = named(&events, "send");
+    let blocked = told.iter().any(|event| event[1] == "task:spawnBlocked");
+    assert!(blocked, "{events:?}");
+}
+
+/// A message is looked up in the conversation of the task's own session. When that row cannot be read, the message
+/// is sent without the look, and the log says why.
+#[test]
+fn a_delivery_whose_session_cannot_be_read_is_not_looked_up_and_is_logged() {
+    let columns = "id, task_id, session_type, command, cwd, started_at, status";
+    let session = format!(
+        "INSERT INTO sessions ({columns}) VALUES ('s', '{TASK}', 'claude_agent', 'claude', '/p', 't', 'running')"
+    );
+    let answers = json!({ "agents": { "claude": { "verifies": true } } });
+    let bench = Bench::new();
+    let app = app(&bench, a_world(&[], &[session], answers));
+    let looked_up = |agent| app.spawns.verifiers.for_agent("p", agent, TASK).is_some();
+    assert!(looked_up(Some("claude")));
+    assert!(!looked_up(Some("gone")));
+    assert!(!looked_up(None));
+
+    let log = Log::listen();
+    app.fake().execute("p", "DROP TABLE sessions");
+    assert!(!looked_up(Some("claude")));
+    log.assert_says(
+        &[
+            "ERROR",
+            "[spawnAgent] A message's delivery cannot be looked up:",
+        ],
+        &[],
+    );
+}
+
+/// `recordTaskHeld`: a message that went out with the move and then failed is shown as failed, also when its run is
+/// only written down after the outcome came.
+#[test]
+fn a_message_that_failed_before_its_run_was_written_down_shows_as_failed() {
+    let disabled = [("automations_disabled", "1")];
+    let rows = [a_message("sent", "Look", 0)];
+    let bench = Bench::new();
+    let app = app(&bench, a_world(&disabled, &rows, json!({})));
+    let failed = SentReport {
+        session_id: "s".to_owned(),
+        outcome: InjectionOutcome::Failed,
+        reason: Some("It said no.".to_owned()),
+        may_have_reached_agent: false,
+    };
+    {
+        let repos = app.fake().repos();
+        let repos = repos.of(Some("p")).unwrap();
+        let runs = repos.automation_runs();
+        app.spawns.owed.sent_runs.revise(&runs, "run-1", &failed);
+    }
+    let rest = RowOptions::new(
+        AbortSignal::default(),
+        Rc::new(|_| Box::pin(async { Ok(None) })),
+        Rc::new(|_| Ok(())),
+    );
+    let options = kangentic_transition_engine::transition_engine::GroupOptions {
+        already_delivered: HashMap::from([("sent".to_owned(), "run-1".to_owned())]),
+        ..kangentic_transition_engine::transition_engine::GroupOptions::new(rest)
+    };
+    let engine = app.spawns.engines.of("p", Some("/p"));
+    let (task, column) = (app.task(), app.lane(EXECUTING));
+    let trigger = AutomationTrigger::Enter;
+    let ran = engine.automations.run(&task, &column, trigger, options);
+    ran.now_or_never().unwrap().unwrap();
+    let runs = app
+        .fake()
+        .rows("p", "SELECT id, status FROM automation_runs");
+    assert_eq!(runs, json!([{ "id": "run-1", "status": "failed" }]));
+}
+
+/// `autoSpawnForTask`: the start is looked at once more when it has the task's lock back. One that was taken over
+/// while it waited for the lock starts no agent.
+// runs-here: every agent, terminal and script is a fake that writes down what it was asked.
+#[test]
+fn a_start_taken_over_while_it_waits_for_the_tasks_lock_starts_no_agent() {
+    for is_taken_over in [false, true] {
+        let tree = json!({
+            "worktreePath": "/p/.kangentic/worktrees/12", "branchName": "fix-it-task-123",
+            "worktreeFolder": "12", "baseBranch": "trunk", "forkPointSha": "f00d",
+        });
+        let answers = json!({ "ensure": tree, "lock-task": { "$each": [null, { "$after": 20 }] } });
+        let bench = Bench::new();
+        let app = app(&bench, a_world(&[], &[], answers));
+        let mut calls = vec![json!(["auto", EXECUTING, {}, "p"])];
+        if is_taken_over {
+            calls.push(json!(["abort-resume"]));
+        }
+        calls.push(json!(["tick", 20]));
+        let events = run_calls(&bench, &app, &calls);
+        let started = named(&events, "spawn").len();
+        assert_eq!(started, usize::from(!is_taken_over), "{events:?}");
+    }
+}
+
+/// `inBackground` of `spawn-agent.ts`: a first prompt that waits for the agent's first screen, and then fails, is
+/// reported and logged. Nobody waits for it, so nothing else would say so.
+// runs-here: every agent, terminal and script is a fake that writes down what it was asked.
+#[test]
+fn a_first_prompt_that_fails_while_it_waits_is_reported() {
+    let rows = [
+        "UPDATE tasks SET description = replace(hex(zeroblob(65000)), '0', 'x')".to_owned(),
+        format!(
+            "UPDATE swimlanes SET first_message = '{{{{title}}}} {{{{description}}}}' WHERE id = '{EXECUTING}'"
+        ),
+    ];
+    let answers = json!({
+        "agents": { "claude": { "inputBox": true, "verifies": true } },
+        "input": { "$each": [false, { "$after": 50, "$value": false }] },
+    });
+    let log = Log::listen();
+    let bench = Bench::new();
+    let app = app(&bench, a_world(&[], &rows, answers));
+    let calls = [
+        json!(["spawn", {}]),
+        json!(["sql", "ALTER TABLE tasks RENAME TO gone"]),
+        json!(["tick", 50]),
+    ];
+    let events = run_calls(&bench, &app, &calls);
+    let steps: Vec<&Value> = named(&events, "report")
+        .into_iter()
+        .map(|report| &report[3]["step"])
+        .collect();
+    assert_eq!(steps, [&json!("opening_prompt")], "{events:?}");
+    log.assert_says(
+        &["ERROR", "the deferred opening prompt failed:", "tasks"],
+        &[],
+    );
+}
+
+/// A message goes to the terminal as keys or as a paste. Either way, what hears of the outcome may fail, and that
+/// is logged.
+#[test]
+fn a_message_whose_outcome_cannot_be_handled_is_logged() {
+    for (text, said) in [
+        (
+            "/review",
+            "[TerminalSubmitScheduler] onOutcome handler threw:",
+        ),
+        (
+            "one\ntwo",
+            "[agent-message] Outcome handler threw for task task-123:",
+        ),
+    ] {
+        let log = Log::listen();
+        let bench = Bench::new();
+        let app = app(&bench, World::default());
+        let _entered = app.runtime.enter();
+        let messages = MessagesInBackground {
+            scheduler: app.outside.clone(),
+            messages: app.spawns.typing.clone(),
+        };
+        let message = AgentMessage {
+            task_id: TASK.to_owned(),
+            session_id: "s".to_owned(),
+            message: text.to_owned(),
+            mode: AutoCommandMode::Immediate,
+            verifier: None,
+            freshly_spawned: false,
+        };
+        messages.send(message, Rc::new(|_| Err("The card is gone".into())));
+        bench.settle();
+        log.assert_says(&["ERROR", said, "The card is gone"], &[]);
+    }
+}
+
+/// `scheduleKeystrokes`: the keys wait under their task, which is what a restart of its agent asks about.
+#[test]
+fn keys_for_a_queued_agent_wait_under_their_task() {
+    let bench = Bench::new();
+    let scheduler = TerminalSubmitScheduler::new(
+        MainThread {
+            timers: bench.timers.clone(),
+            spawn: Rc::new(|_| {}),
+        },
+        Rc::new(QueuedTerminal),
+        Rc::new(QueuedTerminal),
+    );
+    let command = InjectionCommand {
+        text: "/test".to_owned(),
+        verify: InjectionVerifyMode::Submitted,
+        escalatable: None,
+    };
+    KeystrokeScheduler::schedule(
+        &*scheduler,
+        "task",
+        "session",
+        command,
+        ScheduleKeystrokesOptions::default(),
+    );
+    assert!(scheduler.has_pending("task"));
+    assert!(!scheduler.has_pending("session"));
+}
+
+/// A project that cannot be read is logged, not passed over in silence.
+#[test]
+fn a_project_that_cannot_be_read_for_a_start_is_logged() {
+    let bench = Bench::new();
+    let app = app(&bench, a_world(&[], &[], json!({})));
+    let engine = app.spawns.engines.of("broken", Some("/p"));
+    let (task, column) = (app.task(), app.lane(EXECUTING));
+    let log = Log::listen();
+    let call = engine.automations.condition_call(&task, &column);
+    assert_eq!(call.project_id, "broken");
+    log.assert_says(
+        &[
+            "ERROR",
+            "[spawnAgent] The project of a start cannot be read:",
+            "The projects cannot be read",
+        ],
+        &[],
+    );
+}
+
+/// `runOnHost` of `transition-engine.ts`: the script of a project on a host runs there or not at all. It never runs
+/// on this computer in its place.
+// runs-here: every agent, terminal and script is a fake that writes down what it was asked.
+#[test]
+fn a_script_of_a_project_on_an_unreachable_host_does_not_run_here() {
+    let config = json!({ "script": "echo hello" });
+    let rows = [a_row("script", "run_script", 0, &config, None)];
+    let bench = Bench::new();
+    let app = app(&bench, a_world(&[], &rows, json!({ "script-host": true })));
+    run_calls(&bench, &app, &[json!(["spawn", {}]), json!(["tick", 100])]);
+    let runs = app
+        .fake()
+        .rows("p", "SELECT status, detail FROM automation_runs");
+    assert_eq!(runs[0]["status"], "failed", "{runs}");
+    let said = "This project's host is not available, so the script did not run.";
+    assert!(runs[0]["detail"].as_str().unwrap().contains(said), "{runs}");
+}
+
+/// `runRowAgain`: a row that the runner leaves out, here because the task has none of its labels, answers that it
+/// did not run.
+// runs-here: every agent, terminal and script is a fake that writes down what it was asked.
+#[test]
+fn a_row_that_is_not_for_the_task_is_not_run_again_and_says_so() {
+    let notice = json!({ "title": "Look", "body": "here" });
+    let lines = json!({ "labels": ["urgent"] });
+    let rows = [
+        a_row("told", "notify", 0, &notice, None),
+        format!("UPDATE column_automations SET filter_json = '{lines}'"),
+    ];
+    let bench = Bench::new();
+    let app = app(&bench, a_world(&[], &rows, json!({})));
+    let values = [json!("p"), json!("told")];
+    let Answer::Later(work) = call(&app, "again", &Values::of(&values)) else {
+        unreachable!()
+    };
+    let answer: Rc<RefCell<Option<Value>>> = Rc::default();
+    let heard = answer.clone();
+    bench.spawn(Box::pin(async move {
+        *heard.borrow_mut() = Some(work.await.unwrap());
+    }));
+    bench.settle();
+    let answer = answer.take().unwrap();
+    assert_eq!(answer["ok"], false, "{answer}");
+    let said = "The automation did not run. It may be switched off";
+    assert!(answer.to_string().contains(said), "{answer}");
+    let runs = app.fake().rows("p", "SELECT status FROM automation_runs");
+    assert_eq!(runs, json!([]));
+}
+
+/// The agent that answers a condition, a little late, so that a test can act while it is asked.
+fn answers_late() -> Value {
+    json!({
+        "agents": { "claude": { "answers": true } },
+        "config": { "automation": { "agent": "claude" } },
+        "answer": { "$after": 20, "$value": "C1: yes - it is" },
+    })
+}
+
+/// The steps that were reported.
+fn reported_steps(events: &[Value]) -> Vec<String> {
+    named(events, "report")
+        .into_iter()
+        .filter_map(|report| report[3]["step"].as_str().map(str::to_owned))
+        .collect()
+}
+
+/// The task's own conversation, which was paused, and one that a column ran apart from it afterwards.
+fn a_conversation_away_from_a_column() -> [String; 2] {
+    [
+        format!(
+            "INSERT INTO sessions (id, task_id, session_type, command, cwd, started_at, status, suspended_at, \
+             suspended_by, agent_session_id, permission_mode, prompt) VALUES ('old', '{TASK}', 'claude_agent', \
+             'claude', '/p', '2026-12-01T00:00:00.000Z', 'suspended', '2026-12-02T00:00:00.000Z', 'system', \
+             'conversation-1', 'default', 'Asked')"
+        ),
+        format!(
+            "INSERT INTO sessions (id, task_id, session_type, command, cwd, started_at, status, \
+             isolated_swimlane_id, agent_session_id, start_head_sha) VALUES ('review', '{TASK}', 'claude_agent', \
+             'claude', '/p', '2026-12-03T00:00:00.000Z', 'exited', '00000000-0000-4000-8000-000000000002', \
+             'conversation-2', 'c0ffee')"
+        ),
+    ]
+}
+
+/// A start that cannot read the task's conversations starts nothing, and the run of the row that asked for it says why.
+// runs-here: every agent, terminal and script is a fake that writes down what it was asked.
+#[test]
+fn a_start_that_cannot_read_the_tasks_conversations_fails_the_row_that_asked_for_it() {
+    let config = json!({ "message": "Look", "mode": "immediate" });
+    let rows = [a_row(
+        "sent",
+        "send_message",
+        0,
+        &config,
+        Some("It is Friday"),
+    )];
+    let bench = Bench::new();
+    let app = app(&bench, a_world(&[], &rows, answers_late()));
+    let calls = [
+        json!(["spawn", {}]),
+        json!(["sql", "DROP TABLE sessions"]),
+        json!(["tick", 20]),
+    ];
+    let events = run_calls(&bench, &app, &calls);
+    assert!(named(&events, "spawn").is_empty(), "{events:?}");
+    let runs = app
+        .fake()
+        .rows("p", "SELECT status, detail FROM automation_runs");
+    let detail = runs[0]["detail"].as_str().unwrap();
+    assert!(detail.contains("no such table: sessions"), "{runs:?}");
+    assert_ne!(runs[0]["status"], "succeeded", "{runs:?}");
+}
+
+/// `readReturnRecap`: a recap that cannot be read is left out, and somebody hears of it.
+// runs-here: every agent, terminal and script is a fake that writes down what it was asked.
+#[test]
+fn a_recap_whose_column_sessions_cannot_be_read_is_reported_and_logged() {
+    let mut rows = vec![format!(
+        "UPDATE swimlanes SET first_message = 'Do it', first_message_condition = 'It is Friday' \
+         WHERE id = '{EXECUTING}'"
+    )];
+    rows.extend(a_conversation_away_from_a_column());
+    let log = Log::listen();
+    let bench = Bench::new();
+    let app = app(&bench, a_world(&[], &rows, answers_late()));
+    let calls = [
+        json!(["spawn", {}]),
+        json!(["sql", "ALTER TABLE sessions RENAME TO gone"]),
+        json!(["tick", 20]),
+    ];
+    let events = run_calls(&bench, &app, &calls);
+    let steps = reported_steps(&events);
+    assert!(
+        steps.iter().any(|step| step == "return_recap_read"),
+        "{events:?}"
+    );
+    log.assert_says(
+        &[
+            "WARN",
+            "Could not read the column sessions task task-123 ran",
+            "sessions",
+        ],
+        &[],
+    );
+}
+
+/// A message that waits for the turn of a recap, and then cannot find its task, is not sent. The log says so.
+// runs-here: every agent, terminal and script is a fake that writes down what it was asked.
+#[test]
+fn a_message_that_cannot_be_sent_after_its_recap_is_logged() {
+    let mut rows = a_conversation_away_from_a_column().to_vec();
+    rows.push(a_message("sent", "/review", 0));
+    let commits = json!({ "head": "f00d", "commits": [{ "sha": "beef", "subject": "fix: it" }], "omitted": 0 });
+    let bench = Bench::new();
+    let app = app(&bench, a_world(&[], &rows, json!({ "commits": commits })));
+    let started = run_calls(&bench, &app, &[json!(["spawn", {}])]);
+    let session = named(&started, "spawn")[0][1].clone();
+    let log = Log::listen();
+    let calls = [
+        json!(["sql", "ALTER TABLE tasks RENAME TO gone"]),
+        json!(["recap-ends", session, true]),
+    ];
+    let events = run_calls(&bench, &app, &calls);
+    assert!(named(&events, "message").is_empty(), "{events:?}");
+    log.assert_says(
+        &[
+            "ERROR",
+            "[spawnAgent] Task task-123: a message after its recap was not sent:",
+            "tasks",
+        ],
+        &[],
+    );
+}
+
+/// `spawnAgent`: a start whose terminal the task let go of at once sends no message of its own. What was held goes to
+/// the agent, which still runs.
+// runs-here: every agent, terminal and script is a fake that writes down what it was asked.
+#[test]
+fn what_was_held_reaches_an_agent_whose_task_let_go_of_its_terminal() {
+    let rows = [
+        "CREATE TRIGGER lets_go AFTER UPDATE OF session_id ON tasks WHEN NEW.session_id IS NOT NULL \
+                 BEGIN UPDATE tasks SET session_id = NULL; END"
+            .to_owned(),
+    ];
+    let bench = Bench::new();
+    let app = app(&bench, a_world(&[], &rows, json!({})));
+    let calls = [json!(["hold", "By the way."]), json!(["spawn", {}])];
+    let events = run_calls(&bench, &app, &calls);
+    let started = named(&events, "spawn");
+    assert_eq!(started.len(), 1, "{events:?}");
+    assert!(named(&events, "message").is_empty(), "{events:?}");
+    assert!(named(&events, "schedule").is_empty(), "{events:?}");
+    let pasted = named(&events, "paste");
+    assert_eq!(pasted.len(), 1, "{events:?}");
+    assert_eq!(pasted[0][1], started[0][1]);
+    assert_eq!(pasted[0][2], "By the way.");
+    let told = named(&events, "send");
+    let blocked = told.iter().any(|event| event[1] == "task:spawnBlocked");
+    assert!(!blocked, "{events:?}");
+}
+
+/// `deliverLeftover` of a handoff: what a queued agent is owed is written down before it is sent. A start that cannot
+/// write it down says so to its caller, and sends nothing that would be lost without a trace.
+// runs-here: every agent, terminal and script is a fake that writes down what it was asked.
+#[test]
+fn a_handoff_whose_owed_message_cannot_be_written_down_is_told_to_its_caller() {
+    let rows = [
+        a_conversation_away_from_a_column()[0].clone(),
+        format!(
+            "UPDATE swimlanes SET agent_override = 'codex', handoff_context = 1 WHERE id = '{EXECUTING}'"
+        ),
+        a_message("sent", "/review", 0),
+        "CREATE TRIGGER refused BEFORE UPDATE OF owed_messages ON sessions WHEN NEW.owed_messages IS NOT NULL \
+         BEGIN SELECT RAISE(ABORT, 'No room'); END"
+            .to_owned(),
+    ];
+    let columns = [("agent", "claude")];
+    let bench = Bench::new();
+    let app = app(
+        &bench,
+        a_world(&columns, &rows, json!({ "spawns": "queued" })),
+    );
+    let events = run_calls(&bench, &app, &[json!(["spawn", {}])]);
+    assert_eq!(named(&events, "spawn").len(), 1, "{events:?}");
+    assert!(named(&events, "message").is_empty(), "{events:?}");
+    assert_eq!(named(&events, "threw").len(), 1, "{events:?}");
+}
+
+/// A task that is deleted while the column's rows run gets no agent, and the move does not fail.
+// runs-here: every agent, terminal and script is a fake that writes down what it was asked.
+#[test]
+fn a_task_deleted_while_its_columns_rows_run_gets_no_agent() {
+    let notice = json!({ "title": "Look", "body": "here" });
+    let rows = [
+        a_row("told", "notify", 0, &notice, None),
+        "CREATE TRIGGER deleted AFTER INSERT ON automation_runs BEGIN DELETE FROM tasks; END"
+            .to_owned(),
+    ];
+    let bench = Bench::new();
+    let app = app(&bench, a_world(&[], &rows, json!({})));
+    let events = run_calls(&bench, &app, &[json!(["spawn", {}])]);
+    assert!(named(&events, "spawn").is_empty(), "{events:?}");
+    assert!(named(&events, "threw").is_empty(), "{events:?}");
+    assert_eq!(named(&events, "done").len(), 1, "{events:?}");
+}
+
+/// The task keeps the agent it was started with. A start that cannot write it down is shown on the card.
+// runs-here: every agent, terminal and script is a fake that writes down what it was asked.
+#[test]
+fn a_start_that_cannot_record_its_agent_is_shown_on_the_card() {
+    let rows = [
+        "CREATE TRIGGER refused BEFORE UPDATE OF agent ON tasks BEGIN SELECT RAISE(ABORT, 'No room'); END"
+            .to_owned(),
+    ];
+    let bench = Bench::new();
+    let app = app(&bench, a_world(&[], &rows, json!({})));
+    let events = run_calls(&bench, &app, &[json!(["spawn", {}])]);
+    let told = named(&events, "send");
+    let blocked = told.iter().find(|event| event[1] == "task:spawnBlocked");
+    assert_eq!(blocked.unwrap()[4], "No room", "{events:?}");
+    let counted = named(&events, "track");
+    let failed = counted.iter().any(|event| event[1] == "spawn_failed");
+    assert!(failed, "{events:?}");
+}
+
+/// The column a task left only says what its rows are told. One that cannot be read does not stop the start.
+// runs-here: every agent, terminal and script is a fake that writes down what it was asked.
+#[test]
+fn a_column_left_that_cannot_be_read_is_reported_and_the_agent_still_starts() {
+    let rows = [
+        a_message("sent", "Look", 0),
+        format!("UPDATE swimlanes SET name = x'00' WHERE id = '{TO_DO}'"),
+    ];
+    let bench = Bench::new();
+    let app = app(&bench, a_world(&[], &rows, json!({})));
+    let events = run_calls(&bench, &app, &[json!(["spawn", {}])]);
+    let steps = reported_steps(&events);
+    assert!(
+        steps.iter().any(|step| step == "from_column_read"),
+        "{events:?}"
+    );
+    assert_eq!(named(&events, "spawn").len(), 1, "{events:?}");
+}
+
+/// `runEnterRowsWithAgentPaused`: a move that is called off while the rows of a paused task are decided says so to
+/// its caller, and does not pass for one that ran them.
+// runs-here: every agent, terminal and script is a fake that writes down what it was asked.
+#[test]
+fn a_move_called_off_over_a_paused_task_is_told_to_its_caller() {
+    let notice = json!({ "title": "Look", "body": "here" });
+    let rows = [
+        a_row("told", "notify", 0, &notice, Some("It is Friday")),
+        format!(
+            "INSERT INTO sessions (id, task_id, session_type, command, cwd, started_at, status, suspended_by, \
+             agent_session_id) VALUES ('old', '{TASK}', 'claude_agent', 'claude', '/p', 't', 'suspended', 'user', \
+             'conversation-1')"
+        ),
+    ];
+    let bench = Bench::new();
+    let app = app(&bench, a_world(&[], &rows, answers_late()));
+    let calls = [
+        json!(["spawn", { "lifts": true, "signal": true }]),
+        json!(["abort"]),
+        json!(["tick", 20]),
+    ];
+    let events = run_calls(&bench, &app, &calls);
+    assert!(named(&events, "spawn").is_empty(), "{events:?}");
+    assert_eq!(named(&events, "threw").len(), 1, "{events:?}");
 }

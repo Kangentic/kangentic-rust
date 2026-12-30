@@ -634,3 +634,13 @@ async fn captures_a_profile_when_it_is_asked_for_one() {
     });
     assert!(harness.profiler.capture(100.0).await.is_err());
 }
+
+#[test]
+fn says_that_the_old_profiles_cannot_be_listed() {
+    let harness = Harness::new(Options::default());
+    let log = crate::testing::Log::listen();
+    // Nothing was saved yet, so the folder is not there.
+    harness.profiler.prune_profiles();
+    let warned = log.holding("[stall-profiler] could not list old profiles: ");
+    assert_eq!(warned.len(), 1, "{warned:?}");
+}

@@ -13,8 +13,10 @@ use kangentic_artifacts::error::Result;
 use kangentic_artifacts::outside::TaskLocks;
 use kangentic_artifacts::pictures::ViewerUrl;
 use kangentic_artifacts::server::ArtifactServers;
-use kangentic_artifacts::store::{ArtifactFileInput, LocalArtifactStore, SaveVersionInput};
-use kangentic_shared_types::{Number, Project, ProjectRemote};
+use kangentic_artifacts::store::{
+    ArtifactFileInput, LocalArtifactStore, SaveOriginalInput, SaveVersionInput,
+};
+use kangentic_shared_types::{LocalArtifactOriginalKind, Number, Project, ProjectRemote};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -298,4 +300,52 @@ async fn files_of_no_artifact_are_served_while_the_work_runs() {
         let (url, target) = (served[0].as_str().unwrap(), served[1].as_str().unwrap());
         assert_eq!(get(url, target).await.0, "404");
     }
+}
+
+// runs-here: the server listens on 127.0.0.1, and only this test asks it.
+#[tokio::test]
+async fn the_server_adds_up_each_version_and_shows_an_original() {
+    let rig = Rig::new(2).await;
+    let viewer_url = rig
+        .actions
+        .served_viewer_url(&rig.scope, &rig.artifact_id)
+        .await
+        .unwrap();
+    let url = viewer_url(&[]);
+    let token = token_of(&url);
+    let digest = |version: u32| format!("/d/{token}/v{version}");
+
+    let (status, one) = get(&url, &digest(1)).await;
+    assert_eq!(status, "200", "{one}");
+    let (status, two) = get(&url, &digest(2)).await;
+    assert_eq!(status, "200", "{two}");
+    // The two pages differ, so the viewer must not take one for the other.
+    assert_ne!(one, two);
+    rig.remove(ArtifactRemoval::Version(Number::from(1)))
+        .await
+        .0
+        .unwrap();
+    assert_eq!(get(&url, &digest(1)).await.0, "404");
+
+    let original = SaveOriginalInput {
+        task_id: TASK.to_owned(),
+        name: "Brought".to_owned(),
+        kind: LocalArtifactOriginalKind::Web,
+        url: None,
+        files: vec![ArtifactFileInput::bytes("index.html", "<p>brought</p>")],
+        readable: None,
+        captured: false,
+        provisional: false,
+    };
+    let brought = rig.store.save_original(original).await.unwrap().id;
+    let viewer_url = rig
+        .actions
+        .served_viewer_url(&rig.scope, &brought)
+        .await
+        .unwrap();
+    let url = viewer_url(&[]);
+    let target = format!("/a/{}/original/index.html", token_of(&url));
+    let (status, page) = get(&url, &target).await;
+    assert_eq!(status, "200");
+    assert!(page.contains("<p>brought</p>"), "{page}");
 }

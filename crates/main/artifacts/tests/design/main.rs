@@ -4,10 +4,12 @@ mod artifact_app;
 mod artifact_links;
 mod artifacts;
 mod design_agent_app;
+mod design_agent_ends;
 mod design_agent_facts;
 mod design_agents;
 mod design_guide;
 mod design_send;
+mod domain_reports;
 #[path = "../../../diagnostics/tests/recordings/lines.rs"]
 mod lines;
 #[path = "../../../diagnostics/tests/recordings/memory.rs"]

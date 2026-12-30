@@ -40,7 +40,7 @@ impl std::fmt::Display for Failure {
 /// Every project of a test, by id.
 #[derive(Default)]
 pub struct Boards {
-    projects: HashMap<String, Project>,
+    pub projects: HashMap<String, Project>,
     profiles: Vec<BoardProfile>,
     pub columns: Vec<Swimlane>,
     pub tasks: RefCell<Vec<(String, Task)>>,

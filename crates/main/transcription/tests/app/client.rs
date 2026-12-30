@@ -634,3 +634,117 @@ async fn a_worker_that_is_still_decoding_is_left_alone() {
     pass(MOMENT).await;
     assert_eq!(worker.kills(), 1);
 }
+
+#[tokio::test(start_paused = true)]
+async fn the_error_output_of_a_worker_is_taken_to_be_read() {
+    let setup = Setup::new();
+    setup.world.has_stderr.store(true, Ordering::SeqCst);
+    setup.warm("en").await;
+    assert_eq!(setup.world.captured.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_client_that_is_gone_stops_listening_to_its_worker() {
+    let setup = Setup::new();
+    let worker = setup.warm("en").await;
+    drop(setup.client);
+    worker
+        .says(WorkerReply::ModelLoadFailed {
+            model_id: "m".to_owned(),
+        })
+        .await;
+    assert!(!worker.is_listened_to());
+}
+
+/// The words of the original's `FinalizeLateOutcomeKind`, which a report is grouped by.
+#[test]
+fn each_end_of_a_late_finalize_has_the_word_a_report_takes() {
+    for (outcome, word) in [
+        (LateOutcome::LateAnswer, "late_answer"),
+        (LateOutcome::LateError, "late_error"),
+        (LateOutcome::WorkerExit, "worker_exit"),
+        (LateOutcome::NoAnswer, "no_answer"),
+        (LateOutcome::TurnedOff, "turned_off"),
+    ] {
+        assert_eq!(outcome.as_str(), word);
+    }
+}
+
+/// Keeps the messages of the log, or none.
+struct Lines(Option<Arc<Mutex<Vec<String>>>>);
+
+struct Message(String);
+
+impl tracing::field::Visit for Message {
+    fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+        if field.name() == "message" {
+            self.0 = format!("{value:?}");
+        }
+    }
+}
+
+impl tracing::Subscriber for Lines {
+    fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
+        true
+    }
+
+    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+
+    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+
+    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+
+    fn event(&self, event: &tracing::Event<'_>) {
+        if let Some(lines) = &self.0 {
+            let mut message = Message(String::new());
+            event.record(&mut message);
+            lines.lock().unwrap().push(message.0);
+        }
+    }
+
+    fn enter(&self, _: &tracing::span::Id) {}
+
+    fn exit(&self, _: &tracing::span::Id) {}
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_log_says_why_a_worker_was_let_go_of() {
+    static EVERY_THREAD_LISTENS: std::sync::Once = std::sync::Once::new();
+    EVERY_THREAD_LISTENS.call_once(|| {
+        // Another test of this program may have set one already, which serves as well.
+        let _ = tracing::subscriber::set_global_default(Lines(None));
+    });
+    let lines: Arc<Mutex<Vec<String>>> = Arc::default();
+    kangentic_port_fixtures::keep_every_line();
+    let _listening = tracing::subscriber::set_default(Lines(Some(Arc::clone(&lines))));
+    let setup = Setup::new();
+    setup.commit(CEILING + 1024 * 1024);
+    setup.warm("en").await;
+    pass(HEAVY_IDLE).await;
+    setup.commit(0);
+    setup.serve_session().await;
+    pass(IDLE).await;
+    setup.warm("en").await;
+    setup.warm("fr").await;
+    pass(IDLE).await;
+    let lines = lines.lock().unwrap();
+    let told: Vec<&str> = lines
+        .iter()
+        .map(String::as_str)
+        .filter(|line| line.contains("recycling the dictation worker"))
+        .collect();
+    let megabytes = (CEILING + 1024 * 1024) / (1024 * 1024);
+    assert_eq!(
+        told,
+        [
+            format!(
+                "[transcription] recycling the dictation worker (ceiling, commit {megabytes} MB)"
+            )
+            .as_str(),
+            "[transcription] recycling the dictation worker (served-session, commit 0 MB)",
+            "[transcription] recycling the dictation worker (engine-switch, commit 0 MB)",
+        ]
+    );
+}

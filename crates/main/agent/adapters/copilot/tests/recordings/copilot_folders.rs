@@ -593,3 +593,22 @@ fn reads_a_session_by_its_id() {
     assert_eq!(entries(Some(&ubuntu())).len(), 9);
     assert!(entries(None).is_empty());
 }
+
+/// A socket in a session cannot be copied, so the session resumes empty. The half copy is removed, also when
+/// something holds it for a moment, and after four tries it is left.
+#[test]
+fn takes_away_the_half_copy_of_a_session_it_could_not_copy_whole() {
+    for (refused, tried, stays) in [(Some(2), 3, false), (None, 4, true)] {
+        let seeding = Seeding::on(LINUX);
+        let source = put_session(seeding.disk(), "record-1", "whole", 1_000_000);
+        seeding.disk().put_other(&format!("{source}/socket"));
+        seeding
+            .disk()
+            .fail_times("remove", STAGING, ErrorKind::PermissionDenied, refused);
+        let lines = seeding.seed(ID, None);
+        assert!(lines.concat().contains("it resumes empty"), "{lines:?}");
+        assert_eq!(seeding.seeded(), None);
+        assert_eq!(seeding.disk().count("remove"), tried);
+        assert_eq!(seeding.has_staging(), stays);
+    }
+}

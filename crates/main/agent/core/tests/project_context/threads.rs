@@ -13,12 +13,15 @@ use kangentic_agent_core::project_context::{
 };
 use kangentic_agent_mcp_http::context::{Answering, CallFacts, CommandContext, CommandResponse};
 use kangentic_agent_mcp_http::error::ToolError;
+use kangentic_analytics::analytics::caught::Caught;
 use kangentic_artifacts::artifacts::outside::Projects;
+use kangentic_artifacts::error::ArtifactError;
 use kangentic_config::config::{AppPaths, LaunchEnvironment};
 use kangentic_config::databases::{Databases, ProjectAccess};
 use kangentic_config::disk::LocalDisk;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::SwimlaneRepository;
+use kangentic_shared_types::Project;
 use serde_json::{Map, Value, json};
 use tokio::sync::oneshot;
 use tokio::task::LocalSet;
@@ -347,4 +350,85 @@ fn what_answers_at_once_never_waits_for_the_app() {
         context.agent_paths().to_agent("/work/p1/src"),
         "/work/p1/src"
     );
+}
+
+#[test]
+fn a_board_that_cannot_be_read_is_an_error_and_not_a_missing_column_or_task() {
+    let projects = World::new(&json!({}), Log::default());
+    let (contexts, _work, _root) = contexts_of(Arc::new(projects));
+    let context = contexts.of("p1").unwrap().unwrap();
+    assert!(context.column(Some("Nowhere")).unwrap().is_none());
+    assert!(context.task("#1").unwrap().is_none());
+
+    let database = contexts.databases.project("p1").unwrap();
+    database
+        .execute_batch(
+            "ALTER TABLE swimlanes RENAME TO gone_columns; ALTER TABLE tasks RENAME TO gone_tasks;",
+        )
+        .unwrap();
+    drop(database);
+
+    assert!(context.column(Some("Nowhere")).is_err());
+    assert!(context.task("#1").is_err());
+}
+
+#[test]
+fn a_column_is_named_with_what_its_agent_does() {
+    let projects = World::new(&json!({}), Log::default());
+    let (contexts, _work, _root) = contexts_of(Arc::new(projects));
+    let context = contexts.of("p1").unwrap().unwrap();
+    for (state, said) in [
+        (Some("running"), "Review, agent running"),
+        (Some("starting"), "Review, agent starting"),
+        (Some("queued"), "Review, agent queued"),
+        (Some("suspended"), "Review, agent paused"),
+        (Some("none"), "Review, no agent"),
+        (Some("thinking"), "Review"),
+        (None, "Review"),
+    ] {
+        assert_eq!(context.column_with_agent_state("Review", state), said);
+    }
+}
+
+/// Projects whose second one cannot be read.
+struct Unreadable(World);
+
+impl Projects for Unreadable {
+    fn get(&self, project_id: &str) -> Result<Option<Project>, ArtifactError> {
+        if project_id == "p2" {
+            let caught = Caught::named("Error", "The projects cannot be read.");
+            return Err(ArtifactError::Failed(caught));
+        }
+        self.0.get(project_id)
+    }
+
+    fn has_any(&self) -> Result<bool, ArtifactError> {
+        self.0.has_any()
+    }
+
+    fn current(&self) -> Option<String> {
+        self.0.current()
+    }
+}
+
+#[tokio::test]
+async fn a_task_is_not_moved_when_the_other_project_cannot_be_read() {
+    let projects = Unreadable(World::new(&json!({}), Log::default()));
+    let (contexts, _work, _root) = contexts_of(Arc::new(projects));
+    let context = contexts.of("p1").unwrap().unwrap();
+
+    let moved = in_time(context.move_task_to_project("#4", None, "p2")).await;
+
+    let error = moved.unwrap_err().to_string();
+    assert!(error.contains("The projects cannot be read."), "{error}");
+}
+
+#[tokio::test]
+async fn the_apps_thread_is_done_when_nobody_can_hand_it_work_any_more() {
+    let projects = World::new(&json!({}), Log::default());
+    let (contexts, work, _root) = contexts_of(Arc::new(projects));
+    let app = World::new(&json!({}), Log::default()).app();
+    drop(contexts);
+
+    LocalSet::new().run_until(in_time(work.serve(app))).await;
 }

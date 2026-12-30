@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use kangentic_agent_core::transcripts::ResolvedTaskTranscript;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     ActivityReason, SessionEvent, SessionUsage, SuspendedBy, TranscriptEntry,
@@ -9,6 +10,7 @@ use kangentic_shared_types::{
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::app::PhoneBoards as _;
 use crate::handlers::project_color::project_accent_color;
 use crate::handlers::transcript_sync::{Conversation, TranscriptSync, slice_transcript_window};
 use crate::handlers::wire_mappers::{
@@ -60,6 +62,48 @@ fn short(value: &impl Serialize) -> Value {
 
 fn entry(value: Value) -> Arc<TranscriptEntry> {
     Arc::new(serde_json::from_value(each_text(value, &long)).unwrap())
+}
+
+/// A phone keeps the ids of a conversation only when it knows where it was read from and whether it was pieced
+/// together, so both have to come through with the entries.
+#[tokio::test]
+async fn a_conversation_as_it_was_read_keeps_its_source_and_whether_it_was_pieced_together() {
+    let desk = super::desktop_boards::desk();
+    let column = desk.boards.columns("one").unwrap()[0].id.clone();
+    let task = desk.task("one", &column, "Ran");
+    let repos = desk.boards.repos.of(Some("one")).unwrap();
+    let ran = serde_json::json!({
+        "id": "session-1", "task_id": task, "session_type": "agent",
+        "agent_session_id": "conversation-1", "command": "", "cwd": "", "status": "exited",
+        "started_at": "2026-01-01T00:00:00.000Z",
+    });
+    repos.sessions().insert(super::world::read(&ran)).unwrap();
+    let record = repos.sessions().find_by_any_id("session-1").unwrap();
+    let said = entry(serde_json::json!({
+        "kind": "system", "uuid": "u1", "ts": 1, "subtype": "session_boundary", "text": "",
+    }));
+
+    let resolved = ResolvedTaskTranscript {
+        record: record.unwrap(),
+        task_title: "Ran".to_owned(),
+        agent_name: "agent".to_owned(),
+        source: serde_json::from_value("archive".into()).unwrap(),
+        source_path: None,
+        entries: Arc::new(vec![Arc::clone(&said)]),
+        degraded: true,
+        unavailable_reason: None,
+        sessions: Vec::new(),
+        revision: 7,
+        archived_agent_name: None,
+        conversations: Vec::new(),
+    };
+    let conversation = Conversation::from(&resolved);
+
+    assert_eq!(conversation.revision, 7);
+    assert_eq!(conversation.entries.len(), 1);
+    assert!(Arc::ptr_eq(&conversation.entries[0], &said));
+    assert!(conversation.source == resolved.source);
+    assert!(conversation.degraded);
 }
 
 #[test]
@@ -157,5 +201,68 @@ fn small_values() {
     }
     for case in cases("paused-by") {
         case.assert_returns(&paused_by_wire(case.argument::<Option<SuspendedBy>>(0)).as_str());
+    }
+}
+
+/// A later version of the app may have written something this one does not know. A phone counts the entries,
+/// so the entry keeps its place.
+#[test]
+fn what_a_later_version_wrote_keeps_its_place_in_the_conversation() {
+    let later = entry(serde_json::json!({ "kind": "from_later", "uuid": "u9", "ts": 7 }));
+    assert_eq!(
+        serde_json::to_value(transcript_entry_wire(&later)).unwrap(),
+        serde_json::json!({
+            "kind": "system", "uuid": "u9", "ts": 0.0, "subtype": "session_boundary", "text": "",
+        })
+    );
+    let turn = entry(serde_json::json!({
+        "kind": "assistant", "uuid": "u1", "ts": 7,
+        "blocks": [{ "type": "from_later" }, { "type": "text", "text": "done" }],
+    }));
+    let wire = serde_json::to_value(transcript_entry_wire(&turn)).unwrap();
+    assert_eq!(
+        wire["blocks"],
+        serde_json::json!([{ "type": "text", "text": "done" }])
+    );
+}
+
+/// A phone takes an entry by its place. When the entry there is another one, it has to read all again.
+#[test]
+fn a_system_line_or_an_unknown_one_that_is_replaced_by_another_resets_the_phone() {
+    use kangentic_protocol::events::payloads::TranscriptEventPayload;
+
+    let system = |uuid: &str, ts: u64| {
+        entry(serde_json::json!({
+            "kind": "system", "uuid": uuid, "ts": ts, "subtype": "session_boundary", "text": "",
+        }))
+    };
+    let unknown = |uuid: &str, ts: u64| {
+        entry(serde_json::json!({ "kind": "from_later", "uuid": uuid, "ts": ts }))
+    };
+    for make in [
+        &system as &dyn Fn(&str, u64) -> Arc<TranscriptEntry>,
+        &unknown,
+    ] {
+        let mut phone = TranscriptSync::default();
+        let mut told = |revision, one: Arc<TranscriptEntry>| {
+            let entries = [one];
+            phone.diff(Conversation {
+                revision,
+                entries: &entries,
+                source: serde_json::from_value("live".into()).unwrap(),
+                degraded: false,
+            })
+        };
+        told(1, make("u1", 1));
+        let same = told(2, make("u1", 2));
+        assert!(
+            !matches!(same[..], [TranscriptEventPayload::Reset { .. }]),
+            "{same:?}"
+        );
+        let other = told(3, make("u2", 2));
+        assert!(
+            matches!(other[..], [TranscriptEventPayload::Reset { .. }]),
+            "{other:?}"
+        );
     }
 }

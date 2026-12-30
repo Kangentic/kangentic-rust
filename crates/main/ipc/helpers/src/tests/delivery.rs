@@ -29,6 +29,7 @@ use serde_json::{Value, json};
 
 use super::bench::{Answer, Bench, Values, replay, sorted};
 use super::cases;
+use super::testing_log::Log;
 use super::world::{FakeApp, World};
 use crate::app::{Failure, MainWindow};
 use crate::default_base_branch::first_named;
@@ -38,7 +39,7 @@ use crate::exit_message_carry::{
 };
 use crate::exit_message_delivery::deliver_through;
 use crate::leftover_process_reports::{
-    LeftoverProcessReports, REPORT_MAX_WAIT, REPORT_QUIET, ReapInFlight,
+    LeftoverProcessReports, REPORT_MAX_WAIT, REPORT_QUIET, ReapInFlight, ReportSender,
 };
 use crate::session_file_delivery::capture_name;
 use crate::spare_worktrees::{
@@ -535,4 +536,32 @@ fn keeps_only_the_newest_ids_of_processes() {
     let left = app.reports.left_in_worktree("/p", "t");
     assert_eq!(left.len(), 500);
     assert_eq!(left[0].pid, 1);
+}
+
+/// `flush` of `leftover-process-reports.ts`: a report the window does not take is written to the log, and who
+/// listens for reports still hears it.
+#[test]
+fn a_report_of_left_processes_that_cannot_be_sent_is_still_heard() {
+    let log = Log::listen();
+    let bench = Bench::new();
+    let delivery = app(&bench, World::default());
+    let heard = Rc::new(RefCell::new(0));
+    let hearing = heard.clone();
+    delivery
+        .reports
+        .set_report_listener(Some(Rc::new(move |_| *hearing.borrow_mut() += 1)));
+    let entry: LeftoverEntry = serde_json::from_value(json!({
+        "taskId": "t", "pid": 7, "startKey": "k", "label": "node", "outcome": "stopped",
+        "reason": null, "because": null, "place": "worktree",
+    }))
+    .unwrap();
+    let send: ReportSender = Rc::new(|_| Err(Failure::from("the window went away")));
+    delivery
+        .reports
+        .add(send, &[entry], &HashMap::new(), true, None);
+    bench.tick(REPORT_MAX_WAIT.as_secs_f64() * 1000.0);
+    assert_eq!(*heard.borrow(), 1);
+    let said =
+        "[TASK-REAP] Could not send the leftover-process report (non-fatal): the window went away";
+    log.assert_says(&[said], &[]);
 }

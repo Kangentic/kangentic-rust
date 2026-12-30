@@ -438,6 +438,31 @@ mod tests {
 
     use super::*;
 
+    #[test]
+    fn a_check_that_was_stopped_before_it_asks_gets_no_slot() {
+        let (slots, stop) = (Rc::<CheckSlots>::default(), AbortController::new());
+        stop.abort();
+        let answer = slots.clone().acquire(stop.signal()).now_or_never().unwrap();
+        assert!(answer.is_none());
+        assert_eq!(slots.running.get(), 0);
+    }
+
+    /// A check of a task that moved on must not stay in line until a slot comes free.
+    #[test]
+    fn a_check_that_is_stopped_while_it_waits_leaves_the_line_at_once() {
+        let (slots, stop) = (Rc::<CheckSlots>::default(), AbortController::new());
+        let other = AbortController::new();
+        let ask = || Box::pin(slots.clone().acquire(stop.signal()));
+        let first = ask().now_or_never().flatten().unwrap();
+        let second = ask().now_or_never().flatten().unwrap();
+        let mut waiting = Box::pin(slots.clone().acquire(other.signal()));
+        assert!((&mut waiting).now_or_never().is_none());
+        other.abort();
+        assert!(waiting.now_or_never().unwrap().is_none());
+        drop((first, second));
+        assert_eq!(slots.running.get(), 0);
+    }
+
     /// No app call can drop a waiter, so a recording cannot have this.
     #[test]
     fn a_slot_for_a_waiter_that_is_gone_goes_to_the_next() {

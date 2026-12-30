@@ -416,3 +416,59 @@ async fn downloads_the_images_of_a_text() {
         (1, 0)
     );
 }
+
+/// Each question the connect dialog asks says what to install when `gh` is not there.
+#[tokio::test]
+async fn says_to_install_gh_when_it_is_not_there() {
+    let rig = rig(None);
+    let told = rig.github.sign_in_problem().await.unwrap();
+    assert_eq!(
+        told,
+        "gh CLI not found. Install it from https://cli.github.com"
+    );
+    let told = rig.github.project_scope_problem().await.unwrap();
+    assert_eq!(told, "gh CLI not found");
+}
+
+#[tokio::test]
+async fn downloads_the_images_of_a_text_of_an_issue() {
+    let http = FakeHttp::answering([HttpResponse::whole(200, Vec::new(), "bytes")]);
+    let github = Arc::new(GitHubClient::new(GitHubParts {
+        commands: Arc::new(FakeCommands::default()),
+        http: Arc::new(http),
+        clock: Arc::new(FixedClock(NOW)),
+        reports: Arc::new(RecordedReports::default()),
+    }));
+    let downloads = GitHubIssuesAdapter::new(github)
+        .download_images("![a](https://example.com/a.png)")
+        .await
+        .unwrap();
+    assert_eq!(downloads.attachments[0].filename, "a.png");
+}
+
+/// A cause that repeats is written to the log once. An old one makes room, so the list cannot grow without end.
+#[test]
+fn warns_of_a_cause_once_until_many_others_have_come() {
+    let causes = super::client::WarnedCauses::default();
+    assert!(causes.is_new("first"));
+    assert!(!causes.is_new("first"));
+    for other in 0..32 {
+        assert!(causes.is_new(&format!("other {other}")));
+    }
+    assert!(causes.is_new("first"));
+    assert!(!causes.is_new("other 31"));
+}
+
+/// The second failure of the same kind is not written to the log again, and still answers that nothing is known.
+#[tokio::test]
+async fn knows_no_bypass_however_often_it_cannot_be_read() {
+    let answers = ["no json", "no json"].map(|text| Answer::Printed(text.to_owned()));
+    let rig = rig(Some(answers.into()));
+    let log = crate::testing_log::Log::listen();
+    for _ in 0..2 {
+        let place = GhPlace::Checkout("/repo");
+        assert!(rig.github.resolve_merge_bypass(place, 7).await.is_none());
+    }
+    let named = ["WARN", "merge bypass probe failed for PR #7"];
+    assert_eq!(log.assert_says(&named, &[]), 1);
+}

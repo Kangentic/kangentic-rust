@@ -1,7 +1,6 @@
 //! A project's Stop script: `src/main/stop-script/`. It ends what a task left running, when its agent was paused
 //! for being idle and before the task's processes are ended for good.
 
-mod computer;
 mod held_off;
 pub(crate) mod parked;
 pub(crate) mod run;
@@ -24,7 +23,6 @@ use kangentic_shared_types::{
 use kangentic_workflows::agent_app::{Background, Settings};
 use kangentic_workflows::app::{Databases, Projects};
 
-pub use self::computer::{StopScriptComputer, TaskProbes};
 use self::held_off::HeldOffStops;
 use self::parked::{
     ParkedStopDeps, ParkedStopResult, ParkedStopTarget, ParkedTaskFacts, stop_parked_task,

@@ -425,3 +425,18 @@ pub async fn read_stream(
     }
     answer
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_shared_types::SessionStatus as Status;
+
+    use super::status_wire;
+
+    #[test]
+    fn a_phone_is_told_the_status_a_session_has() {
+        for &status in Status::ALL {
+            let told = serde_json::to_value(status_wire(status)).unwrap();
+            assert_eq!(told, serde_json::to_value(status).unwrap());
+        }
+    }
+}

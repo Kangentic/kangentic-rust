@@ -421,3 +421,33 @@ fn a_move_without_a_database_does_nothing() {
     );
     assert!(!missing.exists());
 }
+
+/// The file is found, and SQLite cannot open it.
+#[test]
+fn does_not_know_about_a_session_of_a_database_it_cannot_open() {
+    let database = "/missing/opencode.db";
+    let files = FakeDisk::default();
+    files.put(database, "");
+    let access = StoreAccess {
+        files: Arc::new(files),
+        ..store_access()
+    };
+    let store = OpenCodeStore::new(access, Platform::Linux);
+    let evidence = store.store_evidence(database, "/repo", Some(SPAWNED_AT), &HashSet::new());
+    assert_eq!(json!(evidence), "unknown");
+}
+
+/// A table of a later OpenCode that no longer says what kind a message is.
+#[test]
+fn says_that_a_page_of_a_changed_table_cannot_be_read() {
+    let database = TestDatabase::holding(&[
+        "CREATE TABLE session_message (id TEXT, session_id TEXT, seq INTEGER, time_created INTEGER, data TEXT)".to_owned(),
+        "INSERT INTO session_message VALUES ('m1', 'own', 1, 5, '{}')".to_owned(),
+    ]);
+    let asked: PageRequest = serde_json::from_value(json!({ "maxBytes": 200 })).unwrap();
+    let page = page_answer(store().page(&database.path(), "own", &asked.into()));
+    assert_eq!(
+        page,
+        json!({ "status": "unavailable", "reason": "read_failed" })
+    );
+}

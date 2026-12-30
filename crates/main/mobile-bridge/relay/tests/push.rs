@@ -116,6 +116,7 @@ struct Facts {
     snapshot_follows: bool,
     /// Happens while the notifier asks what a session does.
     during_snapshot: Option<Box<dyn FnOnce() + Send>>,
+    during_key: Option<Box<dyn FnOnce() + Send>>,
     context: Option<PushTaskContext>,
     /// `throws`, `null`, or the place.
     placement: Value,
@@ -173,6 +174,7 @@ impl World {
                 placements: HashMap::new(),
                 snapshot: snapshot(&json!({ "activity": "permission", "permissionPending": true })),
                 during_snapshot: None,
+                during_key: None,
                 snapshot_follows: true,
                 context: Some(context(&task)),
                 placement: json!({ "swimlaneId": "lane-1", "archived": false }),
@@ -231,6 +233,10 @@ impl PushWorld for World {
     }
 
     fn device_static_public_key(&self, device_id: &str) -> Option<Vec<u8>> {
+        let meanwhile = self.facts().during_key.take();
+        if let Some(meanwhile) = meanwhile {
+            meanwhile();
+        }
         self.facts().has_key.then(|| keys_of(device_id).1.to_vec())
     }
 
@@ -558,6 +564,73 @@ fn a_send_that_fails_leaves_no_push_token_in_the_log() {
             "{lines}"
         );
         assert!(!lines.contains("ExponentPushToken[android-1]"));
+    });
+}
+
+#[test]
+fn a_session_that_starts_leaves_a_plan_that_waits_on_the_phone() {
+    in_paused_time(async {
+        let world = World::new();
+        let notifier = notifier(&world, &Arc::default());
+        notifier.plan_exit("session-1");
+        rest().await;
+        let started = json!({
+            "id": "session-2", "taskId": "task-1", "projectId": "project-1", "pid": 1,
+            "status": "running", "shell": "bash", "cwd": "/repo",
+            "startedAt": "2026-01-01T00:00:00.000Z", "exitCode": null, "resuming": false,
+            "agentSessionId": null, "accountId": null,
+        });
+        notifier.session_changed("session-2", &read(&started));
+        wait(10_000, 500).await;
+        assert_eq!(world.facts().sends.len(), 1);
+    });
+}
+
+#[test]
+fn a_link_that_is_switched_off_tells_the_phone_nothing_more() {
+    in_paused_time(async {
+        let world = World::new();
+        let notifier = notifier(&world, &Arc::default());
+        notifier.dispose();
+        notifier.session_activity("session-1", ActivityState::Permission);
+        notifier.session_exit("session-1", 1, false);
+        notifier.plan_exit("session-1");
+        wait(10_000, 500).await;
+        assert_eq!(world.facts().sends.len(), 0);
+    });
+}
+
+/// The switch can be thrown from another thread while a notice is being made.
+#[test]
+fn a_notice_that_is_under_way_when_the_link_goes_off_is_not_sent() {
+    in_paused_time(async {
+        let world = World::new();
+        let notifier = notifier(&world, &Arc::default());
+        let switch = notifier.clone();
+        world.facts().during_key = Some(Box::new(move || switch.dispose()));
+        notifier.plan_exit("session-1");
+        wait(10_000, 500).await;
+        assert_eq!(world.facts().sends.len(), 0);
+    });
+}
+
+#[test]
+fn a_notice_that_a_design_agent_held_is_not_sent_once_the_notifier_is_gone() {
+    in_paused_time(async {
+        let world = World::new();
+        let notifier = notifier(&world, &Arc::default());
+        world.facts().hold = true;
+        let idle = snapshot(&json!({ "activity": "idle", "permissionPending": false }));
+        world.facts().snapshot = idle;
+        notifier.session_activity("session-1", ActivityState::Thinking);
+        notifier.session_activity("session-1", ActivityState::Idle);
+        wait(45_000, 500).await;
+        assert_eq!(world.facts().held, ["session-1"]);
+        drop(notifier);
+        let release = world.facts().release.take().unwrap();
+        release();
+        rest().await;
+        assert_eq!(world.facts().sends.len(), 0);
     });
 }
 
@@ -995,4 +1068,57 @@ async fn tells_of_a_task_that_prepares_for_long() {
         }
         case.assert_returns(&*stalls.lock().unwrap());
     }
+}
+
+/// A disk where nothing can be moved.
+struct StuckFiles(Arc<MemoryFiles>);
+
+impl Files for StuckFiles {
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        self.0.read(path)
+    }
+
+    fn write(&self, path: &Path, text: &str) -> io::Result<()> {
+        self.0.write(path, text)
+    }
+
+    fn create_folder(&self, path: &Path) -> io::Result<()> {
+        self.0.create_folder(path)
+    }
+
+    fn rename(&self, _: &Path, _: &Path) -> io::Result<()> {
+        Err(io::ErrorKind::PermissionDenied.into())
+    }
+}
+
+#[test]
+fn a_damaged_file_of_registrations_that_cannot_be_moved_is_still_reported() {
+    let files = MemoryFiles::with(&std::collections::BTreeMap::new());
+    files.create_folder(Path::new("/data")).unwrap();
+    let path = Path::new("/data").join("mobile-push-registrations.json");
+    files.write(&path, "{ half a file").unwrap();
+    let reports = Arc::new(KeptReports::default());
+    let store = PushRegistrationStore::new(
+        Path::new("/data"),
+        Arc::new(StuckFiles(Arc::clone(&files))),
+        TestWrites::new(&files),
+        Arc::clone(&reports) as _,
+    );
+    assert!(store.list().is_empty());
+    assert_eq!(reports.all()[0]["name"], "PushRegistrationsCorruptError");
+}
+
+#[test]
+fn a_send_that_failed_after_its_answer_does_not_bring_the_notification_back() {
+    let mut ledger = PushClearLedger::default();
+    let notification = |notified_at| OutstandingNotification {
+        identity: identity("task-1"),
+        notified_at,
+        swimlane_id: None,
+        bound_at_resolution: false,
+    };
+    ledger.record_dispatched("phone", "other", notification(1));
+    ledger.forget_if_unchanged("phone", "gone", 1, Some(notification(1)));
+    let left = ledger.outstanding_for_task("project-1", "task-1");
+    assert_eq!(left.count(), 1);
 }

@@ -17,6 +17,8 @@
     {"input":["/Assets/old.jpg","Top.md"],"output":{"targets":[],"resolved":{"kind":"file","vaultPath":"Assets/old.jpg"}}},
     {"input":["//Assets//old.jpg","Projects/Plan.md"],"output":{"targets":[],"resolved":{"kind":"file","vaultPath":"Assets/old.jpg"}}},
     {"input":["//Assets//old.jpg","Top.md"],"output":{"targets":[],"resolved":{"kind":"file","vaultPath":"Assets/old.jpg"}}},
+    {"input":["/../outside.png","Projects/Plan.md"],"output":{"targets":[],"resolved":{"kind":"missing"}}},
+    {"input":["/../outside.png","Top.md"],"output":{"targets":[],"resolved":{"kind":"missing"}}},
     {"input":["Assets\\old.jpg","Projects/Plan.md"],"output":{"targets":[],"resolved":{"kind":"file","vaultPath":"Assets/old.jpg"}}},
     {"input":["Assets\\old.jpg","Top.md"],"output":{"targets":[],"resolved":{"kind":"file","vaultPath":"Assets/old.jpg"}}},
     {"input":["Assets/./deep/../old.jpg","Projects/Plan.md"],"output":{"targets":[],"resolved":{"kind":"file","vaultPath":"Assets/old.jpg"}}},

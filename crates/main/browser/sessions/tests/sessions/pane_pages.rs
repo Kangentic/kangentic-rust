@@ -7,13 +7,15 @@ use std::time::Duration;
 
 use kangentic_artifact_viewer::bridge::guest::guest_page_script;
 use kangentic_browser_cdp::{
-    CommandError, DevTools, DialogResponse, Page, PageEvent, Surface, WindowState,
+    CommandError, DevTools, DialogResponse, FrameOptions, Page, PageEvent, Subscription, Surface,
+    WindowState,
 };
 use kangentic_browser_pane::{
-    DialogAnswer, DialogKind, DialogRequest, DownloadRequest, NavigationError, PaneError,
+    DialogAnswer, DialogKind, DialogRequest, DownloadRequest, KeyPress, NavigationError, PaneError,
     PaneEvent, PaneSetup, PaneSystem, PermissionKind, PermissionRequest, Place,
     ProcessFailureReason, ProcessKind, ProfileName, Rect, WindowHandle,
 };
+use kangentic_browser_sessions::downloads::DownloadWindow;
 use kangentic_browser_sessions::guest_stores::ViewportSize;
 use kangentic_browser_sessions::guests::{Guest, GuestKind, GuestPage};
 use kangentic_browser_sessions::hidden_pages::{
@@ -21,6 +23,7 @@ use kangentic_browser_sessions::hidden_pages::{
 };
 use kangentic_browser_sessions::pane_page::{COMMAND_LIMIT, PaneApp, PanePage, own_page};
 use kangentic_browser_sessions::pane_pages::{HiddenPageHost, PageRequest, PaneHiddenPages};
+use kangentic_browser_sessions::side_buttons::{PageInput, Side, SidePress, hear_page_input};
 use kangentic_shared_types::BrowserDownloadDoneState;
 use serde_json::{Value, json};
 use tokio::time::{Instant, sleep};
@@ -239,7 +242,7 @@ fn take(heard: &Heard) -> Vec<String> {
 }
 
 /// Connects a driver that writes down what it hears.
-fn connect(page: &PanePage, heard: &Heard) -> kangentic_browser_cdp::Subscription {
+fn connect(page: &PanePage, heard: &Heard) -> Subscription {
     let note = note(heard);
     let listener = move |event| match event {
         PageEvent::Message { method, params, .. } => note(&format!("{method} {params}")),
@@ -949,7 +952,348 @@ async fn the_apps_own_page_answers_its_dialogs_and_has_no_pane_around_it() {
         [answer]
     );
 
+    // Nor does it take a shortcut, open a window or save a file for anybody.
+    let pane = world.panes.at(0);
+    assert!(!pane.client.key(&shortcut()));
+    pane.client.popup(popup(SHOP));
+    assert_eq!(download(&pane, "a.pdf"), None);
+    pane.say(PaneEvent::Focused);
+    page.give_keyboard_back();
+    assert_eq!(world.panes.count(), 1);
+    assert!(pane.did().is_empty());
+
     *world.panes.refuses.lock().unwrap() = Some(PaneError::Unavailable);
     let refused = own_page(take(), Box::new(|| None), runtime());
     assert_eq!(refused.await.err(), Some(PaneError::Unavailable));
+}
+
+#[tokio::test(start_paused = true)]
+async fn back_forward_and_reload_go_to_the_pane() {
+    let world = PaneWorld::new();
+    let (page, pane) = open(&world).await;
+    assert!(!page.can_go(true) && !page.can_go(false));
+    pane.say(PaneEvent::HistoryChanged {
+        can_go_back: true,
+        can_go_forward: false,
+    });
+    assert_eq!((page.can_go(true), page.can_go(false)), (true, false));
+    pane.say(PaneEvent::HistoryChanged {
+        can_go_back: false,
+        can_go_forward: true,
+    });
+    assert_eq!((page.can_go(true), page.can_go(false)), (false, true));
+    page.go(true);
+    page.go(false);
+    page.reload().unwrap();
+    assert_eq!(pane.did(), ["back", "forward", "reload"]);
+    page.close();
+    assert_eq!(
+        page.reload(),
+        Err(CommandError::new("Object has been destroyed"))
+    );
+}
+
+/// The agent reads these words to tell a page that is gone from a command that the browser refused.
+#[tokio::test(start_paused = true)]
+async fn a_command_on_a_page_that_is_gone_says_that_its_target_closed() {
+    let world = PaneWorld::new();
+    let (page, pane) = open(&world).await;
+    let _connected = connect(&page, &Heard::default());
+    settle().await;
+    let gone = CommandError::new("target closed while handling command");
+    let own_words = CommandError::new(PaneError::Unavailable.to_string());
+    for (failure, said) in [
+        (PaneError::Closed, gone.clone()),
+        (PaneError::PageCrashed, gone.clone()),
+        (PaneError::BrowserCrashed, gone),
+        (PaneError::Unavailable, own_words),
+    ] {
+        pane.answer("Runtime.evaluate", Err(failure));
+        assert_eq!(page.send("", "Runtime.evaluate", None).await, Err(said));
+    }
+}
+
+/// A hidden pane draws by itself, so the pictures the driver takes to wake a page are not taken.
+#[tokio::test(start_paused = true)]
+async fn a_picture_to_wake_a_pane_ends_at_once_and_asks_nothing() {
+    let world = PaneWorld::new();
+    let (page, pane) = open(&world).await;
+    let options = FrameOptions {
+        stay_hidden: true,
+        stay_awake: false,
+    };
+    let began = Instant::now();
+    page.take_frame(options).await;
+    page.host().unwrap().take_frame(options).await;
+    assert_eq!(began.elapsed(), Duration::ZERO);
+    assert!(pane.did().is_empty());
+    assert!(pane.sent("Page.captureScreenshot").is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_download_nobody_knows_of_ends_none_of_the_others() {
+    let world = PaneWorld::new();
+    let (page, pane) = open(&world).await;
+    let path = download(&pane, "a.pdf").unwrap();
+    page.close();
+    pane.say(PaneEvent::DownloadFinished {
+        path: PathBuf::from("never-asked-for.pdf"),
+        completed: true,
+    });
+    settle().await;
+    assert_eq!(pane.did(), ["hide", "muted true"]);
+    pane.say(PaneEvent::DownloadFinished {
+        path,
+        completed: true,
+    });
+    settle().await;
+    assert_eq!(pane.did(), ["hide", "muted true", "close"]);
+}
+
+/// Somebody else closes the page between the two looks of `close`. It is closed once.
+#[tokio::test(start_paused = true)]
+async fn a_page_that_closes_while_it_is_being_closed_is_left_alone() {
+    let world = PaneWorld::new();
+    let (page, pane) = open(&world).await;
+    pane.starts(SHOP, false);
+    pane.closes_at_the_next_look();
+    page.close();
+    settle().await;
+    assert!(page.is_destroyed());
+    assert!(pane.did().is_empty(), "{:?}", pane.did());
+}
+
+struct TakesKeys;
+
+impl PaneApp for TakesKeys {
+    fn key(&self, _key: &KeyPress) -> bool {
+        true
+    }
+    fn window(&self) -> Option<WindowState> {
+        None
+    }
+    fn download_window(&self) -> Option<Arc<dyn DownloadWindow>> {
+        None
+    }
+}
+
+fn shortcut() -> KeyPress {
+    KeyPress {
+        virtual_key: 0x54,
+        control: true,
+        shift: false,
+        alt: false,
+        meta: false,
+        is_repeat: false,
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_shortcut_of_the_app_is_taken_from_a_page_until_it_closes() {
+    let world = PaneWorld::new();
+    let request = PageRequest {
+        jar: "persist:kng-p1-terminals".to_owned(),
+        place: Place {
+            window: WindowHandle(1),
+            bounds: Rect::new(0, 0, 800, 600),
+            is_shown: true,
+        },
+        app: Arc::new(TakesKeys),
+    };
+    let page = world.pages.open(request).await.unwrap();
+    let pane = world.panes.at(0);
+    assert!(pane.client.key(&shortcut()));
+    page.close();
+    assert!(!pane.client.key(&shortcut()));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_load_that_ends_without_the_browsers_name_gets_the_nearest_one() {
+    for (failed, name) in [
+        (
+            NavigationError::HostNotFound,
+            "ERR_NAME_NOT_RESOLVED (-105)",
+        ),
+        (
+            NavigationError::CannotConnect,
+            "ERR_CONNECTION_REFUSED (-102)",
+        ),
+        (
+            NavigationError::ConnectionLost,
+            "ERR_CONNECTION_RESET (-101)",
+        ),
+        (NavigationError::TimedOut, "ERR_TIMED_OUT (-7)"),
+        (NavigationError::BadCertificate, "ERR_CERT_INVALID (-207)"),
+        (NavigationError::Other, "ERR_FAILED (-2)"),
+        // Given up with no other load behind it.
+        (NavigationError::Canceled, "ERR_FAILED (-2)"),
+    ] {
+        let loaded = load(loading(), |pane| {
+            pane.starts(SHOP, false);
+            pane.finishes(Some(failed));
+        });
+        let said = error(&format!("{name} loading '{SHOP}'"));
+        assert_eq!(loaded.await, said, "{failed:?}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_load_the_pane_could_not_ask_for_says_why() {
+    let gone = error("ERR_FAILED (-2) loading 'http://localhost:3000/'");
+    assert_eq!(load(Err(PaneError::Closed), |_| {}).await, gone);
+    assert_eq!(load(Err(PaneError::BrowserCrashed), |_| {}).await, gone);
+    assert_eq!(
+        load(Err(PaneError::Unavailable), |_| {}).await,
+        error(&PaneError::Unavailable.to_string())
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_hidden_page_that_fails_is_told_with_its_address() {
+    let world = PaneWorld::new();
+    let (page, pane) = open_hidden(&world, HiddenPageUse::Lane).await;
+    pane.say(PaneEvent::AddressChanged {
+        url: SHOP.to_owned(),
+    });
+    pane.fails(ProcessKind::Page, ProcessFailureReason::Crashed);
+    settle().await;
+    let failed = world.app.failed.lock().unwrap().clone();
+    assert_eq!(failed, [(ProcessKind::Page, SHOP.to_owned())]);
+    // Neither that nor anything else but the page's own wish closes it.
+    pane.say(PaneEvent::Focused);
+    settle().await;
+    assert!(!page.page().is_destroyed());
+    // Nobody sees it, and the report about a screenshot says so.
+    let window = page.page().window();
+    assert_eq!(
+        window,
+        Some(WindowState {
+            minimized: false,
+            visible: false
+        })
+    );
+    assert!(!pane.client.key(&shortcut()), "it takes no shortcut");
+    assert!(download(&pane, "a.pdf").is_some(), "it saves its file");
+    assert!(world.app.downloads.done.lock().unwrap().is_empty());
+}
+
+/// The viewer draws without its list of failed frames when the browser cannot say what frames it has.
+#[tokio::test(start_paused = true)]
+async fn no_frame_is_told_when_the_page_cannot_list_them_or_is_gone() {
+    for cannot_list in [true, false] {
+        let world = PaneWorld::new();
+        if cannot_list {
+            let answers = &world.panes.answers;
+            let failure = Err(PaneError::PageCrashed);
+            answers.lock().unwrap().insert("Page.getFrameTree", failure);
+        }
+        let (page, pane) = open_hidden(&world, HiddenPageUse::Still).await;
+        let kept = Arc::new(());
+        let held = Arc::clone(&kept);
+        let _listening = page.on_frame_failed(Box::new(move |_| {
+            let _held = &held;
+        }));
+        settle().await;
+        if !cannot_list {
+            pane.goes();
+            settle().await;
+        }
+        assert_eq!(Arc::strong_count(&kept), 1, "{cannot_list}");
+    }
+}
+
+/// The page closes between the driver's call and the moment it is taken up.
+#[tokio::test(start_paused = true)]
+async fn a_driver_that_connects_to_a_page_that_just_closed_hears_that_it_is_gone() {
+    let world = PaneWorld::new();
+    let (page, pane) = open(&world).await;
+    pane.closes_as_it_is_listened_to();
+    let heard = Heard::default();
+    let _connected = connect(&page, &heard);
+    settle().await;
+    assert_eq!(take(&heard), ["detached"]);
+}
+
+/// The driver lets go while events are still on their way to it.
+#[tokio::test(start_paused = true)]
+async fn a_driver_that_let_go_hears_nothing_more() {
+    let world = PaneWorld::new();
+    let (page, pane) = open(&world).await;
+    let heard = Heard::default();
+    let subscription: Arc<Mutex<Option<Subscription>>> = Arc::default();
+    let (notes, held) = (note(&heard), Arc::clone(&subscription));
+    let listening = page.listen(Box::new(move |event| {
+        if let PageEvent::Message { params, .. } = event {
+            notes(&params.to_string());
+            drop(held.lock().unwrap().take());
+        }
+    }));
+    *subscription.lock().unwrap() = Some(listening.unwrap());
+    settle().await;
+    pane.emit("Console.messageAdded", &json!(1));
+    pane.emit("Console.messageAdded", &json!(2));
+    // The command takes both events up before its answer. The listener lets go at the first.
+    drop(page.send("", "Runtime.evaluate", None).await);
+    settle().await;
+    assert_eq!(take(&heard), ["1"]);
+}
+
+/// A listener that ends another one while the page tells them.
+#[tokio::test(start_paused = true)]
+async fn a_listener_that_was_ended_hears_nothing_although_the_telling_has_begun() {
+    for is_gone in [false, true] {
+        let world = PaneWorld::new();
+        let (page, pane) = open(&world).await;
+        let heard = Heard::default();
+        let second: Arc<Mutex<Option<Subscription>>> = Arc::default();
+        let (first_notes, ends) = (note(&heard), Arc::clone(&second));
+        let first = move || {
+            first_notes("first");
+            drop(ends.lock().unwrap().take());
+        };
+        let second_notes = note(&heard);
+        let listen = |listener: Box<dyn Fn() + Send + Sync>| {
+            if is_gone {
+                page.on_gone(listener)
+            } else {
+                page.on_dom_ready(listener)
+            }
+        };
+        let _first = listen(Box::new(first));
+        *second.lock().unwrap() = Some(listen(Box::new(move || second_notes("second"))));
+        if is_gone {
+            page.close();
+        } else {
+            pane.say(PaneEvent::DomReady);
+        }
+        settle().await;
+        assert_eq!(take(&heard), ["first"], "{is_gone}");
+    }
+}
+
+/// The page's buttons stop being told once nobody wants them.
+#[tokio::test(start_paused = true)]
+async fn side_buttons_are_told_until_the_listener_has_enough() {
+    let world = PaneWorld::new();
+    let (page, pane) = open(&world).await;
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let hears = Arc::clone(&heard);
+    let told = hear_page_input(&**page.pane(), move |input| {
+        hears.lock().unwrap().push(input);
+        false
+    });
+    let told = tokio::spawn(told);
+    settle().await;
+    let name = pane.sent("Runtime.addBinding")[0]["name"].clone();
+    for payload in ["down back", "down forward"] {
+        let params = json!({ "name": name, "payload": payload });
+        pane.emit("Runtime.bindingCalled", &params);
+    }
+    settle().await;
+    assert!(told.is_finished());
+    let pressed = PageInput::Side(SidePress {
+        side: Side::Back,
+        is_down: true,
+    });
+    assert_eq!(*heard.lock().unwrap(), [pressed]);
 }

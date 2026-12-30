@@ -120,6 +120,63 @@ mod tests {
     }
 
     #[test]
+    fn every_kind_of_failure_keeps_its_class_and_code_on_the_way_to_the_app() {
+        use kangentic_agent_core::transcripts::TranscriptError;
+        use kangentic_analytics::analytics::caught::Caught;
+        use kangentic_config::databases::OpenError;
+        use kangentic_db_repositories::RepositoryError;
+        use kangentic_remote_link::error::RemoteError;
+
+        let mut gone = RemoteError::named("Error", "gone");
+        gone.code = Some("ENOENT".to_owned());
+        let connection = rusqlite::Connection::open_in_memory().unwrap();
+        let sqlite = connection
+            .execute_batch("SELECT * FROM missing")
+            .unwrap_err();
+        let cases: Vec<(WorkerError, &str, Option<&str>, &str)> = vec![
+            (
+                TranscriptError::Repository(RepositoryError::Failed("no row".to_owned())).into(),
+                "Error",
+                None,
+                "no row",
+            ),
+            (
+                TranscriptError::Disk(gone).into(),
+                "Error",
+                Some("ENOENT"),
+                "gone",
+            ),
+            (
+                TranscriptError::Adapter(Caught::named("TypeError", "bad")).into(),
+                "TypeError",
+                None,
+                "bad",
+            ),
+            (
+                TranscriptError::Database(ConnectionClosed.into()).into(),
+                "TypeError",
+                None,
+                "The database connection is not open",
+            ),
+            (
+                OpenError::Initialize(Box::new(sqlite)).into(),
+                "SqliteError",
+                Some("SQLITE_ERROR"),
+                "no such table: missing",
+            ),
+        ];
+        for (error, name, code, message) in cases {
+            let told = failure_of(&error);
+            assert_eq!(
+                (told.name.as_deref(), told.code.as_deref(), &*told.message),
+                (Some(name), code, message)
+            );
+        }
+        // What is no error has neither.
+        assert_eq!(name_and_code_of(&CaughtError::default()), (None, None));
+    }
+
+    #[test]
     fn a_failure_has_the_class_and_the_code_of_the_original() {
         let connection = rusqlite::Connection::open_in_memory().unwrap();
         let sqlite = connection

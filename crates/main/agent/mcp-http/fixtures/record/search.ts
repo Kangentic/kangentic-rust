@@ -137,6 +137,8 @@ const CALLS: [Scene, Args[]][] = [
   // Where it looks.
   [{ world: ROWS }, [{ ...relay, project: 'website' }, { ...relay, project: 'website', scope: 'all' }, { ...relay, project: 'Kangentic', scope: 'all' }, { ...relay, project: 'nope' }, { ...relay, project: '' }, { query: 'kang', scope: 'all' }]],
   [{ world: { projects: [] } }, [relay]], [{ world: { projects: [], projectsFail: 'boom' } }, [relay]], [{ world: { projectsFail: 'boom' } }, [relay]],
+  // A project that is named has to be looked up, which fails with the list.
+  [{ world: { projectsFail: 'boom' } }, [{ ...relay, project: 'website' }]],
   [{ world: { projects: [{ id: OWN, name: 'Remote', path: 'C:\\shell\\r', remote: { hostId: 'h1', path: '/srv/r' } }] } }, [{ query: 'remote', scope: 'all' }]],
   // What cannot go together.
   [{ world: ROWS, ...ANSWER }, [{}, { groupBy: 'task' }, { relatedToTask: '4', taskId: 'x' }, { ...relay, groupBy: 'task', scope: 'all' }, { ...relay, groupBy: 'task', project: 'nope' }]],

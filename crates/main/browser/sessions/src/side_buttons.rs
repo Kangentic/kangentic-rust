@@ -181,4 +181,24 @@ mod tests {
         );
         assert_eq!(held.hear("Page.frameNavigated", &page), []);
     }
+
+    #[test]
+    fn a_held_button_stays_down_while_other_things_happen() {
+        let mut held = Held::default();
+        let mut tell = |name: &str, payload: &str| {
+            held.hear(
+                "Runtime.bindingCalled",
+                &json!({ "name": name, "payload": payload }),
+            )
+        };
+        tell(TELL, "down back");
+        assert_eq!(tell(TELL, "input"), [PageInput::Any]);
+        assert_eq!(tell("another", "up back"), []);
+        let page = json!({ "frame": { "id": "1" } });
+        let up = PageInput::Side(SidePress {
+            side: Side::Back,
+            is_down: false,
+        });
+        assert_eq!(held.hear("Page.frameNavigated", &page), [up]);
+    }
 }

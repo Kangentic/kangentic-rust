@@ -239,3 +239,34 @@ pub(super) fn needs_required_checks(item: &GhPrListItem) -> bool {
             RollupVerdict::Passing | RollupVerdict::Inconclusive
         )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A service that sets a state on the commit counts as the check the rules ask for.
+    #[test]
+    fn a_required_state_of_a_commit_that_succeeded_lets_the_bypass_clear() {
+        let status = |context: &str, state: &str| GhStatusCheck::StatusContext {
+            context: context.to_owned(),
+            state: state.to_owned(),
+            target_url: None,
+            started_at: None,
+        };
+        let item = GhPrListItem {
+            state: "OPEN".to_owned(),
+            merge_state_status: Some("BLOCKED".to_owned()),
+            review_decision: Some("REVIEW_REQUIRED".to_owned()),
+            status_check_rollup: Some(vec![status("ci/build", "SUCCESS")]),
+            ..GhPrListItem::default()
+        };
+        let bypass = |required: &str| ViewerBypass {
+            can_bypass: true,
+            required_contexts: Some(vec![required.to_owned()]),
+        };
+        let judged = merge_readiness(&item, Some(&bypass("ci/build")), None);
+        assert_eq!(judged, Some(PRMergeReadiness::Ready));
+        let judged = merge_readiness(&item, Some(&bypass("ci/other")), None);
+        assert_eq!(judged, Some(PRMergeReadiness::Blocked));
+    }
+}

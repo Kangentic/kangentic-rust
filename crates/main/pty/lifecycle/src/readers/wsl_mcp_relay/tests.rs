@@ -255,3 +255,38 @@ async fn a_real_failure_reads_as_the_one_of_node() {
     let expected = format!("fetch failed: connect ECONNREFUSED {address}");
     assert_eq!(describe_failure(&refused), expected);
 }
+
+#[test]
+fn a_broken_connection_has_the_code_of_node() {
+    for (kind, code) in [
+        (io::ErrorKind::ConnectionRefused, Some("ECONNREFUSED")),
+        (io::ErrorKind::ConnectionReset, Some("ECONNRESET")),
+        (io::ErrorKind::ConnectionAborted, Some("ECONNABORTED")),
+        (io::ErrorKind::TimedOut, Some("ETIMEDOUT")),
+        (io::ErrorKind::UnexpectedEof, None),
+    ] {
+        assert_eq!(node_code(kind), code, "{kind:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_connection_that_is_reset_reads_as_the_one_of_node() {
+    let http = SystemRelayHttp::new().unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let post = post_to(&listener, LONG);
+    // The request is read, and the connection is dropped with a reset and no answer.
+    let reset = async {
+        let (mut connection, _) = listener.accept().await.unwrap();
+        let mut request = Vec::new();
+        while !request.ends_with(b"the message") {
+            let mut chunk = [0; 1024];
+            let length = connection.read(&mut chunk).await.unwrap();
+            assert_ne!(length, 0, "the request ended early");
+            request.extend_from_slice(&chunk[..length]);
+        }
+        connection.set_zero_linger().unwrap();
+    };
+    let (answer, ()) = tokio::join!(http.post(post), reset);
+    let failure = answer.err().unwrap();
+    assert_eq!(describe_failure(&failure), "fetch failed: read ECONNRESET");
+}

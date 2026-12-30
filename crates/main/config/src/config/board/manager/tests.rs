@@ -15,13 +15,14 @@ use tokio::time::Instant;
 
 use super::*;
 use crate::config::board::format::parse_config_json;
-use crate::config::board::host::{HostTeamFile, HostTeamRead, HostTeamWrite};
+use crate::config::board::host::{HostTeamFile, HostTeamProblem, HostTeamRead, HostTeamWrite};
 use crate::config::board::tests::{CountedStamps, changes, tables, unique_name};
 use crate::config::{AppPaths, LaunchEnvironment};
 use crate::databases::{ProjectAccess, SoftDatabase};
 use crate::disk::{DiskError, FileStamp, LocalDisk, Syscall};
 use crate::fakes::{Quitting, Reports, SlowDisk};
 use crate::outside::{HandledReport, caught_error};
+use crate::testing_log::Log;
 
 const PROJECT: &str = "p";
 
@@ -53,7 +54,10 @@ impl BoardWindow for Events {
 
 impl ErrorReports for Events {
     fn report(&self, source: &'static str, _: &CaughtError, tags: ReportTags, level: ReportLevel) {
-        assert_eq!((source, level), ("board_config", ReportLevel::Error));
+        // The user sees nothing of profiles that were not cleaned up.
+        let is_warning = tags["stage"] == "profile_prune";
+        let expected = [ReportLevel::Error, ReportLevel::Warning][usize::from(is_warning)];
+        assert_eq!((source, level), ("board_config", expected));
         self.push(json!(["report", tags["stage"]]));
     }
     fn send(&self, _: HandledReport) {}
@@ -622,6 +626,38 @@ fn keeps_the_file_on_a_host_as_the_original_does() {
     }
 }
 
+/// A change that did not reach the host leaves why in the log. The turns of the manager run on threads of
+/// their own, so each of them has to be heard too.
+#[test]
+fn logs_why_a_change_did_not_reach_the_host() {
+    let log = Log::listen();
+    let heard = tracing::dispatcher::get_default(tracing::Dispatch::clone);
+    for case in load(env!("CARGO_MANIFEST_DIR"), "board-manager-host") {
+        let heard = heard.clone();
+        let mut builder = tokio::runtime::Builder::new_current_thread();
+        builder.enable_time().start_paused(true);
+        builder.on_thread_start(move || {
+            // It goes with the thread.
+            std::mem::forget(tracing::dispatcher::set_default(&heard));
+        });
+        builder.build().unwrap().block_on(replay(&case));
+    }
+    let failed = HostTeamProblem::WriteFailed.reason().english();
+    log.assert_says(&["WARN", "[BOARD_CONFIG]", &failed, "link is down"], &[]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn logs_why_a_host_file_was_dropped_when_the_projects_cannot_be_read() {
+    let setup = Setup::new(true, false);
+    setup.host.lock().answers = "no projects".to_owned();
+    let log = Log::listen();
+    setup
+        .manager
+        .remember_host_team_file(&setup.project, Some("{}".to_owned()));
+    let why = "The projects cannot be read: the database is locked";
+    log.assert_says(&["ERROR", why], &[]);
+}
+
 fn setup_with(content: &str) -> Setup {
     let setup = Setup::new(false, false);
     std::fs::write(setup.file("team"), content).unwrap();
@@ -1011,4 +1047,106 @@ async fn a_write_that_a_newer_one_overtook_is_left_out() {
     assert!(inner.write_out(older).is_none());
     let team = setup.read_both()[0].take().unwrap();
     assert!(team.contains(r#""stopScript": "newer""#), "{team}");
+}
+
+/// The column is gone by then, so the profiles that could not be written are only reported.
+#[tokio::test]
+async fn a_full_disk_leaves_the_profiles_and_the_shortcuts_as_they_were() {
+    let content = json!({ "version": 1, "columns": [], "profiles": [{
+        "id": "fast",
+        "columns": { "gone": {} },
+    }] })
+    .to_string();
+    let setup = setup_with(&content);
+    let (manager, project) = (&setup.manager, &*setup.project);
+    manager.attach(PROJECT, project, Arc::new(setup.events.clone()));
+    setup.disk.is_full.store(true, Ordering::Relaxed);
+    let pruned = manager.prune_deleted_column("gone", "Gone", Some(project));
+    assert_eq!(
+        (pruned.removed_entries, pruned.cleared_plan_exit_targets),
+        (0, 0)
+    );
+    assert_eq!(setup.events.take(), [json!(["report", "profile_prune"])]);
+    let shortcuts: Vec<ShortcutConfig> = parsed(&json!([{ "label": "Edit", "command": "code ." }]));
+    // The original only logs a shortcut that was not written.
+    manager.set_shortcuts(&shortcuts, BoardFile::Team).unwrap();
+    assert_eq!(setup.read_both()[0].as_deref(), Some(&*content));
+
+    // A file it cannot read is not written over, and the user hears why.
+    setup.disk.is_full.store(false, Ordering::Relaxed);
+    std::fs::write(setup.file("team"), "{ broken").unwrap();
+    manager
+        .set_shortcuts(&shortcuts, BoardFile::Team)
+        .unwrap_err();
+    assert_eq!(setup.read_both()[0].as_deref(), Some("{ broken"));
+}
+
+/// An agent reads English, whatever language the user has.
+#[tokio::test]
+async fn an_agent_that_applies_the_board_file_hears_what_was_wrong_with_it() {
+    let setup = setup_with(
+        r#"{ "version": 1, "columns": [{ "name": "Planning", "planExitTarget": "Nowhere" }] }"#,
+    );
+    let applied = setup
+        .manager
+        .apply_config_for_agent(PROJECT, &setup.project)
+        .unwrap();
+    assert!(applied.is_applied);
+    let warning = r#"planExitTarget references unknown column "Nowhere". Cleared."#;
+    assert!(
+        applied.warnings.iter().any(|said| said == warning),
+        "{:?}",
+        applied.warnings
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_read_of_a_project_that_was_left_applies_nothing_to_the_one_that_is_open() {
+    let setup = Setup::new(true, false);
+    setup.host.lock().text = Some(STOPS.to_owned());
+    let other = setup.project.with_file_name("two");
+    std::fs::create_dir_all(&other).unwrap();
+    let manager = &setup.manager;
+    manager.attach(PROJECT, &setup.project, Arc::new(setup.events.clone()));
+    setup.until_watched();
+    setup.wait(1).await;
+    // The read of the first poll, two seconds on, gets no answer yet.
+    setup.host.lock().held_reads += 1;
+    setup.wait(2_000).await;
+    assert_eq!(setup.host.lock().releases.len(), 1, "a read is under way");
+
+    manager.attach("two", &other, Arc::new(setup.events.clone()));
+    setup.take_told();
+    for release in std::mem::take(&mut setup.host.lock().releases) {
+        release.send(()).unwrap();
+    }
+    setup.wait(1).await;
+
+    assert_eq!(setup.take_told(), [Value::Null; 0]);
+    assert_eq!(std::fs::read_dir(&other).unwrap().count(), 0);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_host_is_not_polled_while_a_change_made_here_is_written() {
+    let setup = Setup::new(true, false);
+    setup.host.lock().text = Some(STOPS.to_owned());
+    let manager = &setup.manager;
+    manager.attach(PROJECT, &setup.project, Arc::new(setup.events.clone()));
+    setup.until_watched();
+    setup.wait(1).await;
+    setup.host.lock().asked.clear();
+
+    manager.inner.state.lock().is_writing_back = true;
+    setup.wait(2_000).await;
+    assert_eq!(setup.host.lock().asked, [Value::Null; 0]);
+
+    manager.inner.state.lock().is_writing_back = false;
+    setup.wait(2_000).await;
+    let asked = std::mem::take(&mut setup.host.lock().asked);
+    // Nobody applied the file yet, so the poll may go on to write it.
+    let asked: Vec<_> = asked
+        .into_iter()
+        .filter(|entry| entry[0] == "read")
+        .collect();
+    assert_eq!(asked.len(), 1, "{asked:?}");
 }

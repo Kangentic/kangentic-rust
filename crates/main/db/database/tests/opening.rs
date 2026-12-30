@@ -695,3 +695,46 @@ fn a_link_in_place_of_a_database_is_not_followed() {
     );
     assert_eq!(fs::read(&target).unwrap(), b"");
 }
+
+/// Each repair writes the user's board. One that fails stops the start and leaves the board as it was.
+#[test]
+fn a_repair_that_cannot_write_leaves_the_board_as_it_was() {
+    let refuses = |at: &str, how: &str| {
+        format!("CREATE TRIGGER refuses BEFORE {at} BEGIN SELECT RAISE({how}, 'no'); END")
+    };
+    for board in [
+        // A move from one column, which becomes a move from any column.
+        format!(
+            "INSERT INTO actions (id, name, type, config_json, created_at)
+               VALUES ('a-1', 'A', 'kill_session', '{{}}', 't');
+             INSERT INTO swimlane_transitions
+               SELECT 't-1', id, id, 'a-1', 0 FROM swimlanes WHERE name = 'Planning';
+             {}",
+            refuses("INSERT ON swimlane_transitions", "ABORT")
+        ),
+        // An error that ends the whole transaction is not one row to skip.
+        format!(
+            "INSERT INTO actions (id, name, type, config_json, created_at)
+               VALUES ('a-1', 'A', 'spawn_agent', '{{\"permissionMode\":\"plan\"}}', 't');
+             {}",
+            refuses("UPDATE ON actions", "ROLLBACK")
+        ),
+        // A board with no column gets the usual ones, all of them with their settings or none.
+        format!(
+            "DELETE FROM swimlanes; {}",
+            refuses("UPDATE ON swimlanes", "ABORT")
+        ),
+    ] {
+        let data = changed(DatabaseKind::Project, &board);
+        let before = rows(&plain(&data.file(DatabaseKind::Project)));
+        let failed = data
+            .open(DatabaseKind::Project, &FixedStamps::default())
+            .unwrap_err();
+        assert_eq!(failed.stage, OpenStage::Migrate, "{board}");
+        assert_eq!(
+            rows(&plain(&data.file(DatabaseKind::Project))),
+            before,
+            "{board}"
+        );
+    }
+}

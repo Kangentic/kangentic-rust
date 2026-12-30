@@ -283,6 +283,9 @@ thread_local! {
     static WARNINGS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
 }
 
+/// The same of all threads, for work that is done on another one.
+static OF_ALL_THREADS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
 /// The warnings and errors of this thread, from here on.
 ///
 /// Every test shares the one that listens. With one for each test, `tracing` can remember a line as unheard,
@@ -321,6 +324,7 @@ impl Subscriber for Listener {
     fn event(&self, event: &Event<'_>) {
         let mut line = String::new();
         event.record(&mut Message(&mut line));
+        OF_ALL_THREADS.lock().unwrap().push(line.clone());
         WARNINGS.with_borrow_mut(|warnings| warnings.push(line));
     }
 
@@ -340,5 +344,11 @@ impl Warnings {
     /// Every one so far.
     pub fn all(&self) -> Vec<String> {
         WARNINGS.with_borrow(Clone::clone)
+    }
+
+    /// Whether any thread said a line that starts so. Other tests may have said it, so ask for one only yours can say.
+    pub fn any_thread_said(&self, start: &str) -> bool {
+        let all = OF_ALL_THREADS.lock().unwrap();
+        all.iter().any(|line| line.starts_with(start))
     }
 }

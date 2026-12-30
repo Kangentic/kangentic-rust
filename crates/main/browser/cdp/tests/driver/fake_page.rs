@@ -196,6 +196,16 @@ impl FakePage {
         }
     }
 
+    /// One of them, as a thread that was about to call it holds it.
+    pub fn commit_listener(&self) -> Option<Arc<dyn Fn() + Send + Sync>> {
+        self.lock().commit_listeners.values().next().cloned()
+    }
+
+    /// The listener of the latest connection, which a late event of it still reaches.
+    pub fn listener(&self) -> Option<Arc<EventListener>> {
+        self.lock().listener.clone()
+    }
+
     pub fn commit_listeners(&self) -> usize {
         self.lock().commit_listeners.len()
     }

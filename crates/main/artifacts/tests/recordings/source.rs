@@ -63,11 +63,11 @@ impl FakeHost {
         let stdout = match self.files.get(&asked[1]) {
             None => "KG:missing\nKG:ok\n".to_owned(),
             Some(Value::String(text)) => format!(
-                "KG:size:{}\nKG:data:\n{}\nKG:ok\n",
+                "KG:size:{}\nKG:out:{}\nKG:ok\n",
                 text.len(),
                 STANDARD.encode(text)
             ),
-            Some(size) if asked[3] == "0" => format!("KG:size:{size}\nKG:data:\nKG:ok\n"),
+            Some(size) if asked[3] == "0" => format!("KG:size:{size}\nKG:ok\n"),
             Some(size) => format!("KG:size:{size}\nKG:toobig\nKG:ok\n"),
         };
         (Some(0), stdout)
@@ -255,4 +255,17 @@ async fn takes_a_single_file_of_any_size_as_a_copy() {
     assert!(matches!(&text[0].content, FileContent::CopyFrom(source) if source.size == 5));
     let shown = String::from_utf8_lossy(text[1].as_bytes().unwrap()).into_owned();
     assert!(shown.contains("hello"));
+}
+
+// A socket is a file of the folder that is neither a file nor a folder. Windows has no such entry to make here.
+#[cfg(unix)]
+#[tokio::test]
+async fn refuses_what_is_neither_a_file_nor_a_folder() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("agent.sock");
+    let _socket = std::os::unix::net::UnixListener::bind(&path).unwrap();
+    assert_eq!(
+        refusal(&path).await,
+        format!("{} is neither a file nor a folder.", path.display())
+    );
 }

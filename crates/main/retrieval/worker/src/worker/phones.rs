@@ -170,3 +170,22 @@ fn last_preview(entries: &StitchedEntries) -> Option<String> {
     let mut newest_first = entries.iter().rev();
     newest_first.find_map(|entry| last_assistant_preview(std::slice::from_ref(&**entry)))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A read that fails drops its place. Counted on, the phone that comes back would look gone for ever.
+    #[test]
+    fn a_read_that_is_dropped_is_counted_out() {
+        let known = RefCell::new(Known::default());
+        let read = ReadInFlight::begin(&known, "phone");
+        known
+            .borrow_mut()
+            .released_mid_read
+            .insert("phone".to_owned());
+        drop(read);
+        assert!(known.borrow().reads_in_flight.is_empty());
+        assert!(known.borrow().released_mid_read.is_empty());
+    }
+}

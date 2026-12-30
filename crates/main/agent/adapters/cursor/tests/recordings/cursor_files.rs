@@ -3,14 +3,14 @@
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
+use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, SshCliPlace};
 use kangentic_agent_common::agent::host_files::PlaceFiles;
 use kangentic_agent_cursor::*;
 use kangentic_agent_cursor::{AnswerOptions, Retrieval, SettingsChangeSpec, SpawnCommandOptions};
 use kangentic_agent_launch::answer::AnswerStreamEvent;
 use kangentic_agent_launch::launch::{CreateSessionRequest, FreshSessionAgent};
 use kangentic_port_fixtures::Case;
-use kangentic_shared_types::PermissionMode;
+use kangentic_shared_types::{PermissionMode, SessionIdCreation};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -415,4 +415,34 @@ fn keeps_the_folder_for_answers() {
             .unwrap();
         case.assert_files(&disk.files());
     });
+}
+
+/// A chat that ran out of its time is told apart from one that failed, on a host as on this computer.
+#[test]
+fn says_whether_a_chat_on_a_host_timed_out_or_could_not_be_asked_for() {
+    for (answer, timed_out) in [(Some("times out"), true), (None, false)] {
+        let computer = Computer::new(LINUX, FakeDisk::default());
+        let adapter = CursorAdapter::new(computer.services());
+        let place = CliPlace::Ssh(SshCliPlace {
+            host_id: "host-a".to_owned(),
+            home: "/home/dev".to_owned(),
+            shell_name: "bash".to_owned(),
+            local_home: "/home/dev/hosts/host-a".to_owned(),
+            roots: Vec::new(),
+            linux_cli_path: None,
+            files: answer.map(|answer| PlaceFiles(Arc::new(Host::answering(answer)) as _)),
+        });
+        let request = CreateSessionRequest {
+            cli_path: "cursor-agent".to_owned(),
+            working_directory: "/p".to_owned(),
+            place: Some(place),
+            server: None,
+        };
+        let created = finish(adapter.create_session_id(request)).unwrap();
+        match created {
+            SessionIdCreation::Timeout { .. } => assert!(timed_out),
+            SessionIdCreation::Failed { .. } => assert!(!timed_out),
+            other => unreachable!("{other:?}"),
+        }
+    }
 }

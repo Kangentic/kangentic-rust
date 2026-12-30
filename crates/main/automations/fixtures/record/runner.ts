@@ -301,6 +301,10 @@ const unheard: Array<[World, Call[]]> = [
 const pausedWorkflow: Array<[World, Call[]]> = [
   [board([automation('a', { type: 'move_to_column' })]), [['ended'], ['supersede'], ['sql', 'UPDATE tasks SET session_id = NULL'], SETTLED, ...ENDED, ['runs']]],
 ];
+/** A turn that newer work overtook is not kept while its task has a later look waiting, at a held turn. */
+const overtakenWhileOneWaits: Array<[World, Call[]]> = [
+  [left({ reply: [{}] }), [['ended'], ['ended-held'], BEGINS, SETTLED, SETTLED, IDLE, SETTLED, IDLE, SETTLED, ['runs']]],
+];
 
 export default {
   'turn-end-guards': { ...scenarios(app, [...guards, ...switchedOff, ...pausedWorkflow]), platform: 'linux' },
@@ -308,6 +312,6 @@ export default {
   'turn-end-rows': { ...scenarios(app, [...rows, ...askedAgain]), platform: 'linux' },
   'turn-end-stops': { ...scenarios(app, owners), platform: 'linux' },
   'turn-end-waits': { ...scenarios(app, [...waits, ...unheard]), platform: 'linux' },
-  'turn-end-reclaims': { ...scenarios(app, [...reclaims, ...reclaimedElsewhere]), platform: 'linux' },
+  'turn-end-reclaims': { ...scenarios(app, [...reclaims, ...reclaimedElsewhere, ...overtakenWhileOneWaits]), platform: 'linux' },
   'turn-end-recaps': { ...scenarios(app, [...recapTurns, ...heldRecaps]), platform: 'linux' },
 };

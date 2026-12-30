@@ -70,7 +70,7 @@ export default {
   // Properties that are never closed. The note is in the list all the same.
   'obsidian-broken-note': {
     call: async (folder: string, kind: VaultItemKind) => outcomeOf(() => readVaultItems(folder, kind)),
-    files: { 'C:/Vaults/Work/.obsidian/app.json': '{}', 'C:/Vaults/Work/Open.md': text('---', 'title: x', 'no closing fence'), 'C:/Vaults/Work/Whole.md': 'whole' },
+    files: { 'C:/Vaults/Work/.obsidian/app.json': '{}', 'C:/Vaults/Work/Open.md': text('---', 'title: x', 'no closing fence'), 'C:/Vaults/Work/Whole.md': 'whole', 'C:/Vaults/Work/Bare.md': text('---', 'mood: calm', '---') },
     inputs: [['C:/Vaults/Work', 'notes']] as Array<[string, VaultItemKind]>,
   },
   'obsidian-adapter': {
@@ -128,7 +128,7 @@ export default {
   'obsidian-embeds': {
     call: (target: string, note: string) => ({ targets: embedTargets(target), resolved: resolveEmbed(target, note, buildVaultIndex(index)) }),
     inputs: [
-      ...['logo.png', 'Assets/old.jpg', './img/a.png', '../shared.png', '../../shared.png', 'img/a.png', '/Assets/old.jpg', '//Assets//old.jpg', 'Assets\\old.jpg', 'Assets/./deep/../old.jpg', 'Assets/old.jpg/', 'Plan', 'Plan.md', 'Plan.MD', 'missing.png', 'Plan v1.2', 'photo.2024.png', 'assets/hero.PNG', 'cafe\u0301.png', 'CAF\u00c9.png', 'b.png', 'c.png', 'CASE.png', 'case.png', '.hidden', '.hidden.png', '..', '...', 'a.', 'a.b/', './', '/', 'x/../../logo.png'].flatMap((target): Array<[string, string]> => [[target, 'Projects/Plan.md'], [target, 'Top.md']]),
+      ...['logo.png', 'Assets/old.jpg', './img/a.png', '../shared.png', '../../shared.png', 'img/a.png', '/Assets/old.jpg', '//Assets//old.jpg', '/../outside.png', 'Assets\\old.jpg', 'Assets/./deep/../old.jpg', 'Assets/old.jpg/', 'Plan', 'Plan.md', 'Plan.MD', 'missing.png', 'Plan v1.2', 'photo.2024.png', 'assets/hero.PNG', 'cafe\u0301.png', 'CAF\u00c9.png', 'b.png', 'c.png', 'CASE.png', 'case.png', '.hidden', '.hidden.png', '..', '...', 'a.', 'a.b/', './', '/', 'x/../../logo.png'].flatMap((target): Array<[string, string]> => [[target, 'Projects/Plan.md'], [target, 'Top.md']]),
       ...['![[a.png]] ![[b.png|300]] ![[c.md#part]] ![[ ]] ![[#x]] ![[d\n]]', '![](a.png) ![x]( b.png "t" ) ![x](<c d.png>) ![x](e f.png) ![](<>)', '![](a%20b.png) ![](a%2Fb%23c.png#d) ![](%E0%A4%A.png) ![](%FF) ![](%2523)', '![](https://x.y/a.png) ![](FILE:a.png) ![](data:x) ![](a-b.c+d:e) ![](1a:b.png) ![](\u00e9:b.png)', '![[a]b]] ![[[a]] ![a[b](c.png) ![a]b](c.png) ![](c.png "a"b")', '![](a.png)![[b.png]]', '![](\u00a0a.png\u00a0)'].map((target): [string, string] => [target, 'Top.md']),
     ],
   },

@@ -53,6 +53,8 @@ const FIND: Step[] = [
   current({}, { caller: { callerTaskId: 't5' } }), current({ cwd: '/a/src' }), current({ cwd: '/a' }), current({ branch: 'nope' }), current({ branch: 'old' }), current({ cwd: '/x' }, { caller: { callerTaskId: 'gone' } }),
   ['sql', "UPDATE tasks SET session_id = 's5' WHERE id = 't5'"], current({ cwd: '/a' }), ['sql', `UPDATE swimlanes SET is_archived = 1 WHERE id = '${EXECUTING}'`, "UPDATE swimlanes SET role = NULL WHERE role = 'done'"], current({ cwd: '/a' }), find({ displayId: 12 }), find({ displayId: 5 }),
   current({ cwd: '/a' }, { caller: { callerTaskId: 't5' } }), current({ cwd: '/a/' }), ...[5, ['active'], true, 0].map((status) => search({ query: 'login', status })),
+  // A backlog item without labels, a branch nobody has, and a note about what could not be looked up.
+  find({ id: 'b2' }), current({ branch: 'nope' }, { caller: { callerTaskId: 't5' } }), current({ branch: 'again' }, { knowledge: { indexOn: false } }),
 ];
 
 const REMOTE = { hostId: 'host-1', path: '/home/dev/a' };

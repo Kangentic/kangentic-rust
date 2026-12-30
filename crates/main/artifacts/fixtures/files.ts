@@ -95,9 +95,9 @@ async function hostSource(source: string, lines: string[], files: Files, code: n
       if (name === 'kangentic-artifact-source') return answer(lines.map((line) => `KG:${line}\n`).join(''), code);
       const held = files[rest[0]];
       if (held === undefined) return answer('KG:missing\nKG:ok\n');
-      if (typeof held === 'number') return answer(rest[2] === '0' ? `KG:size:${held}\nKG:data:\nKG:ok\n` : `KG:size:${held}\nKG:toobig\nKG:ok\n`);
+      if (typeof held === 'number') return answer(rest[2] === '0' ? `KG:size:${held}\nKG:ok\n` : `KG:size:${held}\nKG:toobig\nKG:ok\n`);
       const bytes = Buffer.from(held);
-      return answer(`KG:size:${bytes.length}\nKG:data:\n${bytes.toString('base64')}\nKG:ok\n`);
+      return answer(`KG:size:${bytes.length}\nKG:out:${bytes.toString('base64')}\nKG:ok\n`);
     },
   };
   let outcome: unknown;

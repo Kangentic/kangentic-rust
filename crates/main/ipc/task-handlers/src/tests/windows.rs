@@ -552,6 +552,38 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
     Answer::Nothing
 }
 
+#[derive(Default)]
+struct Kept(RefCell<Vec<LocalBoxFuture<'static, ()>>>);
+
+impl crate::app::Background for Kept {
+    fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
+        self.0.borrow_mut().push(work);
+    }
+}
+
+/// The tracker is dropped when the app ends, and the work that sends its peeks ends with it.
+#[test]
+fn what_was_seen_is_sent_and_the_sending_ends_with_its_sender() {
+    use futures_util::FutureExt as _;
+
+    let bench = Bench::new();
+    let desktop = Desktop::new(&bench, World::default());
+    let kept = Kept::default();
+    let send = peek_sender(desktop.clone(), desktop, &kept);
+    let sending = kept.0.borrow_mut().pop().unwrap();
+    bench.events();
+    send(IndexMap::from([(
+        "s1".to_owned(),
+        vec!["a line".to_owned()],
+    )]));
+    drop(send);
+    sending.now_or_never().expect("it still waits");
+    assert_eq!(
+        bench.events(),
+        [json!(["broadcast", "monitor:peek", { "s1": ["a line"] }])]
+    );
+}
+
 #[test]
 fn tells_the_monitor_what_changed() {
     replay("monitor", app, call);

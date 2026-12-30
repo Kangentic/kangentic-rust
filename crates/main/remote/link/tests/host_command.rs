@@ -290,3 +290,54 @@ async fn says_the_folder_is_missing() {
     settle().await;
     assert!(programs.started().is_none());
 }
+
+/// Once the program's part is over, what the shell prints is no reply, and the input is not closed for it.
+#[tokio::test(start_paused = true)]
+async fn a_reply_after_the_closing_marker_is_none() {
+    let (mut shell, _result) = run(app_server()).await;
+    shell.read();
+    shell
+        .prints("__KANGENTIC_BEGIN__\n__KANGENTIC_END__ 1\n")
+        .await;
+    shell.prints("{\"id\":2,\"result\":{}}\n").await;
+    assert!(!shell.read().1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn half_a_character_of_an_output_that_ended_is_kept() {
+    let (shell, result) = run(json!({ "file": "sh", "args": [], "timeoutMs": 15_000 })).await;
+    shell.prints(b"__KANGENTIC_BEGIN__\ncut \xe2\x82").await;
+    shell.does(ProgramEvent::OutputEnded).await;
+    shell.does(ProgramEvent::Exited(ProgramExit::Code(0))).await;
+    assert_eq!(answer(result).await["stdout"], "cut \u{FFFD}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_shell_that_fails_is_answered_with_why_and_what_it_complained() {
+    let (shell, result) = run(json!({ "file": "sh", "args": [], "timeoutMs": 15_000 })).await;
+    shell.complains("why\n").await;
+    shell
+        .does(ProgramEvent::Failed(RemoteError::new("read ECONNRESET")))
+        .await;
+    assert_eq!(
+        answer(result).await,
+        json!({
+            "code": null, "stdout": "", "stderr": "why\n", "timedOut": false,
+            "error": "read ECONNRESET",
+        })
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_shell_whose_end_is_never_told_is_answered_with_what_it_printed() {
+    let (shell, result) = run(json!({ "file": "sh", "args": [], "timeoutMs": 15_000 })).await;
+    shell
+        .prints("__KANGENTIC_BEGIN__\ndone\n\n__KANGENTIC_END__ 3\n")
+        .await;
+    drop(shell);
+    let answer = answer(result).await;
+    assert_eq!(
+        (&answer["code"], &answer["stdout"]),
+        (&json!(3), &json!("done\n"))
+    );
+}

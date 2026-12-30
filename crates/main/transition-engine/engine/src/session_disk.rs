@@ -43,3 +43,24 @@ impl SessionDisk {
         self.ask(move |files| files.read_text(&path).ok()).await
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_agent_common::files::SystemFiles;
+
+    use super::*;
+
+    /// A read of the disk that panics reaches who asked, who would else wait for ever.
+    #[test]
+    #[should_panic(expected = "the disk gave up")]
+    fn a_question_that_panics_is_heard_by_who_asked() {
+        let disk = SessionDisk {
+            files: Arc::new(SystemFiles),
+            platform: Platform::current(),
+        };
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        runtime.block_on(disk.ask::<()>(|_| panic!("the disk gave up")));
+    }
+}

@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 
 use crate::bench::{Bench, distro_target, printed, variables};
 use crate::load;
+use crate::log::Log;
 
 const NAME: &str = "11111111-2222-4333-8444-555555555555";
 const EXPORT: &str =
@@ -710,4 +711,138 @@ async fn reports_the_usage_when_it_changes() {
     let row = "INSERT INTO sessions VALUES ('4', 'name-4', 70)".to_owned();
     bench.databases.0.lock().unwrap().push(row);
     assert_eq!(next(&reported).await, Some(json!(70)));
+}
+
+/// Without its script a Goose in a distro would be told of a relay that is not there, so it does not start.
+#[test]
+fn starts_no_goose_in_a_distro_whose_script_cannot_be_copied() {
+    let bench = Bench::new(Platform::Windows, Environment::new());
+    bench.disk.fail(
+        "write",
+        "C:/projects/my-app/.kangentic/goose-wsl-hook.sh",
+        std::io::ErrorKind::PermissionDenied,
+    );
+    let target = distro_target("/usr/bin/goose");
+    let adapter = GooseAdapter::new(bench.services);
+    let options = SpawnOptions {
+        shell: Some("bash"),
+        cli_target: Some(&target),
+        events_output_path: Some(r"C:\projects\my-app\sessions\s1\events.jsonl"),
+        ..with_tools(r"C:\projects\my-app")
+    };
+    assert!(adapter.build_command(&options).is_err());
+}
+
+/// Hooks that cannot be written or removed are said in the log, and what is there stays.
+#[test]
+fn says_when_the_hooks_of_a_folder_cannot_be_changed() {
+    let plugin = "/projects/my-app/.agents/plugins/kangentic-goose";
+    let (log, _listens) = Log::listen();
+    let manifest = format!("{plugin}/plugin.json");
+    // A program with a `$` and no drive is one that no shell of Windows can be given.
+    for (platform, program, refused) in [
+        (
+            Platform::Linux,
+            "/app/kangentic-hook",
+            Some(manifest.as_str()),
+        ),
+        (Platform::Windows, "/a$pp/kangentic-hook", None),
+    ] {
+        let bench = Bench::new(platform, Environment::new());
+        if let Some(path) = refused {
+            bench
+                .disk
+                .fail("write", path, std::io::ErrorKind::PermissionDenied);
+        }
+        let hook = AgentHook::new(program, platform);
+        write_goose_hooks(&*bench.disk, platform, &hook, FOLDER, None);
+        assert!(!bench.disk.files().contains_key(HOOKS), "{program}");
+    }
+    let said = log.heard();
+    assert_eq!(
+        said.matches("Failed to write hook plugin").count(),
+        2,
+        "{said}"
+    );
+
+    let bench = Bench::new(Platform::Linux, Environment::new());
+    let hook = AgentHook::new("/app/kangentic-hook", Platform::Linux);
+    write_goose_hooks(&*bench.disk, Platform::Linux, &hook, FOLDER, None);
+    bench
+        .disk
+        .fail("remove", plugin, std::io::ErrorKind::PermissionDenied);
+    remove_goose_hooks(&*bench.disk, Platform::Linux, FOLDER);
+    assert!(bench.disk.files().contains_key(HOOKS));
+    let said = log.heard();
+    assert!(said.contains("Failed to remove hook plugin"), "{said}");
+}
+
+/// What a conversation on this computer cost and which tools it called are read from Goose's database.
+#[test]
+fn counts_a_conversation_of_this_computer_from_its_database() {
+    let bench = Bench::new(Platform::Linux, variables([("GOOSE_PATH_ROOT", "/goose")]));
+    bench.disk.put("/goose/data/sessions/sessions.db", "");
+    let request = json!([{
+        "type": "toolRequest", "id": "c1",
+        "toolCall": { "status": "success", "value": { "name": "shell", "arguments": {} } },
+    }]);
+    let answer = json!([{
+        "type": "toolResponse", "id": "c1",
+        "toolResult": { "status": "success", "value": { "content": [{ "type": "text", "text": "probe-tool-output" }] } },
+    }]);
+    *bench.databases.0.lock().unwrap() = vec![
+        "CREATE TABLE sessions (id TEXT PRIMARY KEY, name TEXT, accumulated_input_tokens INTEGER, accumulated_output_tokens INTEGER)".to_owned(),
+        "CREATE TABLE messages (id INTEGER PRIMARY KEY, session_id TEXT, role TEXT, content_json TEXT, created_timestamp INTEGER)".to_owned(),
+        "INSERT INTO sessions VALUES ('1', 'name-1', 10, 4)".to_owned(),
+        format!("INSERT INTO messages VALUES (1, '1', 'assistant', '{request}', 1798113600)"),
+        format!("INSERT INTO messages VALUES (2, '1', 'user', '{answer}', 1798113601)"),
+    ];
+    let adapter = GooseAdapter::new(bench.services);
+    for (name, known) in [("name-1", true), ("gone", false)] {
+        let input = GooseTranscriptInput {
+            agent_session_id: Some(name),
+            ..GooseTranscriptInput::default()
+        };
+        assert_eq!(adapter.transcript_usage(&input).is_some(), known);
+        assert_eq!(adapter.transcript_tool_counts(&input).is_some(), known);
+        assert_eq!(
+            adapter.transcript_tool_result_tokens(&input).is_some(),
+            known
+        );
+    }
+    let input = GooseTranscriptInput {
+        agent_session_id: Some("name-1"),
+        ..GooseTranscriptInput::default()
+    };
+    assert_eq!(
+        json!(adapter.transcript_usage(&input)),
+        json!({ "inputTokens": 10, "outputTokens": 4 })
+    );
+    assert_eq!(
+        json!(adapter.transcript_tool_counts(&input))["toolBreakdown"][0]["toolName"],
+        "shell"
+    );
+    assert!(adapter.transcript_tool_result_tokens(&input).unwrap()["shell"] > Number::from(0_u32));
+
+    // Reading on behind the last message gives an empty page and no failure.
+    let page = |asked: Value| {
+        let asked: crate::support::PageRequest = serde_json::from_value(asked).unwrap();
+        crate::support::page_answer(adapter.read_transcript_page("name-1", &asked.into(), None))
+    };
+    let first = page(json!({ "position": 0, "maxBytes": 65536 }));
+    assert_eq!(first["status"], "ok", "{first}");
+    let end = first["page"]["endCursor"].clone();
+    let next = page(json!({ "direction": "after", "cursor": end, "maxBytes": 65536 }));
+    assert_eq!(next["status"], "ok", "{next}");
+    assert_eq!(next["page"]["entries"], json!([]), "{next}");
+}
+
+/// Only one word in quotes comes through Goose's splitter, so a program with a double quote in its path gets no
+/// relay, and the session starts without the app's tools.
+#[test]
+fn passes_no_relay_whose_program_has_a_double_quote_in_its_path() {
+    let bench = Bench::with_hook(Platform::Linux, Environment::new(), "/a\"b/kangentic-hook");
+    let adapter = GooseAdapter::new(bench.services);
+    let command = adapter.build_command(&with_tools(FOLDER)).unwrap();
+    assert!(!command.contains("--with-extension"), "{command}");
 }

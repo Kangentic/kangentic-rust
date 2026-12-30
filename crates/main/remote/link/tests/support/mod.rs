@@ -1,6 +1,7 @@
 //! A host's disk in memory.
 #![allow(dead_code, reason = "each test file uses a part of it")]
 
+pub mod log;
 pub mod programs;
 pub mod wire;
 

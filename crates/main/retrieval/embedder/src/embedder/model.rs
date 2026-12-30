@@ -125,13 +125,7 @@ impl OnnxModel {
         let shape = [batch.rows, batch.width];
         let mut inputs: Vec<(String, SessionInputValue)> = Vec::new();
         for input in self.session.inputs() {
-            let values = match input.name() {
-                "input_ids" => batch.ids.clone(),
-                "attention_mask" => batch.attention.clone(),
-                // One text at a time is never a pair, so every token is of the first.
-                "token_type_ids" => vec![0; batch.ids.len()],
-                other => return Err(ModelError::UnknownInput(other.to_owned())),
-            };
+            let values = input_values(input.name(), batch)?;
             let tensor = Tensor::from_array((shape, values)).map_err(runtime_error)?;
             inputs.push((input.name().to_owned(), tensor.into()));
         }
@@ -141,23 +135,7 @@ impl OnnxModel {
             .find_map(|name| outputs.get(name))
             .ok_or(ModelError::UnexpectedOutput)?;
         let (shape, states) = output.try_extract_tensor::<f32>().map_err(runtime_error)?;
-        let dimensions = match **shape {
-            [_, _, dimensions] if dimensions > 0 => {
-                usize::try_from(dimensions).map_err(|_| ModelError::UnexpectedOutput)?
-            }
-            _ => return Err(ModelError::UnexpectedOutput),
-        };
-        if batch.width == 0 || states.len() != batch.rows * batch.width * dimensions {
-            return Err(ModelError::UnexpectedOutput);
-        }
-        let rows = states
-            .chunks_exact(batch.width * dimensions)
-            .zip(batch.attention.chunks_exact(batch.width));
-        Ok(rows
-            .map(|(states, attention)| {
-                normalized(pool(states, attention, dimensions, self.pooling))
-            })
-            .collect())
+        vectors_of(shape, states, batch, self.pooling)
     }
 }
 
@@ -168,6 +146,41 @@ impl SentenceModel for OnnxModel {
         let batch = self.tokens.batch(texts)?;
         self.run(&batch)
     }
+}
+
+/// What the model's input of this name is given.
+fn input_values(name: &str, batch: &TokenBatch) -> Result<Vec<i64>, ModelError> {
+    match name {
+        "input_ids" => Ok(batch.ids.clone()),
+        "attention_mask" => Ok(batch.attention.clone()),
+        // One text at a time is never a pair, so every token is of the first.
+        "token_type_ids" => Ok(vec![0; batch.ids.len()]),
+        other => Err(ModelError::UnknownInput(other.to_owned())),
+    }
+}
+
+/// One vector for each row of the model's answer, when it has the shape that was asked for.
+fn vectors_of(
+    shape: &[i64],
+    states: &[f32],
+    batch: &TokenBatch,
+    pooling: EmbeddingPooling,
+) -> Result<Vec<Vec<f32>>, ModelError> {
+    let dimensions = match *shape {
+        [_, _, dimensions] if dimensions > 0 => {
+            usize::try_from(dimensions).map_err(|_| ModelError::UnexpectedOutput)?
+        }
+        _ => return Err(ModelError::UnexpectedOutput),
+    };
+    if batch.width == 0 || states.len() != batch.rows * batch.width * dimensions {
+        return Err(ModelError::UnexpectedOutput);
+    }
+    let rows = states
+        .chunks_exact(batch.width * dimensions)
+        .zip(batch.attention.chunks_exact(batch.width));
+    Ok(rows
+        .map(|(states, attention)| normalized(pool(states, attention, dimensions, pooling)))
+        .collect())
 }
 
 /// The name transformers.js looks for.
@@ -266,4 +279,82 @@ fn library_file(library_dir: &Path) -> PathBuf {
 
 fn runtime_error<Recover>(error: ort::Error<Recover>) -> ModelError {
     ModelError::Runtime(error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_device_is_known_by_the_name_the_status_shows() {
+        assert_eq!(Device::from_name("cpu").unwrap(), Device::Cpu);
+        assert_eq!(Device::from_name("webgpu").unwrap(), Device::WebGpu);
+        assert_eq!(Device::from_name("dml").is_ok(), cfg!(windows));
+        let error = Device::from_name("cuda").unwrap_err();
+        assert_eq!(error.to_string(), "Unsupported device: \"cuda\".");
+    }
+
+    #[test]
+    fn the_files_have_the_names_the_original_reads() {
+        assert_eq!(model_file(EmbeddingDtype::Q8), "model_quantized.onnx");
+        let library = library_file(Path::new("lib"));
+        let name = library.file_name().unwrap().to_string_lossy().into_owned();
+        assert!(name.contains("onnxruntime"), "{name}");
+        // A folder without DirectML leaves the loading to Windows.
+        let empty = tempfile::tempdir().unwrap();
+        assert!(preload_direct_ml(empty.path()).is_ok());
+    }
+
+    #[test]
+    fn a_sentence_is_the_first_state_or_the_mean_of_the_states_it_attends_to() {
+        let states = [1.0, 2.0, 3.0, 4.0, 100.0, 100.0];
+        let attention = [1, 1, 0];
+        assert_eq!(
+            pool(&states, &attention, 2, EmbeddingPooling::Cls),
+            [1.0, 2.0]
+        );
+        assert_eq!(
+            pool(&states, &attention, 2, EmbeddingPooling::Mean),
+            [2.0, 3.0]
+        );
+    }
+
+    #[test]
+    fn a_vector_is_made_one_long() {
+        assert_eq!(normalized(vec![3.0, 4.0]), [0.6, 0.8]);
+    }
+
+    fn two_rows() -> TokenBatch {
+        TokenBatch {
+            rows: 2,
+            width: 1,
+            ids: vec![7, 8],
+            attention: vec![1, 1],
+        }
+    }
+
+    #[test]
+    fn each_input_of_a_model_gets_its_values() {
+        let batch = two_rows();
+        assert_eq!(input_values("input_ids", &batch).unwrap(), [7, 8]);
+        assert_eq!(input_values("attention_mask", &batch).unwrap(), [1, 1]);
+        assert_eq!(input_values("token_type_ids", &batch).unwrap(), [0, 0]);
+        let error = input_values("position_ids", &batch).unwrap_err();
+        assert!(error.to_string().ends_with("position_ids"), "{error}");
+    }
+
+    #[test]
+    fn each_row_of_an_answer_is_a_vector_and_an_answer_of_another_shape_is_none() {
+        let batch = two_rows();
+        let states = [3.0, 4.0, 0.0, 2.0];
+        let vectors = vectors_of(&[2, 1, 2], &states, &batch, EmbeddingPooling::Cls).unwrap();
+        assert_eq!(vectors, [[0.6, 0.8], [0.0, 1.0]]);
+        for (shape, states) in [
+            (&[2, 2][..], &states[..]),
+            (&[2, 1, 0], &states[..]),
+            (&[2, 1, 2], &states[..2]),
+        ] {
+            assert!(vectors_of(shape, states, &batch, EmbeddingPooling::Cls).is_err());
+        }
+    }
 }

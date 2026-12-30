@@ -388,6 +388,20 @@ async fn a_kill_that_fails_is_reported_unless_the_program_is_gone() {
     .await;
 }
 
+/// The app may ask again before the terminal has told that it ended.
+#[tokio::test(start_paused = true)]
+async fn a_terminal_that_was_sent_a_kill_is_not_killed_again() {
+    on_local_set(async {
+        let rig = rig();
+        let terminal = rig.spawn(json!({})).await;
+        for _ in 0..2 {
+            rig.command(json!({ "type": "kill", "ptyId": 1 })).await;
+        }
+        assert_eq!(terminal.count("kill"), 1);
+    })
+    .await;
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_kill_drops_what_is_still_to_be_typed() {
     on_local_set(async {
@@ -557,6 +571,26 @@ async fn a_quit_waits_for_the_terminals_and_not_for_ever() {
         let started = Instant::now();
         rig.handle.wait_to_exit(Duration::from_millis(1_300)).await;
         assert!((1_300..1_500).contains(&started.elapsed().as_millis()));
+    })
+    .await;
+}
+
+/// The app's own writes name the terminal, which can outlive its session.
+#[tokio::test(start_paused = true)]
+async fn what_is_written_to_a_terminal_without_a_session_is_typed_and_told_to_nobody() {
+    on_local_set(async {
+        let rig = rig();
+        let terminal = rig.spawn(json!({})).await;
+        let write =
+            |data| json!({ "type": "enqueueWrite", "ptyId": 1, "data": data, "origin": "user" });
+        rig.command(write("")).await;
+        assert_eq!(terminal.called(), [""; 0]);
+        assert_eq!(rig.of("userInput"), [""; 0]);
+        rig.command(json!({ "type": "removeSession", "sessionId": "session-1" }))
+            .await;
+        rig.command(write("yes")).await;
+        assert_eq!(terminal.written(), ["yes"]);
+        assert_eq!(rig.of("userInput"), [""; 0]);
     })
     .await;
 }

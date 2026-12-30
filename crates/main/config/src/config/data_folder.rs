@@ -315,4 +315,21 @@ mod tests {
         assert_eq!(tags(&io::Error::from(io::ErrorKind::NotFound)), None);
         assert_eq!(tags(&rusqlite::Error::QueryReturnedNoRows), None);
     }
+
+    /// A report names the folder that could not be made by the word of `data-dir-failure.ts`.
+    #[test]
+    fn a_report_says_which_of_the_apps_folders_could_not_be_made() {
+        let disk = Listed {
+            existing: Vec::new(),
+            links: Vec::new(),
+        };
+        let failed = make_data_folder(
+            &disk,
+            Path::new("/gone/projects"),
+            DataFolderKind::Projects,
+            DataFolderOrigin::Home,
+        )
+        .unwrap_err();
+        assert_eq!(failed.failure.tags()["config_dir"], "projects");
+    }
 }

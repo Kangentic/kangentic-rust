@@ -198,4 +198,16 @@ mod tests {
         assert_eq!(of(1, "source"), Some("remote_host"));
         assert_eq!(of(1, "ran_for"), None);
     }
+
+    #[test]
+    fn a_failure_of_the_relay_is_told_as_the_relays() {
+        let sent = Arc::new(Sent::default());
+        let reports: Arc<dyn ErrorReports> = sent.clone();
+        let reporters = RemoteReporters::new(&reports);
+        let failed = HostError::new("lost");
+        assert!(reporters.report(ReportSource::SessionRelay, &failed, "hooks", None));
+        let sent = lock(&sent.0);
+        let source = sent[0].1.get("source").map(String::as_str);
+        assert_eq!(source, Some("remote_session_relay"));
+    }
 }

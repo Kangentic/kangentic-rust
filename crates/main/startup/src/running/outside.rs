@@ -214,6 +214,8 @@ mod tests {
     use super::*;
     use crate::program::DatabaseFailures;
     use app_config::ErrorReports as _;
+    use kangentic_agent_common::Platform;
+    use kangentic_agent_common::process::SystemProcesses;
     use kangentic_config::databases::OpenStep;
     use kangentic_database::OpenStage;
 
@@ -259,6 +261,32 @@ mod tests {
             told,
             expected.map(|(source, stage)| (source.to_owned(), stage.to_owned()))
         );
+    }
+
+    #[test]
+    fn an_error_that_was_reported_is_not_taken_for_a_new_one() {
+        let first = Caught::named("Error", "the disk is gone");
+        first.mark_reported();
+        assert!(caught(&first).is_reported());
+    }
+
+    /// Windows says where it is installed, and the lookup of the computer's id needs it there.
+    #[test]
+    fn only_windows_has_a_system_folder() {
+        let off_main = OffMain::new(Arc::new(SystemProcesses), Platform::current(), None);
+        let machine = ThisMachine(Arc::new(off_main));
+        assert_eq!(machine.system_root().is_some(), cfg!(windows));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    #[ignore = "needs the VM"]
+    async fn asks_this_computer_for_its_name_and_runs_a_program() {
+        let off_main = OffMain::new(Arc::new(SystemProcesses), Platform::current(), None);
+        let machine = ThisMachine(Arc::new(off_main));
+        let asked = machine.run("echo", &["one two"], Duration::from_secs(30));
+        assert_eq!(asked.await.ok().as_deref(), Some("one two\n"));
+        assert!(!machine.host_name().is_empty());
     }
 
     #[test]

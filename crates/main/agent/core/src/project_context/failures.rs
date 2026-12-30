@@ -150,4 +150,82 @@ mod tests {
         let cause = caught.cause().unwrap();
         assert_eq!(cause.error().name.as_deref(), Some("WorkflowRequestError"));
     }
+
+    /// A tool hears what a part behind it said, as what it was: a refusal is not reported as a defect.
+    #[test]
+    fn an_error_from_behind_a_tool_keeps_what_it_was() {
+        use kangentic_agent_common::shared::abort_utils::AbortError;
+        use kangentic_database::DatabaseError;
+
+        let no = || "No.".to_owned();
+        let refused = || RepositoryError::Refused(no());
+        let closed = WorkflowError::DatabaseClosed;
+        let database = DatabaseError::Sqlite(rusqlite::Error::InvalidQuery);
+        let said = database.to_string();
+        let kept = ToolError(Caught::named("OwnError", "No."));
+        let errors: [(CommandError, &str, &str); 7] = [
+            (CommandError::Repository(refused()), "RefusalError", "No."),
+            (
+                CommandError::Workflow(WorkflowError::Refused(no())),
+                "RefusalError",
+                "No.",
+            ),
+            (
+                CommandError::Workflow(WorkflowError::Repository(refused())),
+                "RefusalError",
+                "No.",
+            ),
+            (
+                CommandError::Workflow(closed),
+                "TypeError",
+                "The database connection is not open",
+            ),
+            (CommandError::App(Box::new(kept)), "OwnError", "No."),
+            (
+                CommandError::App(Box::new(GitError::Aborted(AbortError))),
+                "AbortError",
+                "",
+            ),
+            (
+                CommandError::Workflow(WorkflowError::Database(database)),
+                "",
+                &said,
+            ),
+        ];
+        for (error, name, message) in errors {
+            let caught = caught_of(&error);
+            let found = caught.error();
+            if !name.is_empty() {
+                assert_eq!(found.name.as_deref(), Some(name), "{error:?}");
+            }
+            if !message.is_empty() {
+                assert_eq!(found.message, message, "{error:?}");
+            }
+        }
+    }
+
+    /// An unreadable board file and an artifact's own refusal are answers for the agent, and any other failure
+    /// is the app's.
+    #[test]
+    fn what_the_project_could_not_do_is_declined_refused_or_a_failure() {
+        use kangentic_config::disk::{DiskError, Syscall};
+        use kangentic_shared_content::error_reporting::refusal::RefusalError;
+
+        let unreadable = BoardFileError::Unreadable(RefusalError::new("No."));
+        let refused = CommandError::from(ContextError::from(unreadable));
+        assert!(matches!(&refused, CommandError::Refused(message) if message == "No."));
+
+        let unwritten = BoardFileError::Write(DiskError {
+            syscall: Syscall::Write,
+            path: "/s/kangentic.json".into(),
+            target: None,
+            source: std::io::ErrorKind::PermissionDenied.into(),
+        });
+        let failed = CommandError::from(ContextError::from(unwritten));
+        assert!(matches!(failed, CommandError::App(_)), "{failed:?}");
+
+        let artifact = ArtifactError::Refused("No.".to_owned());
+        let declined = CommandError::from(ContextError::from(artifact));
+        assert!(matches!(&declined, CommandError::Declined(message) if message == "No."));
+    }
 }

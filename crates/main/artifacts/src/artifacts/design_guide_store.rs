@@ -62,17 +62,21 @@ impl DesignGuideStore {
             .unwrap_or_default()
     }
 
-    /// Saves what `change` makes of the changes there are.
-    fn save(&self, change: impl FnOnce(Vec<DesignGuideChange>) -> Vec<DesignGuideChange>) -> bool {
+    /// Saves what `change` makes of the changes there are, and nothing when it says no.
+    fn save<Refusal>(
+        &self,
+        change: impl FnOnce(Vec<DesignGuideChange>) -> Result<Vec<DesignGuideChange>, Refusal>,
+    ) -> Result<bool, Refusal> {
         let persisted = {
             let _saving = lock(&self.saving);
+            let changed = change(self.stored())?;
             self.settings.save_artifacts(ArtifactsConfig {
-                design_guide_changes: Some(change(self.stored())),
+                design_guide_changes: Some(changed),
                 ..ArtifactsConfig::default()
             })
         };
         self.announcements.broadcast(ipc::CONFIG_CHANGED);
-        persisted
+        Ok(persisted)
     }
 
     /// `saveEditedDesignGuide(context, raw, now)`: saves an edit from Settings. Where the guide changed since
@@ -87,30 +91,40 @@ impl DesignGuideStore {
         now: Timestamp,
     ) -> Result<ConfigSetResult, ArtifactError> {
         let DesignGuideEdit { opened, changes } = checked_edit(raw)?;
-        let persisted = self.save(|current| {
+        let persisted = self.save::<ArtifactError>(|current| {
             if current == opened {
-                return changes;
+                return Ok(changes);
             }
             let rules = &DEFAULT_DESIGN_GUIDE_RULES;
             let text = |changes: &[DesignGuideChange]| apply_guide_changes(rules, changes);
             let merged = merge_guide_edit(&text(&current), &text(&opened), &text(&changes));
-            guide_changes_from_text(rules, &merged, &current, Some(&js::to_iso_string(now)))
-        });
+            let now = js::to_iso_string(now);
+            Ok(guide_changes_from_text(
+                rules,
+                &merged,
+                &current,
+                Some(&now),
+            ))
+        })?;
         Ok(ConfigSetResult { persisted })
     }
 
     /// `saveAgentGuideChange(context, summary, change)`: an agent changed the guide, and the owner is told.
     /// Whether it reached the disk.
-    pub fn save_agent_change(
+    ///
+    /// # Errors
+    ///
+    /// What `change` says. Nothing was saved then, and nobody was told.
+    pub fn save_agent_change<Refusal>(
         &self,
         summary: &str,
-        change: impl FnOnce(Vec<DesignGuideChange>) -> Vec<DesignGuideChange>,
-    ) -> bool {
-        let persisted = self.save(change);
+        change: impl FnOnce(Vec<DesignGuideChange>) -> Result<Vec<DesignGuideChange>, Refusal>,
+    ) -> Result<bool, Refusal> {
+        let persisted = self.save(change)?;
         self.announcements.send_to_renderer(
             ipc::ARTIFACTS_DESIGN_GUIDE_CHANGED,
             &[json!({ "summary": summary })],
         );
-        persisted
+        Ok(persisted)
     }
 }

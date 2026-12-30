@@ -334,3 +334,71 @@ impl fmt::Debug for AppHostedProjects {
             .finish_non_exhaustive()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::cell::{Cell, RefCell};
+    use std::rc::Rc;
+
+    use futures_util::FutureExt as _;
+    use futures_util::future::LocalBoxFuture;
+    use kangentic_remote_hosts::error::{ErrorKind, HostError};
+    use kangentic_shared_content::error_reporting::refusal::RefusalError;
+    use kangentic_shared_content::error_reporting::user_configuration_error::UserConfigurationError;
+
+    use super::{FolderRemoval, from_any_thread, host_error};
+    use crate::app::Background;
+
+    /// Holds what it is given to do, for the test to run.
+    #[derive(Default)]
+    struct Later(RefCell<Vec<LocalBoxFuture<'static, ()>>>);
+
+    impl Background for Later {
+        fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
+            self.0.borrow_mut().push(work);
+        }
+    }
+
+    fn removal(removed: &Rc<Cell<bool>>) -> FolderRemoval {
+        let removed = Rc::clone(removed);
+        Box::pin(async move {
+            removed.set(true);
+            Ok(None)
+        })
+    }
+
+    #[test]
+    fn a_project_folder_that_nobody_asks_to_remove_stays() {
+        let (background, removed) = (Later::default(), Rc::default());
+        let ask = from_any_thread(&background, removal(&removed));
+        let mut work = background.0.borrow_mut().pop().unwrap();
+        assert!((&mut work).now_or_never().is_none(), "it did not wait");
+        drop(ask);
+        assert!(work.now_or_never().is_some());
+        assert!(!removed.get());
+    }
+
+    #[test]
+    fn a_removal_that_the_app_cannot_run_any_more_is_refused() {
+        let (background, removed) = (Later::default(), Rc::default());
+        let ask = from_any_thread(&background, removal(&removed));
+        background.0.borrow_mut().clear();
+        let error = ask().now_or_never().unwrap().err().unwrap();
+        assert!(error.to_string().contains("The app is closing."), "{error}");
+        assert!(!removed.get());
+    }
+
+    /// A report leaves a refusal out, so it has to stay one.
+    #[test]
+    fn an_error_keeps_its_kind_on_its_way_to_the_hosts() {
+        let refused = host_error(RefusalError::new("No").into());
+        assert_eq!(refused.kind, ErrorKind::Refusal);
+        let own = host_error(UserConfigurationError::new("Set it up").into());
+        assert_eq!(own.kind, ErrorKind::UserConfiguration);
+        let own_already = host_error(HostError::refusal("Not now").into());
+        assert_eq!(own_already.kind, ErrorKind::Refusal);
+        assert_eq!(own_already.to_string(), "Not now");
+        let broken = host_error("It broke".into());
+        assert_eq!(broken.kind, ErrorKind::default());
+    }
+}

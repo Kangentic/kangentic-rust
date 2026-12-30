@@ -433,3 +433,26 @@ fn template_is(row: &ColumnMessage, task: &Task) -> bool {
     resolve_effective_auto_command(task.auto_command.as_deref(), Some(&row.message))
         == Some(&row.message)
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_shared_types::ColumnAutomation;
+    use kangentic_transition_engine::column_strategy::RowGuards;
+    use serde_json::json;
+
+    use super::Guards;
+
+    /// `row-guards.ts`: a row for some priorities is guarded, but by nothing besides its task lines.
+    #[test]
+    fn a_row_with_only_task_lines_is_guarded_by_them_alone() {
+        let row: ColumnAutomation = serde_json::from_value(json!({
+            "id": "a", "swimlane_id": "s", "name": "Tell", "type": "send_message", "trigger": "enter",
+            "position": 0, "enabled": true, "config": {}, "condition": null, "final_line": null,
+            "text_match_source": "agent", "max_runs": null, "created_at": "t", "updated_at": "t",
+            "filter": { "priorities": { "with": [3], "without": [] }, "labels": { "with": [], "without": [] } },
+        }))
+        .unwrap();
+        assert!(Guards.has_guard(&row));
+        assert!(!Guards.has_guard_besides_task_lines(&row));
+    }
+}

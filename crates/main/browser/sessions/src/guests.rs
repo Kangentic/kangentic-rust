@@ -63,11 +63,9 @@ pub trait GuestPage: Page {
     /// user types meanwhile does not reach the page.
     fn give_keyboard_back(&self);
     /// Whether the page's own history has one before this, or one after it.
-    fn can_go(&self, _is_back: bool) -> bool {
-        false
-    }
+    fn can_go(&self, is_back: bool) -> bool;
     /// Starts to go there.
-    fn go(&self, _is_back: bool) {}
+    fn go(&self, is_back: bool);
 }
 
 /// Where a page is shown.

@@ -6,7 +6,6 @@ use kangentic_agent_aider::chat_history_markdown::*;
 use kangentic_agent_aider::command_injection_verifier::extract_last_aider_user_prompt;
 use kangentic_agent_aider::history_paths::aider_history_path;
 use kangentic_agent_aider::launch::{HistoryParse, SettingsChangeSpec, SpawnCommandOptions};
-use kangentic_agent_aider::session_history_parser::parse_aider_history;
 use kangentic_agent_aider::transcript_parser::*;
 use kangentic_agent_aider::{
     AiderAdapter, AiderServices, aider_answer_usage, capability_discovery::help_lists_model_flag,
@@ -22,7 +21,9 @@ use kangentic_shared_types::{AgentCapabilities, StoredCliTarget, SubmissionConte
 use serde_json::{Map, Value, json};
 
 use crate::fake_disk::{FakeDisk, RECORDED_AT_MS};
-use crate::outside::{Runs, detection_of, failed, logged, pretend_programs, printed};
+use crate::outside::{
+    Runs, detection_of, detection_with, failed, logged, pretend_programs, printed,
+};
 use crate::{Computer, each_case, target_named};
 
 const ID: &str = "3f1c2b7e-1d2a-4c55-9a7e-0b5e1c9d8f00";
@@ -99,7 +100,7 @@ fn recorded_history(parse: &HistoryParse) -> Value {
 #[test]
 fn reads_tokens_and_cost_of_a_running_session() {
     each_case("aider-history-parse", |case| {
-        let parse = parse_aider_history(&case.argument::<String>(0));
+        let parse = AiderAdapter::parse_session_history(&case.argument::<String>(0));
         case.assert_returns(&recorded_history(&parse));
     });
 }
@@ -455,4 +456,40 @@ async fn finds_aider_and_its_version() {
     assert!(found.found);
     assert_eq!(found.version.as_deref(), Some("0.86.2"));
     adapter.invalidate_detection_cache();
+}
+
+/// A CLI in a distro that cannot be read is not asked what it can do.
+#[tokio::test]
+async fn says_that_an_aider_of_an_unreadable_distro_takes_no_model() {
+    let computer = Computer::with(FakeDisk::default(), Platform::Windows);
+    let (off_main, runs) = pretend_programs(Platform::Windows, |_| printed(HELP));
+    let detection = detection_with(&computer, Arc::clone(&off_main), false);
+    let cli_runs = CliRuns::new(
+        off_main,
+        Arc::clone(&detection.targets),
+        Arc::clone(&computer.disk) as _,
+        Platform::Windows,
+    );
+    let adapter = AiderAdapter::new(AiderServices {
+        machine: computer.machine.clone(),
+        detection,
+        runs: Arc::new(cli_runs),
+        hook: AgentHook::new("HOOK", Platform::Windows),
+        tails: Arc::new(TranscriptTailCache::default()),
+    });
+    let path = r"\\wsl.localhost\Ubuntu\usr\bin\aider";
+    let read = adapter.discover_capabilities(path, false).await;
+    assert_eq!(read, capabilities(false));
+    assert_eq!(runs.count(), 0);
+}
+
+#[test]
+fn fills_a_template_of_aider_with_what_it_names() {
+    let variables = [("title".to_owned(), "Login".to_owned())]
+        .into_iter()
+        .collect();
+    assert_eq!(
+        AiderAdapter::interpolate_template("Fix {{title}}", &variables),
+        "Fix Login"
+    );
 }

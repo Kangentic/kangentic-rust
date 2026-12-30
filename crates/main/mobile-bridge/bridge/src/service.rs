@@ -701,3 +701,32 @@ impl MobileBridge {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::TERMINAL_STREAM_KEY_PREFIX;
+    use crate::tests::idle_bridge;
+
+    #[test]
+    fn a_notice_that_was_planned_is_not_told_once_the_link_is_closed() {
+        let (bridge, background, log, _listening) = idle_bridge();
+        let follows = |session_id: &str| {
+            let key = format!("{TERMINAL_STREAM_KEY_PREFIX}{session_id}");
+            bridge.subscriptions_of("phone-1").set(&key, || {});
+        };
+        follows("s1");
+        background.run();
+        let told = json!({ "at": 0, "tells": "terminalStreamsChanged", "value": ["s1"] });
+        assert_eq!(log.entries(), std::slice::from_ref(&told));
+        follows("s2");
+        bridge.dispose();
+        background.run();
+        let entries = log.entries();
+        let streams = entries
+            .iter()
+            .filter(|entry| entry["tells"] == "terminalStreamsChanged");
+        assert_eq!(streams.collect::<Vec<_>>(), [&told]);
+    }
+}

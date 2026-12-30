@@ -175,9 +175,6 @@ fn runs_text(runs: &[Run]) -> String {
 fn merged_runs(runs: Vec<Run>) -> Vec<Run> {
     let mut merged: Vec<Run> = Vec::new();
     for run in runs {
-        if run.text.is_empty() {
-            continue;
-        }
         match merged.last_mut() {
             Some(last)
                 if last.bold == run.bold && last.italic == run.italic && last.href == run.href =>

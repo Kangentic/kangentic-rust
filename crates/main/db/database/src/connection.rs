@@ -372,3 +372,29 @@ fn has_waiting_log(file: &Path) -> bool {
     log.push("-wal");
     fs::metadata(log).is_ok_and(|metadata| metadata.len() > 0)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The app shows this text to the user, so only the path that rusqlite added comes off it.
+    #[test]
+    fn an_error_of_opening_keeps_all_but_the_path() {
+        let file = Path::new("/data/index.db");
+        let failed = |message: Option<String>| {
+            let code = rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CANTOPEN);
+            rusqlite::Error::SqliteFailure(code, message)
+        };
+        let with_path = format!("unable to open database file: {}", file.display());
+        for (given, shown) in [
+            (failed(Some(with_path)), "unable to open database file"),
+            (failed(Some("no path here".to_owned())), "no path here"),
+        ] {
+            assert_eq!(without_path(given, file).to_string(), shown);
+        }
+        // An error of another kind, or with no text, is the one that came in.
+        assert_eq!(without_path(failed(None), file), failed(None));
+        let other = rusqlite::Error::InvalidQuery;
+        assert_eq!(without_path(other, file), rusqlite::Error::InvalidQuery);
+    }
+}

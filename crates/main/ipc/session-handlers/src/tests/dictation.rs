@@ -21,6 +21,7 @@ use super::bench::{Answer, Bench, Values, replay};
 use super::world::{FakeApp, World};
 use super::{now, typed};
 use crate::app::{Failure, Reports};
+use crate::testing_log::Log;
 use crate::transcription::{
     DictatedInput, DictationText, MicrophoneAccess, Transcriber, TranscriptionMessages,
     TranscriptionParts, format_hold_trace_line,
@@ -319,4 +320,19 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
 #[test]
 fn gives_each_window_its_own_dictation_and_types_the_text() {
     replay("dictation", app, call);
+}
+
+/// The trace of a hold is what a report about push to talk has to go on. `transcription.ts` warns with its line, and
+/// with nothing for a phase it does not know.
+#[test]
+fn a_hold_that_a_page_traces_reaches_the_log() {
+    let log = Log::listen();
+    let bench = Bench::new();
+    let app = app(&bench, typed(json!({})));
+    app.hold_trace(&json!({ "phase": "end" }));
+    app.hold_trace(&json!({ "phase": "nonsense" }));
+    assert_eq!(
+        log.assert_says(&["WARN", "[dictation-hold] end"], &["nonsense"]),
+        1
+    );
 }

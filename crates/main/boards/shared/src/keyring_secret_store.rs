@@ -159,7 +159,7 @@ fn known_key() -> Key {
 
 /// What a new password looks like in Chromium.
 #[cfg_attr(
-    not(any(target_os = "linux", target_os = "macos")),
+    not(any(test, target_os = "linux", target_os = "macos")),
     expect(dead_code, reason = "Windows has no keyring")
 )]
 fn new_password() -> Result<String, BoardError> {
@@ -381,5 +381,25 @@ mod tests {
             vault.decrypt(&secret).await.unwrap().plaintext,
             "ghp_abc123"
         );
+    }
+
+    #[tokio::test]
+    async fn makes_a_store_that_writes_as_this_system_does() {
+        let store = KeyringSecretStore::new(keyring(Some("password")));
+        let sealed = store.encrypt("a secret").await.unwrap();
+        let tag: &[u8] = if cfg!(target_os = "macos") {
+            b"v10"
+        } else {
+            b"v11"
+        };
+        assert!(sealed.starts_with(tag), "{sealed:?}");
+    }
+
+    /// A password that could be guessed would leave every saved sign-in open.
+    #[test]
+    fn a_new_password_is_sixteen_random_bytes() {
+        let (first, second) = (new_password().unwrap(), new_password().unwrap());
+        assert_eq!(STANDARD.decode(&first).unwrap().len(), 16);
+        assert_ne!(first, second);
     }
 }

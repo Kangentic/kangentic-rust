@@ -12,7 +12,7 @@ use kangentic_agent_common::files::Files;
 use kangentic_browser_cdp::{CommandError, PageDriver};
 use kangentic_devtools::MainPage;
 use kangentic_devtools::lag::budget::{JudgedReport, evaluate_diagnostics_budget};
-use kangentic_devtools::lag::cpu_profile::CpuProfile;
+use kangentic_devtools::lag::cpu_profile::{CpuProfile, CpuProfiles, ProfileError, RunningProfile};
 use kangentic_devtools::lag::host::{
     LagJournalHost, LagJournalHostParts, StartupTimeline, StartupTimelineSink,
 };
@@ -22,7 +22,7 @@ use kangentic_devtools::lag::journal::{
 };
 use kangentic_devtools::lag::reader::{KEEP_LAUNCHES, LagJournalReport, LagJournals, ReadLaunch};
 use kangentic_devtools::lag::stall_profiler::{
-    StallProfileSummary, StallProfiler, StallProfilerParts,
+    StallProfileSummary, StallProfiler, StallProfilerParts, stall_profile_directory,
 };
 use kangentic_devtools::server::app::InspectedApp;
 use kangentic_diagnostics::append_queue::{AppendFiles, AppendQueue};
@@ -35,7 +35,7 @@ use serde_json::{Value, json};
 use tokio::runtime::Handle;
 use tokio::time::sleep;
 
-use crate::fakes::{FakePage, attached_driver};
+use crate::fakes::{FakePage, Log, attached_driver};
 use crate::load;
 use crate::memory::MemoryFiles;
 use crate::server_scene::Stage;
@@ -677,4 +677,134 @@ async fn the_host_prunes_old_launches_after_a_minute() {
     sleep(Duration::from_secs(120)).await;
     hosted.queue.wait_until_written();
     assert_eq!(hosted.files.left().len(), 34);
+}
+
+/// A clock on which each look takes longer than a frame.
+#[derive(Default)]
+struct SlowClock(AtomicI64);
+
+impl MeasuringClock for SlowClock {
+    fn now_ms(&self) -> i64 {
+        LAUNCH
+    }
+
+    fn elapsed_ms(&self) -> f64 {
+        let looks = self.0.fetch_add(1, Ordering::SeqCst);
+        f64::from(i32::try_from(looks).unwrap()) * 100.0
+    }
+}
+
+/// Writing a line is timed too. A slow write reports itself to the journal, which has to drop that report or
+/// it would write without an end.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_slow_write_of_the_journal_writes_nothing_about_itself() {
+    let files = Arc::new(MemoryFiles::new(&BTreeMap::new()));
+    let clock = Arc::new(SlowClock::default());
+    let monitor = Arc::new(LagMonitor::new(clock as Arc<dyn MeasuringClock>));
+    monitor.relay_slow_sync_spans(Some(Arc::new(|_, _| ())));
+    let queue = AppendQueue::new(
+        Arc::clone(&files) as Arc<dyn AppendFiles>,
+        Handle::current(),
+    );
+    let options = LagJournalOptions::new(DIRECTORY.to_owned(), Platform::Linux, LAUNCH, 4242);
+    let now = Arc::new(HandClock(AtomicI64::new(LAUNCH)));
+    let journal = Arc::new(LagJournal::new(
+        options,
+        queue.clone(),
+        Arc::clone(&monitor),
+        now as Arc<dyn Clock>,
+    ));
+    let target = Arc::clone(&journal);
+    monitor.set_record_sink(Some(Arc::new(move |record, from| {
+        target.record_lag(record, from);
+        Ok(())
+    })));
+    journal.record_exit("quit");
+    queue.wait_until_written();
+    monitor.set_record_sink(None);
+    let report = journals(&files, DIRECTORY)
+        .read(&launch_id_of(LAUNCH, 4242), &ReadLaunch::default())
+        .unwrap();
+    assert_eq!(report.exit.unwrap()["reason"], "quit");
+    assert!(report.spans.is_empty(), "{:?}", report.spans);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_host_warns_of_records_it_cannot_read_and_of_launches_it_cannot_prune() {
+    let log = Log::listen();
+    let records = json!({ "spikes": [1], "longFrames": [] });
+    let answer = Ok(json!({ "result": { "value": records } }));
+    let (report, _) = collected(true, answer).await;
+    assert!(report.spikes.is_empty());
+    let warned = log.holding("[lag-journal] could not read the renderer records: ");
+    assert_eq!(warned.len(), 1, "{warned:?}");
+
+    // A file where the folder of the journals has to be.
+    let files = BTreeMap::from([(DIRECTORY.to_owned(), String::new())]);
+    let hosted = Hosted::start(Arc::new(|| None), &files);
+    sleep(Duration::from_secs(61)).await;
+    let pruned = "[lag-journal] could not prune old launches: ";
+    for _ in 0..1_000 {
+        if !log.holding(pruned).is_empty() {
+            break;
+        }
+        sleep(Duration::from_millis(1)).await;
+    }
+    assert_eq!(log.holding(pruned).len(), 1);
+    hosted.host.stop("quit");
+}
+
+/// A file that cannot be looked at any more is left out of the list, and the others stay.
+#[cfg(unix)]
+#[test]
+fn lists_the_launches_beside_a_file_that_is_gone() {
+    let folder = tempfile::tempdir().unwrap();
+    let kept = launch_id_of(LAUNCH, 1);
+    let gone = launch_id_of(LAUNCH + 60_000, 2);
+    fs::write(folder.path().join(format!("{kept}.launch.jsonl")), "").unwrap();
+    let link = folder.path().join(format!("{gone}.launch.jsonl"));
+    std::os::unix::fs::symlink(folder.path().join("nothing"), link).unwrap();
+    let journals = LagJournals {
+        files: Arc::new(kangentic_agent_common::files::SystemFiles),
+        platform: Platform::current(),
+        directory: folder.path().to_string_lossy().into_owned(),
+    };
+    let listed = journals.list(None).unwrap();
+    let ids: Vec<_> = listed.into_iter().map(|launch| launch.id).collect();
+    assert_eq!(ids, [kept]);
+}
+
+/// Profiles that cannot be started.
+struct NoProfiler;
+
+impl CpuProfiles for NoProfiler {
+    fn start(&self) -> Result<Box<dyn RunningProfile>, ProfileError> {
+        Err(ProfileError("profiler gone".to_owned()))
+    }
+}
+
+#[test]
+fn a_stall_profiler_that_cannot_start_says_so_and_stays_off() {
+    let log = Log::listen();
+    let clock = Arc::new(HandClock::default()) as Arc<dyn MeasuringClock>;
+    let profiler = Arc::new(StallProfiler::new(StallProfilerParts {
+        profiles: Some(Arc::new(NoProfiler)),
+        monitor: Arc::new(LagMonitor::new(Arc::clone(&clock))),
+        clock,
+        files: Arc::new(MemoryFiles::new(&BTreeMap::new())),
+        platform: Platform::Linux,
+        directory: stall_profile_directory("/config", Platform::Linux),
+    }));
+    profiler.start();
+    assert!(!profiler.is_running());
+    let warned = log.holding("[stall-profiler] could not start: profiler gone");
+    assert_eq!(warned.len(), 1, "{warned:?}");
+}
+
+#[test]
+fn keeps_the_stall_profiles_in_a_folder_of_their_own() {
+    assert_eq!(
+        stall_profile_directory("/config", Platform::Linux),
+        "/config/stall-profiles"
+    );
 }

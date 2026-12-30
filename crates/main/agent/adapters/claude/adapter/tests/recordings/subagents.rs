@@ -298,3 +298,17 @@ fn a_message_takes_its_earliest_time() {
     let parsed = with(&[("agent-a", &text[0])]).parse();
     assert_eq!((parsed.turns[0].ts, &parsed.turns[0].model), (None, &None));
 }
+
+#[test]
+fn passes_over_a_record_of_an_agent_that_holds_no_message_of_its_own() {
+    let without_message = "{\"type\":\"assistant\"}\n".to_owned();
+    let without_id = record("m-0", [1, 1, 1, 1], |record| {
+        record["message"].as_object_mut().unwrap().remove("id");
+    });
+    let file = without_message + &without_id + &message("m-1", [0, 10, 0, 0]);
+    let parsed = with(&[("agent-a1", &file)]).parse();
+    assert_eq!(
+        turns_of(&parsed),
+        [("sub:agent-a1:m-1", [0.0, 10.0, 0.0, 0.0])]
+    );
+}

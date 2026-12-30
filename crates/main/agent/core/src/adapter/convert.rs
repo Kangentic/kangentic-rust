@@ -197,3 +197,41 @@ impl RunTranscript {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex};
+
+    use super::*;
+
+    #[test]
+    fn an_open_sessions_words_stay_words_and_its_tools_stay_tools() {
+        let heard = Arc::new(Mutex::new(Vec::new()));
+        let kept = Arc::clone(&heard);
+        let listener: OnAnswerEvent = Arc::new(move |event| kept.lock().unwrap().push(event));
+        let mut listener = session_event_listener(Some(listener)).unwrap();
+        let text = "Read the file".to_owned();
+        listener(answer_session::AnswerStreamEvent::Text { text: text.clone() });
+        let name = "Read".to_owned();
+        listener(answer_session::AnswerStreamEvent::Tool { name: name.clone() });
+        let expected = [
+            AnswerStreamEvent::Text { text },
+            AnswerStreamEvent::Tool { name },
+        ];
+        assert_eq!(*heard.lock().unwrap(), expected);
+    }
+
+    #[test]
+    fn the_usage_of_an_answer_reaches_whoever_counts_it() {
+        let usage: AgentCallUsage = serde_json::from_value(serde_json::json!({
+            "model": "haiku", "inputTokens": 1, "cacheCreationInputTokens": 2,
+            "cacheReadInputTokens": 3, "outputTokens": 4, "costUsd": null,
+        }))
+        .unwrap();
+        let heard = Arc::new(Mutex::new(Vec::new()));
+        let kept = Arc::clone(&heard);
+        let listener: OnUsage = Arc::new(move |usage| kept.lock().unwrap().push(usage));
+        usage_listener(Some(listener)).unwrap()(usage.clone());
+        assert_eq!(*heard.lock().unwrap(), [usage]);
+    }
+}

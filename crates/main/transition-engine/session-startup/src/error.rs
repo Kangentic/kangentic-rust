@@ -2,8 +2,9 @@
 
 use std::io;
 
-use kangentic_analytics::analytics::caught::Caught;
+use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_db_repositories::RepositoryError;
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserConfigurationError;
 
 use kangentic_accounts::report::caught_of;
@@ -28,7 +29,19 @@ impl StartupError {
     pub fn caught(&self) -> Caught {
         match self {
             Self::Rows(error) => caught_of(error),
-            Self::Configuration(error) => caught_of(error),
+            // A refusal the user can do something about, which no report sends.
+            Self::Configuration(error) => Caught::new(
+                Facts {
+                    error: CaughtError {
+                        name: Some(UserConfigurationError::NAME.to_owned()),
+                        message: error.to_string(),
+                        ..CaughtError::default()
+                    },
+                    is_user_configuration: true,
+                    ..Facts::default()
+                },
+                None,
+            ),
             Self::SessionFolder(error) => caught_of(error),
             Self::Outside(error) => error.clone(),
         }

@@ -348,6 +348,70 @@ mod tests {
         }
     }
 
+    /// The lines of the log, of the thread this listens on.
+    struct Heard(Arc<Mutex<Vec<String>>>);
+
+    impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for Heard {
+        fn on_event(
+            &self,
+            event: &tracing::Event<'_>,
+            _: tracing_subscriber::layer::Context<'_, S>,
+        ) {
+            struct Line(String);
+            impl tracing::field::Visit for Line {
+                fn record_debug(&mut self, _: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+                    self.0 = format!("{}{value:?}", self.0);
+                }
+            }
+            let mut line = Line(String::new());
+            event.record(&mut line);
+            lock(&self.0).push(line.0);
+        }
+    }
+
+    #[test]
+    fn a_thread_that_panics_says_that_the_worker_copies_now() {
+        use tracing_subscriber::layer::SubscriberExt as _;
+
+        kangentic_port_fixtures::keep_every_line();
+        let lines = Arc::new(Mutex::new(Vec::new()));
+        let heard = Heard(Arc::clone(&lines));
+        let (_requests, received) = mpsc::channel();
+        let asked = Asked {
+            requests: received,
+            owed: Owed(Waiting::default()),
+        };
+        let ended = std::thread::spawn(move || {
+            let subscriber = tracing_subscriber::registry().with(heard);
+            let _listening = tracing::subscriber::set_default(subscriber);
+            let _asked = asked;
+            std::panic::resume_unwind(Box::new("a copy went wrong"));
+        });
+        assert!(ended.join().is_err());
+        let said = lock(&lines).join("\n");
+        assert!(said.contains("checkpointing on the worker loop"), "{said}");
+    }
+
+    /// Whoever lets go of a database, or ends the worker, does not wait for a thread that is not there.
+    #[tokio::test]
+    async fn a_close_and_an_end_return_where_no_thread_answers() {
+        let (requests, received) = mpsc::channel();
+        drop(received);
+        let gone = CheckpointRunner {
+            requests: Some(requests),
+            waiting: Waiting::default(),
+        };
+        for runner in [gone, CheckpointRunner::without_a_thread()] {
+            let done = async {
+                runner.close(Path::new("a.db")).await;
+                runner.end().await;
+            };
+            tokio::time::timeout(Duration::from_secs(30), done)
+                .await
+                .unwrap();
+        }
+    }
+
     #[test]
     fn two_that_ask_at_once_share_a_copy() {
         let runner = CheckpointRunner::start();

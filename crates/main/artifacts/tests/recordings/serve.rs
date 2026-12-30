@@ -561,3 +561,18 @@ async fn the_app_has_one_server() {
     assert!(!Arc::ptr_eq(&first, &servers.get().await.unwrap()));
     servers.close();
 }
+
+// runs-here: it listens on 127.0.0.1 and only this test connects.
+#[tokio::test]
+async fn a_closed_server_takes_no_new_connection() {
+    let server = started().await;
+    let port = server.port();
+    assert_eq!(server.origin(), format!("http://127.0.0.1:{port}"));
+    server.close();
+    let refused = async {
+        while TcpStream::connect(("127.0.0.1", port)).await.is_ok() {
+            tokio::task::yield_now().await;
+        }
+    };
+    timeout(Duration::from_secs(30), refused).await.unwrap();
+}

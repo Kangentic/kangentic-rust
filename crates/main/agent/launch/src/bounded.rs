@@ -31,12 +31,11 @@ pub fn touch_bounded<Key: Hash + Eq, Held>(
     map.shift_remove(&key);
     map.insert(key, value);
     let mut retained = held_bytes(map, &options.size_of);
-    while map.len() > options.limit
-        || (retained > options.byte_budget && map.len() > options.min_retained)
+    // Each of the two limits holds only for a map that has an entry to drop.
+    while (map.len() > options.limit
+        || (retained > options.byte_budget && map.len() > options.min_retained))
+        && let Some((_, evicted)) = map.shift_remove_index(0)
     {
-        let Some((_, evicted)) = map.shift_remove_index(0) else {
-            break;
-        };
         retained = retained.saturating_sub((options.size_of)(&evicted));
     }
 }

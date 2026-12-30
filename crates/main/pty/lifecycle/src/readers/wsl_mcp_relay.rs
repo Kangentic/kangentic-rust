@@ -388,6 +388,17 @@ impl RelayHttp for SystemRelayHttp {
     }
 }
 
+/// The system's error, by the code Node gives it.
+fn node_code(kind: io::ErrorKind) -> Option<&'static str> {
+    match kind {
+        io::ErrorKind::ConnectionRefused => Some("ECONNREFUSED"),
+        io::ErrorKind::ConnectionReset => Some("ECONNRESET"),
+        io::ErrorKind::ConnectionAborted => Some("ECONNABORTED"),
+        io::ErrorKind::TimedOut => Some("ETIMEDOUT"),
+        _ => None,
+    }
+}
+
 /// A failure as Node's `fetch` gives it: a `TypeError` with a fixed text, and a cause that says why.
 fn node_failure(error: &reqwest::Error, message: &str, url: &str) -> Caught {
     if error.is_timeout() {
@@ -395,13 +406,7 @@ fn node_failure(error: &reqwest::Error, message: &str, url: &str) -> Caught {
     }
     let causes = std::iter::successors(error.source(), |cause| (*cause).source());
     let systems = causes.filter_map(|cause| cause.downcast_ref::<io::Error>());
-    let code = systems.map(io::Error::kind).find_map(|kind| match kind {
-        io::ErrorKind::ConnectionRefused => Some("ECONNREFUSED"),
-        io::ErrorKind::ConnectionReset => Some("ECONNRESET"),
-        io::ErrorKind::ConnectionAborted => Some("ECONNABORTED"),
-        io::ErrorKind::TimedOut => Some("ETIMEDOUT"),
-        _ => None,
-    });
+    let code = systems.map(io::Error::kind).find_map(node_code);
     let address = Url::parse(url).ok().map(|url| {
         let port = url.port_or_known_default().unwrap_or_default();
         format!("{}:{port}", url.host_str().unwrap_or_default())

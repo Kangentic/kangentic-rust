@@ -5,15 +5,21 @@
 //! `a_project_is_cleaned_in_order`.
 
 use std::collections::{BTreeMap, HashSet};
-use std::path::PathBuf;
+use std::io::{self, ErrorKind};
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 
 use kangentic_analytics::analytics::handled_report::ReportLevel;
+use kangentic_analytics::outside;
+use kangentic_mobile_bridge_relay::uploads::files::UploadFiles;
+use kangentic_mobile_bridge_relay::uploads::sweep::{DeletingTree, SweepOutside, TreeDeletion};
 use kangentic_shared_types::Session;
+use kangentic_transition_engine::resource_cleanup::Uploads;
 use serde_json::{Value, json};
 
 use crate::cleanup_world::{NOW_MS, PROJECT, World, owned};
-use crate::harness::wait_for;
+use crate::harness::{Written, wait_for};
 
 const HOUR_MS: u64 = 60 * 60_000;
 const DAY_MS: u64 = 24 * HOUR_MS;
@@ -428,6 +434,100 @@ fn a_folder_that_cannot_be_deleted_does_not_stop_the_rest() {
         .borrow_mut()
         .insert(path_of("sessions", "locked"));
     assert_eq!(prune(&world), [deleted("locked"), deleted("other")]);
+}
+
+/// Two uploads from long ago, and what is deleted of them.
+#[derive(Default)]
+struct TwoUploads {
+    deleted: Mutex<Vec<PathBuf>>,
+}
+
+const HELD_UPLOAD: &str = "kf12ot8g-heldheldheldheldheldhe";
+const LEFT_UPLOAD: &str = "kf12ot8g-leftleftleftleftleftle";
+
+impl outside::Files for TwoUploads {
+    fn read(&self, _: &Path) -> io::Result<Vec<u8>> {
+        // Neither was ever pasted.
+        Err(ErrorKind::NotFound.into())
+    }
+    fn write(&self, _: &Path, _: &str) -> io::Result<()> {
+        unreachable!()
+    }
+    fn create_folder(&self, _: &Path) -> io::Result<()> {
+        unreachable!()
+    }
+    fn rename(&self, _: &Path, _: &Path) -> io::Result<()> {
+        unreachable!()
+    }
+}
+
+impl UploadFiles for TwoUploads {
+    fn names_in(&self, _: &Path) -> io::Result<Vec<String>> {
+        Ok(vec![HELD_UPLOAD.to_owned(), LEFT_UPLOAD.to_owned()])
+    }
+    fn write_at(&self, _: &Path, _: u64, _: &[u8]) -> io::Result<()> {
+        unreachable!()
+    }
+    fn remove_folder(&self, _: &Path) -> io::Result<()> {
+        unreachable!()
+    }
+}
+
+impl SweepOutside for TwoUploads {
+    fn is_shutting_down(&self) -> bool {
+        false
+    }
+    fn delete_tree<'a>(&'a self, folder: &'a Path) -> DeletingTree<'a> {
+        self.deleted.lock().unwrap().push(folder.to_owned());
+        Box::pin(async { Ok(TreeDeletion::Deleted) })
+    }
+}
+
+/// A file that a phone is still sending or has just sent is held, and its folder is not old news.
+#[test]
+fn an_upload_that_is_still_held_survives_the_cleanup() {
+    let world = World::with_rows(&[]);
+    let uploads = Arc::new(TwoUploads::default());
+    let mut cleanup = world.cleanup();
+    cleanup.uploads = Uploads {
+        files: uploads.clone(),
+        outside: uploads.clone(),
+        holds_folder: Arc::new(|name| name == HELD_UPLOAD),
+    };
+    wait_for(cleanup.clean(&owned(), &HashSet::new())).unwrap();
+    let deleted = uploads.deleted.lock().unwrap();
+    let names: Vec<_> = deleted
+        .iter()
+        .map(|path| path.file_name().unwrap())
+        .collect();
+    assert_eq!(names, [LEFT_UPLOAD]);
+}
+
+/// A folder that stays says why, so that one who finds it can tell.
+#[test]
+fn a_folder_that_cannot_be_taken_away_is_named_in_the_log() {
+    let written = Written::listen();
+    let world = world_with(&[], "worktrees", &["stuck"]);
+    world
+        .stuck_links
+        .borrow_mut()
+        .insert(path_of("worktrees", "stuck"));
+    add_folders(&world, "sessions", &["vanished", "locked"], DAY_MS);
+    world.disk.refuse_stat(&path_of("sessions", "vanished"));
+    world
+        .undeletable
+        .borrow_mut()
+        .insert(path_of("sessions", "locked"));
+    prune(&world);
+    let lines = written.take();
+    for start in [
+        "WARN [RESOURCE_CLEANUP] Kept worktree directory stuck: a linked folder would not come out",
+        "WARN [RESOURCE_CLEANUP] Skipping orphaned session directory (stat failed): vanished (code=",
+        "WARN [RESOURCE_CLEANUP] Could not remove orphaned session directory: locked (code=",
+    ] {
+        let found = lines.iter().any(|line| line.starts_with(start));
+        assert!(found, "{start}\nis not in\n{}", lines.join("\n"));
+    }
 }
 
 fn clean_to_do(world: &Rc<World>) -> Vec<Value> {

@@ -395,3 +395,58 @@ fn a_project_is_looked_at_before_it_is_opened() {
         },
     );
 }
+
+/// A nudge about one background command that runs for 90 minutes.
+fn nudge_about(shell_id: &str, command: &str) -> crate::NudgeInput {
+    crate::NudgeInput {
+        column_name: "Executing".to_owned(),
+        reason: None,
+        left_running: false,
+        blockers: Vec::new(),
+        restarted: false,
+        memory: crate::memory_gate::GateMemoryReading {
+            low: false,
+            free_bytes: None,
+        },
+        landed_siblings: Vec::new(),
+        base_branch: "main".to_owned(),
+        open_shells: vec![crate::OpenShellFact {
+            id: shell_id.to_owned(),
+            command: Some(command.to_owned()),
+            age_ms: 90.0 * 60_000.0,
+            output_bytes: None,
+        }],
+        can_mark_services: false,
+        holds_move: false,
+        held_move_to: None,
+    }
+}
+
+#[test]
+fn the_one_hold_of_an_agent_that_names_no_command_is_told_without_an_id() {
+    let held = kangentic_activity_tracking::background_shell::BACKGROUND_HOLD_ID;
+    let message = crate::nudge_message(&nudge_about(held, "npm test"));
+    assert!(
+        message.contains("Background work you started is still running (1h 30m)."),
+        "{message}"
+    );
+    assert!(!message.contains(held), "{message}");
+}
+
+#[test]
+fn a_nudge_that_is_too_long_to_type_leaves_the_command_out_first() {
+    let mut input = nudge_about("shell-one", &"x".repeat(80));
+    // Lengthens the column's name, one character at a time, until the command no longer fits.
+    let message = loop {
+        let message = crate::nudge_message(&input);
+        if !message.contains("xxxx") {
+            break message;
+        }
+        input.column_name.push('n');
+    };
+    assert!(message.encode_utf16().count() <= 960, "{message}");
+    assert!(
+        message.contains("Your background command shell-one (running 1h 30m) is still running."),
+        "{message}"
+    );
+}

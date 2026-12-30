@@ -76,6 +76,46 @@ fn app_git() -> AppGit {
     })))
 }
 
+/// A start stays on the branch the folder is on when tracked files are changed, and also when git cannot tell.
+// runs-here: the only process is git, in a temp folder
+#[tokio::test]
+async fn the_changed_files_of_a_folder_are_listed_and_a_failed_look_is_no_clean_one() {
+    let folder = tempfile::tempdir().unwrap();
+    let output = Command::new("git")
+        .args(["init", "-q", "-b", "main"])
+        .current_dir(folder.path())
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let checkout = app_git().at(folder.path().to_str().unwrap()).await.unwrap();
+    assert!(checkout.status().await.unwrap().is_empty());
+
+    std::fs::write(folder.path().join("new file.txt"), "x").unwrap();
+    let changed = checkout.status().await.unwrap();
+    let paths: Vec<&str> = changed.iter().map(|file| file.path.as_str()).collect();
+    assert_eq!(paths, ["new file.txt"]);
+    assert_eq!(
+        changed[0].working_dir, '?',
+        "git does not know it, so it holds no switch back"
+    );
+
+    let added = Command::new("git")
+        .args(["add", "new file.txt"])
+        .current_dir(folder.path())
+        .output()
+        .unwrap();
+    assert!(added.status.success(), "{added:?}");
+    let changed = checkout.status().await.unwrap();
+    assert_eq!(
+        (changed[0].index, changed[0].working_dir == '?'),
+        ('A', false),
+        "a tracked change holds the switch back"
+    );
+
+    std::fs::rename(folder.path().join(".git"), folder.path().join("moved")).unwrap();
+    assert!(checkout.status().await.is_err());
+}
+
 /// The commit a shell that is ready is compared with. It is never the one from before a step that may have moved the folder.
 // runs-here: the only process is git, in a temp folder
 #[tokio::test]

@@ -150,3 +150,29 @@ fn origin_position(entry: &TranscriptEntry) -> Option<Number> {
             .map(Number::new),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    /// The original reads the time, the id and the place of every entry, whatever its kind.
+    #[test]
+    fn an_entry_of_a_kind_nobody_knows_is_still_dated_named_and_placed() {
+        let entry = TranscriptEntry::Unknown(json!({
+            "kind": "later",
+            "ts": 1700,
+            "uuid": "a-1",
+            "origin": { "position": 3 }
+        }));
+        assert_eq!(time_of(&entry), Number::new(1700.0));
+        assert_eq!(uuid_of(&entry), "a-1");
+        assert_eq!(origin_position(&entry), Some(Number::new(3.0)));
+
+        let bare = TranscriptEntry::Unknown(json!({ "kind": "later" }));
+        assert_eq!(time_of(&bare), Number::new(0.0));
+        assert_eq!(uuid_of(&bare), "undefined");
+        assert_eq!(origin_position(&bare), None);
+    }
+}

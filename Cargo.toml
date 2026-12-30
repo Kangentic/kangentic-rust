@@ -203,6 +203,7 @@ kangentic-pty-lifecycle = { path = "crates/main/pty/lifecycle" }
 kangentic-pty-output = { path = "crates/main/pty/output" }
 kangentic-pty-screen-grid = { path = "crates/main/pty/screen-grid" }
 kangentic-pty-sessions = { path = "crates/main/pty/sessions" }
+kangentic-quiet-sessions = { path = "crates/port-tools/quiet-sessions" }
 kangentic-remote-hosts = { path = "crates/main/remote/hosts" }
 kangentic-remote-link = { path = "crates/main/remote/link" }
 kangentic-retrieval-embedder = { path = "crates/main/retrieval/embedder" }

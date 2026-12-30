@@ -36,6 +36,9 @@ use tokio::time::Instant;
 
 use crate::directory_move::FolderRenames;
 
+/// The stand-ins of the retrieval service look for theirs here.
+pub(super) use super::retrieval_folders::Folders;
+
 /// A temp folder by its real path, which goes with it.
 pub(super) struct TempFolder {
     path: String,
@@ -90,6 +93,8 @@ struct Fault {
 #[derive(Default)]
 struct Plays {
     faults: Vec<Fault>,
+    /// What ends with one of these is nothing the system knows.
+    unknown: Vec<&'static str>,
     calls: Vec<&'static str>,
 }
 
@@ -116,6 +121,11 @@ impl FaultyDisk {
 
     pub(super) fn fail_always(&self, call: &'static str, name: &'static str, code: &'static str) {
         self.fail_times(call, name, code, usize::MAX);
+    }
+
+    /// A path that ends with `name` is neither a file nor a folder nor a link, nor anything else with a name.
+    pub(super) fn make_unknown(&self, name: &'static str) {
+        self.0.lock().unwrap().unknown.push(name);
     }
 
     /// Nothing fails from now on.
@@ -181,7 +191,6 @@ macro_rules! on_the_real_disk {
 impl Files for FaultyDisk {
     on_the_real_disk! {
         "stat" fn stat(path: &str) -> FileStat;
-        "lstat" fn link_stat(path: &str) -> FileStat;
         "realpath" fn real_path(path: &str) -> String;
         "stat" fn identity(path: &str) -> FileIdentity;
         "read" fn read(path: &str) -> Vec<u8>;
@@ -196,6 +205,17 @@ impl Files for FaultyDisk {
         "mkdir" fn create_private_directory(path: &str) -> ();
         "chmod" fn make_private(directory: &str) -> ();
         "mkdtemp" fn create_temp_directory(prefix: &str) -> String;
+    }
+
+    fn link_stat(&self, path: &str) -> io::Result<FileStat> {
+        self.check("lstat", path)?;
+        let mut stat = SystemFiles.link_stat(path)?;
+        let plays = self.0.lock().unwrap();
+        if plays.unknown.iter().any(|name| path.ends_with(name)) {
+            stat.kind = EntryKind::Other;
+            stat.mode = None;
+        }
+        Ok(stat)
     }
 
     /// In the order of the alphabet. Each Linux disk has one of its own, and it decides what is copied before a fault.
@@ -255,7 +275,7 @@ impl Clock for TokioClock {
 }
 
 /// What the worktrees have of the app, for a test that asks nothing of it.
-struct Unasked;
+pub(super) struct Unasked;
 
 impl Telemetry for Unasked {
     fn track_event(&self, _: &str, _: Map<String, Value>) {}

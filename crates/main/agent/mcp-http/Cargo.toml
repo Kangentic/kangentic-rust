@@ -88,6 +88,7 @@ url.workspace = true
 
 [dev-dependencies]
 async-trait.workspace = true
+kangentic-mobile-bridge-relay.workspace = true
 kangentic-port-fixtures.workspace = true
 kangentic-speed-kit.workspace = true
 tempfile.workspace = true

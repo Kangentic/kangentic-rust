@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::io::ErrorKind;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -570,4 +571,45 @@ fn names_a_task() {
             &json!({ "result": result, "started": with_recorded_session(&started, 1) }),
         );
     });
+}
+
+/// A launch whose config folder cannot be written whole does not start.
+#[test]
+fn starts_no_copilot_whose_config_folder_cannot_be_written() {
+    let computer = Computer::new(LINUX, FakeDisk::default());
+    let config = "/p/.kangentic/sessions/one/copilot-config/settings.json";
+    computer
+        .disk
+        .fail("write", config, ErrorKind::PermissionDenied);
+    let adapter = CopilotAdapter::new(computer.services());
+    assert!(adapter.build_command(&session("one", "/p")).is_err());
+
+    // A program with a dollar sign and no drive is one that PowerShell cannot be given, for the hint about
+    // background commands as for the other hooks.
+    let computer = Computer::new(WINDOWS, FakeDisk::default());
+    let mut services = computer.services();
+    services.hook = AgentHook::new("/a$pp/kangentic-hook", WINDOWS);
+    let options = SpawnCommandOptions {
+        mcp_server_enabled: Some(true),
+        mcp_server_url: Some("http://127.0.0.1:4100/mcp/p/one".to_owned()),
+        mcp_server_token: Some("secret".to_owned()),
+        ..session("one", "/p")
+    };
+    assert!(
+        CopilotAdapter::new(services)
+            .build_command(&options)
+            .is_err()
+    );
+}
+
+/// A CLI in a distro that cannot be read is not asked what it can do.
+#[tokio::test]
+async fn says_that_a_copilot_of_an_unreadable_distro_takes_no_model() {
+    let computer = Computer::new(WINDOWS, FakeDisk::default());
+    computer.distro_is_off.store(true, Ordering::SeqCst);
+    let adapter = CopilotAdapter::new(computer.services());
+    let path = r"\\wsl.localhost\Ubuntu\usr\bin\copilot";
+    let capabilities = adapter.discover_capabilities(path).await;
+    assert_eq!(capabilities.supports_model_override, Some(false));
+    assert!(computer.runs.asked().is_empty());
 }

@@ -12,7 +12,7 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use bytes::Bytes;
 use indexmap::IndexMap;
 use kangentic_remote_link::Later;
-use kangentic_remote_link::connection::{Clock, Connection};
+use kangentic_remote_link::connection::{Clock, Connection, StreamEvent};
 use kangentic_remote_link::error::RemoteError;
 use kangentic_remote_link::helper::helper_server::{
     CoreEvents, HelperOutside, HelperServer, HelperServerOptions, PtyCore,
@@ -29,7 +29,7 @@ use kangentic_remote_link::protocol::messages::{HelperMethod, PortMessage, PtyCo
 use kangentic_remote_link::protocol::resume_endpoint::{EndpointLimits, LinkStream};
 use serde_json::{Value, json};
 use support::programs::FakePrograms;
-use support::wire::{Cut, slow_wire, wire};
+use support::wire::{Cut, brings, oversized_frame, slow_wire, wire};
 use support::{MemoryFiles, type_exit_steps};
 use tokio::sync::watch;
 use tokio::time::sleep;
@@ -43,6 +43,12 @@ struct FakeCore {
     scrollback: Mutex<String>,
     /// An agent that ends as it starts tells so before its start is answered.
     ends_at_once: Mutex<bool>,
+    /// The lines the helper wrote to its log.
+    log: Arc<Mutex<Vec<String>>>,
+    /// The largest message the helper splits, when a test needs a small one.
+    split_limit: Mutex<Option<usize>>,
+    /// The helper was not started from a folder of an installed version.
+    is_no_install: Mutex<bool>,
 }
 
 impl FakeCore {
@@ -54,6 +60,9 @@ impl FakeCore {
             may_start: watch::Sender::new(true),
             scrollback: Mutex::default(),
             ends_at_once: Mutex::default(),
+            log: Arc::default(),
+            split_limit: Mutex::default(),
+            is_no_install: Mutex::default(),
         })
     }
 
@@ -166,7 +175,14 @@ fn helper(
         outside,
     );
     options.endpoint = limits;
-    options.program_directory = Some("/home/dev/.kangentic/host/2.0.0".to_owned());
+    if !*core.is_no_install.lock().unwrap() {
+        options.program_directory = Some("/home/dev/.kangentic/host/2.0.0".to_owned());
+    }
+    if let Some(limit) = *core.split_limit.lock().unwrap() {
+        options.max_split_message_bytes = limit;
+    }
+    let log = Arc::clone(&core.log);
+    options.log = Arc::new(move |line| log.lock().unwrap().push(line.to_owned()));
     let core = Arc::clone(core);
     HelperServer::new(options, move |events| {
         assert!(core.events.set(events).is_ok());
@@ -212,7 +228,11 @@ impl LinkStream for Budgeted {
 
 impl Host {
     fn new(limits: EndpointLimits) -> Arc<Self> {
-        let (disk, programs, core) = (MemoryFiles::new(), FakePrograms::default(), FakeCore::new());
+        Self::with_core(limits, FakeCore::new())
+    }
+
+    fn with_core(limits: EndpointLimits, core: Arc<FakeCore>) -> Arc<Self> {
+        let (disk, programs) = (MemoryFiles::new(), FakePrograms::default());
         Arc::new(Self {
             helper: Mutex::new(helper(&disk, &programs, &core, limits)),
             core,
@@ -675,4 +695,135 @@ async fn a_core_with_threads_of_its_own_never_locks_the_helper_up() {
         assert_eq!(told(from), (0..200).collect::<Vec<u64>>());
     }
     assert_eq!(host.core.commands_of("write").len(), 50);
+}
+
+/// The helper can be newer or older than the app, so a request it cannot read gets an answer that says why.
+/// A request left without one would keep its caller waiting.
+#[tokio::test(start_paused = true)]
+async fn a_request_the_helper_cannot_read_is_answered_with_why() {
+    let host = Host::new(EndpointLimits::default());
+    let linked = host.link("install-a", "boot-1").await;
+    let unreadable = "the request's parameters cannot be read: ";
+    for method in [HelperMethod::ReadFile, HelperMethod::UnwatchHooks] {
+        let error = linked.ask(method, json!({})).await.unwrap_err();
+        assert_eq!(error.name, "TypeError", "{method:?}");
+        assert!(error.message.starts_with(unreadable), "{}", error.message);
+    }
+    let error = linked
+        .link
+        .request("spawn", json!(7), None)
+        .await
+        .unwrap_err();
+    assert!(error.message.starts_with(unreadable), "{}", error.message);
+    let error = linked
+        .link
+        .request("spawn", json!({ "sessionId": "s1" }), None)
+        .await
+        .unwrap_err();
+    assert_eq!(error.message, "the spawn names no PTY");
+    assert_eq!(host.live(), 0);
+    // Parameters that name no request have their replay answered all the same.
+    let replay = linked
+        .link
+        .request("getScrollbackForRenderer", json!(7), None)
+        .await;
+    assert!(replay.is_ok(), "{replay:?}");
+}
+
+/// An event that names its terminal by the session alone still comes after the start it belongs to.
+#[tokio::test(start_paused = true)]
+async fn what_is_told_of_a_session_as_it_starts_comes_after_its_start() {
+    let host = Host::new(EndpointLimits::default());
+    host.core.may_start.send_replace(false);
+    let linked = host.link("install-a", "boot-1").await;
+    let started = linked.link.request("spawn", spawn("s1", 41), None);
+    pass(5).await;
+    host.core
+        .tell(json!({ "type": "early", "sessionId": "s1" }));
+    pass(5).await;
+    let early = || {
+        linked.told(|output| match output {
+            LinkOutput::Event(event) if event.kind() == "early" => Some(()),
+            _ => None,
+        })
+    };
+    assert_eq!(early().len(), 0);
+    host.core.may_start.send_replace(true);
+    started.await.unwrap();
+    pass(5).await;
+    assert_eq!(early().len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_fits_no_message_is_logged_and_the_link_goes_on() {
+    let core = FakeCore::new();
+    *core.split_limit.lock().unwrap() = Some(1024 * 1024);
+    let host = Host::with_core(EndpointLimits::default(), core);
+    let linked = host.link("install-a", "boot-1").await;
+    let window = Arc::new(Shown::default());
+    linked.link.attach_renderer_port(1, window.clone());
+    let focus = json!({ "type": "setRendererFocus", "rendererId": 1, "sessionIds": ["s1"] });
+    linked
+        .link
+        .post(serde_json::from_value(focus).unwrap())
+        .unwrap();
+    linked.spawn("s1", 41).await;
+    host.core
+        .tell(json!({ "type": "huge", "data": "x".repeat(300 * 1024) }));
+    host.core.print("s1", &"y".repeat(2 * 1024 * 1024));
+    host.core.print("s1", "after");
+    pass(5).await;
+    let log = host.core.log.lock().unwrap().clone();
+    let thrown: Vec<&String> = log
+        .iter()
+        .filter(|line| line.starts_with("a handler threw: "))
+        .collect();
+    assert_eq!(thrown.len(), 2, "{log:?}");
+    assert!(thrown[0].contains("FrameTooLargeError"), "{thrown:?}");
+    let after = json!({ "type": "data", "sessionId": "s1", "data": "after" });
+    assert_eq!(*window.0.lock().unwrap(), [after]);
+    assert_eq!(linked.link.state(), RemoteLinkState::Connected);
+}
+
+/// A terminal's id that is no number names no terminal, so nothing is typed anywhere.
+#[tokio::test(start_paused = true)]
+async fn a_command_whose_terminal_is_no_number_reaches_no_terminal() {
+    let host = Host::new(EndpointLimits::default());
+    let linked = host.link("install-a", "boot-1").await;
+    linked.spawn("s1", 41).await;
+    for pty_id in [json!("41"), json!(41)] {
+        let write = json!({ "type": "write", "ptyId": pty_id, "data": "x" });
+        linked
+            .link
+            .post(serde_json::from_value(write).unwrap())
+            .unwrap();
+    }
+    pass(5).await;
+    let written = json!({ "type": "write", "ptyId": 1, "data": "x" });
+    assert_eq!(host.core.commands_of("write"), [written]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_damaged_connection_to_the_helper_is_ended_with_why() {
+    let host = Host::new(EndpointLimits::default());
+    let damaged = vec![StreamEvent::Data(oversized_frame())];
+    host.helper.lock().unwrap().accept(brings(damaged));
+    pass(5).await;
+    let log = host.core.log.lock().unwrap().clone();
+    let why = "connection ended: the stream is damaged (too-large: ";
+    assert!(log.iter().any(|line| line.starts_with(why)), "{log:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_helper_that_is_no_install_names_no_version() {
+    let core = FakeCore::new();
+    *core.is_no_install.lock().unwrap() = true;
+    let host = Host::with_core(EndpointLimits::default(), core);
+    let linked = host.link("install-a", "boot-1").await;
+    let info = linked
+        .ask(HelperMethod::ProgramInfo, json!({}))
+        .await
+        .unwrap();
+    assert!(info.get("version").is_none_or(Value::is_null), "{info}");
+    assert_eq!(info["installedVersions"], json!([]));
 }

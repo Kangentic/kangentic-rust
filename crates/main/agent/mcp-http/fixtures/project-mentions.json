@@ -10,6 +10,8 @@
     {"input":[[{"name":"Website","isActive":false}],"x","````\n```\nWebsite\n````\nWebsite"],"output":[{"name":"Website","registeredName":"Website","strength":"weak","where":"mention"}]},
     {"input":[[{"name":"Website","isActive":false}],"x","```\n~~~\nWebsite"],"output":[]},
     {"input":[[{"name":"Website","isActive":false}],"x","  ```\nWebsite\n  `````  \nin Website"],"output":[{"name":"Website","registeredName":"Website","strength":"weak","where":"mention"}]},
+    {"input":[[{"name":"Website","isActive":false}],"/srv/x in the Website board",""],"output":[{"name":"Website","registeredName":"Website","strength":"strong","where":"title"}]},
+    {"input":[[{"name":"Website","isActive":false}],"x","C:\\repos\\app: add it to Website"],"output":[{"name":"Website","registeredName":"Website","strength":"strong","where":"phrase"}]},
     {"input":[[{"name":"Website","isActive":false}],"x","https://a.example/Website and www.Website.example, x://Website"],"output":[]},
     {"input":[[{"name":"Personal","isActive":false},{"name":"orbit-api","isActive":false}],"a personal note","ORBIT-API and personal"],"output":[{"name":"orbit-api","registeredName":"orbit-api","strength":"weak","where":"mention"}]},
     {"input":[[{"name":"Personal","isActive":false}],"Personal notes",""],"output":[{"name":"Personal","registeredName":"Personal","strength":"weak","where":"title"}]},

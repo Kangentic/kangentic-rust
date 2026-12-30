@@ -63,6 +63,7 @@
     {"input":["//srv//share",["..","t"]],"output":"\\\\srv\\share\\t"},
     {"input":["\\\\srv\\\\",[".kangentic","tasks","id","attachments"]],"output":"\\\\srv\\.kangentic\\tasks\\id\\attachments"},
     {"input":["\\\\srv\\\\",["x_..png"]],"output":"\\\\srv\\x_..png\\"},
-    {"input":["\\\\srv\\\\",["..","t"]],"output":"\\\\srv\\..\\t"}
+    {"input":["\\\\srv\\\\",["..","t"]],"output":"\\\\srv\\..\\t"},
+    {"input":["\\\\srv",[""]],"output":"\\srv"}
   ]
 }

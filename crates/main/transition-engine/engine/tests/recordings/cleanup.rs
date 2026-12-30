@@ -21,7 +21,7 @@ use crate::cases;
 use crate::cleanup_world::{
     FakeGit, FakeWorktrees, Look, NoFailures, PROJECT, RemovalAnswers, World,
 };
-use crate::harness::wait_for;
+use crate::harness::{Written, wait_for};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -187,6 +187,8 @@ fn a_workflow_is_read_from_the_database_of_its_project() {
 
 #[test]
 fn worktrees_of_finished_tasks_are_removed_again() {
+    let written = Written::listen();
+    let mut summed_up = 0;
     for case in cases("done-removal-retries") {
         let scenario = case.raw_argument(0).unwrap();
         let world = World::with_rows(
@@ -215,7 +217,18 @@ fn worktrees_of_finished_tasks_are_removed_again() {
         case.assert_returns(
             &json!({ "cleaned": cleaned, "log": world.log.take(), "tasks": world.tasks_left() }),
         );
+        // The count of what is still there is told only in the log.
+        let start = format!("INFO [RESOURCE_CLEANUP] Retry pass: cleaned {cleaned}, still-stuck ");
+        let lines = written.take();
+        if cleaned > 0 {
+            assert!(
+                lines.iter().any(|line| line.starts_with(&start)),
+                "{lines:?}"
+            );
+            summed_up += 1;
+        }
     }
+    assert!(summed_up > 0);
 }
 
 #[derive(Deserialize)]

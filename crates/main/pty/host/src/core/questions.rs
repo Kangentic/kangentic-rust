@@ -230,7 +230,9 @@ mod tests {
     ];
 
     /// The last three are asked, and no window answers them.
-    const NOT_ASKED: [&str; 23] = [
+    const NOT_ASKED: [&str; 24] = [
+        // A third kind of terminal, which no window answers either.
+        "\x1b[=c",
         "\x1b[1;1H",
         "\x1b[2J",
         "\x1b[?1049h",

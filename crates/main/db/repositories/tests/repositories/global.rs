@@ -11,7 +11,7 @@ use kangentic_db_repositories::{
     GlobalDatabase, ProjectGroupRepository, ProjectRepository, RepositoryError, SoftAccess,
     SshHostRepository,
 };
-use kangentic_shared_types::{Number, ProjectRemote, RateLimitWindow};
+use kangentic_shared_types::{Number, ProjectCreateInput, ProjectRemote, RateLimitWindow};
 use rusqlite::Connection;
 use serde_json::json;
 
@@ -197,6 +197,52 @@ fn dev_ports() {
             other => panic!("{other}"),
         }
     });
+}
+
+/// The original runs each of these in a transaction, so the list of projects is never left half renumbered or a
+/// group half taken away.
+#[test]
+fn a_write_to_the_list_of_projects_that_fails_halfway_changes_nothing() {
+    let world = World::new(Global);
+    let listeners = listeners(&world.asked);
+    let (connection, stamps, asked) = (&world.connection, &world.stamps, &world.asked);
+    let projects = ProjectRepository::new(connection, stamps, &listeners, asked, asked);
+    let groups = ProjectGroupRepository::new(connection, stamps);
+    let input = |name: &str| -> ProjectCreateInput {
+        let input = json!({ "name": name, "path": format!("/work/{name}") });
+        serde_json::from_value(input).unwrap()
+    };
+    let group = groups
+        .create(&serde_json::from_value(json!({ "name": "G" })).unwrap())
+        .unwrap();
+    let first = projects.create(&input("one")).unwrap();
+    projects.create(&input("two")).unwrap();
+    projects.set_group(&first.id, Some(&group.id)).unwrap();
+    let before = json!([projects.list().unwrap(), groups.list().unwrap()]);
+
+    let fail = |at: &str| {
+        let trigger =
+            format!("CREATE TRIGGER fails BEFORE {at} BEGIN SELECT RAISE(ABORT, 'disk full'); END");
+        connection.execute_batch(&trigger).unwrap();
+    };
+    let still = || {
+        connection.execute_batch("DROP TRIGGER fails").unwrap();
+        assert_eq!(
+            json!([projects.list().unwrap(), groups.list().unwrap()]),
+            before
+        );
+    };
+
+    fail("INSERT ON projects");
+    assert!(projects.create(&input("three")).is_err());
+    still();
+    // The row is gone by then, and the others get their new positions.
+    fail("UPDATE ON projects");
+    assert!(projects.delete(&first.id).is_err());
+    still();
+    fail("DELETE ON project_groups");
+    assert!(groups.delete(&group.id).is_err());
+    still();
 }
 
 /// A global database that does not open.

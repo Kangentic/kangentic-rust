@@ -635,6 +635,55 @@ async fn copies_a_picture_only_from_the_drivers_own_folder() {
     }
 }
 
+/// The driver's own folder is one an agent needs approval for, so the picture that is handed over names the copy.
+#[tokio::test]
+async fn a_copied_picture_is_handed_over_under_the_name_of_its_copy() {
+    let mut copied = 0;
+    for case in cases("capture-copies") {
+        let files = Arc::new(MemoryFiles::new(case.files()));
+        let file_path: String = case.argument(0);
+        let shot = Screenshot {
+            image: ScreenshotImage::File {
+                file_path: file_path.clone(),
+                file_uri: String::new(),
+                reason: FileReason::Requested,
+            },
+            format: ImageFormat::Jpeg,
+            byte_length: 0,
+            width: 0,
+            height: 0,
+            viewport_width: 0.0,
+            viewport_height: 0.0,
+            device_scale_factor: 1.0,
+            pixels_per_css_pixel: 1.0,
+            metrics_available: true,
+            scale: 1.0,
+            full_page: false,
+            element_clip: None,
+            retries: 0,
+            note: None,
+        };
+        let captures = captures(&Scene::default(), &files, None);
+        let handed = captures.copy_and_name(CapturePrefix::Artifact, shot).await;
+        let (shot, copy) = handed.unwrap();
+        let ScreenshotImage::File {
+            file_path: named, ..
+        } = shot.image
+        else {
+            panic!("a picture in a file became another one");
+        };
+        match copy {
+            Some(copy) => {
+                assert_eq!(named, copy.file_path);
+                assert_ne!(named, file_path);
+                copied += 1;
+            }
+            None => assert_eq!(named, file_path),
+        }
+    }
+    assert!(copied > 0, "no case has a picture that is copied");
+}
+
 #[test]
 fn puts_captures_where_their_agent_may_read() {
     for (fixture, platform) in [

@@ -233,3 +233,39 @@ pub(crate) fn event(value: Value) -> PtyEvent {
         _ => PtyEvent(JsonObject::new()),
     }
 }
+
+#[cfg(test)]
+mod part_errors {
+    use super::*;
+
+    /// The name is what tells a broken stream of parts from another failure.
+    #[test]
+    fn a_part_that_breaks_the_protocol_keeps_its_name() {
+        let error = RemoteError::from(&MessagePartError::NoLengthPrefix);
+        assert_eq!(error.name, "MessagePartError");
+        assert_eq!(
+            error.message,
+            "a message in parts is shorter than its length prefix"
+        );
+    }
+}
+
+#[cfg(test)]
+mod outbox {
+    use super::*;
+
+    /// A receiver that panics must not leave every later result waiting for a turn that never ends.
+    #[test]
+    fn results_still_go_out_after_a_receiver_panicked() {
+        let outbox = Outbox::default();
+        outbox.add([1]);
+        let cut_short = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            outbox.hand_out(|_| std::panic::resume_unwind(Box::new("the receiver broke")));
+        }));
+        assert!(cut_short.is_err());
+        outbox.add([2]);
+        let mut given = Vec::new();
+        outbox.hand_out(|item| given.push(item));
+        assert_eq!(given, [2]);
+    }
+}
