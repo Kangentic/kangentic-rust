@@ -70,6 +70,15 @@ pub(super) fn read_by(core: &AgentRun, conversation: &str) -> String {
     fs::read_to_string(file).unwrap_or_default()
 }
 
+/// Waits until the first message of a conversation is sent. Its Enter comes seconds after its
+/// words, and later the longer it is. What is typed in between is sent with it.
+async fn first_message_is_sent(core: &AgentRun, conversation: &str) {
+    until("the first message is sent", LIMIT, || {
+        read_by(core, conversation).contains('\r')
+    })
+    .await;
+}
+
 /// The conversation of a task's Design agent, as its task keeps it for the next start.
 fn kept_conversation(core: &AgentRun, project_id: &str, task_id: &str) -> Option<Value> {
     let file = core.folder.path();
@@ -778,6 +787,7 @@ async fn a_note_that_the_design_agent_cannot_take_is_told_and_its_picture_goes_w
     also_in_the_agent(&core, ASKS_IN_BETWEEN);
     let mut studio = Studio::of(core, &[BRIEF]).await;
     studio.reads(BRIEF).await;
+    first_message_is_sent(&studio.core, &studio.conversation).await;
     let page = studio.draw("A door");
     let first = json!({ "path": page, "name": "The door" });
     let id = id_in(&studio.design.does("kangentic_artifact_save", first).await);
@@ -839,6 +849,7 @@ async fn a_design_agent_at_rest_ends_while_its_task_is_closed_and_the_next_messa
         read_by(core, &others).contains("Draw the window.")
     })
     .await;
+    first_message_is_sent(core, &others).await;
     type_in_terminal(core, &typed_in, "Not so").await;
     until("the owner's words are typed", LIMIT, || {
         read_by(core, &others).ends_with("Not so")
@@ -853,6 +864,12 @@ async fn a_design_agent_at_rest_ends_while_its_task_is_closed_and_the_next_messa
     .await;
     sleep(TURN_OVER).await;
     assert!(folder.join(&typed_in).exists());
+    // Its turn is over as well, so only the words kept it.
+    let asked = json!({ "projectId": null });
+    let activity = core.send::<sessions::GetActivity>(asked).await;
+    let activity = serde_json::to_value(activity).unwrap();
+    assert_eq!(activity[&typed_in], "idle", "{activity}");
+    assert!(read_by(core, &others).ends_with("Not so"));
 
     let resumed = format!("--resume {}", studio.conversation);
     assert_eq!(core.started_with(&resumed), 0);
