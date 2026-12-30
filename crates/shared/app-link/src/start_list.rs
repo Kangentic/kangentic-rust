@@ -126,8 +126,8 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
     ),
     (
         "main/core/src/git.rs",
-        2,
-        "the sign-ins, which `SERVICES` starts, and each copy into a new worktree",
+        1,
+        "the sign-ins, which `SERVICES` starts",
     ),
     (
         "main/core/src/remote/hosts.rs",
@@ -220,11 +220,6 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
         "main/core/src/agent/preview_programs.rs",
         2,
         "passes on the start of git or the agent that somebody else asked for",
-    ),
-    (
-        "main/core/src/agent/programs.rs",
-        2,
-        "git, which a question or a service asks for, and the wait for its end",
     ),
     (
         "main/core/src/projects.rs",

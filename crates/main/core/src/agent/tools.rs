@@ -354,7 +354,7 @@ fn messages(
     let check = ConnectionCheck {
         http: Rc::new(http),
         distros: Arc::clone(&sides.agents.distros),
-        // `programs.rs` refuses it.
+        // `only_git.rs` refuses it.
         run_wsl: system_wsl(Arc::clone(&sides.git.off_main)),
         start_relay: Arc::new(move |directory, events_path| relays.start(directory, events_path)),
         files: Arc::new(SystemFiles),

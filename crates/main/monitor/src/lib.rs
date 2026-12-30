@@ -31,7 +31,7 @@ pub use peek_tracker::{MonitorPeekTracker, PeeksChanged, SAMPLE_INTERVAL};
 pub use snapshot::{
     DESCRIPTION_MAX_UNITS, FINISHED_ROWS_MAX, FINISHED_WINDOW_MS, build_monitor_snapshot,
 };
-pub use task_detail::{ProjectSettings, build_task_detail_bundle};
+pub use task_detail::{ProjectSettings, build_task_detail_bundle, shortcuts_of};
 
 use crate::error::BoardError;
 

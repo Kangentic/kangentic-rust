@@ -3,6 +3,7 @@
 use kangentic_shared_types::{
     AppConfig, TaskDetailBundle, TaskDetailBundleConfig, TaskDetailBundleShortcut,
 };
+use serde_json::{Map, Value};
 
 use super::MonitorProjects;
 use crate::error::BoardError;
@@ -56,4 +57,49 @@ pub fn build_task_detail_bundle(
         },
         project_path: project.path,
     }))
+}
+
+/// The shortcuts of a project's files. What somebody broke of one there is empty, as in the settings, and one of no known place
+/// is left out.
+#[must_use]
+pub fn shortcuts_of(entries: &[Map<String, Value>]) -> Vec<TaskDetailBundleShortcut> {
+    let shown = entries.iter().filter_map(|entry| {
+        let text = |name| entry.get(name).and_then(Value::as_str).map(str::to_owned);
+        Some(TaskDetailBundleShortcut {
+            id: text("id"),
+            label: text("label").unwrap_or_default(),
+            icon: text("icon"),
+            command: text("command").unwrap_or_default(),
+            source: serde_json::from_value(entry.get("source")?.clone()).ok()?,
+        })
+    });
+    shown.collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_broken_shortcut_is_shown_with_what_is_left_of_it() {
+        let entries = [
+            json!({ "id": "a", "label": "Open", "icon": "code", "command": "code .", "source": "team" }),
+            json!({ "id": 5, "label": ["x"], "command": null, "source": "local" }),
+            json!({ "id": "b", "label": "Nowhere", "command": "x", "source": "elsewhere" }),
+            json!({ "id": "c", "label": "Without a place", "command": "x" }),
+        ];
+        let entries = entries.map(|entry| entry.as_object().unwrap().clone());
+        let shown = serde_json::to_value(shortcuts_of(&entries)).unwrap();
+        let shown = shown.as_array().unwrap();
+        assert_eq!(shown.len(), 2);
+        assert_eq!(shown[0], json!(entries[0]));
+        let left = [
+            &shown[1]["label"],
+            &shown[1]["command"],
+            &shown[1]["source"],
+        ];
+        assert_eq!(left, ["", "", "local"]);
+        assert!(shown[1]["id"].is_null());
+    }
 }

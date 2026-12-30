@@ -189,10 +189,10 @@ mod tests {
     use kangentic_database::SystemStamps;
 
     use super::*;
-    use crate::agent::programs::OnlyGit;
     use crate::desk::app_paths;
     use crate::outside::{FoldersOfReports, Log};
     use crate::tests::git_messages::{fill_repository, git};
+    use kangentic_git_worktrees::only_git::OnlyGit;
 
     struct TrustsNothing;
 

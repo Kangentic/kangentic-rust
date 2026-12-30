@@ -21,7 +21,8 @@
 //! In a preview that its launcher has put in a job, a Git that takes too long is ended, because the fence sees to it that
 //! nothing else is.
 //!
-//! Agents and their terminals do not come here. `session_side.rs` starts those, and only where `may_start.rs` lets it.
+//! Agents and their terminals do not come here. The core starts those (`session_side.rs`), and only where its `may_start.rs`
+//! lets it.
 
 use std::env;
 use std::ffi::OsStr;
@@ -35,11 +36,11 @@ use kangentic_agent_common::process::{
     SignalTarget, SpawnOptions,
 };
 use kangentic_git_core::repository_config::{RepositoryConfig, address_of_file, local_folder};
-use kangentic_git_worktrees::sparse_exclusion::WORKTREE_SPARSE_PATTERNS;
+use kangentic_program::place::plain_path as plain;
 use kangentic_run_guard::{RunGuard, RunRefused};
 use tokio::sync::mpsc::{self, UnboundedSender};
 
-use crate::paths::plain;
+use crate::sparse_exclusion::WORKTREE_SPARSE_PATTERNS;
 
 /// The folders Git does not look for a repository in, nor above.
 const CEILING: &str = "GIT_CEILING_DIRECTORIES";
@@ -576,7 +577,7 @@ mod tests {
     use super::*;
     use std::sync::MutexGuard;
 
-    use crate::paths::tests::link;
+    use crate::disk::{LinkKind, WorktreeDisk as _};
 
     /// Notes what would start.
     #[derive(Default)]
@@ -878,7 +879,14 @@ mod tests {
         for made in [&real, &bench.project.join("src")] {
             fs::create_dir_all(made).unwrap();
         }
-        link(&real, &bench.project.join("away"));
+        let (real_text, away) = (real.display(), bench.project.join("away"));
+        kangentic_agent_common::files::SystemFiles
+            .make_link(
+                &real_text.to_string(),
+                &away.display().to_string(),
+                LinkKind::Junction,
+            )
+            .unwrap();
         for named in [
             "src/main.rs",
             "main:src/main.rs",
@@ -1041,6 +1049,94 @@ mod tests {
         assert!(bench.programs.signal(target, Some(Signal::Kill)).is_err());
         assert!(bench.programs.signal(target, None).is_ok());
         assert_eq!(*lock(&bench.started.signals), [None]);
+    }
+
+    // runs-here: what would start or stop a program is a fake that only notes it.
+    #[tokio::test]
+    async fn nothing_ends_a_tree_and_a_git_ends_only_where_that_was_said() {
+        let mut bench = bench();
+        let project = Some(bench.project.as_path());
+        let git = |bench: &Bench| {
+            let options = SpawnOptions {
+                cwd: Some(bench.project.display().to_string()),
+                ..SpawnOptions::default()
+            };
+            bench.programs.spawn("git", &["fetch".to_owned()], &options)
+        };
+        // Without its number nobody can go around the fence.
+        assert_eq!(git(&bench).handle.pid(), None);
+        let mut refused = bench.programs.end_tree(4);
+        let first = refused.events.try_recv().unwrap();
+        assert!(
+            matches!(&first, ChildEvent::Failed(error) if error.code.as_deref() == Some("EPERM")),
+            "{first:?}"
+        );
+        assert_eq!(refused.handle.pid(), None);
+        assert!(!refused.handle.kill(Signal::Kill));
+        refused.handle.write_stdin(b"x");
+        refused.handle.end_stdin();
+        assert_eq!(refused.handle.exit_status().code, Some(-1));
+        assert!(lock(&bench.started.signals).is_empty());
+        assert!(bench.runs("git", project, &["status"]));
+
+        bench.programs = bench.programs.may_be_ended();
+        assert_eq!(git(&bench).handle.pid(), Some(4));
+
+        bench.programs.git = None;
+        let before = lock(&bench.started.asked).len();
+        let missing = git(&bench).events.try_recv().unwrap();
+        assert!(
+            matches!(&missing, ChildEvent::Failed(error) if error.message == "spawn git ENOENT"),
+            "{missing:?}"
+        );
+        assert_eq!(lock(&bench.started.asked).len(), before);
+    }
+
+    // runs-here: what would start or stop a program is a fake that only notes it.
+    #[tokio::test]
+    async fn an_address_an_input_and_a_drive_are_looked_at_as_paths() {
+        let bench = bench();
+        let project = Some(bench.project.as_path());
+        let address = |path: &Path| {
+            let path = path.display().to_string().replace('\\', "/");
+            format!("file:///{}", path.trim_start_matches('/'))
+        };
+        let (beside, outside) = (
+            bench.project.with_file_name("beside"),
+            bench.folder.path().join("real"),
+        );
+        let adds = |url: &str| bench.runs("git", project, &["remote", "add", "far", url]);
+        assert!(adds(&address(&beside)) && !adds(&address(&outside)));
+        // The empty side of a comparison with a new file.
+        assert!(bench.runs("git", project, &["diff", "--no-index", "/dev/null", "new"]));
+
+        let reads = |file: &Path| {
+            let options = SpawnOptions {
+                cwd: Some(bench.project.display().to_string()),
+                stdin_file: Some(file.display().to_string()),
+                ..SpawnOptions::default()
+            };
+            let args = ["apply".to_owned()];
+            let mut child = bench.programs.spawn("git", &args, &options);
+            !matches!(child.events.try_recv(), Ok(ChildEvent::Failed(_)))
+        };
+        assert!(reads(Path::new("a.patch")) && !reads(&outside));
+
+        if cfg!(windows) {
+            let own = drive_of(&bench.project).unwrap();
+            for letter in (b'A'..=b'Z').filter(|&letter| letter != own) {
+                let named = format!("{}:name", char::from(letter));
+                // Without such a drive it can only be a branch, or a file of a commit.
+                let is_there = Path::new(&format!(r"{}:\", char::from(letter))).exists();
+                assert_eq!(
+                    bench.runs("git", project, &["log", &named]),
+                    !is_there,
+                    "{named}"
+                );
+            }
+        }
+        assert_eq!(drive_of(Path::new("src")), None);
+        assert_eq!(drive_of(Path::new(r"\\server\share\a")), None);
     }
 
     #[test]
