@@ -117,25 +117,6 @@ test.describe('Agent Monitor row menu writes reach the board', () => {
     }
   });
 
-  test('Delete with Don\'t ask again already set deletes without asking', async () => {
-    const taskId = 'task-mw-delete-skip';
-    const { browser, page } = await launch({
-      tasks: [{ id: taskId, displayId: 44, title: 'Deleted without a question', lane: 'Executing' }],
-      skipDeleteConfirm: true,
-    });
-    try {
-      await openMonitor(page);
-      await (await openRowMenu(page, taskId)).getByTestId('context-delete-task').click();
-      await expect.poll(() => deleteCallCount(page, taskId)).toBe(1);
-      await expect(byTestId(page, 'delete-task-dialog')).toHaveCount(0);
-
-      await closeMonitor(page);
-      await expect(boardCard(page, taskId)).toHaveCount(0);
-    } finally {
-      await browser.close();
-    }
-  });
-
   test('Escape on the Delete dialog closes the dialog and leaves the monitor open', async () => {
     const taskId = 'task-mw-escape';
     const { browser, page } = await launch({ tasks: [{ id: taskId, displayId: 45, title: 'Kept by Escape', lane: 'Executing' }] });

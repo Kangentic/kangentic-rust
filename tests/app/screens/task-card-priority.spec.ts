@@ -157,15 +157,70 @@ test.describe('Task card priority and labels', () => {
     await browser?.close();
   });
 
-  test('the meter sits in the title row, after #N, named for its level', async () => {
-    const mark = card(page, LABELLED_TASK_ID).locator('[data-card-title-row] > [data-testid="priority-pill"]');
-    await expect(mark).toHaveAccessibleName('Priority: High');
-    await expect(mark).toHaveAttribute('data-variant', 'inline');
-    // High is the third of four levels above None: three filled bars of four.
-    await expect(mark.locator('[data-testid="priority-meter"] > span')).toHaveCount(4);
-    await expect(mark.locator('[data-testid="priority-meter"] [data-filled]')).toHaveCount(3);
-    // The meter follows the ticket number directly.
-    await expect(card(page, LABELLED_TASK_ID).locator('[data-testid="task-card-display-id"] + [data-testid="priority-pill"]')).toHaveCount(1);
+  test('the meter is bare in the title row after #N, the label row holds labels only, and the footer rule closes that row alone', async () => {
+    await test.step('the meter sits in the title row, after #N, named for its level', async () => {
+      const mark = card(page, LABELLED_TASK_ID).locator('[data-card-title-row] > [data-testid="priority-pill"]');
+      await expect(mark).toHaveAccessibleName('Priority: High');
+      await expect(mark).toHaveAttribute('data-variant', 'inline');
+      // High is the third of four levels above None: three filled bars of four.
+      await expect(mark.locator('[data-testid="priority-meter"] > span')).toHaveCount(4);
+      await expect(mark.locator('[data-testid="priority-meter"] [data-filled]')).toHaveCount(3);
+      // The meter follows the ticket number directly.
+      await expect(card(page, LABELLED_TASK_ID).locator('[data-testid="task-card-display-id"] + [data-testid="priority-pill"]')).toHaveCount(1);
+    });
+
+    await test.step('the label row holds labels only', async () => {
+      const pills = card(page, LABELLED_TASK_ID).locator('[data-testid="task-pills"]');
+      await expect(pills.locator('> *')).toHaveText(['ui', 'git']);
+      await expect(pills.locator('[data-testid="priority-pill"]')).toHaveCount(0);
+    });
+
+    await test.step('the meter is bare and adds no height to the title row', async () => {
+      const mark = card(page, LABELLED_TASK_ID).locator('[data-testid="priority-pill"]');
+      const look = await mark.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return { background: style.backgroundColor, border: style.borderTopWidth, width: element.getBoundingClientRect().width };
+      });
+      expect(look.background).toBe('rgba(0, 0, 0, 0)');
+      expect(look.border).toBe('0px');
+      // The 18px meter with no padding of its own; the title row's gap spaces it.
+      expect(look.width).toBeGreaterThan(17);
+      expect(look.width).toBeLessThan(19);
+      const withMeter = await card(page, LABELLED_TASK_ID).locator('[data-card-title-row]').boundingBox();
+      const withoutMeter = await card(page, NONE_TASK_ID).locator('[data-card-title-row]').boundingBox();
+      expect(Math.abs((withMeter?.height ?? 0) - (withoutMeter?.height ?? 0))).toBeLessThanOrEqual(0.5);
+      // Equal 10px bars, centered on the row (#1160): the rising meter's lit
+      // bars sat low beside #N and the globe.
+      const meterBox = await mark.locator('[data-testid="priority-meter"]').boundingBox();
+      expect(Math.abs((meterBox?.height ?? 0) - 10)).toBeLessThanOrEqual(0.5);
+      const meterCenter = (meterBox?.y ?? 0) + (meterBox?.height ?? 0) / 2;
+      const rowCenter = (withMeter?.y ?? 0) + (withMeter?.height ?? 0) / 2;
+      expect(Math.abs(meterCenter - rowCenter)).toBeLessThanOrEqual(1);
+    });
+
+    await test.step('the bottom entry of the scale draws no meter', async () => {
+      const noneCard = card(page, NONE_TASK_ID);
+      await expect(noneCard.locator('[data-testid="task-pills"]')).toHaveText('refactor');
+      await expect(noneCard.locator('[data-testid="priority-pill"]')).toHaveCount(0);
+    });
+
+    await test.step('under an agent trail, the footer rule closes a label row and nothing else', async () => {
+      // The trails must be showing, or a rule is there for another reason.
+      await expect(card(page, TRAIL_TASK_ID).locator('[data-testid="task-card-trail"]')).toBeVisible();
+      await expect(card(page, LABELLED_TRAIL_TASK_ID).locator('[data-testid="task-card-trail"]')).toBeVisible();
+      // Priority only: the meter is in the title row, so no row stands under the trail.
+      await expect(card(page, TRAIL_TASK_ID).locator('[data-card-title-row] > [data-testid="priority-pill"]')).toHaveAccessibleName('Priority: Medium');
+      await expect(card(page, TRAIL_TASK_ID).locator('[data-testid="task-pills"]')).toHaveCount(0);
+      await expect.poll(() => footerRule(page, TRAIL_TASK_ID)).toBe('none');
+      await expect.poll(() => footerRule(page, LABELLED_TRAIL_TASK_ID)).toBe('rule');
+    });
+
+    await test.step('the Done list row shows the meter in its title line', async () => {
+      const row = card(page, DONE_TASK_ID);
+      await expect(row.locator('[data-testid="compact-title"] ~ [data-testid="priority-pill"]')).toHaveAccessibleName('Priority: Urgent');
+      await expect(row.locator('[data-testid="task-card-display-id"] + [data-testid="priority-pill"]')).toHaveCount(1);
+      await expect(row.locator('[data-testid="task-pills"] [data-testid="priority-pill"]')).toHaveCount(0);
+    });
   });
 
   test('a running Browser pane puts the globe last, after the meter', async () => {
@@ -174,52 +229,6 @@ test.describe('Task card priority and labels', () => {
     await expect(row.locator('[data-testid="task-card-display-id"] + [data-testid="priority-pill"] + [data-testid="task-card-browser-alive"]')).toHaveCount(1);
     await setBrowserGuestTasks(page, []);
     await expect(row.locator('[data-testid="task-card-browser-alive"]')).toHaveCount(0);
-  });
-
-  test('the label row holds labels only', async () => {
-    const pills = card(page, LABELLED_TASK_ID).locator('[data-testid="task-pills"]');
-    await expect(pills.locator('> *')).toHaveText(['ui', 'git']);
-    await expect(pills.locator('[data-testid="priority-pill"]')).toHaveCount(0);
-  });
-
-  test('the meter is bare and adds no height to the title row', async () => {
-    const mark = card(page, LABELLED_TASK_ID).locator('[data-testid="priority-pill"]');
-    const look = await mark.evaluate((element) => {
-      const style = getComputedStyle(element);
-      return { background: style.backgroundColor, border: style.borderTopWidth, width: element.getBoundingClientRect().width };
-    });
-    expect(look.background).toBe('rgba(0, 0, 0, 0)');
-    expect(look.border).toBe('0px');
-    // The 18px meter with no padding of its own; the title row's gap spaces it.
-    expect(look.width).toBeGreaterThan(17);
-    expect(look.width).toBeLessThan(19);
-    const withMeter = await card(page, LABELLED_TASK_ID).locator('[data-card-title-row]').boundingBox();
-    const withoutMeter = await card(page, NONE_TASK_ID).locator('[data-card-title-row]').boundingBox();
-    expect(Math.abs((withMeter?.height ?? 0) - (withoutMeter?.height ?? 0))).toBeLessThanOrEqual(0.5);
-    // Equal 10px bars, centered on the row (#1160): the rising meter's lit
-    // bars sat low beside #N and the globe.
-    const meterBox = await mark.locator('[data-testid="priority-meter"]').boundingBox();
-    expect(Math.abs((meterBox?.height ?? 0) - 10)).toBeLessThanOrEqual(0.5);
-    const meterCenter = (meterBox?.y ?? 0) + (meterBox?.height ?? 0) / 2;
-    const rowCenter = (withMeter?.y ?? 0) + (withMeter?.height ?? 0) / 2;
-    expect(Math.abs(meterCenter - rowCenter)).toBeLessThanOrEqual(1);
-  });
-
-  test('the bottom entry of the scale draws no meter', async () => {
-    const noneCard = card(page, NONE_TASK_ID);
-    await expect(noneCard.locator('[data-testid="task-pills"]')).toHaveText('refactor');
-    await expect(noneCard.locator('[data-testid="priority-pill"]')).toHaveCount(0);
-  });
-
-  test('under an agent trail, the footer rule closes a label row and nothing else', async () => {
-    // The trails must be showing, or a rule is there for another reason.
-    await expect(card(page, TRAIL_TASK_ID).locator('[data-testid="task-card-trail"]')).toBeVisible();
-    await expect(card(page, LABELLED_TRAIL_TASK_ID).locator('[data-testid="task-card-trail"]')).toBeVisible();
-    // Priority only: the meter is in the title row, so no row stands under the trail.
-    await expect(card(page, TRAIL_TASK_ID).locator('[data-card-title-row] > [data-testid="priority-pill"]')).toHaveAccessibleName('Priority: Medium');
-    await expect(card(page, TRAIL_TASK_ID).locator('[data-testid="task-pills"]')).toHaveCount(0);
-    await expect.poll(() => footerRule(page, TRAIL_TASK_ID)).toBe('none');
-    await expect.poll(() => footerRule(page, LABELLED_TRAIL_TASK_ID)).toBe('rule');
   });
 
   test('hovering the title shows the whole title', async () => {
@@ -245,13 +254,6 @@ test.describe('Task card priority and labels', () => {
     // Park the pointer on empty page space so the tip does not leak into later tests.
     await page.mouse.move(2, 2);
     await expect(tip).toHaveCount(0);
-  });
-
-  test('the Done list row shows the meter in its title line', async () => {
-    const row = card(page, DONE_TASK_ID);
-    await expect(row.locator('[data-testid="compact-title"] ~ [data-testid="priority-pill"]')).toHaveAccessibleName('Priority: Urgent');
-    await expect(row.locator('[data-testid="task-card-display-id"] + [data-testid="priority-pill"]')).toHaveCount(1);
-    await expect(row.locator('[data-testid="task-pills"] [data-testid="priority-pill"]')).toHaveCount(0);
   });
 
   test('the task detail header carries no priority badge', async () => {

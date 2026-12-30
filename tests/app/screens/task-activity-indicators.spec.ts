@@ -220,78 +220,80 @@ test.describe('Task Activity Indicators', () => {
       await browser?.close();
     });
 
-    test('task with usage data and idle activity shows mail icon', async () => {
-      const card = page.locator('text=Test Initializing Task').first();
-      await expect(card).toBeVisible();
+    test('task with usage data and idle activity shows mail icon and model name, and its dialog opens in view mode with the cost before the tokens and the bar at 25%', async () => {
+      await test.step('mail icon and model name on the card', async () => {
+        const card = page.locator('text=Test Initializing Task').first();
+        await expect(card).toBeVisible();
 
-      const titleRow = card.locator('..');
-      await expect(titleRow.locator('[data-mark="agent-idle"]')).toBeVisible();
-      await expect(titleRow.locator('[data-mark="agent-working"]')).not.toBeVisible();
+        const titleRow = card.locator('..');
+        await expect(titleRow.locator('[data-mark="agent-idle"]')).toBeVisible();
+        await expect(titleRow.locator('[data-mark="agent-working"]')).not.toBeVisible();
 
-      const cardEl = page.locator(`[data-task-id="${TASK_ID}"]`);
-      await expect(cardEl.locator('[data-testid="usage-bar"]')).toBeVisible();
-      await expect(cardEl.locator('[data-testid="status-bar"]')).not.toBeVisible();
+        const cardEl = page.locator(`[data-task-id="${TASK_ID}"]`);
+        await expect(cardEl.locator('[data-testid="usage-bar"]')).toBeVisible();
+        await expect(cardEl.locator('[data-testid="status-bar"]')).not.toBeVisible();
 
-      await test.step('shows resolved model name once usage.model.displayName arrives', async () => {
-        const usageBar = page.locator(`[data-task-id="${TASK_ID}"] [data-testid="usage-bar"]`);
-        await expect(usageBar).toBeVisible({ timeout: 10000 });
-        await expect(usageBar).toContainText('Claude Sonnet');
-        await expect(usageBar).not.toContainText('Starting agent...');
-        await expect(usageBar).not.toContainText('Resuming agent...');
+        await test.step('shows resolved model name once usage.model.displayName arrives', async () => {
+          const usageBar = page.locator(`[data-task-id="${TASK_ID}"] [data-testid="usage-bar"]`);
+          await expect(usageBar).toBeVisible({ timeout: 10000 });
+          await expect(usageBar).toContainText('Claude Sonnet');
+          await expect(usageBar).not.toContainText('Starting agent...');
+          await expect(usageBar).not.toContainText('Resuming agent...');
+        });
       });
-    });
 
-    test('context bar renders cost before token counts', async () => {
       await page.locator('text=Test Initializing Task').first().click();
       await page.locator('[data-testid="task-detail-dialog"]').waitFor({ state: 'visible' });
 
-      const usageBar = page.locator('[data-testid="usage-bar"].min-h-8');
-      await expect(usageBar).toBeVisible();
+      await test.step('context bar renders cost before token counts', async () => {
+        const usageBar = page.locator('[data-testid="usage-bar"].min-h-8');
+        await expect(usageBar).toBeVisible();
 
-      const children = usageBar.locator('> *');
-      const texts = await children.evaluateAll((els) =>
-        els.map((el) => el.textContent?.trim() || '')
-      );
+        const children = usageBar.locator('> *');
+        const texts = await children.evaluateAll((els) =>
+          els.map((el) => el.textContent?.trim() || '')
+        );
 
-      const costIdx = texts.findIndex((t) => t.includes('$'));
-      const tokensIdx = texts.findIndex((t) => t.includes('1k'));
+        const costIdx = texts.findIndex((t) => t.includes('$'));
+        const tokensIdx = texts.findIndex((t) => t.includes('1k'));
 
-      expect(costIdx).toBeGreaterThanOrEqual(0);
-      expect(tokensIdx).toBeGreaterThan(costIdx);
+        expect(costIdx).toBeGreaterThanOrEqual(0);
+        expect(tokensIdx).toBeGreaterThan(costIdx);
+      });
 
-      // Click the X close button (Escape may be captured by terminal in view mode)
-      await page.locator('[data-testid="task-detail-close"]').click();
-      await page.locator('[data-testid="task-detail-dialog"]').waitFor({ state: 'hidden', timeout: 3000 });
-    });
+      await test.step('context bar progress fill reflects the non-zero context percent via data-percent and scaleX', async () => {
+        // Regression guard for the `width: 'N%'` -> `transform: scaleX(n)`
+        // rewrite in ContextBar.tsx: the sibling "0% bar" assertion elsewhere
+        // in this file (the TaskCard's ContextUsageFooter, a different
+        // component) only ever reads data-percent at 0, where `pct / 100` is 0
+        // regardless of whether pct is computed correctly - a swapped
+        // variable, a dropped clamp, or an inverted ratio would all still read
+        // data-percent="0" / scaleX(0) and pass. ContextBar's own fill had no
+        // data-percent/transform assertion at any percent before this test.
+        // This fixture's usage (usedPercentage: 25, usedTokens: 1500,
+        // contextWindowSize: 200000 - see makePreConfig's withUsage payload) is
+        // well under budget, so contextWindowDisplayPercent rounds/caps it to
+        // the reported 25, which an inverted ratio would visibly differ on
+        // (scaleX(0.75) vs the correct scaleX(0.25)).
+        const usageBar = page.locator('[data-testid="usage-bar"].min-h-8');
+        await expect(usageBar).toBeVisible();
 
-    test('context bar progress fill reflects the non-zero context percent via data-percent and scaleX', async () => {
-      // Regression guard for the `width: 'N%'` -> `transform: scaleX(n)`
-      // rewrite in ContextBar.tsx: the sibling "0% bar" assertion elsewhere
-      // in this file (the TaskCard's ContextUsageFooter, a different
-      // component) only ever reads data-percent at 0, where `pct / 100` is 0
-      // regardless of whether pct is computed correctly - a swapped
-      // variable, a dropped clamp, or an inverted ratio would all still read
-      // data-percent="0" / scaleX(0) and pass. ContextBar's own fill had no
-      // data-percent/transform assertion at any percent before this test.
-      // This fixture's usage (usedPercentage: 25, usedTokens: 1500,
-      // contextWindowSize: 200000 - see makePreConfig's withUsage payload) is
-      // well under budget, so contextWindowDisplayPercent rounds/caps it to
-      // the reported 25, which an inverted ratio would visibly differ on
-      // (scaleX(0.75) vs the correct scaleX(0.25)).
-      await page.locator('text=Test Initializing Task').first().click();
-      await page.locator('[data-testid="task-detail-dialog"]').waitFor({ state: 'visible' });
+        // Scoped to a `div` (the RateLimitBar track fill is a `span` with the
+        // same classes), so this is unambiguous even when rate-limit rows are
+        // also present in the bar.
+        const fill = usageBar.locator('div.h-full.rounded-full');
+        await expect(fill).toHaveCount(1);
+        await expect(fill).toHaveAttribute('data-percent', '25');
+        const transform = await fill.evaluate((el) => (el as HTMLElement).style.transform);
+        expect(transform).toBe('scaleX(0.25)');
+      });
 
-      const usageBar = page.locator('[data-testid="usage-bar"].min-h-8');
-      await expect(usageBar).toBeVisible();
-
-      // Scoped to a `div` (the RateLimitBar track fill is a `span` with the
-      // same classes), so this is unambiguous even when rate-limit rows are
-      // also present in the bar.
-      const fill = usageBar.locator('div.h-full.rounded-full');
-      await expect(fill).toHaveCount(1);
-      await expect(fill).toHaveAttribute('data-percent', '25');
-      const transform = await fill.evaluate((el) => (el as HTMLElement).style.transform);
-      expect(transform).toBe('scaleX(0.25)');
+      await test.step('the dialog is in view mode (not edit mode)', async () => {
+        const heading = page.locator('.fixed h2:has-text("Test Initializing Task")');
+        await expect(heading).toBeVisible();
+        const titleInput = page.locator('.fixed input[placeholder="Task title"]');
+        await expect(titleInput).not.toBeVisible();
+      });
 
       // Click the X close button (Escape may be captured by terminal in view mode)
       await page.locator('[data-testid="task-detail-close"]').click();
@@ -336,21 +338,6 @@ test.describe('Task Activity Indicators', () => {
 
       await page.locator('[data-testid="app-rail-projects"]').click();
       await page.locator('[data-testid="stats-page"]').waitFor({ state: 'hidden', timeout: 5000 });
-    });
-
-    test('task with session opens detail dialog in view mode (not edit mode)', async () => {
-      const card = page.locator('text=Test Initializing Task').first();
-      await card.click();
-      await page.locator('[data-testid="task-detail-dialog"]').waitFor({ state: 'visible' });
-
-      const heading = page.locator('.fixed h2:has-text("Test Initializing Task")');
-      await expect(heading).toBeVisible();
-      const titleInput = page.locator('.fixed input[placeholder="Task title"]');
-      await expect(titleInput).not.toBeVisible();
-
-      // Click the X close button (Escape may be captured by terminal in view mode)
-      await page.locator('[data-testid="task-detail-close"]').click();
-      await page.locator('[data-testid="task-detail-dialog"]').waitFor({ state: 'hidden', timeout: 3000 });
     });
 
     test('Edit button in kebab menu is enabled while agent is thinking', async () => {
@@ -442,25 +429,27 @@ test.describe('Task Activity Indicators', () => {
       await browser?.close();
     });
 
-    test('suspended task during initialization shows neither activity icon', async () => {
-      const card = page.locator('text=Test Initializing Task').first();
-      await expect(card).toBeVisible();
+    test('suspended task shows neither activity icon, and a "Paused" bottom bar with pause icon', async () => {
+      await test.step('neither activity icon', async () => {
+        const card = page.locator('text=Test Initializing Task').first();
+        await expect(card).toBeVisible();
 
-      const titleRow = card.locator('..');
-      await expect(titleRow.locator('[data-mark="agent-idle"]')).not.toBeVisible();
-      await expect(titleRow.locator('[data-mark="agent-working"]')).not.toBeVisible();
-    });
+        const titleRow = card.locator('..');
+        await expect(titleRow.locator('[data-mark="agent-idle"]')).not.toBeVisible();
+        await expect(titleRow.locator('[data-mark="agent-working"]')).not.toBeVisible();
+      });
 
-    test('suspended task shows "Paused" bottom bar with pause icon', async () => {
-      const card = page.locator(`[data-task-id="${TASK_ID}"]`);
-      await expect(card).toBeVisible();
+      await test.step('"Paused" bottom bar with pause icon', async () => {
+        const card = page.locator(`[data-task-id="${TASK_ID}"]`);
+        await expect(card).toBeVisible();
 
-      const bottomBar = card.locator('[data-testid="status-bar"]');
-      await expect(bottomBar).toBeVisible();
-      await expect(bottomBar).toContainText('Paused');
-      await expect(bottomBar.locator('[data-mark="agent-paused"]')).toBeVisible();
+        const bottomBar = card.locator('[data-testid="status-bar"]');
+        await expect(bottomBar).toBeVisible();
+        await expect(bottomBar).toContainText('Paused');
+        await expect(bottomBar.locator('[data-mark="agent-paused"]')).toBeVisible();
 
-      await expect(bottomBar.locator('.lucide-loader-circle')).not.toBeVisible();
+        await expect(bottomBar.locator('.lucide-loader-circle')).not.toBeVisible();
+      });
     });
 
     test('suspended task in backlog dialog hides Resume button', async () => {
@@ -727,7 +716,7 @@ test.describe('Task Activity Indicators', () => {
     // panel), not in the TaskCard inline bar. We open the dialog to assert
     // the ContextBar branch. The dialog's ContextBar has the `min-h-8` class
     // that distinguishes it from the TaskCard's own compact usage bar.
-    test('shows static "Telemetry: TUI only" pill (no spinner) for droid agent', async () => {
+    test('shows static "Telemetry: TUI only" pill (no spinner) for droid agent, in the board card footer and in the context bar', async () => {
       // Set agent:'droid' so agentList.find(a => a.name === 'droid')
       // resolves to the entry carrying liveTelemetryUnsupported. Leave
       // withUsage:false and noActivityCache:true so usage and
@@ -744,6 +733,17 @@ test.describe('Task Activity Indicators', () => {
       );
       try {
         await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
+
+        await test.step('the board card footer shows the same static label, not a spinner that never ends', async () => {
+          // The card's footer waits on the model name the agent reports, and an
+          // agent with no telemetry channel never reports one, so it must read the
+          // same capability the context bar does.
+          const card = page.locator('[data-board-lanes] [data-task-id]').filter({ hasText: 'Test Initializing Task' }).first();
+          const footer = card.locator('[data-testid="usage-bar"]');
+          await expect(footer).toContainText('Telemetry: TUI only');
+          await expect(footer).not.toContainText('Starting agent...');
+          await expect(footer.locator('.lucide-loader-circle')).toHaveCount(0);
+        });
 
         // Open the task detail dialog to exercise the ContextBar component.
         await page.locator('text=Test Initializing Task').first().click();
@@ -776,25 +776,6 @@ test.describe('Task Activity Indicators', () => {
         const description = await pill.first().getAttribute('aria-description');
         expect(description).toBeTruthy();
         expect(description).toMatch(/\/cost|\/context/);
-      } finally {
-        await browser.close();
-      }
-    });
-
-    test('the board card footer shows the same static label for droid, not a spinner that never ends', async () => {
-      // The card's footer waits on the model name the agent reports, and an
-      // agent with no telemetry channel never reports one, so it must read the
-      // same capability the context bar does.
-      const { browser, page } = await launchWithState(
-        makePreConfig({ sessionStatus: 'running', activity: 'idle', withUsage: false, noActivityCache: true, agent: 'droid' }),
-      );
-      try {
-        await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
-        const card = page.locator('[data-board-lanes] [data-task-id]').filter({ hasText: 'Test Initializing Task' }).first();
-        const footer = card.locator('[data-testid="usage-bar"]');
-        await expect(footer).toContainText('Telemetry: TUI only');
-        await expect(footer).not.toContainText('Starting agent...');
-        await expect(footer.locator('.lucide-loader-circle')).toHaveCount(0);
       } finally {
         await browser.close();
       }

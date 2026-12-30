@@ -144,25 +144,27 @@ test.describe('Monitor card priority and labels', () => {
     await browser?.close();
   });
 
-  test('a priority-only card shows the meter after #N and no rule under its trail', async () => {
-    const card = monitorCard(page, PRIORITY_SESSION_ID);
-    // The trail must be showing, or a missing rule proves nothing.
-    await expect(card.locator('[data-testid="monitor-card-trail"]')).toBeVisible();
-    const mark = card.locator('[data-testid="priority-pill"]');
-    await expect(mark).toHaveAccessibleName('Priority: High');
-    await expect(mark).toHaveAttribute('data-variant', 'inline');
-    await expect(mark.locator('[data-testid="priority-meter"] [data-filled]')).toHaveCount(3);
-    await expect(card.locator('[data-testid="monitor-card-display-id"] + [data-testid="priority-pill"]')).toHaveCount(1);
-    await expect(card.locator('[data-testid="monitor-card-display-id"]')).toHaveText('#1040');
-    await expect(card.locator('[data-testid="task-pills"]')).toHaveCount(0);
-    await expect.poll(() => footerRule(page, PRIORITY_SESSION_ID)).toBe('none');
-  });
+  test('a priority-only card shows the meter after #N and no rule under its trail, and a labelled one its label row, the rule and no meter', async () => {
+    await test.step('a priority-only card', async () => {
+      const card = monitorCard(page, PRIORITY_SESSION_ID);
+      // The trail must be showing, or a missing rule proves nothing.
+      await expect(card.locator('[data-testid="monitor-card-trail"]')).toBeVisible();
+      const mark = card.locator('[data-testid="priority-pill"]');
+      await expect(mark).toHaveAccessibleName('Priority: High');
+      await expect(mark).toHaveAttribute('data-variant', 'inline');
+      await expect(mark.locator('[data-testid="priority-meter"] [data-filled]')).toHaveCount(3);
+      await expect(card.locator('[data-testid="monitor-card-display-id"] + [data-testid="priority-pill"]')).toHaveCount(1);
+      await expect(card.locator('[data-testid="monitor-card-display-id"]')).toHaveText('#1040');
+      await expect(card.locator('[data-testid="task-pills"]')).toHaveCount(0);
+      await expect.poll(() => footerRule(page, PRIORITY_SESSION_ID)).toBe('none');
+    });
 
-  test('a labelled card keeps its label row and the rule under it, and draws no meter without a priority', async () => {
-    const card = monitorCard(page, LABEL_SESSION_ID);
-    await expect(card.locator('[data-testid="task-pills"]')).toHaveText('bug');
-    await expect(card.locator('[data-testid="priority-pill"]')).toHaveCount(0);
-    await expect.poll(() => footerRule(page, LABEL_SESSION_ID)).toBe('rule');
+    await test.step('a labelled card without a priority', async () => {
+      const card = monitorCard(page, LABEL_SESSION_ID);
+      await expect(card.locator('[data-testid="task-pills"]')).toHaveText('bug');
+      await expect(card.locator('[data-testid="priority-pill"]')).toHaveCount(0);
+      await expect.poll(() => footerRule(page, LABEL_SESSION_ID)).toBe('rule');
+    });
   });
 });
 
