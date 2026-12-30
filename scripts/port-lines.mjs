@@ -32,7 +32,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { toolsFolder } from './port-chromium.mjs';
-import { cratesOf, examplesToBuild } from './port-ci/steps.mjs';
+import { APP, cratesOf, examplesToBuild, RUNNING_AGENT } from './port-ci/steps.mjs';
 import { asRanges, changedLines, codeOfApp, fromRanges, functionsIn, joinRuns, readLcov, withoutListed } from './port-lines-code.mjs';
 import { memoryGate } from './port-memory.mjs';
 import { readCrates } from './port-safety.mjs';
@@ -222,6 +222,8 @@ export async function measure({ crates = [], name = process.platform, features =
   const asJson = '--message-format=json-render-diagnostics';
   const programs = [];
   const builds = [['test', ...options, ...selected, '--tests', '--no-run', asJson]];
+  // Its tests start the app's program, which counts too.
+  if (names.has(RUNNING_AGENT)) builds.push(['build', ...options, ...selected, ...(names.has(APP) ? [] : ['-p', APP]), '--tests', '--bins', asJson]);
   if (examples.length > 0) builds.push(['build', ...options, ...selected, ...examples.flatMap((example) => ['--example', example]), asJson]);
   for (const args of builds) {
     const { status, text } = works('cargo', args, counters, { shows: false });

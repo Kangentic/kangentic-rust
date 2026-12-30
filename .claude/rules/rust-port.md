@@ -145,7 +145,8 @@ The error, unsafe and trait rules follow Microsoft's
 - **Script:** `node scripts/port-check-features.mjs`, a step of it when a `Cargo.toml`, `Cargo.lock` or that script changed, fails when a library comes to other
   features in one of our crates than in another, and when the lists of `library-features` are out of date. It works out what Cargo would do,
   for Windows, Linux and the page, and builds nothing. macOS is not looked at.
-- **Script:** `node scripts/port-crate-size.mjs`, a step of it too, fails when one of those two crates has more lines than its limit there.
+- **Script:** `node scripts/port-crate-size.mjs`, a step of it too, fails when one of those two crates has more lines than its limit there, or a test
+  program beside its unit tests, which makes Cargo compile it twice at once.
 - **Script:** `node scripts/port-dropped.mjs`, a step of it too, fails on a failure that is dropped without a reason. It cannot tell whether
   the reason is true, so `/code-review` reads it. Clippy's own lints for this read no comment, so they are not used.
 - **Lints:** `[workspace.lints]` in the root `Cargo.toml` denies `unwrap`, `expect`, `panic!`, `todo!`,

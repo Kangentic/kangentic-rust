@@ -131,8 +131,8 @@ the whole state again, and its sessions are not those of the core before it.
 
 - Logic: `cargo test -p kangentic-transition-engine`, `-p kangentic-pty-sessions`, `-p kangentic-ipc-task-handlers`.
   They replay recordings of the original with a fake terminal host.
-- A real terminal and a mock agent: `crates/app/tests/running_agent*`. They carry `#[ignore = "needs the VM"]` and
-  run with `node scripts/port-box.mjs ignored app`, in the container, on the last commit.
+- A real terminal and a mock agent: `crates/port-tools/running-agent/tests/running_agent*`. They carry `#[ignore = "needs the VM"]` and
+  run with `node scripts/port-box.mjs ignored running-agent`, in the container, on the last commit.
 
 ## Known pitfalls
 

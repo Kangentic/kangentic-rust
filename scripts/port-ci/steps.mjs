@@ -11,8 +11,10 @@ import { parseShardArgument, planShards } from '../ui-shard-plan.mjs';
 export const APP = 'kangentic-app';
 /** The crate of the core process. */
 export const CORE = 'kangentic-core';
+/** The tests that start the app's program with mock agents. All of them are for the test container. */
+export const RUNNING_AGENT = 'kangentic-running-agent';
 /** The crates whose tests need the tools for developers in one build and none in another. */
-export const WITH_TOOLS = [APP, CORE];
+export const WITH_TOOLS = [APP, CORE, RUNNING_AGENT];
 /** The program that plays the screens in a browser. */
 export const SCREEN_TESTS = 'kangentic-screen-tests';
 const PAGE = 'wasm32-unknown-unknown';

@@ -53,8 +53,8 @@ for (const [handler, ...given] of JSON.parse(calls)) await handlers[handler](...
 /// hooks, Cursor's `create-chat` and Kilo's version. Kilo has no mock, and takes the options of OpenCode's.
 pub(super) fn write_mock(folder: &Path, name: &str) -> PathBuf {
     let plays = if name == "kilo" { "opencode" } else { name };
-    let mock =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../tests/fixtures/mock-{plays}.js"));
+    let mock = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(format!("../../../tests/fixtures/mock-{plays}.js"));
     let (mock, starts, is_kilo) = (json!(mock), json!(folder.join(STARTS)), name == "kilo");
     let text = format!(
         r"#!/usr/bin/env node
@@ -217,7 +217,7 @@ const CONVERSATION: &str = "00000000-0000-4000-8000-000000000000";
 /// where that was built.
 fn put_plugins(folder: &Path) {
     const PLUGINS: &str = "src/main/agent/adapters/opencode/plugin";
-    let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let place = folder.join("data").join(PLUGINS);
     fs::create_dir_all(&place).unwrap();
     for plugin in ["kangentic-activity.mjs", "kangentic-activity-v2.mjs"] {
