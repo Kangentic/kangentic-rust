@@ -212,8 +212,8 @@ of the screen tests comes beside the npm packages too, with a Playwright of its 
 - **`sccache` asks its folder before it asks the compiler.** So a pull request compiles the crates it changed and those above them, and takes
   the rest as `main` compiled it. Programs and tests are never kept, because each is linked and large.
 - **No cache decides over a result.** A job that finds none compiles everything and takes longer. So does one whose `sccache` cannot be
-  fetched or started, and that one shows a warning. `rust-cache.yml` fails then, because it would have nothing to save. A fetched file with
-  another checksum stops every job.
+  fetched or started, and that one shows a warning. `rust-cache.yml` fails then, because it would have nothing to save. Each tool gets
+  three tries to come (`tools.mjs`). A fetched file with another checksum gets one, and stops every job.
 - **A stand-in for the compiler** (`scripts/port-ci/only-libraries.rs`) refuses our crates when the first cache is made, and our programs
   when the second is. So Cargo builds what lies below them and nothing else.
 - **`scripts/port-ci/before-sccache.rs` stands before `sccache`,** which takes each variable of Cargo for a part of its question. That

@@ -124,13 +124,28 @@ export async function fetchSccache(folder, platform = process.platform) {
 /** A server gave another file than the one that was looked at. That is never passed over. */
 export class ChangedFile extends Error {}
 
-async function fetched({ url, sha256 }) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url} answered ${response.status}`);
-  const bytes = Buffer.from(await response.arrayBuffer());
-  const found = createHash('sha256').update(bytes).digest('hex');
-  if (found !== sha256) throw new ChangedFile(`${url} is not the file it was: its hash is ${found}`);
-  return bytes;
+const TRIES = 3;
+/** The largest one takes a few seconds. One that stands still would else hold its job until the job's own limit. */
+const LONGEST_FETCH = 2 * 60_000;
+
+/** A server that does not answer is asked again. One that gives another file is not, because that is no accident of the network. */
+export async function fetched({ url, sha256 }, { ask = fetch, pause = 5000, say = console.log } = {}) {
+  for (let count = 1; ; count += 1) {
+    try {
+      const response = await ask(url, { signal: AbortSignal.timeout(LONGEST_FETCH) });
+      if (!response.ok) throw new Error(`it answered ${response.status}`);
+      const bytes = Buffer.from(await response.arrayBuffer());
+      const found = createHash('sha256').update(bytes).digest('hex');
+      if (found !== sha256) throw new ChangedFile(`${url} is not the file it was: its hash is ${found}`);
+      return bytes;
+    } catch (error) {
+      if (error instanceof ChangedFile) throw error;
+      const reason = error instanceof Error ? error.message : String(error);
+      if (count === TRIES) throw new Error(`${url} did not come in ${TRIES} tries: ${reason}`);
+      say(`${url}, try ${count} of ${TRIES}: ${reason}`);
+      await new Promise((resolve) => { setTimeout(resolve, pause); });
+    }
+  }
 }
 
 /** What makes the program of the web demo smaller. `dx` fetches the same version when it builds a small page, and the demo's build takes it from there. */
