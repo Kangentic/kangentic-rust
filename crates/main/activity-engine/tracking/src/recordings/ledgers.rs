@@ -240,3 +240,26 @@ fn says_which_logs_it_could_not_read() {
             .all(|file| !file.contains(".."))
     );
 }
+
+/// Logs on a network share that does not answer (ERROR_BAD_NETPATH of Windows).
+#[cfg(windows)]
+struct AwayLogs;
+
+#[cfg(windows)]
+impl EventLogs for AwayLogs {
+    fn check(&self, _file: &Path) -> io::Result<()> {
+        Err(io::Error::from_raw_os_error(53))
+    }
+
+    fn read_records(&self, _file: &Path, _on_record: &mut dyn FnMut(&Map<String, Value>)) -> bool {
+        false
+    }
+}
+
+/// Such a log is not a missing one. The recount would be written down as done, and the counts would stay wrong.
+#[cfg(windows)]
+#[test]
+fn a_log_on_a_network_share_that_does_not_answer_is_tried_again() {
+    let result = replay_tool_breakdowns(&AwayLogs, Path::new("/s"), &["away".to_owned()]);
+    assert_eq!(result.unreadable, ["away"]);
+}
