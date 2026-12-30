@@ -43,7 +43,7 @@ static FOR: LazyLock<Regex> = LazyLock::new(|| pattern(r"(?-u:\b)for(?-u:\b)"));
 static TYPE: LazyLock<Regex> =
     LazyLock::new(|| pattern(r"^[\s&]*(?:mut\s+|dyn\s+)?(?:(?-u:\w)+\s*::\s*)*((?-u:\w)+)"));
 pub(super) static FN: LazyLock<Regex> = LazyLock::new(|| pattern(r"(?-u:\b)fn\s+((?-u:\w)+)"));
-static IS_TEST: LazyLock<Regex> =
+pub(super) static IS_TEST: LazyLock<Regex> =
     LazyLock::new(|| pattern(r"#\[\s*(?:(?-u:\w)+\s*::\s*)*(?:test|rstest|test_case)(?-u:\b)"));
 static IS_IGNORED: LazyLock<Regex> = LazyLock::new(|| {
     pattern(r"#\[\s*(?:ignore(?-u:\b)|cfg_attr(?-u:\b)[^\]]*(?-u:\b)ignore(?-u:\b))")
@@ -103,22 +103,30 @@ pub struct Function<'file> {
     pub is_direct: bool,
 }
 
-/// Behind the brace that closes the one at `open`.
-pub fn closing_brace(code: &str, open: usize) -> usize {
+/// Behind the brace or the round bracket that closes the one at `open`.
+pub fn closing(code: &str, open: usize) -> usize {
+    let (opens, closes) = if code.as_bytes().get(open) == Some(&b'(') {
+        (b'(', b')')
+    } else {
+        (b'{', b'}')
+    };
     let mut depth = 0_i32;
     for (index, byte) in code.bytes().enumerate().skip(open) {
-        match byte {
-            b'{' => depth += 1,
-            b'}' => {
-                depth -= 1;
-                if depth == 0 {
-                    return index + 1;
-                }
+        if byte == opens {
+            depth += 1;
+        } else if byte == closes {
+            depth -= 1;
+            if depth == 0 {
+                return index + 1;
             }
-            _ => {}
         }
     }
     code.len()
+}
+
+/// Where the attributes of the function that begins at `start` can begin.
+pub(super) fn attributes_from(code: &str, start: usize) -> usize {
+    code[..start].rfind([';', '{', '}']).map_or(0, |at| at + 1)
 }
 
 /// `impl<T> Trait for System<T> where ...` gives `System`.
@@ -155,7 +163,7 @@ pub fn functions_of(file: &RustFile) -> Vec<Function<'_>> {
     let blocks = IMPL.captures_iter(&code).filter_map(|found| {
         let open = found.get(0)?.end() - 1;
         let header = found.get(1)?.as_str();
-        Some((open..closing_brace(&code, open), implemented_type(header)))
+        Some((open..closing(&code, open), implemented_type(header)))
     });
     let blocks: Vec<_> = blocks.collect();
     let ends_by_method = REAL_PROCESS_LIBRARY.is_match(&code);
@@ -173,9 +181,9 @@ pub fn functions_of(file: &RustFile) -> Vec<Function<'_>> {
             .filter(|byte| **byte == b'\n')
             .count();
         counted = start;
-        let before = code[..start].rfind([';', '{', '}']).map_or(0, |at| at + 1);
+        let before = attributes_from(&code, start);
         let attributes = &code[before..start];
-        let end = closing_brace(&code, open);
+        let end = closing(&code, open);
         let body = &code[open..end];
         let starts = STARTS
             .find_iter(body)

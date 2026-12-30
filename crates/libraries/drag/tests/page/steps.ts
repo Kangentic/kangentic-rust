@@ -75,8 +75,15 @@ export const heard = (page: Page) => page.evaluate(() => {
   return news.splice(0);
 });
 
-/** The last of it. While a list scrolls by itself, the clock decides what is told on the way. */
-export const lastHeard = async (page: Page) => (await heard(page)).at(-1) ?? null;
+/**
+ * The last of it. While a list scrolls by itself, the clock decides what is told on the way. It also decides whether the target changes
+ * with the last step or with one before, so whether that news is a move or a new target is left out. What the target is stays in.
+ */
+export const lastHeard = async (page: Page) => {
+  const last = (await heard(page)).at(-1) as { news: string } | undefined;
+  if (!last) return null;
+  return ['move', 'over'].includes(last.news) ? { ...last, news: 'move or over' } : last;
+};
 
 /** What the page's modifier was asked last. */
 export const asked = (page: Page) => page.evaluate(() => (window as unknown as { asked?: unknown }).asked ?? null);

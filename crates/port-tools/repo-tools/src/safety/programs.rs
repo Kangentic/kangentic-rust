@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 
 use super::crates::RustCrate;
-use super::functions::closing_brace;
+use super::functions::closing;
 use crate::patterns::pattern;
 use crate::rust_code::blank;
 
@@ -46,7 +46,7 @@ fn modules_of(file: &str, text: &str, is_root: bool) -> Vec<Module> {
     let folder = file.rsplit_once('/').map_or("", |(folder, _)| folder);
     let inline = INLINE.captures_iter(&code).filter_map(|found| {
         let all = found.get(0)?;
-        let end = closing_brace(&code, all.end() - 1);
+        let end = closing(&code, all.end() - 1);
         Some((all.start(), end, found.get(1)?.as_str()))
     });
     let inline: Vec<_> = inline.collect();

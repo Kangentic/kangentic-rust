@@ -156,7 +156,7 @@
     "said": "Moved at 10 of 10."
    },
    {
-    "news": "move",
+    "news": "move or over",
     "id": "b",
     "kind": "item",
     "pickedUp": {
@@ -359,7 +359,7 @@
     "said": "Moved at 7 of 10."
    },
    {
-    "news": "over",
+    "news": "move or over",
     "id": "b",
     "kind": "item",
     "pickedUp": {
@@ -885,7 +885,7 @@
     "said": "Moved at 10 of 10."
    },
    {
-    "news": "move",
+    "news": "move or over",
     "id": "b",
     "kind": "item",
     "pickedUp": {
@@ -1070,7 +1070,7 @@
     "said": "Moved at 7 of 10."
    },
    {
-    "news": "over",
+    "news": "move or over",
     "id": "b",
     "kind": "item",
     "pickedUp": {
@@ -3122,7 +3122,7 @@
     "said": "Moved at 4 of 8."
    },
    {
-    "news": "over",
+    "news": "move or over",
     "id": "b",
     "kind": "item",
     "pickedUp": {
@@ -3283,7 +3283,7 @@
     "said": "Moved at 1 of 8."
    },
    {
-    "news": "over",
+    "news": "move or over",
     "id": "b",
     "kind": "item",
     "pickedUp": {
@@ -3761,7 +3761,7 @@
     "said": "Moved at 10 of 10."
    },
    {
-    "news": "move",
+    "news": "move or over",
     "id": "b",
     "kind": "item",
     "pickedUp": {
@@ -3964,7 +3964,7 @@
     "said": "Moved at 7 of 10."
    },
    {
-    "news": "over",
+    "news": "move or over",
     "id": "b",
     "kind": "item",
     "pickedUp": {
@@ -4860,7 +4860,7 @@
     "said": "Moved at 7 of 7."
    },
    {
-    "news": "move",
+    "news": "move or over",
     "id": "a",
     "kind": "item",
     "pickedUp": {
@@ -5193,7 +5193,7 @@
     "said": "Moved at 3 of 10."
    },
    {
-    "news": "over",
+    "news": "move or over",
     "id": "b",
     "kind": "item",
     "pickedUp": {
@@ -5378,7 +5378,7 @@
     "said": "Moved at 4 of 10."
    },
    {
-    "news": "over",
+    "news": "move or over",
     "id": "b",
     "kind": "item",
     "pickedUp": {
@@ -5563,7 +5563,7 @@
     "said": "Moved at 4 of 10."
    },
    {
-    "news": "move",
+    "news": "move or over",
     "id": "b",
     "kind": "item",
     "pickedUp": {
@@ -7271,7 +7271,7 @@
     "said": "Moved at 10 of 10."
    },
    {
-    "news": "move",
+    "news": "move or over",
     "id": "c",
     "kind": "item",
     "pickedUp": {
@@ -7504,7 +7504,7 @@
     "said": "Moved at 10 of 10."
    },
    {
-    "news": "move",
+    "news": "move or over",
     "id": "c",
     "kind": "item",
     "pickedUp": {
@@ -7948,7 +7948,7 @@
     "said": "Moved at 10 of 12."
    },
    {
-    "news": "over",
+    "news": "move or over",
     "id": "j",
     "kind": "item",
     "pickedUp": {
@@ -14279,7 +14279,7 @@
     "said": "Moved at 12 of 12."
    },
    {
-    "news": "move",
+    "news": "move or over",
     "id": "c",
     "kind": "item",
     "pickedUp": {

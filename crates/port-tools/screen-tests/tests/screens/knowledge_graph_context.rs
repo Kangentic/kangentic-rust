@@ -15,6 +15,10 @@ pub const FILE: File = File::free(&[
         "a knowledge graph that opens again draws in a context of its own",
         a_graph_that_opens_again,
     ),
+    (
+        "a new map in an open knowledge graph keeps the context of the one before",
+        a_new_map,
+    ),
 ]);
 
 /// How many contexts the page has asked for, and how many of these still live.
@@ -54,6 +58,21 @@ fn close(page: &Page, made: usize) {
 fn a_closed_graph() {
     let (page, before) = page_with_a_map();
     open(&page, before + 1);
+    close(&page, before + 1);
+}
+
+/// How often the page asked a canvas for such a context. Each map asks once more, and a canvas gives the one it has.
+fn asked(page: &Page) -> usize {
+    page.read("() => window.__askedForContexts", ())
+}
+
+fn a_new_map() {
+    let (page, before) = page_with_a_map();
+    open(&page, before + 1);
+    let first = asked(&page);
+    page.evaluate("() => window.__drawNewMap()");
+    poll(|| asked(&page) > first).timeout(10_000).to_be(true);
+    assert_eq!(contexts(&page), (before + 1, 1));
     close(&page, before + 1);
 }
 

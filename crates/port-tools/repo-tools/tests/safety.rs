@@ -373,6 +373,10 @@ mod claims {
             "\nfn use_row() {\n    assert_ne!(at, 0);\n}",
             "fn on() {\n    let row = use_hook(|| (made(),\n        assert_matches!(at, 1)));\n}",
             "fn on() {\n    use_hook_with_cleanup(|| {\n        assert!(at); }, drop);\n}",
+            "fn on() {\n    use_hook::<Rc<Row>>(|| {\n        assert!(at); made() });\n}",
+            // A page whose component has no name.
+            "#[test] fn row() {\n    let page = VirtualDom::new(|| {\n        assert!(at); rsx! {} });\n}",
+            "#[test] fn row() {\n    VirtualDom::new_with_props(|at| {\n        assert!(at); rsx! {} }, 1);\n}",
         ] {
             assert_eq!(lines(drawn), [3], "{drawn}");
         }
@@ -388,6 +392,10 @@ mod claims {
             "#[test] fn row() { draw(|| { use_hook(|| made()); }); assert!(drawn()); }",
             // It takes something that draws, and draws nothing itself.
             "fn compare(draw: impl Fn() -> Element) { assert_eq!(drawn(draw), 1); }",
+            "fn made() -> impl Fn() -> Element { assert!(ready()); || rsx! {} }",
+            // A test, whatever its name begins with, and what is done with a page.
+            "#[test]\nfn use_of_a_key_is_noted() { assert!(a); }",
+            "#[test] fn row() { VirtualDom::new(Row).in_scope(ScopeId::ROOT, || assert!(a)); }",
             "trait Screens { fn row(&self) -> Element; }\nfn check() { assert!(a); }",
             // A panic on purpose, a comment and a text.
             "fn Row() -> Element { panic!(\"on purpose\") }",

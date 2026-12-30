@@ -75,6 +75,12 @@ fn closes_first(menu: &str, open_menu: impl FnOnce(&Page, &Locator)) {
 
     page.press("Escape");
     expect(&window).timeout(8_000).to_have_count(0);
+    // So the count does count, and the zeros above say something.
+    assert_eq!(
+        escapes_for_the_window(&page),
+        1,
+        "the window takes the third press"
+    );
 }
 
 fn sort_menu() {

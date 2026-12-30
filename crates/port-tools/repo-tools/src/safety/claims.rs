@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 
 use super::crates::{RustCrate, RustFile};
-use super::functions::{FN, body_of, closing_brace};
+use super::functions::{FN, IS_TEST, attributes_from, body_of, closing};
 use crate::patterns::pattern;
 use crate::rust_code::blank;
 
@@ -16,43 +16,39 @@ static CLAIM: LazyLock<Regex> = LazyLock::new(|| {
 });
 static DRAWS: LazyLock<Regex> =
     LazyLock::new(|| pattern(r"->\s*(?:(?-u:\w)+\s*::\s*)*Element\s*(?:where(?-u:\b)[^{]*)?$"));
-static HOOK: LazyLock<Regex> =
-    LazyLock::new(|| pattern(r"(?-u:\b)use_hook(?:_with_cleanup)?\s*\("));
+/// What runs a closure while something is drawn: the start of a hook, and a page whose component has no name.
+static TAKES_DRAWN: LazyLock<Regex> = LazyLock::new(|| {
+    pattern(
+        r"(?-u:\b)(?:use_hook(?:_with_cleanup)?|VirtualDom\s*::\s*new(?:_with_props)?)\s*(?:::\s*<[^(;]*>\s*)?\(",
+    )
+});
 
-/// Behind the bracket that closes the one at `open`.
-fn closing_bracket(code: &str, open: usize) -> usize {
-    let mut depth = 0_i32;
-    for (index, byte) in code.bytes().enumerate().skip(open) {
-        depth += match byte {
-            b'(' => 1,
-            b')' => -1,
-            _ => 0,
-        };
-        if depth == 0 {
-            return index + 1;
-        }
-    }
-    code.len()
-}
-
-/// The parts of the code that run while something is drawn: a component, a hook of our own and the start of `use_hook`.
+/// The parts of the code that run while something is drawn: a component, a hook of our own, and what `TAKES_DRAWN` is given.
 fn drawn_parts(code: &str) -> Vec<Range<usize>> {
     let functions = FN.captures_iter(code).filter_map(|found| {
         let start = found.get(0)?.start();
         let open = body_of(code, start)?;
-        let is_drawn = found[1].starts_with("use_") || DRAWS.is_match(&code[start..open]);
-        is_drawn.then(|| open..closing_brace(code, open))
+        let signature = &code[start..open];
+        // A function that gives a closure to draw with draws nothing itself.
+        let is_component = DRAWS.is_match(signature) && !signature.contains("-> impl ");
+        let is_test = IS_TEST.is_match(&code[attributes_from(code, start)..start]);
+        let is_drawn = !is_test && (is_component || found[1].starts_with("use_"));
+        is_drawn.then(|| open..closing(code, open))
     });
-    let hooks = HOOK.find_iter(code).map(|call| {
+    let given = TAKES_DRAWN.find_iter(code).map(|call| {
         let open = call.end() - 1;
-        open..closing_bracket(code, open)
+        open..closing(code, open)
     });
-    functions.chain(hooks).collect()
+    functions.chain(given).collect()
 }
 
 fn claims_of(file: &RustFile) -> Vec<String> {
     let text = file.text.as_str();
-    if !text.contains("assert") || !(text.contains("Element") || text.contains("use_")) {
+    if !text.contains("assert")
+        || !["Element", "use_", "VirtualDom"]
+            .iter()
+            .any(|word| text.contains(word))
+    {
         return Vec::new();
     }
     let (code, _) = blank(text);

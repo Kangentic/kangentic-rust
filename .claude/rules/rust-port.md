@@ -130,8 +130,9 @@ The error, unsafe and trait rules follow Microsoft's
   `node scripts/port-wait.mjs <output file> <pattern>`, again after ten minutes. The check goes on after an error and
   names it only at the end. So start this beside every check, in the background too, and mend a failure as soon as it
   names one, while the rest still runs: `node scripts/port-wait.mjs target/port-check.log '\.\.\. FAILED$|^error(\[|:)|^Rust checks:' 60 --new`. `cargo tools licenses` and `cargo tools safety` are two of its steps.
-- **Script:** `cargo tools safety` also fails on an `assert!` or an `.assert_..()` that stands in a component, in a `use_..` function or in the
-  start of a `use_hook`. It reads text, so a claim in a helper that a component calls gets past it.
+- **Script:** `cargo tools safety` also fails on an `assert!` or an `.assert_..()` that stands in a component, in a `use_..` function, in the
+  start of a `use_hook` or in a closure given to `VirtualDom::new`. It reads text, so a claim in a helper that a component calls gets past it,
+  and one in a handler that stands in a component is refused too.
 - **Script:** `node scripts/port-own-parts.mjs <part>` names each line of a part that none of its own tests runs, in a page too. It is a step
   of `port-check` for a part the branch changed: all lines of the parts in its list `HELD`, and the changed lines of the others.
   Its list `ELSEWHERE` has the parts outside of `crates/libraries/`: git, the start of a terminal and the texts.
