@@ -32,7 +32,6 @@ spec-page = []
 devtools = [
     "dep:tracing-subscriber",
     "kangentic-app-link/devtools",
-    "kangentic-artifact-viewer/devtools",
     "kangentic-core/devtools",
     "kangentic-ui-settings-panel/devtools",
     # A preview then takes the libraries and crates that the tests have compiled.

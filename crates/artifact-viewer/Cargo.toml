@@ -27,10 +27,6 @@ sources = [
 [lints]
 workspace = true
 
-[features]
-# `__KANGENTIC_DEV__` of the original: the messages and the start of a build for developers. Never on in a package.
-devtools = []
-
 [[bin]]
 name = "artifact-viewer-page"
 path = "src/main.rs"

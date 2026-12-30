@@ -249,7 +249,7 @@ impl Ground {
         });
         let in_view = Rc::<ShownSessions>::default();
         let arguments = window_arguments();
-        let start = WindowStart::read(&arguments);
+        let start = WindowStart::read_in(&arguments, IS_DEV);
         let page: Rc<dyn PopOutPage> = Rc::new(pop_out_page::BrowserPage::new(
             start,
             is_escape_owned_elsewhere,
