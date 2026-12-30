@@ -117,6 +117,9 @@ pub fn a_value_that_is_undefined_is_not_in_the_answer(browser: &Browser) {
         json!({ "none": null, "kept": { "one": 1 }, "list": [null, {}] })
     );
     assert_eq!(read(&page, "() => undefined"), Value::Null);
+    // A small number that was rounded can be zero with a sign.
+    let rounded = "() => ({ gap: Math.round(-0.2), list: [-0] })";
+    assert_eq!(read(&page, rounded), json!({ "gap": 0, "list": [0] }));
     let of_element = "(element) => ({ gone: undefined, tag: element.localName })";
     let answer = page.eval_on_selector("css=p", of_element, &Value::Null, LONG);
     assert_eq!(answer.expect("an answer"), json!({ "tag": "p" }));
