@@ -158,7 +158,7 @@ Two more causes were found by live testing, neither visible to any DOM-presence 
   board layer supplies the policy and mounts the reaper.
 - **Test (hold release):** `tests/unit/window-parking-sweep.test.ts` pins that a held Command
   Terminal key survives the sweep and the reaper's own wake, and that a held task key with no
-  running session is still released beside it. `tests/app/screens/command-terminal-browser.spec.ts` drives
+  running session is still released beside it. `crates/port-tools/screen-tests/tests/screens/command_terminal_browser.rs` drives
   it in the main window, the one renderer that mounts the reaper.
 - **Test:** `tests/unit/browser-screenshot-timeout.test.ts` bounds the non-composited capture, so
   a mis-hidden pane degrades to an actionable error instead of a hung tool call.

@@ -241,7 +241,7 @@ alternatives live in [docs/architecture/renderer/command-terminal.md](../../docs
   SessionStart hook, or a ceiling). The adapter's first-output detector trips on the shell's
   startup frame and the spawn seeds usage with the model name, so either one showed the
   PowerShell prompt for seconds. The pane mounts under the overlay with output dropped, so its
-  fit sizes the PTY before the agent's first frame. `command-terminal-launch-overlay.spec.ts` and
+  fit sizes the PTY before the agent's first frame. `command_terminal_launch_overlay.rs` and
   `session-manager-agent-ready.test.ts` pin it.
 - **A window follows a main-initiated end through ONE removal subscriber per renderer.**
   `useCloseCommandWindowOnRemoval` (mounted in `AppLayout`, and in the detached window's root)
@@ -506,17 +506,17 @@ alternatives live in [docs/architecture/renderer/command-terminal.md](../../docs
   ahead of the place from before shapes, the tie, the fallback that moves nothing, growth around
   the center and the clamp. `config-manager.test.ts` pins the map's whole-write replace, and
   `config-store-command-terminal-rail.test.ts` the merged whole-map save and the refetch preserve.
-  `command-terminal.spec.ts` places one terminal, adds a second (grown around that center),
+  `command_terminal.rs` places one terminal, adds a second (grown around that center),
   moves it, stops back to the first place and adds back to the second, and opens a second
   project's two terminals at the two-terminal place.
 - **Test (floor):** `tests/unit/command-terminal-grid-fit.test.ts` pins the grid's minimum at the
-  630px floor for each count and while one is expanded, and `command-terminal.spec.ts` that two
+  630px floor for each count and while one is expanded, and `command_terminal.rs` that two
   tile at 1920 with the panel's edge stopping where they still fit, that an expanded terminal's
   panel shrinks to one and Restore grows it back and keeps that size, that Add terminal grows a
   panel wider for two and taller for three, that a window too small for the grid keeps every
   terminal tiled, and that a terminal the user expanded stays expanded. `window-tiling.test.ts`
   pins the floor hold and that an area a pixel short of it moves a pane a pixel.
-  `command-terminal.spec.ts` records every frame of a panel shrink with a skewed seam and fails on
+  `command_terminal.rs` records every frame of a panel shrink with a skewed seam and fails on
   a terminal that grows mid-shrink, a refit or frame hold before release, or a gap beside the
   terminals; it grows the panel back from its edge and from its minimum and drags the seam its
   full range both ways; that a panel the floor holds even grows its terminals evenly from an edge
@@ -529,7 +529,7 @@ alternatives live in [docs/architecture/renderer/command-terminal.md](../../docs
   wait's lift rule, `tests/unit/terminal-layout-transition.test.ts` pins the landing (the change
   run once and at once, the join, the minimum, the wait for a terminal's first fit, the hold for a
   pane still moving, the cap),
-  `command-terminal.spec.ts` pins
+  `command_terminal.rs` pins
   from the compositor's own frames that Expand, Restore and the panel's maximize show at once with
   each terminal holding its frame and then drawing the new one, with one PTY resize per terminal,
   that a held terminal's output is drawn when the hold ends, that a swap preview holds and sends
@@ -539,7 +539,7 @@ alternatives live in [docs/architecture/renderer/command-terminal.md](../../docs
   painted hidden, and `tests/unit/manager-resize-gate.test.ts` pins the resize the gate holds to
   the end of a gesture and the gesture it closes when no owner saw the release, and that a
   release's late look spares a gesture the same pointer opened after it. The unseen-release
-  case in `task-detail-maximize.spec.ts` and the seam cases in `command-terminal.spec.ts` drive it
+  case in `task-detail-maximize.spec.ts` and the seam cases in `command_terminal.rs` drive it
   in the real app.
 - **Test (history and resume):** `tests/unit/command-terminal-history.test.ts` (the rows, the
   touched filter, the owned-id skip, no row limit, the bounded checks, rename and remove and their
@@ -557,7 +557,7 @@ alternatives live in [docs/architecture/renderer/command-terminal.md](../../docs
   id, `transient-session-resume.test.ts` the third argument,
   `session-manager-host-lifecycle.test.ts` that a lost terminal's removal comes first with the
   crash's exit code, `command-terminal-leftovers.test.ts` the reaper's skip,
-  `session-spawn-flow.test.ts` the name through a promotion, and `command-terminal.spec.ts`
+  `session-spawn-flow.test.ts` the name through a promotion, and `command_terminal.rs`
   ("Restart restore") the panel opened during the restore, a queued terminal, the reopen and no
   reopen. `tests/app/end-to-end/command-terminal-restart.spec.ts` quits and relaunches the real app, stops a
   restored terminal and checks that what it started before the quit dies, and kills a real pty host.
@@ -566,9 +566,9 @@ alternatives live in [docs/architecture/renderer/command-terminal.md](../../docs
 - **Test (search):** `tests/unit/earlier-search.test.ts` pins the renderer's match and
   `tests/unit/command-terminal-conversation-index.test.ts` the corpus on real parsers and SQLite (no
   session, no ledger, no vectors, no reach from the other searches, the purge and the sweep cap).
-  `tests/app/screens/command-terminal.spec.ts` pins the scroll, the menu, a rename, Remove's confirm, the two
+  `crates/port-tools/screen-tests/tests/screens/command_terminal.rs` pins the scroll, the menu, a rename, Remove's confirm, the two
   steps of a search with no row moving, the empty state and the indexing-off note, and
-  `command-terminal-rail.spec.ts` the short panel.
+  `command_terminal_rail.rs` the short panel.
 - **Test (spawn and branch):** `tests/unit/transient-session-spawn-dirty-guard.test.ts`,
   `transient-session-spawn-ensure-trust.test.ts`, `transient-session-branch.test.ts`,
   `transient-session-adopt.test.ts`, and the two `session-manager-command-terminal-*` tests pin
@@ -598,12 +598,12 @@ alternatives live in [docs/architecture/renderer/command-terminal.md](../../docs
   `tests/unit/pop-out-window-manager.test.ts` (the project params check) and
   `tests/unit/pop-out-changed.test.ts` (the open hides the panel; the close reopens it only for
   the current project with a terminal running).
-- **Test (UI):** `tests/app/screens/command-terminal.spec.ts` covers the panel (layout, move, resize,
+- **Test (UI):** `crates/port-tools/screen-tests/tests/screens/command_terminal.rs` covers the panel (layout, move, resize,
   maximize), the rail and Earlier, Expand, Swap, Open in new window (including a page booted as
   the detached window that adopts its running terminal and starts no second one), a removal push
-  closing its window, and a branch switch keeping it. `command-terminal-branch.spec.ts` and
+  closing its window, and a branch switch keeping it. `command_terminal_branch.rs` and
   `sidebar-command-terminals.spec.ts` cover the branch pill and the sidebar indicator.
-- **Test (empty panel):** `tests/app/screens/command-terminal.spec.ts` ("Opening with nothing running") pins
+- **Test (empty panel):** `crates/port-tools/screen-tests/tests/screens/command_terminal.rs` ("Opening with nothing running") pins
   that an open starts nothing, that a click, Enter or an Earlier row starts exactly one, that a held
   Enter starts none, that a reattach never shows the target, that a terminal gone live elsewhere
   takes its window, that a start of this renderer's own that lands late takes one beside others while
@@ -622,7 +622,7 @@ alternatives live in [docs/architecture/renderer/command-terminal.md](../../docs
   `transient-session-board-prompt-and-remote-slots.test.ts` that main frees the slot of a prompt
   still being typed in once, never the next start's.
 - **Test (pages that span projects):** `tests/app/screens/workflows-page.spec.ts` ("the page has no
-  Command Terminal") and `tests/app/screens/cross-project-pages-command-terminal.spec.ts` (Usage, Monitor,
+  Command Terminal") and `crates/port-tools/screen-tests/tests/screens/cross_project_pages_command_terminal.rs` (Usage, Monitor,
   Graph) assert the title bar shows no project name on the page and one on the board, that the page
   covers the toolbar's button while the rail's item stays and opens the panel, that the shortcut leaves the panel shut and the page open, and that an open from
   elsewhere closes the page and shows the panel. The second also opens Usage over an open panel
@@ -631,11 +631,11 @@ alternatives live in [docs/architecture/renderer/command-terminal.md](../../docs
   clear, the namer's setter refused after either), `command-terminal-namer.test.ts` (no agent call
   for a user-named terminal), `command-terminal-history.test.ts` (a rename and a clear reach the
   row, an unchanged push writes nothing, an early rename is held until the row exists),
-  `transient-session-rename-handler.test.ts`, and `tests/app/screens/command-terminal-rename.spec.ts` (the
+  `transient-session-rename-handler.test.ts`, and `crates/port-tools/screen-tests/tests/screens/command_terminal_rename.rs` (the
   pencil, the kebab, the off state while starting, the Running row's menu).
 - **Test (rail):** `tests/unit/command-terminal-rail.test.ts` pins the resolved width (narrowed,
   never written, the strip), `tests/unit/config-store-command-terminal-rail.test.ts` that a refetch
-  reads another window's rail write back and that adopting it writes nothing, and `tests/app/screens/command-terminal-rail.spec.ts` the 300px default, a drag
+  reads another window's rail write back and that adopting it writes nothing, and `crates/port-tools/screen-tests/tests/screens/command_terminal_rail.rs` the 300px default, a drag
   that grows the panel by as much and refits no terminal, the panel at its minimum pushed out the
   same way, the maximized panel where the terminals give the room, Escape putting the rail and the
   panel back, the hold at 200, the live fold past 100 that shrinks the panel with no terminal
@@ -647,7 +647,7 @@ alternatives live in [docs/architecture/renderer/command-terminal.md](../../docs
 - **Test (Browser pane):** `tests/unit/mcp-caller-command-terminal.test.ts` (the caller resolves
   to its slot, never a task), `tests/unit/command-terminal-browser-cleanup.test.ts` (a final end
   closes the pane, lanes, pop-out, URL and layout; a respawn keeps them), and
-  `tests/app/screens/command-terminal-browser.spec.ts` (the pill, the split, exclusivity with Changes, the
+  `crates/port-tools/screen-tests/tests/screens/command_terminal_browser.rs` (the pill, the split, exclusivity with Changes, the
   same registered guest across a hide, an agent's open with no focus moved, an own-work open
   mounting the pane held with the panel hidden and with it showing, the same guest kept through a
   pill hide and through Changes opening over it, Stop ending a held pane, a failed start dropping

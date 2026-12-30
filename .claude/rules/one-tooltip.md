@@ -63,7 +63,7 @@ the trigger as an `aria-description`.
   `title` attribute, SVG `<title>`, or object spread carrying `title`, naming each site.
   `src/renderer/components/debug/` (dev-only, built out of production) is the one exemption. Runs
   in CI via `npm run test:unit`.
-- **Test:** `tests/app/screens/controls-have-names.spec.ts` strips every `title` before React renders and
+- **Test:** `crates/port-tools/screen-tests/tests/screens/controls_have_names.rs` strips every `title` before React renders and
   fails on a control with no accessible name, which is what a migrated control that leaned on its
   title becomes. `tests/app/screens/tooltip.spec.ts` pins the timing, placement, Escape and description.
 - **Test:** `tests/unit/tooltip-copy.test.ts` parses every renderer `.ts` and `.tsx` and fails on

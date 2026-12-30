@@ -89,7 +89,7 @@ A popover with no clipping ancestor at any mount site may stay in flow with a
 ## Enforcement (self-maintaining)
 
 - **Test (behavior, load-bearing):** two UI specs assert the structural invariant - that the
-  menu is NOT a descendant of its clipping ancestor. `tests/app/screens/combobox-portal-clipping.spec.ts`
+  menu is NOT a descendant of its clipping ancestor. `crates/port-tools/screen-tests/tests/screens/combobox_portal_clipping.rs`
   covers Combobox / FontCombobox / ModelCombobox (the task-detail edit form at a short viewport)
   and `BranchPicker`'s `variant="input"` (Settings > Git), plus that the portal did not break
   outside-click, arrow-key navigation, or trigger-width matching.
@@ -111,7 +111,7 @@ A popover with no clipping ancestor at any mount site may stay in flow with a
 
   Neither check can tell whether a mount site actually clips, which is why they are the
   tripwire and the UI specs are the guard.
-- **Test (async content, behavior):** `tests/app/screens/context-bar-tool-breakdown.spec.ts` resolves the
+- **Test (async content, behavior):** `crates/port-tools/screen-tests/tests/screens/context_bar_tool_breakdown.rs` resolves the
   breakdown 300ms after the popover opens and asserts its bottom stays at or above the trigger and
   inside the window, then shrinks the window so the room above the trigger is under the 340px cap
   and asserts the popover stays inside and scrolls. The first case read red against the
@@ -125,7 +125,7 @@ A popover with no clipping ancestor at any mount site may stay in flow with a
   `CommandPalettePopover` and the Knowledge Graph's `KnowledgeGraphProjectsPicker`, and asserts
   each menu stays inside the window and scrolls, and that a fixed popover opening above or below
   publishes `--popover-available-height` and `--popover-available-width` matching the room on that
-  side. `tests/app/screens/context-bar-popover.spec.ts` does the same for `ContextBarPopover`. Each reads red
+  side. `crates/port-tools/screen-tests/tests/screens/context_bar_popover.rs` does the same for `ContextBarPopover`. Each reads red
   with its consumer's cap put back to the fixed value.
 - **Test (first-open width, behavior):** `tests/app/screens/popover-first-open-alignment.spec.ts` opens
   the Settings > Agent comboboxes on a fresh page at 1920x1080 and asserts the menu's left edge

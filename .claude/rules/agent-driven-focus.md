@@ -572,7 +572,7 @@ reveals what that one cannot avoid.
   four of its five cases and leaves the user's own open passing.
   `crates/port-tools/screen-tests/tests/screens/browser_pane_agent_input_focus.rs` covers the guard and the keystroke routing, to
   a terminal AND to the pane's note input, plus that an intercepted Enter still does not Send.
-- **Test (dictation, real flow):** `tests/app/screens/dictation-note-input.spec.ts` drives the actual
+- **Test (dictation, real flow):** `crates/port-tools/screen-tests/tests/screens/dictation_note_input.rs` drives the actual
   push-to-talk hotkey against the real note input, so it exercises both things a store write cannot
   reach: the target resolved from `document.activeElement` inside the capture-phase press handler,
   and the native-setter write reaching React rather than only the DOM node. It is the only spec in

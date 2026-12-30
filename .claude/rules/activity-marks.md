@@ -103,7 +103,7 @@ measurements, and the upstream geometry history live in
   Runs in CI via `npm run test:unit`.
 - **Test (render):** `tests/unit/activity-mark-render.test.ts` covers the injected markup and the
   motion classes. `crates/port-tools/screen-tests/tests/screens/activity_marks.rs` covers the rendered marks.
-- **Test (clicks):** `tests/app/screens/command-terminal.spec.ts` covers both hazard variants, a mark flip
+- **Test (clicks):** `crates/port-tools/screen-tests/tests/screens/command_terminal.rs` covers both hazard variants, a mark flip
   and an element-type swap, with red-green mouse-level tests, but only for `StopButtonIcon`. The
   other adoptions ride on the shared component.
 - **Test (OS preference):** `tests/app/end-to-end/os-reduced-motion.spec.ts` launches the real app on CI's
