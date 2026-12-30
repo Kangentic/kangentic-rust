@@ -1440,7 +1440,7 @@
    "seconds": 1.1,
    "tests": 1
   },
-  "ui/task-detail-changes-popout-close.spec.ts": {
+  "ui/task_detail_changes_popout_close.rs": {
    "seconds": 3.9,
    "tests": 2
   },
@@ -1448,7 +1448,7 @@
    "seconds": 16.6,
    "tests": 10
   },
-  "ui/task-detail-description-limit.spec.ts": {
+  "ui/task_detail_description_limit.rs": {
    "seconds": 2.1,
    "tests": 5
   },
@@ -1460,7 +1460,7 @@
    "seconds": 11.9,
    "tests": 5
   },
-  "ui/task-detail-launch-overlay.spec.ts": {
+  "ui/task_detail_launch_overlay.rs": {
    "seconds": 3.9,
    "tests": 3
   },
@@ -1480,7 +1480,7 @@
    "seconds": 13.5,
    "tests": 18
   },
-  "ui/task-detail-shell-pane.spec.ts": {
+  "ui/task_detail_shell_pane.rs": {
    "seconds": 2.9,
    "tests": 1
   },
@@ -1512,7 +1512,7 @@
    "seconds": 33.2,
    "tests": 18
   },
-  "ui/task-menu-session-toggle.spec.ts": {
+  "ui/task_menu_session_toggle.rs": {
    "seconds": 11.1,
    "tests": 9
   },
@@ -1536,15 +1536,15 @@
    "seconds": 8.9,
    "tests": 5
   },
-  "ui/task-worktree-refusal-toast.spec.ts": {
+  "ui/task_worktree_refusal_toast.rs": {
    "seconds": 6.7,
    "tests": 3
   },
-  "ui/template-text-field.spec.ts": {
+  "ui/template_text_field.rs": {
    "seconds": 14.7,
    "tests": 17
   },
-  "ui/terminal-arrival-focus-hidden.spec.ts": {
+  "ui/terminal_arrival_focus_hidden.rs": {
    "seconds": 2.6,
    "tests": 2
   },
@@ -1564,7 +1564,7 @@
    "seconds": 84.4,
    "tests": 33
   },
-  "ui/terminal-gaps.spec.ts": {
+  "ui/terminal_gaps.rs": {
    "seconds": 6.8,
    "tests": 6
   },
@@ -1572,7 +1572,7 @@
    "seconds": 13.8,
    "tests": 7
   },
-  "ui/terminal-host-file-place.spec.ts": {
+  "ui/terminal_host_file_place.rs": {
    "seconds": 1.9,
    "tests": 1
   },
@@ -1592,7 +1592,7 @@
    "seconds": 13.8,
    "tests": 6
   },
-  "ui/terminal-no-flash-on-switch.spec.ts": {
+  "ui/terminal_no_flash_on_switch.rs": {
    "seconds": 12.4,
    "tests": 7
   },
@@ -1608,7 +1608,7 @@
    "seconds": 26.1,
    "tests": 11
   },
-  "ui/terminal-panel-hidden-webgl.spec.ts": {
+  "ui/terminal_panel_hidden_webgl.rs": {
    "seconds": 2.6,
    "tests": 2
   },
@@ -1616,7 +1616,7 @@
    "seconds": 28.4,
    "tests": 14
   },
-  "ui/terminal-query-replies.spec.ts": {
+  "ui/terminal_query_replies.rs": {
    "seconds": 1.4,
    "tests": 1
   },
@@ -1624,15 +1624,15 @@
    "seconds": 3.2,
    "tests": 2
   },
-  "ui/terminal-reset.spec.ts": {
+  "ui/terminal_reset.rs": {
    "seconds": 9.5,
    "tests": 5
   },
-  "ui/terminal-resize-echo-reassert.spec.ts": {
+  "ui/terminal_resize_echo_reassert.rs": {
    "seconds": 19.3,
    "tests": 7
   },
-  "ui/terminal-tab-marks.spec.ts": {
+  "ui/terminal_tab_marks.rs": {
    "seconds": 1.3,
    "tests": 3
   },
@@ -1660,7 +1660,7 @@
    "seconds": 20.7,
    "tests": 10
   },
-  "ui/todo-reset-no-ghost-session.spec.ts": {
+  "ui/todo_reset_no_ghost_session.rs": {
    "seconds": 2.3,
    "tests": 1
   },
@@ -1704,7 +1704,7 @@
    "seconds": 23.1,
    "tests": 12
   },
-  "ui/usage-dashboard.spec.ts": {
+  "ui/usage_dashboard.rs": {
    "seconds": 52,
    "tests": 32
   },
@@ -1736,7 +1736,7 @@
    "seconds": 31.4,
    "tests": 15
   },
-  "ui/window-hidden-on-backlog.spec.ts": {
+  "ui/window_hidden_on_backlog.rs": {
    "seconds": 1.5,
    "tests": 1
   },
@@ -1780,7 +1780,7 @@
    "seconds": 3.5,
    "tests": 2
   },
-  "ui/workflows-board.spec.ts": {
+  "ui/workflows_board.rs": {
    "seconds": 103.8,
    "tests": 51
   },
@@ -1788,7 +1788,7 @@
    "seconds": 11,
    "tests": 6
   },
-  "ui/workflows-canvas-gestures.spec.ts": {
+  "ui/workflows_canvas_gestures.rs": {
    "seconds": 60.8,
    "tests": 28
   },
@@ -1812,7 +1812,7 @@
    "seconds": 115.5,
    "tests": 59
   },
-  "ui/write-batcher-integration.spec.ts": {
+  "ui/write_batcher_integration.rs": {
    "seconds": 10.6,
    "tests": 5
   }
