@@ -1052,7 +1052,7 @@
    "seconds": 4.2,
    "tests": 5
   },
-  "ui/leftover-processes.spec.ts": {
+  "ui/leftover_processes.rs": {
    "seconds": 34.7,
    "tests": 19
   },
@@ -1068,7 +1068,7 @@
    "seconds": 54,
    "tests": 59
   },
-  "ui/model-picker-aliases.spec.ts": {
+  "ui/model_picker_aliases.rs": {
    "seconds": 56.8,
    "tests": 35
   },
@@ -1144,7 +1144,7 @@
    "seconds": 1.3,
    "tests": 1
   },
-  "ui/notification-events.spec.ts": {
+  "ui/notification_events.rs": {
    "seconds": 4.3,
    "tests": 3
   },
@@ -1172,7 +1172,7 @@
    "seconds": 16.7,
    "tests": 9
   },
-  "ui/plan-approval-controls.spec.ts": {
+  "ui/plan_approval_controls.rs": {
    "seconds": 16.2,
    "tests": 7
   },
@@ -1212,11 +1212,11 @@
    "seconds": 7.1,
    "tests": 4
   },
-  "ui/project-groups.spec.ts": {
+  "ui/project_groups.rs": {
    "seconds": 74.9,
    "tests": 27
   },
-  "ui/project-move.spec.ts": {
+  "ui/project_move.rs": {
    "seconds": 2.9,
    "tests": 7
   },
@@ -1224,11 +1224,11 @@
    "seconds": 1.9,
    "tests": 2
   },
-  "ui/project-session-scope.spec.ts": {
+  "ui/project_session_scope.rs": {
    "seconds": 24.5,
    "tests": 14
   },
-  "ui/project-sidebar-actions.spec.ts": {
+  "ui/project_sidebar_actions.rs": {
    "seconds": 39,
    "tests": 16
   },
@@ -1236,15 +1236,15 @@
    "seconds": 11.7,
    "tests": 6
   },
-  "ui/project-switch-warm-cache.spec.ts": {
+  "ui/project_switch_warm_cache.rs": {
    "seconds": 19.8,
    "tests": 6
   },
-  "ui/rate-limits-pill-tick.spec.ts": {
+  "ui/rate_limits_pill_tick.rs": {
    "seconds": 6.2,
    "tests": 3
   },
-  "ui/rate-limits-sync.spec.ts": {
+  "ui/rate_limits_sync.rs": {
    "seconds": 12.6,
    "tests": 9
   },
@@ -1252,7 +1252,7 @@
    "seconds": 1.8,
    "tests": 2
   },
-  "ui/remember-active-task.spec.ts": {
+  "ui/remember_active_task.rs": {
    "seconds": 6.6,
    "tests": 5
   },
@@ -1272,15 +1272,15 @@
    "seconds": 9.5,
    "tests": 10
   },
-  "ui/session-fork-toast.spec.ts": {
+  "ui/session_fork_toast.rs": {
    "seconds": 0.6,
    "tests": 5
   },
-  "ui/session-pause-move.spec.ts": {
+  "ui/session_pause_move.rs": {
    "seconds": 2.4,
    "tests": 3
   },
-  "ui/session-resume-self-heal-toast.spec.ts": {
+  "ui/session_resume_self_heal_toast.rs": {
    "seconds": 1.6,
    "tests": 2
   },
@@ -1312,7 +1312,7 @@
    "seconds": 2.4,
    "tests": 1
   },
-  "ui/settings-panel.spec.ts": {
+  "ui/settings_panel.rs": {
    "seconds": 54.4,
    "tests": 63
   },
@@ -1328,7 +1328,7 @@
    "seconds": 16.3,
    "tests": 7
   },
-  "ui/settings-shown-before-saved.rust.spec.ts": {
+  "ui/settings_shown_before_saved_rust_only.rs": {
    "seconds": 3,
    "tests": 3
   },
@@ -1340,7 +1340,7 @@
    "seconds": 7.5,
    "tests": 3
   },
-  "ui/sidebar-command-terminals.spec.ts": {
+  "ui/sidebar_command_terminals.rs": {
    "seconds": 24.3,
    "tests": 20
   },
@@ -1352,11 +1352,11 @@
    "seconds": 6.8,
    "tests": 4
   },
-  "ui/spawn-blocked-toast.spec.ts": {
+  "ui/spawn_blocked_toast.rs": {
    "seconds": 4.9,
    "tests": 4
   },
-  "ui/spawn-stall-toast.spec.ts": {
+  "ui/spawn_stall_toast.rs": {
    "seconds": 9.1,
    "tests": 7
   },

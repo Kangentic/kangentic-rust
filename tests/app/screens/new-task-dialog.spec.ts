@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { launchPage, waitForBoard, createProject, createTask } from './helpers';
+import { launchPage, waitForBoard, createProject, createTask, letAnyCloseFinish } from './helpers';
 import type { Browser, Page } from '@playwright/test';
 
 const PROJECT_NAME = `NewTaskDialog Test ${Date.now()}`;
@@ -89,6 +89,7 @@ test.describe('BranchPicker', () => {
     await expect(page.locator('[data-testid="branch-picker-search"]')).not.toBeVisible();
 
     // Parent dialog should still be open
+    await letAnyCloseFinish(page);
     await expect(page.locator('input[placeholder="Task title"]')).toBeVisible();
 
     await closeDialog();

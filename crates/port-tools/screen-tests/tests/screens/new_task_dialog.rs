@@ -2,7 +2,7 @@
 use serde_json::{Value, json};
 
 use crate::app::{create_project, launch_page};
-use crate::board::create_task;
+use crate::board::{create_task, let_any_close_finish};
 use crate::counted::present;
 use crate::expect::{expect, poll};
 use crate::locator::{Find, Locator, Role, pattern};
@@ -275,6 +275,7 @@ fn escape_closes_the_list_alone() {
     expect(&search).to_be_visible();
     page.press("Escape");
     expect(&search).not().to_be_visible();
+    let_any_close_finish(&page);
     expect(&page.locator(TITLE_FIELD)).to_be_visible();
     close_form(&page);
 }

@@ -19,7 +19,7 @@
  */
 import { test, expect, chromium, type Browser, type Locator, type Page } from '@playwright/test';
 import path from 'node:path';
-import { waitForViteReady, gotoVite } from './helpers';
+import { waitForViteReady, gotoVite, letAnyCloseFinish } from './helpers';
 
 const MOCK_SCRIPT = path.join(__dirname, 'mock-electron-api.js');
 const VITE_URL = `http://localhost:${process.env.PLAYWRIGHT_VITE_PORT || '5173'}`;
@@ -656,6 +656,7 @@ test.describe('Editing artifacts', () => {
     await firstName.pressSequentially(' v2');
     await firstName.press('Escape');
     await expect(rows.nth(0).getByTestId('artifact-name')).toHaveText('Filter chips');
+    await letAnyCloseFinish(page);
     await expect(dialog(page)).toBeVisible();
 
     // Remove the other two, then paste a link: a bare link is added at once.
@@ -817,6 +818,7 @@ test.describe('Artifacts edit form: the add field', () => {
     await addInput.press('Escape');
 
     await expect(addInput).toHaveCount(0);
+    await letAnyCloseFinish(page);
     await expect(dialog(page)).toBeVisible();
     // A blur after the discard must not add the link it held.
     await expect(page.getByTestId('artifact-add')).toBeVisible();

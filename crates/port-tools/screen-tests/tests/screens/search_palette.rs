@@ -2,7 +2,7 @@
 use serde_json::{Value, json};
 
 use crate::app::{fill, launch_seeded, page_now};
-use crate::board::toast_count_right_now;
+use crate::board::{let_any_close_finish, toast_count_right_now};
 use crate::expect::{expect, poll};
 use crate::locator::{Find, Locator};
 use crate::page::{Page, unexpected_errors};
@@ -210,21 +210,22 @@ fn launch_without_hits() -> Page {
     }))
 }
 
-/// Waits until the page has drawn, and each animation that ends has ended.
+/// Waits until the page has drawn, and each animation that ends has ended. The bar that counts a toast down is not waited for.
 #[track_caller]
 pub fn drawn_and_settled(page: &Page) {
     page.evaluate(
-        "async () => {
+        r#"async () => {
           const frames = () => new Promise((resolve) => {
             requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
           });
           await frames();
           await Promise.all(document.getAnimations()
             .filter((animation) => animation.playState === 'running'
-              && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)))
+              && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))
+              && !animation.effect.target?.closest('[data-testid="toast"]'))
             .map((animation) => animation.finished.catch(() => undefined)));
           await frames();
-        }",
+        }"#,
     );
 }
 
@@ -375,6 +376,7 @@ fn escape_over_a_task() {
 
     page.press("Escape");
     expect(&palette(&page)).not().to_be_visible();
+    let_any_close_finish(&page);
     expect(&detail).to_be_visible();
     page.press("Escape");
     expect(&detail).not().to_be_visible();

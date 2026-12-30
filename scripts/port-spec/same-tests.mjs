@@ -111,70 +111,6 @@ export function countProblems(old, now) {
 
 /** Cases that say what does not happen, so none of the breaks makes them fail. Each was tried on a page that is broken where it looks. */
 const NOT_BROKEN = {
-  'ui/notification_events.rs': [
-    {
-      why: 'On a page that does not hear which sound to play, both files fail in it',
-      cases: [
-        'A desktop notice leaves its sound to this window > main\'s play-sound push starts that event\'s chosen sound, and a desktop notice carries its event key',
-      ],
-    },
-  ],
-  'ui/session_fork_toast.rs': [
-    {
-      why: 'On a page that shows the toast at each change of a session, both files fail in it',
-      cases: [
-        'First id capture stays quiet (null -> id) > does not toast when a session captures its first agent id',
-        'Fork on a background (non-current) project stays quiet (project gate) > does not toast when the forked session belongs to a non-current project',
-        'Transient session (Command Terminal) fork stays quiet (transient gate) > does not toast when a transient (Command Terminal) session forks',
-        'Fork on a non-running session stays quiet (status gate) > does not toast when the id-flip push also reports a non-running status',
-      ],
-    },
-  ],
-  'ui/spawn_stall_toast.rs': [
-    {
-      why: 'On a page whose bar has another word for what goes on, both files fail in it',
-      cases: [
-        'spawn stall: waiting label + notification > renders the distinct git-queue waiting label on the card',
-      ],
-    },
-  ],
-  'ui/remember_active_task.rs': [
-    {
-      why: 'On a page where no tab is the one that shows, both files fail in it',
-      cases: [
-        'Remember Active Task Tab > when remembered task has no running session the fallback auto-select takes over',
-      ],
-    },
-  ],
-  'ui/project_session_scope.rs': [
-    {
-      why: 'On a page where an agent works in each project, both files fail in it',
-      cases: [
-        'Project Session Scope > sidebar shows green spinning loader for project with thinking sessions',
-        'Project Session Scope > sidebar shows no activity indicator for project with no running sessions',
-        'Project Session Scope > count digits render next to icon for each activity type',
-        'Project Session Scope > permission-blocked sessions count as idle, not active, in the sidebar',
-        'Project Session Scope > transient sessions are excluded from sidebar activity counts',
-        'Project Session Scope > non-running sessions are excluded from sidebar activity counts',
-      ],
-    },
-  ],
-  'ui/sidebar_command_terminals.rs': [
-    {
-      why: 'On a page where each project has a terminal, both files fail in it',
-      cases: [
-        'Sidebar Command Terminal indicator > no indicator for a project with no Command Terminals',
-        'Sidebar Command Terminal indicator > a background project\'s terminals are visible without switching to it',
-      ],
-    },
-    {
-      why: 'On a page that does not hear of a click on a notice, both files fail in it',
-      cases: [
-        'Notification click reopen (App.tsx sibling of the sidebar indicator) > a notification click for a task on a different project defers the open instead of setting detail directly',
-        'Notification click reopen (App.tsx sibling of the sidebar indicator) > a notification click with no task switches the project without opening any detail',
-      ],
-    },
-  ],
   'ui/popout_loading_states.rs': [
     {
       why: 'On a page whose notice has other words, both files fail in it',
@@ -227,55 +163,6 @@ const NOT_BROKEN = {
   ],
 };
 
-/** Differences that come from what an old file does for its next case on the same page. Each case in Rust has a page of its own. */
-const CLEANED_UP = {
-  'ui/model_picker_aliases.rs': [
-    {
-      broken: 'no key arrives',
-      why: 'It ends with the dialog closed for the next case, by Escape and Discard',
-      cases: [
-        'Model combobox with floating aliases > leads with the Latest group, keeps an unaliased family on top, and folds every version into one collapsed section',
-        'Model combobox with floating aliases > a press outside the field commits typed "Opus" as the alias while focus stays in the field',
-        'Model combobox with floating aliases > a field holding an older version opens with the section expanded and names the newer version',
-        'Model combobox with floating aliases > a query that matches only a specific version opens the section on its own',
-      ],
-    },
-    {
-      broken: 'nobody can stop an event',
-      why: 'It ends with the dialog closed for the next case, by Escape and Discard. Discard is moving there, so which of these fail is chance',
-      cases: [
-        'Model combobox with floating aliases > leads with the Latest group, keeps an unaliased family on top, and folds every version into one collapsed section',
-        'Model combobox with floating aliases > a typed friendly name is committed when Shift+Tab moves focus out of the field',
-        'Model combobox with floating aliases > a typed friendly name is committed when forward Tab walks focus out of the field',
-        'Model combobox with floating aliases > a press outside the field commits typed "Opus" as the alias while focus stays in the field',
-        'Model combobox with floating aliases > a field holding an older version opens with the section expanded and names the newer version',
-        'Model combobox with floating aliases > a query that matches only a specific version opens the section on its own',
-      ],
-    },
-    {
-      broken: 'no labels and states',
-      why: 'It ends with the dialog closed for the next case, by Escape and Discard',
-      cases: [
-        'Model combobox with floating aliases > leads with the Latest group, keeps an unaliased family on top, and folds every version into one collapsed section',
-        'Model combobox with floating aliases > a typed friendly name is committed when Shift+Tab moves focus out of the field',
-        'Model combobox with floating aliases > a typed friendly name is committed when forward Tab walks focus out of the field',
-        'Model combobox with floating aliases > a press outside the field commits typed "Opus" as the alias while focus stays in the field',
-        'Model combobox with floating aliases > a field holding an older version opens with the section expanded and names the newer version',
-        'Model combobox with floating aliases > a query that matches only a specific version opens the section on its own',
-      ],
-    },
-  ],
-  'ui/settings_shown_before_saved_rust_only.rs': [
-    {
-      broken: 'no key arrives',
-      why: 'It ends with the settings closed by Escape, for the next case',
-      cases: [
-        'Theme > a tile picked before the follow switch is saved becomes the dark theme of the pair',
-      ],
-    },
-  ],
-};
-
 /**
  * What somebody looked at, with the reason why it is no difference: `{ spec, broken, text, why }`. `spec` is the new file, `broken` a name
  * in `BREAKS` and `text` the difference. For a case that no break makes fail, `broken` is `NO_BREAK` and `text` its name. For another number
@@ -285,9 +172,6 @@ const CLEANED_UP = {
 const EXPLAINED = [
   ...Object.entries(NOT_BROKEN)
     .flatMap(([spec, groups]) => groups.flatMap(({ why, cases }) => cases.map((name) => ({ spec, broken: NO_BREAK, text: name, why })))),
-  ...Object.entries(CLEANED_UP)
-    .flatMap(([spec, groups]) => groups.flatMap(({ broken, why, cases }) => cases
-      .map((name) => ({ spec, broken, text: `only the old one fails: ${name}`, why })))),
 ];
 
 /** Why a difference is none between the cases, or nothing. */
