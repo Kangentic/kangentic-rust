@@ -564,10 +564,14 @@ fn drag_first_down(page: &Page) {
     let second = rows(page).nth(1).bounding_box();
     page.mouse_move(x, y);
     page.mouse_down();
-    // A drag begins after 5 pixels, and the row then says that it is held.
+    // A drag begins after 5 pixels, and the row is then drawn as one that is held.
     page.mouse_move_in(x, y + 10.0, 3);
-    page.locator(r#"[data-testid^="project-row-"][aria-pressed="true"]"#)
-        .wait_attached(2_000);
+    page.wait_for_function(
+        "() => [...document.querySelectorAll('[role=\"button\"]:has(.truncate.font-medium)')]
+          .some((row) => row.style.opacity === '0.4')",
+        (),
+        2_000,
+    );
     page.mouse_move_in(second.middle().0, second.y + second.height * 0.75, 15);
     // The list has to know which row lies under the last step of the mouse.
     settle_frames(page, 2);

@@ -277,7 +277,12 @@ test.describe('BrowserPaneActive keyboard shortcuts - URL input Enter', () => {
     await openBrowserPane(sharedPage);
     const urlInput = sharedPage.locator('[data-testid="browser-url-input"]');
     await urlInput.fill(':bad');
+    await sharedPage.evaluate(() => {
+      window.addEventListener('submit', (event) => { (window as unknown as { __submitted: Event }).__submitted = event; }, { capture: true, once: true });
+    });
     await urlInput.press('Enter');
+    // The pane takes the address. A form that nobody stops loads the page anew.
+    expect(await sharedPage.evaluate(() => (window as unknown as { __submitted?: Event }).__submitted?.defaultPrevented)).toBe(true);
     await expect(sharedPage.getByText(/Invalid URL:/)).toBeVisible({ timeout: 3000 });
     // Pane must still be mounted (the error branch returns before loadURL).
     await expect(sharedPage.locator('[data-testid="browser-pane"]')).toBeVisible();

@@ -132,6 +132,61 @@ const EXPLAINED = [
     'Project Reorder > drag reorder persists to backend',
     'the core forgets the order of the projects',
   ],
+  [
+    'ui/board_gaps_columns.rs',
+    'an applied personal board file is read again, and only for the open project',
+    'no push of the core arrives',
+  ],
+  [
+    'ui/board_gaps_columns.rs',
+    'many columns scroll sideways and keep a readable width',
+    'each column is 100 pixels wide',
+  ],
+  [
+    'ui/board_gaps_columns.rs',
+    'the app starts with the project panel at the saved width',
+    'the core always says that the project panel is 260 pixels wide',
+  ],
+  [
+    'ui/board_gaps_columns.rs',
+    'with no width ever saved the project panel still has one',
+    'the core always says that the project panel is 260 pixels wide',
+  ],
+  [
+    'ui/board_gaps_columns.rs',
+    'a panel saved as hidden is shown again at start, at the saved width',
+    'the core always says that the project panel is 260 pixels wide',
+  ],
+  [
+    'ui/board_keyboard_drag_intent.rs',
+    'column wrappers are not Tab stops and only custom columns carry a grip',
+    'Tab stops at each column',
+  ],
+  [
+    'ui/board_pick_box.rs',
+    'a box names the outermost elements it holds whole, fitted around them',
+    'each element says that it is 7 pixels further right',
+  ],
+  [
+    'ui/browser_annotations.rs',
+    'the page layer, run in a real page > draws into a closed shadow root and reports what is on the page and in view',
+    'each shadow root is open',
+  ],
+  [
+    'ui/browser_annotations.rs',
+    'the page layer, run in a real page > a click on a badge answers the armed call with its number, and the page never sees it',
+    'nobody can stop an event, the plain page of the case included',
+  ],
+  [
+    'ui/browser_annotations.rs',
+    'the page layer, run in a real page > a Mark click picks the page element at the point, and the page sees no event',
+    'the browser finds nothing at a point but the body',
+  ],
+  [
+    'ui/browser_annotations.rs',
+    'the page layer, run in a real page > a pick on a badge or under the hover outline finds the page element beneath, never Kangentic\'s own',
+    'the browser finds nothing at a point but the body',
+  ],
 ].map(([spec, text, what]) => ({ spec, broken: NO_BREAK, text, why: `played on a page where ${what}. Both files fail in it, where it looks at that` }));
 
 /** Why a difference is none between the cases, or nothing. */

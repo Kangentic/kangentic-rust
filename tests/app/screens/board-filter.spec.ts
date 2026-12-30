@@ -80,9 +80,18 @@ test.afterAll(async () => {
   await browser?.close();
 });
 
+/** Opens the popover of the filter. Each case closes it again, so that none needs the one before it. */
+async function openFilter(): Promise<void> {
+  await page.locator('[data-testid="board-filter-btn"]').click();
+  await page.locator('[data-testid="filter-priority"]').first().waitFor({ state: 'visible', timeout: 5000 });
+}
+
+async function closeFilter(): Promise<void> {
+  await page.locator('[data-testid="board-filter-btn"]').click();
+  await page.locator('[data-testid="filter-priority"]').first().waitFor({ state: 'detached', timeout: 5000 });
+}
+
 test.describe('Board Filters', () => {
-  // The filter button being visible is implied by the next test clicking it.
-  // Keep the next test: those after it use the popover it leaves open.
   test('filter popover opens on click', async () => {
     const filterButton = page.locator('[data-testid="board-filter-btn"]');
     await filterButton.click();
@@ -90,10 +99,12 @@ test.describe('Board Filters', () => {
     // Popover should show priority and label sections
     await expect(page.locator('text=Priority').first()).toBeVisible();
     await expect(page.locator('text=None').first()).toBeVisible();
+
+    await closeFilter();
   });
 
   test('priority toggle filters tasks', async () => {
-    // Popover should be open from previous test
+    await openFilter();
     // Click "High" priority pill (index 3)
     const highPill = page.locator('[data-testid="board-filter-btn"]').locator('..').locator('text=High');
     // The pill is a toggle button, so its state is aria-pressed, which a screen reader announces.
@@ -115,9 +126,12 @@ test.describe('Board Filters', () => {
     // All tasks should be visible again
     await expect(page.locator('[data-testid="swimlane"]').locator('text=Auth bug fix')).toBeVisible();
     await expect(page.locator('[data-testid="swimlane"]').locator('text=Dashboard feature')).toBeVisible();
+
+    await closeFilter();
   });
 
   test('label toggle filters tasks', async () => {
+    await openFilter();
     // Click the "auth" label pill. Like the priority pill, it is a toggle button, so its state is
     // aria-pressed, which a screen reader announces.
     const authToggle = page.locator('[data-testid="filter-label"][data-label="auth"]');
@@ -136,9 +150,12 @@ test.describe('Board Filters', () => {
     await expect(authToggle).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('[data-testid="swimlane"]').locator('text=Dashboard feature')).toBeVisible();
     await expect(page.locator('[data-testid="swimlane"]').locator('text=Docs update')).toBeVisible();
+
+    await closeFilter();
   });
 
   test('combined priority + label filter uses AND logic', async () => {
+    await openFilter();
     // Select High priority AND auth label
     const highPill = page.locator('[data-testid="board-filter-btn"]').locator('..').locator('text=High');
     const authPill = page.locator('[data-testid="board-filter-btn"]').locator('..').locator('text=auth');
@@ -153,9 +170,11 @@ test.describe('Board Filters', () => {
     // Clean up
     await highPill.click();
     await authPill.click();
+    await closeFilter();
   });
 
   test('CountBadge shows correct active filter count', async () => {
+    await openFilter();
     // Select two filters
     const highPill = page.locator('[data-testid="board-filter-btn"]').locator('..').locator('text=High');
     const bugPill = page.locator('[data-testid="board-filter-btn"]').locator('..').locator('text=bug');
@@ -170,9 +189,11 @@ test.describe('Board Filters', () => {
     // Clean up
     await highPill.click();
     await bugPill.click();
+    await closeFilter();
   });
 
   test('clear all resets filters', async () => {
+    await openFilter();
     // Select some filters
     const highPill = page.locator('[data-testid="board-filter-btn"]').locator('..').locator('text=High');
     await highPill.click();
@@ -190,8 +211,7 @@ test.describe('Board Filters', () => {
     await expect(page.locator('[data-testid="swimlane"]').locator('text=API refactor')).toBeVisible();
     await expect(page.locator('[data-testid="swimlane"]').locator('text=Docs update')).toBeVisible();
 
-    // Close the popover by toggling the filter button.
-    await page.locator('[data-testid="board-filter-btn"]').click();
+    await closeFilter();
   });
 
   test('click outside closes popover', async () => {
