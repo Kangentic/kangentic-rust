@@ -91,11 +91,23 @@ mod changes_history_section;
 mod changes_line_comment;
 mod changes_menus_escape;
 mod changes_missing_folder_message;
+mod changes_panel_base_label;
+mod changes_panel_branch_header;
+mod changes_panel_collapse_unchanged;
+mod changes_panel_diffviewer_copy;
+mod changes_panel_fetch_guard;
+mod changes_panel_file_actions;
+mod changes_panel_file_list;
 mod changes_panel_keyboard_nav;
+mod changes_panel_remote_refresh;
+mod changes_panel_scope;
+mod changes_panel_viewed;
 mod changes_pull_request_section;
 mod changes_staging_groups;
 mod changes_stale_selection;
 mod collect_page_errors;
+mod column_agent_limit;
+mod column_icon_catalog;
 mod combobox_current_row_check;
 mod cycle_shortcuts;
 mod dictation_settings_search;
@@ -280,10 +292,38 @@ pub const FILES: &[(&str, &File)] = &[
         "changes_missing_folder_message",
         &changes_missing_folder_message::FILE,
     ),
+    ("changes_panel_base_label", &changes_panel_base_label::FILE),
+    (
+        "changes_panel_branch_header",
+        &changes_panel_branch_header::FILE,
+    ),
+    (
+        "changes_panel_collapse_unchanged",
+        &changes_panel_collapse_unchanged::FILE,
+    ),
+    (
+        "changes_panel_diffviewer_copy",
+        &changes_panel_diffviewer_copy::FILE,
+    ),
+    (
+        "changes_panel_fetch_guard",
+        &changes_panel_fetch_guard::FILE,
+    ),
+    (
+        "changes_panel_file_actions",
+        &changes_panel_file_actions::FILE,
+    ),
+    ("changes_panel_file_list", &changes_panel_file_list::FILE),
     (
         "changes_panel_keyboard_nav",
         &changes_panel_keyboard_nav::FILE,
     ),
+    (
+        "changes_panel_remote_refresh",
+        &changes_panel_remote_refresh::FILE,
+    ),
+    ("changes_panel_scope", &changes_panel_scope::FILE),
+    ("changes_panel_viewed", &changes_panel_viewed::FILE),
     (
         "changes_pull_request_section",
         &changes_pull_request_section::FILE,
@@ -291,6 +331,8 @@ pub const FILES: &[(&str, &File)] = &[
     ("changes_staging_groups", &changes_staging_groups::FILE),
     ("changes_stale_selection", &changes_stale_selection::FILE),
     ("collect_page_errors", &collect_page_errors::FILE),
+    ("column_agent_limit", &column_agent_limit::FILE),
+    ("column_icon_catalog", &column_icon_catalog::FILE),
     (
         "combobox_current_row_check",
         &combobox_current_row_check::FILE,

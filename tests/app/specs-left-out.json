@@ -55,48 +55,6 @@
     "proof": "`it_follows_the_last_tab_only_while_it_shows_the_one_before` in crates/renderer/components/settings/panel/src/settings/settings_panel.rs."
   },
   {
-    "file": "ui/column-icon-catalog.spec.ts",
-    "case": "column icons outside the core set > a board load that a project switch overtook does not publish under the project that took over",
-    "reason": "It holds back the request for the file with all icons, which the original loads late. The port has these icons in its program, so there is no request to hold.",
-    "proof": "The recording `another project opens while the icons of the columns load` in crates/renderer/stores/board/fixtures/record/board.ts."
-  },
-  {
-    "file": "ui/column-icon-catalog.spec.ts",
-    "case": "column icons outside the core set > a column whose icon changes outside any load starts the map itself and repaints when it lands",
-    "reason": "It holds back the request for the file with all icons, which the original loads late. The port has these icons in its program, so there is no request to hold.",
-    "proof": "`a_column_shows_its_icon_when_the_catalog_has_come` in crates/renderer/components/common/tests/markup.rs: a column nobody loaded the icons for shows its dot, asks by itself, and then shows its icon."
-  },
-  {
-    "file": "ui/column-icon-catalog.spec.ts",
-    "case": "column icons outside the core set > the icon picker says it is loading while the map is on its way, and says so when it fails",
-    "reason": "It holds back the request for the file with all icons, which the original loads late. The port has these icons in its program, so there is no request to hold.",
-    "proof": "`a_picker_whose_icons_do_not_load_says_so` in crates/renderer/components/dialogs/forms/tests/icons_failed.rs has the loading line, a search typed while they load, the failure and its words."
-  },
-  {
-    "file": "ui/column-icon-catalog.spec.ts",
-    "case": "column icons outside the core set > a stock board never loads the full map, and the icon picker does",
-    "reason": "It waits for the request of the file with all icons, which the original loads late. The port has these icons in its program and requests nothing.",
-    "proof": "`pointing_at_the_icon_button_or_focusing_it_loads_the_icons_once` in crates/renderer/components/sidebar/tests/recorded/markup.rs: the dialog alone asks for no icons, and the button asks once, with no picker open."
-  },
-  {
-    "file": "ui/column-icon-catalog.spec.ts",
-    "case": "column icons outside the core set > hovering the Icon button starts the map without opening the picker",
-    "reason": "It waits for the request of the file with all icons, which the original loads late. The port has these icons in its program and requests nothing.",
-    "proof": "`pointing_at_the_icon_button_or_focusing_it_loads_the_icons_once` in crates/renderer/components/sidebar/tests/recorded/markup.rs: the dialog alone asks for no icons, and the button asks once, with no picker open."
-  },
-  {
-    "file": "ui/column-icon-catalog.spec.ts",
-    "case": "column icons outside the core set > focusing the Icon button starts the map without opening the picker",
-    "reason": "It waits for the request of the file with all icons, which the original loads late. The port has these icons in its program and requests nothing.",
-    "proof": "`pointing_at_the_icon_button_or_focusing_it_loads_the_icons_once` in crates/renderer/components/sidebar/tests/recorded/markup.rs: the dialog alone asks for no icons, and the button asks once, with no picker open."
-  },
-  {
-    "file": "ui/column-icon-catalog.spec.ts",
-    "case": "icons outside the core set, on surfaces with their own seed > a shortcut pill with a non-core icon paints it on its first frame after a project switch",
-    "reason": "It seeds a shortcut with no `source`, which the original's type requires and its main process always sends. The port refuses that list. It also ends on the request of the file with all icons, which the port has in its program. With a `source`, and without that last line, the case passed.",
-    "proof": "The recordings `a board with an icon that has to load first` and `another project opens while the icons of the shortcuts load` in crates/renderer/stores/board/fixtures/record/board.ts: the shortcuts reach the store only with their icons."
-  },
-  {
     "file": "ui/combobox-escape-layering.spec.ts",
     "case": "Settings > Agent: Escape closes the model menu, not the panel, from the input and from an option, without re-firing the rescan",
     "reason": "It puts a function of its own in the place of an action of a React store, to count its calls. The port's stores have no action a page can replace.",
