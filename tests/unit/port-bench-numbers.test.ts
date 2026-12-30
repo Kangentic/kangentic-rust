@@ -430,9 +430,9 @@ describe('the project of a test window', () => {
       const seeded = path.join(homeFolders(from).data, 'test-projects', 'speed-test-7');
       fs.mkdirSync(seeded, { recursive: true });
       fs.writeFileSync(path.join(seeded, 'a-file.txt'), 'kept');
-      const inDatabase = <T>(home: string, use: (database: DatabaseSync) => T): T => {
+      const inDatabase = <T>(home: string, ask: (database: DatabaseSync) => T): T => {
         const database = new DatabaseSync(path.join(homeFolders(home).data, 'index.db'));
-        try { return use(database); } finally { database.close(); }
+        try { return ask(database); } finally { database.close(); }
       };
       inDatabase(from, (database) => {
         database.exec('CREATE TABLE projects (path TEXT, name TEXT)');
