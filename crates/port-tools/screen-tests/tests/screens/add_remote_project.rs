@@ -3,6 +3,7 @@
 use serde_json::{Value, json};
 
 use crate::app::{create_project, launch_page, run_id, settle_frames};
+use crate::board::let_any_close_finish;
 use crate::expect::{expect, poll};
 use crate::locator::{Click, Find, Locator, Role, pattern};
 use crate::page::Page;
@@ -736,6 +737,8 @@ fn suggestions_and_escape() {
 
     field.press("Escape");
     expect(&suggestions(&page)).to_have_count(0);
+    // A dialog that this Escape closed too would still be there while it fades.
+    let_any_close_finish(&page);
     expect(&form).to_be_visible();
 
     field.press("Escape");
