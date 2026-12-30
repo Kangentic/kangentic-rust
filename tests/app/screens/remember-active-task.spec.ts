@@ -273,38 +273,6 @@ test.describe('Remember Active Task Tab', () => {
     }
   });
 
-  test('on project switch, remembered tab with running session is restored as active', async () => {
-    // Pre-seed Project A's remembered tab as TASK_A2_ID.
-    // After switching away from Project A and back, the alpha-task-two tab
-    // should be highlighted (active), not alpha-task-one.
-    const { browser, page } = await launchWithState(
-      buildPreConfig({ rememberedTaskForProjectA: TASK_A2_ID }),
-    );
-    try {
-      await waitForBoard(page);
-
-      // Project A is open - both tabs visible. The restore logic runs on project
-      // open, so alpha-task-two should already be active.
-      const tabA1 = page.locator('button:has-text("alpha-task-one")');
-      const tabA2 = page.locator('button:has-text("alpha-task-two")');
-      await expect(tabA1).toBeVisible();
-      await expect(tabA2).toBeVisible();
-
-      // The active tab carries the bg-surface-raised class.
-      // Poll because the restore fires asynchronously after syncSessions resolves.
-      await expect.poll(async () => {
-        return tabA2.evaluate((element) => element.classList.contains('bg-surface-raised'));
-      }, { timeout: 5000 }).toBe(true);
-
-      // Ensure tabA1 is not the active one.
-      await expect.poll(async () => {
-        return tabA1.evaluate((element) => element.classList.contains('bg-surface-raised'));
-      }, { timeout: 2000 }).toBe(false);
-    } finally {
-      await browser.close();
-    }
-  });
-
   test('on project switch, remembered tab with running session restores after switching away and back', async () => {
     // Pre-seed Project A's remembered tab as TASK_A2_ID.
     // Switch to Project B (which auto-selects beta-task), then switch back to
@@ -318,6 +286,14 @@ test.describe('Remember Active Task Tab', () => {
       // Confirm both Project A tabs are visible before the switch.
       await expect(page.locator('button:has-text("alpha-task-one")')).toBeVisible();
       await expect(page.locator('button:has-text("alpha-task-two")')).toBeVisible();
+
+      // Opening Project A has restored its remembered tab already.
+      await expect.poll(async () => {
+        return page.locator('button:has-text("alpha-task-two")').evaluate((element) => element.classList.contains('bg-surface-raised'));
+      }, { timeout: 5000 }).toBe(true);
+      await expect.poll(async () => {
+        return page.locator('button:has-text("alpha-task-one")').evaluate((element) => element.classList.contains('bg-surface-raised'));
+      }, { timeout: 2000 }).toBe(false);
 
       // Switch to Project B.
       await switchToProject(page, 'Project Beta');

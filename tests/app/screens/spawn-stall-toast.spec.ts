@@ -116,25 +116,6 @@ async function seedSpawnProgress(page: Page, taskId: string, label: string): Pro
   }, { tid: taskId, lbl: label });
 }
 
-/** Toggle notifications.toasts.onSpawnStalled in the renderer config store. */
-async function setStallToastEnabled(page: Page, enabled: boolean): Promise<void> {
-  await page.evaluate((on) => {
-    const stores = (window as unknown as {
-      __zustandStores?: { config: { getState: () => { config: unknown }; setState: (fn: (s: { config: Record<string, unknown> }) => unknown) => void } };
-    }).__zustandStores;
-    if (!stores?.config) throw new Error('config store not exposed on __zustandStores');
-    stores.config.setState((s) => {
-      const notifications = s.config.notifications as { toasts: Record<string, unknown> };
-      return {
-        config: {
-          ...s.config,
-          notifications: { ...notifications, toasts: { ...notifications.toasts, onSpawnStalled: on } },
-        },
-      };
-    });
-  }, enabled);
-}
-
 /** Remove a spawn-progress entry by setting it to null (simulates session arrival or abort). */
 async function clearSpawnProgressEntry(page: Page, taskId: string): Promise<void> {
   await page.evaluate((tid) => {
@@ -196,49 +177,6 @@ test.describe('spawn stall: waiting label + notification', () => {
         }).__zustandStores;
         return stores?.session?.getState().detailTaskId ?? null;
       }), { timeout: 10000 }).toBe(TASK_ID);
-    } finally {
-      await browser.close();
-    }
-  });
-
-  test('does not raise a toast when onSpawnStalled is disabled', async () => {
-    const { browser, page } = await launchWithState(true);
-    try {
-      await page.locator('[data-swimlane-name="Planning"]').waitFor({ state: 'visible', timeout: 15000 });
-
-      await setStallToastEnabled(page, false);
-      await seedSpawnProgress(page, TASK_ID, 'Waiting...');
-
-      // Past the threshold: the gate is off, so no toast appears.
-      await page.clock.fastForward(STALL_THRESHOLD_MS + 1000);
-      expect(await toastCountRightNow(page)).toBe(0);
-    } finally {
-      await browser.close();
-    }
-  });
-
-  // -------------------------------------------------------------------------
-  // Gap 3: wrong-project gate - a task that is NOT in the current board's
-  // task list (i.e. belongs to a background project) must never raise a toast
-  // even after the 8s threshold. The `if (!task) return` early-return in
-  // maybeNotifySpawnStall gates on the active board's task list.
-  // -------------------------------------------------------------------------
-  test('does not raise a toast for a task that belongs to a background project', async () => {
-    const { browser, page } = await launchWithState(true);
-    try {
-      await page.locator('[data-swimlane-name="Planning"]').waitFor({ state: 'visible', timeout: 15000 });
-
-      // Seed progress for a taskId that is NOT in the current board's tasks.
-      // The board only contains TASK_ID ('task-spawn-stall'); this unknown id
-      // simulates a task from a different project that happened to emit progress.
-      const backgroundTaskId = 'task-from-background-project-xyz';
-      await seedSpawnProgress(page, backgroundTaskId, 'Waiting...');
-
-      // Fast-forward well past the stall threshold.
-      await page.clock.fastForward(STALL_THRESHOLD_MS + 2000);
-
-      // No toast should appear: the wrong-project gate blocked it.
-      expect(await toastCountRightNow(page)).toBe(0);
     } finally {
       await browser.close();
     }

@@ -129,25 +129,6 @@ test.describe('task:spawnBlocked push', () => {
     }
   });
 
-  test('toasts when the push carries no project id', async () => {
-    const { browser, page } = await launch();
-    try {
-      // An emitter with no project context in scope falls back to undefined
-      // rather than guessing. Suppressing those would silently drop the notice.
-      await page.evaluate((message) => {
-        (window as unknown as {
-          __mockFireTaskSpawnBlocked: (taskId: string, taskTitle: string, message: string, projectId?: string) => void;
-        }).__mockFireTaskSpawnBlocked('task-blocked-2', 'Task C', message, undefined);
-      }, BLOCK_MESSAGE);
-
-      const toast = page.getByTestId('toast').filter({ hasText: '"Task C"' });
-      await expect(toast).toBeVisible({ timeout: 5000 });
-      await expect(toast.getByTestId('toast-title')).toHaveText('Agent didn\'t start');
-    } finally {
-      await browser.close();
-    }
-  });
-
   test('wraps a long unbroken token instead of growing the toast past its width cap', async () => {
     const { browser, page } = await launch();
     try {

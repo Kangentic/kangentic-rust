@@ -116,14 +116,11 @@ async function openMoveDialog(parentPath: string): Promise<void> {
 }
 
 test.describe('Project Move', () => {
-  test('lists the active session by task title and computes the destination', async () => {
+  test('lists the active session by task title and computes the destination, and cancel aborts without calling relocate', async () => {
     await openMoveDialog('/mock/new-home');
     await expect(page.locator('p', { hasText: 'To:' })).toContainText('/mock/new-home/Mover');
     await expect(page.getByTestId('project-move-active-sessions')).toContainText('Refactor the parser');
-  });
 
-  test('cancel aborts without calling relocate', async () => {
-    await openMoveDialog('/mock/new-home');
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Move Project Folder' })).toBeHidden();
     const calls = await page.evaluate(() => (window as Record<string, number>).__relocateCalls);

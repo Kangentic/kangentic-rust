@@ -217,7 +217,7 @@ test.describe('Rate limits cross-session sync', () => {
     await browser?.close();
   });
 
-  test('stale session ContextBar shows the fresher snapshot, not its own rateLimits', async () => {
+  test('the pill of a stale session shows the fresher snapshot, and its tip has one block per window with its share and reset', async () => {
     // Open the stale-agent task. Its own usage entry has 18%/4%, but the
     // global snapshot was last populated by the fresh-agent entry (73%/41%).
     // The pill must reflect the global snapshot.
@@ -234,11 +234,38 @@ test.describe('Rate limits cross-session sync', () => {
     await expect(pill).not.toContainText('18%');
     await expect(pill).not.toContainText('4%');
 
+    await expect(pill).not.toHaveAttribute('title');
+    // A screen reader hears each window's share and reset without hovering.
+    await expect(pill).toHaveAccessibleDescription(/5h session 73%\. Resets in .*7d weekly 41%\. Resets [A-Z]/);
+
+    await pill.hover();
+    const tip = page.locator('[data-testid="rate-limits-tip"]');
+    await expect(tip).toBeVisible();
+    await expect(tip).toHaveAttribute('data-shape', 'rich');
+    await expect(tip.locator('[data-tooltip-part="header"]')).toHaveText('Rate limits');
+
+    // The merged snapshot's numbers, the same ones the pill draws: never the stale 18/4.
+    const windows = tip.locator('[data-testid="rate-limits-tip-window"]');
+    await expect(windows).toHaveCount(2);
+    await expect(windows.nth(0)).toContainText('5h session');
+    await expect(windows.nth(0)).toContainText('73%');
+    // An hour out reads as a countdown; five days out reads as a date and time.
+    await expect(windows.nth(0)).toContainText(/Resets in \d/);
+    await expect(windows.nth(1)).toContainText('7d weekly');
+    await expect(windows.nth(1)).toContainText('41%');
+    await expect(windows.nth(1)).toContainText(/Resets [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}/);
+
+    // When the snapshot arrived, with no "via <agent>": the numbers are account-wide.
+    await expect(tip.locator('[data-testid="rate-limits-tip-updated"]')).toHaveText(/^Updated (just now|\d+ minutes? ago)$/);
+    await expect(tip).not.toContainText('via');
+
+    await page.mouse.move(0, 0);
+    await expect(tip).toHaveCount(0);
     await page.locator('[data-testid="task-detail-close"]').click();
     await page.locator('[data-testid="task-detail-dialog"]').waitFor({ state: 'hidden', timeout: 3000 });
   });
 
-  test('fresh session ContextBar shows the same fresher snapshot', async () => {
+  test('the pill of a fresh session shows the same snapshot, with a time marker and a fill bar of its width for each window', async () => {
     await page.locator(`[data-task-id="${TASK_FRESH_ID}"]`).first().click();
     await page.locator('[data-testid="task-detail-dialog"]').waitFor({ state: 'visible' });
 
@@ -249,20 +276,6 @@ test.describe('Rate limits cross-session sync', () => {
     await expect(pill).toBeVisible();
     await expect(pill).toContainText('73%');
     await expect(pill).toContainText('41%');
-
-    await page.locator('[data-testid="task-detail-close"]').click();
-    await page.locator('[data-testid="task-detail-dialog"]').waitFor({ state: 'hidden', timeout: 3000 });
-  });
-
-  test('each rate-limit bar shows a time-elapsed marker positioned by time into the window', async () => {
-    await page.locator(`[data-task-id="${TASK_FRESH_ID}"]`).first().click();
-    await page.locator('[data-testid="task-detail-dialog"]').waitFor({ state: 'visible' });
-
-    const contextBar = page.locator('[data-testid="task-detail-dialog"] [data-testid="usage-bar"].min-h-8');
-    await expect(contextBar).toBeVisible({ timeout: 10000 });
-
-    const pill = contextBar.locator('[data-testid="rate-limits-pill"]');
-    await expect(pill).toBeVisible();
 
     // One marker per window (5h session + 7d weekly).
     const markers = pill.locator('[data-testid="rate-limit-time-marker"]');
@@ -279,33 +292,6 @@ test.describe('Rate limits cross-session sync', () => {
     const sevenDayLeft = await markers.nth(1).evaluate((el) => parseFloat((el as HTMLElement).style.left));
     expect(sevenDayLeft).toBeGreaterThan(23);
     expect(sevenDayLeft).toBeLessThan(34);
-
-    await page.locator('[data-testid="task-detail-close"]').click();
-    await page.locator('[data-testid="task-detail-dialog"]').waitFor({ state: 'hidden', timeout: 3000 });
-  });
-
-  test('rate-limit fill bars stay on width, unlike the composited context and card fills', async () => {
-    // ContextBar.tsx documents deliberately keeping RateLimitBar's fill on
-    // `width` (unlike the context-usage fill in the same file and
-    // ContextUsageFooter's board/monitor card fill, both of which moved to a
-    // composited `transform: scaleX()` - see composited-meter-fill.test.ts):
-    // the `minWidth: 2px` floor that keeps a barely-started window visible is
-    // a width-space idea with no scale-space equivalent short of measuring
-    // the track. That static scan only asserts properties of fills it FINDS
-    // via `scaleX(` - a correct-looking conversion of this bar (with
-    // `origin-left` and `transform` in its transition list) would just add a
-    // third entry and still pass. This test guards the actual decision: the
-    // fill must still be a `width` bar, and the floor that decision protects
-    // (a low nonzero percentage stays visible via `minWidth: 2px`) must still
-    // be there.
-    await page.locator(`[data-task-id="${TASK_FRESH_ID}"]`).first().click();
-    await page.locator('[data-testid="task-detail-dialog"]').waitFor({ state: 'visible' });
-
-    const contextBar = page.locator('[data-testid="task-detail-dialog"] [data-testid="usage-bar"].min-h-8');
-    await expect(contextBar).toBeVisible({ timeout: 10000 });
-
-    const pill = contextBar.locator('[data-testid="rate-limits-pill"]');
-    await expect(pill).toBeVisible();
 
     // One fill per window (5h session at 73%, 7d weekly at 41% - see
     // makePreConfig's fresh rateLimits payload). A count other than 2 here
@@ -334,45 +320,6 @@ test.describe('Rate limits cross-session sync', () => {
     expect(sevenDayFillStyle.width).toBe('41%');
     expect(sevenDayFillStyle.transform).toBe('');
 
-    await page.locator('[data-testid="task-detail-close"]').click();
-    await page.locator('[data-testid="task-detail-dialog"]').waitFor({ state: 'hidden', timeout: 3000 });
-  });
-
-  test('the pill tip is a rich readout: one block per window with its share and reset, and when it was updated', async () => {
-    await page.locator(`[data-task-id="${TASK_STALE_ID}"]`).first().click();
-    await page.locator('[data-testid="task-detail-dialog"]').waitFor({ state: 'visible' });
-
-    const contextBar = page.locator('[data-testid="task-detail-dialog"] [data-testid="usage-bar"].min-h-8');
-    await expect(contextBar).toBeVisible({ timeout: 10000 });
-
-    const pill = contextBar.locator('[data-testid="rate-limits-pill"]');
-    await expect(pill).not.toHaveAttribute('title');
-    // A screen reader hears each window's share and reset without hovering.
-    await expect(pill).toHaveAccessibleDescription(/5h session 73%\. Resets in .*7d weekly 41%\. Resets [A-Z]/);
-
-    await pill.hover();
-    const tip = page.locator('[data-testid="rate-limits-tip"]');
-    await expect(tip).toBeVisible();
-    await expect(tip).toHaveAttribute('data-shape', 'rich');
-    await expect(tip.locator('[data-tooltip-part="header"]')).toHaveText('Rate limits');
-
-    // The merged snapshot's numbers, the same ones the pill draws: never the stale 18/4.
-    const windows = tip.locator('[data-testid="rate-limits-tip-window"]');
-    await expect(windows).toHaveCount(2);
-    await expect(windows.nth(0)).toContainText('5h session');
-    await expect(windows.nth(0)).toContainText('73%');
-    // An hour out reads as a countdown; five days out reads as a date and time.
-    await expect(windows.nth(0)).toContainText(/Resets in \d/);
-    await expect(windows.nth(1)).toContainText('7d weekly');
-    await expect(windows.nth(1)).toContainText('41%');
-    await expect(windows.nth(1)).toContainText(/Resets [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}/);
-
-    // When the snapshot arrived, with no "via <agent>": the numbers are account-wide.
-    await expect(tip.locator('[data-testid="rate-limits-tip-updated"]')).toHaveText(/^Updated (just now|\d+ minutes? ago)$/);
-    await expect(tip).not.toContainText('via');
-
-    await page.mouse.move(0, 0);
-    await expect(tip).toHaveCount(0);
     await page.locator('[data-testid="task-detail-close"]').click();
     await page.locator('[data-testid="task-detail-dialog"]').waitFor({ state: 'hidden', timeout: 3000 });
   });

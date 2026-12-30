@@ -200,6 +200,7 @@ mod knowledge_graph;
 mod knowledge_graph_context;
 mod label_input;
 mod languages_gaps;
+mod leftover_processes;
 mod linear_import;
 mod mcp_connection_row;
 mod mobile_devices_settings;
@@ -220,18 +221,31 @@ mod move_to_done_worktree_await_no_source_flash;
 mod move_to_done_worktree_rect_fallback;
 mod move_to_todo_confirm;
 mod non_done_drop_settle;
+mod notification_events;
 mod notifications_tab;
 mod obsidian_import;
 mod onboarding_welcome_screen;
 mod pattern_lines_field;
+mod plan_approval_controls;
 mod playwright_answers_rust_only;
 mod pr_link_badge;
 mod pr_link_resolve_toast;
 mod pr_url;
+mod project_groups;
+mod project_move;
 mod project_open_not_found;
+mod project_session_scope;
+mod project_sidebar_actions;
 mod project_sidebar_search;
+mod project_switch_warm_cache;
+mod rate_limits_pill_tick;
+mod rate_limits_sync;
+mod remember_active_task;
 mod restore_from_done_shows_progress;
 mod segmented_control;
+mod session_fork_toast;
+mod session_pause_move;
+mod session_resume_self_heal_toast;
 mod setting_text_input_commit;
 mod settings_accounts;
 mod settings_accounts_flows;
@@ -246,8 +260,11 @@ mod settings_shortcuts;
 mod settings_shown_before_saved_rust_only;
 mod settings_stay_awake;
 mod settings_tab_rail;
+mod sidebar_command_terminals;
 mod sidebar_divider;
 mod sidebar_paused_count;
+mod spawn_blocked_toast;
+mod spawn_stall_toast;
 mod ssh_host_removal_next_project;
 mod ssh_settings;
 mod status_bar_agent_not_found;
@@ -631,6 +648,7 @@ pub const FILES: &[(&str, &File)] = &[
     ("knowledge_graph_context", &knowledge_graph_context::FILE),
     ("label_input", &label_input::FILE),
     ("languages_gaps", &languages_gaps::FILE),
+    ("leftover_processes", &leftover_processes::FILE),
     ("linear_import", &linear_import::FILE),
     ("mcp_connection_row", &mcp_connection_row::FILE),
     ("mobile_devices_settings", &mobile_devices_settings::FILE),
@@ -681,6 +699,7 @@ pub const FILES: &[(&str, &File)] = &[
     ),
     ("move_to_todo_confirm", &move_to_todo_confirm::FILE),
     ("non_done_drop_settle", &non_done_drop_settle::FILE),
+    ("notification_events", &notification_events::FILE),
     ("notifications_tab", &notifications_tab::FILE),
     ("obsidian_import", &obsidian_import::FILE),
     (
@@ -688,6 +707,7 @@ pub const FILES: &[(&str, &File)] = &[
         &onboarding_welcome_screen::FILE,
     ),
     ("pattern_lines_field", &pattern_lines_field::FILE),
+    ("plan_approval_controls", &plan_approval_controls::FILE),
     (
         "playwright_answers_rust_only",
         &playwright_answers_rust_only::FILE,
@@ -695,13 +715,30 @@ pub const FILES: &[(&str, &File)] = &[
     ("pr_link_badge", &pr_link_badge::FILE),
     ("pr_link_resolve_toast", &pr_link_resolve_toast::FILE),
     ("pr_url", &pr_url::FILE),
+    ("project_groups", &project_groups::FILE),
+    ("project_move", &project_move::FILE),
     ("project_open_not_found", &project_open_not_found::FILE),
+    ("project_session_scope", &project_session_scope::FILE),
+    ("project_sidebar_actions", &project_sidebar_actions::FILE),
     ("project_sidebar_search", &project_sidebar_search::FILE),
+    (
+        "project_switch_warm_cache",
+        &project_switch_warm_cache::FILE,
+    ),
+    ("rate_limits_pill_tick", &rate_limits_pill_tick::FILE),
+    ("rate_limits_sync", &rate_limits_sync::FILE),
+    ("remember_active_task", &remember_active_task::FILE),
     (
         "restore_from_done_shows_progress",
         &restore_from_done_shows_progress::FILE,
     ),
     ("segmented_control", &segmented_control::FILE),
+    ("session_fork_toast", &session_fork_toast::FILE),
+    ("session_pause_move", &session_pause_move::FILE),
+    (
+        "session_resume_self_heal_toast",
+        &session_resume_self_heal_toast::FILE,
+    ),
     (
         "setting_text_input_commit",
         &setting_text_input_commit::FILE,
@@ -725,8 +762,14 @@ pub const FILES: &[(&str, &File)] = &[
     ),
     ("settings_stay_awake", &settings_stay_awake::FILE),
     ("settings_tab_rail", &settings_tab_rail::FILE),
+    (
+        "sidebar_command_terminals",
+        &sidebar_command_terminals::FILE,
+    ),
     ("sidebar_divider", &sidebar_divider::FILE),
     ("sidebar_paused_count", &sidebar_paused_count::FILE),
+    ("spawn_blocked_toast", &spawn_blocked_toast::FILE),
+    ("spawn_stall_toast", &spawn_stall_toast::FILE),
     (
         "ssh_host_removal_next_project",
         &ssh_host_removal_next_project::FILE,

@@ -216,17 +216,12 @@ test.describe('User-paused session behavior on column move', () => {
       await browser?.close();
     });
 
-    test('task card shows Paused status in original column', async () => {
-      // The task should be in Executing with a "Paused" status bar
-      const executingColumn = page.locator('[data-swimlane-name="Executing"]');
-      const taskCard = executingColumn.locator(`text=Paused Task`).first();
-      await taskCard.waitFor({ state: 'visible', timeout: 5000 });
-
-      const statusBar = executingColumn.locator('[data-testid="status-bar"]');
-      await expect(statusBar).toContainText('Paused');
-    });
-
     test('task stays paused after moving to Code Review', async () => {
+      // Before the move the task is in Executing with a "Paused" status bar
+      const executingColumn = page.locator('[data-swimlane-name="Executing"]');
+      await executingColumn.locator(`text=Paused Task`).first().waitFor({ state: 'visible', timeout: 5000 });
+      await expect(executingColumn.locator('[data-testid="status-bar"]')).toContainText('Paused');
+
       await watchMoveAnswers(page);
       await dragTaskToColumn(page, 'Paused Task', 'Code Review');
 
