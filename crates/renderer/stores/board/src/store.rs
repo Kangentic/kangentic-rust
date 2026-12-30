@@ -1,6 +1,8 @@
 //! Where a state lives while the window runs: what `create()` of zustand is in the original.
 
 use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
+use std::ops::Bound;
 use std::rc::{Rc, Weak};
 
 pub use kangentic_page::Subscription;
@@ -17,7 +19,8 @@ type Listener<S> = Rc<dyn Fn(&S, &[<S as State>::Field])>;
 
 struct Inner<S: State> {
     now: RefCell<Rc<S>>,
-    listeners: RefCell<Vec<(u64, Listener<S>)>>,
+    /// By number, so in the order they came. A board that closes takes thousands away one by one.
+    listeners: RefCell<BTreeMap<u64, Listener<S>>>,
     next_listener: Cell<u64>,
 }
 
@@ -80,11 +83,12 @@ impl<S: State> Store<S> {
         changed
     }
 
-    /// The listener that comes after the one with this id. They are kept in the order they came.
+    /// The listener that comes after the one with this id.
     fn listener_after(&self, told: Option<u64>) -> Option<(u64, Listener<S>)> {
         let listeners = self.0.listeners.borrow();
-        let next = listeners.partition_point(|(id, _)| told.is_some_and(|told| *id <= told));
-        listeners.get(next).cloned()
+        let after = told.map_or(Bound::Unbounded, Bound::Excluded);
+        let (id, listener) = listeners.range((after, Bound::Unbounded)).next()?;
+        Some((*id, Rc::clone(listener)))
     }
 
     /// Calls `listener` after every change with the new state and the fields that changed, until what comes
@@ -93,16 +97,12 @@ impl<S: State> Store<S> {
     pub fn subscribe(&self, listener: impl Fn(&S, &[S::Field]) + 'static) -> Subscription {
         let id = self.0.next_listener.get();
         self.0.next_listener.set(id + 1);
-        self.0.listeners.borrow_mut().push((id, Rc::new(listener)));
+        let listener: Listener<S> = Rc::new(listener);
+        self.0.listeners.borrow_mut().insert(id, listener);
         let store: Weak<Inner<S>> = Rc::downgrade(&self.0);
         Subscription::new(move || {
             if let Some(store) = store.upgrade() {
-                let ended = {
-                    let mut listeners = store.listeners.borrow_mut();
-                    // They are kept in the order they came.
-                    let place = listeners.binary_search_by_key(&id, |(known, _)| *known);
-                    place.ok().map(|place| listeners.remove(place))
-                };
+                let ended = store.listeners.borrow_mut().remove(&id);
                 // It can hold a subscription of its own, which borrows the list again when it goes.
                 drop(ended);
             }

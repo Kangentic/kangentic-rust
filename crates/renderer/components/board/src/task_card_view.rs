@@ -1,5 +1,6 @@
 //! What a task's card shows, and the facts it shows them from.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
@@ -332,6 +333,22 @@ struct CardSettings {
     trail_mode: Option<TrailMode>,
 }
 
+/// The id of a project, and its agent.
+type CardProject = (String, String);
+
+/// The project a card was drawn in. When another one opens, the cards of the old board are still there for a moment, and
+/// none of them has to be drawn again before it goes.
+fn own_project(own: &mut Option<CardProject>, open: Option<CardProject>) -> Option<CardProject> {
+    let is_of_another = match (&*own, &open) {
+        (Some((own, _)), Some((open, _))) => own != open,
+        _ => false,
+    };
+    if open.is_some() && !is_of_another {
+        *own = open;
+    }
+    own.clone()
+}
+
 /// `useTaskCardViewModel`
 #[must_use]
 pub fn use_task_card_view_model(task: &Task) -> TaskCardViewModel {
@@ -350,9 +367,11 @@ pub fn use_task_card_view_model(task: &Task) -> TaskCardViewModel {
         show_task_numbers: state.config.show_task_numbers,
         trail_mode: trail_mode_for(&state.config.card_preview),
     });
-    let project = use_store(page.projects.store(), |state| {
-        let project = state.current_project.as_ref()?;
-        Some((project.id.clone(), project.default_agent.clone()))
+    let own = use_memo_with(task.id.clone(), |_| Rc::new(RefCell::new(None)));
+    let project = use_store(page.projects.store(), move |state| {
+        let open = state.current_project.as_ref();
+        let open = open.map(|project| (project.id.clone(), project.default_agent.clone()));
+        own_project(&mut own.borrow_mut(), open)
     });
     let window_key = project
         .as_ref()
@@ -927,5 +946,28 @@ pub fn TaskCardCompactBody(task: Shared<Task>, view: TaskCardViewModel) -> Eleme
                 span { class: "text-xs text-fg-disabled", {archived_age} }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_card_keeps_the_project_it_was_drawn_in() {
+        let project = |id: &str, agent: &str| Some((id.to_owned(), agent.to_owned()));
+        let mut own = None;
+        assert_eq!(own_project(&mut own, None), None);
+        assert_eq!(
+            own_project(&mut own, project("a", "claude")),
+            project("a", "claude")
+        );
+        let changed = own_project(&mut own, project("a", "codex"));
+        assert_eq!(changed, project("a", "codex"), "its agent changed");
+        assert_eq!(
+            own_project(&mut own, project("b", "claude")),
+            project("a", "codex")
+        );
+        assert_eq!(own_project(&mut own, None), project("a", "codex"));
     }
 }

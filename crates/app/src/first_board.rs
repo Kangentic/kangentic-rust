@@ -5,12 +5,10 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use kangentic_ui_board::board_page::BoardPage;
-use kangentic_ui_board::first_cards::{
-    draw_a_small_board_whole, draw_the_rest, draw_the_screen_first,
-};
+use kangentic_ui_board::first_cards::{CardFill, ShownColumns, draw_the_screen_first};
 use kangentic_ui_common::page::{Listener, Timeout, next_frame, window};
 use kangentic_ui_stores_board::Subscription;
-use kangentic_ui_stores_board::board::BoardState;
+use kangentic_ui_stores_board::board::{BoardField, BoardState, BoardView};
 use kangentic_ui_stores_board::screen::Screens;
 
 use crate::first_link::{FirstBoardGate, open_late};
@@ -47,7 +45,8 @@ fn longest_column(board: &BoardState) -> usize {
 /// Opens the gate once the first board is on the screen, or no project is open, or a person does something, or it takes
 /// too long. A board that could not be read counts as one. It lasts as long as what comes back is kept.
 ///
-/// That first board has the cards that fit on the screen, and the others follow. Call it in the page's root.
+/// That first board has the cards that fit on the screen, and the others follow. So has the board of each project that
+/// opens later, and one that comes back from the Backlog. Call it in the page's root.
 pub fn open_when_used(page: &BoardPage, gate: FirstBoardGate) -> [Subscription; 2] {
     draw_the_screen_first();
     let ends = Rc::new(RefCell::new(Ends::default()));
@@ -89,20 +88,34 @@ pub fn open_when_used(page: &BoardPage, gate: FirstBoardGate) -> [Subscription; 
         };
         next_frame(move || next_frame(move || drop(open())));
     });
-    let (screens, board) = (Screens::here(), page.board.clone());
-    let of_board = screens.clone();
-    let drawn = Cell::new(Some(move || {
-        mark("board");
-        drop(open());
-        draw_the_rest(screens, move || longest_column(&board.get()));
-    }));
-    let board = page.board.store().subscribe(move |state, _| {
+    let (fill, board) = (CardFill::new(Screens::here()), page.board.clone());
+    let shown = ShownColumns::default();
+    let opens = Cell::new(Some(open));
+    let board = page.board.store().subscribe(move |state, changed| {
         if !state.hydrated {
             return;
         }
-        let Some(drawn) = drawn.take() else { return };
-        mark("board-read");
-        draw_a_small_board_whole(&of_board, state.tasks.iter().count());
+        let is_another = changed.contains(&BoardField::Swimlanes) && {
+            let columns = state.swimlanes.iter().map(|column| column.id.clone());
+            shown.change_to(columns.collect())
+        };
+        let comes_back =
+            changed.contains(&BoardField::ActiveView) && state.active_view == BoardView::Board;
+        let open = opens.take();
+        if open.is_some() {
+            mark("board-read");
+        } else if !is_another && !comes_back {
+            return;
+        }
+        let turn = fill.begin(state.tasks.iter().count());
+        let (fill, board) = (fill.clone(), board.clone());
+        let drawn = move || {
+            if let Some(open) = open {
+                mark("board");
+                drop(open());
+            }
+            fill.draw_the_rest(turn, move || longest_column(&board.get()));
+        };
         // The first frame draws what changed, and the second comes once it is on the screen.
         next_frame(move || next_frame(drawn));
     });

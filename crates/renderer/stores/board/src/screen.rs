@@ -7,6 +7,7 @@
 //! ```
 
 use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
@@ -133,7 +134,8 @@ impl<S, Part: PartialEq> Reader<S> for PartReader<S, Part> {
 struct Readers<S>(Rc<ReaderList<S>>);
 
 struct ReaderList<S> {
-    readers: RefCell<Vec<(u64, AnyReader<S>)>>,
+    /// By number, since a board that closes takes thousands away one by one.
+    readers: RefCell<BTreeMap<u64, AnyReader<S>>>,
     next: Cell<u64>,
 }
 
@@ -148,27 +150,18 @@ impl<S: 'static> Readers<S> {
     fn add(&self, reader: AnyReader<S>) -> Subscription {
         let id = self.0.next.get();
         self.0.next.set(id + 1);
-        self.0.readers.borrow_mut().push((id, reader));
+        self.0.readers.borrow_mut().insert(id, reader);
         let list = Rc::downgrade(&self.0);
         Subscription::new(move || {
             if let Some(list) = list.upgrade() {
-                let mut readers = list.readers.borrow_mut();
-                if let Ok(place) = readers.binary_search_by_key(&id, |(known, _)| *known) {
-                    readers.remove(place);
-                }
+                list.readers.borrow_mut().remove(&id);
             }
         })
     }
 
     fn tell(&self, state: &S) {
         // Nothing is borrowed while they look.
-        let readers: Vec<_> = self
-            .0
-            .readers
-            .borrow()
-            .iter()
-            .map(|(_, reader)| reader.clone())
-            .collect();
+        let readers: Vec<_> = self.0.readers.borrow().values().cloned().collect();
         for reader in readers.iter().filter_map(Weak::upgrade) {
             reader.hear(state);
         }
