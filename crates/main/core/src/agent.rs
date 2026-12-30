@@ -12,7 +12,6 @@ pub mod owner_words;
 pub mod plan_approvals;
 pub mod preview_agents;
 pub mod preview_programs;
-pub mod programs;
 pub mod prompt_host;
 pub mod spawns;
 pub mod starting;

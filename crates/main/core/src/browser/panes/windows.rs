@@ -13,7 +13,7 @@ use kangentic_browser_sessions::guest_stores::ViewportSize;
 use kangentic_browser_sessions::guests::Guest;
 use kangentic_browser_sessions::pop_out::{PopOutOwner, PopOutWindow, PopOutWindows};
 use kangentic_ipc_handlers::main_thread::MainThread;
-use kangentic_pop_out::{BoundsSaveHold, OpenOptions, PopOutWindowManager};
+use kangentic_pop_out::{BoundsSaveHold, OpenOptions, PopOutWindowManager, display_matching};
 use kangentic_program::displays::{as_displays, rect};
 use kangentic_shared_domain::browser::parse_command_terminal_browser_owner;
 use kangentic_shared_types::{
@@ -26,7 +26,6 @@ use crate::pane_messages::PaneOwner;
 use crate::pushes::Pushes;
 use crate::shared::OnTheDesk;
 use crate::window::desktop::Desktop;
-use crate::window::pop_outs::display_matching;
 use crate::window::window_link::WindowLink;
 use crate::window_messages::{Desks, Happened, Place, Standing, WindowAct, WindowCall};
 

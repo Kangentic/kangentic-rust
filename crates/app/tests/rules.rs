@@ -226,7 +226,7 @@ const ENDS: [&str; 17] = [
 
 /// Where a program is ended, and why it can be no program of somebody else. The door is `Fence` of `run-guard`. Each of the others
 /// holds what it ends since it started it.
-const ENDS_A_PROGRAM: [(&str, &str, &str); 23] = [
+const ENDS_A_PROGRAM: [(&str, &str, &str); 22] = [
     (
         "main/run-guard/src/fence/unix.rs",
         "libc::kill(",
@@ -271,11 +271,6 @@ const ENDS_A_PROGRAM: [(&str, &str, &str); 23] = [
         "main/agent/common/src/process/windows.rs",
         "KILL_ON_JOB_CLOSE",
         "a job for its own children",
-    ),
-    (
-        "main/core/src/git.rs",
-        ".kill()",
-        "a count of lines in the core itself, and no program",
     ),
     (
         "app/src/preview/children.rs",
@@ -481,7 +476,7 @@ fn every_real_processes_ends_a_tree_by_itself() {
         "main/core/src/developer/here.rs",
         "main/agent/common/src/elsewhere.rs",
         "main/core/src/agent/preview_programs.rs",
-        "main/core/src/agent/programs.rs",
+        "main/git/worktrees/src/only_git.rs",
         "devtools/main/src/spawn_tracer.rs",
     ] {
         assert!(real.contains_key(known), "nothing was found in {known}");

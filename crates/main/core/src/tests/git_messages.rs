@@ -9,8 +9,8 @@ use kangentic_shared_types::{
 };
 
 use super::*;
-use crate::agent::programs::OnlyGit;
 use crate::paths::plain;
+use kangentic_git_worktrees::only_git::OnlyGit;
 
 const SETTINGS: &str = "[user]\n\temail = dev@example.com\n\tname = Dev\n\
                         [core]\n\tautocrlf = false\n[commit]\n\tgpgsign = false\n";

@@ -15,6 +15,7 @@ pub mod git_remotes;
 mod link_check;
 pub mod local_only_commits;
 mod node_modules_link;
+pub mod only_git;
 pub mod project_ownership;
 pub mod remote_git_probe;
 pub mod remote_presence;
@@ -42,6 +43,7 @@ pub mod worktrees;
 pub mod worktree_copy {
     pub mod copy_entries;
     pub mod entry_path;
+    pub mod worktree_copies_here;
     pub mod worktree_copy_client;
     pub mod worktree_copy_worker;
 }

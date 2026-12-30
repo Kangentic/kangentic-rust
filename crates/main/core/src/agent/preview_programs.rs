@@ -1,6 +1,6 @@
 //! What a preview starts, when its launcher has put it in a job.
 //!
-//! - **Programs** ([`PreviewPrograms`]): Git as `programs.rs` lets it, the question which scripts PowerShell runs, and the
+//! - **Programs** ([`PreviewPrograms`]): Git as `only_git.rs` lets it, the question which scripts PowerShell runs, and the
 //!   agent. That is the mock agent, or with `--real-agents` the real one for a question that no model answers. So no title and
 //!   no summary is ever asked of a real one. Everything else counts as a program that could not start: `gh`, a user's script
 //!   and WSL, whose programs would run outside the job.
@@ -32,7 +32,7 @@ use kangentic_remote_link::error::RemoteError;
 use kangentic_shared_domain::utils::quote_cmd_executable;
 
 use super::preview_agents::PreviewAgents;
-use super::programs::{OnlyGit, never_started, not_permitted};
+use kangentic_git_worktrees::only_git::{OnlyGit, never_started, not_permitted};
 
 /// So many real agents run at once.
 const REAL_AT_ONCE: usize = 2;

@@ -14,12 +14,14 @@
 //! starting its page tell nothing before they return.
 
 mod cascade;
+mod displays;
 mod manager;
 mod placement;
 mod window;
 mod window_broadcast;
 
 pub use cascade::{CASCADE_STEP_PX, cascade_pop_out_position};
+pub use displays::display_matching;
 pub use manager::{
     BoundsSaveHold, OpenContext, OpenOptions, PREWARM_BUILD_DELAY, PREWARM_FAILURE_LIMIT,
     PREWARM_LINGER, PopOutError, PopOutServices, PopOutWindowManager,

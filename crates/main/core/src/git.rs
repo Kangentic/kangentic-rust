@@ -8,8 +8,7 @@ use std::future::ready;
 use std::io;
 use std::path::Path;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
 use kangentic_agent_commands::MOVE_MESSAGE_MAX_CHARS;
@@ -43,21 +42,16 @@ use kangentic_database::SystemStamps;
 use kangentic_git_core::diff_watcher::DiffWatcher;
 use kangentic_git_core::diff_watcher::folder_watches::SystemFolderWatches;
 use kangentic_git_core::git_detector::GitDetector;
-use kangentic_git_core::line_count::line_count_client::{
-    LineCountChild, LineCountEvent, StartedLineCountWorker, line_count_policy_options,
-};
-use kangentic_git_core::line_count::line_count_worker::{LineCountRequest, LineCountWorker};
+use kangentic_git_core::line_count::line_count_client::line_count_policy_options;
+use kangentic_git_core::line_count::line_counts_here::start_line_counts;
 use kangentic_git_core::spawn_with_abort::ShellLaunch;
 use kangentic_git_core::zombie_reaper::ZombieReaper;
 use kangentic_git_core::{Git, GitParts};
 use kangentic_git_worktrees::disk::{DiskError, WorktreeDisk};
 use kangentic_git_worktrees::spare_worktree::SpareWorktreePool;
+use kangentic_git_worktrees::worktree_copy::worktree_copies_here::start_copies;
 use kangentic_git_worktrees::worktree_copy::worktree_copy_client::{
-    StartedWorktreeCopyWorker, WorktreeCopyChild, WorktreeCopyClient, WorktreeCopyEvent,
-    worktree_copy_policy_options,
-};
-use kangentic_git_worktrees::worktree_copy::worktree_copy_worker::{
-    WorktreeCopyAnswer, WorktreeCopyMessage, answer_copy_message,
+    WorktreeCopyClient, worktree_copy_policy_options,
 };
 use kangentic_git_worktrees::worktrees::{AppFiles, Worktrees, WorktreesParts};
 use kangentic_ipc_helpers::background_call_sink::BackgroundCallSink;
@@ -85,7 +79,6 @@ use kangentic_run_guard::TestBox;
 use kangentic_shared_domain::missing_file::is_not_found;
 use kangentic_shared_types::ipc;
 use serde_json::{Value, json};
-use tokio::sync::mpsc;
 
 use super::agent::may_start::MayStart;
 use super::agent::starting::Starting;
@@ -114,7 +107,7 @@ pub struct GitSide {
     pub pull_requests: Arc<PullRequestRegistry>,
     pub links: PrLinks,
     pub clients: ServiceClients,
-    /// Says who holds a folder. What it may end is refused by `programs.rs`.
+    /// Says who holds a folder. What it may end is refused by `only_git.rs`.
     pub reaper: Arc<ZombieReaper>,
     /// Copies files into new worktrees. The end stops it.
     pub copies: Arc<WorktreeCopyClient>,
@@ -490,125 +483,6 @@ impl GitSide {
     }
 }
 
-/// The worker that counts lines, on the threads of the core and not in a process of its own.
-struct CountsHere {
-    worker: LineCountWorker,
-    events: mpsc::UnboundedSender<LineCountEvent>,
-}
-
-fn start_line_counts() -> StartedLineCountWorker {
-    let (events, receiver) = mpsc::unbounded_channel();
-    let answers = events.clone();
-    let post = Arc::new(move |reply| {
-        // Fails when nobody waits for a count any more.
-        let _ = answers.send(LineCountEvent::Message(reply));
-    });
-    StartedLineCountWorker {
-        child: Arc::new(CountsHere {
-            worker: LineCountWorker::new(Arc::new(SystemFiles), post),
-            events,
-        }),
-        events: receiver,
-        stderr: None,
-    }
-}
-
-impl LineCountChild for CountsHere {
-    fn post(&self, request: LineCountRequest) {
-        if self.worker.receive(request).is_break() {
-            self.kill();
-        }
-    }
-
-    fn kill(&self) {
-        let _ = self.events.send(LineCountEvent::Exit(Some(0)));
-    }
-}
-
-/// The worker that copies files into a worktree, on a thread of the core that may block.
-struct CopiesHere {
-    disk: Arc<dyn WorktreeDisk>,
-    platform: Platform,
-    copies: Arc<Copies>,
-}
-
-/// Which copies run. An ended worker says so once none writes any more, as the end of a process does.
-struct Copies {
-    events: mpsc::UnboundedSender<WorktreeCopyEvent>,
-    running: Mutex<usize>,
-    /// Changes only while `running` is held.
-    is_ended: AtomicBool,
-}
-
-impl Copies {
-    fn running(&self) -> MutexGuard<'_, usize> {
-        // A number cannot be left half written.
-        self.running.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn is_ended(&self) -> bool {
-        self.is_ended.load(Ordering::SeqCst)
-    }
-
-    fn copied(&self, answer: Option<WorktreeCopyAnswer>) {
-        let mut running = self.running();
-        *running -= 1;
-        // Each fails when nobody waits for the copy any more.
-        if !self.is_ended() {
-            if let Some(answer) = answer {
-                let _ = self.events.send(WorktreeCopyEvent::Message(answer));
-            }
-        } else if *running == 0 {
-            let _ = self.events.send(WorktreeCopyEvent::Exit(Some(0)));
-        }
-    }
-
-    fn end(&self) {
-        let running = self.running();
-        if !self.is_ended.swap(true, Ordering::SeqCst) && *running == 0 {
-            let _ = self.events.send(WorktreeCopyEvent::Exit(Some(0)));
-        }
-    }
-}
-
-fn start_copies(disk: Arc<dyn WorktreeDisk>, platform: Platform) -> StartedWorktreeCopyWorker {
-    let (events, receiver) = mpsc::unbounded_channel();
-    StartedWorktreeCopyWorker {
-        child: Arc::new(CopiesHere {
-            disk,
-            platform,
-            copies: Arc::new(Copies {
-                events,
-                running: Mutex::default(),
-                is_ended: AtomicBool::default(),
-            }),
-        }),
-        events: receiver,
-        stderr: None,
-    }
-}
-
-impl WorktreeCopyChild for CopiesHere {
-    fn post(&self, message: WorktreeCopyMessage) {
-        let (disk, platform, copies) = (
-            Arc::clone(&self.disk),
-            self.platform,
-            Arc::clone(&self.copies),
-        );
-        *copies.running() += 1;
-        tokio::task::spawn_blocking(move || {
-            let message = json!(message);
-            copies.copied(answer_copy_message(&*disk, platform, &message, &|| {
-                copies.is_ended()
-            }));
-        });
-    }
-
-    fn kill(&self) {
-        self.copies.end();
-    }
-}
-
 /// The files of the app that a worktree reads and writes.
 struct StateFiles {
     writer: Arc<dyn kangentic_config::outside::SafeWrite>,
@@ -738,14 +612,6 @@ impl FlagWriter for NoUsage {
 mod tests {
     use super::*;
 
-    fn failed_copy() -> Option<WorktreeCopyAnswer> {
-        let message = "the disk is full".to_owned();
-        Some(WorktreeCopyAnswer::Failed {
-            message,
-            over_limit: false,
-        })
-    }
-
     #[test]
     fn a_saved_sign_in_is_removed_and_one_that_is_gone_is_fine() {
         use boards::SecretFiles as _;
@@ -767,31 +633,5 @@ mod tests {
         secrets.remove(&file).unwrap();
         // What cannot be removed is said, because the sign-in is still there.
         assert!(secrets.remove(folder.path()).is_err());
-    }
-
-    /// The end of the original's worker is the end of a process, after which nothing is written.
-    #[test]
-    fn copies_have_ended_once_none_writes_any_more() {
-        let (events, mut heard) = mpsc::unbounded_channel();
-        let copies = Copies {
-            events,
-            running: Mutex::new(3),
-            is_ended: AtomicBool::default(),
-        };
-        copies.copied(failed_copy());
-        assert!(matches!(
-            heard.try_recv(),
-            Ok(WorktreeCopyEvent::Message(_))
-        ));
-        copies.end();
-        copies.end();
-        copies.copied(failed_copy());
-        assert!(heard.try_recv().is_err(), "one still writes");
-        copies.copied(failed_copy());
-        assert!(matches!(
-            heard.try_recv(),
-            Ok(WorktreeCopyEvent::Exit(Some(0)))
-        ));
-        assert!(heard.try_recv().is_err());
     }
 }

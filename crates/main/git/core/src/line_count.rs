@@ -3,3 +3,4 @@
 pub mod count_lines;
 pub mod line_count_client;
 pub mod line_count_worker;
+pub mod line_counts_here;
