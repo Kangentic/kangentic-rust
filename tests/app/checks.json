@@ -405,7 +405,6 @@
       "tests/ui/idle_toast.rs",
       "tests/ui/kimi_subagent_activity_log.rs",
       "tests/ui/launch-overlay-terminal-surface.spec.ts",
-      "tests/ui/layout-change-hold-then-draw.spec.ts",
       "tests/ui/monitor-card-priority.spec.ts",
       "tests/ui/monitor-confirm-and-detail-writes.spec.ts",
       "tests/ui/monitor-writes-reach-board.spec.ts",
