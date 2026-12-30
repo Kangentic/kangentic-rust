@@ -32,20 +32,12 @@ async function closeDialog() {
 }
 
 test.describe('BranchPicker', () => {
-  test('chip renders with default branch name', async () => {
+  test('clicking chip opens dropdown with branch list', async () => {
     await openNewTaskDialog();
 
     const chip = page.locator('[data-testid="branch-picker-chip"]');
     await expect(chip).toBeVisible();
     await expect(chip).toContainText('main');
-
-    await closeDialog();
-  });
-
-  test('clicking chip opens dropdown with branch list', async () => {
-    await openNewTaskDialog();
-
-    const chip = page.locator('[data-testid="branch-picker-chip"]');
     await chip.click();
 
     // Wait for the dropdown to appear with the search input
@@ -159,12 +151,7 @@ test.describe('Worktree placement', () => {
     await expect(page.locator('[data-testid="worktree-option-worktree"]')).toHaveText('Worktree');
     await expect(page.locator('[data-testid="worktree-option-project"]')).toHaveText('Project');
 
-    await closeDialog();
-  });
-
-  test('Worktree is selected by default when the global worktrees setting is ON', async () => {
-    await openNewTaskDialog();
-
+    // The global worktrees setting is ON, so Worktree is selected by default.
     await expect(page.locator('[data-testid="worktree-option-worktree"]')).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('[data-testid="worktree-option-project"]')).toHaveAttribute('aria-checked', 'false');
 
@@ -323,26 +310,9 @@ test.describe('Worktree placement', () => {
     expect(task.use_worktree).toBeNull();
   });
 
-  test('task detail edit mode shows the placement control for a pre-session task', async () => {
-    // Create a task first
-    await createTask(page, 'Detail Toggle Task');
-
-    // Click on the task card to open detail dialog
-    // To Do tasks open directly in edit mode
-    const taskCard = page.locator('text=Detail Toggle Task').first();
-    await taskCard.click();
-    await page.locator('[data-testid="task-detail-dialog"]').waitFor({ state: 'visible' });
-
-    // The placement control is visible in edit mode (no session = pre-session)
-    await expect(page.locator('[data-testid="worktree-placement"]')).toBeVisible();
-
-    // Close by pressing Escape
-    await page.keyboard.press('Escape');
-  });
-
   // The edit form wires its own `effectiveWorktree` / `setUseWorktree` pair into
-  // TaskBranchRow, separately from the New Task dialog. Visibility alone (the
-  // test above) would still pass if that pair were mis-wired or handed a no-op
+  // TaskBranchRow, separately from the New Task dialog. Visibility alone
+  // would still pass if that pair were mis-wired or handed a no-op
   // handler, so this pins the state readout and the click.
   test('task detail edit mode placement reflects and flips worktree state', async () => {
     const uniqueTitle = `Detail Toggle State ${Date.now()}`;
@@ -371,32 +341,6 @@ test.describe('Worktree placement', () => {
 });
 
 test.describe('To Do Edit Branch Config', () => {
-  test('backlog edit shows full branch config UI', async () => {
-    await createTask(page, 'Branch Config Task');
-
-    // To Do tasks open directly in edit mode
-    const taskCard = page.locator('[data-testid="swimlane"]').locator('text=Branch Config Task').first();
-    await taskCard.click();
-    await page.locator('[data-testid="task-detail-dialog"]').waitFor({ state: 'visible' });
-
-    // Custom branch name input should be visible
-    const branchInput = page.locator('[data-testid="custom-branch-name-input"]');
-    await expect(branchInput).toBeVisible();
-
-    // BranchPicker chip should be visible
-    const branchChip = page.locator('[data-testid="branch-picker-chip"]');
-    await expect(branchChip).toBeVisible();
-
-    // The Worktree | Project control should be visible
-    await expect(page.locator('[data-testid="worktree-placement"]')).toBeVisible();
-
-    // Branch hint text should be visible
-    const branchHint = page.locator('text=Auto-generated branch will be created from');
-    await expect(branchHint).toBeVisible();
-
-    await page.keyboard.press('Escape');
-  });
-
   test('custom branch name is saved to task', async () => {
     await createTask(page, 'Custom Branch Save Task');
 
@@ -404,8 +348,14 @@ test.describe('To Do Edit Branch Config', () => {
     await taskCard.click();
     await page.locator('[data-testid="task-detail-dialog"]').waitFor({ state: 'visible' });
 
-    // Type a custom branch name
+    // The full branch config UI: name input, BranchPicker chip, the Worktree | Project control and the hint
     const branchInput = page.locator('[data-testid="custom-branch-name-input"]');
+    await expect(branchInput).toBeVisible();
+    await expect(page.locator('[data-testid="branch-picker-chip"]')).toBeVisible();
+    await expect(page.locator('[data-testid="worktree-placement"]')).toBeVisible();
+    await expect(page.locator('text=Auto-generated branch will be created from')).toBeVisible();
+
+    // Type a custom branch name
     await branchInput.fill('feature/my-custom-branch');
 
     // Save
@@ -478,51 +428,10 @@ test.describe('To Do Edit Branch Config', () => {
     await detailDialog.waitFor({ state: 'hidden', timeout: 3000 });
   });
 
-  test('non-backlog task edit hides custom branch input', async () => {
-    await createTask(page, 'Planning Branch Task');
-
-    // Move the task to Planning via mock API and reload the board store
-    await page.evaluate(async () => {
-      const api = (window as any).electronAPI;
-      const stores = (window as any).__zustandStores;
-      const tasks = await api.tasks.list();
-      const task = tasks.find((t: { title: string }) => t.title === 'Planning Branch Task');
-      const swimlanes = await api.swimlanes.list();
-      const planning = swimlanes.find((s: { name: string }) => s.name === 'Planning');
-      if (task && planning) {
-        await api.tasks.move({
-          taskId: task.id,
-          targetSwimlaneId: planning.id,
-          targetPosition: 0,
-        });
-        await stores.board.getState().loadBoard();
-      }
-    });
-
-    // Wait for the task to appear in Planning
-    const taskCard = page.locator('[data-swimlane-name="Planning"]').locator('text=Planning Branch Task').first();
-    await expect(taskCard).toBeVisible({ timeout: 5000 });
-
-    // Open the task in Planning (non-backlog tasks without sessions open in edit mode)
-    await taskCard.click();
-    await page.locator('.fixed input[placeholder="Task title"]').waitFor({ state: 'visible' });
-
-    // Custom branch name input should NOT be visible (non-backlog task)
-    const branchInput = page.locator('[data-testid="custom-branch-name-input"]');
-    await expect(branchInput).not.toBeVisible();
-
-    // But BranchPicker should still be visible (simple chip mode for non-backlog)
-    const branchChip = page.locator('[data-testid="branch-picker-chip"]');
-    await expect(branchChip).toBeVisible();
-
-    await page.keyboard.press('Escape');
-  });
-
   // Past To Do the branch NAME is fixed, so TaskBranchRow renders its second
   // shape: the field is titled "Base branch" rather than "Branch", and the
   // Worktree | Project segment appears only while the task has no worktree on
-  // disk. The sibling test above checks the name input is gone but asserts
-  // neither of those, so both would survive being inverted without it.
+  // disk.
   test('non-backlog task edit labels the field Base branch and keeps the placement control', async () => {
     const uniqueTitle = `Base Branch Shape ${Date.now()}`;
     await createTask(page, uniqueTitle);
@@ -548,6 +457,10 @@ test.describe('To Do Edit Branch Config', () => {
     await expect(taskCard).toBeVisible({ timeout: 5000 });
     await taskCard.click();
     await page.locator('.fixed input[placeholder="Task title"]').waitFor({ state: 'visible' });
+
+    // No name input past To Do, but the BranchPicker chip stays.
+    await expect(page.locator('[data-testid="custom-branch-name-input"]')).not.toBeVisible();
+    await expect(page.locator('[data-testid="branch-picker-chip"]')).toBeVisible();
 
     // "Base branch", not "Branch" - there is no editable branch name here. The
     // exact match is what carries this: it fails if the label reverts to

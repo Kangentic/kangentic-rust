@@ -801,8 +801,10 @@ test.describe('DiffViewer toolbar: rendering toggles, and the surface header exp
     await page.mouse.move(startX, startY);
     await page.mouse.down();
     await page.mouse.move(targetX, startY, { steps: 12 });
-    await page.mouse.up();
+    // The editor stays inline only if the button is still held when it measures its new width.
     await expect.poll(diffEditorWidth, { timeout: 5000 }).toBeGreaterThan(MONACO_SIDE_BY_SIDE_BREAKPOINT_PX);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))));
+    await page.mouse.up();
   }
 
   async function closeLatchDiff(): Promise<void> {

@@ -190,7 +190,12 @@ test.describe('Artifacts on a board card', () => {
   // its link changes nothing the read depends on, so the read runs first.
   test('one link fills the row, shows its name, carries no tip and a click opens it in the default browser', async () => {
     test.setTimeout(30_000);
-    const page = await openBoard({ tasks: [{ id: 'task-one', title: 'One link', lane: 'To Do', artifacts: [FIGMA] }] });
+    const page = await openBoard({
+      tasks: [
+        { id: 'task-one', title: 'One link', lane: 'To Do', artifacts: [FIGMA] },
+        { id: 'task-none', title: 'No links', lane: 'To Do', artifacts: [] },
+      ],
+    });
     await trackOpenExternal(page);
     const one = chip(page, 'task-one');
 
@@ -199,6 +204,11 @@ test.describe('Artifacts on a board card', () => {
       await expect(one).toBeVisible();
       const measured = await measureLinkRow(page, 'task-one');
       expect(measured.chip / measured.row).toBeGreaterThan(0.98);
+    });
+
+    await test.step('a task with no artifacts renders no chip', async () => {
+      await expect(card(page, 'task-none')).toBeVisible();
+      await expect(chip(page, 'task-none')).toHaveCount(0);
     });
 
     await test.step('one link shows its name, has no tip, and a click opens it in the default browser (#1452)', async () => {
@@ -461,18 +471,6 @@ test.describe('Artifacts on a board card', () => {
     });
   });
 
-  test('a task with no artifacts renders no chip', async () => {
-    const page = await openBoard({
-      tasks: [
-        { id: 'task-none', title: 'No links', lane: 'To Do', artifacts: [] },
-        { id: 'task-some', title: 'Some links', lane: 'To Do', artifacts: [FIGMA] },
-      ],
-    });
-    await expect(card(page, 'task-none')).toBeVisible();
-    await expect(chip(page, 'task-some')).toBeVisible();
-    await expect(card(page, 'task-none').getByTestId('task-card-artifacts')).toHaveCount(0);
-  });
-
   /** The stacked artifacts pill beside a PR pill: one line, the first name and no count, inside the card, and clear of the PR. */
   async function expectStackedPillBesidePr(page: Page): Promise<void> {
     const many = chip(page, 'task-pr');
@@ -544,6 +542,9 @@ test.describe('Artifacts on a board card', () => {
         config: { columnWidth },
       });
       await expectStackedPillBesidePr(page);
+      // Hovering the pill names how many artifacts it stands for.
+      await chip(page, 'task-pr').hover();
+      await expect(page.locator('[role="tooltip"]')).toContainText('3 artifacts', { timeout: 5000 });
     });
   }
 
@@ -578,16 +579,6 @@ test.describe('Artifacts on a board card', () => {
     expect(measured.chevronWidth).toBeGreaterThan(0);
     expect(measured.insideLeft).toBeGreaterThanOrEqual(-0.5);
     expect(measured.insideRight).toBeGreaterThanOrEqual(-0.5);
-  });
-
-  test('hovering the stacked artifacts pill names how many artifacts it stands for', async () => {
-    test.setTimeout(30_000);
-    const page = await openBoard({
-      tasks: [{ id: 'task-pr', title: 'Pill and chip', lane: 'To Do', artifacts: [FIGMA, MIRO, WIKI], prNumber: 1071 }],
-      config: { columnWidth: 'default' },
-    });
-    await chip(page, 'task-pr').hover();
-    await expect(page.locator('[role="tooltip"]')).toContainText('3 artifacts', { timeout: 5000 });
   });
 
   test('beside a PR pill at the Fill floor, the stacked artifacts pill keeps one line and the first name', async () => {

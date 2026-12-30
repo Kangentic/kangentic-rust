@@ -245,16 +245,6 @@ async function readDetailTaskId(page: Page): Promise<string | null> {
   });
 }
 
-/** Write a global config field through the real path the Task tab's select uses. */
-async function updateConfig(page: Page, partial: Record<string, string>): Promise<void> {
-  await page.evaluate((value) => {
-    const stores = (window as unknown as {
-      __zustandStores?: { config: { getState: () => { updateConfig: (partial: Record<string, string>) => Promise<void> } } };
-    }).__zustandStores;
-    return stores?.config.getState().updateConfig(value);
-  }, partial);
-}
-
 test.describe('per-task automations switch: the card menu', () => {
   test('a To Do card offers Pause automations in the top group, and the switch round-trips', async () => {
     const taskId = 'task-ad-todo';
@@ -427,21 +417,6 @@ test.describe('per-task automations switch: the card menu', () => {
     }
   });
 
-  test('an archived card with a worktree says Show changes too', async () => {
-    const taskId = 'task-ad-archived';
-    const { browser, page } = await launch({
-      tasks: [{ id: taskId, displayId: 74, title: 'Finished task with a worktree', lane: 'Done', archived: true, worktree: true }],
-    });
-    try {
-      const card = page.locator(`[data-task-id="${taskId}"]`).first();
-      await card.waitFor({ state: 'visible', timeout: 10000 });
-      await card.click({ button: 'right' });
-      await expect(byTestId(page, 'archived-context-show-changes')).toHaveText('Show changes');
-    } finally {
-      await browser.close();
-    }
-  });
-
   // Leaving Done no longer enables a task's automations again, so a restore keeps the switch
   // as the user left it. The real repository is pinned at unit tier; this pins the mock that
   // the UI tier and the web demo run on, which must not write the field on unarchive either.
@@ -491,119 +466,11 @@ test.describe('per-task automations switch: the card menu', () => {
   });
 });
 
-test.describe('per-task automations switch: the card strip', () => {
-  const DENSITIES = [
-    // The description's clamp is what proves the density took effect on THIS card.
-    // The strip bleeds through the frame's padding, which comfortable makes larger.
-    { density: 'compact', clamp: classToken('truncate'), bleed: classToken('-mx-2.5') },
-    { density: 'default', clamp: classToken('line-clamp-3'), bleed: classToken('-mx-2.5') },
-    { density: 'comfortable', clamp: classToken('line-clamp-5'), bleed: classToken('-mx-3') },
-  ] as const;
-
-  test('the strip tops the card at compact, default and comfortable density, with its tooltip', async () => {
-    const disabledId = 'task-ad-strip';
-    const controlId = 'task-ad-strip-control';
-    const { browser, page } = await launch({
-      tasks: [
-        { id: disabledId, displayId: 81, title: 'Held task', lane: 'To Do', description: 'The agent will not start from a column.', automationsDisabled: true },
-        { id: controlId, displayId: 82, title: 'Ordinary task', lane: 'To Do', description: 'Automations run as usual.' },
-      ],
-    });
-    try {
-      const card = boardCard(page, disabledId);
-      const control = boardCard(page, controlId);
-      await expect(card).toBeVisible();
-
-      for (const { density, clamp, bleed } of DENSITIES) {
-        await updateConfig(page, { cardDensity: density });
-        await expect(card.getByTestId('task-card-description')).toHaveClass(clamp);
-
-        const strip = card.getByTestId(STRIP_TEST_ID);
-        await expect(strip).toBeVisible();
-        await expect(strip).toHaveText('Automations paused');
-        await expect(strip).toHaveAccessibleDescription(STRIP_TIP);
-        // Across the TOP: the strip's wrapper is the card's first child, bled to its edges.
-        const stripWrapper = card.locator(':scope > :first-child');
-        await expect(stripWrapper.getByTestId(STRIP_TEST_ID)).toHaveCount(1);
-        await expect(stripWrapper).toHaveClass(bleed);
-
-        // The same board, same density: a card with its automations on wears none.
-        await expect(control.getByTestId('task-card-description')).toHaveClass(clamp);
-        await expect(control.getByTestId(STRIP_TEST_ID)).toHaveCount(0);
-      }
-    } finally {
-      await browser.close();
-    }
-  });
-});
-
 test.describe('per-task automations switch: the footer divider', () => {
-  const USAGE_FIXTURE = {
-    model: { id: 'claude-opus-5', displayName: 'Opus 5' },
-    contextWindow: {
-      usedPercentage: 11, usedTokens: 113852, cacheTokens: 0,
-      totalInputTokens: 111701, totalOutputTokens: 2151, contextWindowSize: 1000000,
-    },
-    cost: { totalCostUsd: 0.5, totalDurationMs: 18000 },
-  };
   const TRAIL: TrailEntry[] = [
     { uuid: 'a1', ts: 1, text: 'Read the task and the files it touches.' },
     { uuid: 'a2', ts: 2, text: 'Writing the first failing test now.' },
   ];
-
-  /** Push a usage tick for each running session, so its footer is the real bar with a model name. */
-  async function fireUsage(page: Page, taskIds: string[]): Promise<void> {
-    await page.waitForFunction(() => typeof (window as unknown as { __mockFireUsage?: unknown }).__mockFireUsage === 'function');
-    await page.evaluate(({ sessionIds, usage, projectId }) => {
-      const fire = (window as unknown as {
-        __mockFireUsage: (sessionId: string, usage: unknown, projectId: string) => void;
-      }).__mockFireUsage;
-      for (const sessionId of sessionIds) fire(sessionId, usage, projectId);
-    }, { sessionIds: taskIds.map(sessionIdOf), usage: USAGE_FIXTURE, projectId: PROJECT_ID });
-  }
-
-  test('a running card keeps the rule unless the agent trail is shown and there are no labels', async () => {
-    const trailId = 'task-ad-div-trail';
-    const labelledId = 'task-ad-div-label';
-    const plainId = 'task-ad-div-plain';
-    const { browser, page } = await launch({
-      tasks: [
-        { id: trailId, displayId: 91, title: 'Trail, no labels', lane: 'Executing', description: 'Described.', session: 'running' },
-        { id: labelledId, displayId: 92, title: 'Trail and a label', lane: 'Executing', description: 'Described.', session: 'running', labels: ['bug'] },
-        { id: plainId, displayId: 93, title: 'No trail yet', lane: 'Executing', description: 'Described.', session: 'running' },
-      ],
-      trails: { [trailId]: TRAIL, [labelledId]: TRAIL },
-    });
-    try {
-      await fireUsage(page, [trailId, labelledId, plainId]);
-
-      // Each card's footer is the real usage bar (model name known), not the spinner bar.
-      for (const taskId of [trailId, labelledId, plainId]) {
-        await expect(boardCard(page, taskId).getByTestId('usage-bar-model')).toHaveText('Opus 5');
-      }
-
-      // The trail takes the description's slot on the first two, and the third has none to show.
-      await expect(boardCard(page, trailId).getByTestId('task-card-trail')).toBeVisible();
-      await expect(boardCard(page, labelledId).getByTestId('task-card-trail')).toBeVisible();
-      await expect(boardCard(page, plainId).getByTestId('task-card-trail')).toHaveCount(0);
-      await expect(boardCard(page, plainId).getByTestId('task-card-description')).toBeVisible();
-
-      // The well closes itself: no rule above the footer, and the footer keeps its margin.
-      const trailFooter = boardCard(page, trailId).getByTestId('usage-bar');
-      await expect(trailFooter).toHaveClass(classToken('mt-2'));
-      await expect(trailFooter).not.toHaveClass(HAS_DIVIDER);
-      await expect(trailFooter).not.toHaveClass(classToken('pt-2'));
-
-      // A label, or a plain description, keeps the rule.
-      for (const taskId of [labelledId, plainId]) {
-        const footer = boardCard(page, taskId).getByTestId('usage-bar');
-        await expect(footer).toHaveClass(HAS_DIVIDER);
-        await expect(footer).toHaveClass(classToken('pt-2'));
-      }
-    } finally {
-      await browser.close();
-    }
-  });
 
   test('a paused card keeps the rule, even though the store still holds the agent trail', async () => {
     const pausedId = 'task-ad-div-paused';
@@ -925,7 +792,7 @@ test.describe('per-task automations switch: the Agent Monitor marks a held task'
 
   const sessionCard = (page: Page, sessionId: string): Locator => page.locator(`[data-testid="monitor-card"][data-session-id="${sessionId}"]`);
 
-  test('the card wears the board\'s strip on its own row above the location strip, with its tip', async () => {
+  test('the card wears the strip above the location strip, the list row closes with it, and the table names it', async () => {
     const { browser, page } = await launch({ tasks: [] }, monitorRowsScript());
     try {
       await openMonitor(page);
@@ -940,15 +807,6 @@ test.describe('per-task automations switch: the Agent Monitor marks a held task'
 
       await expect(sessionCard(page, ORDINARY_SESSION).getByTestId('monitor-card-automations-disabled')).toHaveCount(0);
       await expect(sessionCard(page, TERMINAL_SESSION).getByTestId('monitor-card-automations-disabled')).toHaveCount(0);
-    } finally {
-      await browser.close();
-    }
-  });
-
-  test('the list row closes with the slice, and the table names it in its Automations column', async () => {
-    const { browser, page } = await launch({ tasks: [] }, monitorRowsScript());
-    try {
-      await openMonitor(page);
 
       await byTestId(page, 'monitor-layout-list').click();
       await expect(sessionCard(page, HELD_SESSION)).toHaveAttribute('data-dense', 'true');

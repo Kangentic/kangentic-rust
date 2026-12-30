@@ -200,6 +200,7 @@ mod knowledge_graph;
 mod knowledge_graph_context;
 mod label_input;
 mod languages_gaps;
+mod launch_overlay_terminal_surface;
 mod leftover_processes;
 mod linear_import;
 mod mcp_connection_row;
@@ -220,14 +221,25 @@ mod move_to_done_reload_no_source_flash;
 mod move_to_done_worktree_await_no_source_flash;
 mod move_to_done_worktree_rect_fallback;
 mod move_to_todo_confirm;
+mod new_task_dialog;
+mod no_motion_tailwind_variant;
 mod non_done_drop_settle;
 mod notification_events;
 mod notifications_tab;
 mod obsidian_import;
+mod onboarding_walkthrough;
 mod onboarding_welcome_screen;
+mod overlay_exit_fallback;
+mod parts_tell_faults_rust_only;
 mod pattern_lines_field;
 mod plan_approval_controls;
 mod playwright_answers_rust_only;
+mod popout_loading_states;
+mod popout_terminal_webgl_unavailable;
+mod popout_window_frame_escape;
+mod popover_clipping_promote_restore_shortcuts;
+mod popover_first_open_alignment;
+mod popover_viewport_flip;
 mod pr_link_badge;
 mod pr_link_resolve_toast;
 mod pr_url;
@@ -240,8 +252,11 @@ mod project_sidebar_search;
 mod project_switch_warm_cache;
 mod rate_limits_pill_tick;
 mod rate_limits_sync;
+mod reduced_motion_animate_pulse;
 mod remember_active_task;
+mod renderer_failure_reports;
 mod restore_from_done_shows_progress;
+mod search_palette;
 mod segmented_control;
 mod session_fork_toast;
 mod session_pause_move;
@@ -270,11 +285,19 @@ mod ssh_settings;
 mod status_bar_agent_not_found;
 mod stop_script_setting;
 mod task_activity_indicators;
+mod task_artifacts;
+mod task_attachments;
+mod task_automations_disabled;
 mod task_card_agent_trail;
 mod task_card_context_window;
 mod task_card_display_id;
 mod task_card_priority;
 mod task_create_hotkey;
+mod task_detail_archived_no_resume;
+mod task_detail_attachments;
+mod task_detail_changes_diffviewer_toolbar;
+mod task_detail_changes_image_diff;
+mod task_detail_changes_markdown_document;
 mod view_toggle_no_cross_fade;
 mod window_drag_free_move;
 mod workflow_agent_prompt_setting;
@@ -648,6 +671,10 @@ pub const FILES: &[(&str, &File)] = &[
     ("knowledge_graph_context", &knowledge_graph_context::FILE),
     ("label_input", &label_input::FILE),
     ("languages_gaps", &languages_gaps::FILE),
+    (
+        "launch_overlay_terminal_surface",
+        &launch_overlay_terminal_surface::FILE,
+    ),
     ("leftover_processes", &leftover_processes::FILE),
     ("linear_import", &linear_import::FILE),
     ("mcp_connection_row", &mcp_connection_row::FILE),
@@ -698,13 +725,24 @@ pub const FILES: &[(&str, &File)] = &[
         &move_to_done_worktree_rect_fallback::FILE,
     ),
     ("move_to_todo_confirm", &move_to_todo_confirm::FILE),
+    ("new_task_dialog", &new_task_dialog::FILE),
+    (
+        "no_motion_tailwind_variant",
+        &no_motion_tailwind_variant::FILE,
+    ),
     ("non_done_drop_settle", &non_done_drop_settle::FILE),
     ("notification_events", &notification_events::FILE),
     ("notifications_tab", &notifications_tab::FILE),
     ("obsidian_import", &obsidian_import::FILE),
+    ("onboarding_walkthrough", &onboarding_walkthrough::FILE),
     (
         "onboarding_welcome_screen",
         &onboarding_welcome_screen::FILE,
+    ),
+    ("overlay_exit_fallback", &overlay_exit_fallback::FILE),
+    (
+        "parts_tell_faults_rust_only",
+        &parts_tell_faults_rust_only::FILE,
     ),
     ("pattern_lines_field", &pattern_lines_field::FILE),
     ("plan_approval_controls", &plan_approval_controls::FILE),
@@ -712,6 +750,24 @@ pub const FILES: &[(&str, &File)] = &[
         "playwright_answers_rust_only",
         &playwright_answers_rust_only::FILE,
     ),
+    ("popout_loading_states", &popout_loading_states::FILE),
+    (
+        "popout_terminal_webgl_unavailable",
+        &popout_terminal_webgl_unavailable::FILE,
+    ),
+    (
+        "popout_window_frame_escape",
+        &popout_window_frame_escape::FILE,
+    ),
+    (
+        "popover_clipping_promote_restore_shortcuts",
+        &popover_clipping_promote_restore_shortcuts::FILE,
+    ),
+    (
+        "popover_first_open_alignment",
+        &popover_first_open_alignment::FILE,
+    ),
+    ("popover_viewport_flip", &popover_viewport_flip::FILE),
     ("pr_link_badge", &pr_link_badge::FILE),
     ("pr_link_resolve_toast", &pr_link_resolve_toast::FILE),
     ("pr_url", &pr_url::FILE),
@@ -727,11 +783,17 @@ pub const FILES: &[(&str, &File)] = &[
     ),
     ("rate_limits_pill_tick", &rate_limits_pill_tick::FILE),
     ("rate_limits_sync", &rate_limits_sync::FILE),
+    (
+        "reduced_motion_animate_pulse",
+        &reduced_motion_animate_pulse::FILE,
+    ),
     ("remember_active_task", &remember_active_task::FILE),
+    ("renderer_failure_reports", &renderer_failure_reports::FILE),
     (
         "restore_from_done_shows_progress",
         &restore_from_done_shows_progress::FILE,
     ),
+    ("search_palette", &search_palette::FILE),
     ("segmented_control", &segmented_control::FILE),
     ("session_fork_toast", &session_fork_toast::FILE),
     ("session_pause_move", &session_pause_move::FILE),
@@ -781,11 +843,34 @@ pub const FILES: &[(&str, &File)] = &[
     ),
     ("stop_script_setting", &stop_script_setting::FILE),
     ("task_activity_indicators", &task_activity_indicators::FILE),
+    ("task_artifacts", &task_artifacts::FILE),
+    ("task_attachments", &task_attachments::FILE),
+    (
+        "task_automations_disabled",
+        &task_automations_disabled::FILE,
+    ),
     ("task_card_agent_trail", &task_card_agent_trail::FILE),
     ("task_card_context_window", &task_card_context_window::FILE),
     ("task_card_display_id", &task_card_display_id::FILE),
     ("task_card_priority", &task_card_priority::FILE),
     ("task_create_hotkey", &task_create_hotkey::FILE),
+    (
+        "task_detail_archived_no_resume",
+        &task_detail_archived_no_resume::FILE,
+    ),
+    ("task_detail_attachments", &task_detail_attachments::FILE),
+    (
+        "task_detail_changes_diffviewer_toolbar",
+        &task_detail_changes_diffviewer_toolbar::FILE,
+    ),
+    (
+        "task_detail_changes_image_diff",
+        &task_detail_changes_image_diff::FILE,
+    ),
+    (
+        "task_detail_changes_markdown_document",
+        &task_detail_changes_markdown_document::FILE,
+    ),
     (
         "view_toggle_no_cross_fade",
         &view_toggle_no_cross_fade::FILE,

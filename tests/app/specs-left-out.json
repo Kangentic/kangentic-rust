@@ -61,42 +61,6 @@
     "proof": "With a plain wait of 3 seconds in place of the one for `window.__monaco`, in a copy of the file that was not kept, the case passed. `spoken_words_are_typed_replaced_and_sent` in crates/port-tools/running-agent/tests/running_agent/dictated.rs has the way into a running agent."
   },
   {
-    "file": "ui/settings-panel.spec.ts",
-    "case": "Settings Panel > Terminal tab font size keeps its draft while the store steps through several in-flight commits",
-    "reason": "It waits until the page holds each size as its write lands. The port shows a changed setting before it is saved, so the page holds the last size from the start.",
-    "proof": "\"the last size typed shows at once, and an earlier write that lands does not bring its own back\" in tests/app/screens/settings-shown-before-saved.rust.spec.ts plays the same with the order of this app."
-  },
-  {
-    "file": "ui/settings-panel.spec.ts",
-    "case": "Settings Panel > Terminal tab font size drops commits the store has already passed, so a later outside change to one is not hidden",
-    "reason": "It waits until the page holds the first size when its write lands. The port shows a changed setting before it is saved, so the page holds the second one by then.",
-    "proof": "\"a change from outside to a size typed earlier shows in the field\" in tests/app/screens/settings-shown-before-saved.rust.spec.ts plays the same with the order of this app."
-  },
-  {
-    "file": "ui/task-detail-changes-image-diff.spec.ts",
-    "case": "Changes panel image view > a Diff view that mounts twice for one image pair runs one comparison, not two",
-    "reason": "It counts what the original posts to a Web Worker, or makes that worker fail. The port compares two pictures on the page and has no worker.",
-    "proof": "`who_asks_for_a_pair_while_it_is_compared_waits_for_the_same_comparison` and `a_pair_that_was_compared_is_not_compared_again` in crates/renderer/components/dialogs/task-detail/changes/src/pixel_diff_client_tests.rs."
-  },
-  {
-    "file": "ui/task-detail-changes-image-diff.spec.ts",
-    "case": "Changes panel image view: Diff mode outcomes and copy > stepping back to an already compared pair in Diff mode reads its remembered result instead of comparing it again",
-    "reason": "It counts what the original posts to a Web Worker, or makes that worker fail. The port compares two pictures on the page and has no worker.",
-    "proof": "`who_asks_for_a_pair_while_it_is_compared_waits_for_the_same_comparison` and `a_pair_that_was_compared_is_not_compared_again` in crates/renderer/components/dialogs/task-detail/changes/src/pixel_diff_client_tests.rs."
-  },
-  {
-    "file": "ui/task-detail-changes-image-diff.spec.ts",
-    "case": "Changes panel image view: Diff mode outcomes and copy > a raster pair reaches the worker undecoded and an SVG pair decoded, so no raster decode runs on the main thread",
-    "reason": "It counts what the original posts to a Web Worker, or makes that worker fail. The port compares two pictures on the page and has no worker.",
-    "proof": "None is needed for the worker. The walks `image/` in crates/renderer/components/dialogs/task-detail/changes/examples/original/walks.ts compare what is drawn of both kinds of pictures."
-  },
-  {
-    "file": "ui/task-detail-changes-image-diff.spec.ts",
-    "case": "Changes panel image view: Diff mode outcomes and copy > a raster side the worker cannot decode reads as a failed comparison, and the next comparison still runs",
-    "reason": "It counts what the original posts to a Web Worker, or makes that worker fail. The port compares two pictures on the page and has no worker.",
-    "proof": "The walk `image/no picture after all` in crates/renderer/components/dialogs/task-detail/changes/examples/original/walks.ts has a comparison that fails, and its words."
-  },
-  {
     "file": "ui/task-detail-changes-markdown-links.spec.ts",
     "case": "Changes panel markdown preview: links and images > a middle click on a listed link is cancelled and opens nothing",
     "reason": "It sends a middle click as a `MouseEvent`. A browser sends a `PointerEvent`, and Dioxus hears no other. With that one the case passed.",
@@ -235,30 +199,17 @@
   },
   {
     "file": "ui/mobile-devices-settings.spec.ts",
-    "case": "Mobile Devices settings tab > the relay mode choice offers Local, Kangentic, and Custom in a dev build",
-    "page": "ship",
-    "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
-    "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed. `only_a_development_build_offers_the_local_relay` in crates/renderer/components/settings/tabs/tests/behavior."
-  },
-  {
-    "file": "ui/mobile-devices-settings.spec.ts",
-    "case": "Mobile Devices settings tab > selecting Local resolves to the local dev relay address",
-    "page": "ship",
-    "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
-    "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed. `only_a_development_build_offers_the_local_relay` in crates/renderer/components/settings/tabs/tests/behavior."
-  },
-  {
-    "file": "ui/mobile-devices-settings.spec.ts",
     "case": "Mobile Devices settings tab > the address field is the whole provenance claim: the shield marks only the hosted relay, and no badge returns",
     "page": "ship",
     "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
     "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed. `only_a_development_build_offers_the_local_relay` in crates/renderer/components/settings/tabs/tests/behavior."
   },
   {
-    "file": "ui/mobile-devices-settings.spec.ts",
-    "case": "Mobile Devices settings tab > a startPairing() rejection shows the bare reason, and a non-Error rejection shows the fallback",
-    "reason": "Its second half rejects with something that is no error and has no text. The port's core answers every failure as an error with a text.",
-    "proof": "The recording of `describeIpcError` in crates/renderer/hooks/fixtures/record/texts.ts has the bare reason, and the fallback of a failure with no text."
+    "file": "ui/monitor-confirm-and-detail-writes.spec.ts",
+    "case": "Open on board from an Agent Monitor row > keyboard focus lands in the opened detail's terminal",
+    "page": "ship",
+    "reason": "It reads the log of the terminal through `window.__kangenticTerminalTrace`, which only a development page has. The page of the specs is built as the app that ships.",
+    "proof": "crates/renderer/utils/board/tests/recorded/focus.rs has the choice whether a terminal that has just come takes the focus, with the layers of windows and with something open over them."
   },
   {
     "file": "ui/onboarding-walkthrough.spec.ts",
@@ -287,48 +238,6 @@
     "page": "ship",
     "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
     "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed."
-  },
-  {
-    "file": "ui/renderer-failure-reports.spec.ts",
-    "case": "failure reports from the renderer, on a board with a project > New Task: a paste whose converter did not load lands as plain text and is reported",
-    "reason": "It stops the file of the converter, which the original loads late. The port is one program with no part that loads later.",
-    "proof": "The case `New Task: a paste whose HTML the converter refuses lands as plain text and is reported` in the same file."
-  },
-  {
-    "file": "ui/renderer-failure-reports.spec.ts",
-    "case": "failure reports from the renderer, on a board with a project > Board Manager: profiles, save and reorder each report their own failure",
-    "reason": "It puts functions that throw in the place of actions of a React store. The port's stores have no action a page can replace.",
-    "proof": "`a_refused_column_holds_back_the_automations_and_the_profiles` and `a_save_that_stops_leaves_the_rest_to_the_next` in crates/renderer/components/dialogs/board-manager/tests/recorded/manager.rs have a save that the core refuses. The port reports nothing of its own there, because only the core can refuse."
-  },
-  {
-    "file": "ui/renderer-failure-reports.spec.ts",
-    "case": "failure reports from the renderer, on a board with a project > Board Manager: an icon map that did not load reports icon_picker/catalog_load, and the picker says so",
-    "reason": "It stops the file with all icons, which the original loads late. The port has the icons in the program.",
-    "proof": "`a_picker_whose_icons_do_not_load_says_so` in crates/renderer/components/dialogs/forms/tests/icons_failed.rs has the words and the report."
-  },
-  {
-    "file": "ui/settings-accounts-flows.spec.ts",
-    "case": "Sign-in terminal backlog handoff > output that arrives before the backlog is not written twice, and live output follows in order",
-    "reason": "It reads the terminal's text from the page. xterm.js draws rows of text where it has no graphics, and the port's terminal always paints.",
-    "proof": "`what_came_before_the_backlog_is_in_it` and `without_a_backlog_what_was_held_is_written_once_and_in_order` in crates/renderer/components/settings/panel/src/settings/accounts/login_terminal.rs."
-  },
-  {
-    "file": "ui/settings-accounts-flows.spec.ts",
-    "case": "Sign-in terminal backlog handoff > when the backlog cannot be read, the held output is written, once and in order",
-    "reason": "It reads the terminal's text from the page. xterm.js draws rows of text where it has no graphics, and the port's terminal always paints.",
-    "proof": "`what_came_before_the_backlog_is_in_it` and `without_a_backlog_what_was_held_is_written_once_and_in_order` in crates/renderer/components/settings/panel/src/settings/accounts/login_terminal.rs."
-  },
-  {
-    "file": "ui/settings-accounts.spec.ts",
-    "case": "Settings > Accounts > Add account opens the sign-in terminal, and a finished sign-in adds the row and closes it",
-    "reason": "It reads the terminal's text from the page. xterm.js draws rows of text where it has no graphics, and the port's terminal always paints.",
-    "proof": "With a look for the painted terminal in place of its text the case passed."
-  },
-  {
-    "file": "ui/settings-accounts.spec.ts",
-    "case": "Settings > Accounts > keys typed and text pasted into the sign-in terminal reach the sign-in",
-    "reason": "It reads the terminal's text from the page. xterm.js draws rows of text where it has no graphics, and the port's terminal always paints.",
-    "proof": "With a look for the painted terminal in place of its text the case passed."
   },
   {
     "file": "ui/usage-dashboard.spec.ts",
