@@ -298,6 +298,16 @@ mod task_detail_attachments;
 mod task_detail_changes_diffviewer_toolbar;
 mod task_detail_changes_image_diff;
 mod task_detail_changes_markdown_document;
+mod task_detail_changes_markdown_links;
+mod task_detail_changes_panel;
+mod task_detail_changes_popout_close;
+mod task_detail_close_on_pause;
+mod task_detail_description_limit;
+mod task_detail_description_peek;
+mod task_detail_header_overflow;
+mod task_detail_launch_overlay;
+mod task_detail_maximize;
+mod task_detail_move_column_hotkeys;
 mod view_toggle_no_cross_fade;
 mod window_drag_free_move;
 mod workflow_agent_prompt_setting;
@@ -870,6 +880,43 @@ pub const FILES: &[(&str, &File)] = &[
     (
         "task_detail_changes_markdown_document",
         &task_detail_changes_markdown_document::FILE,
+    ),
+    (
+        "task_detail_changes_markdown_links",
+        &task_detail_changes_markdown_links::FILE,
+    ),
+    (
+        "task_detail_changes_panel",
+        &task_detail_changes_panel::FILE,
+    ),
+    (
+        "task_detail_changes_popout_close",
+        &task_detail_changes_popout_close::FILE,
+    ),
+    (
+        "task_detail_close_on_pause",
+        &task_detail_close_on_pause::FILE,
+    ),
+    (
+        "task_detail_description_limit",
+        &task_detail_description_limit::FILE,
+    ),
+    (
+        "task_detail_description_peek",
+        &task_detail_description_peek::FILE,
+    ),
+    (
+        "task_detail_header_overflow",
+        &task_detail_header_overflow::FILE,
+    ),
+    (
+        "task_detail_launch_overlay",
+        &task_detail_launch_overlay::FILE,
+    ),
+    ("task_detail_maximize", &task_detail_maximize::FILE),
+    (
+        "task_detail_move_column_hotkeys",
+        &task_detail_move_column_hotkeys::FILE,
     ),
     (
         "view_toggle_no_cross_fade",
