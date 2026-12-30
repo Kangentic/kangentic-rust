@@ -61,7 +61,7 @@ the same array.
     with a React handler on its input, which is complete for it because its suggestions are
     click-only with no keyboard path into them. Without this, `SettingsPanelShell` and
     `BaseDialog`, which both dismiss on a bubble-phase `document` Escape, close the panel or
-    dialog under the menu on the same keystroke. `tests/app/screens/combobox-escape-layering.spec.ts`
+    dialog under the menu on the same keystroke. `crates/port-tools/screen-tests/tests/screens/combobox_escape_layering.rs`
     pins it. An OPEN TIP is the same shape at the outermost layer: `Tooltip` adds a capture-phase
     `window` keydown listener only while a tip shows, closes the tip on Escape and calls
     `stopPropagation`, so one press undoes one thing. A `window` capture listener runs before
