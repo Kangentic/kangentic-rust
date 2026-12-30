@@ -121,8 +121,9 @@ describe('the plan for this repository', () => {
   const uiShardTotal = shardLegs(ciSource, 'playwright-shards');
 
   it('finds the UI specs (proves the walk still matches)', () => {
-    expect(specFiles.length).toBeGreaterThan(100);
-    expect(specFiles).toContain('tests/app/screens/app.spec.ts');
+    // The screen specs move to Rust, so these are files that stay.
+    expect(specFiles.length).toBeGreaterThan(40);
+    expect(specFiles).toContain('tests/app/screens/artifact-viewer-page.spec.ts');
     // Playwright's ui project plays both folders, and no file of the Rust app alone.
     expect(specFiles).toContain('tests/ui/published-canvas.spec.ts');
     expect(specFiles.every((file) => /^tests\/(app\/screens|ui)\/.*\.spec\.ts$/.test(file))).toBe(true);

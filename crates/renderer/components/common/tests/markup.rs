@@ -544,6 +544,36 @@ fn a_column_shows_its_icon_when_the_catalog_has_come() {
     assert!(dioxus_ssr::render(&page).contains("lucide-made-up"));
 }
 
+/// An agent can give a column another icon while it is drawn. Nothing else loads the icons then.
+#[test]
+fn a_column_that_gets_another_icon_loads_the_icons_itself() {
+    static NAME: GlobalSignal<&str> = Signal::global(|| "flask-conical");
+    let mut page = VirtualDom::new(|| {
+        use_outside_provider(|| Rc::new(OneIcon));
+        let icon = Some(NAME.read().to_string());
+        rsx! {
+            ColumnGlyph { column: ColumnIcon { icon, role: None }, size: 16.0 }
+        }
+    });
+    page.rebuild_in_place();
+    while page.wait_for_work().now_or_never().is_some() {
+        page.render_immediate(&mut NoOpMutations);
+    }
+    assert!(dioxus_ssr::render(&page).contains("lucide-flask-conical"));
+
+    page.in_scope(ScopeId::ROOT, || *NAME.write() = "made-up");
+    page.render_immediate(&mut NoOpMutations);
+    // The icons were not there yet, so nothing had loaded them before.
+    let changed = dioxus_ssr::render(&page);
+    assert!(changed.contains("column-glyph-dot"), "{changed}");
+    assert!(!changed.contains("lucide-"), "{changed}");
+
+    while page.wait_for_work().now_or_never().is_some() {
+        page.render_immediate(&mut NoOpMutations);
+    }
+    assert!(dioxus_ssr::render(&page).contains("lucide-made-up"));
+}
+
 /// A name another version saved, and a column that never had one.
 #[test]
 fn a_column_without_a_known_icon_is_a_dot_in_its_color() {

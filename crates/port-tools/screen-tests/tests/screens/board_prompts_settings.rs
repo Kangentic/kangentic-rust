@@ -260,7 +260,7 @@ fn own_prompts() {
     confirm.click();
     expect(&rows).to_have_count(4);
 
-    long_prompt(&prompts, &starters[0]);
+    long_prompt(&prompts, starters[0]);
 }
 
 /// A very long prompt keeps its row on one line, with every button in it.
@@ -311,10 +311,10 @@ fn starters_in_place() {
     expect(&prompts.rows()).to_have_count(4);
 
     // A changed starter goes into the file of the team.
-    prompts.part("summary", &review_board).click();
+    prompts.part("summary", review_board).click();
     body.fill("Check the board for stuck cards.");
     prompts.name().click();
-    prompts.expect_tag(&review_board, "team");
+    prompts.expect_tag(review_board, "team");
     let updated = json!({
         "kind": "update",
         "prompt": { "id": review_board, "body": "Check the board for stuck cards." },
@@ -336,7 +336,7 @@ fn starters_in_place() {
         .get_by_test_id("board-prompt-scope")
         .get_by_role(&Role::named("radio", "Personal"))
         .click();
-    prompts.expect_tag(&review_board, "personal");
+    prompts.expect_tag(review_board, "personal");
     let is_only_in_own_file = || {
         page.evaluate(
             "async () => {
@@ -348,12 +348,12 @@ fn starters_in_place() {
     };
     poll(is_only_in_own_file).to_be(true);
     // This closes the editor.
-    prompts.part("summary", &review_board).click();
+    prompts.part("summary", review_board).click();
     expect(&body).to_have_count(0);
 
     // To remove a starter asks nothing, because Presets brings it back.
-    prompts.part("delete", &right_size_models).click();
-    expect(&prompts.part("row", &right_size_models)).to_have_count(0);
+    prompts.part("delete", right_size_models).click();
+    expect(&prompts.part("row", right_size_models)).to_have_count(0);
     expect(&page.get_by_test_id("board-prompt-delete-confirm-confirm")).to_have_count(0);
 
     library.get_by_test_id("board-prompt-presets").click();
@@ -375,8 +375,8 @@ fn starters_in_place() {
 
     removed.click();
     expect(&menu).to_have_count(0);
-    expect(&prompts.part("row", &right_size_models)).to_be_visible();
-    prompts.expect_tag(&right_size_models, "built-in");
+    expect(&prompts.part("row", right_size_models)).to_be_visible();
+    prompts.expect_tag(right_size_models, "built-in");
     let added = json!({ "kind": "add-starter", "starterId": "right-size-models" });
     assert_matches(&prompts.last_change(), &added);
 }
@@ -413,18 +413,18 @@ fn draft_is_kept() {
     let (name, body) = (prompts.name(), prompts.body());
     let [review_board, ..] = STARTERS;
 
-    prompts.part("summary", &review_board).click();
+    prompts.part("summary", review_board).click();
     prompts.refuse_writes(true);
     body.fill("A draft the file refused.");
     name.click();
     prompts.expect_not_saved();
     expect(&body).to_have_value("A draft the file refused.");
-    prompts.expect_tag(&review_board, "built-in");
+    prompts.expect_tag(review_board, "built-in");
 
     prompts.refuse_writes(false);
     body.focus();
     name.click();
-    prompts.expect_tag(&review_board, "team");
+    prompts.expect_tag(review_board, "team");
     expect(&body).to_have_value("A draft the file refused.");
 }
 
@@ -539,10 +539,10 @@ fn change_of_another_project() {
 fn by_keyboard() {
     let prompts = Prompts::open("Prompt Lambda");
     let [review_board, ..] = STARTERS;
-    let name = prompts.part("name", &review_board);
+    let name = prompts.part("name", review_board);
     expect(&name).to_have_attribute("aria-expanded", "false");
 
-    prompts.part("grip", &review_board).focus();
+    prompts.part("grip", review_board).focus();
     prompts.page.press("Tab");
     expect(&name).to_be_focused();
     prompts.page.press("Enter");

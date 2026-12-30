@@ -3,13 +3,11 @@
 use kangentic_browser_page::Media;
 use serde_json::{Value, json};
 
-use crate::app::{
-    WINDOW, computed_color, fill, load_app, mock_page, open_app, page_now, settle_frames,
-};
+use crate::app::{WINDOW, computed_color, fill, load_app, mock_page, open_app, settle_frames};
 use crate::expect::{expect, poll};
 use crate::locator::{Click, Find, Locator, Role, pattern};
 use crate::monitor_writes::open_monitor;
-use crate::page::{Open, Page};
+use crate::page::{Open, Page, page_now};
 use crate::runner::File;
 use crate::steps::set_timeout;
 use crate::terminal::ensure_command_terminal;
