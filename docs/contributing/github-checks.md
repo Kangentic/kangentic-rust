@@ -248,7 +248,7 @@ crates or files, and for crates `system`, `parts` and `lines`. `parts` cuts many
 the whole check is called `Result` then, and a part has no such job. So neither can pass for the check of a pull request.
 
 `proof` shows that files of the screen tests in Rust can take the place of those in TypeScript. [The Rust app](rust-app.md) says what it plays. Three jobs
-build the page, the page of the frozen Electron app and the program of the tests in Rust, with the commands of the whole check. Four parts share the files by their
+build the page and the program of the tests in Rust, with the commands of the whole check, and the page of the frozen Electron app. Four parts share the files by their
 seconds, and the last job makes one list, which stays at the run for 14 days. So a proof takes four computers at most. A part is red only
 when it could not play, and its files are `not played` in the list. A file that differs makes the last job red.
 

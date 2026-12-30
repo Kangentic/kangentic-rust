@@ -6,11 +6,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread::sleep;
 use std::time::Duration;
 
+use kangentic_browser_page::Check;
 use serde_json::{Value, json};
 
 use super::{Case, Chosen, File, Wanted, play_in, shared};
 use crate::counted::present;
-use crate::expect::{poll, until_it_passes};
+use crate::expect::{poll, until_it_passes, waits_out_a_toast};
 use crate::steps::{and_then_always, set_timeout};
 
 /// Longer than the times of the waits below.
@@ -133,13 +134,51 @@ fn counts() {
         assert!(turn < 100);
         turn
     };
-    poll(read).pauses(&[1]).until(|turn| *turn == 3);
+    poll(read).pauses(&[1]).until(|turn| {
+        assert!(*turn < 100);
+        *turn == 3
+    });
     poll(|| present(Some(1), "answer")).to_be(1);
     until_it_passes(1_000, || {
         assert_eq!(poll(|| 1).until(|seen| *seen == 1), 1);
     });
     // Counting goes on after a wait.
     assert_eq!(turn, 3);
+}
+
+/// Each way to wait until a toast is gone, and what looks like one.
+fn prove_toasts() {
+    let toast = r#"internal:testid=[data-testid="toast"s]"#;
+    for selector in [
+        toast,
+        "[data-testid='toast']",
+        r#"internal:testid=[data-testid="toast-title"s]"#,
+        r#"css=p >> internal:or="internal:testid=[data-testid=\"toast\"s]""#,
+    ] {
+        assert!(
+            waits_out_a_toast(selector, &Check::Hidden, false),
+            "{selector}"
+        );
+    }
+    for (check, is_not) in [
+        (Check::Count(0), false),
+        (Check::Texts(Vec::new()), false),
+        (Check::Visible, true),
+        (Check::Attached, true),
+    ] {
+        assert!(waits_out_a_toast(toast, &check, is_not), "{check:?}");
+        assert!(!waits_out_a_toast(toast, &check, !is_not), "{check:?}");
+    }
+    assert!(!waits_out_a_toast(toast, &Check::Count(1), false));
+    for selector in [
+        r#"internal:testid=[data-testid="toasts"s]"#,
+        r#"internal:testid=[data-testid="notify-channel-onAgentIdle-toast"s]"#,
+    ] {
+        assert!(
+            !waits_out_a_toast(selector, &Check::Hidden, false),
+            "{selector}"
+        );
+    }
 }
 
 fn folder() -> PathBuf {
@@ -155,6 +194,7 @@ fn run(file: &'static File, output: PathBuf) -> bool {
 }
 
 pub fn prove() {
+    prove_toasts();
     let output = folder();
     // There is one only when a run before had the same number and ended halfway.
     let _ = fs::remove_dir_all(&output);

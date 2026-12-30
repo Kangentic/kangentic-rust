@@ -21,7 +21,7 @@ pub fn expect(locator: &Locator) -> Expect<'_> {
     Expect {
         locator,
         is_not: false,
-        stays: false,
+        may_go: false,
         limit: USUAL,
     }
 }
@@ -30,7 +30,7 @@ pub fn expect(locator: &Locator) -> Expect<'_> {
 pub struct Expect<'a> {
     locator: &'a Locator,
     is_not: bool,
-    stays: bool,
+    may_go: bool,
     limit: u64,
 }
 
@@ -45,28 +45,25 @@ impl Expect<'_> {
         self
     }
 
-    /// For a toast that has no time of its own, so that it goes only when somebody closes it.
+    /// For a toast that has no time of its own, so that it goes only when somebody closes it. Also for a part of a toast that goes while
+    /// the toast stays.
     pub fn that_stays(mut self) -> Self {
-        self.stays = true;
+        self.may_go = true;
         self
     }
 
-    /// Whether this waits until a toast is gone. Most go by themselves within the time that it waits, so it would hold also when there
-    /// was one that should never have come.
-    fn waits_out_a_toast(&self, check: &Check) -> bool {
-        let is_gone = match check {
-            Check::Hidden | Check::Count(0) => !self.is_not,
-            Check::Visible | Check::Attached => self.is_not,
-            _ => false,
-        };
-        is_gone && !self.stays && self.locator.selector().contains(r#"data-testid="toast""#)
+    /// For a case about the time of a toast. It has seen the toast, and now waits until it goes by itself.
+    pub fn that_goes(mut self) -> Self {
+        self.may_go = true;
+        self
     }
 
     #[track_caller]
     fn check(&self, check: &Check) {
         assert!(
-            !self.waits_out_a_toast(check),
-            "a toast goes by itself while this waits, so it says nothing: compare `count()` with 0, which looks once, or say `that_stays()`"
+            self.may_go || !waits_out_a_toast(self.locator.selector(), check, self.is_not),
+            "a toast goes by itself while this waits, so it says nothing: compare `count()` with 0, which looks once, or say `that_stays()` \
+             or `that_goes()`"
         );
         let not = if self.is_not { "not " } else { "" };
         count(&format!("{not}{}", name_of(check)));
@@ -210,6 +207,23 @@ impl Expect<'_> {
         let value = serde_json::to_value(value).expect("a value that JSON has");
         self.check(&Check::JsProperty(name.to_owned(), value));
     }
+}
+
+/// Whether an assertion waits until a toast is gone, or a part of one. Most go by themselves within the time that it waits, so it would hold
+/// also when there was one that should never have come.
+pub fn waits_out_a_toast(selector: &str, check: &Check, is_not: bool) -> bool {
+    let is_gone = match check {
+        Check::Hidden | Check::Count(0) => !is_not,
+        Check::Texts(texts) => texts.is_empty() && !is_not,
+        Check::Visible | Check::Attached => is_not,
+        _ => false,
+    };
+    // A selector inside of another one has a backslash before each quote.
+    let selector = selector.replace('\\', "").replace('\'', "\"");
+    is_gone
+        && [r#"data-testid="toast""#, r#"data-testid="toast-"#]
+            .iter()
+            .any(|toast| selector.contains(toast))
 }
 
 /// Playwright's name for it, by which the two kinds of tests are held against each other.

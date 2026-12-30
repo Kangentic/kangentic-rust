@@ -18,12 +18,15 @@ sources:
   - resource: crates/main/run-guard/src/lib.rs
   - resource: crates/libraries/browser-page/src/lib.rs
   - resource: crates/port-tools/screen-tests/tests/app.rs
+  - resource: crates/port-tools/screen-tests/tests/counted.rs
+  - resource: crates/port-tools/screen-tests/tests/expect.rs
   - resource: crates/port-tools/screen-tests/tests/runner.rs
   - resource: crates/port-tools/screen-tests/tests/screens.rs
   - resource: crates/port-tools/screen-tests/tests/steps.rs
   - resource: scripts/port-spec/rust-screens.mjs
   - resource: scripts/port-spec/same-tests.mjs
   - resource: scripts/port-spec/proof.mjs
+  - resource: scripts/port-spec/reporter.mjs
   - resource: .claude/skills/preview/SKILL.md
 ---
 # Working on the Rust app
@@ -288,7 +291,8 @@ fn finds_by_title() {
 - **A function that runs in the page stays JavaScript,** as a text. Keep it small, and compare in Rust.
 - **Never wait until no toast is there.** Most go by themselves while the test waits, so it would pass also when one came that should not. The layer
   fails such an assertion. `assert_eq!(page.get_by_test_id("toast").count(), 0)` looks once, after something that shows that the step is over. For a toast
-  that only a click closes, say `expect(&toast).that_stays().to_have_count(0)`.
+  that only a click closes, and for a part that goes while its toast stays, say `expect(&toast).that_stays().to_have_count(0)`. A case about the time
+  of a toast sees it first, and then says `that_goes()`. The layer does not see a `poll`, an `until_it_passes` or a `wait_hidden` that waits for the same.
 - **What a page cannot do yet is built in `browser-page`,** with a question to Playwright beside it. The clock of a page and the answers in
   place of a server are missing there. Never look for a way around it in a test.
 
@@ -312,13 +316,15 @@ The run plays three things:
   join the claims into one in the old file first, and write the same in Rust.
 - **Seven pages that are broken on purpose.** Both files have to fail the same cases on each.
 
-The last job, `Proof, list`, has the answer: which files are proven, which differ and in what, and the cases that no break makes fail. Look at
-those by hand: break the app yourself where the case looks, and see both fail. Each keeps the old file until it stands in `EXPLAINED` of the script,
-under `NO_BREAK`, with what you saw. A difference that does not come from the case itself, such as a clean-up of the old file that fails, goes there
+The last job, `Proof, list`, has the answer: which files are proven, which differ and in what, and the cases that no break makes fail. It also
+names those of `tests/app/specs-left-out.json`, which play on 0.74.0 alone. Look at the cases that no break makes fail by hand: break the app
+yourself where the case looks, and see both fail. Each keeps the old file until it stands in `EXPLAINED` of the script, under `NO_BREAK`, with
+what you saw. A difference that does not come from the case itself, such as a clean-up of the old file that fails, goes there
 with its reason too, and so does another number of assertions, under `COUNTS`. Then the proof runs again.
 The commit that moves the file takes its entries out. A file that still differs stays in TypeScript.
 
-`node scripts/port-spec/same-tests.mjs <name>` plays the same here, to look at one file. `--only <break>` plays one broken page.
+`node scripts/port-spec/same-tests.mjs <name>` plays the same here, to look at one file. `--only <break>` plays one broken page. The page here has no
+tools for developers, so a case that is left out of the page as it ships plays on GitHub and not here.
 
 Not every case is worth moving, and whoever moves the file decides:
 

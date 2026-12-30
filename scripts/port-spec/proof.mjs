@@ -48,8 +48,9 @@ export function joined({ root, pairs, parts, commit }) {
   const files = pairs.map((pair) => {
     const found = played.find((one) => one.new === pair.new && one.old === pair.old);
     const base = { ...pair, versions: versionsOf(root, pair), cases: casesIn(fs.readFileSync(path.join(root, fileOf(pair.new)), 'utf8')).length };
-    if (!found) return { ...base, verdict: 'not played', problems: [], unnoticed: [], minutes: 0 };
-    return { ...base, verdict: found.problems.length === 0 ? 'proven' : 'differs', problems: found.problems, unnoticed: found.unnoticed, minutes: found.minutes };
+    if (!found) return { ...base, verdict: 'not played', problems: [], unnoticed: [], leftOut: [], tried: 0, minutes: 0 };
+    const { problems, unnoticed, leftOut, tried, minutes } = found;
+    return { ...base, verdict: problems.length === 0 ? 'proven' : 'differs', problems, unnoticed, leftOut, tried, minutes };
   });
   return { commit, files };
 }
@@ -57,15 +58,17 @@ export function joined({ root, pairs, parts, commit }) {
 /** The list as text. The names of a kind stand together, so that the last lines say it all. */
 export function listLines({ files }) {
   const of = (verdict) => files.filter((one) => one.verdict === verdict);
-  const total = files.reduce((sum, one) => sum + one.cases, 0);
-  const unnoticed = files.flatMap((one) => one.unnoticed.map((name) => `  ${one.new}: ${name}`));
+  const tried = files.reduce((sum, one) => sum + one.tried, 0);
+  const named = (kind) => files.flatMap((one) => one[kind].map((name) => `  ${one.new}: ${name}`));
+  const [unnoticed, leftOut] = [named('unnoticed'), named('leftOut')];
   return [
     ...of('differs').flatMap((one) => ['', `${one.new} differs:`, ...one.problems.map((problem) => `  ${problem}`)]),
     '',
     'Minutes of cases, all plays of both files together:',
     ...files.map((one) => `  ${one.minutes.toFixed(1)}  ${one.new}, ${one.cases} cases`),
     '',
-    `Cases that no break makes fail: ${unnoticed.length} of ${total}`,
+    ...(leftOut.length > 0 ? [`Cases that nobody plays against the port, so that no break was tried on them: ${leftOut.length}`, ...leftOut] : []),
+    `Cases that no break makes fail: ${unnoticed.length} of ${tried}`,
     ...unnoticed,
     ...['proven', 'differs', 'not played'].flatMap((verdict) => [`${verdict}: ${of(verdict).length}`, ...of(verdict).map((one) => `  ${one.new}`)]),
   ];

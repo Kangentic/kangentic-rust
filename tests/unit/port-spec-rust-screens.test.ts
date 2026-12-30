@@ -12,7 +12,7 @@ import { listCases, openResults } from '../../scripts/port-spec/results.mjs';
 import { casesIn, chromiumProgram, isRust, RUST_SCREENS, rustTextKey } from '../../scripts/port-spec/rust-screens.mjs';
 import { joined, listLines, pairOf, runProblem, versionsOf, whyItStays, WORKFLOW } from '../../scripts/port-spec/proof.mjs';
 import {
-  BREAKS, cannotProve, compareBroken, countProblems, COUNTS, differentNames, explained, moveProven, namesInLists, NO_BREAK, readArguments as readProofArguments, renamed, roundProblems,
+  BREAKS, cannotProve, compareBroken, countProblems, COUNTS, differentNames, explained, judge, moveProven, namesInLists, NO_BREAK, readArguments as readProofArguments, renamed, roundProblems,
 } from '../../scripts/port-spec/same-tests.mjs';
 import { COPIED } from '../../scripts/port-spec/vm-folder.mjs';
 
@@ -232,6 +232,70 @@ describe('screen tests in Rust', () => {
       expect(explained({ spec: 'ui/a.rs', broken: COUNTS, text: other }, known)).toBeNull();
     });
 
+    describe('from what each play answers', () => {
+      const pair = { old: 'ui/a.spec.ts', new: 'ui/a.rs' };
+      type Played = { name: string; status: string; errors: string[]; counted: Record<string, number> };
+      type Asked = { app: string; kind: 'old' | 'new'; broken: string | null };
+      const played = (name: string, status = 'passed', counted = 1): Played => ({ name, status, errors: [], counted: { value: counted } });
+      const breakOf = (script: string | null) => Object.entries(BREAKS).find(([, text]) => text === script)?.[0] ?? null;
+
+      /** Both cases pass on a whole page and fail on each broken one, but for what `answer` says. */
+      const judged = async (answer: (asked: Asked, usual: Played[]) => Played[] | undefined, more = {}) => {
+        const found = { ...pair, problems: [] as string[], unnoticed: [] as string[], leftOut: [] as string[], tried: 0 };
+        const plays: string[] = [];
+        await judge([pair], new Map([[pair.new, found]]), {
+          names: new Map([[pair.old, ['one', 'two']], [pair.new, ['one', 'two']]]),
+          leftOut: [],
+          playOnce: async (app: string, kinds: ('old' | 'new')[], script: string | null = null) => {
+            const broken = breakOf(script);
+            plays.push(`${app} ${kinds.join('+')}${broken === null ? '' : ' broken'}`);
+            const usual = ['one', 'two'].map((name) => played(name, broken === null ? 'passed' : 'failed'));
+            return new Map(kinds.map((kind) => [pair[kind], answer({ app, kind, broken }, usual)] as const).filter(([, cases]) => cases !== undefined));
+          },
+          tell: () => {},
+          ...more,
+        });
+        return { ...found, plays };
+      };
+
+      it('plays the new file three times on each app, the old one once, and both on each broken page', async () => {
+        const { problems, unnoticed, tried, plays } = await judged((_asked, usual) => usual);
+        expect({ problems, unnoticed, tried }).toEqual({ problems: [], unnoticed: [], tried: 2 });
+        expect(plays).toEqual([
+          'port old+new', 'original old+new', 'port new', 'original new', 'port new', 'original new', ...Object.keys(BREAKS).map(() => 'port old+new broken'),
+        ]);
+      });
+
+      it('keeps a file whose case looks at less in any round', async () => {
+        const { problems } = await judged(({ kind, broken }, usual) => (kind === 'new' && broken === null ? [played('one', 'passed', 0), usual[1]] : usual));
+        expect(problems).toEqual(['assertions: value: 1 in the old file and 0 in the new one: one']);
+      });
+
+      it('keeps a file with a case that no break makes fail, until somebody has said why', async () => {
+        const answer = ({ broken }: Asked, usual: Played[]) => (broken === null ? usual : [usual[0], played('two')]);
+        expect(await judged(answer)).toMatchObject({ problems: ['no break makes this case fail: two'], unnoticed: ['two'] });
+        expect(await judged(answer, { known: [{ spec: pair.new, broken: NO_BREAK, text: 'two', why: 'seen to fail' }] })).toMatchObject({ problems: [], unnoticed: ['two'] });
+      });
+
+      it('takes no file for equal that gave no answer on a broken page', async () => {
+        const quiet = 'no key arrives';
+        const nothingFails = (usual: Played[]) => usual.map(({ name }) => played(name));
+        const gone = await judged(({ kind, broken }, usual) => (broken !== quiet ? usual : kind === 'old' ? undefined : nothingFails(usual)));
+        expect(gone.problems).toEqual([`${quiet}, ui/a.spec.ts: not played: one`, `${quiet}, ui/a.spec.ts: not played: two`]);
+        const halfway = await judged(({ kind, broken }, usual) => (broken !== quiet ? usual : kind === 'new' ? nothingFails(usual).slice(0, 1) : nothingFails(usual)));
+        expect(halfway.problems).toEqual([`${quiet}, ui/a.rs: not played: two`]);
+      });
+
+      it('names a case that nobody plays against the port, and tries no break on it', async () => {
+        const leftOut = [{ file: pair.old, case: 'two' }];
+        const onPort = ({ app }: Asked, usual: Played[]) => (app === 'port' ? usual.slice(0, 1) : usual);
+        expect(await judged(onPort, { leftOut })).toMatchObject({ problems: [], unnoticed: [], leftOut: ['two'], tried: 1 });
+        // The original still plays it.
+        const { problems } = await judged(({ app, broken }, usual) => (app === 'port' || broken !== null ? usual : [usual[0], played('two', 'failed')]), { leftOut });
+        expect(problems).toContain('round 1, original, ui/a.rs: failed: two: ');
+      });
+    });
+
     it('says which file it cannot play', () => {
       expect(cannotProve({ old: 'ui/toast-behavior.spec.ts', new: 'ui/toast_behavior.rs' })).toBeNull();
       expect(cannotProve({ old: 'ui/artifact-viewer-page.spec.ts', new: 'ui/artifact_viewer_page.rs' })).toContain('canvases');
@@ -251,7 +315,7 @@ describe('screen tests in Rust', () => {
     describe('and its list', () => {
       const pair = { old: 'ui/toast-behavior.spec.ts', new: 'ui/toast_behavior.rs' };
       const other = { old: 'ui/board-search.spec.ts', new: 'ui/board_search.rs' };
-      const part = (one: typeof pair, problems: string[] = []) => ({ files: [{ ...one, problems, unnoticed: [], minutes: 1.5 }] });
+      const part = (one: typeof pair, problems: string[] = []) => ({ files: [{ ...one, problems, unnoticed: [] as string[], leftOut: [] as string[], tried: 2, minutes: 1.5 }] });
 
       beforeEach(() => {
         write('tests/app/screens/toast-behavior.spec.ts', 'old');
@@ -273,8 +337,20 @@ describe('screen tests in Rust', () => {
       it('names each file under its answer', () => {
         const lines = listLines(joined({ root: folder, pairs: [pair, other], parts: [part(other, ['round 1, port: a'])], commit: 'c' }));
         expect(lines).toContain('  round 1, port: a');
-        expect(lines).toContain('Cases that no break makes fail: 0 of 4');
+        // Nothing was tried on the file that no part played.
+        expect(lines).toContain('Cases that no break makes fail: 0 of 2');
+        expect(lines.join()).not.toContain('nobody plays');
         expect(lines.slice(-5)).toEqual(['proven: 0', 'differs: 1', '  ui/board_search.rs', 'not played: 1', '  ui/toast_behavior.rs']);
+      });
+
+      it('names the cases that nobody plays against the port beside those that no break makes fail', () => {
+        const files = [{ ...part(pair).files[0], unnoticed: ['short'], leftOut: ['long'], tried: 1 }];
+        const lines = listLines(joined({ root: folder, pairs: [pair], parts: [{ files }], commit: 'c' }));
+        const start = lines.findIndex((line: string) => line.includes('nobody plays'));
+        expect(lines.slice(start, start + 4)).toEqual([
+          'Cases that nobody plays against the port, so that no break was tried on them: 1', '  ui/toast_behavior.rs: long',
+          'Cases that no break makes fail: 1 of 1', '  ui/toast_behavior.rs: short',
+        ]);
       });
 
       it('knows the old file, the new one and its seed by their text', () => {
@@ -306,6 +382,9 @@ describe('screen tests in Rust', () => {
         // It never was proven, so nothing went wrong when it stays.
         expect(moving({ files: files.map((one) => ({ ...one, verdict: 'differs' })) })).toMatchObject({ moved: [], refused: 0 });
         expect(moving({ files }, () => { throw new Error('it has moved already'); })).toMatchObject({ moved: [], refused: 2 });
+        expect(moving({ files: files.slice(0, 1) }, () => ({ ...pair, old: 'ui/toast.spec.ts' }))).toEqual({
+          moved: [], said: [`${pair.new} stays: the old file is ui/toast.spec.ts, and ${pair.old} was proven`], refused: 1,
+        });
       });
 
       it('is taken only from a run of the proof that is over, and of the commit it names', () => {

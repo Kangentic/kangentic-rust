@@ -123,6 +123,11 @@ export function explained({ spec, broken, text }, known = EXPLAINED) {
   return known.find((one) => one.spec === spec && one.broken === broken && one.text === text)?.why ?? null;
 }
 
+/** The cases that a play has no answer for. One that Playwright never reached has one, `not-run`. */
+export function notPlayed(names, played) {
+  return names.filter((name) => !played?.some((one) => one.name === name)).map((name) => `not played: ${name}`);
+}
+
 /** What is wrong with one play of a file on a page that is whole. `names` are the cases it has. */
 export function roundProblems(names, played) {
   const cases = played ?? [];
@@ -132,7 +137,7 @@ export function roundProblems(names, played) {
     const panic = panicOf(one);
     return panic ? [`passed on a page whose program had ended: ${one.name}: ${panic.split('\n')[0]}`] : [];
   });
-  return [...wrong, ...names.filter((name) => !cases.some((one) => one.name === name)).map((name) => `not played: ${name}`)];
+  return [...wrong, ...notPlayed(names, cases)];
 }
 
 /** Why this proof cannot play a file, or nothing. */
@@ -197,32 +202,84 @@ export function readArguments(given) {
   return wishes;
 }
 
-/** Plays the pairs, and gives back what it found of each: `{ old, new, problems, unnoticed, minutes }`. */
-async function prove(pairs, { workers, only }) {
-  const found = new Map(pairs.map((pair) => [pair.new, { ...pair, problems: [], unnoticed: [], ms: 0 }]));
-  const say = (pair, text) => {
-    const { problems } = found.get(pair.new);
-    if (!problems.includes(text)) problems.push(text);
-  };
+const say = ({ problems }, text) => {
+  if (!problems.includes(text)) problems.push(text);
+};
+
+/**
+ * Has both files of each pair played, and writes down in `found` what differs, by the new file. `names` has the cases of each file, and
+ * `playOnce(app, kinds, script)` gives back what each file answered. `leftOut` are the cases that nobody plays against the port, because they
+ * cannot pass there in either file. They play on the original alone, so no broken page is tried on them, and they are named.
+ */
+export async function judge(pairs, found, { names, leftOut, playOnce, only = null, known = EXPLAINED, tell = console.log }) {
   const sayUnlessExplained = (pair, broken, text) => {
-    const why = explained({ spec: pair.new, broken, text });
-    if (why) console.log(`${pair.new}: ${text}. Explained: ${why}`);
-    else say(pair, `${broken === NO_BREAK ? 'no break makes this case fail' : broken}: ${text}`);
+    const why = explained({ spec: pair.new, broken, text }, known);
+    if (why) tell(`${pair.new}: ${text}. Explained: ${why}`);
+    else say(found.get(pair.new), `${broken === NO_BREAK ? 'no break makes this case fail' : broken}: ${text}`);
   };
+  const isPlayedOn = (app, pair, name) => app === 'original' || !leftOutEntry(leftOut, pair.old, name);
+  const wantedOn = (app, pair, spec) => names.get(spec).filter((name) => isPlayedOn(app, pair, name));
+  const casesOn = (app, pair, cases) => cases?.filter((one) => isPlayedOn(app, pair, one.name));
+
+  const first = {};
+  for (let round = 1; only === null && round <= ROUNDS; round += 1) {
+    for (const app of ['port', 'original']) {
+      const kinds = round === 1 ? ['old', 'new'] : ['new'];
+      const cases = await playOnce(app, kinds);
+      if (round === 1) first[app] = cases;
+      let count = 0;
+      for (const pair of pairs) {
+        for (const kind of kinds) {
+          for (const text of roundProblems(wantedOn(app, pair, pair[kind]), casesOn(app, pair, cases.get(pair[kind])))) {
+            count += 1;
+            say(found.get(pair.new), `round ${round}, ${app}, ${pair[kind]}: ${text}`);
+          }
+        }
+        const old = casesOn(app, pair, first[app].get(pair.old));
+        for (const text of countProblems(old, cases.get(pair.new))) sayUnlessExplained(pair, COUNTS, text);
+      }
+      tell(`Round ${round} on the ${app}: ${count} failed`);
+    }
+  }
+
+  const unnoticed = new Map(pairs.map((pair) => [pair.new, new Set(wantedOn('port', pair, pair.new))]));
+  for (const [name, script] of Object.entries(BREAKS)) {
+    if (only !== null && only !== name) continue;
+    const cases = await playOnce('port', ['old', 'new'], script);
+    for (const pair of pairs) {
+      const [old, now] = [pair.old, pair.new].map((spec) => casesOn('port', pair, cases.get(spec)) ?? []);
+      // A file with no answer has no failed case either, and would look like one that noticed nothing.
+      for (const [spec, played] of [[pair.old, old], [pair.new, now]]) {
+        for (const text of notPlayed(wantedOn('port', pair, spec), played)) say(found.get(pair.new), `${name}, ${spec}: ${text}`);
+      }
+      const { differences, noticed } = compareBroken(old, now);
+      for (const one of noticed) unnoticed.get(pair.new).delete(one);
+      for (const text of differences) sayUnlessExplained(pair, name, text);
+      tell(`${name}: ${pair.new}: both fail ${noticed.length} of ${now.length}, and differ in ${differences.length}`);
+    }
+  }
+  if (only !== null) return;
+  for (const pair of pairs) {
+    const wanted = wantedOn('port', pair, pair.new);
+    const left = [...unnoticed.get(pair.new)];
+    Object.assign(found.get(pair.new), { unnoticed: left, tried: wanted.length, leftOut: names.get(pair.new).filter((name) => !wanted.includes(name)) });
+    for (const text of left) sayUnlessExplained(pair, NO_BREAK, text);
+  }
+}
+
+/** Plays the pairs, and gives back what it found of each: `{ old, new, problems, unnoticed, leftOut, tried, minutes }`. `tried` is on how many cases
+ * the broken pages were tried. */
+async function prove(pairs, { workers, only }) {
+  const found = new Map(pairs.map((pair) => [pair.new, { ...pair, problems: [], unnoticed: [], leftOut: [], tried: 0, ms: 0 }]));
 
   for (const pair of pairs) {
     const why = cannotProve(pair);
-    if (why) say(pair, `cannot be proven here, because ${why}`);
+    if (why) say(found.get(pair.new), `cannot be proven here, because ${why}`);
   }
   let playable = pairs.filter((pair) => !cannotProve(pair));
   const names = playable.length > 0 ? listCases(ROOT, playable.flatMap((pair) => [pair.old, pair.new])) : new Map();
-  for (const pair of playable) for (const text of differentNames(names.get(pair.old), names.get(pair.new))) say(pair, text);
+  for (const pair of playable) for (const text of differentNames(names.get(pair.old), names.get(pair.new))) say(found.get(pair.new), text);
   playable = playable.filter((pair) => found.get(pair.new).problems.length === 0);
-
-  // What nobody plays against the port cannot pass there in either file.
-  const leftOut = readLeftOut(ROOT);
-  const isPlayedOn = (app, pair, name) => app === 'original' || !leftOutEntry(leftOut, pair.old, name);
-  const casesOn = (app, pair, cases) => cases?.filter((one) => isPlayedOn(app, pair, one.name));
 
   if (playable.length > 0) {
     const program = rustProgram(ROOT);
@@ -273,46 +330,7 @@ async function prove(pairs, { workers, only }) {
     };
 
     try {
-      const known = {};
-      for (let round = 1; only === null && round <= ROUNDS; round += 1) {
-        for (const app of ['port', 'original']) {
-          const kinds = round === 1 ? ['old', 'new'] : ['new'];
-          const cases = await playOnce(app, kinds);
-          if (round === 1) known[app] = cases;
-          let count = 0;
-          for (const pair of playable) {
-            for (const kind of kinds) {
-              const wanted = names.get(pair[kind]).filter((name) => isPlayedOn(app, pair, name));
-              for (const text of roundProblems(wanted, casesOn(app, pair, cases.get(pair[kind])))) {
-                count += 1;
-                say(pair, `round ${round}, ${app}, ${pair[kind]}: ${text}`);
-              }
-            }
-            const old = casesOn(app, pair, known[app].get(pair.old));
-            for (const text of countProblems(old, cases.get(pair.new))) sayUnlessExplained(pair, COUNTS, text);
-          }
-          console.log(`Round ${round} on the ${app}: ${count} failed`);
-        }
-      }
-      const unnoticed = new Map(playable.map((pair) => [pair.new, new Set(names.get(pair.new).filter((name) => isPlayedOn('port', pair, name)))]));
-      for (const [name, script] of Object.entries(BREAKS)) {
-        if (only !== null && only !== name) continue;
-        const cases = await playOnce('port', ['old', 'new'], script);
-        for (const pair of playable) {
-          const [old, now] = [pair.old, pair.new].map((spec) => casesOn('port', pair, cases.get(spec)) ?? []);
-          const { differences, noticed } = compareBroken(old, now);
-          for (const one of noticed) unnoticed.get(pair.new).delete(one);
-          for (const text of differences) sayUnlessExplained(pair, name, text);
-          console.log(`${name}: ${pair.new}: both fail ${noticed.length} of ${now.length}, and differ in ${differences.length}`);
-        }
-      }
-      if (only === null) {
-        for (const pair of playable) {
-          const left = [...unnoticed.get(pair.new)];
-          found.get(pair.new).unnoticed = left;
-          for (const text of left) sayUnlessExplained(pair, NO_BREAK, text);
-        }
-      }
+      await judge(playable, found, { names, leftOut: readLeftOut(ROOT), playOnce, only });
     } finally {
       endTurn();
     }

@@ -4,6 +4,7 @@
 #[path = "../../../../libraries/browser-page/tests/page.rs"]
 mod page;
 
+use crate::counted::take_counted;
 use crate::expect::expect;
 use crate::locator::Find;
 use crate::page::{Open, Page, plain_browser};
@@ -53,8 +54,17 @@ fn unmet() {
     let page = Page::open(&Open::default());
     page.set_content("<button>Save</button>");
     let button = page.locator("button");
+    take_counted();
     expect(&button).to_be_visible();
     expect(&button).not().to_be_hidden();
+    let counted = take_counted();
+    assert_eq!(
+        counted.into_iter().collect::<Vec<_>>(),
+        [
+            ("not toBeHidden".to_owned(), 1),
+            ("toBeVisible".to_owned(), 1)
+        ]
+    );
     let hidden = attempt(|| expect(&button).timeout(200).to_be_hidden())
         .expect_err("a button that is there was called hidden");
     assert!(
@@ -81,6 +91,7 @@ fn no_toast() {
         attempt(|| expect(&toast.having_text("Saved")).to_have_count(0)),
         attempt(|| expect(&page.locator(r#"[data-testid="toast"]"#)).to_be_hidden()),
         attempt(|| expect(&toast).not().to_be_visible()),
+        attempt(|| expect(&page.locator("p").or(&toast)).to_be_hidden()),
     ] {
         let failure = words.expect_err("it waited until no toast was there");
         assert!(
@@ -91,6 +102,7 @@ fn no_toast() {
     }
     assert_eq!(toast.count(), 0);
     expect(&toast).that_stays().to_have_count(0);
+    expect(&toast).that_goes().to_have_count(0);
     expect(&page.get_by_test_id("toasts")).to_have_count(0);
 }
 
