@@ -85,8 +85,9 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
 - **No test gets a second try.**
 - **`node scripts/port-ci/watch.mjs pr <number>` waits for the checks,** and `run <run-id>` for one run. It says each result once and ends on
   `Checks: green`, `Checks: red` or `Checks: still running`.
-- **A red job stops no other job.** Its reason can be read as soon as it has ended, so mending begins at once. The others go on, because one run
-  that shows three faults costs one more run, and three that each stop at the first cost three. What needs a build that failed never
+- **A red job stops no other job.** Its reason can be read as soon as it has ended, so mending begins at once. The others go on meanwhile,
+  because one push can then mend what they show too. When the mend is tested and nothing else is red, the agent pushes at once, and that push
+  ends the old run. What needs a build that failed never
   begins. Only code that does not compile is worth a stop. The agent does that with `gh run cancel`, because the workflow may only read.
 
 ## What a pull request plays

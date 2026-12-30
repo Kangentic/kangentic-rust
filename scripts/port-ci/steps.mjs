@@ -36,9 +36,6 @@ export function buildEnvironment(environment = process.env, platform = process.p
   };
 }
 
-/** The unit tests that read the workflows. port-check.mjs leaves them out, because few branches change one. */
-export const WORKFLOW_TESTS = ['ci-', 'release-workflow-gates', 'scheduled-workflows', 'test-value-budget', 'tested-tree', 'ui-shard-plan'];
-
 /** A condition of Cargo that is false for a page, in the forms our crates use. Another form counts as true. */
 const NOT_IN_PAGE = /^cfg\((?:windows|unix|all\(unix, .*\)|target_os = "\w+"|not\(target_(?:family|arch) = "wasm(?:32)?"\))\)$/;
 
@@ -213,8 +210,7 @@ const COMMITTER = { GIT_AUTHOR_NAME: 'Dev', GIT_AUTHOR_EMAIL: 'dev@example.com',
 
 /** What needs no build of the crates. `unitTests` are the names of the files in tests/unit. */
 export function checkSteps(crates, unitTests) {
-  const wanted = [...REPO_TESTS, ...WORKFLOW_TESTS];
-  const tests = unitTests.filter((file) => file.endsWith('.test.ts') && wanted.some((name) => file.startsWith(name)));
+  const tests = unitTests.filter((file) => file.endsWith('.test.ts') && REPO_TESTS.some((name) => file.startsWith(name)));
   return [
     cargo('no test that runs here starts or ends a process', ['tools', 'safety']),
     node('no result is thrown away without a reason', ['scripts/port-dropped.mjs']),

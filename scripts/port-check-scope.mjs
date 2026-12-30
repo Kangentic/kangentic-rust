@@ -1,7 +1,7 @@
-// What scripts/port-check.mjs looks at: the unit tests that read the rules, docs and port scripts, and whether a change of
+// What scripts/port-check.mjs looks at: the unit tests that read the rules, docs, workflows and port scripts, and whether a change of
 // the root Cargo.toml means that every crate has to be checked again.
 
-/** How the names of those unit tests begin. */
+/** How the names of those unit tests begin. The job on GitHub plays the same ones (scripts/port-ci/steps.mjs). */
 export const REPO_TESTS = [
   'port-', 'public-', 'bash-guard', 'review-verdict', 'board-turn-end-contracts', 'rules-index-parity', 'writing-style-characters',
   // What reads the pages of docs/.
@@ -9,6 +9,8 @@ export const REPO_TESTS = [
   'task-template-vars-parity', 'artifact-platforms', 'code-corpus',
   // What reads the files of tests/app/screens/.
   'ui-bundle', 'toast-negative-assertion', 'screen-test-stand-in', 'walkthrough-target-parity',
+  // What reads the workflows, and the lists of tests that they share out.
+  'ci-', 'release-workflow-gates', 'scheduled-workflows', 'test-value-budget', 'tested-tree', 'ui-shard-plan',
 ];
 
 /** Whether a file is one of those tests. */
