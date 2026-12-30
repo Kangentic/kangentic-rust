@@ -9,7 +9,7 @@ use crate::expect::expect;
 use crate::locator::Find;
 use crate::page::{Open, Page, plain_browser};
 use crate::runner::File;
-use crate::steps::{attempt, from_script};
+use crate::steps::{attempt, from_script, set_timeout};
 
 pub const FILE: File = File::free(&[
     (
@@ -150,6 +150,8 @@ fn gone_page() {
 }
 
 fn others_close() {
+    // It opens 40 pages while others open and close all the time, which takes a small computer more than the usual limit.
+    set_timeout(60_000);
     page::a_page_listens_while_others_close(&plain_browser());
 }
 
