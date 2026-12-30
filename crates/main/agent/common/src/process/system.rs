@@ -942,8 +942,15 @@ mod tests {
     #[test]
     fn says_of_a_process_of_somebody_else_that_it_may_not_be_signalled() {
         // SAFETY: The call takes nothing and cannot fail.
-        let is_root = unsafe { libc::getuid() } == 0;
-        let expected = if is_root {
+        let own = unsafe { libc::getuid() };
+        // In a container the first process may be of the same user. macOS has no such file, and there it is of root.
+        let about = std::fs::read_to_string("/proc/1/status").unwrap_or_default();
+        let owner = about
+            .lines()
+            .find_map(|line| line.strip_prefix("Uid:"))
+            .and_then(|users| users.split_whitespace().next()?.parse().ok())
+            .unwrap_or(0);
+        let expected = if own == 0 || own == owner {
             Ok(())
         } else {
             Err(SignalError::NotPermitted)
