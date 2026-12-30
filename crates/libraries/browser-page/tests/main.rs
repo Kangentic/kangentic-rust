@@ -91,6 +91,11 @@ fn a_route_that_fails_does_not_stop_the_next() {
 }
 
 #[test]
+fn a_command_fails_at_once_when_its_page_closes_under_it() {
+    with_browser(page::a_command_fails_at_once_when_its_page_closes_under_it);
+}
+
+#[test]
 fn a_moving_element_never_stands_still_on_a_busy_page() {
     with_browser(page::a_moving_element_never_stands_still_on_a_busy_page);
 }

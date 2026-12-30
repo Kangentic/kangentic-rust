@@ -26,6 +26,7 @@ The core of [Rustwright](https://github.com/Skyvern-AI/rustwright), a browser en
   - A page can be held weakly, so that a thread that answers its requests ends with it.
   - One command can go out many times in a row, and the answers are awaited after the last is sent.
   - A page that starts to listen to its console no longer stands still for five seconds when another page closes at that moment.
+  - A command that waits for a page or a frame that goes away fails at once. The browser may never answer it, and it waited its full time.
   - Each step that opens a page has 30 seconds, not 5 or 10. On a computer at full load 5 were too few.
   - A page that starts to listen copies only what came and went out of the engine's log, not all of its 8,192 events. In a browser that has had
     many pages that made each new one slow.

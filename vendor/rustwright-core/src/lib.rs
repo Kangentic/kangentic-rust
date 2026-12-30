@@ -32544,6 +32544,44 @@ impl CdpEventLog {
     }
 }
 
+/// Fails the engine's commands that still wait for a session that is gone, because the browser may answer none of them. Each gets what
+/// a command gets that is sent a moment later.
+fn fail_commands_of_session(
+    session_id: &str,
+    pending: &CdpPendingMap,
+    outstanding: &CdpOutstandingMap,
+    traffic_log: &Mutex<CdpTrafficLog>,
+) {
+    let waiting: Vec<u64> = outstanding
+        .lock()
+        .unwrap()
+        .values()
+        .filter(|command| command.session_id.as_deref() == Some(session_id))
+        .map(|command| command.id)
+        .collect();
+    for id in waiting {
+        let sender = {
+            let mut pending = pending.lock().unwrap();
+            // A session that a user opened tells its own commands.
+            match pending.get(&id) {
+                Some((_, None)) => pending.remove(&id),
+                _ => None,
+            }
+        };
+        let Some((sender, _)) = sender else {
+            continue;
+        };
+        if let Some(command) = outstanding.lock().unwrap().remove(&id) {
+            let entry = command.traffic_entry("session-detached");
+            traffic_log.lock().unwrap().push(entry);
+        }
+        // It fails when nobody waits for the answer any more.
+        let _ = sender.send(Err(RwError::Message(
+            "Session with given id not found.".to_string(),
+        )));
+    }
+}
+
 fn dispatch_cdp_payload_with_diagnostics(
     mut payload: Value,
     pending: CdpPendingMap,
@@ -32673,6 +32711,11 @@ fn dispatch_cdp_payload_with_diagnostics(
             }
         }
     } else {
+        if payload["method"] == "Target.detachedFromTarget" {
+            if let Some(session_id) = payload["params"]["sessionId"].as_str() {
+                fail_commands_of_session(session_id, &pending, &outstanding, &traffic_log);
+            }
+        }
         let traffic = CdpTrafficEntry::received_event(&payload);
         let deliver = {
             let mut runtime = runtime_state.lock().unwrap();
