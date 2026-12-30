@@ -292,6 +292,15 @@ pub(crate) fn origin_waits_until(clone: &Repository, condition: &str) {
     clone.git(&["config", "remote.origin.uploadpack", &answers]);
 }
 
+/// The branch of a work tree as its own files say it, or nothing without one. For a wait beside a claim: git reads the
+/// settings too, and on Windows that fails now and then while another git writes them.
+pub(crate) fn branch_of(folder: &str) -> Option<String> {
+    let link = std::fs::read_to_string(std::path::Path::new(folder).join(".git")).ok()?;
+    let own = std::path::Path::new(folder).join(link.strip_prefix("gitdir:")?.trim());
+    let head = std::fs::read_to_string(own.join("HEAD")).ok()?;
+    Some(head.trim().strip_prefix("ref: refs/heads/")?.to_owned())
+}
+
 fn run_git(folder: &str, args: &[impl AsRef<std::ffi::OsStr>]) -> Output {
     Command::new("git")
         .args(args)
