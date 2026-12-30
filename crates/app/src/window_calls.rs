@@ -508,6 +508,11 @@ pub async fn show_message(
         let (tell, told) = oneshot::channel();
         let over = window.clone();
         window.set_enabled(false)?;
+        let pages = app.try_state::<Arc<Pages>>();
+        let panes = pages.as_ref().and_then(|pages| pages.panes.get());
+        if let Some(panes) = panes {
+            panes.rest(window.label(), true);
+        }
         let shown = app.run_on_main_thread(move || {
             if let Ok(over) = over.gtk_window() {
                 gtk_message_box::show(&over, message, move |button| {
@@ -516,6 +521,9 @@ pub async fn show_message(
             }
         });
         let pressed = told.await;
+        if let Some(panes) = panes {
+            panes.rest(window.label(), false);
+        }
         // Fails only when the window is gone, and the box with it.
         let _ = window.set_enabled(true);
         shown?;

@@ -90,8 +90,8 @@ terminal retried every two minutes for the whole run and filed a report. Measure
 
 ## What 0.74.0 taught about Chromium
 
-The rest of this page is history. It was measured on Electron and explains the two switches, which Chromium still has. The Browser panes of
-Linux and macOS and the whole app on Windows are drawn by a Chromium.
+The rest of this page is history. It was measured on Electron and explains the two switches, which Chromium still has. A Chromium
+draws the whole app, but for the window of a macOS build that is not a package.
 
 ### Why --disable-gpu alone does not help
 

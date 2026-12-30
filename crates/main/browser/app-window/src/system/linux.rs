@@ -86,6 +86,7 @@ pub fn set_enabled(window: &Window, enabled: bool) {
 }
 
 pub fn set_skip_taskbar(window: &Window, skip: bool) {
+    // It never fails on Linux.
     drop(window.set_skip_taskbar(skip));
 }
 

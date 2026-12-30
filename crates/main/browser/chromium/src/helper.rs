@@ -206,7 +206,7 @@ fn set_switches(command_line: &CommandLine) {
         // Nothing is sent but what a page asks for.
         "disable-background-networking",
         "disable-breakpad",
-        // Chrome's own box for a name and a password. The app shows none, as Electron.
+        // Chrome's own box for a name and a password. The app shows none.
         "disable-chrome-login-prompt",
         "disable-client-side-phishing-detection",
         "disable-component-update",
@@ -226,7 +226,7 @@ fn set_switches(command_line: &CommandLine) {
     ] {
         command_line.append_switch(Some(&switch.into()));
     }
-    // As in Electron. The app's own sounds come without a click too.
+    // The app's own sounds come without a click too.
     command_line.append_switch_with_value(
         Some(&"autoplay-policy".into()),
         Some(&"no-user-gesture-required".into()),

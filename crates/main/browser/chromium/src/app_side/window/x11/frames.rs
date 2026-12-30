@@ -131,14 +131,15 @@ impl Frames {
             looks: None,
         };
         frame.parts.set_areas(areas, scale);
-        frame.parts.is_large = self.is_large(around);
-        self.shape(&frame)?;
+        // Asked to be told first, so that no change is missed between the two.
         let states = ChangeWindowAttributesAux::new().event_mask(EventMask::PROPERTY_CHANGE);
         let heard = self
             .connection
             .change_window_attributes(around, &states)
             .map_err(no_answer)?;
         heard.check().map_err(refused)?;
+        frame.parts.is_large = self.is_large(around);
+        self.shape(&frame)?;
         let shown = self.connection.map_window(window).map_err(no_answer)?;
         shown.check().map_err(refused)?;
         all.insert(page, frame);

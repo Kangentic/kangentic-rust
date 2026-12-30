@@ -136,6 +136,13 @@ async function openPane(name, page, index) {
     const params = JSON.stringify({ key: 900 + number, src, partition: 'persist:kng-bench', allowsPopups: true, hearsFrames: false });
     const { pane } = JSON.parse(await invoke('core_request', { name: 'pane.open', params }));
     await invoke('pane_place', { pane, place: { bounds, cuts: [], isShown: true, takesInput: true } });
+    // As the other program waits for its page.
+    const run = JSON.stringify({ key: 900 + number, script: 'document.readyState === "complete" && document.title' });
+    const until = Date.now() + 20_000;
+    while (JSON.parse(await invoke('core_request', { name: 'pane.run', params: run }).catch(() => 'null') ?? 'null') !== 'A page') {
+      if (Date.now() > until) throw new Error('the page of the pane did not load');
+      await new Promise((resolve) => { setTimeout(resolve, 50); });
+    }
   }, given);
 }
 
@@ -379,7 +386,7 @@ function table(taken) {
     const port = middle('port', id);
     // A start or memory is no part of the gate. A number that is missing is, and so is one where Electron has none at all.
     const isBehind = port === null || electron === null || (electron > 0 ? port / electron > TOO_SLOW : port > 0);
-    const isSlow = isBehind && !/^(start|click|memory)/.test(id);
+    const isSlow = isBehind && (port === null || !/^(start|click|memory)/.test(id));
     return `| ${title} | ${cells.join(' | ')} | ${isSlow ? 'look' : ''} |`;
   });
   return [`| | ${names.map((name) => TITLES[name]).join(' | ')} | |`, `|${'---|'.repeat(names.length + 2)}`, ...rows];

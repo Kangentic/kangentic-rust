@@ -6,7 +6,7 @@
 //
 // window.mjs starts it, in the container only. It plays every check, and ends with the ones that failed.
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -185,7 +185,7 @@ await check('our own Chromium draws the page, and no other browser is there', ()
   assert.deepEqual(names.filter((name) => name.startsWith('WebKit')), []);
 });
 
-await check('nothing listens for the page but the port of this check', () => {
+const onlyOwnPort = () => {
   // Another program could reach whatever does, and type into a terminal through it.
   const listening = new Map(['tcp', 'tcp6'].flatMap((kind) => fs.readFileSync(`/proc/net/${kind}`, 'utf8').trim().split('\n').slice(1))
     .map((line) => line.trim().split(/\s+/)).filter(([, , , state]) => state === '0A')
@@ -195,6 +195,39 @@ await check('nothing listens for the page but the port of this check', () => {
   });
   const ports = new Set([opened.pid, ...browserProcesses().map(({ pid }) => pid)].flatMap(portsOf));
   assert.deepEqual([...ports], [opened.port]);
+};
+await check('nothing listens for the page but the port of this check', onlyOwnPort);
+
+await check('a frame in the page cannot ask the app anything', async () => {
+  // One of another site says itself what it has. One of the app's own address holds a style sheet, and the page looks into it.
+  const names = ['__TAURI__', '__TAURI_INTERNALS__', '__KANGENTIC_CALL__'];
+  const site = http.createServer((request, response) => {
+    response.setHeader('content-type', 'text/html');
+    response.end(`<script>parent.postMessage(${JSON.stringify(names)}.filter((name) => name in window), '*')</script>`);
+  });
+  await new Promise((resolve) => { site.listen(0, '127.0.0.1', resolve); });
+  try {
+    const found = await page.evaluate(async ([src, wanted]) => {
+      const open = async (address, wait) => {
+        const frame = document.createElement('iframe');
+        const said = wait(frame);
+        frame.src = address;
+        document.body.append(frame);
+        const answer = await said;
+        frame.remove();
+        return answer;
+      };
+      const other = await open(src, () => new Promise((resolve) => { window.addEventListener('message', ({ data }) => resolve(data), { once: true }); }));
+      const sheet = document.querySelector('link[rel="stylesheet"]').href;
+      const own = await open(sheet, (frame) => new Promise((resolve) => {
+        frame.addEventListener('load', () => resolve({ at: frame.contentWindow.location.href === sheet, has: wanted.filter((name) => name in frame.contentWindow) }));
+      }));
+      return { page: '__TAURI__' in window, other, own };
+    }, [`http://127.0.0.1:${site.address().port}/`, names]);
+    assert.deepEqual(found, { page: true, other: [], own: { at: true, has: [] } });
+  } finally {
+    site.close();
+  }
 });
 
 await check('without a graphics card the page gets no WebGL, as in 0.74.0', async () => {
@@ -552,6 +585,7 @@ await check('a press takes the keyboard from no page that has it', async () => {
   const at = await onScreen('input[placeholder="Search board..."]');
   x('mousemove', at.x, at.y, 'click', 1);
   await sleep(500);
+  assert.ok(await page.evaluate(() => document.hasFocus() && document.activeElement?.placeholder === 'Search board...'), 'the field has the keyboard');
   // A field that saves when it is left, and a drag that ends then, both hear this.
   await page.evaluate(() => {
     window.timesLeft = 0;
@@ -896,6 +930,8 @@ await check('the keyboard goes to the page that was pressed last, a Browser pane
   }
 });
 
+await check('a Browser pane opened no port either', onlyOwnPort);
+
 // Last, because a sound that never starts can hold the whole page.
 await check('the page hears the microphone', async () => {
   /** One step in the page, which keeps what it made in `window.hearing`. */
@@ -992,6 +1028,16 @@ await check('a page that crashed comes back', async () => {
     }
     await until('another process for the page', () => pagesOf().some((pid) => !before.includes(pid)));
     await showsABoard('after-crash.png');
+    // The picture could be the last one of the page that is gone. Only a page that runs opens the panel.
+    x('windowactivate', x('search', '--name', 'Kangentic Port').split('\n').at(-1));
+    await sleep(500);
+    x('key', 'ctrl+shift+p');
+    await until('the Command Terminal', () => {
+      colors('after-key.png');
+      const pictureOf = (name) => path.join(pictures, name);
+      const compared = spawnSync('compare', ['-metric', 'AE', pictureOf('after-crash.png'), pictureOf('after-key.png'), 'null:'], { encoding: 'utf8' });
+      return Number.parseFloat(compared.stderr) > 20_000;
+    });
   } finally {
     again.kill();
   }

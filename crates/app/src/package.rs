@@ -516,6 +516,9 @@ fn check_installer(
     if !faults.is_empty() {
         return Err(AppError::NotWhole(faults.join(", ")));
     }
+    if cfg!(target_os = "linux") {
+        linux::check_sandbox(installer)?;
+    }
     // The app's own program is made by the bundler, so nothing before this has looked at what it asks for.
     if cfg!(windows) {
         check_missing(opened, without_runtime)?;

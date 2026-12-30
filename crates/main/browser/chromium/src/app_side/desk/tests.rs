@@ -413,6 +413,31 @@ async fn a_command_gets_its_own_answer_and_a_crash_of_the_page_answers_the_rest(
 }
 
 #[tokio::test]
+async fn what_should_follow_an_answer_is_not_said_to_the_page_after_a_crash() {
+    let rig = rig();
+    let (pane, helper, page) = opened(&rig, setup(false, None).0).await;
+    let command = ToHelper::DevTools { pane: page.pane };
+    let past_the_viewport = json!({"captureBeyondViewport": true});
+    let picture = pane.send(None, "Page.captureScreenshot", past_the_viewport);
+    let first = next(&helper.heard);
+    assert_eq!(first.0, command);
+    let id = serde_json::from_slice::<Value>(&first.1).unwrap()["id"].clone();
+    helper.say(ToApp::Event {
+        pane: page.pane,
+        event: failed(ProcessKind::Page, None),
+    });
+    assert_eq!(picture.await, Err(PaneError::PageCrashed));
+    // The next page answers under the same number.
+    let late = json!({"id": id, "result": {}}).to_string();
+    let from = ToApp::DevTools { pane: page.pane };
+    (helper.said)(Said::Message(from, late.into_bytes()));
+    let _next = pane.send(None, "A.a", Value::Null);
+    let (_, body) = next(&helper.heard);
+    let said: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(said["method"], "A.a");
+}
+
+#[tokio::test]
 async fn the_scroll_bars_come_back_before_a_picture_past_the_viewport_is_heard() {
     let rig = rig();
     let (pane, helper, page) = opened(&rig, setup(false, None).0).await;

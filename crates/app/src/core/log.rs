@@ -144,7 +144,7 @@ impl Records {
                 &folder.join(GPU_HEALTH_FILE).to_string_lossy(),
                 env!("CARGO_PKG_VERSION"),
             )),
-            // The browser on Linux has no such process.
+            // Not connected. `docs/platforms/gpu-failures.md` says what it would look for.
             zygote_probe: None,
             host_memory: Arc::clone(&host_memory),
             reports: Arc::new(LogUntilTheEnd(Arc::clone(&made))),

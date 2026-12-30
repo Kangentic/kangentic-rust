@@ -102,8 +102,8 @@ The package is a DMG for macOS 13 or newer, with the hardened runtime and the fo
 | `com.apple.security.network.server` | Agents ask the app over 127.0.0.1 |
 | `com.apple.security.device.audio-input` | The microphone, for dictation |
 
-0.74.0 also asked for JIT, unsigned executable memory and dyld variables. The system's web view compiles in a process of
-Apple's own, so the app needs none of them.
+0.74.0 also asked for JIT, unsigned executable memory and dyld variables. The app's own program needs none of them. Chromium
+compiles scripts in its helper programs, so two of those three have the right to JIT (`crates/app/src/package/chromium.rs`).
 
 **Nobody signs the package yet, and nothing is notarized.** It gets a signature that counts on the computer that built
 it, because an app with parts of Chromium does not start without one.

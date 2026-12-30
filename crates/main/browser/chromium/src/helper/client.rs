@@ -126,10 +126,9 @@ wrap_drag_handler! {
             if let Some(data) = drag_data {
                 data.file_paths(Some(&mut paths));
             }
-            let files: Vec<_> = paths.into_iter().map(Into::into).collect();
-            if !files.is_empty() {
-                say(ToApp::Dragged { pane: self.pane, files });
-            }
+            // Without a file too, so that nothing dropped now gets the path of an earlier one.
+            let files = paths.into_iter().map(Into::into).collect();
+            say(ToApp::Dragged { pane: self.pane, files });
             0
         }
 

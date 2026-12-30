@@ -45,7 +45,7 @@ On Windows the files lie beside the program, on macOS in `Contents/Resources`, a
 
 The command finds what is missing before it builds the screens, which takes minutes. When the bundler is done it opens the installer
 (7-Zip, `dpkg-deb`, `rpm2archive` or `hdiutil`) and compares every file with the list by its hash. It fails on a file that is missing, that is
-another one, or that nobody listed. On macOS and Linux a program that lost the right to run counts as another file. That last check is why it opens the
+another one, or that nobody listed. On macOS and Linux a program that lost the right to run counts as another file, and a deb or rpm fails when `chrome-sandbox` does not run as root in it. That last check is why it opens the
 installer at all: 0.38.0 and 0.39.0 shipped without two packages that the search needs, and every build had been green.
 
 ### The C++ runtime on Windows

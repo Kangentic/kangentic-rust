@@ -1,5 +1,4 @@
-//! A message with buttons as Electron shows it through GTK (`message_box_gtk.cc`): the message as a headline over its
-//! detail, and the buttons side by side in their order.
+//! A message with buttons, as a box of GTK: the message as a headline over its detail, and the buttons side by side in their order.
 
 use std::cell::Cell;
 
