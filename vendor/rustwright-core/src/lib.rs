@@ -32497,6 +32497,20 @@ impl CdpEventLog {
             .map(|entry| (entry.sequence, &entry.event))
     }
 
+    /// What came and went, and what cannot be replayed. A page asks for this
+    /// when it starts to listen, and a copy of all 8,192 events is slow.
+    fn target_transitions(&self) -> Vec<(u64, Value)> {
+        self.iter_since(0)
+            .filter(|(_, event)| {
+                matches!(
+                    event.get("method").and_then(Value::as_str),
+                    Some("Target.attachedToTarget" | "Target.detachedFromTarget")
+                ) || is_unreplayable_cdp_event(event)
+            })
+            .map(|(sequence, event)| (sequence, event.clone()))
+            .collect()
+    }
+
     fn entries_between(&self, start: u64, end: u64) -> Vec<(u64, Value)> {
         let oldest = self.oldest_seq();
         let start_index = start.saturating_sub(oldest) as usize;
@@ -58159,7 +58173,7 @@ async fn register_page_owned_iframes_from_event_log(page: &PageInner) -> bool {
         .event_log
         .lock()
         .unwrap()
-        .entries_since(0);
+        .target_transitions();
     let Some((detached_sessions, unreplayable_sequence)) = with_live_page_retention(page, || {
         let mut state = page.frame_state.lock().unwrap();
         let mut detached_sessions = Vec::new();
@@ -58258,7 +58272,7 @@ async fn register_page_owned_workers_from_event_log(page: &PageInner) -> bool {
         .event_log
         .lock()
         .unwrap()
-        .entries_since(0);
+        .target_transitions();
     let Some((detached_sessions, unreplayable_sequence)) = with_live_page_retention(page, || {
         let mut state = page.frame_state.lock().unwrap();
         let mut detached_sessions = Vec::new();
