@@ -245,3 +245,64 @@ impl DesignAdapter for Designer {
             .await?)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_artifacts::artifacts::outside::{
+        CommandConversation, SessionOutputs, ToolServer,
+    };
+    use kangentic_shared_types::AgentAccountKind;
+
+    use super::*;
+    use crate::workflows::workflow_agents::tests::{asked_alike, login, text};
+
+    /// Its mode and its folders keep a Design agent from changing the project.
+    #[test]
+    fn the_command_of_a_design_agent_has_all_that_its_start_asked_for() {
+        let alike = asked_alike("design", PermissionMode::AcceptEdits);
+        let login = login(AgentAccountKind::Folder.into());
+        let command = DesignCommand {
+            agent_path: "cli".to_owned(),
+            task_id: "design".to_owned(),
+            cwd: "/work".to_owned(),
+            permission_mode: PermissionMode::AcceptEdits.into(),
+            project_root: "/root".to_owned(),
+            outputs: SessionOutputs {
+                status: "/status".to_owned(),
+                events: "/events".to_owned(),
+            },
+            task_process_tag: "task".to_owned(),
+            session_id: "session".to_owned(),
+            shell: "bash".to_owned(),
+            browser_automation_enabled: true,
+            tool_server: ToolServer {
+                url: "http://127.0.0.1/mcp".to_owned(),
+                token: Secret("the token".to_owned()),
+            },
+            model: text("model"),
+            effort: text("effort"),
+            system_prompt: Some("Draw"),
+            edit_folders: vec!["/drawings".to_owned()],
+            skips_bypass_warning: true,
+            cli_target: alike.cli_target.clone(),
+            account: Some(DesignAccount {
+                id: login.id,
+                kind: login.kind,
+                env: login.env,
+            }),
+            conversation: Some(CommandConversation {
+                id: "conversation".to_owned(),
+                resumes: true,
+            }),
+        };
+        let expected = adapter::SpawnCommandOptions {
+            task_process_tag: text("task"),
+            system_prompt: text("Draw"),
+            edit_folders: Some(vec!["/drawings".to_owned()]),
+            skip_bypass_warning: true,
+            ..alike
+        };
+        let options = whole_options("agent of the account", &command);
+        assert_eq!(format!("{options:?}"), format!("{expected:?}"));
+    }
+}

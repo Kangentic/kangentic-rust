@@ -86,12 +86,6 @@ pub enum DeskError {
     Stopped,
 }
 
-impl DeskError {
-    pub fn refusal(text: impl Into<String>) -> Self {
-        Self::Refusal(text.into())
-    }
-}
-
 impl From<DeskError> for Failure {
     fn from(error: DeskError) -> Self {
         let name = match &error {
@@ -396,7 +390,54 @@ fn test_project(paths: &AppPaths, named: Option<&str>) -> Result<ProjectCreateIn
 
 #[cfg(test)]
 mod tests {
+    use kangentic_shared_content::error_reporting::refusal::RefusalError;
+
     use super::*;
+    use crate::artifacts::design_app::gone::gone;
+
+    /// A refusal is told to the user, and any other failure is reported too, but for a panic, which was already.
+    #[test]
+    fn a_page_can_tell_a_refusal_from_a_failure_and_knows_what_was_reported() {
+        let text = || "It is taken".to_owned();
+        let unreadable = BoardFileError::Unreadable(RefusalError::new(text()));
+        for (failed, name) in [
+            (DeskError::Refusal(text()), "RefusalError"),
+            (unreadable.into(), "RefusalError"),
+            (RepositoryError::Refused(text()).into(), "RefusalError"),
+            (RepositoryError::Failed(text()).into(), "Error"),
+        ] {
+            assert_eq!(Failure::from(failed), Failure::new(name, text()));
+        }
+        let none = Failure::new("RefusalError", "No project is currently open");
+        assert_eq!(Failure::from(DeskError::NoProject), none);
+        let broken = Failure::from(DeskError::Broken);
+        assert_eq!(
+            (broken.name.as_str(), broken.seen),
+            ("Error", SeenByCore::Seen)
+        );
+    }
+
+    // runs-here: no thread runs, and the files are in a temp folder
+    #[tokio::test]
+    async fn the_board_gets_the_names_that_a_project_gave_its_priorities() {
+        let app = gone().await;
+        let own = serde_json::json!({ "backlog": { "priorities": [
+            { "label": "Later", "color": "#111111" }, { "label": "Now", "color": "#222222" },
+        ] } });
+        let (configs, path) = (app.desk.configs.clone(), Path::new(&app.project.path));
+        configs.save_project_overrides(path, serde_json::from_value(own).unwrap());
+        let levels = priority_levels(Arc::clone(&app.desk.databases), configs);
+        let named = ["Later", "Now"].map(str::to_owned).to_vec();
+        assert_eq!(levels(&app.project.id).unwrap(), Some(named));
+        assert_eq!(levels("no such project").unwrap(), None);
+    }
+
+    /// The last way to a free name for a column, when 999 have the same one.
+    #[test]
+    fn the_time_in_a_name_is_in_whole_milliseconds() {
+        let now = std::time::UNIX_EPOCH.elapsed().unwrap().as_secs_f64() * 1000.0;
+        assert!(now_ms().fract() == 0.0 && (now_ms() - now).abs() < 60_000.0);
+    }
 
     // runs-here: it makes folders in a temporary one.
     #[test]

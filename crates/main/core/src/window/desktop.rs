@@ -671,7 +671,14 @@ mod tests {
         assert_eq!(picture.size(), (40.0, 20.0));
         let small = desktop().decode(&picture.resized(10.0, 5.0).to_png());
         assert_eq!(small.size(), (10.0, 5.0));
-        assert!(desktop().decode(b"no picture").is_empty());
+        let none = desktop().decode(b"no picture");
+        assert!(none.is_empty() && none.to_png().is_empty());
+    }
+
+    #[test]
+    fn a_key_cannot_be_tried_without_a_window() {
+        let failure = desktop().register("Ctrl+K").unwrap_err();
+        assert_eq!(failure.to_string(), "no window is open");
     }
 
     #[test]

@@ -1038,3 +1038,41 @@ pub(crate) async fn with_timers<T>(
     })
     .await
 }
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::*;
+
+    // runs-here: the core is a thread of this test, over a temp folder
+    #[tokio::test]
+    async fn a_core_that_cannot_make_its_parts_does_not_start() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        // Its own short files go in a folder of this name.
+        let in_the_way = guard.data_dir().join("temp");
+        std::fs::write(&in_the_way, "").unwrap();
+        assert!(DeskThread::start(&guard, Handle::current()).is_err());
+        std::fs::remove_file(in_the_way).unwrap();
+        assert!(DeskThread::start(&guard, Handle::current()).is_ok());
+    }
+
+    /// Nothing else would wake the thread for it.
+    #[tokio::test(start_paused = true)]
+    async fn a_timer_that_came_due_during_the_work_runs_at_once() {
+        let clock = Rc::new(SystemClock::default());
+        let timers = Rc::new(Timers::new(clock.clone()));
+        let of_work = Rc::clone(&timers);
+        let (tell, told) = oneshot::channel();
+        let work = async move {
+            of_work.after(Duration::ZERO, move || tell.send(()).unwrap());
+            thread::sleep(Duration::from_millis(5));
+            told.await.unwrap();
+        };
+        let local = LocalSet::new();
+        let turns = with_timers(&local, &timers, &*clock, work);
+        let done = tokio::time::timeout(Duration::from_secs(1), turns).await;
+        done.expect("the timer runs");
+    }
+}

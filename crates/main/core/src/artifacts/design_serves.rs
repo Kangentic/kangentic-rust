@@ -225,3 +225,85 @@ impl DesignApp {
         });
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use kangentic_shared_types::SwimlaneRole;
+    use serde_json::json;
+
+    use super::*;
+    use crate::artifacts::design_app::gone::{Gone, gone};
+
+    /// A build served from the wrong folder shows the Design agent another task's work.
+    // runs-here: it makes the parts that know the agents, and starts none of them.
+    #[tokio::test]
+    async fn a_build_is_served_from_the_folder_and_the_ports_of_its_task() {
+        let Gone { app, project, .. } = &gone().await;
+        let task = {
+            let database = Databases::get(&app.0.projects, &project.id).unwrap();
+            let columns = SwimlaneRepository::new(&database, &SystemStamps);
+            let column = columns.list().unwrap().remove(0);
+            let input = json!({ "title": "Paint", "description": "", "swimlane_id": column.id });
+            let input = serde_json::from_value(input).unwrap();
+            let tasks = TaskRepository::new(&database, &SystemStamps);
+            let task = tasks.create(input).unwrap();
+            let sql = "UPDATE tasks SET worktree_path = '/worktree' WHERE id = ?1";
+            database.execute(sql, [&task.id]).unwrap();
+            task
+        };
+        let expected = ServedTask {
+            swimlane_id: task.swimlane_id,
+            worktree_path: Some("/worktree".to_owned()),
+            lane_role: Some(SwimlaneRole::Todo),
+        };
+        assert_eq!(app.task_of(&project.id, &task.id).unwrap(), Some(expected));
+        assert_eq!(app.task_of(&project.id, "unknown").unwrap(), None);
+        let path = app.project_path_of(&project.id).unwrap();
+        assert_eq!(path.as_ref(), Some(&project.path));
+        assert_eq!(app.project_path_of("unknown").unwrap(), None);
+        assert!(!app.is_remote_project(&project.id).unwrap());
+
+        let request = DevPortRequest {
+            project_id: project.id.clone(),
+            ledger_key: "build".to_owned(),
+            count: 2,
+            range: AppConfigDevServer {
+                port_range_start: Some(47_100.into()),
+                port_range_end: Some(47_199.into()),
+            },
+            taken_on_host: Some(HashSet::from([47_100])),
+        };
+        let ports = app.reserve_dev_ports(request).await.unwrap();
+        assert_eq!(ports.len(), 2);
+        assert!(ports.iter().all(|port| (47_101..=47_199).contains(port)));
+        assert_eq!(app.dev_ports_for_task("build"), ports);
+        assert!(app.dev_ports_for_task("another").is_empty());
+        app.release_dev_port_for_task("build");
+        assert!(app.dev_ports_for_task("build").is_empty());
+    }
+
+    // runs-here: its desk is gone, so what it asks to start is refused.
+    #[tokio::test]
+    async fn a_core_that_ends_serves_no_build_and_knows_no_host() {
+        let Gone { app, project, .. } = &gone().await;
+        let input = json!({
+            "taskId": "task", "projectId": project.id, "command": "serve", "cwd": project.path,
+            "startPath": "shell_pane",
+        });
+        let started = app.spawn_session(serde_json::from_value(input).unwrap());
+        assert_eq!(
+            started.await.unwrap_err().to_string(),
+            "Kangentic is closing."
+        );
+        assert_eq!(DesignServeApp::shell(app).await.unwrap(), "");
+        app.end_shell_pane("session").await.unwrap();
+
+        assert_eq!(app.host_of_project(&project.id).unwrap(), None);
+        assert!(app.host_access_for("host").is_none());
+        app.sync_port_forwards().await.unwrap();
+        let place = app.resolve_shell_remote(&project.path, &project.path).await;
+        assert!(place.unwrap().is_none());
+    }
+}

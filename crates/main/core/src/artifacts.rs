@@ -693,6 +693,20 @@ mod tests {
         assert!(!views.is_on_screen(1));
     }
 
+    /// A note that nobody holds is not told as held.
+    #[test]
+    fn a_core_that_ends_holds_no_message() {
+        let held = HeldOnTheDesk(app_thread().0);
+        let held_for = HeldFor {
+            project_id: "project".to_owned(),
+            task_id: "task".to_owned(),
+            sent_to_session: None,
+        };
+        let refused = store::HeldMessages::hold(&held, &held_for, "Go on");
+        assert_eq!(refused.unwrap_err().to_string(), "Kangentic is closing.");
+        assert!(!store::HeldMessages::is_claimed(&held, "task", "row"));
+    }
+
     #[tokio::test(start_paused = true)]
     async fn a_file_that_is_open_elsewhere_is_moved_when_it_is_closed() {
         let busy = || io::Error::from(io::ErrorKind::PermissionDenied);

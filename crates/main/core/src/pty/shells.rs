@@ -175,3 +175,42 @@ impl ShellPlaces for Places {
 fn known(error: &(dyn std::error::Error + 'static)) -> Caught {
     Box::new(caught(error).error().clone())
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_ipc_session_handlers::app_thread::app_thread;
+    use serde_json::json;
+
+    use super::*;
+    use crate::artifacts::design_app::gone::gone;
+
+    // runs-here: the sessions are gone, so the shell it asks for is refused.
+    #[tokio::test]
+    async fn a_core_that_ends_opens_no_shell_and_finds_none() {
+        let gone = gone().await;
+        let shells = ShellsHere {
+            sessions: SessionsAfar(app_thread().0),
+            homes: gone.known.homes.clone(),
+        };
+        let owner = ShellPaneOwner::Task {
+            task_id: "task".to_owned(),
+        };
+        assert!(shells.list().is_empty());
+        assert!(shells.live_shell_pane("project", &owner).is_none());
+        assert!(shells.shell_panes_of_task("task").is_empty());
+        assert!(shells.shell_panes_of(&owner, "project").is_empty());
+        let input = json!({
+            "taskId": "task", "projectId": "project", "command": "", "cwd": "/work",
+            "startPath": "shell_pane",
+        });
+        let started = shells.spawn(serde_json::from_value(input).unwrap()).await;
+        assert_eq!(started.unwrap_err().message, "The app is closing");
+
+        let places = Places {
+            projects: gone.shared.projects.clone(),
+            hosts: gone.desk.hosts.clone(),
+        };
+        let refused = places.task("unknown", "task").err().unwrap();
+        assert_eq!(refused.message, "No project is currently open");
+    }
+}

@@ -3,6 +3,7 @@
 //! The window here is a connection that writes each question down and answers it, so nothing of this computer is opened.
 
 use std::io::Cursor;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use base64::Engine as _;
@@ -16,23 +17,49 @@ use kangentic_artifact_viewer::bridge::messages::{
 };
 use kangentic_ipc_handlers::ipc_context::AppWindow as _;
 use kangentic_ipc_helpers::clipboard_image::{read_clipboard_image, write_clipboard_image};
+use kangentic_ipc_session_handlers::system::notifications::{
+    DesktopNotice, DesktopNotices as _, NoticeEvent,
+};
+use kangentic_ipc_session_handlers::system::settings::GlobalShortcuts as _;
 use kangentic_pop_out::OpenOptions;
+use kangentic_program::displays::rect;
 use kangentic_shared_types::{PopOutDescriptor, ipc};
 use kangentic_startup::relaunch::RelaunchContext;
 use kangentic_startup::windows::{MessageBox, MessageKind};
 
+use super::program_asked::served;
 use super::shared_asked::page_of;
 use super::*;
-use crate::log::Records;
 use crate::messages::MAIN_PAGE;
 use crate::startup::app_program::{GPU_HEALTH_FILE, app_here};
 use crate::window::desktop::{Desktop as DesktopOfCore, PageNumbers};
 use crate::window::desktop_side::badge_display;
 use crate::window::pop_outs;
 use crate::window_messages::{
-    DisplayPlace, Happened, Overlay, Place, ShownMessage, Standing, WindowAct, WindowAnswer,
-    WindowAsks, WindowCall, WindowHappened, WindowStands,
+    ClaimPage, DisplayPlace, Happened, Overlay, Place, ShownMessage, Standing, WindowAct,
+    WindowAnswer, WindowAsks, WindowCall, WindowHappened, WindowStands,
 };
+
+/// The next question of a form, and what the test takes from it.
+macro_rules! asked {
+    ($shown:expr, $form:pat => $part:expr) => {
+        $shown
+            .asked(|call| match call {
+                $form => Some($part),
+                _ => None,
+            })
+            .await
+    };
+}
+
+const fn place(x: f64, y: f64, width: f64, height: f64) -> Place {
+    Place {
+        x,
+        y,
+        width,
+        height,
+    }
+}
 
 struct Shown {
     window: Window,
@@ -136,9 +163,7 @@ impl Shown {
                 }
             }
         };
-        tokio::time::timeout(Duration::from_secs(10), looking)
-            .await
-            .unwrap()
+        soon(looking).await
     }
 
     /// Returns once the program has started, which it does after the board.
@@ -149,27 +174,15 @@ impl Shown {
 
     /// What the main window is to do next.
     async fn told_to(&mut self) -> WindowAct {
-        self.asked(|call| match call {
-            WindowCall::OnWindow { page: None, act } => Some(act),
-            _ => None,
-        })
-        .await
+        asked!(self, WindowCall::OnWindow { page: None, act } => act)
     }
 
     async fn opened_path(&mut self) -> String {
-        self.asked(|call| match call {
-            WindowCall::OpenPath(path) => Some(path),
-            _ => None,
-        })
-        .await
+        asked!(self, WindowCall::OpenPath(path) => path)
     }
 
     async fn opened_link(&mut self) -> String {
-        self.asked(|call| match call {
-            WindowCall::OpenLink(url) => Some(url),
-            _ => None,
-        })
-        .await
+        asked!(self, WindowCall::OpenLink(url) => url)
     }
 
     /// Starts a sign-in, sees where the browser goes, and calls it off. The answer to that.
@@ -183,9 +196,7 @@ impl Shown {
         let url = self.opened_link().await;
         assert!(url.starts_with(page), "{url}");
         self.send::<Cancel>(json!({})).await;
-        let ended = tokio::time::timeout(Duration::from_secs(10), waiting)
-            .await
-            .unwrap();
+        let ended = soon(waiting).await;
         serde_json::from_str(ended.unwrap().get()).unwrap()
     }
 }
@@ -238,12 +249,7 @@ async fn a_file_a_link_and_a_folder_go_through_the_windows_program() {
         .send::<dialog::SelectFolder>(json!({ "options": options }))
         .await;
     assert_eq!(chosen.as_ref(), Some(&shown.chosen));
-    let picked = shown
-        .asked(|call| match call {
-            WindowCall::PickPath(pick) => Some(pick),
-            _ => None,
-        })
-        .await;
+    let picked = asked!(shown, WindowCall::PickPath(pick) => pick);
     assert!(picked.folder);
     assert_eq!(picked.title.as_deref(), Some("Pick one"));
 }
@@ -258,12 +264,7 @@ async fn a_notice_is_shown_by_the_window_and_a_click_on_it_is_told_to_the_pages(
     shown
         .send::<notifications::Show>(json!({ "input": input }))
         .await;
-    let notice = shown
-        .asked(|call| match call {
-            WindowCall::ShowNotice(notice) => Some(notice),
-            _ => None,
-        })
-        .await;
+    let notice = asked!(shown, WindowCall::ShowNotice(notice) => notice);
     assert_eq!(
         (notice.title.as_str(), notice.body.as_str()),
         ("Fix the door", "It waits for you")
@@ -277,9 +278,7 @@ async fn a_notice_is_shown_by_the_window_and_a_click_on_it_is_told_to_the_pages(
             }
         }
     };
-    let clicked = tokio::time::timeout(Duration::from_secs(10), clicked)
-        .await
-        .unwrap();
+    let clicked = soon(clicked).await;
     assert_eq!(
         (clicked.project_id.as_str(), clicked.task_id.as_str()),
         ("p", "t")
@@ -323,9 +322,7 @@ async fn only_the_main_window_that_loses_the_keyboard_is_told_so() {
             }
         }
     };
-    let heard = tokio::time::timeout(Duration::from_secs(10), heard)
-        .await
-        .unwrap();
+    let heard = soon(heard).await;
     assert_eq!(heard, [Some(MAIN_PAGE)]);
 }
 
@@ -381,13 +378,7 @@ async fn each_sign_in_opens_the_page_of_its_service_in_the_browser() {
 // runs-here: the core is a task of this test, and the window only says how it stands
 #[tokio::test(flavor = "multi_thread")]
 async fn a_report_knows_since_when_the_app_is_in_the_background() {
-    let folder = tempfile::tempdir().unwrap();
-    let guard = RunGuard::new(folder.path()).unwrap();
-    let claim = claim(&guard, Role::Core).unwrap();
-    let records = Records::new(&guard, Handle::current());
-    let desk = DeskThread::start_with(&guard, Handle::current(), &records).unwrap();
-    tokio::spawn(async move { serve(claim, &desk, "this build".to_owned()).await });
-    let program = Window::connect(&guard, Role::Core).await.unwrap();
+    let (_folder, _guard, records, _core, program) = served().await;
     let focus = &records.reports.run_state.focus;
     for focused in [true, false] {
         assert_eq!(focus.last_blur_at(), None);
@@ -403,9 +394,7 @@ async fn a_report_knows_since_when_the_app_is_in_the_background() {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
     };
-    tokio::time::timeout(Duration::from_secs(10), blurred)
-        .await
-        .unwrap();
+    soon(blurred).await;
 }
 
 // runs-here: no window is there, and the test only writes down what one would do
@@ -440,19 +429,8 @@ async fn the_buttons_of_a_page_reach_its_window() {
     let region = |x: u8| json!({ "rect": { "x": x, "y": 2, "width": 30, "height": 40 } });
     let picture = shown.send::<page_window::CaptureRegion>(region(1)).await;
     assert_eq!(picture.as_deref(), Some("data:image/jpeg;base64,YWJj"));
-    let taken = shown
-        .asked(|call| match call {
-            WindowCall::Capture { page: None, place } => Some(place),
-            _ => None,
-        })
-        .await;
-    let expected = Place {
-        x: 1.0,
-        y: 2.0,
-        width: 30.0,
-        height: 40.0,
-    };
-    assert_eq!(taken, expected);
+    let taken = asked!(shown, WindowCall::Capture { page: None, place } => place);
+    assert_eq!(taken, place(1.0, 2.0, 30.0, 40.0));
     let nothing = shown.send::<page_window::CaptureRegion>(region(0)).await;
     assert_eq!(nothing, None);
 }
@@ -497,23 +475,13 @@ async fn what_is_copied_goes_through_the_windows_program() {
     shown
         .send::<clipboard::WriteText>(json!({ "text": "a line" }))
         .await;
-    let text = shown
-        .asked(|call| match call {
-            WindowCall::WriteText(text) => Some(text),
-            _ => None,
-        })
-        .await;
+    let text = asked!(shown, WindowCall::WriteText(text) => text);
     assert_eq!(text, "a line");
     let file = shown.chosen.clone();
     shown
         .send::<shell::ShowItemInFolder>(json!({ "fullPath": file }))
         .await;
-    let revealed = shown
-        .asked(|call| match call {
-            WindowCall::RevealPath(path) => Some(path),
-            _ => None,
-        })
-        .await;
+    let revealed = asked!(shown, WindowCall::RevealPath(path) => path);
     assert_eq!(revealed, shown.chosen);
 
     let (tell, told) = tokio::sync::oneshot::channel();
@@ -528,12 +496,7 @@ async fn what_is_copied_goes_through_the_windows_program() {
     };
     shown.desk.ask(copies_again).await.unwrap();
     assert_eq!(told.await.unwrap(), (3.0, 2.0));
-    let written = shown
-        .asked(|call| match call {
-            WindowCall::WritePicture(png) => Some(png),
-            _ => None,
-        })
-        .await;
+    let written = asked!(shown, WindowCall::WritePicture(png) => png);
     let written = STANDARD.decode(written).unwrap();
     let written = image::load_from_memory(&written).unwrap();
     assert_eq!((written.width(), written.height()), (3, 2));
@@ -561,12 +524,7 @@ async fn the_apps_icon_says_how_many_agents_wait() {
         };
         shown.desk.ask(shows).await.unwrap();
         if cfg!(windows) {
-            let overlay = shown
-                .asked(|call| match call {
-                    WindowCall::SetOverlay(overlay) => Some(overlay),
-                    _ => None,
-                })
-                .await;
+            let overlay = asked!(shown, WindowCall::SetOverlay(overlay) => overlay);
             let (picture, description) = if count == 0 {
                 (None, String::new())
             } else {
@@ -579,12 +537,7 @@ async fn the_apps_icon_says_how_many_agents_wait() {
             };
             assert_eq!(overlay, expected);
         } else {
-            let number = shown
-                .asked(|call| match call {
-                    WindowCall::SetBadge(number) => Some(number),
-                    _ => None,
-                })
-                .await;
+            let number = asked!(shown, WindowCall::SetBadge(number) => number);
             assert_eq!(number, u32::from(count));
         }
     }
@@ -606,6 +559,121 @@ async fn a_key_that_another_app_has_is_told() {
     assert_eq!(json!(keys), expected);
 }
 
+// runs-here: no notice is shown and no key is taken, because the test answers for the system
+#[tokio::test(flavor = "multi_thread")]
+async fn a_part_of_the_core_hears_how_its_notice_ended_and_that_a_key_is_taken() {
+    // Each question holds its own answer.
+    let shown = shown_with(|call| match call {
+        WindowCall::ShowNotice(notice) => serde_json::from_str(&notice.body).ok(),
+        WindowCall::TryKeys(keys) => serde_json::from_str(&keys[0]).ok(),
+        _ => None,
+    })
+    .await;
+    let (tell, mut told) = tokio::sync::mpsc::unbounded_channel();
+    let asks = move |desk: &Desk| {
+        let desktop = desktop_of(desk);
+        assert!(!desktop.register("[false]").unwrap());
+        let unreadable = desktop.register("[]").unwrap_err();
+        assert_eq!(unreadable.to_string(), "the system cannot read these keys");
+        let failed = r#"{"end":"failed","why":"no room"}"#;
+        let (closed, clicked) = (r#"{"end":"closed"}"#, r#"{"end":"clicked"}"#);
+        for body in [closed, clicked, failed, "7"] {
+            let tell = tell.clone();
+            let notice = DesktopNotice {
+                title: String::new(),
+                body: body.to_owned(),
+                silent: None,
+                id: None,
+                group_id: String::new(),
+            };
+            desktop.show(notice, Rc::new(move |event| tell.send(event).unwrap()));
+        }
+        Ok(())
+    };
+    shown.desk.ask(asks).await.unwrap();
+    assert_eq!(told.recv().await, Some(NoticeEvent::Clicked));
+    let failed = NoticeEvent::Failed("no room".to_owned());
+    assert_eq!(told.recv().await, Some(failed));
+    assert!(matches!(told.recv().await, Some(NoticeEvent::Failed(_))));
+}
+
+/// A window that an earlier core opened means nothing to this one.
+// runs-here: the core is a task of this test, and the window is only written down
+#[tokio::test(flavor = "multi_thread")]
+async fn only_a_window_that_this_core_has_opened_gets_its_number() {
+    let shown = shown().await;
+    let opens = |desk: &Desk| {
+        let window = json!({ "page": 7, "title": "", "position": null, "size": [9, 9],
+            "minSize": [1, 1], "background": "", "arguments": [] });
+        let window = serde_json::from_value(window).unwrap();
+        desk.window.open_window(window, Place::default());
+        Ok(desk.window.run())
+    };
+    let this = shown.desk.ask(opens).await.unwrap();
+    for (run, page, expected) in [
+        ("another", 7, false),
+        (this.as_str(), 8, false),
+        (this.as_str(), 7, true),
+    ] {
+        let run = run.to_owned();
+        let claimed = shown.window.request(&ClaimPage { run, page }).await;
+        assert_eq!(claimed.is_ok(), expected, "{claimed:?}");
+    }
+}
+
+/// A list of the board is written down whole, and of any other message only its name and why it failed.
+// runs-here: the core is a task of this test, and the log is in its folder
+#[tokio::test(flavor = "multi_thread")]
+async fn the_messages_are_written_down_when_a_developer_asks_for_it() {
+    let shown = shown().await;
+    let on = json!({ "config": { "developer": { "recordIpcTraffic": true } } });
+    shown.send::<config::Set>(on).await;
+    let all = json!({ "projectId": null });
+    let columns = shown.send::<swimlanes::List>(all).await;
+    let outside = json!({ "input": { "name": "Outside", "path": "/elsewhere" } });
+    let outside = message::<project_messages::Create>(outside);
+    let refused = shown.window.request(&outside).await.unwrap_err();
+    let pushes = |desk: &Desk| {
+        desk.pushes.send_on(ipc::PROJECT_LIST_CHANGED, &[]);
+        desk.pushes
+            .send_on(ipc::TASK_PR_LINK_CHANGED, &[json!("p")]);
+        Ok(desk.open_now.path().unwrap())
+    };
+    let project = shown.desk.ask(pushes).await.unwrap();
+    let logs = Path::new(&project).join(".kangentic").join("logs");
+    let written = async {
+        loop {
+            let mut files = std::fs::read_dir(&logs).into_iter().flatten().flatten();
+            let log = files.find(|file| file.file_name().to_string_lossy().starts_with("ipc-"));
+            let text = log.and_then(|log| std::fs::read_to_string(log.path()).ok());
+            let text = text.unwrap_or_default();
+            if text.contains(ipc::TASK_PR_LINK_CHANGED) && text.ends_with('\n') {
+                break text;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    let text = soon(written).await;
+    let line = |channel: &str| -> Value {
+        let mut lines = text.lines().map(|line| serde_json::from_str(line).unwrap());
+        lines
+            .find(|line: &Value| line["channel"] == channel)
+            .unwrap()
+    };
+    let list = line(ipc::SWIMLANE_LIST);
+    assert_eq!(
+        (&list["args"], &list["result"]),
+        (&json!([null]), &json!(columns))
+    );
+    let failed = line(ipc::PROJECT_CREATE);
+    assert_eq!(failed["args"]["redacted"], true);
+    assert_eq!(failed["error"]["message"], refused.to_string());
+    let push = line(ipc::TASK_PR_LINK_CHANGED);
+    assert_eq!(push["args"], json!(["p"]));
+    assert_eq!(push["error"]["name"], "PushDropped", "no page hears it");
+    assert!(!text.contains(ipc::PROJECT_LIST_CHANGED));
+}
+
 fn asks_for_webgl(call: &WindowCall) -> bool {
     matches!(call, WindowCall::RunScript { page: None, script } if script.contains("webgl2"))
 }
@@ -614,29 +682,29 @@ fn asks_for_webgl(call: &WindowCall) -> bool {
 // runs-here: the windows are only written down
 #[tokio::test(flavor = "multi_thread")]
 async fn a_window_that_leaves_the_keyboard_opens_a_step_beside_the_one_of_its_kind() {
-    let area = |width, height| Place {
-        width,
-        height,
-        ..Place::default()
-    };
     let mut shown = shown_with(move |call| {
         let display = DisplayPlace {
-            bounds: area(1920.0, 1080.0),
-            work_area: area(1920.0, 1040.0),
+            bounds: place(0.0, 0.0, 1920.0, 1080.0),
+            work_area: place(0.0, 0.0, 1920.0, 1040.0),
             scale: 1.0,
         };
         let desks = json!({ "displays": [display], "platform": "" });
         (*call == WindowCall::Displays).then_some(desks)
     })
     .await;
-    let opens = |desk: &Desk| {
+    let mut follower = shown.window.follow::<AppPushes>().await.unwrap();
+    follower.next().await.unwrap();
+    let put = place(5.0, 6.0, 700.0, 500.0);
+    let opens = move |desk: &Desk| {
         let desktop = desktop_of(desk);
         let windows = pop_outs::manager(desk, &desktop);
-        for (page, focus) in [(1_u32, true), (2, false)] {
-            let of = json!({ "kind": "browser", "params": { "taskId": page.to_string(), "projectId": "p" } });
+        let kinds = ["browser", "browser", "changes"];
+        for (page, kind) in (1_u32..).zip(kinds) {
+            let task = json!({ "taskId": page.to_string(), "projectId": "p" });
+            let of = json!({ "kind": kind, "params": task });
             let of: PopOutDescriptor = serde_json::from_value(of).unwrap();
             let options = OpenOptions {
-                focus,
+                focus: page != 2,
                 ..OpenOptions::default()
             };
             let window = windows.open(of, options).unwrap().unwrap();
@@ -644,31 +712,68 @@ async fn a_window_that_leaves_the_keyboard_opens_a_step_beside_the_one_of_its_ki
             desktop.happened(Some(page), Happened::Hears);
             assert!(!window.is_loading_main_frame());
             window.set_title("Notes").unwrap();
+            window.restore();
+            window.set_background_color("#102030").unwrap();
+            window.set_bounds(rect(put)).unwrap();
         }
+        desktop.happened(Some(1), Happened::Resized);
+        desktop.happened(Some(3), Happened::Moved);
+        desktop.happened(Some(2), Happened::Blurred);
+        desktop.happened(Some(2), Happened::Closed);
+        // The core keeps them for as long as it runs.
+        tokio::task::spawn_local(async move {
+            std::future::pending::<()>().await;
+            drop(windows);
+        });
         Ok(())
     };
     shown.desk.ask(opens).await.unwrap();
     let act = |act| WindowCall::OnWindow { page: Some(2), act };
+    let set_place = |place| WindowCall::SetPlace { page: 2, place };
     // The first one is in the middle, at 360 and 120.
-    let to = Place {
-        x: 388.0,
-        y: 148.0,
-        ..area(1200.0, 800.0)
-    };
-    let title = "Notes".to_owned();
+    let to = place(388.0, 148.0, 1200.0, 800.0);
+    let (title, color) = ("Notes".to_owned(), "#102030".to_owned());
     for expected in [
-        WindowCall::SetPlace { page: 2, place: to },
+        set_place(to),
         act(WindowAct::ShowInactive),
         WindowCall::SetTitle { page: 2, title },
+        act(WindowAct::Restore),
+        WindowCall::SetBackground { page: 2, color },
+        set_place(put),
     ] {
         let of_second = |call: &WindowCall| match call {
-            WindowCall::SetPlace { page, .. } | WindowCall::SetTitle { page, .. } => *page == 2,
+            WindowCall::SetPlace { page, .. }
+            | WindowCall::SetBackground { page, .. }
+            | WindowCall::SetTitle { page, .. } => *page == 2,
             WindowCall::OnWindow { page, .. } => *page == Some(2),
             _ => false,
         };
         let asked = shown.asked(|call| of_second(&call).then_some(call)).await;
         assert_eq!(asked, expected);
     }
+
+    // The main window hears how many are open, and only the one that lost the keyboard hears of that.
+    let mut told = Vec::new();
+    while told.len() < 5 {
+        if let Update::Change { change, .. } = follower.next().await.unwrap() {
+            let open = change.params["openInstanceKeys"].as_array().map(Vec::len);
+            if open.is_some() || change.channel == ipc::TRANSCRIBE_WINDOW_BLUR {
+                told.push((change.to, open));
+            }
+        }
+    }
+    let main = |open| (Some(MAIN_PAGE), Some(open));
+    assert_eq!(told, [main(1), main(2), main(3), (Some(2), None), main(2)]);
+    let place = json!({ "x": 5, "y": 6, "width": 700, "height": 500 });
+    let kept = json!({ "bounds": place, "displayId": 0, "maximized": false });
+    let expected = json!({ "browser": kept, "changes": kept });
+    let is_kept = move |desk: &Desk| Ok(desk.configs.load().get("popOutBounds") == Some(&expected));
+    let keeps = async {
+        while !shown.desk.ask(is_kept.clone()).await.unwrap() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    soon(keeps).await;
 }
 
 // runs-here: the core is a task of this test, and the script is only written down
@@ -761,12 +866,7 @@ async fn a_box_of_the_program_stands_over_the_main_window_and_its_button_is_told
     };
     shown.desk.ask(shows).await.unwrap();
     assert_eq!(told.await.unwrap(), 1);
-    let asked = shown
-        .asked(|call| match call {
-            WindowCall::ShowMessage(message) => Some(message),
-            _ => None,
-        })
-        .await;
+    let asked = asked!(shown, WindowCall::ShowMessage(message) => message);
     let expected = ShownMessage {
         page: None,
         is_error: true,

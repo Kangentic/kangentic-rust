@@ -186,6 +186,9 @@ mod tests {
     use tokio::runtime::Handle;
 
     use super::*;
+    use crate::agent::starting::Starting;
+    use crate::artifacts::design_app::gone::gone;
+    use crate::tests::git_messages::git;
     use crate::thread::DeskThread;
 
     /// Keeps the tags of each report.
@@ -221,6 +224,51 @@ mod tests {
         }
         let expected = ["issue_link servers_warm", "issue_link lookup github"];
         assert_eq!(*kept.0.lock().unwrap(), expected);
+    }
+
+    /// Only the first remote says where the links of a project go.
+    // runs-here: the only process is git, in a temp folder
+    #[tokio::test]
+    async fn the_first_remote_says_on_which_site_the_issues_are() {
+        let gone = gone().await;
+        let starting = Starting::new(&gone.guard, gone.folder.path()).unwrap();
+        let makes = async { GitSide::new(&gone.desk, &gone.shared, &starting).unwrap() };
+        let of_git = tokio::task::LocalSet::new().run_until(makes).await;
+        let host = IssueHost {
+            boards: Arc::new(BoardRegistry::new(Box::new(|_| {}))),
+            gitlab: of_git.clients.gitlab,
+            worktrees: of_git.worktrees,
+            quitting: Arc::clone(&gone.desk.quitting),
+        };
+        let site = |remote| match remote {
+            Some(IssueRemote::Github { host, owner, repo }) => [host, owner, repo].join(" "),
+            Some(IssueRemote::AzureDevops {
+                organization,
+                project,
+            }) => organization + " " + &project,
+            None => "no site".to_owned(),
+        };
+        let cases = [
+            ("https://github.com/o/r.git", "github.com o r"),
+            ("git@github.example.com:o/r.git", "github.example.com o r"),
+            ("https://dev.azure.com/org/project/_git/r", "org project"),
+            ("git@ssh.dev.azure.com:v3/org/project/r", "org project"),
+            ("https://gl.test/o/r https://github.com/o/r", "no site"),
+            ("", "no site"),
+            ("no repository", "no site"),
+        ];
+        for (number, (urls, expected)) in cases.into_iter().enumerate() {
+            let project = gone.guard.test_projects_dir().join(format!("p{number}"));
+            std::fs::create_dir_all(&project).unwrap();
+            if urls != "no repository" {
+                git(&project, &["init", "-q"]);
+                for (name, url) in ["a", "b"].iter().zip(urls.split_whitespace()) {
+                    git(&project, &["remote", "add", name, url]);
+                }
+            }
+            let remote = host.primary_remote(&project.to_string_lossy()).await;
+            assert_eq!(site(remote), expected, "{urls:?}");
+        }
     }
 
     #[tokio::test]

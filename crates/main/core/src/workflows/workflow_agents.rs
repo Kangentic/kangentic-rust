@@ -842,7 +842,7 @@ impl Messages for WorkflowAgents {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use futures_util::FutureExt as _;
     use kangentic_agent_common::agent::cli_target::{CliPlace, SshCliPlace};
     use kangentic_automations::turn_app::InjectionVerifiers;
@@ -854,7 +854,7 @@ mod tests {
 
     use super::*;
 
-    fn text(text: &str) -> Option<String> {
+    pub fn text(text: &str) -> Option<String> {
         Some(text.to_owned())
     }
 
@@ -870,13 +870,40 @@ mod tests {
         })
     }
 
-    fn login(kind: OrUnknown<AgentAccountKind>) -> AgentLogin {
+    pub fn login(kind: OrUnknown<AgentAccountKind>) -> AgentLogin {
         let key = ("KEY".to_owned(), Secret("the key".to_owned()));
         AgentLogin {
             id: "account".to_owned(),
             agent: "agent of the account".to_owned(),
             kind,
             env: IndexMap::from([key]),
+        }
+    }
+
+    /// What a workflow and a design ask of a command line alike.
+    pub fn asked_alike(task_id: &str, mode: PermissionMode) -> adapter::SpawnCommandOptions {
+        adapter::SpawnCommandOptions {
+            project_root: text("/root"),
+            session_id: text("conversation"),
+            resume: true,
+            status_output_path: text("/status"),
+            events_output_path: text("/events"),
+            shell: text("bash"),
+            mcp_server_enabled: Some(true),
+            mcp_server_url: text("http://127.0.0.1/mcp"),
+            mcp_server_token: text("the token"),
+            browser_automation_enabled: true,
+            model: text("model"),
+            effort: text("effort"),
+            pty_session_id: text("session"),
+            cli_target: Some(CliTarget::new(place(), "/usr/bin/cli")),
+            account: Some(service::ResolvedAccount {
+                id: "account".to_owned(),
+                agent: "agent of the account".to_owned(),
+                kind: OrUnknown::Known(AgentAccountKind::Folder),
+                env: Environment::from([("KEY".to_owned(), "the key".to_owned())]),
+            }),
+            ..adapter::SpawnCommandOptions::new("cli", task_id, "/work", mode)
         }
     }
 
@@ -908,36 +935,16 @@ mod tests {
             read_only: true,
             readable_directories: vec!["/readable".to_owned()],
             pty_session_id: "session".to_owned(),
-            cli_target: Some(target.clone()),
-            account: Some(login(folder.clone())),
+            cli_target: Some(target),
+            account: Some(login(folder)),
             session_start_context: text("Another account"),
         };
         let expected = adapter::SpawnCommandOptions {
             prompt: text("Plan it"),
-            project_root: text("/root"),
-            session_id: text("conversation"),
-            resume: true,
-            status_output_path: text("/status"),
-            events_output_path: text("/events"),
-            shell: text("bash"),
-            mcp_server_enabled: Some(true),
-            mcp_server_url: text("http://127.0.0.1/mcp"),
-            mcp_server_token: text("the token"),
-            browser_automation_enabled: true,
-            model: text("model"),
-            effort: text("effort"),
             read_only: true,
             readable_directories: vec!["/readable".to_owned()],
-            pty_session_id: text("session"),
-            cli_target: Some(target),
-            account: Some(service::ResolvedAccount {
-                id: "account".to_owned(),
-                agent: "agent of the account".to_owned(),
-                kind: folder,
-                env: Environment::from([("KEY".to_owned(), "the key".to_owned())]),
-            }),
             session_start_context: text("Another account"),
-            ..adapter::SpawnCommandOptions::new("cli", "workflow", "/work", PermissionMode::Plan)
+            ..asked_alike("workflow", PermissionMode::Plan)
         };
         let options = whole_options(&command);
         assert_eq!(format!("{options:?}"), format!("{expected:?}"));

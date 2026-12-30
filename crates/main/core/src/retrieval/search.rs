@@ -453,3 +453,25 @@ impl AgentPaths for PathsOfAgents {
         self.0.from_agent(agent_path)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_path_that_an_agent_names_on_a_host_is_found_on_this_computer() {
+        let remote = ProjectRemote {
+            host_id: "h".to_owned(),
+            path: "/srv/app".to_owned(),
+        };
+        let here = "/home/dev/app";
+        let on_host = PathsOfAgents::new(here, Some(&remote), Platform::Linux);
+        let local = PathsOfAgents::new(here, None, Platform::Linux);
+        let (inside, outside) = ("/srv/app/src/a.rs", "/srv/apple/a.rs");
+        assert!(on_host.is_host_path(inside) && !on_host.is_host_path(outside));
+        assert_eq!(on_host.local_of_agent(inside), "/home/dev/app/src/a.rs");
+        assert_eq!(on_host.local_of_agent(outside), outside);
+        assert!(!local.is_host_path(inside));
+        assert_eq!(local.local_of_agent(inside), inside);
+    }
+}

@@ -343,6 +343,10 @@ mod tests {
                 "{command}"
             );
         }
+        let refused = mock.refusal(asked("1", CHEAP, &nobody)).unwrap();
+        assert_eq!(refused, Refused::OnlyTheMock.to_string());
+        let own = asked("1", "'C:/data/mock-agent/claude.cmd'", &nobody);
+        assert_eq!(mock.refusal(own), None);
         let real = PreviewGate::new(PreviewAgents::Real, Path::new(MOCK));
         for (command, expected) in [
             (CHEAP, Ok(())),
@@ -582,6 +586,12 @@ mod tests {
             for other in ["pwsh.exe", "gh", "wsl", "node", "taskkill", "bash"] {
                 assert!(!starts(other, &["--version"], false), "{other}");
             }
+            // They go on to whoever started it. Git's own part would refuse both.
+            let ended = programs.signal(SignalTarget::Process(1), Some(Signal::Terminate));
+            assert_eq!(ended, Err(SignalError::NoSuchProcess));
+            programs.end_tree(1);
+            let last = started.0.lock().unwrap().pop();
+            assert_eq!(last.as_deref(), Some("taskkill"));
         }
     }
 }

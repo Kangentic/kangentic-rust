@@ -504,8 +504,28 @@ mod tests {
     use kangentic_core_link::{Role, Update, Window, claim};
     use kangentic_run_guard::RunGuard;
 
+    use crate::window_messages::PickPath;
+
     fn new_link() -> (WindowLink, UnboundedReceiver<News>) {
         WindowLink::new(Arc::new(kangentic_browser_pane::UnavailablePanes))
+    }
+
+    fn serve(guard: &RunGuard, link: &WindowLink) {
+        let mut services = Services::new();
+        link.register(&mut services).unwrap();
+        let claim = claim(guard, Role::Core).unwrap();
+        tokio::spawn(claim.serve(services, std::future::pending()));
+    }
+
+    fn opened(page: u32) -> OpenedWindow {
+        let window = serde_json::json!({ "page": page, "title": "", "position": null,
+            "size": [9, 9], "minSize": [1, 1], "background": "", "arguments": [] });
+        serde_json::from_value(window).unwrap()
+    }
+
+    fn closed(page: Option<u32>) -> News {
+        let what = Happened::Closed;
+        News::Happened(WindowHappened { page, what })
     }
 
     async fn window(guard: &RunGuard) -> Window {
@@ -541,6 +561,7 @@ mod tests {
         let first = News::Stands(WindowStands { page: None, now });
         assert_eq!(news.recv().await.unwrap(), first);
         assert_eq!(link.standing(None), Some(now));
+        assert!(link.is_any_focused());
 
         let asked = link.ask::<String>(WindowCall::OpenPath("a".to_owned()));
         let refused = link.ask::<()>(WindowCall::OpenLink("b".to_owned()));
@@ -563,26 +584,69 @@ mod tests {
         assert_eq!(refused.await.unwrap_err().to_string(), "it is not there");
 
         let dialog = link.ask::<Vec<String>>(WindowCall::ReadPicture);
+        let (tell, told) = oneshot::channel();
+        let hears = |is_there| tell.send(is_there).unwrap();
+        link.open_window_and(opened(5), Place::default(), hears);
         drop((asks, program));
         assert_eq!(dialog.await, Err(WindowError::NoWindow));
+        assert_eq!(told.await, Ok(false));
         assert_eq!(link.standing(None), None);
-        let closed = WindowHappened {
-            page: None,
-            what: Happened::Closed,
-        };
-        assert_eq!(news.recv().await.unwrap(), News::Happened(closed));
+        assert_eq!(news.recv().await, Some(closed(None)));
+        assert_eq!(news.recv().await, Some(closed(Some(5))));
+        // It went with the program, and is not told of twice.
+        let more = tokio::time::timeout(Duration::from_millis(50), news.recv());
+        assert!(more.await.is_err());
+    }
+
+    #[test]
+    fn a_window_that_could_not_be_made_counts_as_closed() {
+        let (link, mut news) = new_link();
+        link.inner().standing.insert(Some(3), Standing::default());
+        assert!(!link.is_any_focused());
+        let (tell, told) = std::sync::mpsc::channel();
+        let hears = move |is_there| tell.send(is_there).unwrap();
+        link.open_window_and(opened(5), Place::default(), hears);
+        assert_eq!(told.try_recv(), Ok(false));
+        assert_eq!(link.standing(Some(5)), None);
+        assert_eq!(news.try_recv(), Ok(closed(Some(5))));
+    }
+
+    // runs-here: the window is a connection of this test, and never answers
+    #[tokio::test]
+    async fn only_a_question_to_a_person_waits_for_ever() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let (link, _news) = new_link();
+        serve(&guard, &link);
+        let program = window(&guard).await;
+        let mut asks = program.follow::<WindowAsks>().await.unwrap();
+        assert!(matches!(asks.next().await.unwrap(), Update::Whole { .. }));
+
+        let no_answer = Err(WindowError::NoAnswer);
+        assert_eq!(link.ask_now::<String>(WindowCall::Displays), no_answer);
+        // From here on the waits take no time.
+        tokio::time::pause();
+        assert_eq!(link.ask::<String>(WindowCall::Displays).await, no_answer);
+        let is_waiting = || link.questions.asks.read(|open| !open.waiting.is_empty());
+        assert!(link.inner().waiting.is_empty() && !is_waiting());
+        let picks = link.ask::<Vec<String>>(WindowCall::PickPath(PickPath {
+            folder: true,
+            title: None,
+            start: None,
+            filter: None,
+        }));
+        assert!(tokio::time::timeout(PATIENCE * 6, picks).await.is_err());
+        assert!(is_waiting());
     }
 
     /// A thread of the runtime keeps the tasks that it woke. One that stands still for the answer kept the question.
+    // runs-here: the window is a connection of this test
     #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
     async fn a_task_that_stands_still_for_the_answer_does_not_keep_the_question() {
         let folder = tempfile::tempdir().unwrap();
         let guard = RunGuard::new(folder.path()).unwrap();
         let (link, _news) = new_link();
-        let mut services = Services::new();
-        link.register(&mut services).unwrap();
-        let claim = claim(&guard, Role::Core).unwrap();
-        tokio::spawn(claim.serve(services, std::future::pending()));
+        serve(&guard, &link);
         let program = window(&guard).await;
         let mut asks = program.follow::<WindowAsks>().await.unwrap();
         assert!(matches!(asks.next().await.unwrap(), Update::Whole { .. }));
@@ -599,15 +663,13 @@ mod tests {
         assert_eq!(asked.await.unwrap().unwrap(), "here");
     }
 
+    // runs-here: the window is a connection of this test
     #[tokio::test(flavor = "multi_thread")]
     async fn a_window_that_the_core_destroyed_does_not_come_back() {
         let folder = tempfile::tempdir().unwrap();
         let guard = RunGuard::new(folder.path()).unwrap();
         let (link, mut news) = new_link();
-        let mut services = Services::new();
-        link.register(&mut services).unwrap();
-        let claim = claim(&guard, Role::Core).unwrap();
-        tokio::spawn(claim.serve(services, std::future::pending()));
+        serve(&guard, &link);
         let program = window(&guard).await;
         let stands = WindowStands {
             page: Some(3),

@@ -816,4 +816,20 @@ mod tests {
             (Some("b"), Some("c"))
         );
     }
+
+    // runs-here: its desk is gone, so what it asks to start is refused.
+    #[tokio::test]
+    async fn a_core_that_ends_has_nothing_for_a_design_agent() {
+        let gone::Gone { app, project, .. } = &gone::gone().await;
+        let (app, number) = (app.clone(), 0);
+        let pulled = Pulled { app, number };
+        let refused = pulled.push_for_spawn("session").await;
+        assert_eq!(refused.unwrap_err().to_string(), "Kangentic is closing.");
+        let (app, wait) = (&pulled.app, Duration::from_secs(60));
+        assert!(!app.await_input_ready("session", wait).await);
+        assert!(!app.await_agent_ready("session", wait).await);
+        assert!(app.tool_server(&project.id, "session").await.is_none());
+        assert!(app.resolve_account("agent", None, None).await.is_none());
+        assert!(DesignerSessions::list(app).is_empty());
+    }
 }

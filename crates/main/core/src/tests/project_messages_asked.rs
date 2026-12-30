@@ -4,7 +4,9 @@
 use std::path::PathBuf;
 
 use kangentic_artifact_viewer::bridge::messages::board_config;
+use kangentic_artifact_viewer::bridge::messages::projects::{SetDefaultEffort, SetDefaultModel};
 use kangentic_config::config::BoardConfigManager;
+use kangentic_ipc_task_handlers::projects::ProjectRows;
 use kangentic_shared_types::{Project, ProjectEnsureGitResult, ProjectPathProbe};
 
 use super::git_messages::{fill_repository, git};
@@ -517,6 +519,14 @@ async fn a_project_keeps_its_defaults_its_place_and_its_group() {
         .send::<project_messages::SetDefaultAgent>(asked)
         .await;
     assert_eq!(changed.unwrap().default_agent, "codex");
+    for value in [Some("own"), None] {
+        let asked = json!({ "id": first.id, "model": value });
+        let changed = desktop.send::<SetDefaultModel>(asked).await.unwrap();
+        assert_eq!(changed.default_model.as_deref(), value);
+        let asked = json!({ "id": first.id, "effort": value });
+        let changed = desktop.send::<SetDefaultEffort>(asked).await.unwrap();
+        assert_eq!(changed.default_effort.as_deref(), value);
+    }
 
     let mut groups = Vec::new();
     for name in ["Work", "Home"] {
@@ -559,6 +569,13 @@ async fn a_project_keeps_its_defaults_its_place_and_its_group() {
     let asked = json!({ "id": groups[0] });
     desktop.send::<project_groups::Delete>(asked).await.unwrap();
     assert_eq!(desktop.current().await.group_id, None);
+    let ask = move |desk: &Desk| {
+        let sql = "UPDATE projects SET remote_host_id = 'host' WHERE name = 'other'";
+        desk.databases.global()?.execute(sql, []).unwrap();
+        let listed = |host| AppProjects::new(desk).on_host(host).unwrap().len();
+        Ok((listed("host"), listed("another")))
+    };
+    assert_eq!(desktop.desk.ask(ask).await.unwrap(), (1, 0));
 }
 
 // runs-here: the only process is git, in a temp folder

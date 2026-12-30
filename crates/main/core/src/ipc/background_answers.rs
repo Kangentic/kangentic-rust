@@ -406,3 +406,50 @@ impl search::AnswerAgent for Answerer {
         opened.transpose().map_err(|error| of_search(&error))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_shared_types::BackgroundCallJob;
+    use serde_json::json;
+
+    use super::*;
+    use crate::artifacts::design_app::gone::{Gone, gone};
+
+    /// A run that was stopped is not told as a failure, and only the type of its error says so.
+    // runs-here: it makes the parts that know the agents, and starts none of them.
+    #[tokio::test]
+    async fn whoever_asked_for_a_run_hears_its_words_and_gets_its_error() {
+        let Gone { known, .. } = &gone().await;
+        let adapter = known.registry.adapters().next().unwrap();
+        let error = has_no(&**adapter, Feature::AnswersFromContext);
+        let name = adapter.name();
+        let words = format!("adapter.answerFromContext is not a function ({name})");
+        let searched = of_search(&error);
+        assert_eq!(searched.name.as_deref(), Some("TypeError"));
+        assert_eq!(searched.message, words);
+        assert_eq!(failure(error).to_string(), words);
+        let stopped = failure(Caught::named("AbortError", "stopped"));
+        assert!(stopped.is::<AbortError>());
+
+        let (desk, _) = app_thread();
+        let call = BackgroundCall {
+            project_id: "project".to_owned(),
+            job: BackgroundCallJob::TaskSummary,
+            task_id: None,
+            swimlane_id: None,
+            agent: name.to_owned(),
+            requested_model: None,
+            effort: None,
+        };
+        let run: RunBackgroundCall = Box::new(|_| Box::pin(async { Ok("Yes".to_owned()) }));
+        let unasked = recorded(&desk, call, run).await.unwrap_err();
+        assert_eq!(unasked.message, "Kangentic is closing.");
+        for told in [
+            json!({ "kind": "text", "text": "Yes" }),
+            json!({ "kind": "tool", "name": "Read" }),
+        ] {
+            let event = serde_json::from_value(told.clone()).unwrap();
+            assert_eq!(json!(session_event(event)), told);
+        }
+    }
+}
