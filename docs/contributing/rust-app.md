@@ -314,7 +314,8 @@ The run plays three things:
 The last job, `Proof, list`, has the answer: which files are proven, which differ and in what, and the cases that no break makes fail. Look at
 those by hand: break the app yourself where the case looks, and see both fail. Each keeps the old file until it stands in `EXPLAINED` of the script,
 under `NO_BREAK`, with what you saw. A difference that does not come from the case itself, such as a clean-up of the old file that fails, goes there
-with its reason too, and so does another number of assertions, under `COUNTS`. Then the proof runs again. A file that still differs stays in TypeScript.
+with its reason too, and so does another number of assertions, under `COUNTS`. Then the proof runs again.
+The commit that moves the file takes its entries out. A file that still differs stays in TypeScript.
 
 `node scripts/port-spec/same-tests.mjs <name>` plays the same here, to look at one file. `--only <break>` plays one broken page.
 
