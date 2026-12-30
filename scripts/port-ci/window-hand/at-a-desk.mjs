@@ -15,7 +15,8 @@ if (!hand.resizeScreen(1920, 1080)) throw new Error('the screen did not take 192
 await sleep(1_000);
 
 const script = fileURLToPath(new URL('other-program.ps1', import.meta.url));
-const other = spawn('powershell', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', script], { stdio: 'inherit', windowsHide: true });
+// Never with `windowsHide`, which hides the first window of the program too.
+const other = spawn('powershell', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', script], { stdio: 'inherit' });
 let status = 1;
 try {
   await until('the other program', () => windowStatesOf(other.pid).some((one) => one.isVisible && one.hasTitle));

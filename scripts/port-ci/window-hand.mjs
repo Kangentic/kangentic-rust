@@ -15,7 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { environmentOf, openWindow, stopAtTheEnd, until } from '../port-bench/app-window.mjs';
 import { sleep } from '../port-bench/cdp.mjs';
-import { foregroundPid, insideOf, windowStatesOf } from '../port-bench/system.mjs';
+import { foregroundPid, insideOf, restoreWithoutFocus, windowStatesOf } from '../port-bench/system.mjs';
 import * as hand from './window-hand/input.mjs';
 
 const { KEY } = hand;
@@ -36,7 +36,9 @@ await sleep(1_000);
 const screen = hand.screenSize();
 console.log(`the screen has ${screen.width} x ${screen.height}`);
 
-const app = await openWindow({ program, env });
+// Without it a window that a script opens is not the only one, and a second start opens its own.
+const LIKE_A_PERSON = '--like-a-person';
+const app = await openWindow({ program, env, args: [LIKE_A_PERSON] });
 const { page } = app;
 const { handle } = windowStatesOf(app.pid).find((one) => one.isVisible && one.hasTitle);
 hand.lift(handle);
@@ -80,9 +82,10 @@ async function check(name, work) {
     failed.push(name);
     console.log(`FAILED  ${name}: ${error.message}${error.cause ? ` (${error.cause.message})` : ''}`);
     pictureOfTheScreen(`failed-${failed.length}`);
-    // What is still open would fail the next one too.
+    // What is still open would fail the next one too, and so would a window that is out of sight.
     hand.release();
     await hand.type(KEY.Escape);
+    if (hand.isMinimized(handle)) restoreWithoutFocus({ handle });
   }
 }
 function pictureOfTheScreen(name) {
@@ -200,7 +203,7 @@ await check('its buttons make it large, small, and minimize it', async () => {
 });
 
 await check('a second start brings the minimized window back, and opens no other', async () => {
-  const second = spawn(program, [], { env, stdio: 'inherit' });
+  const second = spawn(program, [LIKE_A_PERSON], { env, stdio: 'inherit' });
   const code = await Promise.race([new Promise((resolve) => { second.once('exit', resolve); }), sleep(20_000).then(() => 'still there')]);
   if (second.exitCode === null) second.kill();
   assert.equal(code, 0);
