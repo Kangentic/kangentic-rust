@@ -700,7 +700,7 @@
    "seconds": 10.4,
    "tests": 6
   },
-  "ui/command-terminal-branch.spec.ts": {
+  "ui/command_terminal_branch.rs": {
    "seconds": 6.3,
    "tests": 3
   },
@@ -708,27 +708,27 @@
    "seconds": 49,
    "tests": 24
   },
-  "ui/command-terminal-earlier.spec.ts": {
+  "ui/command_terminal_earlier.rs": {
    "seconds": 19.4,
    "tests": 8
   },
-  "ui/command-terminal-gaps.spec.ts": {
+  "ui/command_terminal_gaps.rs": {
    "seconds": 11.8,
    "tests": 8
   },
-  "ui/command-terminal-launch-overlay.spec.ts": {
+  "ui/command_terminal_launch_overlay.rs": {
    "seconds": 4.3,
    "tests": 3
   },
-  "ui/command-terminal-rail.spec.ts": {
+  "ui/command_terminal_rail.rs": {
    "seconds": 47.4,
    "tests": 16
   },
-  "ui/command-terminal-rename.spec.ts": {
+  "ui/command_terminal_rename.rs": {
    "seconds": 26.3,
    "tests": 12
   },
-  "ui/command-terminal-shell.spec.ts": {
+  "ui/command_terminal_shell.rs": {
    "seconds": 2.8,
    "tests": 1
   },
@@ -836,7 +836,7 @@
    "seconds": 3.3,
    "tests": 3
   },
-  "ui/cross-project-pages-command-terminal.spec.ts": {
+  "ui/cross_project_pages_command_terminal.rs": {
    "seconds": 8,
    "tests": 1
   },
