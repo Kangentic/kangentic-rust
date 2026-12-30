@@ -1,5 +1,6 @@
-//! What the makers of the app announce: the app asks a server for it ten seconds after its start,
-//! keeps what is for this computer, and tells the window. The server is one of this test.
+//! What the makers of the app announce: the app asks a server for it ten seconds after its window
+//! has come, keeps what is for this computer, and tells the window. Without a window it asks
+//! nobody. The server is one of this test.
 
 use kangentic_artifact_viewer::bridge::messages::announcements;
 use kangentic_core_link::Follower;
@@ -10,7 +11,8 @@ use tokio::task::JoinHandle;
 use super::columns::heard;
 use super::*;
 
-/// How long a push may take that comes right after the server has answered.
+/// How long a push may take that comes right after the server has answered, and how much later than
+/// the others an app may ask.
 const TOLD_BY_THEN: Duration = Duration::from_secs(2);
 
 /// Two announcements for everybody, and one each for another system, a later version and an earlier
@@ -48,8 +50,10 @@ async fn answer_once(listener: TcpListener, status: &str, body: String) -> Strin
     asked.lines().next().unwrap().to_owned()
 }
 
-/// An app that asks a server of its own.
+/// An app with a server of its own.
 struct Asking {
+    /// Which of them it is, for a failure.
+    name: &'static str,
     core: AgentRun,
     pushes: Follower<Pushes>,
     /// The first line of what the server was asked, once it has answered.
@@ -59,6 +63,7 @@ struct Asking {
 impl Asking {
     async fn begin(
         test_box: TestBox,
+        name: &'static str,
         status: &'static str,
         body: String,
         has_window: bool,
@@ -70,30 +75,36 @@ impl Asking {
         let variables = [("KANGENTIC_ANNOUNCEMENTS_URL", address)];
         let core = AgentRun::begin_with(test_box, "claude", write_agent, &variables).await;
         let pushes = core.window.follow::<Pushes>().await.unwrap();
-        if has_window {
-            // As the window's program says that its window is open.
-            let place = json!({ "x": 0.0, "y": 0.0, "width": 1200.0, "height": 800.0 });
-            let now = json!({
-                "focused": true, "minimized": false, "maximized": false, "bounds": place,
-                "dark": true,
-            });
-            core.ask("window.stands", json!({ "page": null, "now": now }))
-                .await;
-        }
-        Self {
+        let this = Self {
+            name,
             core,
             pushes,
             asked,
+        };
+        if has_window {
+            this.window_opens().await;
         }
+        this
+    }
+
+    /// As the window's program says that its window is open.
+    async fn window_opens(&self) {
+        let place = json!({ "x": 0.0, "y": 0.0, "width": 1200.0, "height": 800.0 });
+        let now = json!({
+            "focused": true, "minimized": false, "maximized": false, "bounds": place,
+            "dark": true,
+        });
+        let stands = json!({ "page": null, "now": now });
+        self.core.ask("window.stands", stands).await;
     }
 
     /// Waits until the server has answered.
     async fn has_asked(&mut self) {
         let asked = timeout(LIMIT, &mut self.asked).await;
         let asked = asked
-            .unwrap_or_else(|_| panic!("the app never asked its server"))
+            .unwrap_or_else(|_| panic!("the app {} never asked its server", self.name))
             .unwrap();
-        assert_eq!(asked, "GET /feed.json HTTP/1.1");
+        assert_eq!(asked, "GET /feed.json HTTP/1.1", "{}", self.name);
     }
 
     async fn history(&self) -> Value {
@@ -113,7 +124,7 @@ impl Asking {
             }
         };
         let told = timeout(TOLD_BY_THEN, hearing).await;
-        assert!(told.is_err(), "{told:?}");
+        assert!(told.is_err(), "{}: {told:?}", self.name);
     }
 }
 
@@ -132,11 +143,12 @@ async fn the_window_hears_what_is_announced_for_it_and_nothing_of_a_server_that_
     cut.truncate(cut.len() - 1);
     // All four at once, because each waits ten seconds before it asks. The one that fails has a
     // feed that is whole.
+    let error = "500 Internal Server Error";
     let (mut told, mut failed, mut broken, mut unseen) = tokio::join!(
-        Asking::begin(test_box, "200 OK", feed(), true),
-        Asking::begin(test_box, "500 Internal Server Error", feed(), true),
-        Asking::begin(test_box, "200 OK", cut, true),
-        Asking::begin(test_box, "200 OK", feed(), false),
+        Asking::begin(test_box, "with a whole feed", "200 OK", feed(), true),
+        Asking::begin(test_box, "whose server fails", error, feed(), true),
+        Asking::begin(test_box, "with a feed that is cut off", "200 OK", cut, true),
+        Asking::begin(test_box, "without a window", "200 OK", feed(), false),
     );
 
     told.has_asked().await;
@@ -160,12 +172,17 @@ async fn the_window_hears_what_is_announced_for_it_and_nothing_of_a_server_that_
     for silent in [&mut failed, &mut broken] {
         silent.has_asked().await;
         silent.tells_nothing().await;
-        assert_eq!(silent.history().await, json!([]));
+        assert_eq!(silent.history().await, json!([]), "{}", silent.name);
     }
-    // Without a window nobody is told, and what was announced is kept for the next one.
-    unseen.has_asked().await;
+    // It started together with the others, and they have all asked by now.
     unseen.tells_nothing().await;
-    assert_eq!(ids(&unseen.history().await), ["hinge", "paint"]);
+    assert!(!unseen.asked.is_finished(), "{} it asked", unseen.name);
+    assert_eq!(unseen.history().await, json!([]), "{}", unseen.name);
+    // A window that comes long after the start hears it all the same.
+    unseen.window_opens().await;
+    unseen.has_asked().await;
+    let push = heard(&mut unseen.pushes, announcements::OnChanged::METHOD).await;
+    assert_eq!(ids(&push["payload"]["history"]), ["hinge", "paint"]);
 
     for asking in [&mut told, &mut failed, &mut broken, &mut unseen] {
         asking.core.finish_run().await;
