@@ -28,7 +28,7 @@ mod ending;
 #[path = "running_agent/failures.rs"]
 mod failures;
 #[cfg(target_os = "linux")]
-#[path = "../../main/error-sender/tests/stand_in.rs"]
+#[path = "../../../main/error-sender/tests/stand_in.rs"]
 #[expect(dead_code, reason = "the tests of the sender use all of it")]
 mod stand_in;
 #[path = "running_agent/task_window.rs"]
@@ -66,6 +66,16 @@ const STARTS: &str = "starts.txt";
 /// The number of the process of each start, one a line.
 const PROCESSES: &str = "processes.txt";
 
+/// The program that `scripts/port-box.mjs` built beside this one. It is of another crate, so that the app is not compiled a second
+/// time beside its own tests.
+fn the_app() -> PathBuf {
+    let test = std::env::current_exe().unwrap();
+    let built = test.ancestors().nth(2).unwrap();
+    let program = built.join(format!("kangentic-app{}", std::env::consts::EXE_SUFFIX));
+    assert!(program.is_file(), "{} is not built", program.display());
+    program
+}
+
 /// `AppPushes` of the app, as JSON.
 struct Pushes;
 
@@ -97,7 +107,7 @@ impl Drop for AgentRun {
 /// The mock lives for two minutes this way, plays a turn for each line it gets, keeps its conversation, and writes down
 /// what it reads and how it is started.
 fn write_agent(folder: &Path, read: &Path) -> PathBuf {
-    let mock = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/mock-claude.js");
+    let mock = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/mock-claude.js");
     let (read, mock, starts) = (json!(read), json!(mock), json!(folder.join(STARTS)));
     let processes = json!(folder.join(PROCESSES));
     let text = format!(
@@ -179,7 +189,7 @@ impl AgentRun {
         // A test can put programs of its own before those of the computer.
         let path = std::env::var_os("PATH").unwrap_or_default();
         let programs = std::iter::once(folder.join("bin")).chain(std::env::split_paths(&path));
-        let process = Command::new(env!("CARGO_BIN_EXE_kangentic-app"))
+        let process = Command::new(the_app())
             .args(["core", "running-agent"])
             .current_dir(&data)
             .env("KANGENTIC_DATA_DIR", &data)

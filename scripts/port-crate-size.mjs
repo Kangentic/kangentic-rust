@@ -1,13 +1,16 @@
-// Fails when a crate that has to stay small has grown past its limit.
+// Fails when a crate that has to stay small has grown past its limit, or is compiled twice for its tests.
 //
 //   node scripts/port-crate-size.mjs           fails on a crate over its limit
 //   node scripts/port-crate-size.mjs --count   the lines of each crate, largest first
 //
-// The compiler holds a whole crate in memory at once, and `cargo test` compiles it twice at the same time. Nine tasks that build beside each
-// other share one computer, so its largest crate decides how many of them fit. These crates connect all the others, and each task is
-// tempted to leave its code there. A subject's code lies in the crate of its subject.
+// The compiler holds a whole crate in memory at once. Nine tasks that build beside each other share one computer, so its largest crate
+// decides how many of them fit. These crates connect all the others, and each task is tempted to leave its code there. A subject's code
+// lies in the crate of its subject.
 //
-// It counts every line of Rust below `src`, tests too, because the test program is one of the two.
+// It counts every line of Rust below `src`, tests too, because the test program is the larger one.
+//
+// A crate with a test program beside its unit tests (`[[test]]`, or a folder `tests/`) is compiled twice at the same moment: once
+// with its unit tests, and once as that program takes it. So these have none.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,13 +30,22 @@ export function linesBelow(folder) {
   return lines;
 }
 
+/** Whether Cargo makes a test program of the crate besides the one of its unit tests. */
+function isCompiledTwice(folder) {
+  const manifest = fs.readFileSync(path.join(folder, 'Cargo.toml'), 'utf8');
+  return /^\[\[test\]\]/m.test(manifest) || (fs.existsSync(path.join(folder, 'tests')) && !/^autotests\s*=\s*false/m.test(manifest));
+}
+
 /** What to say about each crate that is over its limit, or that is gone while its limit stands. */
 export function tooLarge(root, limits = LIMITS) {
   return Object.entries(limits).flatMap(([folder, limit]) => {
     const source = path.join(root, folder, 'src');
     if (!fs.existsSync(source)) return [`${folder} is not there. Give the limit in scripts/port-crate-size.mjs its new folder`];
     const lines = linesBelow(source);
-    return lines <= limit ? [] : [`${folder} has ${lines} lines of Rust, and ${limit} are allowed. Move code to the crate of its subject`];
+    return [
+      ...(lines <= limit ? [] : [`${folder} has ${lines} lines of Rust, and ${limit} are allowed. Move code to the crate of its subject`]),
+      ...(isCompiledTwice(path.join(root, folder)) ? [`${folder} has a test program beside its unit tests, so Cargo compiles it twice at once. Name the tests in its main.rs or lib.rs with #[path], or give them a crate`] : []),
+    ];
   });
 }
 

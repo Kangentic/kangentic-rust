@@ -28,7 +28,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { testCount, whyItFailed } from '../port-check-output.mjs';
 import { isTestBox } from '../port-spec/box.mjs';
-import { examplesToBuild, PROGRAMS, WITH_TOOLS } from '../port-ci/steps.mjs';
+import { APP, examplesToBuild, PROGRAMS, RUNNING_AGENT, WITH_TOOLS } from '../port-ci/steps.mjs';
 import { measure } from '../port-lines.mjs';
 import { parseShardArgument, planShards } from '../ui-shard-plan.mjs';
 import { openSshServer, trustServer } from './sshd.mjs';
@@ -85,6 +85,11 @@ export function hasIgnored(folder) {
 
 /** The app starts it beside itself, as the hook of an agent. It is of another crate, so Cargo does not build it for the app's tests. */
 const HOOK_PROGRAM = { label: 'the hook program of the app', args: ['build', '-p', 'kangentic-agent-core', '--bins'] };
+
+/** The step that compiles the tests, and the app's program with them, which they start. In one build, so that both have the same libraries. */
+const withTheApp = (step) => (step.label === 'compile'
+  ? { ...step, args: [...step.args, ...(step.args.includes(APP) ? [] : ['-p', APP]), '--bins'] }
+  : step);
 
 /**
  * About how long a test with #[ignore] takes, in seconds, for those that take more than ten. The test programs do not say it, so these
@@ -164,7 +169,8 @@ export function ignoredSteps(packages, crate, hasOne = ({ manifest_path: manifes
   const at = steps.findIndex(({ label }) => label === 'tests');
   const args = [...steps[at].args, '--', '--ignored', ...LEFT_OUT.flatMap((name) => ['--skip', name])];
   const all = { label: 'tests with #[ignore]', args };
-  return [...steps.slice(0, at), ...(args.includes(APP) ? [HOOK_PROGRAM] : []), part === undefined ? all : cutStep(all, part)];
+  const before = args.includes(RUNNING_AGENT) ? [...steps.slice(0, at).map(withTheApp), HOOK_PROGRAM] : steps.slice(0, at);
+  return [...before, part === undefined ? all : cutStep(all, part)];
 }
 
 /** All tests, those with #[ignore] too, for the runs that ask what tests see together. */

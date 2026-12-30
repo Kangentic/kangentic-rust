@@ -190,4 +190,4 @@ A build with `devtools` can be told to send to a server on this computer, and to
 3. Write one word into `fail-now/<program>` of the preview's data folder: `panic`, `a-thousand-panics`, `access`, `full-stack`, `abort` or `exit`.
    The programs and the ways are in `crates/main/program/src/failures/on_purpose.rs`. The page panics on the window's event `kangentic-fail-now`.
 
-`crates/app/tests/running_agent/failures.rs` does the same in the test container.
+`crates/port-tools/running-agent/tests/running_agent/failures.rs` does the same in the test container.

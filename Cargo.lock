@@ -5011,7 +5011,6 @@ dependencies = [
  "opener",
  "raw-window-handle",
  "rfd",
- "rusqlite",
  "serde",
  "serde_json",
  "sha1 0.11.0",
@@ -7271,6 +7270,24 @@ dependencies = [
  "thiserror 2.0.24",
  "tracing",
  "windows 0.101.0",
+]
+
+[[package]]
+name = "kangentic-running-agent"
+version = "0.74.0"
+dependencies = [
+ "kangentic-app",
+ "kangentic-artifact-viewer",
+ "kangentic-core-link",
+ "kangentic-library-features",
+ "kangentic-run-guard",
+ "kangentic-shared-types",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]

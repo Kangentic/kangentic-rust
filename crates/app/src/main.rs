@@ -102,6 +102,9 @@ mod page_step;
 mod pages;
 #[cfg(not(target_family = "wasm"))]
 mod preview;
+#[cfg(test)]
+#[path = "../tests/rules.rs"]
+mod rules;
 #[cfg(not(target_family = "wasm"))]
 mod shell;
 #[cfg(windows)]

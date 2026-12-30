@@ -1,10 +1,6 @@
 //! Reads the source of all crates for what a rule in `.claude/rules/` forbids and no compiler sees. Each test names
 //! its rule. The parts here read text alone, so none of them starts anything.
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    reason = "the helpers of a test fail with it"
-)]
+//! `src/main.rs` has them. A test program of their own would make Cargo compile the whole app once more beside its tests.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;

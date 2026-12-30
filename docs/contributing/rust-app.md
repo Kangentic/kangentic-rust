@@ -36,8 +36,7 @@ sources:
 The Rust app is in `crates/`. `crates/app` is the program: the window, and the page with every screen. The [developer guide](developer-guide.md)
 has the crates, the conventions and the environment variables. This page is about running the app and trying a change.
 
-Four crates hold the program together. They are apart because the compiler keeps a whole crate in memory at once, and `cargo test` compiles
-it twice at the same time.
+Four crates hold the program together. They are apart because the compiler keeps a whole crate in memory at once.
 
 | Crate | What belongs in it |
 |---|---|
@@ -47,7 +46,8 @@ it twice at the same time.
 | `crates/shared/app-link` | What the page, the window and the core say to each other, and the list of what may run before the board can be used |
 
 Code of one subject goes into the crate of that subject, not into these. `node scripts/port-crate-size.mjs` fails when one of the first two
-grows past its limit, and `--count` shows the lines of every crate.
+grows past its limit, and `--count` shows the lines of every crate. It also fails when one of them gets a test program beside its unit tests,
+because Cargo then compiles the whole crate twice at the same time. So the tests that start the program lie in `crates/port-tools/running-agent`.
 
 ## From a clean checkout to a preview
 
@@ -237,7 +237,7 @@ the name has no number.
 | `npm run test:screens` | Every screen test in a browser, on the Rust page with a stand-in core. |
 | `npm run test:end-to-end` | Every test of the whole program, in the test container. |
 | `node scripts/port-spec.mjs <files>` | Some of the screen tests. `--changed` picks those that look at what you changed. |
-| `node scripts/port-box.mjs ignored <crate>` | The tests that start an agent or end a process, in the test container. |
+| `node scripts/port-box.mjs ignored <crate>` | The tests that start an agent or end a process, in the test container. Those of the whole program are in `running-agent`. |
 
 GitHub plays the page tests of the parts by night only. `port-check.mjs` does it here, for each part the branch changed. After a change of a
 crate that parts use, such as `crates/libraries/page`, play those parts by hand with `port-page-tests.mjs`.

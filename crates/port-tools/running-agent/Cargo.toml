@@ -1,0 +1,43 @@
+[package]
+name = "kangentic-running-agent"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "Tests of the app's program with mock agents, for the test container only"
+autotests = false
+
+# No original does this.
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
+
+[features]
+# The tests of what only the app with its tools for developers has. The program beside them is built with the same words.
+devtools = ["kangentic-app/devtools"]
+
+[dependencies]
+kangentic-library-features.workspace = true
+
+[dev-dependencies]
+# The program itself is started, and never linked. This says that a change of the app reaches these tests.
+kangentic-app.workspace = true
+kangentic-artifact-viewer.workspace = true
+kangentic-core-link.workspace = true
+kangentic-library-features = { workspace = true, features = ["tests"] }
+kangentic-run-guard.workspace = true
+kangentic-shared-types.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# As the app's tests have it, or all above `tauri` is compiled again.
+tauri = { workspace = true, features = ["test"] }
+tempfile.workspace = true
+tokio.workspace = true

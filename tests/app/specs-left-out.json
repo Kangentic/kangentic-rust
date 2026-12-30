@@ -142,7 +142,7 @@
     "file": "ui/changes-line-comment.spec.ts",
     "case": "Changes panel: dictating a comment > push-to-talk fills the focused field and auto-submit sends it",
     "reason": "It waits for the editor through `window.__monaco`, the library's own object. The port has an editor of its own and no such object. With a stand-in for that object that answers from what the page draws, which was not kept, all seven cases passed, once a real press beside a removed line reached it.",
-    "proof": "With a plain wait of 3 seconds in place of the one for `window.__monaco`, in a copy of the file that was not kept, the case passed. `spoken_words_are_typed_replaced_and_sent` in crates/app/tests/running_agent/dictated.rs has the way into a running agent."
+    "proof": "With a plain wait of 3 seconds in place of the one for `window.__monaco`, in a copy of the file that was not kept, the case passed. `spoken_words_are_typed_replaced_and_sent` in crates/port-tools/running-agent/tests/running_agent/dictated.rs has the way into a running agent."
   },
   {
     "file": "ui/git-actions-dialogs.spec.ts",
@@ -486,7 +486,7 @@
     "file": "e2e/command-terminal-restart.spec.ts",
     "case": "Command Terminal restart > a real pty host crash brings the terminal back in its slot, under its tag",
     "reason": "It finds the process with the terminals through Electron's own list of processes (`app.getAppMetrics`). The port's terminals run in a process that Electron does not know.",
-    "proof": "`a_terminal_comes_back_in_its_slot_when_the_process_with_the_terminals_is_gone` in crates/app/tests/running_agent/agents.rs ends the real process in the container, and looks for the same slot, tag and conversation."
+    "proof": "`a_terminal_comes_back_in_its_slot_when_the_process_with_the_terminals_is_gone` in crates/port-tools/running-agent/tests/running_agent/agents.rs ends the real process in the container, and looks for the same slot, tag and conversation."
   },
   {
     "file": "e2e/os-reduced-motion.spec.ts",

@@ -17,7 +17,7 @@ type Kept = (String, bool);
 #[cfg(unix)]
 pub(super) fn recorded(name: &str) -> (String, Value) {
     let file =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../main/pr/fixtures/{name}.json"));
+        Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../main/pr/fixtures/{name}.json"));
     let recording: Value = serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap();
     let case = &recording["cases"][0];
     let answer = case["input"][0]["answers"][0][1]
