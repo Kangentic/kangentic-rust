@@ -34,3 +34,13 @@ pub fn mock_agent(data: &Path) -> PathBuf {
         .join("mock-agent")
         .join(format!("{PROGRAM}{ending}"))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_mock_agent_starts_when_no_supervisor_asked_for_the_real_one() {
+        assert_eq!(PreviewAgents::here(), PreviewAgents::Mock);
+    }
+}

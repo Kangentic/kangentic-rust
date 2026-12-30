@@ -525,6 +525,55 @@
     "reason": "It decides which results of a paste count as not arrived. It types through the real session manager into a terminal."
   },
   {
+    "file": "crates/main/core/src/lib.rs",
+    "function": "run",
+    "kind": "container",
+    "most": 36,
+    "reason": "It is the whole life of the core's process, and takes the log and the panics of that process. running-agent starts the program and with it this. What it serves has tests here, which call serve."
+  },
+  {
+    "file": "crates/main/core/src/startup/start.rs",
+    "function": "connect",
+    "kind": "container",
+    "most": 3,
+    "reason": "Why a core that started has ended again. Only a real program that starts and ends gets here. What it reads is written by write_failure, which has a test."
+  },
+  {
+    "file": "crates/main/core/src/dictation.rs",
+    "function": "become_dictation_worker",
+    "kind": "container",
+    "most": 22,
+    "reason": "It is the start of a process of its own, and never comes back. What it runs is run_worker, which crates/main/transcription/tests/app/process.rs starts in the container."
+  },
+  {
+    "file": "crates/main/core/src/dictation.rs",
+    "function": "launcher",
+    "kind": "container",
+    "most": 7,
+    "reason": "The program of a test is not the app, so a test has another one. Each core that the container starts makes this one."
+  },
+  {
+    "file": "crates/main/core/src/retrieval/workers.rs",
+    "function": "become_search_worker",
+    "kind": "container",
+    "most": 4,
+    "reason": "It is the start of a process of its own, and never comes back. The running app in the container has this worker."
+  },
+  {
+    "file": "crates/main/core/src/remote/hosts.rs",
+    "function": "HostSide::new",
+    "kind": "container",
+    "most": 139,
+    "reason": "Only a core that runs agents and may reach other computers makes it, and that one runs in the container."
+  },
+  {
+    "file": "crates/main/core/src/agent/preview_agents.rs",
+    "function": "PreviewAgents::here",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a preview that was started with --real-agents. A test cannot set a variable of its process without the others seeing it."
+  },
+  {
     "file": "crates/libraries/mcp-server/src/server.rs",
     "function": "bind",
     "kind": "container",

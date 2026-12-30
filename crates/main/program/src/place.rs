@@ -251,6 +251,19 @@ mod tests {
     }
 
     #[test]
+    fn this_program_finds_its_own_checkout_and_the_folder_that_was_named() {
+        let here = Place::of_checkout().unwrap();
+        let checkout = here.checkout().unwrap();
+        let this_file = Path::new("crates/main/program/src/place.rs");
+        assert!(checkout.join(this_file).is_file(), "{checkout:?}");
+        // The variable goes before the flag, also when whoever runs the tests has set it.
+        let named = named_data_dir().unwrap_or_else(|| PathBuf::from("flag"));
+        let found = Place::find(Some("flag")).unwrap();
+        assert_eq!(found.data_dir, std::path::absolute(named).unwrap());
+        assert_eq!(found.checkout, here.checkout);
+    }
+
+    #[test]
     fn a_program_outside_a_checkout_has_one_folder() {
         let place = Place::of(None, &root());
         assert!(place.data_dir.ends_with("kangentic-port/app"));

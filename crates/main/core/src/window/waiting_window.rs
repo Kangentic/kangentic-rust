@@ -287,6 +287,24 @@ mod tests {
     use tokio::io::{DuplexStream, duplex, split};
     use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
+    // runs-here: It only asks how a window would look now, and starts none.
+    #[test]
+    fn a_window_that_waits_is_out_of_date_once_the_language_is_another() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let settings = guard.data_dir().join("config.json");
+        let program = ThisProgram { guard };
+        std::fs::write(&settings, r#"{"displayLanguage":"en"}"#).unwrap();
+        let before = program.look();
+        assert_eq!(program.look(), before);
+        std::fs::write(&settings, r#"{"displayLanguage":"ja"}"#).unwrap();
+        let after = program.look();
+        assert_ne!(after, before);
+        assert!(after.locale.ends_with("ja"), "{after:?}");
+        // No app has said what its browser takes.
+        assert_eq!(after.browser, "");
+    }
+
     /// And its other end.
     fn line() -> (Line, DuplexStream) {
         let (own, other) = duplex(64);
