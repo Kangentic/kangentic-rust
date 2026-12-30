@@ -88,6 +88,14 @@ impl AppBrowser {
     /// # Errors
     /// When this one gives no page in that time.
     pub fn wait_for_the_last_one(&self) -> Result<KeptRunning, PaneError> {
+        self.wait_until(Instant::now() + LAST_ONE_ENDS_WITHIN)
+    }
+
+    #[expect(
+        clippy::unused_self,
+        reason = "the browser that LIVE holds is this one's"
+    )]
+    fn wait_until(&self, until: Instant) -> Result<KeptRunning, PaneError> {
         let environment = LIVE
             .with(|live| live.app.borrow().clone())
             .ok_or(PaneError::Closed)?;
@@ -95,7 +103,6 @@ impl AppBrowser {
             host: create_offscreen()?,
             page: None,
         };
-        let until = Instant::now() + LAST_ONE_ENDS_WITHIN;
         let page = once_free(
             || hidden_page(&environment, kept.host),
             || {
@@ -353,6 +360,7 @@ mod tests {
         let host = create_offscreen().unwrap();
         assert!(hidden_page(&environment, host).is_err());
         drop(KeptRunning { host, page: None });
+        assert!(browser.wait_until(Instant::now()).is_err());
         is_refused.send(()).unwrap();
         let kept = browser.wait_for_the_last_one().unwrap();
         let there_at = Instant::now();

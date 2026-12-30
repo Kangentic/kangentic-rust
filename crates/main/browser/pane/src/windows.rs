@@ -397,6 +397,20 @@ mod tests {
         }
     }
 
+    /// Asking for the profiles needs no window.
+    struct NoThread;
+
+    impl WindowThread for NoThread {
+        fn run(&self, _work: Box<dyn FnOnce() + Send>) {}
+    }
+
+    #[test]
+    fn a_folder_that_no_browser_has_used_has_no_profiles() {
+        let data = tempfile::tempdir().unwrap();
+        let panes = WindowsPanes::apart(Arc::new(NoThread), data.path());
+        assert_eq!(panes.saved_profiles(), Ok(Vec::new()));
+    }
+
     #[test]
     fn a_resolved_path_is_written_the_plain_way() {
         for (resolved, plain) in [

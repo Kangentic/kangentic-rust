@@ -524,9 +524,12 @@ async fn a_start_without_its_database_goes_on_once_a_retry_opens_it() {
 // runs-here: the core is a task of this test, and no project opens, so nothing starts
 #[tokio::test]
 async fn a_retry_that_finds_no_project_to_open_still_goes_on() {
-    // One outside the folder for tests, which the port refuses, and none at all.
-    let elsewhere = "UPDATE projects SET path = '/elsewhere'";
-    for (change, says_why) in [(elsewhere, true), ("DELETE FROM projects", false)] {
+    // One outside the folder for tests, which the port refuses, one whose row cannot be read, and none at all.
+    for (change, says_why) in [
+        ("UPDATE projects SET path = '/elsewhere'", true),
+        ("UPDATE projects SET name = x'00'", true),
+        ("DELETE FROM projects", false),
+    ] {
         let (_folder, guard) = data_of_a_test();
         let (core, window, good) = core_with_a_broken_database(&guard, change).await;
         let file = guard.data_dir().join("index.db");

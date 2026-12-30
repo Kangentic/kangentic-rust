@@ -197,6 +197,19 @@ async fn drops_what_a_closing_pane_sends_after_its_session_ended() {
 }
 
 #[tokio::test]
+async fn a_draft_that_cannot_be_deleted_is_an_error() {
+    let rig = Rig::on(Arc::new(HeldDisk {
+        keeps_folders: true,
+        ..HeldDisk::default()
+    }));
+    rig.save(&draft_with(&[None])).await;
+    let discarding = rig.drafts.discard(rig.project(), "task-1", false).unwrap();
+    let error = discarding.await.unwrap_err();
+    assert_eq!(error.to_string(), "the disk is broken");
+    assert!(rig.has_folder());
+}
+
+#[tokio::test]
 async fn runs_in_the_order_it_was_asked_not_the_order_it_was_awaited() {
     let rig = Rig::new();
     let saving = rig
@@ -224,9 +237,11 @@ async fn refuses_what_is_no_picture() {
 }
 
 /// A disk whose file another program holds for the first renames.
+#[derive(Default)]
 struct HeldDisk {
     refusals: AtomicU32,
     renames: Mutex<u32>,
+    keeps_folders: bool,
 }
 
 impl DraftDisk for HeldDisk {
@@ -249,6 +264,9 @@ impl DraftDisk for HeldDisk {
         LocalDisk.remove_file(file)
     }
     fn remove_folder(&self, folder: &Path) -> io::Result<()> {
+        if self.keeps_folders {
+            return Err(io::Error::other("the disk is broken"));
+        }
         LocalDisk.remove_folder(folder)
     }
     fn names_in(&self, folder: &Path) -> io::Result<Vec<String>> {
@@ -264,7 +282,7 @@ async fn waits_for_a_file_another_program_holds_five_times_at_most() {
     for (refusals, works) in [(2, true), (5, false)] {
         let disk = Arc::new(HeldDisk {
             refusals: AtomicU32::new(refusals),
-            renames: Mutex::new(0),
+            ..HeldDisk::default()
         });
         let rig = Rig::on(disk.clone());
         let saved = rig

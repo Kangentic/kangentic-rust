@@ -59,8 +59,11 @@ fn the_runtime_beside_the_library_is_the_one_it_gets() {
         dtype: EmbeddingDtype::Q8,
         pooling: EmbeddingPooling::Cls,
     };
-    let failed = OnnxModel::open(&settings, Device::Cpu).err();
-    assert!(matches!(failed, Some(ModelError::Tokens(_))), "{failed:?}");
+    // The second one takes the library that is open already.
+    for _ in 0..2 {
+        let failed = OnnxModel::open(&settings, Device::Cpu).err();
+        assert!(matches!(failed, Some(ModelError::Tokens(_))), "{failed:?}");
+    }
     let runtime = loaded_runtime().expect("the runtime");
     assert_eq!(
         runtime.to_string_lossy().to_lowercase(),
