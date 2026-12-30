@@ -162,6 +162,8 @@ async fn take_renderer_records(journal: Arc<LagJournal>, driver: PageDriver) {
     if !records["spikes"].is_array() || !records["longFrames"].is_array() {
         return;
     }
+    // On purpose an answer with an entry of a wrong shape is not written down, and the log says so. 0.74.0
+    // writes such an entry as it came.
     match serde_json::from_value::<RendererLagRecords>(records) {
         Ok(records) => journal.record_renderer(&records),
         Err(error) => tracing::warn!("[lag-journal] could not read the renderer records: {error}"),

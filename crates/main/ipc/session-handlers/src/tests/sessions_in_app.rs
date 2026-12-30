@@ -11,7 +11,7 @@ use kangentic_ipc_task_handlers::session_transcript_path::TranscriptPaths;
 use kangentic_quiet_sessions::{QuietSessions, play};
 use kangentic_shared_types::{Session, SuspendedBy, Task};
 use kangentic_workflows::service_app::Held;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::bench::Bench;
 use super::typed;
@@ -113,9 +113,12 @@ fn the_conversation_path_a_hook_tells_is_written_for_its_session() {
         let input = quiet.input("s-1", "task-1", "project-1").unwrap();
         quiet.start(input).await.unwrap();
         let bench = Bench::new();
+        let rows = "PRAGMA foreign_keys = OFF; INSERT INTO sessions (id, task_id, session_type, command, cwd, \
+                    started_at) VALUES ('s-1', 'task-1', 'claude_agent', 'claude', '/p', 't'), \
+                    ('s-2', 'task-2', 'claude_agent', 'claude', '/p', 't')";
         let world = typed(json!({
             "projects": [{ "id": "project-1", "path": "/p" }],
-            "sql": { "project-1": ["DROP TABLE sessions"] },
+            "sql": { "project-1": [rows] },
         }));
         let fake = FakeApp::new(&bench, world);
         let sessions = Rc::new(AppTerminals(Rc::clone(&quiet.manager)));
@@ -135,6 +138,18 @@ fn the_conversation_path_a_hook_tells_is_written_for_its_session() {
                 fake.clone(),
             )),
         };
+        kept.path_of_hook("s-1", "/home/dev/talk.jsonl");
+        let paths = "SELECT id, transcript_path FROM sessions ORDER BY id";
+        assert_eq!(
+            fake.rows("project-1", paths),
+            json!([
+                { "id": "s-1", "transcript_path": "/home/dev/talk.jsonl" },
+                { "id": "s-2", "transcript_path": null },
+            ])
+        );
+        assert_eq!(bench.events(), Vec::<Value>::new());
+
+        fake.execute("project-1", "DROP TABLE sessions");
         kept.path_of_hook("s-1", "/home/dev/talk.jsonl");
         let events = bench.events();
         let [report] = events.as_slice() else {

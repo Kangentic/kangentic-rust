@@ -696,6 +696,11 @@ fn a_link_in_place_of_a_database_is_not_followed() {
     assert_eq!(fs::read(&target).unwrap(), b"");
 }
 
+const DESIGN_USAGE: &str = "INSERT INTO design_agent_usage
+   (session_id, task_id, conversation_id, agent, session_started_at, recorded_at, cumulative_cost_usd,
+    context_input_tokens, context_output_tokens, tool_call_count, compaction_count)
+   VALUES ('d-1', 'task-1', 'talk', 'claude', 't', 't', 1.5, 1, 2, 3, 4)";
+
 /// Each repair writes the user's board. One that fails stops the start and leaves the board as it was.
 #[test]
 fn a_repair_that_cannot_write_leaves_the_board_as_it_was() {
@@ -712,6 +717,27 @@ fn a_repair_that_cannot_write_leaves_the_board_as_it_was() {
              {}",
             refuses("INSERT ON swimlane_transitions", "ABORT")
         ),
+        // The same, when the old move stays where it is.
+        format!(
+            "INSERT INTO actions (id, name, type, config_json, created_at)
+               VALUES ('a-1', 'A', 'kill_session', '{{}}', 't');
+             INSERT INTO swimlane_transitions
+               SELECT 't-1', id, id, 'a-1', 0 FROM swimlanes WHERE name = 'Planning';
+             {}",
+            refuses("DELETE ON swimlane_transitions", "ABORT")
+        ),
+        // The first usage, taken from the sessions that had a cost.
+        format!(
+            "INSERT INTO tasks (id, title, swimlane_id, position, created_at, updated_at)
+               SELECT 'task-1', 'One', id, 0, 't', 't' FROM swimlanes WHERE name = 'Planning';
+             INSERT INTO sessions (id, task_id, session_type, command, cwd, started_at, total_cost_usd)
+               VALUES ('s-1', 'task-1', 'claude_agent', 'c', '/repo', 't', 1.5);
+             {}",
+            refuses("INSERT ON usage_history", "ABORT")
+        ),
+        // The usage of a Design agent that is not there yet, and the share of each session worked out again.
+        format!("{DESIGN_USAGE}; {}", refuses("INSERT ON usage_history", "ABORT")),
+        format!("{DESIGN_USAGE}; {}", refuses("UPDATE ON usage_history", "ABORT")),
         // An error that ends the whole transaction is not one row to skip.
         format!(
             "INSERT INTO actions (id, name, type, config_json, created_at)
@@ -720,6 +746,10 @@ fn a_repair_that_cannot_write_leaves_the_board_as_it_was() {
             refuses("UPDATE ON actions", "ROLLBACK")
         ),
         // A board with no column gets the usual ones, all of them with their settings or none.
+        format!(
+            "DELETE FROM swimlanes; {}",
+            refuses("INSERT ON swimlanes", "ABORT")
+        ),
         format!(
             "DELETE FROM swimlanes; {}",
             refuses("UPDATE ON swimlanes", "ABORT")

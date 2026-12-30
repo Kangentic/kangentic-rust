@@ -721,7 +721,10 @@ mod tests {
             input.resume_agent_session_id.as_deref(),
             Some("conversation-4")
         );
-        assert!(input.branch.is_none(), "a phone switches no branch");
+        assert!(
+            input.branch.is_none(),
+            "a phone names no branch, so the project's base is taken"
+        );
         assert!(phone_terminal("p", None).resume_agent_session_id.is_none());
     }
 

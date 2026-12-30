@@ -1189,7 +1189,7 @@ fn says_which_folder_of_a_moved_project_stayed_behind() {
     assert!(disk.files().contains_key(&format!("{old}/chats/a.jsonl")));
     let said = log.heard();
     assert!(
-        said.contains("Failed to migrate a folder of projects"),
+        said.contains("[QWEN_RELOCATE] Failed to migrate project dir for /shop/old:"),
         "{said}"
     );
 }

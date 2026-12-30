@@ -1,5 +1,6 @@
-//! What an agent is told of an attachment whose path is no text. The words are those of Node, which the
-//! original's read of the file throws.
+//! What an agent is told of an attachment whose path is no text. For a file of this computer the words are those of
+//! Node, which the original's read throws. For a file of a host the app says the same, and the original has words of its
+//! own there.
 
 use serde_json::json;
 

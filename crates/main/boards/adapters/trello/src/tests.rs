@@ -348,7 +348,7 @@ async fn a_board_that_fails_leaves_the_other_read_running() {
 async fn keeps_trellos_error_when_the_file_cannot_be_deleted() {
     let rig = Rig::answering([(401, json!("invalid token"))]).await;
     rig.outside.files.refuse_writes();
-    let log = crate::testing_log::Log::listen();
+    let log = kangentic_port_fixtures::Log::listen();
     let error = rig.trello.list_boards().await.unwrap_err();
     assert_eq!(error.to_string(), "invalid token");
     let named = ["WARN", "could not delete the dead credential", "error="];

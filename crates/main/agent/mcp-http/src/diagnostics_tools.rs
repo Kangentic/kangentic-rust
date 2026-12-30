@@ -3,7 +3,6 @@
 //!
 //! The files are on the user's computer, also for a project on a host, and the answer says so.
 
-use std::cmp::Ordering;
 use std::sync::{Arc, LazyLock};
 
 use futures_util::future::BoxFuture;
@@ -104,12 +103,18 @@ fn clause(words: &str, value: Option<&str>) -> String {
         .map_or_else(String::new, |value| format!(" {words} {value}"))
 }
 
-/// The order of two entries. One without a time comes first, where the original leaves it among its neighbors.
-fn by_time(left: &Value, right: &Value) -> Ordering {
-    match (left["ts"].as_str(), right["ts"].as_str()) {
-        (Some(left), Some(right)) => compare_units(left, right),
-        (left, right) => left.is_some().cmp(&right.is_some()),
+/// The entries in the order of their time. One without a time stays behind the one before it.
+fn in_time_order(entries: Vec<Value>) -> Vec<Value> {
+    let mut last = String::new();
+    let mut timed: Vec<(String, Value)> = Vec::with_capacity(entries.len());
+    for entry in entries {
+        if let Some(time) = entry["ts"].as_str() {
+            time.clone_into(&mut last);
+        }
+        timed.push((last.clone(), entry));
     }
+    timed.sort_by(|(left, _), (right, _)| compare_units(left, right));
+    timed.into_iter().map(|(_, entry)| entry).collect()
 }
 
 /// `[time] [source] [level] words`
@@ -248,7 +253,7 @@ impl Diagnostics {
         let mut entries = self.entries_of(&file);
         entries.extend(self.entries_of(&app_file));
         refuse_null(&entries).map_err(Unresolved::Failed)?;
-        entries.sort_by(by_time);
+        let mut entries = in_time_order(entries);
         let has = |entry: &Value, member: &str| {
             call.arguments
                 .text(member)
@@ -578,19 +583,18 @@ pub fn register(
 
 #[cfg(test)]
 mod tests {
-    use std::cmp::Ordering;
-
     use serde_json::json;
 
-    use super::by_time;
+    use super::in_time_order;
 
     #[test]
-    fn orders_the_entries_by_their_time_and_one_without_a_time_first() {
-        let (early, late) = (json!({ "ts": "2026-01-01" }), json!({ "ts": "2026-01-02" }));
-        let none = json!({});
-        assert_eq!(by_time(&early, &late), Ordering::Less);
-        assert_eq!(by_time(&none, &early), Ordering::Less);
-        assert_eq!(by_time(&late, &none), Ordering::Greater);
-        assert_eq!(by_time(&none, &none), Ordering::Equal);
+    fn orders_the_entries_by_their_time_and_leaves_one_without_a_time_among_its_neighbors() {
+        let at = |time: &str| json!({ "ts": time });
+        let untimed = json!({ "message": "by hand" });
+        let of_two_files = vec![at("1"), untimed.clone(), at("3"), at("2")];
+        assert_eq!(
+            in_time_order(of_two_files),
+            [at("1"), untimed, at("2"), at("3")]
+        );
     }
 }

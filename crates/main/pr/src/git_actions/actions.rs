@@ -597,7 +597,8 @@ mod tests {
     #[tokio::test]
     async fn a_task_that_was_deleted_meanwhile_does_not_fail_what_was_done() {
         let world = BoardWorld::open(&json!({ "tasks": [{ "id": "t", "branch_name": "work" }] }));
-        let git = ScriptedGit::local(|_| Answer::printed("")).git;
+        // A commit and its branch, so that only the task is missing.
+        let git = ScriptedGit::local(|_| Answer::printed("c0ffee\nwork\n")).git;
         let actions = board::actions_of(&world, git);
         let target = serde_json::from_value(json!({ "kind": "task", "taskId": "t" })).unwrap();
         let resolved = actions.resolve_git_target(target, None).unwrap();

@@ -21,7 +21,7 @@ use kangentic_agent_common::shared::child_env::process_environment;
 use kangentic_agent_common::telemetry::{HandledError, Telemetry};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::restart_policy::UtilityRestartPolicy;
-use kangentic_agent_core::project_context::{AppTaskEnds, ProjectContext};
+use kangentic_agent_core::project_context::{AppTaskEnds, ProjectContext, TaskEnds as _};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_automations::AbortSignal;
@@ -59,8 +59,9 @@ use kangentic_ipc_helpers::task_windows::{PopOutWindows, TaskBrowsers, TaskWindo
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_pty_output::process_tag::scan::ProcessIdentity;
 use kangentic_shared_types::{
-    AppConfig, AutoCommandResultNotice, ConversationExpiredNotice, LeftoverProcessReport, PRState,
-    Project, Session, SpawnWarningKind, StoredCliTarget, Task,
+    AppConfig, AutoCommandResultNotice, ConversationExpiredNotice, LeftoverProcessOutcome,
+    LeftoverProcessPlace, LeftoverProcessReport, PRState, Project, Session, SpawnWarningKind,
+    StoredCliTarget, Task,
 };
 use kangentic_transition_engine::cleanup_outside::SessionEnds;
 use kangentic_transition_engine::session_disk::SessionDisk;
@@ -258,6 +259,8 @@ impl Repository {
             reported,
         };
         repository.git(&["init", "-q", "-b", "main"]);
+        // A folder that is not there, so that no hook of this computer's own settings runs.
+        repository.git(&["config", "core.hooksPath", "no-hooks"]);
         repository.git(&["config", "user.email", "dev@example.com"]);
         repository.git(&["config", "user.name", "Dev"]);
         repository.git(&["config", "commit.gpgsign", "false"]);
@@ -316,8 +319,9 @@ impl Repository {
 /// Everything beyond the disk and git.
 #[derive(Default)]
 struct Far {
-    asked: RefCell<Vec<String>>,
-    session_is_dead: Cell<bool>,
+    asked: Rc<RefCell<Vec<String>>>,
+    /// A program of the task still runs in its worktree after the reap.
+    is_left_running: Cell<bool>,
     /// The deleted task's worktree.
     folder: RefCell<String>,
 }
@@ -325,6 +329,15 @@ struct Far {
 impl Far {
     fn note(&self, what: String) {
         self.asked.borrow_mut().push(what);
+    }
+
+    /// Ends only when it is polled again, and notes its end. So work that nobody waits for never notes one.
+    fn ends_later(&self, what: String) -> LocalBoxFuture<'static, ()> {
+        let asked = self.asked.clone();
+        Box::pin(async move {
+            tokio::task::yield_now().await;
+            asked.borrow_mut().push(what);
+        })
     }
 
     fn is_folder_there(&self) -> bool {
@@ -335,15 +348,16 @@ impl Far {
 impl SessionEnds for Far {
     fn kill(&self, session_id: &str) -> Result<(), Caught> {
         self.note(format!("kill {session_id}"));
-        if self.session_is_dead.get() {
-            return Err(Caught::named("Error", "no such session"));
-        }
         Ok(())
     }
 
     fn await_exit(&self, session_id: &str) -> LocalBoxFuture<'static, Result<(), Caught>> {
         self.note(format!("await exit {session_id}"));
-        Box::pin(async { Ok(()) })
+        let exited = self.ends_later(format!("exited {session_id}"));
+        Box::pin(async {
+            exited.await;
+            Ok(())
+        })
     }
 
     fn remove(&self, session_id: &str) -> Result<(), Caught> {
@@ -399,7 +413,7 @@ impl TaskSessions for Far {
         self.note(format!(
             "remove by task {task_id}, shell panes kept: {keep_shell_panes}"
         ));
-        Box::pin(async {})
+        self.ends_later(format!("removed by task {task_id}"))
     }
 
     fn reap_task_processes(
@@ -416,7 +430,20 @@ impl TaskSessions for Far {
                 self.is_folder_there()
             ));
         }
-        Box::pin(async { Ok(Vec::new()) })
+        let is_left = self.is_left_running.get();
+        let tasks = request.tasks.into_iter().filter(|_| is_left);
+        let left = tasks.map(|task| LeftoverEntry {
+            task_id: task.id,
+            pid: 4321,
+            start_key: "1".to_owned(),
+            label: "node (vite)".to_owned(),
+            outcome: LeftoverProcessOutcome::Failed,
+            reason: None,
+            because: None,
+            place: LeftoverProcessPlace::Worktree,
+        });
+        let left: Vec<LeftoverEntry> = left.collect();
+        Box::pin(async { Ok(left) })
     }
 
     fn check_reported_processes(
@@ -672,8 +699,8 @@ impl Background for Rest {
     }
 }
 
-/// The project's tools over the app's own clean-up, as the app joins them.
-fn tools(repository: &Repository, far: &Rc<Far>, rest: &Rc<Rest>) -> ProjectContext {
+/// The app's own clean-up of a deleted task.
+fn task_ends(repository: &Repository, far: &Rc<Far>, rest: &Rc<Rest>) -> AppTaskEnds {
     let platform = Platform::current();
     let reports: Rc<dyn Reports> = Rc::new(FarReports);
     let timers = Rc::new(Timers::new(Rc::new(SystemClock::default())));
@@ -723,17 +750,22 @@ fn tools(repository: &Repository, far: &Rc<Far>, rest: &Rc<Rest>) -> ProjectCont
         app: far.clone(),
         retries: Rc::new(DoneRemovalRetries::default()),
     };
+    AppTaskEnds {
+        cleanup: Rc::new(cleanup),
+        worktrees: repository.worktrees.clone(),
+    }
+}
+
+/// The project's tools over the app's own clean-up, as the app joins them.
+fn tools(repository: &Repository, far: &Rc<Far>, rest: &Rc<Rest>) -> ProjectContext {
     let scene = json!({
         "project": { "path": repository.path },
         "settings": { "git": { "autoCleanup": true } },
     });
     let mut app = World::new(&scene, Log::default()).app();
-    app.platform = platform;
+    app.platform = Platform::current();
     app.background = rest.clone();
-    app.task_ends = Rc::new(AppTaskEnds {
-        cleanup: Rc::new(cleanup),
-        worktrees: repository.worktrees.clone(),
-    });
+    app.task_ends = Rc::new(task_ends(repository, far, rest));
     ProjectContext::of(app, "p1").unwrap().unwrap()
 }
 
@@ -785,7 +817,17 @@ fn a_deleted_task_loses_its_terminal_worktree_branch_and_session_folders_and_no_
         };
         let held = worktrees.lock(&repository.path, request).await.unwrap();
         let mut work = delete(&context, &rest, &gone);
-        // It passes only when the removal waits, so a slow computer cannot fail it.
+        // The last thing it asks before it wants its turn at git.
+        let last = format!("wait for the count in {gone}");
+        let reached = async {
+            while far.asked.borrow().last() != Some(&last) {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        };
+        let reached = tokio::time::timeout(Duration::from_secs(30), reached).await;
+        reached.expect("the clean-up hangs");
+        // A removal that does not wait is noticed when it ends within this time. On a slow computer it may take
+        // longer and pass, but one that waits never fails here.
         let early = tokio::time::timeout(Duration::from_millis(500), &mut work).await;
         assert!(early.is_err(), "it did not wait for its turn at git");
         assert!(Path::new(&gone).exists());
@@ -806,6 +848,8 @@ fn a_deleted_task_loses_its_terminal_worktree_branch_and_session_folders_and_no_
             "await exit s-now".to_owned(),
             "remove s-now".to_owned(),
             format!("remove by task {TASK}, shell panes kept: false"),
+            "exited s-now".to_owned(),
+            format!("removed by task {TASK}"),
             format!("end design agent Some(\"p1\") {TASK}"),
             format!("close windows p1 {TASK}"),
             format!("close hidden browsers {TASK}"),
@@ -822,6 +866,7 @@ fn a_deleted_task_loses_its_terminal_worktree_branch_and_session_folders_and_no_
 }
 
 /// Git refuses to delete a branch while it still has a note of a worktree on it, so the note has to go first.
+/// Nothing says that a terminal is dead already, so it is ended and waited for like any other.
 // runs-here: the only process is git, in a temp folder
 #[test]
 fn a_dead_terminal_and_a_folder_removed_by_hand_do_not_keep_the_branch_of_a_deleted_task() {
@@ -830,7 +875,6 @@ fn a_dead_terminal_and_a_folder_removed_by_hand_do_not_keep_the_branch_of_a_dele
     repository.worktree(&gone, "task/gone");
     std::fs::remove_dir_all(&gone).unwrap();
     let (far, rest) = (Rc::new(Far::default()), Rc::new(Rest::default()));
-    far.session_is_dead.set(true);
     run(async {
         let context = tools(&repository, &far, &rest);
         finished(delete(&context, &rest, &gone)).await;
@@ -839,13 +883,35 @@ fn a_dead_terminal_and_a_folder_removed_by_hand_do_not_keep_the_branch_of_a_dele
     repository.assert_the_neighbour_has_everything();
     let asked = far.asked.borrow();
     assert_eq!(
-        asked[..2],
+        asked[..6],
         [
             "kill s-now".to_owned(),
+            "await exit s-now".to_owned(),
+            "remove s-now".to_owned(),
             format!("remove by task {TASK}, shell panes kept: false"),
-        ],
-        "nobody waits for a terminal that is dead already"
+            "exited s-now".to_owned(),
+            format!("removed by task {TASK}"),
+        ]
     );
+}
+
+/// The removal of the folder has to know it: a folder that such a program holds open may not go.
+// runs-here: the only process is git, in a temp folder
+#[test]
+fn the_clean_up_of_a_deleted_task_says_whether_a_program_still_runs_in_its_worktree() {
+    let repository = Repository::new();
+    let (far, rest) = (Rc::new(Far::default()), Rc::new(Rest::default()));
+    let ends = task_ends(&repository, &far, &rest);
+    let ended = TerminalStopTask {
+        id: TASK.to_owned(),
+        worktree_path: Some(repository.worktree_path("gone")),
+        title: Some("Gone".to_owned()),
+    };
+    run(async {
+        assert!(!ends.reap(&repository.path, &ended).await.unwrap());
+        far.is_left_running.set(true);
+        assert!(ends.reap(&repository.path, &ended).await.unwrap());
+    });
 }
 
 /// A row can name a folder that is not one of the project's own worktrees.

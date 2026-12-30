@@ -607,7 +607,7 @@ impl ProgramApp for FakeApp {
     }
 
     fn worktree_task_number(&self, folder: &str) -> Option<i64> {
-        (folder == "/repo/.kangentic/worktrees/7").then_some(7)
+        (folder == "/repo/.kangentic/worktrees/spare_0a1b2c3d").then_some(7)
     }
 
     fn own_folders(&self) -> [String; 2] {
@@ -2038,7 +2038,7 @@ fn a_window_of_a_task_worktree_has_the_number_of_the_task() {
     let app = FakeApp::new(World::default(), Platform::Linux);
     let arguments = [
         "app".to_owned(),
-        "--cwd=/repo/.kangentic/worktrees/7".to_owned(),
+        "--cwd=/repo/.kangentic/worktrees/spare_0a1b2c3d".to_owned(),
     ];
     let facts = ProgramFacts {
         is_packaged: true,

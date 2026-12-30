@@ -486,9 +486,9 @@ pub(crate) async fn find_task(
         let blocks = tasks.iter().map(|task| {
             let role = board.role(task);
             let state = agent_can_run(task, role).then(|| context.app.agents.state(task, role));
-            board.block(context, task, state, description_chars, &known)
+            Ok(board.block(context, task, state.transpose()?, description_chars, &known))
         });
-        sections.push(blocks.collect::<Vec<_>>().join("\n"));
+        sections.push(blocks.collect::<Result<Vec<_>>>()?.join("\n"));
     }
     if !backlog.is_empty() {
         if !tasks.is_empty() {

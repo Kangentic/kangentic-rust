@@ -934,10 +934,9 @@ impl TerminalHistoryApp for HistoryApp {
         terminals.claim_restore(project_id);
     }
 
-    fn remote_conversation_ids(&self, project_id: &str) -> Vec<String> {
-        self.fake
-            .quiet("remote-ids", project_id)
-            .unwrap_or_default()
+    fn remote_conversation_ids(&self, project_id: &str) -> Result<Vec<String>, Failure> {
+        let held = self.fake.look("remote-ids", project_id)?;
+        Ok(serde_json::from_value::<Option<_>>(held)?.unwrap_or_default())
     }
 }
 

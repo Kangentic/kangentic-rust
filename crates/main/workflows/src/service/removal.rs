@@ -298,6 +298,7 @@ impl Workflows {
         self.wake_engine(None);
         self.notify_changed(home_project_id, workflow_id);
         let task = self.tasks_in(&*database.again()?).get_by_id(task_id)?;
+        // The refusal stands for a task that was deleted while it moved.
         Ok(SentBackTask {
             task: task.ok_or_else(|| gone(&on_board))?,
             waits_for,

@@ -267,7 +267,7 @@ impl CommandTerminals {
     /// no is asked before the end, `still_safe` last.
     ///
     /// # Errors
-    /// Whatever `still_safe` fails with.
+    /// Whatever `still_safe` fails with, or when nobody can say which conversations the project's host holds.
     pub fn end_for_restart(
         self: &Rc<Self>,
         session_id: &str,
@@ -305,7 +305,7 @@ impl CommandTerminals {
         // Nobody else may take the conversation or the slot while the old agent ends.
         let project_id = &session.project_id;
         let short_id = js::first_units(&agent_session_id, 8);
-        if !parts.history.claim_resume(project_id, &agent_session_id) {
+        if !parts.history.claim_resume(project_id, &agent_session_id)? {
             tracing::warn!(
                 "[COMMAND_TERMINAL] {short_id} could not be claimed to restart it in its slot; it stays in Earlier"
             );

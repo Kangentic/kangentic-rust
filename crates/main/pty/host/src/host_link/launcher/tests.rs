@@ -61,7 +61,11 @@ async fn a_host_that_is_not_the_one_that_was_started_is_left_alone() {
         })
         .unwrap();
     serve(&folder, services);
-    let (_host, mut news) = launch(&folder, false);
+    let (host, mut news) = launch(&folder, false);
+    host.post(ToHost::Command(crate::protocol::HostCommand::Shutdown {
+        exit_wait_ms: None,
+    }))
+    .unwrap();
     gone(&mut news).await;
     assert_eq!(
         log.about("could not be reached"),

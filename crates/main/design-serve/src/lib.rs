@@ -593,6 +593,10 @@ impl DesignServes {
         self.wait_for_listen(deps, &target, port, &session_id).await
     }
 
+    /// Listens to the output of a serve until it ends.
+    ///
+    /// One that ended before this lets go at once, on purpose. 0.74.0 went on listening until the serve was
+    /// stopped. Nobody sees a difference, because output that comes after the end is dropped either way.
     fn keep_output_subscription(
         &self,
         task_id: &str,

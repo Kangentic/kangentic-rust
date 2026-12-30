@@ -311,9 +311,11 @@ mod tests {
     #[test]
     fn counts_any_file_and_no_folder_as_a_program_on_windows() {
         let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().join("program.exe");
-        fs::write(&path, "").unwrap();
-        assert!(SystemFiles.is_executable(path.to_str().unwrap()));
+        for name in ["program.exe", "program"] {
+            let path = folder.path().join(name);
+            fs::write(&path, "").unwrap();
+            assert!(SystemFiles.is_executable(path.to_str().unwrap()), "{name}");
+        }
         assert!(!SystemFiles.is_executable(folder.path().to_str().unwrap()));
     }
 

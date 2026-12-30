@@ -335,6 +335,9 @@ struct StartWait {
 
 impl Inner {
     /// Tells the listeners what happened, in order and outside the lock.
+    ///
+    /// The events are told in turn. What a listener causes while it hears one is told once every listener has
+    /// heard that one.
     fn tell(&self) {
         loop {
             let event = {

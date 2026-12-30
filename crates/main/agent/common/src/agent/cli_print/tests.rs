@@ -555,7 +555,7 @@ async fn goes_on_when_nobody_waits_for_it() {
     assert_eq!(clean_summarize_output("x"), "x");
 }
 
-/// A process whose host is gone says no more: no `close`, only the end of what it told.
+/// A process whose host is gone.
 struct Lost;
 
 impl crate::process::ChildHandle for Lost {
@@ -576,21 +576,50 @@ impl crate::process::ChildHandle for Lost {
     }
 }
 
+/// What was printed before may be cut off, so it is no answer.
 #[tokio::test(start_paused = true)]
-async fn answers_with_what_was_printed_before_the_process_was_lost() {
-    let bench = Bench::on(Platform::Linux);
-    bench.off_main.set_cli_spawner(Some(Arc::new(|_, _, _| {
-        let (events, receiver) = mpsc::unbounded_channel();
-        events
-            .send(ChildEvent::Stdout(b"Fix Login Bug".to_vec()))
-            .unwrap();
-        Child {
-            handle: Arc::new(Lost),
-            events: receiver,
-        }
-    })));
-    let answer = run_cli_print_summarize(&bench.runs, options()).await;
-    assert_eq!(answer.unwrap(), "Fix Login Bug");
+async fn fails_when_the_process_was_lost() {
+    let killed = || ExitStatus {
+        code: None,
+        signal: Some("SIGKILL".to_owned()),
+    };
+    let lost = "The pty host stopped while the agent was running";
+    let failed = NodeError {
+        message: lost.to_owned(),
+        code: None,
+    };
+    // What the client of the terminals' program tells when that program ends, and then a run that tells no end.
+    for (told, expected) in [
+        (
+            vec![
+                ChildEvent::Failed(failed),
+                ChildEvent::Exit(killed()),
+                ChildEvent::Close(killed()),
+            ],
+            lost,
+        ),
+        (Vec::new(), "the agent timed out"),
+    ] {
+        let bench = Bench::on(Platform::Linux);
+        let told = Mutex::new(told);
+        bench
+            .off_main
+            .set_cli_spawner(Some(Arc::new(move |_, _, _| {
+                let (events, receiver) = mpsc::unbounded_channel();
+                events
+                    .send(ChildEvent::Stdout(b"Fix Login Bug".to_vec()))
+                    .unwrap();
+                for event in told.lock().unwrap().drain(..) {
+                    events.send(event).unwrap();
+                }
+                Child {
+                    handle: Arc::new(Lost),
+                    events: receiver,
+                }
+            })));
+        let answer = run_cli_print_summarize(&bench.runs, options()).await;
+        assert_eq!(answer.unwrap_err().to_string(), expected);
+    }
 }
 
 #[tokio::test(start_paused = true)]

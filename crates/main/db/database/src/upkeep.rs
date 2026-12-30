@@ -156,7 +156,7 @@ fn move_from_any_column(connection: &Connection, stamps: &dyn Stamps) -> rusqlit
              ORDER BY to_swimlane_id, execution_order",
         )?
         .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
-        .collect::<rusqlite::Result<Vec<(String, String, i64)>>>()?;
+        .collect::<rusqlite::Result<Vec<(String, String, rusqlite::types::Value)>>>()?;
     if moves.is_empty() {
         return Ok(());
     }

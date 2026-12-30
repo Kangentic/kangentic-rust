@@ -187,8 +187,8 @@ pub type FindAgent = Rc<dyn Fn(&str) -> Option<Rc<dyn LaunchAgent>>>;
 /// The app around the starts of one project.
 #[derive(Clone)]
 pub struct StartParts {
-    /// Read anew for each start.
-    pub config: Rc<dyn Fn() -> TransitionEngineConfig>,
+    /// Read anew for each start. A project that cannot be read starts nothing.
+    pub config: Rc<dyn Fn() -> Result<TransitionEngineConfig, RepositoryError>>,
     pub rows: Rc<dyn ProjectRows>,
     /// The ids of new sessions.
     pub stamps: Rc<dyn Stamps>,
@@ -286,7 +286,7 @@ impl AgentStarts {
         task_move: Option<&TemplateMove>,
         agent_reply: Option<&str>,
     ) -> Result<TemplateVars, RepositoryError> {
-        let config = (self.parts.config)();
+        let config = (self.parts.config)()?;
         let attachment_paths = self.attachment_paths(&task.id)?;
         let workflow = self.parts.app.workflow_facts(task, &config.project_id);
         Ok(self.parts.app.template_vars(&TaskVarsInput {

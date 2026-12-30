@@ -219,6 +219,9 @@ impl Project {
             git_reads: git,
         };
         project.git(&["init", "-q", "-b", "main"]);
+        // Without this the user's own hooks would run, when their settings name a folder of them.
+        let no_hooks = format!("{}/.git/no-hooks", project.path);
+        project.git(&["config", "core.hooksPath", &no_hooks]);
         project.git(&["config", "user.email", "dev@example.com"]);
         project.git(&["config", "user.name", "Dev"]);
         project.git(&["config", "commit.gpgsign", "false"]);
@@ -570,7 +573,7 @@ fn discarding_a_spare_removes_it_and_leaves_the_other_worktrees() {
     });
     assert!(!std::path::Path::new(&spare).exists());
     assert!(std::path::Path::new(&other).exists());
-    // It was detached first, so a new worktree can have the branch.
+    // Git keeps no record of it either, so its branch is free for a new worktree.
     let listed = project.git(&["worktree", "list", "--porcelain"]);
     assert!(!listed.contains("kept-branch"), "{listed}");
     assert!(listed.contains("other-branch"), "{listed}");

@@ -34,7 +34,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
-pub use log::keep_every_line;
+pub use log::{Log, keep_every_line};
 
 /// The key `port-record.mjs` marks a value JSON has no form for with.
 const TAG: &str = "$js";

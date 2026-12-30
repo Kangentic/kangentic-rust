@@ -82,18 +82,18 @@ struct PageSays {
     is_closed: AtomicBool,
     /// A command that the page turns down.
     refused: Mutex<Option<&'static str>>,
-    asked: Mutex<Vec<String>>,
+    /// Each command with its parameters.
+    asked: Mutex<Vec<(String, Option<Value>)>>,
     sizes: Mutex<Vec<(f64, f64)>>,
     frame_listener: Mutex<Option<FrameListener>>,
 }
 
 impl PageSays {
-    fn asked(&self, method: &str) -> bool {
-        self.asked
-            .lock()
-            .unwrap()
-            .iter()
-            .any(|asked| asked == method)
+    /// The parameters of the first command of this name.
+    fn asked(&self, method: &str) -> Option<Value> {
+        let asked = self.asked.lock().unwrap();
+        let (_, params) = asked.iter().find(|(name, _)| name == method)?;
+        params.clone()
     }
 }
 
@@ -101,8 +101,9 @@ impl PageSays {
 struct FakePage(Arc<PageSays>);
 
 impl DevTools for FakePage {
-    fn send(&self, _session: &str, method: &str, _params: Option<Value>) -> Reply {
-        self.0.asked.lock().unwrap().push(method.to_owned());
+    fn send(&self, _session: &str, method: &str, params: Option<Value>) -> Reply {
+        let asked = (method.to_owned(), params);
+        self.0.asked.lock().unwrap().push(asked);
         let answer = if *self.0.refused.lock().unwrap() == Some(method) {
             Err(CommandError::new("No."))
         } else {
@@ -579,7 +580,12 @@ async fn a_page_to_copy_is_slowed_without_a_limit_and_fetches_its_own_files() {
     let browser = Browser::new();
     let (answer, files) = snapshot(&browser).await;
     answer.unwrap();
-    assert!(browser.page.0.asked("Network.emulateNetworkConditions"));
+    assert_eq!(
+        browser.page.0.asked("Network.emulateNetworkConditions"),
+        Some(json!({
+            "offline": false, "latency": 0, "downloadThroughput": -1, "uploadThroughput": -1,
+        }))
+    );
     let fetched = files.unwrap().fetch("http://localhost:3000/a.css").await;
     assert!(fetched.unwrap().ok);
 }

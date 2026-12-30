@@ -113,20 +113,17 @@ fn a_move_to_another_account_that_cannot_start_the_agent_has_failed() {
 
 #[test]
 fn a_restart_that_is_owed_stops_no_agent_whose_workflow_cannot_be_read() {
-    let cases: [(&str, Value, usize); 3] = [
-        ("deleted", json!({}), 0),
-        ("board gone", json!({ "gone": ["a"] }), 0),
-        ("closed", json!({ "closed": ["a"] }), 1),
+    let cases: [(&str, &str, Value, usize); 4] = [
+        ("deleted", "DELETE FROM workflows", json!({}), 0),
+        ("board gone", "", json!({ "gone": ["a"] }), 0),
+        // The app closes a project's database when the project is deleted.
+        ("closed", "", json!({ "shut": ["a"] }), 0),
+        ("unreadable", "DROP TABLE workflows", json!({}), 1),
     ];
-    for (name, change, told) in cases {
+    for (name, sql, change, told) in cases {
         with_world(running(&json!({})), |app| {
             owes_access(app);
-            if name == "deleted" {
-                app.fake
-                    .open("a")
-                    .execute_batch("DELETE FROM workflows")
-                    .unwrap();
-            }
+            app.fake.open("a").execute_batch(sql).unwrap();
             app.fake.set(&change);
             ends_its_turn(app);
             let asked = events(app);

@@ -1,6 +1,5 @@
 //! `fixtures/record/task_cleanup.ts`
 
-use std::cell::RefCell;
 use std::future::poll_fn;
 use std::rc::Rc;
 use std::sync::{Arc, mpsc};
@@ -37,7 +36,6 @@ use super::bench::{Answer, Bench, Values, replay};
 use super::fake_disk::FakeDisk;
 use super::task_git::{FakeWorktrees, GitWorld, with_changes};
 use super::terminals::{FakeAgents, FakeHold};
-use super::testing_log::Log;
 use super::world::FakeApp;
 use crate::app::{Agents as _, Failure, TaskLock, TaskLocks};
 use crate::command_terminal_background_session::BackgroundStops as _;
@@ -58,6 +56,7 @@ use crate::task_delete::{
 };
 use crate::task_git::outside::{Held, Work};
 use crate::task_windows::TaskWindows;
+use kangentic_port_fixtures::Log;
 
 const TASK: &str = "task-1234567890";
 
@@ -947,11 +946,11 @@ fn a_workflow_hears_why_the_app_could_not_delete_a_task() {
 }
 
 /// Writes down which worktrees it was asked to stop the previews of.
-struct Previews(Rc<RefCell<Vec<Vec<String>>>>);
+struct Previews(Rc<Bench>);
 
 impl WorktreePreviews for Previews {
     fn stop<'a>(&'a self, worktree_paths: &'a [String]) -> LocalBoxFuture<'a, ()> {
-        self.0.borrow_mut().push(worktree_paths.to_vec());
+        self.0.log(json!(["stop-previews", worktree_paths]));
         Box::pin(std::future::ready(()))
     }
 }
@@ -961,12 +960,12 @@ impl WorktreePreviews for Previews {
 #[test]
 fn the_previews_in_the_worktrees_of_ended_tasks_are_stopped_first() {
     let home = "/app/.kangentic/worktrees/12";
-    for (stopping, expected) in [(true, vec![vec![home.to_owned()]]), (false, Vec::new())] {
+    for stopping in [true, false] {
         let world = json!({ "answers": { "stopping": stopping } });
         let world = serde_json::from_value(world).unwrap();
-        let mut app = app(&Bench::new(), world, Platform::Linux);
-        let asked: Rc<RefCell<Vec<Vec<String>>>> = Rc::default();
-        app.cleanup.previews = Some(Rc::new(Previews(asked.clone())));
+        let bench = Bench::new();
+        let mut app = app(&bench, world, Platform::Linux);
+        app.cleanup.previews = Some(Rc::new(Previews(bench.clone())));
         let tasks = [Some(home), None, Some("")].map(|worktree_path| TerminalStopTask {
             id: TASK.to_owned(),
             worktree_path: worktree_path.map(str::to_owned),
@@ -977,7 +976,16 @@ fn the_previews_in_the_worktrees_of_ended_tasks_are_stopped_first() {
             .cleanup
             .reap_task_leftovers(Some("/app"), &tasks, options);
         reaping.now_or_never().unwrap();
-        assert_eq!(*asked.borrow(), expected, "stopping: {stopping}");
+        let events = bench.events();
+        let previews = events.iter().position(|event| event[0] == "stop-previews");
+        let reap = events.iter().position(|event| event[0] == "reap").unwrap();
+        if stopping {
+            let previews = previews.unwrap();
+            assert_eq!(events[previews], json!(["stop-previews", [home]]));
+            assert!(previews < reap, "{events:?}");
+        } else {
+            assert_eq!(previews, None, "{events:?}");
+        }
     }
 }
 

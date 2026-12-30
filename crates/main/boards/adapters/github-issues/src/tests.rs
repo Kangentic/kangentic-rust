@@ -464,7 +464,7 @@ fn warns_of_a_cause_once_until_many_others_have_come() {
 async fn knows_no_bypass_however_often_it_cannot_be_read() {
     let answers = ["no json", "no json"].map(|text| Answer::Printed(text.to_owned()));
     let rig = rig(Some(answers.into()));
-    let log = crate::testing_log::Log::listen();
+    let log = kangentic_port_fixtures::Log::listen();
     for _ in 0..2 {
         let place = GhPlace::Checkout("/repo");
         assert!(rig.github.resolve_merge_bypass(place, 7).await.is_none());

@@ -585,6 +585,20 @@ async fn a_host_lists_a_version_with_its_hashes() {
     assert_eq!(gone.unwrap_err().to_string(), "That version is gone.");
 }
 
+#[tokio::test]
+async fn a_folder_that_goes_after_its_record_was_read_stops_no_save_and_no_list() {
+    let (memory, store, _) = two_stores();
+    let saved = store.save_version(&new_page("Plan")).await.unwrap();
+    let id = saved.artifact.id;
+    let folder = store.artifact_folder("task-1", &id).unwrap();
+    memory.takes_away(&folder);
+    let saved = store.save_version(&next_page(&id, "two")).await.unwrap();
+    assert_eq!(saved.version.get(), 2.0);
+    memory.put(&format!("{folder}/artifact.json"), "cut");
+    assert_eq!(store.list("task-1").await.unwrap().len(), 0);
+    assert!(!memory.tree().is_empty());
+}
+
 /// A list takes no turn, so an artifact can be deleted while it is read.
 #[tokio::test]
 async fn an_artifact_deleted_while_the_task_is_listed_does_not_fail_the_list() {

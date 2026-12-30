@@ -450,7 +450,7 @@ slowStarts.push({ agent: hooks, answers: { getRawScrollback: [{ value: typedLine
 
 // The output cannot be read, and the session is removed while the next read waits its turn.
 for (const after of [200_000, 0]) {
-  slowStarts.push({ agent: { activity: 'hooks' }, answers: { getRawScrollback: [{ fails: "the terminal's output could not be read" }], listProcesses: [{ value: [{ pid: 4001, ppid: 1000, comm: 'bash' }] }] }, steps: [spawn(ONE, terminal), host(seen(ONE), line(ONE)), wait(31_000), host(seen(ONE)), wait(after), call('remove', ONE), wait(200_000), look()] });
+  slowStarts.push({ agent: { activity: 'hooks' }, answers: { getRawScrollback: [{ fails: "The terminal host is busy" }], listProcesses: [{ value: [{ pid: 4001, ppid: 1000, comm: 'bash' }] }] }, steps: [spawn(ONE, terminal), host(seen(ONE), line(ONE)), wait(31_000), host(seen(ONE)), wait(after), call('remove', ONE), wait(200_000), look()] });
 }
 
 const SHELL_ONLY = { value: [{ pid: 4001, ppid: 1000, comm: 'bash' }] };

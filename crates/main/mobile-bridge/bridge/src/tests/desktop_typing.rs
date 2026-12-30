@@ -49,7 +49,7 @@ use crate::phone_tasks::{Held, MessageToHold, PhoneMessages as _};
 use crate::testing::ManualClock;
 
 /// No task has a live session.
-struct NoAgents;
+pub(super) struct NoAgents;
 
 impl AgentSessions for NoAgents {
     fn get(&self, _: &str) -> Option<Session> {
@@ -209,7 +209,7 @@ impl Reports for NotReached {
     }
 }
 
-struct OnThisThread;
+pub(super) struct OnThisThread;
 
 impl Background for OnThisThread {
     fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
@@ -295,6 +295,34 @@ struct World {
     held: Rc<HeldMessages>,
 }
 
+/// The messages held for the tasks of a desk where no agent runs.
+pub(super) fn held_messages(
+    desk: &Desk,
+    timers: &Rc<Timers>,
+    recaps: Rc<RecapTurns>,
+) -> Rc<HeldMessages> {
+    let not_reached = Rc::new(NotReached);
+    let messages = AgentMessages::new(MessageParts {
+        sessions: Rc::new(NoAgents),
+        turns: not_reached.clone(),
+        keys: not_reached.clone(),
+        terminal: not_reached.clone(),
+        paste_errors: not_reached.clone(),
+        rules: not_reached.clone(),
+        passes: TurnEndPasses::new(Rc::new(AbandonedTurns::default())),
+        timers: Rc::clone(timers),
+        background: Rc::new(OnThisThread),
+    });
+    HeldMessages::new(HeldParts {
+        databases: desk.boards.repos.databases.clone(),
+        stamps: desk.boards.repos.stamps.clone(),
+        variables: not_reached.clone(),
+        reports: not_reached,
+        messages,
+        recaps,
+    })
+}
+
 async fn world() -> World {
     let quiet = QuietSessions::new().await.unwrap();
     for number in ["1", "2"] {
@@ -340,26 +368,7 @@ async fn world() -> World {
         reporter: Arc::new(ChokepointReporter::new("handler_step", Arc::new(NoWatches))),
     });
     let desk = desk();
-    let not_reached = Rc::new(NotReached);
-    let messages = AgentMessages::new(MessageParts {
-        sessions: Rc::new(NoAgents),
-        turns: not_reached.clone(),
-        keys: not_reached.clone(),
-        terminal: not_reached.clone(),
-        paste_errors: not_reached.clone(),
-        rules: not_reached.clone(),
-        passes: TurnEndPasses::new(Rc::new(AbandonedTurns::default())),
-        timers: Rc::clone(&timers),
-        background: Rc::new(OnThisThread),
-    });
-    let held = HeldMessages::new(HeldParts {
-        databases: desk.boards.repos.databases.clone(),
-        stamps: desk.boards.repos.stamps.clone(),
-        variables: not_reached.clone(),
-        reports: not_reached,
-        messages,
-        recaps: RecapTurns::new(Rc::clone(&timers)),
-    });
+    let held = held_messages(&desk, &timers, RecapTurns::new(Rc::clone(&timers)));
     World {
         quiet,
         clock,
@@ -458,7 +467,7 @@ fn a_phones_message_is_typed_after_its_files_and_sent_as_the_persons_own() {
 }
 
 #[test]
-fn a_message_the_agent_shows_no_sign_of_taking_is_not_told_as_sent() {
+fn a_message_the_agent_shows_no_sign_of_taking_fails_after_it_was_told_as_sent() {
     play(async {
         let world = world().await;
         let sent = world.messages().submit("s-2", "anybody there", Vec::new());
@@ -472,6 +481,7 @@ fn a_message_the_agent_shows_no_sign_of_taking_is_not_told_as_sent() {
             world.written(&asked, "s-2"),
             [pasted("anybody there"), "\r".to_owned(), "\r".to_owned()]
         );
+        assert_eq!(*world.marks.told.borrow(), [("s-2".to_owned(), true)]);
     })
     .unwrap();
 }

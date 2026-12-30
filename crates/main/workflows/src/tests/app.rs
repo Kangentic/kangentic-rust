@@ -387,9 +387,13 @@ impl Databases for FakeApp {
     }
 
     fn existing(&self, project_id: &str) -> Result<Option<crate::app::Database>> {
-        // Set by a test while it runs: the project is gone, or its database cannot be asked for.
+        // Set by a test while it runs: the project is gone, the app has closed its database, or the database
+        // cannot be asked for.
         if self.turns.lists("gone", project_id) {
             return Ok(None);
+        }
+        if self.turns.lists("shut", project_id) {
+            return Err(WorkflowError::DatabaseClosed);
         }
         if self.turns.lists("closed", project_id) {
             return Err(WorkflowError::App(

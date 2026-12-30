@@ -308,23 +308,15 @@ impl TerminalHistoryApp for HistoryAnswers {
         (self.claim_restore)(project_id);
     }
 
-    fn remote_conversation_ids(&self, project_id: &str) -> Vec<String> {
-        let read = || -> Result<Vec<String>, Failure> {
-            let project = self.projects.get(project_id)?;
-            if project.is_none_or(|project| project.remote.is_none()) {
-                return Ok(Vec::new());
-            }
-            let held = self.remote.conversations(project_id)?.into_iter().flatten();
-            Ok(held
-                .filter(|conversation| !conversation.is_empty())
-                .collect())
-        };
-        // The original throws here, into whoever asked for the list. The history of the port asks for one that is
-        // always there.
-        read().unwrap_or_else(|error| {
-            tracing::warn!("[command-terminal] could not read the terminals of the host: {error}");
-            Vec::new()
-        })
+    fn remote_conversation_ids(&self, project_id: &str) -> Result<Vec<String>, Failure> {
+        let project = self.projects.get(project_id)?;
+        if project.is_none_or(|project| project.remote.is_none()) {
+            return Ok(Vec::new());
+        }
+        let held = self.remote.conversations(project_id)?.into_iter().flatten();
+        Ok(held
+            .filter(|conversation| !conversation.is_empty())
+            .collect())
     }
 }
 

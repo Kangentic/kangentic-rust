@@ -25,75 +25,14 @@ use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{FailureLog, ProjectRoots, SoftAccess};
 use kangentic_devtools::app_data::AppData;
 use kangentic_devtools::preview::lockfile::Lockfiles;
+pub use kangentic_port_fixtures::Log;
 use kangentic_shared_types::Project;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::runtime::Handle;
 use tokio::time::Instant;
-use tracing::field::{Field, Visit};
-use tracing::span::{Attributes, Id, Record};
-use tracing::{Event, Metadata, Subscriber};
 
 use crate::memory::MemoryFiles;
-
-/// The lines this thread writes to the log, each with its level and all its fields.
-pub struct Log {
-    lines: Arc<Mutex<Vec<String>>>,
-    _listening: tracing::subscriber::DefaultGuard,
-}
-
-impl Log {
-    pub fn listen() -> Self {
-        kangentic_port_fixtures::keep_every_line();
-        let lines = Arc::default();
-        Self {
-            _listening: tracing::subscriber::set_default(Lines(Arc::clone(&lines))),
-            lines,
-        }
-    }
-
-    /// The lines that hold this.
-    pub fn holding(&self, part: &str) -> Vec<String> {
-        let lines = self.lines.lock().unwrap();
-        let holds = lines.iter().filter(|line| line.contains(part));
-        holds.cloned().collect()
-    }
-}
-
-struct Line(String);
-
-impl Visit for Line {
-    fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
-        self.0 = format!("{} {}={value:?}", self.0, field.name());
-    }
-}
-
-/// Keeps every line.
-struct Lines(Arc<Mutex<Vec<String>>>);
-
-impl Subscriber for Lines {
-    fn enabled(&self, _: &Metadata<'_>) -> bool {
-        true
-    }
-
-    fn new_span(&self, _: &Attributes<'_>) -> Id {
-        Id::from_u64(1)
-    }
-
-    fn record(&self, _: &Id, _: &Record<'_>) {}
-
-    fn record_follows_from(&self, _: &Id, _: &Id) {}
-
-    fn event(&self, event: &Event<'_>) {
-        let mut line = Line(event.metadata().level().to_string());
-        event.record(&mut line);
-        self.0.lock().unwrap().push(line.0);
-    }
-
-    fn enter(&self, _: &Id) {}
-
-    fn exit(&self, _: &Id) {}
-}
 
 /// A clock that stands still.
 pub struct At(pub i64);

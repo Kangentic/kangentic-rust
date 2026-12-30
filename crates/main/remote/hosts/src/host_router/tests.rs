@@ -274,6 +274,7 @@ async fn asks_no_host_it_does_not_have_for_its_ports_or_anything_else() {
     let add = json!({ "op": "addHost", "hostId": "h", "connection": connection });
     let added = router.handle_request("remote", add, None).await;
     assert!(added.is_ok(), "{added:?}");
+    // This refusal is the router's own. 0.74.0 sends any method on to the host.
     let ask = json!({ "op": "helper", "hostId": "h", "method": "dance", "params": {} });
     let error = router
         .handle_request("remote", ask, None)
@@ -426,7 +427,7 @@ async fn what_listens_on_a_host_and_what_was_taken_back_come_as_the_host_says() 
 #[tokio::test(start_paused = true)]
 async fn a_forward_that_cannot_look_says_so_and_reports_the_fault() {
     let told = nothing_told();
-    let router = with_a_helper(json!("none"), &told).await;
+    let router = with_a_helper(json!(5), &told).await;
     let forward = json!({ "op": "setForwards", "hostId": "h", "ports": [3000] });
     router
         .handle_request("remote", forward, None)

@@ -7,7 +7,10 @@ use indexmap::IndexMap;
 use kangentic_ipc_task_handlers::app::SessionManager as TaskSessionManager;
 use kangentic_ipc_task_handlers::projects::ProjectSessions;
 use kangentic_ipc_task_handlers::task_move::outside::MoveSessions;
+use kangentic_pty_lifecycle::agent_parser::AgentParser;
+use kangentic_pty_sessions::agent::SessionAgent;
 use kangentic_pty_sessions::events::EventKind;
+use kangentic_pty_sessions::manager::StartInput;
 use kangentic_pty_sessions::reports::launch::LaunchRetryOutcome;
 use kangentic_quiet_sessions::{QuietSessions, play, settle};
 use kangentic_shared_types::{
@@ -78,6 +81,17 @@ fn keys<T>(map: &IndexMap<String, T>) -> Vec<&str> {
     keys.sort_unstable();
     keys
 }
+
+/// An agent that says when it has started.
+struct SaysWhenStarted;
+
+impl AgentParser for SaysWhenStarted {
+    fn reports_agent_start(&self) -> bool {
+        true
+    }
+}
+
+impl SessionAgent for SaysWhenStarted {}
 
 /// Whether the host was asked this of this terminal.
 fn was_told(asked: &[Value], kind: &str, pty_id: u64) -> bool {
@@ -412,8 +426,6 @@ fn a_project_that_closes_is_let_go_by_the_host() {
         let (quiet, app) = two().await;
         let closing = ProjectSessions::close_in_host(&app, "project-2");
         quiet.finish(closing).await.unwrap();
-        let ready = TaskSessionManager::end_ready_shells(&app, "project-2");
-        quiet.finish(ready).await.unwrap();
         let asked = quiet.take_asked();
         let closed: Vec<&Value> = asked
             .iter()
@@ -421,6 +433,24 @@ fn a_project_that_closes_is_let_go_by_the_host() {
             .collect();
         assert_eq!(closed.len(), 1, "{asked:?}");
         assert_eq!(closed[0]["params"]["projectId"], "project-2");
+
+        // A shell waits for a terminal of the project, and no session has it yet.
+        let ahead = input(&quiet, 3, json!({ "projectId": "project-2" }));
+        let opening = quiet.manager.open_ready_shell(ahead.into());
+        quiet.finish(opening).await.unwrap();
+        settle().await;
+        let shell = quiet.terminal_of("s-3").unwrap();
+        for (project_id, ends) in [("project-1", false), ("project-2", true)] {
+            let _ = quiet.take_asked();
+            let ending = TaskSessionManager::end_ready_shells(&app, project_id);
+            quiet.finish(ending).await.unwrap();
+            let asked = quiet.take_asked();
+            assert_eq!(
+                was_told(&asked, "kill", shell),
+                ends,
+                "{project_id}: {asked:?}"
+            );
+        }
     })
     .unwrap();
 }
@@ -478,17 +508,43 @@ fn what_a_failed_start_printed_is_read_once_its_agent_is_known_to_have_left() {
 
 // runs-here: the terminal host is a fake, so no process starts or ends.
 #[test]
-fn an_agent_that_nobody_can_see_is_not_ended_as_one_that_left() {
+fn an_agent_is_ended_as_one_that_left_only_once_its_start_is_known_to_have_failed() {
     play(async {
         let quiet = QuietSessions::new().await.unwrap();
         let app = AppTerminals(Rc::clone(&quiet.manager));
-        let line = json!({ "command": "claude", "agentName": "claude" });
-        quiet.start_agent(input(&quiet, 1, line)).await.unwrap();
+        // No process of a host is seen here, so what the terminal prints decides. A pane needs no link to its host.
+        let line = json!({
+            "command": "claude", "agentName": "claude",
+            "remote": { "hostId": "host-a", "cwd": "/srv/app", "shellName": "zsh" },
+            "shellFor": { "kind": "task", "taskId": "task-1" },
+        });
+        let mut start = StartInput::from(input(&quiet, 1, line));
+        start.agent = Some(Rc::new(SaysWhenStarted));
+        quiet.finish(quiet.manager.spawn(start)).await.unwrap();
 
         app.retire("s-1");
-        quiet.advance(1_000).await;
-
+        quiet.advance(31_000).await;
         assert_eq!(status(&quiet, "s-1"), Some(SessionStatus::Running));
+
+        // Whoever hears of the failed start decides what becomes of the session, so it still runs.
+        let heard = Rc::new(Cell::new(0));
+        let count = Rc::clone(&heard);
+        let _hearing = quiet
+            .manager
+            .events()
+            .on(EventKind::AgentNeverStarted, move |_| {
+                count.set(count.get() + 1)
+            });
+        let refusal = json!("zsh: command not found: claude");
+        quiet.host.answer("getRawScrollback", refusal);
+        let printed = json!({ "type": "outputSeen", "sessionId": "s-1", "chunks": 1 });
+        assert!(quiet.host.tell(printed));
+        settle().await;
+        assert_eq!(heard.get(), 1);
+        assert_eq!(status(&quiet, "s-1"), Some(SessionStatus::Running));
+
+        app.retire("s-1");
+        assert_eq!(status(&quiet, "s-1"), Some(SessionStatus::Exited));
     })
     .unwrap();
 }

@@ -16,8 +16,10 @@ mod base;
 mod desktop_boards;
 mod desktop_diffs;
 mod desktop_pause;
+mod desktop_starts;
 mod desktop_tasks;
 mod desktop_typing;
+mod desktop_workflows;
 mod feeds;
 mod identity;
 mod logged;
@@ -34,6 +36,9 @@ mod session;
 mod session_edges;
 mod session_transport;
 mod usage;
+#[path = "../../../agent/commands/src/tests/workflow_app.rs"]
+#[expect(dead_code, reason = "these tests need less of it")]
+mod workflow_app;
 mod world;
 
 pub(crate) use service::idle_bridge;

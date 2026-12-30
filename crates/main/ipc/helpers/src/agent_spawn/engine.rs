@@ -24,6 +24,7 @@ use kangentic_automations::{
     StartAgent,
 };
 use kangentic_browser_sessions::automation_config::resolve_browser_automation_config;
+use kangentic_db_repositories::RepositoryError;
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_shared_content::artifacts::design_guide_changes::design_guide_in_effect;
@@ -40,6 +41,7 @@ use kangentic_transition_engine::transition_engine::{
     LaunchAgent, StartAccounts, StartApp, StartHosts, StartParts, StartSessions,
     TransitionEngineConfig, condition_input,
 };
+use kangentic_workflows::WorkflowError;
 use kangentic_workflows::agent_app::Settings;
 
 use crate::app::{Agents, Failure, ToolServer};
@@ -140,23 +142,23 @@ impl ProjectEngines {
         &self,
         project_id: &str,
         project_path: Option<&str>,
-    ) -> Rc<dyn Fn() -> TransitionEngineConfig> {
+    ) -> Rc<dyn Fn() -> Result<TransitionEngineConfig, RepositoryError>> {
         let services = self.clone();
         let (project_id, project_path) = (project_id.to_owned(), project_path.map(str::to_owned));
         Rc::new(move || {
             let config = automation_agent_config(&*services.settings, project_path.as_deref());
             let project = services.repos.projects.get(&project_id);
-            let project = project.unwrap_or_else(|error| {
-                tracing::error!("[spawnAgent] The project of a start cannot be read: {error}");
-                None
-            });
+            let project = project.map_err(|error| match error {
+                WorkflowError::Repository(error) => error,
+                other => RepositoryError::Failed(other.to_string()),
+            })?;
             let board_branch = services.board.default_base_branch();
             let artifacts = config.artifacts.as_ref();
             let guide_changes =
                 artifacts.and_then(|artifacts| artifacts.design_guide_changes.as_deref());
             let connection = services.tools.connection(&project_id);
             let (url, token) = connection.map(|server| (server.url, server.token)).unzip();
-            TransitionEngineConfig {
+            Ok(TransitionEngineConfig {
                 permission_mode: config.agent.permission_mode.clone(),
                 project_path: project_path.clone(),
                 project_id: project_id.clone(),
@@ -177,7 +179,7 @@ impl ProjectEngines {
                 execution_servers: config.agent.execution_servers.clone(),
                 execution: config.agent.execution.clone(),
                 launch_options: config.agent.launch_options.clone(),
-            }
+            })
         })
     }
 
@@ -559,7 +561,7 @@ impl ColumnEngine for ProjectEngines {
                 signal: Some(check.signal),
                 timeout_ms: None,
             };
-            let call = check_call(automations.condition_call(task, column));
+            let call = check_call(automations.condition_call(task, column)?);
             let config = automation_agent_config(&*this.settings, project_path.as_deref());
             let input = prompt_input(input, check.extra);
             Ok(this.checks.check(config, input, limits, call).await)

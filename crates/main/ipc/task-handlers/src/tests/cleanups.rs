@@ -5,7 +5,7 @@ use std::time::Duration;
 use super::cleanup_world::{Cleanup, run};
 use crate::task_move::outside::TaskCleanups;
 
-// runs-here: the only process is git, in a temp folder. The terminals are made up.
+// runs-here: every terminal and program is made up.
 #[test]
 fn a_worktree_that_stayed_after_done_is_given_another_try_later() {
     run(async {

@@ -7,6 +7,7 @@ use std::error::Error;
 
 use kangentic_accounts::report::caught_of;
 use kangentic_agent_common::agent::agent_cli_not_found::AgentCliNotFoundError;
+use kangentic_agent_common::shared::abort_utils::is_abort_error;
 use kangentic_agent_mcp_http::error::ToolError;
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_artifacts::error::ArtifactError;
@@ -177,6 +178,10 @@ pub fn caught(error: &(dyn Error + 'static)) -> Caught {
     }
     if let Some(error) = error.downcast_ref::<HostRequestError>() {
         return Caught::named(error.name(), &error.to_string());
+    }
+    // By this name a report knows that nothing broke.
+    if is_abort_error(error) {
+        return Caught::named("AbortError", &error.to_string());
     }
     known_to_the_user(error).unwrap_or_else(|| {
         if let Some(error) = error.downcast_ref::<ToolError>() {

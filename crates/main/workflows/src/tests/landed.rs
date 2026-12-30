@@ -164,8 +164,11 @@ fn git_of_this_computer() -> Git {
     })
 }
 
+/// Leaves out the git settings of whoever runs the test, such as a hook or a key that signs each commit.
 fn git(folder: &Path, args: &[&str]) {
     let output = std::process::Command::new("git")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_CONFIG_GLOBAL", folder.join("no-such.gitconfig"))
         .args(["-c", "user.name=Test", "-c", "user.email=dev@example.com"])
         .args(args)
         .current_dir(folder)

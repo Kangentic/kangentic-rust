@@ -32,7 +32,6 @@ use serde_json::{Value, json};
 
 use super::bench::{Answer, Bench, Values, replay};
 use super::cases;
-use super::testing_log::Log;
 use super::world::{FakeApp, World};
 use crate::app::{
     AgentSessionReport, Agents, BackgroundStop, BackgroundStopper, EventListener, Failure,
@@ -52,6 +51,7 @@ use crate::command_terminal_leftovers::{
     CommandTerminalLeftoverParts, CommandTerminalLeftoverReaper, CommandTerminalLeftovers,
     LaterReapOutcome, LeftoverApp, ReapAttempt, ReapReportHold, RespawnOutcome,
 };
+use kangentic_port_fixtures::Log;
 
 /// Who listens to one event.
 struct Listeners<Listener: ?Sized>(RefCell<Vec<(u32, Rc<Listener>)>>, Cell<u32>);
@@ -659,8 +659,9 @@ impl TerminalHistoryApp for FakeApp {
         self.tell("claim-restore", json!([project_id]))
     }
 
-    fn remote_conversation_ids(&self, project_id: &str) -> Vec<String> {
-        self.quiet("remote-ids", project_id).unwrap_or_default()
+    fn remote_conversation_ids(&self, project_id: &str) -> Result<Vec<String>, Failure> {
+        let held = self.look("remote-ids", project_id)?;
+        Ok(serde_json::from_value::<Option<_>>(held)?.unwrap_or_default())
     }
 }
 
@@ -802,7 +803,7 @@ fn of_history(app: &Terminals, method: &str, values: &Values<'_>) -> Answer {
         }
         "claim" => {
             let claimed = history.claim_resume(&values.text(0), &values.text(1));
-            return Answer::Now(Ok(json!(claimed)));
+            return Answer::Now(claimed.map(Value::from));
         }
         "settle-resume" => {
             history.settle_resume(&values.text(0), &values.text(1), optional(2).as_deref());

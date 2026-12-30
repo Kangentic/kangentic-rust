@@ -13,7 +13,7 @@ use kangentic_automations::app::{Failure, FixedTags, Reports};
 use kangentic_automations::turn_app::{AgentSessions, TurnQuery, TurnTranscripts};
 use kangentic_automations::turn_end::{CarriedTurns, RecapTurns, TurnReader, TypedMessages};
 use kangentic_database::project_in_memory;
-use kangentic_db_repositories::SessionRepository;
+use kangentic_db_repositories::{SessionRepository, typed_message_key};
 use kangentic_retrieval_index::calls::CallError;
 use kangentic_shared_types::Session;
 use kangentic_transition_engine_session_startup::{StartupTurns, StartupWorkflows, TurnRecords};
@@ -192,12 +192,15 @@ fn a_start_writes_down_what_it_typed_marks_a_recap_and_hands_the_cut_off_turn_on
     };
 
     turns.note_typed("project", "new", "Go on with the plan.");
-    let typed_into: String = connection
-        .query_row("SELECT session_id FROM session_typed_messages", [], |row| {
-            row.get(0)
-        })
+    let noted: (String, String) = connection
+        .query_row(
+            "SELECT session_id, text_hash FROM session_typed_messages",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
         .unwrap();
-    assert_eq!(typed_into, "new");
+    let key = typed_message_key("Go on with the plan.").unwrap();
+    assert_eq!(noted, ("new".to_owned(), key));
 
     turns.mark_recap("new");
     assert!(turns.recaps.is_expired("new"));

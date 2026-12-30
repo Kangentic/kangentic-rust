@@ -353,13 +353,19 @@ impl<R: AutomationRunner> ColumnAutomations<R> {
     }
 
     /// `conditionCheckCall`
-    #[must_use]
-    pub fn condition_call(&self, task: &Task, column: &Swimlane) -> ConditionCall {
-        ConditionCall {
-            project_id: (self.starts.parts.config)().project_id,
+    ///
+    /// # Errors
+    /// When the project cannot be read.
+    pub fn condition_call(
+        &self,
+        task: &Task,
+        column: &Swimlane,
+    ) -> Result<ConditionCall, RepositoryError> {
+        Ok(ConditionCall {
+            project_id: (self.starts.parts.config)()?.project_id,
             task_id: task.id.clone(),
             swimlane_id: column.id.clone(),
-        }
+        })
     }
 
     /// `checkRowConditions`: answers the conditions of some rows outside a group.
@@ -378,7 +384,7 @@ impl<R: AutomationRunner> ColumnAutomations<R> {
         let view = automation_task_view(task, column.role.as_ref(), trigger);
         let vars = self.template_vars(&view, column, trigger, columns, None)?;
         let input = condition_input(&view, column, trigger, rows, &vars, columns, None);
-        let call = self.condition_call(task, column);
+        let call = self.condition_call(task, column)?;
         let answered = self.runner.check_conditions(input, limits, call).await;
         Ok(answered.map_err(ConditionsUnchecked::from))
     }
@@ -451,7 +457,7 @@ impl<R: AutomationRunner> ColumnAutomations<R> {
         options: GroupOptions<'_, R>,
     ) -> Result<R::Summary, GroupError> {
         let parts = &self.starts.parts;
-        let config = (parts.config)();
+        let config = (parts.config)()?;
         let columns = options.columns;
         let agent_reply = options.agent_reply.clone().flatten();
         let view = Rc::new(automation_task_view(task, column.role.as_ref(), trigger).into_owned());
@@ -463,10 +469,14 @@ impl<R: AutomationRunner> ColumnAutomations<R> {
             project_path,
             &*parts.app_folder,
         );
-        let check_conditions = options.condition_answers.is_none().then(|| {
+        let is_unchecked = options.condition_answers.is_none();
+        let call = is_unchecked
+            .then(|| self.condition_call(task, column))
+            .transpose()?;
+        let check_conditions = call.map(|call| {
             let (view, vars, column) = (Rc::clone(&view), Rc::clone(&vars), column.clone());
             let (from, to) = (columns.from.cloned(), columns.to.cloned());
-            let (runner, call) = (Rc::clone(&self.runner), self.condition_call(task, &column));
+            let runner = Rc::clone(&self.runner);
             let check = move |rows: Vec<ColumnAutomation>, limits: R::Limits| {
                 let columns = GroupColumns {
                     from: from.as_ref(),

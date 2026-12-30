@@ -1,6 +1,6 @@
 //! What the originals ask of a disk, beside what `kangentic-agent-launch` has.
 
-use std::io;
+use std::io::{self, ErrorKind};
 use std::thread;
 use std::time::Duration;
 
@@ -36,13 +36,30 @@ pub fn folders_and_links_in(
     Ok(names)
 }
 
+/// `EBUSY`, `EMFILE`, `ENFILE`, `ENOTEMPTY` or `EPERM`: what Node removes a tree again for.
+fn may_pass(error: &io::Error) -> bool {
+    /// Access denied, too many open files, and held by another program in two ways.
+    const ON_WINDOWS: [i32; 4] = [5, 4, 32, 33];
+    /// The same numbers on Linux and macOS: `EPERM`, `EBUSY`, `ENFILE`, `EMFILE`.
+    const ELSEWHERE: [i32; 4] = [1, 16, 23, 24];
+    let numbers = if cfg!(windows) { ON_WINDOWS } else { ELSEWHERE };
+    error.kind() == ErrorKind::DirectoryNotEmpty
+        || match error.raw_os_error() {
+            Some(number) => numbers.contains(&number),
+            None => matches!(
+                error.kind(),
+                ErrorKind::PermissionDenied | ErrorKind::ResourceBusy
+            ),
+        }
+}
+
 /// `fs.rm(path, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })`, whose failure nobody reads.
 pub fn remove_tree_when_free(files: &(impl Files + ?Sized), path: &str) {
     for wait_ms in [100, 200, 300] {
-        if files.remove_tree(path).is_ok() {
-            return;
+        match files.remove_tree(path) {
+            Err(error) if may_pass(&error) => thread::sleep(Duration::from_millis(wait_ms)),
+            _ => return,
         }
-        thread::sleep(Duration::from_millis(wait_ms));
     }
     // What stays after the last try is the session of a run that is over.
     let _ = files.remove_tree(path);

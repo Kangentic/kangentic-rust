@@ -246,6 +246,7 @@ const SETTINGS: Array<[SystemWorld, Call[]]> = [
   [{ ...OPEN, answers: { effective: { git: null }, 'board-branch': 'shared', 'stop-script': 'stop' } }, [send('config:get')]],
   [{ ...OPEN, answers: { effective: { git: null }, 'stop-script': 'stop' } }, [['send-wrong', 'config:get']]],
   [{ ...OPEN, answers: { effective: { git: null } } }, [send('config:get')]],
+  [{ ...OPEN, answers: { effective: { git: 5 }, 'board-branch': 'shared', 'stop-script': 'stop' } }, [send('config:get')]],
   [{}, [send('config:syncDefaultToProjects', { agent: { cliPaths: { codex: '/bin/codex' } } })]],
   [{ ...OPEN, answers: { overrides: { $by: { '/p': { git: { autoFetch: true }, agent: { cliPaths: { claude: '/bin/claude' } } } } }, 'overrides-written': { $by: { '/q': false } } } }, OVERRIDES],
   // The folder of the open project takes no file.

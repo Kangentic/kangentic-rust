@@ -479,7 +479,7 @@ mod tests {
     use serde_json::json;
 
     use super::{Guards, InjectionOutcome, warn_of_pointer};
-    use crate::tests::testing_log::Log;
+    use kangentic_port_fixtures::Log;
 
     /// The new agent goes on without the old conversation when the paste of its place fails, and only the log says so.
     #[test]

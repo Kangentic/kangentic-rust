@@ -566,9 +566,10 @@ fn says_that_a_document_could_not_be_removed() {
     }
 }
 
-/// A removal that fails halfway must not leave a document that counts as indexed and has no pieces, or the other way round.
+/// The pieces go first, and the row that says the document is indexed goes last, in a write of its own. So when
+/// the pieces cannot go, that row stays too.
 #[test]
-fn keeps_a_document_whole_when_removing_it_fails_halfway() {
+fn keeps_the_index_state_of_a_document_whose_pieces_could_not_be_removed() {
     let database = Shared::project();
     database.on(|connection| {
         let store = RetrievalStore::new(connection);

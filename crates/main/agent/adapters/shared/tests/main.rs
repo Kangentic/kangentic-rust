@@ -151,16 +151,16 @@ fn removes_a_tree_once_its_files_are_free_and_gives_up_after_a_while() {
     frees.join().unwrap();
 }
 
-/// A path below a file is removed by no try. It waits between the tries as Node does, and then gives up.
+/// A path below a file is removed by no try, so there is a single one.
 #[cfg(unix)]
 #[test]
-fn gives_up_on_a_tree_that_cannot_be_removed() {
+fn waits_for_no_tree_that_a_wait_does_not_free() {
     let folder = folder();
     let file = path_in(&folder, "log");
     fs::write(&file, "x").unwrap();
     let start = std::time::Instant::now();
     remove_tree_when_free(&SystemFiles, &path_in(&folder, "log/below"));
-    assert!(start.elapsed() >= Duration::from_millis(600));
+    assert!(start.elapsed() < Duration::from_millis(600));
     assert!(fs::exists(&file).unwrap());
 }
 

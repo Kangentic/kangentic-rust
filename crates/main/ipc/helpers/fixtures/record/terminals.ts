@@ -324,6 +324,10 @@ const HISTORY: Array<[World, Call[]]> = [
   [{ sql: { p: [stored('one'), stored('two'), stored('gone')] }, answers: { available: { $by: { one: { $throws: 'No disk' }, two: { $after: 100, $value: true }, gone: { $after: 100, $value: false } } } } }, [
     begin, ['list', 'p'], ['tick', 100], now('available', true), ['list', 'p'],
   ]],
+  // Nobody can say what the host holds: nothing is resumed, and no row is taken for unused.
+  [{ sql: { p: [stored('one'), stored('unused', { touched_at: null, ended_at: null })] }, answers: { available: true, 'remote-ids': { $by: { p: { $throws: 'The rows are gone' } } } } }, [
+    begin, ['claim', 'p', 'one'], ['list', 'p'], ['rename', 'p', 'one', 'x'], ['remove', 'p', 'one'], ['rename', 'p', 'nobody', 'x'], ['rows'],
+  ]],
   // The project is removed while the list looks.
   [{ sql: { p: [stored('gone'), stored('open-ended', { ended_at: null })] }, answers: { available: { $by: { gone: { $after: 100, $value: false }, 'open-ended': { $after: 100, $value: true } } } } }, [
     begin, ['list', 'p'], ['close', 'p'], ['tick', 100],

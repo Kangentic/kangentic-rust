@@ -132,14 +132,12 @@ impl TaskAgents for ProjectAgents {
         self.project.task_run_groups()
     }
 
-    /// In the original a session that cannot be read fails the whole command. The commands have no error for it
-    /// here, so the task reads as one without an agent.
-    fn state(&self, task: &Task, role: Option<SwimlaneRole>) -> TaskAgentState {
-        let state = self.project.task_agent_state(task, role);
-        state.unwrap_or_else(|error| {
-            tracing::error!("[MCP] could not read the state of a task's agent: {error}");
-            TaskAgentState::None
-        })
+    fn state(
+        &self,
+        task: &Task,
+        role: Option<SwimlaneRole>,
+    ) -> Result<TaskAgentState, CommandError> {
+        Ok(self.project.task_agent_state(task, role)?)
     }
 
     fn display_name(&self, agent: &str) -> Option<String> {

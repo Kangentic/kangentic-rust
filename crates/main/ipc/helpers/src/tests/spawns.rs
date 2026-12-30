@@ -71,7 +71,6 @@ use super::start_world::{
 };
 use super::task_cleanup::{DiskWork, asks_disk};
 use super::task_git::FakeWorktrees;
-use super::testing_log::Log;
 use super::world::{FakeApp, World};
 use crate::agent_spawn::{
     AgentSpawns, AppStarts, AutoSpawnOptions, AutoSpawns, EarlyLauncher, ProjectEngines,
@@ -90,6 +89,7 @@ use crate::pending_conversation_expired::PendingConversationExpired;
 use crate::program_update_sessions::{AppWork, PendingWork};
 use crate::task_git::notices::SpawnNotices;
 use crate::task_git::{InitScriptMode, TaskGit};
+use kangentic_port_fixtures::Log;
 
 const TASK: &str = "task-1234567890";
 const TO_DO: &str = "00000000-0000-4000-8000-000000000001";
@@ -869,7 +869,7 @@ impl WorkflowHolds for Recovering {
 #[test]
 fn work_on_its_way_to_an_agent_is_seen_for_its_task() {
     let bench = Bench::new();
-    let app = app(&bench, World::default());
+    let app = app(&bench, a_world(&[], &[], json!({})));
     let scheduler = TerminalSubmitScheduler::new(
         MainThread {
             timers: bench.timers.clone(),
@@ -899,6 +899,10 @@ fn work_on_its_way_to_an_agent_is_seen_for_its_task() {
     assert_eq!(asked("none"), [false; 6]);
     assert!(work.starting().is_empty());
 
+    call(&app, "hold", &Values::of(&[json!("Wait")]));
+    // Until something carries it to an agent, it is on no way.
+    assert_eq!(asked(TASK), [false; 6]);
+    let _claim = app.spawns.held.claim("p", TASK).unwrap();
     let controller = AbortController::new();
     let _delivery = passes.track_delivery("message", &controller);
     let _group = passes.track_group("group", &controller);
@@ -923,6 +927,7 @@ fn work_on_its_way_to_an_agent_is_seen_for_its_task() {
         .emit("starting", SpawnPhase::StartingAgent);
 
     for (task, seen) in [
+        (TASK, 0),
         ("message", 1),
         ("keys", 2),
         ("follow", 3),
@@ -1286,7 +1291,8 @@ fn a_message_that_failed_before_its_run_was_written_down_shows_as_failed() {
 }
 
 /// `autoSpawnForTask`: the start is looked at once more when it has the task's lock back. One that was taken over
-/// while it waited for the lock starts no agent.
+/// while it waited for the lock starts no agent. It writes no agent into the task either, which is the first thing
+/// that a first start does.
 // runs-here: every agent, terminal and script is a fake that writes down what it was asked.
 #[test]
 fn a_start_taken_over_while_it_waits_for_the_tasks_lock_starts_no_agent() {
@@ -1297,7 +1303,8 @@ fn a_start_taken_over_while_it_waits_for_the_tasks_lock_starts_no_agent() {
         });
         let answers = json!({ "ensure": tree, "lock-task": { "$each": [null, { "$after": 20 }] } });
         let bench = Bench::new();
-        let app = app(&bench, a_world(&[], &[], answers));
+        let columns = [("run_mode", "agent_override")];
+        let app = app(&bench, a_world(&columns, &[], answers));
         let mut calls = vec![json!(["auto", EXECUTING, {}, "p"])];
         if is_taken_over {
             calls.push(json!(["abort-resume"]));
@@ -1306,6 +1313,9 @@ fn a_start_taken_over_while_it_waits_for_the_tasks_lock_starts_no_agent() {
         let events = run_calls(&bench, &app, &calls);
         let started = named(&events, "spawn").len();
         assert_eq!(started, usize::from(!is_taken_over), "{events:?}");
+        let settled = app.fake().rows("p", "SELECT agent_override FROM tasks");
+        let agent = (!is_taken_over).then_some("claude");
+        assert_eq!(settled, json!([{ "agent_override": agent }]));
     }
 }
 
@@ -1408,24 +1418,15 @@ fn keys_for_a_queued_agent_wait_under_their_task() {
     assert!(!scheduler.has_pending("session"));
 }
 
-/// A project that cannot be read is logged, not passed over in silence.
+/// Without its project a start would run in the wrong folder, so there is none.
 #[test]
-fn a_project_that_cannot_be_read_for_a_start_is_logged() {
+fn a_project_that_cannot_be_read_fails_what_asks_for_it() {
     let bench = Bench::new();
     let app = app(&bench, a_world(&[], &[], json!({})));
     let engine = app.spawns.engines.of("broken", Some("/p"));
     let (task, column) = (app.task(), app.lane(EXECUTING));
-    let log = Log::listen();
     let call = engine.automations.condition_call(&task, &column);
-    assert_eq!(call.project_id, "broken");
-    log.assert_says(
-        &[
-            "ERROR",
-            "[spawnAgent] The project of a start cannot be read:",
-            "The projects cannot be read",
-        ],
-        &[],
-    );
+    assert_eq!(call.unwrap_err().to_string(), "The projects cannot be read");
 }
 
 /// `runOnHost` of `transition-engine.ts`: the script of a project on a host runs there or not at all. It never runs

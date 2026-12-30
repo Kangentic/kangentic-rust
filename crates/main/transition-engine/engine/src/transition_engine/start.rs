@@ -126,7 +126,7 @@ impl AgentStarts {
             ..
         } = options;
         let parts = &self.parts;
-        let config = (parts.config)();
+        let config = (parts.config)()?;
         let project_path = config.project_path.as_deref();
         let agent_name = options
             .agent_override
@@ -725,7 +725,7 @@ impl AgentStarts {
             Ok(())
         })?;
         if let Some(prompt) = given(record.prompt) {
-            let project_id = (parts.config)().project_id;
+            let project_id = (parts.config)()?.project_id;
             parts.app.note_typed(&project_id, session_id, prompt);
         }
         parts.sessions.reannounce_open_turn(session_id);

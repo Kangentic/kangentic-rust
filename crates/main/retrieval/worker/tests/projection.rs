@@ -144,6 +144,8 @@ struct World {
     clock: Recorded,
     graph: GraphService<Shared>,
     last_key: RefCell<Option<String>>,
+    /// How often the last pass asked whether it has to stop.
+    asked: Rc<Cell<u32>>,
 }
 
 impl World {
@@ -168,6 +170,7 @@ impl World {
             clock,
             graph,
             last_key: RefCell::new(None),
+            asked: Rc::default(),
         }
     }
 
@@ -185,7 +188,8 @@ impl World {
                     .unwrap();
             }
         }));
-        let (stop_after, asked) = (options.stop_after, Cell::new(0));
+        let (stop_after, asked) = (options.stop_after, Rc::clone(&self.asked));
+        asked.set(0);
         let answer: Rc<RefCell<Option<Value>>> = Rc::default();
         let (database, clock, result) = (
             self.database.clone(),
@@ -480,25 +484,48 @@ async fn sixty_conversations() -> World {
     world
 }
 
+/// How often a pass over the 60 conversations, of one piece each, asks whether it has to stop.
+const TIMES_ASKED: u32 = {
+    // Before the one page of kept sums, which is empty.
+    let kept_sums = 1;
+    // Before its piece, before the vector, before the look for more pieces, and before its sum is kept.
+    let conversations = 60 * 4;
+    let all_read = 1;
+    // Before every 32 rows.
+    let neighbors = 2;
+    // The clock stands still meanwhile, so the layout and the count of each set of regions are one slice.
+    let layout = 1;
+    // Before 50 conversations, the other 10, and a page with none.
+    let metadata = 3;
+    let regions = 3;
+    kept_sums + conversations + all_read + neighbors + layout + metadata + regions
+};
+
 #[tokio::test]
 async fn a_pass_that_is_stopped_at_any_point_builds_no_map() {
     let work = async {
         let world = sixty_conversations().await;
-        let mut stopped = 0;
-        loop {
+        for stop_after in 0..=TIMES_ASKED {
             let options = PassOptions {
-                stop_after: Some(stopped),
+                stop_after: Some(stop_after),
                 ..PassOptions::default()
             };
             let answer = world.pass(options).await;
-            if !answer.is_null() {
+            let asked = world.asked.get();
+            if stop_after < TIMES_ASKED {
+                // It ends at the first yes.
+                assert_eq!((answer, asked), (Value::Null, stop_after + 1));
+            } else {
+                // Nobody told this one to stop.
                 assert!(answer.get("map").is_some(), "{answer}");
-                break;
+                assert_eq!(asked, TIMES_ASKED);
             }
-            stopped += 1;
-            assert!(stopped < 2_000, "it never got through");
+            // The next pass finds no sums of this one, and so asks at the same points.
+            world
+                .database
+                .on(|connection| connection.execute("DELETE FROM memory_doc_sums", []))
+                .unwrap();
         }
-        assert!(stopped > 3, "{stopped}");
     };
     tokio::task::LocalSet::new().run_until(work).await;
 }

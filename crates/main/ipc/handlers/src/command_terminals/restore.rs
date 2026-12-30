@@ -221,7 +221,7 @@ impl CommandTerminals {
             }
             if parts
                 .history
-                .claim_resume(project_id, &row.agent_session_id)
+                .claim_resume(project_id, &row.agent_session_id)?
             {
                 pass.claimed.borrow_mut().push(row);
             }
@@ -346,6 +346,17 @@ impl CommandTerminals {
             .borrow_mut()
             .entry(session.project_id.clone())
             .or_default();
+        let claimed = parts
+            .history
+            .claim_resume(&session.project_id, &agent_session_id);
+        let is_claimed = claimed
+            .inspect_err(|error| {
+                let short_id = js::first_units(&agent_session_id, 8);
+                tracing::warn!(
+                    "[COMMAND_TERMINAL] {short_id} could not be held for its restore: {error}"
+                );
+            })
+            .ok()?;
         let label = session
             .command_terminal_label
             .as_ref()
@@ -357,9 +368,7 @@ impl CommandTerminals {
         Some(LostCommandTerminal {
             session_id: session.id.clone(),
             slot: slot_of(session).map(str::to_owned),
-            is_claimed: parts
-                .history
-                .claim_resume(&session.project_id, &agent_session_id),
+            is_claimed,
             ended: EndedCommandTerminal {
                 agent_name: parts.sessions.agent_name(&session.id),
                 agent_session_id: Some(agent_session_id.clone()),

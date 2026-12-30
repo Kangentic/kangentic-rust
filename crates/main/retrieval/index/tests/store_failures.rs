@@ -288,16 +288,23 @@ fn a_search_for_work_that_cannot_read_says_so() {
         assert!(store.count_chunks_needing_embedding("m").is_err());
         assert!(store.has_embeddings_from_other_model("m").is_err());
     });
-    // The pieces that wait read well, and one of another model does not.
+    // The piece that waits reads well, and the one of another model does not: the view asks for a number that
+    // is too large as soon as a row has a model.
     let (database, id) = with_vectors();
     database.on(|connection| {
-        connection
-            .execute(
-                "UPDATE memory_chunks SET embedded_model = 'old', role = x'00' WHERE id = ?",
-                [id],
-            )
-            .unwrap();
         let store = RetrievalStore::new(connection);
+        store
+            .upsert_document(&document(None), &[chunk(1, None)], 1, &RecordedStamps)
+            .unwrap();
+        connection
+            .execute_batch(&format!(
+                "UPDATE memory_chunks SET embedded_model = 'old' WHERE id = {id};
+                 CREATE TEMP VIEW memory_chunks AS
+                   SELECT *, abs(-9223372036854775807 - (embedded_model IS NOT NULL)) AS too_large
+                   FROM main.memory_chunks"
+            ))
+            .unwrap();
+        assert_eq!(store.chunks_needing_embedding("m", 1).unwrap().len(), 1);
         assert!(store.chunks_needing_embedding("m", 10).is_err());
     });
 }

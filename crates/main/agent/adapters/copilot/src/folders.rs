@@ -76,15 +76,3 @@ pub(crate) fn rename_when_free(
     }
     files.rename(from, to)
 }
-
-/// `fs.rmSync(path, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })`, whose failure nobody reads.
-pub(crate) fn remove_tree_when_free(files: &(impl Files + ?Sized), path: &str) {
-    for wait_ms in [100, 200, 300] {
-        if files.remove_tree(path).is_ok() {
-            return;
-        }
-        thread::sleep(Duration::from_millis(wait_ms));
-    }
-    // What stays after the last try is never read as a session.
-    let _ = files.remove_tree(path);
-}

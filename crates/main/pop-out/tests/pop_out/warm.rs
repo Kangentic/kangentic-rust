@@ -523,9 +523,8 @@ fn a_window_that_closes_while_its_place_waits_to_be_saved_saves_none() {
     window.tell(WindowEvent::Moved);
     window.destroyed.set(true);
     window.tell(WindowEvent::Closed);
-    let saved = bench.saves();
     bench.passes(PREWARM_LINGER);
-    assert_eq!(bench.saves(), saved);
+    assert_eq!(bench.saves(), 0);
 }
 
 #[test]

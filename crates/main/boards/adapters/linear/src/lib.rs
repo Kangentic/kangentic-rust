@@ -11,9 +11,6 @@ mod oauth;
 #[path = "../../../shared/src/testing.rs"]
 mod testing;
 #[cfg(test)]
-#[path = "../../../shared/src/testing_log.rs"]
-mod testing_log;
-#[cfg(test)]
 mod tests;
 mod tokens;
 

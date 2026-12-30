@@ -467,7 +467,7 @@ async fn knows_no_policies_however_often_they_cannot_be_read() {
     let answers = ["no json", "no json"].map(|text| Answer::Printed(text.to_owned()));
     let rig = rig(Some(answers.into()), FakeHttp::default(), "UTC", false);
     let project = "11111111-1111-1111-1111-111111111111";
-    let log = crate::testing_log::Log::listen();
+    let log = kangentic_port_fixtures::Log::listen();
     for _ in 0..2 {
         let read = rig
             .azure

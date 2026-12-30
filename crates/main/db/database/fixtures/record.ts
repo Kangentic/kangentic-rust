@@ -109,6 +109,8 @@ const PROJECT_CHANGES: string[][] = [
     transition('t-1', TO_DO, PLANNING, 'action-1', 4), transition('t-2', EXECUTING, PLANNING, 'action-1', 2),
     transition('t-3', TO_DO, PLANNING, 'action-2', 1), transition('t-4', TO_DO, EXECUTING, 'action-1', 0),
   ],
+  // An order that is no whole number stays what it is.
+  [action('action-1', 'send_command', '{}'), transition('t-1', TO_DO, PLANNING, 'action-1', 1.5), transition('t-2', TO_DO, EXECUTING, 'action-1', 0), "UPDATE swimlane_transitions SET execution_order = 'first' WHERE id = 't-2'"],
   // One move from any column is there, so the explicit one stays as well.
   [action('action-1', 'send_command', '{}'), transition('t-1', '*', PLANNING, 'action-1', 0), transition('t-2', TO_DO, EXECUTING, 'action-1', 0)],
   // Both passes over the actions that start an agent, and no other type.

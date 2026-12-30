@@ -550,7 +550,7 @@ mod tests {
     use super::*;
     use crate::tests::cleanup_world::{Cleanup, run, task};
 
-    // runs-here: the only process is git, in a temp folder. The terminals are made up.
+    // runs-here: every terminal and program is made up.
     #[test]
     fn the_sweep_knows_a_task_with_a_pull_request_or_a_pushed_branch_from_one_without() {
         run(async {
@@ -563,7 +563,7 @@ mod tests {
         });
     }
 
-    // runs-here: the only process is git, in a temp folder. The terminals are made up.
+    // runs-here: every terminal and program is made up.
     #[test]
     fn the_sweep_ends_the_terminal_it_names_and_hears_when_there_is_none() {
         run(async {
@@ -579,6 +579,7 @@ mod tests {
                 [
                     "kill s-1",
                     "await exit s-2",
+                    "exited s-2",
                     "remove s-3",
                     "wait for the count in a folder",
                 ]
@@ -591,7 +592,7 @@ mod tests {
     }
 
     /// A task whose program still runs in its worktree keeps that worktree.
-    // runs-here: the only process is git, in a temp folder. The programs are made up.
+    // runs-here: every terminal and program is made up.
     #[test]
     fn the_sweep_knows_which_task_still_runs_something_in_its_worktree() {
         run(async {
@@ -642,10 +643,12 @@ mod tests {
             ProjectAccess::Owner,
         ));
         let file = PathBuf::from(database_path(&databases, "project-1"));
-        assert_eq!(file, folder.path().join("data/projects/project-1.db"));
+        // The temp folder can have a short name on Windows, and the app takes the long one.
+        let expected = "data/projects/project-1.db";
+        assert!(file.ends_with(expected), "{}", file.display());
 
         let kept = KeptDatabase::open(&databases, "project-1").unwrap();
-        assert!(file.exists());
+        assert!(file.exists() && folder.path().join(expected).exists());
         assert_eq!(kept.token().unwrap(), None);
         kept.set_token("token-1").unwrap();
         assert_eq!(kept.token().unwrap().as_deref(), Some("token-1"));

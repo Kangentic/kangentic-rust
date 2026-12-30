@@ -4,44 +4,22 @@
 #![allow(dead_code, reason = "each crate that takes this in uses a part of it")]
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashSet;
 use std::error::Error;
-use std::path::Path;
-use std::process::Command;
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::Arc;
 
-use futures_util::future::{BoxFuture, LocalBoxFuture};
+use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::{SystemClock, Timers};
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::which::look_up_on_path;
-use kangentic_agent_common::clock::Clock;
-use kangentic_agent_common::files::{Files, SystemFiles};
-use kangentic_agent_common::process::SystemProcesses;
-use kangentic_agent_common::shared::child_env::process_environment;
-use kangentic_agent_common::telemetry::{HandledError, Telemetry};
-use kangentic_agent_common::utility_process::off_main_cli::OffMain;
-use kangentic_agent_common::utility_process::restart_policy::UtilityRestartPolicy;
+use kangentic_agent_common::files::SystemFiles;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_automations::AbortSignal;
 use kangentic_automations::stop_script::TerminalStopTask;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{FailureLog, LocalAttachmentFiles, SoftAccess};
-use kangentic_git_core::error::{Cause, PlainError};
-use kangentic_git_core::line_count::line_count_client::line_count_policy_options;
-use kangentic_git_core::spawn_with_abort::ShellLaunch;
-use kangentic_git_core::zombie_reaper::{ReapedProcess, WorktreeHolder};
-use kangentic_git_core::{Git, GitParts};
-use kangentic_git_worktrees::disk::{DiskError, WorktreeDisk};
-use kangentic_git_worktrees::local_only_commits::PullRequests;
-use kangentic_git_worktrees::work_state::{CreatePullRequestAvailability, PullRequestHeadLocation};
-use kangentic_git_worktrees::worktree_copy::worktree_copy_client::{
-    WorktreeCopyClient, worktree_copy_policy_options,
-};
-use kangentic_git_worktrees::worktree_removal::WorktreeProcesses;
-use kangentic_git_worktrees::worktrees::{AppFiles, DirectoryMoves, Worktrees, WorktreesParts};
+use kangentic_git_core::worktree_head::WorktreeHead;
+use kangentic_git_worktrees::remote_worktree::{RemoteWorktreeOwnership, WorktreeOwner};
+use kangentic_git_worktrees::worktree_removal::WorktreeRemovalProfile;
 use kangentic_ipc_helpers::app::{
     Agents, AppState, Failure, FixedTags, MainWindow, OpenProject, Reports, ServiceAgent,
     SessionPathContext, Sessions, TaskLock, TaskLocks,
@@ -50,17 +28,20 @@ use kangentic_ipc_helpers::leftover_process_reports::{
     LeftoverProcessReports, REPORT_MAX_WAIT, REPORT_QUIET,
 };
 use kangentic_ipc_helpers::project_repos::ProjectRepos;
+use kangentic_ipc_helpers::session_folders::FolderRemoval;
 use kangentic_ipc_helpers::task_cleanup::outside::{
-    ChurnReads, DesignAgentEnds, DraftRemoval, ReapRequest, TaskSessions, TerminalStops,
+    ChurnReads, DesignAgentEnds, DraftRemoval, ReapRequest, RemovableWorktrees, TaskSessions,
+    TerminalStops, WorktreeRemover,
 };
 use kangentic_ipc_helpers::task_cleanup::{AccountStops, DoneRemovalRetries, TaskCleanup};
 use kangentic_ipc_helpers::task_delete::{AskedTaskIds, TaskArtifacts, TaskDeletion, WorkflowNews};
+use kangentic_ipc_helpers::task_git::outside::{Held, Work};
 use kangentic_ipc_helpers::task_windows::{PopOutWindows, TaskBrowsers, TaskWindows};
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_pty_output::process_tag::scan::ProcessIdentity;
 use kangentic_shared_types::{
-    AppConfig, AutoCommandResultNotice, ConversationExpiredNotice, LeftoverProcessReport, PRState,
-    Project, Session, SpawnWarningKind, StoredCliTarget, Task,
+    AppConfig, AutoCommandResultNotice, ConversationExpiredNotice, LeftoverProcessReport, Project,
+    Session, SpawnWarningKind, StoredCliTarget, Task,
 };
 use kangentic_transition_engine::cleanup_outside::SessionEnds;
 use kangentic_transition_engine::session_disk::SessionDisk;
@@ -69,252 +50,14 @@ use kangentic_workflows::agent_app::{Background, Settings};
 use kangentic_workflows::app::{Database, Databases, Projects};
 use rusqlite::Connection;
 use serde::de::DeserializeOwned;
-use serde_json::{Map, Value, json};
-use tokio::task::{JoinHandle, LocalSet};
+use serde_json::{Value, json};
+use tokio::task::{LocalSet, yield_now};
 
-struct FixedClock;
-
-impl Clock for FixedClock {
-    fn now_ms(&self) -> i64 {
-        1_766_480_887_654
-    }
-}
-
-/// What git and the worktrees would have reported.
-#[derive(Default)]
-struct Reported(Mutex<Vec<String>>);
-
-impl Telemetry for Reported {
-    fn track_event(&self, _: &str, _: Map<String, Value>) {}
-
-    fn report_handled_error(&self, _: HandledError) {
-        self.0.lock().unwrap().push("a handled error".to_owned());
-    }
-
-    fn redact_event_text(&self, text: &str) -> String {
-        text.to_owned()
-    }
-}
-
-impl ErrorReports for Reported {
-    fn report_handled_error(&self, error: &Caught, _: ReportDetails) -> bool {
-        self.0.lock().unwrap().push(error.to_string());
-        false
-    }
-
-    fn is_shutting_down(&self) -> bool {
-        false
-    }
-}
-
-struct NoPullRequests;
-
-impl PullRequests for NoPullRequests {
-    fn state_by_number<'a>(
-        &'a self,
-        _: &'a str,
-        _: f64,
-    ) -> BoxFuture<'a, Result<Option<PRState>, Cause>> {
-        unreachable!("a removal asks for no pull request")
-    }
-
-    fn is_foreign_to<'a>(&'a self, _: &'a str, _: &'a str) -> BoxFuture<'a, bool> {
-        unreachable!("a removal asks for no pull request")
-    }
-
-    fn create_availability<'a>(
-        &'a self,
-        _: &'a str,
-    ) -> BoxFuture<'a, CreatePullRequestAvailability> {
-        unreachable!("a removal asks for no pull request")
-    }
-
-    fn head_location<'a>(
-        &'a self,
-        _: &'a str,
-        _: &'a str,
-    ) -> BoxFuture<'a, Option<PullRequestHeadLocation>> {
-        unreachable!("a removal asks for no pull request")
-    }
-}
-
-struct OneMove;
-
-impl DirectoryMoves for OneMove {
-    fn rename_with_retry<'a>(
-        &'a self,
-        from: &'a str,
-        to: &'a str,
-    ) -> BoxFuture<'a, Result<(), DiskError>> {
-        let disk: &dyn WorktreeDisk = &SystemFiles;
-        let moved = disk.rename_path(from, to);
-        Box::pin(async { moved })
-    }
-
-    fn is_transient(&self, _: &str) -> bool {
-        false
-    }
-}
-
-struct SmallFiles;
-
-impl AppFiles for SmallFiles {
-    fn read_file_tracked<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<String, DiskError>> {
-        let text =
-            std::fs::read_to_string(path).map_err(|error| DiskError::new(&error, "open", path));
-        Box::pin(async { text })
-    }
-
-    fn open_read_blocking_rename<'a>(&'a self, _: &'a str) -> BoxFuture<'a, ()> {
-        Box::pin(async {})
-    }
-
-    fn safe_write_json(&self, path: &str, value: &Value, _: &'static str) -> bool {
-        std::fs::write(path, value.to_string()).is_ok()
-    }
-}
-
-/// No process is looked for and none is ended.
-struct NoProcesses;
-
-impl WorktreeProcesses for NoProcesses {
-    fn reap<'a>(&'a self, _: &'a str, _: Duration) -> BoxFuture<'a, Vec<ReapedProcess>> {
-        Box::pin(async { Vec::new() })
-    }
-
-    fn holders<'a>(&'a self, _: &'a str, _: Duration) -> BoxFuture<'a, Vec<WorktreeHolder>> {
-        Box::pin(async { Vec::new() })
-    }
-}
-
-fn joined(parts: &[&str]) -> String {
-    Platform::current().join(parts)
-}
-
-/// A project with a repository, and a neighbour of the task that is deleted: its worktree with work that is not
-/// committed, its branch and its session folder.
-struct Repository {
-    folder: tempfile::TempDir,
-    path: String,
-    worktrees: Worktrees,
-    reported: Arc<Reported>,
-}
-
-impl Repository {
-    fn new() -> Self {
-        let platform = Platform::current();
-        let folder = tempfile::tempdir().unwrap();
-        let path = SystemFiles
-            .real_path(folder.path().to_str().unwrap())
-            .unwrap();
-        let files = Arc::new(SystemFiles);
-        let reported = Arc::new(Reported::default());
-        let telemetry = reported.clone();
-        let policy =
-            move |options| UtilityRestartPolicy::new(options, telemetry.clone(), Arc::default());
-        let git = Git::new(GitParts {
-            off_main: Arc::new(OffMain::new(Arc::new(SystemProcesses), platform, None)),
-            files: files.clone(),
-            platform,
-            environment: Arc::new(process_environment),
-            current_directory: Arc::new(|| None),
-            look_up: look_up_on_path(files, Arc::new(process_environment), platform),
-            clock: Arc::new(FixedClock),
-            reports: reported.clone(),
-            start_line_count_worker: Arc::new(|| Err(PlainError::new("no worker"))),
-            line_count_policy: policy(line_count_policy_options()),
-            resolve_shell_launch: Arc::new(|command: &str| ShellLaunch {
-                file: command.to_owned(),
-                args: Vec::new(),
-                shell: true,
-            }),
-        });
-        let disk: Arc<dyn WorktreeDisk> = Arc::new(SystemFiles);
-        let worktrees = Worktrees::new(WorktreesParts {
-            git,
-            disk: Arc::clone(&disk),
-            pull_requests: Arc::new(NoPullRequests),
-            directory_moves: Arc::new(OneMove),
-            app_files: Arc::new(SmallFiles),
-            processes: Arc::new(NoProcesses),
-            telemetry: reported.clone(),
-            copy_client: Arc::new(WorktreeCopyClient::new(
-                Arc::new(|| Err(PlainError::new("no worker"))),
-                policy(worktree_copy_policy_options()),
-                disk,
-                platform,
-            )),
-            worktree_folders_of: |_| HashSet::new(),
-        });
-        let repository = Self {
-            folder,
-            path,
-            worktrees,
-            reported,
-        };
-        repository.git(&["init", "-q", "-b", "main"]);
-        repository.git(&["config", "user.email", "dev@example.com"]);
-        repository.git(&["config", "user.name", "Dev"]);
-        repository.git(&["config", "commit.gpgsign", "false"]);
-        repository.git(&["commit", "-q", "--allow-empty", "-m", "first"]);
-        repository.worktree(&repository.worktree_path("stays"), "task/stays");
-        std::fs::write(repository.neighbours_work(), "not committed").unwrap();
-        repository.session_folder("s-other");
-        repository
-    }
-
-    fn git(&self, args: &[&str]) -> String {
-        let output = Command::new("git")
-            .args(args)
-            .current_dir(self.folder.path())
-            .output()
-            .unwrap();
-        assert!(output.status.success(), "git {args:?}: {output:?}");
-        String::from_utf8(output.stdout).unwrap()
-    }
-
-    fn worktree_path(&self, name: &str) -> String {
-        joined(&[&self.path, ".kangentic", "worktrees", name])
-    }
-
-    fn worktree(&self, path: &str, branch: &str) {
-        self.git(&["worktree", "add", "-q", "-b", branch, path]);
-        std::fs::write(Path::new(path).join("work.txt"), "not committed").unwrap();
-    }
-
-    fn session_folder(&self, session_id: &str) -> String {
-        let folder = joined(&[&self.path, ".kangentic", "sessions", session_id]);
-        std::fs::create_dir_all(&folder).unwrap();
-        std::fs::write(Path::new(&folder).join("status.json"), "{}").unwrap();
-        folder
-    }
-
-    fn has_branch(&self, branch: &str) -> bool {
-        !self.git(&["branch", "--list", branch]).trim().is_empty()
-    }
-
-    fn neighbours_work(&self) -> String {
-        joined(&[&self.worktree_path("stays"), "work.txt"])
-    }
-
-    fn assert_the_neighbour_has_everything(&self) {
-        let work = std::fs::read_to_string(self.neighbours_work()).unwrap();
-        assert_eq!(work, "not committed");
-        assert!(self.has_branch("task/stays"));
-        let listed = self.git(&["worktree", "list", "--porcelain"]);
-        assert!(listed.contains("task/stays"), "{listed}");
-        let session = joined(&[&self.path, ".kangentic", "sessions", "s-other"]);
-        assert!(Path::new(&session).join("status.json").exists());
-    }
-}
-
-/// Everything beyond the disk and git.
+/// The whole app around the clean-up. It has no worktree and no folder, so nothing here asks for one.
 #[derive(Default)]
 struct Far {
-    asked: RefCell<Vec<String>>,
+    asked: Rc<RefCell<Vec<String>>>,
     session_is_dead: Cell<bool>,
-    /// The deleted task's worktree.
-    folder: RefCell<String>,
 }
 
 impl Far {
@@ -322,8 +65,15 @@ impl Far {
         self.asked.borrow_mut().push(what);
     }
 
-    fn is_folder_there(&self) -> bool {
-        Path::new(&*self.folder.borrow()).exists()
+    /// Ends only after others had their turn, and is written down then. So a clean-up that does not wait for it
+    /// has its next step in the list first.
+    fn note_later(&self, what: String) -> LocalBoxFuture<'static, ()> {
+        let asked = self.asked.clone();
+        Box::pin(async move {
+            yield_now().await;
+            yield_now().await;
+            asked.borrow_mut().push(what);
+        })
     }
 }
 
@@ -338,7 +88,11 @@ impl SessionEnds for Far {
 
     fn await_exit(&self, session_id: &str) -> LocalBoxFuture<'static, Result<(), Caught>> {
         self.note(format!("await exit {session_id}"));
-        Box::pin(async { Ok(()) })
+        let exited = self.note_later(format!("exited {session_id}"));
+        Box::pin(async {
+            exited.await;
+            Ok(())
+        })
     }
 
     fn remove(&self, session_id: &str) -> Result<(), Caught> {
@@ -394,7 +148,7 @@ impl TaskSessions for Far {
         self.note(format!(
             "remove by task {task_id}, shell panes kept: {keep_shell_panes}"
         ));
-        Box::pin(async {})
+        self.note_later(format!("the terminals of {task_id} are gone"))
     }
 
     fn reap_task_processes(
@@ -403,12 +157,11 @@ impl TaskSessions for Far {
     ) -> LocalBoxFuture<'static, Result<Vec<LeftoverEntry>, Caught>> {
         for task in &request.tasks {
             self.note(format!(
-                "reap {} {} in {:?} of {:?}, folder there: {}",
+                "reap {} {} in {:?} of {:?}",
                 request.caller.as_str(),
                 task.id,
                 task.worktree_path,
                 request.project_path,
-                self.is_folder_there()
             ));
         }
         Box::pin(async { Ok(Vec::new()) })
@@ -500,7 +253,7 @@ impl Settings for Far {
     }
 }
 
-/// The app knows no project here, so no project's database is asked.
+/// The app knows no project here.
 impl Projects for Far {
     fn list(&self) -> Result<Vec<Project>, WorkflowError> {
         Ok(Vec::new())
@@ -527,6 +280,12 @@ impl Projects for Far {
     }
 }
 
+/// A project's database that has none of the tasks, as when a task was deleted meanwhile.
+fn empty_database() -> Database {
+    let connection = kangentic_database::project_in_memory(&SystemStamps).unwrap();
+    Database::new(Rc::new(connection), || Ok(empty_database()))
+}
+
 impl Databases for Far {
     fn get(&self, _: &str) -> Result<Database, WorkflowError> {
         unreachable!()
@@ -537,7 +296,7 @@ impl Databases for Far {
     }
 
     fn open(&self, _: &str) -> Option<Database> {
-        unreachable!()
+        Some(empty_database())
     }
 
     fn peek(
@@ -657,21 +416,61 @@ impl MainWindow for Far {
     }
 }
 
-/// Keeps the work that goes on after a call has answered, so a test can wait for its end.
-#[derive(Default)]
-struct Rest(RefCell<Vec<JoinHandle<()>>>);
+impl RemovableWorktrees for Far {
+    fn is_on_host(&self, _: &str) -> bool {
+        unreachable!()
+    }
 
-impl Background for Rest {
-    fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
-        self.0.borrow_mut().push(tokio::task::spawn_local(work));
+    fn ownership<'a>(
+        &'a self,
+        _: &'a str,
+        _: &'a str,
+        _: &'a WorktreeOwner,
+    ) -> Work<'a, Option<RemoteWorktreeOwnership>> {
+        unreachable!()
+    }
+
+    fn head<'a>(&'a self, _: &'a str) -> LocalBoxFuture<'a, WorktreeHead> {
+        unreachable!()
+    }
+
+    fn wait_for_creation<'a>(&'a self, _: &'a str) -> LocalBoxFuture<'a, ()> {
+        unreachable!()
+    }
+
+    fn prepare<'a>(&'a self, _: &'a str, _: WorktreeRemovalProfile) -> LocalBoxFuture<'a, ()> {
+        unreachable!()
+    }
+
+    fn remover<'a>(&'a self, _: &'a str) -> Work<'a, Rc<dyn WorktreeRemover>> {
+        unreachable!()
+    }
+
+    fn lock_in_background(&self, _: &str, _: String) -> Work<'static, Held> {
+        unreachable!()
+    }
+
+    fn schedule_deletion(&self, _: &str) {
+        unreachable!()
     }
 }
 
-fn joined_cleanup(repository: &Repository, far: &Rc<Far>, rest: &Rc<Rest>) -> TaskCleanup {
+impl FolderRemoval for Far {
+    fn remove(&self, _: String) -> LocalBoxFuture<'_, Result<(), Failure>> {
+        unreachable!()
+    }
+}
+
+impl Background for Far {
+    fn spawn(&self, _: LocalBoxFuture<'static, ()>) {
+        unreachable!()
+    }
+}
+
+fn joined_cleanup(far: &Rc<Far>) -> TaskCleanup {
     let platform = Platform::current();
     let reports: Rc<dyn Reports> = Rc::new(FarReports);
     let timers = Rc::new(Timers::new(Rc::new(SystemClock::default())));
-    let trees = Rc::new(repository.worktrees.clone());
     TaskCleanup {
         repos: ProjectRepos {
             open: far.clone(),
@@ -706,12 +505,12 @@ fn joined_cleanup(repository: &Repository, far: &Rc<Far>, rest: &Rc<Rest>) -> Ta
             REPORT_QUIET,
             REPORT_MAX_WAIT,
         ),
-        worktrees: trees.clone(),
-        folders: trees,
+        worktrees: far.clone(),
+        folders: far.clone(),
         locks: far.clone(),
         churn: far.clone(),
         timers,
-        background: rest.clone(),
+        background: far.clone(),
         platform,
         reports,
         app: far.clone(),
@@ -723,20 +522,13 @@ fn joined_cleanup(repository: &Repository, far: &Rc<Far>, rest: &Rc<Rest>) -> Ta
 pub struct Cleanup {
     pub cleanup: TaskCleanup,
     far: Rc<Far>,
-    _repository: Repository,
 }
 
 impl Cleanup {
-    /// To be called inside a `LocalSet`.
     pub fn new() -> Self {
-        let repository = Repository::new();
-        let (far, rest) = (Rc::new(Far::default()), Rc::new(Rest::default()));
-        let cleanup = joined_cleanup(&repository, &far, &rest);
-        Self {
-            cleanup,
-            far,
-            _repository: repository,
-        }
+        let far = Rc::new(Far::default());
+        let cleanup = joined_cleanup(&far);
+        Self { cleanup, far }
     }
 
     pub fn take_asked(&self) -> Vec<String> {
@@ -784,7 +576,7 @@ impl WorkflowNews for Idle {
     fn task_changed(&self, _: Option<&Task>, _: Option<&str>) {}
 }
 
-/// Git needs the real clock.
+/// A thread of its own, as the app has for all this.
 pub fn run<Answer>(work: impl Future<Output = Answer>) -> Answer {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()

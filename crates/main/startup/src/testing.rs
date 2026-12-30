@@ -127,8 +127,8 @@ fn plain(recorded: &Value) -> Value {
     }
 }
 
-/// Keeps the messages of the log, or none.
-struct Lines(Option<Log>);
+/// Keeps the messages of the log.
+struct Lines(Log);
 
 pub type Log = std::sync::Arc<std::sync::Mutex<Vec<String>>>;
 
@@ -156,11 +156,9 @@ impl tracing::Subscriber for Lines {
     fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
 
     fn event(&self, event: &tracing::Event<'_>) {
-        if let Some(lines) = &self.0 {
-            let mut message = Message(String::new());
-            event.record(&mut message);
-            lines.lock().unwrap().push(message.0);
-        }
+        let mut message = Message(String::new());
+        event.record(&mut message);
+        self.0.lock().unwrap().push(message.0);
     }
 
     fn enter(&self, _: &tracing::span::Id) {}
@@ -170,14 +168,8 @@ impl tracing::Subscriber for Lines {
 
 /// What this thread writes to the log from here on, as long as the guard lives.
 pub fn listen() -> (tracing::subscriber::DefaultGuard, Log) {
-    static EVERY_THREAD_LISTENS: std::sync::Once = std::sync::Once::new();
-    EVERY_THREAD_LISTENS.call_once(|| {
-        // With one for the whole program no line is skipped for good by a thread that did not listen.
-        // Another may have been set already, which serves as well.
-        let _ = tracing::subscriber::set_global_default(Lines(None));
-    });
     let lines = Log::default();
     kangentic_port_fixtures::keep_every_line();
-    let listening = tracing::subscriber::set_default(Lines(Some(lines.clone())));
+    let listening = tracing::subscriber::set_default(Lines(lines.clone()));
     (listening, lines)
 }

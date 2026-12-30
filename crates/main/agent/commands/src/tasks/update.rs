@@ -190,11 +190,11 @@ pub(crate) async fn update_task(
     let plan_approval = plan_approval_of(params)?;
     let artifacts = ArtifactEdits::of(params)?;
     tracing::info!(
-        "[update_task] received args: descriptionLength {:?}, descriptionEditsCount {:?}, appendLength {:?}, labels {:?}",
-        new_description.as_deref().map(length),
-        edits.as_ref().map(Vec::len),
-        append.as_deref().map(length),
-        labels.as_ref().map(|labels| &labels.names),
+        "[update_task] received args: descriptionLength {}, descriptionEditsCount {}, appendLength {}, labels {}",
+        json!(new_description.as_deref().map(length)),
+        json!(edits.as_ref().map(Vec::len)),
+        json!(append.as_deref().map(length)),
+        json!(labels.as_ref().map(|labels| &labels.names)),
     );
     let Some(task_id) = params.filled("taskId") else {
         return decline("taskId is required");

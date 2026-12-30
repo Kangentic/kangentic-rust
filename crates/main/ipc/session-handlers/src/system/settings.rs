@@ -344,10 +344,11 @@ impl SettingsMessages {
         }
         let mut config = Arc::unwrap_or_clone(config);
         let git = config.entry("git").or_insert_with(|| json!({}));
-        if git.is_null() {
-            if board_branch.is_none() {
-                return Err("Cannot read properties of null (reading 'defaultBaseBranch')".into());
-            }
+        if git.is_null() && board_branch.is_none() {
+            return Err("Cannot read properties of null (reading 'defaultBaseBranch')".into());
+        }
+        if !git.is_object() {
+            // Somebody wrote another value into the file. Nobody reads what the original's spread takes from it.
             *git = json!({});
         }
         if let Value::Object(git) = git {

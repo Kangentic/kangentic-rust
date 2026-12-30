@@ -235,7 +235,7 @@ async fn the_changes_view_reads_the_worktree_it_was_asked_about() {
         checkouts.head_unqueued(&tree).await,
     ] {
         assert_eq!(read.branch.as_deref(), Some("task/one"));
-        assert!(head.starts_with(&read.sha.unwrap()));
+        assert_eq!(read.sha.as_deref(), Some(head.as_str()));
     }
 
     let asked = json!({ "projectPath": project, "worktreePath": tree, "baseBranch": "main" });

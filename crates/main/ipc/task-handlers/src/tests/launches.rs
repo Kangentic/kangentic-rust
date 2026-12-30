@@ -566,6 +566,16 @@ fn a_row(id: &str, kind: &str, config: &Value, condition: Option<&str>) -> Strin
     )
 }
 
+/// The session of the task, which was paused and has a conversation to go on with.
+fn a_paused_session() -> String {
+    format!(
+        "INSERT INTO sessions (id, task_id, session_type, command, cwd, started_at, status, suspended_at, \
+         suspended_by, agent_session_id, permission_mode) VALUES ('old', '{TASK}', 'claude_agent', 'claude', \
+         '/p', '2026-12-01T00:00:00.000Z', 'suspended', '2026-12-02T00:00:00.000Z', 'system', \
+         'conversation-1', 'default')"
+    )
+}
+
 fn named<'a>(events: &'a [Value], name: &str) -> Vec<&'a Value> {
     events.iter().filter(|event| event[0] == name).collect()
 }
@@ -610,15 +620,12 @@ fn the_conditions_of_a_column_are_asked_of_its_agent() {
 #[test]
 fn a_paused_task_that_enters_a_column_goes_on_with_what_was_asked() {
     for suppress_auto_command in [false, true] {
-        let paused = format!(
-            "INSERT INTO sessions (id, task_id, session_type, command, cwd, started_at, status, suspended_at, \
-             suspended_by, agent_session_id, permission_mode) VALUES ('old', '{TASK}', 'claude_agent', 'claude', \
-             '/p', '2026-12-01T00:00:00.000Z', 'suspended', '2026-12-02T00:00:00.000Z', 'system', \
-             'conversation-1', 'default')"
-        );
         let message = json!({ "message": "Look", "mode": "immediate" });
         let world = a_world(
-            &[paused, a_row("sent", "send_message", &message, None)],
+            &[
+                a_paused_session(),
+                a_row("sent", "send_message", &message, None),
+            ],
             json!({}),
         );
         let start = EntryStart {
@@ -652,7 +659,7 @@ fn a_paused_task_that_enters_a_column_goes_on_with_what_was_asked() {
 // runs-here: every agent and terminal is a stand-in that writes down what it was asked.
 #[test]
 fn a_paused_task_whose_move_was_called_off_gets_no_agent() {
-    let world = a_world(&[], json!({}));
+    let world = a_world(&[a_paused_session()], json!({}));
     let controller = AbortController::new();
     controller.abort();
     let start = EntryStart {
@@ -669,7 +676,9 @@ fn a_paused_task_whose_move_was_called_off_gets_no_agent() {
     let entered = world.answer_of(async move { launches.enter(start).await });
     assert!(entered.is_err());
     let events = world.bench.events();
-    assert!(named(&events, "spawn").is_empty(), "{events:?}");
+    for start in ["build", "spawn"] {
+        assert!(named(&events, start).is_empty(), "{events:?}");
+    }
 }
 
 /// A start that the user asked for starts the agent in a column that starts none by itself.
@@ -755,5 +764,6 @@ fn a_start_that_is_blocked_shows_on_the_card_of_its_task() {
     let blocked = told.iter().find(|event| event[1] == "task:spawnBlocked");
     let blocked = blocked.unwrap_or_else(|| panic!("{events:?}"));
     assert_eq!(blocked[2], TASK, "{events:?}");
+    assert_eq!(blocked[4], "No room", "{events:?}");
     assert_eq!(blocked[5], "p", "{events:?}");
 }

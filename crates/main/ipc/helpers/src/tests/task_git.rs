@@ -38,7 +38,6 @@ use tokio_util::sync::CancellationToken;
 use super::bench::{Answer, Bench, Values, replay};
 use super::cases;
 use super::fake_disk::FakeDisk;
-use super::testing_log::Log;
 use super::world::{FakeApp, World};
 use crate::app::Failure;
 use crate::default_base_branch::first_named;
@@ -59,6 +58,7 @@ use crate::task_git::{
     CheckoutOptions, EnsureOptions, InitScriptMode, LaunchEarly, SharedTask, Spares, TaskGit,
 };
 use crate::worktree_setup_error::WorktreeSetupError;
+use kangentic_port_fixtures::Log;
 
 const TASK: &str = "task-1234567890";
 
@@ -1053,7 +1053,7 @@ fn a_project_without_a_script_takes_a_spare_too() {
 }
 
 /// A spare that cannot be brought up to date is thrown away, and that folder alone. A worktree is then made as
-/// usual. When the spare will not go, the start fails and nothing else is made.
+/// usual. When the project's folder is gone by then, the start fails and nothing else is made.
 #[test]
 fn a_spare_that_fails_half_way_is_discarded_and_a_fresh_worktree_is_made() {
     let row = "INSERT INTO tasks (id, title, swimlane_id, position, created_at, updated_at, display_id) VALUES \
@@ -1115,7 +1115,7 @@ fn a_spare_that_fails_half_way_is_discarded_and_a_fresh_worktree_is_made() {
         &[],
     );
 
-    let (events, failed, path) = play(json!({ "$throws": "the folder is held" }));
+    let (events, failed, path) = play(json!({ "$throws": "the project's folder is gone" }));
     assert_eq!(failed, Some(true), "{events:?}");
     assert_eq!(path, None);
     assert_eq!(named(&events, "ensure"), Vec::<Value>::new());

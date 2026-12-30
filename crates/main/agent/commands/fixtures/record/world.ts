@@ -49,7 +49,7 @@ export interface World {
   priorities?: Array<{ label: string; color: string }>;
   labelColors?: Record<string, string>;
   /** What the agent of a task does. None unless given. */
-  states?: Record<string, 'running' | 'starting' | 'queued' | 'suspended' | 'none'>;
+  states?: Record<string, 'running' | 'starting' | 'queued' | 'suspended' | 'none' | 'unreadable'>;
   groups?: Record<string, RunGroup>;
   work?: Record<string, TaskRunningWork>;
   approval?: OwnerApproval;
@@ -467,7 +467,9 @@ function contextOf(world: World, note: (...entry: unknown[]) => void, extend: Ex
     notifyTaskAgentOfEdit: (of, words) => {
       note('edit-note', of.id, words);
       if (world.noteError) throw new Error(world.noteError);
-      return world.states?.[of.id] ?? 'none';
+      const state = world.states?.[of.id] ?? 'none';
+      if (state === 'unreadable') throw new Error('The session cannot be read');
+      return state;
     },
     getSessionTurnStartedAt: (sessionId) => world.turns?.[sessionId] ?? null,
     stagedAttachments: world.staged?.map(({ path, name, text }) => ({ filePath: path, read: () => attachmentFromBytes(Buffer.from(text), path, name) })),
@@ -483,7 +485,11 @@ function contextOf(world: World, note: (...entry: unknown[]) => void, extend: Ex
       note('run-automation', automationId, taskId);
       return failsWithout(world.run, 'run');
     },
-    readTaskAgentState: (of) => world.states?.[of.id] ?? 'none',
+    readTaskAgentState: (of) => {
+      const state = world.states?.[of.id] ?? 'none';
+      if (state === 'unreadable') throw new Error('The session cannot be read');
+      return state;
+    },
     readRunGroups: () => (taskId: string) => world.groups?.[taskId] ?? 'parked',
     readTaskRunningWork: async (of, owner) => {
       note('running-work', of.id, owner);

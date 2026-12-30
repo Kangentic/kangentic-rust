@@ -1066,7 +1066,7 @@ mod report_tests {
     }
 
     #[test]
-    fn a_paste_is_bracketed_and_unbounded_unless_asked_otherwise() {
+    fn a_paste_is_bracketed_and_names_no_limit_of_its_own_unless_asked_otherwise() {
         let options = PasteOnlyOptions::default();
         assert!(options.bracketed);
         assert!(options.signal.is_none() && options.source.is_none() && options.timeout.is_none());

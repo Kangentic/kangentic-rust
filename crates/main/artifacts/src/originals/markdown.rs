@@ -245,10 +245,10 @@ impl Writer<'_> {
     fn missed_indent(&self, node: Node<'_>, code: &NodeCodeBlock) -> usize {
         let line = self
             .source
-            .get(node.data().sourcepos.start.line.saturating_sub(1));
-        let blank = line.map_or("", |line| {
-            &line[..line.len() - line.trim_start_matches([' ', '\t']).len()]
-        });
+            .get(node.data().sourcepos.start.line.saturating_sub(1))
+            .copied()
+            .unwrap_or_default();
+        let blank = &line[..line.len() - line.trim_start_matches([' ', '\t']).len()];
         if !code.fenced || !blank.contains('\t') {
             return 0;
         }
@@ -259,7 +259,7 @@ impl Writer<'_> {
                 column + 1
             }
         });
-        columns.saturating_sub(inset(node) + code.fence_offset)
+        columns.saturating_sub(inset(node, line) + code.fence_offset)
     }
 
     fn code_block(&mut self, node: Node<'_>, code: &NodeCodeBlock) {
@@ -362,7 +362,6 @@ impl Writer<'_> {
     ///
     /// The original drops the first three columns of them itself. A tab it drops a part of leaves spaces.
     fn html_inline(&mut self, node: Node<'_>, html: &str) {
-        let inset = inset(node);
         let first = node.data().sourcepos.start.line;
         let mut lines = html.split('\n');
         self.text(lines.next().unwrap_or_default());
@@ -370,7 +369,8 @@ impl Writer<'_> {
             let source = self.source.get(first + index).copied().unwrap_or_default();
             let lead = source.find(line.trim_start()).unwrap_or(0);
             self.raw("\n");
-            self.raw(&blank_after(&source[..lead], inset + 3));
+            let start = &source[..lead];
+            self.raw(&blank_after(start, inset(node, start) + 3));
             self.text(line.trim_start_matches([' ', '\t']));
         }
     }
@@ -707,16 +707,30 @@ impl Writer<'_> {
     }
 }
 
-/// How many columns the lists and quotes around a node take from its lines.
-fn inset(node: Node<'_>) -> usize {
-    let parents = node.ancestors().skip(1);
-    parents
-        .map(|parent| match &parent.data().value {
+/// How many columns the lists, quotes and notes around a node take from a line that begins with `start`.
+///
+/// A line may leave out the mark of its quote. Then that quote takes nothing, and neither does what is in it.
+fn inset(node: Node<'_>, start: &str) -> usize {
+    let mut marks = start.matches('>').count();
+    let mut columns = 0;
+    let parents: Vec<_> = node.ancestors().skip(1).collect();
+    for parent in parents.into_iter().rev() {
+        columns += match &parent.data().value {
             NodeValue::Item(item) => item.marker_offset + item.padding,
-            NodeValue::BlockQuote => 2,
+            NodeValue::TaskItem(_) => parent.parent().map_or(0, |list| match &list.data().value {
+                NodeValue::List(list) => list.marker_offset + list.padding,
+                _ => 0,
+            }),
+            NodeValue::BlockQuote if marks == 0 => break,
+            NodeValue::BlockQuote => {
+                marks -= 1;
+                2
+            }
+            NodeValue::FootnoteDefinition(_) => 4,
             _ => 0,
-        })
-        .sum()
+        };
+    }
+    columns
 }
 
 /// The spaces and tabs at the end of a text, but for those in its first columns.

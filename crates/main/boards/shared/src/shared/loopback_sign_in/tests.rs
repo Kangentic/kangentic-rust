@@ -254,7 +254,7 @@ async fn gives_up_in_time_and_without_a_browser() {
         browser: FakeBrowser::missing(),
         ..Setup::default()
     };
-    let log = crate::testing_log::Log::listen();
+    let log = kangentic_port_fixtures::Log::listen();
     let none = start(&sign_ins, LoopbackProvider::Trello, none);
     assert_eq!(none.ended.await.unwrap(), failed("no browser"));
     let named = ["WARN", "[test] could not open the browser", "Error"];
@@ -326,7 +326,7 @@ async fn logs_a_broken_request_without_what_it_held() {
     let sign_ins = LoopbackSignIns::default();
     let started = start(&sign_ins, LoopbackProvider::Jira, Setup::default());
     let port = started.port.await.unwrap();
-    let log = crate::testing_log::Log::listen();
+    let log = kangentic_port_fixtures::Log::listen();
     let mut stream = TcpStream::connect((Ipv4Addr::LOCALHOST, port))
         .await
         .unwrap();

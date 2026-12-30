@@ -32,7 +32,6 @@ use tokio_util::sync::CancellationToken;
 use super::bench::{Answer, Bench, Values, replay};
 use super::fake_disk::FakeDisk;
 use super::terminals::FakeAgents;
-use super::testing_log::Log;
 use super::world::{FakeApp, World, project};
 use crate::app::{Failure, FixedTags, McpConnection, Reports, ToolServer};
 use crate::project_create::{
@@ -47,6 +46,7 @@ use crate::project_entry_search::{
 use crate::project_folder_removal::{
     ProjectDeletions, ProjectFolderRemoval, ProjectFolderRemover, ProjectFolders, SentReports,
 };
+use kangentic_port_fixtures::Log;
 
 #[derive(Deserialize)]
 struct ProjectWorld {
@@ -581,7 +581,8 @@ fn leaves_out_what_git_ignores_in_each_piece_it_is_asked_about() {
     let git = json!({ "git": { "$by": {
         "rev-parse": { "out": "true\n" },
         "ls-files": { "code": 128 },
-        "check-ignore": { "out": format!("{}\0", name(0)) },
+        // The second piece has nothing that is ignored.
+        "check-ignore": { "$each": [{ "out": format!("{}\0", name(0)) }, { "code": 1 }] },
     } } });
     let app = app(
         &bench,

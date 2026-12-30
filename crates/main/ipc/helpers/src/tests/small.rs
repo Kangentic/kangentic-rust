@@ -30,7 +30,6 @@ use serde_json::{Value, json};
 
 use super::bench::{Answer, Bench, Values, replay, sorted};
 use super::cases;
-use super::testing_log::Log;
 use super::world::{FakeApp, World, project};
 use crate::app::{Failure, OpenProject};
 use crate::automation_agent_deps::automation_agent_config;
@@ -59,6 +58,7 @@ use crate::task_write_announce::{
     ANNOUNCED_TASK_WRITE_CHANNELS, BoardEvents, SenderPage, TaskBoardChange, TaskWriteAnnouncer,
 };
 use crate::worktree_setup_error::WorktreeSetupError;
+use kangentic_port_fixtures::Log;
 
 impl ProjectWork for FakeApp {
     fn pause_workflows<'a>(&'a self, project_id: &'a str) -> LocalBoxFuture<'a, ()> {

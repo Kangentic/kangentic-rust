@@ -15,7 +15,11 @@ mod startup;
 mod startup_worktrees;
 mod turns;
 #[path = "../../../../agent/commands/src/tests/workflow_app.rs"]
-#[allow(dead_code, clippy::panic, reason = "these tests need less of it")]
+#[expect(
+    dead_code,
+    clippy::panic,
+    reason = "these tests need less of it, and a helper of it panics to fail a test"
+)]
 mod workflow_app;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};

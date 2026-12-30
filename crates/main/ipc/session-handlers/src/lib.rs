@@ -28,7 +28,4 @@ pub mod workflows;
 #[cfg(test)]
 use kangentic_ipc_helpers::{project_repos, task_cleanup};
 #[cfg(test)]
-#[path = "../../../boards/shared/src/testing_log.rs"]
-mod testing_log;
-#[cfg(test)]
 mod tests;

@@ -1305,7 +1305,7 @@ impl World {
         let off_main = Arc::new(OffMain::new(Arc::new(NoProcesses), platform, None));
         let (settled, with_files) = (notes.clone(), Rc::clone(&outside.with_files));
         let engine = AgentStarts::new(StartParts {
-            config: Rc::new(move || config.clone()),
+            config: Rc::new(move || Ok(config.clone())),
             rows: rows.clone(),
             stamps: Rc::new(rows.stamps.clone()),
             timers: Rc::clone(&thread.main.timers),

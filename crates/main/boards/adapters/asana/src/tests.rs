@@ -163,7 +163,7 @@ async fn shows_the_token_only_to_asanas_own_places() {
 async fn asks_for_a_new_address_right_before_it_downloads() {
     let old = "https://app.asana.com/api/1.0/attachments/999/ORIGINAL";
     let fresh = "https://app.asana.com/api/1.0/attachments/999/FRESH";
-    let log = crate::testing_log::Log::listen();
+    let log = kangentic_port_fixtures::Log::listen();
     for (answer, expected) in [
         (
             vec![(
@@ -382,7 +382,7 @@ async fn says_of_itself_what_the_original_says() {
 async fn a_task_whose_files_cannot_be_listed_has_none() {
     let answers = [(404, json!("gone"))];
     let (_, adapter) = rig(Some(TOKEN), FakeHttp::answering(answers)).await;
-    let log = crate::testing_log::Log::listen();
+    let log = kangentic_port_fixtures::Log::listen();
     let tasks = [json!({ "gid": "7", "num_attachments": 1 })];
     let files = adapter.asana.attachments_of(&tasks).await.unwrap();
     assert!(files["7"].is_empty());
