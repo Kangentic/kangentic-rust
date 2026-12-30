@@ -172,7 +172,18 @@ fn escape() {
 fn wrong_address() {
     let page = open_with_pane();
     address(&page).fill(":bad");
+    page.evaluate(
+        "() => {
+          const keep = (event) => { window.__submitted = event; };
+          window.addEventListener('submit', keep, { capture: true, once: true });
+        }",
+    );
     address(&page).press("Enter");
+    // The pane takes the address. A form that nobody stops loads the page anew.
+    assert_eq!(
+        page.evaluate("() => window.__submitted?.defaultPrevented"),
+        true
+    );
     expect(&page.get_by_text(pattern("Invalid URL:", "")))
         .timeout(3_000)
         .to_be_visible();

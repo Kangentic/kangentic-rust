@@ -1210,6 +1210,11 @@ test.describe('Column automations', () => {
       { name: 'Second', type: 'run_script', trigger: 'enter', config: { script: 'echo 2' } },
     ]);
     await openColumn('Executing');
+    // The mouse takes the places as they are, so the dialog has to have stopped growing.
+    await page.evaluate(async () => {
+      const finite = document.getAnimations().filter((animation) => animation.effect?.getTiming().iterations !== Infinity);
+      await Promise.allSettled(finite.map((animation) => animation.finished));
+    });
 
     // Mirrors `board-manager-dialog-ext.spec.ts`'s rail drag, which is the one
     // gesture shape that works here: past the PointerSensor's 4px activation
@@ -1233,8 +1238,8 @@ test.describe('Column automations', () => {
       await page.mouse.down();
       await page.mouse.move(startX, startY + 8, { steps: 3 });
       await page.mouse.move(startX, targetBox.y + targetBox.height * 0.9, { steps: 20 });
-      // Kept: a pause between two steps of the mouse, as a hand makes before it lets go.
-      await page.waitForTimeout(200);
+      // dnd-kit has seen the last move once the page has drawn it.
+      await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
       await page.mouse.up();
       // Off the list afterwards. A pointer left resting on a sortable row keeps
       // dnd-kit's hover state alive, and the next click in this test is the

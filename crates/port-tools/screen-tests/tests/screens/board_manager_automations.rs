@@ -473,9 +473,9 @@ impl Board {
             .get_by_test_id("automation-config-message-variable-menu")
     }
 
-    /// Takes a row by its number, which is no control, and moves it to this height without letting go.
+    /// Takes a row by its number, which is no control, and moves it to this height without letting go. Gives back where it took it.
     #[track_caller]
-    fn drag(&self, name: &str, y: f64) {
+    fn drag(&self, name: &str, y: f64) -> (f64, f64) {
         let from = self.row(name).bounding_box();
         let (x, middle) = (from.x + 20.0, from.middle().1);
         self.page.mouse_move(x, middle);
@@ -483,6 +483,7 @@ impl Board {
         // A drag begins after 4 pixels.
         self.page.mouse_move_in(x, middle + 8.0, 3);
         self.page.mouse_move_in(x, y, 20);
+        (x, middle)
     }
 
     /// The row Send first message, which each column with an agent has.
@@ -1202,10 +1203,16 @@ fn drag_stops_at_the_group() {
     let bottom = || board.row("First").bounding_box().bottom();
     let start = bottom();
     // Far into the other group.
-    board.drag("First", board.row("Exit one").bounding_box().y + 400.0);
+    let (x, y) = board.drag("First", board.row("Exit one").bounding_box().y + 400.0);
     poll(bottom).until(|bottom| *bottom > start);
     settle_frames(&board.page, 2);
     let end = bottom();
+
+    // Back where it was, the drop changes nothing. The page takes no notice of the first click after a drop.
+    board.page.mouse_move_in(x, y, 10);
+    board.page.mouse_up();
+    board.page.mouse_move(10.0, 10.0);
+    board.manager().locator("h3").first().click();
     assert!(
         end <= end_of_group + 1.0,
         "the row is at {end}, and its group ends at {end_of_group}"

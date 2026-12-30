@@ -3,6 +3,7 @@
 use serde_json::{Value, json};
 
 use crate::app::{fill, open_app, settle_frames};
+use crate::board::let_any_close_finish;
 use crate::expect::{expect, poll};
 use crate::gestures::{settle_keyboard_drag, sidebar_style_width};
 use crate::locator::{Find, Locator, Role, pattern};
@@ -61,6 +62,8 @@ pub const FILE: File = File::free(&[
 ]);
 
 const SIZE: (u32, u32) = (1600, 900);
+/// What the settings of the mock have.
+const SAVED_PANEL_WIDTH: f64 = 224.0;
 /// The color that the seed gives to Testing, as a style has it. No preset has it.
 const OWN_COLOR: &str = "rgb(18, 52, 86)";
 
@@ -131,8 +134,13 @@ fn place_of(names: &[String], wanted: &str) -> usize {
     place.expect("the board has the column")
 }
 
+/// Drags a column by its grip. The project panel begins wider than the settings have it, and the columns glide after a drop, so
+/// this first waits until they stand where they stay.
 #[track_caller]
 fn drag_column(page: &Page, name: &str, onto: &str) {
+    poll(|| sidebar_style_width(page)).to_be(SAVED_PANEL_WIDTH);
+    settle_frames(page, 2);
+    let_any_close_finish(page);
     let from = grip(page, name).bounding_box();
     let to = column(page, onto).bounding_box();
     let (x, y) = from.middle();
@@ -140,6 +148,8 @@ fn drag_column(page: &Page, name: &str, onto: &str) {
     page.mouse_down();
     page.mouse_move_in(from.x + 20.0, y, 4);
     page.mouse_move_in(to.middle().0, y, 12);
+    // The board has to know which column lies under the last step of the mouse.
+    settle_frames(page, 2);
     page.mouse_up();
 }
 
