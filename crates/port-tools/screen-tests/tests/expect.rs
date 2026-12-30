@@ -21,6 +21,7 @@ pub fn expect(locator: &Locator) -> Expect<'_> {
     Expect {
         locator,
         is_not: false,
+        stays: false,
         limit: USUAL,
     }
 }
@@ -29,6 +30,7 @@ pub fn expect(locator: &Locator) -> Expect<'_> {
 pub struct Expect<'a> {
     locator: &'a Locator,
     is_not: bool,
+    stays: bool,
     limit: u64,
 }
 
@@ -43,8 +45,29 @@ impl Expect<'_> {
         self
     }
 
+    /// For a toast that has no time of its own, so that it goes only when somebody closes it.
+    pub fn that_stays(mut self) -> Self {
+        self.stays = true;
+        self
+    }
+
+    /// Whether this waits until a toast is gone. Most go by themselves within the time that it waits, so it would hold also when there
+    /// was one that should never have come.
+    fn waits_out_a_toast(&self, check: &Check) -> bool {
+        let is_gone = match check {
+            Check::Hidden | Check::Count(0) => !self.is_not,
+            Check::Visible | Check::Attached => self.is_not,
+            _ => false,
+        };
+        is_gone && !self.stays && self.locator.selector().contains(r#"data-testid="toast""#)
+    }
+
     #[track_caller]
     fn check(&self, check: &Check) {
+        assert!(
+            !self.waits_out_a_toast(check),
+            "a toast goes by itself while this waits, so it says nothing: compare `count()` with 0, which looks once, or say `that_stays()`"
+        );
         let not = if self.is_not { "not " } else { "" };
         count(&format!("{not}{}", name_of(check)));
         let selector = self.locator.selector();

@@ -45,6 +45,7 @@ pub const FILE: File = File::free(&[
     ),
     ("a browser that has ended answers no more", ended_browser),
     ("an assertion that does not hold fails the case", unmet),
+    ("nobody waits until a toast is gone by itself", no_toast),
 ]);
 
 /// The assertions of the screen tests, around those that the tests above ask the page for.
@@ -68,6 +69,29 @@ fn unmet() {
         "{}",
         not_visible.message
     );
+}
+
+/// There is none, and to wait for that fails all the same.
+fn no_toast() {
+    let page = Page::open(&Open::default());
+    page.set_content("<button>Save</button>");
+    let toast = page.get_by_test_id("toast");
+    for words in [
+        attempt(|| expect(&toast).to_have_count(0)),
+        attempt(|| expect(&toast.having_text("Saved")).to_have_count(0)),
+        attempt(|| expect(&page.locator(r#"[data-testid="toast"]"#)).to_be_hidden()),
+        attempt(|| expect(&toast).not().to_be_visible()),
+    ] {
+        let failure = words.expect_err("it waited until no toast was there");
+        assert!(
+            failure.message.contains("a toast goes by itself"),
+            "{}",
+            failure.message
+        );
+    }
+    assert_eq!(toast.count(), 0);
+    expect(&toast).that_stays().to_have_count(0);
+    expect(&page.get_by_test_id("toasts")).to_have_count(0);
 }
 
 fn moving_element() {
