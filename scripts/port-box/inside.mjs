@@ -28,7 +28,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { testCount, whyItFailed } from '../port-check-output.mjs';
 import { isTestBox } from '../port-spec/box.mjs';
-import { APP, examplesToBuild, PROGRAMS, RUNNING_AGENT, WITH_TOOLS } from '../port-ci/steps.mjs';
+import { APP, docTestArguments, examplesToBuild, hasDocTests, PROGRAMS, RUNNING_AGENT, WITH_TOOLS } from '../port-ci/steps.mjs';
 import { measure } from '../port-lines.mjs';
 import { parseShardArgument, planShards } from '../ui-shard-plan.mjs';
 import { openSshServer, trustServer } from './sshd.mjs';
@@ -52,7 +52,7 @@ export function testSteps(packages, crate, isWanted) {
     name: member.name,
     folder: path.posix.dirname(member.manifest_path.replaceAll('\\', '/').split('/crates/').pop()),
     drawsScreens: member.dependencies.some(({ name }) => name === 'dioxus' || name === 'kangentic-ui-kit'),
-    hasLibrary: member.targets.some(({ kind }) => kind.includes('lib')),
+    hasDocTests: hasDocTests(member),
     examples: member.targets.filter((target) => target.kind.includes('example') && !target['required-features']).map(({ name }) => name),
   }));
   const chosen = crate ? members.filter(({ name, folder }) => name === crate || name === `kangentic-${crate}` || folder === crate) : members;
@@ -64,7 +64,7 @@ export function testSteps(packages, crate, isWanted) {
     { label: 'compile', args: ['build', ...selected, '--tests', '--keep-going'] },
     ...(examples.length > 0 ? [{ label: 'examples a test may start', args: ['build', ...selected, ...examples.flatMap((name) => ['--example', name])] }] : []),
     { label: 'tests', args: ['test', ...selected, '--tests', '--no-fail-fast'] },
-    ...(chosen.some(({ hasLibrary }) => hasLibrary) ? [{ label: 'tests in the docs', args: ['test', ...selected, '--doc', '--no-fail-fast'] }] : []),
+    ...(chosen.some((one) => one.hasDocTests) ? [{ label: 'tests in the docs', args: docTestArguments(chosen, selected) }] : []),
   ];
 }
 
@@ -528,10 +528,16 @@ async function portForSpecs(words) {
   return true;
 }
 
+/** What Cargo is asked for the programs of the port. `words` are those of port-box.mjs. */
+export function programArguments(words, extra = []) {
+  const programs = PROGRAMS.flatMap((name) => ['-p', name]);
+  return ['build', '--offline', '--locked', ...featuresOfStep(words, programs), ...programs, ...extra];
+}
+
 /** The port with the page that was built outside. */
 async function buildPort(words, extra = []) {
   takeScreens();
-  const { status } = await shown('cargo', ['build', '--offline', '--locked', ...featuresOf(words), ...PROGRAMS.flatMap((name) => ['-p', name]), ...extra]);
+  const { status } = await shown('cargo', programArguments(words, extra));
   if (status !== 0) write(['The port did not compile.']);
   return status === 0;
 }

@@ -21,7 +21,7 @@ import { addedLines, callsBrowser, chooseFiles, judge as judgeBreaks, shareOfNig
 import { decide, WHOLE_RUNS } from '../../scripts/port-ci/may-ship.mjs';
 import { BINARYEN, BINDGEN, BINDGEN_VERSION, BUNDLER, BUNDLER_VERSION, ChangedFile, DX_VERSION, fetched, LLVM_COV, LLVM_COV_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
 import { readArguments as readBoxArguments } from '../../scripts/port-box.mjs';
-import { hasIgnored, LEFT_OUT, testsOfPart } from '../../scripts/port-box/inside.mjs';
+import { hasIgnored, LEFT_OUT, programArguments, testsOfPart } from '../../scripts/port-box/inside.mjs';
 import { EMPTY_PAGE } from '../../scripts/port-spec/build-page.mjs';
 import { allSpecs, readGroups, readLeftOut, specsNamed } from '../../scripts/port-spec/files.mjs';
 import { ARTIFACT, LIST } from '../../scripts/port-spec/proof.mjs';
@@ -67,7 +67,7 @@ function copiesOf({ body }: Job): number {
 const setup = read('scripts/port-box/setup.sh');
 
 const crate = (folder: string, more: Partial<ReturnType<typeof cratesOf>[number]> = {}) => ({
-  name: `kangentic-${folder.split('/').slice(1).join('-')}`, folder, drawsScreens: false, runsInPage: false, hasLibrary: true, testPrograms: 1, examples: [] as string[], dependsOn: [] as string[], pageIsBuiltFrom: [] as string[], ...more,
+  name: `kangentic-${folder.split('/').slice(1).join('-')}`, folder, drawsScreens: false, runsInPage: false, hasDocTests: true, testPrograms: 1, examples: [] as string[], dependsOn: [] as string[], pageIsBuiltFrom: [] as string[], ...more,
 });
 const CRATES = [
   crate('crates/app', { drawsScreens: true, examples: ['page'] }),
@@ -488,8 +488,8 @@ describe('the groups of crates', () => {
       member('board', ['dioxus'], [target('lib', 'board'), target('example', 'page')]),
       member('tool', ['serde'], [target('bin', 'tool'), target('example', 'helper'), target('example', 'bench', { 'required-features': ['bench'] })]),
     ], 'C:\\work');
-    expect(screen).toMatchObject({ name: 'board', folder: 'crates/board', drawsScreens: true, hasLibrary: true, examples: ['page'] });
-    expect(tool).toMatchObject({ folder: 'crates/tool', drawsScreens: false, hasLibrary: false, examples: ['helper'], otherExamples: ['bench'] });
+    expect(screen).toMatchObject({ name: 'board', folder: 'crates/board', drawsScreens: true, hasDocTests: true, examples: ['page'] });
+    expect(tool).toMatchObject({ folder: 'crates/tool', drawsScreens: false, hasDocTests: false, examples: ['helper'], otherExamples: ['bench'] });
   });
 
   it('are those of the workflow', () => {
@@ -526,6 +526,14 @@ describe('the groups of crates', () => {
     const commands = groupSteps('screens', [], same, { part: '1/2', known: Object.fromEntries(same.map(({ name }) => [name, 10])) }).map(({ args }) => args.join(' ')).join('\n');
     expect(commands).toContain('-p kangentic-app');
     expect(commands).not.toContain('-p kangentic-ui-');
+    // So does its core.
+    const [git] = CRATES.filter(({ name }) => name === 'kangentic-main-git-core');
+    const beside = [{ ...git, name: 'kangentic-core' }, git, { ...git, name: 'kangentic-other' }];
+    const known = Object.fromEntries(beside.map(({ name }) => [name, 10]));
+    for (const steps of [groupSteps('core', [], beside, { part: '1/2', known }), crateSteps(beside, { part: '1/2', known, hasRecorderFor: () => false })]) {
+      const [{ args }] = steps.filter(({ label }) => label === 'tests');
+      expect(args.filter((word) => word.startsWith('kangentic-'))).toEqual(['kangentic-core']);
+    }
     // One that is not known weighs as much as the average, and not nothing.
     expect(partOf(['a', 'b', 'c'], '1/2', { a: 10, b: 10 })).toEqual(['a', 'c']);
   });
@@ -840,6 +848,12 @@ describe('the breaks of the night', () => {
     expect(chosenFrom(['9\t0\tcrates/main/git/src/a_tests.rs', '9\t0\tcrates/main/git/src/a/tests.rs', '9\t0\tcrates/main/git/tests/main.rs', '9\t0\tcrates/main/git/src/a/tests/one.rs', '-\t-\tcrates/main/git/src/x.png', '9\t0\tcrates/main/git/src/gone.rs', '0\t4\tcrates/main/git/src/a.rs'])).toBeUndefined();
   });
 
+  it('are never in the core, which takes minutes to compile for each of them', () => {
+    const crates = [...all, { name: 'kangentic-core', folder: 'crates/main/core', drawsScreens: false }];
+    const added = addedLines(['900\t0\tcrates/main/core/src/lib.rs', '5\t0\tcrates/main/git/src/a.rs'].join('\n'));
+    expect(chooseFiles({ added, crates, canBreak: () => true })).toMatchObject({ name: 'git' });
+  });
+
   it('are in no file that calls the browser, which only a page runs', () => {
     for (const text of ['use web_sys::MouseEvent;', 'use wasm_bindgen::JsCast;', 'let now = js_sys::Date::now();', 'use dioxus::prelude::*;']) expect(callsBrowser(text)).toBe(true);
     expect(callsBrowser('use crate::web_system::Row;\n// Like the original, without dioxusly words.')).toBe(false);
@@ -894,7 +908,7 @@ describe('our own crates', () => {
     expect(built('linux')).toContain(`build ${PROGRAMS.map((name) => `-p ${name}`).join(' ')} --keep-going`);
     expect([...built('linux'), ...built('win32')].every((text) => text.startsWith('build '))).toBe(true);
     const inside = read('scripts/port-box/inside.mjs');
-    expect(inside).toContain("...PROGRAMS.flatMap((name) => ['-p', name])");
+    expect(programArguments([]).join(' ')).toContain(PROGRAMS.map((name) => `-p ${name}`).join(' '));
     expect(inside).toContain("args: ['build', ...selected, '--tests', '--keep-going']");
   });
 

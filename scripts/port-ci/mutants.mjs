@@ -3,6 +3,8 @@
 //
 // A break nobody noticed is a hint and not a failure, because no test was promised for it. The job is red when nothing could be broken.
 
+import { CORE } from './steps.mjs';
+
 /** Files that hold only tests. A break in one says nothing. */
 const IS_TEST = /(?:^|\/|_)tests?\.rs$|\/tests\//;
 /** Code that calls the browser. Only the tests in a page run it, and a break is tried with the native ones. */
@@ -31,11 +33,11 @@ export function addedLines(numstat) {
 
 /**
  * The crate that grew most, and its files that did. A screen is left out, because its lines are shown by Playwright and not by its own tests, and so
- * is the app, which takes minutes to compile for each break. `canBreak` says whether a file is there and native tests run it. Nothing when
+ * are the app and its core, which take minutes to compile for each break. `canBreak` says whether a file is there and native tests run it. Nothing when
  * no other code landed.
  */
 export function chooseFiles({ added, crates, canBreak }) {
-  const mine = crates.filter(({ drawsScreens }) => !drawsScreens).map(({ name, folder }) => {
+  const mine = crates.filter(({ name, drawsScreens }) => !drawsScreens && name !== CORE).map(({ name, folder }) => {
     const files = [...added].filter(([file, count]) => count > 0 && file.startsWith(`${folder}/src/`) && file.endsWith('.rs') && !IS_TEST.test(file) && canBreak(file))
       .sort((one, other) => other[1] - one[1]);
     return { name, files: files.slice(0, MOST_FILES).map(([file]) => file), left: files.slice(MOST_FILES).map(([file]) => file), lines: files.reduce((sum, [, count]) => sum + count, 0) };

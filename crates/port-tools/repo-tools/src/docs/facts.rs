@@ -401,7 +401,8 @@ impl Facts {
             .flat_map(|all| all.keys().cloned())
             .collect();
         let command = above_the_tests(&read("crates/app/src/command.rs")?).to_owned()
-            + &joined("crates/app/src/preview");
+            + &joined("crates/app/src/preview")
+            + &joined("crates/main/program/src/words.rs");
         facts.app_commands = all_of(r#""([a-z]+(?:-[a-z]+)*)""#, &command);
         facts.app_flags = all_of(r#""(--[a-z-]+)=?""#, &command);
         let panel = "crates/renderer/components/settings/panel/src/settings/";

@@ -42,6 +42,18 @@ export const WORKFLOW_TESTS = ['ci-', 'release-workflow-gates', 'scheduled-workf
 /** A condition of Cargo that is false for a page, in the forms our crates use. Another form counts as true. */
 const NOT_IN_PAGE = /^cfg\((?:windows|unix|all\(unix, .*\)|target_os = "\w+"|not\(target_(?:family|arch) = "wasm(?:32)?"\))\)$/;
 
+/** Whether Cargo looks into the docs of a crate for tests. One with `doctest = false` says that there is none. */
+export const hasDocTests = ({ targets }) => targets.some(({ kind, doctest }) => kind.includes('lib') && doctest !== false);
+
+/**
+ * What plays the tests in the docs of these crates. `selected` chooses all of them. Cargo compiles each crate it is given here, also one
+ * with `doctest = false`, so such a one is not given.
+ */
+export function docTestArguments(those, selected) {
+  const names = those.every((one) => one.hasDocTests) ? selected : those.filter((one) => one.hasDocTests).flatMap(({ name }) => ['-p', name]);
+  return ['test', ...names, '--doc', '--no-fail-fast'];
+}
+
 /** What the jobs have to know of each crate, from what `cargo metadata --no-deps` says. */
 export function cratesOf(packages, root) {
   const base = `${root.replaceAll('\\', '/').replace(/\/$/, '')}/`;
@@ -52,7 +64,7 @@ export function cratesOf(packages, root) {
     runsInPage: isOfPage(member),
     dependsOn: member.dependencies.filter((one) => one.path).map(({ name }) => name),
     pageIsBuiltFrom: member.dependencies.filter((one) => one.path && one.kind !== 'dev' && !NOT_IN_PAGE.test(one.target ?? '')).map(({ name }) => name),
-    hasLibrary: member.targets.some(({ kind }) => kind.includes('lib')),
+    hasDocTests: hasDocTests(member),
     examples: member.targets.filter((target) => target.kind.includes('example') && !target['required-features']).map(({ name }) => name),
     // Cargo builds one that asks for a feature too, when its crate has that feature by itself.
     otherExamples: member.targets.filter((target) => target.kind.includes('example') && target['required-features']).map(({ name }) => name),
@@ -164,7 +176,7 @@ export function testSteps(those) {
     cargo('compile', ['build', ...names, '--tests', '--keep-going'], { stopsTheRest: true }),
     ...(examples.length > 0 ? [cargo('examples a test may start', ['build', ...names, ...examples.flatMap((name) => ['--example', name])])] : []),
     cargo('tests', ['test', ...names, '--tests', '--no-fail-fast']),
-    ...(those.some(({ hasLibrary }) => hasLibrary) ? [cargo('tests in the docs', ['test', ...names, '--doc', '--no-fail-fast'])] : []),
+    ...(those.some((one) => one.hasDocTests) ? [cargo('tests in the docs', docTestArguments(those, names))] : []),
     ...(tools.length > 0 ? toolsSteps(tools) : []),
   ];
 }

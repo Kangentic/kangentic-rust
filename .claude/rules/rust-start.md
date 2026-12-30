@@ -39,8 +39,9 @@ whole app. Each change that joins something adds a little, and no single one loo
 
 ## Enforcement (self-maintaining)
 
-- **Test:** `cargo test -p kangentic-core` fails when the app starts work that is not in `start_list.rs`, when a message
-  that is not listed goes to the core before the board, and when the first board's message lacks a listed answer.
+- **Test:** `cargo test -p kangentic-core` fails when the app starts work that is not in `start_list.rs`, and when the first
+  board's message lacks a listed answer. `cargo test -p kangentic-app` fails when a message that is not listed goes to the core
+  before the board.
 - **Gap:** no test sees a slow `new` (the bench does), another crate's thread or program, or a topic followed early.
 
 ## Scope

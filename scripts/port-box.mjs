@@ -8,6 +8,7 @@
 //   node scripts/port-box.mjs mutants <crate> [files]
 //                                             breaks the code in one place after the other, and names each break that no
 //                                             test notices. Only in here, because broken code can end or remove anything
+//                                             Of `app` and `core` it leaves out the tests in `running-agent`, and so does `lines`
 //       [--shard=0/20]                        only each 20th break, spread over all files: a sample of a large crate
 //       [--re=<expression>]                   only the breaks whose name fits, as results.txt has it. More than one may be given
 //   node scripts/port-box.mjs specs [groups or files] [--original]
