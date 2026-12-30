@@ -79,7 +79,7 @@ the same array.
     reaches neither the agent nor the task window. It cannot yield through `escapeOwnedElsewhere`,
     because a focused text field and a terminal are the two places it acts. It acts on a key from
     its own `data-terminal-host` pane, and yields to IME composition and an open
-    `[data-dismissable-layer]`. `tests/app/screens/terminal-find-bar.spec.ts` pins it.
+    `[data-dismissable-layer]`. `crates/port-tools/screen-tests/tests/screens/terminal_find_bar.rs` pins it.
     A LIVE LINK PAGE in the Artifacts view is the same shape: `LiveLinkPage` adds a capture-phase
     `document` listener only while the live page shows, leaves live and calls
     `stopImmediatePropagation`, so the press does not also close the task window. It yields
