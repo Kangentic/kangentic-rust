@@ -9,7 +9,8 @@ use kangentic_browser_page::{Check, Text};
 use serde::Serialize;
 
 use crate::counted::{count, uncounted};
-use crate::locator::Locator;
+use crate::locator::{Find, Locator};
+use crate::page::Page;
 use crate::steps::{attempt, is_over, left, step_limit};
 
 /// What an assertion waits when nobody says otherwise.
@@ -24,6 +25,15 @@ pub fn expect(locator: &Locator) -> Expect<'_> {
         may_go: false,
         limit: USUAL,
     }
+}
+
+/// Waits until the page has this title.
+#[track_caller]
+pub fn expect_title(page: &Page, title: impl Into<Text>) {
+    // The browser takes the title from there, and a drawing can have elements of that name too.
+    let title_of_page = page.locator("head > title");
+    count("toHaveTitle");
+    uncounted(|| expect(&title_of_page).to_have_text(title));
 }
 
 #[must_use]
@@ -121,6 +131,11 @@ impl Expect<'_> {
     }
 
     #[track_caller]
+    pub fn to_be_editable(&self) {
+        self.check(&Check::Editable);
+    }
+
+    #[track_caller]
     pub fn to_be_focused(&self) {
         self.check(&Check::Focused);
     }
@@ -163,29 +178,18 @@ impl Expect<'_> {
         self.check(&Check::ContainsText(text.into()));
     }
 
-    /// Some of the elements have these texts in them, in this order.
-    #[track_caller]
-    pub fn to_contain_texts(&self, texts: &[&str]) {
-        count("toContainText");
-        let read = || {
-            self.locator.evaluate_all(
-                r"(all) => all.map((one) => (one.textContent ?? '').replace(/\s+/g, ' ').trim())",
-            )
-        };
-        uncounted(|| {
-            poll(read).timeout(self.limit).until(|seen| {
-                let mut left = seen.as_array().into_iter().flatten();
-                texts.iter().all(|text| {
-                    left.any(|seen| seen.as_str().is_some_and(|seen| seen.contains(*text)))
-                }) != self.is_not
-            });
-        });
-    }
-
     /// The text of each element, in their order.
     #[track_caller]
     pub fn to_have_texts(&self, texts: &[&str]) {
         self.check(&Check::Texts(
+            texts.iter().copied().map(Text::from).collect(),
+        ));
+    }
+
+    /// These are in some of the elements, in this order. There can be elements between them.
+    #[track_caller]
+    pub fn to_contain_texts(&self, texts: &[&str]) {
+        self.check(&Check::ContainsTexts(
             texts.iter().copied().map(Text::from).collect(),
         ));
     }
@@ -266,7 +270,7 @@ fn name_of(check: &Check) -> &'static str {
         Check::InViewport(_) => "toBeInViewport",
         Check::Count(_) => "toHaveCount",
         Check::Text(_) | Check::Texts(_) => "toHaveText",
-        Check::ContainsText(_) => "toContainText",
+        Check::ContainsText(_) | Check::ContainsTexts(_) => "toContainText",
         Check::Value(_) => "toHaveValue",
         Check::Class(_) => "toHaveClass",
         Check::Attribute(..) | Check::SomeAttribute(_) => "toHaveAttribute",

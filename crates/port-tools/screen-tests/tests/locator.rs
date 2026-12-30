@@ -160,7 +160,7 @@ pub struct Locator {
 
 impl Find for Locator {
     fn locator(&self, selector: &str) -> Locator {
-        self.and(selector)
+        self.then(selector)
     }
 }
 
@@ -177,7 +177,7 @@ impl Locator {
         &self.selector
     }
 
-    fn and(&self, part: &str) -> Self {
+    fn then(&self, part: &str) -> Self {
         Self {
             page: self.page.clone(),
             selector: format!("{} >> {part}", self.selector),
@@ -185,31 +185,36 @@ impl Locator {
     }
 
     pub fn first(&self) -> Self {
-        self.and("nth=0")
+        self.then("nth=0")
     }
 
     pub fn last(&self) -> Self {
-        self.and("nth=-1")
+        self.then("nth=-1")
     }
 
     pub fn nth(&self, place: usize) -> Self {
-        self.and(&format!("nth={place}"))
+        self.then(&format!("nth={place}"))
     }
 
     pub fn or(&self, other: &Self) -> Self {
-        self.and(&format!("internal:or={}", json!(other.selector)))
+        self.then(&format!("internal:or={}", json!(other.selector)))
+    }
+
+    /// Those that the other one finds too.
+    pub fn and(&self, other: &Self) -> Self {
+        self.then(&format!("internal:and={}", json!(other.selector)))
     }
 
     /// Those that hold this text somewhere inside.
     pub fn having_text(&self, text: impl Into<Text>) -> Self {
-        self.and(&format!(
+        self.then(&format!(
             "internal:has-text={}",
             in_text(&text.into(), false)
         ))
     }
 
     pub fn having_no_text(&self, text: impl Into<Text>) -> Self {
-        self.and(&format!(
+        self.then(&format!(
             "internal:has-not-text={}",
             in_text(&text.into(), false)
         ))
@@ -217,11 +222,11 @@ impl Locator {
 
     /// Those with such an element inside.
     pub fn having(&self, other: &Self) -> Self {
-        self.and(&format!("internal:has={}", json!(other.selector)))
+        self.then(&format!("internal:has={}", json!(other.selector)))
     }
 
     pub fn having_no(&self, other: &Self) -> Self {
-        self.and(&format!("internal:has-not={}", json!(other.selector)))
+        self.then(&format!("internal:has-not={}", json!(other.selector)))
     }
 
     /// Does something with exactly one element, in the time this step has. More than one is an error.
@@ -455,6 +460,19 @@ impl Locator {
         self.must(function, |page, selector, _| {
             page.eval_on_selector_all(selector, function)
         })
+    }
+
+    /// The text of each of them right now, in their order.
+    #[track_caller]
+    pub fn all_text_contents(&self) -> Vec<String> {
+        let texts = self.evaluate_all("(all) => all.map((one) => one.textContent ?? '')");
+        serde_json::from_value(texts).expect("a list of texts")
+    }
+
+    /// Scrolls until it is in view. One that is in view stays where it is.
+    #[track_caller]
+    pub fn scroll_into_view(&self) {
+        self.evaluate("(element) => { element.scrollIntoViewIfNeeded(); }");
     }
 
     /// Where it is on the page. An element that is there and drawn nowhere has none.

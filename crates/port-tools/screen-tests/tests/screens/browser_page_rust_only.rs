@@ -33,6 +33,7 @@ pub const FILE: File = File::free(&[
     ("a page listens while others close", others_close),
     ("hears the events of the protocol", protocol_events),
     ("hears what the page asks for", requests),
+    ("sends commands without waiting in between", together),
     ("loads pages with the scripts that come first", loading),
     ("waits for a function of the page", waiting),
     (
@@ -161,6 +162,10 @@ fn protocol_events() {
 
 fn requests() {
     page::hears_what_the_page_asks_for(&plain_browser());
+}
+
+fn together() {
+    page::sends_commands_without_waiting_in_between(&plain_browser());
 }
 
 fn loading() {
