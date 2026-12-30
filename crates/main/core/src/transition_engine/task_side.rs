@@ -23,7 +23,7 @@ use kangentic_transition_engine::spawn_progress::SpawnProgress;
 use serde_json::json;
 
 use super::parts::Sides;
-use crate::boards::issue_links::IssueHost;
+use crate::boards::issue_links::issue_host;
 use crate::desk::Desk;
 use crate::git::{GitSide, NoUsage};
 use crate::outside::Log;
@@ -183,7 +183,7 @@ impl TaskSide {
             agents: Rc::clone(&agents.of_tasks),
             workflows: Rc::clone(&workflows.workflows) as _,
             renames: worktrees.clone(),
-            issue_links: Rc::new(IssueHost::new(desk, git, board)),
+            issue_links: Rc::new(issue_host(desk, git, board)),
             pull_requests: Rc::new(git.links.clone()),
             artifacts: Rc::new(ArtifactDomainReports::new(
                 Arc::new(Log),

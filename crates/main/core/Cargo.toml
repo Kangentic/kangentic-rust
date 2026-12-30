@@ -69,7 +69,6 @@ kangentic-boards-gitlab.workspace = true
 kangentic-boards-import-script.workspace = true
 kangentic-boards-jira.workspace = true
 kangentic-boards-linear.workspace = true
-kangentic-boards-obsidian.workspace = true
 kangentic-boards-registry.workspace = true
 kangentic-boards-shared.workspace = true
 kangentic-boards-trello.workspace = true

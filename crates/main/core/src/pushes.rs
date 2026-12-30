@@ -266,3 +266,28 @@ impl BoardWindow for Pushes {
         });
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::log::tests::logged;
+
+    #[test]
+    fn a_push_that_no_window_knows_is_logged_and_not_sent() {
+        let pushes = Pushes::default();
+        let line = logged(|| pushes.send_on("no:channel", &[]));
+        assert_eq!(line, "[push] no window knows no:channel\n");
+        assert_eq!(pushes.count(), 0);
+        pushes.send_to(3, ipc::PROJECT_LIST_CHANGED, &[]);
+        assert_eq!(pushes.count(), 1);
+    }
+
+    #[test]
+    fn the_values_of_a_push_keep_their_order() {
+        let params = json!({ "second": [2], "first": 1 });
+        assert_eq!(values_of(&params), [json!([2]), json!(1)]);
+        assert!(values_of(&json!([1])).is_empty(), "it has no names");
+    }
+}

@@ -521,6 +521,9 @@ impl PagesOfDictation {
 mod tests {
     use std::convert::Infallible;
 
+    use kangentic_agent_common::utility_process::stderr_tail::{
+        EVENT_LOOP_HELD_PHRASE, PROCESS_NOT_SCHEDULED_PHRASE,
+    };
     use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
     use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
     use kangentic_shared_types::{DictationEngineId, DictationStartResult};
@@ -626,6 +629,33 @@ mod tests {
             "Handled dictation failure: Error: dictation finalize cloud",
         ];
         assert_eq!(told.iter().map(said).collect::<Vec<_>>(), expected);
+    }
+
+    #[tokio::test]
+    async fn a_worker_that_crashed_is_told_by_what_it_printed_and_starts_later() {
+        let options = UtilityRestartPolicyOptions::new(SERVICE_NAME);
+        let telemetry = Arc::new(SilentTelemetry);
+        let policy = Policy {
+            policy: UtilityRestartPolicy::new(options, telemetry, Arc::default()),
+            home_directory: "/home/dev".to_owned(),
+        };
+        let run = policy.begin_run();
+        let (held, late) = (EVENT_LOOP_HELD_PHRASE, PROCESS_NOT_SCHEDULED_PHRASE);
+        let said = format!("{late} 9 ms\n{late} 9 ms\nError: no /home/dev/model\n{held} 9 ms\n");
+        run.capture_stderr(Box::new(io::Cursor::new(said)));
+        let is_read = async {
+            while run.held_lines() == 0 {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+        };
+        let limit = Duration::from_secs(10);
+        tokio::time::timeout(limit, is_read).await.unwrap();
+        assert_eq!((run.held_lines(), run.not_scheduled_lines()), (1, 2));
+        assert!(policy.may_start());
+        run.crashed(Some(3));
+        assert!(!policy.may_start() && !policy.is_exhausted());
+        let why = policy.last_crash().unwrap();
+        assert_eq!(why, "exited with code 3: Error: no ~/model");
     }
 
     #[tokio::test]

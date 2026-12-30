@@ -13,15 +13,19 @@ use jiff::Timestamp;
 use kangentic_artifact_viewer::bridge::messages::{
     backlog, backlog_attachments, backlog_bitbucket, backlog_gitlab, backlog_jira, backlog_linear,
     backlog_trello, clipboard, crash_notice, dialog, gpu_health, keybindings, language,
-    notifications, shell, window as page_window,
+    notifications, pop_out, shell, window as page_window,
 };
 use kangentic_ipc_handlers::ipc_context::AppWindow as _;
-use kangentic_ipc_helpers::clipboard_image::{read_clipboard_image, write_clipboard_image};
+use kangentic_ipc_handlers::task_detail_ownership::DetailPages as _;
+use kangentic_ipc_helpers::clipboard_image::{
+    Clipboard as _, read_clipboard_image, write_clipboard_image,
+};
 use kangentic_ipc_session_handlers::system::notifications::{
     DesktopNotice, DesktopNotices as _, NoticeEvent,
 };
 use kangentic_ipc_session_handlers::system::settings::GlobalShortcuts as _;
-use kangentic_pop_out::OpenOptions;
+use kangentic_ipc_task_handlers::pop_out::Desk as _;
+use kangentic_pop_out::{OpenOptions, WindowSystem as _};
 use kangentic_program::displays::rect;
 use kangentic_shared_types::{PopOutDescriptor, ipc};
 use kangentic_startup::relaunch::RelaunchContext;
@@ -30,14 +34,16 @@ use kangentic_startup::windows::{MessageBox, MessageKind};
 use super::program_asked::served;
 use super::shared_asked::page_of;
 use super::*;
+use crate::diagnostics::DetailWindows;
+use crate::log::tests::hears;
 use crate::messages::MAIN_PAGE;
 use crate::startup::app_program::{GPU_HEALTH_FILE, app_here};
 use crate::window::desktop::{Desktop as DesktopOfCore, PageNumbers};
 use crate::window::desktop_side::badge_display;
-use crate::window::pop_outs;
+use crate::window::pop_outs::{self, WindowsOfProgram};
 use crate::window_messages::{
-    ClaimPage, DisplayPlace, Happened, Overlay, Place, ShownMessage, Standing, WindowAct,
-    WindowAnswer, WindowAsks, WindowCall, WindowHappened, WindowStands,
+    BrowserProcess, ClaimPage, DisplayPlace, Happened, Overlay, Place, ProcessGone, ShownMessage,
+    Standing, WindowAct, WindowAnswer, WindowAsks, WindowCall, WindowHappened, WindowStands,
 };
 
 /// The next question of a form, and what the test takes from it.
@@ -435,6 +441,19 @@ async fn the_buttons_of_a_page_reach_its_window() {
     assert_eq!(nothing, None);
 }
 
+// runs-here: no window is there, and the test only writes down what one would do
+#[tokio::test(flavor = "multi_thread")]
+async fn the_button_of_a_page_without_a_window_is_for_the_main_one() {
+    let mut shown = shown().await;
+    let page = SenderPage {
+        id: 99,
+        is_destroyed: false,
+    };
+    let asked: page_window::Minimize = message(json!({}));
+    shown.desk.answer(page, asked).await.unwrap();
+    assert_eq!(shown.told_to().await, WindowAct::Minimize);
+}
+
 /// A notice of the core lets the window flash only while the user looks elsewhere.
 // runs-here: the window only says how it stands, and writes down what it is to do
 #[tokio::test(flavor = "multi_thread")]
@@ -466,9 +485,10 @@ fn png(width: u32, height: u32) -> String {
 // runs-here: the clipboard is the one of the test, and no folder opens
 #[tokio::test(flavor = "multi_thread")]
 async fn what_is_copied_goes_through_the_windows_program() {
-    let copied = png(3, 2);
+    let copied = std::sync::Mutex::new(Some(png(3, 2)));
     let mut shown = shown_with(move |call| match call {
-        WindowCall::ReadPicture => Some(json!(copied)),
+        // The second time there is no picture.
+        WindowCall::ReadPicture => Some(json!(copied.lock().unwrap().take())),
         _ => None,
     })
     .await;
@@ -490,12 +510,13 @@ async fn what_is_copied_goes_through_the_windows_program() {
         tokio::task::spawn_local(async move {
             let picture = read_clipboard_image(&desktop).await.unwrap();
             write_clipboard_image(&desktop, &*picture).await;
-            tell.send(picture.size()).unwrap();
+            let left = desktop.read().await.unwrap().len();
+            tell.send((picture.size(), left)).unwrap();
         });
         Ok(())
     };
     shown.desk.ask(copies_again).await.unwrap();
-    assert_eq!(told.await.unwrap(), (3.0, 2.0));
+    assert_eq!(told.await.unwrap(), ((3.0, 2.0), 0));
     let written = asked!(shown, WindowCall::WritePicture(png) => png);
     let written = STANDARD.decode(written).unwrap();
     let written = image::load_from_memory(&written).unwrap();
@@ -711,6 +732,9 @@ async fn a_window_that_leaves_the_keyboard_opens_a_step_beside_the_one_of_its_ki
             assert!(window.web_contents_id() == page && window.is_loading_main_frame());
             desktop.happened(Some(page), Happened::Hears);
             assert!(!window.is_loading_main_frame());
+            desktop.happened(Some(page), Happened::StartedLoading);
+            assert!(window.is_loading_main_frame(), "its page loads again");
+            desktop.happened(Some(page), Happened::Hears);
             window.set_title("Notes").unwrap();
             window.restore();
             window.set_background_color("#102030").unwrap();
@@ -829,6 +853,10 @@ async fn a_start_after_a_crash_of_the_graphics_card_says_so_once() {
     let answers = |call: &WindowCall| asks_for_webgl(call).then(|| json!("enabled"));
     let shown = shown_in(folder, guard, answers).await;
     shown.starts().await;
+    let line = |_: &Desk| Ok(app_here().unwrap().previous_run_log_line());
+    let line = shown.desk.ask(line).await.unwrap();
+    let ended = "exit=abrupt uptime=1m0s lastAliveAt=2026-01-02T03:05:00.000Z";
+    assert_eq!(line, format!("[startup] previous run: {ended}"));
     let mut told = Vec::new();
     for _ in 0..2 {
         let status = shown.send::<gpu_health::ReadStatus>(json!({})).await;
@@ -935,4 +963,125 @@ async fn a_restart_is_asked_of_the_window_and_then_the_core_ends() {
     // Before the failsafe, which ends the whole program of the tests after 6 s.
     let ended = tokio::time::timeout(Duration::from_secs(5), shown.core).await;
     ended.expect("the core ends by itself").unwrap();
+}
+
+/// A task that is open in a minimized window would else open where nobody sees it.
+// runs-here: the window is only written down
+#[tokio::test(flavor = "multi_thread")]
+async fn the_window_with_the_details_of_a_task_is_restored_and_gets_the_keyboard() {
+    let mut shown = shown().await;
+    let now = Standing {
+        minimized: true,
+        ..Standing::default()
+    };
+    let stands = WindowStands { page: None, now };
+    shown.program.request(&stands).await.unwrap();
+    let raises = |desk: &Desk| {
+        let windows = DetailWindows(desktop_of(desk));
+        // The second number is no page's, and the third is that of a window that is not there.
+        let [main, no_page, closed] = [0.0, 0.5, 9.0].map(Number::new);
+        let minimized = [main, no_page, closed].map(|page| windows.is_minimized(page));
+        windows.focus(no_page);
+        windows.restore(main);
+        windows.focus(main);
+        Ok((minimized, windows.stays_in_background()))
+    };
+    let told = shown.desk.ask(raises).await.unwrap();
+    assert_eq!(told, ([true, false, false], false));
+    for expected in [WindowAct::Restore, WindowAct::Focus] {
+        let act = asked!(shown, WindowCall::OnWindow {
+            page: None,
+            act: act @ (WindowAct::Restore | WindowAct::Focus),
+        } => act);
+        assert_eq!(act, expected);
+    }
+}
+
+/// The first display is the primary one. A window that cannot say leaves a place without a size.
+// runs-here: the test answers for the displays
+#[tokio::test(flavor = "multi_thread")]
+async fn a_window_of_its_own_opens_by_the_displays_that_the_window_names() {
+    let first = place(0.0, 0.0, 1920.0, 1080.0);
+    let displays = [first, place(1920.0, 0.0, 800.0, 600.0)].map(|bounds| DisplayPlace {
+        bounds,
+        work_area: place(1.0, 2.0, 3.0, 4.0),
+        scale: 1.0,
+    });
+    let known = json!({ "displays": displays, "platform": "wayland" });
+    for (answer, platform, bounds) in [
+        (known, "wayland", first),
+        (Value::Null, "", Place::default()),
+    ] {
+        let shown = shown_with(move |call| {
+            let is_asked = *call == WindowCall::Displays;
+            is_asked.then(|| answer.clone())
+        })
+        .await;
+        let asks = |desk: &Desk| {
+            let windows = WindowsOfProgram::new(desktop_of(desk));
+            Ok((windows.display_platform(), windows.primary_display()))
+        };
+        let told = shown.desk.ask(asks).await.unwrap();
+        assert_eq!(told, (platform.to_owned(), rect(bounds)));
+    }
+}
+
+// runs-here: the window is only written down, and names no display
+#[tokio::test(flavor = "multi_thread")]
+async fn a_place_that_cannot_be_kept_is_logged() {
+    let shown = shown().await;
+    let (heard, lines) = hears();
+    let moves = |desk: &Desk| {
+        // For as long as the thread of this core lives.
+        std::mem::forget(tracing::subscriber::set_default(heard));
+        let desktop = desktop_of(desk);
+        let windows = pop_outs::manager(desk, &desktop);
+        let of = json!({ "kind": "browser", "params": { "taskId": "t", "projectId": "p" } });
+        let of: PopOutDescriptor = serde_json::from_value(of).unwrap();
+        let window = windows.open(of, OpenOptions::default()).unwrap().unwrap();
+        desktop.happened(Some(window.web_contents_id()), Happened::Moved);
+        // The core keeps them for as long as it runs.
+        tokio::task::spawn_local(async move {
+            std::future::pending::<()>().await;
+            drop(windows);
+        });
+        Ok(())
+    };
+    shown.desk.ask(moves).await.unwrap();
+    let why = "[pop-out] The place of browser was not saved: ";
+    let is_logged = async {
+        while !lines.lock().unwrap().contains(why) {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    soon(is_logged).await;
+}
+
+/// It is hidden, so nobody would see that it is empty before it is opened.
+// runs-here: the window is only written down
+#[tokio::test(flavor = "multi_thread")]
+async fn a_window_made_ahead_goes_when_its_page_has_crashed() {
+    let mut shown = shown().await;
+    let wanted = json!({ "kind": "changes-file", "wanted": true });
+    shown.send::<pop_out::SetPrewarmDemand>(wanted).await;
+    let is_ahead = |argument: &String| argument.ends_with("changes-file");
+    let page = shown
+        .asked(|call| match call {
+            WindowCall::OpenWindow(window) if window.arguments.iter().any(is_ahead) => {
+                Some(window.page)
+            }
+            _ => None,
+        })
+        .await;
+    let gone = ProcessGone {
+        page: Some(page),
+        what: BrowserProcess::Page,
+        reason: "crashed".to_owned(),
+        exit_code: None,
+        url: String::new(),
+    };
+    shown.program.request(&gone).await.unwrap();
+    let (page, act) = (Some(page), WindowAct::Destroy);
+    let destroyed = WindowCall::OnWindow { page, act };
+    shown.asked(|call| (call == destroyed).then_some(())).await;
 }

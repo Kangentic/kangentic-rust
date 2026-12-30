@@ -39,10 +39,7 @@ use crate::window_messages::{
 
 /// `popOutWindowManager`, before the main window told it anything.
 pub fn manager(desk: &Desk, desktop: &Desktop) -> Rc<PopOutWindowManager> {
-    let windows = Rc::new(WindowsOfProgram {
-        desktop: desktop.clone(),
-        loading: Rc::default(),
-    });
+    let windows = Rc::new(WindowsOfProgram::new(desktop.clone()));
     let app = AppOfPopOuts {
         windows: Rc::clone(&windows),
         configs: desk.configs.clone(),
@@ -117,10 +114,7 @@ pub fn manager(desk: &Desk, desktop: &Desktop) -> Rc<PopOutWindowManager> {
 pub fn messages(shared: &Shared) -> Rc<PopOutMessages> {
     let messages = Rc::new(PopOutMessages {
         windows: Rc::new(Rc::clone(&shared.pop_outs)),
-        desk: Rc::new(WindowsOfProgram {
-            desktop: shared.desktop.clone(),
-            loading: Rc::default(),
-        }),
+        desk: Rc::new(WindowsOfProgram::new(shared.desktop.clone())),
         main_window: Rc::new(shared.window.clone()),
         open: Rc::new(shared.projects.open.clone()),
         sessions: Rc::clone(&shared.agents.sessions),
@@ -138,13 +132,18 @@ pub fn messages(shared: &Shared) -> Rc<PopOutMessages> {
 }
 
 /// The window library, at the other end of the line.
-struct WindowsOfProgram {
+pub struct WindowsOfProgram {
     desktop: Desktop,
     /// The pages that do not hear the core yet.
     loading: Rc<RefCell<HashSet<u32>>>,
 }
 
 impl WindowsOfProgram {
+    pub fn new(desktop: Desktop) -> Self {
+        let loading = Rc::default();
+        Self { desktop, loading }
+    }
+
     fn desks(&self) -> Result<Desks, WindowError> {
         let desks = self.desktop.link.ask_now(WindowCall::Displays);
         desks.map_err(|error| WindowError(error.to_string()))
@@ -422,4 +421,24 @@ impl PopOutApp for AppOfPopOuts {
 
     /// It counts nothing either.
     fn track_pop_out_opened(&self) {}
+}
+
+#[cfg(test)]
+mod tests {
+    use kangentic_pop_out::OpenOptions;
+
+    use super::*;
+    use crate::artifacts::design_app::gone::gone;
+
+    // runs-here: it makes the parts that know the agents, and starts none of them.
+    #[tokio::test]
+    async fn no_window_opens_beside_a_main_one_that_is_gone() {
+        let gone = gone().await;
+        let windows = &gone.shared.pop_outs;
+        let of = json!({ "kind": "browser", "params": { "taskId": "t", "projectId": "p" } });
+        let of = serde_json::from_value(of).unwrap();
+        let refused = windows.open(of, OpenOptions::default()).err().unwrap();
+        assert_eq!(refused.to_string(), "no window is open");
+        assert!(windows.list_open_keys().is_empty());
+    }
 }

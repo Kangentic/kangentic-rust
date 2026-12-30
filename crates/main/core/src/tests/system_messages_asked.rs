@@ -5,9 +5,9 @@ use kangentic_agent_common::files::Files as _;
 use kangentic_artifact_viewer::bridge::messages::{
     agent, agents, app, handoffs, keybindings, sessions, shell, transcripts, usage,
 };
+use kangentic_startup::files::OwnFiles;
 
 use super::*;
-use crate::startup::own_files::OwnFiles;
 
 fn as_json(answer: impl serde::Serialize) -> Value {
     serde_json::to_value(answer).unwrap()

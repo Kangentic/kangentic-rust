@@ -89,3 +89,30 @@ pub mod seen {
         LONGEST.replace(("", Duration::ZERO))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::log::tests::logged;
+
+    #[test]
+    fn a_turn_that_is_too_long_is_logged_with_its_longest_part() {
+        let long = Duration::from_millis(60);
+        let lines = logged(|| {
+            turn(|| {
+                part("short", || {});
+                part("slow", || std::thread::sleep(long));
+            });
+        });
+        let begins = "[core] slow held the thread for ";
+        assert!(lines.starts_with(begins), "{lines}");
+        let numbers = lines
+            .split_whitespace()
+            .filter_map(|word| word.parse::<u128>().ok());
+        let numbers: Vec<_> = numbers.collect();
+        let [of_part, of_turn] = numbers[..] else {
+            panic!("{lines}");
+        };
+        assert!(long.as_millis() <= of_part && of_part <= of_turn, "{lines}");
+    }
+}

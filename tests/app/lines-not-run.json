@@ -231,13 +231,6 @@
     "reason": "It decides whether a message goes to the running Design agent or is held. It asks the real session manager for that agent."
   },
   {
-    "file": "crates/main/core/src/boards/issue_links.rs",
-    "function": "IssueHost::report",
-    "kind": "container",
-    "most": 7,
-    "reason": "Only a tracker that does not answer gets here, and the tests here reach none. What is told is report_to, which has a test."
-  },
-  {
     "file": "crates/main/core/src/pty/live.rs",
     "function": "LiveAgents::git_is_made",
     "kind": "container",

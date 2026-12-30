@@ -541,13 +541,20 @@ mod tests {
     use std::time::Duration;
 
     use kangentic_activity_tracking::{SystemClock, Timers};
+    use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
+    use kangentic_ipc_helpers::worktree_setup_error::WorktreeSetupError;
     use kangentic_run_guard::RunGuard;
+    use kangentic_workflows::app::Databases as _;
     use tokio::runtime::Handle;
     use tokio::task::LocalSet;
     use tokio::time::timeout;
 
     use super::*;
+    use crate::agent::starting::Starting;
+    use crate::artifacts::design_app::gone::gone;
     use crate::transition_engine::parts::for_tests::restarts;
+    use crate::transition_engine::task_side::task_git;
+    use crate::workflows::tests::Launches;
 
     #[tokio::test]
     async fn a_move_that_holds_its_task_can_send_its_command_again() {
@@ -572,5 +579,38 @@ mod tests {
         };
         // The task has no session, so nothing stands in the way of its next start.
         assert!(LocalSet::new().run_until(work).await);
+    }
+
+    /// Any other failure is told by the start that it stopped, so it would be there twice.
+    // runs-here: it makes the parts that know the agents, and starts none of them.
+    #[tokio::test]
+    async fn a_move_reports_the_worktree_that_failed_and_no_other_failure() {
+        let gone = gone().await;
+        let launches = Rc::new(Launches::default());
+        let reports: Rc<dyn LaunchReports> = launches.clone();
+        let starting = Starting::new(&gone.guard, gone.folder.path()).unwrap();
+        let makes = async {
+            let git = GitSide::new(&gone.desk, &gone.shared, &starting).unwrap();
+            task_git(&gone.desk, &gone.shared, &git, &reports)
+        };
+        let git = LocalSet::new().run_until(makes).await;
+        let starts = WorktreeOnly {
+            git,
+            launches: Rc::clone(&reports),
+        };
+        let database = gone.shared.projects.get(&gone.project.id).unwrap();
+        let columns = SwimlaneRepository::new(&database, &SystemStamps);
+        let column = columns.list().unwrap().remove(0);
+        let input = json!({ "title": "Paint", "description": "", "swimlane_id": column.id });
+        let input = serde_json::from_value(input).unwrap();
+        let task = TaskRepository::new(&database, &SystemStamps)
+            .create(input)
+            .unwrap();
+
+        starts.report_failure(&task, &std::io::Error::other("no agent"));
+        assert!(launches.0.borrow().is_empty());
+        starts.report_failure(&task, &WorktreeSetupError::new("no space".into()));
+        let expected = ["worktree_other no space None board false"];
+        assert_eq!(*launches.0.borrow(), expected);
     }
 }

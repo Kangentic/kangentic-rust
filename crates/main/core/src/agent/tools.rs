@@ -57,6 +57,7 @@ use kangentic_pty_lifecycle::readers::wsl_mcp_relay::{McpRelayServer, SystemRela
 use kangentic_pty_lifecycle::wsl::inherited_wslenv;
 use kangentic_retrieval_index::retrieval_service::EmbedEngine as _;
 use kangentic_shared_types::{McpConnectionFailure, ipc};
+use kangentic_startup::files::{OwnAttachments, OwnFiles};
 use kangentic_startup::program::ToolServerAddress;
 use kangentic_startup::running::outside::ToolServer as _;
 use kangentic_startup::running::tool_server::{AgentToolServer, Registered, caught_start_failure};
@@ -75,14 +76,13 @@ use super::tools_here::{CoreItself, NewProjectsHere, ToolsHere};
 use super::turn_ends::TurnEndSide;
 use crate::accounts::AccountSide;
 use crate::artifacts::ArtifactSide;
-use crate::boards::issue_links::IssueHost;
+use crate::boards::issue_links::issue_host;
 use crate::browser::browsers::BrowserSide;
 use crate::desk::{Desk, DeskError, Result, priority_levels};
 use crate::outside::{FoldersOfReports, Log, LogUntilQuit};
 use crate::projects::ProjectSide;
 use crate::pty::live::LiveAgents;
 use crate::shared::{Facts, OnTheDesk, Shared};
-use crate::startup::own_files::{OwnAttachments, OwnFiles};
 use crate::transition_engine::board::GitLabServers;
 use crate::transition_engine::parts::Sides;
 
@@ -614,7 +614,7 @@ fn command_parts(
         workflow_calls: Rc::clone(&workflows.workflows) as _,
         workflow_checks: Rc::clone(&workflows.workflows) as _,
         branches: Rc::new(git.worktrees.clone()),
-        issue_links: Rc::new(IssueHost::new(desk, git, board)),
+        issue_links: Rc::new(issue_host(desk, git, board)),
         session_files: Rc::new(ThisDisk),
         usage: Rc::clone(&parts.conversations.stats) as _,
         artifacts: parts.artifacts.tools.clone(),

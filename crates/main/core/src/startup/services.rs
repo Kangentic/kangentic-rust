@@ -237,13 +237,14 @@ mod tests {
     ];
 
     /// Work of the core that lies in the crate of its subject.
-    const OF_THE_CORE_ELSEWHERE: [&str; 11] = [
+    const OF_THE_CORE_ELSEWHERE: [&str; 12] = [
         "main/agent/common/src/elsewhere.rs",
         "main/agent/core/src/agent_ahead.rs",
         "main/diagnostics/src/memory_pools.rs",
         "main/diagnostics/src/process_list.rs",
         "main/git/core/src/repository_config.rs",
         "main/ipc/handlers/src/captures.rs",
+        "main/ipc/handlers/src/issue_links.rs",
         "main/ipc/handlers/src/message_failures.rs",
         "main/ipc/handlers/src/nothing_yet.rs",
         "main/ipc/handlers/src/reported_starts.rs",

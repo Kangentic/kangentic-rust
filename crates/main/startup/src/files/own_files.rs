@@ -11,7 +11,7 @@ use kangentic_db_repositories::{AttachmentFiles, LocalAttachmentFiles};
 use kangentic_remote_hosts::disk::{Disk, DiskFile, WritableFile};
 use kangentic_run_guard::RunGuard;
 
-/// See the module. A link in there that leads out of it leads nowhere.
+/// The core's own files: they are read, and never changed. A link in there that leads out of it leads nowhere.
 pub struct OwnFiles(pub RunGuard);
 
 fn refused(why: impl Display) -> io::Error {
@@ -211,7 +211,14 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
-    use crate::paths::tests::link;
+
+    /// A link to a folder, which needs no rights on Windows.
+    fn link(to: &Path, at: &Path) {
+        #[cfg(windows)]
+        junction::create(to, at).unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(to, at).unwrap();
+    }
 
     /// Two folders with the same note: one of the core's own, and one outside of them.
     struct Vaults {

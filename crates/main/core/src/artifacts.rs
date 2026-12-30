@@ -70,6 +70,7 @@ use kangentic_protocol::crypto::random::SystemRandom;
 use kangentic_pty_sessions::registry::is_synthetic_session_event;
 use kangentic_remote_hosts::host_transfer::ProjectHosts;
 use kangentic_shared_types::{ArtifactImportProgress, ipc};
+use kangentic_startup::files::OwnFiles;
 use serde_json::{Value, json};
 
 use super::artifacts::design_agents::DesignAgentSide;
@@ -80,7 +81,6 @@ use super::outside::Log;
 use super::pushes::Pushes;
 use super::reports;
 use super::shared::{MainPage, OnTheDesk, Shared};
-use super::startup::own_files::OwnFiles;
 use super::transition_engine::board::BoardSide;
 use super::window::desktop::PageNumbers;
 use super::window::window_link::WindowLink;
@@ -639,12 +639,16 @@ impl store::HeldMessages for HeldOnTheDesk {
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
+    use std::path::Path;
 
+    use kangentic_artifacts::picture::{PictureLimits, decode_heic};
     use kangentic_core_link::{Role, Services, Update, Window, claim};
     use kangentic_run_guard::RunGuard;
     use tokio::time::Instant;
 
     use super::*;
+    use crate::artifacts::design_app::gone::{Gone, gone};
+    use crate::messages::AppPushes;
     use crate::window::window_link::News;
     use crate::window_messages::{Happened, Standing, WindowAsks, WindowHappened, WindowStands};
 
@@ -727,5 +731,103 @@ mod tests {
         assert_eq!(moved_after(3, true).await, (true, 4, 700));
         assert_eq!(moved_after(9, true).await, (false, 4, 700));
         assert_eq!(moved_after(9, false).await, (false, 1, 0));
+    }
+
+    // runs-here: it makes the parts that know the agents, and starts none of them.
+    #[tokio::test]
+    async fn a_folder_of_artifacts_is_moved_and_one_that_is_gone_fails() {
+        let Gone { app, folder, .. } = &gone().await;
+        let files = PatientFiles {
+            worktrees: app.0.worktrees.clone(),
+            moves: FolderRenames {
+                disk: Arc::new(SystemFiles),
+            },
+        };
+        let [from, to] = ["from", "to"].map(|name| folder.path().join(name));
+        std::fs::create_dir(&from).unwrap();
+        std::fs::write(from.join("page.html"), "a page").unwrap();
+        let text = |path: &Path| path.to_string_lossy().into_owned();
+        files.rename(&text(&from), &text(&to)).await.unwrap();
+        let moved = std::fs::read_to_string(to.join("page.html"));
+        assert_eq!(moved.unwrap(), "a page");
+        assert!(!from.exists());
+        let failed = files.rename(&text(&from), &text(&to)).await.unwrap_err();
+        assert_eq!(failed.kind(), io::ErrorKind::NotFound);
+    }
+
+    /// An agent can name any path of this computer.
+    #[tokio::test]
+    async fn only_a_pasted_picture_is_read() {
+        let folder = tempfile::tempdir().unwrap();
+        let pasted = folder.path().join("kangentic-clipboard");
+        std::fs::create_dir(&pasted).unwrap();
+        let [there, gone, elsewhere] = [
+            pasted.join("pasted-image-1.png"),
+            pasted.join("pasted-image-2.png"),
+            folder.path().join("pasted-image-3.png"),
+        ];
+        std::fs::write(&there, "one").unwrap();
+        std::fs::write(&elsewhere, "three").unwrap();
+        let text = |path: &Path| path.to_string_lossy().into_owned();
+        let pictures = PastedOnThisComputer(text(folder.path()));
+        for (path, is_pasted, read) in [
+            (&there, true, Some(b"one".to_vec())),
+            (&gone, true, None),
+            (&elsewhere, false, None),
+        ] {
+            let path = text(path);
+            let told = store::PastedImages::is_pasted_image(&pictures, &path);
+            assert_eq!(told, is_pasted, "{path}");
+            let bytes = store::PastedImages::read(&pictures, &path).await;
+            assert_eq!(bytes, read, "{path}");
+        }
+    }
+
+    #[test]
+    fn a_picture_in_the_format_of_a_phone_is_said_to_be_unreadable() {
+        let heic = b"\0\0\0\x18ftypheic";
+        let failed = decode_heic(&NoHeifDecoder, heic, PictureLimits::default());
+        assert_eq!(
+            failed.unwrap_err().to_string(),
+            "The HEIC could not be read."
+        );
+    }
+
+    /// An import into a page that is gone is called off.
+    // runs-here: the window is a connection of this test
+    #[tokio::test]
+    async fn an_import_tells_the_windows_how_far_it_is_and_knows_the_pages_that_are_gone() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let (link, _news) = WindowLink::new(Arc::new(kangentic_browser_pane::UnavailablePanes));
+        let pushes = Pushes::default();
+        let mut services = Services::new();
+        services.share(pushes.state()).unwrap();
+        let claim = claim(&guard, Role::Core).unwrap();
+        tokio::spawn(claim.serve(services, std::future::pending()));
+        let window = Window::connect(&guard, Role::Core).await.unwrap();
+        let mut follower = window.follow::<AppPushes>().await.unwrap();
+        follower.next().await.unwrap();
+
+        let gone = GonePages::default();
+        let pages = ImportingPages {
+            gone: gone.clone(),
+            windows: Views {
+                pushes,
+                link,
+                numbers: PageNumbers::default(),
+            },
+        };
+        assert!(!pages.is_gone(7));
+        gone.add(7);
+        assert!(pages.is_gone(7) && !pages.is_gone(8));
+
+        let progress = json!({ "importId": "i", "sentBytes": 1, "totalBytes": 2 });
+        pages.import_progress(8, &serde_json::from_value(progress.clone()).unwrap());
+        let Update::Change { change, .. } = follower.next().await.unwrap() else {
+            panic!("nothing was missed");
+        };
+        assert_eq!(change.channel, ipc::ARTIFACTS_IMPORT_PROGRESS);
+        assert_eq!(change.params, json!({ "progress": progress }));
     }
 }

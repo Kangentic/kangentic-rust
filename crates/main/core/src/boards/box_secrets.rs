@@ -43,3 +43,19 @@ impl SecretStore for BoxSecrets {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn only_what_the_store_saved_itself_is_read_again() {
+        let store = BoxSecrets(());
+        let saved = store.encrypt("made up").await.unwrap();
+        assert_eq!(store.decrypt(&saved).await.unwrap().text, "made up");
+        for strange in [&b"made up"[..], b"box\xFF"] {
+            let refused = store.decrypt(strange).await.err().unwrap();
+            assert!(matches!(refused, BoardError::Other(_)), "{refused}");
+        }
+    }
+}

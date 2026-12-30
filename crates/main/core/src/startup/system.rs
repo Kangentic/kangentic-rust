@@ -21,9 +21,9 @@ use kangentic_ipc_session_handlers::system::handoffs::HandoffMessages;
 use kangentic_ipc_session_handlers::system::settings::{AppSettingsFollowers, SettingsMessages};
 use kangentic_ipc_session_handlers::system::shell::ShellMessages;
 use kangentic_pty_lifecycle::spawn::shell_resolver::ShellResolver;
+use kangentic_startup::files::OwnFiles;
 use tokio::sync::mpsc;
 
-use super::own_files::OwnFiles;
 use crate::agent::agents::home_folder;
 use crate::desk::Desk;
 use crate::dev::IS_DEV;

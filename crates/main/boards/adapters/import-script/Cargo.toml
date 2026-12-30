@@ -22,7 +22,9 @@ workspace = true
 [dependencies]
 async-trait.workspace = true
 jiff.workspace = true
+kangentic-agent-common.workspace = true
 kangentic-boards-shared.workspace = true
+kangentic-pty-lifecycle.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
 regex.workspace = true
