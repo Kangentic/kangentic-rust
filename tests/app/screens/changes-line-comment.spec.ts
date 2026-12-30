@@ -15,7 +15,7 @@
 import { test, expect } from '@playwright/test';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import path from 'node:path';
-import { waitForViteReady, gotoVite, settleFrames, waitForDiffToSettle } from './helpers';
+import { waitForViteReady, gotoVite, settleFrames, waitForDiffToSettle, letAnyCloseFinish } from './helpers';
 
 const MOCK_SCRIPT = path.join(__dirname, 'mock-electron-api.js');
 const VITE_URL = `http://localhost:${process.env.PLAYWRIGHT_VITE_PORT || '5173'}`;
@@ -84,6 +84,7 @@ function readCommentCalls(): Promise<RecordedComment[]> {
 }
 
 async function openPickedFile(): Promise<void> {
+  await letAnyCloseFinish(page);
   const dialog = page.locator('[data-testid="task-detail-dialog"]');
   if (!(await dialog.isVisible())) {
     await page.locator('[data-swimlane-name="Code Review"]').locator('text=Line Comment Task').first().click();
@@ -173,6 +174,8 @@ test.describe('Changes panel: comments on picked lines', () => {
 
     await input.press('Escape');
     await expect(page.locator('[data-testid="line-comment-field"]')).toHaveCount(0);
+    // A window that closes can still be seen for a moment.
+    await letAnyCloseFinish(page);
     await expect(page.locator('[data-testid="task-detail-dialog"]')).toBeVisible();
   });
 

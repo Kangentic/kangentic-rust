@@ -3,6 +3,7 @@
 use serde_json::{Value, json};
 
 use crate::app::{open_app, open_app_after, settle_frames};
+use crate::board::let_any_close_finish;
 use crate::diff_editor::wait_for_diff_to_settle;
 use crate::expect::{expect, poll};
 use crate::locator::{Find, Locator};
@@ -77,6 +78,7 @@ fn lane(page: &Page) -> Locator {
 /// Shows the file in the Changes panel, whatever the case before left open.
 #[track_caller]
 fn open_picked_file(page: &Page) {
+    let_any_close_finish(page);
     let dialog = page.get_by_test_id("task-detail-dialog");
     if !dialog.is_visible() {
         lane(page).locator("text=Line Comment Task").first().click();
@@ -210,6 +212,8 @@ fn second_line_and_escape() {
 
     input.press("Escape");
     expect(&field(&page)).to_have_count(0);
+    // A window that closes can still be seen for a moment.
+    let_any_close_finish(&page);
     expect(&page.get_by_test_id("task-detail-dialog")).to_be_visible();
 }
 

@@ -15,7 +15,7 @@
  * old test was deleted, not lower.
  */
 import { test, expect } from '@playwright/test';
-import { launchPage, waitForBoard, createProject, clickPastDragSwallow, settleFrames } from './helpers';
+import { launchPage, waitForBoard, createProject, clickPastDragSwallow, settleFrames, letAnyCloseFinish } from './helpers';
 import type { Browser, Page } from '@playwright/test';
 
 // Each describe is isolated per worker (separate process; per-test page launch /
@@ -1211,10 +1211,7 @@ test.describe('Column automations', () => {
     ]);
     await openColumn('Executing');
     // The mouse takes the places as they are, so the dialog has to have stopped growing.
-    await page.evaluate(async () => {
-      const finite = document.getAnimations().filter((animation) => animation.effect?.getTiming().iterations !== Infinity);
-      await Promise.allSettled(finite.map((animation) => animation.finished));
-    });
+    await letAnyCloseFinish(page);
 
     // Mirrors `board-manager-dialog-ext.spec.ts`'s rail drag, which is the one
     // gesture shape that works here: past the PointerSensor's 4px activation
