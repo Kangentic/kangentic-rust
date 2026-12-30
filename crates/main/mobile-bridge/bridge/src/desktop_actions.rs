@@ -606,12 +606,18 @@ impl PhoneTools for DesktopTools {
 mod tests {
     use std::task::{Context, Poll, Waker};
 
+    use kangentic_agent_core::adapter::AgentFacts;
     use kangentic_git_worktrees::remote_worktree::WorktreeOwner;
     use kangentic_shared_types::{Number, OrUnknown, PRState, TaskMoveInput};
     use serde_json::json;
 
+    use self::stand_in::{StandIn, plain_facts};
     use super::*;
     use crate::phone_tasks::LinkedPullRequest;
+
+    #[path = "../../../../../agent/core/tests/agents/stand_in.rs"]
+    #[expect(dead_code, reason = "these tests need less of it")]
+    mod stand_in;
 
     fn owner() -> WorktreeOwner {
         WorktreeOwner {
@@ -726,6 +732,32 @@ mod tests {
             "a phone names no branch, so the project's base is taken"
         );
         assert!(phone_terminal("p", None).resume_agent_session_id.is_none());
+    }
+
+    /// An agent that says nothing of pictures is another case than one that nobody knows.
+    #[test]
+    fn only_an_agent_of_the_app_says_what_it_does_with_a_pasted_picture() {
+        let mut agents = AgentRegistry::default();
+        let facts = AgentFacts {
+            pasted_image_native_extensions: &["png"],
+            pasted_image_reference_template: Some("@{path}"),
+            ..plain_facts("painter")
+        };
+        agents.register(StandIn::new(facts, None, &Arc::default()));
+        agents.register(StandIn::new(plain_facts("writer"), None, &Arc::default()));
+        let painter = pasted_images_of(&agents, "painter").unwrap();
+        assert_eq!(
+            painter.pasted_image_native_extensions,
+            Some(vec!["png".to_owned()])
+        );
+        assert_eq!(
+            painter.pasted_image_reference_template.as_deref(),
+            Some("@{path}")
+        );
+        let writer = pasted_images_of(&agents, "writer").unwrap();
+        assert_eq!(writer.pasted_image_native_extensions, None);
+        assert_eq!(writer.pasted_image_reference_template, None);
+        assert!(pasted_images_of(&agents, "nobody").is_none());
     }
 
     #[test]

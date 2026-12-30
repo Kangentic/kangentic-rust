@@ -3650,8 +3650,8 @@
     "file": "crates/main/transcription/src/hardware/system.rs",
     "function": "graphics_name",
     "kind": "other-system",
-    "most": 1,
-    "reason": "The name for a Mac with Apple's processor."
+    "most": 3,
+    "reason": "The name for a Mac with Apple's processor, and on Linux the look into the folder of NVIDIA's driver. What is read there is nvidia_card_name, which has a test here."
   },
   {
     "file": "crates/main/startup/src/program/window.rs",
@@ -3804,7 +3804,7 @@
     "file": "crates/main/retrieval/embedder/src/embedder/model.rs",
     "function": "OnnxModel::run",
     "kind": "library",
-    "most": 14,
+    "most": 16,
     "reason": "It gives the tensors to an onnxruntime session and takes its answer, which needs the library onnxruntime and the file model_quantized.onnx."
   },
   {
@@ -4135,6 +4135,13 @@
     "kind": "cannot-happen",
     "most": 2,
     "reason": "It is called right after the session was put in the registry, and the manager stamps the start of that row itself."
+  },
+  {
+    "file": "crates/main/pty/sessions/src/manager/launches.rs",
+    "function": "SessionManager::launch_output_reader_of",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The reports of starts belong to the manager, so one asks after the manager is gone only as the program ends."
   },
   {
     "file": "crates/main/pty/sessions/src/manager/launches.rs",
@@ -5742,9 +5749,9 @@
   {
     "file": "crates/main/retrieval/worker/src/worker/process.rs",
     "function": "run_search_worker",
-    "kind": "cannot-happen",
-    "most": 2,
-    "reason": "The system gives the program no runtime. The reader thread comes back only when a line arrives while the process is already ending."
+    "kind": "container",
+    "most": 35,
+    "reason": "It is the whole life of the worker's process, and ends that process. a_real_worker_answers_and_ends in tests/process.rs starts one in the container. Only a system that gives the program no runtime comes to the other two lines."
   },
   {
     "file": "crates/main/ipc/session-handlers/src/workflows.rs",
@@ -5871,5 +5878,131 @@
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The return after the history is disposed. Disposing drops the listeners first, so nothing calls this afterwards."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/desktop.rs",
+    "function": "listed",
+    "kind": "container",
+    "most": 9,
+    "reason": "The core makes this side of the phones only when it runs agents. a_phone_sees_what_a_task_would_lose_and_what_its_pull_request_needs in core/src/tests/phones_asked.rs asks it there, for a task without a pull request."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/desktop.rs",
+    "function": "sent",
+    "kind": "container",
+    "most": 10,
+    "reason": "The core makes this side of the phones only when it runs agents. a_phone_sees_what_a_task_would_lose_and_what_its_pull_request_needs in core/src/tests/phones_asked.rs asks it there, for a task without a pull request."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/desktop.rs",
+    "function": "DesktopPullRequests::list_checks",
+    "kind": "container",
+    "most": 8,
+    "reason": "The core makes this side of the phones only when it runs agents. a_phone_sees_what_a_task_would_lose_and_what_its_pull_request_needs in core/src/tests/phones_asked.rs asks it there."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/desktop.rs",
+    "function": "DesktopPullRequests::send_failed_checks",
+    "kind": "container",
+    "most": 8,
+    "reason": "The core makes this side of the phones only when it runs agents. a_phone_sees_what_a_task_would_lose_and_what_its_pull_request_needs in core/src/tests/phones_asked.rs asks it there."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/desktop_actions.rs",
+    "function": "GitDiffMessages::in_worktree",
+    "kind": "container",
+    "most": 7,
+    "reason": "The core makes this side of the phones only when it runs agents. a_phone_sees_what_a_task_would_lose_and_what_its_pull_request_needs in core/src/tests/phones_asked.rs asks it there, with files that are not committed."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/desktop_actions.rs",
+    "function": "GitDiffMessages::on_branch",
+    "kind": "container",
+    "most": 9,
+    "reason": "The core makes this side of the phones only when it runs agents. a_phone_sees_what_a_task_would_lose_and_what_its_pull_request_needs in core/src/tests/phones_asked.rs asks it there, with a commit that was not pushed."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/desktop_actions.rs",
+    "function": "DesktopTasks::move_task",
+    "kind": "container",
+    "most": 3,
+    "reason": "The core makes this side of the phones only when it runs agents. a_phone_moves_a_task_and_hears_why_no_agent_starts_or_ends in core/src/tests/phones_asked.rs asks it there."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/desktop_actions.rs",
+    "function": "DesktopTasks::start",
+    "kind": "container",
+    "most": 3,
+    "reason": "The core makes this side of the phones only when it runs agents. a_phone_moves_a_task_and_hears_why_no_agent_starts_or_ends in core/src/tests/phones_asked.rs asks it there."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/desktop_actions.rs",
+    "function": "DesktopTasks::open",
+    "kind": "container",
+    "most": 3,
+    "reason": "The core makes this side of the phones only when it runs agents. a_phone_moves_a_task_and_hears_why_no_agent_starts_or_ends in core/src/tests/phones_asked.rs asks it there."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/desktop_actions.rs",
+    "function": "DesktopTasks::pause",
+    "kind": "container",
+    "most": 8,
+    "reason": "The core makes this side of the phones only when it runs agents. a_phone_moves_a_task_and_hears_why_no_agent_starts_or_ends in core/src/tests/phones_asked.rs asks it there."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/desktop_actions.rs",
+    "function": "DesktopTasks::unsaved_in_worktree",
+    "kind": "container",
+    "most": 7,
+    "reason": "The core makes this side of the phones only when it runs agents. a_phone_sees_what_a_task_would_lose_and_what_its_pull_request_needs in core/src/tests/phones_asked.rs asks it there."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/desktop_actions.rs",
+    "function": "DesktopTasks::unsaved_on_branch",
+    "kind": "container",
+    "most": 8,
+    "reason": "The core makes this side of the phones only when it runs agents. a_phone_sees_what_a_task_would_lose_and_what_its_pull_request_needs in core/src/tests/phones_asked.rs asks it there."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/desktop_actions.rs",
+    "function": "DesktopTerminals::start",
+    "kind": "container",
+    "most": 9,
+    "reason": "The core makes this side of the phones only when it runs agents. a_phone_runs_a_tool_on_the_project_it_names_and_only_on_one_that_is_there in core/src/tests/phones_asked.rs asks it there, for a project that is not there."
+  },
+  {
+    "file": "crates/main/mobile-bridge/bridge/src/desktop_actions.rs",
+    "function": "DesktopTools::of_project",
+    "kind": "container",
+    "most": 23,
+    "reason": "The core makes this side of the phones only when it runs agents. a_phone_runs_a_tool_on_the_project_it_names_and_only_on_one_that_is_there in core/src/tests/phones_asked.rs asks it there. Only a tool that is not there gets the error, and the list of what a phone may use has none."
+  },
+  {
+    "file": "crates/main/pty/host/src/entry/system.rs",
+    "function": "core_parts",
+    "kind": "container",
+    "most": 71,
+    "reason": "The core of the app's own terminal host, with real terminals and programs. tests/app/end-to-end/moves-by-tool-and-drag.spec.ts fails without it: an agent has to start in a terminal of that host."
+  },
+  {
+    "file": "crates/main/agent/core/src/project_context/services.rs",
+    "function": "AppTaskServices::report",
+    "kind": "container",
+    "most": 8,
+    "reason": "Only a core with agents has it. the_tools_read_and_run_what_the_app_has_of_its_tasks in crates/port-tools/running-agent asks for a report with kangentic_get_task_report."
+  },
+  {
+    "file": "crates/main/core/src/agent/no_task_agents.rs",
+    "function": "GuideForTools::save",
+    "kind": "cannot-happen",
+    "most": 4,
+    "reason": "The tool saves a rule only for a caller that has a task or a Command Terminal. Which one it has is read from its session, and a core without agents has no session."
+  },
+  {
+    "file": "crates/main/artifacts/src/originals/markdown.rs",
+    "function": "inset",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The parent of a task item is always a list."
   }
 ]

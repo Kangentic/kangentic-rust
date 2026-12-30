@@ -35,6 +35,7 @@ use kangentic_automations::{
     AutomationRunner, BackgroundCalls, ConditionChecks, SentMessageRuns,
     show_automation_notification,
 };
+use kangentic_db_repositories::RepositoryError;
 use kangentic_i18n::Locale;
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
 use kangentic_pty_lifecycle::terminal_submit::{
@@ -1424,10 +1425,15 @@ fn keys_for_a_queued_agent_wait_under_their_task() {
 fn a_project_that_cannot_be_read_fails_what_asks_for_it() {
     let bench = Bench::new();
     let app = app(&bench, a_world(&[], &[], json!({})));
-    let engine = app.spawns.engines.of("broken", Some("/p"));
     let (task, column) = (app.task(), app.lane(EXECUTING));
-    let call = engine.automations.condition_call(&task, &column);
-    assert_eq!(call.unwrap_err().to_string(), "The projects cannot be read");
+    let asked = |project_id: &str| {
+        let engine = app.spawns.engines.of(project_id, Some("/p"));
+        let call = engine.automations.condition_call(&task, &column);
+        call.unwrap_err()
+    };
+    assert_eq!(asked("broken").to_string(), "The projects cannot be read");
+    // A refusal stays one, so that nobody reports it as a defect.
+    assert!(matches!(asked("refused"), RepositoryError::Refused(_)));
 }
 
 /// `runOnHost` of `transition-engine.ts`: the script of a project on a host runs there or not at all. It never runs

@@ -370,8 +370,8 @@ impl Sessions for FakeApp {
 
     fn mark_idle(&self, _: &str) {}
 
-    fn is_latest_turn(&self, _: &str, _: f64) -> bool {
-        false
+    fn is_latest_turn(&self, session_id: &str, work_serial: f64) -> bool {
+        self.current_work_serial(session_id) == Some(work_serial)
     }
 
     fn open_work(&self, _: &str) -> OpenWork {

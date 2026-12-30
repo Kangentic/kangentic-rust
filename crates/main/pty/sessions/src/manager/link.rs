@@ -36,7 +36,7 @@ use crate::registry::{AgentRanBy, ManagedSession, is_synthetic_session_event};
 use crate::reports::launch::facts::label_of;
 use crate::reports::launch::{CaptureChecks, Check};
 
-pub(super) struct Link(pub(super) Weak<SessionManager>);
+pub(crate) struct Link(pub(crate) Weak<SessionManager>);
 
 impl Link {
     pub(super) fn manager(&self) -> Option<Rc<SessionManager>> {

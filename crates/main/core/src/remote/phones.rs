@@ -206,6 +206,8 @@ impl PhoneSide {
         let app = phone_app(desk, shared, from, &outside, &events);
         // The core makes them once.
         let _ = later.0.uploads.set(app.actions.uploads.store.clone());
+        #[cfg(test)]
+        for_tests::keep(&app);
         let context = BridgeContext {
             app,
             watched_sessions: Rc::clone(&from.live.app) as _,
@@ -390,5 +392,58 @@ fn actions(
                 Rc::new(OnTheDesk),
             )),
         },
+    }
+}
+
+/// What the link asks the app through, for a test that asks as a phone does.
+#[cfg(test)]
+pub mod for_tests {
+    use std::rc::Weak;
+
+    use kangentic_mobile_bridge::app::PhonePullRequests;
+    use kangentic_mobile_bridge::phone_tasks::{PhoneTasks, PhoneTerminals, PhoneTools};
+
+    use super::*;
+
+    /// The link alone keeps them, as in the app.
+    struct Kept {
+        tasks: Weak<dyn PhoneTasks>,
+        terminals: Weak<dyn PhoneTerminals>,
+        tools: Weak<dyn PhoneTools>,
+        pull_requests: Weak<dyn PhonePullRequests>,
+    }
+
+    pub struct AsAPhone {
+        pub tasks: Rc<dyn PhoneTasks>,
+        pub terminals: Rc<dyn PhoneTerminals>,
+        pub tools: Rc<dyn PhoneTools>,
+        pub pull_requests: Rc<dyn PhonePullRequests>,
+    }
+
+    thread_local! {
+        static KEPT: RefCell<Option<Kept>> = const { RefCell::new(None) };
+    }
+
+    pub fn keep(app: &PhoneApp) {
+        let kept = Kept {
+            tasks: Rc::downgrade(&app.actions.tasks),
+            terminals: Rc::downgrade(&app.actions.terminals),
+            tools: Rc::downgrade(&app.actions.tools),
+            pull_requests: Rc::downgrade(&app.pull_requests),
+        };
+        KEPT.replace(Some(kept));
+    }
+
+    /// `None` on the desk of a core without a link to the phones.
+    pub fn as_a_phone() -> Option<AsAPhone> {
+        KEPT.with_borrow(|kept| {
+            let kept = kept.as_ref()?;
+            Some(AsAPhone {
+                tasks: kept.tasks.upgrade()?,
+                terminals: kept.terminals.upgrade()?,
+                tools: kept.tools.upgrade()?,
+                pull_requests: kept.pull_requests.upgrade()?,
+            })
+        })
     }
 }

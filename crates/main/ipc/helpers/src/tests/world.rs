@@ -10,7 +10,7 @@ use std::time::Duration;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_database::project_in_memory;
-use kangentic_db_repositories::{AttachmentFiles, FailureLog, SoftAccess};
+use kangentic_db_repositories::{AttachmentFiles, FailureLog, RepositoryError, SoftAccess};
 use kangentic_shared_types::{
     AutoCommandResultNotice, ConversationExpiredNotice, LeftoverProcessReport, Project, Session,
     SpawnWarningKind, StoredCliTarget,
@@ -446,6 +446,10 @@ impl Projects for FakeApp {
     fn get(&self, project_id: &str) -> Result<Option<Project>, WorkflowError> {
         if project_id == "broken" {
             return Err(WorkflowError::App("The projects cannot be read".into()));
+        }
+        if project_id == "refused" {
+            let refused = RepositoryError::Refused("The projects are closed".to_owned());
+            return Err(WorkflowError::Repository(refused));
         }
         let mut projects = Projects::list(self)?.into_iter();
         Ok(projects.find(|project| project.id == project_id))
