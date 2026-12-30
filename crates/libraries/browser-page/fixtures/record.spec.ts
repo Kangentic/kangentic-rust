@@ -156,6 +156,11 @@ const TOUCHES: Touch[] = FRAMES.flatMap((frame): Touch[] => [
   { selector: inside(frame, '#field'), does: 'fill', told: inside(frame, '#who') }, { selector: inside(frame, '#field'), does: 'press', told: inside(frame, '#who') },
   { selector: inside(frame, inside('#deeper', '#low')), does: 'click', told: inside(frame, inside('#deeper', '#low')) },
 ]);
+// A frame that is drawn smaller than it is. What lies in it lies closer to its corner too.
+TOUCHES.push(
+  { selector: inside('#small', '#field'), does: 'fill', told: inside('#small', '#field') },
+  { selector: inside('#small', '#field'), does: 'fill', told: inside('#small', inside('#deeper', '#low')) },
+);
 
 /** Serves the page with the frames. `localhost` is another site than `127.0.0.1`. */
 async function serveFrames(): Promise<{ address: string; close: () => void }> {

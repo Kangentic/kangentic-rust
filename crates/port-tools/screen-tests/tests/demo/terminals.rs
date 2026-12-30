@@ -151,22 +151,29 @@ pub fn note_new_streams(demo: &Demo) {
     demo.page.evaluate(
         "() => {
           const old = new Set((window.__mockMonitorRows ?? []).map((row) => row.sessionId));
-          window.__newStreams = [];
-          window.electronAPI.sessions.onData((id, data) => { if (data && !old.has(id)) window.__newStreams.push(id); });
+          const start = performance.now();
+          window.__newStream = null;
+          window.electronAPI.sessions.onData((id, data) => {
+            if (data && !old.has(id)) window.__newStream ??= [id, performance.now() - start];
+          });
         }",
     );
 }
 
-/// The first of them.
+/// The first of them. The limit counts from `note_new_streams`, whatever the case did since.
 #[track_caller]
-pub fn first_new_stream(demo: &Demo, limit: u64) -> String {
-    let first = poll(|| -> Option<String> {
-        demo.page
-            .read("() => window.__newStreams[0] ?? null", Value::Null)
+pub fn first_new_stream(demo: &Demo, limit: u32) -> String {
+    let first = poll(|| -> Option<(String, f64)> {
+        demo.page.read("() => window.__newStream", Value::Null)
     })
-    .timeout(limit)
+    .timeout(limit.into())
     .until(Option::is_some);
-    first.expect("a session that got text")
+    let (session, time) = first.expect("a session that got text");
+    assert!(
+        time <= f64::from(limit),
+        "{session} got its text only after {time} ms"
+    );
+    session
 }
 
 /// The cells of each row of a painted frame. A frame stands between two marks that switch the wrapping of rows off and on. A new row
@@ -174,7 +181,7 @@ pub fn first_new_stream(demo: &Demo, limit: u64) -> String {
 pub fn frame_row_widths(frame: &str) -> Option<Vec<u32>> {
     let start = frame.find("\u{1b}[?7l")? + 5;
     let end = frame.rfind("\u{1b}[?7h")?;
-    let mut rows = Vec::new();
+    let mut rows: Vec<&str> = Vec::new();
     for line in frame.get(start..end)?.split("\r\n") {
         let mut from = 0;
         for (at, _) in line.match_indices("\u{1b}[") {
@@ -184,16 +191,15 @@ pub fn frame_row_widths(frame: &str) -> Option<Vec<u32>> {
             let rest = &line[at + 2..];
             let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
             if digits > 0 && rest[digits..].starts_with(";1H") {
-                // A picture that begins with a jump has no row before it.
-                if at > 0 {
-                    rows.push(cells(&line[from..at]));
-                }
+                rows.push(&line[from..at]);
                 from = at + 2 + digits + 3;
             }
         }
-        rows.push(cells(&line[from..]));
+        rows.push(&line[from..]);
     }
-    Some(rows)
+    // Nothing stands before the jump with which a picture begins, or in one without rows.
+    let first = usize::from(rows[0].is_empty());
+    Some(rows[first..].iter().map(|row| cells(row)).collect())
 }
 
 /// A window's place, as parts of the frame.
@@ -295,6 +301,10 @@ pub fn prove() {
     let frame = "before\u{1b}[?7lab\r\n\u{1b}[2Cc\u{1b}[?7hafter";
     assert_eq!(frame_row_widths(frame), Some(vec![2, 3]));
     assert_eq!(frame_row_widths("ab\r\nc"), None);
+    let without_rows = "\u{1b}[?7l\u{1b}[?7h";
+    assert_eq!(frame_row_widths(without_rows), Some(Vec::new()));
+    let empty_row = "\u{1b}[?7lab\r\n\u{1b}[3;1Hc\u{1b}[?7h";
+    assert_eq!(frame_row_widths(empty_row), Some(vec![2, 0, 1]));
     let in_place = "\u{1b}[?7l\u{1b}[1;1Habc\u{1b}[12;1H\u{1b}[4Cd\u{1b}[?7h";
     assert_eq!(frame_row_widths(in_place), Some(vec![3, 5]));
     let none: Replay = serde_json::from_value(json!({ "mode": Value::Null, "held": Value::Null }))

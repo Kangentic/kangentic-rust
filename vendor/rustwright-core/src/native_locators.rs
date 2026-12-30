@@ -201,7 +201,12 @@ impl RustwrightPage {
                         flushes.send_replace(last);
                         // So can the coming and going of a frame.
                         if let (Some(frames), Some(page)) = (frames.as_mut(), page.upgrade()) {
-                            *frames = frames_of(&page);
+                            let before = std::mem::replace(frames, frames_of(&page));
+                            for session in &frames.owned_sessions {
+                                if !before.owns_session(session) {
+                                    enable_log(session.clone());
+                                }
+                            }
                         }
                         continue;
                     }
@@ -233,7 +238,8 @@ impl RustwrightPage {
         RustwrightListener { flushed }
     }
 
-    /// Waits until these listeners have heard all that the page has said until now.
+    /// Waits until these listeners have heard all that the page has said until now. A frame of another site speaks for itself, so its
+    /// last words can still be on their way.
     pub fn flush_listeners(
         &self,
         listeners: &[RustwrightListener],

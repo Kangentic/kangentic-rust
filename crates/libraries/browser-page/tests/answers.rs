@@ -82,6 +82,7 @@ fn frames_address() -> &'static str {
                     let mut words = [0; 2048];
                     let count = asked.read(&mut words).unwrap_or_default();
                     let is_frame = words[..count].starts_with(b"GET /frame.html");
+                    // One that asked nothing may have gone.
                     let _ = asked.write_all(if is_frame { &frame } else { &host }.as_bytes());
                 });
             }

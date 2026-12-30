@@ -104,7 +104,7 @@ fn dragged() {
     has_started(&demo);
     // The Monitor's lines after the start come from the recording too. The start is too long to wait for them.
     let lines: usize = demo.page.read(
-        "(address) => fetch(address).then((answer) => answer.json()).then((file) => file.peek.length)",
+        "(address) => fetch(address).then((answer) => answer.json()).then((file) => Array.isArray(file.peek) ? file.peek.length : 0)",
         &recording,
     );
     assert!(lines > 0, "{recording} has no last lines");

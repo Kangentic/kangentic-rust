@@ -7,8 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use kangentic_browser_page::{
-    Area, Browser, Button, Check, Click, ContextOptions, EVENTS_LOST, Error, Launch, Media, Page,
-    Text,
+    Area, Browser, Button, Check, Click, ContextOptions, Error, Launch, Media, Page, Text,
 };
 use serde_json::{Value, json};
 
@@ -155,7 +154,6 @@ pub fn tells_what_the_page_says_and_what_it_did_not_catch(browser: &Browser) {
     );
 }
 
-/// A page that closes right after its last words, and a listener that is still at the first of them.
 /// Such a frame runs in a process of its own, and the browser tells of it apart from the page.
 pub fn hears_a_frame_of_another_site(browser: &Browser) {
     let server = TcpListener::bind("127.0.0.1:0").expect("a server");
@@ -212,6 +210,7 @@ pub fn hears_a_frame_of_another_site(browser: &Browser) {
     assert_eq!(wait_for(&late, 1), ["later"]);
 }
 
+/// A page that closes right after its last words, and a listener that is still at the first of them.
 pub fn a_page_that_has_gone_is_heard_to_its_end(browser: &Browser) {
     let page = open(browser, "");
     let (lines, hear) = ears();
@@ -276,7 +275,6 @@ pub fn hears_the_events_of_the_protocol(browser: &Browser) {
         names.iter().all(|name| name == "Page.screencastFrame"),
         "{names:?}"
     );
-    assert_ne!(EVENTS_LOST, "Page.screencastFrame");
 }
 
 pub fn hears_what_the_page_asks_for(browser: &Browser) {

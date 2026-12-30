@@ -1,7 +1,7 @@
 /**
  * `registerSeedKnowledgeGraphDemoDevIpc` (src/devtools/main/seed-knowledge-graph-demo.ts) is the one
  * line between the preview's renderer and the seeder: it answers `dev:seedKnowledgeGraphDemo`, which
- * scripts/capture-demo-knowledge-graph.mjs calls through `window.electronAPI.dev`. The seeder's own
+ * a page calls through `window.electronAPI.dev`. The seeder's own
  * behavior is pinned in seed-knowledge-graph-demo.test.ts against real databases. This file pins the
  * registration around it, which nothing else exercised: the channel it answers, that registering twice
  * answers once, that a handler asked before the IPC context exists says so, and that a call reaches the

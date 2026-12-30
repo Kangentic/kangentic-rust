@@ -280,7 +280,7 @@ fn reduced_motion() {
     is_at_rest(&demo);
     // A cycle would have begun by then.
     pause(3_000);
-    is_at_rest(&demo);
+    expect(&demo.root()).to_have_attribute("data-demo-choreography", "rest");
     expect(&demo.root()).to_have_attribute("data-demo-cycles", "0");
     expect(&cursor(&demo)).to_have_count(0);
     expect_no_errors();

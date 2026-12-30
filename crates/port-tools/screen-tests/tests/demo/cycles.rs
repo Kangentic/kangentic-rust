@@ -38,11 +38,15 @@ pub fn first_cycle(scene: &'static Value) -> u64 {
     60_000 + if has_step(scene, "send") { turn } else { 0 }
 }
 
+/// What sets the rate, when it runs before the scripts of the frame.
+pub fn rate_script(rate: f64) -> String {
+    format!("window.__demoChoreographyRate = {rate};")
+}
+
 /// Has to come before the page is loaded.
 #[track_caller]
 pub fn set_rate(demo: &Demo, rate: f64) {
-    demo.page
-        .add_init_script(&format!("window.__demoChoreographyRate = {rate};"));
+    demo.page.add_init_script(&rate_script(rate));
 }
 
 /// Opens the scene in its loop, at the rate of the tests.

@@ -337,11 +337,18 @@ fn held_and_silent() {
     expect_no_errors();
 }
 
-/// Its bytes arrive, and the Monitor's lines change with them.
+/// Its bytes arrive soon.
 #[track_caller]
 fn goes_on(demo: &Demo, session: &str) {
-    assert!(streamed_bytes(demo, session, 30_000, Some(1)) > 0);
+    assert!(streamed_bytes(demo, session, 10_000, Some(1)) > 0);
     is_working(demo, session);
+}
+
+/// The lines that the Monitor shows of a session.
+#[track_caller]
+fn peek(demo: &Demo, session: &str) -> Vec<String> {
+    let lines = demo.monitor_row(session)["outputPeek"].take();
+    serde_json::from_value(lines).unwrap_or_default()
 }
 
 /// The window has fewer columns than the recording. It is held, or gets the narrower recording, and goes on working either way.
@@ -368,9 +375,10 @@ fn another_grid() {
     is_faithful(&demo, session);
     fill_their_places(&demo);
     goes_on(&demo, session);
-    let peek = || demo.monitor_row(session)["outputPeek"].clone();
-    let before = peek();
-    poll(peek).timeout(30_000).until(|now| *now != before);
+    let before = peek(&demo, session);
+    poll(|| peek(&demo, session))
+        .timeout(30_000)
+        .until(|now| *now != before);
     is_working(&demo, session);
     expect_no_errors();
 }

@@ -6199,6 +6199,8 @@
 {"selector":"#nobody >> internal:control=enter-frame >> #press","does":"hover","told":"#nobody >> internal:control=enter-frame >> #who","ends":null},
 {"selector":"#nobody >> internal:control=enter-frame >> #field","does":"fill","told":"#nobody >> internal:control=enter-frame >> #who","ends":null},
 {"selector":"#nobody >> internal:control=enter-frame >> #field","does":"press","told":"#nobody >> internal:control=enter-frame >> #who","ends":null},
-{"selector":"#nobody >> internal:control=enter-frame >> #deeper >> internal:control=enter-frame >> #low","does":"click","told":"#nobody >> internal:control=enter-frame >> #deeper >> internal:control=enter-frame >> #low","ends":null}
+{"selector":"#nobody >> internal:control=enter-frame >> #deeper >> internal:control=enter-frame >> #low","does":"click","told":"#nobody >> internal:control=enter-frame >> #deeper >> internal:control=enter-frame >> #low","ends":null},
+{"selector":"#small >> internal:control=enter-frame >> #field","does":"fill","told":"#small >> internal:control=enter-frame >> #field","ends":["",null,"?small","?small",47,46]},
+{"selector":"#small >> internal:control=enter-frame >> #field","does":"fill","told":"#small >> internal:control=enter-frame >> #deeper >> internal:control=enter-frame >> #low","ends":["Low",null,"","",4,6]}
 ]
 }

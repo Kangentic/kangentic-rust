@@ -215,8 +215,9 @@
   <div class="cover"><button id="r-through">through</button><div style="pointer-events: none"></div></div>
   <div class="cover"><button id="r-no-events" style="pointer-events: none">no events</button></div>
   <button id="r-moving" class="moving">moving</button><button id="r-crawling" class="crawling">crawling</button>
-  <label id="r-label"><input id="r-in-label" type="checkbox"> label</label>
-  <button id="r-child"><svg width="60" height="20"><rect width="60" height="20"></rect></svg></button>
+  <!-- Above the button that moves along this line, which would cover them at some moments. -->
+  <label id="r-label" style="position: relative; z-index: 1"><input id="r-in-label" type="checkbox"> label</label>
+  <button id="r-child" style="position: relative; z-index: 1"><svg width="60" height="20"><rect width="60" height="20"></rect></svg></button>
   <button id="r-off" disabled>off</button>
   <div class="cover"><button id="r-lid-comes" data-lid="r-lid-one">a lid comes</button><div id="r-lid-one" class="off"></div></div>
   <!-- Each new try scrolls another way, and how many it takes is chance. This one is where nothing scrolls. -->

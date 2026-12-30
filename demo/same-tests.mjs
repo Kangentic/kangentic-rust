@@ -2,7 +2,7 @@
  * Proves that a file of demo tests in Rust can take the place of the one in TypeScript. Only then the old one goes. This script goes
  * with the last of them. It does for the demo what `scripts/port-spec/same-tests.mjs` does for the screens.
  *
- *   node demo/same-tests.mjs frame-clock demo-boot-contract
+ *   node demo/same-tests.mjs page-clock
  *
  *   --rounds <n>     how often the new one plays on each build, 3 without it. The old one plays once
  *   --only <break>   plays only this broken build, to look at one that differs. It can be given more than once
@@ -13,7 +13,7 @@
  * Both have the same cases. On `dist/demo` all pass, and on the original's `dist/demo-original` both fail the same ones, because
  * some cases were written for the Rust screens. Then the build is broken in several ways, and each time both fail the same cases. The
  * breaks change a word in a built file, so the frame still starts and a case fails at what it looks at. A case that no break makes
- * fail is named.
+ * fail is named. One break stops each frame at its start, where no case has looked at anything yet, so it does not count for that.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -35,11 +35,12 @@ const PLAYER = /\/choreography[^/]*\.js$/;
 /**
  * `changes` is a list of `[file, words, other words]`, and with no words the file is taken away. The words are those in the built file,
  * which has no spaces to spare. `files` are the new files that play it, and without it all do. A wait for something that never comes
- * takes its whole limit, so a break of that kind is for the files that look at the thing.
+ * takes its whole limit, so a break of that kind is for the files that look at the thing. `atStart` says that no case comes to its own
+ * claims.
  */
 export const BREAKS = {
   'a line in the console': { changes: [[BOOT, 'window.__demoBoot={', 'console.error("broken"),window.__demoBoot={']] },
-  'every frame shows the error card': { changes: [[BOOT, 'if(E.length>0){E.forEach', 'E.push("It is broken");if(E.length>0){E.forEach']] },
+  'every frame shows the error card': { atStart: true, changes: [[BOOT, 'if(E.length>0){E.forEach', 'E.push("It is broken");if(E.length>0){E.forEach']] },
   'the error card is nameless': {
     changes: [[BOOT, '"data-testid","demo-error"', '"data-testid","demo-other"']],
     files: ['demo_boot_contract.rs', 'frame_state.rs', 'frame_parameters.rs', 'recordings_loaded.rs', 'poster_frame.rs'],
@@ -148,6 +149,10 @@ function readArguments(given) {
 
 async function main() {
   const wishes = readArguments(process.argv.slice(2));
+  for (const [app, build] of Object.entries(BUILDS)) {
+    // Without it all cases fail in both kinds, which would look like the same answer.
+    if (!fs.existsSync(path.join(build, 'index.html'))) throw new Error(`The build of the ${app} is not in ${path.relative(ROOT, build)}. demo/README.md says how to make it`);
+  }
   const all = demoTests();
   const pairs = wishes.words.map((word) => pairOf(word, all));
   const [old, now] = [pairs.map((pair) => pair.old), pairs.map((pair) => pair.new)];
@@ -183,13 +188,14 @@ async function main() {
         const why = after.get(pair.new).filter(({ status }) => status !== 'passed').map(firstLine);
         console.log(`Round ${round} on the ${app}, ${pair.new}: ${why.length} failed, ${noticed.length} of them in both`);
         for (const text of [...notPlayed(pair, names.get(pair.new), before, after), ...differences]) say(pair, `round ${round} on the ${app}: ${text}`);
+        if (why.length === names.get(pair.new).length) say(pair, `round ${round} on the ${app}: no case passed`);
         if (differences.length > 0 || app === 'port') for (const text of why) say(pair, `round ${round} on the ${app}: ${text}`);
       }
     }
   }
 
   const unnoticed = new Map(pairs.map((pair) => [pair.new, new Set(names.get(pair.new).filter((name) => !LOOKS_AT_NO_PAGE.test(name)))]));
-  for (const [name, { changes, files }] of Object.entries(BREAKS)) {
+  for (const [name, { changes, files, atStart }] of Object.entries(BREAKS)) {
     if (wishes.only.length > 0 && !wishes.only.includes(name)) continue;
     const playing = pairs.filter((pair) => !files || files.includes(pair.new));
     if (playing.length === 0) continue;
@@ -198,7 +204,7 @@ async function main() {
     const after = playRust(prepared, playing.map((pair) => pair.new), { build, workers: WORKERS });
     for (const pair of playing) {
       const { differences, noticed } = compareBroken(before.get(pair.old), after.get(pair.new));
-      for (const one of noticed) unnoticed.get(pair.new).delete(one);
+      if (!atStart) for (const one of noticed) unnoticed.get(pair.new).delete(one);
       for (const text of [...notPlayed(pair, names.get(pair.new), before, after), ...differences]) say(pair, `${name}: ${text}`);
       console.log(`${name}, ${pair.new}: both fail ${noticed.length} of ${names.get(pair.new).length}, and differ in ${differences.length}`);
     }
@@ -220,12 +226,12 @@ async function main() {
 
 function tell(problems, { rounds, only }) {
   for (const problem of problems) console.log(problem);
-  const good = rounds > 0 && only.length === 0 ? 'proven' : 'no difference, and only a part was played';
+  const good = rounds >= 3 && only.length === 0 ? 'proven' : 'no difference, and only a part was played';
   console.log(`Same demo tests: ${problems.length === 0 ? good : `${problems.length} differences`}`);
   return problems.length === 0 ? 0 : 1;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     process.exitCode = await main();
   } catch (error) {

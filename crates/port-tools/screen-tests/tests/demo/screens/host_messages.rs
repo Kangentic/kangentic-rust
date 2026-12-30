@@ -172,7 +172,7 @@ fn nothing_to_close() {
     let demo = hosting("board");
     let terminal = demo.hosted().locator(KEYS_OF_A_TERMINAL).first();
     terminal.wait_attached(READY);
-    terminal.focus();
+    focus_in_frame(&terminal);
     escape(&demo);
     host_gets_it(&demo);
     let message = &demo.host_messages("kangentic-demo-escape")[0];
@@ -185,7 +185,7 @@ fn text_field() {
     let frame = demo.hosted();
     no_layer_is_open(&demo);
     expect(&frame.locator("[data-testid^=\"window-frame-\"]")).to_have_count(0);
-    frame.get_by_test_id("board-search").focus();
+    focus_in_frame(&frame.get_by_test_id("board-search"));
     escape(&demo);
     // Nothing comes, so there is nothing to wait for.
     pause(500);
@@ -194,7 +194,7 @@ fn text_field() {
     // The same frame does post from a terminal, so it was the field that kept the key.
     let terminal = frame.locator(KEYS_OF_A_TERMINAL).first();
     terminal.wait_attached(READY);
-    terminal.focus();
+    focus_in_frame(&terminal);
     escape(&demo);
     host_gets_it(&demo);
 }
@@ -362,7 +362,7 @@ fn escape_of_a_script() {
     let demo = hosting("board");
     let terminal = demo.hosted().locator(KEYS_OF_A_TERMINAL).first();
     terminal.wait_attached(READY);
-    terminal.focus();
+    focus_in_frame(&terminal);
     let key = json!({ "key": "Escape", "bubbles": true, "cancelable": true });
     terminal.evaluate_with(
         "(element, key) => element.dispatchEvent(new KeyboardEvent('keydown', key))",

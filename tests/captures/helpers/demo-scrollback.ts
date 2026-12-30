@@ -635,7 +635,7 @@ export function loadDemoTiledFrames(fixturesDir: string = DEMO_FIXTURES_DIR): Re
  * main's own parser output (tests/captures/helpers/message-trail-extract.ts derives it from the
  * transcript the agent wrote during its capture), sanitized and committed under transcripts/.
  * Only the sessions the manifest marks `transcript: true` carry one; a marked session with no
- * file is a backfill that has not run, and fails here rather than opening an empty viewer.
+ * file has to be recorded again, and fails here rather than opening an empty viewer.
  */
 export function loadDemoTranscripts(fixturesDir: string = DEMO_FIXTURES_DIR): Record<string, TranscriptEntry[]> {
   const manifest = JSON.parse(fs.readFileSync(path.join(fixturesDir, 'manifest.json'), 'utf-8')) as DemoManifest;

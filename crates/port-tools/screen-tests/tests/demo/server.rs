@@ -3,7 +3,7 @@
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
@@ -84,8 +84,8 @@ fn base_of(page: &str) -> Option<String> {
         .split("<script")
         .skip(1)
         .find(|script| script.contains("type=\"module\""))?;
-    let address = script.split("src=\"").nth(1)?;
-    Some(format!("{}/", address.split("/assets/").next()?))
+    let address = script.split("src=\"").nth(1)?.split('"').next()?;
+    Some(format!("{}/", address.split_once("/assets/")?.0))
 }
 
 fn build() -> &'static Build {
@@ -129,7 +129,8 @@ fn file_of(build: &Build, path: &str) -> Reply {
         return Reply::text(404, "the build lies somewhere else");
     };
     // The names in a build need no decoding, and nothing here may leave its folder.
-    if name.contains("..") {
+    let mut parts = Path::new(name).components();
+    if !parts.all(|part| matches!(part, Component::Normal(_))) {
         return Reply::not_there();
     }
     let name = if name.is_empty() || name.ends_with('/') {
@@ -279,6 +280,8 @@ pub fn prove() {
     let at_the_root = r#"<script type="module" src="/assets/index-1.js"></script>"#;
     assert_eq!(base_of(at_the_root).as_deref(), Some("/"));
     assert_eq!(base_of("<script>first()</script>"), None);
+    let elsewhere = r#"<script type="module" src="/app.js"></script>"#;
+    assert_eq!(base_of(elsewhere), None);
     assert_eq!(path_of("GET /demo/?view=a HTTP/1.1\r\n"), Some("/demo/"));
     assert_eq!(path_of("GET\r\n"), None);
 
@@ -286,12 +289,16 @@ pub fn prove() {
     let wanted = "<html><head><script>one()</script><meta></head>";
     assert_eq!(begun.as_deref(), Some(wanted));
 
+    // This program is a file that is there, and lies outside of the folder.
+    let program = std::env::current_exe().expect("this program");
+    let program = program.to_str().expect("its path").replace('\\', "/");
     let build = Build {
         folder: std::env::temp_dir(),
         base: "/demo/".to_owned(),
     };
     assert_eq!(file_of(&build, "/other/").status, 404);
     assert_eq!(file_of(&build, "/demo/../secret").status, 404);
+    assert_eq!(file_of(&build, &format!("/demo/{program}")).status, 404);
     assert_eq!(file_of(&build, "/demo/no-such-file.js").status, 404);
     assert_eq!(kind_of(Path::new("a/b.wasm")), "application/wasm");
 

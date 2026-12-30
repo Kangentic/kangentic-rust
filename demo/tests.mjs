@@ -33,7 +33,8 @@ export function demoTests() {
 async function writeData(folder) {
   const { build } = createRequire(import.meta.url)('esbuild');
   // As deep as `tests/captures/helpers/`, whose files look for others from where they lie.
-  const bundle = path.join(ROOT, 'dist', 'demo-build', 'tests', 'data.cjs');
+  // Each run has its own, because two can go on at once.
+  const bundle = path.join(ROOT, 'dist', 'demo-build', 'tests', `data-${process.pid}.cjs`);
   await build({
     entryPoints: [path.join(TYPESCRIPT_FILES, 'data.ts')],
     outfile: bundle,
@@ -45,6 +46,7 @@ async function writeData(folder) {
     logLevel: 'warning',
   });
   const { DATA } = createRequire(import.meta.url)(bundle);
+  fs.rmSync(bundle);
   const file = path.join(folder, 'data.json');
   fs.writeFileSync(file, JSON.stringify(DATA));
   return file;
@@ -72,6 +74,8 @@ function run(prepared, environment) {
       ...process.env,
       PORT_SPEC_ROOT: ROOT,
       DEMO_TEST_DATA: prepared.data,
+      // The demo sets its own clock.
+      PORT_SPEC_DATE_SHIFT: 'none',
       // Our build of the engine has no code that reports its use. These two ask for the same.
       DO_NOT_TRACK: '1',
       DISABLE_TELEMETRY: '1',
@@ -137,7 +141,10 @@ async function main(given) {
       for (const file of rust) {
         const cases = played.get(file) ?? [];
         // A file without a line was never played to its end.
-        if (cases.length === 0) hasFailed = true;
+        if (cases.length === 0) {
+          hasFailed = true;
+          console.log(`\nFAILED ${file}: it was not played to its end`);
+        }
         for (const { name, status, errors } of cases) {
           if (status === 'passed') continue;
           hasFailed = true;
@@ -157,7 +164,8 @@ async function main(given) {
   return hasFailed ? 1 : 0;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Node takes the real path of this file, and leaves the one it was given as it is. Below a link they differ.
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     process.exitCode = await main(process.argv.slice(2));
   } catch (error) {

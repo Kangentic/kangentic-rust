@@ -186,7 +186,7 @@ describe('ci.yml runs the plan', () => {
   });
 });
 
-// The demo tier keeps Playwright's --shard, since nearly all of it is one spec file, and levels its
+// The demo tier keeps Playwright's --shard for the specs that are still in TypeScript, and levels its
 // halves with an environment variable Playwright does not document. If an upgrade stops reading it,
 // the weights do nothing and one half quietly runs twice as long as the other.
 describe('ci.yml weights the web demo shards', () => {

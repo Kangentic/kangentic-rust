@@ -36,10 +36,11 @@ impl Failure {
     }
 }
 
-/// A variable that `scripts/port-spec.mjs` sets.
+/// A variable that the script sets which starts the program: `scripts/port-spec.mjs`, or `demo/tests.mjs` for the web demo.
 pub fn from_script(name: &str) -> String {
-    std::env::var(name)
-        .unwrap_or_else(|_| panic!("{name} is missing. Start this through scripts/port-spec.mjs."))
+    std::env::var(name).unwrap_or_else(|_| {
+        panic!("{name} is missing. Start this through scripts/port-spec.mjs or demo/tests.mjs.")
+    })
 }
 
 /// The folder of the repository. The program can come from another computer, so it is no path of the build.

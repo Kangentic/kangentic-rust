@@ -457,23 +457,30 @@ impl Page {
             let all = found.as_array().map(Vec::as_slice).unwrap_or_default();
             all.iter().filter_map(Value::as_f64).collect()
         };
+        let start = Instant::now();
         let found = numbers(self.beside(selector, body, limit)?);
-        // An element counts from the corner of its own frame, and each frame from the one around it.
-        let content = "const { x, y } = el.getBoundingClientRect();
+        // An element counts from the corner of its own frame, and each frame from the one around it. A frame can be drawn larger or
+        // smaller than it is, and then so is all that is in it.
+        let content = "const { x, y, width, height } = el.getBoundingClientRect();
             const { paddingLeft, paddingTop } = getComputedStyle(el);
-            return ['done', [x + el.clientLeft + parseFloat(paddingLeft), y + el.clientTop + parseFloat(paddingTop)]];";
+            const [across, down] = [width / el.offsetWidth || 1, height / el.offsetHeight || 1];
+            return ['done', [x + (el.clientLeft + parseFloat(paddingLeft)) * across, y + (el.clientTop + parseFloat(paddingTop)) * down, across, down]];";
         let mut corner = (0.0, 0.0);
+        let mut size = (1.0, 1.0);
         for (end, _) in selector.match_indices(ENTER_FRAME) {
-            if let [x, y] = numbers(self.beside(&selector[..end], content, limit)?)[..] {
-                corner = (corner.0 + x, corner.1 + y);
+            let left = limit.saturating_sub(start.elapsed());
+            if let [x, y, across, down] = numbers(self.beside(&selector[..end], content, left)?)[..]
+            {
+                corner = (corner.0 + x * size.0, corner.1 + y * size.1);
+                size = (size.0 * across, size.1 * down);
             }
         }
         Ok(match found[..] {
             [x, y, width, height] => Some(Area {
-                x: corner.0 + x,
-                y: corner.1 + y,
-                width,
-                height,
+                x: corner.0 + x * size.0,
+                y: corner.1 + y * size.1,
+                width: width * size.0,
+                height: height * size.1,
             }),
             _ => None,
         })

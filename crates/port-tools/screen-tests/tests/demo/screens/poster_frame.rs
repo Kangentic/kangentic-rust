@@ -81,12 +81,18 @@ struct Terminal {
     place: [f64; 4],
 }
 
-/// The grid of each terminal that can be seen, and where it is drawn.
+/// The grid of each terminal that can be seen, and where it is drawn. One is seen when nothing lies over it at one of 25 points.
 const TERMINALS: &str = "() => [...document.querySelectorAll('.xterm')].flatMap((terminal) => {
+  const parts = [0.1, 0.3, 0.5, 0.7, 0.9];
   const canvas = terminal.querySelector('.xterm-screen canvas');
   const letter = terminal.querySelector('.xterm-helper-textarea');
   if (!canvas || !letter || !terminal.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return [];
   const { x, y, width, height } = canvas.getBoundingClientRect();
+  const isOnTop = (across, down) => {
+    const hit = document.elementFromPoint(x + width * across, y + height * down);
+    return hit !== null && (terminal.contains(hit) || hit.contains(terminal));
+  };
+  if (!parts.some((down) => parts.some((across) => isOnTop(across, down)))) return [];
   const count = (side) => Math.round(parseFloat(canvas.style[side]) / parseFloat(letter.style[side]));
   const grid = [count('width'), count('height')];
   return width > 0 && height > 0 && grid.every((side) => side > 0) ? [{ grid, place: [x, y, width, height] }] : [];

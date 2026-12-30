@@ -10,6 +10,7 @@
 <iframe class="two" src="FAR/frame.html?other"></iframe>
 <iframe id="late"></iframe>
 <iframe id="gone" src="/frame.html?gone" hidden></iframe>
+<iframe id="small" src="/frame.html?small" style="padding: 8px 0 0 12px; transform: scale(.5, .75)"></iframe>
 <script>
   setTimeout(() => { document.getElementById('late').src = '/frame.html?late'; }, 300);
 </script>
