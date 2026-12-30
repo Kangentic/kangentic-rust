@@ -25,8 +25,9 @@ const NO_PASSKEY_LIST: &str = "new MutationObserver((_, waiting) => { waiting.di
 
 /// Chromium on Linux goes back or forward by itself when a page leaves the release of a side button unhandled. The app takes that
 /// step too, so the person would land two pages away. Electron's Chromium stays, and so does the one on Windows. It is in each
-/// frame, because a frame of another site hears its own mouse. The page still gets every event.
-const STAYS_ON_SIDE_BUTTONS: &str = "addEventListener('mouseup', (event) => { \
+/// frame, because a frame of another site hears its own mouse. A page that cancels `pointerdown` gets no `mouseup`, so `pointerup`
+/// is marked too. The page still gets every event.
+const STAYS_ON_SIDE_BUTTONS: &str = "for (const name of ['pointerup', 'mouseup']) addEventListener(name, (event) => { \
     if (event.isTrusted && (event.button === 3 || event.button === 4)) event.preventDefault(); \
     }, true)";
 
