@@ -142,6 +142,9 @@ export function playAgents({ colors, projectId, taskIds, isHosted }) {
     }
   };
 
+  /** One tool call of each agent now, and one more picture of each, for whoever wants hours of work in a minute. */
+  played.hurry = { callTools: () => agents.forEach(callTool), print: () => agents.forEach((agent) => { agent.step += 1; void send(agent, lines(agent)); }) };
+
   const tellHost = (what) => window.__tellHost(JSON.stringify(what));
 
   const decoder = new TextDecoder();

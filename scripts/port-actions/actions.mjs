@@ -116,19 +116,27 @@ const boardOf = (project) => ({
   least: [{ selector: CARD, count: project.count }],
 });
 
+/** The new board as far as the window shows it. The cards below can be missing still. */
+const screenOf = (project) => ({ present: [`${id(`project-row-${project.id}`)}[data-active="true"]`, cardOf(Object.values(project.cards)[0][0])] });
+
 async function changeProject({ page, record, seeded, note }) {
   const { bench, large } = seeded.projects;
   const times = { 'to 500 tasks': [], 'to 100 tasks': [] };
+  const screens = { 'to 500 tasks': [], 'to 100 tasks': [] };
   for (let round = 0; round < 4; round += 1) {
     for (const [name, project] of [['to 500 tasks', large], ['to 100 tasks', bench]]) {
-      const time = await timeClick(page, id(`project-row-${project.id}`), boardOf(project));
+      const time = await timeClick(page, id(`project-row-${project.id}`), boardOf(project), undefined, screenOf(project));
       note(`${name} ${round}`, time);
+      const screen = { ...time, value: time.soonerMs ?? time.value };
       if (round === 0) recordTimes(record, `Change the project ${name}, the first`, [time]);
       else times[name].push(time);
+      if (round === 0) recordTimes(record, `The cards in the window ${name}, the first`, [screen]);
+      else screens[name].push(screen);
       await sleep(500);
     }
   }
   for (const [name, again] of Object.entries(times)) recordTimes(record, `Change the project ${name}, again`, again);
+  for (const [name, again] of Object.entries(screens)) recordTimes(record, `The cards in the window ${name}, again`, again);
 }
 
 async function railPages({ page, record, note }) {
