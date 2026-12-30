@@ -1152,7 +1152,7 @@
    "seconds": 4.3,
    "tests": 3
   },
-  "ui/notifications-tab.spec.ts": {
+  "ui/notifications_tab.rs": {
    "seconds": 18.9,
    "tests": 8
   },

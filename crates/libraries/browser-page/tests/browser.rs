@@ -11,7 +11,9 @@ pub fn chromium() -> Option<PathBuf> {
     if let Some(program) = std::env::var_os("BROWSER_PAGE_CHROMIUM") {
         return Some(program.into());
     }
-    let folder = if cfg!(windows) {
+    let folder = if let Some(folder) = std::env::var_os("PLAYWRIGHT_BROWSERS_PATH") {
+        folder.into()
+    } else if cfg!(windows) {
         PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("ms-playwright")
     } else if cfg!(target_os = "macos") {
         PathBuf::from(std::env::var_os("HOME")?).join("Library/Caches/ms-playwright")
@@ -40,7 +42,7 @@ pub fn chromium() -> Option<PathBuf> {
 }
 
 /// Runs a test with the browser that all tests at that moment share. The last one of them ends it. A computer without Chromium says so
-/// and passes: the program of the screen tests asks the same questions, and never starts without one.
+/// and passes: the program of the screen tests has the same tests, and never starts without one.
 pub fn with_browser(test: impl FnOnce(&Browser)) {
     static SHARED: Mutex<Weak<Browser>> = Mutex::new(Weak::new());
     let Some(program) = chromium() else {

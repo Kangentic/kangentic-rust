@@ -4,6 +4,7 @@ use crate::runner::File;
 mod asana_auth;
 mod board_config;
 mod board_gaps_projects;
+mod browser_page_rust_only;
 mod combobox_current_row_check;
 mod cycle_shortcuts;
 mod dictation_settings_search;
@@ -22,6 +23,7 @@ pub const FILES: &[(&str, &File)] = &[
     ("asana_auth", &asana_auth::FILE),
     ("board_config", &board_config::FILE),
     ("board_gaps_projects", &board_gaps_projects::FILE),
+    ("browser_page_rust_only", &browser_page_rust_only::FILE),
     (
         "combobox_current_row_check",
         &combobox_current_row_check::FILE,

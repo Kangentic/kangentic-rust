@@ -506,7 +506,7 @@
       "tests/ui/dictation-tap-window.spec.ts",
       "tests/ui/dictation-worker-unavailable.spec.ts",
       "tests/ui/notification-events.spec.ts",
-      "tests/ui/notifications-tab.spec.ts"
+      "tests/ui/notifications_tab.rs"
     ]
   },
   "check-settings": {
