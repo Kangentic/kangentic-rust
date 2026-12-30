@@ -79,7 +79,8 @@ describe('what comes beside the caches', () => {
       for (const [whole] of folders) expect(setup).toContain(`export ${whole}\n`);
     }
     // The same Node there and here, or a compiled package would not load.
-    const version = /node-version: (\S+)/.exec(action)![1];
+    const version = /^ {2}node:\n {4}description: .*\n {4}default: (\S+)$/m.exec(action)![1];
+    expect(action).toContain('node-version: ${{ inputs.node }}');
     expect(setup).toContain(version);
   });
 
