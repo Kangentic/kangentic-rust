@@ -45,6 +45,10 @@ pub fn launch(tasks: &[Task], skip_delete_confirm: bool, more: &str) -> Page {
     page
 }
 
+pub fn session_id_of(task: &str) -> String {
+    format!("session-{task}")
+}
+
 pub fn board_card(page: &Page, task: &str) -> Locator {
     page.locator(&format!(r#"[data-board-lanes] [data-task-id="{task}"]"#))
 }

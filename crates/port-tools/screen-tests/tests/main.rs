@@ -17,6 +17,11 @@ mod diff_editor;
     dead_code,
     reason = "files that are still in TypeScript need more of it than those here"
 )]
+mod dictation;
+#[expect(
+    dead_code,
+    reason = "files that are still in TypeScript need more of it than those here"
+)]
 mod expect;
 #[expect(
     dead_code,
@@ -27,8 +32,18 @@ mod gestures;
     dead_code,
     reason = "files that are still in TypeScript need more of it than those here"
 )]
+mod layout_change;
+#[expect(
+    dead_code,
+    reason = "files that are still in TypeScript need more of it than those here"
+)]
 mod locator;
 mod monitor_writes;
+#[expect(
+    dead_code,
+    reason = "files that are still in TypeScript need more of it than those here"
+)]
+mod one_agent;
 #[expect(
     dead_code,
     reason = "files that are still in TypeScript need more of it than those here"
@@ -50,6 +65,11 @@ mod counted;
 mod runner;
 mod screens;
 mod values;
+#[expect(
+    dead_code,
+    reason = "files that are still in TypeScript need more of it than those here"
+)]
+mod workflows_page;
 
 use std::process::ExitCode;
 

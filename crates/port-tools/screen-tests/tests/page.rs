@@ -403,6 +403,30 @@ impl Page {
         must("typing", self.engine().keyboard_type(text));
     }
 
+    /// Puts a text where the cursor is, without a key.
+    #[track_caller]
+    pub fn insert_text(&self, text: &str) {
+        must("a text", self.engine().insert_text(text));
+    }
+
+    /// Sends a command of the DevTools protocol, for what has no function here.
+    #[track_caller]
+    pub fn send(&self, method: &str, params: Value) -> Value {
+        must(method, self.engine().send(method, params))
+    }
+
+    /// Sends a command once for each of these parameters, in their order, without waiting for an answer in between.
+    #[track_caller]
+    pub fn send_together(&self, method: &str, params: Vec<Value>) {
+        must(method, self.engine().send_together(method, params));
+    }
+
+    /// How wide and how high the window of the page is.
+    #[track_caller]
+    pub fn viewport_size(&self) -> (f64, f64) {
+        self.read("() => [innerWidth, innerHeight]", Value::Null)
+    }
+
     #[track_caller]
     pub fn mouse_move(&self, x: f64, y: f64) {
         self.mouse_move_in(x, y, 1);
