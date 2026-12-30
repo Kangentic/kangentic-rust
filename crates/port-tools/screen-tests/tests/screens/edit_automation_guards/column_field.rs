@@ -108,6 +108,7 @@ pub fn starts_at_the_next_column() {
     expect(&field.options.having_text("Executing")).to_have_count(0);
     field.press("Escape");
     expect(&field.options).to_have_count(0);
+    field.board.leave();
 }
 
 pub fn icons_in_their_colors() {
@@ -141,6 +142,7 @@ pub fn icons_in_their_colors() {
     field.press("Escape");
     expect(menu).to_be_hidden();
     expect(&board.editor()).to_be_visible();
+    board.leave();
 }
 
 pub fn renamed_and_not_saved() {
@@ -158,6 +160,8 @@ pub fn renamed_and_not_saved() {
     let renamed = field.options.having_text("Verify");
     expect(&renamed).to_have_count(1);
     field.expect_color_of_testing(&renamed);
+    field.press("Escape");
+    field.board.leave();
 }
 
 pub fn keyboard_alone() {
@@ -204,6 +208,7 @@ pub fn up_to_the_field_and_back() {
     expect(&field.options.first()).to_be_focused();
     field.press("Escape");
     expect(&field.menu).to_have_count(0);
+    field.board.leave();
 }
 
 pub fn column_that_is_gone() {
@@ -229,4 +234,5 @@ pub fn column_that_is_gone() {
     expect(&glyph(&gone)).to_have_count(0);
     field.press("Escape");
     expect(&field.options).to_have_count(0);
+    field.board.leave();
 }
