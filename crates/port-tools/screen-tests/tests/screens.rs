@@ -42,7 +42,17 @@ mod board_config_save_refusals;
 mod board_cross_column_drop_gap;
 mod board_drag_skips_card_content;
 mod board_draws_what_shows_rust_only;
+mod board_filter;
+mod board_gaps_cards;
+mod board_gaps_columns;
 mod board_gaps_projects;
+mod board_keyboard_drag_intent;
+mod board_manager_agent_gate;
+mod board_manager_automations;
+mod board_manager_dialog;
+mod board_manager_dialog_ext;
+mod board_manager_legacy_role;
+mod board_manager_profiles;
 mod browser_page_rust_only;
 mod changes_menus_escape;
 mod changes_panel_keyboard_nav;
@@ -136,7 +146,26 @@ pub const FILES: &[(&str, &File)] = &[
         "board_draws_what_shows_rust_only",
         &board_draws_what_shows_rust_only::FILE,
     ),
+    ("board_filter", &board_filter::FILE),
+    ("board_gaps_cards", &board_gaps_cards::FILE),
+    ("board_gaps_columns", &board_gaps_columns::FILE),
     ("board_gaps_projects", &board_gaps_projects::FILE),
+    (
+        "board_keyboard_drag_intent",
+        &board_keyboard_drag_intent::FILE,
+    ),
+    ("board_manager_agent_gate", &board_manager_agent_gate::FILE),
+    (
+        "board_manager_automations",
+        &board_manager_automations::FILE,
+    ),
+    ("board_manager_dialog", &board_manager_dialog::FILE),
+    ("board_manager_dialog_ext", &board_manager_dialog_ext::FILE),
+    (
+        "board_manager_legacy_role",
+        &board_manager_legacy_role::FILE,
+    ),
+    ("board_manager_profiles", &board_manager_profiles::FILE),
     ("browser_page_rust_only", &browser_page_rust_only::FILE),
     ("changes_menus_escape", &changes_menus_escape::FILE),
     (
