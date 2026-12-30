@@ -43,7 +43,7 @@
     "proof": "`only_a_development_build_says_so_in_the_title_bar` in crates/renderer/components/conversation/tests/layout/markup.rs."
   },
   {
-    "file": "ui/board-drag-skips-card-content.spec.ts",
+    "file": "ui/board_drag_skips_card_content.rs",
     "case": "the probe counts a card whose content does change",
     "reason": "It counts how often a card's activity mark reads its animations, which the original's mark does each time the card's content is drawn. The port's mark does it only when the mark itself is drawn, so a card that is highlighted counts nothing. The second case, that a drag counts nothing, passes and proves little without this one.",
     "proof": "`a_card_drawn_again_keeps_its_content` in crates/renderer/components/board/tests/markup.rs draws a card again as a drag does, and only the card's own frame is drawn."

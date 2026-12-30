@@ -308,19 +308,19 @@
    "seconds": 12.5,
    "tests": 5
   },
-  "ui/agent-tab-auth-warning.spec.ts": {
+  "ui/agent_tab_auth_warning.rs": {
    "seconds": 21.3,
    "tests": 8
   },
-  "ui/agent-tab-force-refresh.spec.ts": {
+  "ui/agent_tab_force_refresh.rs": {
    "seconds": 6.4,
    "tests": 3
   },
-  "ui/agent-tab-remote-execution.spec.ts": {
+  "ui/agent_tab_remote_execution.rs": {
    "seconds": 33.2,
    "tests": 10
   },
-  "ui/agent-tab-wsl-status.spec.ts": {
+  "ui/agent_tab_wsl_status.rs": {
    "seconds": 7.3,
    "tests": 4
   },
@@ -328,7 +328,7 @@
    "seconds": 3.7,
    "tests": 12
   },
-  "ui/app-rail.spec.ts": {
+  "ui/app_rail.rs": {
    "seconds": 15.5,
    "tests": 3
   },
@@ -336,7 +336,7 @@
    "seconds": 12.3,
    "tests": 36
   },
-  "ui/archived-context-menu.spec.ts": {
+  "ui/archived_context_menu.rs": {
    "seconds": 18.1,
    "tests": 12
   },
@@ -348,7 +348,7 @@
    "seconds": 60,
    "tests": 58
   },
-  "ui/artifacts-image-message-outcomes.spec.ts": {
+  "ui/artifacts_image_message_outcomes.rs": {
    "seconds": 4.2,
    "tests": 1
   },
@@ -364,27 +364,27 @@
    "seconds": 23.7,
    "tests": 7
   },
-  "ui/attachment-add-failure.spec.ts": {
+  "ui/attachment_add_failure.rs": {
    "seconds": 1.8,
    "tests": 2
   },
-  "ui/attachment-open-failure.spec.ts": {
+  "ui/attachment_open_failure.rs": {
    "seconds": 3.4,
    "tests": 5
   },
-  "ui/auto-name-from-prompt.spec.ts": {
+  "ui/auto_name_from_prompt.rs": {
    "seconds": 4.3,
    "tests": 6
   },
-  "ui/automation-run-again-toast.spec.ts": {
+  "ui/automation_run_again_toast.rs": {
    "seconds": 16.7,
    "tests": 11
   },
-  "ui/automation-user-message-unsupported.spec.ts": {
+  "ui/automation_user_message_unsupported.rs": {
    "seconds": 1.6,
    "tests": 1
   },
-  "ui/backlog-dialog-ux.spec.ts": {
+  "ui/backlog_dialog_ux.rs": {
    "seconds": 19.5,
    "tests": 23
   },
@@ -392,11 +392,11 @@
    "seconds": 5.6,
    "tests": 1
   },
-  "ui/backlog-mcp-push.spec.ts": {
+  "ui/backlog_mcp_push.rs": {
    "seconds": 4.1,
    "tests": 2
   },
-  "ui/backlog.spec.ts": {
+  "ui/backlog.rs": {
    "seconds": 40.3,
    "tests": 23
   },
@@ -404,7 +404,7 @@
    "seconds": 19.8,
    "tests": 15
   },
-  "ui/bitbucket-connect.spec.ts": {
+  "ui/bitbucket_connect.rs": {
    "seconds": 2.2,
    "tests": 1
   },
@@ -412,7 +412,7 @@
    "seconds": 16.9,
    "tests": 15
   },
-  "ui/board-config-save-refusals.spec.ts": {
+  "ui/board_config_save_refusals.rs": {
    "seconds": 10.7,
    "tests": 4
   },
@@ -424,7 +424,7 @@
    "seconds": 27.8,
    "tests": 16
   },
-  "ui/board-drag-skips-card-content.spec.ts": {
+  "ui/board_drag_skips_card_content.rs": {
    "seconds": 4.1,
    "tests": 2
   },
