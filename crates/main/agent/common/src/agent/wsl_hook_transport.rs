@@ -83,6 +83,17 @@ pub fn wsl_hook_paths(session_directory: &str, platform: Platform) -> WslHookPat
     }
 }
 
+/// What the disk refused while the folder of the hooks was made.
+#[derive(Debug, thiserror::Error)]
+#[error("{call} '{path}': {error}")]
+pub struct HookFolderError {
+    /// The call Node names in its error: `mkdir` or `open`.
+    pub call: &'static str,
+    pub path: String,
+    #[source]
+    pub error: io::Error,
+}
+
 /// `prepareWslHookTransport(sessionDirectory)`
 ///
 /// # Errors
@@ -92,12 +103,33 @@ pub fn prepare_wsl_hook_transport(
     session_directory: &str,
     platform: Platform,
 ) -> io::Result<WslHookPaths> {
+    prepare_hook_folder(files, session_directory, platform).map_err(|refused| refused.error)
+}
+
+/// [`prepare_wsl_hook_transport`] for a caller that shows which folder or file was refused.
+///
+/// # Errors
+/// When the disk refuses a folder or a file.
+pub fn prepare_hook_folder(
+    files: &dyn Files,
+    session_directory: &str,
+    platform: Platform,
+) -> Result<WslHookPaths, HookFolderError> {
     let paths = wsl_hook_paths(session_directory, platform);
+    let refused = |call: &'static str, path: &str| {
+        let path = path.to_owned();
+        move |error| HookFolderError { call, path, error }
+    };
     for folder in [&paths.inbox, &paths.requests, &paths.responses] {
-        files.create_directories(folder)?;
+        files
+            .create_directories(folder)
+            .map_err(refused("mkdir", folder))?;
     }
-    files.write(&paths.signal, b"")?;
-    files.write(&paths.script, WSL_HOOK_SCRIPT.as_bytes())?;
+    for (file, contents) in [(&paths.signal, ""), (&paths.script, WSL_HOOK_SCRIPT)] {
+        files
+            .write(file, contents.as_bytes())
+            .map_err(refused("open", file))?;
+    }
     Ok(paths)
 }
 

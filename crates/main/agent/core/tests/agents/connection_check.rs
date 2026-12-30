@@ -255,10 +255,11 @@ async fn a_script_that_cannot_be_written_is_the_error_and_nothing_runs() {
     let files = Arc::new(Conversations::default());
     // A file in the temporary folder, so that the folder of the check can be made.
     files.write(r"C:\temp\kept", b"").expect("a file");
-    files.is_full.store(true, Ordering::SeqCst);
+    files.refuses_files.store(true, Ordering::SeqCst);
     let asked = Asked::default();
     let check = check_of(&scenario, files, &asked);
-    let expected = json!({ "connected": false, "error": "From Ubuntu: the disk is full" });
+    let error = r"From Ubuntu: EACCES: permission denied, open 'C:\temp\kangentic-mcp-check-000001\wsl-hooks\signal'";
+    let expected = json!({ "connected": false, "error": error });
     assert_eq!(answer_to(&scenario, &check).await, expected);
     assert_eq!(held(&asked).last(), Some(&json!(["facts", "Ubuntu"])));
 }

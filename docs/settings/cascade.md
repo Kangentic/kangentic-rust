@@ -41,6 +41,11 @@ missing file drops them. `load_project_overrides` still reads the file every tim
 read-modify-write of it (the Settings panel, the import sources, a new project's seed) starts there.
 The exception is a save that is not on disk yet, which it returns instead of the older file.
 
+A value of the wrong type, which only a hand edit leaves, reads as its default. `git` is the exception, because its
+switches decide where an agent writes: when `git` is there and is no object, or one of its switches is missing, such a
+switch counts as off. So a task gets no worktree from broken git settings, and a finished one keeps its branch. A
+`git` of `null` reads as the defaults.
+
 No thread of the core that others wait for writes a settings file. The functions that end in `_later`
 change the settings in memory, where they count at once, and write them on another thread, one write
 at a time and the newest last.

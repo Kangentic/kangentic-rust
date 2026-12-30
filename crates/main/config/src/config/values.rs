@@ -58,13 +58,19 @@ pub(super) fn platform_defaults(platform: &str) -> Values {
 }
 
 /// The settings by their types. A value of the wrong type, which only a hand edit leaves, reads as its
-/// default. The original hands it on as it is.
+/// default. The original hands it on as it is. So a git switch that broken git settings do not name is off, as it is
+/// there: no task gets a worktree from settings nobody can read.
 #[must_use]
 pub fn app_config(values: &Values) -> AppConfig {
     if let Some(config) = typed(values) {
         return config;
     }
     let mut readable = platform_defaults(platform_name());
+    if let Some(git) = values.get("git").filter(|git| !git.is_null()) {
+        for switch in GIT_SWITCHES.iter().filter(|key| git.get(**key).is_none()) {
+            take(&mut readable, &["git", switch], &json!(false));
+        }
+    }
     for (key, value) in values {
         take(&mut readable, &[key], value);
     }
@@ -94,6 +100,15 @@ fn take(readable: &mut Values, path: &[&str], value: &Value) {
         take(readable, &[path, &[key]].concat(), member);
     }
 }
+
+/// The git settings that count as off when they are not there.
+const GIT_SWITCHES: [&str; 5] = [
+    "worktreesEnabled",
+    "autoCleanup",
+    "autoFetch",
+    "prAutoRefresh",
+    "prBypassCountsAsReady",
+];
 
 /// The git settings a project can have for itself. The scripts besides the first are not among them.
 const OVERRIDABLE_GIT_KEYS: [&str; 11] = [

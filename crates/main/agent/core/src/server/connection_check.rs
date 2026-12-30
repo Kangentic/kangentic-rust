@@ -13,7 +13,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::parse_wsl_cli_path;
 use kangentic_agent_common::agent::wsl_distro::{NetworkingMode, WslDistros, describe_wsl_failure};
 use kangentic_agent_common::agent::wsl_hook_transport::{
-    WSL_MCP_REQUEST_HEAD, WSL_MCP_TOKEN_ENV, prepare_wsl_hook_transport,
+    WSL_MCP_REQUEST_HEAD, WSL_MCP_TOKEN_ENV, prepare_hook_folder,
 };
 use kangentic_agent_common::files::Files;
 use kangentic_agent_common::shared::child_env::{Environment, child_process_env};
@@ -232,10 +232,13 @@ impl ConnectionCheck {
     ) -> Option<String> {
         let (files, inside, platform) =
             (Arc::clone(&self.files), directory.to_owned(), self.platform);
-        let prepared = unblocked(move || prepare_wsl_hook_transport(&*files, &inside, platform));
+        let prepared = unblocked(move || prepare_hook_folder(&*files, &inside, platform));
         let paths = match prepared.await {
             Ok(paths) => paths,
-            Err(error) => return Some(error.to_string()),
+            Err(refused) => {
+                let error = file_error(&refused.error, refused.call, Some(&refused.path));
+                return Some(error.to_string());
+            }
         };
         let events = self.platform.join(&[directory, "events.jsonl"]);
         let relay = (self.start_relay)(directory, &events);
