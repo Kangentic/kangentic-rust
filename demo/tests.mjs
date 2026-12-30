@@ -30,7 +30,8 @@ export function demoTests() {
 /** Writes what the scenes and the sample install are, for the tests in Rust, and gives back the file. */
 async function writeData(folder) {
   const { build } = createRequire(import.meta.url)('esbuild');
-  const bundle = path.join(ROOT, 'dist', 'demo-build', 'tests-data.cjs');
+  // As deep as `tests/captures/helpers/`, whose files look for others from where they lie.
+  const bundle = path.join(ROOT, 'dist', 'demo-build', 'tests', 'data.cjs');
   await build({
     entryPoints: [path.join(TYPESCRIPT_FILES, 'data.ts')],
     outfile: bundle,
@@ -96,6 +97,7 @@ export function playRust(prepared, files, { build, workers }) {
     PORT_SPEC_OUTPUT: prepared.folder,
     PORT_SPEC_WORKERS: String(workers),
     PORT_SPEC_CHROMIUM: chromiumProgram(ROOT),
+    PORT_SPEC_WHOLE_CHROMIUM: chromiumProgram(ROOT, 'chromium'),
     DEMO_TEST_BUILD: build,
   });
   // 1 says that a case failed, which the lines tell.

@@ -1,30 +1,64 @@
 //! The files of tests, in the order of the alphabet. A new one gets two lines here.
 use crate::runner::File;
 
+mod artifacts;
+mod choreography;
 mod command_terminal_scenes;
+mod command_terminals;
+mod cuts;
 mod demo_boot_contract;
 mod dictation;
 mod extensions;
 mod focus_outline;
 mod frame_clock;
+mod frame_language;
+mod frame_parameters;
+mod frame_state;
 mod host_messages;
+mod host_scroll;
 mod knowledge_graph;
+mod pointer;
+mod poster_frame;
+mod recorded_turns;
 mod recordings_loaded;
+mod resume;
 mod scene_boots;
+mod session_clock;
 mod short_recording_opening;
+mod site_embed;
+mod stage_page;
+mod started_agents;
 mod terminal_grids;
+mod usage;
 
 pub const FILES: &[(&str, &File)] = &[
+    ("artifacts", &artifacts::FILE),
+    ("choreography", &choreography::FILE),
     ("command_terminal_scenes", &command_terminal_scenes::FILE),
+    ("command_terminals", &command_terminals::FILE),
+    ("cuts", &cuts::FILE),
     ("demo_boot_contract", &demo_boot_contract::FILE),
     ("dictation", &dictation::FILE),
     ("extensions", &extensions::FILE),
     ("focus_outline", &focus_outline::FILE),
     ("frame_clock", &frame_clock::FILE),
+    ("frame_language", &frame_language::FILE),
+    ("frame_parameters", &frame_parameters::FILE),
+    ("frame_state", &frame_state::FILE),
     ("host_messages", &host_messages::FILE),
+    ("host_scroll", &host_scroll::FILE),
     ("knowledge_graph", &knowledge_graph::FILE),
+    ("pointer", &pointer::FILE),
+    ("poster_frame", &poster_frame::FILE),
+    ("recorded_turns", &recorded_turns::FILE),
     ("recordings_loaded", &recordings_loaded::FILE),
+    ("resume", &resume::FILE),
     ("scene_boots", &scene_boots::FILE),
+    ("session_clock", &session_clock::FILE),
     ("short_recording_opening", &short_recording_opening::FILE),
+    ("site_embed", &site_embed::FILE),
+    ("stage_page", &stage_page::FILE),
+    ("started_agents", &started_agents::FILE),
     ("terminal_grids", &terminal_grids::FILE),
+    ("usage", &usage::FILE),
 ];

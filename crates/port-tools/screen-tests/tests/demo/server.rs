@@ -31,6 +31,13 @@ impl Reply {
         }
     }
 
+    pub fn page(html: &str) -> Self {
+        Self {
+            kind: "text/html; charset=utf-8",
+            ..Self::text(200, html)
+        }
+    }
+
     pub fn not_there() -> Self {
         Self::text(404, "missing")
     }
@@ -110,6 +117,11 @@ fn kind_of(file: &Path) -> &'static str {
         Some("txt") => PLAIN,
         _ => "application/octet-stream",
     }
+}
+
+fn begun_with(page: &str, script: &str) -> Option<String> {
+    let (before, after) = page.split_once("<head>")?;
+    Some(format!("{before}<head><script>{script}</script>{after}"))
 }
 
 fn file_of(build: &Build, path: &str) -> Reply {
@@ -223,6 +235,24 @@ impl Server {
         format!("http://{}{}", self.address, build().base)
     }
 
+    /// Where the build lies on its host, such as `/demo/`.
+    pub fn base(&self) -> &'static str {
+        &build().base
+    }
+
+    /// A path of this server as another site than the build has it. A browser takes the two names of this computer for two sites.
+    pub fn on_another_site(&self, path: &str) -> String {
+        format!("http://localhost:{}{path}", self.address.port())
+    }
+
+    /// Puts a script before all others of the entry page. A page's own script for new documents does not reach a frame of another site.
+    pub fn begin_page_with(&self, script: &str) {
+        let build = build();
+        let page = fs::read_to_string(build.folder.join("index.html")).expect("the entry page");
+        let page = begun_with(&page, script).expect("the entry page has a head");
+        self.answer(move |path| (path == build.base).then(|| Reply::page(&page)));
+    }
+
     /// Asks this rule for each request from now on. The first one that has an answer gives it.
     pub fn answer(&self, rule: impl Fn(&str) -> Option<Reply> + Send + Sync + 'static) {
         let mut all = self
@@ -251,6 +281,10 @@ pub fn prove() {
     assert_eq!(base_of("<script>first()</script>"), None);
     assert_eq!(path_of("GET /demo/?view=a HTTP/1.1\r\n"), Some("/demo/"));
     assert_eq!(path_of("GET\r\n"), None);
+
+    let begun = begun_with("<html><head><meta></head>", "one()");
+    let wanted = "<html><head><script>one()</script><meta></head>";
+    assert_eq!(begun.as_deref(), Some(wanted));
 
     let build = Build {
         folder: std::env::temp_dir(),

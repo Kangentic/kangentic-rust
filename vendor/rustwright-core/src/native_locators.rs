@@ -38,16 +38,6 @@ impl Default for RustwrightPointer {
     }
 }
 
-/// Where a function on elements runs.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RustwrightWorld {
-    /// Beside the scripts of the page. It sees the same elements, but not what the page put on them or changed in the browser's
-    /// own prototypes, and the page does not see its work before an event tells it.
-    Isolated,
-    /// Among the scripts of the page.
-    Page,
-}
-
 /// What a pointer does on its place, for `act_on_selector`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RustwrightAct {
@@ -239,14 +229,15 @@ impl RustwrightPage {
         })
     }
 
-    /// Runs the body of a function in the page, once. It sees `matches`, all elements of the selector, and `el`, the first.
+    /// Runs the body of a function beside the scripts of the page, once. It sees `matches`, all elements of the selector, and `el`, the
+    /// first, but not what the page put on them or changed in the browser's own prototypes. The page does not see its work before an
+    /// event tells it.
     ///
     /// `writes` says that the body changes the page, so it never runs a second time after a navigation.
     pub fn evaluate_selector(
         &self,
         selector: &str,
         body: &str,
-        world: RustwrightWorld,
         writes: bool,
         timeout: Duration,
     ) -> RwResult<String> {
@@ -259,21 +250,39 @@ impl RustwrightPage {
             EvaluationKind::EngineRead
         };
         browser.block_on_raw(async move {
-            if world == RustwrightWorld::Isolated {
-                let deadline = OperationDeadline::new(timeout);
-                return evaluate_locator_action_with_deadline(
-                    kind,
-                    &page,
-                    &locator_json,
-                    0,
-                    body,
-                    deadline,
-                )
+            let deadline = OperationDeadline::new(timeout);
+            evaluate_locator_action_with_deadline(kind, &page, &locator_json, 0, body, deadline)
                 .await
-                .map(|(value, _)| value);
-            }
-            evaluate_locator_for_page(kind, page, locator_json, 0, body.to_string(), timeout).await
+                .map(|(value, _)| value)
         })
+    }
+
+    /// Calls a function among the scripts of the frame that the selector ends in, so `window` and `document` are those of that frame. It gets
+    /// the one element as soon as there is one, or with `all` a list of those that are there now, and then the argument.
+    pub fn call_on_selector(
+        &self,
+        selector: &str,
+        function: &str,
+        argument: &Value,
+        all: bool,
+        timeout: Duration,
+    ) -> RwResult<String> {
+        let page = &self.inner;
+        let request = EvaluationRequest {
+            locator: Some(selector_to_locator_json(selector)?),
+            all,
+            strict: !all,
+            ..Default::default()
+        };
+        page.browser.block_on_raw(evaluate_request(
+            &page.browser.client,
+            Some(page),
+            &page.session_id,
+            function,
+            &argument.to_string(),
+            request,
+            OperationDeadline::new(timeout),
+        ))
     }
 
     /// Finds the one element of the selector as soon as it is ready for the pointer, and lets `act` do something at its place. It does

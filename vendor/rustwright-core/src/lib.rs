@@ -66,7 +66,7 @@ mod user_session;
 use user_session::{UserCommand, UserSession, UserSessions};
 
 pub use native_locators::{
-    RustwrightAct, RustwrightAssertion, RustwrightListener, RustwrightPointer, RustwrightWorld,
+    RustwrightAct, RustwrightAssertion, RustwrightListener, RustwrightPointer,
     RUSTWRIGHT_EVENTS_LOST, RUSTWRIGHT_SENDS_TELEMETRY,
 };
 pub use screenshot::ScreenshotOptions;
@@ -44245,11 +44245,18 @@ async fn resolve_locator_session_with_frame_mode(
                     || state.iframe_sessions_ready.contains(&session_id)
             };
             if session_ready_for_refresh {
+                // Without a frame in the selector a late answer only leaves the cache old.
+                // With one the tree is needed, so a slow page may take what is left.
+                let limit = if leading_frame_chain(&spec).is_empty() {
+                    Duration::from_millis(250)
+                } else {
+                    deadline.remaining()?
+                };
                 if let Err(error) = ensure_frame_tree_session_after_reconcile(
                     &page,
                     &session_id,
                     deadline,
-                    Duration::from_millis(250),
+                    limit,
                 )
                 .await
                 {
@@ -44323,7 +44330,7 @@ async fn resolve_locator_session_with_frame_mode(
                     &page,
                     &stale_session_id,
                     deadline,
-                    Duration::from_millis(250),
+                    deadline.remaining()?,
                 )
                 .await?;
             }

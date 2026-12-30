@@ -10,9 +10,9 @@ use crate::expect::{expect, poll};
 use crate::frame::{Demo, assert_hashed, encode_state, expect_no_errors};
 use crate::locator::Find;
 use crate::runner::File;
-use crate::scenes::{id, text};
+use crate::scenes::id;
 use crate::server::Reply;
-use crate::steps::{pause, set_timeout};
+use crate::steps::set_timeout;
 use crate::terminals::{TILED_COLUMNS, frame_row_widths, mounted_grid};
 
 pub const FILE: File = File::free(&[
@@ -224,7 +224,13 @@ fn same_moment() {
 }
 
 /// How often something in the page changes in this time. With a count it stops there.
-fn changes_of(demo: &Demo, read: &str, session: &str, time: u64, enough: Option<u32>) -> u32 {
+pub(super) fn changes_of(
+    demo: &Demo,
+    read: &str,
+    session: &str,
+    time: u64,
+    enough: Option<u32>,
+) -> u32 {
     demo.page.read(
         &format!(
             "({{ session, time, enough }}) => new Promise((resolve) => {{
@@ -246,7 +252,7 @@ fn changes_of(demo: &Demo, read: &str, session: &str, time: u64, enough: Option<
 }
 
 /// What the Monitor knows, whether or not its card shows it.
-const PEEK: &str = "(session) => ((window.__mockMonitorRows ?? []).find((row) => row.sessionId === session)?.outputPeek ?? []).join(' | ')";
+pub(super) const PEEK: &str = "(session) => ((window.__mockMonitorRows ?? []).find((row) => row.sessionId === session)?.outputPeek ?? []).join(' | ')";
 /// What a visitor reads on the card. A tab of a terminal has the same session, so the card is named too.
 const TRAIL: &str = "(session) => document.querySelector(`[data-testid=\"monitor-card\"][data-session-id=\"${session}\"] [data-testid=\"monitor-card-trail\"]`)?.textContent ?? ''";
 

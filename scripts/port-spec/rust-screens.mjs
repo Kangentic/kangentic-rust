@@ -66,10 +66,13 @@ export function rustProgram(root, target = 'screens') {
   return program;
 }
 
-/** The Chromium without a window that `npx playwright install` put on this computer. */
-export function chromiumProgram(root) {
+/**
+ * The Chromium that `npx playwright install` put on this computer. Nearly all tests take the shell without a window, which starts sooner.
+ * `chromium` is the whole browser, with parts that the shell leaves out.
+ */
+export function chromiumProgram(root, name = 'chromium-headless-shell') {
   const { registry } = createRequire(path.join(root, 'package.json'))('playwright-core/lib/coreBundle');
-  const program = registry.registry.findExecutable('chromium-headless-shell')?.executablePath();
+  const program = registry.registry.findExecutable(name)?.executablePath();
   if (!program || !fs.existsSync(program)) throw new Error('There is no Chromium for the screen tests. Run: npx playwright install chromium');
   return program;
 }
