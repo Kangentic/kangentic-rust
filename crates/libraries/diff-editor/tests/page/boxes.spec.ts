@@ -469,16 +469,17 @@ test('all of the deleted lines are selected by the browser', async ({ page, same
 });
 
 /**
- * Tells a text of a move of the pointer that no mouse made, so that nothing follows it when the page changes. The viewer gets the new
- * height in the same step. In a step of its own the box could be there first, on a busy computer.
+ * Tells a text of a move of the pointer that no mouse made, so that nothing follows it when the page changes. The viewer changes
+ * in the same step. In a step of its own the box could be there first, on a busy computer.
  */
-const moveOver = (page: Page, side: Side, at: { x: number; y: number }, height = 0) => page.evaluate(([name, x, y, newHeight]) => {
+const moveOver = (page: Page, side: Side, at: { x: number; y: number }, change?: 'gets lower' | 'folds nothing') => page.evaluate(([name, x, y, then]) => {
   const place = { clientX: x, clientY: y, bubbles: true, composed: true, view: window };
   const target = document.elementFromPoint(x, y);
   if (!target?.closest(`.editor.${name}`)) throw new Error('the text is not there');
   target.dispatchEvent(new MouseEvent('mousemove', place));
-  if (newHeight > 0) window.stage.size(940, newHeight);
-}, [side, at.x, at.y, height] as const);
+  if (then === 'gets lower') window.stage.size(940, 200);
+  if (then === 'folds nothing') window.stage.configure({ hideUnchanged: false });
+}, [side, at.x, at.y, change] as const);
 
 test('what is told is gone before its box is there', async ({ page, same }) => {
   await open(page, plain((own) => { own[24] = 'see http://a.example/b for it'; }));
@@ -490,7 +491,7 @@ test('what is told is gone before its box is there', async ({ page, same }) => {
   await page.evaluate(() => window.stage.scrollTo('modified', 0, 20));
   await page.evaluate(() => window.stage.scrollTo('modified', 0, 0));
   await expect.poll(async () => (await card(page))?.hovers.length).toBe(0);
-  await moveOver(page, 'modified', link, 200);
+  await moveOver(page, 'modified', link, 'gets lower');
   await page.waitForTimeout(600);
   await still(page);
   same('the line is out of view', await card(page));
@@ -505,8 +506,7 @@ test('the sign of an open fold is gone before its box is there', async ({ page, 
   await expect.poll(async () => (await card(page))?.hovers.length).toBe(1);
   await moveOver(page, 'original', { x: sign.x + 200, y: sign.y });
   await expect.poll(async () => (await card(page))?.hovers.length).toBe(0);
-  await moveOver(page, 'original', sign);
-  await page.evaluate(() => window.stage.configure({ hideUnchanged: false }));
+  await moveOver(page, 'original', sign, 'folds nothing');
   await page.waitForTimeout(600);
   await still(page);
   same('no box', await card(page));

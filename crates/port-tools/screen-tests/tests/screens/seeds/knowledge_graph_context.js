@@ -1,10 +1,25 @@
 // The contexts of the graphics card that the page asks for itself. To ask a canvas from a test could make one.
 window.__madeContexts = [];
+window.__askedForContexts = 0;
 const originalGetContext = HTMLCanvasElement.prototype.getContext;
 HTMLCanvasElement.prototype.getContext = function (...given) {
   const context = Reflect.apply(originalGetContext, this, given);
-  if (context instanceof WebGL2RenderingContext && !window.__madeContexts.includes(context)) window.__madeContexts.push(context);
+  if (context instanceof WebGL2RenderingContext) {
+    window.__askedForContexts += 1;
+    if (!window.__madeContexts.includes(context)) window.__madeContexts.push(context);
+  }
   return context;
+};
+
+// The map was built anew: the next read has another signature, and the page is told to read.
+window.__drawNewMap = () => {
+  const api = window.electronAPI.knowledgeGraph;
+  const read = api.graphSnapshot.bind(api);
+  api.graphSnapshot = async (...given) => {
+    const snapshot = await read(...given);
+    return { ...snapshot, projection: { ...snapshot.projection, signature: 'sig-2' } };
+  };
+  window.__mockFireGraphChanged('project-1');
 };
 
 // A project whose index has a map: thirty conversations in two regions.
