@@ -170,6 +170,36 @@ const EXPLAINED = [
     text: 'task-detail window entrance animation suppression on restore > a freshly opened TERMINAL window also paints flat (fit correctness beats motion)',
     why: 'It opens the window through the store. Without the flag both files failed at the flag.',
   },
+  {
+    spec: 'ui/toolbar_narrow_window.rs',
+    broken: NO_BREAK,
+    text: 'Chrome rows at the 964x600 floor > the status bar holds at the floor',
+    why: 'It measures one bar. With a bar whose parts stand below each other in a narrow window, both files failed at its height.',
+  },
+  {
+    spec: 'ui/turn_retrying_activity_log.rs',
+    broken: NO_BREAK,
+    text: 'ActivityLog - TurnRetrying event rendering > Activity tab button is visible when a running session exists',
+    why: 'It touches nothing. With a core that knows of no session, both files failed at the tab.',
+  },
+  {
+    spec: 'ui/updates_page.rs',
+    broken: NO_BREAK,
+    text: 'the board waits for the launch check, and opening a task from the landing leaves the page',
+    why: 'It opens the task through the store. With a version that cannot be read, both files failed at the board, which was there too early.',
+  },
+  {
+    spec: 'ui/updates_page.rs',
+    broken: NO_BREAK,
+    text: 'a version already seen, or one that could not be read, opens on the board',
+    why: 'It touches nothing. With a version that is always new, both files failed at the page about updates, which should not be there.',
+  },
+  {
+    spec: 'ui/updates_page.rs',
+    broken: NO_BREAK,
+    text: 'a config that fails to load still finishes the launch check, on the board, with the version unmarked',
+    why: 'It touches nothing. With a config that can be read and a version that is new, both files failed at the page about updates.',
+  },
 ];
 
 /** Why a difference is none between the cases, or nothing. */

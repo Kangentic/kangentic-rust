@@ -17,14 +17,15 @@ import { NAMED_THEMES } from '../../../src/shared/types';
 let browser: Browser;
 let page: Page;
 
-test.beforeAll(async () => {
+// A page of its own for each case, so that one that fails takes no other with it.
+test.beforeEach(async () => {
   const result = await launchPage();
   browser = result.browser;
   page = result.page;
   await createProject(page, `Theme Grid ${Date.now()}`);
 });
 
-test.afterAll(async () => {
+test.afterEach(async () => {
   await browser?.close();
 });
 
@@ -53,19 +54,6 @@ async function appliedTheme(): Promise<string> {
 const followSwitch = () => page.getByRole('switch', { name: 'Follow system appearance' });
 
 test.describe('Theme swatch grid', () => {
-  test.afterEach(async () => {
-    // Every case leaves the app on the mock's default theme, hand-picked, with the OS
-    // emulation cleared, so the next starts clean.
-    await page.emulateMedia({ colorScheme: null });
-    if (await page.getByTestId('theme-grid').isVisible().catch(() => false)) {
-      if (await followSwitch().getAttribute('aria-checked') === 'true') await followSwitch().click();
-      await tile('dark').click();
-      await page.waitForFunction(() => !Array.from(document.documentElement.classList)
-        .some((name) => name.startsWith('theme-') && name !== 'theme-dark'));
-      await closeSettings();
-    }
-  });
-
   test('is a radiogroup with one named radio per theme, still inside the registry row', async () => {
     await openThemeTab();
 

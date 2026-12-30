@@ -24,28 +24,27 @@
  *    clicking the icon does not flip the switch (stopPropagation).
  *
  * All tests are UI-tier (headless Chromium, no Electron, no PTY).
- * One shared browser+page across the whole file.
+ * Each case has a browser and a page of its own.
  */
 import { test, expect } from '@playwright/test';
 import { launchPage, createProject } from './helpers';
 import type { Browser, Page } from '@playwright/test';
 import { MCP_TOOL_CATEGORIES, MCP_TOOL_MANIFEST } from '../../../src/renderer/components/settings/mcp-tool-manifest';
 
-// Each describe is isolated per worker (separate process; per-test page launch / goto reset),
-// so the file's tests can fan out across the UI workers safely.
 test.describe.configure({ mode: 'parallel' });
 
 let browser: Browser;
 let page: Page;
 
-test.beforeAll(async () => {
+// A page of its own for each case, so that one that fails takes no other with it.
+test.beforeEach(async () => {
   const result = await launchPage();
   browser = result.browser;
   page = result.page;
   await createProject(page, `ToggleCard Test ${Date.now()}`);
 });
 
-test.afterAll(async () => {
+test.afterEach(async () => {
   await browser?.close();
 });
 
@@ -56,20 +55,6 @@ async function openTab(tabName: string) {
   await page.locator('[data-testid="settings-button"]').click();
   await page.locator('h2:has-text("Settings")').waitFor({ state: 'visible', timeout: 3000 });
   await page.getByTestId('settings-tab-list').getByRole('button', { name: tabName, exact: true }).click();
-}
-
-/** Close settings via Escape, clearing search first if active. */
-async function closeSettings() {
-  const searchInput = page.getByTestId('settings-search');
-  if (await searchInput.isVisible().catch(() => false)) {
-    const value = await searchInput.inputValue().catch(() => '');
-    if (value) {
-      await page.keyboard.press('Escape');
-      await expect(searchInput).toHaveValue('', { timeout: 1000 });
-    }
-  }
-  await page.keyboard.press('Escape');
-  await page.locator('h2:has-text("Settings")').waitFor({ state: 'hidden', timeout: 2000 });
 }
 
 /**
@@ -119,8 +104,6 @@ test.describe('CardToggleRow click-anywhere invariant', () => {
     await tile.getByText('Auto-focus idle sessions', { exact: true }).click();
 
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
-
-    await closeSettings();
   });
 
   test('clicking empty space in the tile flips the row\'s switch', async () => {
@@ -136,8 +119,6 @@ test.describe('CardToggleRow click-anywhere invariant', () => {
     await tile.click({ position: { x: (box?.width ?? 0) / 2, y: 3 } });
 
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
-
-    await closeSettings();
   });
 });
 
@@ -145,7 +126,7 @@ test.describe('CardToggleRow click-anywhere invariant', () => {
 //
 // `<button role="switch">` natively fires click on Space and Enter per the
 // HTML spec. The tests focus the card, press the key, and assert aria-checked
-// flips. Uses a fresh beforeEach reset so order-independence is guaranteed.
+// flips.
 
 test.describe('ToggleCard keyboard activation', () => {
   test.beforeEach(async () => {
@@ -162,8 +143,6 @@ test.describe('ToggleCard keyboard activation', () => {
     await page.keyboard.press('Space');
 
     await expect(card).toHaveAttribute('aria-checked', 'true');
-
-    await closeSettings();
   });
 
   test('Enter toggles the switch', async () => {
@@ -176,8 +155,6 @@ test.describe('ToggleCard keyboard activation', () => {
     await page.keyboard.press('Enter');
 
     await expect(card).toHaveAttribute('aria-checked', 'true');
-
-    await closeSettings();
   });
 });
 
@@ -205,8 +182,6 @@ test.describe('Context bar rows click-anywhere invariant', () => {
     // Sibling row (Version) must be unaffected.
     const versionRow = page.getByRole('switch', { name: 'Version', exact: true });
     await expect(versionRow).toHaveAttribute('aria-checked', 'true');
-
-    await closeSettings();
   });
 });
 
@@ -225,8 +200,6 @@ test.describe('Settings card header', () => {
     await expect(card).toBeVisible();
     await expect(card.locator('svg').first()).toBeVisible();
     await expect(page.getByRole('switch', { name: 'MCP server' })).toBeVisible();
-
-    await closeSettings();
   });
 
   test('MCP Server header switch toggles and hides the tool list while off', async () => {
@@ -241,11 +214,6 @@ test.describe('Settings card header', () => {
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
     await expect(page.getByTestId('mcp-tool-group-tasks')).toHaveCount(0);
-
-    // Restore for subsequent tests.
-    await setGlobalConfigAndSync({ mcpServer: { enabled: true } });
-
-    await closeSettings();
   });
 
   test('a click anywhere on the header flips its switch, but a click on its info icon does not', async () => {
@@ -266,9 +234,6 @@ test.describe('Settings card header', () => {
 
     await card.locator('p').first().click();
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
-
-    await setGlobalConfigAndSync({ mcpServer: { enabled: true } });
-    await closeSettings();
   });
 
   test('every switch on a tab ends on one right edge, header switches included', async () => {
@@ -284,7 +249,6 @@ test.describe('Settings card header', () => {
     );
     expect(rightEdges.length).toBeGreaterThan(3);
     expect(Math.max(...rightEdges) - Math.min(...rightEdges)).toBeLessThan(1);
-    await closeSettings();
   });
 
   test('a card\'s icon and its tiles\' content start on one left edge', async () => {
@@ -317,7 +281,6 @@ test.describe('Settings card header', () => {
     for (const card of cards) {
       expect(Math.abs(card.iconLeft - card.contentLeft), `${card.label}: icon left ${card.iconLeft}, tile content left ${card.contentLeft}`).toBeLessThanOrEqual(1.5);
     }
-    await closeSettings();
   });
 
   test('a group tile\'s header keeps the tile edges for its content and clears them with its hover fill', async () => {
@@ -386,7 +349,6 @@ test.describe('Settings card header', () => {
       // The group list pins that the scan found every group, so a renamed
       // testid cannot pass it vacuously.
       .toEqual({ groups: expectedGroups, violations: [] });
-    await closeSettings();
   });
 
   test('a header\'s click target is tile-shaped and stands apart from the first tile', async () => {
@@ -416,7 +378,6 @@ test.describe('Settings card header', () => {
     expect(geometry.leftDelta).toBeLessThan(1);
     expect(geometry.rightDelta).toBeLessThan(1);
     expect(geometry.gap).toBeGreaterThanOrEqual(4);
-    await closeSettings();
   });
 
   test('a header whose prerequisite is off still flips, and turns the prerequisite on', async () => {
@@ -431,9 +392,6 @@ test.describe('Settings card header', () => {
     await card.locator('h3').click();
     await expect(page.getByRole('switch', { name: 'Knowledge Graph' })).toHaveAttribute('aria-checked', 'true');
     await expect(card).not.toContainText('Needs indexing');
-
-    await setGlobalConfigAndSync({ knowledgeGraph: { indexingEnabled: true, enabled: false } });
-    await closeSettings();
   });
 });
 
@@ -461,7 +419,9 @@ test.describe('CardToggleRow filter detach', () => {
     // The Behavior tab's toggle rows must be detached (CardToggleRow returns null).
     await expect(autoResumeSwitch).not.toBeAttached();
 
-    await closeSettings();
+    // The first Escape clears the search.
+    await page.keyboard.press('Escape');
+    await expect(searchInput).toHaveValue('', { timeout: 1000 });
   });
 });
 
@@ -474,15 +434,6 @@ test.describe('CardToggleRow filter detach', () => {
 // Pattern mirrors browser-settings.spec.ts "toggling Browser pane persists".
 
 test.describe('Behavior/Board tab CardToggleRow persistence', () => {
-  test.afterEach(async () => {
-    // Restore all three toggles to their mock defaults.
-    await setGlobalConfigAndSync({
-      autoFocusIdleSession: false,
-      agent: { autoResumeSessionsOnRestart: false },
-      skipBoardConfigConfirm: false,
-    });
-  });
-
   test('clicking Auto-focus idle sessions persists autoFocusIdleSession to global config', async () => {
     // Ensure clean starting state.
     await setGlobalConfigAndSync({ autoFocusIdleSession: false });
@@ -509,8 +460,6 @@ test.describe('Behavior/Board tab CardToggleRow persistence', () => {
       const globalConfig = await page.evaluate(() => window.electronAPI.config.getGlobal());
       return (globalConfig as { autoFocusIdleSession: boolean }).autoFocusIdleSession;
     }, { timeout: 3000 }).toBe(false);
-
-    await closeSettings();
   });
 
   test('clicking Auto-resume agents on restart persists agent.autoResumeSessionsOnRestart', async () => {
@@ -528,8 +477,6 @@ test.describe('Behavior/Board tab CardToggleRow persistence', () => {
       const globalConfig = await page.evaluate(() => window.electronAPI.config.getGlobal());
       return (globalConfig as { agent: { autoResumeSessionsOnRestart: boolean } }).agent.autoResumeSessionsOnRestart;
     }, { timeout: 3000 }).toBe(true);
-
-    await closeSettings();
   });
 
   test('clicking Auto-apply changes persists skipBoardConfigConfirm to global config', async () => {
@@ -560,8 +507,6 @@ test.describe('Behavior/Board tab CardToggleRow persistence', () => {
       const globalConfig = await page.evaluate(() => window.electronAPI.config.getGlobal());
       return (globalConfig as { skipBoardConfigConfirm: boolean }).skipBoardConfigConfirm;
     }, { timeout: 3000 }).toBe(false);
-
-    await closeSettings();
   });
 });
 
@@ -575,11 +520,6 @@ test.describe('Behavior/Board tab CardToggleRow persistence', () => {
 // without navigation.
 
 test.describe('BrowserAutomationTab master-switch gating', () => {
-  test.afterEach(async () => {
-    // Restore defaults so subsequent tests start from a known state.
-    await setGlobalConfigAndSync({ browserAutomation: { enabled: true, allowNavigation: true } });
-  });
-
   test('capability switches are hidden while the master switch is off', async () => {
     await setGlobalConfigAndSync({ browserAutomation: { enabled: false } });
     await openTab('Browser automation');
@@ -588,8 +528,6 @@ test.describe('BrowserAutomationTab master-switch gating', () => {
     await expect(masterSwitch).toHaveAttribute('aria-checked', 'false');
     await expect(page.getByRole('switch', { name: 'Allow interaction' })).toHaveCount(0);
     await expect(page.getByRole('switch', { name: 'Allow eval' })).toHaveCount(0);
-
-    await closeSettings();
   });
 
   test('capability switches show while the master switch is on, with Only localhost under navigation', async () => {
@@ -604,8 +542,6 @@ test.describe('BrowserAutomationTab master-switch gating', () => {
     // Only localhost narrows navigation, so it hides once navigation is off.
     await page.getByRole('switch', { name: 'Allow navigation' }).click();
     await expect(page.getByRole('switch', { name: 'Only localhost' })).toHaveCount(0);
-
-    await closeSettings();
   });
 
   test('a click on a row\'s label or description flips that row\'s switch only', async () => {
@@ -624,9 +560,6 @@ test.describe('BrowserAutomationTab master-switch gating', () => {
     // Neither a sibling row nor the card's own header switch moved.
     await expect(interactionSwitch).toHaveAttribute('aria-checked', interactionBefore ?? '');
     await expect(masterSwitch).toHaveAttribute('aria-checked', 'true');
-
-    await setGlobalConfigAndSync({ browserAutomation: { allowEval: false } });
-    await closeSettings();
   });
 });
 
@@ -647,18 +580,6 @@ test.describe('ToggleCard info icon', () => {
     await expect(page.locator('[data-testid="board-manager-dialog"]')).toBeVisible({ timeout: 3000 });
   }
 
-  async function closeManager() {
-    const dialog = page.locator('[data-testid="board-manager-dialog"]');
-    const cancelBtn = dialog.getByRole('button', { name: 'Cancel' });
-    await cancelBtn.click();
-    // Accept any discard confirm that may appear (a test may have left a dirty draft).
-    const discardBtn = page.locator('button', { hasText: 'Discard' });
-    if (await discardBtn.isVisible({ timeout: 500 }).catch(() => false)) {
-      await discardBtn.click();
-    }
-    await dialog.waitFor({ state: 'detached', timeout: 2000 });
-  }
-
   test('a ToggleCard with `info` renders an Info icon and describes the switch with it', async () => {
     await openManagerByHeader('Code Review'); // auto_spawn=true, so Handoff renders inline
 
@@ -671,8 +592,6 @@ test.describe('ToggleCard info icon', () => {
     // The icon is aria-hidden and pointer-only, so the switch itself carries the
     // text for a keyboard or screen-reader user.
     await expect(handoffSwitch).toHaveAccessibleDescription(/Kangentic injects the previous session's transcript as the first message/);
-
-    await closeManager();
   });
 
   test('a ToggleCard without `info` renders no Info icon', async () => {
@@ -682,8 +601,6 @@ test.describe('ToggleCard info icon', () => {
     await expect(autoSpawnSwitch).toBeVisible();
     await expect(autoSpawnSwitch.locator('[data-testid="toggle-card-info"]')).toHaveCount(0);
     await expect(autoSpawnSwitch).toHaveAccessibleDescription('');
-
-    await closeManager();
   });
 
   test('clicking the info icon does not toggle the switch', async () => {
@@ -703,8 +620,5 @@ test.describe('ToggleCard info icon', () => {
     // specifically because of the icon, not some other reason.
     await handoffSwitch.locator('text=Hand off context when the agent changes').first().click();
     await expect(handoffSwitch).toHaveAttribute('aria-checked', 'true');
-
-    // Discard the dirty change on close (closeManager accepts the confirm).
-    await closeManager();
   });
 });

@@ -328,14 +328,15 @@ const preConfig = `
 let browser: Browser;
 let page: Page;
 
-test.beforeAll(async () => {
+// A page of its own for each case, so that one that fails takes no other with it.
+test.beforeEach(async () => {
   const result = await launchWithState(preConfig);
   browser = result.browser;
   page = result.page;
   await page.locator('[data-swimlane-name="Executing"]').waitFor({ state: 'visible', timeout: 10000 });
 });
 
-test.afterAll(async () => {
+test.afterEach(async () => {
   await browser?.close();
 });
 
