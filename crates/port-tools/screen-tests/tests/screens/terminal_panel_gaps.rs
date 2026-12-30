@@ -240,10 +240,12 @@ fn drag_of_the_edge() {
     page.mouse_move(x, handle.y + handle.height / 2.0);
     page.mouse_down();
     page.mouse_move_in(x, handle.y - 200.0, 25);
+    // Let go in the same moment, the last piece of the drag would slide, and the terminal tell each size on the way.
+    poll(|| height(&panel(&page))).until(|height| *height > 398.0);
     page.mouse_up();
     poll(|| sizes(&page).len()).until(|count| *count > before);
     let after_drag = settled_count(&page);
-    assert_eq!(after_drag, before + 1);
+    assert_eq!(after_drag, before + 1, "{:?}", sizes(&page));
 
     page.get_by_role(&Role::named("button", "Collapse terminal panel"))
         .click();

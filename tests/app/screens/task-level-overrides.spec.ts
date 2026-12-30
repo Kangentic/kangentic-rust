@@ -1,6 +1,6 @@
 import { test, expect, chromium } from '@playwright/test';
 import path from 'node:path';
-import { launchPage, createProject, createTask, waitForViteReady, gotoVite } from './helpers';
+import { createTask, waitForBoard, waitForViteReady, gotoVite } from './helpers';
 import { moveToPlanningAndOpenInViewMode } from './helpers/open-task-in-view-mode';
 import type { Browser, Locator, Page } from '@playwright/test';
 
@@ -11,20 +11,39 @@ test.describe.configure({ mode: 'parallel' });
 const MOCK_SCRIPT = path.join(__dirname, 'mock-electron-api.js');
 const VITE_URL = `http://localhost:${process.env.PLAYWRIGHT_VITE_PORT || '5173'}`;
 
-const PROJECT_NAME = `TaskOverrides Test ${Date.now()}`;
 let browser: Browser;
 let page: Page;
 
-test.beforeAll(async () => {
-  const result = await launchPage();
-  browser = result.browser;
-  page = result.page;
-  await createProject(page, PROJECT_NAME);
-});
+/** One project with the usual columns. A project made by clicks would let each case depend on the start screen. */
+const BOARD_SEED = `
+  window.__mockPreConfigure(function (state) {
+    var timestamp = new Date().toISOString();
+    state.projects.push({
+      id: 'proj-task-overrides', name: 'Task Overrides', path: '/mock/task-overrides', github_url: null,
+      default_agent: 'claude', last_opened: timestamp, created_at: timestamp,
+    });
+    state.DEFAULT_SWIMLANES.forEach(function (swimlane, index) {
+      state.swimlanes.push(Object.assign({}, swimlane, { id: 'lane-overrides-' + index, position: index, created_at: timestamp }));
+    });
+    return { currentProjectId: 'proj-task-overrides' };
+  });
+`;
 
-test.afterAll(async () => {
+async function openPlainPage(): Promise<void> {
+  await waitForViteReady();
+  browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+  page = await context.newPage();
+  await page.addInitScript({ path: MOCK_SCRIPT });
+  await page.addInitScript(BOARD_SEED);
+  await gotoVite(page, VITE_URL);
+  await page.waitForLoadState('load');
+  await waitForBoard(page);
+}
+
+async function closePlainPage(): Promise<void> {
   await browser?.close();
-});
+}
 
 async function openNewTaskDialog() {
   const column = page.locator('[data-swimlane-name="To Do"]');
@@ -35,32 +54,6 @@ async function openNewTaskDialog() {
 async function closeDialog() {
   await page.keyboard.press('Escape');
   await page.locator('input[placeholder="Task title"]').waitFor({ state: 'hidden', timeout: 2000 });
-}
-
-/**
- * Close a New Task dialog whose form is DIRTY, clearing the discard confirm on
- * the way out.
- *
- * Selecting the Agent Override branch is itself a change - it persists as
- * `run_mode`, so the branch survives a save even with all four fields left on
- * inherit - which means it counts toward `isDirty` and Escape prompts. Any test
- * that expands Advanced therefore closes through here, not `closeDialog`.
- */
-async function discardDialog(target: Page) {
-  // An open combobox menu consumes the first Escape; the dialog only sees the
-  // next one (see combobox-escape-layering.spec.ts). "Open" is read off the
-  // chevron, whose aria-label flips on the same render as the menu state. The
-  // popover element is the wrong signal: a menu just closed by a click stays
-  // mounted for its exit animation, and its exit class lands a render later,
-  // so an extra press aimed at it would reach the dialog instead.
-  const openChevron = target.locator('button[aria-label="Close dropdown"]').first();
-  if (await openChevron.isVisible().catch(() => false)) {
-    await target.keyboard.press('Escape');
-    await expect(openChevron).toBeHidden({ timeout: 2000 });
-  }
-  await target.keyboard.press('Escape');
-  await target.locator('button:has-text("Discard")').click();
-  await target.locator('input[placeholder="Task title"]').waitFor({ state: 'hidden', timeout: 2000 });
 }
 
 /**
@@ -75,6 +68,9 @@ async function selectCombobox(target: Page, testId: string, optionValue: string)
 }
 
 test.describe('NewTaskDialog Advanced section', () => {
+  test.beforeEach(openPlainPage);
+  test.afterEach(closePlainPage);
+
   test('Agent Override is offered as the unselected half of the run-mode choice', async () => {
     await openNewTaskDialog();
 
@@ -156,8 +152,6 @@ test.describe('NewTaskDialog Advanced section', () => {
     // The pencil is the card's only route to Settings > Agent, so it stays live
     // even while the field beside it is locked.
     await expect(page.locator('[data-testid="task-agent-edit"]')).toBeEnabled();
-
-    await discardDialog(page);
   });
 
   test('the agent edit button opens Settings on the Agent tab over the dialog, and Escape closes only that', async () => {
@@ -231,7 +225,6 @@ test.describe('NewTaskDialog Advanced section', () => {
 
     await page.keyboard.press('Escape');
     await expect(settingsPanel).toBeHidden();
-    await discardDialog(page);
   });
 
   test('the panel.close hotkey (Control+Shift+W) is suppressed while Settings is open over the dialog, same as Escape', async () => {
@@ -305,8 +298,6 @@ test.describe('NewTaskDialog Advanced section', () => {
     const modelOptionTexts = await modelOptions.allTextContents();
     expect(modelOptionTexts).toEqual(expect.arrayContaining(['opus', 'sonnet', 'haiku']));
     await modelRow.locator('button[aria-label="Close dropdown"]').click();
-
-    await discardDialog(page);
   });
 
   test('Permission picker shows a bare, muted inherit placeholder with no clear button until a value is picked', async () => {
@@ -331,11 +322,6 @@ test.describe('NewTaskDialog Advanced section', () => {
     // A concrete pick shows the bare value at full weight with a visible clear button.
     await expect(permissionInput).toHaveValue('Plan (Read-Only)');
     await expect(permissionRow.locator('button[aria-label="Clear"]')).toBeVisible();
-
-    // The form is now dirty (a real override was committed): Escape opens the discard confirm.
-    await page.keyboard.press('Escape');
-    await page.locator('button:has-text("Discard")').click();
-    await page.locator('input[placeholder="Task title"]').waitFor({ state: 'hidden', timeout: 2000 });
   });
 
   test('selected overrides persist on the created task row', async () => {
@@ -382,6 +368,9 @@ test.describe('NewTaskDialog Advanced section', () => {
 });
 
 test.describe('TaskDetailEditForm Advanced section (edit-mode overrides)', () => {
+  test.beforeEach(openPlainPage);
+  test.afterEach(closePlainPage);
+
   test('Advanced section is available in edit mode when the task has no live session', async () => {
     await createTask(page, 'Edit Advanced Task');
 
@@ -585,7 +574,7 @@ test.describe('NewTaskDialog Advanced - Agent picker (multi-agent fixture)', () 
   let multiBrowser: Browser;
   let multiPage: Page;
 
-  test.beforeAll(async () => {
+  test.beforeEach(async () => {
     await waitForViteReady();
     multiBrowser = await chromium.launch({ headless: true });
     const context = await multiBrowser.newContext({ viewport: { width: 1920, height: 1080 } });
@@ -607,13 +596,14 @@ test.describe('NewTaskDialog Advanced - Agent picker (multi-agent fixture)', () 
       };
     });
     await multiPage.addInitScript({ path: MOCK_SCRIPT });
+    await multiPage.addInitScript(BOARD_SEED);
     await gotoVite(multiPage, VITE_URL);
     await multiPage.waitForLoadState('load');
     await multiPage.waitForSelector('text=Kangentic', { timeout: 15000 });
-    await createProject(multiPage, `MultiAgent ${Date.now()}`);
+    await waitForBoard(multiPage);
   });
 
-  test.afterAll(async () => {
+  test.afterEach(async () => {
     await multiBrowser?.close();
   });
 
@@ -622,13 +612,6 @@ test.describe('NewTaskDialog Advanced - Agent picker (multi-agent fixture)', () 
     await column.locator('text=Add task').click();
     await multiPage.locator('input[placeholder="Task title"]').waitFor({ state: 'visible' });
     await multiPage.locator('[data-testid="task-advanced-toggle"]').click();
-  }
-
-  // `openDialog` above always expands Advanced, so every dialog in this
-  // describe is dirty (the branch itself persists as run_mode) and closes
-  // through the discard confirm.
-  async function closeDialog() {
-    await discardDialog(multiPage);
   }
 
   test('Agent dropdown lists every found agent with a resolved-default option', async () => {
@@ -656,11 +639,6 @@ test.describe('NewTaskDialog Advanced - Agent picker (multi-agent fixture)', () 
     await agentInput.click();
     const optionTexts = await multiPage.locator('[data-combobox-option]').allTextContents();
     expect(optionTexts).toEqual(expect.arrayContaining(['Claude Code', 'Codex CLI']));
-
-    // The open dropdown consumes the first Escape; `discardDialog` (behind
-    // `closeDialog` here) presses it, then presses again for the dirty guard
-    // and clears the confirm.
-    await closeDialog();
   });
 
   test('picking a different agent re-filters the model list and resets the model + effort state', async () => {
@@ -692,9 +670,6 @@ test.describe('NewTaskDialog Advanced - Agent picker (multi-agent fixture)', () 
     // rather than only inferred from the Discard button appearing below,
     // which a dialog that closed and silently reopened could also satisfy.
     await expect(multiPage.locator('[data-testid="new-task-dialog"]')).toBeVisible();
-    await multiPage.keyboard.press('Escape');
-    await multiPage.locator('button:has-text("Discard")').click();
-    await multiPage.locator('input[placeholder="Task title"]').waitFor({ state: 'hidden', timeout: 2000 });
   });
 
   test('selected agent persists on the created task row as agent_override', async () => {
@@ -745,7 +720,7 @@ test.describe('NewTaskDialog Advanced - Agent picker (no agent detected fixture)
   let noAgentBrowser: Browser;
   let noAgentPage: Page;
 
-  test.beforeAll(async () => {
+  test.beforeEach(async () => {
     await waitForViteReady();
     noAgentBrowser = await chromium.launch({ headless: true });
     const context = await noAgentBrowser.newContext({ viewport: { width: 1920, height: 1080 } });
@@ -757,13 +732,14 @@ test.describe('NewTaskDialog Advanced - Agent picker (no agent detected fixture)
       };
     });
     await noAgentPage.addInitScript({ path: MOCK_SCRIPT });
+    await noAgentPage.addInitScript(BOARD_SEED);
     await gotoVite(noAgentPage, VITE_URL);
     await noAgentPage.waitForLoadState('load');
     await noAgentPage.waitForSelector('text=Kangentic', { timeout: 15000 });
-    await createProject(noAgentPage, `NoAgent ${Date.now()}`);
+    await waitForBoard(noAgentPage);
   });
 
-  test.afterAll(async () => {
+  test.afterEach(async () => {
     await noAgentBrowser?.close();
   });
 
@@ -786,8 +762,6 @@ test.describe('NewTaskDialog Advanced - Agent picker (no agent detected fixture)
     // The pencil is still the only route to Settings > Agent, so it stays
     // live even with nothing installed - same as the single-agent case.
     await expect(noAgentPage.locator('[data-testid="task-agent-edit"]')).toBeEnabled();
-
-    await discardDialog(noAgentPage);
   });
 });
 
@@ -807,7 +781,7 @@ test.describe('NewTaskDialog Advanced - grouped model dropdown (suffixed fixture
   let groupedBrowser: Browser;
   let groupedPage: Page;
 
-  test.beforeAll(async () => {
+  test.beforeEach(async () => {
     await waitForViteReady();
     groupedBrowser = await chromium.launch({ headless: true });
     const context = await groupedBrowser.newContext({ viewport: { width: 1920, height: 1080 } });
@@ -842,13 +816,14 @@ test.describe('NewTaskDialog Advanced - grouped model dropdown (suffixed fixture
       };
     });
     await groupedPage.addInitScript({ path: MOCK_SCRIPT });
+    await groupedPage.addInitScript(BOARD_SEED);
     await gotoVite(groupedPage, VITE_URL);
     await groupedPage.waitForLoadState('load');
     await groupedPage.waitForSelector('text=Kangentic', { timeout: 15000 });
-    await createProject(groupedPage, `GroupedModels ${Date.now()}`);
+    await waitForBoard(groupedPage);
   });
 
-  test.afterAll(async () => {
+  test.afterEach(async () => {
     await groupedBrowser?.close();
   });
 
@@ -857,12 +832,6 @@ test.describe('NewTaskDialog Advanced - grouped model dropdown (suffixed fixture
     await column.locator('text=Add task').click();
     await groupedPage.locator('input[placeholder="Task title"]').waitFor({ state: 'visible' });
     await groupedPage.locator('[data-testid="task-advanced-toggle"]').click();
-  }
-
-  // Same as the agent-picker describe: `openDialog` expands Advanced, so every
-  // dialog here is dirty and closes through the discard confirm.
-  async function closeDialog() {
-    await discardDialog(groupedPage);
   }
 
   test('collapses variants to one humanized row per current-generation model, demoting the superseded generation and the dated pin', async () => {
@@ -884,11 +853,6 @@ test.describe('NewTaskDialog Advanced - grouped model dropdown (suffixed fixture
     await expect(olderToggle).toHaveText(/Older versions \(2\)/);
     await expect(groupedPage.locator('[data-model-pinned-option]')).toHaveCount(0);
     await expect(groupedPage.locator('[data-model-id="claude-opus-4-7"]')).toHaveCount(0);
-
-    // The open dropdown consumes the first Escape; `discardDialog` (behind
-    // `closeDialog` here) presses it, then presses again for the dirty guard
-    // and clears the confirm.
-    await closeDialog();
   });
 
   test('clicking the 1M chip persists the exact [1m] string', async () => {
@@ -970,12 +934,6 @@ test.describe('NewTaskDialog Advanced - grouped model dropdown (suffixed fixture
     await groupedPage.locator('[data-model-pinned-option]').click();
     // Closed input shows the humanized-with-date label, not the raw dated id.
     await expect(modelInput).toHaveValue('Haiku 4.5 · 2025-10-01');
-
-    // Escape closes the suggestion popover and (the form is dirty) opens the
-    // discard confirm; Discard then closes the dialog.
-    await groupedPage.keyboard.press('Escape');
-    await groupedPage.locator('button:has-text("Discard")').click();
-    await groupedPage.locator('input[placeholder="Task title"]').waitFor({ state: 'hidden', timeout: 2000 });
   });
 
   test('a query matching a superseded generation\'s humanized label (not its raw id) filters to that row and auto-expands', async () => {
@@ -998,10 +956,6 @@ test.describe('NewTaskDialog Advanced - grouped model dropdown (suffixed fixture
     await supersededRow.click();
     // Closed input shows the friendly label, not the raw superseded id.
     await expect(modelInput).toHaveValue('Opus 4.7');
-
-    await groupedPage.keyboard.press('Escape');
-    await groupedPage.locator('button:has-text("Discard")').click();
-    await groupedPage.locator('input[placeholder="Task title"]').waitFor({ state: 'hidden', timeout: 2000 });
   });
 
   test('opening the dropdown on a task already set to a superseded generation auto-expands Older versions', async () => {
@@ -1024,12 +978,6 @@ test.describe('NewTaskDialog Advanced - grouped model dropdown (suffixed fixture
     await modelInput.click();
     await expect(groupedPage.locator('[data-model-pinned-toggle]')).toBeVisible();
     await expect(groupedPage.locator('[data-model-option][data-model-id="claude-opus-4-7"]')).toBeVisible();
-
-    // Close the dropdown via an outside click, then discard the dirty form.
-    await titleInput.click();
-    await groupedPage.keyboard.press('Escape');
-    await groupedPage.locator('button:has-text("Discard")').click();
-    await titleInput.waitFor({ state: 'hidden', timeout: 2000 });
   });
 
   test('reopening the dropdown on an already-selected model shows the friendly label immediately, with no raw-id flash', async () => {
@@ -1047,12 +995,6 @@ test.describe('NewTaskDialog Advanced - grouped model dropdown (suffixed fixture
     await modelInput.click();
     await expect(modelInput).toHaveValue('Haiku 4.5');
     await expect(groupedPage.locator('[data-model-option]').first()).toBeVisible();
-
-    // Close the dropdown via an outside click, then discard the dirty form.
-    await groupedPage.locator('input[placeholder="Task title"]').click();
-    await groupedPage.keyboard.press('Escape');
-    await groupedPage.locator('button:has-text("Discard")').click();
-    await groupedPage.locator('input[placeholder="Task title"]').waitFor({ state: 'hidden', timeout: 2000 });
   });
 });
 
@@ -1070,19 +1012,20 @@ test.describe('NewTaskDialog Advanced - Model dropdown open triggers a rescan', 
   let rescanBrowser: Browser;
   let rescanPage: Page;
 
-  test.beforeAll(async () => {
+  test.beforeEach(async () => {
     await waitForViteReady();
     rescanBrowser = await chromium.launch({ headless: true });
     const context = await rescanBrowser.newContext({ viewport: { width: 1920, height: 1080 } });
     rescanPage = await context.newPage();
     await rescanPage.addInitScript({ path: MOCK_SCRIPT });
+    await rescanPage.addInitScript(BOARD_SEED);
     await gotoVite(rescanPage, VITE_URL);
     await rescanPage.waitForLoadState('load');
     await rescanPage.waitForSelector('text=Kangentic', { timeout: 15000 });
-    await createProject(rescanPage, `ModelRescan ${Date.now()}`);
+    await waitForBoard(rescanPage);
   });
 
-  test.afterAll(async () => {
+  test.afterEach(async () => {
     await rescanBrowser?.close();
   });
 
@@ -1205,7 +1148,7 @@ test.describe('NewTaskDialog Advanced - context-window badge (telemetry-learned)
   let contextWindowBrowser: Browser;
   let contextWindowPage: Page;
 
-  test.beforeAll(async () => {
+  test.beforeEach(async () => {
     await waitForViteReady();
     contextWindowBrowser = await chromium.launch({ headless: true });
     const context = await contextWindowBrowser.newContext({ viewport: { width: 1920, height: 1080 } });
@@ -1223,13 +1166,14 @@ test.describe('NewTaskDialog Advanced - context-window badge (telemetry-learned)
       };
     });
     await contextWindowPage.addInitScript({ path: MOCK_SCRIPT });
+    await contextWindowPage.addInitScript(BOARD_SEED);
     await gotoVite(contextWindowPage, VITE_URL);
     await contextWindowPage.waitForLoadState('load');
     await contextWindowPage.waitForSelector('text=Kangentic', { timeout: 15000 });
-    await createProject(contextWindowPage, `ContextWindowBadge ${Date.now()}`);
+    await waitForBoard(contextWindowPage);
   });
 
-  test.afterAll(async () => {
+  test.afterEach(async () => {
     await contextWindowBrowser?.close();
   });
 
@@ -1248,11 +1192,6 @@ test.describe('NewTaskDialog Advanced - context-window badge (telemetry-learned)
 
     const haikuRow = contextWindowPage.locator('[data-model-row]').filter({ hasText: 'haiku' });
     await expect(haikuRow.locator('[data-model-context-window]')).toHaveCount(0);
-
-    // The open dropdown consumes the first Escape; `discardDialog` presses it,
-    // then presses again for the dirty check. Expanding Advanced selected the
-    // override branch, so that check prompts.
-    await discardDialog(contextWindowPage);
   });
 });
 
@@ -1269,7 +1208,7 @@ test.describe('NewTaskDialog Advanced - context-window badge suppressed by a 1M 
   let suppressedBrowser: Browser;
   let suppressedPage: Page;
 
-  test.beforeAll(async () => {
+  test.beforeEach(async () => {
     await waitForViteReady();
     suppressedBrowser = await chromium.launch({ headless: true });
     const context = await suppressedBrowser.newContext({ viewport: { width: 1920, height: 1080 } });
@@ -1299,13 +1238,14 @@ test.describe('NewTaskDialog Advanced - context-window badge suppressed by a 1M 
       };
     });
     await suppressedPage.addInitScript({ path: MOCK_SCRIPT });
+    await suppressedPage.addInitScript(BOARD_SEED);
     await gotoVite(suppressedPage, VITE_URL);
     await suppressedPage.waitForLoadState('load');
     await suppressedPage.waitForSelector('text=Kangentic', { timeout: 15000 });
-    await createProject(suppressedPage, `ContextWindowSuppressed ${Date.now()}`);
+    await waitForBoard(suppressedPage);
   });
 
-  test.afterAll(async () => {
+  test.afterEach(async () => {
     await suppressedBrowser?.close();
   });
 
@@ -1322,8 +1262,6 @@ test.describe('NewTaskDialog Advanced - context-window badge suppressed by a 1M 
 
     const haikuRow = suppressedPage.locator('[data-model-row]').filter({ hasText: 'claude-haiku-4-5' });
     await expect(haikuRow.locator('[data-model-context-window]')).toHaveText('200K');
-
-    await discardDialog(suppressedPage);
   });
 });
 
@@ -1340,7 +1278,7 @@ test.describe('NewTaskDialog Advanced - context-window badge on a demoted supers
   let demotedBadgeBrowser: Browser;
   let demotedBadgePage: Page;
 
-  test.beforeAll(async () => {
+  test.beforeEach(async () => {
     await waitForViteReady();
     demotedBadgeBrowser = await chromium.launch({ headless: true });
     const context = await demotedBadgeBrowser.newContext({ viewport: { width: 1920, height: 1080 } });
@@ -1370,13 +1308,14 @@ test.describe('NewTaskDialog Advanced - context-window badge on a demoted supers
       };
     });
     await demotedBadgePage.addInitScript({ path: MOCK_SCRIPT });
+    await demotedBadgePage.addInitScript(BOARD_SEED);
     await gotoVite(demotedBadgePage, VITE_URL);
     await demotedBadgePage.waitForLoadState('load');
     await demotedBadgePage.waitForSelector('text=Kangentic', { timeout: 15000 });
-    await createProject(demotedBadgePage, `DemotedContextBadge ${Date.now()}`);
+    await waitForBoard(demotedBadgePage);
   });
 
-  test.afterAll(async () => {
+  test.afterEach(async () => {
     await demotedBadgeBrowser?.close();
   });
 
@@ -1397,8 +1336,6 @@ test.describe('NewTaskDialog Advanced - context-window badge on a demoted supers
 
     const opus47Row = demotedBadgePage.locator('[data-model-row]').filter({ hasText: 'claude-opus-4-7' });
     await expect(opus47Row.locator('[data-model-context-window]')).toHaveText('200K');
-
-    await discardDialog(demotedBadgePage);
   });
 });
 
@@ -1418,19 +1355,20 @@ test.describe('Combobox (Effort field) - typing filters, never auto-commits', ()
   let filterBrowser: Browser;
   let filterPage: Page;
 
-  test.beforeAll(async () => {
+  test.beforeEach(async () => {
     await waitForViteReady();
     filterBrowser = await chromium.launch({ headless: true });
     const context = await filterBrowser.newContext({ viewport: { width: 1920, height: 1080 } });
     filterPage = await context.newPage();
     await filterPage.addInitScript({ path: MOCK_SCRIPT });
+    await filterPage.addInitScript(BOARD_SEED);
     await gotoVite(filterPage, VITE_URL);
     await filterPage.waitForLoadState('load');
     await filterPage.waitForSelector('text=Kangentic', { timeout: 15000 });
-    await createProject(filterPage, `ComboboxFilter ${Date.now()}`);
+    await waitForBoard(filterPage);
   });
 
-  test.afterAll(async () => {
+  test.afterEach(async () => {
     await filterBrowser?.close();
   });
 
@@ -1458,10 +1396,6 @@ test.describe('Combobox (Effort field) - typing filters, never auto-commits', ()
     await filterPage.locator('input[placeholder="Task title"]').click();
     await expect(effortInput).toHaveValue('');
     await expect(effortInput).toHaveAttribute('placeholder', 'Agent default');
-
-    // No effort was committed, but expanding Advanced selected the override
-    // branch, which is itself persisted state - so the form is dirty.
-    await discardDialog(filterPage);
   });
 
   test('pressing Enter while the input itself is focused reverts without committing the typed text', async () => {
@@ -1475,8 +1409,6 @@ test.describe('Combobox (Effort field) - typing filters, never auto-commits', ()
     await expect(filterPage.locator('[data-combobox-option]')).toHaveCount(0);
     await expect(effortInput).toHaveValue('');
     await expect(effortInput).toHaveAttribute('placeholder', 'Agent default');
-
-    await discardDialog(filterPage);
   });
 
   test('pressing Enter on a keyboard-focused option commits it, same as a mouse click', async () => {
@@ -1492,11 +1424,6 @@ test.describe('Combobox (Effort field) - typing filters, never auto-commits', ()
 
     await expect(effortInput).toHaveValue('low');
     await expect(filterPage.locator('[data-combobox-option]')).toHaveCount(0);
-
-    // The form is now dirty (a real override was committed); discard on close.
-    await filterPage.keyboard.press('Escape');
-    await filterPage.locator('button:has-text("Discard")').click();
-    await filterPage.locator('input[placeholder="Task title"]').waitFor({ state: 'hidden', timeout: 2000 });
   });
 });
 
@@ -1522,19 +1449,20 @@ test.describe('placeholderVariant: muted vs resolved', () => {
   let variantBrowser: Browser;
   let variantPage: Page;
 
-  test.beforeAll(async () => {
+  test.beforeEach(async () => {
     await waitForViteReady();
     variantBrowser = await chromium.launch({ headless: true });
     const context = await variantBrowser.newContext({ viewport: { width: 1920, height: 1080 } });
     variantPage = await context.newPage();
     await variantPage.addInitScript({ path: MOCK_SCRIPT });
+    await variantPage.addInitScript(BOARD_SEED);
     await gotoVite(variantPage, VITE_URL);
     await variantPage.waitForLoadState('load');
     await variantPage.waitForSelector('text=Kangentic', { timeout: 15000 });
-    await createProject(variantPage, `PlaceholderVariant ${Date.now()}`);
+    await waitForBoard(variantPage);
   });
 
-  test.afterAll(async () => {
+  test.afterEach(async () => {
     await variantBrowser?.close();
   });
 
@@ -1569,12 +1497,6 @@ test.describe('placeholderVariant: muted vs resolved', () => {
     await variantPage.locator('[data-testid="task-advanced-toggle"]').click();
   }
 
-  // `openNewTaskAdvanced` expands Advanced, which selects the override branch
-  // and so marks the form dirty even with nothing typed.
-  async function closeNewTaskDialog() {
-    await discardDialog(variantPage);
-  }
-
   test('with no project default set, Settings > Agent Default Model/Effort and New Task Advanced Model/Effort are all muted', async () => {
     await openSettingsAgentTab();
 
@@ -1601,8 +1523,6 @@ test.describe('placeholderVariant: muted vs resolved', () => {
     await expect(taskEffortInput).toHaveAttribute('placeholder', 'Agent default');
     expect(await placeholderVariantOf(taskModelInput)).toBe('muted');
     expect(await placeholderVariantOf(taskEffortInput)).toBe('muted');
-
-    await closeNewTaskDialog();
   });
 
   test('setting a project default model/effort shows the bare resolved values as New Task Advanced placeholders, still muted', async () => {
@@ -1814,7 +1734,7 @@ test.describe('NewTaskDialog run-mode choice (profiles fixture)', () => {
   let profileBrowser: Browser;
   let profilePage: Page;
 
-  test.beforeAll(async () => {
+  test.beforeEach(async () => {
     await waitForViteReady();
     profileBrowser = await chromium.launch({ headless: true });
     const context = await profileBrowser.newContext({ viewport: { width: 1920, height: 1080 } });
@@ -1829,13 +1749,14 @@ test.describe('NewTaskDialog run-mode choice (profiles fixture)', () => {
       ];
     });
     await profilePage.addInitScript({ path: MOCK_SCRIPT });
+    await profilePage.addInitScript(BOARD_SEED);
     await gotoVite(profilePage, VITE_URL);
     await profilePage.waitForLoadState('load');
     await profilePage.waitForSelector('text=Kangentic', { timeout: 15000 });
-    await createProject(profilePage, `Profiles ${Date.now()}`);
+    await waitForBoard(profilePage);
   });
 
-  test.afterAll(async () => {
+  test.afterEach(async () => {
     await profileBrowser?.close();
   });
 

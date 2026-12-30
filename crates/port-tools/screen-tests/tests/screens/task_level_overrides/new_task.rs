@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 
 use super::{
     AGENT, EFFORT, MODEL, MODEL_OPTION, OPTION, PERMISSION, assert_has, assert_offers, choose,
-    choose_model, clear_button, close_dialog, confirm_discard, create, discard, escape_closes,
+    choose_model, clear_button, close_dialog, confirm_discard, create, escape_closes,
     expect_untouched, field, open, open_agent_settings, open_dialog, open_override, open_with,
     override_card, override_fields, profile_select, settings_card, shut_list, texts_of, title,
 };
@@ -71,7 +71,6 @@ pub fn one_agent_is_locked() {
         "Only one agent CLI detected - install another to choose",
     );
     expect(&agent_pencil(&page)).to_be_enabled();
-    discard(&page);
 }
 
 pub fn settings_over_the_dialog() {
@@ -108,7 +107,6 @@ pub fn settings_of_this_project() {
     choose(&page, id, "acceptEdits");
     expect(&field(&page, id)).to_have_value("Accept Edits");
     escape_closes(&page, &settings);
-    discard(&page);
 }
 
 pub fn close_keys_with_settings_open() {
@@ -154,7 +152,6 @@ pub fn model_and_effort() {
     expect(&models.first()).to_be_visible();
     assert_offers(&models.all_text_contents(), &["opus", "sonnet", "haiku"]);
     shut_list(&page, MODEL);
-    discard(&page);
 }
 
 pub fn permission() {
@@ -172,7 +169,6 @@ pub fn permission() {
         .click();
     expect(&permission).to_have_value("Plan (Read-Only)");
     expect(&clear_button(&page, PERMISSION)).to_be_visible();
-    confirm_discard(&page);
 }
 
 pub fn picks_are_stored() {
@@ -236,7 +232,6 @@ pub fn found_agents_are_listed() {
         &texts_of(&page.locator(OPTION)),
         &["Claude Code", "Codex CLI"],
     );
-    discard(&page);
 }
 
 pub fn another_agent_has_its_own_models() {
@@ -255,7 +250,6 @@ pub fn another_agent_has_its_own_models() {
     escape_closes(&page, &page.get_by_test_id("task-model-override-menu"));
     let_any_close_finish(&page);
     expect(&page.get_by_test_id("new-task-dialog")).to_be_visible();
-    confirm_discard(&page);
 }
 
 pub fn picked_agent_is_stored() {
@@ -287,5 +281,4 @@ pub fn no_agent_is_locked() {
     expect(&agent).to_be_disabled();
     expect_agent_hint(&page, "No agent CLI detected yet");
     expect(&agent_pencil(&page)).to_be_enabled();
-    discard(&page);
 }
