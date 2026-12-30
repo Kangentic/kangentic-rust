@@ -3,6 +3,9 @@
 //! `npm run build:demo` builds it and puts the demo's scripts around it (`demo/README.md`). They answer in place of the
 //! core, and this file only says what a window of the app says at its start. Nothing in the app knows of the demo.
 
+#[cfg(any(test, target_family = "wasm"))]
+mod replay;
+
 #[cfg(target_family = "wasm")]
 mod page {
     use dioxus::core::Runtime;
@@ -15,11 +18,16 @@ mod page {
     use wasm_bindgen::JsValue;
     use wasm_bindgen::closure::Closure;
 
+    use crate::replay;
+
     /// `demo/core.mts` writes them there: the language of the scene, and the computer that the sample install is on.
     const START: &str = "__demoStart";
 
     /// What `demo/core.mts` calls for another language than English. A page cannot start again, so it changes in place.
     const SHOW_LANGUAGE: &str = "__demoShowLanguage";
+
+    /// What the demo's seed calls before it draws a recording into a terminal of another size.
+    const LOAD_REPLAY: &str = "__demoLoadReplayEmulator";
 
     #[component]
     fn DemoRoot() -> Element {
@@ -79,6 +87,7 @@ mod page {
         .filter_map(|(prefix, name)| Some(JsValue::from(format!("{prefix}{}", told(name)?))))
         .collect();
         put_on_window(WINDOW_ARGUMENTS, &arguments);
+        put_on_window(LOAD_REPLAY, &replay::loader());
         launch(DemoRoot);
     }
 }

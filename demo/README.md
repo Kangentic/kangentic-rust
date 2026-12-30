@@ -99,7 +99,7 @@ page on Vite's dev server. The `playwright.config.ts` at the top of the repo sta
 - **The core.** `demo/core.mts`, with `scripts/port-spec/page-core.mjs`, stands in for the app's core.
   It answers the page's messages from the mock and passes the mock's pushes on.
 - **The late parts.** `demo/parts-entry.ts` bundles what a frame fetches only when it needs it: the
-  choreography player, the replay emulator, and the copy, send and pick of a recorded canvas.
+  choreography player, and the copy, send and pick of a recorded canvas.
 - **The other files.** `demo/assets.mts` plans the recordings, the transcripts, the maps, the guest
   pages, the fonts, the recorded canvas with its viewer page (`crates/artifact-viewer`), and the
   scripts that run before the app.
@@ -2239,33 +2239,36 @@ report as a resize repaints on every conform, which put a whole frame into a ter
 session was already at its recording's end and should have received nothing.
 
 A terminal on any grid but its recording's is fed by the page's OWN emulator
-(`demo/replay-emulator.ts`, a file of its own, fetched the first time one mounts). It is xterm, which
-this file brings along because the app's own terminal is `crates/libraries/terminal-view`, with the
-same Unicode 11 widths. The recording's bytes are written into it at the RECORDED
-grid on the session's clock, and after each write the visitor's terminal is repainted from what
-it shows, as a frame fitted to the visitor's grid. It is what main does on the desktop for a PTY
-whose grid the renderer does not share, at the stream's own pace: a spinner turns and a reply
-streams as they do on the bytes path, where the `frameTimeline` each recording carries sampled
-four screens a second (the fixtures keep it; the build no longer ships it). Parsing is cheap: the
-4 MB Gemini stream parses in about 50 ms, and a frame serializes in about 1 ms. Each frame carries
-the rows above the screen that a taller grid shows, and the cursor shown or hidden as the CLI
-left it. The first paint clears the terminal and writes the screen with 500 rows above it to
-scroll back through. After that a repaint builds on the last, the way a stream does: the rows that
-scrolled up since are scrolled into the terminal's own scrollback, and the screen is redrawn in
-place, so a visitor who scrolls up while an agent streams stays where they are. A new grid, the
-alternate screen, or the CLI clearing its own history takes a full paint again. A session no
-terminal shows keeps writing and skips the repaint (`sessions.setMounted`). If the file does not
-load, the terminal shows the recorded frame for the moment it opens at, and the page says why.
+(`crates/port-tools/demo-page/src/replay.rs`). It is the app's own terminal
+(`crates/libraries/terminal-view`) without a view, so it is in the program already. The build of the
+Electron app's screens has `demo/replay-emulator.ts` for it, over xterm.js. The answers of that one
+are recorded in `crates/port-tools/demo-page/fixtures/`, and the tests of the crate hold the Rust
+one to them. The recording's bytes are written into it at the RECORDED grid on the session's clock,
+and after each write the visitor's terminal is repainted from what it shows, as a frame fitted to
+the visitor's grid. It is what main does on the desktop for a PTY whose grid the renderer does not
+share, at the stream's own pace: a spinner turns and a reply streams as they do on the bytes path,
+where the `frameTimeline` each recording carries sampled four screens a second (the fixtures keep
+it; the build no longer ships it). Parsing is cheap: the 4 MB Gemini stream parses in about 55 ms,
+and a frame with 500 rows above it takes about 0.4 ms. Each frame carries the rows above the screen
+that a taller grid shows, and the cursor shown or hidden as the CLI left it. The first paint clears
+the terminal and writes the screen with 500 rows above it to scroll back through. After that a
+repaint builds on the last, the way a stream does: the rows that scrolled up since are scrolled into
+the terminal's own scrollback, and the screen is redrawn in place, so a visitor who scrolls up while
+an agent streams stays where they are. A new grid, the alternate screen, or the CLI clearing its own
+history takes a full paint again. A session no terminal shows keeps writing and skips the repaint
+(`sessions.setMounted`). If the emulator does not come, the terminal shows the recorded frame for
+the moment it opens at, and the page says why.
 
-A frame is PHYSICAL rows (`scripts/lib/demo-frame-serializer.js`): one row per recorded row, each
-self-contained in its styling, joined with line breaks, behind the alternate-screen switch when
-the CLI was on it, and ending in one absolute cursor position. It is not the serialize addon's
-output, which joins a row onto the row before it wherever the terminal had wrapped and relies on
-the same width to wrap it again: on a grid 20 columns wider every continuation spilled its first
-20 characters onto the row above and started its own row 20 characters in, which read as a cut
-left edge and a phantom sidebar. The final frame and the open frame are serialized
-the same way, with every row above the screen, so a still or an idle session scrolls through its
-whole history and fills a taller pane without the emulator.
+A frame is PHYSICAL rows (`src/replay/rows.rs` of that crate, and
+`scripts/lib/demo-frame-serializer.js` for a recording): one row per recorded row, each
+self-contained in its styling, joined with line breaks, behind the alternate-screen switch when the
+CLI was on it, and ending in one absolute cursor position. It is not the serialize addon's output,
+which joins a row onto the row before it wherever the terminal had wrapped and relies on the same
+width to wrap it again: on a grid 20 columns wider every continuation spilled its first 20
+characters onto the row above and started its own row 20 characters in, which read as a cut left
+edge and a phantom sidebar. The final frame and the open frame are serialized the same way, with
+every row above the screen, so a still or an idle session scrolls through its whole history and
+fills a taller pane without the emulator.
 
 The alternative was recording each surface at its own grid, and it does not work. The panel is 15
 rows against a recording's 37, and no font size reconciles them: 154 columns needs about 16 px
@@ -2567,7 +2570,7 @@ assets/built-dxh<hash>.css, assets/animations-dxh<hash>.css  the app's styles
 assets/*-dxh<hash>.svg           the pictures the program names
 assets/texts-<code>-<hash>.txt   one language's texts, for each language but English, fetched when a visitor switches to it
 assets/demo-parts-<HASH>.js      the loaders of the late parts (demo/parts-entry.ts)
-assets/<part>-<HASH>.js          the late parts: the choreography player, the replay emulator, the canvas copy, send and pick, and what they share
+assets/<part>-<HASH>.js          the late parts: the choreography player, the canvas copy, send and pick, and what they share
 ```
 
 `demo/build.mts` writes this tree, and `demo/assets.mts` plans every file outside `assets/` but the

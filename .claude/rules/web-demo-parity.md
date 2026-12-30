@@ -235,10 +235,10 @@ protect holds as it did. Read them with this in mind:
   page can promise: the board's bottom panel is about 14 rows against a session's 37, and a grid moves
   with the host's frame size and the visitor's display scale. Bytes go only to a terminal on the
   recording's grid. Every other grid plays the recording through the page's own emulator
-  (`demo/replay-emulator.ts`): the bytes written into a terminal at the RECORDED grid on the
-  session's clock, and the visitor's terminal repainted from it as PHYSICAL rows with an absolute
-  cursor (`scripts/lib/demo-frame-serializer.js`), with the rows above the screen a taller grid
-  shows. A repaint builds on the last one (rows scrolled into the terminal's own scrollback, the
+  (`crates/port-tools/demo-page/src/replay.rs`): the bytes written into a terminal at the RECORDED
+  grid on the session's clock, and the visitor's terminal repainted from it as PHYSICAL rows with an
+  absolute cursor (`replay/rows.rs` beside it, and `scripts/lib/demo-frame-serializer.js` for a
+  recording), with the rows above the screen a taller grid shows. A repaint builds on the last one (rows scrolled into the terminal's own scrollback, the
   screen redrawn in place), so a visitor scrolled up through the history stays there. The
   terminal is never letterboxed, since that empty band was on nearly every surface at some scale.
   A pane at least the recording's width, or a column or two short (`NEAR_MISS_COLUMNS`), keeps the

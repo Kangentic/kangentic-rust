@@ -2754,9 +2754,9 @@ export function buildDemoPreConfig(options: {
         return head;
       }
       // A terminal on any other grid is fed by the page's OWN emulator: the recording's bytes, on
-      // the session's clock, written into a terminal at the RECORDED grid (demo/replay-emulator.ts,
-      // a chunk loaded on first use, over the renderer's own xterm and the physical-row serializer
-      // the capture script uses), and after each write a repaint of what that terminal shows, as
+      // the session's clock, written into a terminal at the RECORDED grid
+      // (crates/port-tools/demo-page/src/replay.rs in the app's program, and demo/replay-emulator.ts
+      // over xterm.js for the Electron app's screens), and after each write a repaint of what that terminal shows, as
       // physical rows fitted to the visitor's grid (fitFrameToGrid). It is main's answer for a PTY
       // whose grid the renderer does not share (a parsed-grid frame), at the stream's own pace:
       // a spinner turns and a reply streams as they do on the bytes path, where the recorded frame
