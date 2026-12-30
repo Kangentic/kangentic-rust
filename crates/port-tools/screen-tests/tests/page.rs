@@ -4,7 +4,7 @@
 //! screen tests have around a page: one browser for each worker, the date, what a page said, and a picture when a case failed.
 use std::cell::RefCell;
 use std::collections::BTreeMap;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -19,6 +19,8 @@ use crate::steps::{OUTSIDE, apart, from_script, is_failing, must, step_limit};
 /// What the page of the rig says for the run, and which test ids it drew.
 const NOTE: &str = "[port-rig] ";
 const DRAWN: &str = "[port-rig-drawn] ";
+/// The editor library's errors that the app caught and wrote to the console.
+const EDITOR_ERROR: &str = "[MONACO]";
 const KEPT_PER_CASE: usize = 30;
 /// How long a browser may take to say that it is there.
 const PATIENCE: Duration = Duration::from_secs(10);
@@ -36,6 +38,8 @@ pub struct Said {
     pub page_errors: Vec<String>,
     /// Test ids that the app drew.
     pub drawn: Vec<String>,
+    /// Every error, also one that came twice.
+    all_errors: Vec<String>,
 }
 
 fn keep(list: &mut Vec<String>, text: &str) {
@@ -49,21 +53,38 @@ thread_local! {
     /// The browsers of this worker, by the switches they were started with.
     static BROWSERS: RefCell<BTreeMap<String, Browser>> = const { RefCell::new(BTreeMap::new()) };
     static SAID: Arc<Mutex<Said>> = Arc::default();
+    /// The pages of this worker that are open.
+    static OPEN: RefCell<Vec<Weak<Tab>>> = const { RefCell::new(Vec::new()) };
     /// Where a picture of a page goes when its case has failed.
     static PICTURES: RefCell<Option<(String, usize)>> = const { RefCell::new(None) };
 }
 
+/// Waits until all that the open pages have said is kept.
+fn hear_open_pages() {
+    let open = OPEN.with_borrow_mut(|open| {
+        open.retain(|tab| tab.strong_count() > 0);
+        open.clone()
+    });
+    for tab in open.iter().filter_map(Weak::upgrade) {
+        tab.hear_out();
+    }
+}
+
 /// Takes what the pages of this worker said since the last time.
 pub fn take_said() -> Said {
+    hear_open_pages();
     SAID.with(|said| std::mem::take(&mut *said.lock().unwrap_or_else(PoisonError::into_inner)))
 }
 
-/// The errors that no code of the page caught, since the case began.
+/// The errors that no code of the page caught since the case began, and those of the editor library, which the app catches. An error
+/// that comes twice is there twice.
+#[must_use]
 pub fn page_errors() -> Vec<String> {
+    hear_open_pages();
     SAID.with(|said| {
         said.lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .page_errors
+            .all_errors
             .clone()
     })
 }
@@ -120,6 +141,19 @@ struct Tab {
     context: Rc<Context>,
 }
 
+impl Tab {
+    fn hear_out(&self) {
+        if let Err(error) = self.inner.hear_out(PATIENCE) {
+            let words = format!("nobody knows all that the page said: {error}");
+            SAID.with(|said| {
+                let mut said = said.lock().unwrap_or_else(PoisonError::into_inner);
+                keep(&mut said.page_errors, &words);
+                said.all_errors.push(words);
+            });
+        }
+    }
+}
+
 impl Drop for Tab {
     /// Nothing here may panic, because a page also goes away while a failed case ends.
     fn drop(&mut self) {
@@ -133,6 +167,7 @@ impl Drop for Tab {
                 })
         });
         let close = std::panic::AssertUnwindSafe(|| {
+            self.hear_out();
             if let Some(file) = picture
                 && let Ok(picture) = self.inner.screenshot(PATIENCE)
             {
@@ -186,7 +221,9 @@ impl Page {
         let shift = from_script("PORT_SPEC_DATE_SHIFT");
         let date = format!("({})({shift})", MOVE_DATE.trim_end());
         must("the date of a page", inner.add_init_script(&date));
-        Self(Rc::new(Tab { inner, context }))
+        let tab = Rc::new(Tab { inner, context });
+        OPEN.with_borrow_mut(|open| open.push(Rc::downgrade(&tab)));
+        Self(tab)
     }
 
     pub fn engine(&self) -> &kangentic_browser_page::Page {
@@ -379,10 +416,14 @@ fn hear(page: &kangentic_browser_page::Page) -> Result<(), Error> {
             keep(&mut said.notes, note);
         } else if kind == "error" {
             keep(&mut said.console, text);
+            if text.starts_with(EDITOR_ERROR) {
+                said.all_errors.push(text.to_owned());
+            }
         }
     })?;
     page.on_page_error(move |error| {
         let mut said = for_errors.lock().unwrap_or_else(PoisonError::into_inner);
         keep(&mut said.page_errors, error);
+        said.all_errors.push(error.to_owned());
     })
 }

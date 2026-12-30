@@ -105,7 +105,7 @@ The lowest place that can fail for the reason the bug would.
 The logic has all its cases in one place. A higher place has one test that the parts are connected.
 
 `docs/contributing/rust-app.md` says how a screen test is written. A behavior that one of them covers needs no new test: play it.
-A behavior that 0.74.0 does not have goes to a file named `<name>.rust.spec.ts`.
+A behavior that 0.74.0 does not have goes to a screen test named `<name>_rust_only.rs`, or to an end to end test named `<name>.rust.spec.ts`.
 
 ## What makes a test flaky, and what to do
 

@@ -17,6 +17,7 @@ pub const FILE: File = File::free(&[
         "tells what the page says and what it did not catch",
         console_and_errors,
     ),
+    ("a page that has gone is heard to its end", gone_page),
     ("loads pages with the scripts that come first", loading),
     ("waits for a function of the page", waiting),
     (
@@ -48,6 +49,10 @@ fn moving_element() {
 
 fn console_and_errors() {
     page::tells_what_the_page_says_and_what_it_did_not_catch(&plain_browser());
+}
+
+fn gone_page() {
+    page::a_page_that_has_gone_is_heard_to_its_end(&plain_browser());
 }
 
 fn loading() {

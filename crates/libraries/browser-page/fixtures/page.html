@@ -11,6 +11,8 @@
   .reader { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
   .before::before { content: "Drawn "; }
   .after::after { content: " and more"; }
+  .told::after { content: attr(data-told); }
+  .spoken::before { content: "x" / "spoken "; }
   .box { width: 200px; height: 60px; overflow: auto; }
   .cover { position: relative; width: 120px; height: 40px; }
   .cover > * { position: absolute; inset: 0; }
@@ -114,6 +116,23 @@
   <h3 id="n-heading-button">Part <button>Fold</button></h3><p id="n-paragraph" aria-label="On a paragraph">p</p><em id="n-emphasis" aria-label="On em">e</em><code id="n-code" title="On code">c</code>
 </section>
 
+<section id="names-of-parts">
+  <div class="off"><button id="p-in-hidden">in hidden</button></div><div aria-hidden="true"><button id="p-in-aria-hidden">in aria hidden</button></div>
+  <button id="p-status">Save <span role="status">now</span></button><button id="p-group">Pick <span role="group">one</span> of it</button><button id="p-dialog">Open <span role="dialog">window</span></button>
+  <button id="p-alert">Mind <span role="alert" title="Titled alert">that</span></button><button id="p-output">Is <output>four</output></button><button id="p-nav">Go <nav>there</nav></button><button id="p-article">Read <article>it</article></button>
+  <button id="p-table">In <span role="table"><span role="row"><span role="cell">a cell</span></span></span></button><button id="p-image">Draws <span role="img">inner</span></button><button id="p-menu">Has <span role="menu">a menu</span></button>
+  <span id="p-nothing"></span><span id="p-spaces"> </span>
+  <label for="p-by-empty">Not its label</label><input id="p-by-empty" aria-labelledby="p-nothing"><label for="p-by-two-empty">Not its label</label><input id="p-by-two-empty" aria-labelledby="p-nothing p-spaces">
+  <fieldset id="p-fieldset" aria-labelledby="p-nothing"><legend>Not its legend</legend></fieldset><figure id="p-figure" aria-labelledby="p-nothing">f<figcaption>Not its caption</figcaption></figure><table id="p-caption" aria-labelledby="p-nothing"><caption>Still its caption</caption></table>
+  <button id="p-owns" aria-owns="p-owned">Owns</button><span id="p-owned"> another</span><button id="p-told" class="told" data-told=" by the style">Told</button><button id="p-spoken" class="spoken">word</button>
+  <span id="p-labelled-part"><b aria-labelledby="part-one">not followed</b></span><button id="p-by-labelled" aria-labelledby="p-labelled-part">x</button><button id="p-described" aria-describedby="p-labelled-part">x</button>
+  <span id="p-status-part">It is <i role="status">there</i></span><button id="p-by-status" aria-labelledby="p-status-part">x</button><button id="p-described-status" aria-describedby="p-status-part">x</button><label for="p-label-status">Label <i role="status">said</i></label><input id="p-label-status">
+  <span id="p-field-part">Every <input value="5"> days</span><button id="p-by-field" aria-labelledby="p-field-part">x</button><button id="p-described-field" aria-describedby="p-field-part">x</button>
+  <div id="p-script-part" class="off">read<style>.nothing {}</style></div><button id="p-by-script" aria-labelledby="p-script-part">x</button><button id="p-twice" aria-labelledby="part-three part-three">x</button>
+  <div id="p-combobox" role="combobox" aria-owns="p-choices" tabindex="0">not chosen</div><div id="p-choices" role="listbox"><i role="option" aria-selected="TRUE">chosen</i><i role="option">other</i></div><button id="p-by-combobox" aria-labelledby="p-combobox">x</button>
+  <button id="p-details">More <details>closed<summary>its summary</summary>text</details></button><label for="p-check">A <span class="off">not this</span> box</label><input id="p-check" type="checkbox">
+</section>
+
 <section id="descriptions">
   <button id="d-one" aria-describedby="part-one">b</button>
   <button id="d-hidden" aria-describedby="part-two">b</button>
@@ -162,6 +181,7 @@
   <input id="c-mixed" type="checkbox"><input id="c-radio" type="radio" checked><div id="c-role" role="checkbox" aria-checked="mixed">m</div>
   <input id="v-text" value="  two  spaces "><textarea id="v-area">lines</textarea>
   <select id="v-select"><option value="a">A</option><option value="b" selected>B</option></select>
+  <div id="v-own">own</div><div id="v-empty-zero">&#8203;</div><div id="v-empty-shy">&shy;</div><div id="v-empty-nbsp">&nbsp;</div>
   <input id="v-empty"><div id="v-empty-div">  </div><div id="v-empty-child"><i></i></div>
 </section>
 
@@ -198,6 +218,9 @@
   <label id="r-label"><input id="r-in-label" type="checkbox"> label</label>
   <button id="r-child"><svg width="60" height="20"><rect width="60" height="20"></rect></svg></button>
   <button id="r-off" disabled>off</button>
+  <div class="cover"><button id="r-lid-comes" data-lid="r-lid-one">a lid comes</button><div id="r-lid-one" class="off"></div></div>
+  <!-- Each new try scrolls another way, and how many it takes is chance. This one is where nothing scrolls. -->
+  <div class="cover" style="position: fixed; top: 0; right: 0"><button id="r-lid-goes" data-lid="r-lid-two" data-for="100">a lid comes and goes</button><div id="r-lid-two" class="off"></div></div>
   <a id="r-lines" href="#lines" style="display: inline-block; width: 120px"><span id="r-wrapped">a text that goes over some lines</span></a>
 </section>
 
@@ -217,5 +240,12 @@
   document.getElementById('host').attachShadow({ mode: 'open' }).innerHTML = '<button id="in-shadow">In the shadow</button><slot></slot>';
   document.getElementById('f-host').attachShadow({ mode: 'open' }).innerHTML = '<input id="f-in-shadow">';
   document.getElementById('c-mixed').indeterminate = true;
+  document.getElementById('v-own').own = { list: [1, 1.5, null, 'a'], none: null, half: 1.5, whole: 2, text: 'words', deep: { down: [{ is: true }] }, day: new Date(0), empty: {} };
+  // The first time the pointer comes, something lies down between it and the button.
+  for (const button of document.querySelectorAll('[data-lid]')) button.addEventListener('mouseover', () => {
+    const lid = document.getElementById(button.dataset.lid);
+    lid.classList.remove('off');
+    if (button.dataset.for) setTimeout(() => lid.classList.add('off'), Number(button.dataset.for));
+  }, { once: true });
 </script>
 </html>

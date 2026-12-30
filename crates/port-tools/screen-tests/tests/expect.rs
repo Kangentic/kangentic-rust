@@ -187,7 +187,7 @@ impl Expect<'_> {
     }
 }
 
-/// Reads something again and again until it is right. `read` runs at least once.
+/// Reads something again and again until it is right. `read` runs at least once. What is right only after the time is not right.
 pub fn poll<T, F: FnMut() -> T>(read: F) -> Poll<F> {
     Poll {
         read,
@@ -219,16 +219,18 @@ impl<T: Debug, F: FnMut() -> T> Poll<F> {
         let end = Instant::now() + Duration::from_millis(self.limit).min(left());
         for turn in 0.. {
             let seen = (self.read)();
-            if is_right(&seen) {
+            let rest = end.saturating_duration_since(Instant::now());
+            let is_right = is_right(&seen);
+            assert!(
+                !rest.is_zero(),
+                "expect.poll: {} {seen:?} after {} ms",
+                if is_right { "only then" } else { "still" },
+                self.limit
+            );
+            if is_right {
                 return seen;
             }
             let pause = Duration::from_millis(self.pauses[turn.min(self.pauses.len() - 1)]);
-            let rest = end.saturating_duration_since(Instant::now());
-            assert!(
-                !rest.is_zero(),
-                "expect.poll: still {seen:?} after {} ms",
-                self.limit
-            );
             std::thread::sleep(pause.min(rest));
         }
         unreachable!("the loop has no end of its own")
@@ -261,7 +263,7 @@ impl<T: Debug, F: FnMut() -> T> Poll<F> {
         let seen = last.unwrap_or_default();
         assert!(
             ended,
-            "expect.poll: wanted {said}, and still {seen} after {limit} ms"
+            "expect.poll: wanted {said}, and it was {seen} after {limit} ms"
         );
     }
 }
@@ -271,12 +273,10 @@ impl<F: FnMut() -> bool> Poll<F> {
     fn settles(mut self) -> bool {
         let end = Instant::now() + Duration::from_millis(self.limit).min(left());
         for turn in 0.. {
-            if (self.read)() {
-                return true;
-            }
+            let is_right = (self.read)();
             let rest = end.saturating_duration_since(Instant::now());
-            if rest.is_zero() {
-                return false;
+            if is_right || rest.is_zero() {
+                return is_right && !rest.is_zero();
             }
             let pause = Duration::from_millis(self.pauses[turn.min(self.pauses.len() - 1)]);
             std::thread::sleep(pause.min(rest));
@@ -290,15 +290,19 @@ impl<F: FnMut() -> bool> Poll<F> {
 pub fn until_it_passes(limit: u64, mut part: impl FnMut()) {
     let end = Instant::now() + Duration::from_millis(limit).min(left());
     for turn in 0.. {
-        let Err(failure) = attempt(&mut part) else {
-            return;
-        };
+        let ended = attempt(&mut part);
         let rest = end.saturating_duration_since(Instant::now());
-        assert!(
-            !rest.is_zero(),
-            "it did not pass in {limit} ms: {}",
-            failure.text()
-        );
+        match ended {
+            Ok(()) => {
+                assert!(!rest.is_zero(), "it passed only after its {limit} ms");
+                return;
+            }
+            Err(failure) => assert!(
+                !rest.is_zero(),
+                "it did not pass in {limit} ms: {}",
+                failure.text()
+            ),
+        }
         std::thread::sleep(Duration::from_millis(PAUSES[turn.min(PAUSES.len() - 1)]).min(rest));
     }
 }

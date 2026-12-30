@@ -48,7 +48,7 @@ pub fn root() -> &'static Path {
     ROOT.get_or_init(|| PathBuf::from(from_script("PORT_SPEC_ROOT")))
 }
 
-/// Keeps the words and the line of each panic, in place of printing them.
+/// Keeps the words and the line of each panic for the case that runs. One where no case runs is printed, because nobody would ask for it.
 pub fn keep_failures() {
     std::panic::set_hook(Box::new(|info| {
         let words = info.payload();
@@ -62,11 +62,12 @@ pub fn keep_failures() {
         let kept = FAILURE.try_with(|failure| {
             failure.replace(Some(Failure {
                 message: message.clone(),
-                at,
+                at: at.clone(),
             }))
         });
-        if kept.is_err() {
-            eprintln!("{message}");
+        let is_in_a_case = LIMIT.try_with(Cell::get).is_ok_and(|limit| limit.is_some());
+        if kept.is_err() || !is_in_a_case {
+            eprintln!("{message}\n{at}");
         }
     }));
 }
@@ -195,6 +196,10 @@ pub fn must<T, E: std::fmt::Display>(what: &str, answer: Result<T, E>) -> T {
 }
 
 /// Stands still. A test waits for what it looks for. This is for the few that look at what happens in a stretch of time.
+#[expect(
+    dead_code,
+    reason = "files that are still in TypeScript need it, and none here does"
+)]
 #[track_caller]
 pub fn pause(milliseconds: u64) {
     let time = Duration::from_millis(milliseconds);

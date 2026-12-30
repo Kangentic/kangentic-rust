@@ -17,6 +17,11 @@ sources:
   - resource: crates/app/src/clean.rs
   - resource: crates/main/run-guard/src/lib.rs
   - resource: crates/libraries/browser-page/src/lib.rs
+  - resource: crates/port-tools/screen-tests/tests/app.rs
+  - resource: crates/port-tools/screen-tests/tests/runner.rs
+  - resource: crates/port-tools/screen-tests/tests/screens.rs
+  - resource: crates/port-tools/screen-tests/tests/steps.rs
+  - resource: scripts/port-spec/rust-screens.mjs
   - resource: scripts/port-spec/same-tests.mjs
   - resource: .claude/skills/preview/SKILL.md
 ---
@@ -238,7 +243,8 @@ TypeScript, in `tests/app/screens/`. `tests/app/end-to-end/` has the real core w
 
 How to write one:
 
-- Take a file that looks at the same screen and add your case there. One page for cases that only read, each a `test.step`.
+- Take a file that looks at the same screen and add your case there. Cases that only read share one page: `File::sharing` in Rust, a
+  `test.step` each in TypeScript.
 - Fill the stand-in with `__mockPreConfigure` before the page loads. Press and type as a person does, and look at what is on
   the screen. A case that only reads a store proves nothing a person sees.
 - Wait for a condition, never for a time. To see that nothing happens, do the next thing and look that only it arrived.
@@ -271,7 +277,7 @@ fn finds_by_title() {
 ```
 
 - **All names are those of Playwright,** and so are the answers. `crates/libraries/browser-page` speaks with Chromium by itself, with no Node
-  between them. What Playwright says to 4,956 questions is recorded there, and `playwright_answers_rust_only.rs` asks them in each run.
+  between them. What Playwright says to 5,868 questions is recorded there, and `playwright_answers_rust_only.rs` asks them in each run.
 - **A case fails by panicking,** and the message names the line of the case. It has 15 seconds, and `set_timeout` gives it more.
   `port-spec.mjs` keeps a picture of the page and what it logged, in the `failures` folder it names.
 - **`File::free` plays the cases on any worker, and each opens its own page.** That costs no start of a browser, because the worker keeps
@@ -289,9 +295,10 @@ node scripts/port-spec/same-tests.mjs <name> --move
 ```
 
 plays the old and the new one ten times on the port and on 0.74.0, and then on pages that are broken on purpose, where both have to fail
-the same cases. At the end it lists the cases that no break makes fail. Look at those by hand. Only when nothing differs does the old file go, and
-the lists that named it get the new name. Both go into one commit. A difference that does not come from the case itself, such as a clean-up of
-the old file that fails, goes into `EXPLAINED` of the script with its reason.
+the same cases. At the end it lists the cases that no break makes fail. Look at those by hand: break the app yourself where the case looks, and see both fail.
+Each keeps the old file until it stands in `EXPLAINED` of the script, under `NO_BREAK`, with what you saw. A difference that does not come from
+the case itself, such as a clean-up of the old file that fails, goes there with its reason too. Only when nothing else differs does the old file
+go, and the lists that named it get the new name. Both go into one commit.
 
 Not every case is worth moving, and whoever moves the file decides:
 

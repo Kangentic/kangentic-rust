@@ -11,8 +11,8 @@ page.click("internal:role=button[name=\"Save\"i]", Click::default(), limit)?;
 page.expect("css=.toast", &Check::Visible, false, limit)??;
 ```
 
-- **The caller hands in** the program of Chromium, each selector as Playwright writes it, and how long a step may take. It has no limit of
-  its own, no test runner and no idea what the page shows.
+- **The caller hands in** the program of Chromium, each selector as Playwright writes it, and how long a step may take. A step without a
+  limit, such as a key or a new size, is one command to the browser, which gets 30 seconds. It has no test runner and no idea what the page shows.
 - **The names are those of Playwright for Python,** where it has the function.
 - **An assertion has two kinds of failure.** `Err(Error)` says that it could not look. `Ok(Err(Unmet))` says that it looked, and what it saw.
 - **It sends nothing.** The engine can tell its makers that it was started. That part is a feature that is off here, and a test holds it.
@@ -20,12 +20,13 @@ page.expect("css=.toast", &Check::Visible, false, limit)??;
 
 ## Playwright is the judge
 
-`fixtures/answers.json` has what Playwright 1.66.1 answered to 4,956 questions about `fixtures/page.html` and `fixtures/screen.html`: what a
+`fixtures/answers.json` has what Playwright 1.66.1 answered to 5,868 questions about `fixtures/page.html` and `fixtures/screen.html`: what a
 selector finds, how an element is called and described, which assertion holds, where a click lands and which events the page hears.
-`tests/answers.rs` asks this crate the same. Many of the questions have to fail, so a crate that says yes to everything does not pass.
+`tests/answers.rs` asks this crate the same. Many of the questions have to fail, so a crate that says yes to everything does not pass. They were
+recorded on Windows. Another system has other fonts, so there the place of a click inside an element does not count.
 
 `npx playwright test --config crates/libraries/browser-page/fixtures/playwright.config.ts` records them again. Do that with each new version of
 Playwright, and never edit the recording by hand.
 
-`cargo test` needs a Chromium that `npx playwright install` left here, or the one that `BROWSER_PAGE_CHROMIUM` names. Without one it asks nothing
-and says so. The program of the screen tests asks the same questions, and does not start without a browser.
+`cargo test` needs a Chromium that `npx playwright install` left here, or the one that `BROWSER_PAGE_CHROMIUM` names. Without one it asks nothing,
+says so in a line, and passes. The program of the screen tests asks the same questions, and does not start without a browser.

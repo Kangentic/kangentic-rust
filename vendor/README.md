@@ -12,16 +12,21 @@ The core of [Rustwright](https://github.com/Skyvern-AI/rustwright), a browser en
   2026-12-22, version 0.3.3. That is the core alone, without the packages for Python and Node.
 - **Why no release:** the last one, 0.3.2, passes an assertion that saw nothing, and finds some elements that Playwright does not.
   Both were mended after it.
-- **What we changed** is the difference to the commit that brought it in, `build(vendor): take the core of Rustwright as it is`:
+- **What we changed** is the difference to the commit that brought it in, `build(vendor): take the core of Rustwright as it is`.
+  Each new version comes in with a commit of that subject, and the newest of them counts:
   `git log --oneline -- vendor/rustwright-core` names it. In short:
   - `src/native_locators.rs` is ours. It opens to a Rust program what only the Python side could reach.
   - Names, descriptions, states and the place of a click are those of Playwright 1.66.1.
   - An assertion always ends its first look.
+  - The page looks once more at the moment the pointer comes. When something else is there by then, it hears nothing of the click, and the click
+    is tried again.
+  - A listener can be asked whether it has heard all, and hears of it when events were lost.
   - An element counts as still only after two frames that were drawn. No timer ends that wait, so a click in a window that draws none runs into
     its limit, as in Playwright.
   - The report of its use to its makers is a feature, `telemetry`. We build without it.
   - So is `tls`, for a browser on another computer. With it, our programs would come to a second library for encryption.
-- **What holds it:** the tests of `crates/libraries/browser-page` ask it 4,956 questions that Playwright has answered.
+- **What holds it:** the tests of `crates/libraries/browser-page` ask it 5,868 questions that Playwright has answered.
 
-To take a new version, put its files over these in a commit of their own, then apply the difference again, and run
-`cargo test -p kangentic-browser-page`. A change of ours goes to the project too, one subject at a time, so that it can leave from here.
+To take a new version, put its files over these in a commit of their own, then apply the difference again. Run
+`cargo test -p kangentic-browser-page` and `node scripts/port-spec.mjs playwright_answers_rust_only browser_page_rust_only`. The first one
+passes without a browser too, and the second one never does. A change of ours goes to the project too, one subject at a time, so that it can leave from here.

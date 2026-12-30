@@ -7,7 +7,8 @@
  *   --rounds <n>    how often each plays on each app, 10 without it
  *   --workers <n>   at most 3, which is also the usual number
  *   --only <break>  plays only this broken page, to look at one that differs
- *   --move          deletes each old file whose pair is proven, and names the new one in every list that had it
+ *   --move          deletes each old file whose pair is proven, and names the new one in every list that had it. A pair with a case
+ *                   that no break makes fail stays, until `EXPLAINED` says why that is fine
  *
  * Both have the same cases, and all pass in every round, on the port and on the original. Then the port's page is broken in
  * several ways, and each time both fail the same cases. A case that no break makes fail is named, because nothing shows yet that
@@ -16,7 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { didNodeEnd, isEndedByNode, pageFor, play, SCREEN_DATE } from '../port-spec.mjs';
+import { didNodeEnd, isEndedByNode, pageFor, panicOf, play, SCREEN_DATE } from '../port-spec.mjs';
 import { allSpecs, fileOf, readGroups, specsNamed } from './files.mjs';
 import { listCases, takeTurn } from './results.mjs';
 import { isRust, playRust, rustProgram } from './rust-screens.mjs';
@@ -88,19 +89,31 @@ export function compareBroken(old, now) {
   };
 }
 
-/** Differences on a broken page that somebody looked at, with what they come from. Any other one keeps the old file. */
-const EXPLAINED = [
-  {
-    spec: 'ui/segmented_control.rs',
-    broken: 'no labels and states',
-    text: "only the old one fails: SegmentedControl on a fresh project > the Backlog count centers its digits' ink, which only an inner span can do",
-    why: 'The old case passes too. What fails is the `afterEach` of its file, which looks at a page that this case does not use',
-  },
-];
+/** What stands in place of a broken page for a case that none of them makes fail. */
+export const NO_BREAK = 'no break';
+
+/**
+ * What somebody looked at, with the reason why it is no difference: `{ spec, broken, text, why }`. `spec` is the new file, `broken` a name
+ * in `BREAKS` and `text` the difference. For a case that no break makes fail, `broken` is `NO_BREAK` and `text` its name. Any other one
+ * keeps the old file. An entry goes with the old file.
+ */
+const EXPLAINED = [];
 
 /** Why a difference is none between the cases, or nothing. */
-export function explained({ spec, broken, text }) {
-  return EXPLAINED.find((one) => one.spec === spec && one.broken === broken && one.text === text)?.why ?? null;
+export function explained({ spec, broken, text }, known = EXPLAINED) {
+  return known.find((one) => one.spec === spec && one.broken === broken && one.text === text)?.why ?? null;
+}
+
+/** What is wrong with one play of a file on a page that is whole. `names` are the cases it has. */
+export function roundProblems(names, played) {
+  const cases = played ?? [];
+  const wrong = cases.flatMap((one) => {
+    if (one.status !== 'passed') return [`${one.status}: ${one.name}: ${one.errors[0]?.split('\n')[0] ?? ''}`];
+    // The page stands still after it, so "nothing changed" is true for the wrong reason.
+    const panic = panicOf(one);
+    return panic ? [`passed on a page whose program had ended: ${one.name}: ${panic.split('\n')[0]}`] : [];
+  });
+  return [...wrong, ...names.filter((name) => !cases.some((one) => one.name === name)).map((name) => `not played: ${name}`)];
 }
 
 /** The cases that no broken page made fail, by file, and how many that are. It also says when there is none. */
@@ -213,10 +226,9 @@ async function main() {
         let count = 0;
         for (const pair of pairs) {
           for (const spec of [pair.old, pair.new]) {
-            const played = cases.get(spec) ?? [{ name: 'all of it', status: 'failed', errors: ['not played'] }];
-            for (const { name, status, errors } of played.filter((one) => one.status !== 'passed')) {
+            for (const text of roundProblems(names.get(spec), cases.get(spec))) {
               count += 1;
-              say(pair, `round ${round}, ${app}, ${spec}: ${status}: ${name}: ${errors[0]?.split('\n')[0] ?? ''}`);
+              say(pair, `round ${round}, ${app}, ${spec}: ${text}`);
             }
           }
         }
@@ -241,17 +253,22 @@ async function main() {
     if (!wishes.only) {
       const total = pairs.reduce((sum, pair) => sum + names.get(pair.new).length, 0);
       for (const line of unnoticedLines(unnoticed, total)) console.log(line);
+      for (const pair of pairs) {
+        const left = [...unnoticed.get(pair.new)].filter((name) => !explained({ spec: pair.new, broken: NO_BREAK, text: name }));
+        for (const name of left) say(pair, `${pair.new}: nothing shows that this case looks at anything: ${name}`);
+      }
     }
   } finally {
     endTurn();
   }
   if (wishes.move) pairs.filter((pair) => !open.has(pair.new)).forEach(move);
-  return tell(problems);
+  return tell(problems, { isWhole: wishes.rounds > 0 && !wishes.only });
 }
 
-function tell(problems) {
+function tell(problems, { isWhole = true } = {}) {
   for (const problem of problems) console.log(problem);
-  console.log(problems.length === 0 ? 'Same tests: proven' : `Same tests: ${problems.length} differences`);
+  const good = isWhole ? 'proven' : 'no difference, and only a part was played';
+  console.log(`Same tests: ${problems.length === 0 ? good : `${problems.length} differences`}`);
   return problems.length === 0 ? 0 : 1;
 }
 

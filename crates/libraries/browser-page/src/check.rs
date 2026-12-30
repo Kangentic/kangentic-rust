@@ -31,6 +31,7 @@ pub enum Check {
     /// Whatever its value.
     SomeAttribute(String),
     Css(String, Text),
+    /// The name can go on into what the property holds, such as `dataset.kind`.
     JsProperty(String, Value),
     AccessibleName(Text),
     AccessibleDescription(Text),
@@ -43,6 +44,23 @@ pub struct Unmet {
     /// What the last look saw, such as the text that is there.
     pub found: Value,
     pub reason: String,
+}
+
+/// A value with its kind, all the way down, as the engine compares it.
+fn typed(value: &Value) -> Value {
+    let (kind, value) = match value {
+        Value::Null => ("null", Value::Null),
+        Value::Bool(_) => ("boolean", value.clone()),
+        Value::Number(number) if number.is_f64() => ("number", value.clone()),
+        Value::Number(_) => ("integer", value.clone()),
+        Value::String(_) => ("string", value.clone()),
+        Value::Array(all) => ("array", all.iter().map(typed).collect()),
+        Value::Object(all) => {
+            let typed = all.iter().map(|(key, value)| (key.clone(), typed(value)));
+            ("object", Value::Object(typed.collect()))
+        }
+    };
+    json!({ "type": kind, "value": value })
 }
 
 impl Check {
@@ -78,18 +96,7 @@ impl Check {
                 named("attribute", name, any)
             }
             Self::Css(name, words) => named("css", name, words.wanted()),
-            Self::JsProperty(name, value) => {
-                let kind = match value {
-                    Value::Null => "null",
-                    Value::Bool(_) => "boolean",
-                    Value::Number(number) if number.is_f64() => "number",
-                    Value::Number(_) => "integer",
-                    Value::String(_) => "string",
-                    Value::Array(_) => "array",
-                    Value::Object(_) => "object",
-                };
-                named("js_property", name, json!({ "type": kind, "value": value }))
-            }
+            Self::JsProperty(name, value) => named("js_property", name, typed(value)),
             Self::AccessibleName(words) => text("accessible_name", words),
             Self::AccessibleDescription(words) => text("accessible_description", words),
         }

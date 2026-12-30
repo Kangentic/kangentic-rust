@@ -66,7 +66,8 @@ mod user_session;
 use user_session::{UserCommand, UserSession, UserSessions};
 
 pub use native_locators::{
-    RustwrightAssertion, RustwrightPointer, RustwrightWorld, RUSTWRIGHT_SENDS_TELEMETRY,
+    RustwrightAct, RustwrightAssertion, RustwrightListener, RustwrightPointer, RustwrightWorld,
+    RUSTWRIGHT_EVENTS_LOST, RUSTWRIGHT_SENDS_TELEMETRY,
 };
 pub use screenshot::ScreenshotOptions;
 
@@ -853,6 +854,7 @@ const assertionAccessibleText = (current, kind) => {
 const assertionJsPropertyEqual = (expected, actual) => {
   if (!expected || typeof expected !== 'object') return false;
   if (expected.type === 'unsupported') return false;
+  if (expected.type === 'null') return actual === null;
   if (expected.type === 'none') {
     return actual == null || typeof actual === 'symbol' || typeof actual === 'function';
   }
@@ -882,7 +884,7 @@ const assertionJsPropertyEqual = (expected, actual) => {
       expected.value.every((item, index) => assertionJsPropertyEqual(item, actual[index]));
   }
   if (expected.type === 'object') {
-    if (!actual || typeof actual !== 'object' || Array.isArray(actual)) return false;
+    if (!actual || typeof actual !== 'object' || actual.constructor !== Object) return false;
     const actualKeys = Object.keys(actual);
     const expectedKeys = Object.keys(expected.value);
     return actualKeys.length === expectedKeys.length &&
@@ -967,7 +969,7 @@ if (matcher.kind === 'text') {
     actual = { value: el.value || '' };
     condition = actual.value === '';
   } else {
-    actual = { text: normalizeAssertionText(el.textContent || '') };
+    actual = { text: (el.textContent || '').trim() };
     condition = actual.text === '';
   }
 } else if (matcher.kind === 'focused') {
@@ -1026,8 +1028,16 @@ if (matcher.kind === 'text') {
   actual = String(getComputedStyle(el).getPropertyValue(String(matcher.name || '')) ?? '').trim();
   condition = matchesAssertionValue(matcher.expected, actual, false, false);
 } else if (matcher.kind === 'js_property') {
-  actual = el[String(matcher.name || '')];
-  condition = assertionJsPropertyEqual(matcher.expected, actual);
+  const path = String(matcher.name || '').split('.');
+  const last = path.pop();
+  let owner = el;
+  const isThere = path.every(part => {
+    if (typeof owner !== 'object' || !(part in owner)) return false;
+    owner = owner[part];
+    return true;
+  });
+  actual = isThere ? owner[last] : undefined;
+  condition = isThere && assertionJsPropertyEqual(matcher.expected, actual);
 } else if (matcher.kind === 'viewport') {
   // The browser's own answer, because a box that scrolls can cut an element off inside the window.
   return new Promise(resolve => {
@@ -39684,6 +39694,7 @@ const position = {position};
 const force = {force};
 const pieces = {pieces};
 const needsEnabled = {requires_enabled};
+const guarded = {guarded};
 const state = {{
   count: matches.length, strict_violation: strict && matches.length > 1, attached: false,
   visible: false, enabled: false, stable: false, receives_events: false,
@@ -39754,11 +39765,28 @@ return (async () => {{
   const box = el.getBoundingClientRect();
   Object.assign(state, {{ point_x: point.x, point_y: point.y, rect_x: box.left, rect_y: box.top }});
   state.receives_events = force || isHit(point);
+  if (guarded && state.receives_events) {{
+    // The pointer can bring something over the element as it comes. So the first of these events is looked at once more when it is there,
+    // and the page hears of none of them when that one is for something else.
+    const guard = ownerWindow.rustwrightGuard ??= {{ listen: event => guard.look?.(event) }};
+    const until = ownerWindow.performance.now() + 30000;
+    guard.isHit = undefined;
+    guard.look = event => {{
+      if (!event.isTrusted || !guarded.includes(event.type) || ownerWindow.performance.now() > until) return;
+      guard.isHit ??= isHit({{ x: event.clientX, y: event.clientY }});
+      if (guard.isHit) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }};
+    // A page that writes itself anew loses its listeners. One that is there already stays the one it was.
+    for (const kind of guarded) ownerWindow.addEventListener(kind, guard.listen, {{ capture: true, passive: false }});
+  }}
   return state;
 }})();
 "#,
         force = look.force,
         requires_enabled = look.requires_enabled,
+        guarded = json!(look.guarded),
         is_first = attempt % 4 == 0,
         may_ask = look.may_ask_for_pieces,
     )
@@ -39776,6 +39804,8 @@ struct ActionabilityLook {
     pieces: Option<Vec<LocatorPiece>>,
     /// The boxes of a frame inside the page count from another corner, so there the page has to do.
     may_ask_for_pieces: bool,
+    /// The events that are looked at once more when they are there.
+    guarded: Option<&'static [&'static str]>,
 }
 
 /// A box of an element, in the names that a page has for them.
@@ -40328,6 +40358,35 @@ async fn wait_for_actionable_locator_point(
     force: bool,
     deadline: OperationDeadline,
 ) -> RwResult<ResolvedLocatorPoint> {
+    wait_for_guarded_locator_point(
+        page,
+        locator_json,
+        index,
+        position_x.zip(position_y),
+        timeout,
+        strict,
+        action,
+        force,
+        None,
+        deadline,
+    )
+    .await
+}
+
+/// The same, and the page looks once more at the first of the `guarded` events when it is there. `release_guard` ends that.
+async fn wait_for_guarded_locator_point(
+    page: Arc<PageInner>,
+    locator_json: &str,
+    index: usize,
+    position: Option<(f64, f64)>,
+    timeout: Duration,
+    strict: bool,
+    action: PhysicalPointerAction,
+    force: bool,
+    guarded: Option<&'static [&'static str]>,
+    deadline: OperationDeadline,
+) -> RwResult<ResolvedLocatorPoint> {
+    let (position_x, position_y) = position.unzip();
     let mut last_state = None;
     let requires_enabled = action.requires_enabled();
     let position = position_x.zip(position_y);
@@ -40358,6 +40417,7 @@ async fn wait_for_actionable_locator_point(
             scrolled,
             pieces: None,
             may_ask_for_pieces: !framed,
+            guarded: guarded.filter(|_| !force),
         };
         let mut looked = evaluate_actionability_probe(
             &page,
@@ -71069,122 +71129,161 @@ const FULL_LOCATOR_END: &str = r#"
     return entry.labels.get(el) || [];
   };
   const rolesNamedByContents = new Set('button cell checkbox columnheader gridcell heading link menuitem menuitemcheckbox menuitemradio option radio row rowheader switch tab tooltip treeitem'.split(' '));
+  // Inside the element that is named, the contents of these are read too. Those of a status or a group are not.
+  const rolesReadInside = new Set(['', ...'caption code contentinfo definition deletion emphasis insertion list listitem mark none paragraph presentation region row rowgroup section strong subscript superscript table term time'.split(' ')]);
   const rolesWithoutName = new Set('caption code definition deletion emphasis generic insertion mark none paragraph presentation strong subscript suggestion superscript term time'.split(' '));
-  const pseudoText = (el, which) => {
-    const style = getComputedStyle(el, which);
-    if (!style.content || style.content === 'none' || style.content === 'normal' || style.display === 'none' || style.visibility !== 'visible') return '';
-    const [shown, spoken] = style.content.split(/ \/ (?=")/);
-    const words = [...(spoken ?? shown).matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(match => match[1].replace(/\\(.)/g, '$1')).join('');
-    return style.display === 'inline' ? words : ` ${words} `;
+  // The words of "content", those after a slash when it has one. Undefined for a picture or a counter.
+  const wordsOfContent = (el, source, pseudo) => {
+    const tokens = [...source.matchAll(/"((?:[^"\\]|\\.)*)"|attr\(\s*([^\s(),]+)\s*\)|[^\s"]+/g)];
+    const slash = tokens.findIndex(token => token[0] === '/');
+    if (slash < 0 && !pseudo) return undefined;
+    const spoken = tokens.slice(slash + 1);
+    if (spoken.some(token => token[1] === undefined && token[2] === undefined)) return undefined;
+    return spoken.map(token => token[2] ? el.getAttribute(token[2]) || '' :
+      token[1].replace(/\\([0-9a-f]{1,6})\s?|\\(.)/gi, (_, code, letter) => code ? String.fromCodePoint(parseInt(code, 16)) : letter)).join('');
   };
-  const hiddenFromReader = el => {
-    if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE'].includes(nameOf(el))) return true;
-    if (el.getAttribute('aria-hidden')?.toLowerCase() === 'true') return true;
-    const style = getComputedStyle(el);
-    return style.display === 'none' || (style.display !== 'contents' && style.visibility !== 'visible');
+  const drawnText = (el, pseudo) => {
+    if (pseudo === '::before' && ['OPTION', 'OPTGROUP'].includes(roleTag(el)) && el.hasAttribute('label')) return undefined;
+    const style = getComputedStyle(el, pseudo);
+    if (!style.content || style.content === 'none' || style.content === 'normal' || style.display === 'none' || style.visibility === 'hidden') return undefined;
+    const words = wordsOfContent(el, style.content, pseudo);
+    return pseudo && words !== undefined && style.display !== 'inline' ? ` ${words} ` : words;
   };
   const referencesOf = (el, attribute) => {
     const root = el.getRootNode();
-    return String(el.getAttribute(attribute) || '').split(/\s+/).filter(Boolean)
-      .map(id => root.getElementById?.(id)).filter(Boolean);
+    return [...new Set(String(el.getAttribute(attribute) || '').split(/\s+/).filter(Boolean)
+      .map(id => root.getElementById?.(id)).filter(Boolean))];
   };
-  // How a walk came to an element: "self", "labelledby", "describedby", "label" or "contents".
-  const textForReader = (el, by, seen, hidden) => {
+  const withOwned = (el, selector) => [...query(el, selector), ...referencesOf(el, 'aria-owns')
+    .flatMap(one => [...(nativeMatch.call(one, selector) ? [one] : []), ...query(one, selector)])];
+  const reference = el => ({ hidden: !visibleForRole(el) });
+  const isUndrawn = text => {
+    const parent = text.parentElement;
+    if (!parent) return false;
+    const tag = roleTag(parent);
+    return !!(shadow(parent) && !text.assignedSlot) || (tag === 'DETAILS' && !parent.open) ||
+      (tag === 'OPTION' && !!parent.getAttribute('label')?.trim());
+  };
+  const contentsForReader = (el, how, skipsUndrawn) => {
+    let text = drawnText(el, '::before') || '';
+    const visit = (child, skipsSlotted) => {
+      if (skipsSlotted && child.assignedSlot) return;
+      if (typeOf(child) === 3) { if (!skipsUndrawn || !isUndrawn(child)) text += child.nodeValue || ''; return; }
+      if (typeOf(child) !== 1) return;
+      const isInline = roleTag(child) !== 'BR' && (getComputedStyle(child).display || 'inline') === 'inline';
+      const words = textForReader(child, how);
+      text += isInline ? words : ` ${words} `;
+    };
+    const own = drawnText(el, null);
+    const assigned = roleTag(el) === 'SLOT' ? el.assignedNodes() : [];
+    if (own !== undefined) text += own;
+    else if (assigned.length) assigned.forEach(child => visit(child, false));
+    else {
+      for (let child = first(el); child; child = next(child)) visit(child, true);
+      const nested = shadow(el);
+      if (nested) for (let child = first(nested); child; child = next(child)) visit(child, true);
+      for (const owned of referencesOf(el, 'aria-owns')) visit(owned, true);
+    }
+    return text + (drawnText(el, '::after') || '');
+  };
+  // "how" says how a walk came to an element. Its "target" is "self" for the element that is named, and "inside" for what lies in it.
+  // "labelledby", "describedby", "label" and "native" are the references it went through. What a hidden one holds is read all the same.
+  const textForReader = (el, how) => {
+    const { seen, all, target, labelledby, describedby, label, native } = how;
     if (seen.has(el)) return '';
-    const referenced = by !== 'self' && by !== 'contents';
-    if (!hidden && hiddenFromReader(el)) {
-      if (!referenced) { seen.add(el); return ''; }
-      hidden = true;
+    const referenced = [labelledby, describedby, label, native].filter(Boolean);
+    const isHidden = referenced.some(one => one.hidden);
+    if (!all && (['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE'].includes(nameOf(el)) || (!isHidden && !visibleForRole(el)))) { seen.add(el); return ''; }
+    const inside = target ? { ...how, target: 'inside' } : how;
+    const naming = referencesOf(el, 'aria-labelledby');
+    if (!labelledby) {
+      const text = naming.map(one => textForReader(one, { seen, all, labelledby: reference(one) })).join(' ');
+      if (text) return text;
     }
-    const tag = roleTag(el).toUpperCase();
+    const tag = roleTag(el);
     const role = locatorRoleOf(el);
-    const all = (elements, how) => elements.map(one => textForReader(one, how, new Set(seen), hidden)).join(' ');
-    if (by !== 'labelledby') {
-      const text = all(referencesOf(el, 'aria-labelledby'), 'labelledby');
-      if (text.trim()) return text;
-    }
-    seen.add(el);
-    if (by === 'contents' || by === 'labelledby' || by === 'label') {
-      if (role === 'textbox' || role === 'searchbox')
-        return tag === 'INPUT' || tag === 'TEXTAREA' ? el.value : el.textContent || '';
+    if ((label || labelledby || target === 'inside') && ![...(el.labels || [])].includes(el) && !naming.includes(el)) {
+      if (role === 'textbox' || role === 'searchbox') {
+        seen.add(el);
+        return (tag === 'INPUT' || tag === 'TEXTAREA' ? el.value : el.textContent) || '';
+      }
       if (role === 'combobox' || role === 'listbox') {
-        if (tag === 'SELECT') return [...el.selectedOptions].map(option => textForReader(option, 'contents', seen, true)).join(' ');
-        const options = [...query(el, '[role="option"][aria-selected="true"]')];
-        if (options.length) return all(options, 'contents');
-        if (tag === 'INPUT') return el.value;
-        if (role === 'listbox') return '';
-      }
-      if (['progressbar', 'scrollbar', 'slider', 'spinbutton', 'meter'].includes(role))
-        return el.getAttribute('aria-valuetext') ?? el.getAttribute('aria-valuenow') ?? el.getAttribute('value') ?? el.value ?? '';
-      if (role === 'menu') return '';
-    }
-    const label = el.getAttribute('aria-label') || '';
-    if (label.trim()) return label;
-    const title = () => el.getAttribute('title') || '';
-    const bare = role === 'none' || role === 'presentation';
-    if (!bare) {
-      const labelText = () => by === 'label' ? '' : all(labelsOf(el), 'label');
-      const type = tag === 'INPUT' ? String(el.type).toLowerCase() : '';
-      if (['button', 'submit', 'reset'].includes(type))
-        return (el.value || '').trim() ? el.value : type === 'submit' ? 'Submit' : type === 'reset' ? 'Reset' : title();
-      if (type === 'file' || type === 'image') {
-        const text = labelText();
-        if (text.trim()) return text;
-        if (type === 'file') return 'Choose File';
-        return [el.getAttribute('alt'), title()].find(words => words?.trim()) || 'Submit';
-      }
-      if (['BUTTON', 'OUTPUT', 'SELECT', 'TEXTAREA', 'INPUT', 'METER', 'PROGRESS'].includes(tag) || tag.includes('-')) {
-        const text = labelText();
-        if (text.trim()) return text;
-        if (tag === 'TEXTAREA' || tag === 'INPUT') {
-          const hints = tag === 'TEXTAREA' || ['text', 'password', 'number', 'search', 'tel', 'email', 'url'].includes(type);
-          return title() || (hints && el.getAttribute('placeholder')) || '';
+        seen.add(el);
+        let chosen = [];
+        if (tag === 'SELECT') chosen = el.selectedOptions.length ? [...el.selectedOptions] : [...el.options].slice(0, 1);
+        else {
+          const box = role === 'listbox' ? el : withOwned(el, '*').find(one => locatorRoleOf(one) === 'listbox');
+          if (box) chosen = withOwned(box, '[aria-selected="true" i]').filter(one => locatorRoleOf(one) === 'option');
         }
-        if (tag !== 'BUTTON' && !tag.includes('-')) return title();
+        if (!chosen.length && tag === 'INPUT') return el.value;
+        return chosen.map(one => textForReader(one, inside)).join(' ');
       }
-      const child = { FIELDSET: 'LEGEND', FIGURE: 'FIGCAPTION', TABLE: 'CAPTION' }[tag];
-      if (child) {
-        const holder = [...el.children].find(one => roleTag(one) === child);
-        if (holder) return textForReader(holder, 'contents', seen, hidden);
-        return title();
+      if (['progressbar', 'scrollbar', 'slider', 'spinbutton', 'meter'].includes(role)) {
+        seen.add(el);
+        return el.getAttribute('aria-valuetext') ?? el.getAttribute('aria-valuenow') ?? el.getAttribute('value') ?? '';
+      }
+      if (role === 'menu') { seen.add(el); return ''; }
+    }
+    const ariaLabel = el.getAttribute('aria-label') || '';
+    if (ariaLabel.trim()) { seen.add(el); return ariaLabel; }
+    const title = el.getAttribute('title') || '';
+    const bare = role === 'none' || role === 'presentation';
+    const isFree = !naming.length;
+    if (!bare) {
+      const labels = labelsOf(el);
+      const labelText = () => labels.map(one => textForReader(one, { seen, all, label: reference(one) })).filter(Boolean).join(' ');
+      const type = tag === 'INPUT' ? String(el.type).toLowerCase() : '';
+      if (isFree && tag.includes('-') && labels.length) { seen.add(el); return labelText(); }
+      if (['button', 'submit', 'reset'].includes(type)) {
+        seen.add(el);
+        return (el.value || '').trim() ? el.value : type === 'submit' ? 'Submit' : type === 'reset' ? 'Reset' : title;
+      }
+      if (type === 'file' || type === 'image') {
+        seen.add(el);
+        if (labels.length && !labelledby) return labelText();
+        if (type === 'file') return 'Choose File';
+        return [el.getAttribute('alt'), title].find(words => words?.trim()) || 'Submit';
+      }
+      if (isFree && ['BUTTON', 'OUTPUT', 'SELECT', 'TEXTAREA', 'INPUT', 'METER', 'PROGRESS'].includes(tag)) {
+        seen.add(el);
+        if (labels.length) return labelText();
+        const hints = tag === 'TEXTAREA' || ['text', 'password', 'number', 'search', 'tel', 'email', 'url'].includes(type);
+        if (tag !== 'BUTTON') return title || (hints && el.getAttribute('placeholder')) || '';
+      }
+      const holds = { FIELDSET: 'LEGEND', FIGURE: 'FIGCAPTION', TABLE: 'CAPTION' }[tag];
+      if (holds && (isFree || tag === 'TABLE')) {
+        seen.add(el);
+        const holder = [...el.children].find(one => roleTag(one) === holds);
+        if (holder) return textForReader(holder, { ...inside, native: reference(holder) });
+        if (tag !== 'TABLE') return title;
+        if (el.getAttribute('summary')) return el.getAttribute('summary');
       }
       if (tag === 'IMG' || tag === 'AREA') {
+        seen.add(el);
         const alt = el.getAttribute('alt') || '';
-        return alt.trim() ? alt : title();
+        return alt.trim() ? alt : title;
       }
+      if ((tag === 'OPTION' || tag === 'OPTGROUP') && el.getAttribute('label')?.trim()) { seen.add(el); return el.getAttribute('label'); }
       if (tag === 'SVG' || el.ownerSVGElement) {
-        const drawn = [...el.children].find(one => roleTag(one).toUpperCase() === 'TITLE' && one.ownerSVGElement);
-        if (drawn) return drawn.textContent || '';
+        seen.add(el);
+        const drawn = [...el.children].find(one => roleTag(one) === 'TITLE' && one.ownerSVGElement);
+        if (drawn) return textForReader(drawn, { ...inside, labelledby: reference(drawn) });
+        const linkTitle = el.ownerSVGElement && tag === 'A' ? el.getAttribute('xlink:title') || '' : '';
+        if (linkTitle.trim()) return linkTitle;
       }
-      if ((tag === 'OPTION' || tag === 'OPTGROUP') && el.getAttribute('label')) return el.getAttribute('label');
     }
-    if (by !== 'self' || rolesNamedByContents.has(role) || tag === 'SUMMARY') {
-      let text = pseudoText(el, '::before');
-      const visit = child => {
-        if (typeOf(child) === 3) { text += child.nodeValue || ''; return; }
-        if (typeOf(child) !== 1) return;
-        const words = textForReader(child, 'contents', seen, hidden);
-        const inline = roleTag(child) !== 'BR' && getComputedStyle(child).display === 'inline';
-        text += inline ? words : ` ${words} `;
-      };
-      const assigned = tag === 'SLOT' ? el.assignedNodes() : [];
-      if (tag === 'SELECT') text = '';
-      else if (assigned.length) assigned.forEach(visit);
-      else {
-        for (let child = first(el); child; child = next(child)) if (!child.assignedSlot) visit(child);
-        const nested = shadow(el);
-        if (nested) for (let child = first(nested); child; child = next(child)) visit(child);
-      }
-      text += pseudoText(el, '::after');
-      if (text.trim()) return text;
+    seen.add(el);
+    if (referenced.length || rolesNamedByContents.has(role) || (target === 'inside' && rolesReadInside.has(role)) || (tag === 'SUMMARY' && !bare)) {
+      const text = contentsForReader(el, inside, !all && !isHidden);
+      if (target === 'self' ? text.trim() : text) return text;
     }
-    return bare ? '' : title();
+    return (!bare || tag === 'IFRAME' || tag === 'FRAME') && title.trim() ? title : '';
   };
   const computeAccessibleName = (el, includeHidden) => rolesWithoutName.has(locatorRoleOf(el)) ? '' :
-    normalize(textForReader(el, 'self', new Set(), includeHidden));
+    normalize(textForReader(el, { seen: new Set(), all: includeHidden, target: 'self' }));
   const accessibleDescription = (el, includeHidden = false) => normalize(
     el.hasAttribute('aria-describedby')
-      ? referencesOf(el, 'aria-describedby').map(one => textForReader(one, 'describedby', new Set(), includeHidden)).join(' ')
+      ? referencesOf(el, 'aria-describedby').map(one => textForReader(one, { seen: new Set(), all: includeHidden, describedby: reference(one) })).join(' ')
       : el.getAttribute('aria-description') ?? el.getAttribute('title') ?? '');
   const accessibleName = (el, includeHidden = false) => el && typeOf(el) === 1
     ? (data(el)[includeHidden ? 'hiddenName' : 'name'] ??= computeAccessibleName(el, includeHidden)) : '';

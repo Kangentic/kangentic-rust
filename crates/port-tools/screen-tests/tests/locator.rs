@@ -346,12 +346,18 @@ impl Locator {
         });
     }
 
-    /// Whether it came to be `visible`, `hidden`, `attached` or `detached` in this time.
+    /// Whether it came to be `visible`, `hidden`, `attached` or `detached` in this time. Whatever else keeps the page from looking,
+    /// such as two elements, is no answer.
+    #[must_use]
+    #[track_caller]
     pub fn comes_to_be(&self, state: &str, limit: u64) -> bool {
         let limit = step_limit(Some(limit));
         let page = self.page.engine();
-        page.wait_for_selector(&self.selector, state, true, limit)
-            .is_ok()
+        match page.wait_for_selector(&self.selector, state, true, limit) {
+            Ok(()) => true,
+            Err(Error::Timeout { .. }) => false,
+            Err(error) => panic!("{state}, waiting for locator('{}'): {error}", self.selector),
+        }
     }
 
     #[track_caller]
@@ -375,6 +381,7 @@ impl Locator {
     }
 
     /// Right now, without waiting.
+    #[must_use]
     #[track_caller]
     pub fn is_visible(&self) -> bool {
         self.must("is it visible", |page, selector, _| {
@@ -383,16 +390,19 @@ impl Locator {
     }
 
     /// Right now, without waiting.
+    #[must_use]
     #[track_caller]
     pub fn count(&self) -> usize {
         self.must("a count", |page, selector, _| page.count(selector))
     }
 
+    #[must_use]
     #[track_caller]
     pub fn is_enabled(&self) -> bool {
         self.must("is it enabled", Engine::is_enabled)
     }
 
+    #[must_use]
     #[track_caller]
     pub fn is_checked(&self) -> bool {
         self.must("is it checked", Engine::is_checked)

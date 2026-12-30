@@ -7,14 +7,22 @@
     clippy::panic,
     reason = "a test fails by panicking"
 )]
-#![expect(
-    dead_code,
-    reason = "files that are still in TypeScript need more of a page than those here"
-)]
 
 mod app;
+#[expect(
+    dead_code,
+    reason = "files that are still in TypeScript need more of it than those here"
+)]
 mod expect;
+#[expect(
+    dead_code,
+    reason = "files that are still in TypeScript need more of it than those here"
+)]
 mod locator;
+#[expect(
+    dead_code,
+    reason = "files that are still in TypeScript need more of it than those here"
+)]
 mod page;
 mod runner;
 mod screens;
@@ -23,18 +31,12 @@ mod steps;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    let arguments: Vec<String> = std::env::args().skip(1).collect();
     if std::env::var_os("PORT_SPEC_FILES").is_none() {
         let count = runner::check_lists();
         println!("{count} cases, which node scripts/port-spec.mjs plays in a browser");
         return ExitCode::SUCCESS;
     }
-    let files = runner::chosen();
-    if arguments.iter().any(|argument| argument == "--list") {
-        runner::print_names(&files);
-        return ExitCode::SUCCESS;
-    }
-    if runner::play(&files) {
+    if runner::play(&runner::chosen()) {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE

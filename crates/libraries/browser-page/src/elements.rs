@@ -3,7 +3,7 @@
 //! Whatever needs one element fails when there are more, and waits when there is none yet.
 use std::time::{Duration, Instant};
 
-use _rustwright::{RustwrightPointer, RustwrightWorld, RwError, decode_wire_value};
+use _rustwright::{RustwrightAct, RustwrightPointer, RustwrightWorld, RwError, decode_wire_value};
 use serde_json::{Value, json};
 
 use crate::page::{Button, sleep_until_next_look, unless_loading};
@@ -204,41 +204,46 @@ impl Page {
         self.on_one(selector, body, RustwrightWorld::Isolated, limit)
     }
 
-    /// Finds a place on the element as soon as it is ready, and clicks there.
-    fn point(
-        &self,
-        selector: &str,
-        button: Option<Button>,
-        how: Click,
-        limit: Duration,
-    ) -> Result<(f64, f64)> {
+    /// Clicks on the element as soon as it is ready. When the pointer comes and something else is there by then, that hears nothing of
+    /// the click, and it is tried again.
+    pub fn click(&self, selector: &str, how: Click, limit: Duration) -> Result<()> {
         let pointer = RustwrightPointer {
-            button: button.map(|button| button.name().to_owned()),
+            button: Some(how.button.name().to_owned()),
             click_count: how.count,
             position: how.position,
             modifiers: self.hands().modifiers,
             force: how.force,
         };
-        Ok(self.engine().point_at_selector(selector, &pointer, limit)?)
-    }
-
-    pub fn click(&self, selector: &str, how: Click, limit: Duration) -> Result<()> {
-        let place = self.point(selector, Some(how.button), how, limit)?;
+        let place = self.engine().point_at_selector(selector, &pointer, limit)?;
         self.hands().at = place;
         Ok(())
     }
 
+    /// Moves the pointer to the element, and again when something else was there as it came.
     pub fn hover(&self, selector: &str, limit: Duration) -> Result<()> {
-        let (x, y) = self.point(selector, None, Click::default(), limit)?;
-        self.mouse_move(x, y, 1)
+        let come = |x, y| self.mouse_move(x, y, 1);
+        self.engine()
+            .act_on_selector(selector, RustwrightAct::Move, limit, come)
+            .map(drop)
     }
 
     /// Takes the one element by the mouse and lets it go over the other one.
     pub fn drag_and_drop(&self, source: &str, target: &str, limit: Duration) -> Result<()> {
         let end = Instant::now() + limit;
-        self.hover(source, limit)?;
-        self.mouse_down(Button::Left)?;
-        self.hover(target, end.saturating_duration_since(Instant::now()))?;
+        let take = |x, y| {
+            self.mouse_move(x, y, 1)?;
+            self.mouse_down(Button::Left)
+        };
+        self.engine()
+            .act_on_selector(source, RustwrightAct::Press, limit, take)?;
+        // What is dragged can lie under the pointer, so nobody looks at what hears of the end.
+        let nowhere = RustwrightPointer {
+            button: None,
+            ..RustwrightPointer::default()
+        };
+        let left = end.saturating_duration_since(Instant::now());
+        let (x, y) = self.engine().point_at_selector(target, &nowhere, left)?;
+        self.mouse_move(x, y, 1)?;
         self.mouse_up(Button::Left)
     }
 

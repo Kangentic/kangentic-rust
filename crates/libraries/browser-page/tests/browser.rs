@@ -1,4 +1,5 @@
 //! The Chromium that these tests use.
+use std::io::Write;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::Duration;
@@ -46,7 +47,10 @@ pub fn chromium() -> Option<PathBuf> {
 pub fn with_browser(test: impl FnOnce(&Browser)) {
     static SHARED: Mutex<Weak<Browser>> = Mutex::new(Weak::new());
     let Some(program) = chromium() else {
-        println!("no Chromium here, so nothing was asked");
+        // `println!` and `eprintln!` of a test that passes are shown to nobody.
+        std::io::stderr()
+            .write_all(b"no Chromium here, so nothing was asked\n")
+            .expect("a line");
         return;
     };
     let browser = {

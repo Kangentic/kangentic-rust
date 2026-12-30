@@ -61,6 +61,11 @@ fn tells_what_the_page_says_and_what_it_did_not_catch() {
 }
 
 #[test]
+fn a_page_that_has_gone_is_heard_to_its_end() {
+    with_browser(page::a_page_that_has_gone_is_heard_to_its_end);
+}
+
+#[test]
 fn loads_pages_with_the_scripts_that_come_first() {
     with_browser(page::loads_pages_with_the_scripts_that_come_first);
 }
