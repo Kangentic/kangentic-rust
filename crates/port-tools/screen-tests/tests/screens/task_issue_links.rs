@@ -669,7 +669,6 @@ fn edit_taken_back() {
     // To link the same one again takes the removal back, and adds no second one.
     issues.link("#7");
     expect(&issues.rows).to_have_count(1);
-    issues.input.press("Escape");
 
     issues.save();
     expect(&dialog(&issues.page))

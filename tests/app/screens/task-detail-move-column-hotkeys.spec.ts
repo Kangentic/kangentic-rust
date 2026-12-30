@@ -702,10 +702,10 @@ test.describe('Task Detail move-column hotkeys', () => {
     await dialog.evaluate((dialogEl) => {
       const input = document.createElement('input');
       input.type = 'text';
-      input.setAttribute('data-testid', 'move-column-probe-input');
+      input.id = 'move-column-probe-input';
       dialogEl.appendChild(input);
     });
-    const probeInput = dialog.locator('[data-testid="move-column-probe-input"]');
+    const probeInput = dialog.locator('#move-column-probe-input');
     await probeInput.focus();
 
     await resetMoveCount(page);
@@ -725,10 +725,10 @@ test.describe('Task Detail move-column hotkeys', () => {
     await dialog.evaluate((dialogEl) => {
       const editable = document.createElement('div');
       editable.contentEditable = 'true';
-      editable.setAttribute('data-testid', 'move-column-probe-contenteditable');
+      editable.id = 'move-column-probe-contenteditable';
       dialogEl.appendChild(editable);
     });
-    const probeContentEditable = dialog.locator('[data-testid="move-column-probe-contenteditable"]');
+    const probeContentEditable = dialog.locator('#move-column-probe-contenteditable');
     await probeContentEditable.focus();
 
     await resetMoveCount(page);

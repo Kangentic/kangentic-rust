@@ -57,7 +57,8 @@ const VITE_URL = `http://localhost:${process.env.PLAYWRIGHT_VITE_PORT || '5173'}
 // ---------------------------------------------------------------------------
 const RUN_SUFFIX = Math.random().toString(36).slice(2, 8);
 
-const PROJECT_ID = `proj-light-dismiss-${RUN_SUFFIX}`;
+// The same in each run, because the test id of its row in the sidebar has it.
+const PROJECT_ID = 'project-one';
 
 // Task A: has a running session -> opens in VIEW mode (non-edit).
 const TASK_A_ID = `task-ld-a-${RUN_SUFFIX}`;
