@@ -259,7 +259,7 @@ chrome unless these are stated.
   template is read whole, so a width in its text and a color in a nested ternary count together.
   It drives its detector over the three pre-rule sites and known-good rings and dividers. It does
   not read `index.css`. Runs in CI via `npm run test:unit`.
-- **Test (chrome rows at the floor):** `tests/app/screens/toolbar-narrow-window.spec.ts` seeds a 400px
+- **Test (chrome rows at the floor):** `crates/port-tools/screen-tests/tests/screens/toolbar_narrow_window.rs` seeds a 400px
   project panel, drives the board and backlog toolbars at 964x600 with the panel both open and
   closed, and sweeps every width across the ladder. It asserts four things, all read inside
   `page.evaluate` and all relative rather than pixel-exact: the row's tallest control keeps its

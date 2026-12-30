@@ -65,7 +65,7 @@ the trigger as an `aria-description`.
   in CI via `npm run test:unit`.
 - **Test:** `crates/port-tools/screen-tests/tests/screens/controls_have_names.rs` strips every `title` before React renders and
   fails on a control with no accessible name, which is what a migrated control that leaned on its
-  title becomes. `tests/app/screens/tooltip.spec.ts` pins the timing, placement, Escape and description.
+  title becomes. `crates/port-tools/screen-tests/tests/screens/tooltip.rs` pins the timing, placement, Escape and description.
 - **Test:** `tests/unit/tooltip-copy.test.ts` parses every renderer `.ts` and `.tsx` and fails on
   any string literal, template (so `t` and `msg`) or JSX text (so `<Trans>`) that opens with
   "Click to". It reads strings rather than Tooltip props, so a tip built in a local or a helper is
