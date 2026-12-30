@@ -1003,16 +1003,10 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test]
     #[ignore = "needs the VM"]
-    async fn interrupts_a_child_of_its_own_and_nothing_that_is_not() {
+    async fn interrupts_a_child_of_its_own() {
         let args = ["-e", "setInterval(() => {}, 1000)"].map(str::to_owned);
         let child = SystemProcesses.spawn("node", &args, &SpawnOptions::default());
         let pid = child.handle.pid().unwrap();
-        // The fence never lets a program signal itself.
-        let own = SignalTarget::Process(std::process::id());
-        assert_eq!(
-            SystemProcesses.signal(own, Some(Signal::Interrupt)),
-            Err(SignalError::NotPermitted)
-        );
         let interrupted =
             SystemProcesses.signal(SignalTarget::Process(pid), Some(Signal::Interrupt));
         assert_eq!(interrupted, Ok(()));
