@@ -610,27 +610,99 @@ impl FlagWriter for NoUsage {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+
+    use boards::SecretFiles as _;
+    use futures_util::FutureExt as _;
+    use kangentic_config::outside::{Later, SafeWrite};
+    use tokio::sync::oneshot;
+
     use super::*;
 
-    #[test]
-    fn a_saved_sign_in_is_removed_and_one_that_is_gone_is_fine() {
-        use boards::SecretFiles as _;
+    /// Writes nothing, and keeps the path, the value and the name of each write. A value of null fails.
+    #[derive(Default)]
+    struct Kept(Mutex<Vec<(String, Value, &'static str)>>);
 
-        struct NoWrites;
-        impl kangentic_config::outside::SafeWrite for NoWrites {
-            fn write_json(&self, _: &Path, _: &Value, _: &'static str) -> bool {
-                false
-            }
+    impl SafeWrite for Kept {
+        fn write_json(&self, path: &Path, value: &Value, source: &'static str) -> bool {
+            let path = path.to_string_lossy().into_owned();
+            let mut writes = self.0.lock().unwrap();
+            writes.push((path, value.clone(), source));
+            !value.is_null()
         }
+    }
+
+    /// Has the file of this name open until the test closes it.
+    struct OneOpen(&'static str, Mutex<Option<oneshot::Receiver<()>>>);
+
+    impl OpenReads for OneOpen {
+        fn read_tracked(&self, path: &Path) -> Later<io::Result<Vec<u8>>> {
+            Box::pin(ready(std::fs::read(path)))
+        }
+
+        fn is_rename_blocked(&self, path: &Path) -> bool {
+            path == Path::new(self.0)
+        }
+
+        fn blocking_rename(&self, path: &Path) -> Option<Later<()>> {
+            let closes = self
+                .1
+                .lock()
+                .unwrap()
+                .take_if(|_| self.is_rename_blocked(path))?;
+            Some(Box::pin(closes.map(drop)))
+        }
+    }
+
+    #[test]
+    fn a_failed_write_of_a_sign_in_is_told_under_a_known_name_only() {
+        let kept = Arc::new(Kept::default());
+        let secrets = SecretsOnDisk {
+            writer: kept.clone(),
+        };
+        let write = |value: Value, source| secrets.write_json(Path::new("a"), &value, source);
+        assert!(write(json!(1), "jira_credential"));
+        assert!(!write(Value::Null, "somebody@example.com"));
+        let expected = [
+            ("a".to_owned(), json!(1), "jira_credential"),
+            ("a".to_owned(), Value::Null, "credential"),
+        ];
+        assert_eq!(*kept.0.lock().unwrap(), expected);
+    }
+
+    /// Windows refuses to rename over a file that is open, so the write of a worktree waits for the reader.
+    #[test]
+    fn a_worktree_waits_for_the_reader_of_the_file_it_replaces() {
+        let (close, closed) = oneshot::channel();
+        let files = StateFiles {
+            writer: Arc::new(Kept::default()),
+            open_reads: Arc::new(OneOpen("open", Mutex::new(Some(closed)))),
+        };
+        let free = files.open_read_blocking_rename("free");
+        assert!(free.now_or_never().is_some());
+        let mut waits = files.open_read_blocking_rename("open");
+        assert!((&mut waits).now_or_never().is_none(), "it is still open");
+        close.send(()).unwrap();
+        assert!(waits.now_or_never().is_some());
+    }
+
+    #[test]
+    fn a_saved_sign_in_is_copied_and_removed_and_one_that_is_gone_is_fine() {
         let folder = tempfile::tempdir().unwrap();
         let secrets = SecretsOnDisk {
-            writer: Arc::new(NoWrites),
+            writer: Arc::new(Kept::default()),
         };
         let file = folder.path().join("token.json");
         std::fs::write(&file, "{}").unwrap();
+        let copy = folder.path().join("copy.json");
+        secrets.copy(&file, &copy).unwrap();
         secrets.remove(&file).unwrap();
         assert!(!secrets.exists(&file));
         secrets.remove(&file).unwrap();
+        for missing in [secrets.read(&file).err(), secrets.copy(&file, &copy).err()] {
+            assert_eq!(missing.unwrap().kind(), io::ErrorKind::NotFound);
+        }
+        assert_eq!(secrets.read(&copy).unwrap(), "{}");
         // What cannot be removed is said, because the sign-in is still there.
         assert!(secrets.remove(folder.path()).is_err());
     }

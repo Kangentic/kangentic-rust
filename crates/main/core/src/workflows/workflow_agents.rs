@@ -357,14 +357,17 @@ impl TaskAgents for AgentsOfTasks {
     }
 }
 
+/// What a move failed with. `workflow_error_of` wrapped it.
+fn own_error(error: &WorkflowError) -> &(dyn std::error::Error + 'static) {
+    match error {
+        WorkflowError::App(inner) => &**inner,
+        other => other,
+    }
+}
+
 impl TaskStarts for AgentsOfTasks {
     fn start_blocked(&self, project_id: &str, task: &Task, error: &WorkflowError) -> Result<()> {
-        // `workflow_error_of` wrapped what the move failed with.
-        let error: &(dyn std::error::Error + 'static) = match error {
-            WorkflowError::App(inner) => &**inner,
-            other => other,
-        };
-        let (step, cause) = spawn_failure_of(error);
+        let (step, cause) = spawn_failure_of(own_error(error));
         self.notices.spawn_blocked(
             task,
             step,
@@ -808,6 +811,17 @@ impl Spending for WorkflowAgents {
     }
 }
 
+/// Why a message did not reach its agent. One that was typed counts as there, confirmed or not.
+fn why_missed(outcome: InjectionOutcome, reason: Option<&str>) -> Option<&str> {
+    let outcome = match outcome {
+        InjectionOutcome::Confirmed | InjectionOutcome::Unconfirmed => return None,
+        InjectionOutcome::Failed => "failed",
+        InjectionOutcome::Aborted => "aborted",
+        InjectionOutcome::Cancelled => "cancelled",
+    };
+    Some(reason.unwrap_or(outcome))
+}
+
 impl Messages for WorkflowAgents {
     fn paste(&self, message: AgentMessage, on_missed: Box<dyn FnOnce(&str)>) {
         self.messages.paste_in_background(BackgroundPaste {
@@ -815,18 +829,240 @@ impl Messages for WorkflowAgents {
             session_id: message.session_id,
             message: message.message,
             on_outcome: Box::new(move |report| {
-                let outcome = match report.outcome {
-                    InjectionOutcome::Confirmed | InjectionOutcome::Unconfirmed => return,
-                    InjectionOutcome::Failed => "failed",
-                    InjectionOutcome::Aborted => "aborted",
-                    InjectionOutcome::Cancelled => "cancelled",
-                };
-                on_missed(report.reason.as_deref().unwrap_or(outcome));
+                if let Some(why) = why_missed(report.outcome, report.reason.as_deref()) {
+                    on_missed(why);
+                }
             }),
             accept_held: false,
             into_running_turn: false,
             source: PasteSource::Automation,
             on_entered: None,
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use futures_util::FutureExt as _;
+    use kangentic_agent_common::agent::cli_target::{CliPlace, SshCliPlace};
+    use kangentic_automations::turn_app::InjectionVerifiers;
+    use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
+    use kangentic_ipc_helpers::worktree_setup_error::WorktreeSetupError;
+    use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
+    use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
+    use kangentic_shared_types::PermissionMode;
+
+    use super::*;
+
+    fn text(text: &str) -> Option<String> {
+        Some(text.to_owned())
+    }
+
+    fn place() -> CliPlace {
+        CliPlace::Ssh(SshCliPlace {
+            host_id: "host".to_owned(),
+            home: "/home/dev".to_owned(),
+            shell_name: "bash".to_owned(),
+            local_home: String::new(),
+            roots: Vec::new(),
+            linux_cli_path: None,
+            files: None,
+        })
+    }
+
+    fn login(kind: OrUnknown<AgentAccountKind>) -> AgentLogin {
+        let key = ("KEY".to_owned(), Secret("the key".to_owned()));
+        AgentLogin {
+            id: "account".to_owned(),
+            agent: "agent of the account".to_owned(),
+            kind,
+            env: IndexMap::from([key]),
+        }
+    }
+
+    /// Read-only, its folders and its mode keep the agent that plans from changing the project.
+    #[test]
+    fn the_command_of_a_planning_agent_has_all_that_the_workflow_asked_for() {
+        let folder = OrUnknown::Known(AgentAccountKind::Folder);
+        let target = CliTarget::new(place(), "/usr/bin/cli");
+        let command = AgentCommand {
+            agent_path: "cli".to_owned(),
+            task_id: "workflow".to_owned(),
+            prompt: text("Plan it"),
+            cwd: "/work".to_owned(),
+            permission_mode: PermissionMode::Plan,
+            project_root: "/root".to_owned(),
+            session_id: text("conversation"),
+            resume: true,
+            status_output_path: "/status".to_owned(),
+            events_output_path: "/events".to_owned(),
+            shell: "bash".to_owned(),
+            mcp_server_enabled: true,
+            browser_automation_enabled: true,
+            mcp_server: McpConnection {
+                url: "http://127.0.0.1/mcp".to_owned(),
+                token: Secret("the token".to_owned()),
+            },
+            model: text("model"),
+            effort: text("effort"),
+            read_only: true,
+            readable_directories: vec!["/readable".to_owned()],
+            pty_session_id: "session".to_owned(),
+            cli_target: Some(target.clone()),
+            account: Some(login(folder.clone())),
+            session_start_context: text("Another account"),
+        };
+        let expected = adapter::SpawnCommandOptions {
+            prompt: text("Plan it"),
+            project_root: text("/root"),
+            session_id: text("conversation"),
+            resume: true,
+            status_output_path: text("/status"),
+            events_output_path: text("/events"),
+            shell: text("bash"),
+            mcp_server_enabled: Some(true),
+            mcp_server_url: text("http://127.0.0.1/mcp"),
+            mcp_server_token: text("the token"),
+            browser_automation_enabled: true,
+            model: text("model"),
+            effort: text("effort"),
+            read_only: true,
+            readable_directories: vec!["/readable".to_owned()],
+            pty_session_id: text("session"),
+            cli_target: Some(target),
+            account: Some(service::ResolvedAccount {
+                id: "account".to_owned(),
+                agent: "agent of the account".to_owned(),
+                kind: folder,
+                env: Environment::from([("KEY".to_owned(), "the key".to_owned())]),
+            }),
+            session_start_context: text("Another account"),
+            ..adapter::SpawnCommandOptions::new("cli", "workflow", "/work", PermissionMode::Plan)
+        };
+        let options = whole_options(&command);
+        assert_eq!(format!("{options:?}"), format!("{expected:?}"));
+    }
+
+    /// An agent on a login it was not given would spend on another account.
+    #[test]
+    fn only_a_login_of_a_known_kind_starts_an_agent() {
+        let known = login_of(&login(OrUnknown::Known(AgentAccountKind::KeyFile))).unwrap();
+        assert_eq!(known.id, "account");
+        assert_eq!(known.agent, "agent of the account");
+        assert_eq!(known.kind, AgentAccountKind::KeyFile);
+        let key = Environment::from([("KEY".to_owned(), "the key".to_owned())]);
+        assert_eq!(known.env, key);
+        assert_eq!(secret(key), login(AgentAccountKind::KeyFile.into()).env);
+        let newer = OrUnknown::Unknown("of a newer version".to_owned());
+        assert!(login_of(&login(newer)).is_none());
+    }
+
+    #[test]
+    fn a_conversation_is_looked_for_where_its_agent_ran() {
+        let place = place();
+        let found = conversation(HistoryOf {
+            agent_session_id: "conversation",
+            cwd: "/work",
+            place: Some(&place),
+            reported_path: Some("/reported"),
+        });
+        let expected = adapter::Conversation {
+            agent_session_id: "conversation".to_owned(),
+            cwd: "/work".to_owned(),
+            place: Some(place),
+            reported_path: text("/reported"),
+        };
+        assert_eq!(found, expected);
+    }
+
+    /// The card names the step that failed, which it finds only in the app's own error.
+    #[test]
+    fn a_start_that_failed_names_its_step_and_its_cause() {
+        let setup = WorktreeSetupError::new("no space left".into());
+        for (error, step, cause) in [
+            (
+                WorkflowError::App(Box::new(setup)),
+                SpawnFailureStep::Worktree,
+                "no space left",
+            ),
+            (
+                WorkflowError::App("no such program".into()),
+                SpawnFailureStep::Agent,
+                "no such program",
+            ),
+            (
+                WorkflowError::Refused("not now".to_owned()),
+                SpawnFailureStep::Agent,
+                "not now",
+            ),
+        ] {
+            let (found, why) = spawn_failure_of(own_error(&error));
+            assert_eq!(found.as_str(), step.as_str());
+            assert_eq!(why.to_string(), cause);
+        }
+    }
+
+    /// A message that was typed is not told as lost, or the workflow would say it again.
+    #[test]
+    fn only_a_message_that_was_not_typed_was_missed() {
+        for (outcome, reason, why) in [
+            (InjectionOutcome::Confirmed, Some("late"), None),
+            (InjectionOutcome::Unconfirmed, None, None),
+            (InjectionOutcome::Failed, None, Some("failed")),
+            (InjectionOutcome::Aborted, None, Some("aborted")),
+            (InjectionOutcome::Cancelled, None, Some("cancelled")),
+            (
+                InjectionOutcome::Failed,
+                Some("it exited"),
+                Some("it exited"),
+            ),
+        ] {
+            assert_eq!(why_missed(outcome, reason), why, "{outcome:?}");
+        }
+    }
+
+    struct NoVerifiers;
+
+    impl InjectionVerifiers for NoVerifiers {
+        fn for_agent(&self, _: &str, _: Option<&str>, _: &str) -> Option<CommandVerifier> {
+            None
+        }
+    }
+
+    /// A workflow that took either for done would wait for an agent that never got it.
+    #[test]
+    fn no_task_is_moved_or_nudged_before_the_parts_that_do_it_are_made() {
+        let after = AfterWorkflows::default();
+        let mover = MoverLater(Rc::clone(&after.mover));
+        let moving = mover.move_task(TaskMove {
+            project_id: "project",
+            project_path: None,
+            task_id: "task",
+            to_swimlane_id: "column",
+            origin: WorkflowMoveOrigin::Workflow,
+            reason: "its turn",
+            from_turn_end_group: false,
+            sent_back_in: None,
+        });
+        let refused = moving.now_or_never().unwrap().unwrap_err();
+        assert_eq!(refused.to_string(), NO_SESSION);
+
+        let nudges = NudgesLater {
+            moves: Rc::clone(&after.rows),
+            verifiers: Rc::new(NoVerifiers),
+        };
+        let nudge = Nudge {
+            project_id: "project",
+            task_id: "task",
+            session_id: "session",
+            message: "Go on",
+            agent: None,
+            quiet_give_up_ms: 0.0,
+        };
+        let signal = CancellationToken::new();
+        let delivered = nudges.deliver(nudge, &signal).now_or_never().unwrap();
+        let failed = UndeliveredNudge::Failed(NO_SESSION.to_owned());
+        assert_eq!(delivered, Err(failed));
+        assert!(nudges.take_moved_message("task").is_none());
     }
 }

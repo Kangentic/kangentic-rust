@@ -127,6 +127,7 @@ mod with_the_tools {
 
     /// Another address of this computer that never leaves it. A server on every address would answer there too, and
     /// Windows would cover the screen with a question.
+    // runs-here: it listens on 127.0.0.1 alone, and the only process is git, in a temp folder
     #[tokio::test]
     async fn the_server_listens_on_one_address() {
         let desktop = start();

@@ -387,10 +387,8 @@ impl artifacts::Settings for AppSettings {
     }
 
     fn save_artifacts(&self, artifacts: ArtifactsConfig) -> bool {
-        match json!({ "artifacts": artifacts }) {
-            Value::Object(changes) => self.configs.save(&changes),
-            _ => false,
-        }
+        let changes = [("artifacts".to_owned(), json!(artifacts))];
+        self.configs.save(&changes.into_iter().collect())
     }
 }
 

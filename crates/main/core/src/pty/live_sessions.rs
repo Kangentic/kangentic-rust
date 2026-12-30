@@ -302,12 +302,16 @@ pub struct HeldReport(pub Rc<TaskReapReportHold>);
 
 impl ReapReportHold for HeldReport {
     fn settle(&self, outcome: LaterReapOutcome) {
-        self.0.settle(match outcome {
-            LaterReapOutcome::Failed => task_reap::LaterReapOutcome::Failed,
-            LaterReapOutcome::Done => task_reap::LaterReapOutcome::Done,
-            LaterReapOutcome::Skipped => task_reap::LaterReapOutcome::Skipped,
-            LaterReapOutcome::NoneDue => task_reap::LaterReapOutcome::NoneDue,
-        });
+        self.0.settle(outcome_for_report(outcome));
+    }
+}
+
+const fn outcome_for_report(outcome: LaterReapOutcome) -> task_reap::LaterReapOutcome {
+    match outcome {
+        LaterReapOutcome::Failed => task_reap::LaterReapOutcome::Failed,
+        LaterReapOutcome::Done => task_reap::LaterReapOutcome::Done,
+        LaterReapOutcome::Skipped => task_reap::LaterReapOutcome::Skipped,
+        LaterReapOutcome::NoneDue => task_reap::LaterReapOutcome::NoneDue,
     }
 }
 
@@ -815,5 +819,52 @@ mod tests {
         let gone = SessionsAfar(app_thread().0);
         assert_eq!(gone.raw_scrollback("s", Some(100)).await.unwrap(), "");
         assert!(gone.remote_transcript_settled("s").is_none());
+    }
+
+    /// Nobody may take a session that is gone for one that works or holds a folder.
+    #[test]
+    fn sessions_that_are_gone_work_on_nothing_and_are_in_no_folder() {
+        let gone = SessionsAfar(app_thread().0);
+        assert_eq!(gone.activity("s"), None);
+        assert!(!gone.is_turn_held_by_background_work("s"));
+        assert!(GitActionSessions::list(&gone).is_empty());
+        assert_eq!(gone.command_cwd("s"), None);
+        assert_eq!(gone.live_session_of_task("t"), None);
+        assert!(!gone.has_live_session_in("/work"));
+        assert_eq!(artifacts::Sessions::get(&gone, "s"), None);
+        let named = [
+            gone.agent_name("s"),
+            gone.project_id("s"),
+            gone.task_id("s"),
+            gone.design_agent_for("s"),
+            gone.project_id_of("s"),
+        ];
+        assert!(named.iter().all(Option::is_none), "{named:?}");
+        assert!(IndexedSessions::session(&gone, "s").is_none());
+    }
+
+    /// The report of a clean-up that failed says who asked for it, in the words of `TaskReapCaller`.
+    #[test]
+    fn a_report_of_a_clean_up_names_who_asked_and_what_came_later() {
+        for (asked, word) in [
+            (ReapCaller::DoneMove, "done_move"),
+            (ReapCaller::TaskCleanup, "task_cleanup"),
+            (ReapCaller::McpDelete, "mcp_delete"),
+            (ReapCaller::ProjectDelete, "project_delete"),
+            (ReapCaller::StartupSweep, "startup_sweep"),
+            (ReapCaller::CommandTerminal, "command_terminal"),
+            (ReapCaller::LostCommandTerminal, "lost_command_terminal"),
+            (ReapCaller::LeftoverList, "leftover_list"),
+        ] {
+            assert_eq!(caller(asked).as_str(), word);
+        }
+        for (outcome, word) in [
+            (LaterReapOutcome::Failed, "failed"),
+            (LaterReapOutcome::Done, "done"),
+            (LaterReapOutcome::Skipped, "skipped"),
+            (LaterReapOutcome::NoneDue, "none_due"),
+        ] {
+            assert_eq!(outcome_for_report(outcome).as_str(), word);
+        }
     }
 }

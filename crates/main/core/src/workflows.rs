@@ -585,8 +585,10 @@ impl EventLoop for Rules {
 
 #[cfg(test)]
 mod tests {
+    use indexmap::IndexMap;
     use kangentic_activity_tracking::{SystemClock, Timers};
     use kangentic_automations::app::{StoppedTasks, TaskStop};
+    use kangentic_core_link::{Role, Services, Update, Window, claim};
     use kangentic_db_repositories::{AutomationRunRepository, WorkflowTask};
     use kangentic_run_guard::RunGuard;
     use kangentic_workflows::app::Databases as _;
@@ -596,6 +598,8 @@ mod tests {
     use super::*;
     use crate::agent::agent_parts::AgentParts;
     use crate::agent::no_agents::NoAgents;
+    use crate::artifacts::design_app::gone::gone;
+    use crate::messages::AppPushes;
     use crate::window::desktop::PageNumbers;
 
     #[derive(Default)]
@@ -657,5 +661,122 @@ mod tests {
 
         notices.stopped_mark_changed(&project, &task.id);
         assert_eq!(*marks.0.borrow(), [(task.id, Some(TaskStop::Turn))]);
+    }
+
+    // runs-here: the link is one of this test, in a temp folder.
+    #[tokio::test]
+    async fn the_windows_and_the_board_hear_what_a_workflow_did() {
+        let gone = gone().await;
+        let notices = NoticesToWindows::new(&gone.desk, &gone.shared);
+        let mut services = Services::new();
+        services.share(gone.desk.pushes.state()).unwrap();
+        let claim = claim(&gone.guard, Role::Core).unwrap();
+        tokio::spawn(claim.serve(services, std::future::pending()));
+        let window = Window::connect(&gone.guard, Role::Core).await.unwrap();
+        let mut follower = window.follow::<AppPushes>().await.unwrap();
+        follower.next().await.unwrap();
+
+        let completed = json!({
+            "workflowId": "w", "title": "Paint", "taskCount": 2, "projectId": "p",
+        });
+        let stalled = json!({
+            "workflowId": "w", "projectId": "p", "taskId": "t", "taskTitle": "Paint it",
+            "reason": "It did not answer.",
+        });
+        let reopened = json!({
+            "projectId": "p", "workflowId": "w", "kind": "paused", "taskDisplayIds": [15],
+        });
+        notices.workflow_completed(&serde_json::from_value(completed.clone()).unwrap());
+        notices.workflow_stalled(&serde_json::from_value(stalled.clone()).unwrap());
+        notices.workflow_reopened(&serde_json::from_value(reopened.clone()).unwrap());
+        notices.task_moved_by_automation("p");
+        for (channel, params) in [
+            ("workflow:completed", json!({ "event": completed })),
+            ("workflow:stalled", json!({ "event": stalled })),
+            ("workflow:reopenNotice", json!({ "event": reopened })),
+            ("task:movedByAutomation", json!({ "projectId": "p" })),
+        ] {
+            let Update::Change { change, .. } = follower.next().await.unwrap() else {
+                panic!("nothing was missed");
+            };
+            assert_eq!((change.channel.as_str(), change.params), (channel, params));
+        }
+
+        let heard = Rc::new(RefCell::new(Vec::new()));
+        let hears = Rc::clone(&heard);
+        gone.shared.board.listen(move |project, change| {
+            hears
+                .borrow_mut()
+                .push(format!("{project} {:?} {:?}", change.change, change.ids));
+        });
+        notices.tasks_deleted("p", &["a".to_owned(), "b".to_owned()]);
+        notices.board_changed("q").unwrap();
+        let expected = [r#"p TaskDeleted ["a", "b"]"#, "q TaskUpdated []"];
+        assert_eq!(*heard.borrow(), expected);
+    }
+
+    #[derive(Default)]
+    struct Launches(RefCell<Vec<String>>);
+
+    impl LaunchReports for Launches {
+        fn preflight(&self, failure: PreflightFailure<'_>) {
+            let start = failure.start_path.as_str();
+            self.0.borrow_mut().push(format!(
+                "{} {} {:?} {start} {}",
+                failure.cause, failure.error, failure.agent, failure.already_counted
+            ));
+        }
+    }
+
+    /// A refusal is told to the user. Reported as a defect, it would hide the real ones.
+    // runs-here: it makes the parts that know the agents, and starts none of them.
+    #[tokio::test]
+    async fn a_refusal_of_the_engine_is_expected_and_a_failed_start_is_reported_as_a_workflows() {
+        let gone = gone().await;
+        let launches = Rc::new(Launches::default());
+        let reports = EngineReports {
+            reports: Rc::clone(&gone.shared.reports),
+            launches: launches.clone(),
+        };
+        let text = || "It is full.".to_owned();
+        assert!(reports.is_expected(&WorkflowError::Refused(text())));
+        assert!(reports.is_expected(&WorkflowError::Request(text())));
+        assert!(!reports.is_expected(&WorkflowError::App(text().into())));
+
+        reports.report_preflight_failure(&WorkflowError::Refused(text()));
+        let expected = ["workflow_agent It is full. None workflow false"];
+        assert_eq!(*launches.0.borrow(), expected);
+    }
+
+    // runs-here: it makes the parts that know the agents, and starts none of them.
+    #[tokio::test]
+    async fn a_plan_may_name_only_an_agent_that_the_app_knows() {
+        let gone = gone().await;
+        let known = KnownAgents {
+            registry: gone.known.registry,
+            list: gone.known.list,
+        };
+        let names = known.names();
+        assert!(!names.is_empty());
+        assert!(names.iter().all(|name| known.is_registered(name)));
+        assert!(!known.is_registered("nobody"));
+
+        let (cli_paths, discovered_models) = (IndexMap::new(), IndexMap::new());
+        let planned = |agent| PlannedOverrides {
+            agent: Some(agent),
+            model: None,
+            effort: None,
+            column_agent: None,
+            project_agent: None,
+            cli_paths: &cli_paths,
+            discovered_models: &discovered_models,
+        };
+        assert_eq!(known.rejection(planned(names[0].as_str())).await, None);
+        let expected = format!(
+            "agentOverride \"nobody\" is not a registered agent. Valid values: {}. \
+            Retrying this call unchanged will fail identically.",
+            names.join(", ")
+        );
+        assert_eq!(known.rejection(planned("nobody")).await, Some(expected));
     }
 }

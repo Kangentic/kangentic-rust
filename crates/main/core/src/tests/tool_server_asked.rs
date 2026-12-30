@@ -269,6 +269,51 @@ async fn an_agent_links_a_pull_request_and_an_issue_to_a_task() {
     );
 }
 
+/// Two agents that got one port would each take the other's page for their own.
+// runs-here: it listens on 127.0.0.1 alone, and starts no process
+#[tokio::test]
+async fn a_port_belongs_to_one_task_until_that_task_is_deleted() {
+    let desktop = start();
+    let agent = Agent::of(&desktop).await;
+    let mut numbers = Vec::new();
+    for title in ["First", "Second"] {
+        desktop.create(title, "To Do").await;
+        let sql = "SELECT CAST(MAX(display_id) AS TEXT) FROM tasks";
+        numbers.push(cell(&desktop, sql).await.unwrap());
+    }
+    let reserve = async |task: &str, count: u8| -> Vec<u16> {
+        let asked = json!({ "taskId": task, "count": count });
+        let told = agent.does("kangentic_reserve_dev_ports", asked).await;
+        let ports = told
+            .strip_prefix("Reserved ports ")
+            .and_then(|rest| rest.split_once(" for this task."));
+        let (ports, _) = ports.unwrap_or_else(|| panic!("{told}"));
+        let ports = ports.split(", ").map(|port| port.parse().unwrap());
+        ports.collect()
+    };
+    let check = async |task: &str, ports: &[u16]| {
+        let asked = json!({ "taskId": task, "ports": ports });
+        agent.does("kangentic_check_dev_ports", asked).await
+    };
+
+    let own = reserve(&numbers[0], 2).await;
+    assert_eq!(own.len(), 2);
+    assert_eq!(reserve(&numbers[0], 2).await, own, "it keeps its ports");
+    let others = reserve(&numbers[1], 2).await;
+    assert!(others.iter().all(|port| !own.contains(port)), "{others:?}");
+
+    let seen = check(&numbers[0], &others[..1]).await;
+    let expected = format!("Reserved by this task: {} (yours", own[0]);
+    assert!(seen.starts_with(&expected), "{seen}");
+    let expected = format!("Also checked: {} (reserved by another task", others[0]);
+    assert!(seen.contains(&expected), "{seen}");
+
+    let gone = json!({ "taskId": numbers[0] });
+    agent.does("kangentic_delete_task", gone).await;
+    let seen = check(&numbers[1], &own).await;
+    assert!(!seen.contains("reserved by another task"), "{seen}");
+}
+
 // runs-here: it listens on 127.0.0.1 alone, and the only process is git, in a temp folder
 #[tokio::test]
 async fn a_task_that_an_agent_puts_in_a_working_column_gets_its_worktree() {

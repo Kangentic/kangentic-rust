@@ -450,13 +450,13 @@ impl DictationWindow for PageOfDictation {
 /// The windows that pressed so far, by the numbers of their pages. The main one is under none, because its page has a new
 /// number after each load. A copy is the same ones.
 #[derive(Clone)]
-struct PagesOfDictation {
+pub struct PagesOfDictation {
     desktop: Desktop,
     open: Rc<RefCell<HashMap<Option<u32>, PageOfDictation>>>,
 }
 
 impl PagesOfDictation {
-    fn new(desktop: &Desktop) -> Self {
+    pub fn new(desktop: &Desktop) -> Self {
         let pages = Self {
             desktop: desktop.clone(),
             open: Rc::default(),
@@ -480,7 +480,7 @@ impl PagesOfDictation {
         (page != self.desktop.main_page_id()).then_some(page)
     }
 
-    fn of(&self, window: Option<u32>) -> PageOfDictation {
+    pub fn of(&self, window: Option<u32>) -> PageOfDictation {
         let mut open = self.open.borrow_mut();
         let made = open.entry(window).or_insert_with(|| {
             PageOfDictation(Arc::new(OnePage {
@@ -521,6 +521,8 @@ impl PagesOfDictation {
 mod tests {
     use std::convert::Infallible;
 
+    use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
+    use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
     use kangentic_shared_types::{DictationEngineId, DictationStartResult};
     use kangentic_transcription::owners::{DictationSessions, SessionOwners};
 
@@ -568,6 +570,62 @@ mod tests {
         session: &str,
     ) -> bool {
         press_and(owners, page, session, || {}).await
+    }
+
+    #[derive(Default)]
+    struct Told(Mutex<Vec<(String, HashMap<String, String>)>>);
+
+    impl ErrorReports for Told {
+        fn report_handled_error(&self, error: &Caught, details: ReportDetails) -> bool {
+            let tags = details.tags.into_iter().collect();
+            lock(&self.0).push((error.error().message.clone(), tags));
+            true
+        }
+
+        fn is_shutting_down(&self) -> bool {
+            false
+        }
+    }
+
+    #[test]
+    fn a_failure_is_reported_once_for_each_set_of_tags_and_a_lost_network_never() {
+        let told = Arc::new(Told::default());
+        let reports = Reports(ChokepointReporter::new("dictation", told.clone()));
+        let broken = CaughtError {
+            name: Some("Error".to_owned()),
+            message: "the model broke".to_owned(),
+            ..CaughtError::default()
+        };
+        let offline = CaughtError {
+            code: Some(ErrorCode::Text("ECONNRESET".to_owned())),
+            ..broken.clone()
+        };
+        assert!(reports.is_network_failure(&offline));
+        assert!(!reports.is_network_failure(&broken));
+
+        for (error, stage, engine) in [
+            (&offline, "start", "local"),
+            (&broken, "start", "local"),
+            // What only describes the press makes no new failure of it.
+            (&broken, "start", "cloud"),
+            (&broken, "finalize", "cloud"),
+        ] {
+            reports.report(FailureReport {
+                error: error.clone(),
+                tags: Tags::from([("stage", stage)]),
+                detail_tags: Tags::from([("engine", engine)]),
+            });
+        }
+        let told = lock(&told.0);
+        let said = |(message, tags): &(String, HashMap<String, String>)| {
+            let tags = ["source", "stage", "engine"].map(|name| tags[name].as_str());
+            format!("{message}: {}", tags.join(" "))
+        };
+        let expected = [
+            "Handled dictation failure: Error: dictation start local",
+            "Handled dictation failure: Error: dictation finalize cloud",
+        ];
+        assert_eq!(told.iter().map(said).collect::<Vec<_>>(), expected);
     }
 
     #[tokio::test]

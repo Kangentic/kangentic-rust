@@ -626,22 +626,40 @@ fn paste_failure<'a>(error: &'a (dyn Error + 'static)) -> Option<&'a PasteSubmit
     }
 }
 
+/// Whether it is certain that no key of the message reached the terminal.
+const fn typed_nothing(failure: &PasteFailure) -> bool {
+    matches!(
+        failure,
+        PasteFailure::Aborted { before_write: true }
+            | PasteFailure::Held {
+                stage: PasteHeldStage::Writing,
+                ..
+            }
+    )
+}
+
+/// What whoever sent the message reads. `message` is the text of the error for the log.
+fn words_for_sender(failure: &PasteFailure, message: &str) -> &'static str {
+    let (code, held_reason) = match failure {
+        PasteFailure::Aborted { .. } => (sender_words::PasteFailure::Aborted, None),
+        PasteFailure::Timeout => (sender_words::PasteFailure::Timeout, None),
+        PasteFailure::NoSubmissionEvidence(_) => {
+            (sender_words::PasteFailure::NoSubmissionEvidence, None)
+        }
+        PasteFailure::Held { reason, .. } => {
+            (sender_words::PasteFailure::Held, Some(reason.as_str()))
+        }
+    };
+    translate_paste_submit_error(code, message, held_reason)
+}
+
 impl PasteErrors for LivePasteErrors {
     fn user_facing_detail(&self, error: &(dyn Error + 'static)) -> Option<String> {
         paste_failure(error).map(|error| error.failure.detail())
     }
 
     fn wrote_nothing(&self, error: &(dyn Error + 'static)) -> bool {
-        paste_failure(error).is_some_and(|error| {
-            matches!(
-                error.failure,
-                PasteFailure::Aborted { before_write: true }
-                    | PasteFailure::Held {
-                        stage: PasteHeldStage::Writing,
-                        ..
-                    }
-            )
-        })
+        paste_failure(error).is_some_and(|error| typed_nothing(&error.failure))
     }
 
     fn reached_permission_prompt(&self, error: &(dyn Error + 'static)) -> bool {
@@ -650,17 +668,7 @@ impl PasteErrors for LivePasteErrors {
 
     fn sender_message(&self, error: &(dyn Error + 'static)) -> Option<String> {
         let error = paste_failure(error)?;
-        let (code, held_reason) = match &error.failure {
-            PasteFailure::Aborted { .. } => (sender_words::PasteFailure::Aborted, None),
-            PasteFailure::Timeout => (sender_words::PasteFailure::Timeout, None),
-            PasteFailure::NoSubmissionEvidence(_) => {
-                (sender_words::PasteFailure::NoSubmissionEvidence, None)
-            }
-            PasteFailure::Held { reason, .. } => {
-                (sender_words::PasteFailure::Held, Some(reason.as_str()))
-            }
-        };
-        Some(translate_paste_submit_error(code, &error.to_string(), held_reason).to_owned())
+        Some(words_for_sender(&error.failure, &error.to_string()).to_owned())
     }
 }
 
@@ -732,6 +740,11 @@ pub type Later<T> = Rc<OnceCell<T>>;
 mod tests {
     use std::cell::RefCell;
 
+    use kangentic_pty_lifecycle::terminal_submit::SESSION_EXITED_REASON;
+    use kangentic_pty_sessions::typing::paste_engine::{
+        PasteFailureFacts, PasteFailureReason, PasteOutputBucket,
+    };
+
     use super::*;
 
     /// Notes what it was given.
@@ -765,5 +778,106 @@ mod tests {
             assert!(error.contains("the cheapest model"), "{refused}: {error}");
         }
         assert_eq!(pasted.0.take(), ["use /model opus for it", "/model haiku"]);
+    }
+
+    /// Another text or time would look for a message that nobody sent, and the paste would press Enter again.
+    #[test]
+    fn a_paste_is_checked_by_its_own_text_from_the_start_of_the_transcript() {
+        let asked = Rc::new(RefCell::new(Vec::new()));
+        let seen = Rc::clone(&asked);
+        let verifier: CommandVerifier = Rc::new(move |text: &str, since: f64, mode| {
+            let is_submitted = mode == InjectionVerifyMode::Submitted;
+            let call = (text.to_owned(), since.to_bits(), is_submitted);
+            seen.borrow_mut().push(call);
+            Box::pin(async { Ok(true) })
+        });
+        let verifier = verifier_of_paste(verifier, "Paint the door".to_owned());
+        let answer = verifier(SubmissionContext::Paste).now_or_never();
+        assert!(matches!(answer, Some(Ok(true))));
+        let expected = [("Paint the door".to_owned(), 0.0_f64.to_bits(), true)];
+        assert_eq!(*asked.borrow(), expected);
+    }
+
+    fn held(reason: &str, stage: PasteHeldStage) -> PasteFailure {
+        PasteFailure::Held {
+            reason: reason.to_owned(),
+            stage,
+        }
+    }
+
+    fn no_evidence() -> PasteFailure {
+        PasteFailure::NoSubmissionEvidence(PasteFailureFacts {
+            reason: PasteFailureReason::NoSignal,
+            retried: true,
+            first_window_takes_data: true,
+            paste_mode_off: false,
+            settle_output: false,
+            first_window_bytes: PasteOutputBucket::None,
+            retry_window_bytes: None,
+        })
+    }
+
+    /// A message that may be in the terminal is not sent a second time.
+    #[test]
+    fn only_a_paste_that_stopped_before_its_first_key_wrote_nothing() {
+        for (failure, wrote_nothing) in [
+            (PasteFailure::Aborted { before_write: true }, true),
+            (held("a prompt", PasteHeldStage::Writing), true),
+            (
+                PasteFailure::Aborted {
+                    before_write: false,
+                },
+                false,
+            ),
+            (held("a prompt", PasteHeldStage::Enter), false),
+            (held("a prompt", PasteHeldStage::RetryEnter), false),
+            (PasteFailure::Timeout, false),
+            (no_evidence(), false),
+        ] {
+            assert_eq!(typed_nothing(&failure), wrote_nothing, "{failure:?}");
+        }
+    }
+
+    #[test]
+    fn the_sender_of_a_message_reads_what_became_of_it() {
+        const ENTER: &str = "Paste landed but Enter did not submit. \
+            Press Enter in the terminal to submit.";
+        const PROMPT: &str = "Agent has a permission prompt or modal open. \
+            Resolve it in the terminal, then send again.";
+        const EXITED: &str = "The agent exited before it took the message. Send it again.";
+        let exited = held(SESSION_EXITED_REASON, PasteHeldStage::Writing);
+        let waits = held("a prompt is open", PasteHeldStage::Writing);
+        let aborted = PasteFailure::Aborted { before_write: true };
+        let busy = "Paste timed out - the agent may be busy. Try again.";
+        for (failure, message, words) in [
+            (PasteFailure::Timeout, "", busy),
+            (no_evidence(), "no output", ENTER),
+            (no_evidence(), "it left bracketed-paste mode", PROMPT),
+            (exited, "", EXITED),
+            (waits, "", "Paste was cancelled."),
+            (aborted, "", "Paste was cancelled."),
+        ] {
+            assert_eq!(words_for_sender(&failure, message), words, "{failure:?}");
+        }
+    }
+
+    /// Keys at a permission prompt may have answered it, so that error has a name of its own.
+    #[test]
+    fn only_an_error_of_the_paste_itself_has_words_for_the_sender() {
+        let checked = PasteError::Verifier(Caught::named("Error", "no transcript"));
+        let prompt = KeysReachedPermissionPromptError;
+        let other = std::io::Error::other("the disk is full");
+        let errors: [(&(dyn Error + 'static), bool); 3] =
+            [(&checked, false), (&prompt, true), (&other, false)];
+        for (error, reached_prompt) in errors {
+            assert_eq!(
+                LivePasteErrors.reached_permission_prompt(error),
+                reached_prompt,
+                "{error}"
+            );
+            assert!(!LivePasteErrors.wrote_nothing(error), "{error}");
+            assert_eq!(LivePasteErrors.sender_message(error), None, "{error}");
+            assert_eq!(LivePasteErrors.user_facing_detail(error), None, "{error}");
+        }
     }
 }
