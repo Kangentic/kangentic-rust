@@ -202,9 +202,9 @@ mod tests {
     /// Without the tools for developers no page is one, and the launcher opens none.
     #[test]
     fn the_page_knows_that_it_is_a_preview() {
-        let is_preview = WindowStart::read(&[EPHEMERAL_ARGUMENT]).is_ephemeral_preview;
+        let is_preview = WindowStart::read_in(&[EPHEMERAL_ARGUMENT], IS_DEV).is_ephemeral_preview;
         assert_eq!(is_preview, IS_DEV);
-        assert!(!WindowStart::read::<&str>(&[]).is_ephemeral_preview);
+        assert!(!WindowStart::read_in::<&str>(&[], IS_DEV).is_ephemeral_preview);
     }
 
     /// The words for a worktree with this folder name, when the file says this. An empty text stands for no file.
@@ -276,7 +276,7 @@ mod tests {
         let file = serde_json::json!({ "number": 145, "title": title }).to_string();
         let name = words("145", &file).unwrap();
         assert_eq!(name, format!("#145 - {title}"));
-        let start = WindowStart::read(&[task_title_argument(&name)]);
+        let start = WindowStart::read_in(&[task_title_argument(&name)], IS_DEV);
         assert_eq!(start.preview_task_title, IS_DEV.then_some(name));
     }
 

@@ -8,8 +8,8 @@ use serde_json::Value;
 use crate::bridge::pty_port::ScrollbackReply;
 
 super::messages! {
-    /// Only a development build has these.
-    #[cfg(any(test, feature = "devtools"))]
+    /// Only a build with the tools for developers asks and answers these. They are written here for every build, because a
+    /// switch in this crate would compile all that use it twice.
     pub mod dev ("dev") {
         calls {
             Invoke CreateEphemeralProject "createEphemeralProject" = DEV_CREATE_EPHEMERAL_PROJECT {} -> Project;

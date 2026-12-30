@@ -13,9 +13,6 @@ pub const ERROR_REPORTING_ARGUMENT: &str = "--kangentic-error-reporting";
 const EPHEMERAL_ARGUMENT: &str = "--kangentic-ephemeral";
 const PREVIEW_TASK_TITLE_PREFIX: &str = "--kangentic-preview-task-title=";
 
-/// `__KANGENTIC_DEV__`. The tests of this crate have what only a build for developers has.
-const IS_DEV: bool = cfg!(any(test, feature = "devtools"));
-
 /// As a browser's `atob` reads base64 whose padding is off: the bits left over may be anything.
 const FORGIVING: GeneralPurpose = GeneralPurpose::new(
     &STANDARD,
@@ -71,8 +68,15 @@ pub struct WindowStart {
 }
 
 impl WindowStart {
+    /// In a build for users, which is no preview whatever its command line says.
     #[must_use]
     pub fn read<Argument: AsRef<str>>(command_line: &[Argument]) -> Self {
+        Self::read_in(command_line, false)
+    }
+
+    /// `is_dev` is `__KANGENTIC_DEV__` of the original: whether this build has the tools for developers.
+    #[must_use]
+    pub fn read_in<Argument: AsRef<str>>(command_line: &[Argument], is_dev: bool) -> Self {
         let after = |prefix: &str| {
             command_line
                 .iter()
@@ -97,9 +101,9 @@ impl WindowStart {
             warm_kind,
             locale: read_locale_argument(command_line),
             error_reporting: has(ERROR_REPORTING_ARGUMENT),
-            is_ephemeral_preview: IS_DEV && has(EPHEMERAL_ARGUMENT),
+            is_ephemeral_preview: is_dev && has(EPHEMERAL_ARGUMENT),
             preview_task_title: after(PREVIEW_TASK_TITLE_PREFIX)
-                .filter(|_| IS_DEV)
+                .filter(|_| is_dev)
                 .and_then(decode_text),
         }
     }
@@ -112,9 +116,9 @@ impl WindowStart {
 
 /// What goes into a window before any screen: first the two listeners for what nobody catches, so a screen
 /// that fails as it starts is reported, and then a development build's inspection tools.
-pub fn install(listen_for_uncaught: impl FnOnce(), install_devtools: impl FnOnce()) {
+pub fn install(is_dev: bool, listen_for_uncaught: impl FnOnce(), install_devtools: impl FnOnce()) {
     listen_for_uncaught();
-    if IS_DEV {
+    if is_dev {
         install_devtools();
     }
 }
@@ -129,7 +133,7 @@ mod tests {
     #[test]
     fn reads_the_command_line_as_the_original_does() {
         for case in load(env!("CARGO_MANIFEST_DIR"), "preload-window-start") {
-            let start = WindowStart::read(&case.argument::<Vec<String>>(0));
+            let start = WindowStart::read_in(&case.argument::<Vec<String>>(0), true);
             case.assert_returns(&json!({
                 "popOut": start.pop_out,
                 "warmKind": start.warm_kind,
@@ -166,6 +170,7 @@ mod tests {
         for case in load(env!("CARGO_MANIFEST_DIR"), "preload-start-order") {
             let steps = std::cell::RefCell::new(Vec::new());
             install(
+                true,
                 || steps.borrow_mut().extend(["error", "unhandledrejection"]),
                 || steps.borrow_mut().push("devtools"),
             );

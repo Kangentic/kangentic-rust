@@ -97,7 +97,6 @@ impl browser::OnAgentInput {
 macro_rules! messages {
     ($(
         $(#[doc = $about:literal])*
-        $(#[cfg($condition:meta)])?
         pub mod $module:ident ($api:literal) {
             $(calls { $(
                 $(#[doc = $call_doc:literal])*
@@ -114,7 +113,6 @@ macro_rules! messages {
         $(
             $(#[doc = $about])*
             #[doc = concat!("`", $api, "`")]
-            $(#[cfg($condition)])?
             pub mod $module {
                 use super::*;
 
@@ -158,7 +156,7 @@ macro_rules! messages {
             use $crate::bridge::messages::Push;
 
             let mut pushes = Vec::new();
-            $($(#[cfg($condition)])? {
+            $({
                 $($(pushes.push($crate::bridge::messages::PushShape {
                     channel: <$module::$push as Push>::CHANNEL,
                     method: <$module::$push as Push>::METHOD,
@@ -175,7 +173,7 @@ macro_rules! messages {
             use super::{Call, Push};
 
             let mut written = Vec::new();
-            $($(#[cfg($condition)])? {
+            $({
                 $($(written.push(super::tests::Written {
                     method: <$module::$call as Call>::METHOD,
                     kind: Some(<$module::$call as Call>::KIND),
