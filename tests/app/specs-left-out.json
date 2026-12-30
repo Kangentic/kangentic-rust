@@ -184,6 +184,20 @@
     "proof": "The recording `terminal-clipboard` in crates/renderer/utils/text/tests/recorded/terminal_text.rs has the key and what a picture of each kind pastes, and `keeps_every_habit_of_the_original` in crates/libraries/terminal-view/tests/view.rs has the marks around it. Its sibling with a text passes."
   },
   {
+    "file": "ui/mobile_devices_settings.rs",
+    "case": "Mobile Devices settings tab > the address field is the whole provenance claim: the shield marks only the hosted relay, and no badge returns",
+    "page": "ship",
+    "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
+    "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed. `only_a_development_build_offers_the_local_relay` in crates/renderer/components/settings/tabs/tests/behavior."
+  },
+  {
+    "file": "ui/monitor_confirm_and_detail_writes.rs",
+    "case": "Open on board from an Agent Monitor row > keyboard focus lands in the opened detail's terminal",
+    "page": "ship",
+    "reason": "It reads the log of the terminal through `window.__kangenticTerminalTrace`, which only a development page has. The page of the specs is built as the app that ships.",
+    "proof": "crates/renderer/utils/board/tests/recorded/focus.rs has the choice whether a terminal that has just come takes the focus, with the layers of windows and with something open over them."
+  },
+  {
     "file": "ui/announcements.rs",
     "case": "Announcements page and the News item > the Developer tab seed button fills every announcement surface at once",
     "page": "ship",
@@ -196,20 +210,6 @@
     "page": "ship",
     "reason": "It needs a development build. The page of the specs is built as the app that ships, which has no such key.",
     "proof": "With `--devtools` the page is a development build, and GitHub plays that one."
-  },
-  {
-    "file": "ui/mobile-devices-settings.spec.ts",
-    "case": "Mobile Devices settings tab > the address field is the whole provenance claim: the shield marks only the hosted relay, and no badge returns",
-    "page": "ship",
-    "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
-    "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed. `only_a_development_build_offers_the_local_relay` in crates/renderer/components/settings/tabs/tests/behavior."
-  },
-  {
-    "file": "ui/monitor-confirm-and-detail-writes.spec.ts",
-    "case": "Open on board from an Agent Monitor row > keyboard focus lands in the opened detail's terminal",
-    "page": "ship",
-    "reason": "It reads the log of the terminal through `window.__kangenticTerminalTrace`, which only a development page has. The page of the specs is built as the app that ships.",
-    "proof": "crates/renderer/utils/board/tests/recorded/focus.rs has the choice whether a terminal that has just come takes the focus, with the layers of windows and with something open over them."
   },
   {
     "file": "ui/onboarding-walkthrough.spec.ts",

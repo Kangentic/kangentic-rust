@@ -380,7 +380,7 @@ test.describe('Settings Panel', () => {
     // from project-overridable to global-only. This pins the actual write
     // path, not just the UI copy.
     await openSettings();
-    await page.getByRole('button', { name: 'Terminal', exact: true }).click();
+    await page.getByTestId('settings-tab-list').getByRole('button', { name: 'Terminal', exact: true }).click();
 
     const fontSizeRow = page.locator('[data-testid="setting-row-terminal.fontSize"]');
     const fontSizeInput = fontSizeRow.locator('input');
@@ -441,7 +441,7 @@ test.describe('Settings Panel', () => {
     // Goes RED if the `fontSize <= TERMINAL_FONT_SIZE_MAX` clause is removed
     // from FontSizeField.
     await openSettings();
-    await page.getByRole('button', { name: 'Terminal', exact: true }).click();
+    await page.getByTestId('settings-tab-list').getByRole('button', { name: 'Terminal', exact: true }).click();
     await recordFontSizeWrites();
 
     try {
@@ -488,7 +488,7 @@ test.describe('Settings Panel', () => {
     // A rejected keystroke used to be silent, and a held draft hid a change made
     // elsewhere (another window, an agent, a hand-edited config) until blur.
     await openSettings();
-    await page.getByRole('button', { name: 'Terminal', exact: true }).click();
+    await page.getByTestId('settings-tab-list').getByRole('button', { name: 'Terminal', exact: true }).click();
 
     const fontSizeInput = page.locator('[data-testid="setting-row-terminal.fontSize"] input');
     try {
@@ -541,7 +541,7 @@ test.describe('Settings Panel', () => {
     // The font list is mocked (mock-electron-api.js font.getAvailable) to a
     // fixed list so this stays deterministic across dev machines and CI.
     await openSettings();
-    await page.getByRole('button', { name: 'Terminal', exact: true }).click();
+    await page.getByTestId('settings-tab-list').getByRole('button', { name: 'Terminal', exact: true }).click();
 
     const fontFamilyRow = page.locator('[data-testid="setting-row-terminal.fontFamily"]');
     const fontFamilyInput = fontFamilyRow.locator('[data-testid="terminal-font-family"]');
@@ -586,7 +586,7 @@ test.describe('Settings Panel', () => {
     // artificial delay to create a real, deterministic window to observe the
     // mid-flight display value against.
     await openSettings();
-    await page.getByRole('button', { name: 'Terminal', exact: true }).click();
+    await page.getByTestId('settings-tab-list').getByRole('button', { name: 'Terminal', exact: true }).click();
 
     const fontFamilyRow = page.locator('[data-testid="setting-row-terminal.fontFamily"]');
     const fontFamilyInput = fontFamilyRow.locator('[data-testid="terminal-font-family"]');
@@ -660,7 +660,7 @@ test.describe('Settings Panel', () => {
 
   test('Terminal tab Font Family filters suggestions as you type and shows an empty state for no matches', async () => {
     await openSettings();
-    await page.getByRole('button', { name: 'Terminal', exact: true }).click();
+    await page.getByTestId('settings-tab-list').getByRole('button', { name: 'Terminal', exact: true }).click();
 
     const fontFamilyRow = page.locator('[data-testid="setting-row-terminal.fontFamily"]');
     const fontFamilyInput = fontFamilyRow.locator('[data-testid="terminal-font-family"]');
@@ -694,7 +694,7 @@ test.describe('Settings Panel', () => {
 
   test('Terminal tab Font Family dropdown closes when clicking outside', async () => {
     await openSettings();
-    await page.getByRole('button', { name: 'Terminal', exact: true }).click();
+    await page.getByTestId('settings-tab-list').getByRole('button', { name: 'Terminal', exact: true }).click();
 
     const fontFamilyRow = page.locator('[data-testid="setting-row-terminal.fontFamily"]');
     const fontFamilyInput = fontFamilyRow.locator('[data-testid="terminal-font-family"]');
@@ -713,7 +713,7 @@ test.describe('Settings Panel', () => {
 
   test('Terminal tab Font Family keyboard: ArrowDown moves focus into the option list, Escape closes it', async () => {
     await openSettings();
-    await page.getByRole('button', { name: 'Terminal', exact: true }).click();
+    await page.getByTestId('settings-tab-list').getByRole('button', { name: 'Terminal', exact: true }).click();
 
     const fontFamilyRow = page.locator('[data-testid="setting-row-terminal.fontFamily"]');
     const fontFamilyInput = fontFamilyRow.locator('[data-testid="terminal-font-family"]');
