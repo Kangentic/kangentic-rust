@@ -1,10 +1,12 @@
-//! How many cards a column draws while the first board of a page fills.
+//! How many cards a column draws while a board fills: the first one of a page, the one of a project that opens, and one
+//! that comes back from the Backlog.
 //!
 //! A board of 500 tasks shows some 60 of them. Drawing the rest first held up its first picture, and nobody could see
-//! them. So a page can start with the cards of one screen, and add the others in pieces shorter than a frame. The
+//! them. So a board can start with the cards of one screen, and get the others in pieces shorter than a frame. The
 //! column's number, its order and its drag list hold every task from the start, and the page at the end is the same.
 //!
-//! Nothing is held back unless the page calls [`draw_the_screen_first`], which it does before its first drawing.
+//! Nothing is held back unless the page calls [`draw_the_screen_first`], which it does before its first drawing, or
+//! [`CardFill::begin`], when another board comes or the same one comes back.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -68,14 +70,6 @@ fn piece_after(piece: usize, frame_ms: f64) -> usize {
     }
 }
 
-/// Holds nothing back on a board of so few tasks. Call it before that board is drawn.
-pub fn draw_a_small_board_whole(screens: &Screens, tasks: usize) {
-    if tasks < WORTH_IT {
-        let _screens = screens.enter();
-        *LIMIT.write() = None;
-    }
-}
-
 /// Holds back what does not fit on the screen. Call it before the first drawing.
 pub fn draw_the_screen_first() {
     let (_, height) = page::window_size();
@@ -84,85 +78,152 @@ pub fn draw_the_screen_first() {
     }
 }
 
-/// What makes a person need a card that is not there yet.
-type Hurries = Rc<RefCell<Vec<Listener>>>;
+/// Adds the cards that were held back, a few in each frame. One lasts as long as the page, and a new board ends what is
+/// left of the one before it. A clone is the same.
+#[derive(Clone)]
+pub struct CardFill(Rc<FillState>);
 
-/// Adds the cards that were held back, a few in each frame. `longest` is how many the longest column has. Scrolling a
-/// column, pressing into one or a key in one brings all of them at once. A press elsewhere is answered first.
-pub fn draw_the_rest(screens: Screens, longest: impl Fn() -> usize + 'static) {
-    let is_whole = {
-        let _screens = screens.enter();
-        LIMIT.peek().is_none()
-    };
-    if is_whole {
-        return;
-    }
-    let hurries = Hurries::default();
-    let rests_until = Rc::new(Cell::new(0.0));
-    if let Some(window) = page::window() {
-        let hear = |name| {
-            let (screens, hurries) = (screens.clone(), Rc::clone(&hurries));
-            let rests_until = Rc::clone(&rests_until);
-            Listener::capture(&window, name, move |event| {
-                if !is_in_a_column(&event) {
-                    rests_until.set(page::now() + AFTER_A_PRESS_MS);
-                    return;
-                }
-                let _screens = screens.enter();
-                *LIMIT.write() = None;
-                // This is one of them, so they go after it.
-                let hurries = hurries.take();
-                next_frame(move || drop(hurries));
-            })
-        };
-        hurries.replace(vec![hear("wheel"), hear("pointerdown"), hear("keydown")]);
-    }
-    let fill = Fill {
-        screens,
-        longest: Rc::new(longest),
-        hurries,
-        rests_until,
-        piece: FEWEST,
-        began: page::now(),
-    };
-    fill.go_on();
+struct FillState {
+    screens: Screens,
+    turns: Turns,
+    /// What makes a person need a card that is not there yet.
+    hurries: RefCell<Vec<Listener>>,
+    rests_until: Cell<f64>,
 }
 
-/// What is left to draw.
-struct Fill {
-    screens: Screens,
+/// Which board is the newest.
+#[derive(Default)]
+struct Turns(Cell<u64>);
+
+impl Turns {
+    fn next(&self) -> u64 {
+        self.0.set(self.0.get() + 1);
+        self.0.get()
+    }
+
+    fn is_newest(&self, turn: u64) -> bool {
+        self.0.get() == turn
+    }
+}
+
+/// How many cards of a board with so many tasks a column draws first, in a window this high.
+fn first_limit(tasks: usize, height: f64) -> Option<usize> {
+    (tasks >= WORTH_IT && height > 0.0).then(|| that_fit(height))
+}
+
+impl CardFill {
+    #[must_use]
+    pub fn new(screens: Screens) -> Self {
+        Self(Rc::new(FillState {
+            screens,
+            turns: Turns::default(),
+            hurries: RefCell::default(),
+            rests_until: Cell::new(0.0),
+        }))
+    }
+
+    /// A board with so many tasks is about to be drawn. Holds back what does not fit on the screen, or nothing on a small
+    /// board. What comes back is for [`Self::draw_the_rest`].
+    #[must_use]
+    pub fn begin(&self, tasks: usize) -> u64 {
+        let (_, height) = page::window_size();
+        let _before = self.0.hurries.take();
+        self.limit_to(first_limit(tasks, height));
+        self.0.turns.next()
+    }
+
+    /// Adds the others, once the first ones are on the screen. `longest` is how many the longest column has. Scrolling a
+    /// column, pressing into one or a key in one brings all of them at once. A press elsewhere is answered first.
+    pub fn draw_the_rest(&self, turn: u64, longest: impl Fn() -> usize + 'static) {
+        if !self.0.turns.is_newest(turn) || self.limit().is_none() {
+            return;
+        }
+        if let Some(window) = page::window() {
+            let hear = |name| {
+                let fill = self.clone();
+                Listener::capture(&window, name, move |event| {
+                    if !is_in_a_column(&event) {
+                        fill.0.rests_until.set(page::now() + AFTER_A_PRESS_MS);
+                        return;
+                    }
+                    fill.limit_to(None);
+                    // This is one of them, so they go after it.
+                    let hurries = fill.0.hurries.take();
+                    next_frame(move || drop(hurries));
+                })
+            };
+            let hurries = vec![hear("wheel"), hear("pointerdown"), hear("keydown")];
+            self.0.hurries.replace(hurries);
+        }
+        let rest = Rest {
+            fill: self.clone(),
+            turn,
+            longest: Rc::new(longest),
+            piece: FEWEST,
+            began: page::now(),
+        };
+        rest.go_on();
+    }
+
+    fn limit(&self) -> Option<usize> {
+        let _screens = self.0.screens.enter();
+        *LIMIT.peek()
+    }
+
+    fn limit_to(&self, limit: Option<usize>) {
+        let _screens = self.0.screens.enter();
+        if *LIMIT.peek() != limit {
+            *LIMIT.write() = limit;
+        }
+    }
+}
+
+/// The columns of the board that shows, by which another one is told.
+#[derive(Default)]
+pub struct ShownColumns(RefCell<Vec<String>>);
+
+impl ShownColumns {
+    /// Whether these are the columns of another board. A board that only gained or lost one is the same.
+    #[must_use]
+    pub fn change_to(&self, columns: Vec<String>) -> bool {
+        let before = self.0.replace(columns);
+        let now = self.0.borrow();
+        !now.is_empty() && !now.iter().any(|column| before.contains(column))
+    }
+}
+
+/// What is left to draw of one board.
+struct Rest {
+    fill: CardFill,
+    turn: u64,
     longest: Rc<dyn Fn() -> usize>,
-    hurries: Hurries,
-    rests_until: Rc<Cell<f64>>,
     piece: usize,
     /// When the last piece was added.
     began: f64,
 }
 
-impl Fill {
+impl Rest {
     fn go_on(self) {
         next_frame(move || self.add());
     }
 
     fn add(mut self) {
+        let fill = &self.fill;
+        if !fill.0.turns.is_newest(self.turn) {
+            return;
+        }
         let now = page::now();
-        if now < self.rests_until.get() {
+        if now < fill.0.rests_until.get() {
             self.began = now;
             return self.go_on();
         }
         self.piece = piece_after(self.piece, now - self.began);
         self.began = now;
-        let is_done = {
-            let _screens = self.screens.enter();
-            let limit = *LIMIT.peek();
-            let next = limit.and_then(|limit| after(limit, self.piece, (self.longest)()));
-            if limit != next {
-                *LIMIT.write() = next;
-            }
-            next.is_none()
-        };
-        if is_done {
-            self.hurries.take();
+        let limit = fill.limit();
+        let next = limit.and_then(|limit| after(limit, self.piece, (self.longest)()));
+        fill.limit_to(next);
+        if next.is_none() {
+            fill.0.hurries.take();
         } else {
             self.go_on();
         }
@@ -200,6 +261,38 @@ mod tests {
             None,
             "a short board is there at once"
         );
+    }
+
+    #[test]
+    fn only_a_large_board_in_a_window_is_held_back() {
+        assert_eq!(first_limit(WORTH_IT, 900.0), Some(that_fit(900.0)));
+        assert_eq!(first_limit(WORTH_IT - 1, 900.0), None);
+        assert_eq!(first_limit(500, 0.0), None, "there is no window yet");
+    }
+
+    #[test]
+    fn a_new_board_ends_what_is_left_of_the_one_before() {
+        let turns = Turns::default();
+        let first = turns.next();
+        assert!(turns.is_newest(first));
+        let second = turns.next();
+        assert!(!turns.is_newest(first));
+        assert!(turns.is_newest(second));
+    }
+
+    #[test]
+    fn a_board_is_another_one_when_it_shares_no_column() {
+        let shown = ShownColumns::default();
+        let change = |columns: &[&str]| {
+            let columns = columns.iter().map(|column| (*column).to_owned());
+            shown.change_to(columns.collect())
+        };
+        assert!(change(&["a", "b"]));
+        assert!(!change(&["b", "a", "c"]), "a new column");
+        assert!(!change(&["c"]), "columns that were removed");
+        assert!(change(&["d", "e"]), "another project");
+        assert!(!change(&[]), "no project");
+        assert!(change(&["d", "e"]), "a project after none");
     }
 
     #[test]
