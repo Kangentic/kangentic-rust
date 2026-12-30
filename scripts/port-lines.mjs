@@ -222,8 +222,9 @@ export async function measure({ crates = [], name = process.platform, features =
   const asJson = '--message-format=json-render-diagnostics';
   const programs = [];
   const builds = [['test', ...options, ...selected, '--tests', '--no-run', asJson]];
-  // Its tests start the app's program, which counts too.
-  if (names.has(RUNNING_AGENT)) builds.push(['build', ...options, ...selected, ...(names.has(APP) ? [] : ['-p', APP]), '--tests', '--bins', asJson]);
+  // Its tests start the app's program, which counts too, and that one puts the program of a host on it.
+  const itStarts = [APP, 'kangentic-remote-host-program'].filter((crate) => !names.has(crate)).flatMap((crate) => ['-p', crate]);
+  if (names.has(RUNNING_AGENT)) builds.push(['build', ...options, ...selected, ...itStarts, '--tests', '--bins', asJson]);
   if (examples.length > 0) builds.push(['build', ...options, ...selected, ...examples.flatMap((example) => ['--example', example]), asJson]);
   for (const args of builds) {
     const { status, text } = works('cargo', args, counters, { shows: false });

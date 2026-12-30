@@ -81,7 +81,7 @@ async fn found<T>(what: &str, limit: Duration, mut look: impl AsyncFnMut() -> Op
 }
 
 impl AgentRun {
-    async fn begin_answering() -> Self {
+    pub(super) async fn begin_answering() -> Self {
         let core = Self::begin(TestBox::here().unwrap()).await;
         write_answering_agent(core.folder.path(), &core.read);
         core
@@ -246,20 +246,20 @@ async fn the_chosen_agent_names_a_command_terminal_after_its_first_prompt() {
 }
 
 /// A workflow of the open project.
-struct Plan<'a> {
-    core: &'a AgentRun,
-    place: Value,
+pub(super) struct Plan<'a> {
+    pub(super) core: &'a AgentRun,
+    pub(super) place: Value,
 }
 
 impl Plan<'_> {
-    async fn ask(&self, name: &str, more: Value) -> Value {
+    pub(super) async fn ask(&self, name: &str, more: Value) -> Value {
         let mut fields = self.place.clone();
         let more = more.as_object().unwrap().clone();
         fields.as_object_mut().unwrap().extend(more);
         self.core.ask(name, fields).await
     }
 
-    async fn add(&self, title: &str) -> Value {
+    pub(super) async fn add(&self, title: &str) -> Value {
         let key = self
             .ask("workflow:addTask", json!({ "input": { "title": title } }))
             .await;
@@ -269,19 +269,19 @@ impl Plan<'_> {
     }
 
     /// The id of a task of the plan, once it has one.
-    async fn task(&self, title: &str) -> Option<String> {
+    pub(super) async fn task(&self, title: &str) -> Option<String> {
         let detail = self.ask("workflow:get", json!({})).await;
         let tasks = detail["tasks"].as_array().unwrap().iter();
         let mut named = tasks.filter(|task| task["title"] == json!(title));
         named.next()?["task"]["id"].as_str().map(str::to_owned)
     }
 
-    async fn state(&self) -> Value {
+    pub(super) async fn state(&self) -> Value {
         self.ask("workflow:get", json!({})).await["workflow"]["state"].clone()
     }
 }
 
-async fn plan(core: &AgentRun) -> Plan<'_> {
+pub(super) async fn plan(core: &AgentRun) -> Plan<'_> {
     let project = core.project().await.id;
     let asked = json!({ "projectId": project, "sourceTaskId": null });
     let made = core.ask("workflow:create", asked).await;
