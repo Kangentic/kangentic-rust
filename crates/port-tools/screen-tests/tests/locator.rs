@@ -144,6 +144,13 @@ pub trait Find {
         ))
     }
 
+    fn get_by_alt_text(&self, text: impl Into<Text>) -> Locator {
+        self.locator(&format!(
+            "internal:attr=[alt={}]",
+            in_attribute(&text.into(), false)
+        ))
+    }
+
     fn get_by_title(&self, text: impl Into<Text>) -> Locator {
         self.locator(&format!(
             "internal:attr=[title={}]",
@@ -275,6 +282,14 @@ impl Locator {
             button: Button::Right,
             ..Click::default()
         });
+    }
+
+    /// A click while this key is held, such as `ControlOrMeta`.
+    #[track_caller]
+    pub fn click_holding(&self, key: &str) {
+        self.page.key_down(key);
+        self.click();
+        self.page.key_up(key);
     }
 
     #[track_caller]
@@ -467,6 +482,26 @@ impl Locator {
     pub fn all_text_contents(&self) -> Vec<String> {
         let texts = self.evaluate_all("(all) => all.map((one) => one.textContent ?? '')");
         serde_json::from_value(texts).expect("a list of texts")
+    }
+
+    /// Marks the whole text, of a field or of any other element.
+    #[track_caller]
+    pub fn select_text(&self) {
+        self.evaluate(
+            "(element) => {
+              element.scrollIntoViewIfNeeded();
+              if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
+                element.select();
+                element.focus();
+                return;
+              }
+              const range = document.createRange();
+              range.selectNodeContents(element);
+              const selection = getSelection();
+              selection.removeAllRanges();
+              selection.addRange(range);
+            }",
+        );
     }
 
     /// Scrolls until it is in view. One that is in view stays where it is, and one that is not drawn yet is waited for.
