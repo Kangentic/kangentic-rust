@@ -346,6 +346,10 @@ fn goes_on_from_the_last_row_that_was_kept() {
     change("thinking", "idle", 7);
     refuses(false);
     assert_eq!(rows(), [("thinking".to_owned(), None)], "it still runs");
+    refuses(true);
+    by_shell();
+    refuses(false);
+    assert_eq!(rows(), [("thinking".to_owned(), None)], "no split was kept");
     by_shell();
     assert_eq!(
         rows(),
