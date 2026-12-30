@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use kangentic_browser_page::{Check, Text};
 use serde::Serialize;
 
+use crate::counted::{count, uncounted};
 use crate::locator::Locator;
 use crate::steps::{attempt, is_over, left, step_limit};
 
@@ -45,6 +46,7 @@ impl Expect<'_> {
     #[track_caller]
     fn check(&self, check: &Check) {
         let not = if self.is_not { "not " } else { "" };
+        count(&format!("{not}{}", name_of(check)));
         let selector = self.locator.selector();
         let limit = step_limit(Some(self.limit));
         let engine = self.locator.page().engine();
@@ -187,6 +189,32 @@ impl Expect<'_> {
     }
 }
 
+/// Playwright's name for it, by which the two kinds of tests are held against each other.
+fn name_of(check: &Check) -> &'static str {
+    match check {
+        Check::Visible => "toBeVisible",
+        Check::Hidden => "toBeHidden",
+        Check::Attached => "toBeAttached",
+        Check::Enabled => "toBeEnabled",
+        Check::Disabled => "toBeDisabled",
+        Check::Editable => "toBeEditable",
+        Check::Empty => "toBeEmpty",
+        Check::Focused => "toBeFocused",
+        Check::Checked => "toBeChecked",
+        Check::InViewport(_) => "toBeInViewport",
+        Check::Count(_) => "toHaveCount",
+        Check::Text(_) | Check::Texts(_) => "toHaveText",
+        Check::ContainsText(_) => "toContainText",
+        Check::Value(_) => "toHaveValue",
+        Check::Class(_) => "toHaveClass",
+        Check::Attribute(..) | Check::SomeAttribute(_) => "toHaveAttribute",
+        Check::Css(..) => "toHaveCSS",
+        Check::JsProperty(..) => "toHaveJSProperty",
+        Check::AccessibleName(_) => "toHaveAccessibleName",
+        Check::AccessibleDescription(_) => "toHaveAccessibleDescription",
+    }
+}
+
 /// Reads something again and again until it is right. `read` runs at least once. What is right only after the time is not right.
 pub fn poll<T, F: FnMut() -> T>(read: F) -> Poll<F> {
     Poll {
@@ -216,11 +244,12 @@ impl<T: Debug, F: FnMut() -> T> Poll<F> {
 
     #[track_caller]
     pub fn until(mut self, is_right: impl Fn(&T) -> bool) -> T {
+        count("poll");
         let end = Instant::now() + Duration::from_millis(self.limit).min(left());
         for turn in 0.. {
-            let seen = (self.read)();
+            let seen = uncounted(&mut self.read);
             let rest = end.saturating_duration_since(Instant::now());
-            let is_right = is_right(&seen);
+            let is_right = uncounted(|| is_right(&seen));
             assert!(
                 !rest.is_zero(),
                 "expect.poll: {} {seen:?} after {} ms",
@@ -245,6 +274,7 @@ impl<T: Debug, F: FnMut() -> T> Poll<F> {
     where
         T: PartialEq<W>,
     {
+        count("poll");
         let said = format!("{wanted:?}");
         let limit = self.limit;
         let mut last = None;
@@ -273,7 +303,7 @@ impl<F: FnMut() -> bool> Poll<F> {
     fn settles(mut self) -> bool {
         let end = Instant::now() + Duration::from_millis(self.limit).min(left());
         for turn in 0.. {
-            let is_right = (self.read)();
+            let is_right = uncounted(&mut self.read);
             let rest = end.saturating_duration_since(Instant::now());
             if is_right || rest.is_zero() {
                 return is_right && !rest.is_zero();
@@ -288,9 +318,10 @@ impl<F: FnMut() -> bool> Poll<F> {
 /// Does all of `part` again until none of it fails. The last failure is the one that is told.
 #[track_caller]
 pub fn until_it_passes(limit: u64, mut part: impl FnMut()) {
+    count("toPass");
     let end = Instant::now() + Duration::from_millis(limit).min(left());
     for turn in 0.. {
-        let ended = attempt(&mut part);
+        let ended = attempt(|| uncounted(&mut part));
         let rest = end.saturating_duration_since(Instant::now());
         match ended {
             Ok(()) => {

@@ -30,6 +30,10 @@
 //
 //   node scripts/port-ci.mjs crates [2/3] <names>
 //                                              clippy and the tests of a few crates, or of a part of them
+//   node scripts/port-ci.mjs original-page     builds the page of the frozen Electron app into dist/ui-bundle, for the proof
+//   node scripts/port-ci.mjs proof <2/4> <names>
+//                                              plays the second of four parts of the proof that files in Rust can take the place of those in
+//                                              TypeScript (scripts/port-spec/same-tests.mjs). `list` in place of the part joins what all found
 //   node scripts/port-ci.mjs new-lines         whether a test runs each line that this branch changed. On Windows only
 //   node scripts/port-ci.mjs specs <files>     a few screen files. It builds the page when there is none
 //   node scripts/port-ci.mjs chosen            what a run by hand asks for, from RUN, NAMES and PART
@@ -71,7 +75,7 @@ import { computerLine, meterLine, openMeter } from './port-ci/meter.mjs';
 import { brokenCrates } from './port-ci/ours.mjs';
 import { installPackages, keepPackages } from './port-ci/packages.mjs';
 import { BUILD, keepPrograms, programFiles } from './port-ci/programs.mjs';
-import { CANVAS_FILE, programShards, readSeconds, screenShards, writeSeconds } from './port-ci/screens.mjs';
+import { CANVAS_FILE, programShards, proofShards, readSeconds, screenShards, writeSeconds } from './port-ci/screens.mjs';
 import {
   APP, buildEnvironment, checkSteps, CLIPPY_PARTS, clippyOf, clippySteps, cratesIn, cratesInPart, cratesOf, namedCrates, recordingSteps, testSteps, TOOLS_GROUP, toolsSteps,
 } from './port-ci/steps.mjs';
@@ -80,6 +84,8 @@ import { IN_PARTS } from './port-box/inside.mjs';
 import { changedHere, cratesToCount, look } from './port-lines.mjs';
 import { HELD } from './port-own-parts.mjs';
 import { bindgenPlace } from './port-page-tests.mjs';
+import { allSpecs, readGroups } from './port-spec/files.mjs';
+import { pairOf } from './port-spec/proof.mjs';
 import { isRust } from './port-spec/rust-screens.mjs';
 import { parseShardArgument } from './ui-shard-plan.mjs';
 
@@ -89,6 +95,8 @@ const PAGE = path.join(ROOT, 'dist', 'port-ci', 'page');
 const APP_PAGE = path.join(ROOT, 'dist', 'port-ci', 'app-page');
 const CANVAS_PAGE = path.join(APP_PAGE, 'viewer');
 const SCREEN_PROGRAM = path.join(ROOT, 'dist', 'port-ci', 'screen-program', 'screens');
+const ORIGINAL_PAGE = path.join(ROOT, 'dist', 'ui-bundle');
+const PROOF = path.join(ROOT, 'dist', 'port-ci', 'proof');
 
 /** The packages that setup.sh of the test container installs, so there is one list. */
 export function linuxPackages(setup) {
@@ -202,6 +210,30 @@ const page = () => play([{ label: 'the page of the screen tests', command: 'node
 
 /** The screen tests that are written in Rust, as one program for all parts. */
 const screenProgram = () => play([{ label: 'the program of the screen tests', command: 'node', args: ['scripts/port-spec/rust-screens.mjs', SCREEN_PROGRAM] }]);
+
+/** The page of the frozen Electron app. The proof plays both kinds of files on it. */
+const originalPage = () => play([{ label: 'the page of the Electron app', command: 'node', args: ['scripts/build-ui-bundle.mjs'] }]);
+
+/** A part of the proof, or `list`. A file that differs makes only the list red, so a red part is one that could not play. */
+function proof([part, ...words]) {
+  const known = { specs: allSpecs(ROOT), groups: readGroups(ROOT) };
+  const pairs = words.map((word) => pairOf(word, known));
+  if (pairs.length === 0) throw new Error('Name at least one file that is there in both kinds');
+  const same = (label, files, environment = {}, ...more) => play([{ label, command: 'node', args: ['scripts/port-spec/same-tests.mjs', ...files, ...more], environment }]);
+  if (part === 'list') return same('each file is proven', [...new Set(pairs.map((pair) => pair.old))], {}, '--join', PROOF);
+
+  const { shardIndex, shardTotal } = parseShardArgument(part);
+  const { files, seconds } = proofShards(ROOT, pairs.map((pair) => pair.old), shardTotal)[shardIndex - 1];
+  if (files.length === 0) {
+    console.log(`== part ${part} has no file, because there are fewer files than parts`);
+    return [];
+  }
+  if (!hasPage() || !hasScreenProgram() || !fs.existsSync(path.join(ORIGINAL_PAGE, 'index.html'))) throw new Error('The proof needs both pages and the program: page, original-page and screen-program');
+  console.log(`== ${files.length} files, about ${Math.round(seconds)} seconds of cases in one play`);
+  return same(`proof, part ${part}`, files, {
+    PORT_SPEC_PAGE: PAGE, PORT_SPEC_ORIGINAL_PAGE: ORIGINAL_PAGE, PORT_SPEC_TESTS: SCREEN_PROGRAM, CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS: 'true',
+  }, '--write', path.join(PROOF, `part-${shardIndex}.json`));
+}
 
 /** The page the program shows, in the folder that port-box.mjs takes it from. */
 const APP_PAGE_STEP = { label: 'the page of the app', command: 'node', args: ['scripts/port-ci/page.mjs', 'app', path.join(APP_PAGE, 'screens')] };
@@ -439,6 +471,7 @@ export function chosenCommands({ RUN: what, NAMES: names = '', PART: part = '1/1
   if (odd !== undefined) throw new Error(`${JSON.stringify(odd)} is no name of a crate or a file`);
   if (what === 'crates') return [['scripts/port-ci.mjs', 'crates', part, ...words]];
   if (what === 'screens') return [['scripts/port-ci.mjs', 'specs', ...words]];
+  if (what === 'proof') return [['scripts/port-ci.mjs', 'proof', part, ...words]];
   if (what === 'container') return words.length === 0 ? [['scripts/port-box.mjs', 'ignored']] : words.map((word) => ['scripts/port-box.mjs', 'ignored', word]);
   if (what === 'end-to-end') return [['scripts/port-box.mjs', 'specs', ...(words.length === 0 ? ['end-to-end'] : words)]];
   throw new Error(`Nobody can run ${JSON.stringify(what)}`);
@@ -482,6 +515,8 @@ const JOBS = {
   'app-pages': appPages,
   original,
   'screen-program': screenProgram,
+  'original-page': originalPage,
+  proof,
   screens,
   specs,
   'electron-screens': electronScreens,

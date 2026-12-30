@@ -15,7 +15,7 @@ import { groupMemory, openMeter } from '../../scripts/port-ci/meter.mjs';
 import { installPackages, keepPackages } from '../../scripts/port-ci/packages.mjs';
 import { JOBS as PLANNED } from '../../scripts/port-ci/plan.mjs';
 import { BUILD, keepPrograms, programFiles } from '../../scripts/port-ci/programs.mjs';
-import { CANVAS_FILE, isLeftOutCaseByCase, programShards, programSpecs, screenShards, screenSpecs, secondsFrom, secondsFromLog } from '../../scripts/port-ci/screens.mjs';
+import { CANVAS_FILE, isLeftOutCaseByCase, programShards, programSpecs, proofShards, screenShards, screenSpecs, secondsFrom, secondsFromLog } from '../../scripts/port-ci/screens.mjs';
 import { buildEnvironment, checkSteps, clippySteps, cratesIn, cratesInPart, cratesOf, GROUPS, groupOf, groupsOf, namedCrates, partOf, PROGRAMS, recordingSteps, testSteps, TOOLS_GROUP } from '../../scripts/port-ci/steps.mjs';
 import { addedLines, callsBrowser, chooseFiles, judge as judgeBreaks, shareOfNight } from '../../scripts/port-ci/mutants.mjs';
 import { decide, WHOLE_RUNS } from '../../scripts/port-ci/may-ship.mjs';
@@ -24,6 +24,7 @@ import { readArguments as readBoxArguments } from '../../scripts/port-box.mjs';
 import { hasIgnored, LEFT_OUT, testsOfPart } from '../../scripts/port-box/inside.mjs';
 import { EMPTY_PAGE } from '../../scripts/port-spec/build-page.mjs';
 import { allSpecs, readGroups, readLeftOut, specsNamed } from '../../scripts/port-spec/files.mjs';
+import { ARTIFACT, LIST } from '../../scripts/port-spec/proof.mjs';
 import { readWorkflow } from './helpers/read-workflow';
 
 // The jobs of rust-ci.yml, of the caches it reads and of a part by hand, and the scripts that hold what each one does. The YAML is read as text, because no YAML parser is a
@@ -251,7 +252,7 @@ describe('the workflow file', () => {
     expect([copiesOf(jobOf('unit-tests-linux')), copiesOf(jobOf('unit-tests-windows'))]).toEqual([4, 10]);
     expect(copiesOf(jobOf('lint'))).toBe(2);
     expect(cacheJobs.map(({ id }) => id)).toEqual(['compiled', 'compiled-pages', 'image']);
-    expect(jobsIn(partWorkflow).map(({ id }) => id)).toEqual(['linux', 'windows', 'new-lines']);
+    expect(jobsIn(partWorkflow).map(({ id }) => id)).toEqual(['linux', 'windows', 'new-lines', 'proof-page', 'proof-original-page', 'proof-program', 'proof-parts', 'proof']);
     expect(jobsIn(nightlyWorkflow).map(({ id }) => id)).toEqual(['unit-tests-macos', 'lines-linux', 'lines-windows', 'lines', 'breaks', 'own-parts', 'electron-unit-tests', 'electron-ui-tests', 'electron-e2e-tests', 'web-demo']);
     expect(jobsIn(installerWorkflow).map(({ id }) => id)).toEqual(['allowed', 'pages', 'linux', 'others']);
   });
@@ -678,8 +679,45 @@ describe('what a person asks for', () => {
 
   it('is offered by the workflow', () => {
     const options = /options: \[(crates.*)\]/.exec(partWorkflow)![1].split(', ');
-    expect(options).toHaveLength(4);
+    expect(options).toHaveLength(5);
     for (const run of options) expect(chosenCommands({ RUN: run, NAMES: 'one' }).length, run).toBeGreaterThan(0);
+  });
+});
+
+describe('the proof that files in Rust can take the place of others', () => {
+  const partJob = (id: string): Job => jobsIn(partWorkflow).find((job) => job.id === id)!;
+  const isProof = "inputs.run == 'proof'";
+
+  it('has jobs of its own, and no other one plays with it', () => {
+    for (const id of ['proof-page', 'proof-original-page', 'proof-program', 'proof']) expect(partJob(id).condition, id).toContain(isProof);
+    expect(partJob('linux').condition).toMatch(/^inputs\.run != 'proof' && \(.*\)$/);
+    for (const id of ['windows', 'new-lines']) expect(partJob(id).condition, id).toContain("inputs.run == 'crates'");
+  });
+
+  it('takes four computers at most, and each file is in one part', () => {
+    expect(copiesOf(partJob('proof-parts'))).toBe(4);
+    expect(partJob('proof-parts').body).toContain('PART: ${{ matrix.part }}/4\n');
+    expect(partJob('proof-parts').needs).toEqual(['proof-page', 'proof-original-page', 'proof-program']);
+    const some = screenSpecs(ROOT).filter((spec) => spec.endsWith('.spec.ts')).slice(0, 11);
+    const shards = proofShards(ROOT, [...some, some[0]], 4);
+    expect(shards.flatMap(({ files }) => files).sort()).toEqual([...some].sort());
+    expect(shards.every(({ files }) => files.length > 0)).toBe(true);
+    // Fewer files than parts leave some with nothing to do.
+    expect(proofShards(ROOT, some.slice(0, 1), 4).map(({ files }) => files.length)).toEqual([1, 0, 0, 0]);
+  });
+
+  it('makes its list also after a part that failed', () => {
+    expect(partJob('proof').needs).toEqual(['proof-parts']);
+    expect(partJob('proof').condition).toContain('!cancelled()');
+    expect(chosenCommands({ RUN: 'proof', NAMES: 'a b', PART: 'list' })).toEqual([['scripts/port-ci.mjs', 'proof', 'list', 'a', 'b']]);
+  });
+
+  it('finds each page and the program where their jobs left them', () => {
+    const placesOf = (body: string, action: string) => Object.fromEntries([...body.matchAll(new RegExp(`${action}-artifact@.*\\n(?: {8}if: .*\\n)? {8}with:\\n {10}name: (\\S+)\\n {10}path: (\\S+)`, 'g'))].map((match) => [match[1], match[2]]));
+    const uploaded = Object.assign({}, ...['proof-page', 'proof-original-page', 'proof-program'].map((id) => placesOf(partJob(id).body, 'upload')));
+    expect(Object.keys(uploaded).sort()).toEqual(['original-page', 'page', 'screen-program']);
+    expect(placesOf(partJob('proof-parts').body, 'download')).toEqual(uploaded);
+    expect(placesOf(partJob('proof').body, 'upload')).toEqual({ [ARTIFACT]: `dist/port-ci/proof/${LIST}` });
   });
 });
 

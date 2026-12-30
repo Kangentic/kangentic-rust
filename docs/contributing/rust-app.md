@@ -23,6 +23,7 @@ sources:
   - resource: crates/port-tools/screen-tests/tests/steps.rs
   - resource: scripts/port-spec/rust-screens.mjs
   - resource: scripts/port-spec/same-tests.mjs
+  - resource: scripts/port-spec/proof.mjs
   - resource: .claude/skills/preview/SKILL.md
 ---
 # Working on the Rust app
@@ -288,17 +289,31 @@ fn finds_by_title() {
 - **What a page cannot do yet is built in `browser-page`,** with a question to Playwright beside it. The clock of a page and the answers in
   place of a server are missing there. Never look for a way around it in a test.
 
-A file that moves from TypeScript keeps the names of its cases, with the group before them: `The board > opens a card`. Then
+A file that moves from TypeScript keeps the names of its cases, with the group before them: `The board > opens a card`. Commit the new file
+beside the old one. Then `/run-on-github proof <names>` plays both on GitHub, about ten files in one run, and
 
 ```
-node scripts/port-spec/same-tests.mjs <name> --move
+node scripts/port-spec/same-tests.mjs --move <number of the run>
 ```
 
-plays the old and the new one ten times on the port and on 0.74.0, and then on pages that are broken on purpose, where both have to fail
-the same cases. At the end it lists the cases that no break makes fail. Look at those by hand: break the app yourself where the case looks, and see both fail.
-Each keeps the old file until it stands in `EXPLAINED` of the script, under `NO_BREAK`, with what you saw. A difference that does not come from
-the case itself, such as a clean-up of the old file that fails, goes there with its reason too. Only when nothing else differs does the old file
-go, and the lists that named it get the new name. Both go into one commit.
+deletes each old file that the run has proven, and names the new one in the lists that had it. That is a second commit. A file whose old or
+new text is no longer the one that was proven stays, and the command says so. So after a change of either file it needs another run.
+
+The run plays three things:
+
+- **Both files on the port and on 0.74.0.** All cases have to pass: the new file three times on each, and the old one once.
+- **What each case looks at.** It counts the assertions of each kind, old against new: each of Playwright's that ask the page by its name,
+  `poll`, `toPass`, and all that compare a value as one kind. `assert!` is such a value. `present` stands for `expect(x).not.toBeNull()`. One
+  `assert!` with two conditions counts once, so write two. What runs inside a poll or a `toPass`, and what is made once for a whole file, is
+  not counted.
+- **Seven pages that are broken on purpose.** Both files have to fail the same cases on each.
+
+The last job, `Proof, list`, has the answer: which files are proven, which differ and in what, and the cases that no break makes fail. Look at
+those by hand: break the app yourself where the case looks, and see both fail. Each keeps the old file until it stands in `EXPLAINED` of the script,
+under `NO_BREAK`, with what you saw. A difference that does not come from the case itself, such as a clean-up of the old file that fails, goes there
+with its reason too, and so does another number of assertions, under `COUNTS`. Then the proof runs again. A file that still differs stays in TypeScript.
+
+`node scripts/port-spec/same-tests.mjs <name>` plays the same here, to look at one file. `--only <break>` plays one broken page.
 
 Not every case is worth moving, and whoever moves the file decides:
 

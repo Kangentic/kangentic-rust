@@ -39,6 +39,32 @@ function sourceLine({ file, line }) {
   return `at ${path.basename(file)}:${line}: ${text}`;
 }
 
+/** The assertions of Playwright that ask the page. All others compare a value that the case has already. */
+const ASKS_THE_PAGE = /^to(?:Be(?:Attached|Checked|Disabled|Editable|Empty|Enabled|Focused|Hidden|InViewport|Visible)|ContainText|ContainClass|Have(?:Accessible(?:Description|Name|ErrorMessage)|Attribute|Class|Count|CSS|Id|JSProperty|Role|Text|Title|URL|Values?|Screenshot)|MatchAriaSnapshot)\b/;
+
+/** The kind of an assertion, from the title of its step. `counted.rs` of the screen tests in Rust has the same kinds. */
+function kindOf(title) {
+  const said = /^Expect "(poll )?(?:soft )?(not )?(\w+)/.exec(title);
+  // An assertion with a title of its own is a kind that no other file has, so it shows as a difference.
+  if (!said) return title;
+  const [, poll, not = '', name] = said;
+  if (poll) return 'poll';
+  if (name === 'toPass') return name;
+  return ASKS_THE_PAGE.test(name) ? `${not}${name}` : 'value';
+}
+
+/**
+ * How many assertions of each kind a case ran. What runs inside of one is not counted, because a poll tries as often as it needs to. Neither
+ * is what runs once for the whole file, which Playwright gives to whichever case came first.
+ */
+export function countedIn(steps, counted = {}) {
+  for (const step of steps) {
+    if (step.category === 'expect') counted[kindOf(step.title)] = (counted[kindOf(step.title)] ?? 0) + 1;
+    else if (step.category !== 'hook' || !/^(before|after)All hook/.test(step.title)) countedIn(step.steps, counted);
+  }
+  return counted;
+}
+
 /** What the results keep of one case. */
 export function read(test, result) {
   const errors = (result?.errors ?? []).map((error) => {
@@ -64,6 +90,8 @@ export function read(test, result) {
     notes: kept('port-rig'),
     console: kept('port-console'),
     pageErrors: kept('port-page-error'),
+    // Without the variable a message stands in place of the name of an assertion (`playwright-shim.ts`).
+    ...(process.env.PORT_SPEC_COUNT ? { counted: countedIn(result?.steps ?? []) } : {}),
   };
 }
 

@@ -256,7 +256,7 @@ export function pageFor(isOriginal, withTools = false) {
 }
 
 /** This file plays the page that shows an agent's canvases, which is a program of its own and no part of the app's page. */
-const VIEWER_SPEC = 'ui/artifact-viewer-page.spec.ts';
+export const VIEWER_SPEC = 'ui/artifact-viewer-page.spec.ts';
 
 /** Builds the port's page for canvases, and gives back what tells the spec where it lies. */
 function viewerFor(files, isOriginal) {

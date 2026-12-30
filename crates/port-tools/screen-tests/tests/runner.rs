@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 mod proof;
 pub use proof::prove;
 
+use crate::counted::{take_counted, uncounted};
 use crate::page::{Said, are_browsers_well, close_browsers, picture_as, take_said};
 use crate::screens::FILES;
 use crate::steps::{
@@ -91,7 +92,7 @@ pub fn shared<T: 'static>(make: fn() -> T) -> Rc<T> {
     if let Some(known) = SHARED.with_borrow(Clone::clone) {
         return known.downcast().expect("a file shares one kind of thing");
     }
-    let made = Rc::new(apart(CASE_TIME, make));
+    let made = Rc::new(uncounted(|| apart(CASE_TIME, make)));
     SHARED.set(Some(Rc::<T>::clone(&made)));
     made
 }
@@ -237,15 +238,17 @@ impl Run<'_> {
         picture_as(kept.display().to_string());
         // What a page said before belongs to no case.
         take_said();
+        take_counted();
         let start = Instant::now();
         start_limit(Some(CASE_TIME));
         let mut ended = attempt(|| {
             case();
             // Not every step looks at the time, such as one that only reads.
-            assert!(!is_over(), "it did all it should, but its time was over");
+            std::assert!(!is_over(), "it did all it should, but its time was over");
         });
         start_limit(None);
         let took = start.elapsed().as_millis();
+        let counted = take_counted();
         if let Err(failure) = &mut ended {
             set_failing(true);
             SHARED.take();
@@ -270,6 +273,7 @@ impl Run<'_> {
             "notes": notes,
             "console": console,
             "pageErrors": page_errors,
+            "counted": counted,
         });
         if ended.is_err() {
             let words = serde_json::to_string_pretty(&outcome).unwrap_or_default();

@@ -9,6 +9,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::{Case, Chosen, File, Wanted, play_in, shared};
+use crate::counted::present;
 use crate::expect::{poll, until_it_passes};
 use crate::steps::{and_then_always, set_timeout};
 
@@ -29,6 +30,7 @@ const CASES: &[Case] = &[
     ("tries what passes too late", passes_too_late),
     ("cleans up and fails as well", two_failures),
     ("sees no result before the last case", no_line_yet),
+    ("counts what it looks at, and each wait once", counts),
 ];
 
 /// The first line of each failure, in the order of the cases. An empty one is a case that passes.
@@ -46,6 +48,7 @@ const FAILURES: &[&str] = &[
     "it passed only after its 20 ms",
     "the first",
     "",
+    "",
 ];
 
 /// One worker takes all of these at once, so they have what one of them made.
@@ -55,6 +58,7 @@ static RIGHT: File = File::free(&[("passes", || {})]);
 static MADE: AtomicUsize = AtomicUsize::new(0);
 
 fn make() -> usize {
+    assert!(MADE.load(Ordering::Relaxed) < 100);
     MADE.fetch_add(1, Ordering::Relaxed) + 1
 }
 
@@ -119,6 +123,25 @@ fn no_line_yet() {
     assert!(!folder().join("cases.jsonl").exists());
 }
 
+/// Claims of each kind, and more of them inside the waits, which look several times.
+fn counts() {
+    assert!(present(Some(true), "answer"));
+    assert_ne!(1, 2);
+    let mut turn = 0;
+    let read = || {
+        turn += 1;
+        assert!(turn < 100);
+        turn
+    };
+    poll(read).pauses(&[1]).until(|turn| *turn == 3);
+    poll(|| present(Some(1), "answer")).to_be(1);
+    until_it_passes(1_000, || {
+        assert_eq!(poll(|| 1).until(|seen| *seen == 1), 1);
+    });
+    // Counting goes on after a wait.
+    assert_eq!(1, 1);
+}
+
 fn folder() -> PathBuf {
     std::env::temp_dir().join(format!("screen-tests-proof-{}", std::process::id()))
 }
@@ -164,6 +187,13 @@ pub fn prove() {
             "{name}: what is kept of a failure"
         );
     }
+    let last = cases.last().expect("the case that counts");
+    assert_eq!(
+        last["counted"],
+        json!({ "poll": 2, "toPass": 1, "value": 4 })
+    );
+    // It made what the cases share, which has a claim of its own.
+    assert_eq!(cases[3]["counted"], json!({ "value": 1 }));
     let said = cases[2]["errors"][0].as_str().unwrap_or_default();
     assert!(
         said.contains("\nat proof.rs:"),

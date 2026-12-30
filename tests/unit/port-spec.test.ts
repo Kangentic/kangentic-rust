@@ -14,7 +14,7 @@ import { coreScript } from '../../scripts/port-spec/page-core.mjs';
 import { bridgeScript } from '../../scripts/port-spec/page-bridge.mjs';
 import { asSavedNow, rewriteOlderSettings, withNewsShown } from '../../scripts/port-spec/older-settings.mjs';
 import { buildPortProgram } from '../../scripts/port-spec/programs.mjs';
-import PortSpecReporter, { read as readCase } from '../../scripts/port-spec/reporter.mjs';
+import PortSpecReporter, { countedIn, read as readCase } from '../../scripts/port-spec/reporter.mjs';
 import { buildKey, listCases, openResults, runKey, takeTurn, textKey } from '../../scripts/port-spec/results.mjs';
 import { buildShapes, MISSING_IS_ON } from '../../scripts/port-spec/shapes.mjs';
 import { startServer } from '../../scripts/port-spec/serve.mjs';
@@ -359,6 +359,38 @@ describe('port-spec', () => {
       expect(status({})).toBe('not-run');
       expect(status({ status: 'failed', expectedStatus: 'failed' })).toBe('passed');
       expect(status({ status: 'passed', expectedStatus: 'failed' })).toBe('failed');
+    });
+
+    interface FakeStep { category: string; title: string; steps: FakeStep[] }
+    const step = (title: string, category = 'expect', steps: FakeStep[] = []): FakeStep => ({ category, title, steps });
+
+    it('count what a case looks at by its kind, and a wait once however often it tries', () => {
+      expect(countedIn([
+        step('Expect "toBeVisible"'), step('Expect "not toBeVisible"'), step('Expect "soft toBeVisible"'), step('Expect "toHaveCount"'),
+        step('Expect "toBe"'), step('Expect "not toBeNull"'), step('Expect "soft toBeLessThan"'), step('Expect "toHaveLength"'),
+        step('Expect "poll toBe"', 'expect', [step('Expect "toBe"'), step('Expect "toBe"')]),
+        step('Expect "poll not toEqual"'),
+        step('Expect "toPass"', 'expect', [step('Expect "poll toBe"'), step('Expect "toBeVisible"')]),
+      ])).toEqual({ toBeVisible: 2, 'not toBeVisible': 1, toHaveCount: 1, value: 4, poll: 2, toPass: 1 });
+    });
+
+    it('count inside of steps and of what runs around each case, and not in what runs once for a file', () => {
+      const one = [step('Expect "toBeVisible"')];
+      expect(countedIn([
+        step('Before Hooks', 'hook', [step('beforeAll hook', 'hook', one), step('beforeEach hook', 'hook', one)]),
+        step('a step of the case', 'test.step', one),
+        step('After Hooks', 'hook', [step('afterEach hook', 'hook', one), step('afterAll hook', 'hook', one)]),
+      ])).toEqual({ toBeVisible: 3 });
+    });
+
+    it('never count one with a title of its own as another kind', () => {
+      expect(countedIn([step('the count is right')])).toEqual({ 'the count is right': 1 });
+    });
+
+    it('have the names that the tests in Rust count by', () => {
+      const names = [...fs.readFileSync(path.join(ROOT, 'crates', 'port-tools', 'screen-tests', 'tests', 'expect.rs'), 'utf8').matchAll(/=> "(to\w+)",/g)].map((match) => match[1]);
+      expect(names.length).toBeGreaterThan(15);
+      for (const name of names) expect(countedIn([step(`Expect "${name}"`)])).toEqual({ [name]: 1 });
     });
 
     it('leave out a file that somebody stopped in its last case', () => {

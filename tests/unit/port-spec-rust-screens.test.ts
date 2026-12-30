@@ -10,7 +10,10 @@ import { chosenSpecs, otherCases, readArguments } from '../../scripts/port-spec.
 import { allSpecs, fileOf, isRustOnly, specOf, specsForTexts, specsNamed } from '../../scripts/port-spec/files.mjs';
 import { listCases, openResults } from '../../scripts/port-spec/results.mjs';
 import { casesIn, chromiumProgram, isRust, RUST_SCREENS, rustTextKey } from '../../scripts/port-spec/rust-screens.mjs';
-import { BREAKS, compareBroken, differentNames, explained, namesInLists, NO_BREAK, pairOf, roundProblems, unnoticedLines } from '../../scripts/port-spec/same-tests.mjs';
+import { joined, listLines, pairOf, runProblem, versionsOf, whyItStays, WORKFLOW } from '../../scripts/port-spec/proof.mjs';
+import {
+  BREAKS, cannotProve, compareBroken, countProblems, COUNTS, differentNames, explained, moveProven, namesInLists, NO_BREAK, readArguments as readProofArguments, roundProblems,
+} from '../../scripts/port-spec/same-tests.mjs';
 import { COPIED } from '../../scripts/port-spec/vm-folder.mjs';
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -204,10 +207,114 @@ describe('screen tests in Rust', () => {
       expect(compareBroken([outcome('a', 'skipped')], [outcome('a', 'passed')])).toEqual({ differences: [], noticed: [] });
     });
 
-    it('lists the cases that no broken page made fail, and says so when there is none', () => {
-      const left = new Map([['ui/one.rs', new Set(['a', 'b'])], ['ui/two.rs', new Set<string>()]]);
-      expect(unnoticedLines(left, 5)).toEqual(['No break was noticed by ui/one.rs: a', 'No break was noticed by ui/one.rs: b', 'Cases that no break makes fail: 2 of 5']);
-      expect(unnoticedLines(new Map([['ui/two.rs', new Set<string>()]]), 3)).toEqual(['Cases that no break makes fail: 0 of 3']);
+    const counting = (counted: Record<string, number> | undefined, status = 'passed') => [{ name: 'opens', status, counted }];
+
+    it('names a case that looks at less than the old one, or at more, by the kind', () => {
+      const old = counting({ toBeVisible: 2, value: 3 });
+      expect(countProblems(old, counting({ value: 3, toBeVisible: 2 }))).toEqual([]);
+      expect(countProblems(old, counting({ toBeVisible: 2, value: 1 }))).toEqual(['value: 3 in the old file and 1 in the new one: opens']);
+      expect(countProblems(old, counting({ toBeVisible: 2, value: 3, poll: 1 }))).toEqual(['poll: 0 in the old file and 1 in the new one: opens']);
+      expect(countProblems(old, counting({ 'not toBeVisible': 2, value: 3 }))).toHaveLength(2);
+    });
+
+    it('never takes a case for equal that nobody counted, and leaves one that failed to the round', () => {
+      expect(countProblems(counting({}), counting(undefined))).toEqual(['nobody counted what this case looks at: opens']);
+      expect(countProblems(counting(undefined), counting(undefined))).toHaveLength(1);
+      expect(countProblems(counting({ value: 3 }), counting({ value: 1 }, 'failed'))).toEqual([]);
+    });
+
+    it('takes another number for explained only while both numbers stay', () => {
+      const [text] = countProblems(counting({ value: 3 }), counting({ value: 1 }));
+      const known = [{ spec: 'ui/a.rs', broken: COUNTS, text, why: 'two were the same' }];
+      expect(explained({ spec: 'ui/a.rs', broken: COUNTS, text }, known)).toBe('two were the same');
+      const [other] = countProblems(counting({ value: 3 }), counting({ value: 2 }));
+      expect(explained({ spec: 'ui/a.rs', broken: COUNTS, text: other }, known)).toBeNull();
+    });
+
+    it('says which file it cannot play', () => {
+      expect(cannotProve({ old: 'ui/toast-behavior.spec.ts', new: 'ui/toast_behavior.rs' })).toBeNull();
+      expect(cannotProve({ old: 'ui/artifact-viewer-page.spec.ts', new: 'ui/artifact_viewer_page.rs' })).toContain('canvases');
+      expect(cannotProve({ old: 'ui/dev-restart.spec.ts', new: 'ui/dev_restart.rs' })).toContain('dev server');
+    });
+
+    it('moves what a run has proven, and takes no file by its name', () => {
+      expect(readProofArguments(['--move', '123'])).toMatchObject({ move: '123' });
+      for (const words of [['--move'], ['--move', 'toast'], ['--move', '123', 'toast'], ['toast', '--move', '123'], ['--move', '123', '--only', 'no key arrives']]) {
+        expect(() => readProofArguments(words), words.join(' ')).toThrow('--move takes');
+      }
+      expect(() => readProofArguments(['toast', '--only', 'no key arrives', '--write', 'x.json'])).toThrow('nothing is proven');
+      expect(() => readProofArguments(['toast', '--rounds', '1'])).toThrow('There is no option');
+      expect(() => readProofArguments([])).toThrow('Name a file');
+    });
+
+    describe('and its list', () => {
+      const pair = { old: 'ui/toast-behavior.spec.ts', new: 'ui/toast_behavior.rs' };
+      const other = { old: 'ui/board-search.spec.ts', new: 'ui/board_search.rs' };
+      const part = (one: typeof pair, problems: string[] = []) => ({ files: [{ ...one, problems, unnoticed: [], minutes: 1.5 }] });
+
+      beforeEach(() => {
+        write('tests/app/screens/toast-behavior.spec.ts', 'old');
+        write('tests/app/screens/board-search.spec.ts', 'old');
+        write(`${RUST_SCREENS}/toast_behavior.rs`, `${FILE}const SEED: &str = include_str!("seeds/toast.js");\n`);
+        write(`${RUST_SCREENS}/board_search.rs`, FILE);
+        write(`${RUST_SCREENS}/seeds/toast.js`, '1');
+      });
+
+      it('calls a file proven only when a part played it and found nothing', () => {
+        const verdicts = (parts: ReturnType<typeof part>[]) => joined({ root: folder, pairs: [pair, other], parts, commit: 'c' }).files.map(({ verdict }) => verdict);
+        expect(verdicts([part(pair), part(other)])).toEqual(['proven', 'proven']);
+        expect(verdicts([part(pair), part(other, ['only the old one fails: a'])])).toEqual(['proven', 'differs']);
+        // A part that ended early left nothing.
+        expect(verdicts([part(pair)])).toEqual(['proven', 'not played']);
+        expect(verdicts([])).toEqual(['not played', 'not played']);
+      });
+
+      it('names each file under its answer', () => {
+        const lines = listLines(joined({ root: folder, pairs: [pair, other], parts: [part(other, ['round 1, port: a'])], commit: 'c' }));
+        expect(lines).toContain('  round 1, port: a');
+        expect(lines).toContain('Cases that no break makes fail: 0 of 4');
+        expect(lines.slice(-5)).toEqual(['proven: 0', 'differs: 1', '  ui/board_search.rs', 'not played: 1', '  ui/toast_behavior.rs']);
+      });
+
+      it('knows the old file, the new one and its seed by their text', () => {
+        const before = versionsOf(folder, pair);
+        expect(Object.keys(before)).toEqual(['tests/app/screens/toast-behavior.spec.ts', `${RUST_SCREENS}/toast_behavior.rs`, `${RUST_SCREENS}/seeds/toast.js`]);
+        expect(whyItStays({ versions: before }, versionsOf(folder, pair))).toBeNull();
+        for (const name of Object.keys(before)) {
+          const text = fs.readFileSync(path.join(folder, name), 'utf8');
+          write(name, `${text}// more\n`);
+          expect(whyItStays({ versions: before }, versionsOf(folder, pair)), name).toBe(`not the version that was proven: ${name}`);
+          write(name, text);
+        }
+      });
+
+      it('lets a file move only with the text that was proven, and says why another one stays', () => {
+        const { files } = joined({ root: folder, pairs: [pair, other], parts: [part(pair), part(other)], commit: 'c' });
+        const pairFor = (spec: string) => [pair, other].find((one) => one.new === spec)!;
+        const moving = (list: { files: typeof files }, find = pairFor) => {
+          const moved: string[] = [];
+          const said: string[] = [];
+          const refused = moveProven(list, {
+            pairFor: find, versionsHere: (one: typeof pair) => versionsOf(folder, one), moveOne: (one: typeof pair) => moved.push(one.new), say: (text: string) => said.push(text),
+          });
+          return { moved, said, refused };
+        };
+        expect(moving({ files })).toEqual({ moved: [pair.new, other.new], said: [], refused: 0 });
+        write(`${RUST_SCREENS}/board_search.rs`, `${FILE}// one line more\n`);
+        expect(moving({ files })).toEqual({ moved: [pair.new], said: [`${other.new} stays: not the version that was proven: ${RUST_SCREENS}/board_search.rs`], refused: 1 });
+        // It never was proven, so nothing went wrong when it stays.
+        expect(moving({ files: files.map((one) => ({ ...one, verdict: 'differs' })) })).toMatchObject({ moved: [], refused: 0 });
+        expect(moving({ files }, () => { throw new Error('it has moved already'); })).toMatchObject({ moved: [], refused: 2 });
+      });
+
+      it('is taken only from a run of the proof that is over, and of the commit it names', () => {
+        const run = { status: 'completed', workflowName: WORKFLOW, headSha: 'c' };
+        expect(runProblem(run, { commit: 'c' })).toBeNull();
+        expect(runProblem({ ...run, status: 'in_progress' }, { commit: 'c' })).toContain('not over');
+        expect(runProblem({ ...run, workflowName: 'Rust app' }, { commit: 'c' })).toContain('This is a run of');
+        expect(runProblem(run, { commit: 'd' })).toContain('The list is of commit d');
+        expect(fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'rust-part.yml'), 'utf8')).toContain(`name: ${WORKFLOW}`);
+      });
     });
 
     it('puts the new name into every list', () => {

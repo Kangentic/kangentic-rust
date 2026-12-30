@@ -2,28 +2,37 @@
  * Proves that a file of screen tests in Rust can take the place of the one in TypeScript. Only then the old one goes. This script
  * goes with the last of them.
  *
- *   node scripts/port-spec/same-tests.mjs toast-behavior board-search          each names an old file and its new one
+ *   node scripts/port-spec/same-tests.mjs --move <run>      moves the files that a run on GitHub has proven. It plays nothing
+ *   node scripts/port-spec/same-tests.mjs <names>           plays the proof here, to look at a few files. Each names an old file and its new one
  *
- *   --rounds <n>    how often each plays on each app, 10 without it
  *   --workers <n>   at most 3, which is also the usual number
  *   --only <break>  plays only this broken page, to look at one that differs
- *   --move          deletes each old file whose pair is proven, and names the new one in every list that had it. A pair with a case
- *                   that no break makes fail stays, until `EXPLAINED` says why that is fine
+ *   --write <file>  for a part of the run on GitHub: writes what it found there, and ends with 0 also when files differ
+ *   --join <folder> for the end of that run: makes one list of what the parts wrote, and ends with 0 only when each file is proven
  *
- * Both have the same cases, and all pass in every round, on the port and on the original. Then the port's page is broken in
- * several ways, and each time both fail the same cases. A case that no break makes fail is named, because nothing shows yet that
- * the new one looks at anything. `PORT_SPEC_PAGE` and `PORT_SPEC_ORIGINAL_PAGE` name pages that are built already.
+ * `/run-on-github` starts the proof there, with `proof` as what to run. Both files have the same cases, and all pass on the port and on
+ * the original: three times in Rust, and once in TypeScript. Each case looks at as many things of each kind in both. Then the port's page is
+ * broken in several ways, and each time both fail the same cases. A case that no break makes fail is named, because nothing shows yet that
+ * the new one looks at anything. All that differs keeps the old file, until `EXPLAINED` says why it is fine.
+ *
+ * `--move` deletes each proven old file and names the new one in every list that had it. It leaves a file whose old or new text is not
+ * the one that was proven. `PORT_SPEC_PAGE` and `PORT_SPEC_ORIGINAL_PAGE` name pages that are built already.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { didNodeEnd, isEndedByNode, pageFor, panicOf, play, SCREEN_DATE } from '../port-spec.mjs';
-import { allSpecs, fileOf, readGroups, specsNamed } from './files.mjs';
+import { didNodeEnd, isEndedByNode, pageFor, panicOf, play, SCREEN_DATE, VIEWER_SPEC } from '../port-spec.mjs';
+import { allSpecs, fileOf, leftOutEntry, readGroups, readLeftOut } from './files.mjs';
+import { fetchProof, joined, LIST, listLines, pairOf, runProblem, versionsOf, whyItStays } from './proof.mjs';
 import { listCases, takeTurn } from './results.mjs';
 import { isRust, playRust, rustProgram } from './rust-screens.mjs';
 import { startServer } from './serve.mjs';
+import { VITE_SPECS } from './vite-server.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+/** How often the new file plays on each app. The old one has played there each night, so it plays once. */
+const ROUNDS = 3;
 
 const swallow = (kinds, isTaken) => `for (const kind of ${JSON.stringify(kinds)}) window.addEventListener(kind, (event) => {
   if ((${isTaken})(event)) { event.stopImmediatePropagation(); event.preventDefault(); }
@@ -55,14 +64,6 @@ export const BREAKS = {
 });`,
 };
 
-/** The old and the new file that a word names. */
-export function pairOf(word, { specs, groups }) {
-  const named = specsNamed(word, { specs, groups });
-  const pair = { old: named.find((spec) => !isRust(spec)), new: named.find(isRust) };
-  if (named.length !== 2 || !pair.old || !pair.new) throw new Error(`${word} names ${named.join(', ') || 'nothing'}, and not one old and one new file`);
-  return pair;
-}
-
 /** What tells two lists of names apart. */
 export function differentNames(old, now) {
   return [
@@ -91,11 +92,29 @@ export function compareBroken(old, now) {
 
 /** What stands in place of a broken page for a case that none of them makes fail. */
 export const NO_BREAK = 'no break';
+/** And for one that does not look at the same number of things as before. */
+export const COUNTS = 'assertions';
+
+/**
+ * Where a case looks at more or less than the old one did, by the kind of what it looks at. A case that failed is told as that, because
+ * it did not come to its end.
+ */
+export function countProblems(old, now) {
+  return (old ?? []).flatMap((before) => {
+    const after = now?.find((one) => one.name === before.name);
+    if (before.status !== 'passed' || after?.status !== 'passed') return [];
+    if (!before.counted || !after.counted) return [`nobody counted what this case looks at: ${before.name}`];
+    return [...new Set([...Object.keys(before.counted), ...Object.keys(after.counted)])].sort()
+      .filter((kind) => before.counted[kind] !== after.counted[kind])
+      .map((kind) => `${kind}: ${before.counted[kind] ?? 0} in the old file and ${after.counted[kind] ?? 0} in the new one: ${before.name}`);
+  });
+}
 
 /**
  * What somebody looked at, with the reason why it is no difference: `{ spec, broken, text, why }`. `spec` is the new file, `broken` a name
- * in `BREAKS` and `text` the difference. For a case that no break makes fail, `broken` is `NO_BREAK` and `text` its name. Any other one
- * keeps the old file. An entry goes with the old file.
+ * in `BREAKS` and `text` the difference. For a case that no break makes fail, `broken` is `NO_BREAK` and `text` its name. For another number
+ * of assertions it is `COUNTS`, and `text` has both numbers, so an entry ends when one of them changes. Any other difference keeps the
+ * old file. An entry goes with the old file.
  */
 const EXPLAINED = [];
 
@@ -116,10 +135,10 @@ export function roundProblems(names, played) {
   return [...wrong, ...names.filter((name) => !cases.some((one) => one.name === name)).map((name) => `not played: ${name}`)];
 }
 
-/** The cases that no broken page made fail, by file, and how many that are. It also says when there is none. */
-export function unnoticedLines(unnoticed, total) {
-  const lines = [...unnoticed].flatMap(([spec, names]) => [...names].map((name) => `No break was noticed by ${spec}: ${name}`));
-  return [...lines, `Cases that no break makes fail: ${lines.length} of ${total}`];
+/** Why this proof cannot play a file, or nothing. */
+export function cannotProve({ old }) {
+  if (old === VIEWER_SPEC) return 'it plays the page for canvases, and this proof has only the page of the app';
+  return VITE_SPECS.has(old) ? 'it needs the dev server of the original, and this proof has only its built page' : null;
 }
 
 /** The lists that name a file of the screen tests, each with the words it uses. */
@@ -142,132 +161,212 @@ export function move(pair) {
   console.log(`${fileOf(pair.new)} has taken the place of ${fileOf(pair.old)}`);
 }
 
-function readArguments(given) {
-  const wishes = { words: [], rounds: 10, workers: 3, only: null, move: false };
+export function readArguments(given) {
+  const wishes = { words: [], workers: 3, only: null, write: null, join: null, move: null };
   for (let place = 0; place < given.length; place += 1) {
     const word = given[place];
     if (!word.startsWith('--')) wishes.words.push(word);
-    else if (word === '--move') wishes.move = true;
-    else if (word === '--only') wishes.only = given[place += 1];
-    else if (word === '--rounds' || word === '--workers') wishes[word.slice(2)] = Number(given[place += 1]);
+    else if (word === '--workers') wishes.workers = Number(given[place += 1]);
+    else if (['--only', '--write', '--join', '--move'].includes(word)) wishes[word.slice(2)] = given[place += 1] ?? '';
     else throw new Error(`There is no option ${word}`);
   }
-  if (!Number.isInteger(wishes.rounds) || wishes.rounds < 0) throw new Error('--rounds is a number');
+  if (wishes.move !== null) {
+    if (!/^\d+$/.test(wishes.move)) throw new Error('--move takes the number of a run on GitHub that has proven the files');
+    if (given.length > 2) throw new Error('--move takes nothing else. It moves what the run has proven, and no file by its name');
+    return wishes;
+  }
   if (![1, 2, 3].includes(wishes.workers)) throw new Error('--workers is 1, 2 or 3');
-  if (wishes.only && !BREAKS[wishes.only]) throw new Error(`--only is one of: ${Object.keys(BREAKS).join(', ')}`);
-  if (wishes.move && (wishes.rounds < 10 || wishes.only)) throw new Error('--move needs the whole proof: ten rounds and every broken page');
+  if (wishes.only !== null && !BREAKS[wishes.only]) throw new Error(`--only is one of: ${Object.keys(BREAKS).join(', ')}`);
+  if (wishes.write !== null && wishes.only !== null) throw new Error('--only plays a part of the proof, and nothing is proven by that');
+  if (wishes.write === '' || wishes.join === '') throw new Error('--write takes a file, and --join a folder');
   if (wishes.words.length === 0) throw new Error('Name a file that is there in both kinds');
   return wishes;
 }
 
-async function main() {
-  const wishes = readArguments(process.argv.slice(2));
-  const specs = allSpecs(ROOT);
-  const pairs = wishes.words.map((word) => pairOf(word, { specs, groups: readGroups(ROOT) }));
-  const all = pairs.flatMap((pair) => [pair.old, pair.new]);
-  const names = listCases(ROOT, all);
-  const problems = pairs.flatMap((pair) => differentNames(names.get(pair.old), names.get(pair.new)).map((text) => `${pair.new}: ${text}`));
-  if (problems.length > 0) return tell(problems);
-
-  /** The new files with something that differs or failed. The others are proven. */
-  const open = new Set();
+/** Plays the pairs, and gives back what it found of each: `{ old, new, problems, unnoticed, minutes }`. */
+async function prove(pairs, { workers, only }) {
+  const found = new Map(pairs.map((pair) => [pair.new, { ...pair, problems: [], unnoticed: [], ms: 0 }]));
   const say = (pair, text) => {
-    open.add(pair.new);
-    problems.push(text);
+    const { problems } = found.get(pair.new);
+    if (!problems.includes(text)) problems.push(text);
+  };
+  const sayUnlessExplained = (pair, broken, text) => {
+    const why = explained({ spec: pair.new, broken, text });
+    if (why) console.log(`${pair.new}: ${text}. Explained: ${why}`);
+    else say(pair, `${broken === NO_BREAK ? 'no break makes this case fail' : broken}: ${text}`);
   };
 
-  const program = rustProgram(ROOT);
-  const pages = {
-    port: process.env.PORT_SPEC_PAGE ?? pageFor(false),
-    original: process.env.PORT_SPEC_ORIGINAL_PAGE ?? pageFor(true),
-  };
-  const output = path.join(ROOT, 'dist', 'port-spec', 'same-tests');
-  const endTurn = takeTurn(path.join(ROOT, 'dist', 'port-spec'));
-
-  /** Plays all files once, and gives back the cases of each. */
-  async function playOnce(app, script = null) {
-    fs.rmSync(output, { recursive: true, force: true });
-    fs.mkdirSync(output, { recursive: true });
-    const before = script === null ? [] : [path.join(output, 'break.js')];
-    if (before.length > 0) fs.writeFileSync(before[0], script);
-    const server = await startServer({ folder: pages[app], core: app === 'port', before });
-    const environment = {
-      PLAYWRIGHT_VITE_PORT: String(server.port),
-      PORT_SPEC_PROGRAM: app,
-      PORT_SPEC_DATE: SCREEN_DATE,
-      ...(script === null ? {} : { PORT_SPEC_QUICK: '1' }),
-    };
-    const { workers } = wishes;
-    // A file that was played again has two lines, and the last one counts.
-    const read = () => {
-      const lines = fs.readFileSync(path.join(output, 'cases.jsonl'), 'utf8').trim().split('\n').map((line) => JSON.parse(line));
-      return new Map(lines.map(({ spec, cases }) => [spec, cases]));
-    };
-    try {
-      await playRust({ root: ROOT, program, specs: all.filter(isRust), fileOf, output, workers, environment });
-      const inNode = all.filter((spec) => !isRust(spec));
-      await play({ files: inNode, output, workers, environment });
-      const cases = read();
-      const ended = inNode.filter((spec) => (script === null ? isEndedByNode : didNodeEnd)(cases.get(spec)));
-      if (ended.length > 0) {
-        console.log(`Node ended by itself, so these are played again: ${ended.join(', ')}`);
-        await play({ files: ended, output, workers, environment });
-      }
-    } finally {
-      await server.close();
-    }
-    return read();
+  for (const pair of pairs) {
+    const why = cannotProve(pair);
+    if (why) say(pair, `cannot be proven here, because ${why}`);
   }
+  let playable = pairs.filter((pair) => !cannotProve(pair));
+  const names = playable.length > 0 ? listCases(ROOT, playable.flatMap((pair) => [pair.old, pair.new])) : new Map();
+  for (const pair of playable) for (const text of differentNames(names.get(pair.old), names.get(pair.new))) say(pair, text);
+  playable = playable.filter((pair) => found.get(pair.new).problems.length === 0);
 
-  try {
-    for (let round = 1; round <= wishes.rounds; round += 1) {
-      for (const app of ['port', 'original']) {
-        const cases = await playOnce(app);
-        let count = 0;
-        for (const pair of pairs) {
-          for (const spec of [pair.old, pair.new]) {
-            for (const text of roundProblems(names.get(spec), cases.get(spec))) {
-              count += 1;
-              say(pair, `round ${round}, ${app}, ${spec}: ${text}`);
-            }
+  // What nobody plays against the port cannot pass there in either file.
+  const leftOut = readLeftOut(ROOT);
+  const isPlayedOn = (app, pair, name) => app === 'original' || !leftOutEntry(leftOut, pair.old, name);
+  const casesOn = (app, pair, cases) => cases?.filter((one) => isPlayedOn(app, pair, one.name));
+
+  if (playable.length > 0) {
+    const program = rustProgram(ROOT);
+    const pages = {
+      port: process.env.PORT_SPEC_PAGE ?? pageFor(false),
+      original: process.env.PORT_SPEC_ORIGINAL_PAGE ?? pageFor(true),
+    };
+    const output = path.join(ROOT, 'dist', 'port-spec', 'same-tests');
+    const endTurn = takeTurn(path.join(ROOT, 'dist', 'port-spec'));
+
+    /** Plays the files of these kinds once, and gives back the cases of each. */
+    const playOnce = async (app, kinds, script = null) => {
+      fs.rmSync(output, { recursive: true, force: true });
+      fs.mkdirSync(output, { recursive: true });
+      const before = script === null ? [] : [path.join(output, 'break.js')];
+      if (before.length > 0) fs.writeFileSync(before[0], script);
+      const server = await startServer({ folder: pages[app], core: app === 'port', before });
+      const environment = {
+        PLAYWRIGHT_VITE_PORT: String(server.port),
+        PORT_SPEC_PROGRAM: app,
+        PORT_SPEC_DATE: SCREEN_DATE,
+        PORT_SPEC_COUNT: '1',
+        ...(script === null ? {} : { PORT_SPEC_QUICK: '1' }),
+      };
+      // A file that was played again has two lines, and the last one counts.
+      const read = () => {
+        const lines = fs.readFileSync(path.join(output, 'cases.jsonl'), 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+        return new Map(lines.map(({ spec, cases }) => [spec, cases]));
+      };
+      try {
+        if (kinds.includes('new')) await playRust({ root: ROOT, program, specs: playable.map((pair) => pair.new), fileOf, output, workers, environment });
+        if (kinds.includes('old')) {
+          const inNode = playable.map((pair) => pair.old);
+          await play({ files: inNode, output, workers, environment });
+          const cases = read();
+          const ended = inNode.filter((spec) => (script === null ? isEndedByNode : didNodeEnd)(cases.get(spec)));
+          if (ended.length > 0) {
+            console.log(`Node ended by itself, so these are played again: ${ended.join(', ')}`);
+            await play({ files: ended, output, workers, environment });
           }
         }
-        console.log(`Round ${round} on the ${app}: ${count} failed`);
+      } finally {
+        await server.close();
       }
-    }
-    const unnoticed = new Map(pairs.map((pair) => [pair.new, new Set(names.get(pair.new))]));
-    for (const [name, script] of Object.entries(BREAKS)) {
-      if (wishes.only && wishes.only !== name) continue;
-      const cases = await playOnce('port', script);
-      for (const pair of pairs) {
-        const { differences, noticed } = compareBroken(cases.get(pair.old), cases.get(pair.new));
-        for (const one of noticed) unnoticed.get(pair.new).delete(one);
-        for (const text of differences) {
-          const why = explained({ spec: pair.new, broken: name, text });
-          if (why) console.log(`${name}: ${pair.new}: ${text}. Explained: ${why}`);
-          else say(pair, `${name}, ${pair.new}: ${text}`);
+      const cases = read();
+      for (const pair of playable) for (const kind of kinds) for (const one of cases.get(pair[kind]) ?? []) found.get(pair.new).ms += one.ms;
+      return cases;
+    };
+
+    try {
+      const known = {};
+      for (let round = 1; only === null && round <= ROUNDS; round += 1) {
+        for (const app of ['port', 'original']) {
+          const kinds = round === 1 ? ['old', 'new'] : ['new'];
+          const cases = await playOnce(app, kinds);
+          if (round === 1) known[app] = cases;
+          let count = 0;
+          for (const pair of playable) {
+            for (const kind of kinds) {
+              const wanted = names.get(pair[kind]).filter((name) => isPlayedOn(app, pair, name));
+              for (const text of roundProblems(wanted, casesOn(app, pair, cases.get(pair[kind])))) {
+                count += 1;
+                say(pair, `round ${round}, ${app}, ${pair[kind]}: ${text}`);
+              }
+            }
+            const old = casesOn(app, pair, known[app].get(pair.old));
+            for (const text of countProblems(old, cases.get(pair.new))) sayUnlessExplained(pair, COUNTS, text);
+          }
+          console.log(`Round ${round} on the ${app}: ${count} failed`);
         }
-        console.log(`${name}: ${pair.new}: both fail ${noticed.length} of ${cases.get(pair.new).length}, and differ in ${differences.length}`);
       }
-    }
-    if (!wishes.only) {
-      const total = pairs.reduce((sum, pair) => sum + names.get(pair.new).length, 0);
-      for (const line of unnoticedLines(unnoticed, total)) console.log(line);
-      for (const pair of pairs) {
-        const left = [...unnoticed.get(pair.new)].filter((name) => !explained({ spec: pair.new, broken: NO_BREAK, text: name }));
-        for (const name of left) say(pair, `${pair.new}: nothing shows that this case looks at anything: ${name}`);
+      const unnoticed = new Map(playable.map((pair) => [pair.new, new Set(names.get(pair.new).filter((name) => isPlayedOn('port', pair, name)))]));
+      for (const [name, script] of Object.entries(BREAKS)) {
+        if (only !== null && only !== name) continue;
+        const cases = await playOnce('port', ['old', 'new'], script);
+        for (const pair of playable) {
+          const [old, now] = [pair.old, pair.new].map((spec) => casesOn('port', pair, cases.get(spec)) ?? []);
+          const { differences, noticed } = compareBroken(old, now);
+          for (const one of noticed) unnoticed.get(pair.new).delete(one);
+          for (const text of differences) sayUnlessExplained(pair, name, text);
+          console.log(`${name}: ${pair.new}: both fail ${noticed.length} of ${now.length}, and differ in ${differences.length}`);
+        }
       }
+      if (only === null) {
+        for (const pair of playable) {
+          const left = [...unnoticed.get(pair.new)];
+          found.get(pair.new).unnoticed = left;
+          for (const text of left) sayUnlessExplained(pair, NO_BREAK, text);
+        }
+      }
+    } finally {
+      endTurn();
     }
-  } finally {
-    endTurn();
   }
-  if (wishes.move) pairs.filter((pair) => !open.has(pair.new)).forEach(move);
-  return tell(problems, { isWhole: wishes.rounds > 0 && !wishes.only });
+  return [...found.values()].map(({ ms, ...one }) => ({ ...one, minutes: Math.round(ms / 6_000) / 10 }));
 }
 
-function tell(problems, { isWhole = true } = {}) {
+/** Joins what the parts of a run left in a folder. A part that ended early left nothing there. */
+function join(pairs, folder) {
+  const written = fs.existsSync(folder) ? fs.readdirSync(folder, { recursive: true }).filter((name) => name.endsWith('.json') && path.basename(name) !== LIST) : [];
+  const parts = written.map((name) => JSON.parse(fs.readFileSync(path.join(folder, name), 'utf8')));
+  const list = joined({ root: ROOT, pairs, parts, commit: process.env.GITHUB_SHA ?? null });
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, LIST), `${JSON.stringify(list, null, 1)}\n`);
+  return list;
+}
+
+/** Moves what a list calls proven, and says why any other file stays. Gives back how many proven ones it had to leave. */
+export function moveProven(list, { pairFor, versionsHere, moveOne = move, say = console.log }) {
+  let refused = 0;
+  for (const one of list.files) {
+    if (one.verdict !== 'proven') {
+      say(`${one.new} stays: the run says "${one.verdict}"`);
+      continue;
+    }
+    let why;
+    let pair;
+    try {
+      pair = pairFor(one.new);
+      why = pair.old === one.old ? whyItStays(one, versionsHere(pair)) : `the old file is ${pair.old}, and ${one.old} was proven`;
+    } catch (error) {
+      why = error.message;
+    }
+    if (why) {
+      refused += 1;
+      say(`${one.new} stays: ${why}`);
+    } else moveOne(pair);
+  }
+  return refused;
+}
+
+async function main() {
+  const wishes = readArguments(process.argv.slice(2));
+  const known = { specs: allSpecs(ROOT), groups: readGroups(ROOT) };
+  if (wishes.move !== null) {
+    const { about, list } = fetchProof(wishes.move);
+    const problem = runProblem(about, list);
+    if (problem) throw new Error(problem);
+    const refused = moveProven(list, { pairFor: (spec) => pairOf(spec, known), versionsHere: (pair) => versionsOf(ROOT, pair) });
+    console.log(refused === 0 ? 'Same tests: moved' : `Same tests: ${refused} proven files are not moved`);
+    return refused === 0 ? 0 : 1;
+  }
+
+  const pairs = wishes.words.map((word) => pairOf(word, known));
+  if (wishes.join !== null) {
+    const list = join(pairs, wishes.join);
+    for (const line of listLines(list)) console.log(line);
+    return list.files.every(({ verdict }) => verdict === 'proven') ? 0 : 1;
+  }
+  const files = await prove(pairs, wishes);
+  if (wishes.write !== null) {
+    fs.mkdirSync(path.dirname(path.resolve(wishes.write)), { recursive: true });
+    fs.writeFileSync(wishes.write, JSON.stringify({ files }));
+    return 0;
+  }
+  const problems = files.flatMap((one) => one.problems.map((text) => `${one.new}: ${text}`));
   for (const problem of problems) console.log(problem);
-  const good = isWhole ? 'proven' : 'no difference, and only a part was played';
+  const good = wishes.only === null ? 'proven' : 'no difference, and only a part was played';
   console.log(`Same tests: ${problems.length === 0 ? good : `${problems.length} differences`}`);
   return problems.length === 0 ? 0 : 1;
 }
