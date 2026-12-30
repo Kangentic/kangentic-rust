@@ -401,7 +401,7 @@ fn offer_cancelled() {
     question.get_by_role(&Role::named("button", "取消")).click();
 
     expect(&question).to_have_count(0);
-    expect(&app.offer()).to_have_count(0);
+    expect(&app.offer()).that_stays().to_have_count(0);
     poll(|| app.is_answered()).to_be(true);
     assert_eq!(app.restarts(), json!([]));
 }
@@ -419,7 +419,7 @@ fn offer_taken() {
 fn offer_closed() {
     let app = App::on_a_chinese_computer();
     app.offer().get_by_test_id("toast-dismiss").click();
-    expect(&app.offer()).to_have_count(0);
+    expect(&app.offer()).that_stays().to_have_count(0);
     poll(|| app.is_answered()).to_be(true);
     let next = app
         .page
@@ -463,7 +463,7 @@ fn no_offer() {
     poll(questions).until(|count| *count >= 1);
     settle_frames(&app.page, 2);
     // An offer would stay, so this cannot miss one that came and went.
-    expect(&app.at("toast")).to_have_count(0);
+    expect(&app.at("toast")).that_stays().to_have_count(0);
 }
 
 fn in_chinese() {
