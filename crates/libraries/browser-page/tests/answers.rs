@@ -86,11 +86,14 @@ fn compare(
             .collect()
     });
     wrong.sort();
+    // A log on GitHub shows the first line only, so that one names a question.
+    let first = wrong.first().and_then(|words| words.lines().next());
     assert!(
         wrong.is_empty(),
-        "{} of {} answers are not Playwright's:\n{}",
+        "{} of {} answers are not Playwright's, such as {}:\n{}",
         wrong.len(),
         rows.len(),
+        first.unwrap_or_default(),
         wrong.join("\n")
     );
 }
@@ -271,6 +274,23 @@ fn without_places(mut told: Value) -> Value {
     told
 }
 
+/// The recorded answer as this system gives it. Chromium shows the menu of a right click when the button goes up on Windows, and when it
+/// goes down on the others.
+fn as_here(recorded: &Value) -> Value {
+    let mut told = without_places(recorded.clone());
+    if cfg!(windows) {
+        return told;
+    }
+    if let Some(heard) = told.get_mut("heard").and_then(Value::as_array_mut)
+        && let Some(up) = heard
+            .windows(2)
+            .position(|two| two[0][0] == "mouseup" && two[1][0] == "contextmenu")
+    {
+        heard.swap(up, up + 1);
+    }
+    told
+}
+
 fn ends(
     page: &Page,
     what: &Value,
@@ -292,12 +312,7 @@ fn ends(
             (Value::Null, error.to_string())
         }
     };
-    differs(
-        what,
-        &without_places(wanted.clone()),
-        &without_places(got),
-        &why,
-    )
+    differs(what, &as_here(wanted), &without_places(got), &why)
 }
 
 pub fn fills_and_types(browser: &Browser) {

@@ -66,6 +66,11 @@ fn a_page_that_has_gone_is_heard_to_its_end() {
 }
 
 #[test]
+fn a_page_listens_while_others_close() {
+    with_browser(page::a_page_listens_while_others_close);
+}
+
+#[test]
 fn loads_pages_with_the_scripts_that_come_first() {
     with_browser(page::loads_pages_with_the_scripts_that_come_first);
 }

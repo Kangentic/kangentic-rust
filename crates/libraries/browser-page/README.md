@@ -23,7 +23,8 @@ page.expect("css=.toast", &Check::Visible, false, limit)??;
 `fixtures/answers.json` has what Playwright 1.66.1 answered to 5,868 questions about `fixtures/page.html` and `fixtures/screen.html`: what a
 selector finds, how an element is called and described, which assertion holds, where a click lands and which events the page hears.
 `tests/answers.rs` asks this crate the same. Many of the questions have to fail, so a crate that says yes to everything does not pass. They were
-recorded on Windows. Another system has other fonts, so there the place of a click inside an element does not count.
+recorded on Windows. Another system has other fonts, so there the place of a click inside an element does not count,
+and the menu of a right click comes before the button goes up.
 
 `npx playwright test --config crates/libraries/browser-page/fixtures/playwright.config.ts` records them again. Do that with each new version of
 Playwright, and never edit the recording by hand.

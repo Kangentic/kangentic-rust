@@ -60,9 +60,21 @@ pub fn with_browser(test: impl FnOnce(&Browser)) {
         *shared = Arc::downgrade(&browser);
         browser
     };
-    test(&browser);
-    if let Some(browser) = Arc::into_inner(browser) {
-        browser.close().expect("Chromium ends");
+    let browser = Borrowed(Some(browser));
+    test(browser.0.as_ref().expect("the browser"));
+}
+
+/// The browser for one test. A test that fails gives it back too, else a Chromium would outlive the program and keep its output open.
+struct Borrowed(Option<Arc<Browser>>);
+
+impl Drop for Borrowed {
+    fn drop(&mut self) {
+        if let Some(browser) = self.0.take().and_then(Arc::into_inner) {
+            let ended = browser.close();
+            if !std::thread::panicking() {
+                ended.expect("Chromium ends");
+            }
+        }
     }
 }
 
