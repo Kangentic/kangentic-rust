@@ -1,13 +1,15 @@
 //! What happens to an agent while somebody changes something around it: a Command Terminal whose
 //! account changes, an agent that moves its own task, the shells beside a task and beside a
-//! terminal, a start that waits while its model is changed, an agent that asks for its owner, and
-//! a terminal that gets another size.
+//! terminal, a start that waits while its model is changed, an agent that asks for its owner, a
+//! terminal that gets another size, a task whose agent is unknown after a restart, an agent that
+//! has lost its conversation, and the last lines of an agent in the Agent Monitor.
 //!
 //! The expected answers are those of `command-terminal-restart.ts`, `own-call-turn-wait.ts`,
-//! `shell-pane-service.ts`, `task-runtime-override.ts`, `column-stop.ts` and `session-manager.ts`
-//! of 0.74.0.
+//! `shell-pane-service.ts`, `task-runtime-override.ts`, `column-stop.ts`, `session-manager.ts`,
+//! `resume-suspended.ts`, `resume-miss.ts` and `monitor-peek-tracker.ts` of 0.74.0.
 
 use kangentic_artifact_viewer::bridge::messages::accounts;
+use kangentic_core_link::Follower;
 
 #[cfg(unix)]
 use super::agents::runs;
@@ -454,5 +456,179 @@ async fn a_terminal_that_gets_another_size_tells_every_window_and_its_agent_draw
     .await;
     let again = core.send::<sessions::Resize>(size).await;
     assert!(!again.cols_changed, "{again:?}");
+    core.finish_run().await;
+}
+
+/// How often an agent was started for a new conversation, and how often for one that goes on.
+fn new_and_resumed(core: &AgentRun) -> (usize, usize) {
+    (
+        core.started_with("--session-id"),
+        core.started_with("--resume"),
+    )
+}
+
+/// Writes the agent of the only task into the database of an app that has ended.
+fn give_the_task_an_agent(core: &AgentRun, project_id: &str, agent: Option<&str>) {
+    let file = format!("data/projects/{project_id}.db");
+    let database = Connection::open(core.folder.path().join(file)).unwrap();
+    let sql = "UPDATE tasks SET agent_override = ?";
+    assert_eq!(database.execute(sql, [agent]).unwrap(), 1);
+}
+
+/// The task is paused and the log says why. Its conversation goes on once the agent is known again.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_task_whose_agent_is_unknown_at_the_start_is_paused_and_keeps_its_conversation() {
+    let test_box = TestBox::here().unwrap();
+    let mut core = AgentRun::begin(test_box).await;
+    let project = core.project().await;
+    let task = core.working_task().await;
+    core.agent_with("--session-id").await;
+    assert_eq!(new_and_resumed(&core), (1, 0));
+    core.finish_run().await;
+    let folder = core.folder.path().to_owned();
+
+    give_the_task_an_agent(&core, &project.id, Some("nobody"));
+    (core.process, core.window) = AgentRun::start(test_box, &folder).await;
+    let paused = found("the task has a session", async || {
+        let own = sessions_that(&core, |one| one["taskId"] == json!(task.id));
+        own.await.pop()
+    })
+    .await;
+    assert_eq!(paused["status"], json!("suspended"), "{paused}");
+    until("the failed start is reported", LIMIT, || {
+        let log = fs::read_to_string(&core.log).unwrap();
+        log.lines().any(|line| {
+            line.contains("[AGENT-LAUNCH] stage=preflight cause=unknown_agent")
+                && line.contains("start_path=startup_recovery")
+        })
+    })
+    .await;
+    // Longer than an agent takes to start.
+    sleep(TURN_OVER).await;
+    assert_eq!(new_and_resumed(&core), (1, 0));
+    core.finish_run().await;
+    assert_eq!(core.left_as(&project.id).0, "suspended");
+
+    give_the_task_an_agent(&core, &project.id, None);
+    (core.process, core.window) = AgentRun::start(test_box, &folder).await;
+    until("the conversation goes on", LIMIT, || {
+        new_and_resumed(&core) == (1, 1)
+    })
+    .await;
+    core.finish_run().await;
+}
+
+/// An agent that ends at once leaves its shell open. So the app gives a start 30 seconds, and then
+/// looks at the processes twice.
+const MISSED_START: Duration = Duration::from_secs(100);
+
+/// The agent never had a turn, and says at its next start that it knows no such conversation. A
+/// second try with the same one would get the same answer.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn an_agent_that_finds_no_conversation_starts_a_new_one_once_with_its_first_prompt() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let agent = core.folder.path().join("claude.js");
+    let text = fs::read_to_string(&agent).unwrap();
+    let plays_turns = "process.env.MOCK_CLAUDE_TURN_END = '1';";
+    assert!(text.contains(plays_turns));
+    fs::write(&agent, text.replace(plays_turns, "")).unwrap();
+    also_in_the_agent(&core, "process.env.MOCK_CLAUDE_RESUME_MISS = '1';");
+
+    let task = core.working_task().await;
+    core.agent_with("--session-id").await;
+    let running = async || {
+        let running = sessions_that(&core, |one| {
+            one["taskId"] == json!(task.id)
+                && one["status"] == json!("running")
+                && one["agentSessionId"].is_string()
+        });
+        let mut running = running.await;
+        assert!(running.len() < 2, "{running:?}");
+        running.pop()
+    };
+    let first = found("the agent has a conversation", async || running().await).await;
+    let first = first["agentSessionId"].as_str().unwrap();
+    let prompts = core.started_with("Fix the door");
+    assert!(prompts > 0);
+
+    let asked = json!({ "taskId": task.id, "projectId": null });
+    core.send::<sessions::Suspend>(asked).await;
+    let asked = json!({ "taskId": task.id, "resumePrompt": null, "projectId": null });
+    core.send::<sessions::Resume>(asked).await;
+    let words = format!("--resume {first}");
+    until("the agent looks for its conversation", LIMIT, || {
+        core.started_with(&words) == 1
+    })
+    .await;
+    until("the agent starts anew", MISSED_START, || {
+        new_and_resumed(&core).0 == 2
+    })
+    .await;
+    let second = found("the new agent runs", async || {
+        let agent = running().await?;
+        (agent["agentSessionId"] != json!(first)).then_some(agent)
+    })
+    .await;
+    let second = second["agentSessionId"].as_str().unwrap();
+    assert_eq!(core.started_with(&format!("--session-id {second}")), 1);
+    // The new conversation knows nothing of the task.
+    assert_eq!(core.started_with("Fix the door"), 2 * prompts);
+    sleep(TURN_OVER).await;
+    assert_eq!(new_and_resumed(&core), (2, 1));
+    core.finish_run().await;
+}
+
+/// Waits until a window is told `words` among the last lines of this session, and of no other one.
+async fn is_shown(pushes: &mut Follower<Pushes>, session: &str, words: &str) {
+    let telling = async {
+        loop {
+            let told = heard(pushes, monitor::OnPeek::METHOD).await;
+            let peeks = told["peeks"].as_object().unwrap();
+            assert!(peeks.keys().all(|id| id == session), "{told}");
+            if told["peeks"][session].to_string().contains(words) {
+                break;
+            }
+        }
+    };
+    let told = timeout(LIMIT, telling).await;
+    assert!(told.is_ok(), "never: {words}");
+}
+
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn the_agent_monitor_is_told_the_last_lines_of_an_agent_as_long_as_it_looks() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let project = core.project().await;
+    let task = core.working_task().await;
+    core.agent_with("--session-id").await;
+    let session = session_of(&core, &project.id, &task);
+    let mut pushes = core.window.follow::<Pushes>().await.unwrap();
+    let look = async |looks: bool| {
+        let asked = json!({ "subscribed": looks, "sessionIds": null });
+        core.send::<monitor::SetPeekSubscribed>(asked).await;
+    };
+    // The agent draws again in a new size, and each of its lines names the width.
+    let resize = async |columns: u32| {
+        let size = json!({ "sessionId": session, "cols": columns, "rows": 27 });
+        let resized = core.send::<sessions::Resize>(size).await;
+        assert!(resized.cols_changed, "{resized:?}");
+    };
+
+    // What is there comes at once, and what the agent prints later comes by itself.
+    look(true).await;
+    is_shown(&mut pushes, &session, "at width").await;
+    resize(91).await;
+    is_shown(&mut pushes, &session, "at width 91").await;
+
+    look(false).await;
+    resize(77).await;
+    // Several times as long as the app waits between two looks.
+    let told = is_shown(&mut pushes, &session, "at width 77");
+    let told = timeout(TURN_OVER, told).await;
+    assert!(told.is_err(), "nobody looks any more");
+    look(true).await;
+    is_shown(&mut pushes, &session, "at width 77").await;
     core.finish_run().await;
 }

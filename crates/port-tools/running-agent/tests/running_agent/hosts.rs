@@ -9,10 +9,14 @@
 //!
 //! The expected answers are those that `scripts/port-tools/checks/hosts.mjs` compares with 0.74.0.
 
-use kangentic_artifact_viewer::bridge::messages::{git, ssh};
+use kangentic_artifact_viewer::bridge::messages::{git, ssh, workflows};
 use serde::Serialize;
 
 use super::agents::{found, runs, type_in_terminal};
+use super::by_itself::plan;
+use super::columns::TURN_OVER;
+use super::designs::begin_again;
+use super::rest::{sessions_that, terminals};
 use super::task_window::{git_in, say_in};
 use super::tools::Caller;
 use super::*;
@@ -313,6 +317,16 @@ impl Host {
             .lines()
             .map(|line| serde_json::from_str(line).unwrap())
             .collect()
+    }
+
+    /// The starts that went on with this conversation.
+    fn resumes_of(&self, conversation: &Value) -> Vec<Value> {
+        let mut starts = self.starts();
+        starts.retain(|start| {
+            let words = start["words"].as_array().unwrap();
+            words.contains(&json!("--resume")) && start["conversation"] == *conversation
+        });
+        starts
     }
 
     /// From here on a program of an older version starts on the host, whatever the app asks for. It
@@ -631,14 +645,20 @@ async fn running_session(core: &AgentRun, task_id: &str) -> Value {
     .await
 }
 
+/// The folder on this computer that stands for the worktree of a task of the open project.
+async fn worktree_of(core: &AgentRun, task_id: &str) -> Value {
+    let rows = answer::<tasks::List>(core, json!({ "swimlaneId": null })).await;
+    let mut rows = rows.as_array().unwrap().iter();
+    let row = rows.find(|row| row["id"] == json!(task_id)).unwrap();
+    row["worktree_path"].clone()
+}
+
 /// What the Changes panel shows and its commit are those of the folder on the host.
 async fn git_answers_for_the_host(core: &AgentRun, afar: &Afar) {
     fs::write(afar.folder.join("door.txt"), "a blue door\n").unwrap();
-    let rows = answer::<tasks::List>(core, json!({ "swimlaneId": null })).await;
-    let mut rows = rows.as_array().unwrap().iter();
-    let row = rows.find(|row| row["id"] == json!(afar.task_id)).unwrap();
+    let worktree = worktree_of(core, &afar.task_id).await;
     let mut input = json!({
-        "worktreePath": row["worktree_path"], "projectPath": afar.stands_for, "baseBranch": "main",
+        "worktreePath": worktree, "projectPath": afar.stands_for, "baseBranch": "main",
     });
     let changed = answer::<git::DiffFiles>(core, json!({ "input": input })).await;
     let files = changed["files"].as_array().unwrap();
@@ -718,23 +738,100 @@ async fn is_cut_and_comes_back(core: &AgentRun, host: &Host, afar: &Afar) {
     assert_eq!(host.starts().len(), 1);
 }
 
-/// The Design agent of the task runs on the host too. Gives the number of its process.
-async fn a_design_agent_starts_there(host: &Host, afar: &Afar) -> u64 {
-    let agent = Caller::of(&afar.here, Some(&afar.session_id)).await;
+/// The Design agent of the task runs on the host too. Gives how it was started. The project at
+/// `asked_at` has the address of the tools.
+async fn a_design_agent_starts_there(host: &Host, asked_at: &Path, afar: &Afar) -> Value {
+    let before = host.starts().len();
+    let agent = Caller::of(asked_at, Some(&afar.session_id)).await;
     let message = json!({
         "agent": "design", "message": "Draw the door.",
         "taskId": afar.task_id, "project": PROJECT_NAME,
     });
-    let sent = agent.does("kangentic_send_session_message", message).await;
-    assert!(sent.contains("Design agent is starting"), "{sent}");
-    until("the Design agent has the message", NEXT_WRITE, || {
-        host.starts().len() == 2 && host.has_read("Draw the door.")
+    // For a moment nothing may start on a host whose program is about to be replaced.
+    let sent = found("the Design agent is asked", async || {
+        let sent = agent.call("kangentic_send_session_message", message.clone());
+        sent.await
+            .inspect_err(|refusal| eprintln!("the message to the Design agent: {refusal}"))
+            .ok()
     })
     .await;
-    let start = host.starts().remove(1);
+    assert!(sent.contains("Design agent is starting"), "{sent}");
+    until("the Design agent has the message", NEXT_WRITE, || {
+        host.starts().len() == before + 1 && host.has_read("Draw the door.")
+    })
+    .await;
+    let start = host.starts().remove(before);
     let folder = Path::new(start["folder"].as_str().unwrap());
     assert!(folder.starts_with(host.project.path()), "{start}");
+    start
+}
+
+fn process_of(start: &Value) -> u64 {
     start["pid"].as_u64().unwrap()
+}
+
+/// A Command Terminal in the second slot of the project on the host, in which somebody has typed.
+/// Gives how its agent was started, with the conversation that it chose itself.
+async fn a_used_terminal(core: &AgentRun, host: &Host, afar: &Afar) -> Value {
+    let before = host.starts().len();
+    let input = json!({ "projectId": afar.project_id, "slot": "slot-2" });
+    core.send::<sessions::SpawnTransient>(json!({ "input": input }))
+        .await;
+    let terminal = found("the terminal has a conversation", async || {
+        terminals(core).await.pop()
+    })
+    .await;
+    let mut start = host.starts().remove(before);
+    assert_eq!(start["folder"], json!(host.folder()));
+    start["conversation"] = terminal["agentSessionId"].clone();
+    // A conversation nobody wrote in is not kept.
+    type_in_terminal(core, terminal["id"].as_str().unwrap(), "hello\r").await;
+    found("what was typed counts", async || {
+        let terminal = terminals(core).await.pop()?;
+        (host.has_read("hello") && terminal["hasUserInput"] == json!(true)).then_some(())
+    })
+    .await;
+    let conversation = Host::conversation_of(&start);
+    say_in(&conversation, 1, "user", "Where is the purple ladder?");
+    say_in(&conversation, 2, "assistant", "It leans on the shed.");
+    start
+}
+
+/// The conversations of the Command Terminals that have ended.
+async fn earlier(core: &AgentRun, project_id: &str) -> Vec<Value> {
+    let asked = json!({ "projectId": project_id });
+    let listed = answer::<sessions::ListCommandTerminalHistory>(core, asked).await;
+    let listed = listed.as_array().unwrap().iter();
+    listed.map(|one| one["agentSessionId"].clone()).collect()
+}
+
+/// A shell beside the task that stays open. Gives the number of its process.
+async fn an_open_shell(core: &AgentRun, host: &Host, afar: &Afar) -> u64 {
+    let owner = json!({ "kind": "task", "taskId": afar.task_id });
+    let asked = json!({ "projectId": afar.project_id, "owner": owner });
+    let shell = answer::<sessions::StartShell>(core, asked).await;
+    let told = host.notes.path().join("shell-process.txt");
+    let typed = format!("echo $$ > '{}'\r", told.display());
+    type_in_terminal(core, shell["id"].as_str().unwrap(), &typed).await;
+    let process = || fs::read_to_string(&told).ok()?.trim().parse::<u64>().ok();
+    until("the shell has told its number", LIMIT, || {
+        process().is_some()
+    })
+    .await;
+    let process = process().unwrap();
+    assert!(runs(process));
+    process
+}
+
+/// How the newest session of a task was left, and who paused it.
+fn left(core: &AgentRun, project_id: &str, task_id: &str) -> (String, Option<String>) {
+    let file = format!("data/projects/{project_id}.db");
+    let file = core.folder.path().join(file);
+    let database = Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    let sql =
+        "SELECT status, suspended_by FROM sessions WHERE task_id = ? ORDER BY rowid DESC LIMIT 1";
+    let read = |row: &rusqlite::Row<'_>| Ok((row.get(0)?, row.get(1)?));
+    database.query_row(sql, [task_id], read).unwrap()
 }
 
 /// An agent on a host outlives its connection and the app. The next start takes the same one back.
@@ -757,7 +854,8 @@ async fn an_agent_on_a_host_goes_on_through_a_cut_and_a_restart_until_its_task_i
     tools_reach_the_agent(&host, &afar).await;
     a_shell_opens_there(&core, &host, &afar).await;
     is_cut_and_comes_back(&core, &host, &afar).await;
-    let designer = a_design_agent_starts_there(&host, &afar).await;
+    let designer = a_design_agent_starts_there(&host, &afar.here, &afar).await;
+    let designer = process_of(&designer);
     let daemon = daemons();
     assert_eq!(daemon.len(), 1, "{daemon:?}");
 
@@ -811,6 +909,101 @@ async fn an_agent_on_a_host_goes_on_through_a_cut_and_a_restart_until_its_task_i
     core.finish_run().await;
 }
 
+/// What a half typed message keeps alive on a host with an older program: the task's agent, its
+/// Design agent, a shell and a Command Terminal. The message began in the app before, so only the
+/// host knows of it.
+struct Kept {
+    /// How the Command Terminal and the Design agent were started.
+    terminal: Value,
+    designer: Value,
+    shell: u64,
+}
+
+/// The new app does not replace the program while a message is half typed.
+async fn a_draft_holds_the_update(
+    core: &AgentRun,
+    host: &Host,
+    afar: &Afar,
+    terminal: Value,
+) -> Kept {
+    is_connected(core).await;
+    let asked = json!({ "projectId": afar.project_id });
+    let are_back = core
+        .send::<sessions::WaitForCommandTerminalRestore>(asked)
+        .await;
+    assert!(are_back, "the panel would open without its terminals");
+    let back = found("the terminal is taken back", async || {
+        terminals(core).await.pop()
+    })
+    .await;
+    assert_eq!(back["agentSessionId"], terminal["conversation"]);
+    assert_eq!(back["commandTerminalSlot"], json!("slot-2"));
+    until("the update has found the draft", NEXT_WRITE, || {
+        let log = fs::read_to_string(&core.log).unwrap();
+        log.contains("left its safe point as the program update began; waiting again")
+    })
+    .await;
+    let session = running_session(core, &afar.task_id).await;
+    assert_eq!(session["id"], json!(afar.session_id));
+    type_in_terminal(core, &afar.session_id, "thought").await;
+    until("the agent has the rest", LIMIT, || host.has_read("thought")).await;
+
+    let asked_at = Path::new(&afar.stands_for);
+    let designer = a_design_agent_starts_there(host, asked_at, afar).await;
+    let shell = an_open_shell(core, host, afar).await;
+    assert!(runs(afar.agent) && runs(process_of(&terminal)));
+    assert_eq!(host.starts().len(), 3);
+    Kept {
+        terminal,
+        designer,
+        shell,
+    }
+}
+
+/// The task's agent and the Command Terminal go on with their conversations. A shell and a Design
+/// agent end, and nothing starts them again.
+async fn all_moved_to_the_new_program(core: &AgentRun, host: &Host, afar: &Afar, kept: &Kept) {
+    let conversations = [&afar.start, &kept.terminal].map(|start| &start["conversation"]);
+    until("both conversations go on", NEXT_WRITE, || {
+        let mut both = conversations.iter();
+        both.all(|one| host.resumes_of(one).len() == 1)
+    })
+    .await;
+    for before in [&afar.start, &kept.terminal] {
+        let next = host.resumes_of(&before["conversation"]).remove(0);
+        assert_eq!(next["folder"], before["folder"]);
+    }
+    let old = [
+        afar.agent,
+        kept.shell,
+        process_of(&kept.terminal),
+        process_of(&kept.designer),
+    ];
+    until("nothing of before runs", LIMIT, || {
+        !old.into_iter().any(runs)
+    })
+    .await;
+    until("the app calls the update done", LIMIT, || {
+        let log = fs::read_to_string(&core.log).unwrap();
+        log.contains(&format!(
+            "updated its program from {OLDER} to {}",
+            host.version
+        ))
+    })
+    .await;
+
+    let terminal = found("the terminal is back", async || terminals(core).await.pop()).await;
+    assert_eq!(terminal["agentSessionId"], kept.terminal["conversation"]);
+    assert_eq!(terminal["commandTerminalSlot"], json!("slot-2"));
+    assert_eq!(terminals(core).await.len(), 1);
+    // It is not among the ended ones too.
+    found("no conversation has ended", async || {
+        let ended = earlier(core, &afar.project_id).await;
+        ended.is_empty().then_some(())
+    })
+    .await;
+}
+
 /// A newer app replaces the program on the host once its agents wait, and each goes on with its
 /// conversation.
 ///
@@ -821,40 +1014,44 @@ async fn an_agent_on_a_host_goes_on_through_a_cut_and_a_restart_until_its_task_i
 #[ignore = "needs the VM"]
 async fn an_older_program_on_a_host_is_replaced_and_its_agent_goes_on_with_its_conversation() {
     let _alone = HOST.lock().await;
-    let test_box = TestBox::here().unwrap();
-    let host = Host::furnish(test_box);
+    let host = Host::furnish(TestBox::here().unwrap());
     host.starts_an_older_program();
     let (mut core, host_id) = app_with(&host).await;
     let log = core.log.clone();
-    let says = |words: &str| fs::read_to_string(&log).unwrap().contains(words);
     until("the app has given up on the update", NEXT_WRITE, || {
-        says("the link came back to another version")
+        let log = fs::read_to_string(&log).unwrap();
+        log.contains("the link came back to another version")
     })
     .await;
     is_connected(&core).await;
     let afar = works_afar(&core, &host).await;
+    let terminal = a_used_terminal(&core, &host, &afar).await;
     let program = program_there(&core, &host_id).await;
     assert_eq!(program["version"], json!(OLDER));
-    assert_eq!(program["liveSessions"], json!(1));
+    assert_eq!(program["liveSessions"], json!(2));
+    type_in_terminal(&core, &afar.session_id, "half a ").await;
+    until("the agent has half a message", LIMIT, || {
+        host.has_read("half a ")
+    })
+    .await;
+    let project = core.project().await;
+    assert_eq!(project.id, afar.project_id);
     core.finish_run().await;
-    assert!(runs(afar.agent));
+    assert!(runs(afar.agent) && runs(process_of(&terminal)));
 
     // From here on the app's own program is the one that starts there.
     let own = Path::new(HOST_HOME)
         .join(".kangentic/host")
         .join(&host.version);
     fs::remove_dir_all(own).unwrap();
-    (core.process, core.window) = AgentRun::start(test_box, core.folder.path()).await;
-    until("the agent starts again", NEXT_WRITE, || {
-        host.starts().len() == 2
-    })
-    .await;
-    assert!(!runs(afar.agent));
-    let next = host.starts().remove(1);
-    assert_eq!(next["conversation"], afar.start["conversation"]);
-    assert_eq!(next["folder"], afar.start["folder"]);
-    let words = next["words"].as_array().unwrap();
-    assert!(words.contains(&json!("--resume")), "{next}");
+    begin_again(&mut core, &project).await;
+    let kept = a_draft_holds_the_update(&core, &host, &afar, terminal).await;
+    let program = program_there(&core, &host_id).await;
+    assert_eq!(program["version"], json!(OLDER));
+
+    // With the message sent and its turn over, nothing would be lost any more.
+    type_in_terminal(&core, &afar.session_id, "\r").await;
+    all_moved_to_the_new_program(&core, &host, &afar, &kept).await;
     let program = program_there(&core, &host_id).await;
     assert_eq!(program["version"], json!(host.version));
 
@@ -864,5 +1061,249 @@ async fn an_older_program_on_a_host_is_replaced_and_its_agent_goes_on_with_its_c
         host.has_read("after the update")
     })
     .await;
+    assert_eq!(host.starts().len(), 5, "{:?}", host.starts());
+    core.finish_run().await;
+}
+
+/// What the page of the hosts asks before a project is there.
+async fn the_page_of_hosts_is_answered(core: &AgentRun, host: &Host, host_id: &str) {
+    let client = answer::<ssh::DetectClient>(core, json!({ "options": null })).await;
+    assert_eq!(client["found"], json!(true), "{client}");
+    let version = client["version"].as_str().unwrap();
+    assert!(version.starts_with("OpenSSH"), "{client}");
+
+    let settings = core.folder.path().join("home/.ssh");
+    fs::create_dir_all(&settings).unwrap();
+    let garden = "Host garden\n  HostName garden.example\n  User gardener\n";
+    fs::write(settings.join("config"), garden).unwrap();
+    let offered = answer::<ssh::ListConfigHosts>(core, json!({})).await;
+    let garden = json!({ "alias": "garden", "hostName": "garden.example", "user": "gardener" });
+    assert_eq!(offered, json!([garden]));
+
+    let no_key = json!({ "keyFilePath": settings.join("config") });
+    let refused = refusal::<ssh::CheckKeyFile>(core, no_key).await;
+    assert!(refused.contains("not a private key"), "{refused}");
+
+    let home = json!({ "hostId": host_id, "directoryPath": "~" });
+    let home = answer::<ssh::ListDirectories>(core, home).await;
+    assert_eq!(home["path"], json!(HOST_HOME));
+    let name = host.project.path().file_name().unwrap().to_str().unwrap();
+    let project = json!({ "name": name, "isGitRepo": true });
+    assert!(
+        home["entries"].as_array().unwrap().contains(&project),
+        "{home}"
+    );
+    let outside = json!({ "hostId": host_id, "directoryPath": "/etc" });
+    let outside = answer::<ssh::ListDirectories>(core, outside).await;
+    assert_eq!(outside["insideHome"], json!(false), "{outside}");
+    assert_eq!(outside["entries"], json!([]), "{outside}");
+
+    // The key is still the one that was agreed to, and no other one is taken for it.
+    let agreed = how_to_add(core, host).await["expectedFingerprint"].clone();
+    let shown = answer::<ssh::ProbeChangedKey>(core, json!({ "hostId": host_id })).await;
+    assert_eq!(shown["fingerprint"], agreed);
+    let another = format!("SHA256:{}", "A".repeat(43));
+    let another = json!({ "hostId": host_id, "shownFingerprint": another });
+    let refused = refusal::<ssh::TrustNewKey>(core, another).await;
+    assert!(refused.contains("nothing was changed"), "{refused}");
+}
+
+/// A host whose agents run gets another name, and no other way to sign in.
+async fn only_its_name_can_change(core: &AgentRun, host: &Host, host_id: &str) {
+    let mut input = json!({
+        "name": "Elsewhere", "destination": host.address, "signIn": { "method": "config" },
+    });
+    let asked = json!({ "hostId": host_id, "input": input });
+    let refused = refusal::<ssh::UpdateHost>(core, asked).await;
+    assert!(
+        refused.contains("Stop the terminals running on this host first"),
+        "{refused}"
+    );
+    let hosts = answer::<ssh::ListHosts>(core, json!({})).await;
+    assert_eq!(hosts[0]["host"]["name"], json!(HOST_NAME));
+    input.as_object_mut().unwrap().remove("signIn");
+    let asked = json!({ "hostId": host_id, "input": input });
+    answer::<ssh::UpdateHost>(core, asked).await;
+    let hosts = answer::<ssh::ListHosts>(core, json!({})).await;
+    assert_eq!(hosts[0]["host"]["name"], json!("Elsewhere"));
+    assert_eq!(hosts[0]["state"], json!("connected"));
+}
+
+/// The task of a workflow on the host.
+struct Planned {
+    /// The project and the workflow, as a message names them.
+    place: Value,
+    task_id: String,
+    start: Value,
+}
+
+/// Starts a workflow with one task in the open project, and waits until its agent's first turn is
+/// over.
+async fn a_workflow_runs_there(core: &AgentRun, host: &Host, afar: &Afar) -> Planned {
+    let before = host.starts().len();
+    let plan = plan(core).await;
+    plan.add("Hang the door").await;
+    plan.ask("workflow:start", json!({ "resetTaskIds": [] }))
+        .await;
+    until("the workflow's agent runs on the host", NEXT_WRITE, || {
+        host.starts().len() > before
+    })
+    .await;
+    let start = host.starts().remove(before);
+    assert_ne!(start["folder"], afar.start["folder"]);
+    let task_id = plan.task("Hang the door").await.unwrap();
+    let session = running_session(core, &task_id).await;
+    assert_eq!(session["agentSessionId"], start["conversation"]);
+    let id = session["id"].as_str().unwrap();
+    found("its first turn is over", async || {
+        let asked = json!({ "projectId": afar.project_id });
+        let activity = answer::<sessions::GetActivity>(core, asked).await;
+        (activity[id] == json!("idle")).then_some(())
+    })
+    .await;
+    Planned {
+        place: plan.place,
+        task_id,
+        start,
+    }
+}
+
+/// All that ran there ends with its host, and only a task that no workflow has will come back by
+/// itself.
+async fn the_host_is_removed(core: &AgentRun, host_id: &str, afar: &Afar, planned: &Planned) {
+    core.send::<ssh::RemoveHost>(json!({ "hostId": host_id }))
+        .await;
+    let by = |who: &str| ("suspended".to_owned(), Some(who.to_owned()));
+    let project_id = &afar.project_id;
+    assert_eq!(left(core, project_id, &afar.task_id), by("system"));
+    assert_eq!(left(core, project_id, &planned.task_id), by("user"));
+    let running = sessions_that(core, |one| {
+        one["projectId"] == json!(project_id) && one["status"] == json!("running")
+    });
+    assert_eq!(running.await, Vec::<Value>::new());
+    let hosts = answer::<ssh::ListHosts>(core, json!({})).await;
+    assert_eq!(hosts, json!([]));
+    assert!(!projects_of(core).await.contains(&PROJECT_NAME.to_owned()));
+    let shown = core.send::<projects::GetCurrent>(json!({})).await;
+    assert!(shown.is_none(), "{shown:?}");
+    let refused = refusal::<workflows::Resume>(core, planned.place.clone()).await;
+    assert!(refused.contains("whose SSH host was removed"), "{refused}");
+}
+
+/// The task's agent goes on by itself. The workflow waits for its Resume, and the terminal is among
+/// the earlier conversations.
+async fn the_host_is_added_again(
+    core: &AgentRun,
+    host: &Host,
+    (afar, planned, terminal): (&Afar, &Planned, &Value),
+    input: &Value,
+) {
+    let before = host.starts().len();
+    core.send::<ssh::AddHost>(json!({ "input": input })).await;
+    is_connected(core).await;
+    let conversation = &afar.start["conversation"];
+    until("the task's agent goes on", NEXT_WRITE, || {
+        host.resumes_of(conversation).len() == 1
+    })
+    .await;
+    let next = host.resumes_of(conversation).remove(0);
+    assert_eq!(next["folder"], afar.start["folder"]);
+    // Neither of the two others comes.
+    sleep(TURN_OVER).await;
+    assert_eq!(host.starts().len(), before + 1, "{:?}", host.starts());
+    assert_eq!(terminals(core).await, Vec::<Value>::new());
+    let ended = earlier(core, &afar.project_id).await;
+    assert_eq!(ended, [terminal["conversation"].clone()]);
+
+    core.send::<projects::Open>(json!({ "id": afar.project_id }))
+        .await;
+    let workflow = core.ask("workflow:get", planned.place.clone()).await;
+    assert_eq!(workflow["workflow"]["state"], json!("paused"));
+    let report = core.ask("workflow:resume", planned.place.clone()).await;
+    assert_eq!(
+        report,
+        json!({ "resumed": 1, "started": 0, "alreadyRunning": 0, "failed": [] }),
+        "{report}"
+    );
+    until("the workflow's agent goes on", NEXT_WRITE, || {
+        host.resumes_of(&planned.start["conversation"]).len() == 1
+    })
+    .await;
+}
+
+/// The page is told what is not committed on the host, and a move to Done takes it away with the
+/// worktree.
+async fn done_takes_the_changes_along(core: &AgentRun, host: &Host, afar: &Afar) {
+    let git = |words: &[&str]| {
+        let mut git = Command::new("git");
+        output_of(git.args(words).current_dir(&afar.folder))
+    };
+    let worktree = worktree_of(core, &afar.task_id).await;
+    let asked = json!({ "input": { "checkPath": worktree, "taskId": afar.task_id } });
+    fs::write(afar.folder.join("door.txt"), "a blue door\n").unwrap();
+    fs::write(afar.folder.join("hinge.txt"), "oil it\n").unwrap();
+    let changed = git(&["status", "--porcelain"]).lines().count();
+    assert!(changed >= 2);
+    let pending = answer::<git::CheckPendingChanges>(core, asked).await;
+    let expected = json!({
+        "hasPendingChanges": true, "uncommittedFileCount": changed, "unpushedCommitCount": 0,
+        "currentBranch": git(&["branch", "--show-current"]).trim(),
+    });
+    assert_eq!(pending, expected);
+
+    let agent = host.resumes_of(&afar.start["conversation"]).remove(0);
+    move_to(core, &afar.project_id, &afar.task_id, "Done").await;
+    until("the agent has ended", LIMIT, || !runs(process_of(&agent))).await;
+    until("its worktree is gone", LIMIT, || !afar.folder.exists()).await;
+    let door = fs::read_to_string(host.project.path().join("door.txt")).unwrap();
+    assert_eq!(door, "a red door\n");
+}
+
+/// A host is removed while a task, a workflow, a shell and a Command Terminal run there. Its
+/// address brings back what belongs back. In the end its projects are cleared from this computer,
+/// and what is on the host stays.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_host_that_is_removed_ends_its_agents_and_its_address_brings_the_task_back() {
+    let _alone = HOST.lock().await;
+    let host = Host::furnish(TestBox::here().unwrap());
+    let (mut core, host_id) = app_with(&host).await;
+    the_page_of_hosts_is_answered(&core, &host, &host_id).await;
+    let input = how_to_add(&core, &host).await;
+
+    let afar = works_afar(&core, &host).await;
+    let planned = a_workflow_runs_there(&core, &host, &afar).await;
+    let terminal = a_used_terminal(&core, &host, &afar).await;
+    let shell = an_open_shell(&core, &host, &afar).await;
+    only_its_name_can_change(&core, &host, &host_id).await;
+    let all = [
+        afar.agent,
+        shell,
+        process_of(&planned.start),
+        process_of(&terminal),
+    ];
+    assert!(all.into_iter().all(runs));
+
+    the_host_is_removed(&core, &host_id, &afar, &planned).await;
+    until("nothing of it runs", LIMIT, || !all.into_iter().any(runs)).await;
+    let there = (&afar, &planned, &terminal);
+    the_host_is_added_again(&core, &host, there, &input).await;
+    done_takes_the_changes_along(&core, &host, &afar).await;
+
+    let hosts = answer::<ssh::ListHosts>(&core, json!({})).await;
+    assert_eq!(hosts[0]["projectCount"], json!(1), "{hosts}");
+    let asked = json!({ "hostId": hosts[0]["host"]["id"] });
+    let cleared = answer::<ssh::ClearHostData>(&core, asked).await;
+    assert_eq!(cleared, json!({ "foldersLeft": [] }));
+    let agent = host.resumes_of(&planned.start["conversation"]).remove(0);
+    until("the last agent has ended", LIMIT, || {
+        !runs(process_of(&agent))
+    })
+    .await;
+    let hosts = answer::<ssh::ListHosts>(&core, json!({})).await;
+    assert_eq!(hosts[0]["projectCount"], json!(0), "{hosts}");
+    assert!(!projects_of(&core).await.contains(&PROJECT_NAME.to_owned()));
+    assert!(!Path::new(&afar.stands_for).exists());
+    assert!(host.project.path().join("door.txt").exists());
     core.finish_run().await;
 }

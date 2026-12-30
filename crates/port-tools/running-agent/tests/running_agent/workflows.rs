@@ -1,16 +1,19 @@
 //! What a workflow does with the agents of its tasks: a pause that also holds over a restart of the
 //! core, a start and a resume that fail, an agent that pauses its own workflow, the message that
-//! gets a stopped agent going after a restart, the agent that plans the workflow, and a plan that
-//! an agent saves.
+//! gets a stopped agent going after a restart, a turn that hangs, the agent that plans the
+//! workflow, also one that names its conversation itself, and a plan that an agent saves.
 //!
 //! The expected words are those of `workflow-commands.ts`, `workflow-service.ts`,
-//! `workflow-recovery.ts`, `workflow-nudge.ts` and `agent-cli-not-found.ts` of 0.74.0.
+//! `workflow-recovery.ts`, `workflow-nudge.ts`, `workflow-hang-check.ts`, `workflow-agent.ts` and
+//! `agent-cli-not-found.ts` of 0.74.0.
+
+use std::time::SystemTime;
 
 use kangentic_artifact_viewer::bridge::messages::{tasks as task_messages, workflows};
 
 #[cfg(unix)]
 use super::agents::runs;
-use super::agents::{also_in_the_agent, found};
+use super::agents::{also_in_the_agent, conversation_file, found};
 use super::between_agents::tell_hooks;
 use super::by_itself::{Plan, plan};
 use super::columns::{TURN_OVER, heard};
@@ -18,11 +21,12 @@ use super::designs::{
     READ_BY_CONVERSATION, begin_again, begins_a_turn, keep_conversations_by_project, read_by,
     word_after,
 };
+use super::each_agent::write_mock;
 use super::tools::Caller;
 use super::*;
 
 /// Writes down which process has which conversation.
-const PROCESS_BY_CONVERSATION: &str = r"{
+pub(super) const PROCESS_BY_CONVERSATION: &str = r"{
   const at = process.argv.findIndex((word) => word === '--session-id' || word === '--resume');
   const file = require('node:path').join(__dirname, 'process-' + process.argv[at + 1] + '.txt');
   if (at > 0) require('node:fs').writeFileSync(file, String(process.pid));
@@ -67,6 +71,34 @@ const NOT_FOUND: &str =
 /// 30 seconds and then looks at the processes twice, which took 47 seconds in 0.74.0.
 const MISSED_START: Duration = Duration::from_secs(100);
 
+/// Longer than the minute between two looks for a turn that hangs.
+const NEXT_HANG_CHECK: Duration = Duration::from_secs(90);
+
+/// The conversations that Cursor made when the app asked it for one.
+const CHATS: &str = "chats.txt";
+
+/// Cursor does not answer that question while this file is there.
+const NO_CHAT_YET: &str = "no-chat-yet";
+
+/// The mock of Cursor, which also writes down each conversation it makes and can take its time.
+fn write_slow_cursor(folder: &Path, _: &Path) -> PathBuf {
+    let agent = write_mock(folder, "cursor");
+    let text = fs::read_to_string(&agent).unwrap();
+    let at_once = "console.log(require('node:crypto').randomUUID());";
+    assert!(text.contains(at_once));
+    let (chats, not_yet) = (json!(folder.join(CHATS)), json!(folder.join(NO_CHAT_YET)));
+    let slowly = format!(
+        "const {{ appendFileSync, existsSync }} = require('node:fs');
+  const id = require('node:crypto').randomUUID();
+  appendFileSync({chats}, id + '\\n');
+  const answer = () => existsSync({not_yet}) ? setTimeout(answer, 50) : console.log(id);
+  answer();"
+    );
+    // The file keeps its mode.
+    fs::write(&agent, text.replace(at_once, &slowly)).unwrap();
+    agent
+}
+
 /// `/proc` is only in the container, where these tests run.
 #[cfg(not(unix))]
 const fn runs(_: u64) -> bool {
@@ -106,11 +138,16 @@ fn paused(conversation: &str) -> Left {
     }
 }
 
-/// Whether the agent with this conversation still runs. Needs [`PROCESS_BY_CONVERSATION`].
-fn is_running(core: &AgentRun, conversation: &str) -> bool {
+/// The process of the agent with this conversation. Needs [`PROCESS_BY_CONVERSATION`].
+pub(super) fn process_of(core: &AgentRun, conversation: &str) -> u64 {
     let file = format!("process-{conversation}.txt");
     let process = fs::read_to_string(core.folder.path().join(file)).unwrap();
-    runs(process.parse().unwrap())
+    process.parse().unwrap()
+}
+
+/// Whether the agent with this conversation still runs.
+pub(super) fn is_running(core: &AgentRun, conversation: &str) -> bool {
+    runs(process_of(core, conversation))
 }
 
 fn resumes_of(core: &AgentRun, conversation: &str) -> usize {
@@ -609,5 +646,131 @@ async fn a_plan_of_an_agent_is_checked_and_starts_no_more_agents_than_its_column
     {}
     assert!(core.is_in(&door, "Executing").await);
     assert!(!core.is_in(&paint, "To Do").await);
+    core.finish_run().await;
+}
+
+/// Both agents work, and neither has written in its own conversation for 25 minutes. The second one
+/// has a subagent that writes, so it does not hang.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn an_agent_whose_turn_hangs_is_interrupted_and_one_with_a_busy_subagent_is_not() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    also_in_the_agent(&core, &READ_BY_CONVERSATION.replace('\n', " "));
+    let project = core.project().await;
+    keep_conversations_by_project(&core, &project);
+    let the_plan = plan(&core).await;
+    let tasks = start_with(&the_plan, &["Paint the door", "Hang the door"]).await;
+    let [hangs, waits] =
+        [&tasks[0], &tasks[1]].map(|task| left(&core, &project.id, task).conversation);
+    let mut in_session = Vec::new();
+    for task in &tasks {
+        let live = core.send::<sessions::List>(json!({})).await;
+        let mut live = live.into_iter();
+        let session = live.find(|one| one.task_id == *task).unwrap().id;
+        begins_a_turn(&core, &project, &session).await;
+        in_session.push(session);
+    }
+    let long_ago = SystemTime::now() - Duration::from_mins(25);
+    for conversation in [&hangs, &waits] {
+        let file = conversation_file(&core, &project.path, conversation);
+        let file = File::options().append(true).open(file).unwrap();
+        file.set_modified(long_ago).unwrap();
+        assert!(!read_by(&core, conversation).contains('\x1b'));
+    }
+    let subagents = conversation_file(&core, &project.path, &waits).with_extension("");
+    let subagents = subagents.join("subagents");
+    fs::create_dir_all(&subagents).unwrap();
+    fs::write(subagents.join("agent-1.jsonl"), "{}\n").unwrap();
+
+    until("the turn is interrupted", NEXT_HANG_CHECK, || {
+        read_by(&core, &hangs).contains('\x1b')
+    })
+    .await;
+    let is_told = |run: &String| {
+        let lead = "Workflow recovery: succeeded, The agent wrote nothing for ";
+        let rest = run.strip_prefix(lead);
+        let end = " minutes while working, so its turn was interrupted.";
+        let minutes = rest.and_then(|rest| rest.strip_suffix(end));
+        // The look comes up to a minute later.
+        minutes.is_some_and(|minutes| ["25", "26"].contains(&minutes))
+    };
+    found("the board says why", async || {
+        core.runs(&tasks[0]).await.iter().any(is_told).then_some(())
+    })
+    .await;
+
+    // The same look asks for both agents.
+    sleep(TURN_OVER).await;
+    assert!(!read_by(&core, &waits).contains('\x1b'));
+    let runs = core.runs(&tasks[1]).await;
+    let is_recovery = |run: &String| run.starts_with("Workflow recovery");
+    assert!(!runs.iter().any(is_recovery), "{runs:?}");
+    let activity = core.send::<sessions::GetActivity>(json!({ "projectId": null }));
+    let activity = serde_json::to_value(activity.await).unwrap();
+    assert_eq!(activity[&in_session[1]], "thinking", "{activity}");
+    core.finish_run().await;
+}
+
+/// Cursor makes the id of a conversation, so the app asks for one before the start. The app's lines
+/// in the project's files are there for as long as an agent needs them, and no longer.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn an_agent_that_names_its_conversation_plans_a_workflow_and_none_starts_for_a_deleted_one() {
+    let test_box = TestBox::here().unwrap();
+    let mut core = AgentRun::begin_as(test_box, "cursor", write_slow_cursor).await;
+    core.set(json!({ "workflows": { "agent": "cursor", "model": "auto" } }))
+        .await;
+    let project = core.project().await;
+    let is_ours = |name: &str| {
+        let file = Path::new(&project.path).join(".cursor").join(name);
+        fs::read_to_string(file).is_ok_and(|text| text.contains("kangentic"))
+    };
+    let files = ["hooks.json", "mcp.json"];
+    let chats = || -> Vec<String> {
+        let chats = fs::read_to_string(core.folder.path().join(CHATS)).unwrap_or_default();
+        chats.lines().map(str::to_owned).collect()
+    };
+    let size = json!({ "cols": 100, "rows": 30 });
+    let not_yet = core.folder.path().join(NO_CHAT_YET);
+
+    let deleted = plan(&core).await;
+    fs::write(&not_yet, "").unwrap();
+    let opening = deleted.ask("workflow:agentOpen", size.clone());
+    let deleting = async {
+        until("a conversation is asked for", LIMIT, || chats().len() == 1).await;
+        deleted
+            .ask("workflow:delete", json!({ "options": null }))
+            .await;
+        fs::remove_file(&not_yet).unwrap();
+    };
+    let (status, ()) = tokio::join!(opening, deleting);
+    let gone = json!("This workflow no longer exists.");
+    assert_eq!(status["unavailable"], gone, "{status}");
+    assert_eq!(status["session"], Value::Null, "{status}");
+    assert_eq!(files.map(is_ours), [false, false]);
+
+    let planned = plan(&core).await;
+    let status = planned.ask("workflow:agentOpen", size).await;
+    assert_eq!(status["unavailable"], Value::Null, "{status}");
+    until("the agent has started", LIMIT, || {
+        core.started_with(PLANNING) == 1
+    })
+    .await;
+    assert_eq!(chats().len(), 2);
+    let conversation = chats().remove(1);
+    let its_own = &status["session"]["agentSessionId"];
+    assert_eq!(*its_own, json!(conversation), "{status}");
+    assert_eq!(core.started_with(&format!("--resume={conversation}")), 1);
+    // Nothing was started for the workflow that was deleted.
+    assert_eq!(core.started_with("--resume="), 1);
+    assert_eq!(files.map(is_ours), [true, true]);
+
+    planned
+        .ask("workflow:delete", json!({ "options": null }))
+        .await;
+    until("the project's files are as before", LIMIT, || {
+        files.map(is_ours) == [false, false]
+    })
+    .await;
     core.finish_run().await;
 }

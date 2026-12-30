@@ -837,6 +837,98 @@ async fn a_phone_hears_what_is_new_in_a_conversation_and_sends_a_file_to_its_age
     core.finish_run().await;
 }
 
+/// Whether a program of this app runs that was started with `word`. It has the data folder among
+/// its variables.
+#[cfg(unix)]
+fn has_program(core: &AgentRun, word: &str) -> bool {
+    let data = core.folder.path().join("data");
+    let own = format!("KANGENTIC_DATA_DIR={}\0", data.display());
+    let mut processes = fs::read_dir("/proc").unwrap().flatten();
+    processes.any(|process| {
+        let read = |file: &str| fs::read(process.path().join(file)).unwrap_or_default();
+        let (command, variables) = (read("cmdline"), read("environ"));
+        command.split(|byte| *byte == 0).nth(1) == Some(word.as_bytes())
+            && String::from_utf8_lossy(&variables).contains(&own)
+    })
+}
+
+/// `/proc` is only in the container, where these tests run.
+#[cfg(not(unix))]
+const fn has_program(_: &AgentRun, _: &str) -> bool {
+    false
+}
+
+/// The phone asks for the whole conversation, and then for one entry before the third.
+async fn reads_the_conversation(link: &mut Link<'_>, session: &Value) {
+    let window = json!({ "sessionId": session["id"], "action": "transcript-window" });
+    let is_whole = |window: &Value| window["totalEntries"] == json!(4);
+    let what = "the whole conversation on the phone";
+    let whole = link
+        .get_once(what, "read-stream", window.clone(), is_whole)
+        .await;
+    assert_eq!(whole["startIndex"], json!(0), "{whole}");
+    let entries = whole["entries"].as_array().unwrap();
+    let said = [
+        "Which color has the door?",
+        "The door is green.",
+        "Paint it blue.",
+        "The door is blue.",
+    ];
+    assert_eq!(entries.len(), said.len(), "{whole}");
+    for (entry, words) in entries.iter().zip(said) {
+        assert!(entry.to_string().contains(words), "{words}: {whole}");
+    }
+
+    let mut page = window;
+    page["beforeIndex"] = json!(2);
+    page["limit"] = json!(1);
+    let page = link.get("read-stream", page).await;
+    assert_eq!(page["totalEntries"], json!(4), "{page}");
+    assert_eq!(page["startIndex"], json!(1), "{page}");
+    assert_eq!(page["entries"], json!([entries[1]]), "{page}");
+}
+
+/// The app is killed while the phone is connected. The process that reads the conversations for the
+/// phone ends by itself then, and the next app has all that the phone could read before.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_phone_reads_a_conversation_in_pages_and_reads_it_again_after_the_app_was_killed() {
+    let test_box = TestBox::here().unwrap();
+    let mut core = AgentRun::begin(test_box).await;
+    let relay = Relay::start().await;
+    let mut pushes = core.window.follow::<Pushes>().await.unwrap();
+    let project = core.project().await;
+    let task = core.working_task().await;
+    core.agent_with("--session-id").await;
+    let session = session_with_a_conversation(&core, &task).await;
+    core.turn_the_link(true, &relay).await;
+    let phone = core.pair_a_phone(&mut pushes, "Phone of the test").await;
+    let mut link = phone.connect(&relay).await;
+    hears_what_is_new(&core, &mut link, &project, &session).await;
+    reads_the_conversation(&mut link, &session).await;
+
+    let programs = ["search-worker", "terminals"];
+    assert!(programs.iter().all(|word| has_program(&core, word)));
+    core.process.kill().unwrap();
+    until("the core has ended", LIMIT, || {
+        core.process.try_wait().unwrap().is_some()
+    })
+    .await;
+    until("the other programs have ended by themselves", LIMIT, || {
+        !programs.iter().any(|word| has_program(&core, word))
+    })
+    .await;
+    assert!(!link.ends().await, "the phone was let go for good");
+
+    let folder = core.folder.path().to_owned();
+    (core.process, core.window) = AgentRun::start(test_box, &folder).await;
+    let mut link = phone.connect(&relay).await;
+    let after = session_with_a_conversation(&core, &task).await;
+    assert_eq!(after["agentSessionId"], session["agentSessionId"]);
+    reads_the_conversation(&mut link, &after).await;
+    core.finish_run().await;
+}
+
 /// Takes the messages to a phone that is away, in the place of the service on the internet.
 struct PushService {
     address: String,
