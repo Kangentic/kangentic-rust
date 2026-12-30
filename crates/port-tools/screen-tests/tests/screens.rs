@@ -380,8 +380,20 @@ mod window_light_dismiss_terminal_panel;
 mod window_no_entrance_animation_on_restore;
 mod window_park_reveal;
 mod window_reveal_grid_width;
+mod workflow_agent_pane;
 mod workflow_agent_prompt_setting;
+mod workflow_back_guards;
+mod workflow_complete_toast;
+mod workflow_planned_task_form;
+mod workflow_stalled_toast;
+mod workflows_board;
+mod workflows_canvas;
+mod workflows_canvas_card_fit;
+mod workflows_canvas_gestures;
+mod workflows_detail_layer;
+mod workflows_page;
 mod workflows_page_reconcile;
+mod workflows_view;
 mod write_batcher_integration;
 
 pub const FILES: &[(&str, &File)] = &[
@@ -1160,11 +1172,32 @@ pub const FILES: &[(&str, &File)] = &[
     ),
     ("window_park_reveal", &window_park_reveal::FILE),
     ("window_reveal_grid_width", &window_reveal_grid_width::FILE),
+    ("workflow_agent_pane", &workflow_agent_pane::FILE),
     (
         "workflow_agent_prompt_setting",
         &workflow_agent_prompt_setting::FILE,
     ),
+    ("workflow_back_guards", &workflow_back_guards::FILE),
+    ("workflow_complete_toast", &workflow_complete_toast::FILE),
+    (
+        "workflow_planned_task_form",
+        &workflow_planned_task_form::FILE,
+    ),
+    ("workflow_stalled_toast", &workflow_stalled_toast::FILE),
+    ("workflows_board", &workflows_board::FILE),
+    ("workflows_canvas", &workflows_canvas::FILE),
+    (
+        "workflows_canvas_card_fit",
+        &workflows_canvas_card_fit::FILE,
+    ),
+    (
+        "workflows_canvas_gestures",
+        &workflows_canvas_gestures::FILE,
+    ),
+    ("workflows_detail_layer", &workflows_detail_layer::FILE),
+    ("workflows_page", &workflows_page::FILE),
     ("workflows_page_reconcile", &workflows_page_reconcile::FILE),
+    ("workflows_view", &workflows_view::FILE),
     (
         "write_batcher_integration",
         &write_batcher_integration::FILE,
