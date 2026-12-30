@@ -866,6 +866,7 @@ impl WorkflowHolds for Recovering {
 }
 
 /// An agent with something on its way is not restarted. Each kind of it is seen, and only for its own task.
+// runs-here: every agent, terminal and script is a fake that writes down what it was asked.
 #[test]
 fn work_on_its_way_to_an_agent_is_seen_for_its_task() {
     let bench = Bench::new();
