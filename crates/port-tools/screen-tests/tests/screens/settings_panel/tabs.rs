@@ -299,7 +299,9 @@ pub fn crash_notifications() {
     }
     let own = saved_for_project(&page);
     assert!(
-        own["notifications"]["desktop"]["onAgentCrash"].is_null(),
+        own["notifications"]["desktop"]
+            .get("onAgentCrash")
+            .is_none(),
         "the project has it too: {own}"
     );
 
@@ -397,6 +399,8 @@ pub fn opened_from_the_sidebar() {
     search.fill("worktree");
     expect(&worktrees_switch(&page)).to_be_visible();
 
-    close_settings(&page);
+    // Without a search, one Escape closes it.
+    search.fill("");
+    page.press("Escape");
     expect(&header(&page)).not().timeout(2_000).to_be_visible();
 }

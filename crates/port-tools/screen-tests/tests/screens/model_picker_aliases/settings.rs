@@ -47,7 +47,7 @@ struct Setting {
     section: &'static str,
     tab: &'static str,
     field: &'static str,
-    /// The field for the model is there only once an agent is chosen, and what else the tab asks for is on.
+    /// Whether the tab shows the field only while the knowledge graph is on.
     needs_index: bool,
 }
 

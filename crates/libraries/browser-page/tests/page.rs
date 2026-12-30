@@ -123,6 +123,10 @@ pub fn a_value_that_is_undefined_is_not_in_the_answer(browser: &Browser) {
     let of_element = "(element) => ({ gone: undefined, tag: element.localName })";
     let answer = page.eval_on_selector("css=p", of_element, &Value::Null, LONG);
     assert_eq!(answer.expect("an answer"), json!({ "tag": "p" }));
+    // Who asks a list of elements reads the same.
+    let of_list = "() => ({ there: null, gone: undefined })";
+    let answer = page.eval_on_selector_all("css=p", of_list);
+    assert_eq!(answer.expect("an answer"), json!({ "there": null }));
 }
 
 pub fn tells_what_the_page_says_and_what_it_did_not_catch(browser: &Browser) {
@@ -256,8 +260,11 @@ pub fn a_page_listens_while_others_close(browser: &Browser) {
                 }
             });
         }
-        let listened = (0..40).try_for_each(|_| open(browser, "").on_console(|_, _| {}));
-        // Before a failure is told, else the others would go on for ever.
+        // No `open`, because it panics when a page does not come, and then the others would go on for ever.
+        let listened = (0..40).try_for_each(|_| {
+            let context = browser.new_context(ContextOptions::default())?;
+            context.new_page()?.on_console(|_, _| {})
+        });
         is_over.store(true, Ordering::Relaxed);
         listened
     });
@@ -404,10 +411,14 @@ pub fn a_page_without_a_clock_cannot_be_paused(browser: &Browser) {
     .expect("some looks");
 }
 
-/// A test can keep a request for ever. Its page must not stay because of it.
+/// A test can keep a request for ever. Its page must not stay because of it, and neither because of the thread that asks the handlers.
+/// The browser itself keeps the tab, as with Playwright.
 pub fn a_page_that_answers_for_a_server_goes_when_nobody_has_it(browser: &Browser) {
     let address = empty_page();
-    let page = open(browser, "");
+    let context = browser
+        .new_context(ContextOptions::default())
+        .expect("a context");
+    let page = context.new_page().expect("a page");
     page.goto(&address, LONG).expect("the page");
     let (sender, held) = std::sync::mpsc::channel();
     let kept: Arc<Mutex<Vec<Route>>> = Arc::default();
@@ -426,10 +437,48 @@ pub fn a_page_that_answers_for_a_server_goes_when_nobody_has_it(browser: &Browse
     drop(kept);
     read(&page, "() => { fetch('/asked'); }");
     held.recv_timeout(LONG).expect("it is held back");
+    // What listens to a page goes when the page does, at the next event of the browser.
+    let (listens, heard) = std::sync::mpsc::channel::<()>();
+    page.on_event(&["Page.loadEventFired"], move |_, _| {
+        // It goes only with the page.
+        let _ = listens.send(());
+    });
+    let next = context.new_page().expect("a page");
     drop(page);
     // The handler goes with the page, and its sender with it.
     let gone = held.recv_timeout(LONG);
     assert_eq!(gone, Err(std::sync::mpsc::RecvTimeoutError::Disconnected));
+    next.goto(&address, LONG).expect("the next event");
+    let gone = heard.recv_timeout(LONG);
+    assert_eq!(gone, Err(std::sync::mpsc::RecvTimeoutError::Disconnected));
+}
+
+/// A handler that panics is a fault of the test, and a page that is gone has no requests. Neither holds up what comes after it.
+pub fn a_route_that_fails_does_not_stop_the_next(browser: &Browser) {
+    let page = open(browser, "");
+    page.goto(&empty_page(), LONG).expect("the page");
+    page.route(
+        |request| request.url.ends_with("/broken"),
+        |_| panic!("this handler fails on purpose"),
+    )
+    .expect("a route");
+    page.route(
+        |request| request.url.ends_with("/asked"),
+        |route| {
+            route
+                .fulfill(200, "text/plain", b"ours")
+                .expect("an answer");
+        },
+    )
+    .expect("a route");
+    let ask = "async () => { fetch('/broken'); return (await fetch('/asked')).text(); }";
+    assert_eq!(read(&page, ask), "ours");
+
+    let page = open(browser, "");
+    page.close().expect("a page that closes");
+    for _ in 0..2 {
+        page.route(|_| true, drop).expect_err("the page is gone");
+    }
 }
 
 pub fn has_the_size_the_medium_and_the_words_it_was_given(browser: &Browser) {

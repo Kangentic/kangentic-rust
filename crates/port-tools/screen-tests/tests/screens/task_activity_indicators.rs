@@ -347,7 +347,12 @@ fn start_thinking(page: &Page) {
 #[track_caller]
 fn expect_no_pulse(page: &Page) {
     expect(&card(page)).to_be_visible();
-    let classes = present(card(page).get_attribute("class"), "class on the card");
+    let classes = present(
+        card(page)
+            .get_attribute("class")
+            .filter(|text| !text.is_empty()),
+        "class on the card",
+    );
     assert!(!classes.contains("animate-pulse-subtle"), "{classes}");
 }
 
@@ -420,7 +425,7 @@ fn idle_with_usage() {
     close_task(&page);
 }
 
-/// The cost of a running agent counts at once. Its tokens do not: what it reports is how full its context is, and not what it used.
+/// The cost of a running agent counts at once. Its tokens do not, because it reports how full its context is, and not what it used.
 fn usage_dashboard() {
     // The dashboard is loaded when it is first opened.
     set_timeout(60_000);
@@ -695,7 +700,11 @@ fn tip_without_source() {
     know_limits(&page, &limits, "orphan-session-with-no-task");
     let pill = open_context_bar(&page).get_by_test_id("rate-limits-pill");
     expect(&pill).to_be_visible();
-    let tip = present(pill.get_attribute("aria-description"), "tip on the pill");
+    let tip = present(
+        pill.get_attribute("aria-description")
+            .filter(|text| !text.is_empty()),
+        "tip on the pill",
+    );
     assert!(!tip.contains(" via "), "{tip}");
     close_task(&page);
 }

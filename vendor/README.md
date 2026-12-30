@@ -35,7 +35,7 @@ The core of [Rustwright](https://github.com/Skyvern-AI/rustwright), a browser en
     Playwright changes it with each try, also with one that found the element moving.
   - The report of its use to its makers is a feature, `telemetry`. We build without it.
   - So is `tls`, for a browser on another computer. With it, our programs would come to a second library for encryption.
-- **What holds it:** the tests of `crates/libraries/browser-page` ask it 6,230 questions that Playwright has answered.
+- **What holds it:** the tests of `crates/libraries/browser-page` ask it 6,231 questions that Playwright has answered.
 
 To take a new version, put its files over these in a commit of their own, then apply the difference again. Run
 `cargo test -p kangentic-browser-page` and `node scripts/port-spec.mjs playwright_answers_rust_only browser_page_rust_only`. The first one

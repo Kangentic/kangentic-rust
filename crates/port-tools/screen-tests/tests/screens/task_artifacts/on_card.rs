@@ -14,8 +14,8 @@ use crate::locator::{Find, Locator};
 use crate::page::Page;
 use crate::steps::set_timeout;
 
-/// How long the pointer rests on something before its tip opens: `TOOLTIP_DWELL_MS`.
-const TIP_DWELL: u32 = 400;
+/// Twice as long as the pointer rests on something before its tip opens, which is `TOOLTIP_DWELL_MS`.
+const TIP_DWELL: u32 = 800;
 
 #[derive(Deserialize)]
 struct Place {

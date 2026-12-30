@@ -1,7 +1,8 @@
 //! What a page asks of a server: who hears of it, and who answers in place of the server.
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex, PoisonError, Weak, mpsc};
 
-use _rustwright::RustwrightPage;
+use _rustwright::{RustwrightPage, RwError};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
@@ -50,11 +51,17 @@ pub struct Route {
 impl Route {
     fn answer(&self, method: &str, mut answer: Value) -> Result<()> {
         answer["requestId"] = self.id.clone();
-        self.engine.send_command(method, answer, COMMAND)?;
-        Ok(())
+        match self.engine.send_command(method, answer, COMMAND) {
+            // Its page has loaded another one. As in Playwright, that is no failure of who answers.
+            Err(RwError::Cdp { message, .. }) if message.contains("Invalid InterceptionId") => {
+                Ok(())
+            }
+            answered => Ok(answered.map(drop)?),
+        }
     }
 
-    /// Answers in place of the server.
+    /// Answers in place of the server, with these two headers and no other. So a page of another address may not read it, where Playwright
+    /// adds the headers that allow it.
     pub fn fulfill(self, status: u16, content_type: &str, body: &[u8]) -> Result<()> {
         let headers = json!([
             { "name": "content-type", "value": content_type },
@@ -112,8 +119,29 @@ fn is_paused(method: &str) -> bool {
     method != EVENTS_LOST
 }
 
-/// Hands each request that waits to who answers it, until the page is gone. It holds neither the page nor its rules, because a rule can
-/// hold a request, and that one its page.
+/// Hands a request that waits to who answers it.
+fn answer_one(event: &Value, engine: RustwrightPage, routes: &Mutex<Routes>) {
+    let route = Route {
+        request: Request::of(event, &event["resourceType"]),
+        id: event["requestId"].clone(),
+        engine,
+    };
+    // Where a server sends a request on to another address, that one is asked too, as in Playwright.
+    let is_sent_on = event["redirectedRequestId"].is_string();
+    let handler = routes
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .handler_of(&route.request)
+        .filter(|_| !is_sent_on);
+    match handler {
+        Some(handler) => handler(route),
+        // It fails when the page is gone, and then nobody waits for it.
+        None => drop(route.continue_()),
+    }
+}
+
+/// Does that for each of them until the page is gone. It holds neither the page nor its rules, because a rule can hold a request, and that
+/// one its page.
 fn answer_all(
     paused: &mpsc::Receiver<Value>,
     engine: &_rustwright::RustwrightWeakPage,
@@ -122,23 +150,10 @@ fn answer_all(
     for event in paused {
         let page = engine.upgrade().zip(routes.upgrade());
         let Some((engine, routes)) = page else { return };
-        let route = Route {
-            request: Request::of(&event, &event["resourceType"]),
-            id: event["requestId"].clone(),
-            engine,
-        };
-        // Where a server sends a request on to another address, that one is asked too, as in Playwright.
-        let is_sent_on = event["redirectedRequestId"].is_string();
-        let handler = routes
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .handler_of(&route.request)
-            .filter(|_| !is_sent_on);
-        match handler {
-            Some(handler) => handler(route),
-            // It fails when the page no longer waits for it, because it has loaded another one.
-            None => drop(route.continue_()),
-        }
+        // Who panics here has printed why. Its request waits for ever, and the ones after it still get their answer.
+        drop(catch_unwind(AssertUnwindSafe(|| {
+            answer_one(&event, engine, &routes);
+        })));
     }
 }
 
@@ -156,7 +171,7 @@ impl Page {
 
     /// Hands each request that `is_wanted` says yes to over to the handler, in place of the server. Of two that want it, the one that was
     /// added last gets it. The handler runs on a thread of the page, one request after the other: to answer later, it keeps the `Route`.
-    /// One that panics is the last, and all requests after it wait for ever. So a test makes its claims outside of it.
+    /// When one of the two panics, that request gets no answer.
     ///
     /// It hears the page itself and its frames from the same site.
     pub fn route(
@@ -168,6 +183,7 @@ impl Page {
         if routes.added == 0 {
             let (paused, waiting) = mpsc::channel();
             self.on_event(&["Fetch.requestPaused"], move |method, event| {
+                // That some were lost is no request. Who hears the console is told of it.
                 if is_paused(method) {
                     // The other end goes only with the page.
                     drop(paused.send(event.clone()));
@@ -185,13 +201,23 @@ impl Page {
         });
         let is_first = routes.rules.len() == 1;
         drop(routes);
-        if is_first {
-            // What the browser has kept is asked of nobody.
-            self.send("Network.setCacheDisabled", json!({ "cacheDisabled": true }))?;
-            let all = json!({ "patterns": [{ "urlPattern": "*" }] });
-            self.send("Fetch.enable", all)?;
+        let held = if is_first {
+            self.hold_requests()
+        } else {
+            Ok(())
+        };
+        if held.is_err() {
+            // It hears nothing. Left there, it would also keep the next one from being the first.
+            self.routes().rules.retain(|rule| rule.id != id);
         }
-        Ok(id)
+        held.map(|()| id)
+    }
+
+    fn hold_requests(&self) -> Result<()> {
+        // What the browser has kept is asked of nobody.
+        self.send("Network.setCacheDisabled", json!({ "cacheDisabled": true }))?;
+        let all = json!({ "patterns": [{ "urlPattern": "*" }] });
+        self.send("Fetch.enable", all).map(drop)
     }
 
     /// Takes that away again. With the last one, the servers get all requests, also those that still wait.

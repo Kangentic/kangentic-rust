@@ -64,6 +64,7 @@ pub const FILE: File = File::free(&[
         "a page that answers for a server goes when nobody has it",
         page_with_routes,
     ),
+    ("a route that fails does not stop the next", broken_route),
     ("a browser that has ended answers no more", ended_browser),
     ("an assertion that does not hold fails the case", unmet),
     ("nobody waits until a toast is gone by itself", no_toast),
@@ -214,6 +215,10 @@ fn page_without_clock() {
 
 fn page_with_routes() {
     page::a_page_that_answers_for_a_server_goes_when_nobody_has_it(&plain_browser());
+}
+
+fn broken_route() {
+    page::a_route_that_fails_does_not_stop_the_next(&plain_browser());
 }
 
 fn ended_browser() {

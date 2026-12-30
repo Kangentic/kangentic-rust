@@ -225,6 +225,8 @@ const REQUESTS: string[][] = [
   // The one that was added last answers, and the one before it again when that is gone. Without any, the server does.
   ['fulfill /a 200 text/plain first', 'fulfill /a 200 text/plain second', 'ask /a', 'tell /a', 'unroute', 'ask /a', 'tell /a', 'unroute', 'ask /a', 'tell /a',
     'fulfill /a 200 text/plain third', 'fulfill /a 200 text/plain fourth', 'unroute_first', 'ask /a', 'tell /a'], ['hold /a', 'ask /a', 'held', 'unroute', 'tell /a'],
+  // An answer that nobody waits for any more is no failure.
+  ['hold /a', 'ask /a', 'held', 'load /there', 'continue', 'tell page'],
   // A page itself, what it loads, and an address the server sends on to.
   ['fulfill /page 200 text/html <title>ours</title><script src="/script"></script><img src="/picture">', 'fulfill /script 200 text/javascript window.ran = 7', 'heard', 'load /page', 'tell page', 'heard'],
   ['fulfill /there 200 text/plain ours', 'ask /moved', 'tell /moved', 'ask /there', 'tell /there'], ['heard', 'ask /a', 'tell /a', 'post /b', 'tell /b', 'ask data:,words', 'tell data:,words', 'heard'],

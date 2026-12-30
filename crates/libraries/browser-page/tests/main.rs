@@ -86,6 +86,11 @@ fn a_page_that_answers_for_a_server_goes_when_nobody_has_it() {
 }
 
 #[test]
+fn a_route_that_fails_does_not_stop_the_next() {
+    with_browser(page::a_route_that_fails_does_not_stop_the_next);
+}
+
+#[test]
 fn a_moving_element_never_stands_still_on_a_busy_page() {
     with_browser(page::a_moving_element_never_stands_still_on_a_busy_page);
 }

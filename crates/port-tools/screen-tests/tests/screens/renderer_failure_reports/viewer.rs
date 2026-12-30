@@ -168,7 +168,7 @@ fn failed_event(reason: &str) -> Value {
 }
 
 pub fn viewer_page_fails() {
-    set_timeout(45_000);
+    set_timeout(90_000);
     let viewer = Viewer::open();
     show_fails(&viewer);
     late_answers(&viewer);

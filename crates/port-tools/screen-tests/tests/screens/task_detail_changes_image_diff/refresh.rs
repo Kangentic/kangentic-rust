@@ -74,9 +74,9 @@ fn expect_line(page: &Page, text: &str) {
 /// Waits until the editor has worked out the change of the long file.
 #[track_caller]
 fn expect_change_of_long_file(page: &Page) {
-    poll(|| first_change_line(page))
+    poll(|| usize::try_from(first_change_line(page)).ok())
         .timeout(10_000)
-        .to_be(100_i64);
+        .to_be(Some(CHANGED_LINE));
 }
 
 /// Leaves the long file, which is open, at its end.

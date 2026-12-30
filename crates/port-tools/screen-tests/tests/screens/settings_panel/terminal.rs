@@ -71,7 +71,7 @@ pub fn size_is_global() {
     save_size(&page, 22);
     let own = saved_for_project(&page);
     assert!(
-        own["terminal"]["fontSize"].is_null(),
+        own["terminal"].get("fontSize").is_none(),
         "the project has it too: {own}"
     );
     save_size(&page, 14);
