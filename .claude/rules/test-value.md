@@ -73,7 +73,7 @@ the reason the bug would. `docs/contributing/rust-app.md` says how to write each
 
 - **In its crate:** logic, a store, a parser, the markup of a component. Most tests are here.
 - **`crates/port-tools/screen-tests/`:** what only a page in a browser shows: focus, keys, dragging, clipping, what is drawn when.
-  `tests/app/screens/` has those that have not moved to Rust yet. A new one is never TypeScript.
+  `tests/app/screens/` has the one that has not moved to Rust, of the canvas's own page. A new one is never TypeScript.
 - **`crates/port-tools/screen-tests/tests/demo/`:** what only the built web demo shows. See `web-demo-parity.md`.
 - **`tests/app/end-to-end/`:** the whole program with a mock agent: a terminal, a restart, a kill, a real work tree.
 - **`crates/app/drive*.mjs`:** the real window: a second start, a window of its own, a Browser pane, the installed program.
