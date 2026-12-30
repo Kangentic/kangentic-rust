@@ -12,6 +12,7 @@ sources:
   - resource: crates/main/pty/output/src/buffer/spawn_handoff.rs
   - resource: crates/main/agent/launch/src/hooks/node.rs
   - resource: crates/app/src/package/libraries.rs
+  - resource: crates/main/transcription/src/library_file.rs
   - resource: crates/main/git/core/src/windows_path_budget.rs
 ---
 # Windows

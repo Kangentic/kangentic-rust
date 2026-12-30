@@ -108,7 +108,8 @@ server of the page, Tailwind, the window and its core. The window opens minimize
 - **Its projects are copies.** A preview makes two Git clones of its worktree and opens the first. What you do in a preview
   never changes the worktree.
 - **Its data goes away with it.** The data folder is made when the preview starts and deleted when it ends. What a crash leaves
-  goes with the next preview of the worktree, or with `clean`.
+  goes with the next preview of the worktree, or with `clean`. A preview that ends because its worktree is removed next
+  leaves its data for the next preview of any checkout.
 - **It starts from what the last one kept.** The page and the program of the last preview open at once, each with a key of all that it was
   made from. When the key does not fit, the window opens with the earlier page, and the title and the log say so. The new one is built behind
   it and loads by itself. The key goes by what is in the files and never by their times.

@@ -437,7 +437,7 @@ The Developer tab exposes power-user diagnostics for the activity-detection subs
 |---------|-------------|
 | Activity engine debug overlay | Show a floating overlay with live activity-engine state for every running session: current `ActivityReason`, raw counters (pending tools, subagent depth, background shells), and a ring buffer of recent state transitions. Toggle from anywhere with Ctrl+Alt+Shift+D. Polls every 2 seconds while open; asks nothing while closed. |
 | Persistent console logs | Also saves info, debug and log output to `.kangentic/logs`, beside the errors and warnings always kept. |
-| Crash reports | Every crash writes a record with its source-mapped stack to `.kangentic/logs/crashes`. Always on, so it has no switch. |
+| Crash reports | Every crash writes a record with its stack to `.kangentic/logs/crashes`. Always on, so it has no switch. |
 | Record IPC traffic | Logs each message between the screens and the core to `.kangentic/logs` with mutating channels redacted. On by default only in `/preview`. |
 
 A build with the tools for developers adds four more rows, which other builds do not show: Inspection bridge
