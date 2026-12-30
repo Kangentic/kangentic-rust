@@ -12,7 +12,7 @@ import { listCases, openResults } from '../../scripts/port-spec/results.mjs';
 import { casesIn, chromiumProgram, isRust, RUST_SCREENS, rustTextKey } from '../../scripts/port-spec/rust-screens.mjs';
 import { joined, listLines, pairOf, runProblem, versionsOf, whyItStays, WORKFLOW } from '../../scripts/port-spec/proof.mjs';
 import {
-  BREAKS, cannotProve, compareBroken, countProblems, COUNTS, differentNames, explained, moveProven, namesInLists, NO_BREAK, readArguments as readProofArguments, roundProblems,
+  BREAKS, cannotProve, compareBroken, countProblems, COUNTS, differentNames, explained, moveProven, namesInLists, NO_BREAK, readArguments as readProofArguments, renamed, roundProblems,
 } from '../../scripts/port-spec/same-tests.mjs';
 import { COPIED } from '../../scripts/port-spec/vm-folder.mjs';
 
@@ -85,6 +85,7 @@ describe('screen tests in Rust', () => {
     for (const word of ['toast-behavior', 'toast_behavior']) expect(specsNamed(word, { specs, groups: new Map() })).toEqual(specs.slice(0, 2));
     expect(pairOf('toast-behavior', { specs, groups: new Map() })).toEqual({ old: specs[0], new: specs[1] });
     expect(() => pairOf('board-search', { specs, groups: new Map() })).toThrow('not one old and one new file');
+    expect(() => pairOf('toast-behavior', { specs: [specs[1]], groups: new Map() })).toThrow('it has moved already');
   });
 
   it('knows the files on disk, and lists their cases without a build', () => {
@@ -322,6 +323,14 @@ describe('screen tests in Rust', () => {
       expect(lists).toContainEqual(['tests/app/tests-plan.json', '"tests/app/screens/toast-behavior.spec.ts#', `"${RUST_SCREENS}/toast_behavior.rs#`]);
       expect(lists).toContainEqual(['tests/app/checks.json', '"tests/ui/toast-behavior.spec.ts"', '"tests/ui/toast_behavior.rs"']);
       for (const [name] of lists) expect(fs.existsSync(path.join(ROOT, name)), name).toBe(true);
+    });
+
+    it('names a case in the plan as the file in Rust does, without the backslash of a quote', () => {
+      const row = (...tests: string[]) => JSON.stringify({ tests, level: 'screen' });
+      expect(renamed(
+        row("old.spec.ts#a file\\'s last change", 'old.spec.ts#a "word" and more', "other.spec.ts#a file\\'s"), '"old.spec.ts#', '"new.rs#',
+      )).toBe(row("new.rs#a file's last change", 'new.rs#a "word" and more', "other.spec.ts#a file\\'s"));
+      expect(renamed('["ui/old.spec.ts"]', '"ui/old.spec.ts"', '"ui/new.rs"')).toBe('["ui/new.rs"]');
     });
   });
 });

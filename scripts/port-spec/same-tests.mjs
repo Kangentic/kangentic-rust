@@ -110,24 +110,13 @@ export function countProblems(old, now) {
   });
 }
 
-const KEEPS_THE_WORDS = 'No break takes the words of a start away. With `upsert_session` taking them away also for a suspended session, the fault it is'
-  + ' about, both files fail in it, at the words';
-
 /**
  * What somebody looked at, with the reason why it is no difference: `{ spec, broken, text, why }`. `spec` is the new file, `broken` a name
  * in `BREAKS` and `text` the difference. For a case that no break makes fail, `broken` is `NO_BREAK` and `text` its name. For another number
  * of assertions it is `COUNTS`, and `text` has both numbers, so an entry ends when one of them changes. Any other difference keeps the
  * old file. An entry goes with the old file.
  */
-const EXPLAINED = [
-  'the card shows the respawn label through the suspend push, never Paused',
-  'the detail shows the launch overlay through the suspend push, never a Resume button',
-].map((title) => ({
-  spec: 'ui/handoff_suspend_preserves_spawn_label.rs',
-  broken: NO_BREAK,
-  text: `A same-column respawn keeps its label through the suspend push > ${title}`,
-  why: KEEPS_THE_WORDS,
-}));
+const EXPLAINED = [];
 
 /** Why a difference is none between the cases, or nothing. */
 export function explained({ spec, broken, text }, known = EXPLAINED) {
@@ -162,11 +151,25 @@ export function namesInLists({ old, new: now }) {
   ];
 }
 
+/**
+ * A list with the new name in place of the old one. A row of the plan goes on with the name of a case, and has it as the source of the old
+ * file writes it, with `\'` for a quote. A file in Rust gives the name itself.
+ */
+export function renamed(text, before, after) {
+  if (!before.endsWith('#')) return text.replaceAll(before, after);
+  return text.split(before).map((part, index) => {
+    if (index === 0) return part;
+    const [name] = /^(?:[^"\\]|\\.)*/.exec(part);
+    const said = JSON.parse(`"${name}"`).replace(/\\(['"`])/g, '$1');
+    return after + JSON.stringify(said).slice(1, -1) + part.slice(name.length);
+  }).join('');
+}
+
 /** Deletes the old file, and names the new one wherever the old one was named. */
 export function move(pair) {
   for (const [name, before, after] of namesInLists(pair)) {
     const file = path.join(ROOT, name);
-    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replaceAll(before, after));
+    fs.writeFileSync(file, renamed(fs.readFileSync(file, 'utf8'), before, after));
   }
   fs.rmSync(path.join(ROOT, fileOf(pair.old)));
   console.log(`${fileOf(pair.new)} has taken the place of ${fileOf(pair.old)}`);
