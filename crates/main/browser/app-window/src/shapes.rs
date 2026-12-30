@@ -46,7 +46,7 @@ pub struct Picture {
 }
 
 impl Picture {
-    /// Refuses one that can be no icon.
+    /// Refuses one that can be no icon. On Linux the library takes every picture, and the app hands in only its own.
     pub fn of(icon: Icon<'_>) -> Result<Self> {
         let picture = Self {
             rgba: icon.rgba.into_owned(),
@@ -200,6 +200,8 @@ mod tests {
             height: 2,
         };
         assert!(Picture::of(icon(2)).unwrap().icon().is_some());
+        // The library looks at the size everywhere but on Linux.
+        #[cfg(not(target_os = "linux"))]
         assert!(matches!(Picture::of(icon(3)), Err(Error::InvalidIcon(_))));
     }
 
