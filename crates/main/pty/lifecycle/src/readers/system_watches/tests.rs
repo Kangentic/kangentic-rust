@@ -119,7 +119,15 @@ fn each_watch_hears_of_its_own_file_until_it_is_dropped() {
             !told_first.borrow().is_empty() && !told_again.borrow().is_empty()
         })
         .await;
-        assert_eq!(told_second.borrow().len(), 0);
+        // macOS also tells a new watch of what was written right before it, here that the second file was made.
+        let of_the_second = WatchEvent::Changed(Some("second.json".to_owned()));
+        assert!(
+            told_second
+                .borrow()
+                .iter()
+                .all(|event| *event == of_the_second)
+        );
+        told_second.borrow_mut().clear();
 
         drop(first_handle);
         let count = told_first.borrow().len();

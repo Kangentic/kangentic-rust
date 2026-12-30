@@ -449,7 +449,7 @@ test.describe('DiffViewer: blame gutter', () => {
       });
       held.__blameBefore = held.electronAPI.git.blame;
       held.electronAPI.git.blame = (request) => {
-        if (!request.filePath.endsWith('blamed.ts')) return Promise.resolve(answerFor('Fresh'));
+        if (!request.filePath.includes('blamed')) return Promise.resolve(answerFor('Fresh'));
         return new Promise((resolve) => {
           held.__releaseLateBlame = () => resolve(answerFor('Stale'));
         });

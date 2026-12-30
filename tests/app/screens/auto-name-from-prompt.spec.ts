@@ -14,7 +14,7 @@
  * agent, so `beforeAll` chooses one.
  */
 import { test, expect } from '@playwright/test';
-import { launchPage, createProject } from './helpers';
+import { launchPage, createProject, toastCountRightNow } from './helpers';
 import type { Browser, Page } from '@playwright/test';
 
 type AutomationConfig = { agent: string | null; model: string | null; effort: string | null };
@@ -202,7 +202,7 @@ test.describe('NewTaskDialog - Name from prompt button', () => {
           for (let frames = 0; frames < 5; frames += 1) await new Promise((resolve) => { requestAnimationFrame(resolve); });
         });
         await expect(page.locator('input[placeholder="Task title"]')).toHaveValue('');
-        await expect(page.locator('[data-testid="toast"]').filter({ hasText: "Couldn't generate title" })).toHaveCount(0);
+        expect(await toastCountRightNow(page, "Couldn't generate title")).toBe(0);
         await page.keyboard.press('Escape');
       }
     } finally {

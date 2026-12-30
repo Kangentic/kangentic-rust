@@ -7,6 +7,8 @@ export const REPO_TESTS = [
   // What reads the pages of docs/.
   'okf-docs-conformance', 'docs-path-citations', 'docs-bundle', 'docs-links', 'mcp-tool-list-parity', 'readme-translations',
   'task-template-vars-parity', 'artifact-platforms', 'code-corpus',
+  // What reads the files of tests/app/screens/.
+  'ui-bundle', 'toast-negative-assertion', 'screen-test-stand-in', 'walkthrough-target-parity',
 ];
 
 /** Whether a file is one of those tests. */
