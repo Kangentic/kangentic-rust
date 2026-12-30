@@ -213,10 +213,21 @@ fn changed_from_outside() {
 
 fn tile_before_the_switch() {
     let page = with_project();
-    page.emulate_media(&Media {
-        color_scheme: "dark".to_owned(),
-        ..Media::default()
-    });
+    let set_system = |side: &str| {
+        page.emulate_media(&Media {
+            color_scheme: side.to_owned(),
+            ..Media::default()
+        });
+    };
+    let shown = || {
+        page.evaluate(
+            "() => {
+              const theme = [...document.documentElement.classList].find((name) => name.startsWith('theme-'));
+              return theme ? theme.slice('theme-'.length) : 'dark';
+            }",
+        )
+    };
+    set_system("dark");
     open_tab(&page, "Theme");
     page.get_by_test_id("theme-grid").wait_visible(3_000);
     page.evaluate(HOLD_PROJECT);
@@ -243,14 +254,9 @@ fn tile_before_the_switch() {
         .locator(":scope > div")
         .first()
         .hover();
-    poll(|| {
-        page.evaluate(
-            "() => {
-              const theme = [...document.documentElement.classList].find((name) => name.startsWith('theme-'));
-              return theme ? theme.slice('theme-'.length) : 'dark';
-            }",
-        )
-    })
-    .to_be("moon");
+    poll(shown).to_be("moon");
     expect(&moon).to_have_attribute("aria-checked", "true");
+    // A tile that is still tried out would look the same up to here, and stay when the system goes light.
+    set_system("light");
+    poll(shown).to_be("light");
 }
