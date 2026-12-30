@@ -1051,6 +1051,51 @@ mod tests {
         assert_eq!(*lock(&bench.started.signals), [None]);
     }
 
+    /// A git that takes its input and is over with it.
+    #[derive(Default)]
+    struct Reading(Mutex<(Vec<u8>, bool)>);
+
+    impl ChildHandle for Reading {
+        fn pid(&self) -> Option<u32> {
+            Some(4)
+        }
+
+        fn exit_status(&self) -> ExitStatus {
+            ExitStatus {
+                code: lock(&self.0).1.then_some(0),
+                signal: None,
+            }
+        }
+
+        fn write_stdin(&self, chunk: &[u8]) {
+            lock(&self.0).0.extend(chunk);
+        }
+
+        fn end_stdin(&self) {
+            lock(&self.0).1 = true;
+        }
+
+        fn kill(&self, _signal: Signal) -> bool {
+            panic!("nothing ends a process")
+        }
+    }
+
+    // runs-here: what would be written to or stopped is a fake that only notes it.
+    #[tokio::test]
+    async fn one_that_nobody_may_end_gets_its_input_and_keeps_its_own_end() {
+        let git = Arc::new(Reading::default());
+        let child = left_alone(Child {
+            handle: git.clone(),
+            events: mpsc::unbounded_channel().1,
+        });
+        child.handle.write_stdin(b"a text");
+        assert_eq!(child.handle.exit_status().code, None);
+        child.handle.end_stdin();
+        assert_eq!(*lock(&git.0), (b"a text".to_vec(), true));
+        assert!(!child.handle.kill(Signal::Kill), "it is over already");
+        assert_eq!(child.handle.exit_status().code, Some(0));
+    }
+
     // runs-here: what would start or stop a program is a fake that only notes it.
     #[tokio::test]
     async fn nothing_ends_a_tree_and_a_git_ends_only_where_that_was_said() {
@@ -1090,6 +1135,29 @@ mod tests {
             "{missing:?}"
         );
         assert_eq!(lock(&bench.started.asked).len(), before);
+    }
+
+    // runs-here: what would start or stop a program is a fake that only notes it.
+    #[tokio::test]
+    async fn an_argument_is_taken_for_what_git_takes_it_for() {
+        let bench = bench();
+        let project = Some(bench.project.as_path());
+        let own = bench.programs.git().unwrap().display().to_string();
+        assert!(bench.runs(&own, project, &["status"]));
+        // Only `-C` names the folder that Git works in.
+        let named = bench.project.display().to_string();
+        assert!(bench.runs("git", None, &["-C", &named, "status"]));
+        assert!(!bench.runs("git", None, &["add", &named, "status"]));
+        // What a worktree is checked out with is a path everywhere else.
+        let pattern = WORKTREE_SPARSE_PATTERNS[0];
+        assert!(bench.runs("git", project, &["sparse-checkout", "set", pattern]));
+        assert!(!bench.runs("git", project, &["add", pattern]));
+        // Behind the command `-c` makes a branch, and what follows can be a folder.
+        assert!(bench.runs("git", project, &["switch", "-c", "topic"]));
+        assert!(!bench.runs("git", project, &["clone", "-c", "../../../real"]));
+        // A name with `=` in it is a path from its start on, and a folder above is one too.
+        assert!(!bench.runs("git", project, &["add", "../../../real=src/file"]));
+        assert!(!bench.runs("git", project, &["add", "../.."]));
     }
 
     // runs-here: what would start or stop a program is a fake that only notes it.
