@@ -42,8 +42,8 @@ const KEPT = path.join(ROOT, 'dist', 'port-lines');
 const LIST = path.join(ROOT, 'tests', 'app', 'lines-not-run.json');
 const BUILD = path.join(ROOT, 'target', 'lines');
 const MOST_OUTPUT = 512 * 1024 * 1024;
-/** How many of 100 lines a test runs or the list explains, at the least. It only ever goes up. On 2026-12-29 it was 86.6. */
-export const LEAST_SHARE = 86;
+/** How many of 100 lines a test runs or the list explains, at the least. It only ever goes up. On 2026-12-30 it was 89.2. */
+export const LEAST_SHARE = 89;
 /** The systems whose runs make the number. Each compiles lines that the other does not. */
 const COUNTED_SYSTEMS = ['linux', 'win32'];
 /**
