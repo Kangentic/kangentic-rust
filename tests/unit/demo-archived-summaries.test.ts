@@ -6,30 +6,27 @@
  * dashes back quietly. This pins the two lists to each other.
  *
  * The summaries are no longer written by hand: each is its task's recorded run
- * (tests/captures/fixtures/demo/archived/runs.json, scripts/capture-demo-archived-runs.mjs). So this
+ * (tests/captures/fixtures/demo/archived/runs.json, made once in October 2026). So this
  * also pins that every archived task HAS a run, that every run belongs to an archived task, and that
  * the summary the dialog reads is that run's numbers rather than a copy that could drift.
  *
  * The older history rows take their ticket numbers, PR links and model names from the same sources,
- * and the two archived-run scripts find each run's clone through one shared rule; both are pinned
- * below.
+ * which is pinned below.
  */
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import { webcrypto } from 'node:crypto';
 import { humanizeClaudeModelId } from '../../src/main/agent/adapters/claude/model-display-name';
 import {
   DEMO_ARCHIVED_RUNS, DEMO_ARCHIVED_SUMMARIES, DEMO_ARCHIVED_TASKS, DEMO_COLUMN_MODELS, DEMO_HISTORY, DEMO_KNOWLEDGE_GRAPH_CONFIG, DEMO_PROJECTS, DEMO_ALL_SESSIONS, DEMO_SESSIONS, DEMO_TASKS,
-  archivedRunPromptOf, archivedSessionIdOf, archivedToolBreakdown, buildDemoPreConfig, taskSlugOf,
+  archivedRunPromptOf, archivedSessionIdOf, archivedToolBreakdown, buildDemoPreConfig,
 } from '../../tests/captures/helpers/demo-dataset';
 import { DEMO_COMPLETED_TASK_ID, DEMO_COMPLETED_TASK_REPORT, DEMO_COMPLETED_TASK_SUMMARY, demoCompletedTaskReportInput } from '../../tests/captures/helpers/demo-task-report';
 import { assembleTaskReport } from '../../src/main/ipc/helpers/task-report-assemble';
 import { mergeToolBreakdowns } from '../../src/main/usage-stats/tool-call-totals';
 import type { TaskReport } from '../../src/shared/types';
-import { archivedClonePath, archivedCloneSegments, scratchClonePath, scratchRootFromArgv } from '../../scripts/lib/demo-archived-clone.mjs';
 
 const REPO_ROOT = path.resolve(__dirname, '../..');
 
@@ -521,7 +518,7 @@ describe('demo archived run model names', () => {
 });
 
 /**
- * The recorder (scripts/capture-demo-archived-runs.mjs) reads its plan from the manifest's `archived`
+ * The runs were made from a plan in the manifest's `archived`
  * block: the commit a task starts from (`refs`) and a permission mode that differs from the default
  * (`permissionModes`). Each is looked up by task id, so a key that matches no task does nothing and
  * the run is made at the default, which for a task already merged upstream is a run that has no work
@@ -589,68 +586,5 @@ describe('demo archived runs follow the manifest\'s plan', () => {
     // Both kinds of project have archived runs.
     expect(scaffolded).toBeGreaterThan(0);
     expect(upstream).toBeGreaterThan(0);
-  });
-});
-
-describe('demo archived run clone path', () => {
-  const contosoPath = 'C:\\Users\\dev\\work\\contoso-web';
-
-  it('puts a run in a sibling of the scratch clone named for its task, less the task- prefix', () => {
-    expect(archivedCloneSegments(contosoPath, 'task-cw-done-deploy')).toEqual(['work', 'contoso-web-cw-done-deploy']);
-  });
-
-  it('reads a forward-slash path the same as a backslash one', () => {
-    expect(archivedCloneSegments('C:/Users/dev/work/contoso-web', 'task-cw-done-deploy')).toEqual(['work', 'contoso-web-cw-done-deploy']);
-  });
-
-  it('roots the clone under the directory it is given', () => {
-    const root = path.join(os.tmpdir(), 'demo-home');
-    expect(archivedClonePath(root, contosoPath, 'task-cw-done-deploy')).toBe(path.join(root, 'work', 'contoso-web-cw-done-deploy'));
-  });
-
-  it('roots the scratch clone under the same directory, and puts every run beside it rather than inside it', () => {
-    const root = path.join(os.tmpdir(), 'demo-home');
-    const scratch = scratchClonePath(root, contosoPath);
-    expect(scratch).toBe(path.join(root, 'work', 'contoso-web'));
-    // A sibling, so the project's own clone (the History pane's and the graph's commit count) is never a run's working tree.
-    const run = archivedClonePath(root, contosoPath, 'task-cw-done-deploy');
-    expect(path.dirname(run)).toBe(path.dirname(scratch));
-    expect(run).not.toBe(scratch);
-    expect(path.basename(run).startsWith(`${path.basename(scratch)}-`)).toBe(true);
-    // The same rule for a forward-slash dataset path, as on a recording machine that spells it so.
-    expect(scratchClonePath(root, 'C:/Users/dev/work/contoso-web')).toBe(scratch);
-  });
-
-  // The clone rule lives in a script library and the slug rule in the dataset; the two must name
-  // every archived task the same way, or the graph capture looks for a run's history elsewhere.
-  it('names each archived task\'s clone with the dataset\'s own slug for it', () => {
-    expect(DEMO_ARCHIVED_TASKS.length).toBeGreaterThan(0);
-    for (const task of DEMO_ARCHIVED_TASKS) {
-      const project = DEMO_PROJECTS.find((candidate) => candidate.id === task.projectId);
-      const segments = archivedCloneSegments(project?.path ?? '', task.id);
-      expect(segments.at(-1), task.id).toMatch(new RegExp(`-${taskSlugOf(task.id)}$`));
-    }
-  });
-});
-
-describe('demo capture scratch root', () => {
-  it('is the home directory when no --root is given', () => {
-    expect(scratchRootFromArgv(['--check'])).toBe(os.homedir());
-  });
-
-  it('is the directory after --root', () => {
-    const root = path.join(os.tmpdir(), 'demo-scratch');
-    expect(scratchRootFromArgv(['--force', '--root', root, '--check'])).toBe(root);
-  });
-
-  it('makes a relative --root absolute, as Claude files a run\'s history under its absolute directory', () => {
-    expect(scratchRootFromArgv(['--root', 'demo-scratch'])).toBe(path.resolve('demo-scratch'));
-  });
-
-  it.each([
-    ['nothing after it', ['--root']],
-    ['another flag after it', ['--root', '--check']],
-  ])('refuses a --root with %s rather than falling back to the home directory', (_label, argv) => {
-    expect(() => scratchRootFromArgv(argv)).toThrow('--root needs a directory after it');
   });
 });

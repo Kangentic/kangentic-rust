@@ -1,7 +1,7 @@
 /**
  * The web demo's Knowledge Graph is a fixture main's own pipeline built over the sample install's
- * recorded conversations (tests/captures/fixtures/demo/graph/knowledge-graph.json, written by
- * scripts/capture-demo-knowledge-graph.mjs on the machine that recorded them). Like the message
+ * recorded conversations (tests/captures/fixtures/demo/graph/knowledge-graph.json, written once
+ * on the machine that recorded them). Like the message
  * trails it cannot be recomputed here, so this asserts it is PRESENT and that it describes the
  * sample install it is seeded into: every node a seeded conversation, every recorded conversation
  * a node or named with the reason it has none, every index the renderer follows in range, every
@@ -11,9 +11,8 @@
  * bridge's `graphSnapshot` answered null for every project, which is a valid answer, and the map
  * was simply never there.
  *
- * Below the fixture itself: Settings' Index card holds the same counts as the maps, a node carries
- * its card's own facts once the seed joins them, and the capture finds each run's history by the
- * agent's own session id (`agentSessionIdOf`).
+ * Below the fixture itself: Settings' Index card holds the same counts as the maps, and a node carries
+ * its card's own facts once the seed joins them.
  */
 import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import fs from 'node:fs';
@@ -24,7 +23,6 @@ import {
   DEMO_KNOWLEDGE_GRAPH_STATUS, DEMO_PROJECTS, DEMO_ALL_SESSIONS, DEMO_SESSIONS, DEMO_TASKS, archivedSessionIdOf, buildDemoPreConfig,
   shippedKnowledgeGraph,
 } from '../../tests/captures/helpers/demo-dataset';
-import { TranscriptMatchError, agentSessionIdOf } from '../../tests/captures/helpers/message-trail-extract';
 import { SCENES } from '../../tests/captures/scenes';
 import { KNOWLEDGE_GRAPH_GRANULARITIES } from '../../src/shared/types';
 
@@ -451,91 +449,5 @@ describe('demo Knowledge Graph in the seed', () => {
     const script = buildDemoPreConfig({ scrollback, knowledgeGraph: 'fetched' });
     expect(script).toContain('fetch(recordings.knowledgeGraph)');
     expect(script).not.toContain('knowledgeGraphSnapshotsByProject');
-  });
-});
-
-describe('demo Knowledge Graph history lookup', () => {
-  const CLAUDE_SESSION_ID = '3f2b8c1e-6d4a-4b7e-9c2d-1a5e7f9b0c3d';
-  const CODEX_ROLLOUT_ID = '019a3f2e-7b1c-7d4e-8a2f-5c6d7e8f9a0b';
-  const REAL_GEMINI_SESSION_ID = '8336f267-33dc-4cd7-8212-b807cb166f76';
-  const FIXTURES_DIRECTORY = path.join(REPO_ROOT, 'tests', 'fixtures');
-  const temporaryDirectories: string[] = [];
-
-  function makeTemporaryDirectory(): string {
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'kangentic-agent-session-id-'));
-    temporaryDirectories.push(directory);
-    return directory;
-  }
-
-  afterAll(() => {
-    for (const directory of temporaryDirectories) fs.rmSync(directory, { recursive: true, force: true });
-  });
-
-  it('reads a Claude session id from the history file\'s name', () => {
-    expect(agentSessionIdOf('claude', `/home/dev/.claude/projects/c--work-contoso-web/${CLAUDE_SESSION_ID}.jsonl`)).toBe(CLAUDE_SESSION_ID);
-  });
-
-  it('reads a Codex rollout id from the end of the rollout file\'s name, and refuses a name without one', () => {
-    const rolloutDirectory = '/home/dev/.codex/sessions/2026/09/01';
-    expect(agentSessionIdOf('codex', `${rolloutDirectory}/rollout-2026-09-01T10-00-00-${CODEX_ROLLOUT_ID}.jsonl`)).toBe(CODEX_ROLLOUT_ID);
-    expect(() => agentSessionIdOf('codex', `${rolloutDirectory}/rollout-2026-09-01T10-00-00.jsonl`)).toThrow(TranscriptMatchError);
-  });
-
-  it('reads the id a real Codex rollout records for itself, from the name Codex files it under', () => {
-    // The real rollout's own session_meta line carries its id and start; Codex names the file
-    // rollout-<start, colons as dashes>-<id>.jsonl (the pattern its session history parser matches).
-    const realRollout = path.join(FIXTURES_DIRECTORY, 'codex-real-rollout.jsonl');
-    const sessionMeta = JSON.parse(fs.readFileSync(realRollout, 'utf-8').split('\n')[0]) as { timestamp: string; payload: { id: string } };
-    const startedAt = sessionMeta.timestamp.slice(0, 19).replace(/:/g, '-');
-    const filedRollout = path.join(makeTemporaryDirectory(), `rollout-${startedAt}-${sessionMeta.payload.id}.jsonl`);
-    fs.copyFileSync(realRollout, filedRollout);
-
-    expect(agentSessionIdOf('codex', filedRollout)).toBe(sessionMeta.payload.id);
-  });
-
-  it('reads a Gemini session id from the first line of a .jsonl chat file, not from the whole file', () => {
-    const chatFile = path.join(makeTemporaryDirectory(), 'session-2026-06-10T18-32-8336f267.jsonl');
-    // A real chat file: a metadata line, then `$set` and message lines that are not one JSON document.
-    fs.copyFileSync(path.join(REPO_ROOT, 'tests', 'fixtures', 'gemini-real-session.jsonl'), chatFile);
-    expect(agentSessionIdOf('gemini', chatFile)).toBe(REAL_GEMINI_SESSION_ID);
-  });
-
-  it('reads a Gemini session id from a whole-object .json chat file spanning many lines', () => {
-    const chatFile = path.join(makeTemporaryDirectory(), 'session-2026-06-10T18-32-a1b2c3d4.json');
-    const chat = {
-      sessionId: 'a1b2c3d4-0000-4000-8000-000000000001',
-      projectHash: '69d89678a773f06a24c7a68033f3c103b6c5e8541f58451b8427c58199a8180d',
-      startTime: '2026-06-10T18:32:07.204Z',
-      messages: [{ id: 'u1', type: 'user', content: [{ text: 'List the files in this directory.' }] }],
-    };
-    // Pretty-printed, so a reader that took only the first line would be handed a lone "{".
-    fs.writeFileSync(chatFile, JSON.stringify(chat, null, 2));
-    expect(agentSessionIdOf('gemini', chatFile)).toBe(chat.sessionId);
-  });
-
-  it('refuses a Gemini chat file that carries no session id', () => {
-    const directory = makeTemporaryDirectory();
-    const withoutId = path.join(directory, 'session-without-id.json');
-    fs.writeFileSync(withoutId, JSON.stringify({ projectHash: 'abc', messages: [] }, null, 2));
-    expect(() => agentSessionIdOf('gemini', withoutId)).toThrow(TranscriptMatchError);
-    const emptyId = path.join(directory, 'session-empty-id.json');
-    fs.writeFileSync(emptyId, JSON.stringify({ sessionId: '', messages: [] }));
-    expect(() => agentSessionIdOf('gemini', emptyId)).toThrow(TranscriptMatchError);
-    // A .jsonl whose first line is not the metadata line, as the real file's second line.
-    const firstLineIsMessages = path.join(directory, 'session-messages-first.jsonl');
-    fs.writeFileSync(firstLineIsMessages, '{"$set":{"messages":[]}}\n{"sessionId":"a1b2c3d4-0000-4000-8000-000000000002"}\n');
-    expect(() => agentSessionIdOf('gemini', firstLineIsMessages)).toThrow(TranscriptMatchError);
-  });
-
-  it('reads an OpenCode session row id from after the database path\'s #, and refuses a path without one', () => {
-    const databasePath = path.join(os.tmpdir(), 'opencode', 'opencode.db');
-    expect(agentSessionIdOf('opencode', `${databasePath}#ses_0f3a9c2d1b7e4Kq8XnLw5vRt2P`)).toBe('ses_0f3a9c2d1b7e4Kq8XnLw5vRt2P');
-    expect(() => agentSessionIdOf('opencode', databasePath)).toThrow(TranscriptMatchError);
-    expect(() => agentSessionIdOf('opencode', `${databasePath}#`)).toThrow(TranscriptMatchError);
-  });
-
-  it('refuses an agent it has no reader for, naming it', () => {
-    expect(() => agentSessionIdOf('aider', '/home/dev/.aider.chat.history.md')).toThrow(TranscriptMatchError);
-    expect(() => agentSessionIdOf('aider', '/home/dev/.aider.chat.history.md')).toThrow(/aider/);
   });
 });

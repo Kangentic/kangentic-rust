@@ -76,7 +76,7 @@ describe('demo recordings carry the agent message trail a board card renders', (
   it('gives every recording a messageTrail key, present even when empty', () => {
     const missing = recordingFiles().filter((file) => !Array.isArray(readRecording(file).messageTrail));
     // An ABSENT key means the derivation never ran for that file; an empty array is a real answer.
-    expect(missing, 'run "node scripts/backfill-demo-message-trails.mjs"').toEqual([]);
+    expect(missing, 'record it again with "node scripts/capture-demo-sessions.mjs --only <name>"').toEqual([]);
   });
 
   it('leaves a trail empty only where the desktop would also show none', () => {
@@ -96,8 +96,8 @@ describe('demo recordings carry the agent message trail a board card renders', (
     });
     expect(
       unexplained,
-      'each of these renders its description instead of the agent\'s newest message. Re-derive with '
-      + '"node scripts/backfill-demo-message-trails.mjs", or add it to EMPTY_TRAIL_REASONS with the reason',
+      'each of these renders its description instead of the agent\'s newest message. Record it again with '
+      + '"node scripts/capture-demo-sessions.mjs --only <name>", or add it to EMPTY_TRAIL_REASONS with the reason',
     ).toEqual([]);
   });
 

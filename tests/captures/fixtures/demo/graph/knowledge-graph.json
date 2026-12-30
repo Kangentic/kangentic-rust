@@ -1,5 +1,5 @@
 {
-  "$comment": "The web demo's Knowledge Graph, built by main's own pipeline over the sample install's recorded conversations and read back out by scripts/capture-demo-knowledge-graph.mjs. Not reproducible from the repository: the conversations live on the machine that recorded them. Node metadata other than the agent name (title, model, cost, time) is not here; the seed fills it from the dataset rows, as main joins them on the desktop. withoutNode names every recorded session that has no node, with the reason.",
+  "$comment": "The web demo's Knowledge Graph, built by main's own pipeline over the sample install's recorded conversations and read back out once. Not reproducible: the conversations are gone. Node metadata other than the agent name (title, model, cost, time) is not here; the seed fills it from the dataset rows, as main joins them on the desktop. withoutNode names every recorded session that has no node, with the reason.",
   "modelTag": "bge-base@q8-cls",
   "projects": {
     "proj-contoso-web": {

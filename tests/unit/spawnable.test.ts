@@ -1,7 +1,7 @@
 /**
  * scripts/lib/spawnable.js resolves an agent CLI to something a child process can start, and flags
- * the arguments a shim's interpreter would re-parse. Both capture scripts
- * (capture-agent-scrollback.js and capture-demo-archived-runs.mjs) lean on it, and nothing else
+ * the arguments a shim's interpreter would re-parse. The capture scripts
+ * (capture-agent-scrollback.js and lib/demo-mcp-capture.mjs) lean on it, and nothing else
  * exercised it.
  *
  * Everything here is platform neutral, so it runs the same on a Windows box and on CI's Linux:

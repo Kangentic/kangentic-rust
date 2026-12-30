@@ -940,13 +940,13 @@ on a Linux host, below).
 The map a frame opens from the app rail, and the `knowledge-graph` scene, are the Knowledge Graph
 main's own pipeline built over the sample install's recorded conversations: index, embed with the
 default model (bge-base for the committed fixture, see below), nearest neighbours, the 3D layout,
-regions at three granularities, and region names from the task titles. `scripts/capture-demo-knowledge-graph.mjs` registers the three projects in a
-running `/preview --electron` (`dev.seedKnowledgeGraphDemo`, dev only), points each recorded session's row at
-its agent's own history, opens each project, waits for the sweep, the embedding drain, the map and
-its names, and reads the snapshots back into `tests/captures/fixtures/demo/graph/knowledge-graph.json`.
+regions at three granularities, and region names from the task titles. A script registered the three projects in a
+running preview of 0.74.0 (`dev.seedKnowledgeGraphDemo`, dev only), pointed each recorded session's row at
+its agent's own history, opened each project, waited for the sweep, the embedding drain, the map and
+its names, and read the snapshots back into `tests/captures/fixtures/demo/graph/knowledge-graph.json`.
 Nothing on the map is placed or named here. Like the message trails, it cannot be rebuilt from the
 repository: the conversations are on the machine that recorded them, and Claude Code deletes its
-own after `cleanupPeriodDays` (30 by default), so a re-derivation has to run while they exist.
+own after `cleanupPeriodDays` (30 by default). See "What made its data once" below.
 
 A node is a conversation main can index. That is every recorded task session whose agent keeps a
 transcript Kangentic reads (Claude Code, Codex CLI, Gemini CLI, OpenCode), and each archived task's
@@ -990,8 +990,7 @@ reads the same counts through `getStatus`. They were summed ahead with the origi
 are kept in `demo/from-app/sample-answers.json`
 (`DEMO_KNOWLEDGE_GRAPH_STATUS`), with semantic search on and the default model (Granite R2)
 present. The committed maps were embedded with bge-base, before Granite R2 became the default.
-Nothing a visitor sees reads the model tag, so the frame stays consistent, and a fresh run of the
-capture re-embeds them with the default. No Ask agent is chosen, so Enter in the Ask box opens
+Nothing a visitor sees reads the model tag, so the frame stays consistent. No Ask agent is chosen, so Enter in the Ask box opens
 Settings, as on a desktop where nobody picked one. An Ask answer is not seeded: an honest one needs
 a recorded answer run and a mock that refuses every other question.
 
@@ -1004,11 +1003,14 @@ the same on the headless shell CI runs, which is the browser and launcher the re
 uses: Playwright's Chromium launcher passes `--enable-unsafe-swiftshader`, so the shell gets WebGL 2
 on SwiftShader.
 
-```
-node scripts/capture-demo-archived-runs.mjs       # the archived tasks' runs, into archived/runs.json
-node scripts/capture-demo-knowledge-graph.mjs     # needs a /preview --electron of this worktree with Allow Unsafe
-                                                  # Operations on, and the default embedding model cached
-```
+### What made its data once
+
+Four scripts have done their work and are gone. Two of them made the archived tasks' runs (`archived/runs.json`) and the
+Knowledge Graph (`graph/knowledge-graph.json`). The other two added the message trails and the transcript to
+recordings from before the recorder wrote them by itself. All read conversations that agents had kept on the recording computer, and those are
+deleted after 30 days. The runs are from October 2026, so a script could not make the same data again. The data is
+in the repo, and the tests hold it to the sample install. An archived task that is new needs a run in
+`archived/runs.json` before the demo builds.
 
 Every capture that drives a preview takes `/preview --electron`. Its script asks the app through
 `window.electronAPI`, which the page of the Rust app does not have.
@@ -1587,7 +1589,7 @@ the fixture reports their cost as `liveLedgerBaseline`, so the Cost tile's live 
 session once.
 Each archived task carries the stats its last session left (`DEMO_ARCHIVED_SUMMARIES`, what the
 Completed Tasks dialog lists), and that session was run for real.
-`scripts/capture-demo-archived-runs.mjs` gives each archived task one headless Claude Code run of
+Each archived task got one headless Claude Code run of
 its own prompt (`claude -p` with the default template's `<title>: <description>`). Each run is in
 acceptEdits, in a throwaway clone of its repo beside the project's scratch clone, trusted the way
 the desktop trusts a workspace before a spawn. A run has to start before its task's change.
@@ -1602,9 +1604,7 @@ commits no lockfile, so the CI task, which generates one for `npm ci`, counts al
 lines. The board's seven runs were on Opus 5, and the row's model is read from the run's history:
 the model the main conversation's turns name. The result's `modelUsage` is no guide. Claude Code's
 advisor answers on its own model and bills it to the run, and in three of the seven runs it wrote
-more than the main conversation, which is how those rows once read Opus 5.5. After a change to how
-a run is measured, `node scripts/capture-demo-archived-runs.mjs --remeasure` re-reads every
-recorded run from its history without running anything. Every run is Claude Code's, so each
+more than the main conversation, which is how those rows once read Opus 5.5. Every run is Claude Code's, so each
 archived task names it as the agent that did the work.
 
 The rows do not reconcile with the usage dashboard. Its series is seeded noise, the Postgres run
@@ -1871,8 +1871,7 @@ history file. The sample install carries one for the middleware session
 (`tests/captures/fixtures/demo/transcripts/contoso-web-claude-middleware.json`): the manifest
 entry's `transcript` flag asks for it, `scripts/capture-agent-scrollback.js --transcript-out`
 writes it at record time from the same transcript match the message trail uses (main's own
-parser, so the shape is the desktop's), and `node scripts/backfill-demo-transcripts.mjs` is the
-one-time rescue for a recording made before that flag existed. Like the trail it is not
+parser, so the shape is the desktop's). Like the trail it is not
 reproducible from the recording: the source lives on the recording machine, so the derived
 entries are committed, sanitized whole (tool inputs and results quote absolute paths), and
 `tests/unit/demo-transcript-seeded.test.ts` asserts the file is a real conversation from the same
@@ -2002,11 +2001,10 @@ thinking blocks, which `assistantMessagePreviews` excludes. A card with a trail 
 the output peek on the Monitor, because the Monitor drops such a session from the wanted peek set,
 so the peek machinery above shows only for the sessions with no trail.
 
-Backfilling this is NOT reproducible the way the timelines are. The transcripts live on the machine
+This is NOT reproducible from a recording the way the timelines are. The transcripts live on the machine
 that made the recordings, so the derived lines are committed into the recording files,
-`node scripts/backfill-demo-message-trails.mjs` is a one-time rescue for what is already on disk,
 and `tests/unit/demo-message-trail-seeded.test.ts` asserts the trails are PRESENT rather than
-recomputing them. Going forward the capture script derives one per run; a transient session's
+recomputing them. The capture script derives one per run; a transient session's
 capture is told not to (`--no-message-trail`), since the matrix driver is what knows which those are.
 
 The main process is not in a browser, so what its transition engine would start is recorded

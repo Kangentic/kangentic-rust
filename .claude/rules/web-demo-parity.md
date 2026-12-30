@@ -375,9 +375,7 @@ protect holds as it did. Read them with this in mind:
   rows and the History pane's; `tests/unit/demo-archived-summaries.test.ts` holds each Completed
   Tasks row to its task's recorded run, and the completed-task scenes' report to main's assembly of
   its rows and to that run (runs that add back to the row, runs and a ledger whose tokens add up to
-  the run's, as many changed files as the run changed), and
-  `tests/unit/archived-run-metrics.test.ts` replays a real
-  headless result and a real advisor turn through the recorder's readers. Run via `npm run test:unit`.
+  the run's, as many changed files as the run changed). Run via `npm run test:unit`.
 - **Test (mechanical, CI):** `tests/unit/demo-launches-no-extensions.test.ts` fails on a launch
   under `demo/`, `tests/captures/`, `tests/demo/` or `scripts/` that lets an extension into a
   shot: a persistent context, a `channel` other than the bundled `chromium`, a `--load-extension`,

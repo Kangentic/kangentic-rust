@@ -1,6 +1,6 @@
 /**
- * Run git in a directory and return its trimmed stdout, for the demo capture scripts that read a
- * repository (scripts/capture-demo-archived-runs.mjs, scripts/capture-demo-knowledge-graph.mjs).
+ * Run git in a directory and return its trimmed stdout, for a script that reads a repository
+ * (scripts/i18n/translate-readme.mjs).
  * Long paths stay on for every call, since an upstream sample's old tree can be deep and a reset or
  * checkout walks the whole of it on Windows.
  */

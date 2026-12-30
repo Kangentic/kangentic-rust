@@ -2,8 +2,8 @@
  * The web build refuses to seed an archived task that has no recorded run.
  *
  * An archived task with no run would draw "-" in every Completed Tasks cell. The refusal lives in
- * `buildDemoPreConfig`, at build time, and not at module load, because the run recorder
- * (scripts/capture-demo-archived-runs.mjs) has to load the dataset before the runs exist. The list
+ * `buildDemoPreConfig`, at build time, and not at module load, so that whoever adds a task can load
+ * the dataset before its run exists. The list
  * it reads, `DEMO_ARCHIVED_TASKS_WITHOUT_RUN`, is computed at module load from
  * tests/captures/fixtures/demo/archived/runs.json, so with the real data the throw is unreachable.
  * This file reloads the dataset over a runs file with a task's run taken out and holds the three
@@ -87,12 +87,12 @@ describe('the demo build refuses an archived task with no recorded run', () => {
     // The mock took: the dropped task has no run, and every other archived task keeps its own.
     expect(dataset.DEMO_ARCHIVED_RUNS[droppedTaskId]).toBeUndefined();
     expect(dataset.DEMO_ARCHIVED_TASKS_WITHOUT_RUN).toEqual([droppedTaskId]);
-    // The summaries leave the gap out rather than failing the load, which the recorder relies on.
+    // The summaries leave the gap out rather than failing the load.
     expect(dataset.DEMO_ARCHIVED_SUMMARIES.map((summary) => summary.taskId)).not.toContain(droppedTaskId);
     expect(dataset.DEMO_ARCHIVED_SUMMARIES).toHaveLength(real.DEMO_ARCHIVED_SUMMARIES.length - 1);
   });
 
-  it('refuses to build, naming the task and the command that records its run', async () => {
+  it('refuses to build, naming the task and where its run belongs', async () => {
     const real = await loadRealDataset();
     const droppedTaskId = real.DEMO_ARCHIVED_TASKS[0].id;
 
@@ -103,7 +103,7 @@ describe('the demo build refuses an archived task with no recorded run', () => {
     expect(message).not.toContain('no terminal recording');
     expect(message).toContain('[demo] no recorded run for 1 archived task(s)');
     expect(message).toContain(`first ${droppedTaskId}:`);
-    expect(message).toContain('node scripts/capture-demo-archived-runs.mjs');
+    expect(message).toContain('tests/captures/fixtures/demo/archived/runs.json');
   });
 
   it('counts every missing run and names the first in the dataset\'s order', async () => {

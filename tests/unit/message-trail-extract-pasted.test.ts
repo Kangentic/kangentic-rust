@@ -9,7 +9,7 @@
  * that is not the one the capture recorded.
  *
  * The history lives under `~/.claude/projects/<slug>/`, so `os.homedir()` is mocked to a temp home
- * (the seam locate-transcript-source.test.ts uses) and the real parser reads real JSONL lines.
+ * and the real parser reads real JSONL lines.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
