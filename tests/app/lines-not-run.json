@@ -5397,7 +5397,7 @@
     "reason": "sqlite-vec is compiled into the program, and loading it into a connection that was just opened fails only without memory. The report it would send has its own test."
   },
   {
-    "file": "crates/main/browser/pane/src/deleted.rs",
+    "file": "crates/main/browser/chromium/src/app_side/deleted.rs",
     "function": "set_aside",
     "kind": "cannot-happen",
     "most": 1,
