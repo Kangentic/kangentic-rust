@@ -644,7 +644,7 @@
    "seconds": 4.6,
    "tests": 3
   },
-  "ui/changes-panel-keyboard-nav.spec.ts": {
+  "ui/changes_panel_keyboard_nav.rs": {
    "seconds": 2,
    "tests": 2
   },
@@ -988,7 +988,7 @@
    "seconds": 19.3,
    "tests": 13
   },
-  "ui/handoff-suspend-preserves-spawn-label.spec.ts": {
+  "ui/handoff_suspend_preserves_spawn_label.rs": {
    "seconds": 2.7,
    "tests": 2
   },
@@ -1304,7 +1304,7 @@
    "seconds": 77,
    "tests": 23
   },
-  "ui/settings-artifacts.spec.ts": {
+  "ui/settings_artifacts.rs": {
    "seconds": 3.1,
    "tests": 2
   },
@@ -1804,7 +1804,7 @@
    "seconds": 3.7,
    "tests": 2
   },
-  "ui/workflows-page-reconcile.spec.ts": {
+  "ui/workflows_page_reconcile.rs": {
    "seconds": 4.6,
    "tests": 3
   },
