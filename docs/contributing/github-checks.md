@@ -130,7 +130,7 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
 - **`Web Demo`** builds the demo of the website and plays its tests in a browser. It puts nothing online. The job fetches `wasm-opt` first,
   by its hash.
 - **`Window (Windows)`** opens the app's real window on the desktop of GitHub's computer and plays all parts of `node scripts/port-ci.mjs window` that end in a few
-  minutes. Linux builds the page for it first.
+  minutes. One of them, `hand`, uses the mouse and the keyboard of that computer, so it plays nowhere else. Linux builds the page for it first.
 - **`Chromium Age`** fails when a newer version of [the Chromium we ship](../platforms/chromium.md) has been out for more than seven days: one of our line, or of a
   later line when ours gets no more fixes. The head of `scripts/port-chromium.mjs` says how to take a new version. Until then no installer for users is built.
 

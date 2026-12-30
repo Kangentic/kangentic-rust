@@ -9,9 +9,11 @@
 //   places   crates/app/drive-places.mjs: the place, the language and the theme after a new start
 //   browser  the checks of the browser alone: each mode of `chromium_pane_check` that takes a minute, 
 //            `chromium_session_check` and `chromium_page_check`
+//   hand     window-hand.mjs: the title bar, the edges, the menus, the keyboard, files, dark mode and scaling, with the mouse and the keys
+//            of the computer. So only a computer of GitHub plays it
 //   soak     ten minutes of eleven busy pages. Its row on memory is red, as it is in Electron
 //
-// The page is built before: `kangentic-app screens`. None of the parts starts an agent or takes the keyboard, and each opens its
+// The page is built before: `kangentic-app screens`. None of the parts starts an agent, and none but `hand` takes the keyboard. Each opens its
 // windows one after the other.
 import path from 'node:path';
 
@@ -35,17 +37,18 @@ const PARTS = {
     checked('the browser, sessions', 'chromium_session_check'),
     checked('the browser, saved pages', 'chromium_page_check'),
   ],
+  hand: (pictures) => [{ label: 'the hand of a person', command: 'node', args: ['scripts/port-ci/window-hand.mjs', PROGRAM, path.join(pictures, 'hand')] }],
   soak: () => [checked('the browser, soak', 'chromium_pane_check', 'soak')],
 };
 
 export const WINDOW_PARTS = Object.keys(PARTS);
 /** Without a name all that ends in a few minutes. */
-const USUAL = WINDOW_PARTS.filter((part) => part !== 'soak');
+const usual = (isOnGitHub) => WINDOW_PARTS.filter((part) => part !== 'soak' && (part !== 'hand' || isOnGitHub));
 
-export function windowSteps(names, pictures) {
+export function windowSteps(names, pictures, { isOnGitHub = process.env.GITHUB_ACTIONS === 'true' } = {}) {
   const unknown = names.find((name) => !Object.hasOwn(PARTS, name));
   if (unknown !== undefined) throw new Error(`${JSON.stringify(unknown)} is no part of the window. The parts: ${WINDOW_PARTS.join(', ')}`);
-  const parts = names.length > 0 ? names : USUAL;
+  const parts = names.length > 0 ? names : usual(isOnGitHub);
   const needsChecks = parts.some((part) => part === 'browser' || part === 'soak');
   const needsApp = parts.some((part) => part !== 'browser' && part !== 'soak');
   return [
