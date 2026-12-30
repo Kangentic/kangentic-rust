@@ -3,8 +3,6 @@ import type { CDPSession, Page } from 'playwright/test';
 import { test } from '../../../../../scripts/port-page/test';
 import type { Options, Shown } from '../../examples/original/main';
 
-export type { Options };
-
 declare global {
   interface Window {
     part: { Shown: typeof Shown };
@@ -73,13 +71,20 @@ export interface Opened extends Options {
   system?: 'Win32' | 'MacIntel' | 'Linux x86_64';
 }
 
+/**
+ * Loads the page again when the browser says another system. A test that changes the page before `open` calls this first, or its change is
+ * gone on every system but Windows.
+ */
+export async function pretend(page: Page, system: NonNullable<Opened['system']> = 'Win32'): Promise<void> {
+  if (await page.evaluate(() => navigator.platform) === system) return;
+  await page.addInitScript((name) => { Object.defineProperty(Navigator.prototype, 'platform', { get: () => name }); }, system);
+  await page.reload();
+  await page.locator('html[data-started=yes]').waitFor({ state: 'attached' });
+}
+
 /** Puts a box into the page that the terminal goes into, and keeps what it tells in `heard`. */
 export async function open(page: Page, { columns = 30, rows = 8, left = 20, top = 30, webgl = true, system = 'Win32', ...options }: Opened = {}): Promise<void> {
-  if (await page.evaluate(() => navigator.platform) !== system) {
-    await page.addInitScript((name) => { Object.defineProperty(Navigator.prototype, 'platform', { get: () => name }); }, system);
-    await page.reload();
-    await page.locator('html[data-started=yes]').waitFor({ state: 'attached' });
-  }
+  await pretend(page, system);
   await page.evaluate(makeFont);
   await page.evaluate(([[x, y, width, height], given, hasCard]) => {
     document.body.style.cssText = 'margin: 0; background: #223; height: 700px; overflow: hidden;';

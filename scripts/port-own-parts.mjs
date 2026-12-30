@@ -8,12 +8,13 @@
 // A part there stands in for a library, and nobody else tests it. So a line that only the test of a screen runs counts as open here,
 // which is what sets this apart from `port-lines.mjs --check`. It runs the part's native tests and its page tests with counters
 // (scripts/port-page-tests.mjs), joins the two, and fails on a line that neither ran and that tests/app/lines-not-run.json does not name.
-// What the container counted last (`port-box.mjs lines`) is joined too, for each file that is still the same.
+// What the container counted last (`port-box.mjs lines`) is joined too, for the lines that nothing here compiles, while the file and the
+// tests of the part are still the same. It plays the tests of all crates, so for those lines a test of another crate counts as well.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { changedHere, measure, rowsOf, stillTrue } from './port-lines.mjs';
-import { codeOfApp, joinRuns, withoutListed } from './port-lines-code.mjs';
+import { changedHere, markOf, measure, rowsOf, stillTrue, testsMarkOf } from './port-lines.mjs';
+import { asRanges, codeOfApp, fromRanges, joinRuns, withoutListed } from './port-lines-code.mjs';
 import { alone, pageTests, partsWithPages } from './port-page-tests.mjs';
 import { readCrates } from './port-safety.mjs';
 
@@ -24,11 +25,11 @@ const LIST = path.join(ROOT, 'tests', 'app', 'lines-not-run.json');
 /** The parts whose lines are all run. A part comes in here once it is, and never goes out again. */
 export const HELD = ['charts', 'color-picker', 'diff-editor', 'drag', 'flow-canvas', 'git-core', 'glob', 'graph-view', 'i18n', 'markdown', 'mcp-server', 'page', 'pixelmatch', 'pty-host', 'terminal-view', 'virtual-list'];
 
-/** Parts outside crates/libraries, and what the path of their code begins with. The rest of `pty-host` has an original in src/. */
+/** Parts outside crates/libraries, and what the paths of their code and tests begin with. The rest of `pty-host` has an original in src/. */
 export const ELSEWHERE = {
-  'git-core': 'crates/main/git/core/',
-  i18n: 'crates/shared/i18n/',
-  'pty-host': 'crates/main/pty/host/src/system_terminals',
+  'git-core': ['crates/main/git/core/'],
+  i18n: ['crates/shared/i18n/'],
+  'pty-host': ['crates/main/pty/host/src/system_terminals', 'crates/main/pty/host/tests/'],
 };
 
 /**
@@ -45,7 +46,7 @@ export const ONLY_ON = {
 /** The parts that a changed file belongs to. */
 export function partsOf(changed) {
   const inLibraries = changed.map((file) => /^crates\/libraries\/([^/]+)\//.exec(file)?.[1]).filter(Boolean);
-  const elsewhere = Object.entries(ELSEWHERE).filter(([, start]) => changed.some((file) => file.startsWith(start))).map(([part]) => part);
+  const elsewhere = Object.entries(ELSEWHERE).filter(([, starts]) => changed.some((file) => starts.some((start) => file.startsWith(start)))).map(([part]) => part);
   return [...new Set([...inLibraries, ...elsewhere])];
 }
 
@@ -53,6 +54,24 @@ const filesOf = (name) => {
   const file = path.join(KEPT, `${name}.json`);
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).files : {};
 };
+
+/**
+ * What the container counted, for the lines that none of the runs here compiled. `tests` is the mark of the tests the part has now: a count
+ * with other ones says nothing, because the test that ran a line can be gone.
+ */
+export function fromContainer(counted, runs, tests) {
+  return Object.fromEntries(Object.entries(counted).filter(([, seen]) => seen.tests === tests).map(([file, seen]) => {
+    const here = new Set(runs.map((files) => files[file]).filter((one) => one?.mark === seen.mark).flatMap(({ run, open }) => [...fromRanges(run), ...fromRanges(open)]));
+    const others = (lines) => asRanges(fromRanges(lines).filter((line) => !here.has(line)));
+    return [file, { ...seen, run: others(seen.run), open: others(seen.open) }];
+  }));
+}
+
+/** The files that only the container can count and that it has not counted as they are now. */
+export function notCounted(files, counted, system = process.platform) {
+  const isCounted = ({ file, text }) => counted[file]?.mark === markOf(text) && Boolean(counted[file].run || counted[file].open);
+  return files.filter((one) => ONLY_ON[one.file]?.includes('linux') && !ONLY_ON[one.file].includes(system) && !isCounted(one)).map(({ file }) => file);
+}
 
 /**
  * What the runs of a part say about its own files: how many lines ran, and a row for each function with open ones. With `changed`, which
@@ -83,15 +102,18 @@ export async function checkParts(parts, base) {
   for (const part of parts) {
     const crate = crates.find(({ name }) => name === `kangentic-${part}`);
     if (!crate) throw new Error(`port-own-parts: ${part} is no part`);
-    const files = crate.files.filter(({ file }) => file.startsWith(ELSEWHERE[part] ?? 'crates/libraries/'));
+    const files = crate.files.filter(({ file }) => (ELSEWHERE[part] ?? ['crates/libraries/']).some((start) => file.startsWith(start)));
     // Without the last run, which may have had a test that is gone.
     fs.rmSync(path.join(KEPT, `part-${part}.json`), { force: true });
     const { passed } = await alone('port-lines', () => measure({ crates: [part], name: `part-${part}` }));
     const hasPages = partsWithPages().includes(part);
     const pagesPassed = !hasPages || await pageTests({ parts: [part] });
-    const { run, open, rows, notSeen } = resultOf(files, [filesOf(`part-${part}`), filesOf('linux'), ...(hasPages ? [filesOf(`page-${part}`)] : [])], list, HELD.includes(part) ? undefined : changed);
+    const runs = [filesOf(`part-${part}`), ...(hasPages ? [filesOf(`page-${part}`)] : [])];
+    const container = fromContainer(filesOf('linux'), runs, testsMarkOf(crate, codeOfApp(crate.files)));
+    const { run, open, rows, notSeen } = resultOf(files, [...runs, container], list, HELD.includes(part) ? undefined : changed);
     for (const row of rows) console.log(`no test of ${part} runs ${row}`);
     for (const row of notSeen) console.log(`neither the native build nor the page has ${row}`);
+    for (const file of notCounted(files, container)) console.log(`nothing has counted ${file} with the tests of now. node scripts/port-box.mjs lines ${part} does`);
     console.log(`port-own-parts: ${part}: ${(Math.floor((1000 * run) / Math.max(1, run + open)) / 10).toFixed(1)}% of ${run + open} lines, ${open} open${passed && pagesPassed ? '' : ', and a test FAILED'}`);
     isDone &&= passed && pagesPassed && rows.length + notSeen.length === 0;
   }

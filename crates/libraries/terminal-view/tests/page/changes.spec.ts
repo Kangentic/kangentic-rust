@@ -1,7 +1,7 @@
 /** What a terminal tells, and what happens when its size, font, place or graphics card changes. xterm.js is the judge. */
 import { expect, test } from '../../../../../scripts/port-page/test';
 import type { Page } from 'playwright/test';
-import { box, cell, classes, heard, hurry, open, oursAlone, picture, send, settle, SOFTWARE, styles, write } from './page';
+import { box, cell, classes, heard, hurry, open, oursAlone, picture, pretend, send, settle, SOFTWARE, styles, write } from './page';
 
 test.use({ launchOptions: SOFTWARE });
 
@@ -107,7 +107,7 @@ test('the answer to a key is there at once', async ({ page }) => {
 test('several terminals take turns', async ({ page }) => {
   oursAlone('xterm gives each its own time');
   await open(page);
-  const longest = await page.evaluate(async () => {
+  const seen = await page.evaluate(async () => {
     const all = Array.from({ length: 3 }, () => {
       const host = document.createElement('div');
       document.body.append(host);
@@ -117,18 +117,20 @@ test('several terminals take turns', async ({ page }) => {
     let [frames, isDone] = [0, false];
     const count = () => { frames += 1; if (!isDone) requestAnimationFrame(count); };
     requestAnimationFrame(count);
-    const order: number[] = [];
-    await Promise.all(all.map((one, index) => new Promise<void>((done) => { one.write(text, () => { order.push(index); done(); }); })));
+    const read: number[][] = [];
+    await Promise.all(all.map((one) => new Promise<void>((done) => { one.write(text, () => { read.push(all.map((other) => other.topLine())); done(); }); })));
     isDone = true;
     // One that is gone keeps no place.
     all[0].write(text);
     all[0].close();
     all[1].close();
     all[2].close();
-    return { frames, order };
+    return { frames, read };
   });
-  expect(longest.frames).toBeGreaterThan(3);
-  expect(longest.order).toHaveLength(3);
+  expect(seen.frames).toBeGreaterThan(3);
+  // All of them had read something when the first one was done.
+  expect(seen.read).toHaveLength(3);
+  expect(Math.min(...seen.read[0])).toBeGreaterThan(0);
 });
 
 test('a page that nobody sees reads on', async ({ page }) => {
@@ -175,10 +177,20 @@ test('out of view it waits, and comes back complete', async ({ page, same }) => 
   await write(page, 'before');
   await page.evaluate(() => { document.getElementById('host')!.style.display = 'none'; });
   await settle(page, 100);
+  await page.evaluate(() => {
+    Object.assign(window, { draws: 0 });
+    for (const name of ['drawElementsInstanced', 'drawArraysInstanced', 'drawElements', 'drawArrays'] as const) {
+      const own = WebGL2RenderingContext.prototype[name] as (...given: number[]) => void;
+      Object.assign(WebGL2RenderingContext.prototype, { [name](this: WebGL2RenderingContext, ...given: number[]) { (window as unknown as { draws: number }).draws += 1; own.apply(this, given); } });
+    }
+  });
+  const draws = () => page.evaluate(() => (window as unknown as { draws: number }).draws);
   await write(page, '\r\n\x1b[32mhidden');
+  same('draws meanwhile', await draws());
   await page.evaluate(() => { document.getElementById('host')!.style.display = 'block'; });
   await settle(page, 100);
   same('all of it', await picture(page));
+  expect(await draws()).toBeGreaterThan(0);
 });
 
 test('a font that cannot be measured yet', async ({ page, same }) => {
@@ -220,17 +232,20 @@ test('a font that was never measured', async ({ page }) => {
 });
 
 test('a window that moves to a screen with other pixels', async ({ page, same }) => {
-  await open(page, { rows: 3, columns: 12 });
+  // A letter 7.5 wide has a cell of another width at each ratio.
+  await open(page, { rows: 3, columns: 12, size: 15 });
   await write(page, 'text \u2500\u2502');
   const session = await page.context().newCDPSession(page);
   for (const ratio of [2, 1.5]) {
     await session.send('Emulation.setDeviceMetricsOverride', { width: 1000, height: 700, deviceScaleFactor: ratio, mobile: false });
+    // Without a new size the browser asks its media queries again only once another feature changes. No `resize` comes, so the query alone tells.
+    await session.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: ratio === 2 ? 'reduce' : 'no-preference' }] });
     await settle(page, 150);
     same(`${ratio}`, [await page.evaluate(() => window.terminal.cellSize()), await page.evaluate(() => { const canvas = document.querySelector<HTMLCanvasElement>('.xterm-screen canvas:last-child')!; return [canvas.width, canvas.height]; })]);
   }
   await page.setViewportSize({ width: 900, height: 600 });
   await settle(page);
-  same('another window size changes nothing', await box(page, '.xterm-screen'));
+  same('back on the first one, in a smaller window', await box(page, '.xterm-screen'));
 });
 
 test('a program that holds its frame back', async ({ page, same }) => {
@@ -246,10 +261,12 @@ test('a graphics card that comes back', async ({ page, same }) => {
   await open(page, { rows: 3, columns: 12 });
   await write(page, 'text \u2588');
   const before = await picture(page);
+  await hurry(page, 3000, 500);
   await lose(page);
   await settle(page, 100);
   await giveBack(page);
-  await settle(page, 100);
+  // Longer than the wait for a card that never comes back, which has ended.
+  await settle(page, 700);
   await write(page, '\r\n');
   await write(page, '\x1b[A');
   same('is used again', [await page.evaluate(() => window.terminal.isWebgl()), await heard(page, 'webgl lost')]);
@@ -363,6 +380,7 @@ for (const [name, webgl] of Object.entries(DRAWN_WITH)) {
 
 test('letters that the browser cannot read back stay empty', async ({ page }) => {
   oursAlone('xterm throws where nobody catches it');
+  await pretend(page);
   await page.evaluate(() => { CanvasRenderingContext2D.prototype.getImageData = () => { throw new Error('no memory'); }; });
   await open(page, { rows: 2, columns: 12 });
   await write(page, '\x1b[?25ltext');
@@ -371,7 +389,7 @@ test('letters that the browser cannot read back stay empty', async ({ page }) =>
 });
 
 test('a ratio that only the size of the window tells of', async ({ page, same }) => {
-  await open(page, { rows: 3, columns: 12 });
+  await open(page, { rows: 3, columns: 12, size: 15 });
   const pixels = () => page.evaluate(() => { const canvas = document.querySelector<HTMLCanvasElement>('.xterm-screen canvas:last-child')!; return [canvas.width, canvas.height]; });
   await page.evaluate(() => { window.dispatchEvent(new Event('resize')); });
   await settle(page);
@@ -432,13 +450,16 @@ test('closed by its own answer', async ({ page }) => {
   oursAlone('a rule of ours: no answer after the end');
   await open(page);
   expect(await page.evaluate(async () => {
-    const { terminal } = window;
-    terminal.write('x'.repeat(40_000), () => window.heard.push('never'));
-    terminal.write('y', () => window.heard.push('never'));
-    terminal.close();
+    const heard: string[] = [];
+    const terminal = new window.part.Shown(document.getElementById('host')!, 10, 2, {}, (name) => {
+      heard.push(name);
+      if (name === 'bell') terminal.close();
+    });
+    terminal.write('\x07\x1b]2;a name\x07', () => heard.push('never'));
+    terminal.write('y', () => heard.push('never'));
     await new Promise((done) => { setTimeout(done, 100); });
-    return window.heard;
-  })).toEqual([]);
+    return heard;
+  })).toEqual(['bell']);
 });
 
 test('styles of the state', async ({ page, same }) => {
