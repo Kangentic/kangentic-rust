@@ -51,4 +51,4 @@ feature `devtools` does, and a preview is nothing without it.
 
 ## Scope
 
-The two crates of the tools, what connects them in `crates/app`, and the commands that build a page or a program.
+The two crates of the tools, what connects them in `crates/main/core` and `crates/app`, and the commands that build a page or a program.

@@ -1,6 +1,8 @@
 ---
 paths:
   - "crates/app/**"
+  - "crates/main/core/**"
+  - "crates/shared/app-link/**"
 ---
 
 # Rule: nothing makes the start longer
@@ -37,10 +39,10 @@ whole app. Each change that joins something adds a little, and no single one loo
 
 ## Enforcement (self-maintaining)
 
-- **Test:** `cargo test -p kangentic-app` fails when the app starts work that is not in `start_list.rs`, when a message
+- **Test:** `cargo test -p kangentic-core` fails when the app starts work that is not in `start_list.rs`, when a message
   that is not listed goes to the core before the board, and when the first board's message lacks a listed answer.
 - **Gap:** no test sees a slow `new` (the bench does), another crate's thread or program, or a topic followed early.
 
 ## Scope
 
-`crates/app`, and what its core makes when it starts.
+`crates/app`, `crates/main/core` and `crates/shared/app-link`, and what they make when the app starts.
