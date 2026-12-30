@@ -399,7 +399,7 @@ async fn a_sign_in_saved_meanwhile_is_used_and_never_deleted() {
 async fn keeps_linears_error_when_the_file_cannot_be_deleted() {
     let rig = Rig::answering(&api_key("lin_api_test"), vec![unauthenticated()]).await;
     rig.outside.files.refuse_writes();
-    let log = crate::testing_log::Log::listen();
+    let log = kangentic_port_fixtures::Log::listen();
     let error = rig.linear.check_viewer().await.unwrap_err();
     assert_eq!(error.to_string(), "Authentication required");
     assert!(rig.outside.files.text(FILE).is_some());
@@ -615,7 +615,7 @@ async fn saves_a_browser_sign_in_or_takes_it_back() {
         Some(browser("new", TOMORROW, NOW))
     );
 
-    let log = crate::testing_log::Log::listen();
+    let log = kangentic_port_fixtures::Log::listen();
     for revoked in [200, 500] {
         let answers = vec![unauthenticated(), (revoked, json!({}))];
         let rig = Rig::answering(&api_key("before"), answers).await;

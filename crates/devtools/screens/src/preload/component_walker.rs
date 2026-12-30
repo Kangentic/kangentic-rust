@@ -309,6 +309,6 @@ mod tests {
         });
         let dom = dioxus::core::VirtualDom::new(page);
         dom.in_runtime(|| walker.note_mounted("Card"));
-        assert!(walker.tree(10).is_none());
+        assert!(lock(&walker.components).mounted.is_empty());
     }
 }

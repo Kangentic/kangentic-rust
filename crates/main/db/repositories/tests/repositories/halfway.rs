@@ -267,10 +267,6 @@ const TASK: &str =
     SELECT 'a', 'a', id, 0, 1, 't', 't' FROM swimlanes WHERE name = 'Planning';";
 const PROJECT: &str = "INSERT INTO projects (id, name, path, last_opened, created_at, position)
     VALUES ('p', 'one', '/one', 't', 't', 0);";
-/// Its id is no text, so a list of ids cannot be read.
-const UNREADABLE_PROJECT: &str =
-    "INSERT INTO projects (id, name, path, last_opened, created_at, position)
-    VALUES (x'00', 'two', '/two', 't', 't', 1);";
 const GROUP: &str = "INSERT INTO project_groups (id, name, position) VALUES ('g', 'G', 0);";
 const HOST: &str = "INSERT INTO ssh_hosts (id, name, destination, created_at)
     VALUES ('h', 'box', 'dev@box', 't');";
@@ -280,7 +276,8 @@ const WORKFLOW: &str = "INSERT INTO workflows (id, title, created_at) VALUES ('w
 
 fn refusals_of_the_global_database() -> Vec<Refused> {
     vec![
-        refused("project create, positions", PROJECT, aborts("UPDATE ON projects"), |world| {
+        // The others have moved down by the time the new row is refused.
+        refused("project create, positions", PROJECT, aborts("INSERT ON projects"), |world| {
             let project = json!({ "name": "two", "path": "/two" });
             projects(world, |projects| projects.create(&input(project)).is_err())
         }),
@@ -290,9 +287,13 @@ fn refusals_of_the_global_database() -> Vec<Refused> {
             aborts("DELETE ON dev_ports"),
             |world| projects(world, |projects| projects.delete("p").is_err()),
         ),
-        refused("project delete, the others", PROJECT, UNREADABLE_PROJECT, |world| {
-            projects(world, |projects| projects.delete("p").is_err())
-        }),
+        refused(
+            "project delete, the others",
+            "INSERT INTO projects (id, name, path, last_opened, created_at, position)
+               VALUES ('p', 'one', '/one', 't', 't', 0), ('q', 'two', '/two', 't', 't', 1)",
+            aborts("UPDATE ON projects"),
+            |world| projects(world, |projects| projects.delete("p").is_err()),
+        ),
         refused("last opened", PROJECT, aborts("UPDATE ON projects"), |world| {
             projects(world, |projects| projects.update_last_opened("p").is_err())
         }),
@@ -315,8 +316,8 @@ fn refusals_of_the_global_database() -> Vec<Refused> {
         ),
         refused(
             "group delete, the others",
-            GROUP,
-            "INSERT INTO project_groups (id, name, position) VALUES (x'00', 'H', 1)",
+            "INSERT INTO project_groups (id, name, position) VALUES ('g', 'G', 0), ('h', 'H', 1)",
+            aborts("UPDATE ON project_groups"),
             |world| groups(world).delete("g").is_err(),
         ),
         refused("host create", "", aborts("INSERT ON ssh_hosts"), |world| {
@@ -331,8 +332,11 @@ fn refusals_of_the_global_database() -> Vec<Refused> {
         }),
         refused(
             "host delete, the other projects",
-            HOST,
-            UNREADABLE_PROJECT,
+            "INSERT INTO ssh_hosts (id, name, destination, created_at)
+               VALUES ('h', 'box', 'dev@box', 't');
+             INSERT INTO projects (id, name, path, last_opened, created_at, remote_host_id, position)
+               VALUES ('p', 'one', '/one', 't', 't', 'h', 0), ('q', 'two', '/two', 't', 't', NULL, 1)",
+            aborts("UPDATE ON projects"),
             |world| hosts(world, |hosts| hosts.delete("h").is_err()),
         ),
         refused(

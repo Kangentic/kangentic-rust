@@ -571,10 +571,7 @@ async fn claude_reads_what_a_run_and_a_resume_ask_of_its_files() {
     for (tool, expected) in [(tool, Some(true)), ("toolu_none", None)] {
         let written = agent.transcript_tool_results_written(run(&file, ID, &cwd), tool);
         let written = written.expect("a reader").await.expect("no error");
-        match expected {
-            Some(_) => assert_eq!(written, expected),
-            None => assert_ne!(written, Some(true)),
-        }
+        assert_eq!(written, expected, "{tool}");
     }
     let tokens = result_tokens(&*agent, run(&file, ID, &cwd)).await;
     assert!(

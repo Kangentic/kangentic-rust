@@ -24,8 +24,6 @@ mod start_world;
 mod task_cleanup;
 mod task_git;
 mod terminals;
-#[path = "../../../boards/shared/src/testing_log.rs"]
-pub(crate) mod testing_log;
 mod windows;
 mod world;
 

@@ -1,4 +1,5 @@
-//! What a person types into a connect form of a board, up to the request that leaves. The network answers nothing here.
+//! What a person types into a connect form of a board, up to the request that leaves. The network only answers here
+//! which service two of the servers run.
 
 use std::io;
 use std::path::Path;
@@ -54,7 +55,18 @@ impl Http for Sent {
             request.body.as_deref().unwrap_or_default()
         );
         self.lines.lock().unwrap().push(line);
-        Err(NetworkFailure::Failed { code: None })
+        // Before a token goes to a server of the user's own, the server has to say what it runs.
+        let (status, says) = match request.url.as_str() {
+            "https://lab.example.org/api/v4/version" => {
+                (401, json!({ "message": "401 Unauthorized" }))
+            }
+            "https://bucket.example.org/rest/api/1.0/application-properties" => (
+                200,
+                json!({ "displayName": "Bitbucket", "version": "8.19.4" }),
+            ),
+            _ => return Err(NetworkFailure::Failed { code: None }),
+        };
+        Ok(HttpResponse::whole(status, Vec::new(), says.to_string()))
     }
 }
 
@@ -225,9 +237,11 @@ async fn what_is_typed_into_a_connect_form_reaches_that_service() {
         ),
         (
             ipc::BOARDS_JIRA_CONNECT,
-            json!({ "input": { "site": "jira.example.org", "method": "pat", "secret": "typed" } }),
-            "https://",
-            "jira.example.org",
+            json!({ "input": {
+                "site": "jira.example.org", "method": "pat", "secret": "typed-jira-word",
+            } }),
+            "https://jira.example.org/",
+            "Bearer typed-jira-word",
         ),
         (
             ipc::BOARDS_GITLAB_DETECT_SERVER,
@@ -237,9 +251,9 @@ async fn what_is_typed_into_a_connect_form_reaches_that_service() {
         ),
         (
             ipc::BOARDS_GITLAB_CONNECT_TOKEN,
-            json!({ "input": { "site": "lab.example.org", "token": "typed" } }),
-            "https://",
-            "lab.example.org",
+            json!({ "input": { "site": "lab.example.org", "token": "typed-gitlab-word" } }),
+            "https://lab.example.org/",
+            "Bearer typed-gitlab-word",
         ),
         (
             ipc::BOARDS_BITBUCKET_DETECT_SERVER,
@@ -249,13 +263,13 @@ async fn what_is_typed_into_a_connect_form_reaches_that_service() {
         ),
         (
             ipc::BOARDS_BITBUCKET_CONNECT_TOKEN,
-            json!({ "input": { "site": "bucket.example.org", "token": "typed" } }),
-            "https://",
-            "bucket.example.org",
+            json!({ "input": { "site": "bucket.example.org", "token": "typed-bucket-word" } }),
+            "https://bucket.example.org/",
+            "Bearer typed-bucket-word",
         ),
     ];
     for (name, params, server, typed) in cases {
-        // The answer says that nothing was reached, in the service's own way. What left is what counts.
+        // The answer says that the service was not reached, in its own way. What left is what counts.
         let register = |to: &mut One| messages::board_connections(to, &connections);
         drop(told(register, name, params).await);
         let lines = sent.take();
@@ -343,6 +357,7 @@ async fn a_browser_sign_in_opens_its_page_again_and_can_be_cancelled() {
                 ipc::BOARDS_TRELLO_CANCEL_SIGN_IN,
             ],
             "trello.com",
+            json!({ "ok": false, "cancelled": true }),
         ),
         (
             [
@@ -351,9 +366,10 @@ async fn a_browser_sign_in_opens_its_page_again_and_can_be_cancelled() {
                 ipc::BOARDS_BITBUCKET_CANCEL_SIGN_IN,
             ],
             "bitbucket.org",
+            json!({ "ok": false, "code": "cancelled" }),
         ),
     ];
-    for ([sign_in, reopen, cancel], server) in cases {
+    for ([sign_in, reopen, cancel], server, cancelled) in cases {
         let sent = Sent::default();
         let connections = connections(&sent);
         let ask = |name| {
@@ -370,8 +386,6 @@ async fn a_browser_sign_in_opens_its_page_again_and_can_be_cancelled() {
         assert_eq!(lines.len(), 2, "{reopen}: {lines:?}");
         assert!(lines.iter().all(|line| line.contains(server)), "{lines:?}");
         ask(cancel).await.unwrap();
-        let answer = waiting.await.unwrap();
-        let is_cancelled = answer["cancelled"] == true || answer["code"] == "cancelled";
-        assert!(is_cancelled, "{sign_in}: {answer}");
+        assert_eq!(waiting.await.unwrap(), cancelled, "{sign_in}");
     }
 }

@@ -76,7 +76,10 @@ pub trait TerminalHistoryApp {
     fn claim_restore(&self, project_id: &str);
 
     /// The conversations that terminals on the project's host hold.
-    fn remote_conversation_ids(&self, project_id: &str) -> Vec<String>;
+    ///
+    /// # Errors
+    /// When nobody can say which those are. A conversation may then not be resumed, and no row be taken for unused.
+    fn remote_conversation_ids(&self, project_id: &str) -> Result<Vec<String>, Failure>;
 }
 
 /// `statusShowsModel`
@@ -381,18 +384,21 @@ impl CommandTerminalHistory {
     }
 
     /// `claimResume`: whether the caller may resume the conversation. Nobody else may until it is settled.
-    pub fn claim_resume(&self, project_id: &str, agent_session_id: &str) -> bool {
+    ///
+    /// # Errors
+    /// When nobody can say which conversations the project's host holds.
+    pub fn claim_resume(&self, project_id: &str, agent_session_id: &str) -> Result<bool, Failure> {
         let app = &self.parts.app;
-        let of_host = app.remote_conversation_ids(project_id);
+        let of_host = app.remote_conversation_ids(project_id)?;
         if of_host.iter().any(|id| id == agent_session_id) {
-            return false;
+            return Ok(false);
         }
         let state = self.state.borrow();
         let mut held = state.held.values();
         if state.resumes_in_flight.contains_key(agent_session_id)
             || held.any(|held| held.agent_session_id == agent_session_id)
         {
-            return false;
+            return Ok(false);
         }
         drop(state);
         let is_live = |session: &Session| {
@@ -400,7 +406,7 @@ impl CommandTerminalHistory {
                 && session.status != SessionStatus::Exited
         };
         if self.parts.sessions.list().iter().any(is_live) {
-            return false;
+            return Ok(false);
         }
         let mut state = self.state.borrow_mut();
         state
@@ -408,7 +414,7 @@ impl CommandTerminalHistory {
             .insert(agent_session_id.to_owned(), None);
         drop(state);
         app.notify_changed(project_id);
-        true
+        Ok(true)
     }
 
     /// `settleResume`: the resume started `session_id`, or nothing.
@@ -463,7 +469,7 @@ impl CommandTerminalHistory {
     /// `list`: the project's earlier conversations that can still be resumed. One that is gone loses its row.
     ///
     /// # Errors
-    /// When nobody can say whether the agent still has a conversation.
+    /// When nobody can say whether the agent still has a conversation, or which ones the project's host holds.
     pub async fn list(
         self: &Rc<Self>,
         project_id: &str,
@@ -473,7 +479,7 @@ impl CommandTerminalHistory {
             return Ok(Vec::new());
         };
         app.claim_restore(project_id);
-        let live = self.live_conversation_ids(project_id);
+        let live = self.live_conversation_ids(project_id)?;
         let table = self.repository(&database);
         let rows = table
             .delete_unused_except(&live)
@@ -607,7 +613,7 @@ impl CommandTerminalHistory {
             return Ok(None);
         }
         let is_live = self
-            .live_conversation_ids(project_id)
+            .live_conversation_ids(project_id)?
             .contains(agent_session_id);
         Ok((!is_live).then_some(database))
     }
@@ -629,8 +635,8 @@ impl CommandTerminalHistory {
         Ok(is_available)
     }
 
-    fn live_conversation_ids(&self, project_id: &str) -> HashSet<String> {
-        let mut live = HashSet::from_iter(self.parts.app.remote_conversation_ids(project_id));
+    fn live_conversation_ids(&self, project_id: &str) -> Result<HashSet<String>, Failure> {
+        let mut live = HashSet::from_iter(self.parts.app.remote_conversation_ids(project_id)?);
         let sessions = self.parts.sessions.list().into_iter();
         let of_project = sessions.filter(|session| {
             session.project_id == project_id && session.status != SessionStatus::Exited
@@ -647,7 +653,7 @@ impl CommandTerminalHistory {
             .values()
             .filter(|held| held.project_id == project_id);
         live.extend(held.map(|held| held.agent_session_id.clone()));
-        live
+        Ok(live)
     }
 
     /// `conversationAvailable`. A resume asks this, and it always looks.

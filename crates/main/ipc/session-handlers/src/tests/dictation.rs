@@ -21,11 +21,11 @@ use super::bench::{Answer, Bench, Values, replay};
 use super::world::{FakeApp, World};
 use super::{now, typed};
 use crate::app::{Failure, Reports};
-use crate::testing_log::Log;
 use crate::transcription::{
     DictatedInput, DictationText, MicrophoneAccess, Transcriber, TranscriptionMessages,
     TranscriptionParts, format_hold_trace_line,
 };
+use kangentic_port_fixtures::Log;
 
 type Listener = Box<dyn Fn(ServiceEvent) + Send + Sync>;
 type Left = Box<dyn Fn() + Send + Sync>;

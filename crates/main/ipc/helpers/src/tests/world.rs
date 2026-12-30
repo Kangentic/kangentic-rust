@@ -183,6 +183,11 @@ impl FakeApp {
         serde_json::from_value(self.answer(name, &json!(first))).unwrap()
     }
 
+    /// The same for what can fail.
+    pub(super) fn look(&self, name: &str, first: &str) -> Result<Value, Failure> {
+        told(self.answer(name, &json!(first)))
+    }
+
     /// From here on the app answers this.
     pub(super) fn now_answers(&self, name: &str, answer: Value) {
         self.answers.borrow_mut().insert(name.to_owned(), answer);

@@ -95,8 +95,11 @@ fn what_a_change_was_asked_with_is_logged_by_its_sizes() {
     };
     for (command, length) in [
         ("create_backlog_task", "descriptionLength 4, labels [\"x\"]"),
-        ("update_backlog_item", "descriptionLength Some(5)"),
-        ("update_task", "descriptionLength Some(6)"),
+        ("update_backlog_item", "descriptionLength 5, labels null"),
+        (
+            "update_task",
+            "descriptionLength 6, descriptionEditsCount null, appendLength null, labels null",
+        ),
     ] {
         let line = line(command);
         assert!(line.contains(length), "{line}");
@@ -115,10 +118,11 @@ fn artifacts_that_cannot_be_listed_fail_the_question_whether_a_task_may_move() {
         shut,
         &[("local_artifacts_move_refusal", json!({ "taskId": "t1" }))],
     );
+    // The second text is that of a refusal, which is an answer and no failure.
     assert!(
-        told[0]
-            .as_str()
-            .is_some_and(|said| said.contains("scandir")),
+        told[0].as_str().is_some_and(|said| {
+            said.contains("scandir") && !said.contains("could not be checked")
+        }),
         "{told:?}"
     );
 }

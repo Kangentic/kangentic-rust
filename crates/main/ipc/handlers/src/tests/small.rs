@@ -18,7 +18,6 @@ use tokio::sync::oneshot;
 
 use super::bench::{Answer, Bench, Values, replay};
 use super::cases;
-use super::testing_log::Log;
 use super::world::{FakeApp, World};
 use crate::app::{Failure, MainWindow};
 use crate::i18n::{read_language_info, save_language_for_restart};
@@ -26,6 +25,7 @@ use crate::main_thread::MainThread;
 use crate::send_to_renderer::{PushLog, Renderer, send_to_renderer};
 use crate::strategy_propagation::resync_sessions;
 use crate::task_lifecycle_lock::TaskLifecycleLocks;
+use kangentic_port_fixtures::Log;
 
 impl Renderer for FakeApp {
     fn is_destroyed(&self) -> bool {

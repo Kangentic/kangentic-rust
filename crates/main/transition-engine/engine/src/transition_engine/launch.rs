@@ -204,7 +204,7 @@ impl AgentStarts {
         input: LaunchInput<'_>,
     ) -> Result<ResolvedLaunch, StartError> {
         let parts = &self.parts;
-        let config = (parts.config)();
+        let config = (parts.config)()?;
         let platform = parts.disk.platform;
         let project_path = given(config.project_path.as_deref());
         let project_root = project_path.unwrap_or(input.cwd);

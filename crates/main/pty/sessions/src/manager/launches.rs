@@ -25,7 +25,7 @@ use crate::reports::launch::facts::{
 };
 use crate::reports::launch::{
     LAUNCH_ABANDON_MS, LaunchEndedBy, LaunchRetryOutcome, LaunchStage, LaunchStep, OutputReader,
-    SessionLaunchFailure,
+    OutputUnreadable, SessionLaunchFailure,
 };
 use crate::reports::output_class::{LaunchOutputClass, shell_at_bare_prompt};
 use crate::turns::{Answer, begin, settled};
@@ -404,7 +404,10 @@ impl SessionManager {
         let (this, id) = (self.this.clone(), session.id.clone());
         Some(Rc::new(move || match this.upgrade() {
             Some(manager) => manager.launch_output(&id),
-            None => std::future::ready(Err(crate::reports::launch::OutputUnreadable)).boxed_local(),
+            None => {
+                let gone = OutputUnreadable("the terminals are gone".to_owned());
+                std::future::ready(Err(gone)).boxed_local()
+            }
         }))
     }
 

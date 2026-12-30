@@ -59,7 +59,7 @@ use crate::sessions::parts::*;
 use crate::sessions::trail::read_trail;
 use crate::sessions::{AppSessions, SessionParts, mark_own_call_idle};
 use crate::task_parts::Work;
-use crate::testing_log::Log;
+use kangentic_port_fixtures::Log;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]

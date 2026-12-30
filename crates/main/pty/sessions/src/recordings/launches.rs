@@ -296,7 +296,11 @@ impl Player {
             log.note(json!(["reads the output"]));
             let read = &reads[count.replace(count.get() + 1).min(reads.len() - 1)];
             let read = read.clone().unwrap_or_default();
-            after(&timers, read.after, read.text.ok_or(OutputUnreadable))
+            after(
+                &timers,
+                read.after,
+                read.text.ok_or(OutputUnreadable("unread".to_owned())),
+            )
         }))
     }
 

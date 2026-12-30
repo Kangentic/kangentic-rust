@@ -7,9 +7,10 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::files::SystemFiles;
+use kangentic_agent_common::files::{EntryKind, FileIdentity, FileStat, Files, SystemFiles};
 use kangentic_artifacts::files::local::{LocalArtifactFs, LocalDisk, PatientDisk};
 use kangentic_artifacts::files::{ArtifactCopySource, ArtifactDirEntry, ArtifactFs, CopyStop};
+use kangentic_remote_hosts::disk::{Disk, DiskFile, WritableFile};
 use kangentic_shared_types::ValueLocation;
 use tempfile::TempDir;
 
@@ -296,6 +297,146 @@ async fn a_move_the_disk_refuses_is_told_and_leaves_what_was_there() {
     let error = held.remove_tree(&task).await.unwrap_err().to_string();
     assert!(error.contains(&format!("rm '{task}'")), "{error}");
     assert_eq!(fs::read_to_string(&page).unwrap(), "old");
+}
+
+/// Another program takes a file or folder away between two looks: the calls it names find nothing.
+struct Vanishing(fn(call: &str, path: &str) -> bool);
+
+impl Vanishing {
+    fn look(&self, call: &str, path: &str) -> io::Result<()> {
+        if (self.0)(call, path) {
+            return Err(io::ErrorKind::NotFound.into());
+        }
+        Ok(())
+    }
+}
+
+impl Files for Vanishing {
+    fn stat(&self, path: &str) -> io::Result<FileStat> {
+        SystemFiles.stat(path)
+    }
+    fn link_stat(&self, path: &str) -> io::Result<FileStat> {
+        SystemFiles.link_stat(path)
+    }
+    fn real_path(&self, path: &str) -> io::Result<String> {
+        self.look("realpath", path)?;
+        SystemFiles.real_path(path)
+    }
+    fn identity(&self, path: &str) -> io::Result<FileIdentity> {
+        SystemFiles.identity(path)
+    }
+    fn is_executable(&self, path: &str) -> bool {
+        SystemFiles.is_executable(path)
+    }
+    fn read(&self, path: &str) -> io::Result<Vec<u8>> {
+        SystemFiles.read(path)
+    }
+    fn read_start(&self, path: &str, length: usize) -> io::Result<Vec<u8>> {
+        SystemFiles.read_start(path, length)
+    }
+    fn names_in(&self, directory: &str) -> io::Result<Vec<String>> {
+        SystemFiles.names_in(directory)
+    }
+    fn kinds_in(&self, directory: &str) -> io::Result<Vec<(String, EntryKind)>> {
+        SystemFiles.kinds_in(directory)
+    }
+    fn write(&self, path: &str, contents: &[u8]) -> io::Result<()> {
+        SystemFiles.write(path, contents)
+    }
+    fn copy(&self, from: &str, to: &str) -> io::Result<()> {
+        SystemFiles.copy(from, to)
+    }
+    fn rename(&self, from: &str, to: &str) -> io::Result<()> {
+        SystemFiles.rename(from, to)
+    }
+    fn remove_file(&self, path: &str) -> io::Result<()> {
+        SystemFiles.remove_file(path)
+    }
+    fn remove_directory(&self, path: &str) -> io::Result<()> {
+        SystemFiles.remove_directory(path)
+    }
+    fn remove_tree(&self, path: &str) -> io::Result<()> {
+        SystemFiles.remove_tree(path)
+    }
+    fn create_directories(&self, path: &str) -> io::Result<()> {
+        SystemFiles.create_directories(path)
+    }
+    fn create_private_directory(&self, path: &str) -> io::Result<()> {
+        SystemFiles.create_private_directory(path)
+    }
+    fn make_private(&self, directory: &str) -> io::Result<()> {
+        SystemFiles.make_private(directory)
+    }
+    fn create_temp_directory(&self, prefix: &str) -> io::Result<String> {
+        SystemFiles.create_temp_directory(prefix)
+    }
+}
+
+impl Disk for Vanishing {
+    fn write_with_mode(&self, path: &str, contents: &[u8], mode: u32) -> io::Result<()> {
+        SystemFiles.write_with_mode(path, contents, mode)
+    }
+    fn append_with_mode(&self, path: &str, contents: &[u8], mode: u32) -> io::Result<()> {
+        SystemFiles.append_with_mode(path, contents, mode)
+    }
+    fn create_private_directories(&self, path: &str) -> io::Result<()> {
+        SystemFiles.create_private_directories(path)
+    }
+    fn open_to_read(&self, path: &str) -> io::Result<Box<dyn DiskFile>> {
+        self.look("open", path)?;
+        SystemFiles.open_to_read(path)
+    }
+    fn open_to_write(&self, path: &str, create: bool) -> io::Result<Box<dyn WritableFile>> {
+        SystemFiles.open_to_write(path, create)
+    }
+}
+
+/// A file that goes away while it is looked at is a missing file, and no write follows a folder that has gone.
+#[tokio::test]
+async fn what_goes_away_between_two_looks_is_missing() {
+    let (folder, files) = project();
+    let page = files.join(&[files.root(), "task", "index.html"]);
+    files.write_file(&page, b"page").await.unwrap();
+    let seen_by = |vanishing: Vanishing| {
+        let local = LocalDisk {
+            disk: Arc::new(vanishing),
+            ..local_disk()
+        };
+        LocalArtifactFs::new(local, &folder.path().to_string_lossy(), None)
+    };
+    let nothing_goes = seen_by(Vanishing(|_, _| false));
+    let read = nothing_goes.read_file(&page, 9).await.unwrap();
+    assert_eq!(read.as_deref(), Some(b"page".as_slice()));
+
+    let its_folder_goes = seen_by(Vanishing(|call, path| {
+        call == "realpath" && path.ends_with("artifacts")
+    }));
+    assert_eq!(its_folder_goes.read_file(&page, 9).await.unwrap(), None);
+    let file_goes = seen_by(Vanishing(|call, path| {
+        call == "realpath" && path.ends_with("index.html")
+    }));
+    assert_eq!(file_goes.read_file(&page, 9).await.unwrap(), None);
+    let goes_before_the_open = seen_by(Vanishing(|call, _| call == "open"));
+    let opened = goes_before_the_open.open_read(&page).await.unwrap();
+    assert!(opened.is_none());
+
+    let all_above_goes = seen_by(Vanishing(|call, path| {
+        call == "realpath" && !path.ends_with("artifacts")
+    }));
+    let deep = files.join(&[files.root(), "task", "deep", "index.html"]);
+    all_above_goes.write_file(&deep, b"new").await.unwrap();
+    let root_only_once = seen_by(Vanishing(|call, path| {
+        static LOOKS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        call == "realpath"
+            && !(path.ends_with("artifacts")
+                && LOOKS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) == 0)
+    }));
+    let refused = root_only_once.write_file(&page, b"new").await.unwrap_err();
+    assert_eq!(
+        refused.to_string(),
+        "Refused a path that leads out of the artifacts folder: index.html"
+    );
+    assert_eq!(fs::read_to_string(&page).unwrap(), "page");
 }
 
 #[tokio::test]

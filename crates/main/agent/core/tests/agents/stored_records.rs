@@ -309,11 +309,8 @@ async fn antigravity_answers_from_its_own_records() {
     write(&file, &lines(&[asked, wrote]));
     let conversation = Conversation::new(id, cwd.clone());
     reads_of(agent, conversation, &file, "write a file").await;
-    let counts = agent.transcript_tool_counts(of_run(id, &cwd), CallWindow::default());
-    let counts = counts.expect("a reader").await.expect("no error");
-    let counts = counts.expect("calls").tool_breakdown;
-    assert_eq!(counts.len(), 1);
-    assert_eq!(counts[0].tool_name, "write_to_file");
+    let counted = calls(agent, of_run(id, &cwd)).await;
+    assert_eq!(counted, [named("write_to_file", 1.0)]);
 }
 
 // runs-here: the adapters read a temporary folder, and starting a program fails the test.

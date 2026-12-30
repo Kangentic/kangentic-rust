@@ -577,11 +577,13 @@ impl TaskAgents for World {
         Box::new(move |id| groups.get(id).copied().unwrap_or(RunGroup::Parked))
     }
 
-    fn state(&self, task: &Task, _: Option<SwimlaneRole>) -> TaskAgentState {
-        self.entry("states", &task.id)
-            .map_or(TaskAgentState::None, |state| {
-                agent_state(state.as_str().unwrap())
-            })
+    fn state(&self, task: &Task, _: Option<SwimlaneRole>) -> Result<TaskAgentState, CommandError> {
+        let state = self.entry("states", &task.id);
+        match state.as_ref().map(|state| state.as_str().unwrap()) {
+            Some("unreadable") => Err(CommandError::App("The session cannot be read".into())),
+            Some(state) => Ok(agent_state(state)),
+            None => Ok(TaskAgentState::None),
+        }
     }
 
     fn display_name(&self, agent: &str) -> Option<String> {
@@ -594,7 +596,7 @@ impl TaskAgents for World {
         self.waits("a note for an agent");
         self.note(json!(["edit-note", task.id, note]));
         match self.part::<String>("noteError") {
-            error if error.is_empty() => Ok(self.state(task, None)),
+            error if error.is_empty() => self.state(task, None),
             error => Err(CommandError::App(error.into())),
         }
     }

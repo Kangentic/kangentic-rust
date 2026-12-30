@@ -70,6 +70,7 @@ pub const ROOT: &str = "/p/.kangentic/artifacts";
 pub struct MemoryFs {
     files: Mutex<BTreeMap<String, Vec<u8>>>,
     fail_at: Mutex<Vec<String>>,
+    gone: Mutex<Option<String>>,
     hashes: std::sync::atomic::AtomicBool,
     on_host: std::sync::atomic::AtomicBool,
 }
@@ -94,6 +95,11 @@ impl MemoryFs {
     /// `renameFolder:/v2` makes each rename to a path with that end fail, and `renameFolder:/v2:once` the next one.
     pub fn fail_at(&self, failure: &str) {
         self.fail_at.lock().unwrap().push(failure.to_owned());
+    }
+
+    /// From now on a list of this folder finds nothing, as when another program took the folder away a moment ago.
+    pub fn takes_away(&self, folder: &str) {
+        *self.gone.lock().unwrap() = Some(folder.to_owned());
     }
 
     pub fn mend(&self) {
@@ -212,6 +218,9 @@ impl ArtifactFs for MemoryFs {
 
     async fn list_dir(&self, folder_path: &str) -> Result<Option<Vec<ArtifactDirEntry>>> {
         yield_now().await;
+        if self.gone.lock().unwrap().as_deref() == Some(folder_path) {
+            return Ok(None);
+        }
         let found: BTreeSet<(String, bool)> = self
             .beneath(folder_path)
             .iter()

@@ -115,7 +115,12 @@ export const MARKDOWN = [
   `PictureData0E ![a](data:image/png;base64,${'AAAA'.repeat(300)})\n`,
   // A fence indented by a space and a tab.
   '- x\n\n \t```\n \ta\n \t```',
+  // The same in a task, a note, and a quote in a list.
+  '- [ ] x\n\n\t```\n\ta\n\t```', 'x[^1]\n\n[^1]: y\n\n\t```\n\ta\n\t```', '- > x\n\t> ```\n\t> a\n\t> ```',
   // Inline HTML over several lines.
   'x <b\n\ttitle="1"\n     id="2">y</b> z', '- a <!-- one\n        two -->', '> a <b\n>      title="1">y</b>', '1. - a <b\n\t\ttitle="1">y</b>',
   'x <b\n\t\ttitle="1">y</b>', 'x <b\n  \t \ttitle="1">y</b>', '- a <b\n\t\ttitle="1">y</b>', '> a <b\n>\t\ttitle="1">y</b>',
+  // The same in a task, a note, and a quote whose later line has no mark.
+  '- [ ] a <b\n\ttitle="1">y</b>', '- [ ] a <b\n\t\ttitle="1">y</b>', '1. [x] a <b\n\t\ttitle="1">y</b>', 'x[^1]\n\n[^1]: a <b\n\ttitle="1">y</b>', 'x[^1]\n\n[^1]: a <b\n\t\ttitle="1">y</b>',
+  '> a <b\n\ttitle="1">y</b>', '> a <b\n     title="1">y</b>', '> - a <b\n\t\ttitle="1">y</b>', '- > a <b\n\t\ttitle="1">y</b>',
 ];

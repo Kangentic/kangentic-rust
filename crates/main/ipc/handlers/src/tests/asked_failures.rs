@@ -4,6 +4,7 @@ use std::error::Error;
 use std::io;
 use std::path::PathBuf;
 
+use kangentic_agent_common::shared::abort_utils::AbortError;
 use kangentic_agent_mcp_http::error::ToolError;
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_automations::AutomationError;
@@ -218,6 +219,18 @@ fn every_kind_of_failure_reaches_the_page_with_its_name_and_text() {
             AutomationError::Superseded.into(),
             "AbortError",
             "The move was superseded before the script finished.",
+            None,
+        ),
+        (
+            StartError::CalledOff(AbortError).into(),
+            "AbortError",
+            "This operation was aborted",
+            None,
+        ),
+        (
+            AbortError.into(),
+            "AbortError",
+            "This operation was aborted",
             None,
         ),
         (ToolError(typed()).into(), "TypeError", "broke here", None),

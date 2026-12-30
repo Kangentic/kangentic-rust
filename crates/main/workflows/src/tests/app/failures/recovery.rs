@@ -238,12 +238,11 @@ fn a_task_that_stops_for_the_first_time_does_not_start_over() {
 #[test]
 fn a_record_of_earlier_attempts_that_cannot_be_read_is_reported_and_no_attempt_is_planned() {
     with_world(stopped_task(&json!({})), |app| {
-        // A count that is text. Only the sum of what was tried reads it.
-        let spoiled = format!(
-            "INSERT INTO automation_runs (id, automation_id, automation_name, type, task_id, swimlane_id, trigger, status, attempts, started_at) \
-             VALUES ('r', 'workflow-recovery:w', 'Workflow recovery', 'workflow_stalled', 't', '{EXECUTING}', 'turn_end', 'failed', 'many', '2026-01-01T00:00:00.000Z')"
-        );
-        app.fake.open("a").execute_batch(&spoiled).unwrap();
+        // The moves can still be read. Only the count of what was tried cannot.
+        app.fake
+            .open("a")
+            .execute_batch("ALTER TABLE automation_runs RENAME COLUMN attempts TO tries")
+            .unwrap();
         // Once for a turn whose start is known, and once for one whose start is not.
         for started in [Some(1.0), None] {
             app.workflows

@@ -222,7 +222,14 @@ pub trait TaskAgents {
     fn run_groups(&self) -> RunGroupOf;
 
     /// `readTaskAgentState`
-    fn state(&self, task: &Task, role: Option<SwimlaneRole>) -> TaskAgentState;
+    ///
+    /// # Errors
+    /// When the task's session cannot be read.
+    fn state(
+        &self,
+        task: &Task,
+        role: Option<SwimlaneRole>,
+    ) -> Result<TaskAgentState, CommandError>;
 
     /// `agentRegistry.get(agent)?.displayName`: what an agent is called, such as "Claude Code".
     fn display_name(&self, agent: &str) -> Option<String>;

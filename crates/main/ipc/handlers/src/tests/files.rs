@@ -122,7 +122,7 @@ fn a_broken_setting_of_the_accounts_leaves_the_other_one_as_it_is() {
         } },
     }))));
     let read = AccountSettings::accounts(&configs);
-    assert_eq!(read.order_mode, usual.order_mode);
+    assert_eq!(read.order_mode.as_str(), "7");
     assert_eq!(read.auto_switch_at_limit, !usual.auto_switch_at_limit);
 }
 

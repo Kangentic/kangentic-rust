@@ -36,8 +36,6 @@ mod settings;
 mod small;
 mod start_checkout;
 mod terminal_world;
-#[path = "../../../boards/shared/src/testing_log.rs"]
-mod testing_log;
 mod wiring;
 #[expect(dead_code, reason = "other crates use more of it")]
 #[path = "../../helpers/src/tests/world.rs"]

@@ -32,7 +32,8 @@ fn a_command_hears_what_the_app_knows_of_a_tasks_agent() {
     let edited = task(&json!({ "id": "t1" }));
 
     assert_eq!(agents.run_groups()("t1"), RunGroup::Holding);
-    assert_eq!(agents.state(&edited, None), TaskAgentState::Running);
+    let state = agents.state(&edited, None);
+    assert_eq!(state.unwrap(), TaskAgentState::Running);
     let noted = agents.note_edit(&edited, "The title changed.");
     assert_eq!(noted.unwrap(), TaskAgentState::Queued);
     assert_eq!(agents.turn_started_at("s1"), Some(1234));
@@ -44,18 +45,13 @@ fn a_command_hears_what_the_app_knows_of_a_tasks_agent() {
 }
 
 #[test]
-fn a_task_whose_agent_cannot_be_read_counts_as_without_one_and_is_logged() {
+fn a_task_whose_agent_cannot_be_read_does_not_pass_for_one_without() {
     let log = Log::default();
     let answers = json!({ "agent state": { "$throws": "No database for p1" } });
     let agents = agents_over(answers, &log);
     let edited = task(&json!({ "id": "t1" }));
-    log.take();
 
-    let state = tracing::subscriber::with_default(log.clone(), || agents.state(&edited, None));
+    let failed = agents.state(&edited, None).unwrap_err();
 
-    assert_eq!(state, TaskAgentState::None);
-    assert!(log.take().contains(&json!([
-        "error",
-        "[MCP] could not read the state of a task's agent: No database for p1"
-    ])));
+    assert_eq!(failed.to_string(), "No database for p1");
 }

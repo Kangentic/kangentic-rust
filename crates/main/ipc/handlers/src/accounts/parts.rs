@@ -36,7 +36,7 @@ use kangentic_pty_sessions::events::Events;
 use kangentic_pty_sessions::manager::AccountHome;
 use kangentic_pty_sessions::typing::safe_point::SafePointReader;
 use kangentic_retrieval_index::calls::RetrievalCalls;
-use kangentic_shared_types::{AgentAccount, AgentAccountsConfig, Number};
+use kangentic_shared_types::{AgentAccount, AgentAccountsConfig, Number, OrUnknown};
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 
@@ -142,8 +142,11 @@ impl AccountSettings for ConfigManager {
         // Each by itself, so one that somebody broke in the file leaves the other as it is.
         let own = |name| accounts.and_then(|accounts| accounts.get(name));
         let usual = AgentAccountsConfig::default();
-        let order_mode =
-            own("orderMode").and_then(|mode| serde_json::from_value(mode.clone()).ok());
+        // A mode the app does not know is neither of its two, so the user's order stays.
+        let order_mode = own("orderMode").map(|mode| {
+            serde_json::from_value(mode.clone())
+                .unwrap_or_else(|_| OrUnknown::Unknown(mode.to_string()))
+        });
         let switches = own("autoSwitchAtLimit").and_then(Value::as_bool);
         AgentAccountsConfig {
             order_mode: order_mode.unwrap_or(usual.order_mode),

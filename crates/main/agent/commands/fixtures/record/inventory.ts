@@ -20,6 +20,8 @@ export const inventory = {
       ['sql', `UPDATE swimlanes SET is_archived = 1 WHERE id IN ('${DONE}', '${PLANNING}')`], ['list_columns'], ['list_tasks', { column: 'Planning' }],
       ['sql', "UPDATE swimlanes SET role = NULL WHERE role = 'done'", "UPDATE swimlanes SET plan_approval = 'automatic', permission_mode = 'plan'"], ['list_columns'],
     ]],
+    // A session that cannot be read fails the whole answer.
+    [{ rows: { a: [task('t1', 1, { swimlane_id: EXECUTING })] }, states: { t1: 'unreadable' } }, [['list_tasks'], ['search_tasks', { query: 'Task' }], ['find_task', { displayId: 1 }]]],
     [{ rows: { a: Array.from({ length: 300 }, (_, index) => task(`t${index + 1}`, index + 1)) } }, [['list_tasks'], ['search_tasks', { query: 'Task' }]]],
   ]),
 };

@@ -10,7 +10,7 @@ mod cleanup_world;
 mod closing;
 mod conversations;
 mod counts;
-#[allow(dead_code, reason = "other crates use more of it")]
+#[expect(dead_code, reason = "other crates use more of it")]
 #[path = "../../../pop-out/tests/pop_out/desk.rs"]
 mod desk;
 mod dictation;
@@ -19,14 +19,14 @@ mod ended_tasks;
 #[expect(dead_code, reason = "other crates use more of it")]
 #[path = "../../../agent/launch/tests/recordings/fake_disk.rs"]
 mod fake_disk;
-#[allow(dead_code, reason = "other crates use more of it")]
+#[expect(dead_code, reason = "other crates use more of it")]
 #[path = "../../../transcription/tests/app/fake_worker.rs"]
 mod fake_worker;
 mod git_parts;
 mod handed_on;
 mod hosts;
 mod in_app;
-#[allow(dead_code, reason = "other crates use more of it")]
+#[expect(dead_code, reason = "other crates use more of it")]
 #[path = "../../../transcription/tests/app/outside.rs"]
 mod outside;
 mod resume_parts;
@@ -36,7 +36,7 @@ mod small;
 mod system;
 mod tasks;
 mod window_parts;
-#[allow(dead_code, reason = "other crates use more of it")]
+#[expect(dead_code, reason = "other crates use more of it")]
 #[path = "../../../agent/commands/src/tests/workflow_app.rs"]
 mod workflow_app;
 mod workflow_parts;

@@ -133,10 +133,10 @@ words! {
 /// `LAUNCH_ABANDON_MS`: a start that is ended later than this with no agent was given up.
 pub const LAUNCH_ABANDON_MS: u64 = AGENT_READY_CEILING_MS;
 
-/// The host could not give the output.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("the terminal's output could not be read")]
-pub struct OutputUnreadable;
+/// The host could not give the output, and why.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{0}")]
+pub struct OutputUnreadable(pub String);
 
 /// Asks for everything a terminal printed. The request is made within the call.
 pub type OutputReader = Rc<dyn Fn() -> LocalBoxFuture<'static, Result<String, OutputUnreadable>>>;
@@ -571,7 +571,7 @@ impl LaunchReporter {
             soon(main, async move {
                 let (output_class, read_tags) = match reading.await {
                     Ok(raw) => this.classified_output_of(&session, &raw),
-                    Err(OutputUnreadable) => (LaunchOutputClass::Unreadable, Tags::new()),
+                    Err(OutputUnreadable(_)) => (LaunchOutputClass::Unreadable, Tags::new()),
                 };
                 judge(JudgedOutput {
                     output_class,

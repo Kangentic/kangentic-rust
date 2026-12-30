@@ -339,7 +339,7 @@ mod tests {
             KEY_FILE,
             &json!({ "os_crypt": { "encrypted_key": foreign } }).to_string(),
         );
-        let log = crate::testing_log::Log::listen();
+        let log = kangentic_port_fixtures::Log::listen();
         let key = load_key(&files, Path::new(KEY_FILE)).unwrap();
         let saved = state(&files)["os_crypt"]["encrypted_key"].to_string();
         let named = ["WARN", "another user's key for the saved secrets", "code="];

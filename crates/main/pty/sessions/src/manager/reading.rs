@@ -164,7 +164,11 @@ impl SessionManager {
         session_id: &str,
     ) -> LocalBoxFuture<'static, Result<String, OutputUnreadable>> {
         let output = self.parts.host.own_raw_output(session_id);
-        Box::pin(async move { output.await.map_err(|_| OutputUnreadable) })
+        Box::pin(async move {
+            output
+                .await
+                .map_err(|error| OutputUnreadable(error.to_string()))
+        })
     }
 
     /// `getOutputPeek(sessionId)`

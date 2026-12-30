@@ -684,8 +684,12 @@ fn finds_the_cli() {
 fn asks_nothing_about_the_plan_of_a_grok_that_refuses_to_greet() {
     let error = json!({ "code": -32000, "message": "no" });
     let refused = json!({ "jsonrpc": "2.0", "id": 1, "error": error });
+    // Grok counts its own questions, so one can have the number of ours. It is no answer to it.
+    let question = json!({ "jsonrpc": "2.0", "id": 1, "method": "session/request_permission" });
     let computer = computer();
-    let started = play(&computer.off_main, move |_| vec![refused.clone()]);
+    let started = play(&computer.off_main, move |_| {
+        vec![question.clone(), refused.clone()]
+    });
     let support = accounts_on(&computer, "/tmp").support();
     let read = support.read_idle_usage.unwrap();
     let (answer, waited) = finish_paused(async {

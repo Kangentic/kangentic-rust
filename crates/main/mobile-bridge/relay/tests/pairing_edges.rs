@@ -9,12 +9,16 @@ use common::KeptReports;
 use kangentic_analytics::outside::SystemClock;
 use kangentic_mobile_bridge_relay::pairing::service::{PairingParts, PairingService};
 use kangentic_mobile_bridge_relay::uploads::names::upload_folder_name;
+use kangentic_protocol::crypto::handshake::{
+    PairingInitiatorOptions, create_pairing_initiator_handshake,
+};
 use kangentic_protocol::crypto::primitives::X25519KeyPair;
 use kangentic_protocol::crypto::random::SystemRandom;
 use kangentic_protocol::transport::{
     Connecting, FrameListener, StateListener, Transport, TransportError, TransportState,
     Unsubscribe,
 };
+use kangentic_protocol::version::PROTOCOL_VERSION;
 use tokio::runtime::Handle;
 
 #[derive(Default)]
@@ -47,10 +51,13 @@ impl Transport for Line {
     }
 }
 
-fn service(events: &Arc<AtomicUsize>) -> Arc<PairingService> {
+/// A pairing with a minted token, and the first message of a phone that scanned its code.
+fn service(events: &Arc<AtomicUsize>) -> (Arc<PairingService>, Vec<u8>) {
     let kept = Arc::clone(events);
+    let static_key_pair = X25519KeyPair::generate(&SystemRandom).unwrap();
+    let static_public_key = static_key_pair.public_key;
     let service = Arc::new(PairingService::new(PairingParts {
-        static_key_pair: X25519KeyPair::generate(&SystemRandom).unwrap(),
+        static_key_pair,
         enroll: Box::new(|_| {}),
         on_event: Box::new(move |_| {
             kept.fetch_add(1, Ordering::SeqCst);
@@ -60,22 +67,32 @@ fn service(events: &Arc<AtomicUsize>) -> Arc<PairingService> {
         clock: Arc::new(SystemClock),
         runtime: Handle::current(),
     }));
-    service.mint_token().unwrap();
-    service
+    let token = service.mint_token().unwrap();
+    let phone_key = X25519KeyPair::generate(&SystemRandom).unwrap();
+    let options = PairingInitiatorOptions {
+        local_static: &phone_key,
+        remote_static: &static_public_key,
+        pairing_token: &token.token,
+        protocol_version: PROTOCOL_VERSION,
+    };
+    let mut phone = create_pairing_initiator_handshake(&options, Arc::new(SystemRandom)).unwrap();
+    let first_message = phone.write_message(b"Phone").unwrap();
+    (service, first_message)
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_frame_that_was_on_its_way_after_a_cancel_says_nothing() {
     let line = Arc::new(Line::default());
     let events = Arc::default();
-    let service = service(&events);
+    let (service, first_message) = service(&events);
     service
         .start(Arc::clone(&line) as Arc<dyn Transport>)
         .unwrap();
     service.cancel(None);
     let after_cancel = events.load(Ordering::SeqCst);
     let arrives = Arc::clone(&line.listeners.lock().unwrap()[0]);
-    arrives(&[1, 2, 3]);
+    // Without the cancel, this message would show the numbers to compare.
+    arrives(&first_message);
     assert_eq!(events.load(Ordering::SeqCst), after_cancel);
 }
 

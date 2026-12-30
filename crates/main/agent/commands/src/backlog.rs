@@ -166,7 +166,8 @@ pub(crate) async fn update_backlog_item(
     let description = params.value("description");
     let description_length = description.and_then(Value::as_str).map(length);
     tracing::info!(
-        "[update_backlog_item] received args: descriptionLength {description_length:?}, labels {}",
+        "[update_backlog_item] received args: descriptionLength {}, labels {}",
+        json!(description_length),
         json!(raw_labels)
     );
     let Some(item_id) = params.id("itemId") else {

@@ -48,8 +48,6 @@ mod stale_worktrees;
 mod start_world;
 mod target_actions;
 mod task_move;
-#[path = "../../../boards/shared/src/testing_log.rs"]
-mod testing_log;
 mod windows;
 #[expect(dead_code, reason = "the tests of the agents' tools use more of it")]
 #[path = "../../../agent/commands/src/tests/workflow_app.rs"]

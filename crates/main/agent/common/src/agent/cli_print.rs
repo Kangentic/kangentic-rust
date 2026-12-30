@@ -681,12 +681,13 @@ async fn read_run(
             }
             Some(ChildEvent::Stderr(chunk)) => printed.stderr.extend(chunk),
             Some(ChildEvent::Failed(error)) => return Err(error.into()),
-            Some(ChildEvent::Close(_)) | None if timed_out => return Err(CliPrintError::TimedOut),
+            Some(ChildEvent::Close(_)) if timed_out => return Err(CliPrintError::TimedOut),
             Some(ChildEvent::Close(ExitStatus { code, .. })) => {
                 printed.code = code;
                 return Ok(printed);
             }
-            None => return Ok(printed),
+            // Nobody is left to say how it ended, and what it printed may be cut off.
+            None => return Err(CliPrintError::TimedOut),
             Some(ChildEvent::Spawned | ChildEvent::StdinFailed(_) | ChildEvent::Exit(_)) => {}
         }
     }

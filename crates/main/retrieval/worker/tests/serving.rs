@@ -113,7 +113,10 @@ async fn the_app_hears_what_only_the_workers_process_knows() {
 
     let work = async {
         let serving = spawn_local(serve(worker_setup, messages, post));
-        // What comes before the first word is not answered.
+        // In three cases what this worker does is its own choice, and no recording holds it: a request before
+        // the first word, a second first word, and a wrong parameter. The app sends none of the three.
+        //
+        // The first: what comes before the first word is not answered.
         to_worker
             .send(request(1, "db.checkpoint", json!({ "projectIds": [] })))
             .unwrap();
@@ -137,7 +140,7 @@ async fn the_app_hears_what_only_the_workers_process_knows() {
         } else {
             assert_eq!(states, ["unsupported"]);
         }
-        // A second first word changes nothing, not even the folder.
+        // The second: another first word changes nothing, not even the folder.
         to_worker.send(init(&paths(other.path()))).unwrap();
 
         let mut heard = Vec::new();
@@ -157,6 +160,7 @@ async fn the_app_hears_what_only_the_workers_process_knows() {
         };
         assert_eq!(checked["result"]["outcome"], outcome);
 
+        // The third: a wrong parameter is refused with the words of the parser.
         let id = send("db.checkpoint", json!({ "projectIds": 3 }));
         let refused = reply(&mut received, id, &mut heard).await;
         assert_eq!(refused["errorName"], "Error");

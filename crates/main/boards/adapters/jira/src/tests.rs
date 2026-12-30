@@ -502,7 +502,7 @@ async fn renews_once_when_jira_refuses_the_token() {
 
 #[tokio::test]
 async fn a_renewal_without_an_answer_is_no_refusal() {
-    let log = crate::testing_log::Log::listen();
+    let log = kangentic_port_fixtures::Log::listen();
     for failure in [
         None,
         Some(NetworkFailure::Failed { code: None }),
@@ -1023,7 +1023,7 @@ async fn goes_on_with_a_board_whose_columns_it_cannot_read() {
         "source": "jira", "repository": format!("{CLOUD}::board::12"), "page": 1, "perPage": 20,
     });
     let input = serde_json::from_value(input).unwrap();
-    let log = crate::testing_log::Log::listen();
+    let log = kangentic_port_fixtures::Log::listen();
     let find = already_imported(HashSet::new());
     // What Jira says to the next request does not matter here.
     let _ = adapter.fetch(&input, find, None).await;

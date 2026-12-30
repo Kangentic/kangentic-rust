@@ -284,6 +284,8 @@ pub struct Desk {
     pub on_branch: Mutex<Option<Hook>>,
     /// Runs when the settings have just been read.
     pub on_settings: Mutex<Option<Hook>>,
+    /// The folders of the projects whose own settings were read.
+    pub settings_read_of: Mutex<Vec<String>>,
 }
 
 impl Desk {
@@ -317,7 +319,11 @@ impl SearchSettings for Desk {
         }
     }
 
-    fn of_project(&self, _: &str) -> AppConfig {
+    fn of_project(&self, project_path: &str) -> AppConfig {
+        self.settings_read_of
+            .lock()
+            .unwrap()
+            .push(project_path.to_owned());
         self.app()
     }
 }
@@ -855,6 +861,7 @@ impl App {
             is_slow: AtomicBool::new(false),
             on_branch: Mutex::default(),
             on_settings: Mutex::default(),
+            settings_read_of: Mutex::default(),
         });
         let on_servers: Arc<Mutex<Option<Hook>>> = Arc::default();
         let worker = Arc::new(Worker::default());

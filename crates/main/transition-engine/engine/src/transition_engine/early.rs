@@ -165,7 +165,7 @@ impl AgentStarts {
         early: EarlyStart<'_>,
     ) -> Result<Option<EarlyAgentHandle>, StartError> {
         let parts = &self.parts;
-        let config = (parts.config)();
+        let config = (parts.config)()?;
         let project_path = config.project_path.as_deref();
         let EarlyStart {
             task,

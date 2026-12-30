@@ -442,7 +442,7 @@ async fn a_server_that_cannot_be_reached_is_told_with_its_reason() {
 async fn connects_without_the_scopes_when_they_cannot_be_read() {
     let input = json!({ "site": "gitlab.com", "token": "glpat-good" });
     let input = serde_json::from_value(input).unwrap();
-    let log = crate::testing_log::Log::listen();
+    let log = kangentic_port_fixtures::Log::listen();
     for (failure, is_reported) in [
         (not_found(), false),
         (NetworkFailure::Failed { code: None }, true),
@@ -762,7 +762,7 @@ async fn refuses_issues_that_are_not_a_list() {
 #[tokio::test]
 async fn logs_scopes_it_cannot_ask_for_without_the_token() {
     let rig = Rig::new(&[token(COM)], FakeHttp::with([Err(not_found())])).await;
-    let log = crate::testing_log::Log::listen();
+    let log = kangentic_port_fixtures::Log::listen();
     let known = crate::accounts::with_known_scopes(&rig.accounts, credential(&token(COM)));
     assert_eq!(known.await.unwrap().scopes, None);
     let named = ["WARN", "[gitlab/scopes] token scopes unavailable", "error="];

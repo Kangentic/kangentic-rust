@@ -1027,11 +1027,17 @@ fn each_platform_has_the_name_node_gives_it() {
 fn the_transport_that_is_off_takes_a_message_and_drops_it() {
     use kangentic_analytics::analytics::umami::UsageTransportOff;
 
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
     let request = UmamiRequest {
         method: "POST",
-        url: "http://127.0.0.1:1/api/send".to_owned(),
+        url: format!("http://{}/api/send", listener.local_addr().unwrap()),
         headers: Vec::new(),
         body: "{}".to_owned(),
     };
     UsageTransportOff.post(request);
+    // Long enough for a program to reach itself.
+    std::thread::sleep(Duration::from_millis(200));
+    let nobody = listener.accept().unwrap_err();
+    assert_eq!(nobody.kind(), io::ErrorKind::WouldBlock);
 }

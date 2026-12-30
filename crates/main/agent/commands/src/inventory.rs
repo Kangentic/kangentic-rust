@@ -122,6 +122,7 @@ pub(crate) fn list_tasks(params: Params<'_>, context: &CommandContext) -> Result
             .enumerate()
         {
             let state = agent_can_run(&task, role).then(|| context.app.agents.state(&task, role));
+            let state = state.transpose()?;
             listed.push(json!(ListedTask {
                 id: task.id,
                 display_id: task.display_id,

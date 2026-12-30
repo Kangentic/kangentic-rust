@@ -1225,13 +1225,6 @@
     "reason": "The reader it is given waits for nothing, so it is done at its first look."
   },
   {
-    "file": "crates/main/artifacts/src/store.rs",
-    "function": "LocalArtifactStore::remove_abandoned_artifact",
-    "kind": "cannot-happen",
-    "most": 1,
-    "reason": "Only a folder that another program removes between two looks gets here."
-  },
-  {
     "file": "crates/main/artifacts/src/server/site.rs",
     "function": "ViewerFolder::read",
     "kind": "cannot-happen",
@@ -2066,13 +2059,6 @@
   },
   {
     "file": "crates/main/artifacts/src/store.rs",
-    "function": "LocalArtifactStore::remove_unrecorded_versions",
-    "kind": "cannot-happen",
-    "most": 1,
-    "reason": "Only a folder that another program removes right after its record was read gets here."
-  },
-  {
-    "file": "crates/main/artifacts/src/store.rs",
     "function": "LocalArtifactStore::discard_new_artifact",
     "kind": "cannot-happen",
     "most": 1,
@@ -2084,27 +2070,6 @@
     "kind": "cannot-happen",
     "most": 2,
     "reason": "Only a file system that says it works hashes out is asked, and the only one that says so answers itself."
-  },
-  {
-    "file": "crates/main/artifacts/src/files/local.rs",
-    "function": "LocalArtifactFs::guard_real_parent",
-    "kind": "cannot-happen",
-    "most": 1,
-    "reason": "Only a project folder that goes between two looks gets here."
-  },
-  {
-    "file": "crates/main/artifacts/src/files/local.rs",
-    "function": "LocalArtifactFs::plain_file_inside",
-    "kind": "cannot-happen",
-    "most": 2,
-    "reason": "Only a file or folder that another program removes between two looks gets here."
-  },
-  {
-    "file": "crates/main/artifacts/src/files/local.rs",
-    "function": "LocalArtifactFs::open_read",
-    "kind": "cannot-happen",
-    "most": 1,
-    "reason": "Only a file that another program removes between the look and the open gets here."
   },
   {
     "file": "crates/main/artifacts/src/server.rs",
@@ -2188,7 +2153,7 @@
     "function": "background_line",
     "kind": "cannot-happen",
     "most": 1,
-    "reason": "Only a kind of job that a later version wrote down has no label."
+    "reason": "What reads the calls leaves out a kind of job it has no label for."
   },
   {
     "file": "crates/main/artifacts/src/source_files.rs",
@@ -2214,9 +2179,9 @@
   {
     "file": "crates/main/design-serve/src/lib.rs",
     "function": "DesignServes::note_serve_output",
-    "kind": "other-system",
+    "kind": "cannot-happen",
     "most": 1,
-    "reason": "Another thread would have to stop the server between two locks of one call."
+    "reason": "Only another thread that stops the server between two locks of this one call gets here."
   },
   {
     "file": "crates/shared/domain/src/config.rs",
@@ -2886,14 +2851,14 @@
   {
     "file": "crates/main/remote/hosts/src/host_file_sync.rs",
     "function": "HostFileSync::push_files",
-    "kind": "cannot-happen",
+    "kind": "library",
     "most": 10,
     "reason": "The body of the async closure that looks at each file has no counter of its own, though the recordings run it, and the last arm needs two missing texts that differ."
   },
   {
     "file": "crates/main/remote/link/src/system_programs/session.rs",
     "function": "lead_a_session",
-    "kind": "cannot-happen",
+    "kind": "library",
     "most": 2,
     "reason": "The closure runs between fork and exec, so its counters are lost with the process image."
   },
@@ -3474,7 +3439,7 @@
   {
     "file": "crates/main/agent/adapters/codex/src/codex/adapter.rs",
     "function": "CodexAdapter::discover_capabilities",
-    "kind": "cannot-happen",
+    "kind": "library",
     "most": 6,
     "reason": "The compiler keeps no counter for the body of this async closure. keeps_an_answer_with_the_list_for_twelve_hours runs it."
   },
@@ -4069,9 +4034,9 @@
   {
     "file": "crates/main/pty/host/src/transcripts/store.rs",
     "function": "Shared::open_file",
-    "kind": "other-system",
+    "kind": "cannot-happen",
     "most": 2,
-    "reason": "A setting of the connection that SQLite refuses on a file it has just opened. It takes a disk that fails at that one moment."
+    "reason": "Only a disk that fails between the open of a file and the first setting of its connection gets here."
   },
   {
     "file": "crates/main/pty/host/src/transcripts/store.rs",
@@ -4946,7 +4911,7 @@
     "function": "read_run",
     "kind": "library",
     "most": 1,
-    "reason": "The head of the match in the read loop has no count of its own. answers_with_what_was_printed_before_the_process_was_lost runs its arms."
+    "reason": "The head of the match in the read loop has no count of its own. fails_when_the_process_was_lost runs its arms."
   },
   {
     "file": "crates/main/agent/common/src/utility_process/stderr_tail.rs",

@@ -17,7 +17,6 @@ use serde_json::{Value, json};
 
 use super::bench::{Answer, Bench, Values, replay};
 use super::cases;
-use super::testing_log::Log;
 use super::world::{FakeApp, World};
 use crate::app::{Failure, WatchedSessions};
 use crate::notifications::app_badge::{AppBadge, AppBadgeParts, OfSession, OfTask};
@@ -30,6 +29,7 @@ use crate::notifications::desktop_notifier::{
     DesktopNotifier, DesktopNotifierParts, NoticeApp, wait_title, workflow_label,
 };
 use kangentic_ipc_session_handlers::system::settings::AppBadge as RefreshedBadge;
+use kangentic_port_fixtures::Log;
 
 /// The sessions of the app, with somebody to tell what happens to them.
 struct Watched {

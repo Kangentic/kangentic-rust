@@ -539,7 +539,8 @@ fn a_task_taken_in_from_a_board_that_is_gone_is_read_as_no_task_and_reports_noth
         app.workflows.save_plan("a", &id, &plan).unwrap();
         events(app);
         app.fake.set(&json!({ "gone": ["b"] }));
-        assert!(app.workflows.tasks_a_start_resets("a", &id).is_err());
+        let error = app.workflows.tasks_a_start_resets("a", &id).unwrap_err();
+        assert_eq!(error.to_string(), "That board is no longer in Kangentic.");
         assert_eq!(reports(&events(app), "take_in_read"), 0);
     });
 }

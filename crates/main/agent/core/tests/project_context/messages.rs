@@ -33,7 +33,7 @@ use kangentic_database::{SystemStamps, project_in_memory};
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_retrieval_index::calls::CallError;
 use kangentic_shared_types::{
-    ActivityState, Session, SessionRecord, SessionResumer, SwimlaneRole, Task,
+    ActivityState, Session, SessionRecord, SessionRecordStatus, SessionResumer, SwimlaneRole, Task,
 };
 use kangentic_workflows::agent_app::Background;
 use kangentic_workflows::app::{Database, Databases};
@@ -218,8 +218,13 @@ impl MessageRules for NotReached {
         !matches!(role, Some(SwimlaneRole::Todo | SwimlaneRole::Done))
     }
 
-    fn can_resume(&self, _: Option<&SessionRecord>) -> bool {
-        true
+    fn can_resume(&self, record: Option<&SessionRecord>) -> bool {
+        record.is_some_and(|record| {
+            let conversation = record.agent_session_id.as_ref();
+            conversation.is_some_and(|id| !id.is_empty())
+                && record.session_type != "run_script"
+                && record.status != SessionRecordStatus::Queued
+        })
     }
 }
 
@@ -480,14 +485,30 @@ fn an_edit_of_a_task_whose_agent_is_paused_is_held_for_that_task() {
     let joined = joined();
     let edited = the_task();
     let state = |role| joined.messages.agent_state("p1", &edited, role).unwrap();
+    let note = || {
+        let messages = &joined.messages;
+        messages
+            .note_edit("p1", &edited, "The title changed.")
+            .unwrap()
+    };
+    // Without a conversation there is no agent that could read a note later.
+    assert_eq!(state(None), TaskAgentState::None);
+    assert_eq!(note(), TaskAgentState::None);
+    assert_eq!(held_rows(&joined.database), []);
+
+    joined
+        .database
+        .execute_batch(
+            "INSERT INTO sessions
+                (id, task_id, session_type, agent_session_id, command, cwd, status, started_at)
+                VALUES ('s1', 't1', 'whole_agent', 'c1', 'agent', '/work', 'suspended', 't');",
+        )
+        .unwrap();
     assert_eq!(state(None), TaskAgentState::Suspended);
     assert_eq!(state(Some(SwimlaneRole::Done)), TaskAgentState::None);
     assert_eq!(held_rows(&joined.database), []);
 
-    let told = joined
-        .messages
-        .note_edit("p1", &edited, "The title changed.");
-    assert_eq!(told.unwrap(), TaskAgentState::Suspended);
+    assert_eq!(note(), TaskAgentState::Suspended);
     assert_eq!(held_rows(&joined.database), [row("The title changed.")]);
     assert!(joined.sessions.0.borrow().iter().all(|id| id == "t1"));
     let elsewhere = joined.messages.agent_state("p2", &edited, None);
@@ -549,12 +570,20 @@ fn a_site_nobody_knows_is_counted_as_an_agents_link() {
 /// A row that cannot be read is an error, never a task or column that is not there.
 #[test]
 fn a_task_or_column_of_a_project_that_cannot_be_read_is_an_error() {
-    let connection = project_in_memory(&SystemStamps).unwrap();
+    let connection = Rc::new(project_in_memory(&SystemStamps).unwrap());
     let rows = AppRows {
-        databases: Rc::new(OneProject(Rc::new(connection))),
+        databases: Rc::new(OneProject(connection.clone())),
         stamps: Rc::new(SystemStamps),
     };
     assert_eq!(rows.column_of_task("p1", "t1").unwrap(), None);
+    assert_eq!(rows.column_name("p1", "c1").unwrap(), None);
+    connection
+        .execute_batch(
+            "ALTER TABLE swimlanes RENAME TO gone_columns; ALTER TABLE tasks RENAME TO gone_tasks;",
+        )
+        .unwrap();
+    assert!(rows.column_of_task("p1", "t1").is_err());
+    assert!(rows.column_name("p1", "c1").is_err());
 
     let task = rows.column_of_task("p2", "t1").unwrap_err().to_string();
     let column = rows.column_name("p2", "c1").unwrap_err().to_string();

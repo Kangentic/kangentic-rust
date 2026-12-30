@@ -22,7 +22,7 @@ use crate::databases::{ProjectAccess, SoftDatabase};
 use crate::disk::{DiskError, FileStamp, LocalDisk, Syscall};
 use crate::fakes::{Quitting, Reports, SlowDisk};
 use crate::outside::{HandledReport, caught_error};
-use crate::testing_log::Log;
+use kangentic_port_fixtures::Log;
 
 const PROJECT: &str = "p";
 

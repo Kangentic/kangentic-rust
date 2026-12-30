@@ -275,6 +275,11 @@ impl QuietSessions {
     }
 
     /// Waits for the work, and lets the time pass while it waits.
+    ///
+    /// # Panics
+    ///
+    /// When the work has not ended after twenty seconds of the test's time.
+    #[expect(clippy::panic, reason = "a test is to fail here, not to wait for ever")]
     pub async fn finish<T>(&self, work: impl Future<Output = T>) -> T {
         let mut work = std::pin::pin!(work);
         for _ in 0..200 {
@@ -284,7 +289,7 @@ impl QuietSessions {
             }
             self.advance(100).await;
         }
-        work.await
+        panic!("the work did not end in twenty seconds of the test's time")
     }
 
     /// Puts a paused session of the task there, with no terminal.
@@ -300,8 +305,13 @@ impl QuietSessions {
     }
 
     /// The session's terminal ends by itself.
+    ///
+    /// # Panics
+    ///
+    /// When the session never had a terminal.
     pub async fn exit(&self, session_id: &str, exit_code: i64) {
-        self.host.end_terminal(session_id, exit_code);
+        let was_there = self.host.end_terminal(session_id, exit_code);
+        assert!(was_there, "{session_id} has no terminal that could end");
         settle().await;
     }
 

@@ -572,7 +572,7 @@ impl LaunchReporter {
             match reading.await {
                 Ok(text) if text.is_empty() => Err(LaunchOutputClass::NotRead),
                 Ok(text) => Ok(text),
-                Err(OutputUnreadable) => Err(LaunchOutputClass::Unreadable),
+                Err(OutputUnreadable(_)) => Err(LaunchOutputClass::Unreadable),
             }
         })
     }

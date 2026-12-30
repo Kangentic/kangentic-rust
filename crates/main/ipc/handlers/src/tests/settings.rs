@@ -40,7 +40,6 @@ use super::cases;
 use super::churn::churn_of;
 use super::metrics::metrics_of;
 use super::small::wait;
-use super::testing_log::Log;
 use super::world::{FakeApp, World};
 use crate::app::{Failure, RestartedSessions, Sessions};
 use crate::auto_spawn_reconcile::{
@@ -56,6 +55,7 @@ use crate::session_reconcile::{
 use crate::strategy_propagation::{StrategyChange, StrategyPropagation};
 use crate::task_lifecycle_lock::TaskLifecycleLocks;
 use crate::task_runtime_override::{SettingsFieldsChanged, TaskSettings};
+use kangentic_port_fixtures::Log;
 
 impl RestartedSessions for FakeApp {
     fn live_of_task(&self, task_id: &str) -> Option<Session> {

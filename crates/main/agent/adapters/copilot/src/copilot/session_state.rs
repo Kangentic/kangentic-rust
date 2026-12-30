@@ -1,5 +1,6 @@
 //! Where Copilot keeps a session: in the config folder it was started with, which the app makes for each launch.
 
+use kangentic_agent_adapters_shared::gemini_grok::disk::remove_tree_when_free;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_launch::disk::Disk;
@@ -8,7 +9,7 @@ use kangentic_shared_domain::js;
 
 use super::home::copilot_home_directory;
 use crate::Machine;
-use crate::folders::{copy_tree, folder_names, remove_tree_when_free, rename_when_free};
+use crate::folders::{copy_tree, folder_names, rename_when_free};
 use crate::machine::modified_ms;
 use crate::text::filled;
 

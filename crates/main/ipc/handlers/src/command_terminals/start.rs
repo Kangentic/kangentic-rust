@@ -330,7 +330,7 @@ impl CommandTerminals {
             if restore.is_none()
                 && !parts
                     .history
-                    .claim_resume(&project.id, &row.agent_session_id)
+                    .claim_resume(&project.id, &row.agent_session_id)?
             {
                 return Err(CommandTerminalStartError::ConversationOpen.into());
             }
@@ -367,7 +367,7 @@ impl CommandTerminals {
             Some(row) => {
                 let id = self.settle_resume_id(&*agent, row, &cli).await;
                 if id != row.agent_session_id {
-                    if !parts.history.claim_resume(&project.id, &id) {
+                    if !parts.history.claim_resume(&project.id, &id)? {
                         return Err(CommandTerminalStartError::ConversationOpen.into());
                     }
                     held.predecessor = Some(id.clone());

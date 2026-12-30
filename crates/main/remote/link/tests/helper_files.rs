@@ -483,7 +483,7 @@ async fn refuses_a_search_that_is_no_pattern() {
 /// A transcript that could not be sent to its end is named in the host's log, or nobody knows it is cut short.
 #[tokio::test(start_paused = true)]
 async fn a_file_left_half_sent_at_the_end_is_logged() {
-    let log = support::log::Log::listen();
+    let log = kangentic_port_fixtures::Log::listen();
     let world = World::new(&serde_json::from_value(json!({ "finalWaitMs": 20 })).unwrap());
     world.disk.write_text("/home/dev/log", "0123456789");
     world.sink.told.lock().unwrap().room = Some(0);

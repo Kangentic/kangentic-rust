@@ -206,7 +206,7 @@ mod tests {
         );
     }
 
-    /// As Electron gives the code of a worker.
+    /// The code of a worker's end is unsigned, so that of a crash is a large number and not a negative one.
     #[cfg(windows)]
     #[test]
     fn the_code_of_a_worker_is_unsigned() {

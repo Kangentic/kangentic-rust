@@ -16,7 +16,6 @@ use std::io::ErrorKind;
 use super::bench::Bench;
 use super::cases;
 use super::fake_disk::FakeDisk;
-use super::testing_log::Log;
 use super::world::{FakeApp, World};
 use crate::app::{Failure, Sessions};
 use crate::attachment_open::{AttachmentPlace, OpenableAttachment, open_attachment_file};
@@ -27,6 +26,7 @@ use crate::clipboard_image::{
 use crate::open_path::{PathOpener, SystemShell};
 use crate::project_setup::{ensure_local_ignores, remove_local_ignores};
 use crate::session_folders::{FolderRemoval, remove_session_folders};
+use kangentic_port_fixtures::Log;
 
 #[test]
 fn keeps_its_files_out_of_the_projects_git() {

@@ -16,6 +16,3 @@ pub mod platform;
 
 #[cfg(test)]
 mod fakes;
-#[cfg(test)]
-#[path = "../../boards/shared/src/testing_log.rs"]
-mod testing_log;

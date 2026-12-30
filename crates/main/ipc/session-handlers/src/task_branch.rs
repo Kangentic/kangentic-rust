@@ -668,7 +668,7 @@ impl fmt::Debug for TaskBranchMessages {
 #[cfg(test)]
 mod tests {
     use super::{CarryResult, log_carried};
-    use crate::testing_log::Log;
+    use kangentic_port_fixtures::Log;
 
     /// The files stay in the project folder, and the log is where a user learns why the worktree has none of them.
     #[test]

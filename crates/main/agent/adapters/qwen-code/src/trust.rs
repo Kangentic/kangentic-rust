@@ -139,13 +139,14 @@ impl QwenTrust {
                 (projects(old), projects(new)),
                 (temporary(old), temporary(new)),
             ] {
-                let store = from.0;
+                let store = if from.0 == "tmp" { "tmp" } else { "project" };
                 let folder =
                     |(store, name): (&str, String)| platform.join(&[&runtime, store, &name]);
                 let (from, to) = (folder(from), folder(to));
                 if let Err(error) = rename_or_merge_directory(disk, platform, &from, &to) {
                     tracing::warn!(
-                        "[QWEN_RELOCATE] Failed to migrate a folder of {store}: {error}"
+                        "[QWEN_RELOCATE] Failed to migrate {store} dir for {}: {error}",
+                        pair.old_absolute
                     );
                 }
             }

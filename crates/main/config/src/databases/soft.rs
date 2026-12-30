@@ -230,7 +230,7 @@ mod tests {
 
     #[test]
     fn an_expected_failure_is_a_warning_and_any_other_an_error() {
-        let log = crate::testing_log::Log::listen();
+        let log = kangentic_port_fixtures::Log::listen();
         let database = setup().database;
         let expected = SoftlyOptions {
             expected: true,

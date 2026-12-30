@@ -101,6 +101,8 @@ kangentic-agent-launch.workspace = true
 kangentic-database.workspace = true
 kangentic-port-fixtures.workspace = true
 kangentic-quiet-sessions.workspace = true
+rusqlite.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
+tokio-util.workspace = true
 url.workspace = true

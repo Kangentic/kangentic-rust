@@ -227,6 +227,8 @@ fn a_branch_is_found_in_the_folder_that_has_it_checked_out() {
     let project = root.path().join("project");
     std::fs::create_dir(&project).unwrap();
     git(&project, &["init", "-b", "main"]);
+    // A folder that is not there, so that no hook of this computer's own settings runs.
+    git(&project, &["config", "core.hooksPath", "no-hooks"]);
     git(&project, &["commit", "--allow-empty", "-m", "one"]);
     git(&project, &["branch", "free"]);
     git(&project, &["worktree", "add", "-b", "side", "../side"]);

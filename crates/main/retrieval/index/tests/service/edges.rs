@@ -8,7 +8,7 @@ use kangentic_retrieval_index::retrieval_service::{FINALIZE_DEBOUNCE, RebuildErr
 use serde_json::{Value, json};
 
 use super::fakes::{App, pass, settle};
-use crate::common::log::Log;
+use kangentic_port_fixtures::Log;
 
 #[tokio::test(start_paused = true)]
 async fn says_why_a_summary_could_not_be_written() {
@@ -61,6 +61,8 @@ async fn plans_a_rebuild_with_the_first_project_when_none_is_open() {
     *app.desk.open.lock().unwrap() = None;
     let plan = app.service.rebuild_plan().await.unwrap();
     assert!(plan.summaries_to_rewrite == 4.0);
+    // The writer is the one that the first project would use.
+    assert_eq!(*app.desk.settings_read_of.lock().unwrap(), ["/mock/a"]);
     let choice = json!({ "agent": "claude", "model": "model-1", "effort": "low" });
     assert_eq!(
         app.worker.asked("index.rebuildPlan"),

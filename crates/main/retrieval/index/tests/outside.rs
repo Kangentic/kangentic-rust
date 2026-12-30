@@ -26,8 +26,8 @@ use rusqlite::functions::FunctionFlags;
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 
-use crate::common::log::Log;
 use crate::common::{RecordedStamps, Shared, Timeline};
+use kangentic_port_fixtures::Log;
 
 /// Answers every request with the same, and notes it.
 struct Asked {

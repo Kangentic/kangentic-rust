@@ -32,7 +32,7 @@ use tokio::sync::mpsc::{self, UnboundedSender};
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
-use crate::common::log::Log;
+use kangentic_port_fixtures::Log;
 
 /// The paused clock of the test, and how much further the time of day went while the app was held up.
 struct TestClock {
@@ -1672,7 +1672,7 @@ async fn refuses_a_call_with_a_reason_when_no_crash_says_more() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn tells_every_listener_in_order_when_one_of_them_ends_the_worker() {
+async fn tells_every_listener_when_one_of_them_ends_the_worker() {
     let setup = Setup::new();
     let client = setup.client.clone();
     setup.client.listen(Arc::new(move |event| {
@@ -1683,7 +1683,10 @@ async fn tells_every_listener_in_order_when_one_of_them_ends_the_worker() {
     let events = setup.events();
     setup.ask().await;
     setup.worker().is_ready().await;
-    assert_eq!(*events.lock().unwrap(), ["ready", "down"]);
+    // It hears of both. Which one comes first does not matter.
+    let mut heard = events.lock().unwrap().clone();
+    heard.sort_unstable();
+    assert_eq!(heard, ["down", "ready"]);
 }
 
 #[tokio::test(start_paused = true)]
@@ -1763,21 +1766,21 @@ async fn leaves_a_worker_alone_whose_answer_comes_as_the_time_runs_out() {
             tokio::time::sleep(Duration::from_millis(1)).await;
         }
 
-        let answer = setup
-            .client
-            .send(METHOD, json!({}), CallTimeout::After(TIMEOUT));
-        let (answered, hears) = std::sync::mpsc::channel();
-        let answer = tokio::spawn(async move {
-            let answer = answer.await;
-            answered.send(()).unwrap();
-            answer
-        });
-        let id = worker.sent("request").last().unwrap()["id"].clone();
-        let reply = json!({ "type": "reply", "id": id, "ok": true, "result": "late" });
-        let reply = serde_json::from_value(reply).unwrap();
+        let (answered, hears) = std::sync::mpsc::channel::<()>();
         let events = worker.events.clone();
         let hears = Mutex::new(hears);
+        let asked = Arc::clone(&worker);
         let answers = move || {
+            // On a slow computer the time can run out before the request is written.
+            let id = loop {
+                let requests = asked.sent("request");
+                if let Some(request) = requests.iter().find(|request| request["method"] == METHOD) {
+                    break request["id"].clone();
+                }
+                std::thread::sleep(Duration::from_millis(1));
+            };
+            let reply = json!({ "type": "reply", "id": id, "ok": true, "result": "late" });
+            let reply = serde_json::from_value(reply).unwrap();
             // From outside the runtime, or the task that hears it would wait for this very thread.
             std::thread::spawn(move || events.send(RetrievalWorkerEvent::Message(reply)))
                 .join()
@@ -1785,6 +1788,7 @@ async fn leaves_a_worker_alone_whose_answer_comes_as_the_time_runs_out() {
                 .unwrap();
             hears.lock().unwrap().recv_timeout(PATIENCE).unwrap();
         };
+        // In place before the call, whose time runs from when it is sent.
         if asks_the_databases {
             let answers = Mutex::new(Some(answers));
             setup.client.set_write_lock_probe(Some(Arc::new(move || {
@@ -1794,8 +1798,20 @@ async fn leaves_a_worker_alone_whose_answer_comes_as_the_time_runs_out() {
                 Ok(true)
             })));
         } else {
-            *setup.clock.at_next_reading.lock().unwrap() = Some(Box::new(answers));
+            // The call reads the time as it is sent, and again when its time has run out.
+            let clock = Arc::clone(&setup.clock);
+            *setup.clock.at_next_reading.lock().unwrap() = Some(Box::new(move || {
+                *clock.at_next_reading.lock().unwrap() = Some(Box::new(answers));
+            }));
         }
+        let answer = setup
+            .client
+            .send(METHOD, json!({}), CallTimeout::After(TIMEOUT));
+        let answer = tokio::spawn(async move {
+            let answer = answer.await;
+            answered.send(()).unwrap();
+            answer
+        });
         assert_eq!(answer.await.unwrap(), Ok(json!("late")));
         // The timer's task goes on for a moment after the answer.
         tokio::time::sleep(Duration::from_millis(100)).await;

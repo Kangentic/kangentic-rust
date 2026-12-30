@@ -29,7 +29,6 @@ use serde_json::{Value, json};
 
 use super::bench::{Answer, Bench, Values, replay, sorted};
 use super::cases;
-use super::testing_log::Log;
 use super::world::{FakeApp, World};
 use crate::app::{Failure, MainWindow};
 use crate::default_base_branch::first_named;
@@ -46,6 +45,7 @@ use crate::spare_worktrees::{
     SparePool, SpareSweeps, inputs_of, is_unplaced, spare_inputs, worktree_folders_of,
 };
 use crate::tool_breakdown_repair::ToolBreakdownRepair;
+use kangentic_port_fixtures::Log;
 
 impl MessageHolder for FakeApp {
     fn hold(&self, message: &HoldTaskMessage) -> Result<HoldOutcome, Failure> {

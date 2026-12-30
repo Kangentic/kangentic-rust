@@ -48,7 +48,6 @@ use super::board::{announcer_of, quiet_when_nothing, said, sender, soon};
 use super::cases;
 use super::disk::Disk;
 use super::settings::{self, call as settings_call};
-use super::testing_log::Log;
 use super::world::{FakeApp, World};
 use crate::app::Failure;
 use crate::backlog::outside::{
@@ -58,6 +57,7 @@ use crate::backlog::outside::{
 use crate::backlog::{BacklogMessages, ImportParts, Promotions, with_source_task_label};
 use crate::register_all::messages as handlers;
 use crate::task_lifecycle_lock::TaskLifecycleLocks;
+use kangentic_port_fixtures::Log;
 
 type Waiting = LocalBoxFuture<'static, Result<Value, Failure>>;
 

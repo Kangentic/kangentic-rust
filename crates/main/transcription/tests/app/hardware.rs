@@ -256,14 +256,19 @@ fn this_computer_can_be_read() {
     assert!(computer.total_memory_bytes() > 0);
 }
 
-/// Windows names its cards through a program of its own, never through a graphics driver.
+/// Windows names its cards through a program of its own, and a Mac with Intel's processor names none.
+///
+/// On Linux the answer is the card of this computer when NVIDIA's driver runs it, and none otherwise, so no
+/// value is right on every computer. The tests of `system.rs` hold how the driver's file is read.
 #[tokio::test]
 async fn a_graphics_driver_is_asked_for_a_name_only_where_one_writes_it() {
     let computer = SystemComputer {
         run_program: Arc::new(|_, _, _| Box::pin(async { None })),
     };
     let name = computer.gl_renderer().await;
-    if cfg!(windows) {
+    if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        assert!(name.unwrap().starts_with("ANGLE (Apple, "));
+    } else if !cfg!(target_os = "linux") {
         assert_eq!(name, None);
     }
 }

@@ -895,7 +895,8 @@ impl App {
             "conversationEnded" => history.conversation_ended(&project_id, &values.text(3)),
             "claimRestore" => history.claim_restore(&project_id),
             "remoteConversationIds" => {
-                return Answer::Now(Ok(json!(history.remote_conversation_ids(&project_id))));
+                let held = history.remote_conversation_ids(&project_id);
+                return Answer::Now(held.map(|held| json!(held)));
             }
             other => panic!("the history does not ask {other}"),
         }
@@ -1051,23 +1052,17 @@ fn a_failure_that_is_a_list_is_counted_as_its_items_joined() {
     );
 }
 
-/// The history asks for a list that is always there, so a host's rows that cannot be read are
-/// said in the log.
+/// The history deletes the rows that nobody holds, so it has to hear that the host's cannot be read.
 #[test]
-fn a_host_whose_terminals_cannot_be_read_has_no_conversations_and_a_line_says_why() {
+fn a_host_whose_terminals_cannot_be_read_does_not_pass_for_one_without_any() {
     let far = json!({ "id": "far", "name": "Far", "path": "/far",
         "remote": { "hostId": "h", "path": "/far" } });
     let world = json!({ "projects": [far],
         "answers": { "remote-terminals": { "$throws": "the rows are gone" } } });
     let bench = Bench::new();
     let app = app(&bench, serde_json::from_value(world).unwrap());
-    let log = super::testing_log::Log::listen();
 
     let held = app.history().remote_conversation_ids("far");
 
-    assert_eq!(held, Vec::<String>::new());
-    log.assert_says(
-        &["could not read the terminals of the host: the rows are gone"],
-        &[],
-    );
+    assert_eq!(held.unwrap_err().to_string(), "the rows are gone");
 }

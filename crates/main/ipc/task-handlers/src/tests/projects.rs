@@ -62,7 +62,6 @@ use super::fake_disk::FakeDisk;
 use super::relocations::relocation;
 use super::resumes::held_messages;
 use super::sessions::Signals;
-use super::testing_log::Log;
 use super::world::{FakeApp, World, project};
 use crate::app::{
     AppState, Failure, FixedTags, MainWindow, McpConnection, OpenProject, ProjectRepos, Reports,
@@ -75,6 +74,7 @@ use crate::projects::{
     ProjectWindow, ProjectWorktreeRemoval, RecoveryPasses, SessionsByProject, ShownProject,
     Standing, TerminalRestores,
 };
+use kangentic_port_fixtures::Log;
 
 #[derive(Deserialize)]
 struct ProjectWorld {

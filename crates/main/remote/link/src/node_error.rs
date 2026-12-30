@@ -51,6 +51,7 @@ const TEXTS: &[(&str, &str)] = &[
     ("ENOENT", "no such file or directory"),
     ("ENOEXEC", "exec format error"),
     ("ENOMEM", "not enough memory"),
+    ("ENONET", "machine is not on the network"),
     ("ENOPROTOOPT", "protocol not available"),
     ("ENOSPC", "no space left on device"),
     ("ENOSYS", "function not implemented"),
@@ -68,6 +69,7 @@ const TEXTS: &[(&str, &str)] = &[
     ("EPROTONOSUPPORT", "protocol not supported"),
     ("EPROTOTYPE", "protocol wrong type for socket"),
     ("ERANGE", "result too large"),
+    ("EREMOTEIO", "remote I/O error"),
     ("EROFS", "read-only file system"),
     ("ESHUTDOWN", "cannot send after transport endpoint shutdown"),
     ("ESOCKTNOSUPPORT", "socket type not supported"),
@@ -75,6 +77,7 @@ const TEXTS: &[(&str, &str)] = &[
     ("ESRCH", "no such process"),
     ("ETIMEDOUT", "connection timed out"),
     ("ETXTBSY", "text file is busy"),
+    ("EUNATCH", "protocol driver not attached"),
     ("EXDEV", "cross-device link not permitted"),
 ];
 
@@ -221,6 +224,8 @@ fn exact_code(error: &io::Error) -> Option<&'static str> {
         Errno::NOENT => "ENOENT",
         Errno::NOEXEC => "ENOEXEC",
         Errno::NOMEM => "ENOMEM",
+        #[cfg(target_os = "linux")]
+        Errno::NONET => "ENONET",
         Errno::NOPROTOOPT => "ENOPROTOOPT",
         Errno::NOSPC => "ENOSPC",
         Errno::NOSYS => "ENOSYS",
@@ -238,6 +243,8 @@ fn exact_code(error: &io::Error) -> Option<&'static str> {
         Errno::PROTONOSUPPORT => "EPROTONOSUPPORT",
         Errno::PROTOTYPE => "EPROTOTYPE",
         Errno::RANGE => "ERANGE",
+        #[cfg(target_os = "linux")]
+        Errno::REMOTEIO => "EREMOTEIO",
         Errno::ROFS => "EROFS",
         Errno::SHUTDOWN => "ESHUTDOWN",
         Errno::SOCKTNOSUPPORT => "ESOCKTNOSUPPORT",
@@ -245,6 +252,8 @@ fn exact_code(error: &io::Error) -> Option<&'static str> {
         Errno::SRCH => "ESRCH",
         Errno::TIMEDOUT => "ETIMEDOUT",
         Errno::TXTBSY => "ETXTBSY",
+        #[cfg(target_os = "linux")]
+        Errno::UNATCH => "EUNATCH",
         Errno::XDEV => "EXDEV",
         _ => return None,
     };
@@ -340,6 +349,7 @@ mod tests {
             (2, "ENOENT", "no such file or directory"),
             (8, "ENOEXEC", "exec format error"),
             (12, "ENOMEM", "not enough memory"),
+            (64, "ENONET", "machine is not on the network"),
             (92, "ENOPROTOOPT", "protocol not available"),
             (28, "ENOSPC", "no space left on device"),
             (38, "ENOSYS", "function not implemented"),
@@ -357,6 +367,7 @@ mod tests {
             (93, "EPROTONOSUPPORT", "protocol not supported"),
             (91, "EPROTOTYPE", "protocol wrong type for socket"),
             (34, "ERANGE", "result too large"),
+            (121, "EREMOTEIO", "remote I/O error"),
             (30, "EROFS", "read-only file system"),
             (
                 108,
@@ -368,6 +379,7 @@ mod tests {
             (3, "ESRCH", "no such process"),
             (110, "ETIMEDOUT", "connection timed out"),
             (26, "ETXTBSY", "text file is busy"),
+            (49, "EUNATCH", "protocol driver not attached"),
             (18, "EXDEV", "cross-device link not permitted"),
         ];
         for &(number, code, words) in HOST {

@@ -567,7 +567,31 @@ async fn reads_a_session_of_this_computer_from_its_database() {
     let asked: crate::support::PageRequest =
         serde_json::from_value(json!({ "maxBytes": 200 })).unwrap();
     let page = page_answer(adapter.read_transcript_page(&session, FOLDER, &asked.into(), None));
-    assert_eq!(page["status"], "ok", "{page}");
+    // The user's message takes 66 characters, and with the answer after it the page would have 208.
+    let origin = json!({ "conversationId": "ses_main", "position": 0 });
+    assert_eq!(
+        page,
+        json!({
+            "status": "ok",
+            "page": {
+                "sourceToken": "opencode:msg_user",
+                "startCursor": "o:1000:msg_user",
+                "endCursor": "o:2000:msg_a0",
+                "startPosition": 0,
+                "endPosition": 66,
+                "totalPosition": 2024,
+                "reachedStart": true,
+                "reachedEnd": false,
+                "entries": [{
+                    "kind": "user",
+                    "uuid": "msg_user",
+                    "ts": 1000,
+                    "text": "Fix the login redirect. é🚀",
+                    "origin": origin,
+                }],
+            },
+        })
+    );
 }
 
 /// The waits the recording has and the adapter can make: nothing is written while it waits, and it is never stopped.

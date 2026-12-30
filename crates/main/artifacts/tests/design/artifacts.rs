@@ -256,6 +256,17 @@ fn saves_the_owners_and_an_agents_change_of_the_guide() {
     }
 }
 
+#[test]
+fn a_refused_change_of_the_guide_saves_nothing_and_tells_nobody() {
+    let settings = FakeSettings::new(Some(stored_guide(Vec::new())));
+    let announcements = Arc::new(FakeAnnouncements::default());
+    let store = DesignGuideStore::new(settings.clone(), announcements.clone());
+    let answer = store.save_agent_change("Added \"Be brief\"", |_| Err("no such rule"));
+    assert_eq!(answer, Err("no such rule"));
+    assert!(settings.saved.lock().unwrap().is_empty());
+    assert!(announcements.take().is_empty());
+}
+
 /// The first message of a Design agent carries its whole job, and each later one a line of it.
 #[test]
 fn briefs_a_design_agent_until_its_first_message_went_in() {

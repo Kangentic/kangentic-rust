@@ -46,7 +46,6 @@ use super::terminal_world::{
     DiskWork, Events, FakeAgents, FakeGit, FakeHosts, FakeSessions, FakeSettings, HistoryApp,
     NoPrograms, NoReports, asks_disk, is_slash_command, with,
 };
-use super::testing_log::Log;
 use super::world::{FakeApp, World};
 use crate::accounts::AgentMove;
 use crate::app::{Background as _, Failure, Sessions};
@@ -56,6 +55,7 @@ use crate::command_terminals::{
     StartAgainOptions, StartCommandTerminalInput, TerminalRestartEnd,
 };
 use crate::register_all::messages as handlers;
+use kangentic_port_fixtures::Log;
 
 #[derive(Deserialize)]
 struct TerminalWorld {
