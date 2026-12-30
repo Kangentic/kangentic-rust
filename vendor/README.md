@@ -16,7 +16,8 @@ The core of [Rustwright](https://github.com/Skyvern-AI/rustwright), a browser en
   Each new version comes in with a commit of that subject, and the newest of them counts:
   `git log --oneline -- vendor/rustwright-core` names it. In short:
   - `src/native_locators.rs` is ours. It opens to a Rust program what only the Python side could reach.
-  - Names, descriptions, states and the place of a click are those of Playwright 1.66.1.
+  - Names, descriptions, states and the place of a click are those of Playwright 1.66.1. Our code for them in `src/lib.rs` follows its source
+    (Apache-2.0, Copyright (c) Microsoft Corporation). `THIRD_PARTY_NOTICES` names it and has the license.
   - An assertion always ends its first look.
   - The page looks once more at the moment the pointer comes. When something else is there by then, it hears nothing of the click, and the click
     is tried again.
