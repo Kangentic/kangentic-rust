@@ -91,6 +91,24 @@ impl Room {
     }
 }
 
+/// What is under the mouse, in the row that a selection goes on to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UnderMouse {
+    pub place: Option<Position>,
+    /// On text that is not in the file.
+    pub is_injected: bool,
+    /// Between two rows. Then no character says how many columns that is.
+    pub is_zone: bool,
+}
+
+/// Where a selection goes on to while the text scrolls up or down.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Reached {
+    pub place: Position,
+    pub is_injected: bool,
+    pub columns: i64,
+}
+
 impl Edge {
     #[must_use]
     pub fn is_upright(self) -> bool {
@@ -119,6 +137,34 @@ impl Edge {
             (view.first, view.first == 1)
         } else {
             (view.last, view.last == count)
+        }
+    }
+
+    /// The place under the mouse if it is in the row at the edge, and else the start or the end of that row. At the very
+    /// end of the text it is always the latter. `row` is the answer of [`Edge::row`], `end` the end of that row, and
+    /// `columns` how far right the mouse was when it left. `columns_at` counts that anew, from a character if there is one.
+    #[must_use]
+    pub fn reached(
+        self,
+        (row, is_at_end): (usize, bool),
+        under: UnderMouse,
+        end: Position,
+        columns: i64,
+        columns_at: impl FnOnce(Option<Position>) -> i64,
+    ) -> Reached {
+        let found = under.place.filter(|place| place.line == row && !is_at_end);
+        if let Some(place) = found {
+            return Reached {
+                place,
+                is_injected: under.is_injected,
+                columns: columns_at(Some(place).filter(|_| !under.is_zone)),
+            };
+        }
+        let start = Position::new(row, 1);
+        Reached {
+            place: if self == Self::Above { start } else { end },
+            is_injected: false,
+            columns,
         }
     }
 }
@@ -202,5 +248,63 @@ mod tests {
             |edge: Edge| [view(1, 30), view(2, 31), view(71, 100)].map(|view| edge.row(&view, 100));
         assert_eq!(rows(Edge::Above), [(1, true), (2, false), (71, false)]);
         assert_eq!(rows(Edge::Below), [(30, false), (31, false), (100, true)]);
+    }
+
+    /// The row at the edge is 40 and ends at column 25. The mouse left at column 7. A character says 12 columns, and the
+    /// mouse alone 13.
+    fn reached(edge: Edge, is_at_end: bool, under: UnderMouse) -> (usize, usize, bool, i64) {
+        let count = |place: Option<Position>| if place.is_some() { 12 } else { 13 };
+        let reached = edge.reached((40, is_at_end), under, Position::new(40, 25), 7, count);
+        let Reached { place, .. } = reached;
+        (
+            place.line,
+            place.column,
+            reached.is_injected,
+            reached.columns,
+        )
+    }
+
+    const UNDER: UnderMouse = UnderMouse {
+        place: Some(Position {
+            line: 40,
+            column: 9,
+        }),
+        is_injected: false,
+        is_zone: false,
+    };
+
+    #[test]
+    fn goes_on_to_the_place_under_the_mouse_in_the_row_at_the_edge() {
+        for edge in [Edge::Above, Edge::Below] {
+            assert_eq!(reached(edge, false, UNDER), (40, 9, false, 12));
+            let on_injected = UnderMouse {
+                is_injected: true,
+                ..UNDER
+            };
+            assert_eq!(reached(edge, false, on_injected), (40, 9, true, 12));
+            let on_zone = UnderMouse {
+                is_zone: true,
+                ..UNDER
+            };
+            assert_eq!(reached(edge, false, on_zone), (40, 9, false, 13));
+        }
+    }
+
+    #[test]
+    fn goes_on_to_the_start_or_the_end_of_the_row_when_the_mouse_is_on_no_place_of_it() {
+        let nowhere = UnderMouse {
+            place: None,
+            ..UNDER
+        };
+        let in_another_row = UnderMouse {
+            place: Some(Position::new(39, 9)),
+            is_injected: true,
+            ..UNDER
+        };
+        // At the very end of the text the place under the mouse does not count.
+        for (is_at_end, under) in [(false, nowhere), (false, in_another_row), (true, UNDER)] {
+            assert_eq!(reached(Edge::Above, is_at_end, under), (40, 1, false, 7));
+            assert_eq!(reached(Edge::Below, is_at_end, under), (40, 25, false, 7));
+        }
     }
 }
