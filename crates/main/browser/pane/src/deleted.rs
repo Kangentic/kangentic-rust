@@ -177,6 +177,13 @@ mod tests {
         assert_eq!(fs::read_dir(data.path().join(ASIDE)).unwrap().count(), 2);
     }
 
+    #[test]
+    fn a_list_that_stays_is_an_error() {
+        let data = tempfile::tempdir().unwrap();
+        fs::create_dir(data.path().join(LIST)).unwrap();
+        assert!(write(data.path(), &BTreeSet::new()).is_err());
+    }
+
     /// Only Windows keeps a folder in its place while a file in it is open.
     #[cfg(windows)]
     #[test]

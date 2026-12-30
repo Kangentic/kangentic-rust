@@ -179,10 +179,8 @@ fn split_oversize_text(text: String) -> Vec<String> {
         return vec![text];
     }
     let mut pieces = Vec::new();
-    for paragraph in BLANK_LINES.split(&text) {
-        if js::trim(paragraph).is_empty() {
-            continue;
-        }
+    let has_text = |paragraph: &&str| !js::trim(paragraph).is_empty();
+    for paragraph in BLANK_LINES.split(&text).filter(has_text) {
         if js::length(paragraph) <= MAX_UNITS {
             pieces.push(paragraph.to_owned());
             continue;

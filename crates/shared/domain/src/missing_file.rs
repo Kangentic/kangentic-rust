@@ -45,7 +45,7 @@ pub fn remove_tree(path: &Path) -> io::Result<()> {
 mod tests {
     use std::{fs, io};
 
-    use super::{is_not_a_directory, is_not_found, remove_tree};
+    use super::{is_not_found, remove_tree};
 
     #[test]
     fn a_folder_goes_whole_and_a_file_in_its_place_too() {
@@ -68,7 +68,7 @@ mod tests {
         for code in [2, 3, 15, 123, 126, 161, 267, 4392] {
             let error = io::Error::from_raw_os_error(code);
             assert!(
-                is_not_found(&error) && !is_not_a_directory(&error),
+                is_not_found(&error) && !super::is_not_a_directory(&error),
                 "{code}"
             );
         }

@@ -357,6 +357,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_folder_without_the_library_is_an_error() {
+        let folder = tempfile::tempdir().unwrap();
+        let opened = SherpaOnnx::new(folder.path()).functions().map(drop);
+        assert!(
+            matches!(opened, Err(SpeechLibraryError::Open(_))),
+            "{opened:?}"
+        );
+    }
+
+    #[test]
     fn a_result_that_is_not_json_is_an_error_and_not_an_empty_text() {
         let read = |json: &CStr| {
             // SAFETY: a `CStr` ends in a zero byte, and it lives past this call.

@@ -113,6 +113,13 @@
   },
   {
     "file": "crates/app/src/core/app_program.rs",
+    "function": "AppProgram::hear_of_a_crash_notice",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The desk ends the program and this task together, so the task never sees a program that is gone and never comes to its end."
+  },
+  {
+    "file": "crates/app/src/core/app_program.rs",
     "function": "CoreApp::worktree_task_number",
     "kind": "cannot-happen",
     "most": 3,
