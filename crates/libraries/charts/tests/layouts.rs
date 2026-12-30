@@ -194,6 +194,32 @@ fn a_tooltip_looks_the_same_in_every_corner() {
     }
 }
 
+/// The browser draws nothing for a bar with a part that is no number, so each of the four counts.
+#[test]
+fn an_area_with_a_part_that_is_no_number_is_not_finite() {
+    let room = Area {
+        x: 1.0,
+        y: -2.0,
+        width: 0.0,
+        height: 4.0,
+    };
+    assert!(room.is_finite());
+    for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        let broken = [
+            Area { x: bad, ..room },
+            Area { y: bad, ..room },
+            Area { width: bad, ..room },
+            Area {
+                height: bad,
+                ..room
+            },
+        ];
+        for area in broken {
+            assert!(!area.is_finite(), "{area:?}");
+        }
+    }
+}
+
 #[test]
 fn an_element_is_as_large_as_with_recharts() {
     for case in cases("chart-border-box") {

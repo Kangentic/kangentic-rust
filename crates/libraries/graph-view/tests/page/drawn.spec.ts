@@ -1,6 +1,9 @@
 /** What is on the canvas: each picture is the one of three.js, pixel for pixel. */
+import type { Page } from 'playwright/test';
 import { expect, test } from '../../../../../scripts/port-page/test';
 import { addCanvas, frames, open, picture, SOFTWARE } from './page';
+
+const faults = (page: Page) => page.evaluate(() => window.view.faults());
 
 test.use({ launchOptions: SOFTWARE });
 
@@ -66,6 +69,7 @@ test('new numbers for each point, and nothing else moves', async ({ page, same }
     window.view.write(0, 'strength', Float32Array.from({ length: 36 }, (_, index) => (index % 4) / 3));
   });
   same('red points, some of them larger', await picture(page));
+  if (!process.env.PORT_PAGE_RECORDS) expect(await faults(page)).toBe('');
 });
 
 test('numbers for what is not there change nothing', async ({ page, same }) => {
@@ -79,6 +83,8 @@ test('numbers for what is not there change nothing', async ({ page, same }) => {
       window.view.write(1, 'size', new Float32Array(23));
       window.view.show(new Uint32Array([0, 7, 1]));
     });
+    // Each of the three is told: no such numbers, no such layer, another count.
+    expect(await faults(page)).toBe('numbers_refused numbers_refused numbers_refused');
   }
   const after = await picture(page);
   expect(after).toEqual(before);
@@ -102,6 +108,7 @@ test.describe('a shader that does not build', () => {
   test('leaves its layer out, and the other one is drawn', async ({ page, same }) => {
     await open(page, { isBroken: true });
     same('the lines', await picture(page));
+    if (!process.env.PORT_PAGE_RECORDS) expect(await faults(page)).toBe('shader_refused');
   });
 });
 
@@ -131,6 +138,42 @@ test('the graphics card is taken away and comes back', async ({ page, same }) =>
   expect(after.sum).not.toBe(before.sum);
   same('before', before);
   same('after', after);
+  if (!process.env.PORT_PAGE_RECORDS) expect(await faults(page)).toBe('');
+});
+
+/** Takes the graphics card away, lets `meanwhile` run, and gives it back. */
+async function restore(page: Page, meanwhile: 'no program' | 'lost again'): Promise<void> {
+  await page.evaluate(async (what) => {
+    const card = window.canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context');
+    const gone = new Promise((done) => { window.canvas.addEventListener('webglcontextlost', done, { once: true }); });
+    card?.loseContext();
+    await gone;
+    WebGL2RenderingContext.prototype.createProgram = () => {
+      if (what === 'lost again') card?.loseContext();
+      return null as unknown as WebGLProgram;
+    };
+    const back = new Promise((done) => { window.canvas.addEventListener('webglcontextrestored', done, { once: true }); });
+    // The browser takes it back only after the event is over.
+    setTimeout(() => card?.restoreContext(), 0);
+    await back;
+  }, meanwhile);
+}
+
+test.describe('a graphics card that comes back', () => {
+  test.skip(Boolean(process.env.PORT_PAGE_RECORDS), 'three.js says nothing of this');
+
+  test('and takes no drawing is told', async ({ page }) => {
+    await open(page);
+    await restore(page, 'no program');
+    await expect.poll(() => faults(page)).toBe('not_rebuilt');
+  });
+
+  test('and is gone again at once is no fault', async ({ page }) => {
+    await open(page);
+    await restore(page, 'lost again');
+    await frames(page, 1);
+    expect(await faults(page)).toBe('');
+  });
 });
 
 test('the place of a canvas is given back at once', async ({ page, same }) => {

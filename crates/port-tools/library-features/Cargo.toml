@@ -325,15 +325,11 @@ zbus_macros = { version = "6", default-features = false, features = ["proxy", "s
 [target.'cfg(target_family = "wasm")'.dependencies]
 bitflags = { version = "2", default-features = false, features = ["serde"] }
 bytes = { workspace = true, features = ["serde"] }
-chacha20 = { version = "0.10", default-features = false, features = ["rng", "xchacha"] }
 digest = { version = "0.11", default-features = false, features = ["alloc", "default", "mac", "oid"] }
 dioxus-html.workspace = true
 euclid = { version = "0.22", default-features = false, features = ["default", "serde"] }
 futures-core = { version = "0.3", default-features = false, features = ["default"] }
 futures-util = { workspace = true, features = ["default", "io"] }
-getrandom-0-4 = { package = "getrandom", version = "0.4", default-features = false, features = [
-    "std", "sys_rng", "wasm_js",
-] }
 indexmap.workspace = true
 keyboard-types = { version = "0.7", default-features = false, features = ["serde"] }
 memchr = { version = "2", default-features = false, features = ["default"] }
