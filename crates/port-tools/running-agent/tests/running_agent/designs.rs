@@ -1,7 +1,8 @@
 //! The Design agent of a task and what it saves: its pages, the owner's notes on them, the design
 //! guide, a restart of the core between two notes, its ports, the build of the project that it
-//! looks at, and what is left of all that when the task is done and when it is deleted. Last, the
-//! same notes where no Design agent is set.
+//! looks at, and what is left of all that when the task is done and when it is deleted. Then the
+//! same notes where no Design agent is set, and last what goes wrong: an agent that does not start,
+//! one that takes no note, and one whose program has ended.
 //!
 //! The expected words are those of `artifact-commands.ts`, `design-roles.ts`,
 //! `design-guide-commands.ts`, `artifact-messages.ts`, `design-serve.ts` and `dev-port-commands.ts`
@@ -12,10 +13,11 @@ use kangentic_shared_types::{LocalArtifact, Project};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpStream;
 
-use super::agents::{also_in_the_agent, found};
+use super::agents::{also_in_the_agent, found, type_in_terminal};
 use super::between_agents::tell_hooks;
 use super::columns::{TURN_OVER, heard};
 use super::tools::{Caller, session_of};
+use super::workflows::{PROCESS_BY_CONVERSATION, is_running, process_of};
 use super::*;
 
 /// Writes down what each conversation reads in a file of its own. The one file of the other tests
@@ -26,6 +28,39 @@ pub(super) const READ_BY_CONVERSATION: &str = r"{
   const talks = at > 0 && !process.argv.includes('--print');
   if (talks) process.stdin.on('data', (data) => require('node:fs').appendFileSync(file, data));
 }";
+
+/// What the program does at its start while a file of that name lies beside it. The one that ends
+/// at once has a process of its own draw the screen after its end, so that the app never finds the
+/// screen and still sees the program. The one that asks goes on as ever once its file is gone.
+const STARTS_BADLY: &str = r#"if (process.argv.includes('--settings')) {
+  const { existsSync, writeSync } = require('node:fs');
+  const is = (name) => existsSync(require('node:path').join(__dirname, name));
+  if (is('ends-at-once')) {
+    const draws = "setTimeout(() => process.stdout.write('\\x1b[?1049h\\x1b[?25l'), 500)";
+    const apart = { detached: true, stdio: 'inherit' };
+    require('node:child_process').spawn(process.execPath, ['-e', draws], apart).unref();
+    process.exit(1);
+  }
+  if (is('asks-first')) writeSync(1, '\x1b[?25lWhich color? ');
+  while (is('asks-first')) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+}"#;
+
+/// While the file lies there, the agent asks something in its terminal. Then it takes no paste, and
+/// what is typed goes into a file of its own.
+const ASKS_IN_BETWEEN: &str = r"if (process.argv.includes('--settings')) {
+  const { appendFileSync, existsSync } = require('node:fs');
+  const at = (name) => require('node:path').join(__dirname, name);
+  const pass = process.stdin.emit;
+  process.stdin.emit = function (name, data) {
+    if (name !== 'data' || !existsSync(at('asks-now'))) return pass.apply(this, arguments);
+    appendFileSync(at('not-taken.txt'), data);
+    process.stdout.write('\x1b[?2004l');
+    return true;
+  };
+}";
+
+/// Longer than the minute between two looks for Design agents that nobody needs.
+const NEXT_CLOSED_CHECK: Duration = Duration::from_secs(90);
 
 /// The first message of the task's agent to its Design agent.
 const BRIEF: &str = "Draw the door.";
@@ -210,6 +245,18 @@ async fn owner_notes(
     artifact_id: &str,
     text: &str,
 ) -> Value {
+    let sent = try_notes(core, project, task, artifact_id, text).await;
+    sent.unwrap_or_else(|refusal| panic!("{text}: {refusal}"))
+}
+
+/// The same, with the words the view shows when the note was not sent.
+async fn try_notes(
+    core: &AgentRun,
+    project: &Project,
+    task: &Task,
+    artifact_id: &str,
+    text: &str,
+) -> Result<Value, String> {
     let input = json!({
         "kind": "notes", "artifactId": artifact_id, "version": 1,
         "notes": [{ "number": 1, "board": null, "text": text }],
@@ -217,8 +264,10 @@ async fn owner_notes(
         "capturePngBase64": "cGljdHVyZQ==",
     });
     let asked = json!({ "taskId": task.id, "input": input, "projectId": project.id });
-    let sent = core.send::<local_artifacts::Send>(asked).await;
-    serde_json::to_value(sent).unwrap()
+    let asked: local_artifacts::Send = serde_json::from_value(asked).unwrap();
+    let sent = core.window.request(&asked).await;
+    let sent = sent.map_err(|refusal| refusal.to_string())?;
+    Ok(serde_json::to_value(sent).unwrap())
 }
 
 /// The word that follows `lead` in what an agent has read.
@@ -654,5 +703,209 @@ async fn without_a_design_agent_a_note_goes_to_the_tasks_agent_or_waits_for_its_
     assert_eq!(read.matches("Make it green.").count(), 1, "{seen}");
     // The first note was not held, and does not come once more.
     assert_eq!(read.matches("Make it blue.").count(), 1, "{seen}");
+    core.finish_run().await;
+}
+
+/// Each failed start is told to whoever sent the note, and the note is not kept for later. An agent
+/// that asks something at its start is left running, so that the owner can answer it.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_design_agent_that_does_not_start_says_why_and_one_that_asks_gets_the_next_note() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    also_in_the_agent(&core, &READ_BY_CONVERSATION.replace('\n', " "));
+    also_in_the_agent(&core, STARTS_BADLY);
+    let project = core.project().await;
+    keep_conversations_by_project(&core, &project);
+    let (task, own) = task_with_agent(&core, &project).await;
+    let page = Path::new(&project.path).join("door.html");
+    fs::write(&page, "<h1>A door</h1>").unwrap();
+    let asked = json!({ "path": page, "name": "The door" });
+    let id = id_in(&own.does("kangentic_artifact_save", asked).await);
+    core.set(json!({ "artifacts": { "designAgent": { "agent": "claude" } } }))
+        .await;
+    let note = async |text: &str| try_notes(&core, &project, &task, &id, text).await;
+    let beside = |name: &str| core.folder.path().join(name);
+
+    let agent_is_at = |path: &Path| json!({ "agent": { "cliPaths": { "claude": path } } });
+    core.set(agent_is_at(&beside("nowhere/claude"))).await;
+    let refused = note("Make it green.").await.unwrap_err();
+    let not_there = "Kangentic cannot find Claude Code on this machine. Choose another Design \
+                     agent in Settings, Artifacts.";
+    assert_eq!(refused, not_there);
+    core.set(agent_is_at(&beside("claude.js"))).await;
+
+    fs::write(beside("ends-at-once"), "").unwrap();
+    let refused = note("Make it red.").await.unwrap_err();
+    assert_eq!(refused, "The Design agent exited as it started.");
+    fs::remove_file(beside("ends-at-once")).unwrap();
+    assert_eq!(kept_conversation(&core, &project.id, &task.id), None);
+
+    fs::write(beside("asks-first"), "").unwrap();
+    let waits = "The Design agent is waiting for an answer in its terminal.";
+    // The second one finds the agent that the first one started.
+    for text in ["Make it black.", "Make it white."] {
+        assert_eq!(note(text).await.unwrap_err(), waits, "{text}");
+    }
+    fs::remove_file(beside("asks-first")).unwrap();
+    let sent = found("the note goes to the agent that asked", async || {
+        note("Make it blue.").await.ok()
+    })
+    .await;
+    assert_eq!(sent["outcome"], "sent", "{sent}");
+    let kept = found("the task keeps the conversation", async || {
+        kept_conversation(&core, &project.id, &task.id)
+    })
+    .await;
+    assert_eq!(sent["sessionId"], kept["sessionId"], "{kept}");
+    let conversation = kept["agentSessionId"].as_str().unwrap();
+    until("the note is read", LIMIT, || {
+        read_by(&core, conversation).contains("Make it blue.")
+    })
+    .await;
+    let read = read_by(&core, conversation);
+    assert_eq!(read.matches("Make it").count(), 1, "{read}");
+    // The one of the task and the one that asked, which was not started again.
+    assert_eq!(core.started_with("--session-id"), 2);
+    core.finish_run().await;
+}
+
+/// A note that the agent did not take leaves nothing behind: no picture, and no words that the next
+/// version would name as what it answers.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_note_that_the_design_agent_cannot_take_is_told_and_its_picture_goes_with_it() {
+    let core = AgentRun::begin(TestBox::here().unwrap()).await;
+    also_in_the_agent(&core, ASKS_IN_BETWEEN);
+    let mut studio = Studio::of(core, &[BRIEF]).await;
+    studio.reads(BRIEF).await;
+    let page = studio.draw("A door");
+    let first = json!({ "path": page, "name": "The door" });
+    let id = id_in(&studio.design.does("kangentic_artifact_save", first).await);
+    let (core, project, task) = (&studio.core, &studio.project, &studio.task);
+    let picture_in = |read: &str| {
+        let picture = word_after(read, "The view as the owner saw it: @");
+        Path::new(&project.path).join(picture)
+    };
+
+    let asks = core.folder.path().join("asks-now");
+    fs::write(&asks, "").unwrap();
+    let refused = try_notes(core, project, task, &id, "Make it blue.").await;
+    let words = "Agent has a permission prompt or modal open. Resolve it in the terminal, then \
+                 send again.";
+    assert_eq!(refused.unwrap_err(), words);
+    let not_taken = fs::read_to_string(core.folder.path().join("not-taken.txt")).unwrap();
+    assert!(not_taken.contains("Make it blue."), "{not_taken}");
+    // A second Enter could have said yes to what the agent asks.
+    assert_eq!(not_taken.matches('\r').count(), 1, "{not_taken:?}");
+    let picture = picture_in(&not_taken);
+    until("the picture is gone", LIMIT, || !picture.exists()).await;
+    let page = serde_json::to_value(studio.listed().await.remove(0)).unwrap();
+    assert_eq!(page["pendingPrompt"], Value::Null, "{page}");
+
+    fs::remove_file(asks).unwrap();
+    let sent = owner_notes(core, project, task, &id, "Make it red.").await;
+    assert_eq!(sent["outcome"], "sent", "{sent}");
+    assert_eq!(sent["sessionId"], json!(studio.session), "{sent}");
+    studio.reads("Make it red.").await;
+    studio.reads("</artifact>").await;
+    let read = studio.read();
+    assert!(!read.contains("Make it blue."), "{read}");
+    assert_eq!(fs::read(picture_in(&read)).unwrap(), b"picture");
+    let page = serde_json::to_value(studio.listed().await.remove(0)).unwrap();
+    assert_eq!(page["pendingPrompt"], json!(["Make it red."]));
+    studio.core.finish_run().await;
+}
+
+/// No window shows either task. An agent with something typed and not sent is not ended, because
+/// the owner would lose it.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_design_agent_at_rest_ends_while_its_task_is_closed_and_the_next_message_resumes_it() {
+    let mut studio = Studio::open(&[BRIEF]).await;
+    studio.reads(BRIEF).await;
+    let (core, project) = (&studio.core, &studio.project);
+    let (other, others_own) = task_with_agent(core, project).await;
+    let asked = json!({ "agent": "design", "message": "Draw the window." });
+    others_own
+        .does("kangentic_send_session_message", asked)
+        .await;
+    let kept = found("the other task keeps its conversation", async || {
+        kept_conversation(core, &project.id, &other.id)
+    })
+    .await;
+    let [typed_in, others] =
+        ["sessionId", "agentSessionId"].map(|name| kept[name].as_str().unwrap().to_owned());
+    until("the other agent has its message", LIMIT, || {
+        read_by(core, &others).contains("Draw the window.")
+    })
+    .await;
+    type_in_terminal(core, &typed_in, "Not so").await;
+    until("the owner's words are typed", LIMIT, || {
+        read_by(core, &others).ends_with("Not so")
+    })
+    .await;
+
+    let folder = Path::new(&project.path).join(".kangentic/sessions");
+    assert!(folder.join(&studio.session).exists());
+    until("the agent at rest has ended", NEXT_CLOSED_CHECK, || {
+        !folder.join(&studio.session).exists()
+    })
+    .await;
+    sleep(TURN_OVER).await;
+    assert!(folder.join(&typed_in).exists());
+
+    let resumed = format!("--resume {}", studio.conversation);
+    assert_eq!(core.started_with(&resumed), 0);
+    let asked = json!({ "agent": "design", "message": "Draw the roof." });
+    let answer = studio.own.does("kangentic_send_session_message", asked);
+    let answer = answer.await;
+    assert!(answer.contains("Design agent is starting"), "{answer}");
+    studio.reads("Draw the roof.").await;
+    assert_eq!(core.started_with(&resumed), 1);
+    studio.core.finish_run().await;
+}
+
+/// The shell of an agent that has ended would run a note as a command. For the first 30 seconds
+/// after its start an agent may still come, so the app does not end that shell yet.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_note_never_goes_into_the_shell_that_the_tasks_agent_left() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    also_in_the_agent(&core, PROCESS_BY_CONVERSATION);
+    let project = core.project().await;
+    let (task, own) = task_with_agent(&core, &project).await;
+    core.agent_with("Fix the door").await;
+    let page = Path::new(&project.path).join("door.html");
+    fs::write(&page, "<h1>A door</h1>").unwrap();
+    let asked = json!({ "path": page, "name": "The door" });
+    let id = id_in(&own.does("kangentic_artifact_save", asked).await);
+    let its_session = async || {
+        let live = core.send::<sessions::List>(json!({})).await;
+        let live = serde_json::to_value(live).unwrap();
+        let mut live = live.as_array().unwrap().iter();
+        live.find(|one| one["taskId"] == json!(task.id)).cloned()
+    };
+    let session = its_session().await.unwrap();
+    let conversation = session["agentSessionId"].as_str().unwrap();
+    let process = process_of(&core, conversation).to_string();
+    let ended = Command::new("kill").args(["-KILL", &process]).status();
+    assert!(ended.unwrap().success());
+    until("the agent has ended", LIMIT, || {
+        !is_running(&core, conversation)
+    })
+    .await;
+
+    let note = async || try_notes(&core, &project, &task, &id, "Make it blue.").await;
+    let refused = note().await.unwrap_err();
+    assert_eq!(refused, "The agent just exited. Try again in a minute.");
+    let still = its_session().await.unwrap();
+    assert_eq!(still["status"], "running", "{still}");
+    let held = found("the note is taken", async || note().await.ok()).await;
+    assert_eq!(held["outcome"], "held", "{held}");
+    let left = its_session().await;
+    assert!(
+        left.as_ref().is_none_or(|one| one["status"] != "running"),
+        "{left:?}"
+    );
     core.finish_run().await;
 }
