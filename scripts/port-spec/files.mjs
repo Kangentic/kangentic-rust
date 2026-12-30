@@ -54,7 +54,10 @@ export function readGroups(root) {
     .map(([name, { specs }]) => [name, (specs ?? []).map((spec) => spec.replace(/^tests\//, ''))]));
 }
 
-/** The specs a word of the command line names: a group, `screens`, `end-to-end`, or a file with or without its folder and ending. */
+/**
+ * The specs a word of the command line names: a group, `screens`, `end-to-end`, or a file with or without its folder and ending.
+ * With the ending `.rs` it is the file in Rust alone, also while its old one is still there.
+ */
 export function specsNamed(word, { specs, groups }) {
   const tier = TIERS.find((one) => word === one || word === path.posix.basename(FOLDERS[one]));
   if (tier) return specs.filter((spec) => spec.startsWith(`${tier}/`));
@@ -71,7 +74,7 @@ export function specsNamed(word, { specs, groups }) {
     : file.replace(/^(.*\/)?tests\//, '').replace(/^app\/screens\//, 'ui/').replace(/^app\/end-to-end\//, 'e2e/'));
   const found = specs.filter((spec) => {
     const name = plain(spec);
-    return name === wanted || name.endsWith(`/${wanted}`);
+    return (name === wanted || name.endsWith(`/${wanted}`)) && (isRust(spec) || !file.endsWith('.rs'));
   });
   if (found.length === 0) throw new Error(`There is no group and no spec with the name ${word}`);
   return found;

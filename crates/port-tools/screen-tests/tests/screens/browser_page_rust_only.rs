@@ -51,6 +51,14 @@ pub const FILE: File = File::free(&[
         "an assertion tells what it saw when a property is another one",
         property,
     ),
+    (
+        "a page without a clock cannot be paused",
+        page_without_clock,
+    ),
+    (
+        "a page that answers for a server goes when nobody has it",
+        page_with_routes,
+    ),
     ("a browser that has ended answers no more", ended_browser),
     ("an assertion that does not hold fails the case", unmet),
     ("nobody waits until a toast is gone by itself", no_toast),
@@ -183,6 +191,14 @@ fn focus_and_events() {
 
 fn property() {
     page::an_assertion_tells_what_it_saw_when_a_property_is_another_one(&plain_browser());
+}
+
+fn page_without_clock() {
+    page::a_page_without_a_clock_cannot_be_paused(&plain_browser());
+}
+
+fn page_with_routes() {
+    page::a_page_that_answers_for_a_server_goes_when_nobody_has_it(&plain_browser());
 }
 
 fn ended_browser() {

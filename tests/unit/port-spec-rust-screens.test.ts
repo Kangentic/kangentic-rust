@@ -55,6 +55,8 @@ describe('screen tests in Rust', () => {
   it('reads the names of the cases from the list, and nothing below it', () => {
     expect(casesIn(FILE)).toEqual(['short', 'a group > a name with (brackets, ) and "quotes", and the option\'s word']);
     expect(casesIn(FILE.replace('free', 'in_order'))).toHaveLength(2);
+    expect(casesIn('pub const FILE: File = File::free(&[(\n    "one [alone]",\n    alone,\n)]);\n')).toEqual(['one [alone]']);
+    expect(casesIn('pub const FILE: File = File::free(&[("short", short)]);\n')).toEqual(['short']);
     expect(casesIn('fn main() {}')).toEqual([]);
   });
 
@@ -64,7 +66,7 @@ describe('screen tests in Rust', () => {
     expect(files.length).toBeGreaterThan(0);
     for (const name of files) {
       const text = fs.readFileSync(path.join(ROOT, RUST_SCREENS, name), 'utf8');
-      const rows = /^pub const FILE[\s\S]*?^\]\);/m.exec(text)?.[0].match(/(?:^ {4}\(".*|^ {4}\()$/gm) ?? [];
+      const rows = /^pub const FILE[\s\S]*?\]\);$/m.exec(text)?.[0].match(/(?:^ {4}\(".*|^ {4}\(|&\[\(.*)$/gm) ?? [];
       expect(casesIn(text), name).toHaveLength(rows.length);
       expect(rows.length, name).toBeGreaterThan(0);
       expect(list).toContain(`("${name.slice(0, -3)}",&${name.slice(0, -3)}::FILE)`);
@@ -83,6 +85,7 @@ describe('screen tests in Rust', () => {
   it('finds the old and the new file by one word, written with either line', () => {
     const specs = ['ui/toast-behavior.spec.ts', 'ui/toast_behavior.rs', 'ui/board-search.spec.ts'];
     for (const word of ['toast-behavior', 'toast_behavior']) expect(specsNamed(word, { specs, groups: new Map() })).toEqual(specs.slice(0, 2));
+    for (const word of ['toast_behavior.rs', `${RUST_SCREENS}/toast_behavior.rs`]) expect(specsNamed(word, { specs, groups: new Map() })).toEqual([specs[1]]);
     expect(pairOf('toast-behavior', { specs, groups: new Map() })).toEqual({ old: specs[0], new: specs[1] });
     expect(() => pairOf('board-search', { specs, groups: new Map() })).toThrow('not one old and one new file');
     expect(() => pairOf('toast-behavior', { specs: [specs[1]], groups: new Map() })).toThrow('it has moved already');

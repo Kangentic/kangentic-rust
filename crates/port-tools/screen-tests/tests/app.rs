@@ -10,6 +10,8 @@ use crate::steps::{from_script, root};
 
 /// The window most tests use.
 pub const WINDOW: (u32, u32) = (1920, 1080);
+/// The smallest window the app can have.
+pub const WINDOW_FLOOR: (u32, u32) = (964, 600);
 
 /// The script that answers in place of the core.
 fn mock() -> &'static str {
@@ -48,7 +50,15 @@ pub fn open_app(how: &Open, scripts: &[&str]) -> Page {
 
 /// The same, with scripts that run before the mock too. It reads its settings as it loads.
 #[track_caller]
-fn open_app_after(how: &Open, first: &[&str], scripts: &[&str]) -> Page {
+pub fn open_app_after(how: &Open, first: &[&str], scripts: &[&str]) -> Page {
+    let page = mock_page(how, first, scripts);
+    load_app(&page);
+    page
+}
+
+/// The same page before it loads the app, for a test that gives it a clock or listens to its requests first.
+#[track_caller]
+pub fn mock_page(how: &Open, first: &[&str], scripts: &[&str]) -> Page {
     let page = Page::open(how);
     for script in first {
         page.add_init_script(script);
@@ -57,11 +67,15 @@ fn open_app_after(how: &Open, first: &[&str], scripts: &[&str]) -> Page {
     for script in scripts {
         page.add_init_script(script);
     }
+    page
+}
+
+#[track_caller]
+pub fn load_app(page: &Page) {
     page.goto(&format!(
         "http://localhost:{}",
         from_script("PLAYWRIGHT_VITE_PORT")
     ));
-    page
 }
 
 #[track_caller]
@@ -160,9 +174,9 @@ pub fn dismiss_onboarding_checklist(page: &Page) {
 #[track_caller]
 pub fn computed_color(page: &Page, color: &str) -> Value {
     page.evaluate_with(
-        "(value) => {
+        "(color) => {
           const probe = document.createElement('span');
-          probe.style.color = value;
+          probe.style.color = color;
           document.body.appendChild(probe);
           const resolved = getComputedStyle(probe).color;
           probe.remove();

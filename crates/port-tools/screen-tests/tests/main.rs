@@ -9,6 +9,14 @@
 )]
 
 mod app;
+mod artifacts;
+#[expect(
+    dead_code,
+    reason = "files that are still in TypeScript need more of it than those here"
+)]
+mod board;
+mod browser_pane;
+mod diff_editor;
 #[expect(
     dead_code,
     reason = "files that are still in TypeScript need more of it than those here"
@@ -18,13 +26,25 @@ mod expect;
     dead_code,
     reason = "files that are still in TypeScript need more of it than those here"
 )]
+mod gestures;
+#[expect(
+    dead_code,
+    reason = "files that are still in TypeScript need more of it than those here"
+)]
 mod locator;
+mod monitor_writes;
 #[expect(
     dead_code,
     reason = "files that are still in TypeScript need more of it than those here"
 )]
 mod page;
+mod pane_scripts;
 mod steps;
+#[expect(
+    dead_code,
+    reason = "files that are still in TypeScript need more of it than those here"
+)]
+mod terminal;
 
 // What stands above keeps the claims of Rust, and what stands below gets those of this one, which count. So a part with claims that
 // belong to a test, such as a helper that had `expect` in TypeScript, goes below.
@@ -33,6 +53,7 @@ mod counted;
 
 mod runner;
 mod screens;
+mod values;
 
 use std::process::ExitCode;
 

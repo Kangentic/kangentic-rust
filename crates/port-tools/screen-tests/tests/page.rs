@@ -6,9 +6,11 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::{Rc, Weak};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use kangentic_browser_page::{Browser, Button, Context, ContextOptions, Error, Launch, Media};
+use kangentic_browser_page::{
+    Browser, Button, Context, ContextOptions, Error, Launch, Media, Request, Route, RouteId,
+};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -21,6 +23,11 @@ const NOTE: &str = "[port-rig] ";
 const DRAWN: &str = "[port-rig-drawn] ";
 /// The editor library's errors that the app caught and wrote to the console.
 const EDITOR_ERROR: &str = "[MONACO]";
+/// Errors of the editor library that the app leaves alone, because nothing breaks with them.
+const BENIGN: [&str; 2] = [
+    "TextModel got disposed before DiffEditorWidget model got reset",
+    "trying to pop an empty stack",
+];
 const KEPT_PER_CASE: usize = 30;
 /// How long a browser may take to say that it is there.
 const PATIENCE: Duration = Duration::from_secs(10);
@@ -61,6 +68,17 @@ thread_local! {
     static PICTURES: RefCell<Option<(String, usize)>> = const { RefCell::new(None) };
 }
 
+/// The date of the page in milliseconds. It is not that of the computer.
+fn page_now() -> i64 {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("the clock is right");
+    let shift: i64 = from_script("PORT_SPEC_DATE_SHIFT")
+        .parse()
+        .expect("a number of milliseconds");
+    i64::try_from(now.as_millis()).expect("it is not that late") + shift
+}
+
 /// Waits until all that the open pages have said is kept.
 fn hear_open_pages() {
     let open = OPEN.with_borrow_mut(|open| {
@@ -89,6 +107,14 @@ pub fn page_errors() -> Vec<String> {
             .all_errors
             .clone()
     })
+}
+
+/// The same without those that the app leaves alone.
+#[must_use]
+pub fn unexpected_errors() -> Vec<String> {
+    let mut errors = page_errors();
+    errors.retain(|error| !BENIGN.iter().any(|benign| error.contains(benign)));
+    errors
 }
 
 /// The errors that stand in the console since the case began, whoever wrote them.
@@ -429,6 +455,59 @@ impl Page {
     #[track_caller]
     pub fn emulate_media(&self, how: &Media) {
         must("another medium", self.engine().emulate_media(how));
+    }
+
+    /// Gives the page a clock that the test moves, in milliseconds. It begins at this date, or at the page's own, and goes on by itself
+    /// until it is paused. Install it before the page loads, so that all its timers are of this clock.
+    #[track_caller]
+    pub fn install_clock(&self, time: Option<i64>) {
+        let now = page_now();
+        let installed = self.engine().clock().install(time.unwrap_or(now), now);
+        must("a clock", installed);
+    }
+
+    /// Goes on to this date and stands still there. Each timer until then rings once at most.
+    #[track_caller]
+    pub fn pause_clock_at(&self, time: i64) {
+        must("a paused clock", self.engine().clock().pause_at(time));
+    }
+
+    #[track_caller]
+    pub fn resume_clock(&self) {
+        must("a clock that goes on", self.engine().clock().resume());
+    }
+
+    /// Jumps ahead. Each timer until then rings once at most.
+    #[track_caller]
+    pub fn fast_forward(&self, ticks: i64) {
+        must("a later time", self.engine().clock().fast_forward(ticks));
+    }
+
+    /// Goes ahead, and rings each timer as often as it is due.
+    #[track_caller]
+    pub fn run_for(&self, ticks: i64) {
+        must("a later time", self.engine().clock().run_for(ticks));
+    }
+
+    /// Hands the requests that `is_wanted` says yes to over to the handler, in place of the server.
+    #[track_caller]
+    pub fn route(
+        &self,
+        is_wanted: impl Fn(&Request) -> bool + Send + Sync + 'static,
+        handler: impl Fn(Route) + Send + Sync + 'static,
+    ) -> RouteId {
+        must("a route", self.engine().route(is_wanted, handler))
+    }
+
+    #[track_caller]
+    pub fn unroute(&self, id: RouteId) {
+        must("no route", self.engine().unroute(id));
+    }
+
+    /// Hands each request of the page to the listener. Call it before the page loads.
+    #[track_caller]
+    pub fn on_request(&self, listener: impl Fn(&Request) + Send + 'static) {
+        must("the ears of a page", self.engine().on_request(listener));
     }
 }
 

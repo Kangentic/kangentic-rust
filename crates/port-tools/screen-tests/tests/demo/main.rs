@@ -25,6 +25,7 @@ mod steps;
 #[path = "../counted.rs"]
 mod counted;
 
+#[expect(dead_code, reason = "the screen tests need more of it than those here")]
 #[path = "../runner.rs"]
 mod runner;
 

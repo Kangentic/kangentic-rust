@@ -24,6 +24,11 @@ pub const FILE: File = File::free(&[
     ("tells the focus as Playwright does", tells_the_focus),
     ("clicks as Playwright does", clicks),
     ("fills and types as Playwright does", fills),
+    ("tells the time as Playwright does", tells_the_time),
+    (
+        "answers in place of a server as Playwright does",
+        answers_requests,
+    ),
 ]);
 
 fn finds() {
@@ -83,4 +88,12 @@ fn clicks() {
 fn fills() {
     set_timeout(60_000);
     answers::fills_and_types(&plain_browser());
+}
+
+fn tells_the_time() {
+    answers::tells_the_time(&plain_browser());
+}
+
+fn answers_requests() {
+    answers::answers_in_place_of_a_server(&plain_browser());
 }
