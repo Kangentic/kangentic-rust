@@ -8,6 +8,7 @@ sources:
   - resource: crates/main/core/src/agent/may_start.rs
   - resource: crates/main/program/src/place.rs
   - resource: crates/app/src/live.rs
+  - resource: crates/app/src/page_linker.rs
   - resource: crates/app/src/preview.rs
   - resource: crates/app/src/preview/updates.rs
   - resource: crates/app/src/preview/markup.rs
@@ -187,7 +188,8 @@ task that is open in it.
 
 How long logic takes depends on where it is: 6 to 32 seconds in `ui-board` and 9 to 34 in `ui-common`, while other tasks compile too. In a preview the
 edited crate is compiled, and a crate that uses it only when it can see the change. An edit inside a plain function is seen by none. A generic, `const` or `#[inline]` one is. Then only the
-object files that the edit reaches are linked into the patch. Markup inside a closure that a component is given, such as `draw` of `Tooltip`,
+object files that the edit reaches are linked into the patch. Cargo's folder may be a link to another disk.
+A folder that lies outside of the checkout, as with `CARGO_TARGET_DIR`, is another matter: each edit of logic then draws the page anew, and the log says so. Markup inside a closure that a component is given, such as `draw` of `Tooltip`,
 counts as logic. The preview skill has a table of what each kind of edit does and how long it takes.
 
 `dx` sends a change of markup to the page and compiles nothing. When it then builds a patch for another crate, the page drops that markup, and so

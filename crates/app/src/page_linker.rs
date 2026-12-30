@@ -4,11 +4,13 @@
 //! then takes all of that in. For an edit in `ui-board` that is 100 MB. This links only the object files that the edit
 //! reaches (`crates/port-tools/page-patch`), some 5 of 568, and `dx` takes all else from the page by its name, as it does with the libraries.
 //!
-//! When it cannot tell what an edit reaches, it links what `dx` asked for. That takes longer and shows the same.
+//! When it cannot tell what an edit reaches, it links what `dx` asked for. That takes longer, and the page is drawn anew: an open
+//! dialog and what is typed in it are gone.
 
 use std::env;
 use std::ffi::OsString;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::thread;
@@ -27,6 +29,9 @@ pub const NAME: &str = if cfg!(windows) {
 } else {
     "wasm-ld"
 };
+
+/// Where `dx` has the words of Cargo's own link written down. It reads them once Cargo has ended.
+const WORDS_OF_CARGO: &str = "DX_LINK_ARGS_FILE";
 
 /// In the live folder. What the first build of the page is made of.
 const FIRST_BUILD: &str = "first-build";
@@ -47,16 +52,33 @@ pub fn link_page() -> ExitCode {
     let real = PathBuf::from(env::var_os(REAL).unwrap_or_default());
     let words = words_in(&arguments);
     let code = match (wanted(&words), live_folder()) {
-        (Wanted::Nothing(file), _) => match fs::write(file, EMPTY_MODULE) {
-            Ok(()) => Some(0),
-            Err(error) => {
-                eprintln!("cannot write {}: {error}", file.display());
-                None
+        (Wanted::Nothing(file), _) => {
+            let named = env::var_os(WORDS_OF_CARGO)
+                .map_or(Ok(()), |asked| name_as_cargo(Path::new(&asked), file));
+            if let Err(error) = named {
+                say(&format!(
+                    "Logic edits may draw the page anew, because its libraries could not be named: {error}"
+                ));
             }
-        },
-        (Wanted::Page, Some(folder)) => link_and_note(&words, &folder.join(FIRST_BUILD), || {
-            pass_on(&real, &arguments)
-        }),
+            match fs::write(file, EMPTY_MODULE) {
+                Ok(()) => Some(0),
+                Err(error) => {
+                    eprintln!("cannot write {}: {error}", file.display());
+                    None
+                }
+            }
+        }
+        (Wanted::Page, Some(folder)) => {
+            let left_out = beside_the_archive(&words);
+            if left_out > 0 {
+                say(&format!(
+                    "Each logic edit draws the page anew, because dx took {left_out} of its crates for libraries of the compiler. Is Cargo's folder outside of the checkout?"
+                ));
+            }
+            link_and_note(&words, &folder.join(FIRST_BUILD), || {
+                pass_on(&real, &arguments)
+            })
+        }
         (Wanted::Patch, Some(folder)) => match link_small(&words, &folder, &real) {
             Ok(Some(0)) => Some(0),
             Ok(_) => pass_on(&real, &arguments),
@@ -104,6 +126,80 @@ fn wanted(words: &[String]) -> Wanted<'_> {
     } else {
         Wanted::Other
     }
+}
+
+/// Gives each library of the page the path that Cargo has for it, in the words that `dx` reads next.
+///
+/// Cargo's folder can be a link to another disk. The compiler follows it for some libraries and not for others, and `dx` 0.7.10
+/// takes all that do not lie below the checkout for the compiler's own. It keeps those out of the archive of the page. The note
+/// of the first build then lacks them, and the linker leaves out what the page does not use yet.
+fn name_as_cargo(asked: &Path, out: &Path) -> io::Result<()> {
+    let Some(libraries) = out.parent() else {
+        return Ok(());
+    };
+    let words = fs::read_to_string(asked)?;
+    let Some(named) = named_as_cargo(&words, libraries) else {
+        return Ok(());
+    };
+    // Before the words, so that a failure leaves no archive that `dx` would take for one of the new words.
+    if let Some(folder) = libraries.parent() {
+        forget_archives(folder, libraries)?;
+    }
+    fs::write(asked, named)
+}
+
+/// `None` when each has that path already. `libraries` is the folder as Cargo names it, and there is one path on each line.
+fn named_as_cargo(words: &str, libraries: &Path) -> Option<String> {
+    let named: Vec<String> = words
+        .lines()
+        .map(|word| in_folder(Path::new(word), libraries).unwrap_or_else(|| word.to_owned()))
+        .collect();
+    let named = named.join("\n");
+    (named != words.lines().collect::<Vec<_>>().join("\n")).then_some(named)
+}
+
+/// The path in `libraries` of a library that has another one, when both are the same file.
+fn in_folder(library: &Path, libraries: &Path) -> Option<String> {
+    let is_library = library.extension().is_some_and(|ending| ending == "rlib");
+    if !is_library || library.parent() == Some(libraries) {
+        return None;
+    }
+    let named = libraries.join(library.file_name()?);
+    let is_same = fs::canonicalize(&named).ok()? == fs::canonicalize(library).ok()?;
+    is_same.then(|| named.display().to_string())
+}
+
+/// Removes each archive of `dx` that lacks libraries of the page. `dx` knows an archive again by the names, sizes and times of the
+/// libraries and not by their folder, so it would take that one for the new words too.
+fn forget_archives(folder: &Path, libraries: &Path) -> io::Result<()> {
+    for entry in fs::read_dir(folder)? {
+        let list = entry?.path();
+        let name = list.file_name().unwrap_or_default().to_string_lossy();
+        // What `dx` kept out of the archive with the same number.
+        let number = name
+            .strip_prefix("rlibs-")
+            .and_then(|rest| rest.strip_suffix(".txt"));
+        let Some(number) = number else { continue };
+        if named_as_cargo(&fs::read_to_string(&list)?, libraries).is_none() {
+            continue;
+        }
+        // The archive first: without its list `dx` would link the page without the compiler's libraries.
+        let archive = folder.join(format!("libdeps-{number}.a"));
+        if archive.exists() {
+            fs::remove_file(archive)?;
+        }
+        fs::remove_file(&list)?;
+    }
+    Ok(())
+}
+
+/// How many of our own crates `dx` names beside its archive.
+fn beside_the_archive(words: &[String]) -> usize {
+    let libraries = files_in(words, &["rlib"]);
+    let names = libraries.iter().filter_map(|file| file.file_name());
+    names
+        .filter(|name| name.to_string_lossy().starts_with(&format!("lib{OURS}")))
+        .count()
 }
 
 /// The words themselves, or those in the file that they name. `dx` puts each in quotes there, and the compiler each on a line.
@@ -272,6 +368,117 @@ mod tests {
         assert_eq!(
             words_in(&["-o".into(), "app.wasm".into()]),
             ["-o", "app.wasm"]
+        );
+    }
+
+    /// Cargo's folder of a checkout, which is a link to another place. Its libraries are there.
+    struct Linked {
+        _home: tempfile::TempDir,
+        /// As Cargo names it, and where it is.
+        named: PathBuf,
+        real: PathBuf,
+    }
+
+    fn linked() -> Linked {
+        let home = tempfile::tempdir().unwrap();
+        let (elsewhere, target) = (home.path().join("other disk"), home.path().join("target"));
+        fs::create_dir_all(elsewhere.join("wasm-dev").join("deps")).unwrap();
+        #[cfg(windows)]
+        junction::create(&elsewhere, &target).unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&elsewhere, &target).unwrap();
+        let linked = Linked {
+            named: target.join("wasm-dev").join("deps"),
+            real: elsewhere.join("wasm-dev").join("deps"),
+            _home: home,
+        };
+        for name in ["libkangentic_ui_board-1.rlib", "libserde-2.rlib"] {
+            fs::write(linked.real.join(name), "a crate").unwrap();
+        }
+        linked
+    }
+
+    fn line(folder: &Path, name: &str) -> String {
+        folder.join(name).display().to_string()
+    }
+
+    /// `dx` keeps a library out of the page's archive when its path is not below the checkout.
+    #[test]
+    fn a_library_behind_a_link_has_the_path_of_cargo() {
+        let linked = linked();
+        let compilers = linked.real.with_file_name("libcore-3.rlib");
+        fs::write(&compilers, "of the compiler").unwrap();
+        let (compilers, out) = (
+            compilers.display().to_string(),
+            linked.named.join("app-1.wasm"),
+        );
+        let words = |serde: &Path, board: &Path| {
+            [
+                "one.rcgu.o".to_owned(),
+                line(serde, "libserde-2.rlib"),
+                line(board, "libkangentic_ui_board-1.rlib"),
+                // Not there, so nobody knows what it is.
+                line(&linked.real, "libgone-4.rlib"),
+                compilers.clone(),
+                "-o".to_owned(),
+                out.display().to_string(),
+            ]
+            .join("\n")
+        };
+        let asked = linked.named.with_file_name("asked");
+        fs::write(&asked, words(&linked.named, &linked.real)).unwrap();
+        name_as_cargo(&asked, &out).unwrap();
+        let all_as_cargo = words(&linked.named, &linked.named);
+        assert_eq!(fs::read_to_string(&asked).unwrap(), all_as_cargo);
+        fs::write(&asked, words(&linked.real, &linked.real)).unwrap();
+        name_as_cargo(&asked, &out).unwrap();
+        assert_eq!(fs::read_to_string(&asked).unwrap(), all_as_cargo);
+    }
+
+    /// `dx` would take it again, because the names, sizes and times of the libraries are the same.
+    #[test]
+    fn an_archive_without_a_library_of_the_page_goes_with_its_list() {
+        let linked = linked();
+        let (folder, out) = (
+            linked.named.parent().unwrap(),
+            linked.named.join("app-1.wasm"),
+        );
+        let board = "libkangentic_ui_board-1.rlib";
+        let write = |number: &str, kept_out: &str| {
+            fs::write(folder.join(format!("rlibs-{number}.txt")), kept_out).unwrap();
+            fs::write(folder.join(format!("libdeps-{number}.a")), "").unwrap();
+        };
+        write("lacks", &line(&linked.real, board));
+        write("whole", "/of the compiler/libcore-3.rlib");
+        let left = || {
+            let files = fs::read_dir(folder).unwrap();
+            let names = files.map(|file| file.unwrap().file_name().into_string().unwrap());
+            let mut names: Vec<String> = names.filter(|name| name.contains('-')).collect();
+            names.sort();
+            names
+        };
+        let asked = folder.join("asked");
+        fs::write(&asked, line(&linked.named, board)).unwrap();
+        name_as_cargo(&asked, &out).unwrap();
+        assert_eq!(
+            left().len(),
+            4,
+            "a build without a wrong path takes nothing away"
+        );
+        fs::write(&asked, line(&linked.real, board)).unwrap();
+        name_as_cargo(&asked, &out).unwrap();
+        assert_eq!(left(), ["libdeps-whole.a", "rlibs-whole.txt"]);
+    }
+
+    #[test]
+    fn counts_the_crates_that_dx_keeps_out_of_its_archive() {
+        let page = "--whole-archive libdeps-1.a --no-whole-archive deps/libkangentic_ui_kit-1.rlib deps/libserde-2.rlib lib/libcore-3.rlib";
+        assert_eq!(beside_the_archive(&words(page)), 1);
+        assert_eq!(
+            beside_the_archive(&words(
+                "one.o --whole-archive libdeps-1.a lib/libcore-3.rlib"
+            )),
+            0
         );
     }
 
