@@ -300,7 +300,7 @@ fn reads_every_crate_of_a_checkout_and_every_file_of_a_crate() {
         "crates/main/pty/host/src/deep/open.rs",
         "pub fn open() { CommandBuilder::new(shell); }",
     );
-    let user = "autotests = false\nname = \"user\"\n[dependencies]\nkangentic-pty.workspace = true\n[[test]]\npath = \"tests/main.rs\"\n";
+    let user = "autotests = false\nname = \"user\"\n[dependencies]\ndioxus.workspace = true\nkangentic-pty.workspace = true\n[[test]]\npath = \"tests/main.rs\"\n";
     write("crates/user/Cargo.toml", user);
     write("crates/user/tests/main.rs", "mod deep;");
     write("crates/user/tests/deep/mod.rs", "mod opens;");
@@ -316,6 +316,13 @@ fn reads_every_crate_of_a_checkout_and_every_file_of_a_crate() {
     assert_eq!((code, says.as_str()), (1, ""));
     let wanted = "safety: crates/user/tests/deep/opens.rs:1: opens can start or end a process, through open\n";
     assert!(errors.starts_with(wanted), "{errors}");
+    write(
+        "crates/user/tests/deep/opens.rs",
+        "fn Row() -> Element { assert!(a); }",
+    );
+    let (code, says, errors) = check();
+    assert_eq!((code, says.as_str()), (1, ""));
+    assert!(errors.starts_with("safety: crates/user/tests/deep/opens.rs:1: this claim runs"));
     write("crates/user/tests/deep/opens.rs", "");
     write("crates/user/tests/lost.rs", "");
     let (code, _, errors) = check();
@@ -330,6 +337,68 @@ fn does_not_pass_a_folder_that_has_no_crates_to_read() {
     let ended = run(root.path(), &["safety", root.path().to_str().unwrap()], "");
     assert_eq!((ended.code, ended.stdout.as_str()), (1, ""));
     assert!(ended.stderr.starts_with("safety: "), "{}", ended.stderr);
+}
+
+mod claims {
+    use super::{RustCrate, made_up};
+    use kangentic_repo_tools::safety::claims::swallowed_claims;
+
+    /// A crate that draws, with this code.
+    fn drawing(text: &str) -> RustCrate {
+        RustCrate {
+            manifest: "[dependencies]\ndioxus.workspace = true\n".to_owned(),
+            ..made_up("one", text, &[])
+        }
+    }
+
+    /// The lines of the claims that are found in it.
+    fn lines(text: &str) -> Vec<usize> {
+        let found = swallowed_claims(&[drawing(text)]);
+        let line = |claim: &String| {
+            let rest = claim.strip_prefix("crates/one/src/lib.rs:")?;
+            rest.split(':').next()?.parse().ok()
+        };
+        found
+            .iter()
+            .map(|claim| line(claim).unwrap_or_else(|| panic!("{claim}")))
+            .collect()
+    }
+
+    #[test]
+    fn finds_a_claim_where_something_is_drawn() {
+        for drawn in [
+            "#[component]\nfn Row(at: usize) -> Element {\n    assert!(at > 0);\n}",
+            "\nfn row<T>(at: T) -> dioxus::prelude::Element where T: Clone {\n    debug_assert_eq!(at, 1);\n}",
+            "impl Screens for Fake {\n    fn row(&self) -> Element {\n        case.assert_returns(&1); }\n}",
+            "\nfn use_row() {\n    assert_ne!(at, 0);\n}",
+            "fn on() {\n    let row = use_hook(|| (made(),\n        assert_matches!(at, 1)));\n}",
+            "fn on() {\n    use_hook_with_cleanup(|| {\n        assert!(at); }, drop);\n}",
+        ] {
+            assert_eq!(lines(drawn), [3], "{drawn}");
+        }
+        let two = "fn row() -> Element { use_hook(|| assert!(a)); }\nfn more() -> Element { assert!(a);\nassert!(b) }";
+        assert_eq!(lines(two), [1, 2, 3]);
+    }
+
+    #[test]
+    fn leaves_a_claim_alone_that_fails_its_test() {
+        for counts in [
+            // Beside the component and behind the hook.
+            "fn Row() -> Element { rsx! {} }\n#[test] fn row() { assert!(drawn()); }",
+            "#[test] fn row() { draw(|| { use_hook(|| made()); }); assert!(drawn()); }",
+            // It takes something that draws, and draws nothing itself.
+            "fn compare(draw: impl Fn() -> Element) { assert_eq!(drawn(draw), 1); }",
+            "trait Screens { fn row(&self) -> Element; }\nfn check() { assert!(a); }",
+            // A panic on purpose, a comment and a text.
+            "fn Row() -> Element { panic!(\"on purpose\") }",
+            "fn Row() -> Element { /* assert!(a) */ say(\"assert!(a)\") }",
+        ] {
+            assert_eq!(lines(counts), [0; 0], "{counts}");
+        }
+        // This crate draws nothing, so its `use_` is no hook.
+        let plain = made_up("one", "fn use_link() { assert!(a); }", &[]);
+        assert_eq!(swallowed_claims(&[plain]), [""; 0]);
+    }
 }
 
 mod test_programs {

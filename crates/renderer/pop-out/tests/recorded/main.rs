@@ -417,6 +417,7 @@ fn play(case: &Case, is_mac: bool) {
         let was_closing = WindowClosing::page().is_closing();
         playing.step(step);
         playing.settle();
+        assert_eq!(page().needless_links.get(), 0, "new links after {step}");
         let now = playing.shows();
         let mut part = Map::new();
         let mut put = |name: &str, is_there: bool, value: Value| {

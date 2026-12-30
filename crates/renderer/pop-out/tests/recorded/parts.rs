@@ -1,7 +1,7 @@
 //! What the windows take from other crates, as `fixtures/record/pop-out-parts.ts` stands in for it. A component
 //! draws one `<other-part>` with its properties, and a function writes down that it was called.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 
@@ -87,6 +87,8 @@ pub struct FakePage {
     pub stops: Rc<RefCell<Vec<String>>>,
     pub acts: RefCell<HashMap<&'static str, Act>>,
     pub watched_workflows: RefCell<Vec<String>>,
+    /// How often a diff got another object for the same links.
+    pub needless_links: Cell<usize>,
     names: Names,
 }
 
@@ -720,7 +722,11 @@ impl AppScreens for FakeWindow {
         let links = viewer.linked_files.listed.clone();
         let last = use_hook(|| Rc::new(RefCell::new(None::<Ids>)));
         let before = last.replace(Some(links.clone()));
-        assert!(before.is_none_or(|before| before == links || *before != *links));
+        // A claim in here would fail no test. The play looks at the number.
+        if before.is_some_and(|before| before != links && *before == *links) {
+            let needless = &page().needless_links;
+            needless.set(needless.get() + 1);
+        }
         let (open, change_mode) = (viewer.linked_files.open, viewer.on_view_mode_change);
         page().can("DiffViewer.open", move |with| {
             open(with[0].as_str().unwrap().to_owned())

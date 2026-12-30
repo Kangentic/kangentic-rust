@@ -42,7 +42,7 @@ static WHERE: LazyLock<Regex> = LazyLock::new(|| pattern(r"(?-u:\b)where(?-u:\b)
 static FOR: LazyLock<Regex> = LazyLock::new(|| pattern(r"(?-u:\b)for(?-u:\b)"));
 static TYPE: LazyLock<Regex> =
     LazyLock::new(|| pattern(r"^[\s&]*(?:mut\s+|dyn\s+)?(?:(?-u:\w)+\s*::\s*)*((?-u:\w)+)"));
-static FN: LazyLock<Regex> = LazyLock::new(|| pattern(r"(?-u:\b)fn\s+((?-u:\w)+)"));
+pub(super) static FN: LazyLock<Regex> = LazyLock::new(|| pattern(r"(?-u:\b)fn\s+((?-u:\w)+)"));
 static IS_TEST: LazyLock<Regex> =
     LazyLock::new(|| pattern(r"#\[\s*(?:(?-u:\w)+\s*::\s*)*(?:test|rstest|test_case)(?-u:\b)"));
 static IS_IGNORED: LazyLock<Regex> = LazyLock::new(|| {
@@ -135,7 +135,7 @@ fn implemented_type(header: &str) -> Option<String> {
 }
 
 /// Where the body of the function that begins at `start` opens. One without a body has none.
-fn body_of(code: &str, start: usize) -> Option<usize> {
+pub(super) fn body_of(code: &str, start: usize) -> Option<usize> {
     let mut depth = 0_i32;
     for (index, byte) in code.bytes().enumerate().skip(start) {
         match byte {

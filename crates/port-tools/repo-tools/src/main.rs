@@ -17,7 +17,7 @@ cargo tools notices --repo             writes THIRD_PARTY_NOTICES
 cargo tools notices <file>             writes the license texts of all that is in a package
 cargo tools public-scan <what>         stops a commit or a push that would show something private
 cargo tools review-pack [<base>]        what the finders of a code review read. --help has its options
-cargo tools safety [folder]            fails when a test that runs here can start or end a process, or never runs";
+cargo tools safety [folder]            fails on a test that can start or end a process here, never runs, or claims where no claim can fail";
 
 /// Gives what the program ends with, and says what went wrong.
 fn code_of(name: &str, result: Result<u8, ToolError>) -> u8 {
