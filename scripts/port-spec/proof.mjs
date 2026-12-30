@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileOf, specsNamed } from './files.mjs';
-import { casesIn, isRust } from './rust-screens.mjs';
+import { casesIn, isRust, partsOf } from './rust-screens.mjs';
 
 const REPOSITORY = 'Kangentic/kangentic-rust';
 /** The name of `.github/workflows/rust-part.yml`, and of the artifact that its last job keeps. */
@@ -28,14 +28,14 @@ export function pairOf(word, { specs, groups }) {
 const asGit = (root, args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim();
 
 /**
- * Which text the files of a pair have, as Git names it: the old one, the new one, and the seeds that the new one takes in. Git gives a
- * file the same name on Windows, where its lines can end in another way.
+ * Which text the files of a pair have, as Git names it: the old one, the new one with its parts, and the seeds that these take in. Git gives
+ * a file the same name on Windows, where its lines can end in another way.
  */
 export function versionsOf(root, pair) {
-  const own = fileOf(pair.new);
-  const text = fs.readFileSync(path.join(root, own), 'utf8');
-  const seeds = [...text.matchAll(/include_str!\(\s*"([^"]+)"/g)].map((match) => path.posix.join(path.posix.dirname(own), match[1]));
-  const files = [fileOf(pair.old), own, ...new Set(seeds)];
+  const parts = partsOf(root, path.posix.basename(pair.new, '.rs'));
+  const seeds = parts.flatMap((part) => [...fs.readFileSync(path.join(root, part), 'utf8').matchAll(/include_str!\(\s*"([^"]+)"/g)]
+    .map((match) => path.posix.join(path.posix.dirname(part), match[1])));
+  const files = [fileOf(pair.old), ...parts, ...new Set(seeds)];
   const names = asGit(root, ['hash-object', '--', ...files]).split('\n');
   return Object.fromEntries(files.map((file, place) => [file, names[place].trim()]));
 }

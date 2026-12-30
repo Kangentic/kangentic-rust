@@ -25,22 +25,40 @@ export function casesIn(text) {
   const list = /^pub const FILE: File = File::\w+\(&\[([\s\S]*?)\]\);$/m.exec(text);
   if (!list) return [];
   // A list with one case begins on the line of its bracket. A comma ends each part of a case, so a name that has brackets or quotes in it does not end one.
-  return [...list[1].matchAll(/\(\s*"((?:[^"\\]|\\.)*)",\s*\w+,?\s*\)/g)].map((match) => JSON.parse(`"${match[1]}"`));
+  return [...list[1].matchAll(/\(\s*"((?:[^"\\]|\\.)*)",\s*[\w:]+,?\s*\)/g)].map((match) => JSON.parse(`"${match[1]}"`));
+}
+
+/**
+ * The files that a file of tests is made of, by its name: itself, its parts in the folder of that name, and all of each other file that one
+ * of them takes something from. Whoever keeps an answer for a file keeps it for these.
+ */
+export function partsOf(root, name, seen = new Set()) {
+  const own = `${RUST_SCREENS}/${name}.rs`;
+  if (seen.has(own) || !fs.existsSync(path.join(root, own))) return [...seen];
+  seen.add(own);
+  const folder = path.join(root, RUST_SCREENS, name);
+  const inside = fs.existsSync(folder) ? fs.readdirSync(folder, { recursive: true }).filter((one) => one.endsWith('.rs')).sort() : [];
+  for (const one of inside) seen.add(`${RUST_SCREENS}/${name}/${one.replaceAll('\\', '/')}`);
+  for (const one of [own, ...inside.map((part) => `${RUST_SCREENS}/${name}/${part}`)]) {
+    for (const [, other] of fs.readFileSync(path.join(root, one), 'utf8').matchAll(/\bsuper::(?!super\b)(\w+)/g)) partsOf(root, other, seen);
+  }
+  return [...seen];
 }
 
 /** What a file is played with beside the page: itself, its seeds, what lies around it in the program, and what drives the browser. */
 export function rustTextKey(root, file) {
   if (!fs.existsSync(file)) return null;
-  const own = path.basename(file, '.rs');
+  const parts = partsOf(root, path.basename(file, '.rs'));
+  const own = parts.filter((one) => path.posix.dirname(one) === RUST_SCREENS).map((one) => path.basename(one, '.rs'));
   const inFolder = (folder, isWanted, options = {}) => fs.readdirSync(path.join(root, folder), { withFileTypes: true, ...options })
     .filter((entry) => entry.isFile() && isWanted(entry.name))
     .map((entry) => path.join(entry.parentPath, entry.name));
   const seeds = `${RUST_SCREENS}/seeds`;
   const files = [
-    file,
+    ...parts.map((one) => path.join(root, one)),
     // The list of all files changes with each new one, and no case with it.
     ...inFolder(RUST_PROGRAM, (name) => name !== 'screens.rs'),
-    ...(fs.existsSync(path.join(root, seeds)) ? inFolder(seeds, (name) => name.startsWith(own)) : []),
+    ...(fs.existsSync(path.join(root, seeds)) ? inFolder(seeds, (name) => own.some((one) => name.startsWith(one))) : []),
     ...ENGINE.filter((folder) => fs.existsSync(path.join(root, folder))).flatMap((folder) => inFolder(folder, () => true, { recursive: true })),
   ];
   const hash = createHash('sha256');
