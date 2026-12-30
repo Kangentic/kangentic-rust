@@ -24,6 +24,8 @@ pub enum Check {
     ContainsText(Text),
     /// The text of each element, in their order.
     Texts(Vec<Text>),
+    /// These are in some of the elements, in this order. There can be elements between them.
+    ContainsTexts(Vec<Text>),
     Value(Text),
     /// The whole `class`, or a pattern in it.
     Class(Text),
@@ -88,6 +90,10 @@ impl Check {
                 let texts: Vec<Value> = texts.iter().map(Text::wanted).collect();
                 json!({ "kind": "text", "array": true, "expected": texts })
             }
+            Self::ContainsTexts(texts) => {
+                let texts: Vec<Value> = texts.iter().map(Text::wanted).collect();
+                json!({ "kind": "text", "array": true, "expected": texts, "contains": true })
+            }
             Self::Value(words) => text("value", words),
             Self::Class(words) => text("class", words),
             Self::Attribute(name, words) => named("attribute", name, words.wanted()),
@@ -104,7 +110,10 @@ impl Check {
 
     /// Whether more than one element is an error.
     fn is_about_one(&self) -> bool {
-        !matches!(self, Self::Count(_) | Self::Texts(_))
+        !matches!(
+            self,
+            Self::Count(_) | Self::Texts(_) | Self::ContainsTexts(_)
+        )
     }
 }
 

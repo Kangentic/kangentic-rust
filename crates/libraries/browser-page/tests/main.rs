@@ -126,6 +126,11 @@ fn hears_what_the_page_asks_for() {
 }
 
 #[test]
+fn sends_commands_without_waiting_in_between() {
+    with_browser(page::sends_commands_without_waiting_in_between);
+}
+
+#[test]
 fn loads_pages_with_the_scripts_that_come_first() {
     with_browser(page::loads_pages_with_the_scripts_that_come_first);
 }

@@ -15,6 +15,8 @@ page.expect("css=.toast", &Check::Visible, false, limit)??;
   limit, such as a key or a new size, is one command to the browser, which gets 30 seconds. It has no test runner and no idea what the page shows.
 - **The names are those of Playwright for Python,** where it has the function.
 - **An assertion has two kinds of failure.** `Err(Error)` says that it could not look. `Ok(Err(Unmet))` says that it looked, and what it saw.
+- **What has no function here goes through the DevTools protocol:** `page.send(..)` for a command, and `page.hear(..)` for its events, such as the
+  pictures of what is drawn.
 - **It sends nothing.** The engine can tell its makers that it was started. That part is a feature that is off here, and a test holds it.
 - **A function gets the window of its element.** In a frame `window` and `document` are the frame's own. A place is always one on the whole page.
 - **Two frames for one name are an error,** also for a count, where Playwright takes the first of them.

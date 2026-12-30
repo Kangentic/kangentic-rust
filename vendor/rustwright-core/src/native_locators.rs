@@ -146,6 +146,28 @@ impl RustwrightPage {
         ))
     }
 
+    /// Sends this command once for each of the parameters, in their order, and waits for the answers only after all are sent.
+    pub fn send_commands(
+        &self,
+        method: &str,
+        params: Vec<Value>,
+        timeout: Duration,
+    ) -> RwResult<Vec<Value>> {
+        let page = &self.inner;
+        page.browser.block_on(async {
+            let mut sent = Vec::with_capacity(params.len());
+            for params in params {
+                let session = Some(page.session_id.as_str());
+                sent.push(page.browser.client.enqueue(method, params, session, timeout)?);
+            }
+            let mut answers = Vec::with_capacity(sent.len());
+            for command in sent {
+                answers.push(command.wait().await?);
+            }
+            Ok(answers)
+        })
+    }
+
     /// Hands each event of these methods to the listener, in their order, until the page is gone and all that came before is heard.
     ///
     /// The listener runs on a thread of the engine, so it must not wait for the browser. Its domain has to be enabled. One that is

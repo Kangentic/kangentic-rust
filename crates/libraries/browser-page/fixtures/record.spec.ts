@@ -87,7 +87,10 @@ function asks(ids: string[]): Ask[] {
     words('host', 'text', 'In the shadow'), words('host', 'contains', 'shadow'), words('blocks', 'text', 'OneTwo'), words('s-off', 'text', 'off'), words('s-empty', 'text', ''),
     words('v-area', 'text', 'lines'), words('v-text', 'text', ''), words('button-value', 'text', 'Go'),
     { selector: '#t-list li', to: 'texts', texts: ['one', 'two', 'twenty two'] }, { selector: '#t-list li', to: 'texts', texts: ['two', 'one', 'twenty two'] },
-    { selector: '#t-list li', to: 'texts', texts: ['one', 'two'] }, { selector: '#t-list li', to: 'texts', texts: ['one', 'two', 'twenty'] }, { selector: '#t-list li', to: 'count', value: 3 }, { selector: '#t-list li', to: 'count', value: 2 },
+    { selector: '#t-list li', to: 'texts', texts: ['one', 'two'] }, { selector: '#t-list li', to: 'texts', texts: ['one', 'two', 'twenty'] },
+    ...[['one', 'two', 'twenty two'], ['one', 'twenty'], ['wen'], ['two', 'one'], ['one', 'one'], ['one', 'two', 'two', 'two'], ['three'], []]
+      .map((texts) => ({ selector: '#t-list li', to: 'contains-texts', texts })),
+    { selector: '#t-list li', to: 'count', value: 3 }, { selector: '#t-list li', to: 'count', value: 2 },
     words('v-text', 'value', '  two  spaces '), words('v-text', 'value', 'two spaces'), words('v-text', 'value', pattern('two')), words('v-select', 'value', 'b'), words('v-area', 'value', 'lines'), words('around', 'value', 'typed'),
     words('v-empty', 'value', ''), words('plain', 'value', ''), words('e-label-text', 'value', 'in it'), words('plain-div', 'value', ''), words('v-number', 'value', ''),
     words('plain', 'attribute', 'plain', { name: 'id' }), words('plain', 'attribute', 'Plain', { name: 'id' }), words('plain', 'attribute', '', { name: 'title' }), words('d-title', 'attribute', 'A title', { name: 'title' }),
@@ -260,7 +263,7 @@ function ask(page: Page, one: Ask) {
     visible: () => side.toBeVisible(options), hidden: () => side.toBeHidden(options), attached: () => side.toBeAttached(options), enabled: () => side.toBeEnabled(options),
     disabled: () => side.toBeDisabled(options), editable: () => side.toBeEditable(options), empty: () => side.toBeEmpty(options), focused: () => side.toBeFocused(options), checked: () => side.toBeChecked(options),
     'in-viewport': () => side.toBeInViewport({ ...options, ratio: one.value as number | undefined }), text: () => side.toHaveText(text, options), contains: () => side.toContainText(text, options),
-    texts: () => side.toHaveText(one.texts ?? [], options), count: () => side.toHaveCount(one.value as number, options), value: () => side.toHaveValue(text, options), class: () => side.toHaveClass(text, options),
+    texts: () => side.toHaveText(one.texts ?? [], options), 'contains-texts': () => side.toContainText(one.texts ?? [], options), count: () => side.toHaveCount(one.value as number, options), value: () => side.toHaveValue(text, options), class: () => side.toHaveClass(text, options),
     attribute: () => side.toHaveAttribute(one.name ?? '', text, options), 'some-attribute': () => side.toHaveAttribute(one.name ?? '', options), css: () => side.toHaveCSS(one.name ?? '', text, options),
     property: () => side.toHaveJSProperty(one.name ?? '', one.value, options), name: () => side.toHaveAccessibleName(text, options), description: () => side.toHaveAccessibleDescription(text, options),
   };

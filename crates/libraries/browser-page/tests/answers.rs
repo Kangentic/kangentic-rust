@@ -171,6 +171,10 @@ fn words(value: &Value) -> String {
 
 fn check(ask: &Value) -> Check {
     let name = || words(&ask["name"]);
+    let texts = || {
+        let texts = ask["texts"].as_array().expect("texts");
+        texts.iter().map(|text| Text::Words(words(text))).collect()
+    };
     match ask["to"].as_str().expect("a kind of check") {
         "visible" => Check::Visible,
         "hidden" => Check::Hidden,
@@ -184,10 +188,8 @@ fn check(ask: &Value) -> Check {
         "in-viewport" => Check::InViewport(ask["value"].as_f64().unwrap_or_default()),
         "text" => Check::Text(text(ask)),
         "contains" => Check::ContainsText(text(ask)),
-        "texts" => {
-            let texts = ask["texts"].as_array().expect("texts");
-            Check::Texts(texts.iter().map(|text| Text::Words(words(text))).collect())
-        }
+        "texts" => Check::Texts(texts()),
+        "contains-texts" => Check::ContainsTexts(texts()),
         "count" => {
             let count = ask["value"].as_u64().expect("a count");
             Check::Count(usize::try_from(count).expect("a small count"))
