@@ -1,14 +1,14 @@
 // The first job of .github/workflows/rust-ci.yml. It says which of the others a pull request needs, and for which crates.
 //
-//   node scripts/port-ci/plan.mjs     reads what GitHub says of the run, and writes `jobs`, `crates`, `recorded` and `answer`
+//   node scripts/port-ci/plan.mjs     reads what GitHub says of the run, and writes `jobs`, `crates` and `answer`
 //
 // There are three answers and no list of names or paths:
 //   documents    only documents changed. The small checks, and nothing else.
 //   crates       only files of crates changed. Clippy and tests for those and for what is built from them. The screens when the
 //                page is built from one of them, the container and end to end when the app is.
 //   everything   for all else, and for any doubt.
-// The answers of the frozen Electron code are asked once more only where a pull request touched a recording or what records them. The
-// code behind them never changes, so nothing else can make one wrong. The unit tests compare with the saved ones every time.
+// No job asks the frozen Electron code for its answers again. The unit tests compare the Rust code with the saved ones every time, and
+// port-check.mjs in Code Review asks again for those that a card changed.
 //
 // macOS is compiled only when a changed file has code of its own for it, because the account has 5 of those computers. The night does it
 // each time, and plays the tests there too (rust-nightly.yml).
@@ -32,12 +32,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 /** Always played: format, licenses, scripts and docs. */
 const SMALL = ['checks'];
 const OF_CRATES = ['lint', 'unit-tests-linux', 'unit-tests-windows'];
-const OF_RECORDINGS = ['electron-parity'];
 const OF_MACOS = ['macos-check'];
 /** Two kinds of tests play the page for canvases. */
 const OF_PAGE = ['build-ui-page', 'build-app-pages', 'ui-tests'];
 const OF_APP = ['build-app', 'build-app-pages', 'agent-tests', 'e2e-tests'];
-export const JOBS = [...new Set([...SMALL, ...OF_CRATES, ...OF_MACOS, ...OF_RECORDINGS, ...OF_PAGE, ...OF_APP])];
+export const JOBS = [...new Set([...SMALL, ...OF_CRATES, ...OF_MACOS, ...OF_PAGE, ...OF_APP])];
 
 /** Text for people. In a folder of code it can be what a test reads, so there it is none. */
 const isDocument = (file) => file.endsWith('.md') && !/^(?:crates|packages|scripts|src|tests)\//.test(file);
@@ -88,37 +87,17 @@ function builtFrom(names, crates, reads) {
   return found;
 }
 
-/** No names in `crates` or `recorded` means all of them. */
-const everything = (crates, why) => ({ answer: 'everything', why, jobs: JOBS, crates: [], recorded: [], affected: new Set(crates.map(({ name }) => name)) });
-
-/** The Electron code, what it stands on, and the program that asks it. */
-const ASKS_ELECTRON = /^(?:src\/|packages\/|package(?:-lock)?\.json$|tsconfig[^/]*\.json$|scripts\/port-record)/;
-
-/** The crates whose recordings are played again, or `all`. A recorder can take a file of another crate's recorder. */
-export function recordedIn({ changed, crates, reads }) {
-  if (changed.some((file) => ASKS_ELECTRON.test(file))) return 'all';
-  const found = new Set();
-  const waiting = changed.map((file) => ({ file, crate: crateOf(file, crates) })).filter(({ file, crate }) => crate && file.startsWith(`${crate.folder}/fixtures/`)).map(({ crate }) => crate.name);
-  while (waiting.length > 0) {
-    const next = waiting.pop();
-    if (found.has(next)) continue;
-    found.add(next);
-    for (const [name, outside] of reads) if (outside.crates.has(next)) waiting.push(name);
-  }
-  return [...found];
-}
+/** No names in `crates` means all of them. */
+const everything = (crates, why) => ({ answer: 'everything', why, jobs: JOBS, crates: [], affected: new Set(crates.map(({ name }) => name)) });
 
 /** What a pull request needs whose `changed` files are all that differs from a good state. `read` gives nothing for a file that is gone. */
 export function planOf({ changed, crates, reads, read = () => '' }) {
   const compiledIn = new Set([...reads.values()].flatMap(({ files }) => [...files]));
   const code = changed.filter((file) => !isDocument(file) || compiledIn.has(file));
-  if (code.length === 0) return { answer: 'documents', why: `${changed.length} changed files, and all are documents`, jobs: SMALL, crates: [], recorded: [], affected: new Set() };
-  const again = recordedIn({ changed: code, crates, reads });
-  const recorded = again === 'all' ? [] : again;
-  const ofRecordings = again.length > 0 ? OF_RECORDINGS : [];
+  if (code.length === 0) return { answer: 'documents', why: `${changed.length} changed files, and all are documents`, jobs: SMALL, crates: [], affected: new Set() };
   const ofMacos = needsMacos(code, read) ? OF_MACOS : [];
   const outside = code.find((file) => !crateOf(file, crates));
-  if (outside) return { ...everything(crates, `${outside} is in no crate`), jobs: JOBS.filter((job) => ![...OF_RECORDINGS, ...OF_MACOS].includes(job) || [...ofRecordings, ...ofMacos].includes(job)), recorded };
+  if (outside) return { ...everything(crates, `${outside} is in no crate`), jobs: JOBS.filter((job) => !OF_MACOS.includes(job) || ofMacos.includes(job)) };
 
   const members = new Map(crates.map(({ name, folder, dependsOn }) => [name, { folder, dependsOn: [...dependsOn, ...reads.get(name).crates] }]));
   const affected = affectedBy({ changed: code, members });
@@ -128,13 +107,13 @@ export function planOf({ changed, crates, reads, read = () => '' }) {
   // A crate that no other is built from is started by a script, and Cargo cannot say by which.
   const isStarted = [...edited].some((name) => !crates.some(({ dependsOn }) => dependsOn.includes(name)));
   const jobs = [...new Set([
-    ...SMALL, ...OF_CRATES, ...ofMacos, ...ofRecordings,
+    ...SMALL, ...OF_CRATES, ...ofMacos,
     ...(isStarted || [...edited].some((name) => page.has(name)) ? OF_PAGE : []),
     ...(isStarted || affected.has(APP) ? OF_APP : []),
   ])];
   // Only their own tests read the other crates, so nothing else is built from what they read.
   for (const [name, { readsFolder }] of reads) if (readsFolder) affected.add(name);
-  return { answer: 'crates', why: `${edited.size} crates changed, and ${affected.size} of ${crates.length} are built from them or read them`, jobs, crates: [...affected], recorded, affected };
+  return { answer: 'crates', why: `${edited.size} crates changed, and ${affected.size} of ${crates.length} are built from them or read them`, jobs, crates: [...affected], affected };
 }
 
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
@@ -184,18 +163,12 @@ async function planOfPull(environment, crates, reads, read) {
   return closest(plans);
 }
 
-/**
- * What a run plays that is not of a pull request. The night and a run by hand do not ask the Electron code for its answers again: it is frozen,
- * and a changed answer had to pass that in its pull request. A push that no pull request tested asks for them.
- */
-export function wholeRun(event) {
-  const all = everything([], 'only a pull request leaves something out');
-  return ['schedule', 'workflow_dispatch'].includes(event) ? { ...all, jobs: JOBS.filter((job) => !OF_RECORDINGS.includes(job)) } : all;
-}
+/** What a run plays that is not of a pull request. */
+export const wholeRun = () => everything([], 'only a pull request leaves something out');
 
 async function plan(environment) {
-  if (environment.TESTED === 'true') return { answer: 'nothing', why: 'the pull request behind this push tested the same files', jobs: [], crates: [], recorded: [] };
-  if (environment.GITHUB_EVENT_NAME !== 'pull_request') return wholeRun(environment.GITHUB_EVENT_NAME);
+  if (environment.TESTED === 'true') return { answer: 'nothing', why: 'the pull request behind this push tested the same files', jobs: [], crates: [] };
+  if (environment.GITHUB_EVENT_NAME !== 'pull_request') return wholeRun();
   const metadata = execFileSync('cargo', ['metadata', '--no-deps', '--format-version', '1'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const crates = cratesOf(JSON.parse(metadata).packages, ROOT);
   const files = list(git('ls-files', '-z'));
@@ -212,5 +185,5 @@ if (isEntrypoint(import.meta.url)) {
     decided = everything([], `it could not be worked out: ${error instanceof Error ? error.message.split('\n')[0] : error}`);
   }
   console.log(`Plan: ${decided.answer}, because ${decided.why}\nJobs: ${decided.jobs.join(' ')}\nCrates: ${decided.crates.join(' ') || 'no choice of them'}`);
-  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `answer=${decided.answer}\njobs=${JSON.stringify(decided.jobs)}\ncrates=${decided.crates.join(' ')}\nrecorded=${decided.recorded.join(' ')}\n`);
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `answer=${decided.answer}\njobs=${JSON.stringify(decided.jobs)}\ncrates=${decided.crates.join(' ')}\n`);
 }

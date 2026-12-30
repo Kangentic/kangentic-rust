@@ -15,8 +15,6 @@
 //   node scripts/port-ci.mjs app-pages         builds these two pages side by side
 //   node scripts/port-ci.mjs original          builds the frozen Electron code into .vite/build, where the end to end tests look for it
 //   node scripts/port-ci.mjs end-to-end <2/10> the second of ten parts of the end to end tests, in the test container
-//   node scripts/port-ci.mjs recordings <1/2> [names]
-//                                              the first of two parts of the recordings. On Windows only
 //   node scripts/port-ci.mjs macos [names]     compiles all crates, or some, on a Mac and builds no program
 //   node scripts/port-ci.mjs lines             counts the lines that the tests run on Windows, for scripts/port-lines.mjs. The container counts Linux
 //   node scripts/port-ci.mjs breaks            breaks what landed in the last day, in the container, and names what no test noticed
@@ -72,7 +70,7 @@ import { installPackages, keepPackages } from './port-ci/packages.mjs';
 import { BUILD, keepPrograms, programFiles } from './port-ci/programs.mjs';
 import { CANVAS_FILE, programShards, readSeconds, screenShards, writeSeconds } from './port-ci/screens.mjs';
 import {
-  APP, buildEnvironment, checkSteps, CLIPPY_PARTS, clippyOf, clippySteps, cratesIn, cratesInPart, cratesOf, namedCrates, partOf, recordingSteps, testSteps, TOOLS_GROUP, toolsSteps,
+  APP, buildEnvironment, checkSteps, CLIPPY_PARTS, clippyOf, clippySteps, cratesIn, cratesInPart, cratesOf, namedCrates, recordingSteps, testSteps, TOOLS_GROUP, toolsSteps,
 } from './port-ci/steps.mjs';
 import { fetchBundler, fetchLineCounter, fetchSccache, fetchTools } from './port-ci/tools.mjs';
 import { IN_PARTS } from './port-box/inside.mjs';
@@ -289,27 +287,6 @@ export function groupSteps(group, words, all, { part = '1/1', known = {} } = {})
   return those.length === 0 ? [] : testSteps(those).filter(({ label }) => !withTools.has(label));
 }
 
-/** All recordings are cut, and then those of the named crates are taken. */
-export function recordingPart(part, words, all, { hasRecorderFor = hasRecorder, platform = process.platform, known = {} } = {}) {
-  const nameOf = ({ label }) => label.replace(/^recordings of /, '');
-  const inPart = new Set(partOf(recordingSteps(all, hasRecorderFor, platform).map(nameOf), part, known));
-  return recordingSteps(words.length === 0 ? all : namedCrates(words, all), hasRecorderFor, platform).filter((step) => inPart.has(nameOf(step)));
-}
-
-/** They run beside each other, and one of three minutes that begins last holds the job alone. One nobody has timed goes first. */
-export const longestFirst = (steps, known) => {
-  const seconds = ({ label }) => known[label.replace(/^recordings of /, '')] ?? Infinity;
-  return [...steps].sort((one, other) => (seconds(one) === seconds(other) ? 0 : seconds(other) - seconds(one)));
-};
-
-function recordings([part, ...words]) {
-  if (process.platform !== 'win32') throw new Error('The recordings were made on Windows, and only there they come out the same');
-  const { recordings: known } = readSeconds(ROOT);
-  const steps = longestFirst(recordingPart(part, words, crates(), { known }), known);
-  if (steps.length === 0) console.log(`== none of the named crates has a recording in part ${part}`);
-  return play(steps);
-}
-
 /** Every crate with counters in it. It takes long, so a night does it. */
 async function lines() {
   if (process.platform !== 'win32') throw new Error('Linux is counted in the test container: node scripts/port-box.mjs lines');
@@ -456,7 +433,6 @@ const JOBS = {
   original,
   screens,
   specs,
-  recordings,
   'electron-screens': electronScreens,
   lines,
   installer,
@@ -464,7 +440,7 @@ const JOBS = {
   ours,
 };
 
-const TAKES_CRATES = new Set(['clippy', 'tests', 'macos', 'recordings']);
+const TAKES_CRATES = new Set(['clippy', 'tests', 'macos']);
 
 async function main() {
   const [job, ...words] = process.argv.slice(2);

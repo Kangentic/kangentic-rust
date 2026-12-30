@@ -52,7 +52,6 @@ The file says where a job runs and what it waits for. What the job does is one c
 | Lint, for the programs and for the page | `node scripts/port-ci.mjs clippy programs`, or `page` | |
 | Linux Unit and Windows Unit, three groups in parts | `node scripts/port-ci.mjs tests core 1/5`, or `screens` or `tools` | |
 | macOS Check | `node scripts/port-ci.mjs macos` | |
-| Electron Parity, in parts, the longest first | `node scripts/port-ci.mjs recordings 1/3` | |
 | Build UI (for UI tests) | `node scripts/port-ci.mjs page` | |
 | Build App (for E2E tests) | `node scripts/port-ci.mjs programs`, and `original` when `main` has none | |
 | Build UI (for E2E tests) | `node scripts/port-ci.mjs app-pages`, which is `app-page` and `canvas-page` at once | |
@@ -71,10 +70,10 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
   then says the memory, disk and minutes it used. A computer of GitHub has 4 processors, 16 GB of memory and at least 80 GB of free disk.
 - **Tests that start agents or end processes run in the container only,** on GitHub as anywhere else. No command of `port-ci.mjs`
   passes `--ignored` on.
-- **`Electron Parity` asks the frozen Electron code once more for the recordings,** and fails when a saved answer is another one now. The
-  unit tests compare the Rust code with the saved answers on both systems, and need no Electron for it. The Electron code never changes. So a pull
-  request plays this only for the recordings it touched. The night and a run by hand leave it out. It runs on Windows, where the recordings were made,
-  because the original answers some questions differently on Linux.
+- **No job asks the frozen Electron code for its answers again.** The unit tests compare the Rust code with the saved answers, the
+  recordings, on both systems. `port-check.mjs` in Code Review looks before that whether a recording is what the Electron code says, and so does
+  a run of some `crates` by hand on Windows. A recording that changes after Code Review is not compared again by itself:
+  `node scripts/port-record.mjs <record.ts> --check` does it.
 - **`macOS Check` compiles and builds no program.** A pull request plays it when a changed file has a condition that is true on a Mac, when a
   library changed, and when the job itself did. The account has five of these computers. The tests run there each night, without
   those that start agents, and no merge waits for them.
@@ -101,7 +100,7 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
 - **Two states count as good:** `main`, and the pull request at its last green check. The one that leaves less to play decides. So a pull
   request that only caught up plays what `main` brought. `Rust app` keeps the name of the commit it was green on as the name of an
   artifact, `tested-<commit>`, and the next run reads it.
-- **The whole check runs on `main` each night,** all but `Electron Parity`. When it finds what a pull request let through, mend the choice in the same change.
+- **The whole check runs on `main` each night.** When it finds what a pull request let through, mend the choice in the same change.
 
 ## What the night does
 
@@ -167,7 +166,7 @@ has each of its cases, since none of them can fail a run. Each of these jobs kee
 node scripts/port-ci.mjs seconds screens-*/cases.jsonl end-to-end-*/cases.jsonl
 ```
 
-The seconds of the crates and of the recordings come from the log of a whole run. Save it as a file that ends in `.log`, and name that file
+The seconds of the crates come from the log of a whole run. Save it as a file that ends in `.log`, and name that file
 in the same command. `gh run view <run-id> --log` gives up on a run with this many jobs, so take the log of each job with
 `gh run view --job <job-id> --log` and join them.
 

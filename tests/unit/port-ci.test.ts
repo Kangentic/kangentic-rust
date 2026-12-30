@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { appPagesSteps, chosen, chosenCommands, crateSteps, groupSteps, linuxPackages, longestFirst, newLines, play, recordingPart, run, rustVersion } from '../../scripts/port-ci.mjs';
+import { appPagesSteps, chosen, chosenCommands, crateSteps, groupSteps, linuxPackages, newLines, play, run, rustVersion } from '../../scripts/port-ci.mjs';
 import { annotate, annotation } from '../../scripts/port-ci/annotate.mjs';
 import { dropUnused, makeFront } from '../../scripts/port-ci/before-sccache.mjs';
 import { conflictsIn } from '../../scripts/port-ci/desktop.mjs';
@@ -190,7 +190,7 @@ describe('the Linux packages', () => {
 describe('the workflow file', () => {
   it('is read whole', () => {
     expect(jobs.map(({ id }) => id)).toEqual([
-      'plan', 'checks', 'lint', 'unit-tests-linux', 'unit-tests-windows', 'macos-check', 'electron-parity', 'build-ui-page', 'build-app', 'build-app-pages', 'ui-tests', 'agent-tests', 'e2e-tests', 'rust-app',
+      'plan', 'checks', 'lint', 'unit-tests-linux', 'unit-tests-windows', 'macos-check', 'build-ui-page', 'build-app', 'build-app-pages', 'ui-tests', 'agent-tests', 'e2e-tests', 'rust-app',
     ]);
     expect([copiesOf(jobOf('unit-tests-linux')), copiesOf(jobOf('unit-tests-windows'))]).toEqual([4, 10]);
     expect(copiesOf(jobOf('lint'))).toBe(2);
@@ -267,8 +267,7 @@ describe('the workflow file', () => {
 
   it('hands the chosen crates to the jobs that take them', () => {
     for (const id of ['lint', 'unit-tests-linux', 'unit-tests-windows', 'macos-check']) expect(jobOf(id).body, id).toContain('CRATES: ${{ needs.plan.outputs.crates }}');
-    expect(jobOf('electron-parity').body).toContain('CRATES: ${{ needs.plan.outputs.recorded }}');
-    expect(workflow.match(/CRATES: /g)).toHaveLength(5);
+    expect(workflow.match(/CRATES: /g)).toHaveLength(4);
   });
 
   it('reads the cache under the name that main saved it with', () => {
@@ -507,20 +506,6 @@ describe('the commands of a job', () => {
     expect(recordings[0].args).toEqual(['scripts/port-record.mjs', 'crates/main/git/core/fixtures/record.ts', '--check']);
     expect(recordings[0].environment.HOME).toBe(recordings[0].environment.USERPROFILE);
     expect(path.basename(recordings[0].environment.HOME)).toBe('port-ci-nobody');
-  });
-
-  it('play each recording in one part, and only those of the named crates', () => {
-    const part = (which: string, names: string[] = []): string[] => recordingPart(which, names, CRATES, { hasRecorderFor: () => true, platform: 'win32' }).map(words);
-    const both = [...part('1/2'), ...part('2/2')];
-    expect([...both].sort()).toEqual(recordingSteps(CRATES, () => true, 'win32').map(words).sort());
-    expect(new Set(both).size).toBe(CRATES.length);
-    expect([...part('1/2', ['app']), ...part('2/2', ['app'])]).toEqual([expect.stringContaining('crates/app/fixtures/record.ts')]);
-    expect(jobOf('electron-parity').body).toMatch(/part: \[1, 2, 3\][\s\S]*matrix\.part \}\}\/3\n/);
-  });
-
-  it('begin with the longest recording, and with one that nobody has timed', () => {
-    const steps = ['a', 'b', 'c', 'd'].map((name) => ({ label: `recordings of ${name}` }));
-    expect(longestFirst(steps, { a: 1, b: 200, d: 30 }).map(({ label }) => label.slice(-1))).toEqual(['c', 'b', 'd', 'a']);
   });
 
   it('take the tests of the scripts and the workflows, and none of the frozen app', () => {
@@ -953,7 +938,7 @@ describe('the parts of the screen tests', () => {
       .toEqual({ files: { 'e2e/c.spec.ts': { seconds: 0, tests: 1 }, 'ui/a.spec.ts': { seconds: 1.3, tests: 2 }, 'ui/b.spec.ts': { seconds: 2, tests: 1 } } });
   });
 
-  it('and the crates and recordings, from the log of a run', () => {
+  it('and the crates, from the log of a run', () => {
     const at = '2026-12-29T01:02:03.0000000Z';
     const line = (job: string, text: string): string => `${job}\tUNKNOWN STEP\t${at} ${text}`;
     const linux = 'Tests (core 1/2, ubuntu-24.04)';
@@ -970,9 +955,8 @@ describe('the parts of the screen tests', () => {
       line(windows, 'test result: ok. 3 passed; 0 failed; finished in 70.00s'),
       line(container, '     Running unittests src/lib.rs (target/debug/deps/kangentic_git_core-0123456789abcdef)'),
       line(container, 'test result: ok. 3 passed; 0 failed; finished in 99.00s'),
-      line('Recordings (1/2)', '== recordings of kangentic-git-core: passed in 12 s'),
     ].join('\n');
-    expect(secondsFromLog(log)).toEqual({ crates: { 'kangentic-git-core': 9.3 }, recordings: { 'kangentic-git-core': 12 } });
+    expect(secondsFromLog(log)).toEqual({ crates: { 'kangentic-git-core': 9.3 } });
   });
 });
 
