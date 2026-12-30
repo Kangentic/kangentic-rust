@@ -416,9 +416,15 @@ describe('screen tests in Rust', () => {
         ]);
       });
 
-      it('knows the old file, the new one and its seed by their text', () => {
+      it('knows the old file, the new one with its parts and their seeds by their text', () => {
+        // The path of a seed starts at the folder of the part that takes it in.
+        write(`${RUST_SCREENS}/toast_behavior/inner.rs`, 'const SEED: &str = include_str!("../seeds/inner.js");\n');
+        write(`${RUST_SCREENS}/seeds/inner.js`, '1');
         const before = versionsOf(folder, pair);
-        expect(Object.keys(before)).toEqual(['tests/app/screens/toast-behavior.spec.ts', `${RUST_SCREENS}/toast_behavior.rs`, `${RUST_SCREENS}/seeds/toast.js`]);
+        expect(Object.keys(before)).toEqual([
+          'tests/app/screens/toast-behavior.spec.ts', `${RUST_SCREENS}/toast_behavior.rs`, `${RUST_SCREENS}/toast_behavior/inner.rs`,
+          `${RUST_SCREENS}/seeds/toast.js`, `${RUST_SCREENS}/seeds/inner.js`,
+        ]);
         expect(whyItStays({ versions: before }, versionsOf(folder, pair))).toBeNull();
         for (const name of Object.keys(before)) {
           const text = fs.readFileSync(path.join(folder, name), 'utf8');
