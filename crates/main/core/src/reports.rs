@@ -828,6 +828,18 @@ mod tests {
     }
 
     #[test]
+    fn a_release_is_not_built_with_an_address_that_takes_no_reports() {
+        assert!(check_address("https://key@reports.example.com/1").is_ok());
+        for wrong in [
+            "",
+            "https://reports.example.com/1",
+            "https://key@reports.example.com",
+        ] {
+            assert!(check_address(wrong).is_err(), "{wrong}");
+        }
+    }
+
+    #[test]
     fn two_cores_that_failed_just_now_are_a_start_that_fails() {
         let now = 1_000_000;
         let first = record(ProgramName::Core, 1, now - 5_000);

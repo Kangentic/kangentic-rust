@@ -183,8 +183,9 @@ async fn notes_on_a_canvas_wait_for_the_next_agent_of_the_task() {
     );
 }
 
+// runs-here: it listens on 127.0.0.1 alone, and starts no process
 #[tokio::test]
-async fn a_rule_of_the_design_guide_is_saved_in_the_settings() {
+async fn a_rule_of_the_design_guide_is_saved_and_read_by_an_agent() {
     let desktop = start();
     let rule = json!({ "id": "mine-1", "at": "2026-01-01T00:00:00.000Z", "text": "Use one accent color", "after": null });
     let edit = json!({ "edit": { "opened": [], "changes": [rule] } });
@@ -193,4 +194,8 @@ async fn a_rule_of_the_design_guide_is_saved_in_the_settings() {
     assert!(saved.persisted);
     let config = std::fs::read_to_string(desktop.guard.data_dir().join("config.json")).unwrap();
     assert!(config.contains("Use one accent color"), "{config}");
+    let agent = super::tool_server_asked::Agent::of(&desktop).await;
+    let read = json!({ "action": "read" });
+    let guide = agent.does("kangentic_design_guide", read).await;
+    assert!(guide.contains("Use one accent color"), "{guide}");
 }

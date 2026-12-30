@@ -104,6 +104,12 @@ fn message<R: Request>(fields: Value) -> R {
     serde_json::from_value(fields).unwrap()
 }
 
+/// What comes of work that ends. A test fails after half a minute.
+async fn soon<T>(work: impl Future<Output = T>) -> T {
+    let limit = Duration::from_secs(30);
+    tokio::time::timeout(limit, work).await.unwrap()
+}
+
 /// Without the link: what the desk's thread does.
 struct Desktop {
     guard: RunGuard,

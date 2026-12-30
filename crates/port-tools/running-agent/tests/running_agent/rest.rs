@@ -93,6 +93,7 @@ async fn the_agent_of_a_workflow_goes_on_under_the_account_that_the_owner_picks(
     // An agent in a turn would move only at its end. The mock plays no turn for a workflow's agent,
     // whose events have a file of their own.
     let id = before["id"].as_str().unwrap();
+    core.agent_with("--session-id").await;
     let (folder, settings) = (Path::new(&project.path), settings_of_last_start(&core));
     begins_a_turn(&core, folder, &settings, id).await;
     ends_its_turn(folder, &settings);

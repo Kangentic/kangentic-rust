@@ -5,6 +5,7 @@ use kangentic_artifact_viewer::bridge::messages::own::CrashReport;
 use kangentic_artifact_viewer::bridge::messages::{
     announcements, crash_notice, gpu_health, language, updater,
 };
+use kangentic_core_link::Follower;
 use kangentic_shared_types::{CrashNoticeKind, CrashRecordKind, UpdatePhase, ipc};
 
 use super::*;
@@ -79,16 +80,48 @@ async fn the_program_saves_what_needs_a_restart_and_writes_down_its_run() {
     assert_eq!(saved(&desktop, "analytics-run.json")["exit"], "clean");
 }
 
+pub type Core = tokio::task::JoinHandle<std::result::Result<(), LinkError>>;
+
+/// A core that writes down what happens, and the program of a window, which has said nothing yet.
+pub async fn served() -> (TempDir, RunGuard, Records, Core, Window) {
+    let (folder, guard) = data_of_a_test();
+    let claim = claim(&guard, Role::Core).unwrap();
+    let records = Records::new(&guard, Handle::current());
+    let desk = DeskThread::start_with(&guard, Handle::current(), &records).unwrap();
+    let core = tokio::spawn(async move { serve(claim, &desk, String::new()).await });
+    let window = Window::connect(&guard, Role::Core).await.unwrap();
+    (folder, guard, records, core, window)
+}
+
+/// Returns once the start is over.
+async fn starts(window: &Window, now: Standing) {
+    let stands = WindowStands { page: None, now };
+    window.request(&stands).await.unwrap();
+    window.request(&BoardCanBeUsed {}).await.unwrap();
+    let notice = window.request(&crash_notice::Take {}).await.unwrap();
+    assert!(notice.is_none());
+}
+
+async fn stop(window: &Window, core: Core) {
+    let _ = window.request(&StopCore {}).await;
+    core.await.unwrap().unwrap();
+}
+
+/// The next question of the core, which gets an empty answer.
+async fn next_call(window: &Window, asks: &mut Follower<WindowAsks>) -> WindowCall {
+    let Update::Change { change, .. } = asks.next().await.unwrap() else {
+        panic!("the line starts over");
+    };
+    let (id, answer) = (change.id, Ok(Value::Null));
+    window.request(&WindowAnswer { id, answer }).await.unwrap();
+    change.call
+}
+
 /// `second-instance` in `index.ts` shows the window and gives it the keyboard.
 // runs-here: the core is a task of this test, and the only process is git, in a temp folder
 #[tokio::test]
 async fn a_second_start_shows_the_window_that_is_open() {
-    let folder = tempfile::tempdir().unwrap();
-    let guard = RunGuard::new(folder.path()).unwrap();
-    let claim = claim(&guard, Role::Core).unwrap();
-    let desk = DeskThread::start(&guard, Handle::current()).unwrap();
-    let core = tokio::spawn(async move { serve(claim, &desk, String::new()).await });
-    let window = Window::connect(&guard, Role::Core).await.unwrap();
+    let (_folder, guard, _records, core, window) = served().await;
     let mut asks = window.follow::<WindowAsks>().await.unwrap();
     assert!(matches!(asks.next().await.unwrap(), Update::Whole { .. }));
     let other = Window::connect(&guard, Role::Core).await.unwrap();
@@ -99,45 +132,25 @@ async fn a_second_start_shows_the_window_that_is_open() {
         minimized: true,
         ..Standing::default()
     };
-    window
-        .request(&WindowStands { page: None, now })
-        .await
-        .unwrap();
-    window.request(&BoardCanBeUsed {}).await.unwrap();
-    // It is answered once the start is over.
-    assert!(
-        window
-            .request(&crash_notice::Take {})
-            .await
-            .unwrap()
-            .is_none()
-    );
+    starts(&window, now).await;
     let is_shown = async {
         // The desk hears of the window a moment after its program said so.
         while !other.request(&SecondStart {}).await.unwrap() {
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
     };
-    tokio::time::timeout(Duration::from_secs(30), is_shown)
-        .await
-        .unwrap();
+    soon(is_shown).await;
     let mut acts = Vec::new();
     let comes_forward = async {
         while !(acts.contains(&WindowAct::Restore) && acts.ends_with(&[WindowAct::Focus])) {
-            let Update::Change { change, .. } = asks.next().await.unwrap() else {
-                panic!("the line starts over");
-            };
-            if let WindowCall::OnWindow { page: None, act } = change.call {
+            if let WindowCall::OnWindow { page: None, act } = next_call(&window, &mut asks).await {
                 acts.push(act);
             }
-            let (id, answer) = (change.id, Ok(Value::Null));
-            window.request(&WindowAnswer { id, answer }).await.unwrap();
         }
     };
     let waited = tokio::time::timeout(Duration::from_secs(30), comes_forward).await;
     assert!(waited.is_ok(), "{acts:?}");
-    let _ = window.request(&StopCore {}).await;
-    core.await.unwrap().unwrap();
+    stop(&window, core).await;
 }
 
 /// The kinds of the crash files, and what each says.
@@ -159,26 +172,10 @@ fn crashes(logs: &Path) -> Vec<(String, String)> {
 // runs-here: the core is a task of this test, and the only process is git, in a temp folder
 #[tokio::test]
 async fn a_page_that_crashed_is_written_down_and_loads_again() {
-    let folder = tempfile::tempdir().unwrap();
-    let guard = RunGuard::new(folder.path()).unwrap();
-    let claim = claim(&guard, Role::Core).unwrap();
-    let records = Records::new(&guard, Handle::current());
-    let desk = DeskThread::start_with(&guard, Handle::current(), &records).unwrap();
-    let core = tokio::spawn(async move { serve(claim, &desk, String::new()).await });
-    let window = Window::connect(&guard, Role::Core).await.unwrap();
+    let (_folder, _guard, records, core, window) = served().await;
     let mut asks = window.follow::<WindowAsks>().await.unwrap();
     assert!(matches!(asks.next().await.unwrap(), Update::Whole { .. }));
-    let (page, now) = (None, Standing::default());
-    window.request(&WindowStands { page, now }).await.unwrap();
-    window.request(&BoardCanBeUsed {}).await.unwrap();
-    // It is answered once the start is over.
-    assert!(
-        window
-            .request(&crash_notice::Take {})
-            .await
-            .unwrap()
-            .is_none()
-    );
+    starts(&window, Standing::default()).await;
 
     let gone = |what, reason: &str| ProcessGone {
         page: None,
@@ -197,26 +194,10 @@ async fn a_page_that_crashed_is_written_down_and_loads_again() {
         .request(&gone(BrowserProcess::Page, "oom"))
         .await
         .unwrap();
-    let reloads = async {
-        loop {
-            let Update::Change { change, .. } = asks.next().await.unwrap() else {
-                panic!("the line starts over");
-            };
-            let is_reload = change.call
-                == WindowCall::OnWindow {
-                    page: None,
-                    act: WindowAct::Reload,
-                };
-            let (id, answer) = (change.id, Ok(Value::Null));
-            window.request(&WindowAnswer { id, answer }).await.unwrap();
-            if is_reload {
-                break;
-            }
-        }
-    };
-    tokio::time::timeout(Duration::from_secs(5), reloads)
-        .await
-        .unwrap();
+    let (page, act) = (None, WindowAct::Reload);
+    let reload = WindowCall::OnWindow { page, act };
+    let reloads = async { while next_call(&window, &mut asks).await != reload {} };
+    soon(reloads).await;
     // The original tells the person that a report was sent, and the port sends none.
     assert!(
         window
@@ -272,28 +253,18 @@ async fn a_page_that_crashed_is_written_down_and_loads_again() {
     // A build for developers keeps both. Any other keeps an info only with the setting for it.
     assert!(lines.contains("an error of the page"), "{lines}");
     assert_eq!(lines.contains("an info of the page"), IS_DEV, "{lines}");
-    let _ = window.request(&StopCore {}).await;
-    core.await.unwrap().unwrap();
+    stop(&window, core).await;
 }
 
 // runs-here: the core is a task of this test, and the only process is git, in a temp folder
 #[tokio::test]
 async fn a_browser_that_ended_with_its_graphics_turns_them_off_for_the_next_window() {
-    let folder = tempfile::tempdir().unwrap();
-    let guard = RunGuard::new(folder.path()).unwrap();
-    let claim = claim(&guard, Role::Core).unwrap();
-    let records = Records::new(&guard, Handle::current());
-    let desk = DeskThread::start_with(&guard, Handle::current(), &records).unwrap();
-    let core = tokio::spawn(async move { serve(claim, &desk, String::new()).await });
-    let window = Window::connect(&guard, Role::Core).await.unwrap();
-    let (page, now) = (None, Standing::default());
-    window.request(&WindowStands { page, now }).await.unwrap();
-    window.request(&BoardCanBeUsed {}).await.unwrap();
-    window.request(&crash_notice::Take {}).await.unwrap();
+    let (_folder, guard, _records, core, window) = served().await;
+    starts(&window, Standing::default()).await;
     let graphics = BrowserProcess::Graphics;
     for what in [graphics, graphics, graphics, BrowserProcess::Browser] {
         let gone = ProcessGone {
-            page,
+            page: None,
             what,
             reason: "crashed".to_owned(),
             exit_code: Some(-1),
@@ -312,29 +283,17 @@ async fn a_browser_that_ended_with_its_graphics_turns_them_off_for_the_next_wind
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
     };
-    tokio::time::timeout(Duration::from_secs(5), told)
-        .await
-        .unwrap();
+    soon(told).await;
     assert_eq!(off_by().unwrap(), "app");
-    let _ = window.request(&StopCore {}).await;
-    core.await.unwrap().unwrap();
+    stop(&window, core).await;
 }
 
 // runs-here: the core is a task of this test, and the only process is git, in a temp folder
 #[tokio::test]
 async fn an_open_window_hears_that_a_crash_was_reported_and_gets_the_notice_once() {
-    let folder = tempfile::tempdir().unwrap();
-    let guard = RunGuard::new(folder.path()).unwrap();
-    let claim = claim(&guard, Role::Core).unwrap();
-    let records = Records::new(&guard, Handle::current());
-    let desk = DeskThread::start_with(&guard, Handle::current(), &records).unwrap();
-    let core = tokio::spawn(async move { serve(claim, &desk, String::new()).await });
-    let window = Window::connect(&guard, Role::Core).await.unwrap();
-    let (page, now) = (None, Standing::default());
-    window.request(&WindowStands { page, now }).await.unwrap();
-    window.request(&BoardCanBeUsed {}).await.unwrap();
+    let (_folder, _guard, records, core, window) = served().await;
+    starts(&window, Standing::default()).await;
     let take = async || window.request(&crash_notice::Take {}).await.unwrap();
-    assert!(take().await.is_none());
     let mut pushes = window.follow::<AppPushes>().await.unwrap();
     assert!(matches!(pushes.next().await.unwrap(), Update::Whole { .. }));
 
@@ -354,36 +313,17 @@ async fn an_open_window_hears_that_a_crash_was_reported_and_gets_the_notice_once
             }
         }
     };
-    tokio::time::timeout(Duration::from_secs(30), is_told)
-        .await
-        .unwrap();
+    soon(is_told).await;
     assert_eq!(take().await.unwrap().kind, CrashNoticeKind::App);
     assert!(take().await.is_none());
-    let _ = window.request(&StopCore {}).await;
-    core.await.unwrap().unwrap();
+    stop(&window, core).await;
 }
 
 // runs-here: the core is a task of this test, and nothing sleeps or shuts down
 #[tokio::test]
 async fn a_window_passes_on_what_the_system_tells() {
-    let folder = tempfile::tempdir().unwrap();
-    let guard = RunGuard::new(folder.path()).unwrap();
-    let claim = claim(&guard, Role::Core).unwrap();
-    let records = Records::new(&guard, Handle::current());
-    let desk = DeskThread::start_with(&guard, Handle::current(), &records).unwrap();
-    let core = tokio::spawn(async move { serve(claim, &desk, String::new()).await });
-    let window = Window::connect(&guard, Role::Core).await.unwrap();
-    let (page, now) = (None, Standing::default());
-    window.request(&WindowStands { page, now }).await.unwrap();
-    window.request(&BoardCanBeUsed {}).await.unwrap();
-    // It is answered once the start is over.
-    assert!(
-        window
-            .request(&crash_notice::Take {})
-            .await
-            .unwrap()
-            .is_none()
-    );
+    let (_folder, guard, _records, core, window) = served().await;
+    starts(&window, Standing::default()).await;
 
     let run = || -> Value {
         let text = std::fs::read(guard.data_dir().join("analytics-run.json")).unwrap();
@@ -400,9 +340,7 @@ async fn a_window_passes_on_what_the_system_tells() {
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
     };
-    tokio::time::timeout(Duration::from_secs(5), is_written)
-        .await
-        .unwrap();
+    soon(is_written).await;
 
     let event = SystemEvent::ShutsDown;
     let _ = window.request(&SystemTold { event }).await;
@@ -428,11 +366,7 @@ async fn a_window_passes_on_what_the_system_tells() {
 async fn core_with_a_broken_database(
     guard: &RunGuard,
     change: &'static str,
-) -> (
-    tokio::task::JoinHandle<std::result::Result<(), kangentic_core_link::LinkError>>,
-    Window,
-    Vec<u8>,
-) {
+) -> (Core, Window, Vec<u8>) {
     let before = DeskThread::start(guard, Handle::current()).unwrap();
     let changed = |desk: &Desk| {
         desk.databases.global()?.execute_batch(change).unwrap();
@@ -489,9 +423,7 @@ async fn answered_until(
             }
         }
     };
-    tokio::time::timeout(Duration::from_secs(30), answers)
-        .await
-        .unwrap();
+    soon(answers).await;
     shown
 }
 
@@ -517,8 +449,7 @@ async fn a_start_without_its_database_goes_on_once_a_retry_opens_it() {
         panic!("a line begins with its state");
     };
     assert_eq!(state.trouble, None);
-    let _ = window.request(&StopCore {}).await;
-    core.await.unwrap().unwrap();
+    stop(&window, core).await;
 }
 
 // runs-here: the core is a task of this test, and no project opens, so nothing starts
@@ -562,8 +493,7 @@ async fn a_folder_that_the_start_names_opens_once_a_retry_opens_the_database() {
     answered_until(&window, 0, WindowAct::Reload, mend).await;
     let current = window.request(&project_messages::GetCurrent {}).await;
     assert_eq!(current.unwrap().unwrap().path, path);
-    let _ = window.request(&StopCore {}).await;
-    core.await.unwrap().unwrap();
+    stop(&window, core).await;
 }
 
 // runs-here: the core is a task of this test, and the only process is git, in a temp folder
@@ -579,8 +509,7 @@ async fn a_named_folder_that_does_not_open_after_a_retry_leaves_the_last_project
     let current = window.request(&project_messages::GetCurrent {}).await;
     let current = current.unwrap().expect("the last project is open");
     assert_ne!(std::path::PathBuf::from(current.path), gone);
-    let _ = window.request(&StopCore {}).await;
-    core.await.unwrap().unwrap();
+    stop(&window, core).await;
 }
 
 // runs-here: the core is a task of this test, and no project opens, so nothing starts
@@ -609,8 +538,7 @@ async fn a_retry_says_which_folder_is_gone_to_the_page_that_loads_again() {
     };
     let missing = tokio::time::timeout(Duration::from_secs(10), missing);
     assert!(missing.await.unwrap().ends_with("-gone"));
-    let _ = window.request(&StopCore {}).await;
-    core.await.unwrap().unwrap();
+    stop(&window, core).await;
 }
 
 /// The core can be there before its window, and the dialog waits for it.
@@ -626,8 +554,7 @@ async fn a_start_without_its_database_waits_for_a_window_that_can_say_so() {
     let mend = || std::fs::write(&file, &good).unwrap();
     let shown = answered_until(&window, 0, WindowAct::Reload, mend).await;
     assert_eq!(shown.len(), 1);
-    let _ = window.request(&StopCore {}).await;
-    core.await.unwrap().unwrap();
+    stop(&window, core).await;
 }
 
 // runs-here: the core is a task of this test, and nothing starts
@@ -676,6 +603,5 @@ async fn a_start_that_names_a_folder_shows_its_project_first() {
     let gone = folder.with_file_name("gone").display().to_string();
     crate::open_project(&window, gone).await;
     assert_eq!(current().await.id, named.id);
-    let _ = window.request(&StopCore {}).await;
-    core.await.unwrap().unwrap();
+    stop(&window, core).await;
 }
