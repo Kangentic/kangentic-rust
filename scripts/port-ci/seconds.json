@@ -1256,7 +1256,7 @@
    "seconds": 6.6,
    "tests": 5
   },
-  "ui/renderer-failure-reports.spec.ts": {
+  "ui/renderer_failure_reports.rs": {
    "seconds": 24.5,
    "tests": 18
   },
@@ -1420,7 +1420,7 @@
    "seconds": 1.9,
    "tests": 2
   },
-  "ui/task-detail-changes-diffviewer-toolbar.spec.ts": {
+  "ui/task_detail_changes_diffviewer_toolbar.rs": {
    "seconds": 15.7,
    "tests": 13
   },

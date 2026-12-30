@@ -2,11 +2,11 @@
 use serde_json::{Value, json};
 
 use super::search_palette::drawn_and_settled;
-use crate::app::{WINDOW, launch_page, load_app, mock_page, wait_for_board};
+use crate::app::{launch_page, wait_for_board};
 use crate::counted::present;
 use crate::expect::{expect, poll};
 use crate::locator::{Find, Locator};
-use crate::page::{Open, Page};
+use crate::page::Page;
 use crate::runner::File;
 use crate::steps::set_timeout;
 
@@ -162,19 +162,16 @@ fn ring(page: &Page) -> Locator {
     page.get_by_test_id("walkthrough-ring")
 }
 
-/// Makes a project the way a user does, and leaves the checklist where it is. `create_project` would skip it.
+/// Makes a project the way a user does, and leaves the checklist where it is. `create_project` would skip it. `button` is
+/// `welcome-open-project` for the first one and `sidebar-new-project-button` for a later one. Before the page knows its projects it can
+/// show the sidebar for a moment, so a look at what is there would find the wrong one.
 #[track_caller]
-fn add_project(page: &Page, name: &str) {
+fn add_project(page: &Page, button: &str, name: &str) {
     page.evaluate_with(
         "(name) => { window.__mockFolderPath = '/mock/projects/' + name; }",
         name,
     );
-    let welcome = page.get_by_test_id("welcome-open-project");
-    if welcome.is_visible() {
-        welcome.click();
-    } else {
-        page.get_by_test_id("sidebar-new-project-button").click();
-    }
+    page.get_by_test_id(button).click();
     wait_for_board(page);
 }
 
@@ -182,7 +179,7 @@ fn add_project(page: &Page, name: &str) {
 #[track_caller]
 fn open_first_project() -> Page {
     let page = launch_page();
-    add_project(&page, "walkthrough-first");
+    add_project(&page, "welcome-open-project", "walkthrough-first");
     page
 }
 
@@ -297,16 +294,10 @@ fn switch_to_new_project(page: &Page) -> String {
 
 fn opens_for_the_first_project() {
     set_timeout(30_000);
-    let how = Open {
-        size: Some(WINDOW),
-        ..Open::default()
-    };
-    // The page has a clock of the test's own, so that a long time can go by at once.
-    let page = mock_page(&how, &[], &[]);
+    let page = launch_page();
+    // From here on the page has a clock of the test's own, so that a long time can go by at once.
     page.install_clock(None);
-    load_app(&page);
-    page.wait_for_selector("text=Kangentic", 15_000);
-    add_project(&page, "walkthrough-first");
+    add_project(&page, "welcome-open-project", "walkthrough-first");
 
     expect(&checklist(&page)).to_be_visible();
     expect(&progress(&page)).to_have_text("0 of 5 done");
@@ -336,7 +327,7 @@ fn stays_away_after_a_skip() {
 /// It explains the app and not a project.
 fn not_for_a_second_project() {
     let page = open_first_project_and_skip();
-    add_project(&page, "walkthrough-second");
+    add_project(&page, "sidebar-new-project-button", "walkthrough-second");
     // The board of the first one stays until the second one is open.
     poll(|| page.evaluate("() => window.__zustandStores?.project.getState().currentProject?.name"))
         .to_be("walkthrough-second");
