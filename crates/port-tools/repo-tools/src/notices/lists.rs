@@ -280,6 +280,19 @@ pub const REPO_ONLY: &[Part] = &[
         texts: Texts::Files(&["demo/fonts/LICENSE-noto-sans-symbols-2.txt"]),
     },
     Part {
+        name: "Rustwright (MIT), the core of it, changed as vendor/README.md says. https://github.com/Skyvern-AI/rustwright",
+        at: &["vendor/rustwright-core"],
+        texts: Texts::Files(&["vendor/rustwright-core/LICENSE"]),
+    },
+    Part {
+        name: "Playwright (Apache-2.0), its table of fonts and the key commands of a Mac. Copyright (c) Microsoft Corporation. It has code derived from Puppeteer (Apache-2.0). https://github.com/microsoft/playwright",
+        at: &[
+            "crates/libraries/browser-page/src/fonts.json",
+            "crates/libraries/browser-page/src/keys.rs",
+        ],
+        texts: Texts::Files(&["crates/app/installer/notices/apache-2.0-LICENSE.txt"]),
+    },
+    Part {
         name: "Aider 0.86.2 (Apache-2.0), parts of its sample chat with one folder name changed. Its license names no holder. https://github.com/Aider-AI/aider",
         at: &["tests/fixtures/aider-published-chat-history.md"],
         texts: Texts::Files(&["crates/app/installer/notices/apache-2.0-LICENSE.txt"]),
