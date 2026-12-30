@@ -1201,8 +1201,8 @@ describe('what the computers of GitHub get', () => {
       };
       put('kangentic-port', 'tools', 'bin', 'dx');
       put('kangentic-port', 'tools', `tailwindcss-${TAILWIND_VERSION}`, 'tailwindcss');
-      put('packed', 'binaryen-version_129', 'bin', 'wasm-opt');
-      spawnSync('tar', ['-czf', 'release.tar.gz', 'binaryen-version_129'], { cwd: path.join(home, 'packed') });
+      put('packed', 'binaryen-version_127', 'bin', 'wasm-opt');
+      spawnSync('tar', ['-czf', 'release.tar.gz', 'binaryen-version_127'], { cwd: path.join(home, 'packed') });
       const asked: string[] = [];
       const get = async ({ url }: { url: string }) => {
         asked.push(url);
@@ -1211,6 +1211,8 @@ describe('what the computers of GitHub get', () => {
       for (let count = 0; count < 2; count += 1) await fetchTools({ XDG_DATA_HOME: home }, { get, platform: 'linux' });
       expect(fs.existsSync(path.join(home, '.dx', 'tools', 'binaryen-129', 'bin', 'wasm-opt'))).toBe(true);
       expect(asked).toEqual([BINARYEN.url]);
+      // What `dx` 0.7.10 fetches itself, though its folder says 129. Else a page from GitHub is made by another program than one from here.
+      expect(BINARYEN.url).toContain('/version_127/binaryen-version_127-x86_64-linux.tar.gz');
     } finally {
       fs.rmSync(home, { recursive: true, force: true });
     }

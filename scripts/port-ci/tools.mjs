@@ -149,19 +149,21 @@ export async function fetched({ url, sha256 }, { ask = fetch, pause = 5000, say 
 }
 
 /**
- * What makes the program of a page smaller. `dx` fetches this version for every page when it is not there, also when `Dioxus.toml` leaves it out.
+ * What makes the program of a page smaller. `dx` fetches this version for a page when it is not there, also when `Dioxus.toml` leaves it out.
  * It asks once, says "installed" when nothing came, and the build then fails. The web demo's build uses it too.
  */
-export const BINARYEN_VERSION = '129';
+export const BINARYEN_VERSION = '127';
+/** `dx` 0.7.10 looks for it in a folder with another number than the version it fetches. */
+const BINARYEN_FOLDER = 'binaryen-129';
 export const BINARYEN = {
   url: `https://github.com/WebAssembly/binaryen/releases/download/version_${BINARYEN_VERSION}/binaryen-version_${BINARYEN_VERSION}-x86_64-linux.tar.gz`,
-  sha256: '50b9fa62b9abea752da92ec57e0c555fee578760cd237c40107957715d2976ba',
+  sha256: 'c8ebe5d00c978601086bcad33b2c80fcfe33d6a8b87b754ba4ea86a9a16cc316',
 };
 
 /** Puts it where `dx` and demo/build-files.mts look. */
 async function fetchOptimizer(environment, get) {
   const tools = path.join(environment.DX_HOME || path.join(environment.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), '.dx'), 'tools');
-  const folder = path.join(tools, `binaryen-${BINARYEN_VERSION}`);
+  const folder = path.join(tools, BINARYEN_FOLDER);
   const program = path.join(folder, 'bin', 'wasm-opt');
   if (fs.existsSync(program)) return program;
   fs.mkdirSync(folder, { recursive: true });
