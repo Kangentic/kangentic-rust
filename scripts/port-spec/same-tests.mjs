@@ -116,33 +116,7 @@ export function countProblems(old, now) {
  * of assertions it is `COUNTS`, and `text` has both numbers, so an entry ends when one of them changes. Any other difference keeps the
  * old file. An entry goes with the old file.
  */
-const EXPLAINED = [
-  [
-    'ui/board_gaps_columns.rs',
-    'an applied personal board file is read again, and only for the open project',
-    'no push of the core arrives',
-  ],
-  [
-    'ui/board_gaps_columns.rs',
-    'many columns scroll sideways and keep a readable width',
-    'each column is 100 pixels wide',
-  ],
-  [
-    'ui/board_gaps_columns.rs',
-    'the app starts with the project panel at the saved width',
-    'the core always says that the project panel is 260 pixels wide',
-  ],
-  [
-    'ui/board_gaps_columns.rs',
-    'with no width ever saved the project panel still has one',
-    'the core always says that the project panel is 260 pixels wide',
-  ],
-  [
-    'ui/board_gaps_columns.rs',
-    'a panel saved as hidden is shown again at start, at the saved width',
-    'the core always says that the project panel is 260 pixels wide',
-  ],
-].map(([spec, text, what]) => ({ spec, broken: NO_BREAK, text, why: `played on a page where ${what}. Both files fail in it, where it looks at that` }));
+const EXPLAINED = [];
 
 /** Why a difference is none between the cases, or nothing. */
 export function explained({ spec, broken, text }, known = EXPLAINED) {
