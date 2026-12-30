@@ -163,8 +163,7 @@ fn ring(page: &Page) -> Locator {
 }
 
 /// Makes a project the way a user does, and leaves the checklist where it is. `create_project` would skip it. `button` is
-/// `welcome-open-project` for the first one and `sidebar-new-project-button` for a later one. Before the page knows its projects it can
-/// show the sidebar for a moment, so a look at what is there would find the wrong one.
+/// `welcome-open-project` for the first one and `sidebar-new-project-button` for a later one.
 #[track_caller]
 fn add_project(page: &Page, button: &str, name: &str) {
     page.evaluate_with(

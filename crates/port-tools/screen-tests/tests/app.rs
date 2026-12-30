@@ -140,7 +140,15 @@ pub fn create_project(page: &Page, name: &str) {
         "(name) => { window.__mockFolderPath = '/mock/projects/' + name; }",
         name,
     );
-    // Without a project there is no project panel, and the first screen has the button.
+    // Without a project there is no project panel, and the first screen has the button. A page that does not know its projects yet has
+    // neither.
+    page.wait_for_function(
+        "() => document.querySelector(
+          '[data-testid=welcome-open-project], [data-testid=sidebar-new-project-button]',
+        ) !== null",
+        Value::Null,
+        15_000,
+    );
     let welcome = page.get_by_test_id("welcome-open-project");
     if welcome.is_visible() {
         welcome.click();

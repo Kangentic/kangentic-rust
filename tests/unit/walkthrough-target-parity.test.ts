@@ -13,7 +13,7 @@
  * the renderer, and every step must be exercised by the UI spec. The expensive half - that
  * the element is actually RENDERED and visible once the step opens its surface, which is
  * what catches a setting moving to a different tab - lives in
- * tests/app/screens/onboarding-walkthrough.spec.ts, and the coverage check below is what forces a
+ * crates/port-tools/screen-tests/tests/screens/onboarding_walkthrough.rs, and the coverage check below is what forces a
  * newly added step to get one.
  */
 import { describe, it, expect } from 'vitest';
@@ -22,7 +22,7 @@ import path from 'node:path';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const STEPS_FILE = path.join(REPO_ROOT, 'src/renderer/components/onboarding/walkthrough-steps.ts');
-const UI_SPEC_FILE = path.join(REPO_ROOT, 'tests/app/screens/onboarding-walkthrough.spec.ts');
+const UI_SPEC_FILE = path.join(REPO_ROOT, 'crates/port-tools/screen-tests/tests/screens/onboarding_walkthrough.rs');
 const RENDERER_DIR = path.join(REPO_ROOT, 'src/renderer');
 
 function readFile(filePath: string): string {
