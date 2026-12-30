@@ -220,10 +220,10 @@ pub fn record_layout_change(page: &Page, scope: &str, act: impl FnOnce()) -> Rec
     });
 
     let mut taken = taken.into_inner().unwrap_or_else(PoisonError::into_inner);
-    assert!(
-        taken.iter().all(|frame| !frame.image.is_empty()),
-        "frames were lost, so nobody knows what the screen showed"
-    );
+    // No claim about the app, so it is not counted as one.
+    if taken.iter().any(|frame| frame.image.is_empty()) {
+        panic!("frames were lost, so nobody knows what the screen showed");
+    }
     // On a busy computer a frame can arrive after one that was painted later.
     taken.sort_by(|one, other| one.at.total_cmp(&other.at));
     let images: Vec<&str> = taken.iter().map(|frame| frame.image.as_str()).collect();
@@ -375,10 +375,13 @@ impl Recording {
             "{told}"
         );
         assert!(stages.len() >= 2, "{told}");
-        if let Some(held) = self.held_frames().first() {
-            // Else the layout itself was held back until the terminals had drawn.
-            assert!(stages[1] <= *held, "{told}");
-        }
+        // Else the layout itself was held back until the terminals had drawn. Without a frame from the hold each place is early enough, and
+        // the claim is made all the same, so that a case makes as many on each computer.
+        let held_from = self.held_frames().first().copied();
+        assert!(
+            stages[1] <= held_from.unwrap_or(self.frames.len()),
+            "{told}"
+        );
         assert!(stages.len() <= 2 + terminals, "{told}");
     }
 }

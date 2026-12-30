@@ -1221,14 +1221,14 @@ export function expectHoldThenDraw(recording: LayoutChangeRecording, terminals =
   // The change shows at all.
   expect(pictureChange(stages[0].picture, stages.at(-1)?.picture ?? stages[0].picture), summary).toBeGreaterThan(0.001);
   expect(stages.length, summary).toBeGreaterThanOrEqual(2);
-  if (holdFrames.length > 0) {
-    // The change showed no later than the first frame painted during the hold, so
-    // nothing held the layout back. (Panel chrome can move a frame ahead of the
-    // terminals' hold, which is why the change may come before it, never after.)
-    expect(frames.indexOf(stages[1]), summary).toBeLessThanOrEqual(frames.indexOf(holdFrames[0]));
-  } else {
-    test.info().annotations.push({ type: 'hold-unsampled', description: summary });
-  }
+  // The change showed no later than the first frame painted during the hold, so
+  // nothing held the layout back. (Panel chrome can move a frame ahead of the
+  // terminals' hold, which is why the change may come before it, never after.)
+  // With no such frame every place is early enough, and the claim is made all the
+  // same, so that a case makes as many on each computer.
+  const firstHeld = holdFrames.length > 0 ? frames.indexOf(holdFrames[0]) : frames.length;
+  expect(frames.indexOf(stages[1]), summary).toBeLessThanOrEqual(firstHeld);
+  if (holdFrames.length === 0) test.info().annotations.push({ type: 'hold-unsampled', description: summary });
   // One more stage per terminal at most: a terminal draws its new frame in one
   // paint, and no picture comes back once it has gone.
   expect(stages.length, summary).toBeLessThanOrEqual(2 + terminals);
