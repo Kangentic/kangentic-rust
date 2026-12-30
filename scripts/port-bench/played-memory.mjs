@@ -20,7 +20,7 @@ import { parseArgs } from 'node:util';
 import { clickOn, installClock, waitUntilShown } from '../port-actions/press.mjs';
 import { sleep } from './cdp.mjs';
 import { inPlayedWindow, inTurns, preparePlayed } from './played-window.mjs';
-import { tracePage } from './trace.mjs';
+import { recordTrace, tracePage } from './trace.mjs';
 
 const MB = 1024 * 1024;
 const SETTLE_MS = 8000;
@@ -66,28 +66,13 @@ async function sampleOf({ page, openWindow }) {
 
 /** The megabytes of each part of the page's process, as the browser's own memory dump has them. */
 async function dumpOf(page) {
-  const complete = new Promise((resolve) => {
-    const hear = (data) => {
-      const message = JSON.parse(data.toString());
-      if (message.method !== 'Tracing.tracingComplete') return;
-      page.socket.off('message', hear);
-      resolve(message.params.stream);
-    };
-    page.socket.on('message', hear);
-  });
-  await page.send('Tracing.start', { transferMode: 'ReturnAsStream', traceConfig: { includedCategories: ['disabled-by-default-memory-infra', '__metadata'], memoryDumpConfig: { triggers: [] } } });
-  await page.send('Tracing.requestMemoryDump', { levelOfDetail: 'detailed' });
-  await page.send('Tracing.end');
-  const handle = await complete;
-  let text = '';
-  for (let isEnd = false; !isEnd;) {
-    const { data, base64Encoded, eof } = await page.send('IO.read', { handle, size: 8 * MB });
-    text += base64Encoded ? Buffer.from(data, 'base64').toString() : data;
-    isEnd = eof;
-  }
-  await page.send('IO.close', { handle });
+  const events = await recordTrace(
+    page,
+    { includedCategories: ['disabled-by-default-memory-infra', '__metadata'], memoryDumpConfig: { triggers: [] } },
+    () => page.send('Tracing.requestMemoryDump', { levelOfDetail: 'detailed' }),
+  );
   const parts = {};
-  for (const event of JSON.parse(text).traceEvents) {
+  for (const event of events) {
     for (const [name, { attrs }] of Object.entries(event.args?.dumps?.allocators ?? {})) {
       const size = attrs?.effective_size ?? attrs?.size;
       // Two levels say which part it is, and a part of a part is counted in it already.
@@ -146,6 +131,8 @@ function measure(opened, name) {
     const from = Date.now();
     const wholeMs = Number(options.seconds) * 1000;
     const work = WORK[name](played, from + wholeMs);
+    // It is awaited after the samples. Until then node would end the program for a failure, and nothing would be cleaned up.
+    work.catch(() => {});
     if (options.trace) console.log((await tracePage(page, 3000)).join('\n'));
     for (let index = 1; index < SAMPLES; index += 1) {
       await sleep(Math.max(0, from + (wholeMs * index) / SAMPLES - Date.now()));

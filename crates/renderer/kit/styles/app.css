@@ -55,7 +55,7 @@
 
 /* A mark that is out of view stands still. It says so by itself. */
 svg[data-out-of-view] :is(.kng-march, .kng-spin, .kng-blink) {
-  animation: none;
+  animation: none !important;
 }
 
 /* A usage bar outside the picture rests until it is scrolled into it. Beside 80 agents most are outside, and each that grew

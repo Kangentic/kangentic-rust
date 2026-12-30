@@ -27,8 +27,8 @@ export function byName(events) {
   return [...own].map(([name, row]) => ({ name, ...row })).sort((left, right) => right.milliseconds - left.milliseconds);
 }
 
-/** Traces the page for a while, as lines to read. */
-export async function tracePage(page, milliseconds) {
+/** What the browser notes down while `work` runs. */
+export async function recordTrace(page, traceConfig, work) {
   const complete = new Promise((resolve) => {
     const hear = (data) => {
       const message = JSON.parse(data.toString());
@@ -38,8 +38,8 @@ export async function tracePage(page, milliseconds) {
     };
     page.socket.on('message', hear);
   });
-  await page.send('Tracing.start', { transferMode: 'ReturnAsStream', traceConfig: { includedCategories: CATEGORIES } });
-  await sleep(milliseconds);
+  await page.send('Tracing.start', { transferMode: 'ReturnAsStream', traceConfig });
+  await work();
   await page.send('Tracing.end');
   const handle = await complete;
   let text = '';
@@ -49,7 +49,12 @@ export async function tracePage(page, milliseconds) {
     isEnd = eof;
   }
   await page.send('IO.close', { handle });
-  const rows = byName(JSON.parse(text).traceEvents);
+  return JSON.parse(text).traceEvents;
+}
+
+/** Traces the page for a while, as lines to read. */
+export async function tracePage(page, milliseconds) {
+  const rows = byName(await recordTrace(page, { includedCategories: CATEGORIES }, () => sleep(milliseconds)));
   return ['what the page\'s thread did, ms a second and times a second', ...rows.slice(0, 40).map(({ name, milliseconds: spent, count }) => (
     `${(spent / milliseconds * 1000).toFixed(1).padStart(8)} ${(count / milliseconds * 1000).toFixed(0).padStart(6)}  ${name}`
   ))];

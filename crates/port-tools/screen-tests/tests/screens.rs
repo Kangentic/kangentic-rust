@@ -3,6 +3,7 @@ use crate::runner::File;
 
 mod asana_auth;
 mod board_config;
+mod board_draws_what_shows_rust_only;
 mod board_gaps_projects;
 mod browser_page_rust_only;
 mod changes_panel_keyboard_nav;
@@ -26,6 +27,10 @@ mod workflows_page_reconcile;
 pub const FILES: &[(&str, &File)] = &[
     ("asana_auth", &asana_auth::FILE),
     ("board_config", &board_config::FILE),
+    (
+        "board_draws_what_shows_rust_only",
+        &board_draws_what_shows_rust_only::FILE,
+    ),
     ("board_gaps_projects", &board_gaps_projects::FILE),
     ("browser_page_rust_only", &browser_page_rust_only::FILE),
     (

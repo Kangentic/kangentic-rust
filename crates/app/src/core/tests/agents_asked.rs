@@ -31,10 +31,9 @@ async fn a_message_sent_with_a_move_waits_for_the_next_agent_of_the_task() {
     let asked = json!({ "taskId": task.id, "column": "Planning", "message": message });
     agent.does("kangentic_move_task", asked).await;
 
-    assert_eq!(desktop.titles("Planning").await, ["The lid"]);
     let sql = "SELECT task_id || ' ' || status || ' ' || message FROM session_messages_sent";
     let expected = format!("{} held Look at the lid again", task.id);
-    // The tool answers once the task has moved, and the message is kept after that.
+    // The tool answers before the task has moved, and the message is kept once it has.
     let kept = async {
         loop {
             if let Some(kept) = cell(&desktop, sql).await {
@@ -45,6 +44,7 @@ async fn a_message_sent_with_a_move_waits_for_the_next_agent_of_the_task() {
     };
     let kept = tokio::time::timeout(Duration::from_secs(30), kept).await;
     assert_eq!(kept.expect("the message is lost"), expected);
+    assert_eq!(desktop.titles("Planning").await, ["The lid"]);
 }
 
 // runs-here: it listens on 127.0.0.1 alone, and the only process is git, in a temp folder
