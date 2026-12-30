@@ -49,7 +49,7 @@
     "proof": "`a_card_drawn_again_keeps_its_content` in crates/renderer/components/board/tests/markup.rs draws a card again as a drag does, and only the card's own frame is drawn."
   },
   {
-    "file": "ui/board-prompts-settings.spec.ts",
+    "file": "ui/board_prompts_settings.rs",
     "case": "Settings keeps the tab the user clicked when a delayed echo of the last tab arrives",
     "reason": "It puts a function of its own in the place of an action of a React store, to hold the echo back. The port's stores have no action a page can replace.",
     "proof": "`it_follows_the_last_tab_only_while_it_shows_the_one_before` in crates/renderer/components/settings/panel/src/settings/settings_panel.rs."
@@ -268,7 +268,7 @@
     "proof": "The recording `terminal-clipboard` in crates/renderer/utils/text/tests/recorded/terminal_text.rs has the key and what a picture of each kind pastes, and `keeps_every_habit_of_the_original` in crates/libraries/terminal-view/tests/view.rs has the marks around it. Its sibling with a text passes."
   },
   {
-    "file": "ui/announcements.spec.ts",
+    "file": "ui/announcements.rs",
     "case": "Announcements page and the News item > the Developer tab seed button fills every announcement surface at once",
     "page": "ship",
     "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
