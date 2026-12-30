@@ -4,6 +4,7 @@
 use std::collections::HashSet;
 use std::error::Error;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, TcpListener};
+use std::time::Duration;
 
 use kangentic_database::{SystemStamps, global_in_memory};
 use kangentic_db_repositories::{DevPortListeners, DevPortRepository, FailureLog, SoftAccess};
@@ -107,7 +108,13 @@ async fn assert_used_until_it_stops(listeners: Vec<(TcpListener, u16)>) {
         let address = listener.local_addr().unwrap();
         assert!(!LoopbackProbe.is_free(port).await, "{address} is listening");
         drop(listener);
-        assert!(LoopbackProbe.is_free(port).await, "{address} has stopped");
+        // A program that another test starts has a copy of the listener until it runs its own code.
+        let is_free_soon = tokio::time::timeout(Duration::from_secs(10), async {
+            while !LoopbackProbe.is_free(port).await {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        });
+        assert!(is_free_soon.await.is_ok(), "{address} has stopped");
     }
 }
 
