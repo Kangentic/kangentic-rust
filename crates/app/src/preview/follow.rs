@@ -154,7 +154,7 @@ mod tests {
 
         let files = Files::new(checkout.path(), 5174);
         files.make_folders().unwrap();
-        let asked = Asked(Arc::default());
+        let asked = Asked::hear(files.clone());
         // Nothing with this number holds the file, so the app has ended.
         let ended = || format!("{:?}", follow(&files, u32::MAX - 1, &asked));
         for (code, expected) in [(0, ExitCode::SUCCESS), (1, ExitCode::FAILURE)] {

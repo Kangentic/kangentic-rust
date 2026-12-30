@@ -132,34 +132,13 @@ struct Running {
     since: SystemTime,
 }
 
-/// What `dx` does with the page that waits for the restart.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Work {
-    /// All that it was told is in the page.
-    Done,
-    Runs,
-    /// The last build did not work, and that stands until the next one does.
-    Failed,
-}
-
-impl Work {
-    fn after(self, heard: &Heard) -> Self {
-        match heard {
-            Heard::Building => Self::Runs,
-            Heard::Failed => Self::Failed,
-            Heard::Built | Heard::Patch => Self::Done,
-            _ => self,
-        }
-    }
-
-    /// What the screen hears of something that went to the page that waits, which the window gets with it. `None` when nothing is
-    /// finished by it: Tailwind writes its styles during a build too.
-    fn heard_of_waiting(self, heard: &Heard) -> Option<Heard> {
-        match (heard, self) {
-            (Heard::Patch, _) | (_, Self::Done) => Some(Heard::Built),
-            (_, Self::Runs) => None,
-            (_, Self::Failed) => Some(Heard::Failed),
-        }
+/// What the screen hears of a word about the page that waits for the restart. No window shows that page, so none would say that it
+/// has the patch. The window that opens with it gets all of it.
+fn of_waiting(heard: &Heard) -> Option<&Heard> {
+    match heard {
+        Heard::Patch => Some(&Heard::Built),
+        Heard::PatchAgain => None,
+        other => Some(other),
     }
 }
 
@@ -180,7 +159,6 @@ pub struct PageBuilder {
     waits: bool,
     /// The page that waits, and where its builder is.
     held: Option<(Page, SocketAddr)>,
-    work: Work,
     /// How long the log was when the last build began. What the compiler says comes after it.
     said_before: u64,
 }
@@ -233,7 +211,6 @@ impl PageBuilder {
             takes_updates: false,
             waits,
             held: None,
-            work: Work::Done,
             said_before: 0,
         })
     }
@@ -304,7 +281,7 @@ impl PageBuilder {
         }
         self.made_from = Some(made_from);
         self.why_earlier = is_held.then(|| "the new one waits for a restart".to_owned());
-        self.takes_updates = !is_held;
+        self.takes_updates = true;
         true
     }
 
@@ -382,7 +359,6 @@ impl Pages for PageBuilder {
         self.again = None;
         // Its builder is gone, and no other one could patch it. The next page is offered in its place.
         self.held = None;
-        self.work = Work::Done;
         self.said_before = self.log_length();
         let how = Arc::clone(&self.how);
         self.starting = Some(thread::spawn(move || how.start()));
@@ -424,30 +400,26 @@ impl Pages for PageBuilder {
             self.start();
         }
         while let Ok((heard, at)) = self.heard.try_recv() {
-            self.work = self.work.after(&heard);
-            let (log, from) = (self.how.log.clone(), self.said_before);
             match heard {
                 Heard::Building => {
                     self.said_before = self.log_length();
                     screen.began(at);
                 }
                 Heard::Built if !self.take_built(screen, say) => continue,
-                Heard::Markup | Heard::Styles | Heard::Patch | Heard::PatchAgain
-                    if self.held.is_some() =>
-                {
-                    if let Some(heard) = self.work.heard_of_waiting(&heard) {
-                        screen.heard(&heard, Instant::now(), || words_since(&log, from));
-                    }
-                    continue;
-                }
                 // Nobody has got it. A window that opens gets it then, and it is heard once more.
                 Heard::Markup | Heard::Styles if !self.is_on_screen() => continue,
                 Heard::Markup | Heard::Styles => screen.went_out(&heard, at),
                 _ => {}
             }
-            screen.heard(&heard, Instant::now(), || {
-                words_since(&log, self.said_before)
-            });
+            let heard = if self.held.is_some() {
+                of_waiting(&heard)
+            } else {
+                Some(&heard)
+            };
+            if let Some(heard) = heard {
+                let (log, from) = (&self.how.log, self.said_before);
+                screen.heard(heard, Instant::now(), || words_since(log, from));
+            }
         }
     }
 }
@@ -507,33 +479,35 @@ mod tests {
         }
     }
 
-    /// Else half a merge would be offered, or one that does not build.
+    /// Else half a merge would be offered, or one that does not build, or none for ever.
     #[test]
-    fn styles_finish_no_page_that_waits_while_it_is_built() {
-        let heard = |before: &[Heard], heard: Heard| {
-            let work = before.iter().fold(Work::Done, Work::after);
-            work.after(&heard).heard_of_waiting(&heard)
+    fn a_page_that_waits_is_built_once_its_patch_is() {
+        let now = Instant::now();
+        let hears = |screen: &mut Screen, all: &[Heard]| {
+            for heard in all.iter().filter_map(of_waiting) {
+                screen.heard(heard, now, || "error: no".to_owned());
+            }
         };
-        let small = || [Heard::Styles, Heard::Markup, Heard::PatchAgain];
-        for word in small() {
-            assert_eq!(heard(&[], word), Some(Heard::Built), "it is all there is");
-        }
-        for word in small() {
-            assert_eq!(heard(&[Heard::Building], word), None);
-        }
-        for word in small() {
-            let failed = [Heard::Building, Heard::Failed, Heard::Styles];
-            assert_eq!(heard(&failed, word), Some(Heard::Failed));
-        }
-        let built = Some(Heard::Built);
-        assert_eq!(heard(&[Heard::Building], Heard::Patch), built);
-        let mended = [
-            Heard::Building,
-            Heard::Failed,
-            Heard::Building,
-            Heard::Patch,
-        ];
-        assert_eq!(heard(&mended, Heard::Styles), built);
+        let mut screen = Screen::new(true);
+        screen.page_saved("card.rs", now);
+        hears(&mut screen, &[Heard::Styles, Heard::PatchAgain]);
+        assert!(!screen.is_page_built(), "those are not the code");
+        hears(&mut screen, &[Heard::Building, Heard::Styles]);
+        assert!(!screen.is_page_built(), "Tailwind writes during a build");
+        hears(&mut screen, &[Heard::Patch]);
+        assert!(screen.is_page_built(), "no window has to say so");
+        hears(
+            &mut screen,
+            &[Heard::Building, Heard::Failed, Heard::Styles],
+        );
+        assert!(!screen.is_page_built(), "styles mend nothing");
+        hears(&mut screen, &[Heard::Building, Heard::Patch]);
+        assert!(screen.is_page_built());
+        // Of a comment `dx` says nothing.
+        screen.page_saved("card.rs", now);
+        assert!(!screen.is_page_built());
+        screen.look(now + Duration::from_secs(6));
+        assert!(screen.is_page_built());
     }
 
     #[test]
