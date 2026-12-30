@@ -8,7 +8,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { chosenSpecs, otherCases, readArguments } from '../../scripts/port-spec.mjs';
 import { allSpecs, fileOf, isRustOnly, specOf, specsForTexts, specsNamed } from '../../scripts/port-spec/files.mjs';
-import { listCases } from '../../scripts/port-spec/results.mjs';
+import { listCases, openResults } from '../../scripts/port-spec/results.mjs';
 import { casesIn, chromiumProgram, isRust, RUST_SCREENS, rustTextKey } from '../../scripts/port-spec/rust-screens.mjs';
 import { BREAKS, compareBroken, differentNames, explained, namesInLists, NO_BREAK, pairOf, roundProblems, unnoticedLines } from '../../scripts/port-spec/same-tests.mjs';
 import { COPIED } from '../../scripts/port-spec/vm-folder.mjs';
@@ -110,6 +110,20 @@ describe('screen tests in Rust', () => {
       expect(rustTextKey(folder, own), name).not.toBe(before);
     }
     expect(rustTextKey(folder, path.join(folder, 'gone.rs'))).toBeNull();
+  });
+
+  it('counts a file as played only while its seed is the one it was played with', () => {
+    const own = write(`${RUST_SCREENS}/toast.rs`, FILE);
+    write(`${RUST_SCREENS}/seeds/toast.js`, '1');
+    write(`${RUST_SCREENS}/../page.rs`, 'one');
+    write('vendor/rustwright-core/src/lib.rs', 'one');
+    write('crates/libraries/browser-page/src/page.rs', 'one');
+    const results = openResults(path.join(folder, 'results'));
+    write('results/cases.jsonl', `${JSON.stringify({ spec: 'ui/toast.rs', text: rustTextKey(folder, own), cases: [] })}\n`);
+    results.reload();
+    expect(results.isPlayed(folder, 'ui/toast.rs')).toBe(true);
+    write(`${RUST_SCREENS}/seeds/toast.js`, '2');
+    expect(results.isPlayed(folder, 'ui/toast.rs')).toBe(false);
   });
 
   it('stays out of a run in WebKit, which its engine does not speak with', () => {

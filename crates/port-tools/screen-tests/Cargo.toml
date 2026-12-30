@@ -15,7 +15,7 @@ sources = []
 workspace = true
 
 # It brings a runner of its own. The one of Rust starts a thread for each case and never says that a run is over, so no two
-# cases could share a browser and nobody could close it. `cargo test` alone looks only at the lists and starts no browser.
+# cases could share a browser and nobody could close it. `cargo test` alone looks at the lists and the runner and starts no browser.
 [[test]]
 name = "screens"
 path = "tests/main.rs"
