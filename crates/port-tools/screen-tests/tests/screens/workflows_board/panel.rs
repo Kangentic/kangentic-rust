@@ -41,7 +41,7 @@ fn open_panel(page: &Page) -> Locator {
     panel(page)
 }
 
-/// From here on the core cannot read the workflow, for this reason. It comes back once a read has failed and the page has drawn that.
+/// From here on the core cannot read the workflow, for this reason. The step ends once a read has failed and the page has drawn that.
 #[track_caller]
 fn fail_next_read(page: &Page, reason: &str) {
     page.evaluate_with(
@@ -126,7 +126,7 @@ pub fn edits_the_route() {
     expect(&part("task-workflow-panel-header")).to_have_css("font-weight", "600");
     expect(&part("workflow-panel-workflow")).to_contain_text("Usage budgets");
     expect(&part("workflow-state-chip")).to_have_attribute("data-state", "running");
-    // Planning is behind the task, and so is 412.
+    // The task has passed Planning, and #412 is done.
     expect(&part("workflow-route-switch-lane-1")).to_have_accessible_description(
         "#414 has reached Executing. Only the columns after it can change.",
     );

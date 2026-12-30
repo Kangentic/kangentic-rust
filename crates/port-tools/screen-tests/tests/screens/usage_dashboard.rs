@@ -159,7 +159,7 @@ const PROJECT_B: &str = "proj-usage-b";
 /// What the first figures after the page opened, or after another range, may take.
 const FIGURES: u64 = 10_000;
 
-/// The app with two projects, of which the first is open. The mock has figures for each range.
+/// The app. The mock has figures for each range.
 struct App {
     page: Page,
 }
@@ -177,6 +177,7 @@ impl App {
         Self { page }
     }
 
+    /// With two projects, of which the first is open.
     #[track_caller]
     fn on_board(more: &[&str]) -> Self {
         let mut seeds = vec![include_str!("seeds/usage_dashboard.js")];

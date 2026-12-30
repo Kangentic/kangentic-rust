@@ -12,8 +12,8 @@ pub fn active_now() {
         .to_contain_text("1 active now");
 }
 
-/// The cost of a session is known from the first one on, and its tokens only since each turn is written down. A sum of fewer days beside
-/// one of all would look like the same range.
+/// Cost goes back to the first session of a project, and tokens only to the day since when each turn is written down. Without a note,
+/// tokens of fewer days would look like those of the whole range.
 pub fn tokens_began_later() {
     let app = App::on_usage_with("tokensBeganLater");
     // Out of Live, where the cost is that of running sessions only.

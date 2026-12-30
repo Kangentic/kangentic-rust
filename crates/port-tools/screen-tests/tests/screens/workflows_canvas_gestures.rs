@@ -331,7 +331,7 @@ impl Canvas {
     }
 
     #[track_caller]
-    fn height_of(&self, key: &str) -> f64 {
+    fn y_of(&self, key: &str) -> f64 {
         self.place(key).1
     }
 
@@ -348,12 +348,17 @@ impl Canvas {
     /// After a gesture nothing is held any more: a move with no button down leaves the canvas where it is.
     #[track_caller]
     fn expect_let_go(&self, to: (f64, f64)) {
-        poll(|| self.held()).to_be(NOTHING);
+        self.expect_nothing_held();
         let rested = self.viewport();
         self.page.mouse_move_in(to.0, to.1, 6);
         settle_frames(&self.page, 3);
         assert_eq!(self.viewport(), rested);
         assert_eq!(self.held(), NOTHING);
+    }
+
+    #[track_caller]
+    fn expect_nothing_held(&self) {
+        poll(|| self.held()).to_be(NOTHING);
     }
 
     /// Presses at a point and moves on by a way, with the button still down.
@@ -438,13 +443,13 @@ impl Canvas {
         )
     }
 
-    /// The workflow and the task that the page has selected.
+    /// The workflow and the task that the page has selected. No task is `null`, and a field that is gone is not the same.
     #[track_caller]
     fn selection(&self) -> Value {
         self.page.evaluate(
             "() => {
               const { selectedWorkflowId, selectedTaskKey } = window.__zustandStores.workflow.getState();
-              return [selectedWorkflowId, selectedTaskKey];
+              return [selectedWorkflowId, selectedTaskKey === undefined ? 'no such field' : selectedTaskKey];
             }",
         )
     }
@@ -498,7 +503,8 @@ impl Canvas {
     /// A point where nothing lies on the canvas: no card, no arrow, no tool and no window.
     #[track_caller]
     fn empty_point(&self) -> (f64, f64) {
-        // The margin is wider than any press here moves. Whole pixels, so that a way is as long as the test says.
+        // The margin is wider than the 20 pixels of the press that goes away and comes back. Whole pixels, so that a way is as long as the
+        // test says.
         let point: Option<(f64, f64)> = self.page.read(
             "() => {
               const pane = document.querySelector('.workflow-canvas .react-flow__pane');
@@ -833,8 +839,10 @@ fn pan_over_each_control() {
         expect(control).to_have_css("pointer-events", "none");
 
         page.mouse_up();
-        canvas.expect_let_go((x + 100.0, y + 300.0));
+        canvas.expect_nothing_held();
+        // It has the pointer back before the mouse moves again.
         expect(control).to_have_css("pointer-events", "auto");
+        canvas.expect_let_go((x + 100.0, y + 300.0));
     }
 }
 
@@ -860,7 +868,7 @@ fn card_lifts() {
     expect(&node).to_have_css("cursor", "pointer");
 }
 
-/// The slide ends by itself after 340 ms. So the clock stands still once it goes on, and only the grab can end it.
+/// The slide ends by itself after 340 ms. So the clock is stopped before the click, and then only the grab can end the slide.
 fn grab_during_slide() {
     let canvas = Canvas::draft(true);
     let page = &canvas.page;
@@ -914,13 +922,13 @@ fn growth_during_drag() {
         frames > 0,
         "the card grew, and its column did not make room"
     );
-    let has_made_room = || is_near(canvas.height_of("task-2"), picker.1 + GROWTH / 2.0);
+    let has_made_room = || is_near(canvas.y_of("task-2"), picker.1 + GROWTH / 2.0);
     poll(has_made_room).to_be(true);
-    let height = canvas.height_of("task-3");
-    assert!(is_near(height, docs.1 + GROWTH), "{height}");
+    let y = canvas.y_of("task-3");
+    assert!(is_near(y, docs.1 + GROWTH), "{y}");
     canvas.grow("task-1", 0.0);
-    poll(|| is_near(canvas.height_of("task-2"), picker.1)).to_be(true);
-    poll(|| is_near(canvas.height_of("task-3"), docs.1)).to_be(true);
+    poll(|| is_near(canvas.y_of("task-2"), picker.1)).to_be(true);
+    poll(|| is_near(canvas.y_of("task-3"), docs.1)).to_be(true);
 
     canvas.take_card("task-3", (60.0, 80.0), 8);
     expect(&canvas.node("task-3")).to_have_class(pattern(r"\bdragging\b", ""));

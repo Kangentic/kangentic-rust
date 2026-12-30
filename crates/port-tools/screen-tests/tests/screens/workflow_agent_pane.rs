@@ -855,7 +855,7 @@ fn not_installed() {
     view.page
         .evaluate("() => { window.__mockAgentListOverrides = {}; }");
     view.open_settings_from_title_bar();
-    // Open Settings take the old reason away and hold the start.
+    // Opening the Settings takes the old reason away and holds the start.
     view.expect_attribute("workflow-agent-setup", "data-setting", "chosen");
     expect(&unavailable).to_have_count(0);
     assert_eq!(view.open_count(), 1);

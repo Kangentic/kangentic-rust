@@ -106,10 +106,9 @@ impl App {
         let labels = self.page.locator(
             r#"[data-testid="chart-cache-hit-rate"] .recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-value"#,
         );
-        poll(|| labels.count())
+        let labels = poll(|| labels.all_text_contents())
             .timeout(FIGURES)
-            .until(|count| *count > 1);
-        let labels = labels.all_text_contents();
+            .until(|labels| labels.len() > 1);
         for label in &labels {
             assert!(is_percentage(label), "{label}");
         }
@@ -123,7 +122,7 @@ impl App {
         assert!(lowest >= 60.0, "{labels:?}");
     }
 
-    /// The library moves the charts by itself and asks no style of the page. Each chart says whether it lets it.
+    /// The library moves the charts by itself, whatever the styles of the page say. Each chart says in `data-animated` whether it may.
     #[track_caller]
     fn expect_charts_move(&self, wanted: bool) {
         for card in ["chart-daily", "chart-cumulative", "chart-burn-rate"] {
@@ -146,7 +145,7 @@ impl App {
     }
 }
 
-/// A chart asks when it is drawn, so the page is closed and opened again after each change.
+/// A chart reads the setting only when it is drawn, so the page is closed and opened again after each change.
 pub fn animations_setting() {
     let app = App::on_usage(&[]);
     let html = app.page.locator("html");
@@ -189,7 +188,7 @@ pub fn reduced_motion() {
     app.expect_charts_move(false);
 }
 
-/// Live has no cost of a day, so its cards take the turns. They were empty once.
+/// Live has no cost for each day, so its two cards are drawn from the turns. They were empty once.
 pub fn live() {
     live_with_turns();
     live_without_turns();

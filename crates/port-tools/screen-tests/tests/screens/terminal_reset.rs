@@ -7,9 +7,8 @@ use crate::expect::{expect, poll};
 use crate::locator::{Find, Locator};
 use crate::page::{Page, page_errors};
 use crate::runner::File;
-use crate::terminal::{
-    Setup, fire_session_data, launch_with_transient, open_transient, usual_window,
-};
+use crate::terminal::{Setup, launch_with_transient, open_transient, usual_window};
+use crate::terminal_replies::wait_for_first_reply;
 
 pub const FILE: File = File::free(&[
     (
@@ -75,27 +74,11 @@ fn resizes(page: &Page) -> usize {
     )
 }
 
-/// Whether a text has the answer to `ESC[c`, such as `ESC[?1;2c`.
-fn has_attributes_reply(text: &str) -> bool {
-    text.split("\u{1b}[?").skip(1).any(|rest| {
-        let after = rest.trim_start_matches(|one: char| one.is_ascii_digit() || one == ';');
-        after.len() < rest.len() && after.starts_with('c')
-    })
-}
-
-/// Waits until the terminal has loaded, and has taken the focus as it does then. A terminal always answers when it is asked what it is,
-/// but only once it has loaded. What is asked before is dropped, so it is asked again. The focus comes a frame later. Without this it
-/// could come after a test has taken it away.
+/// Waits until the terminal has loaded, and has taken the focus as it does then. The focus comes a frame after the first answer. Without
+/// this it could come after a test has taken it away.
 #[track_caller]
 fn settle_first_focus(page: &Page) {
-    let has_answered = || {
-        fire_session_data(page, SESSION, "\u{1b}[c");
-        has_attributes_reply(&written_to_session(page, SESSION))
-    };
-    poll(has_answered)
-        .timeout(10_000)
-        .pauses(&[250])
-        .to_be(true);
+    wait_for_first_reply(page, SESSION);
     settle_frames(page, 2);
 }
 

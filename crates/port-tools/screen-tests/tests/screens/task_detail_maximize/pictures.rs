@@ -100,7 +100,8 @@ pub fn ends_on_the_agents_frame() {
     let since = page_now();
     let recording = window.record();
     recording.expect_hold_then_draw(1);
-    // Before, the old text in the large window, and the agent's frame. Neither the console's own lines nor the old text over the new width.
+    // At most three pictures: the one before, the old text in the large window, and the agent's frame. The console's own lines never show,
+    // and neither does the old text laid out for the new width.
     let count = recording.stages().len();
     let told = recording.told();
     assert!(count <= 3, "{told}");

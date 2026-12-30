@@ -630,7 +630,7 @@ fn expect_tips_only_without_words(page: &Page, bar: &Bar) {
     for (id, name) in bar.named {
         page.get_by_test_id(id).hover();
         // Nobody can wait for what must not come. So this looks once, when a tip would surely be there.
-        let_page_time_pass(page, DWELL + 200.0);
+        let_page_time_pass(page, DWELL * 2.0);
         let count = tip(page).count();
         soft.check(|| assert_eq!(count, 0, "{id} has a tip beside its word {name}"));
         leave(page);
