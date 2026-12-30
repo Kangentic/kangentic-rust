@@ -141,11 +141,6 @@ impl Expect<'_> {
     }
 
     #[track_caller]
-    pub fn to_be_empty(&self) {
-        self.check(&Check::Empty);
-    }
-
-    #[track_caller]
     pub fn to_be_checked(&self) {
         self.check(&Check::Checked);
     }

@@ -295,12 +295,6 @@ impl Page {
         &self.0.inner
     }
 
-    /// One more page of the same context, which has the same storage.
-    #[track_caller]
-    pub fn another(&self) -> Self {
-        Self::new_in(Rc::clone(&self.0.context))
-    }
-
     /// Runs before the scripts of each page that is loaded from now on.
     #[track_caller]
     pub fn add_init_script(&self, script: &str) {

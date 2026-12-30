@@ -55,7 +55,6 @@ pub struct Role {
     role: &'static str,
     name: Option<Text>,
     exact: bool,
-    states: Vec<(&'static str, String)>,
 }
 
 impl Role {
@@ -64,7 +63,6 @@ impl Role {
             role,
             name: None,
             exact: false,
-            states: Vec::new(),
         }
     }
 
@@ -84,17 +82,8 @@ impl Role {
         }
     }
 
-    /// One of `checked`, `disabled`, `expanded`, `include-hidden`, `level`, `pressed`, `selected`.
-    pub fn with(mut self, state: &'static str, value: impl ToString) -> Self {
-        self.states.push((state, value.to_string()));
-        self
-    }
-
     fn selector(&self) -> String {
         let mut text = format!("internal:role={}", self.role);
-        for (state, value) in &self.states {
-            text.push_str(&format!("[{state}={value}]"));
-        }
         if let Some(name) = &self.name {
             text.push_str(&format!("[name={}]", in_attribute(name, self.exact)));
         }
@@ -147,13 +136,6 @@ pub trait Find {
     fn get_by_alt_text(&self, text: impl Into<Text>) -> Locator {
         self.locator(&format!(
             "internal:attr=[alt={}]",
-            in_attribute(&text.into(), false)
-        ))
-    }
-
-    fn get_by_title(&self, text: impl Into<Text>) -> Locator {
-        self.locator(&format!(
-            "internal:attr=[title={}]",
             in_attribute(&text.into(), false)
         ))
     }
@@ -220,20 +202,9 @@ impl Locator {
         ))
     }
 
-    pub fn having_no_text(&self, text: impl Into<Text>) -> Self {
-        self.then(&format!(
-            "internal:has-not-text={}",
-            in_text(&text.into(), false)
-        ))
-    }
-
     /// Those with such an element inside.
     pub fn having(&self, other: &Self) -> Self {
         self.then(&format!("internal:has={}", json!(other.selector)))
-    }
-
-    pub fn having_no(&self, other: &Self) -> Self {
-        self.then(&format!("internal:has-not={}", json!(other.selector)))
     }
 
     /// Does something with exactly one element, in the time this step has. More than one is an error.
@@ -351,13 +322,6 @@ impl Locator {
     }
 
     #[track_caller]
-    pub fn drag_to(&self, target: &Self) {
-        self.must("drag", |page, selector, limit| {
-            page.drag_and_drop(selector, &target.selector, limit)
-        });
-    }
-
-    #[track_caller]
     pub fn dispatch_event(&self, kind: &str, event: &Value) {
         self.must("an event", |page, selector, limit| {
             page.dispatch_event(selector, kind, event, limit)
@@ -419,18 +383,6 @@ impl Locator {
     #[track_caller]
     pub fn count(&self) -> usize {
         self.must("a count", |page, selector, _| page.count(selector))
-    }
-
-    #[must_use]
-    #[track_caller]
-    pub fn is_enabled(&self) -> bool {
-        self.must("is it enabled", Engine::is_enabled)
-    }
-
-    #[must_use]
-    #[track_caller]
-    pub fn is_checked(&self) -> bool {
-        self.must("is it checked", Engine::is_checked)
     }
 
     #[track_caller]

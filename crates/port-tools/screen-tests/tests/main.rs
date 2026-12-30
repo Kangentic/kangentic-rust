@@ -12,28 +12,13 @@ mod app;
 mod artifacts;
 mod board;
 mod browser_pane;
-#[expect(
-    dead_code,
-    reason = "files that are still in TypeScript need more of it than those here"
-)]
 mod dictation;
 mod diff_editor;
-#[expect(
-    dead_code,
-    reason = "files that are still in TypeScript need more of it than those here"
-)]
 mod expect;
 mod gestures;
-#[expect(
-    dead_code,
-    reason = "files that are still in TypeScript need more of it than those here"
-)]
+#[expect(dead_code, reason = "the tests of the web demo need more of it")]
 mod locator;
 mod monitor_writes;
-#[expect(
-    dead_code,
-    reason = "files that are still in TypeScript need more of it than those here"
-)]
 mod page;
 mod pane_scripts;
 mod steps;
@@ -47,10 +32,6 @@ mod counted;
 
 mod layout_change;
 mod light_dismiss;
-#[expect(
-    dead_code,
-    reason = "files that are still in TypeScript need more of it than those here"
-)]
 mod one_agent;
 mod runner;
 mod screens;

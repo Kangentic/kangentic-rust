@@ -255,8 +255,8 @@ could end your own agents and servers. The one exception is
 ### Screen tests and end to end tests
 
 Both are played in a browser. The screen tests show the page with a stand-in core, `mock-electron-api.js`, so nothing
-starts. They move to Rust, file by file: a new one is Rust, in `crates/port-tools/screen-tests/`, and those that have not moved yet are
-TypeScript, in `tests/app/screens/`. `tests/app/end-to-end/` has the real core with its terminals, worktrees and restarts, and mock agents.
+starts. They are Rust, in `crates/port-tools/screen-tests/`. One is still TypeScript, `artifact-viewer-page.spec.ts` in
+`tests/app/screens/`, because it opens the page of the canvas and not that of the app. `tests/app/end-to-end/` has the real core with its terminals, worktrees and restarts, and mock agents.
 
 | It proves | It goes to |
 |---|---|
