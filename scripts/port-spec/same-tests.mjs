@@ -187,6 +187,71 @@ const EXPLAINED = [
     'the page layer, run in a real page > a pick on a badge or under the hover outline finds the page element beneath, never Kangentic\'s own',
     'the browser finds nothing at a point but the body',
   ],
+  [
+    'ui/browser_pop_out_pane.rs',
+    'Detached Browser window > mounts the task\'s pane and registers its guest when the task\'s project is open',
+    'the core is told another task for each pane',
+  ],
+  [
+    'ui/browser_pop_out_pane.rs',
+    'Detached Browser window > mouse back and forward inside the page navigate the detached pane',
+    'no button of the mouse in a pane arrives',
+  ],
+  [
+    'ui/browser_pop_out_pane.rs',
+    'Detached Browser window > mounts the pane from the task\'s own row when the open board does not hold it',
+    'the core is told another task for each pane',
+  ],
+  [
+    'ui/browser_pop_out_pane.rs',
+    'Detached Browser window > loads a relayed link through a pane already showing a page, and ignores another owner\'s',
+    'no link of another window arrives',
+  ],
+  [
+    'ui/browser_pop_out_pane.rs',
+    'Detached Browser window > opens a relayed link as the first page of a pane with none',
+    'no link of another window arrives',
+  ],
+  [
+    'ui/browser_pop_out_pane.rs',
+    'Detached Browser window for a Command Terminal > loads a relayed link through the slot\'s pane, and ignores another slot\'s',
+    'no link of another window arrives',
+  ],
+  [
+    'ui/browser_pop_out_pane.rs',
+    'Detached Browser window for a Command Terminal > opens a relayed link as the first page of a slot\'s pane with none, and keeps another slot\'s out of the store',
+    'no link of another window arrives',
+  ],
+  [
+    'ui/browser_pop_out_pane.rs',
+    'Detached Changes window > waits for the board before saying a live task it does not hold has no changes',
+    'the board answers at once that it holds no task',
+  ],
+  [
+    'ui/card_pill_settings.rs',
+    'at 125 percent scaling the meter stays even, and a long title and twenty labels stay inside the card',
+    'each bar of the meter is a part of a pixel too wide',
+  ],
+  [
+    'ui/collect_page_errors.rs',
+    'collectPageErrors console handling > collects the monaco funnel console.error line',
+    'each line of the console is an error that begins with the word of the editor once more',
+  ],
+  [
+    'ui/collect_page_errors.rs',
+    'collectPageErrors console handling > ignores console errors that are not the monaco funnel line',
+    'each line of the console is an error that begins with the word of the editor once more',
+  ],
+  [
+    'ui/collect_page_errors.rs',
+    'collectPageErrors console handling > ignores the monaco tag at a non-error console level',
+    'each line of the console is an error that begins with the word of the editor once more',
+  ],
+  [
+    'ui/column_icon_catalog.rs',
+    'column icons outside the core set > a project switch paints a non-core column icon on its first frame',
+    'an icon comes a tenth of a second after its column',
+  ],
 ].map(([spec, text, what]) => ({ spec, broken: NO_BREAK, text, why: `played on a page where ${what}. Both files fail in it, where it looks at that` }));
 
 /** Why a difference is none between the cases, or nothing. */

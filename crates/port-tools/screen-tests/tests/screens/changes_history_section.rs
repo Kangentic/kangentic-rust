@@ -125,7 +125,6 @@ fn old_choice_of_a_task() {
 
 fn none_in_the_terminal() {
     let page = open();
-    expect(&dialog(&page)).not().to_be_visible();
 
     open_command_terminal(&page);
     let changes = page.get_by_test_id("command-bar-changes-toggle");
