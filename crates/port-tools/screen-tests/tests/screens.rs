@@ -84,8 +84,18 @@ mod card_start_blocked;
 mod changes_blame_gutter;
 mod changes_commit_selection_bar;
 mod changes_diff_scroll_memory;
+mod changes_file_history;
+mod changes_file_popout;
+mod changes_gaps;
+mod changes_history_section;
+mod changes_line_comment;
 mod changes_menus_escape;
+mod changes_missing_folder_message;
 mod changes_panel_keyboard_nav;
+mod changes_pull_request_section;
+mod changes_staging_groups;
+mod changes_stale_selection;
+mod collect_page_errors;
 mod combobox_current_row_check;
 mod cycle_shortcuts;
 mod dictation_settings_search;
@@ -260,11 +270,27 @@ pub const FILES: &[(&str, &File)] = &[
         "changes_diff_scroll_memory",
         &changes_diff_scroll_memory::FILE,
     ),
+    ("changes_file_history", &changes_file_history::FILE),
+    ("changes_file_popout", &changes_file_popout::FILE),
+    ("changes_gaps", &changes_gaps::FILE),
+    ("changes_history_section", &changes_history_section::FILE),
+    ("changes_line_comment", &changes_line_comment::FILE),
     ("changes_menus_escape", &changes_menus_escape::FILE),
+    (
+        "changes_missing_folder_message",
+        &changes_missing_folder_message::FILE,
+    ),
     (
         "changes_panel_keyboard_nav",
         &changes_panel_keyboard_nav::FILE,
     ),
+    (
+        "changes_pull_request_section",
+        &changes_pull_request_section::FILE,
+    ),
+    ("changes_staging_groups", &changes_staging_groups::FILE),
+    ("changes_stale_selection", &changes_stale_selection::FILE),
+    ("collect_page_errors", &collect_page_errors::FILE),
     (
         "combobox_current_row_check",
         &combobox_current_row_check::FILE,
