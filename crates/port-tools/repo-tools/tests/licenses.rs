@@ -99,10 +99,21 @@ fn a_copy_in_vendor_is_the_work_of_others() {
     // The name of a folder further in, or one that only begins like it, says nothing.
     for folder in ["crates/vendor/engine", "vendored/engine"] {
         let refused = judge(&[ours.clone(), lies_in(folder, "MIT")], root, true);
-        assert!(refused.unwrap_err().contains("license.workspace"), "{folder}");
+        assert!(
+            refused.unwrap_err().contains("license.workspace"),
+            "{folder}"
+        );
     }
-    let refused = judge(&[ours, lies_in("vendor/engine", "GPL-3.0-only")], root, true);
-    assert!(refused.unwrap_err().contains("has the license GPL-3.0-only"));
+    let refused = judge(
+        &[ours, lies_in("vendor/engine", "GPL-3.0-only")],
+        root,
+        true,
+    );
+    assert!(
+        refused
+            .unwrap_err()
+            .contains("has the license GPL-3.0-only")
+    );
 }
 
 // runs-here: it starts only this program, and through it `cargo metadata`, which builds nothing.
