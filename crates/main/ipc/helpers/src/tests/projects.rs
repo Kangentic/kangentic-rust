@@ -672,3 +672,23 @@ fn a_write_probe_that_stays_behind_is_logged() {
     assert!(matches!(registered, Some(Ok(_))), "{registered:?}");
     log.assert_says(&["[PROJECT_OPEN] Could not remove the write probe:"], &[]);
 }
+
+/// A project that is added again at its old place waits for the deletion there. Another deletion that ends meanwhile must not
+/// make the app forget that one, or it would delete under the new project.
+#[test]
+fn a_deletion_that_ends_leaves_the_others_to_be_called_off() {
+    let deletions = ProjectDeletions::new(Platform::Linux);
+    let long = std::pin::pin!(deletions.track("/long", async |signal| signal.cancelled().await));
+    let other = std::pin::pin!(async {
+        deletions.track("/short", async |_| ()).await;
+        deletions.settle("/long").await;
+    });
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
+    let first = runtime.block_on(futures_util::future::select(long, other));
+    assert!(
+        matches!(first, futures_util::future::Either::Left(_)),
+        "nobody called the long one off"
+    );
+}
