@@ -11,6 +11,7 @@
 //! - [`session_row`], [`session_host`], [`remote_sessions`] and [`launch_reports`] are what a start and an end need
 //!   of the session manager, the terminal host, the SSH hosts and the launch reports.
 //! - [`virtual_screen`] reads what a program drew.
+//! - [`wsl`] asks a WSL distro on this computer.
 //! - [`agent_parser`] is what this crate asks of an agent's adapter.
 //!
 //! The original reads `process.platform`. A function here takes a [`Platform`], and the app passes
@@ -33,5 +34,6 @@ mod testing;
 pub mod turn_settled;
 pub mod virtual_screen;
 pub mod write_queue;
+pub mod wsl;
 
 pub use kangentic_agent_common::Platform;

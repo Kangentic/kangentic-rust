@@ -49,6 +49,7 @@ use kangentic_pty_lifecycle::readers::wsl_mcp_relay::{
     MCP_RELAY_TIMEOUT, McpRelay, SystemRelayHttp,
 };
 use kangentic_pty_lifecycle::spawn::shell_resolver::ShellResolver;
+use kangentic_pty_lifecycle::wsl::RunRelays;
 use kangentic_pty_sessions::manager::{
     ManagerParts, OffMainDistroReaper, RESTING_GRID_DELAY, SessionManager, TaskFoldersOnDisk,
     WslPrograms,
@@ -74,7 +75,6 @@ use super::may_start::MayStart;
 use super::outside::{LogUntilQuit, SilentTelemetry};
 use super::reports;
 use super::tools::ServerLater;
-use super::wsl::RunRelays;
 use crate::dev::IS_DEV;
 use crate::place::DATA_DIR;
 

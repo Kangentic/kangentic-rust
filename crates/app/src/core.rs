@@ -2,7 +2,6 @@
 //! when it is asked to.
 
 mod accounts;
-mod agent_ahead;
 mod agent_parts;
 mod agents;
 mod app_program;
@@ -13,7 +12,6 @@ mod board;
 #[cfg(not(windows))]
 mod box_secrets;
 mod browsers;
-mod captures;
 mod command_terminals;
 mod conversations;
 mod database_dialog;
@@ -29,7 +27,6 @@ mod desktop_side;
 mod developer;
 mod diagnostics;
 mod dictation;
-mod elsewhere;
 mod first_board;
 mod folder_check;
 mod git;
@@ -45,7 +42,6 @@ mod live_typing;
 mod log;
 mod may_start;
 mod memory_census;
-mod message_failures;
 mod moves;
 mod naming;
 mod news;
@@ -53,7 +49,6 @@ mod no_agents;
 mod no_design_agent;
 mod no_task_agents;
 mod no_workflow_agents;
-mod nothing_yet;
 mod outside;
 mod own_files;
 mod own_homes;
@@ -66,7 +61,6 @@ mod phones;
 mod plan_approvals;
 mod pop_outs;
 mod preview_programs;
-mod process_list;
 mod program_answers;
 mod programs;
 mod projects;
@@ -75,9 +69,7 @@ mod pull_requests;
 mod pushes;
 mod quit;
 mod removed_worktrees;
-mod reported_starts;
 mod reports;
-mod repository_config;
 mod search;
 mod services;
 mod session_messages;
@@ -107,14 +99,13 @@ mod window_link;
 mod window_place;
 mod workers;
 mod workflow_agents;
-mod workflow_plan;
 mod workflows;
-mod wsl;
 
 use std::process::ExitCode;
 use std::sync::Arc;
 
 use kangentic_core_link::{Claim, LinkError, Role, Services, claim};
+use kangentic_ipc_handlers::nothing_yet;
 use kangentic_run_guard::RunGuard;
 use tokio::runtime::Handle;
 

@@ -59,6 +59,7 @@ use kangentic_workflows::engine_app::{
 use kangentic_workflows::service_app::{PlannedAgents, PlannedOverrides, Selectors};
 use kangentic_workflows::turn_app::{PhoneTaskNotice, TaskNotice};
 use kangentic_workflows::workflow_engine_core::would_create_cycle;
+use kangentic_workflows::workflow_plan::plan_pass;
 use kangentic_workflows::{ChangedWindow, WorkflowError, Workflows};
 use serde_json::json;
 
@@ -73,7 +74,6 @@ use super::phones::PhonesLater;
 use super::pushes::Pushes;
 use super::shared::{BoardBus, OnTheDesk, Shared};
 use super::workflow_agents::{AfterWorkflows, WorkflowAgentsFrom, WorkflowParts, workflow_parts};
-use super::workflow_plan::plan_pass;
 
 type Result<T> = std::result::Result<T, WorkflowError>;
 

@@ -483,7 +483,7 @@ fn every_real_processes_ends_a_tree_by_itself() {
     for known in [
         "main/agent/common/src/process/system.rs",
         "app/src/core/developer/here.rs",
-        "app/src/core/elsewhere.rs",
+        "main/agent/common/src/elsewhere.rs",
         "app/src/core/preview_programs.rs",
         "app/src/core/programs.rs",
         "devtools/main/src/spawn_tracer.rs",

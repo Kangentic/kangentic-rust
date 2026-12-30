@@ -44,6 +44,7 @@ use kangentic_ipc_task_handlers::session_resume::SessionResumes;
 use kangentic_ipc_task_handlers::session_resume_on_open::ResumesOnOpen;
 use kangentic_ipc_task_handlers::session_transcript_path::TranscriptPaths;
 use kangentic_ipc_task_handlers::task_move::TaskMover;
+use kangentic_pty_lifecycle::wsl::SystemWslTags;
 use kangentic_pty_sessions::events::Subscription;
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_pty_sessions::reports::output_class::LaunchOutputClass;
@@ -62,7 +63,6 @@ use super::parts::Sides;
 use super::shared::{MainPage, OnTheDesk, Shared};
 use super::spawns::{LiveStarts, StartSide};
 use super::workflows::WorkflowsLater;
-use super::wsl::SystemWslTags;
 use crate::window_messages::WindowCall;
 
 /// What [`SessionMessagesSide::new`] is made of.

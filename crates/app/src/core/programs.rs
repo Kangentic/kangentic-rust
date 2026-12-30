@@ -34,12 +34,12 @@ use kangentic_agent_common::process::{
     Child, ChildEvent, ChildHandle, ExitStatus, NodeError, Processes, Signal, SignalError,
     SignalTarget, SpawnOptions,
 };
+use kangentic_git_core::repository_config::{RepositoryConfig, address_of_file, local_folder};
 use kangentic_git_worktrees::sparse_exclusion::WORKTREE_SPARSE_PATTERNS;
 use kangentic_run_guard::{RunGuard, RunRefused};
 use tokio::sync::mpsc::{self, UnboundedSender};
 
 use super::paths::plain;
-use super::repository_config::{RepositoryConfig, address_of_file, local_folder};
 
 /// The folders Git does not look for a repository in, nor above.
 const CEILING: &str = "GIT_CEILING_DIRECTORIES";

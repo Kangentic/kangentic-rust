@@ -18,7 +18,7 @@ sources:
     title: kangentic_list_worktrees enumeration
   - resource: crates/main/diagnostics/src/process_metrics.rs
     title: kangentic_get_process_metrics snapshot
-  - resource: crates/app/src/core/process_list.rs
+  - resource: crates/main/diagnostics/src/process_list.rs
     title: Which processes are the app's
 ---
 # Diagnostics tools
@@ -75,7 +75,7 @@ List recent crash records from `<projectRoot>/.kangentic/logs/crashes/` (falling
 
 Live snapshot of memory + CPU usage of each process of the app, plus version and uptime. Useful when investigating "why is kangentic slow / heavy" or filing a bug report. It is read on demand, is not project-scoped, and has no parameters.
 
-The list holds the programs that run from the app's own file and the web view's processes below them (`crates/app/src/core/process_list.rs`). Each entry's `type` keeps Electron's words. The core is `Browser`, the page's process `Tab`, the graphics process `GPU`, and the rest `Utility`. A `name` tells the utilities apart: `window`, `terminals`, `search-worker`, `embed-worker`, `dictation-worker`. Sizes are in KB. `privateBytes` is the Windows commit figure and is there on Windows only. `peakWorkingSetSize` equals `workingSetSize`, because the highest size is not read. `versions.electron`, `node` and `chrome` are empty.
+The list holds the programs that run from the app's own file and the web view's processes below them (`crates/main/diagnostics/src/process_list.rs`). Each entry's `type` keeps Electron's words. The core is `Browser`, the page's process `Tab`, the graphics process `GPU`, and the rest `Utility`. A `name` tells the utilities apart: `window`, `terminals`, `search-worker`, `embed-worker`, `dictation-worker`. Sizes are in KB. `privateBytes` is the Windows commit figure and is there on Windows only. `peakWorkingSetSize` equals `workingSetSize`, because the highest size is not read. `versions.electron`, `node` and `chrome` are empty.
 
 `main` is the core. `rssBytes` is its working set. `heapTotalBytes`, `heapUsedBytes`, `externalBytes` and `arrayBuffersBytes` are 0, because the app has no JavaScript heap. `main.descriptorTable` is the lowest free slot in the core's file descriptor table, a floor on how many descriptors the core holds: `now`, read for this snapshot, and the probe's `latest` reading and the run's `peak`. A reading is `full` when the open found no free slot, and `latest` and `peak` are null before the probe's first reading. The probe reads every 5 minutes (`crates/main/diagnostics/src/descriptor_table.rs`), so a number that climbs over a session points at a descriptor leak. On macOS and Linux `main.descriptorTable.kinds` counts the descriptors the core holds now by kind (`socket`, `pipe`, `eventfd`, `epoll`, `inotify`, `anon_other`, `memfd_shm`, `file`, `char_device`, `other`), so a climb can be traced to sockets, pipes or files. It is null on Windows and when the listing cannot be read.
 

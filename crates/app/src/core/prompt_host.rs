@@ -130,13 +130,13 @@ mod tests {
     use kangentic_activity_tracking::{SystemClock, Timers};
     use kangentic_agent_common::Platform;
     use kangentic_automations::turn_app::CommentHost as _;
+    use kangentic_ipc_handlers::captures::Captures;
     use kangentic_run_guard::RunGuard;
     use kangentic_shared_types::ProjectRemote;
     use tokio::runtime::Handle;
     use tokio::task::LocalSet;
 
     use super::*;
-    use crate::core::captures::Captures;
     use crate::core::desk::Desk;
 
     #[tokio::test]

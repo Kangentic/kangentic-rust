@@ -32,6 +32,7 @@ pub mod line_count;
 pub mod push_command;
 pub mod ref_reader;
 pub mod remote_git;
+pub mod repository_config;
 pub mod spawn_with_abort;
 pub mod task_worktree_folder;
 #[cfg(test)]

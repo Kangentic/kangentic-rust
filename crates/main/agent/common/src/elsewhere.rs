@@ -6,10 +6,11 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use kangentic_agent_common::process::{
+use tokio::sync::mpsc;
+
+use crate::process::{
     Child, ChildHandle, ExitStatus, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
 };
-use tokio::sync::mpsc;
 
 /// Hands each start to a thread for work that blocks, what is checked before it included.
 pub struct Elsewhere(pub Arc<dyn Processes>);
@@ -138,10 +139,11 @@ impl ChildHandle for StartsSoon {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kangentic_agent_common::process::ChildEvent;
     use std::sync::mpsc as wait;
     use std::thread::{self, ThreadId};
     use std::time::Duration;
+
+    use crate::process::ChildEvent;
 
     /// Notes what reaches it.
     #[derive(Default)]

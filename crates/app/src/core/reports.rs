@@ -6,7 +6,6 @@
 
 #[cfg(test)]
 mod own_process_tests;
-mod panic_words;
 
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
@@ -37,7 +36,9 @@ use kangentic_config::config::atomic_write_json;
 use kangentic_config::databases::SoftDatabase;
 use kangentic_config::disk::LocalDisk;
 use kangentic_config::outside::ShutdownState;
-use kangentic_crash_reports::{OWN_FOLDER, Place, ProgramName, Spool, is_crash};
+use kangentic_crash_reports::{
+    OWN_FOLDER, Place, ProgramName, Spool, is_crash, without_panic_words,
+};
 use kangentic_diagnostics::descriptor_table::{DescriptorTable, SystemDescriptors};
 use kangentic_diagnostics::sqlite_busy::{
     PtyHostHeld, RetrievalWriteHolds, SQLITE_BUSY_LOOKBACK_MS, SQLITE_BUSY_REPORT_DELAY_MS,
@@ -95,7 +96,7 @@ pub fn redacted(text: &str) -> String {
     here().map_or_else(
         || text.to_owned(),
         |reports| {
-            let text = panic_words::without_panic_words(text);
+            let text = without_panic_words(text);
             reports.reporting.redact_text(&text)
         },
     )

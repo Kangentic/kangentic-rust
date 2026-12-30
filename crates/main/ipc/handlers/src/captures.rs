@@ -5,11 +5,12 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::{Files as _, SystemFiles};
 use kangentic_automations::turn_app::CommentHost;
 use kangentic_git_core::remote_git::RemoteGitResolver;
-use kangentic_ipc_handlers::browser_payload::CaptureRules;
 use kangentic_ipc_helpers::app::Failure;
 use kangentic_ipc_helpers::session_captures::{path_for_agent, session_capture_dir};
 use kangentic_protocol::crypto::random::{SystemRandom, random_array};
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
+
+use crate::browser_payload::CaptureRules;
 
 /// See the module. No agent of 0.74.0 tells whether it took a paste.
 pub struct Captures {

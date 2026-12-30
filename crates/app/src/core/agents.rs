@@ -66,11 +66,11 @@ use kangentic_agent_opencode::store::{StoreAccess, SystemDatabases, untimed};
 use kangentic_agent_warp::WarpAdapter;
 use kangentic_boards_shared::outside::SystemHttp;
 use kangentic_git_core::push_command::HOOK_DETAIL_CAP;
+use kangentic_pty_lifecycle::wsl::{RunRelays, SystemWslTags, run_wsl};
 
 use super::hosts::{AgentsWithTranscripts, HostTranscripts, host_transcripts};
 use super::own_homes::OwnHomes;
 use super::starting::{SeenByAgents, Starting};
-use super::wsl::{RunRelays, SystemWslTags, run_wsl};
 use crate::shipped::{HOOK_PROGRAM, beside_this_program};
 
 /// `SESSION_ID_CAPTURE_CEILING_MS`, which the terminals have as a number with a fraction.

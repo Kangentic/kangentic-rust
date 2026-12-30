@@ -19,6 +19,7 @@ use kangentic_agent_mcp_http::{CommandContext, ToolError};
 use kangentic_config::config::{BoardApplied, BoardContentApplied, Values};
 use kangentic_diagnostics::clock::SystemMeasuringClock;
 use kangentic_diagnostics::descriptor_table::DescriptorTable;
+use kangentic_diagnostics::process_list::ProcessesOfTheApp;
 use kangentic_diagnostics::process_metrics::get_process_metrics;
 use kangentic_git_worktrees::Worktrees;
 use kangentic_git_worktrees::worktree_list::{AgentPaths, projects_to_list};
@@ -39,7 +40,6 @@ use tokio::sync::oneshot;
 use tokio::time::Instant;
 
 use super::hosts::HostsLater;
-use super::process_list::ProcessesOfTheApp;
 use super::pushes::Pushes;
 use super::search::PathsOfAgents;
 use super::shared::AppProjects;

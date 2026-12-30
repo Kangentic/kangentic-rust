@@ -13,6 +13,7 @@ use kangentic_automations::turn_end::AgentMessages;
 use kangentic_boards_gitlab::GitLabAccounts;
 use kangentic_config::config::{DiscoveredContextWindow, RuntimeSettings};
 use kangentic_i18n::language;
+use kangentic_ipc_handlers::captures::Captures;
 use kangentic_ipc_handlers::session_metrics::{TranscriptAgents, TranscriptReads};
 use kangentic_ipc_handlers::sessions_in_app::AppSessionManager;
 use kangentic_ipc_helpers::owed_message_delivery::{BackgroundMessages, MessagesInBackground};
@@ -27,7 +28,6 @@ use kangentic_shared_types::Number;
 
 use super::agent_parts::AgentParts;
 use super::agents::AgentSide;
-use super::captures::Captures;
 use super::desk::{Desk, Result};
 use super::git::GitSide;
 use super::live_sessions::{LiveSessions, SessionsAfar, stop_by_identity};

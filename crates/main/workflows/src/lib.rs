@@ -54,6 +54,7 @@ pub mod turn_app;
 mod view;
 mod wait;
 pub mod workflow_engine_core;
+pub mod workflow_plan;
 mod workflows;
 
 #[cfg(test)]

@@ -41,6 +41,7 @@ use kangentic_config::config::BoardConfigManager;
 use kangentic_config::disk::LocalDisk;
 use kangentic_database::SystemStamps;
 use kangentic_diagnostics::clock::SystemMeasuringClock;
+use kangentic_diagnostics::process_list::ProcessesOfTheApp;
 use kangentic_ipc_handlers::backlog::outside::IssueServers as _;
 use kangentic_ipc_helpers::app::{OpenProject as _, ToolServer};
 use kangentic_ipc_helpers::project_create::ProjectMcpConfig;
@@ -53,6 +54,7 @@ use kangentic_ipc_task_handlers::mcp_server::{McpServerMessages, McpServerParts}
 use kangentic_ipc_task_handlers::task_move::TaskMover;
 use kangentic_pty_host::dev_ports::LoopbackProbe;
 use kangentic_pty_lifecycle::readers::wsl_mcp_relay::{McpRelayServer, SystemRelayHttp};
+use kangentic_pty_lifecycle::wsl::inherited_wslenv;
 use kangentic_retrieval_index::retrieval_service::EmbedEngine as _;
 use kangentic_shared_types::{McpConnectionFailure, ipc};
 use kangentic_startup::program::ToolServerAddress;
@@ -78,13 +80,11 @@ use super::outside::{FoldersOfReports, Log, LogUntilQuit};
 use super::own_files::{OwnAttachments, OwnFiles};
 use super::owner_words::design_guide;
 use super::parts::Sides;
-use super::process_list::ProcessesOfTheApp;
 use super::projects::ProjectSide;
 use super::shared::{Facts, OnTheDesk, Shared};
 use super::steering::{SteeringFrom, SteeringSide};
 use super::tools_here::{CoreItself, NewProjectsHere, ToolsHere};
 use super::turn_ends::TurnEndSide;
-use super::wsl::inherited_wslenv;
 
 /// The tool server, for the parts that are made before it. It has no address until it listens.
 #[derive(Clone, Default)]
