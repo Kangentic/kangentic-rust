@@ -203,20 +203,6 @@ describe('ci.yml weights the web demo shards', () => {
     expect(job).toContain('npm run test:demo -- --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}');
   });
 
-  it('keeps the demo spec free of a file-level beforeAll, which fixes the cut at its midpoint', () => {
-    // Playwright cuts the tests under a beforeAll into as many whole groups as there are shards
-    // (createTestGroups, parallelWithHooks), so with one at the top of this file the two shards
-    // took 156 tests each whatever the weights said: 410 test-seconds against 812. The spec cannot
-    // be imported here, since importing it declares its tests, so this reads its text.
-    // site-embed.spec.ts sits before it in the list with many quick tests, so a hook there would
-    // move the cut as far.
-    for (const specName of ['static-demo.spec.ts', 'site-embed.spec.ts']) {
-      const demoSpec = fs.readFileSync(path.join(REPO_ROOT, 'tests', 'demo', specName), 'utf8');
-      expect(demoSpec, `${specName} has a file-level hook`).not.toMatch(/^test\.(beforeAll|afterAll)\(/m);
-      expect(demoSpec, `${specName} no longer starts its server from a worker fixture.`).toMatch(/scope: 'worker', auto: true/);
-    }
-  });
-
   it('runs on a Playwright that still reads the weights', () => {
     const requireFromHere = createRequire(import.meta.url);
     const packageDirectory = path.dirname(requireFromHere.resolve('playwright/package.json'));

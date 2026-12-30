@@ -4,7 +4,7 @@
  * threshold drifts: an ink dot over a terminal, or a cream one over a light panel, is invisible.
  * Also the tone a draw takes when no ground was read, the eight points the ground is read from,
  * and the mean over the readings that exist. The DOM walk that finds the ground is covered in the
- * demo tier (tests/demo/static-demo.spec.ts).
+ * demo tier (`pointer.rs`).
  */
 import { describe, expect, it } from 'vitest';
 import pointerSpec from '@kangentic/branding/assets/pointer/pointer.json';

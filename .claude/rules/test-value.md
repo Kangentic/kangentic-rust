@@ -74,6 +74,7 @@ the reason the bug would. `docs/contributing/rust-app.md` says how to write each
 - **In its crate:** logic, a store, a parser, the markup of a component. Most tests are here.
 - **`crates/port-tools/screen-tests/`:** what only a page in a browser shows: focus, keys, dragging, clipping, what is drawn when.
   `tests/app/screens/` has those that have not moved to Rust yet. A new one is never TypeScript.
+- **`crates/port-tools/screen-tests/tests/demo/`:** what only the built web demo shows. See `web-demo-parity.md`.
 - **`tests/app/end-to-end/`:** the whole program with a mock agent: a terminal, a restart, a kill, a real work tree.
 - **`crates/app/drive*.mjs`:** the real window: a second start, a window of its own, a Browser pane, the installed program.
 
@@ -163,8 +164,7 @@ The numbers and the other workflows named here are those of the Electron app's C
   way it must keep running the tests, and fails on a job in a gated workflow that does not answer to
   it. `tests/unit/ci-workflow-hygiene.test.ts` pins `--fail-on-flaky-tests` and the path filters.
 - **Test (mechanical, CI):** `tests/unit/ui-shard-plan.test.ts` fails when a UI spec on disk is in
-  no shard or in two, when a spec outweighs an average shard, when the demo spec regains a
-  file-level `beforeAll` (which fixes its shard cut at the midpoint), and when the installed
+  no shard or in two, when a spec outweighs an average shard, and when the installed
   Playwright stops reading the demo's shard weights. The `checks` job then proves the plan against
   Playwright's own listing (`node scripts/ui-shard-plan.mjs --verify`), since a `--test-list` line
   that matches no file is not an error. `tests/unit/ui-bundle.test.ts` fails a UI spec that imports

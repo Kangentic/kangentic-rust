@@ -28,7 +28,8 @@ npm run build:demo                    # dist/demo/, base path /demo/
 npm run build:demo -- --quick         # compiles in less time and is larger: for a look, never for a host
 npm run build:demo -- --base=/kangentic/   # the base path of the public demo on GitHub Pages
 npm run build:demo -- --original --outDir=dist/demo-original   # the Electron app's page, only to compare with
-npm run test:demo                     # the demo smoke tier against dist/demo/
+npm run test:demo                     # the demo smoke tier against dist/demo/ (-- cuts plays one file,
+                                      # --workers=3 plays three at once, and demo/tests.mjs has the rest)
 npm run demo:measure                  # the files' weight, boot timings, frames-per-page cost
 node demo/weight.mjs                  # download, time to ready, memory and the host page's stutter
                                       # (--dist=electron=dist/demo-original,rust=dist/demo compares builds, --runs=N)
@@ -267,7 +268,7 @@ was read by the next. `artifacts-canvas` failed every other boot that way: its p
 stored, and the next cycle's click on Select turned it off. `demo/boot.js` removes every `kng-` key
 before the renderer mounts. The frame is cross-origin to the site, so nothing of the site's goes
 with it. `tests/unit/demo-renderer-storage.test.ts` fails on a key of the original's renderer without
-the prefix; it does not read the Rust screens, which keep the same names. `static-demo.spec.ts` boots
+the prefix; it does not read the Rust screens, which keep the same names. `artifacts.rs` of the demo's tests boots
 each Artifacts scene that stores a canvas tool twice in one browser.
 
 On success the frame stamps `data-demo-ready="1"` and `data-demo-scene` on `<html>` and posts
@@ -307,10 +308,10 @@ frames carry `sandbox="allow-scripts allow-same-origin allow-forms"`, `credentia
 `referrerpolicy="no-referrer"` and `allow="focus-without-user-activation"`. The inline figures are
 also `inert` and loop (`loop=1`), and the full size dialog boots the scene once.
 
-`tests/demo/site-embed.spec.ts` boots every scene with a choreography in both shapes, the inline
+`site_embed.rs` in `crates/port-tools/screen-tests/tests/demo/screens/` boots every scene with a choreography in both shapes, the inline
 figure at 1600 by 1000 and the dialog at 2560 by 1251, on a host on another site. Each boot plays
 the choreography up to its pose and waits for ready. The cycle after ready posts nothing to the
-host, so `static-demo.spec.ts` checks it instead. The spec runs on Playwright's Chromium, which runs
+host, so `choreography.rs` checks it instead. The test runs on Playwright's Chromium, which runs
 ahead of Chrome stable. It also boots `artifacts-canvas` with its board files held 1.5 seconds, and
 once without the `allow`, where it must fail on the unfocused field. When that last case starts
 passing, Chrome has changed the policy and the site can drop the attribute.
@@ -387,7 +388,7 @@ Three kinds of open frame are no sign the app will act on the key, so none of th
 `tests/unit/scene-registry.test.ts` pins each marker `boot.js` looks for against the file of the
 original that stamps it, including the hover test and the `inert`
 mark on a parked or retained window. The Rust screens carry the same markers, and the Escape cases of
-`static-demo.spec.ts` are what fails when one of them no longer does.
+`host_messages.rs` are what fails when one of them no longer does.
 
 A `DemoState` (also the shape of every registry entry) is:
 
@@ -1178,7 +1179,7 @@ The desktop app holds the texts of every language in its program. The demo's pro
 alone, because it is downloaded. The build writes each other language as a file of its own,
 `assets/texts-<code>-<hash>.txt` (`crates/shared/i18n/examples/write-texts.rs`), and no frame fetches
 one until a visitor confirms the switch. A file that does not load leaves the frame in its language,
-and the call fails. `tests/demo/static-demo.spec.ts` switches
+and the call fails. `frame_language.rs` switches
 `settings-language` to German and fails on any visible text that is still an English message the
 German catalog translates. It skips terminals, cards and column names, which stay English by design,
 and checks first that the same scan finds the frame's labels while it is still in English and that no

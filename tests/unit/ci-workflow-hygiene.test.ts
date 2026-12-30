@@ -597,11 +597,11 @@ interface PlaywrightRun {
   viaScript: string | null;
 }
 
-/** The package.json scripts whose command runs `playwright test`, so `npm run <name>` counts as a Playwright run. */
+/** The package.json scripts whose command runs `playwright test`, by itself or through `demo/tests.mjs`, so `npm run <name>` counts as a Playwright run. */
 function readPlaywrightScripts(): string[] {
   const packageJson = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8')) as { scripts: Record<string, string> };
   return Object.entries(packageJson.scripts)
-    .filter(([, command]) => /\bplaywright test\b/.test(command))
+    .filter(([, command]) => /\bplaywright test\b|\bdemo\/tests\.mjs\b/.test(command))
     .map(([name]) => name);
 }
 

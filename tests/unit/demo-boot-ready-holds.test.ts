@@ -9,7 +9,7 @@
  *     `data-demo-guest-loaded` attribute, then dom-ready) only after its faces are in, and a load
  *     replaced before its faces resolved never reports.
  *
- * tests/demo/static-demo.spec.ts fails if the attribute never lands; it cannot see the order.
+ * The demo's tests in the browser fail if the attribute never lands; it cannot see the order.
  */
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';

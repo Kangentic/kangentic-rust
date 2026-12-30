@@ -8,7 +8,7 @@
  * that asked for `system-ui` drew in DejaVu, Segoe UI or SF by the visitor's OS, and its text
  * wrapped and measured differently from its Linux-shot poster (v0.62.0's poster gate).
  * Nothing mechanical enforced any of these before this test: the off-origin assertion in
- * tests/demo/static-demo.spec.ts ("the board scene makes no request off the serving origin")
+ * `frame_parameters.rs` of the demo's tests ("the board scene makes no request off the serving origin")
  * runs only for the `board` scene, which never loads a guest page.
  *
  * This is driven by DEMO_PROJECTS' own `guest_page` field rather than a hardcoded filename, so a
