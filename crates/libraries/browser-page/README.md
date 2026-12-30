@@ -30,9 +30,9 @@ page.expect("css=.toast", &Check::Visible, false, limit)??;
 
 ## Playwright is the judge
 
-`fixtures/answers.json` has what Playwright 1.66.1 answered to 6,214 questions about the pages in `fixtures/`: what a selector finds, how an element is
-called and described, which assertion holds, where a click lands and which events the page hears, and the same inside of frames, of the page's own site
-and of another one. It also has what time it is after a clock was moved, and what a request gets.
+`fixtures/answers.json` has what Playwright 1.66.1 answered to 6,230 questions about the pages in `fixtures/`: what a selector finds, how an element is
+called and described, which assertion holds, where a click lands, which events the page hears, what time it is after a clock was moved and what a request gets.
+Much of it is asked inside of frames too, of the page's own site and of another one.
 `tests/answers.rs` asks this crate the same. Many of the questions have to fail, so a crate that says yes to everything does not pass. They were
 recorded on Windows. Another system has other fonts, so there the place of a click inside an element does not count,
 and the menu of a right click comes before the button goes up.
