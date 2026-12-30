@@ -1,5 +1,8 @@
 //! Each rule gets a page that breaks it, so a rule that stops matching fails here and does not pass on every page.
 
+use std::fs;
+use std::process::Command;
+
 use indexmap::IndexMap;
 
 use kangentic_repo_tools::docs::are_sections_there;
@@ -9,7 +12,7 @@ use kangentic_repo_tools::docs::facts::{
 use kangentic_repo_tools::docs::page::Page;
 use kangentic_repo_tools::docs::rules::{NameReader, RULES, code};
 
-use crate::{checkout, run};
+use crate::{PROGRAM, checkout, ended, run, without_own_settings};
 
 fn set(names: &[&str]) -> Names {
     names.iter().map(|name| (*name).to_owned()).collect()
@@ -505,6 +508,116 @@ fn refuses_a_page_that_is_not_there_and_does_not_call_it_fine() {
     let ended = run(&checkout(), &["docs", "docs/no-such-page.md"], "");
     assert_eq!((ended.code, ended.stdout.as_str()), (1, ""));
     assert!(ended.stderr.contains("docs/no-such-page.md is not there"));
+}
+
+/// A checkout with something for each list that the command reads from the code, and one page that names nothing.
+const CHECKOUT: [(&str, &str); 14] = [
+    ("package.json", r#"{ "scripts": { "build": "x" } }"#),
+    (
+        "scripts/port-check-scope.mjs",
+        "const REPO_TESTS = ['port-'];",
+    ),
+    ("src/main/diff.ts", "const readDiff = 1;"),
+    (
+        "crates/shared/types/src/lib.rs",
+        "pub struct AppConfig {\n    pub theme: String,\n}\npub struct BoardConfig {\n    pub columns: u8,\n}\npub struct BoardColumnConfig {\n}\npub struct BoardColumnAutomations {\n}\npub struct BoardAutomationConfig {\n}\n",
+    ),
+    (
+        "crates/shared/types/src/ipc.rs",
+        "const A: &str = \"task:move\";",
+    ),
+    ("crates/app/src/command.rs", "[\"live\", \"--unfocused\"]"),
+    (
+        "crates/renderer/components/settings/panel/src/settings/settings_registry.rs",
+        "\"agent.login\"",
+    ),
+    (
+        "crates/renderer/components/settings/panel/src/settings/settings_tabs.rs",
+        "    General \"general\" \"General\" Project,",
+    ),
+    (
+        "crates/renderer/components/settings/panel/src/settings/mcp_tool_manifest.rs",
+        "    Find \"kangentic_find_task\",",
+    ),
+    ("crates/devtools/src/lib.rs", "kangentic_devtools_click"),
+    (
+        "crates/main/agent/mcp-http/src/browser_tools/definitions.rs",
+        "\"kangentic_browser_click\"\n{PANE_LOCK_NOTE}\n\"kangentic_browser_wait\"\n{PANE_FREE_NOTE}\n",
+    ),
+    (
+        "crates/shared/domain/src/templates/vars.rs",
+        "text_enum! {\n    Title = \"title\",\n}",
+    ),
+    (
+        "crates/main/db/database/src/schema/global.sql",
+        "CREATE TABLE projects (id TEXT);",
+    ),
+    (
+        "crates/main/db/database/src/schema/project.sql",
+        "CREATE TABLE tasks (id TEXT);",
+    ),
+];
+
+// runs-here: it starts only git and this program, in a repository of its own.
+#[test]
+fn ends_with_1_for_each_thing_it_finds_and_for_a_list_that_came_out_empty() {
+    let root = tempfile::tempdir().unwrap();
+    let put = |place: &str, text: &str| {
+        let path = root.path().join(place);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    };
+    for (place, text) in CHECKOUT {
+        put(place, text);
+    }
+    fs::create_dir_all(root.path().join("crates/port-tools/repo-tools")).unwrap();
+    put(
+        "docs/contributing/developer-guide.md",
+        "# Guide\n\n## The tests of the original\n",
+    );
+    let init = without_own_settings(&mut Command::new("git"))
+        .args(["init", "-q"])
+        .current_dir(root.path())
+        .status()
+        .unwrap();
+    assert!(init.success());
+    let docs = |words: &[&str]| {
+        let mut command = Command::new(PROGRAM);
+        command.arg("docs").args(words).current_dir(root.path());
+        ended(without_own_settings(&mut command), "")
+    };
+
+    let fine = docs(&[]);
+    assert_eq!(
+        (fine.code, fine.stdout.as_str()),
+        (0, "1 pages: all they name is there\n"),
+        "{}",
+        fine.stderr
+    );
+    put("docs/page.md", "See `gone.rs`.\n");
+    put("crates/devtools/src/help.rs", "// docs/settings/gone.md\n");
+    let found = docs(&[]);
+    assert_eq!(found.code, 1, "{found:?}");
+    for part in [
+        "paths: docs/page.md:1: no file is called gone.rs\n",
+        "code: crates/devtools/src/help.rs:1: docs/settings/gone.md is not there\n",
+    ] {
+        assert!(found.stdout.contains(part), "{}", found.stdout);
+    }
+    // Only what is asked for counts.
+    assert_eq!(docs(&["docs/contributing"]).code, 0);
+
+    put(
+        "crates/renderer/components/settings/panel/src/settings/settings_tabs.rs",
+        "",
+    );
+    let empty = docs(&[]);
+    assert_eq!((empty.code, empty.stdout.as_str()), (1, ""));
+    assert!(
+        empty.stderr.contains("nothing was read for: tabs."),
+        "{}",
+        empty.stderr
+    );
 }
 
 #[test]

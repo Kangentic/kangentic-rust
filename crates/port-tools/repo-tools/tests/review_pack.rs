@@ -644,7 +644,12 @@ fn the_pack_is_the_same_whatever_a_person_has_set_in_git() {
     assert_eq!(count(&plain, "^- line \\d+: z\u{e9} z\\.txt$"), 1);
     lacks(&plain, "before.txt\n");
     has(&plain, &added(201, "sparse line 200 (edited)"));
+    // Git takes the program of `textconv` for the files that have its name.
+    repo.write(".git/info/attributes", "*.txt diff=shown\n");
     for (key, value) in [
+        ("diff.shown.textconv", "echo"),
+        ("color.ui", "always"),
+        ("color.diff", "always"),
         ("diff.mnemonicPrefix", "true"),
         ("diff.noprefix", "true"),
         ("diff.srcPrefix", "x/"),
@@ -1042,6 +1047,46 @@ fn a_missing_or_wrong_value_ends_with_2_and_a_reason_before_anything_is_written(
         has(&ended.stderr, reason);
     }
     assert!(!repo.has_file(".kangentic"));
+}
+
+// runs-here: it starts only git and this program, in a repository of its own.
+#[test]
+fn a_base_that_git_does_not_know_ends_with_1_and_is_no_empty_change() {
+    let repo = repo_with_an_edit();
+    let ended = repo.run(&["nothing"]);
+    assert_eq!(ended.code, 1, "{ended:?}");
+    has(&ended.stderr, "review-pack: git ");
+    lacks(&ended.stdout, "NO CHANGES");
+    assert!(!repo.has_file(".kangentic"));
+}
+
+/// Keeps others from reading the file for as long as what it gives lives. None where nothing can do that,
+/// as for the root of a Unix system.
+fn locked(file: &Path) -> Option<fs::File> {
+    let held = fs::File::open(file).unwrap();
+    // A lock on Windows stops other programs from reading. On Unix it does not, so the rights go.
+    #[cfg(windows)]
+    held.lock().unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(file, fs::Permissions::from_mode(0o000)).unwrap();
+    }
+    fs::read(file).is_err().then_some(held)
+}
+
+// runs-here: it starts only git and this program, in a repository of its own.
+#[test]
+fn a_file_that_is_there_and_cannot_be_read_ends_the_run() {
+    let repo = repo_with_an_edit();
+    repo.write("locked.txt", "a new file\n");
+    let Some(_lock) = locked(&repo.path().join("locked.txt")) else {
+        return;
+    };
+    let ended = repo.run(&[]);
+    assert_eq!(ended.code, 1, "{ended:?}");
+    has(&ended.stderr, "locked.txt");
+    assert!(!repo.has_file(&format!(".kangentic/{PACK}")));
 }
 
 // runs-here: it starts only git and this program, in a repository of its own.

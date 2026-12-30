@@ -654,6 +654,12 @@ fn does_not_pass_when_it_could_not_look() {
     ] {
         assert_eq!(repo.scan(words).code, 2, "{words:?}");
     }
+    // So does a text of the commit that is not there.
+    assert_eq!(repo.scan(&["--staged", "--message", "nowhere.tmp"]).code, 2);
+    // A list that is there and cannot be read, such as a folder, is not a list that is missing.
+    repo.use_list(".git");
+    let ended = repo.scan(&["HEAD~1..HEAD"]);
+    assert_eq!(ended.code, 2, "{ended:?}");
     repo.write(".git/broken.json", "{}");
     repo.use_list(".git/broken.json");
     // Without a word it says what the list has to hold, also when the list is broken.
@@ -710,7 +716,10 @@ fn finds_the_same_whatever_a_person_has_set_in_git() {
     repo.git(&["commit", "-q", "-m", "feat: a thing"]);
     let scan = || repo.scan(&["HEAD~1..HEAD"]).stdout.trim().to_owned();
     is_one_stop(&scan(), "z\u{e9} z.md:2  a home folder");
+    // Only with the setting below does it name a program that shows another text than the file has.
+    repo.write(".git/info/attributes", "*.md diff=shown\n");
     for (key, value) in [
+        ("diff.shown.textconv", "echo"),
         ("core.quotepath", "true"),
         ("diff.noprefix", "true"),
         ("diff.mnemonicPrefix", "true"),
@@ -747,9 +756,9 @@ fn reads_only_what_the_remote_does_not_have_for_a_branch_that_left_main_a_while_
     repo.git(&["push", "-q", &remote, "main"]);
     repo.git(&["checkout", "-q", "aside"]);
     repo.commit("mine.md", "clean\n");
-    let push = || {
+    let push = |to: &str| {
         let line = format!(
-            "refs/heads/aside {} refs/heads/aside {NONE}\n",
+            "refs/heads/aside {} {to} {NONE}\n",
             repo.git(&["rev-parse", "HEAD"])
         );
         repo.scan_with(&["--pre-push", &remote], &line)
@@ -757,9 +766,27 @@ fn reads_only_what_the_remote_does_not_have_for_a_branch_that_left_main_a_while_
             .trim()
             .to_owned()
     };
-    assert_eq!(push(), "Public scan: passed");
+    assert_eq!(push("refs/heads/aside"), "Public scan: passed");
     repo.commit("mine.md", format!("clean\n{}\n", token()));
-    is_one_stop(&push(), "mine.md:2 ");
+    is_one_stop(&push("refs/heads/aside"), "mine.md:2 ");
+    // Only the old history goes to the archive unread.
+    is_one_stop(&push("refs/archive/heads/aside"), "mine.md:2 ");
+}
+
+// runs-here: it starts only git and this scan, in a repository of its own.
+#[test]
+fn reads_what_a_merge_adds_by_itself() {
+    let repo = Repo::new();
+    repo.git(&["branch", "aside"]);
+    repo.commit("on-main.md", "one\n");
+    repo.git(&["checkout", "-q", "aside"]);
+    repo.commit("aside.md", "one\n");
+    repo.git(&["checkout", "-q", "main"]);
+    repo.git(&["merge", "-q", "--no-ff", "--no-commit", "aside"]);
+    repo.write("both.md", format!("{}\n", token()));
+    repo.git(&["add", "both.md"]);
+    repo.git(&["commit", "-q", "-m", "merge: aside"]);
+    is_one_stop(repo.scan(&["HEAD~1..HEAD"]).stdout.trim(), "both.md:1 ");
 }
 
 // runs-here: it starts only git and this scan, in a repository of its own.

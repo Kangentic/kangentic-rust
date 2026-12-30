@@ -58,9 +58,14 @@ fn git(words: &[&str]) -> Result<String, ToolError> {
     Ok(answer.replace("\r\n", "\n"))
 }
 
-/// A program that `diff.external` names would write any text instead of the change. No `-c` can turn it off.
+/// A program that `diff.external` or a `textconv` names would write other text than the change, and colors would hide the
+/// lines from whoever reads them here. No `-c` can turn the first two off.
 fn git_diff(words: &[&str]) -> Result<String, ToolError> {
-    git(&[&["diff", "--no-ext-diff"], words].concat())
+    git(&[
+        &["diff", "--no-ext-diff", "--no-textconv", "--no-color"],
+        words,
+    ]
+    .concat())
 }
 
 struct Options {

@@ -1,6 +1,9 @@
+use std::fs;
+use std::process::Command;
+
 use kangentic_repo_tools::api::items::File;
 
-use crate::{checkout, run};
+use crate::{PROGRAM, checkout, ended, run, without_own_settings};
 
 fn show(source: &str, name: &str) -> String {
     let file = File::read(source);
@@ -234,6 +237,49 @@ fn shows_a_crate_of_this_repo() {
     assert_eq!(says, (1, "api: no crates/port-tools/nowhere/src\n"));
     let usage = run(&checkout(), &["api"], "");
     assert!(usage.code == 1 && usage.stderr.contains("usage: cargo tools api"));
+}
+
+// runs-here: it starts only git and this program, in a repository of its own.
+#[test]
+fn shows_the_crate_as_a_branch_has_it_and_not_as_it_is_now() {
+    let root = tempfile::tempdir().unwrap();
+    let put = |place: &str, text: &str| {
+        let path = root.path().join(place);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    };
+    let git = |words: &[&str]| {
+        let status = without_own_settings(&mut Command::new("git"))
+            .args(["-c", "user.name=Dev", "-c", "user.email=dev@example.com"])
+            .args(["-c", "core.hooksPath=none"])
+            .args(words)
+            .current_dir(root.path())
+            .status()
+            .unwrap();
+        assert!(status.success(), "git {words:?}");
+    };
+    fs::create_dir_all(root.path().join("crates/port-tools/repo-tools")).unwrap();
+    put("crates/one/src/lib.rs", "pub fn before() {}\n");
+    git(&["init", "-q"]);
+    git(&["add", "-A"]);
+    git(&["commit", "-q", "-m", "first"]);
+    put("crates/one/src/lib.rs", "pub fn now() {}\n");
+    let api = |words: &[&str]| {
+        let mut command = Command::new(PROGRAM);
+        command.arg("api").args(words).current_dir(root.path());
+        ended(without_own_settings(&mut command), "")
+    };
+
+    let now = api(&["one"]);
+    assert!(now.stdout.starts_with("lib.rs: now()\n"), "{}", now.stderr);
+    let of_the_branch = api(&["--from", "HEAD", "one"]);
+    assert_eq!(
+        of_the_branch.stdout,
+        "lib.rs: before()\n\nDefinitions: cargo tools api --from HEAD one <Name>...\n",
+        "{}",
+        of_the_branch.stderr
+    );
+    assert_eq!(api(&["--from", "nothing", "one"]).code, 1);
 }
 
 #[test]

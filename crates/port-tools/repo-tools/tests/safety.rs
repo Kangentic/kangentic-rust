@@ -323,6 +323,15 @@ fn reads_every_crate_of_a_checkout_and_every_file_of_a_crate() {
     assert!(errors.starts_with("safety: crates/user/tests/lost.rs: no test program has it"));
 }
 
+// runs-here: it starts only this program, which finds nothing to read.
+#[test]
+fn does_not_pass_a_folder_that_has_no_crates_to_read() {
+    let root = tempfile::tempdir().unwrap();
+    let ended = run(root.path(), &["safety", root.path().to_str().unwrap()], "");
+    assert_eq!((ended.code, ended.stdout.as_str()), (1, ""));
+    assert!(ended.stderr.starts_with("safety: "), "{}", ended.stderr);
+}
+
 mod test_programs {
     use super::{RustCrate, RustFile};
     use kangentic_repo_tools::safety::programs::lost_tests;

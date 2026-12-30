@@ -236,6 +236,68 @@ fn a_font_keeps_its_copyright_line() {
     );
 }
 
+#[test]
+fn a_ported_package_without_a_license_file_is_not_left_out_without_a_word() {
+    let root = made_up_checkout();
+    let (name, _) = PORTED[0];
+    fs::remove_file(root.path().join(format!("node_modules/{name}/LICENSE"))).unwrap();
+    let error = of_the_repo(root.path())
+        .err()
+        .map(|error| error.to_string());
+    assert_eq!(error, Some(format!("{name} has no license file")));
+}
+
+// runs-here: it starts only this program, and through it `cargo metadata`, which builds nothing.
+#[test]
+fn writes_each_part_with_its_places_and_the_check_of_the_licenses_holds_the_file_to_it() {
+    let root = made_up_checkout();
+    let put = |place: &str, text: &str| {
+        let path = root.path().join(place);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    };
+    // What makes it a checkout of this repo, with one crate and nothing from outside.
+    fs::create_dir_all(root.path().join("crates/port-tools/repo-tools")).unwrap();
+    put(
+        "Cargo.toml",
+        "[package]\nname = \"alone\"\nversion = \"1.0.0\"\nedition = \"2024\"\nlicense = \"AGPL-3.0-only\"\n[workspace]\n",
+    );
+    put("src/lib.rs", "");
+    let ran = |words: &[&str]| run(root.path(), words, "");
+
+    let ended = ran(&["notices", "--repo"]);
+    assert_eq!(ended.code, 0, "{ended:?}");
+    let written = fs::read_to_string(root.path().join(REPO_FILE)).unwrap();
+    let ported = PORTED
+        .iter()
+        .map(|(name, at)| (format!("{name} 1.0.0 (MIT)"), *at));
+    let parts = PORTED_WITHOUT_PACKAGE
+        .iter()
+        .chain(IN_SOURCE)
+        .chain(REPO_ONLY)
+        .map(|part| (part.name.to_owned(), part.at));
+    for (name, at) in ported.chain(parts) {
+        let places: String = at.iter().map(|place| format!("\n    {place}")).collect();
+        let heading = format!("{name}{places}\n");
+        assert!(written.contains(&heading), "no {heading:?}");
+    }
+
+    let place = root.path().to_str().unwrap();
+    let ended = ran(&["licenses"]);
+    assert_eq!(ended.code, 0, "{ended:?}");
+    assert!(ended.stdout.contains("is up to date"));
+    put(
+        &format!("node_modules/{}/LICENSE", PORTED[0].0),
+        "Copyright Another\n",
+    );
+    // This checkout named by its path is this checkout too.
+    for words in [&["licenses"][..], &["licenses", place]] {
+        let ended = ran(words);
+        assert_eq!(ended.code, 1, "{words:?} {ended:?}");
+        assert!(ended.stderr.contains("is out of date"), "{ended:?}");
+    }
+}
+
 // runs-here: it starts only this program, which refuses the word and writes nothing.
 #[test]
 fn takes_no_mistyped_word_for_the_name_of_a_file() {
