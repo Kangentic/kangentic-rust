@@ -17,7 +17,8 @@ use sysinfo::{Pid, Process, ProcessRefreshKind, ProcessesToUpdate, System, Updat
 
 /// The program of the browser that draws the app, on Windows and on Linux. All its processes run from the one file, but for
 /// the last one here, which stands between the browser and its pages where Linux needs it to shut them in.
-const BROWSER_PROGRAMS: [&str; 3] = ["msedgewebview2", "kangentic-chromium", "chrome-sandbox"];
+const BROWSER_PROGRAMS: [&str; 3] = ["msedgewebview2", OWN_BROWSER, "chrome-sandbox"];
+const OWN_BROWSER: &str = "kangentic-chromium";
 
 /// Remembers the last look, because the use of the processor is counted from there.
 #[derive(Default)]
@@ -46,6 +47,12 @@ fn program_of(file: Option<&Path>, words: &[OsString]) -> Option<PathBuf> {
     // Chromium writes the words of a page's process anew, as one text with spaces in it.
     let first = words.first()?.to_str()?;
     let named = Path::new(first.split(" --").next()?);
+    // So Chromium starts itself once more, and says what as.
+    if named == Path::new("/proc/self/exe") {
+        let mut all = words.iter().filter_map(|word| word.to_str());
+        let says_what_as = all.any(|word| word.split(' ').any(|one| one.starts_with("--type=")));
+        return says_what_as.then(|| PathBuf::from(OWN_BROWSER));
+    }
     let name = named.file_stem()?;
     let is_browser = BROWSER_PROGRAMS.iter().any(|program| name == *program);
     is_browser.then(|| named.to_path_buf())
@@ -282,6 +289,10 @@ mod tests {
             Some(PathBuf::from("/bin/one"))
         );
         assert_eq!(program(None, &["/usr/bin/kangentic-app"]), None);
+        let itself = Some(PathBuf::from("kangentic-chromium"));
+        assert_eq!(program(None, &["/proc/self/exe --type=renderer"]), itself);
+        assert_eq!(program(None, &["/proc/self/exe", "--type=zygote"]), itself);
+        assert_eq!(program(None, &["/proc/self/exe", "--help"]), None);
         assert_eq!(program(None, &[]), None);
 
         let page = Row {

@@ -92,7 +92,7 @@ A "decision N" below is entry N of the [decision log](decision-log.md).
 
 All three answer to `PaneSystem` and `Pane` (`crates/main/browser/pane/src/pane.rs`). The window program holds the panes, because a pane is a window inside it. The core decides everything about them: it opens a page, answers what the page asks for, and drives it. The two talk over a line of their own (`crates/main/browser/pane-link`).
 
-**A pane is a window of the system that lies over the app's page,** not an element in it. The page of the app says where it is and what lies over it (`page_place.rs` and `page_cover.rs`). A menu, a tip, a toast or another task window over the pane shows through a hole in it. A still picture of the page stands in for it in Mark mode, behind a dialog that dims the whole page, and while the pane moves. A pane nobody can see is put out of sight and its page goes on running.
+**A pane is a window of the system that lies over the app's page,** not an element in it. The page of the app says where it is and what lies over it (`page_place.rs` and `page_cover.rs`). A menu, a tip, a toast or another task window over the pane shows through a hole in it. A still picture of the page stands in for it in Mark mode, behind a dialog that dims the whole page, and while the pane moves. A pane nobody can see is put out of sight and its page goes on running. On Linux a pane takes no input while a message box is open over its window.
 
 **A page is held ready.** When a window with a Browser button has been in front for half a second and its task has no page, the core copies the project's sign-ins into the task's jar and makes one blank page of that jar. The pane takes it when it opens. It costs 9 to 18 MB and goes ten seconds after the window is no longer in front.
 
