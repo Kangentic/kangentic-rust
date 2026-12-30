@@ -413,17 +413,19 @@ debug = "line-tables-only"
 [profile.dev.package.kangentic-shared-types]
 incremental = false
 
-# The screens under live updates. Without debug info the first build took 153 s in place of 268. The macros are
-# optimized because `rsx!` runs in each build. The page itself is not: at level 1 it refuses every patch.
+# The screens under live updates. Without debug info the first build took 153 s in place of 268. Our own crates are not
+# optimized: a page of them at level 1 refuses every patch.
 [profile.wasm-dev]
 inherits = "dev"
 codegen-units = 16
 debug = false
 
 # The libraries from outside are optimized a little. No patch changes one, and `wasm-bindgen` then takes 11.7 GB in place of 13.5, for a page 7% smaller.
+# Cargo takes this level for their macros and build scripts too, before the one of `build-override`. `rsx!` is as fast at 1 as at 3.
 [profile.wasm-dev.package."*"]
 opt-level = 1
 
+# So this one is for our own build scripts.
 [profile.wasm-dev.build-override]
 opt-level = 3
 

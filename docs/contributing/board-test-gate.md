@@ -25,8 +25,8 @@ One way goes past that. `/merge-back` pushes a small change straight to `main`, 
 maintainer asks for it. It needs an admin of the repository, whom the rule on `main` lets past. A forced push and the deletion of `main`
 stay closed to admins too. A push of documents, skills and board settings alone carries `[skip ci]`. Any other starts the whole check on `main`.
 
-Each push starts a whole run, so there are few. The documents get their second look before the first push, one push mends every failure of
-a run, and a branch catches up with `main` once, in Merge.
+Each push starts a whole run, so there are few. The documents get their second look before the first push, one push mends every failure that
+a run has shown by the time the mend is tested, and a branch catches up with `main` once, in Merge.
 
 **Executing** compiles the crates the card changed with `cargo check --tests`, and plays the tests it wrote or changed, by name. **Code Review**
 checks those crates whole, once, on this computer: `node scripts/port-check.mjs main --own`. The crates that use them, the screens and the
