@@ -706,7 +706,8 @@ describe('the proof that files in Rust can take the place of others', () => {
     expect(copiesOf(partJob('proof-parts'))).toBe(4);
     expect(partJob('proof-parts').body).toContain('PART: ${{ matrix.part }}/4\n');
     expect(partJob('proof-parts').needs).toEqual(['proof-page', 'proof-original-page', 'proof-program']);
-    const some = screenSpecs(ROOT).filter((spec) => spec.endsWith('.spec.ts')).slice(0, 11);
+    // Any files do. The old ones have all moved but one.
+    const some = screenSpecs(ROOT).slice(0, 11);
     const shards = proofShards(ROOT, [...some, some[0]], 4);
     expect(shards.flatMap(({ files }) => files).sort()).toEqual([...some].sort());
     expect(shards.every(({ files }) => files.length > 0)).toBe(true);
