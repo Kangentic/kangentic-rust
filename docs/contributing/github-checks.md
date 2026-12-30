@@ -20,6 +20,7 @@ sources:
   - resource: scripts/port-ci/annotate.mjs
   - resource: scripts/port-ci/screens.mjs
   - resource: scripts/port-spec/rust-screens.mjs
+  - resource: scripts/port-spec/proof.mjs
   - resource: scripts/port-ci/libraries.mjs
   - resource: scripts/port-ci/only-libraries.rs
   - resource: scripts/port-ci/ours.mjs
@@ -242,9 +243,14 @@ of the screen tests comes beside the npm packages too, with a Playwright of its 
 
 `/run-on-github` does this from a branch without a pull request, waits for the run and says what failed.
 
-`rust-ci.yml` started by hand plays the whole check. `rust-part.yml` takes `run` (`crates`, `screens`, `container` or `end-to-end`), `names` for the
-crates or files, and for crates `system`, `parts` and `lines`. `parts` cuts many crates by measured seconds over three or six Windows computers. `lines` adds a job that fails when no test runs a line that the branch changed since `main`. A word in `id` names the run, and runs of one branch with different words go side by side. `crates` and `screens` need at least one name, and for the others no name means all. The last job of
+`rust-ci.yml` started by hand plays the whole check. `rust-part.yml` takes `run` (`crates`, `screens`, `container`, `end-to-end` or `proof`), `names` for the
+crates or files, and for crates `system`, `parts` and `lines`. `parts` cuts many crates by measured seconds over three or six Windows computers. `lines` adds a job that fails when no test runs a line that the branch changed since `main`. A word in `id` names the run, and runs of one branch with different words go side by side. `crates`, `screens` and `proof` need at least one name, and for the others no name means all. The last job of
 the whole check is called `Result` then, and a part has no such job. So neither can pass for the check of a pull request.
+
+`proof` shows that files of the screen tests in Rust can take the place of those in TypeScript. [The Rust app](rust-app.md) says what it plays. Three jobs
+build the page, the page of the frozen Electron app and the program of the tests in Rust, with the commands of the whole check. Four parts share the files by their
+seconds, and the last job makes one list, which stays at the run for 14 days. So a proof takes four computers at most. A part is red only
+when it could not play, and its files are `not played` in the list. A file that differs makes the last job red.
 
 ## Changing it
 

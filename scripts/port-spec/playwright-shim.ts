@@ -8,18 +8,36 @@
  *   the next but the clipboard, which belongs to the browser.
  * - `_electron.launch` starts the program of `electron-launcher.ts`, and only for a file that may run here.
  * - The screen tests live on one date, `clock.ts`, in the test and in its page.
+ * - With `PORT_SPEC_COUNT` an `expect` drops the message it was given.
  * - With `--webkit` a spec that asks for Chromium gets WebKit, which knows neither its switches nor its permissions.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  chromium, errors, test, webkit,
+  chromium, errors, expect as playwrightExpect, test, webkit,
   type Browser, type BrowserContext, type ConsoleMessage, type ElectronApplication, type Page,
 } from 'playwright/test';
 import { moveDate, shiftTo } from './clock';
 import type { LaunchOptions } from './electron-launcher';
 
 export * from 'playwright/test';
+
+type Expect = typeof playwrightExpect;
+
+/** Playwright writes a message in place of the name of the assertion, and the reporter counts them by that name. */
+function withoutMessages(given: Expect): Expect {
+  const poll: Expect['poll'] = (read, options) => given.poll(read, typeof options === 'string' ? undefined : { ...options, message: undefined });
+  return new Proxy(given, {
+    apply: (target, _self, [actual]: [unknown]) => target(actual),
+    get(target, name) {
+      if (name === 'poll') return poll;
+      if (name === 'soft') return withoutMessages(target.soft as Expect);
+      return Reflect.get(target, name) as unknown;
+    },
+  });
+}
+
+export const expect = process.env.PORT_SPEC_COUNT ? withoutMessages(playwrightExpect) : playwrightExpect;
 
 const NOTE = '[port-rig] ';
 const DRAWN = '[port-rig-drawn] ';

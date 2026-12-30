@@ -8,10 +8,10 @@ on:
       run:
         description: 'What to run'
         type: choice
-        options: [crates, screens, container, end-to-end]
+        options: [crates, screens, container, end-to-end, proof]
         default: crates
       names:
-        description: 'Crates or files, with a space between them. Crates and screens need at least one, for the others nothing is all'
+        description: 'Crates or files, with a space between them. Crates and screens need at least one, and so does a proof. For the others nothing is all'
         type: string
         default: ''
       system:
@@ -51,7 +51,7 @@ jobs:
   # The names come in as variables and never as text of a command.
   linux:
     name: Chosen part (Linux ${{ matrix.part }})
-    if: inputs.run != 'crates' || inputs.system != 'windows'
+    if: inputs.run != 'proof' && (inputs.run != 'crates' || inputs.system != 'windows')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -122,3 +122,140 @@ jobs:
           packages: 'true'
           libraries: windows-2025
       - run: node scripts/port-ci.mjs new-lines
+
+  # The proof that files of the screen tests in Rust can take the place of those in TypeScript. scripts/port-spec/same-tests.mjs says what it
+  # is. Three jobs build what it plays, as the same jobs of rust-ci.yml do, four parts share the files, and the last job makes one list.
+  # So it takes four computers at most. All this goes with the last file in TypeScript.
+  proof-page:
+    name: Proof, page
+    if: inputs.run == 'proof'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/rust-setup
+        with:
+          rust: 'true'
+          ours: pages
+          page-tools: 'true'
+      - run: node scripts/port-ci.mjs page
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: page
+          path: dist/port-ci/page
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
+
+  proof-original-page:
+    name: Proof, page of the original
+    if: inputs.run == 'proof'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/rust-setup
+      - run: node scripts/port-ci.mjs original-page
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: original-page
+          path: dist/ui-bundle
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
+
+  proof-program:
+    name: Proof, tests in Rust
+    if: inputs.run == 'proof'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/rust-setup
+        with:
+          npm: 'false'
+          rust: 'true'
+          libraries: ubuntu-24.04
+      - run: node scripts/port-ci.mjs screen-program
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screen-program
+          path: dist/port-ci/screen-program
+          compression-level: 1
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
+
+  proof-parts:
+    name: Proof (${{ matrix.part }}/4)
+    needs: [proof-page, proof-original-page, proof-program]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    env:
+      PART: ${{ matrix.part }}/4
+      RUN: ${{ inputs.run }}
+      NAMES: ${{ inputs.names }}
+      # What drives the browser is compiled without the part that reports its use. These two would stop that part as well.
+      DO_NOT_TRACK: '1'
+      DISABLE_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/rust-setup
+        with:
+          browser: 'true'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: page
+          path: dist/port-ci/page
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: original-page
+          path: dist/ui-bundle
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: screen-program
+          path: dist/port-ci/screen-program
+      - run: node scripts/port-ci.mjs chosen
+      # A part with no file writes nothing.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: proof-part-${{ matrix.part }}
+          path: dist/port-ci/proof
+          retention-days: 1
+          if-no-files-found: ignore
+          overwrite: true
+
+  # It also runs after a part that failed. The files of that one are "not played" in the list, and all others keep their answer.
+  proof:
+    name: Proof, list
+    needs: [proof-parts]
+    if: ${{ !cancelled() && inputs.run == 'proof' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      PART: list
+      RUN: ${{ inputs.run }}
+      NAMES: ${{ inputs.names }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/rust-setup
+        with:
+          npm: 'false'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: proof-part-*
+          path: dist/port-ci/proof
+      - run: node scripts/port-ci.mjs chosen
+      # `same-tests.mjs --move` takes it from here, and that can be days later.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: proof
+          path: dist/port-ci/proof/list.json
+          retention-days: 14
+          if-no-files-found: error
+          overwrite: true

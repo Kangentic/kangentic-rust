@@ -24,9 +24,15 @@ mod locator;
     reason = "files that are still in TypeScript need more of it than those here"
 )]
 mod page;
+mod steps;
+
+// What stands above keeps the claims of Rust, and what stands below gets those of this one, which count. So a part with claims that
+// belong to a test, such as a helper that had `expect` in TypeScript, goes below.
+#[macro_use]
+mod counted;
+
 mod runner;
 mod screens;
-mod steps;
 
 use std::process::ExitCode;
 
