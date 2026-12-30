@@ -1,6 +1,6 @@
 // Which files each screen job and each end to end job plays, by the time they took. The cut is the one of scripts/ui-shard-plan.mjs.
 //
-// `seconds.json` has the time of each file, and of the tests and the recording of each crate. `port-ci.mjs seconds` writes it from what
+// `seconds.json` has the time of each file, and of the tests of each crate. `port-ci.mjs seconds` writes it from what
 // runs of port-spec.mjs left and from logs of GitHub. A file it does
 // not know is weighed by its number of cases, so an old list costs balance and leaves out nothing.
 import fs from 'node:fs';
@@ -41,10 +41,10 @@ export function programSpecs(root) {
 export const screenShards = (root, total) => shardsOf(root, screenSpecs(root), 'ui/', total);
 export const programShards = (root, total) => shardsOf(root, programSpecs(root), 'e2e/', total);
 
-/** What is known, by kind: `files`, `crates` and `recordings`. */
+/** What is known, by kind: `files` and `crates`. */
 export function readSeconds(root) {
   const file = path.join(root, SECONDS);
-  return { files: {}, crates: {}, recordings: {}, ...(fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}) };
+  return { files: {}, crates: {}, ...(fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}) };
 }
 
 function shardsOf(root, specs, tier, total) {
@@ -67,12 +67,11 @@ export function secondsFrom(texts) {
 const inOrder = (entries) => Object.fromEntries([...entries].sort(([one], [other]) => (one < other ? -1 : 1)));
 
 /**
- * The time of each crate's tests and of each recording, from the log of a whole run (`gh run view <run-id> --log`). Where several jobs
+ * The time of each crate's tests, from the log of a whole run (`gh run view <run-id> --log`). Where several jobs
  * have one, the longest time counts. Cargo names the unit tests of a crate by the crate, and its other test programs come right after.
  */
 export function secondsFromLog(text) {
   const crates = new Map();
-  const recordings = new Map();
   let job;
   let crate;
   let isWithTools = false;
@@ -81,8 +80,6 @@ export function secondsFromLog(text) {
       if (name !== job) [job, crate, isWithTools] = [name, undefined, false];
       return '';
     });
-    const recording = /^== recordings of (\S+): passed in (\d+) s/.exec(said);
-    if (recording) recordings.set(recording[1], Math.max(recordings.get(recording[1]) ?? 0, Number(recording[2])));
     if (said.startsWith('== tests of the app with its tools')) isWithTools = true;
     // The container plays other tests of the same programs.
     if (isWithTools || job?.startsWith('Container')) continue;
@@ -93,7 +90,7 @@ export function secondsFromLog(text) {
     crates.get(crate).set(job, (crates.get(crate).get(job) ?? 0) + Number(seconds));
   }
   const longest = [...crates].map(([name, times]) => [name, Math.round(Math.max(...times.values()) * 10) / 10]);
-  return { crates: inOrder(longest), recordings: inOrder(recordings) };
+  return { crates: inOrder(longest) };
 }
 
 /** Takes `cases.jsonl` files and logs. What none of them speaks of stays as it was. */

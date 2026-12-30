@@ -5,8 +5,8 @@ import { closest } from '../../scripts/port-check-base.mjs';
 
 // Which jobs of rust-ci.yml a pull request plays. A mistake here lets an untested change reach `main`. Tier: Unit.
 
-/** What a change of code plays. The frozen Electron code answers again only when a recording changed, and a Mac when its code did. */
-const JOBS = ALL_JOBS.filter((job) => !['electron-parity', 'macos-check'].includes(job));
+/** What a change of code plays. A Mac compiles only when a changed file has code of its own for it. */
+const JOBS = ALL_JOBS.filter((job) => job !== 'macos-check');
 
 interface Dependency { name: string; path?: string; kind?: string; target?: string }
 const on = (name: string, more: Partial<Dependency> = {}): Dependency => ({ name: `kangentic-${name}`, path: '/x', ...more });
@@ -96,21 +96,8 @@ describe('what a pull request plays', () => {
     expect(plan('crates/tools/page/src/main.rs').jobs).toEqual(expect.arrayContaining(JOBS));
   });
 
-  it('is everything outside a pull request, and the Electron code is asked again only for a push', () => {
-    expect(wholeRun('push').jobs).toEqual(ALL_JOBS);
-    for (const event of ['schedule', 'workflow_dispatch']) expect(wholeRun(event)).toMatchObject({ answer: 'everything', jobs: ALL_JOBS.filter((job) => job !== 'electron-parity') });
-  });
-
-  it('asks the frozen Electron code again only for the recordings that changed', () => {
-    const of = (...changed: string[]) => ({ asks: plan(...changed).jobs.includes('electron-parity'), recorded: names(new Set(plan(...changed).recorded)) });
-    expect(of('crates/main/git/src/lib.rs')).toEqual({ asks: false, recorded: [] });
-    expect(of('Cargo.lock')).toEqual({ asks: false, recorded: [] });
-    expect(of('crates/main/registry/fixtures/answers.json')).toEqual({ asks: true, recorded: ['registry'] });
-    expect(of('Cargo.lock', 'crates/main/registry/fixtures/answers.json')).toEqual({ asks: true, recorded: ['registry'] });
-    // The recorder of git takes a file of this one.
-    expect(of('crates/main/jira/fixtures/answers.ts').recorded).toEqual(expect.arrayContaining(['git', 'jira']));
-    // No name means all of them.
-    for (const file of ['src/main/index.ts', 'package-lock.json', 'scripts/port-record.mjs']) expect(of(file), file).toEqual({ asks: true, recorded: [] });
+  it('is everything outside a pull request', () => {
+    expect(wholeRun()).toMatchObject({ answer: 'everything', jobs: ALL_JOBS });
   });
 
   it('compiles for macOS only when a changed file has code for it, or makes that job', () => {
