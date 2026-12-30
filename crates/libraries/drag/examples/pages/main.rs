@@ -15,6 +15,7 @@ use kangentic_drag::{
     DragItemOptions, DragNews, DragOverlay, DropMotion, ModifierInput, MoveStyle, Over, Point,
     Rect, SortableList, provide_drag_help, use_drag_item,
 };
+use kangentic_page::faults::{Faults, provide_faults};
 use kangentic_page_counters as _;
 use serde_json::{Value, json};
 use wasm_bindgen::{JsCast, JsValue};
@@ -433,6 +434,10 @@ fn Stage(scene: Rc<Scene>) -> Element {
 #[component]
 fn Page() -> Element {
     provide_drag_help(use_hook(|| Rc::new(Help(FocusWay::follow()))));
+    // A test fails on an error it did not expect, so no drag can tell a fault unseen.
+    provide_faults(Faults::new(|part, fault| {
+        web_sys::console::error_1(&format!("fault {part} {fault}").into());
+    }));
     let scenes = use_hook(|| Rc::new(scenes()));
     let mut name = use_signal(String::new);
     let scene = scenes.get(&*name.read()).cloned();

@@ -8,6 +8,7 @@ use std::rc::Rc;
 use cases::Case;
 use charts::AnyChart;
 use dioxus::prelude::*;
+use kangentic_page::faults::{Faults, provide_faults};
 use kangentic_page_counters as _;
 
 const STYLES: &str = "
@@ -24,6 +25,10 @@ fn main() {
 
 #[component]
 fn Page() -> Element {
+    // A test fails on an error it did not expect, so no chart can tell a fault unseen.
+    provide_faults(Faults::new(|part, fault| {
+        web_sys::console::error_1(&format!("fault {part} {fault}").into());
+    }));
     let known = use_hook(|| {
         cases::all()
             .iter()

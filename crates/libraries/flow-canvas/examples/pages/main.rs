@@ -12,6 +12,7 @@ use kangentic_flow_canvas::{
     ConnectionLineView, EdgeView, Flow, FlowCanvas, FlowEdge, FlowEvents, FlowNode, FlowParts,
     Handle, NodeView,
 };
+use kangentic_page::faults::{Faults, provide_faults};
 use kangentic_page::page;
 use kangentic_page_counters as _;
 use serde_json::json;
@@ -237,6 +238,11 @@ fn Link(flow: Flow<Rc<str>>) -> Element {
 
 #[component]
 fn Page() -> Element {
+    // A test fails on an error it did not expect, so no canvas can tell a fault unseen. The canvas takes them when
+    // it is made, so this comes first.
+    provide_faults(Faults::new(|part, fault| {
+        web_sys::console::error_1(&format!("fault {part} {fault}").into());
+    }));
     let flow = use_hook(|| {
         let flow = Flow::new(three(), 4.0);
         flow.fit_when_measured();

@@ -7352,6 +7352,7 @@ name = "kangentic-terminal-view"
 version = "0.74.0"
 dependencies = [
  "js-sys",
+ "kangentic-page-counters",
  "kangentic-port-fixtures",
  "kangentic-shared-domain",
  "kangentic-shared-types",

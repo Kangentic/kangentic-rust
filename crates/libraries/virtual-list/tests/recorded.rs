@@ -630,6 +630,66 @@ impl measured_rows::Rows for Even {
     }
 }
 
+/// Telling is up to the page. One that does not care gets the same drawing as before.
+#[test]
+fn a_page_that_does_not_hear_of_such_a_height_is_drawn_for_all_the_same() {
+    let page = Quiet::default();
+    let rows = (0..3).map(|number| Row {
+        number,
+        key: number.to_string(),
+        estimate: 20.0,
+    });
+    let mut list = VirtualList::default();
+    list.set_rows(
+        Shared(Rc::new(rows.map(Rc::new).collect())),
+        ListOptions::default(),
+    );
+    list.attach(100.0, 0.0, &page);
+    list.measured(&[(1, f64::NAN)], &page);
+    let scrolls = page.0.get();
+    // This lays the rows out, so the drawing below finds that they have no end.
+    assert!(list.total_size() <= 0.0, "no row has a place");
+    list.after_draw(&page);
+    assert_eq!(page.0.get(), scrolls, "nothing is scrolled for it");
+
+    let quiet = Quiet::default();
+    let mut rows = MeasuredRows::<Even>::default();
+    rows.draw(Even(vec![20.0, f64::NAN, 20.0]));
+    assert!(!rows.total_size().is_finite());
+    rows.attach(100.0, &quiet);
+    let scrolls = quiet.0.get();
+    rows.drawn(&quiet);
+    assert_eq!(quiet.0.get(), scrolls, "nothing is scrolled for it");
+}
+
+/// An element that says nothing of a height, and counts how often it is scrolled.
+#[derive(Default)]
+struct Quiet(Cell<usize>);
+
+impl ScrollPage for Quiet {
+    fn max_offset(&self) -> f64 {
+        0.0
+    }
+
+    fn offset(&self) -> f64 {
+        0.0
+    }
+
+    fn scroll_to(&self, _: f64, _: bool) {
+        self.0.set(self.0.get() + 1);
+    }
+}
+
+impl Scroller for Quiet {
+    fn max_offset(&self) -> f64 {
+        0.0
+    }
+
+    fn scroll_to(&self, _: f64) {
+        self.0.set(self.0.get() + 1);
+    }
+}
+
 /// Every row after such a one has no place, so the list is empty and nobody would know why.
 #[test]
 fn a_height_that_is_no_number_is_told_at_the_next_drawing() {

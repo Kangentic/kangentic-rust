@@ -212,6 +212,23 @@ async fn header_lines_are_read_as_node_reads_them() {
     );
 }
 
+/// Hearing of it is up to the host. One that does not care answers as the app does all the same.
+#[tokio::test]
+async fn an_address_nobody_can_read_is_an_error_of_the_server() {
+    let session = Session::start("127.0.0.1").await;
+    let mut connection = TcpStream::connect(session.host()).await.unwrap();
+    let request = format!(
+        "POST //[bad HTTP/1.1\r\nHost: {}\r\nX-Kangentic-Token: {}\r\nContent-Length: 0\r\n\r\n",
+        session.host(),
+        session.server.token()
+    );
+    connection.write_all(request.as_bytes()).await.unwrap();
+    assert_eq!(
+        status_line(&mut connection).await,
+        "HTTP/1.1 500 Internal Server Error"
+    );
+}
+
 /// The app's usage count looks at a message before its library does.
 #[tokio::test]
 async fn a_refused_message_is_looked_at_all_the_same() {

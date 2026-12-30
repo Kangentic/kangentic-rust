@@ -10,6 +10,8 @@ interface View {
   shine(glow: number, opacity: number): void;
   write(layer: number, name: string, data: Float32Array): void;
   lose(): void;
+  /** Ours alone: the words of the faults so far. */
+  faults(): string;
   pick(x: number, y: number): ArrayLike<number>;
   state(): string;
   free(): void;

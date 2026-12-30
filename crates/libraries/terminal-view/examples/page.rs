@@ -2,9 +2,11 @@
 //!
 //! Build it with `cargo build -p kangentic-terminal-view --example page --release --target
 //! wasm32-unknown-unknown`, then run `wasm-bindgen --target web` on the result. The page calls
-//! `new Shown(parent, columns, rows, font, size, told)`.
+//! `new Shown(parent, columns, rows, font, size, told)`. `node scripts/port-page-tests.mjs terminal-view` builds it
+//! and plays the tests of `tests/page` on it.
 
 use js_sys::Function;
+use kangentic_page_counters as _;
 use kangentic_terminal_view::draw::color::Color;
 use kangentic_terminal_view::draw::scene::{CursorShape, FindColors};
 use kangentic_terminal_view::input::Platform;
@@ -54,6 +56,7 @@ impl Shown {
             Event::Ask(ask) => terminal.answer(&ask, None),
             Event::Open(hit, _) => tell(&told, "open", &format!("{hit:?}").into()),
             Event::WebglLost => tell(&told, "webgl lost", &JsValue::UNDEFINED),
+            Event::Fault(fault) => tell(&told, "fault", &fault.word().into()),
             _ => {}
         };
         let terminal = Terminal::mount(

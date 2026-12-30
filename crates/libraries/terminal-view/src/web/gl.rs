@@ -303,9 +303,8 @@ impl GlCanvas {
                     seen: 0,
                 });
             }
-            let Some(copy) = self.copies.get_mut(index) else {
-                return false;
-            };
+            // Each page before this one has a copy, so there is one for this one now.
+            let copy = &mut self.copies[index];
             if copy.size != size {
                 gl.active_texture(unit);
                 let made = gl

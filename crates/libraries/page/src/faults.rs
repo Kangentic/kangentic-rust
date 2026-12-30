@@ -3,7 +3,6 @@
 //! A part of `crates/libraries` knows nothing of the app. The app hands in what a fault does, once, above all
 //! screens. Without that, as in a test or an example page, a fault goes nowhere.
 
-use std::fmt;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
@@ -13,13 +12,6 @@ type Tell = Rc<dyn Fn(&'static str, &'static str)>;
 /// Where the parts tell their faults.
 #[derive(Clone, Default)]
 pub struct Faults(Option<Tell>);
-
-impl fmt::Debug for Faults {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let is_heard = self.0.is_some();
-        formatter.debug_tuple("Faults").field(&is_heard).finish()
-    }
-}
 
 impl Faults {
     /// `tell` gets the name of the part and the word of the fault.
