@@ -7,8 +7,9 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_page::effects::{use_effect_after_children, use_effect_on};
 use kangentic_page::page::{
-    self, ElementRef, Frame, Listener, SizeWatch, Timeout, WebEvent, use_document_bubble,
-    use_document_capture, use_element_ref, use_escape, use_outside_press, use_selection_change,
+    self, ElementRef, Frame, Listener, SeenWatch, SizeWatch, Timeout, WebEvent,
+    use_document_bubble, use_document_capture, use_element_ref, use_escape, use_outside_press,
+    use_selection_change,
 };
 use kangentic_page::{Subscription, page_timers};
 use kangentic_page_counters as _;
@@ -32,7 +33,7 @@ textarea { width: 300px; height: 50px; font: 16px monospace; }
 
 const TEXT: &str = "first line\nsecond line\nthe third one";
 
-const CONTROLS: [&str; 43] = [
+const CONTROLS: [&str; 45] = [
     "first",
     "second",
     "both-of-them",
@@ -65,6 +66,8 @@ const CONTROLS: [&str; 43] = [
     "watch",
     "watch-any",
     "watch-none",
+    "seen",
+    "seen-none",
     "tall",
     "once",
     "hold-wheel",
@@ -289,6 +292,7 @@ struct Waits {
     timer: Option<Timeout>,
     frame: Option<Frame>,
     watch: Option<SizeWatch>,
+    seen: Option<SeenWatch>,
     once: Option<Listener>,
     wheel: Option<Listener>,
     window: Option<Listener>,
@@ -372,6 +376,12 @@ fn ask(name: &str, waits: &Rc<RefCell<Waits>>) -> Option<()> {
             waits.borrow_mut().watch = Some(watch);
         }
         "watch-none" => waits.borrow_mut().watch = None,
+        "seen" => {
+            let watch = SeenWatch::new(|is_seen| told(&format!("in view {is_seen}")))?;
+            watch.watch(&find("item-5")?);
+            waits.borrow_mut().seen = Some(watch);
+        }
+        "seen-none" => waits.borrow_mut().seen = None,
         "once" => {
             let window = page::window()?;
             let own = Rc::clone(waits);

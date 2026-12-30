@@ -122,6 +122,18 @@
   "rung": "rang\n",
   "ticks and no frame": "tick 1\ntick 2\ntick 3\n"
  },
+ "an element that comes into view, and one that a box cuts off": {
+  "below the edge of its box": [
+   "in view false"
+  ],
+  "scrolled to": [
+   "in view true"
+  ],
+  "scrolled away": [
+   "in view false"
+  ],
+  "until it stops": []
+ },
  "each kind of event is the one of the browser": {
   "wheel": [
    "wheel WheelEvent"

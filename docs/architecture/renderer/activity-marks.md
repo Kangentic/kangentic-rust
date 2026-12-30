@@ -143,10 +143,11 @@ step whenever it came.
 
 ### A mark out of view rests
 
-Beside 80 agents most marks are outside the picture, and each one that moves there is a layer
-the browser sorts again for every frame. So a mark carries `content-visibility: auto` and rests until it
-comes into view, in step again. It gets that only once its motion runs: the browser decides at the start of a motion
-whether it can run without the page, and one that starts at rest never can. 0.74.0 moved every mark.
+Beside 80 agents most marks are outside the picture, or cut off by the strip or the column they are in. A single
+one that turns there makes the browser sort all layers of the page again for every frame. So a mark watches whether it is in
+view, carries `data-out-of-view` while it is not, and starts to move again when it comes back, in step.
+`content-visibility: auto` is not enough for that, because the browser counts a wide margin around the window as in view.
+0.74.0 moved every mark.
 
 ### Which element blinks
 

@@ -135,6 +135,7 @@ let timer = 0;
 let frame = 0;
 let ticks = 0;
 let watch: ResizeObserver | undefined;
+let seen: IntersectionObserver | undefined;
 let once: ((event: Event) => void) | undefined;
 let wheel: ((event: Event) => void) | undefined;
 
@@ -190,6 +191,11 @@ function Page() {
       watch.observe(find('box'));
     },
     'watch-none': () => { watch?.disconnect(); },
+    seen: () => {
+      seen = new IntersectionObserver((entries) => told(`in view ${entries.at(-1)?.isIntersecting}`));
+      seen.observe(find('item-5'));
+    },
+    'seen-none': () => { seen?.disconnect(); },
     tall: () => setTall(!isTall),
     once: () => {
       once = (event) => { if (once) window.removeEventListener(event.type, once); told('once'); };

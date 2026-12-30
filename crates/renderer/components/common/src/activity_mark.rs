@@ -5,11 +5,10 @@ use std::rc::Rc;
 
 use dioxus::core::{AttributeValue, queue_effect};
 use dioxus::prelude::*;
-use wasm_bindgen::JsCast;
-use web_sys::{Element as WebElement, SvgElement};
+use web_sys::Element as WebElement;
 
 pub use crate::marks::{ACTIVITY_MARK_NAMES, ActivityMarkName};
-use crate::page::{self, use_element_ref};
+use crate::page::{self, SeenWatch, use_element_ref};
 
 /// Every mark turns and blinks in step with the others, whenever it came.
 fn anchor_motion_to_timeline(group: &WebElement) {
@@ -18,16 +17,18 @@ fn anchor_motion_to_timeline(group: &WebElement) {
     }
 }
 
-/// Whether the mark rests while it is outside the picture. Beside 80 agents most are, and each that moves there is a layer
-/// that the browser sorts again for every frame. It comes back in step, because its motion is held to the page's time.
-fn rest_out_of_view(group: &WebElement, rests: bool) {
-    let mark = group.parent_element();
-    if let Some(mark) = mark.and_then(|mark| mark.dyn_into::<SvgElement>().ok()) {
-        // Fails only for a style that nobody may change, such as a computed one.
-        let _ = mark
-            .style()
-            .set_property("content-visibility", if rests { "auto" } else { "" });
-    }
+/// Lets the mark move only while it is in view. Beside 80 agents most marks are outside the picture, or cut off by the strip
+/// or the column they are in. A single one that turns there makes the browser sort all layers of the page again for every
+/// frame. The motion starts again when the mark comes back, and in step, because it is held to the page's time.
+fn rest_out_of_view(group: &WebElement) -> Option<SeenWatch> {
+    let mark = group.parent_element()?;
+    let watched = mark.clone();
+    let watch = SeenWatch::new(move |is_seen| {
+        // Fails only for a name that is none. `app.css` has the rest of a mark with it.
+        let _ = watched.toggle_attribute_with_force("data-out-of-view", !is_seen);
+    })?;
+    watch.watch(&mark);
+    Some(watch)
 }
 
 /// One mark. A screen reader skips it unless it has a `label` or children.
@@ -56,27 +57,17 @@ pub fn ActivityMark(
     let drawn = use_hook(|| Rc::new(RefCell::new(None)));
     let look = Some((mark, class.clone()));
     if *drawn.borrow() != look {
-        drawn.replace(look.clone());
+        drawn.replace(look);
         let group = group.clone();
         queue_effect(move || {
-            if let Some(shapes) = group.get() {
-                rest_out_of_view(&shapes, false);
-            }
             page::next_frame(move || {
-                let Some(shapes) = group.get() else { return };
-                anchor_motion_to_timeline(&shapes);
-                // The browser decides at the start of a motion whether it can run without the page. One that starts at
-                // rest never can, and then every frame is work for the page, so the mark rests once it moves.
-                page::next_frame(move || {
-                    page::next_frame(move || {
-                        if *drawn.borrow() == look {
-                            rest_out_of_view(&shapes, true);
-                        }
-                    });
-                });
+                if let Some(shapes) = group.get() {
+                    anchor_motion_to_timeline(&shapes);
+                }
             });
         });
     }
+    let rest = use_hook(|| Rc::new(RefCell::new(None)));
     let started = group.clone();
     rsx! {
         svg {
@@ -102,7 +93,11 @@ pub fn ActivityMark(
             ..attributes,
             g {
                 style: "pointer-events:none",
-                onmounted: move |event| group.keep(&event),
+                onmounted: move |event| {
+                    group.keep(&event);
+                    let watch = group.get().and_then(|shapes| rest_out_of_view(&shapes));
+                    let _before = rest.replace(watch);
+                },
                 dangerous_inner_html: mark.shapes(),
             }
             {children}
