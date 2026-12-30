@@ -146,8 +146,9 @@ It asks for whom they are:
 `GROUPS` in `scripts/port-ci/steps.mjs` names folders. A crate goes to the group with the longest folder that holds it, and to `core`
 when none does, so a new crate needs no entry. The third group, `tools`, is the app once more with its tools for developers. Each job
 compiles what it tests: with the caches that is less work than one job that compiles everything and hands gigabytes of test programs to
-the others. The matrix of the workflow says into how many parts a group is cut. The cut goes by the seconds in
-`scripts/port-ci/seconds.json`, plus a few for linking each program, and Windows gets more parts because it links slower. The app has 160
+the others. The matrix of the workflow says into how many parts a group is cut. Linux has five jobs: two for `core`, two for `screens` and one for `tools`.
+Windows has ten, because it links slower: five, four and one. The cut goes by the seconds in
+`scripts/port-ci/seconds.json`, plus a few for linking each program. The app has 160
 seconds more, because it is compiled when all others are. On Windows that makes it a part of its own.
 
 ## What the end to end parts get ready

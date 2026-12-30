@@ -12,7 +12,7 @@ run-name: ${{ inputs.id && format('CI ({0})', inputs.id) || '' }}
 # .claude/skills/pull-request/ waits for it, and scripts/tested-tree.mjs looks for it to spare `main` a second run of the same files.
 #
 # One short job says which of the others a pull request needs (scripts/port-ci/plan.mjs). These are the numbers when it needs all.
-# Jobs at once: 25 start together, and 20 more wait for the four that build. The account has 60 for all its repositories, so the
+# Jobs at once: 26 start together, and 20 more wait for the four that build. The account has 60 for all its repositories, so the
 # first jobs of two pull requests run side by side. This is the one place with these numbers, and tests/unit/port-ci.test.ts counts them.
 #
 # Standard computers only, by their plain names: those cost nothing in a public repo, and a larger one is billed there too.
@@ -141,7 +141,7 @@ jobs:
           CRATES: ${{ needs.plan.outputs.crates }}
 
   unit-tests-linux:
-    name: Linux Unit Test (${{ matrix.number }}/4)
+    name: Linux Unit Test (${{ matrix.number }}/5)
     needs: [plan]
     if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"unit-tests-linux"') }}
     runs-on: ubuntu-24.04
@@ -157,11 +157,14 @@ jobs:
             part: 2/2
             number: 2
           - group: screens
-            part: 1/1
+            part: 1/2
             number: 3
+          - group: screens
+            part: 2/2
+            number: 4
           - group: tools
             part: 1/1
-            number: 4
+            number: 5
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

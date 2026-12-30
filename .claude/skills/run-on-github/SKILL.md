@@ -21,7 +21,7 @@ check of a pull request.
 | End to end files | `end-to-end` | none for all, or files |
 | The proof that new screen files in Rust can take the place of the old ones | `proof` | about ten files that are there in both kinds, such as `toast-behavior board-search` |
 
-One end to end file takes 17 minutes, because its one computer first builds the app and both pages. The whole check takes 9 to 13, with 46
+One end to end file takes 17 minutes, because its one computer first builds the app and both pages. The whole check takes 9 to 13, with 47
 computers. So take the part for a file when others need the computers, and the whole check when they do not.
 
 `crates` runs on Linux and Windows. `-f system=linux` or `-f system=windows` takes one of them. More than 10 crates take `-f parts=3`, and more

@@ -249,7 +249,7 @@ describe('the workflow file', () => {
     expect(jobs.map(({ id }) => id)).toEqual([
       'plan', 'checks', 'lint', 'unit-tests-linux', 'unit-tests-windows', 'macos-check', 'build-ui-page', 'build-ui-tests', 'build-app', 'build-app-pages', 'ui-tests', 'agent-tests', 'e2e-tests', 'rust-app',
     ]);
-    expect([copiesOf(jobOf('unit-tests-linux')), copiesOf(jobOf('unit-tests-windows'))]).toEqual([4, 10]);
+    expect([copiesOf(jobOf('unit-tests-linux')), copiesOf(jobOf('unit-tests-windows'))]).toEqual([5, 10]);
     expect(copiesOf(jobOf('lint'))).toBe(2);
     expect(cacheJobs.map(({ id }) => id)).toEqual(['compiled', 'compiled-pages', 'image']);
     expect(jobsIn(partWorkflow).map(({ id }) => id)).toEqual(['linux', 'windows', 'new-lines', 'proof-page', 'proof-original-page', 'proof-program', 'proof-parts', 'proof']);
