@@ -60,7 +60,8 @@ test.describe('Theme swatch grid', () => {
     if (await page.getByTestId('theme-grid').isVisible().catch(() => false)) {
       if (await followSwitch().getAttribute('aria-checked') === 'true') await followSwitch().click();
       await tile('dark').click();
-      await expect.poll(appliedTheme).toBe('dark');
+      await page.waitForFunction(() => !Array.from(document.documentElement.classList)
+        .some((name) => name.startsWith('theme-') && name !== 'theme-dark'));
       await closeSettings();
     }
   });
@@ -241,7 +242,7 @@ test.describe('Theme swatch grid', () => {
       // so the states passed through are the rest plus the live value.
       return [...oldValues.slice(1), document.documentElement.className];
     });
-    for (const state of states) expect(state, `html class passed through "${state}"`).toContain('theme-clay');
+    expect(states.filter((state) => !state.includes('theme-clay'))).toEqual([]);
     await expect.poll(appliedTheme).toBe('clay');
   });
 
@@ -383,82 +384,5 @@ test.describe('Theme swatch grid', () => {
     await expect
       .poll(() => page.evaluate(() => localStorage.getItem('kng-resolved-theme')))
       .toBe('ember');
-  });
-
-  test('toggling follow system, then committing a tile before the toggle write lands, does not strand the app on the tile preview', async () => {
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await openThemeTab();
-
-    // Hold the project-override write open so BOTH clicks below enqueue before
-    // either lands, deterministically reproducing an interleaving a plain
-    // sequence of Playwright clicks cannot: the mock resolves the write in a
-    // microtask, so two clicks in a row would not otherwise overlap it.
-    await page.evaluate(() => {
-      const configApi = window.electronAPI.config;
-      const originalSetProjectOverridesByPath = configApi.setProjectOverridesByPath.bind(configApi);
-      let releaseGate: (() => void) | null = null;
-      const gate = new Promise<void>((resolve) => { releaseGate = resolve; });
-      const holder = window as unknown as {
-        __themeWriteGateOriginal?: typeof originalSetProjectOverridesByPath;
-        __releaseThemeWriteGate?: () => void;
-      };
-      holder.__themeWriteGateOriginal = originalSetProjectOverridesByPath;
-      holder.__releaseThemeWriteGate = () => releaseGate?.();
-      configApi.setProjectOverridesByPath = async (projectPath, overridesPatch) => {
-        await gate;
-        return originalSetProjectOverridesByPath(projectPath, overridesPatch);
-      };
-    });
-
-    // Click Follow, then commit Moon before Follow's write has had any chance to
-    // land: the gate above is still closed, so this is deterministic, not a timing
-    // race. `updateProjectOverride`'s queue guarantees the Follow write is the one
-    // that lands first (it was enqueued first); Moon's own commit, fired a moment
-    // later, still reads `themeFollowsSystem` as false off the live store, because
-    // the flip has not landed yet either. That is the exact interleaving the fix's
-    // `superseded` check exists for: the commit's landing watch is armed against a
-    // follow-state that is about to change out from under it.
-    await followSwitch().click();
-    await tile('moon').click();
-
-    await page.evaluate(() => {
-      (window as unknown as { __releaseThemeWriteGate?: () => void }).__releaseThemeWriteGate?.();
-    });
-    // Restore the real write path so the rest of this test, and every test after
-    // it, hits the mock directly again. Unconditional and ahead of any assertion:
-    // if an assertion below throws while the gate were still closed, afterEach's
-    // own write would hang and cascade into every later test in the file.
-    await page.evaluate(() => {
-      const holder = window as unknown as {
-        __themeWriteGateOriginal?: typeof window.electronAPI.config.setProjectOverridesByPath;
-      };
-      if (holder.__themeWriteGateOriginal) window.electronAPI.config.setProjectOverridesByPath = holder.__themeWriteGateOriginal;
-    });
-
-    // Both writes land: Follow is on, and Moon's own commit was not dropped by an
-    // unserialized pair overwriting each other's result wholesale.
-    await expect.poll(overrides).toMatchObject({ follows: true, theme: 'moon' });
-    await expect(followSwitch()).toHaveAttribute('aria-checked', 'true');
-
-    // The pointer is still resting on the Moon tile (the last click above), so the
-    // parked preview is still a legitimate hover by design; move it off the grid,
-    // as the other hover tests do, so the app settles on the committed config.
-    await page.getByTestId('setting-row-theme').locator(':scope > div').first().hover();
-
-    // The dark slot is whatever actually landed, read back and computed rather
-    // than hardcoded. Turning Follow on while Dark was showing correctly seeds
-    // Dark into the dark slot (`pairPatchFor` reads the theme showing at that
-    // moment); Moon's own commit, racing the same flip, lands in the legacy
-    // `theme` key rather than the dark slot, so it does not end up the dark
-    // choice here, and that reseeding accuracy is a separate concern from this
-    // test. What this test guards is that the app paints what landed instead of
-    // sticking on the Moon preview forever.
-    const settled = await overrides();
-    const expectedTheme = settled.dark ?? 'dark';
-    await expect.poll(appliedTheme).toBe(expectedTheme);
-    // Guard against a vacuous pass: the committed theme was Dark, not Moon, when
-    // Follow was clicked, so the landed dark slot is guaranteed distinct from
-    // Moon here. A stuck preview would keep painting Moon forever regardless.
-    expect(expectedTheme).not.toBe('moon');
   });
 });

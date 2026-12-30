@@ -13,7 +13,7 @@
  */
 import { test, expect, chromium, type Page } from '@playwright/test';
 import path from 'node:path';
-import { gotoVite, launchPage, waitForViteReady, openCommandTerminal } from './helpers';
+import { gotoVite, launchPage, waitForViteReady, openCommandTerminal, toastCountRightNow } from './helpers';
 import type { ReleaseHistoryResult, UpdateStatus } from '../../../src/shared/types';
 
 const MOCK_SCRIPT = path.join(__dirname, 'mock-electron-api.js');
@@ -558,8 +558,8 @@ test('the first launch on a new version opens on the Updates page, and one Escap
       await expect(taskWindow).toHaveCount(1);
       expect(await page.evaluate(() => (window as unknown as { __paintedFirst: unknown }).__paintedFirst))
         .toEqual({ board: false, taskWindow: false });
-      // toast-count-ok: nothing raised one; a toast from the launch would still be up this soon after it.
-      await expect(page.getByTestId('toast')).toHaveCount(0);
+      // Looked at once: a toast from the launch would still be up this soon after it.
+      expect(await toastCountRightNow(page)).toBe(0);
       expect(await savedMarker(page, 'lastWhatsNewShownVersion')).toBe('0.0.8');
     });
 

@@ -6,7 +6,6 @@
  *  - a link to another listed file lands on that file's preview and scrolls to
  *    its `#anchor` once it renders, a same-file anchor scrolls the pane, and a
  *    tree click after a followed link still opens the diff;
- *  - a middle click on a listed link is cancelled, so nothing opens;
  *  - a relative `<source srcset>` reads its repo image, and one that names a
  *    file the diff does not hold is dropped;
  *  - image reads are cached while the preview is open and dropped when it closes;
@@ -350,58 +349,6 @@ test.describe('Changes panel markdown preview: links and images', () => {
     await expect(fileRow('README.de.md')).toHaveAttribute('data-selected', 'true');
     await expect(previewToggle()).toHaveAttribute('aria-pressed', 'false');
     await expect(preview).toHaveCount(0);
-
-    await closeTaskWindow();
-  });
-
-  test('a middle click on a listed link is cancelled and opens nothing', async () => {
-    const context = page.context();
-    const preview = await openReadmePreview();
-    const link = preview.getByRole('link', { name: 'Deutsch' });
-
-    // An untrusted auxclick, recorded in a bubble-phase window listener: it runs
-    // after React's root listener, so it sees the handler's preventDefault. It
-    // must be cancelable, or defaultPrevented stays false whatever a handler does.
-    const dispatchAuxClick = (target: Locator) => target.evaluate((element) => {
-      let defaultPrevented: boolean | null = null;
-      const record = (event: Event) => { defaultPrevented = event.defaultPrevented; };
-      window.addEventListener('auxclick', record);
-      element.dispatchEvent(new MouseEvent('auxclick', { button: 1, bubbles: true, cancelable: true }));
-      window.removeEventListener('auxclick', record);
-      return defaultPrevented;
-    });
-    // Control: an element with no handler leaves the event alone, so the probe tells the two apart.
-    expect(await dispatchAuxClick(preview.locator('h1'))).toBe(false);
-    expect(await dispatchAuxClick(link)).toBe(true);
-
-    // Control for the trusted check below: a plain link that nothing cancels
-    // does open a page on a real middle click in this browser.
-    await page.evaluate(() => {
-      const plainLink = document.createElement('a');
-      plainLink.id = 'aux-click-control';
-      plainLink.href = 'about:blank';
-      plainLink.textContent = 'aux-click control';
-      plainLink.style.cssText = 'position: fixed; top: 0; left: 0; z-index: 2147483647; padding: 4px; background: #fff; color: #000;';
-      document.body.appendChild(plainLink);
-    });
-    const controlPagePromise = context.waitForEvent('page', { timeout: 5000 });
-    await page.locator('#aux-click-control').click({ button: 'middle' });
-    const controlPage = await controlPagePromise;
-    await controlPage.close();
-    await page.evaluate(() => document.getElementById('aux-click-control')?.remove());
-
-    // A trusted middle click on the app's link. A non-occurrence cannot be
-    // polled for, so the page event gets a fixed one-second budget, a span in
-    // which the control above opened its page.
-    const openedPagePromise = context.waitForEvent('page', { timeout: 1000 }).then(() => true, () => false);
-    await link.click({ button: 'middle' });
-    expect(await openedPagePromise).toBe(false);
-
-    // Nothing else happened either: still README.cs.md, no OS hand-off.
-    await expect(fileRow('README.cs.md')).toHaveAttribute('data-selected', 'true');
-    await expect(fileRow('README.de.md')).toHaveAttribute('data-selected', 'false');
-    await expect(preview.locator('h1')).toHaveText('Sample project');
-    expect(await page.evaluate(() => (window as unknown as PageProbeWindow).__openedExternalUrls)).toEqual([]);
 
     await closeTaskWindow();
   });

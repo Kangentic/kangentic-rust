@@ -637,10 +637,11 @@ test.describe('Editing issues', () => {
     await dialog(page).getByRole('button', { name: 'Save' }).click();
     await expect(dialog(page)).toHaveCount(0, { timeout: 8000 });
     const sent = await page.evaluate(() => (window as unknown as TestWindow).electronAPI.tasks.__updateCalls ?? []);
-    for (const call of sent) {
+    const changed = sent.map((call) => {
       const changes = call.issueLinkChanges as { add?: unknown[]; remove?: unknown[] } | undefined;
-      expect((changes?.add?.length ?? 0) + (changes?.remove?.length ?? 0)).toBe(0);
-    }
+      return (changes?.add?.length ?? 0) + (changes?.remove?.length ?? 0);
+    });
+    expect(changed.filter((links) => links !== 0)).toEqual([]);
   });
 });
 

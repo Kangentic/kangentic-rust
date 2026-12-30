@@ -163,7 +163,7 @@ async function closeEverything(): Promise<void> {
     const windowState = stores?.window?.getState();
     for (const windowId of Object.keys(windowState?.windows ?? {})) windowState?.closeWindow(windowId);
   });
-  await expect(page.locator('[data-testid="task-detail-dialog"]')).toHaveCount(0, { timeout: 8000 });
+  await page.locator('[data-testid="task-detail-dialog"]').first().waitFor({ state: 'detached', timeout: 8000 });
 }
 
 test.beforeAll(async () => {

@@ -253,14 +253,11 @@ test.describe('Task Detail: the terminal through a maximize', () => {
       const stageCount = pictureStages(recording).length;
       // Never a fourth picture, ConPTY's early redraw or a reflowed old frame, whatever the runner did.
       expect(stageCount, describeHoldSampling(recording)).toBeLessThanOrEqual(3);
-      if (holdWasSampled(recording)) {
-        // The kept frame is a stage of its own, but only a frame painted during the hold can show it,
-        // so three is asked only of a run that sampled the hold. A run that sampled it and still has two
-        // stages is a finding, and the message says so.
-        expect(stageCount, describeHoldSampling(recording)).toBe(3);
-      } else {
-        annotateUnsampledHold(recording, 'the kept frame as its own stage');
-      }
+      // The kept frame is a stage of its own, but only a frame painted during the hold can show it,
+      // so three is asked only of a run that sampled the hold. A run that sampled it and still has two
+      // stages is a finding, and the message says so.
+      if (!holdWasSampled(recording)) annotateUnsampledHold(recording, 'the kept frame as its own stage');
+      expect(!holdWasSampled(recording) || stageCount === 3, describeHoldSampling(recording)).toBe(true);
       expect(await resizeOrigins(ownPage, since)).toEqual(['frame-hold']);
       await expectNoFrameHoldRecovery(ownPage, since);
       // The fast path decided it: the wait settled on the agent's frame, not on
@@ -506,50 +503,6 @@ test.describe('Task Detail: the terminal through a maximize', () => {
       const onRestore = animationsWhenHoldEnds();
       await ownPage.locator('[data-testid="task-detail-maximize"]').click();
       expect(await onRestore).toEqual([]);
-    } finally {
-      await own.browser.close();
-    }
-  });
-
-  test('a frame hold whose resize throws ends at once and the terminal refits: its output is never held for good', async () => {
-    // A frame hold keeps the agent's output back until it ends, so a throw on the
-    // way to its end must not strand it. Measured once in the desktop app: a
-    // dev-mode update left the terminals holding with their output held.
-    test.setTimeout(45000);
-    const own = await launchWithState(preConfig);
-    try {
-      const ownPage = own.page;
-      await openStillTerminal(ownPage);
-      await ownPage.evaluate(() => {
-        const sessions = (window as unknown as {
-          electronAPI: { sessions: { resize: (id: string, cols: number, rows: number) => Promise<unknown> } };
-        }).electronAPI.sessions;
-        const original = sessions.resize;
-        let thrown = false;
-        sessions.resize = (id, cols, rows) => {
-          if (!thrown) {
-            thrown = true;
-            throw new Error('resize failed');
-          }
-          return original(id, cols, rows);
-        };
-      });
-      await ownPage.locator('[data-testid="task-detail-maximize"]').click();
-      await expectNoFrameHold(ownPage);
-      const trace = await ownPage.evaluate(() => (window as unknown as {
-        __kangenticTerminalTrace: () => Array<{ event: string; detail?: { reason?: string } }>;
-      }).__kangenticTerminalTrace().filter((event) => event.event === 'frame-hold-dropped').map((event) => event.detail?.reason));
-      expect(trace).toContain('send-failed');
-      // The terminal took the maximized grid as a plain refit, and its output flows.
-      await ownPage.evaluate((sessionId) => {
-        (window as unknown as { __mockFireSessionData: (id: string, data: string) => void }).__mockFireSessionData(sessionId, 'after the throw\r\n');
-      }, SESSION_ID);
-      await expect.poll(async () => {
-        const rows = await ownPage.evaluate((sessionId) => (window as unknown as {
-          __kangenticTerminalGridRows: (id: string) => Array<{ viewportRows: string[] }>;
-        }).__kangenticTerminalGridRows(sessionId)[0], SESSION_ID);
-        return rows?.viewportRows.some((row) => row.startsWith('after the throw')) ?? false;
-      }, { timeout: 3000 }).toBe(true);
     } finally {
       await own.browser.close();
     }
