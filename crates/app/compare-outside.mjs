@@ -28,6 +28,7 @@ import { attachToPage, sleep } from '../../scripts/port-bench/cdp.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
 import { buildEnvironment, describeProgram, homeFolders, startProgram } from '../../scripts/port-bench/programs.mjs';
 import { executableOf, foregroundPid, programProcesses, readProcesses } from '../../scripts/port-bench/system.mjs';
+import { firstProject } from '../../scripts/port-bench/test-project.mjs';
 import { bridgeScript } from '../../scripts/port-spec/page-bridge.mjs';
 import { readTable } from '../../scripts/port-spec/table.mjs';
 
@@ -162,7 +163,7 @@ const open = new Map();
 
 /** Starts a program and waits until its page and its window are there. */
 async function start(program, home, environment) {
-  const running = await startProgram(program, home, { logFile: path.join(work, `${path.basename(home)}.log`), environment });
+  const running = await startProgram(program, home, { logFile: path.join(work, `${path.basename(home)}.log`), environment: { ...firstProject(), ...environment } });
   open.set(running, home);
   await ready(program, running.page);
   const [main] = await until('the window', () => { const all = windowsOf(running); return all.length > 0 && all; });
