@@ -187,6 +187,24 @@ test('sizes that change', async ({ page, same }) => {
   same('until it stops', await told(page));
 });
 
+test('an element that comes into view, and one that a box cuts off', async ({ page, same }) => {
+  const scroll = (top: number) => page.evaluate((to) => { document.getElementById('scroller')?.scrollTo(0, to); }, top);
+  const said = async () => {
+    await page.waitForFunction(() => document.documentElement.dataset.told?.includes('in view'));
+    return told(page);
+  };
+  await press(page, 'things', 'seen');
+  same('below the edge of its box', await said());
+  await scroll(250);
+  same('scrolled to', await said());
+  await scroll(0);
+  same('scrolled away', await said());
+  await press(page, 'seen-none');
+  await scroll(250);
+  await settle(page);
+  same('until it stops', await told(page));
+});
+
 test('a listener that ends itself, and one that holds the wheel', async ({ page, same }) => {
   const ping = () => page.evaluate(() => { window.dispatchEvent(new Event('ping')); });
   await press(page, 'once');

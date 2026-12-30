@@ -53,8 +53,13 @@
   }
 }
 
+/* A mark that is out of view stands still. It says so by itself. */
+svg[data-out-of-view] :is(.kng-march, .kng-spin, .kng-blink) {
+  animation: none;
+}
+
 /* A usage bar outside the picture rests until it is scrolled into it. Beside 80 agents most are outside, and each that grew
-   was drawn frame by frame. It has a fixed size, so nothing around it moves. A mark does the same, and sets it by itself. */
+   was drawn frame by frame. It has a fixed size, so nothing around it moves. */
 .h-1.w-full.bg-surface-hover.overflow-hidden {
   content-visibility: auto;
 }

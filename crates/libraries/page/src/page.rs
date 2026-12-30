@@ -14,7 +14,8 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{
     AddEventListenerOptions, Document, Element as WebElement, EventTarget, HtmlElement,
-    HtmlTextAreaElement, ResizeObserver, ResizeObserverEntry, ResizeObserverSize, Window,
+    HtmlTextAreaElement, IntersectionObserver, IntersectionObserverEntry, ResizeObserver,
+    ResizeObserverEntry, ResizeObserverSize, Window,
 };
 
 use crate::page_timers;
@@ -300,6 +301,43 @@ impl SizeWatch {
 }
 
 impl Drop for SizeWatch {
+    fn drop(&mut self) {
+        self.observer.disconnect();
+    }
+}
+
+/// Calls back when an element it watches comes into view or leaves it, and once right after it starts to watch one. What a
+/// box around the element cuts off is out of view too.
+#[must_use = "it stops watching when it is dropped"]
+pub struct SeenWatch {
+    observer: IntersectionObserver,
+    _call: Closure<dyn FnMut(js_sys::Array)>,
+}
+
+impl SeenWatch {
+    pub fn new(mut call: impl FnMut(bool) + 'static) -> Option<Self> {
+        window()?;
+        let call = here(move |entries: js_sys::Array| {
+            // An element that came and went between two frames has more entries than one.
+            let newest = entries.pop().dyn_into::<IntersectionObserverEntry>();
+            if let Ok(newest) = newest {
+                call(newest.is_intersecting());
+            }
+        });
+        let call = Closure::<dyn FnMut(js_sys::Array)>::new(call);
+        let observer = IntersectionObserver::new(call.as_ref().unchecked_ref()).ok()?;
+        Some(Self {
+            observer,
+            _call: call,
+        })
+    }
+
+    pub fn watch(&self, element: &WebElement) {
+        self.observer.observe(element);
+    }
+}
+
+impl Drop for SeenWatch {
     fn drop(&mut self) {
         self.observer.disconnect();
     }
