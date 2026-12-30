@@ -721,11 +721,15 @@ async fn an_agent_that_names_its_conversation_plans_a_workflow_and_none_starts_f
     core.set(json!({ "workflows": { "agent": "cursor", "model": "auto" } }))
         .await;
     let project = core.project().await;
-    let is_ours = |name: &str| {
+    // What only the app writes into each: the variable of its hooks, and its server's name.
+    let is_ours = |(name, sign): (&str, &str)| {
         let file = Path::new(&project.path).join(".cursor").join(name);
-        fs::read_to_string(file).is_ok_and(|text| text.contains("kangentic"))
+        fs::read_to_string(file).is_ok_and(|text| text.contains(sign))
     };
-    let files = ["hooks.json", "mcp.json"];
+    let files = [
+        ("hooks.json", "KANGENTIC_EVENTS_PATH_INTERACTIVE"),
+        ("mcp.json", "\"kangentic\""),
+    ];
     let chats = || -> Vec<String> {
         let chats = fs::read_to_string(core.folder.path().join(CHATS)).unwrap_or_default();
         chats.lines().map(str::to_owned).collect()

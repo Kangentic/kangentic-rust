@@ -1,13 +1,17 @@
 //! What the app types into an agent, and what it refuses to type: a message to an agent that is
 //! still starting, one that is called off, one beside the owner's draft, one at a permission
 //! prompt, and one that the agent shows no sign of. Then what counts as the owner's word: a plan
-//! that may approve itself, and a yes to the reset of running work.
+//! that may approve itself, and a yes to the reset of running work. Last, what decides when a turn
+//! is over and whose it is: a command in the background, an agent that left plan
+//! mode by itself, and a row that has used up its limit. Two tools for a project end the file.
 //!
 //! The expected words are those of `session-send.ts`, `paste-engine.ts`, `terminal-submit.ts`,
-//! `held-messages.ts` and `running-work-approval/` of 0.74.0.
+//! `held-messages.ts`, `running-work-approval/`, `workflow-step.ts`,
+//! `column-stop.ts`, `register-project.ts` and `usage-commands.ts` of 0.74.0.
 
 use super::agents::{also_in_the_agent, conversation_file, found, type_in_terminal};
 use super::between_agents::tell_hooks;
+use super::by_itself::{Plan, plan};
 use super::columns::{TURN_OVER, heard, row};
 use super::task_window::{git_in, say_in};
 use super::tools::Caller;
@@ -132,9 +136,14 @@ async fn is_now(core: &AgentRun, session: &str, state: &str) {
 
 /// A task in Executing whose agent has ended its first turn.
 async fn agent_at_rest(core: &AgentRun, title: &str) -> Agent {
-    let project = core.project().await;
     let task = core.new_task(title).await;
     core.move_to(&task, "Executing").await;
+    at_rest(core, task).await
+}
+
+/// The agent of a task that has just started one, once its first turn is over.
+async fn at_rest(core: &AgentRun, task: String) -> Agent {
+    let project = core.project().await;
     let look = async || newest_session(core, &project.id, &task);
     let (session, _) = found("the task has a session", look).await;
     let folder = Path::new(&project.path)
@@ -717,5 +726,341 @@ async fn a_plan_no_longer_approves_itself_once_its_task_has_left_the_column() {
     core.move_to(&task, "Code Review").await;
     planning.waits_for_the_owner().await;
     assert_eq!(planning.session(), before);
+    core.finish_run().await;
+}
+
+impl Agent {
+    /// Starts a command in the background, which the agent calls `bash_7`, and ends the turn.
+    async fn leaves_a_command_running(&self, core: &AgentRun, project: &Path) {
+        self.begins_a_turn(core, project).await;
+        let call = json!({ "command": "npm run watch", "run_in_background": true });
+        let events = [
+            json!({
+                "hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_use_id": "call-1",
+                "tool_input": call,
+            }),
+            json!({
+                "hook_event_name": "PostToolUse", "tool_name": "Bash", "tool_use_id": "call-1",
+                "tool_input": call, "tool_response": { "backgroundTaskId": "bash_7" },
+            }),
+            json!({ "hook_event_name": "Stop" }),
+        ];
+        for event in &events {
+            self.tells(project, event);
+        }
+    }
+}
+
+/// The first run of a task that is written down with this start.
+async fn run_beginning(core: &AgentRun, task: &str, start: &str) -> String {
+    found(start, async || {
+        let runs = core.runs(task).await;
+        runs.into_iter().find(|run| run.starts_with(start))
+    })
+    .await
+}
+
+/// Starts a workflow with these tasks. The agent that judges says no of a title with `needs-you`,
+/// so each task stays in its step after the first turn of its agent.
+async fn steps_not_done(plan: &Plan<'_>, titles: &[&str]) -> Vec<Agent> {
+    for title in titles {
+        plan.add(title).await;
+    }
+    plan.ask("workflow:start", json!({ "resetTaskIds": [] }))
+        .await;
+    let mut agents = Vec::new();
+    for title in titles {
+        let task = found(title, async || plan.task(title).await).await;
+        agents.push(at_rest(plan.core, task).await);
+    }
+    let not_yet = "Workflow step: skipped, Not done yet";
+    for agent in &agents {
+        run_beginning(plan.core, &agent.task, not_yet).await;
+    }
+    agents
+}
+
+/// The turn is not over while a command of the agent still runs. A message that waits for its end
+/// goes on waiting, and so do the rows of the column. The step of a workflow is judged all the
+/// same, and only its move waits.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_command_in_the_background_holds_the_turn_until_the_agent_calls_it_a_service() {
+    let mut core = AgentRun::begin_answering().await;
+    core.set(json!({ "automation": { "agent": "claude", "model": "haiku" } }))
+        .await;
+    let project = core.project().await;
+    let folder = Path::new(&project.path);
+    let notice = json!({ "title": "Here", "body": "" });
+    core.give_rows("Code Review", &[row("Look", "notify", "turn_end", notice)])
+        .await;
+    let plan = plan(&core).await;
+    let step = steps_not_done(&plan, &["Paint it needs-you"])
+        .await
+        .remove(0);
+    // From now on the one that judges says yes.
+    change_agent(&core, "needs-you", "never-said");
+    let own = agent_at_rest(&core, "Fix the door").await;
+    core.move_to(&own.task, "Code Review").await;
+
+    for agent in [&own, &step] {
+        agent.leaves_a_command_running(&core, folder).await;
+    }
+    let held = "Workflow step: succeeded, Step done. Held: the move waits until the agent's \
+        background command bash_7 (npm run watch) ends. The task moves on at the agent's next turn \
+        end with none left running.";
+    core.ran(&step.task, held).await;
+    let message = "Take the blue one.";
+    let owner = Caller::of(folder, None).await;
+    let asked = json!({ "taskId": own.task, "message": message, "deliverWhen": "idle" });
+    let waits = owner.does(SEND, asked).await;
+    assert!(waits.contains("\"queued\""), "{waits}");
+    // Longer than the app takes to see that a turn is over.
+    sleep(TURN_OVER).await;
+    for agent in [&own, &step] {
+        is_now(&core, &agent.session, "thinking").await;
+    }
+    assert!(core.is_in(&step.task, "Executing").await);
+    assert_eq!(core.runs(&own.task).await, Vec::<String>::new());
+    assert_eq!(times(&core, message), 0);
+
+    for agent in [&own, &step] {
+        let caller = Caller::of(folder, Some(&agent.session)).await;
+        let service = json!({ "shellIds": ["bash_7"] });
+        let marked = caller
+            .does("kangentic_mark_background_service", service)
+            .await;
+        assert!(marked.contains("bash_7: marked as a service."), "{marked}");
+    }
+    until("the message comes", NEXT_WRITE, || {
+        times(&core, message) == 1
+    })
+    .await;
+    core.ran(&own.task, "Look: succeeded, Shown").await;
+    let moved = "Workflow step: succeeded, Step done. The route is finished, \
+        so the task moved to Done.";
+    run_beginning(&core, &step.task, moved).await;
+    assert!(!core.is_in(&step.task, "Executing").await);
+    assert_eq!(times(&core, message), 1);
+    core.finish_run().await;
+}
+
+/// The turn in which an agent stops planning is the first one of the column that the plan leads to,
+/// also when it began before the card was moved. Any other turn belongs to the column it began in.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn the_turn_in_which_an_agent_left_plan_mode_counts_for_the_column_its_plan_leads_to() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let project = core.project().await;
+    let folder = Path::new(&project.path);
+    let target = json!({ "plan_exit_target_id": core.column("Code Review").await });
+    change_column(&core, "Planning", target).await;
+    let notice = json!({ "title": "Here", "body": "" });
+    core.give_rows("Code Review", &[row("Look", "notify", "turn_end", notice)])
+        .await;
+    let task = core.new_task("Fix the door").await;
+    core.move_to(&task, "Planning").await;
+    let planner = at_rest(&core, task).await;
+    let other = agent_at_rest(&core, "Hang the door").await;
+
+    let tells = |event: &str, mode: &str| {
+        let event = json!({
+            "hook_event_name": event, "prompt": "Paint the door.", "permission_mode": mode,
+        });
+        planner.tells(folder, &event);
+    };
+    tells("UserPromptSubmit", "plan");
+    is_now(&core, &planner.session, "thinking").await;
+    tells("Stop", "plan");
+    is_now(&core, &planner.session, "idle").await;
+    sleep(TURN_OVER).await;
+    tells("UserPromptSubmit", "acceptEdits");
+    is_now(&core, &planner.session, "thinking").await;
+    other.begins_a_turn(&core, folder).await;
+    for agent in [&planner, &other] {
+        core.move_to(&agent.task, "Code Review").await;
+        agent.tells(folder, &json!({ "hook_event_name": "Stop" }));
+    }
+
+    core.ran(&planner.task, "Look: succeeded, Shown").await;
+    let not_its_own = "Look: skipped, The agent's turn began before the task entered this column.";
+    core.ran(&other.task, not_its_own).await;
+    for agent in [&planner, &other] {
+        assert_eq!(core.runs(&agent.task).await.len(), 1);
+        let (session, _) = newest_session(&core, &project.id, &agent.task).unwrap();
+        assert_eq!(session, agent.session, "the move started another agent");
+    }
+    core.finish_run().await;
+}
+
+/// What the app says of an agent that waits: since when, and whether its card is stopped.
+async fn reason_at_rest(core: &AgentRun, session: &str) -> Option<Value> {
+    let asked = json!({ "projectId": null });
+    let activity = core.send::<sessions::GetActivity>(asked).await;
+    let activity = serde_json::to_value(activity).unwrap();
+    if activity[session] != json!("idle") {
+        return None;
+    }
+    let asked = json!({ "sessionId": session });
+    let reason = core.send::<sessions::GetActivityReason>(asked).await;
+    let reason = serde_json::to_value(reason).unwrap();
+    reason["since"].is_number().then_some(reason)
+}
+
+/// Only a move of the owner starts the count of a row over. Here the board moves the card back, so
+/// the row is used up, and the card is stopped for as long as it stays. The next turn does not lift
+/// that. Once the owner has taken the limit away and runs the row again, it moves the card.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_card_whose_way_on_is_used_up_stays_stopped_until_the_owner_runs_the_row_again() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let moves = |name: &str, column: &str| {
+        let target = json!({ "targetColumn": column });
+        row(name, "move_to_column", "turn_end", target)
+    };
+    let mut once = moves("Go on", "Testing");
+    once["max_runs"] = json!(1);
+    core.give_rows("Executing", &[once]).await;
+    core.give_rows("Testing", &[moves("Back", "Executing")])
+        .await;
+    let agent = agent_at_rest(&core, "Fix the door").await;
+    core.ran(&agent.task, "Go on: succeeded, Moved to Testing.")
+        .await;
+    type_in_terminal(&core, &agent.session, "Take blue\r").await;
+    core.ran(&agent.task, "Back: succeeded, Moved to Executing.")
+        .await;
+
+    type_in_terminal(&core, &agent.session, "Take green\r").await;
+    let spent = "Go on: skipped, Already ran once on this task, its limit.";
+    core.ran(&agent.task, spent).await;
+    let is_stopped = |reason: &Value| reason["stopped"] == json!(true);
+    let first = found("the card is stopped", async || {
+        let reason = reason_at_rest(&core, &agent.session).await?;
+        is_stopped(&reason).then_some(reason)
+    })
+    .await;
+    type_in_terminal(&core, &agent.session, "Take red\r").await;
+    let second = found("the next turn is over", async || {
+        let reason = reason_at_rest(&core, &agent.session).await?;
+        (reason["since"] != first["since"]).then_some(reason)
+    })
+    .await;
+    assert!(is_stopped(&second), "{second}");
+    // What the end of that turn brings has to be over before the limit goes.
+    sleep(TURN_OVER).await;
+    assert!(core.is_in(&agent.task, "Executing").await);
+
+    let rows = json!({
+        "swimlaneId": core.column("Executing").await, "rows": [moves("Go on", "Testing")],
+        "projectId": null,
+    });
+    let rows = core.ask("automation:replaceForColumn", rows).await;
+    let again = json!({
+        "automationId": rows[0]["id"], "taskId": agent.task, "projectId": null,
+    });
+    let answer = core.ask("automation:runAgain", again).await;
+    assert_eq!(answer["ok"], json!(true), "{answer}");
+    assert_eq!(answer["status"], json!("succeeded"), "{answer}");
+    assert!(core.is_in(&agent.task, "Testing").await);
+    core.finish_run().await;
+}
+
+/// `register-project.ts`: a project that brings its board gets that one, and the board that is open
+/// stays as it is.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_project_that_a_tool_adds_gets_the_board_and_the_branch_of_its_own_file() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let project = core.project().await;
+    let guard = RunGuard::new(&core.folder.path().join("data")).unwrap();
+    let cloned = guard.test_projects_dir().join("cloned");
+    fs::create_dir_all(&cloned).unwrap();
+    let path = cloned.to_str().unwrap();
+    start_repository_beside(path);
+    git_in(path, &["branch", "next"]);
+    let board = json!({
+        "version": 1,
+        "defaultBaseBranch": "next",
+        "columns": [
+            { "name": "To Do", "role": "todo" },
+            { "name": "Sand" },
+            { "name": "Paint" },
+            { "name": "Done", "role": "done" },
+        ],
+    });
+    fs::write(cloned.join("kangentic.json"), board.to_string()).unwrap();
+
+    let owner = Caller::of(Path::new(&project.path), None).await;
+    let added = owner
+        .does("kangentic_register_project", json!({ "path": path }))
+        .await;
+    let expected = [
+        "Board: set up from kangentic.json. Columns: To Do, Sand, Paint, Done.",
+        "Base branch: next (from kangentic.json).",
+    ];
+    for words in expected {
+        assert!(added.contains(words), "{added}");
+    }
+    let columns_of = async |project: &str| {
+        let asked = json!({ "project": project });
+        owner.does("kangentic_list_columns", asked).await
+    };
+    let of_new = columns_of("cloned").await;
+    assert!(of_new.contains("Sand"), "{of_new}");
+    assert!(!of_new.contains("Executing"), "{of_new}");
+    let of_open = columns_of(&project.name).await;
+    assert!(of_open.contains("Executing"), "{of_open}");
+    assert!(!of_open.contains("Sand"), "{of_open}");
+    core.finish_run().await;
+}
+
+/// What an agent has used is counted once, while it runs and after its end, on the page and by the
+/// tool.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn the_usage_of_a_project_counts_an_agent_once_while_it_runs_and_after_its_pause() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let project = core.project().await;
+    let agent = agent_at_rest(&core, "Fix the door").await;
+    let sessions = Path::new(&project.path).join(".kangentic/sessions");
+    let status = sessions.join(&agent.session).join("status.json");
+    until("the agent has reported", LIMIT, || {
+        let status = fs::read_to_string(&status);
+        status.is_ok_and(|status| serde_json::from_str::<Value>(&status).is_ok())
+    })
+    .await;
+    report_usage(Path::new(&project.path));
+    until("the usage is written", NEXT_WRITE, || {
+        core.written_cost(&project.id) == Some(0.25)
+    })
+    .await;
+    let on_the_page = async || {
+        let asked = json!({
+            "scope": { "kind": "project", "projectId": project.id }, "period": "all",
+            "drill": null, "customWindow": null,
+        });
+        let page = core.ask("usage:getDashboardStats", asked).await;
+        ["totalCostUsd", "sessionCount"].map(|name| page["kpis"][name].as_f64())
+    };
+    let once = [Some(0.25), Some(1.0)];
+    assert_eq!(on_the_page().await, once);
+
+    let of_task = json!({ "taskId": agent.task, "projectId": null });
+    core.send::<sessions::Suspend>(of_task).await;
+    until("the agent is paused", LIMIT, || {
+        core.left_as(&project.id).0 == "suspended"
+    })
+    .await;
+    found("the page counts it once", async || {
+        (on_the_page().await == once).then_some(())
+    })
+    .await;
+    let owner = Caller::of(Path::new(&project.path), None).await;
+    let told = owner
+        .does("kangentic_get_usage_stats", json!({ "period": "all" }))
+        .await;
+    for words in ["Cost: $0.2500 (", "Sessions: 1 - "] {
+        assert!(told.contains(words), "{told}");
+    }
     core.finish_run().await;
 }

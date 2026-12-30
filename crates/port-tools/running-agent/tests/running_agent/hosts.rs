@@ -771,7 +771,8 @@ fn process_of(start: &Value) -> u64 {
 }
 
 /// A Command Terminal in the second slot of the project on the host, in which somebody has typed.
-/// Gives how its agent was started, with the conversation that it chose itself.
+/// Gives how its agent was started. On a host the app names the conversation before that, to take
+/// it back later.
 async fn a_used_terminal(core: &AgentRun, host: &Host, afar: &Afar) -> Value {
     let before = host.starts().len();
     let input = json!({ "projectId": afar.project_id, "slot": "slot-2" });
@@ -781,9 +782,13 @@ async fn a_used_terminal(core: &AgentRun, host: &Host, afar: &Afar) -> Value {
         terminals(core).await.pop()
     })
     .await;
-    let mut start = host.starts().remove(before);
+    until("the terminal's agent runs on the host", NEXT_WRITE, || {
+        host.starts().len() > before
+    })
+    .await;
+    let start = host.starts().remove(before);
     assert_eq!(start["folder"], json!(host.folder()));
-    start["conversation"] = terminal["agentSessionId"].clone();
+    assert_eq!(start["conversation"], terminal["agentSessionId"]);
     // A conversation nobody wrote in is not kept.
     type_in_terminal(core, terminal["id"].as_str().unwrap(), "hello\r").await;
     found("what was typed counts", async || {
@@ -823,15 +828,16 @@ async fn an_open_shell(core: &AgentRun, host: &Host, afar: &Afar) -> u64 {
     process
 }
 
-/// How the newest session of a task was left, and who paused it.
-fn left(core: &AgentRun, project_id: &str, task_id: &str) -> (String, Option<String>) {
+/// How the newest session with this conversation was left, and who paused it.
+fn left(core: &AgentRun, project_id: &str, conversation: &Value) -> (String, Option<String>) {
     let file = format!("data/projects/{project_id}.db");
     let file = core.folder.path().join(file);
     let database = Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
-    let sql =
-        "SELECT status, suspended_by FROM sessions WHERE task_id = ? ORDER BY rowid DESC LIMIT 1";
+    let sql = "SELECT status, suspended_by FROM sessions WHERE agent_session_id = ? \
+        ORDER BY rowid DESC LIMIT 1";
     let read = |row: &rusqlite::Row<'_>| Ok((row.get(0)?, row.get(1)?));
-    database.query_row(sql, [task_id], read).unwrap()
+    let conversation = conversation.as_str().unwrap();
+    database.query_row(sql, [conversation], read).unwrap()
 }
 
 /// An agent on a host outlives its connection and the app. The next start takes the same one back.
@@ -1034,6 +1040,18 @@ async fn an_older_program_on_a_host_is_replaced_and_its_agent_goes_on_with_its_c
         host.has_read("half a ")
     })
     .await;
+    // The turn that "hello" began is over by then, so that only the draft holds the next app back.
+    sleep(TURN_OVER).await;
+    let open = terminals(&core).await.pop().unwrap();
+    found("both agents wait", async || {
+        let asked = json!({ "projectId": afar.project_id });
+        let activity = answer::<sessions::GetActivity>(&core, asked).await;
+        let both = [open["id"].as_str().unwrap(), afar.session_id.as_str()];
+        both.into_iter()
+            .all(|id| activity[id] == json!("idle"))
+            .then_some(())
+    })
+    .await;
     let project = core.project().await;
     assert_eq!(project.id, afar.project_id);
     core.finish_run().await;
@@ -1080,7 +1098,11 @@ async fn the_page_of_hosts_is_answered(core: &AgentRun, host: &Host, host_id: &s
     let garden = json!({ "alias": "garden", "hostName": "garden.example", "user": "gardener" });
     assert_eq!(offered, json!([garden]));
 
-    let no_key = json!({ "keyFilePath": settings.join("config") });
+    // The core takes a path of this computer only from the folder of the test projects.
+    let no_key = core.folder.path().join("data/test-projects/no-key");
+    fs::create_dir_all(no_key.parent().unwrap()).unwrap();
+    fs::write(&no_key, "not a key\n").unwrap();
+    let no_key = json!({ "keyFilePath": no_key });
     let refused = refusal::<ssh::CheckKeyFile>(core, no_key).await;
     assert!(refused.contains("not a private key"), "{refused}");
 
@@ -1133,7 +1155,6 @@ async fn only_its_name_can_change(core: &AgentRun, host: &Host, host_id: &str) {
 struct Planned {
     /// The project and the workflow, as a message names them.
     place: Value,
-    task_id: String,
     start: Value,
 }
 
@@ -1163,7 +1184,6 @@ async fn a_workflow_runs_there(core: &AgentRun, host: &Host, afar: &Afar) -> Pla
     .await;
     Planned {
         place: plan.place,
-        task_id,
         start,
     }
 }
@@ -1175,12 +1195,16 @@ async fn the_host_is_removed(core: &AgentRun, host_id: &str, afar: &Afar, planne
         .await;
     let by = |who: &str| ("suspended".to_owned(), Some(who.to_owned()));
     let project_id = &afar.project_id;
-    assert_eq!(left(core, project_id, &afar.task_id), by("system"));
-    assert_eq!(left(core, project_id, &planned.task_id), by("user"));
-    let running = sessions_that(core, |one| {
-        one["projectId"] == json!(project_id) && one["status"] == json!("running")
-    });
-    assert_eq!(running.await, Vec::<Value>::new());
+    let left_as = |start: &Value| left(core, project_id, &start["conversation"]);
+    assert_eq!(left_as(&afar.start), by("system"));
+    assert_eq!(left_as(&planned.start), by("user"));
+    found("the app holds no session there", async || {
+        let running = sessions_that(core, |one| {
+            one["projectId"] == json!(project_id) && one["status"] == json!("running")
+        });
+        running.await.is_empty().then_some(())
+    })
+    .await;
     let hosts = answer::<ssh::ListHosts>(core, json!({})).await;
     assert_eq!(hosts, json!([]));
     assert!(!projects_of(core).await.contains(&PROJECT_NAME.to_owned()));
