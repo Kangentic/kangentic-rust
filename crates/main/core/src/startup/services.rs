@@ -221,6 +221,8 @@ mod tests {
     /// The code of a file without its tests.
     fn code_of(file: &Path) -> String {
         let text = fs::read_to_string(file).unwrap().replace("\r\n", "\n");
+        // Tests that lend a stand-in to other files are `pub`.
+        let text = text.replace("\npub mod tests {", "\nmod tests {");
         text.split("#[cfg(test)]\nmod tests {")
             .next()
             .unwrap()
