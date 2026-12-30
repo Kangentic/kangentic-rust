@@ -41,7 +41,7 @@
 // With --own a branch that changed more than three crates, or the app, plays only the short steps here. It names the command that plays
 // clippy, the tests, the recordings and the new lines of its crates on GitHub, and ends on `Rust checks: the crates on GitHub` with exit code 3,
 // because nobody has checked them yet. --here plays them here all the same. The step for the parts that stand in for a library runs here
-// either way, because no run on GitHub plays their pages or asks for all their lines.
+// either way, because a pull request's run on GitHub neither plays their pages nor asks for all their lines.
 //
 // The last line is `Rust checks: passed`, `Rust checks: failed`, `Rust checks: the crates on GitHub` or `Rust checks: nothing to check`. It is
 // the last of these when the branch changed only notes in port/, or nothing.
