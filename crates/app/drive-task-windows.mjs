@@ -4,6 +4,7 @@
  * window has is not in the main window too, and what is done in one shows in the other. Then the app starts in German,
  * and such a window opens in German too.
  *
+ *   node scripts/port-chromium.mjs ready     (its browser, on Windows)
  *   cargo run -p kangentic-app -- screens
  *   cargo build -p kangentic-app
  *   node crates/app/drive-task-windows.mjs [the program]

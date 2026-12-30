@@ -43,6 +43,35 @@ impl DroppedFiles {
     fn held(&self) -> MutexGuard<'_, Vec<PathBuf>> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
+
+    fn all(&self) -> Vec<PathBuf> {
+        self.held().clone()
+    }
+
+    /// The page asks once for each file. So of files that are `alike` in all it knows each call gets another one.
+    fn next_of(&self, alike: &[PathBuf]) -> Option<PathBuf> {
+        let mut held = self.held();
+        let Some(at) = held.iter().position(|path| alike.contains(path)) else {
+            // Something else was dragged over the window meanwhile.
+            return alike.first().cloned();
+        };
+        let path = held.remove(at);
+        held.push(path.clone());
+        Some(path)
+    }
+}
+
+#[cfg(webkit)]
+impl DroppedFiles {
+    fn all(&self) -> Vec<PathBuf> {
+        let _ = &self.0;
+        crate::webkit::dropped_files()
+    }
+
+    fn next_of(&self, alike: &[PathBuf]) -> Option<PathBuf> {
+        let _ = &self.0;
+        alike.first().cloned()
+    }
 }
 
 /// Where a file is that the page got from a drop or from the clipboard. Empty for one that is on no disk, as in the
@@ -59,20 +88,19 @@ pub fn file_path(
     let given = if is_pasted {
         block_in_place(|| clipboard.files())
     } else {
-        #[cfg(own_browser)]
-        let given = dropped.held().clone();
-        #[cfg(webkit)]
-        let given = {
-            let _ = &dropped.0;
-            crate::webkit::dropped_files()
-        };
-        given
+        dropped.all()
     };
-    block_in_place(|| path_among(&given, &name, size, modified))
+    let alike = block_in_place(|| paths_among(&given, &name, size, modified));
+    let path = if is_pasted {
+        alike.into_iter().next()
+    } else {
+        dropped.next_of(&alike)
+    };
+    path.map_or_else(String::new, |path| path.to_string_lossy().into_owned())
 }
 
-/// WebKit gives a folder a size of its own. Of two files that are alike it is the one that was `modified` then, in ms.
-fn path_among(given: &[PathBuf], name: &str, size: u64, modified: f64) -> String {
+/// WebKit gives a folder a size of its own. Of files that are alike it is those that were `modified` then, in ms.
+fn paths_among(given: &[PathBuf], name: &str, size: u64, modified: f64) -> Vec<PathBuf> {
     let is_it = |path: &&PathBuf| {
         path.file_name()
             .is_some_and(|own| own.to_string_lossy() == name)
@@ -83,10 +111,12 @@ fn path_among(given: &[PathBuf], name: &str, size: u64, modified: f64) -> String
         let since = at.and_then(|at| at.duration_since(UNIX_EPOCH).ok());
         since.is_some_and(|since| (since.as_secs_f64() * 1000.0 - modified).abs() < 2.0)
     };
-    let mut alike = given.iter().filter(is_it);
-    let first = alike.clone().next();
-    let found = alike.find(was_then).or(first);
-    found.map_or_else(String::new, |path| path.to_string_lossy().into_owned())
+    let alike: Vec<&PathBuf> = given.iter().filter(is_it).collect();
+    let mut found: Vec<&PathBuf> = alike.iter().copied().filter(was_then).collect();
+    if found.is_empty() {
+        found = alike;
+    }
+    found.into_iter().cloned().collect()
 }
 
 #[cfg(test)]
@@ -108,18 +138,28 @@ mod tests {
             .open(place("third/notes.txt"));
         third.unwrap().set_modified(then).unwrap();
         let given = ["notes.txt", "other/notes.txt", "other", "third/notes.txt"].map(place);
-        let found_of = |name, size, modified| path_among(&given, name, size, modified);
+        let found_of = |name, size, modified| paths_among(&given, name, size, modified);
         let found = |name, size| found_of(name, size, 0.0);
-        assert_eq!(found("notes.txt", 4), place("notes.txt").to_string_lossy());
-        assert_eq!(
-            found("notes.txt", 6),
-            place("other/notes.txt").to_string_lossy()
-        );
-        assert_eq!(found("other", 0), place("other").to_string_lossy());
+        let alike = ["notes.txt", "third/notes.txt"].map(place);
+        assert_eq!(found("notes.txt", 4), alike);
+        assert_eq!(found("notes.txt", 6), [place("other/notes.txt")]);
+        assert_eq!(found("other", 0), [place("other")]);
         // Two are alike but for the time.
         let of_then = found_of("notes.txt", 4, 1_700_000_000_123.0);
-        assert_eq!(of_then, place("third/notes.txt").to_string_lossy());
-        assert_eq!(found("notes.txt", 5), "");
-        assert_eq!(found("image.png", 4), "");
+        assert_eq!(of_then, [place("third/notes.txt")]);
+        assert!(found("notes.txt", 5).is_empty() && found("image.png", 4).is_empty());
+    }
+
+    #[cfg(own_browser)]
+    #[test]
+    fn files_that_are_alike_in_all_get_a_path_each() {
+        let [one, two, other] = ["one/notes.txt", "two/notes.txt", "other"].map(PathBuf::from);
+        let dropped = DroppedFiles(Mutex::new(vec![one.clone(), other.clone(), two.clone()]));
+        let alike = [one.clone(), two.clone()];
+        let asks = || dropped.next_of(&alike).unwrap();
+        assert_eq!([asks(), asks(), asks()], [one.clone(), two, one.clone()]);
+        assert_eq!(dropped.next_of(&[]), None);
+        *dropped.held() = vec![other];
+        assert_eq!(asks(), one);
     }
 }

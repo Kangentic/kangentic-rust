@@ -435,6 +435,20 @@ async fn first_page_has_none_before_it(rig: &Rig) -> Outcome {
         can_go_back == [false, true, false] && back.can_go_forward && title == json!("green"),
         format!("{can_go_back:?}, {title}, history.length {length}"),
     );
+    // An app of one page makes its steps itself, and loads nothing for them.
+    let fresh = rig
+        .open("kng-one", Rect::new(440, 60, 400, 300), "/green")
+        .await?;
+    fresh
+        .eval("history.pushState(null, '', '/pushed'); 1")
+        .await?;
+    pause(500).await;
+    let pushed = fresh.pane.state();
+    rig.check(
+        "a step that a page makes by itself can be gone back",
+        pushed.can_go_back && pushed.url.ends_with("/pushed"),
+        format!("{pushed:?}"),
+    );
     Ok(())
 }
 

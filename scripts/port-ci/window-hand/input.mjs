@@ -41,6 +41,9 @@ const MOVE = 0x8001;
 const BUTTONS = {
   left: { down: 0x0002, up: 0x0004 }, right: { down: 0x0008, up: 0x0010 }, back: { down: 0x0080, up: 0x0100, data: 1 }, forward: { down: 0x0080, up: 0x0100, data: 2 },
 };
+const WHEEL = 0x0800;
+/** One step of the wheel, as Windows counts it. */
+const NOTCH = 120;
 const KEY_UP = 0x0002;
 const EXTENDED = 0x0001;
 /** What Windows numbers the keys by. The last two are the ones of a German keyboard. */
@@ -83,6 +86,9 @@ export function moveTo({ x, y }) {
 export const press = (button = 'left') => mouse(BUTTONS[button].down, { data: BUTTONS[button].data });
 export const release = (button = 'left') => mouse(BUTTONS[button].up, { data: BUTTONS[button].data });
 
+/** Steps of the wheel, up or with a number below 0 down. */
+export const turnWheel = (steps) => mouse(WHEEL, { data: (steps * NOTCH) >>> 0 });
+
 export async function click(place, button = 'left', times = 1) {
   moveTo(place);
   await sleep(60);
@@ -120,6 +126,18 @@ export async function type(...codes) {
   for (const code of codes.toReversed()) {
     key(code, true);
     await sleep(20);
+  }
+}
+
+/** Keeps a key down for as long as the work takes. */
+export async function whileHeld(code, work) {
+  key(code, false);
+  await sleep(60);
+  try {
+    return await work();
+  } finally {
+    key(code, true);
+    await sleep(60);
   }
 }
 

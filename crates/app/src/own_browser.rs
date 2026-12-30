@@ -18,8 +18,10 @@ use tokio::sync::oneshot;
 
 use crate::error::AppError;
 use crate::shell::{Webview, WebviewWindow};
+#[cfg(windows)]
+use crate::shipped::BROWSER_COMMAND;
 #[cfg(not(target_os = "macos"))]
-use crate::shipped::{BROWSER_COMMAND, chromium_program};
+use crate::shipped::chromium_program;
 use crate::window_messages::Place;
 
 type Error = Box<dyn std::error::Error + Send + Sync>;

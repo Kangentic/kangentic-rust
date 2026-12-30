@@ -376,12 +376,14 @@ impl GuestRules {
         }
     }
 
-    /// The events of a pane's page. It zooms by itself and tells the result. It tells of no mouse button itself, so
+    /// The events of a pane's page. It tells each new zoom, whoever set it. It tells of no mouse button itself, so
     /// the page is the user's again when it gets the keyboard.
     pub fn pane_event(&self, event: &PaneEvent) {
         match event {
             PaneEvent::Focused => self.guest.release_agent_control(),
             PaneEvent::ZoomChanged { factor } if !self.is_artifact_viewer => self.zoomed(*factor),
+            PaneEvent::WheelZoomed { is_in: true } => self.wheel_zoomed(ZoomDirection::In),
+            PaneEvent::WheelZoomed { is_in: false } => self.wheel_zoomed(ZoomDirection::Out),
             PaneEvent::NavigationCommitted { url, .. } => self.navigated(url),
             PaneEvent::CloseRequested => self.closed_itself(),
             PaneEvent::Closed => self.destroyed(),

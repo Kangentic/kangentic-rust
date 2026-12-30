@@ -46,7 +46,8 @@ pub(crate) trait HostWindows: Send + Sync {
     /// mouse through.
     fn cut(&self, host: Host, bounds: Rect, holes: &[Rect]) -> Result<(), PaneError>;
     /// The app's own page fills this window, and draws the title bar of the one around it. The window moves by these
-    /// areas in the page's own pixels, and not by one that begins with a no. macOS asks the page itself.
+    /// areas in the page's own pixels, and not by one that begins with a no. `scale` is the one of the main screen, and
+    /// Windows asks the window for its own. macOS asks the page itself.
     fn frame(
         &self,
         _host: Host,

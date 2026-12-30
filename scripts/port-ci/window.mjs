@@ -20,7 +20,7 @@ import path from 'node:path';
 const PROGRAM = path.join('target', 'debug', 'kangentic-app.exe');
 const CHECKS = path.join('target', 'debug', 'examples');
 /** Of `chromium_pane_check`, in the order they are played. The last ones end a browser. */
-const BROWSER_MODES = ['basics', 'edges', 'profiles', 'overlaps', 'covered', 'own', 'numbers', 'speed', 'hang', 'crash'];
+const BROWSER_MODES = ['basics', 'edges', 'profiles', 'overlaps', 'covered', 'own', 'numbers', 'speed', 'restart', 'hang', 'crash'];
 
 const driven = (label, script, ...words) => ({ label, command: 'node', args: [`crates/app/${script}.mjs`, PROGRAM, ...words] });
 const checked = (label, program, ...words) => ({ label, command: path.join(CHECKS, `${program}.exe`), args: words });

@@ -5,6 +5,7 @@
  * and is away while a dialog covers it. The program in front keeps the keyboard all the time. Last, the browser that
  * draws the window and its panes crashes: the window goes, the core stays, and the next start shows the board again.
  *
+ *   node scripts/port-chromium.mjs ready     (its browser, on Windows)
  *   cargo run -p kangentic-app -- screens
  *   cargo build -p kangentic-app
  *   node crates/app/drive-panes.mjs [the program] [--without-graphics-card]

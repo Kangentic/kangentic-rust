@@ -12,14 +12,16 @@ use windows::Win32::UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi};
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, GWL_STYLE, GetClientRect, GetParent, GetWindowLongPtrW,
-    GetWindowRect, HTTOP, HWND_TOP, IsZoomed, PostMessageW, RegisterClassW, SM_CYFRAME,
-    SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_SHOWWINDOW, SetWindowPos, WM_CREATE,
-    WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_PARENTNOTIFY, WM_SIZE, WM_STYLECHANGED,
-    WNDCLASSW, WS_CHILD, WS_CLIPSIBLINGS, WS_EX_TRANSPARENT, WS_THICKFRAME,
+    GetWindowRect, HTTOP, HTTOPLEFT, HTTOPRIGHT, HWND_TOP, IsZoomed, PostMessageW, RegisterClassW,
+    SM_CYFRAME, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_SHOWWINDOW, SetWindowPos,
+    WM_CREATE, WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_PARENTNOTIFY, WM_SIZE,
+    WM_STYLECHANGED, WNDCLASSW, WS_CHILD, WS_CLIPSIBLINGS, WS_EX_TRANSPARENT, WS_THICKFRAME,
 };
 use windows::core::{PCWSTR, w};
 
 const CLASS: PCWSTR = w!("AppTopEdge");
+/// How far a corner reaches along the edge, at a scaling of 100 percent.
+const CORNER: i32 = 16;
 /// The number of our procedure at the window. It has no other.
 const FOLLOWS: usize = 1;
 
@@ -123,16 +125,46 @@ extern "system" fn around(
     answer
 }
 
+/// What of the window's frame a press at `x` takes. Both are places on the screen.
+const fn part_at(x: i32, strip: RECT, corner: i32) -> u32 {
+    if x < strip.left + corner {
+        HTTOPLEFT
+    } else if x >= strip.right - corner {
+        HTTOPRIGHT
+    } else {
+        HTTOP
+    }
+}
+
+/// The low half of a message's place. It is below 0 on a screen to the left of the first one.
+const fn x_of(place: LPARAM) -> i32 {
+    (place.0 & 0xFFFF) as u16 as i16 as i32
+}
+
 extern "system" fn procedure(strip: HWND, message: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     match message {
-        WM_NCHITTEST => LRESULT(HTTOP as isize),
+        WM_NCHITTEST => {
+            let mut lies = RECT::default();
+            // SAFETY: the strip is of this thread, and `lies` outlives the call.
+            let part = unsafe {
+                // Without a place there is no corner either, and the edge is left.
+                match GetWindowRect(strip, &mut lies) {
+                    Ok(()) => {
+                        let corner = CORNER * GetDpiForWindow(strip).cast_signed() / 96;
+                        part_at(x_of(l), lies, corner)
+                    }
+                    Err(_) => HTTOP,
+                }
+            };
+            LRESULT(part as isize)
+        }
         // The window itself is what grows.
         WM_NCLBUTTONDOWN | WM_NCLBUTTONDBLCLK => {
             // SAFETY: both calls take any window. The place of the mouse is on the screen, so it is the same for both.
             unsafe {
                 if let Ok(window) = GetParent(strip) {
                     // It fails when too much waits for the window, and then the press does nothing.
-                    let _ = PostMessageW(Some(window), message, WPARAM(HTTOP as usize), l);
+                    let _ = PostMessageW(Some(window), message, w, l);
                 }
             }
             LRESULT(0)
@@ -160,5 +192,21 @@ mod tests {
         assert!(has_edge(sizes, window, shown_from(53), 4));
         assert!(!has_edge(sizes, window, shown_from(83), 4));
         assert!(!has_edge(WS_CAPTION.0, window, shown_from(53), 4));
+    }
+
+    #[test]
+    fn a_press_at_an_end_of_the_edge_takes_the_corner() {
+        let strip = RECT {
+            left: -100,
+            right: 900,
+            ..RECT::default()
+        };
+        let part = |x| part_at(x, strip, 24);
+        assert_eq!([part(-100), part(-77)], [HTTOPLEFT; 2]);
+        assert_eq!([part(-76), part(400), part(875)], [HTTOP; 3]);
+        assert_eq!([part(876), part(899)], [HTTOPRIGHT; 2]);
+        // As Windows packs the place -100, 52.
+        assert_eq!(x_of(LPARAM(52 << 16 | 0xFF9C)), -100);
+        assert_eq!(x_of(LPARAM(52 << 16 | 900)), 900);
     }
 }

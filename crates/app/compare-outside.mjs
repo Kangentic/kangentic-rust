@@ -6,6 +6,7 @@
  * It opens no window beside the main one: a button's open fills the screen in both programs. `drive-windows.mjs` has those.
  *
  *   npm run build
+ *   node scripts/port-chromium.mjs ready     (its browser, on Windows)
  *   cargo run -p kangentic-app -- screens
  *   cargo build -p kangentic-app
  *   node crates/app/compare-outside.mjs

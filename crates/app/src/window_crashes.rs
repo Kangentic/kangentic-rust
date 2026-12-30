@@ -13,9 +13,8 @@ use crate::window_messages::{BrowserProcess, ProcessGone};
 #[cfg(not(webkit))]
 const CORE_HEARS: Duration = Duration::from_secs(2);
 
-/// The page of this window, and the browser that all of them share, which only the main window tells of.
-///
-/// The ready-made Chromium says nothing of its process for the graphics, and starts that one again by itself.
+/// The page of this window, and the browser that all of them share, which only the main window tells of. Chromium starts its
+/// process for the graphics again by itself, and only on Windows does anybody hear that one ended.
 #[cfg(own_browser)]
 pub fn watch(window: &WebviewWindow, page: Option<u32>, pages: &Arc<Pages>) -> tauri::Result<()> {
     use crate::shell::Manager as _;
@@ -31,7 +30,8 @@ pub fn watch(window: &WebviewWindow, page: Option<u32>, pages: &Arc<Pages>) -> t
         let what = match process {
             in_chromium::Process::Page => BrowserProcess::Page,
             in_chromium::Process::Browser if page.is_none() => BrowserProcess::Browser,
-            in_chromium::Process::Browser => return,
+            in_chromium::Process::Graphics if page.is_none() => BrowserProcess::Graphics,
+            in_chromium::Process::Browser | in_chromium::Process::Graphics => return,
         };
         let gone = ProcessGone {
             page,
@@ -45,9 +45,8 @@ pub fn watch(window: &WebviewWindow, page: Option<u32>, pages: &Arc<Pages>) -> t
         }
         // Without it no window shows anything any more. The core and the agents go on, and it hears first.
         eprintln!("kangentic-app: the browser of the window has ended: {reason}");
-        if let Some(code) = failure.exit_code {
-            crate::failures::browser_ended(code);
-        }
+        // One that could not even start has none.
+        crate::failures::browser_ended(failure.exit_code.unwrap_or(-1));
         let app = window.app_handle().clone();
         pages.say_and_then(&gone, CORE_HEARS, move || app.exit(1));
     });
@@ -60,7 +59,7 @@ pub fn watch(window: &WebviewWindow, page: Option<u32>, pages: &Arc<Pages>) -> t
 pub fn end_with_the_page(window: &WebviewWindow, is_open: tokio::sync::watch::Receiver<bool>) {
     if let Some(own) = kangentic_app_window::page(window.label()) {
         own.on_failure(move |failure| {
-            if !*is_open.borrow() && in_chromium::read(&failure).is_some() {
+            if !*is_open.borrow() && in_chromium::ends_the_page(&failure) {
                 std::process::exit(1);
             }
         });
@@ -76,6 +75,12 @@ mod in_chromium {
     pub enum Process {
         Page,
         Browser,
+        Graphics,
+    }
+
+    /// Whether a window shows nothing after it.
+    pub fn ends_the_page(failure: &ProcessFailure) -> bool {
+        read(failure).is_some_and(|(process, _)| process != Process::Graphics)
     }
 
     /// What ended, and Chromium's word for the reason. None for a process that no window needs, and for a page that only does
@@ -84,6 +89,7 @@ mod in_chromium {
         let process = match failure.kind {
             ProcessKind::Page => Process::Page,
             ProcessKind::Browser => Process::Browser,
+            ProcessKind::Gpu => Process::Graphics,
             _ => return None,
         };
         let reason = match failure.reason {
@@ -127,7 +133,7 @@ pub fn page_ended(webview: &tauri::Webview, pages: &Pages) {
 mod tests {
     use kangentic_browser_pane::{ProcessFailure, ProcessFailureReason, ProcessKind};
 
-    use super::in_chromium::{Process, read};
+    use super::in_chromium::{Process, ends_the_page, read};
 
     #[test]
     fn a_page_that_ended_is_told_with_the_word_of_chromium() {
@@ -159,6 +165,28 @@ mod tests {
             Some((Process::Browser, "abnormal-exit"))
         );
         assert_eq!(read(ProcessKind::Page, Unresponsive), None);
-        assert_eq!(read(ProcessKind::Gpu, Crashed), None);
+        assert_eq!(
+            read(ProcessKind::Gpu, Crashed),
+            Some((Process::Graphics, "crashed"))
+        );
+        assert_eq!(read(ProcessKind::Utility, Crashed), None);
+    }
+
+    #[test]
+    fn a_window_that_waits_outlives_the_process_for_the_graphics() {
+        let ends = [
+            ProcessKind::Page,
+            ProcessKind::Browser,
+            ProcessKind::Gpu,
+            ProcessKind::Utility,
+        ]
+        .map(|kind| {
+            ends_the_page(&ProcessFailure {
+                kind,
+                reason: ProcessFailureReason::Crashed,
+                exit_code: Some(1),
+            })
+        });
+        assert_eq!(ends, [true, true, false, false]);
     }
 }

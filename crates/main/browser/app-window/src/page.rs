@@ -132,16 +132,16 @@ pub struct Page {
     rests: AtomicBool,
 }
 
-/// Who wants to hear that the page's process ended, and the last such word, for one who comes later.
+/// Who wants to hear that the page's process ended, and what was said before, for one who comes later.
 #[derive(Default)]
-struct Failures(Mutex<(Vec<Hears>, Option<ProcessFailure>)>);
+struct Failures(Mutex<(Vec<Hears>, Vec<ProcessFailure>)>);
 
 impl Failures {
     fn tell(&self, failure: ProcessFailure) {
         let all = {
             let mut known = locked(&self.0);
             if known.0.is_empty() {
-                known.1 = Some(failure);
+                known.1.push(failure);
                 return;
             }
             known.0.clone()
@@ -156,9 +156,9 @@ impl Failures {
         let missed = {
             let mut known = locked(&self.0);
             known.0.push(Arc::clone(&hears));
-            known.1.take()
+            std::mem::take(&mut known.1)
         };
-        if let Some(failure) = missed {
+        for failure in missed {
             hears(failure);
         }
     }
@@ -246,7 +246,8 @@ impl Page {
             }),
             user_agent: None,
             start_scripts: parts.scripts,
-            shows_dialogs: false,
+            // The page asks with `confirm` before it follows a link in a terminal.
+            shows_dialogs: true,
         };
         let own = OwnPage {
             url,
@@ -578,9 +579,10 @@ mod tests {
         };
         let failures = Failures::default();
         failures.tell(failure.clone());
+        failures.tell(failure.clone());
         let (heard, hears) = channel();
         failures.add(Arc::new(move |failure| heard.send(failure).unwrap()));
-        assert_eq!(hears.try_iter().count(), 1);
+        assert_eq!(hears.try_iter().count(), 2);
         failures.tell(failure);
         assert_eq!(hears.try_iter().count(), 1);
         let (heard, hears) = channel::<ProcessFailure>();

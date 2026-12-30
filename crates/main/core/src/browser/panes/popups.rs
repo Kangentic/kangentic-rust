@@ -25,6 +25,7 @@ use kangentic_ipc_handlers::main_thread::MainThread;
 use kangentic_ipc_session_handlers::system::shell::ExternalLinks as _;
 use kangentic_ipc_session_handlers::system::windows::AppWindow as _;
 use kangentic_program::displays::rect;
+use kangentic_shared_domain::browser::ZoomDirection;
 use kangentic_shared_types::BrowserPaneVisibility;
 use kangentic_startup::quit::clean_up::StepError;
 use kangentic_startup::windows::{
@@ -296,6 +297,8 @@ impl Popups {
             PaneEvent::NavigationCommitted { .. } => popup.rules.navigated(),
             PaneEvent::AddressChanged { .. } => popup.rules.navigated_in_page(),
             PaneEvent::CloseRequested | PaneEvent::Closed => self.close(page),
+            PaneEvent::WheelZoomed { is_in: true } => popup.rules.wheel_zoomed(ZoomDirection::In),
+            PaneEvent::WheelZoomed { is_in: false } => popup.rules.wheel_zoomed(ZoomDirection::Out),
             // Nothing else is in the window, so the focus goes around in the page.
             PaneEvent::TabbedOut { backward } => drop(popup.window.pane.tab_into(*backward)),
             PaneEvent::ProcessFailed(failure) => {

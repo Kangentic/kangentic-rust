@@ -70,9 +70,7 @@ pub const fn crash_word(kind: ProcessKind, reason: ProcessFailureReason) -> Opti
         ProcessFailureReason::OutOfMemory => Some("oom"),
         ProcessFailureReason::LaunchFailed => Some("launch-failed"),
         ProcessFailureReason::Terminated => Some("killed"),
-        ProcessFailureReason::Unexpected | ProcessFailureReason::ProfileDeleted => {
-            Some("abnormal-exit")
-        }
+        ProcessFailureReason::Unexpected => Some("abnormal-exit"),
     }
 }
 

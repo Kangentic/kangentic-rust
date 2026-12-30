@@ -339,7 +339,7 @@
     "file": "crates/main/core/src/browser/panes/popups.rs",
     "function": "Popups::event",
     "kind": "library",
-    "most": 11,
+    "most": 13,
     "reason": "Only a window with a real browser hears these. What a crash of its page tells is Pushes::page_failed, which has a test."
   },
   {

@@ -26,7 +26,7 @@ lays two windows without a picture over it:
 
 - **The title bar.** The page says which parts of it move the window. A press there goes to the app's window as one on its caption, so dragging, the double click and
   the menu of the system work as with any title bar (`app_side/window/win32/title_cover.rs`).
-- **The upper edge** (`top_edge.rs`), where a press makes the window higher. Windows keeps the other three edges outside of the page.
+- **The upper edge** (`top_edge.rs`), where a press makes the window higher, and at either end wider too. Windows keeps the other three edges outside of the page.
 
 The three buttons are the page's own, as in 0.74.0. So the large one shows no snap layouts under the mouse, and `Win+Z` and dragging to an edge do.
 

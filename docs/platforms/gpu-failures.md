@@ -11,6 +11,7 @@ sources:
   - resource: crates/app/src/window_crashes.rs
   - resource: crates/app/src/own_browser.rs
   - resource: crates/main/browser/chromium/src/lib.rs
+  - resource: crates/main/browser/chromium/src/app_side/graphics.rs
   - resource: crates/renderer/utils/text/src/terminal_webgl.rs
 ---
 # GPU process failures
@@ -26,7 +27,7 @@ graphics process that crashes ends the window at most. The agents go on, and the
 
 | System | Who draws the app | When the graphics process dies |
 |---|---|---|
-| Windows and Linux | [Chromium in a program of its own](chromium.md), one browser for the app's pages and the Browser panes | Chromium starts that process again by itself and tells nobody. When the browser itself ends, the window's program waits at most 2 seconds until the core has heard of it, and ends. |
+| Windows and Linux | [Chromium in a program of its own](chromium.md), one browser for the app's pages and the Browser panes | Chromium starts that process again by itself and tells nobody. On Windows the app watches the process and hears with which code it ended (`app_side/graphics.rs`). On Linux nobody hears of it. When the browser itself ends, the window's program waits at most 2 seconds until the core has heard of it, and ends. |
 | macOS | In a package a Chromium inside the app, for the app's pages and the Browser panes. Without a package WebKit for the app's pages, and no pane | Chromium starts that process again by itself. It is in the window's own process, so its fatal ends the window. WebKit tells only of a page. Nobody has tried it on a Mac. |
 
 The core keeps each death in `gpu-health.json` in the data folder (`crates/main/diagnostics/src/gpu_health.rs`), and the next

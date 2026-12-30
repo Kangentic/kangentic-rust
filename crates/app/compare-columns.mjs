@@ -3,6 +3,7 @@
  * files: columns, automations, prompts, profiles, settings, the backlog, projects and imports.
  *
  *   npm run build
+ *   node scripts/port-chromium.mjs ready     (its browser, on Windows)
  *   cargo run -p kangentic-app -- screens
  *   cargo build -p kangentic-app
  *   node crates/app/compare-columns.mjs [--control] [a section, or several]

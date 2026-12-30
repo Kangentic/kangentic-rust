@@ -10,6 +10,8 @@ use super::{own, owned};
 use crate::own_page::origin_of;
 
 pub(super) const DOM_READY: &str = "dom-ready";
+/// With whether it zooms in.
+pub(super) const WHEEL_ZOOMED: &str = "wheel-zoomed";
 
 /// Gets a function to call, and leaves nothing behind that a page can see.
 const WHEN_READY: &str = "(ready) => document.readyState === 'loading' \
@@ -30,6 +32,21 @@ const NO_PASSKEY_LIST: &str = "new MutationObserver((_, waiting) => { waiting.di
 const STAYS_ON_SIDE_BUTTONS: &str = "for (const name of ['pointerup', 'mouseup']) addEventListener(name, (event) => { \
     if (event.isTrusted && (event.button === 3 || event.button === 4)) event.preventDefault(); \
     }, true)";
+
+/// Gets a function to call. Chromium tells nobody here that somebody zooms with the wheel, so this counts the steps as
+/// Chromium does where it tells: parts of a step add up, and one turn is one zoom. The page comes first, so one that takes the
+/// wheel for itself, as a map does, is left alone. `later` is kept from before the page's scripts, which can replace it.
+const WHEN_WHEEL_ZOOMS: &str = "(zooms) => { const later = setTimeout; let rest = 0; \
+    addEventListener('wheel', (event) => { \
+        if (!event.isTrusted || !event.ctrlKey) return; \
+        later(() => { \
+            if (event.defaultPrevented) return; \
+            rest += event.wheelDeltaY / 120; \
+            const steps = Math.trunc(rest); \
+            rest -= steps; \
+            if (steps !== 0) zooms(steps > 0); \
+        }, 0); \
+    }, { capture: true, passive: true }); }";
 
 thread_local! {
     /// The start scripts of each browser, by its number.
@@ -65,6 +82,32 @@ wrap_v8_handler! {
         ) -> i32 {
             let mut message = process_message_create(Some(&DOM_READY.into()));
             self.frame.send_process_message(ProcessId::BROWSER, message.as_mut());
+            1
+        }
+    }
+}
+
+wrap_v8_handler! {
+    struct WheelZooms {
+        frame: Frame,
+    }
+
+    impl V8Handler {
+        fn execute(
+            &self,
+            _name: Option<&CefString>,
+            _object: Option<&mut V8Value>,
+            arguments: Option<&[Option<V8Value>]>,
+            _retval: Option<&mut Option<V8Value>>,
+            _exception: Option<&mut CefString>,
+        ) -> i32 {
+            let is_in = arguments.and_then(|all| all.first()?.as_ref());
+            let mut message = process_message_create(Some(&WHEEL_ZOOMED.into()));
+            let list = message.as_ref().and_then(|message| message.argument_list());
+            if let (Some(is_in), Some(list)) = (is_in, list) {
+                list.set_bool(0, is_in.bool_value());
+                self.frame.send_process_message(ProcessId::BROWSER, message.as_mut());
+            }
             1
         }
     }
@@ -130,7 +173,12 @@ wrap_render_process_handler! {
             let (Some(browser), Some(frame), Some(context)) = (browser, frame, context) else { return };
             let is_main = frame.is_main() != 0;
             // The app's scripts hold what a call of the app needs, so a frame in its page or another address gets none.
-            let gets_scripts = match bridge(browser, |bridge| bridge.origin.clone()) {
+            let home = bridge(browser, |bridge| bridge.origin.clone());
+            // On macOS the wheel only scrolls with Ctrl too.
+            if home.is_none() && !cfg!(target_os = "macos") {
+                hand(context, WHEN_WHEEL_ZOOMS, "zooms", &mut WheelZooms::new(frame.clone()));
+            }
+            let gets_scripts = match home {
                 None => true,
                 Some(origin) => is_main && origin_of(&address_of(context)) == origin,
             };
@@ -145,7 +193,7 @@ wrap_render_process_handler! {
                 context.eval(Some(&script), None, 1, Some(&mut None), Some(&mut None));
             }
             if is_main {
-                tell_when_ready(frame, context);
+                hand(context, WHEN_READY, "ready", &mut Ready::new(frame.clone()));
             }
         }
 
@@ -228,19 +276,19 @@ fn hear(browser: &Browser, list: &ListValue) {
     context.exit();
 }
 
-fn tell_when_ready(frame: &Frame, context: &V8Context) {
-    let mut when_ready = None;
+/// Runs a script that gives a function, and calls that one with a function of ours.
+fn hand(context: &V8Context, script: &str, name: &str, ours: &mut V8Handler) {
+    let mut takes = None;
     context.eval(
-        Some(&WHEN_READY.into()),
+        Some(&script.into()),
         None,
         1,
-        Some(&mut when_ready),
+        Some(&mut takes),
         Some(&mut None),
     );
     // Without a name Chromium's framework never calls it, and says nothing.
-    let ready =
-        v8_value_create_function(Some(&"ready".into()), Some(&mut Ready::new(frame.clone())));
-    if let Some(when_ready) = when_ready {
-        when_ready.execute_function(None, Some(&[ready]));
+    let ours = v8_value_create_function(Some(&name.into()), Some(ours));
+    if let Some(takes) = takes {
+        takes.execute_function(None, Some(&[ours]));
     }
 }

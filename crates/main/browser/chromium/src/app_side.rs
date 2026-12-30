@@ -3,6 +3,8 @@
 mod deleted;
 mod desk;
 mod devtools;
+#[cfg(windows)]
+mod graphics;
 mod pane;
 #[cfg(not(all(target_os = "macos", feature = "engine")))]
 mod process;
@@ -239,6 +241,28 @@ mod tests {
             panes_in(file).saved_profiles(),
             Err(PaneError::ProfilesUnreadable { .. })
         ));
+    }
+
+    /// The browser holds its files for a moment longer than it runs.
+    #[cfg(windows)]
+    #[test]
+    fn a_folder_goes_once_its_files_are_let_go() {
+        use std::os::windows::fs::OpenOptionsExt as _;
+
+        let folder = tempfile::tempdir().unwrap();
+        let profile = folder.path().join("one");
+        std::fs::create_dir(&profile).unwrap();
+        let mut alone = std::fs::File::options();
+        alone.write(true).create_new(true).share_mode(0);
+        let held = alone.open(profile.join("Cookies")).unwrap();
+        assert!(remove_tree(&profile).is_err());
+        let ends = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(150));
+            drop(held);
+        });
+        assert_eq!(remove_folder(&profile), Ok(()));
+        assert!(!profile.exists());
+        ends.join().unwrap();
     }
 
     #[test]

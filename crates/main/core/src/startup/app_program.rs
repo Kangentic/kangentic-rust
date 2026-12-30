@@ -1508,9 +1508,6 @@ impl AppProgram {
 
     /// Asks the system which languages the person reads, for the answer that follows.
     pub async fn look_at_languages(&self) {
-        if self.app.languages.borrow().is_some() {
-            return;
-        }
         match tokio::task::spawn_blocking(system_languages).await {
             Ok(languages) => drop(self.app.languages.replace(Some(languages))),
             Err(error) => tracing::warn!("[I18N] The system did not say its languages: {error}"),

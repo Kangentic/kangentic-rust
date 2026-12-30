@@ -105,12 +105,14 @@ What a page may do is decided in the core and not in the app's page:
 - **Popups.** `window.open` and `target=_blank` to http and https open a framed window in the pane's own jar, and every other scheme is refused (decisions 10 to 12). A middle click by an agent opens nothing (decision 53).
 - **Permissions and downloads.** All permission requests are refused but one (decision 14), and a download goes to the Downloads folder (decision 13). `GuestPolicy` answers for a pane, its popups and a hidden page alike.
 - **Dialogs.** The browser draws no JavaScript dialog of a page. It is answered at once by what the agent last armed (see `kangentic_browser_handle_dialog` in [Browser actions](../../integrations/mcp-server/browser-actions.md)).
-- **Zoom** belongs to one pane, so it does not reach the pop-out or another pane on the same dev server. Two panes of one jar on the same site do share it, because Chromium keeps one zoom for each host of a profile.
+- **Zoom** belongs to a site within one jar, because Chromium keeps one zoom for each host of a profile. Each task has a jar of its own, so its zoom does not reach another task's pane on the same dev server. Two panes of one jar, such as two Command Terminals of a project, share it.
 - **Links of the app's own page** never open a window of the app. An address with an allowed scheme (`EXTERNAL_OPEN_SCHEMES` in `crates/shared/domain/src/browser.rs`) goes to the system's browser.
 
 Keys that the user types into the page go to the page. `GuestRules::takes_key` takes these first:
 
 - `F5`, `Ctrl+R` and `Cmd+R` reload the page.
+- The wheel zooms the pane while `Ctrl` is held (`wheel_zoomed` in the same file), unless the page calls `preventDefault` on it. A pinch on a touchpad reaches the page as the same event, and the pane does not zoom. On macOS the wheel zooms no page yet.
+- Tab and Shift+Tab go from the app into the page, to where its keyboard was last. In 0.74.0 they went to its first and its last control. At the end of the page they go back to the app.
 - Mark's key runs Mark in the pane that hosts the page (`browser:paneShortcut`), because the pane cannot see a key typed into the page. That costs the page its own use of it: a web terminal that copies on `Ctrl+Shift+C` does not get it. Undo and Send stay with the page, whose text fields use the same keys.
 - While an agent drives the pane, the user's keys go to their terminal and not to the page. Only a key in the middle of a composition (an input method or a dead key) stays with the page, because taking it would break what is being composed. A chord with no safe form for a terminal is dropped, so a reload does not happen in the middle of a drive (decision 17).
 

@@ -63,7 +63,7 @@ The rest run when they are needed. Each ends when the core does:
   library then ends the worker and nothing else.
 - **The waiting window** (`waiting-window`, Windows only) is the next window, hidden, with its page loaded and not
   begun. The core starts it 3 seconds after the last window closed, because most of a start is the browser. It has no connection to
-  the core, and it ends with the core.
+  the core, and it ends with the core. A start that it does not fit, such as one that names a project, ends it and opens a window of its own.
 
 Counting the lines of a diff and copying files into a new worktree were processes of their own in 0.74.0. They run on
 threads of the core.

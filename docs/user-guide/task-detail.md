@@ -225,7 +225,7 @@ On macOS, press Cmd where the table says Ctrl.
 | Send every annotation | **Ctrl+Enter** in any note |
 | Send the capture to the agent | **Enter** in the note field, while nothing is annotated |
 
-Zoom snaps to a Chrome-compatible ladder (25%, 33%, 50%, 67%, 75%, 80%, 90%, 100%, 110%, 125%, 150%, ... up to 500%). Ctrl+wheel zoom inside the page uses a smoother multiplicative step but stays clamped to the same range. The toolbar shows a zoom pill with the current factor, plus dedicated zoom-out / reset / zoom-in buttons.
+Zoom snaps to a Chrome-compatible ladder (25%, 33%, 50%, 67%, 75%, 80%, 90%, 100%, 110%, 125%, 150%, ... up to 500%). Ctrl+wheel zoom inside the page uses a smoother multiplicative step but stays clamped to the same range. It works on Windows and Linux, and a page that uses Ctrl+wheel itself, such as a map, keeps it. The toolbar shows a zoom pill with the current factor, plus dedicated zoom-out / reset / zoom-in buttons.
 
 #### Annotations
 

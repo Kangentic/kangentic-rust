@@ -9,7 +9,7 @@ use std::time::SystemTime;
 
 use super::plain;
 use crate::preview::named_in;
-use crate::shipped::{BROWSER_COMMAND, BROWSER_POINTER, folder_in_pointer};
+use crate::shipped::{BROWSER_COMMAND, BROWSER_POINTER, CHROMIUM_STARTED, folder_in_pointer};
 
 /// Where Cargo lists what the browser is made from, beside the app.
 const LIST: &str = "kangentic_chromium_pane.d";
@@ -32,7 +32,9 @@ pub fn sources(checkout: &Path, app: &Path) -> Vec<PathBuf> {
 
 /// Whether the app at `app` finds a browser. It says nothing of its age.
 pub fn is_there(app: &Path) -> bool {
-    !cfg!(windows) || folder_named_beside(app).is_some_and(|folder| folder.is_dir())
+    // The program, because a folder that was only half taken away has none.
+    let starter = format!("{CHROMIUM_STARTED}.exe");
+    !cfg!(windows) || folder_named_beside(app).is_some_and(|folder| folder.join(starter).is_file())
 }
 
 fn folder_named_beside(app: &Path) -> Option<PathBuf> {
@@ -57,7 +59,7 @@ pub fn build_now(checkout: &Path) -> Command {
 
 fn is_newest(checkout: &Path, app: &Path) -> bool {
     let saved = |file: &Path| -> Option<SystemTime> { file.metadata().ok()?.modified().ok() };
-    // The script writes it each time that it has built the browser.
+    // The script writes it each time that it has built the browser, with the time at which the build began.
     let Some(built) = saved(&app.with_file_name(BROWSER_POINTER)) else {
         return false;
     };
@@ -123,6 +125,8 @@ mod tests {
         assert_eq!(folder_named_beside(&app).as_deref(), Some(&*browser));
         assert_eq!(is_there(&app), !cfg!(windows));
         fs::create_dir(&browser).unwrap();
+        assert_eq!(is_there(&app), !cfg!(windows), "half of it is left");
+        fs::write(browser.join("kangentic_chromium_pane.exe"), "").unwrap();
         assert!(is_there(&app));
     }
 

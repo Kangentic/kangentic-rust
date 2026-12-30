@@ -100,7 +100,7 @@ export function missed(index, pinned, now = Date.now()) {
   const ours = versions.find(({ version }) => version === pinned);
   if (!ours) throw new Error(`port-chromium: the project has no ${pinned} any more`);
   const [first] = versions.filter(({ version, day }) => numbers(version)[0] >= numbers(pinned)[0] && day > ours.day).sort((one, other) => one.day - other.day);
-  return first && { version: first.version, days: Math.floor((now - first.day) / (24 * 60 * 60 * 1000)) };
+  return first && { version: first.version, days: (now - first.day) / (24 * 60 * 60 * 1000) };
 }
 
 export function readArguments(words) {
@@ -244,7 +244,7 @@ async function main() {
     console.log(`we use          ${readPin().version}`);
     newestOf(index).slice(0, 4).forEach((version) => console.log(`newest of ${numbers(version)[0]}   ${version}`));
     const first = missed(index, readPin().version);
-    console.log(first ? `${first.version} came out after ours, ${first.days} days ago` : 'nothing newer came out since ours');
+    console.log(first ? `${first.version} came out after ours, ${Math.floor(first.days)} days ago` : 'nothing newer came out since ours');
     if (first && first.days > wishes.atMost) throw new Error(`port-chromium: ours is more than ${wishes.atMost} days behind. The head of scripts/port-chromium.mjs says how to take a new version`);
     return undefined;
   }

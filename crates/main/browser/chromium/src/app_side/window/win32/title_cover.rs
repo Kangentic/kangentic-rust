@@ -3,10 +3,14 @@
 //! window around it. So Windows itself moves the window, lays it at an edge of the screen, makes it large with a double
 //! click and shows its menu.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+
 use kangentic_browser_pane::{PaneError, Rect};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Gdi::{CombineRgn, RGN_OR, SetWindowRgn};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, FindWindowExW, GA_ROOT, GetAncestor, HTCAPTION, HWND_TOP,
     PostMessageW, RegisterClassW, SW_HIDE, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_SHOWWINDOW,
@@ -15,14 +19,64 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{PCWSTR, w};
 
+use super::super::title::title_areas;
 use super::{Region, system_error};
 
 const CLASS: PCWSTR = w!("AppTitleCover");
 /// Has a window show its own menu at a place of the screen. The taskbar asks with it too.
 const WM_POPUPSYSTEMMENU: u32 = 0x0313;
 
+/// What a page last said of its title bar, and the dots per inch it was laid for.
+struct Title {
+    areas: Vec<(bool, Rect)>,
+    dots: u32,
+}
+
+thread_local! {
+    /// By the window around the page, which is of this thread.
+    static TITLES: RefCell<HashMap<isize, Title>> = RefCell::default();
+}
+
+/// Each screen has a scale of its own, and a window has the one of the screen it is on.
+fn dots_of(host: HWND) -> u32 {
+    // SAFETY: the call takes any window, and answers 0 for one that is gone.
+    unsafe { GetDpiForWindow(host) }
+}
+
+/// Lays it over what the page calls its title bar, in the page's own pixels.
+pub(super) fn frame(host: HWND, bounds: Rect, areas: &[(bool, Rect)]) -> Result<(), PaneError> {
+    lay_for(host, bounds, areas.to_owned(), dots_of(host))
+}
+
+/// The host has a new place. On a screen with another scale the page has the same title bar in its own pixels, and says
+/// nothing.
+pub(super) fn fit(host: HWND, bounds: Rect) -> Result<(), PaneError> {
+    let dots = dots_of(host);
+    let moved = TITLES.with(|titles| {
+        let titles = titles.borrow();
+        let title = titles.get(&(host.0 as isize));
+        let title = title.filter(|title| title.dots != dots);
+        title.map(|title| title.areas.clone())
+    });
+    moved.map_or(Ok(()), |areas| lay_for(host, bounds, areas, dots))
+}
+
+/// The host is gone.
+pub(super) fn forget(host: HWND) {
+    TITLES.with(|titles| titles.borrow_mut().remove(&(host.0 as isize)));
+}
+
+fn lay_for(host: HWND, bounds: Rect, areas: Vec<(bool, Rect)>, dots: u32) -> Result<(), PaneError> {
+    /// At a scale of 100 %.
+    const USUAL: f64 = 96.0;
+    let parts = title_areas(&areas, f64::from(dots) / USUAL);
+    let title = Title { areas, dots };
+    TITLES.with(|titles| titles.borrow_mut().insert(host.0 as isize, title));
+    lay(host, bounds, &parts)
+}
+
 /// Lays it over these areas of `host`, which do not overlap, or takes it away when there is none.
-pub(super) fn lay(host: HWND, bounds: Rect, areas: &[Rect]) -> Result<(), PaneError> {
+fn lay(host: HWND, bounds: Rect, areas: &[Rect]) -> Result<(), PaneError> {
     // SAFETY: `host` is a window of this thread, and the class name is a constant. It fails when there is no cover yet.
     let there = unsafe { FindWindowExW(Some(host), None, CLASS, PCWSTR::null()) }.ok();
     if areas.is_empty() {
@@ -121,6 +175,26 @@ mod tests {
     use super::super::{Win32Windows, handle};
     use super::*;
     use crate::app_side::window::HostWindows as _;
+
+    // runs-here: its windows are never on the screen, and go with the test
+    #[test]
+    fn a_title_bar_has_the_scale_of_the_screen_its_window_is_on() {
+        let bounds = Rect::new(0, 0, 300, 200);
+        let host = Win32Windows.create(None, bounds, Box::new(|| {})).unwrap();
+        let window = handle(host);
+        // SAFETY: it only reads, and the host is a window of this thread.
+        let is_bar = |y| unsafe { ChildWindowFromPoint(window, POINT { x: 10, y }) } != window;
+        let bar = vec![(true, Rect::new(0, 0, 300, 20))];
+        let here = dots_of(window);
+        let end = 20 * i32::try_from(here).unwrap() / 96;
+        lay_for(window, bounds, bar, here * 2).unwrap();
+        assert!(is_bar(end * 2 - 1) && !is_bar(end * 2));
+        // The page says nothing when its window comes to another screen.
+        Win32Windows.place(host, bounds).unwrap();
+        assert!(is_bar(end - 1) && !is_bar(end));
+        Win32Windows.destroy(host);
+        assert!(TITLES.with(|titles| titles.borrow().is_empty()));
+    }
 
     // runs-here: its windows are never on the screen, and go with the test
     #[test]

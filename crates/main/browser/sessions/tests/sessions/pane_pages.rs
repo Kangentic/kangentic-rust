@@ -408,14 +408,14 @@ async fn a_page_tells_of_documents_and_crashes_as_electron_does() {
 
 /// Electron tells of a crash of the page's own process only (`render-process-gone`), so the page stays in view.
 #[tokio::test(start_paused = true)]
-async fn a_frame_that_crashes_leaves_its_page_as_it_is() {
+async fn another_process_that_crashes_leaves_the_page_as_it_is() {
     let world = PaneWorld::new();
     let (page, pane) = open(&world).await;
     let heard = Heard::default();
     let _crashes = page.on_crash(Box::new(note(&heard)));
     pane.commits(SHOP, false);
 
-    pane.fails(ProcessKind::Frame, ProcessFailureReason::Crashed);
+    pane.fails(ProcessKind::Gpu, ProcessFailureReason::Crashed);
     settle().await;
     assert_eq!(take(&heard), Vec::<String>::new());
     assert_eq!(
