@@ -106,7 +106,7 @@ pub fn supervise(port: u16, kind: Kind) -> Result<ExitCode, AppError> {
 /// Somebody who works in the app can name the folder of its data. A preview has one of its own, whatever is named.
 fn home_of_kind(kind: Kind) -> Result<Place, AppError> {
     if kind.is_live() {
-        Place::find()
+        Place::find(None)
     } else {
         Place::of_checkout()
     }
