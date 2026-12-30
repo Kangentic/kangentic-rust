@@ -436,7 +436,7 @@
    "seconds": 17.9,
    "tests": 12
   },
-  "ui/board-gaps-columns.spec.ts": {
+  "ui/board_gaps_columns.rs": {
    "seconds": 21.1,
    "tests": 12
   },
