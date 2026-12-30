@@ -649,7 +649,7 @@ describe('port-spec', () => {
     });
 
     it('sends the page a push with everything it reads one by', async () => {
-      const messages = fs.readFileSync(path.join(ROOT, 'crates', 'app', 'src', 'messages.rs'), 'utf8');
+      const messages = fs.readFileSync(path.join(ROOT, 'crates', 'shared', 'app-link', 'src', 'messages.rs'), 'utf8');
       const [, fields] = /pub struct SentPush \{([\s\S]*?)\n\}/.exec(messages) ?? [];
       const names = [...(fields ?? '').matchAll(/pub (\w+):/g)].map(([, name]) => name);
       const { listeners, window } = page();
@@ -763,7 +763,7 @@ describe('port-spec', () => {
 
     // A spec that meets a message the stand-in lacks fails, and `causes.mjs` files that as a fault of the rig.
     it('answer every message that only the port sends', async () => {
-      const messages = fs.readFileSync(path.join(ROOT, 'crates', 'app', 'src', 'messages.rs'), 'utf8');
+      const messages = fs.readFileSync(path.join(ROOT, 'crates', 'shared', 'app-link', 'src', 'messages.rs'), 'utf8');
       const names = [...messages.matchAll(/const NAME: &'static str\s*=\s*"(firstApp\.\w+)"/g)].map(([, name]) => name);
       expect(names.length).toBeGreaterThan(0);
 

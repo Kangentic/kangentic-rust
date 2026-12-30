@@ -1,8 +1,7 @@
 //! What the page and the core say to each other beside the messages of the original, which are in
-//! `kangentic-artifact-viewer`. Both programs of this crate use it.
+//! `kangentic-artifact-viewer`.
 
 use indexmap::IndexMap;
-#[cfg(any(not(target_family = "wasm"), test))]
 use kangentic_artifact_viewer::bridge::messages::Push;
 #[cfg(not(target_family = "wasm"))]
 use kangentic_core_link::Failure;
@@ -59,7 +58,6 @@ pub const MAIN_PAGE: u32 = 0;
 
 impl SentPush {
     /// None for a push that cannot be written as JSON, which none of them is.
-    #[cfg(any(not(target_family = "wasm"), test))]
     pub fn of<P: Push>(push: &P) -> Option<Self> {
         let params = serde_json::to_value(push).ok()?;
         Some(Self {
@@ -71,7 +69,6 @@ impl SentPush {
     }
 
     /// The push, when it is a `P`.
-    #[cfg(test)]
     pub fn read<P: Push>(&self) -> Option<P> {
         if self.method != P::METHOD {
             return None;

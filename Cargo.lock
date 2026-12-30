@@ -4964,6 +4964,7 @@ dependencies = [
  "kangentic-agent-opencode",
  "kangentic-agent-warp",
  "kangentic-analytics",
+ "kangentic-app-link",
  "kangentic-app-window",
  "kangentic-artifact-viewer",
  "kangentic-artifacts",
@@ -5096,6 +5097,28 @@ dependencies = [
  "webview2-com",
  "windows 0.62.2",
  "zbus 6.8.0",
+]
+
+[[package]]
+name = "kangentic-app-link"
+version = "0.74.0"
+dependencies = [
+ "base64 0.23.1",
+ "indexmap",
+ "js-sys",
+ "kangentic-artifact-viewer",
+ "kangentic-browser-pane-link",
+ "kangentic-core-link",
+ "kangentic-diagnostics",
+ "kangentic-protocol",
+ "kangentic-run-guard",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "web-sys",
 ]
 
 [[package]]

@@ -18,6 +18,7 @@ use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::Element;
 
+use super::browser::webview_event;
 use crate::pane_messages::PaneTells;
 
 pub type Hears = Rc<dyn Fn(&PaneTells)>;
@@ -271,7 +272,7 @@ impl Webview for ElementPane {
 
     fn hear(&self, listener: Rc<dyn Fn(&WebviewEvent)>) -> Subscription {
         self.hear_all(Rc::new(move |told| {
-            if let Some(event) = told.as_webview_event() {
+            if let Some(event) = webview_event(told) {
                 listener(&event);
             }
         }))

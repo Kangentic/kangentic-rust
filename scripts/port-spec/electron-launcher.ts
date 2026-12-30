@@ -280,7 +280,7 @@ async function toolsAddress(context: BrowserContext, page: Page, port: number): 
   return `ws://127.0.0.1:${port}/devtools/page/${targetInfo.targetId}`;
 }
 
-/** The language of the settings, which the real window reads too before its page loads (`crates/app/src/window_arguments.rs`). */
+/** The language of the settings, which the real window reads too before its page loads (`crates/shared/app-link/src/window_arguments.rs`). */
 function languageOf({ data }: Home): string[] {
   const file = path.join(data, 'config.json');
   const saved: unknown = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).displayLanguage : null;

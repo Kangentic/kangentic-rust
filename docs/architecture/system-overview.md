@@ -6,7 +6,7 @@ tags: [architecture, processes, overview]
 sources:
   - resource: crates/app/src/command.rs
     title: Command, every process the program can be
-  - resource: crates/app/src/start_list.rs
+  - resource: crates/shared/app-link/src/start_list.rs
   - resource: crates/app/src/core/services.rs
   - resource: crates/app/src/window_crashes.rs
   - resource: crates/shared/core-link/src/lib.rs
@@ -92,7 +92,7 @@ decides.
 
 ### What a start does first
 
-The goal is a board that can be used less than a second after the program opens. `crates/app/src/start_list.rs` lists what
+The goal is a board that can be used less than a second after the program opens. `crates/shared/app-link/src/start_list.rs` lists what
 may run before that. The page's first question holds twelve messages, and the core answers them in one piece of
 work. Everything else is a service in `crates/app/src/core/services.rs`: the terminals, SSH hosts, phones, search, the project's
 clean-up and fetches, workflows, the tool server, and updates. They start once the page says that its board can be used,

@@ -667,7 +667,7 @@ async fn a_session_answers_all_that_the_windows_ask_of_it() {
     core.finish_run().await;
 }
 
-/// What the core asks of the window's program, as JSON (`window_messages.rs` of the app).
+/// What the core asks of the window's program, as JSON (`window_messages.rs` of `app-link`).
 struct WindowAsks;
 
 impl Topic for WindowAsks {

@@ -40,27 +40,25 @@ pub use super::element_panes::{ElementPane as AppPane, ElementPanes as AppPanes}
 #[cfg(not(feature = "element-panes"))]
 pub use super::page_panes::{PagePane as AppPane, PagePanes as AppPanes};
 
-impl PaneTells {
-    /// As a Browser pane knows it. It hears nothing of the others.
-    pub fn as_webview_event(&self) -> Option<WebviewEvent> {
-        Some(match self {
-            Self::DomReady => WebviewEvent::DomReady,
-            Self::DidNavigate => WebviewEvent::DidNavigate,
-            Self::DidNavigateInPage { .. } => WebviewEvent::DidNavigateInPage,
-            Self::DidStopLoading => WebviewEvent::DidStopLoading,
-            Self::RenderProcessGone { reason } => WebviewEvent::RenderProcessGone {
-                reason: reason.clone(),
-            },
-            Self::Close => WebviewEvent::Close,
-            Self::Destroyed => WebviewEvent::Destroyed,
-            Self::DidFailLoad { .. }
-            | Self::DidFrameNavigate { .. }
-            | Self::HistoryChanged
-            | Self::Focus
-            | Self::Blur
-            | Self::TabbedOut { .. } => return None,
-        })
-    }
+/// What a pane tells, as a Browser pane knows it. It hears nothing of the others.
+pub fn webview_event(told: &PaneTells) -> Option<WebviewEvent> {
+    Some(match told {
+        PaneTells::DomReady => WebviewEvent::DomReady,
+        PaneTells::DidNavigate => WebviewEvent::DidNavigate,
+        PaneTells::DidNavigateInPage { .. } => WebviewEvent::DidNavigateInPage,
+        PaneTells::DidStopLoading => WebviewEvent::DidStopLoading,
+        PaneTells::RenderProcessGone { reason } => WebviewEvent::RenderProcessGone {
+            reason: reason.clone(),
+        },
+        PaneTells::Close => WebviewEvent::Close,
+        PaneTells::Destroyed => WebviewEvent::Destroyed,
+        PaneTells::DidFailLoad { .. }
+        | PaneTells::DidFrameNavigate { .. }
+        | PaneTells::HistoryChanged
+        | PaneTells::Focus
+        | PaneTells::Blur
+        | PaneTells::TabbedOut { .. } => return None,
+    })
 }
 
 /// How this page opens the pages of others.
