@@ -982,10 +982,10 @@ async fn a_project_that_a_tool_adds_gets_the_board_and_the_branch_of_its_own_fil
         "version": 1,
         "defaultBaseBranch": "next",
         "columns": [
-            { "name": "To Do", "role": "todo" },
-            { "name": "Sand" },
-            { "name": "Paint" },
-            { "name": "Done", "role": "done" },
+            { "id": "of-file-1", "name": "To Do", "role": "todo" },
+            { "id": "of-file-2", "name": "Sand" },
+            { "id": "of-file-3", "name": "Paint" },
+            { "id": "of-file-4", "name": "Done", "role": "done" },
         ],
     });
     fs::write(cloned.join("kangentic.json"), board.to_string()).unwrap();
