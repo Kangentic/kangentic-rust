@@ -1052,10 +1052,6 @@
    "seconds": 4.2,
    "tests": 5
   },
-  "ui/layout-change-hold-then-draw.spec.ts": {
-   "seconds": 0,
-   "tests": 8
-  },
   "ui/leftover-processes.spec.ts": {
    "seconds": 34.7,
    "tests": 19

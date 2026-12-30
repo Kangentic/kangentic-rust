@@ -66,6 +66,7 @@ fn main() -> ExitCode {
         let count = runner::check_lists();
         println!("{count} cases, which node scripts/port-spec.mjs plays in a browser");
         runner::prove();
+        layout_change::prove();
         return ExitCode::SUCCESS;
     }
     if runner::play(&runner::chosen()) {

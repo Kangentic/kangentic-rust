@@ -4,6 +4,8 @@
 //! then the new layout with each terminal as it was, then the new frames, and nothing else in between.
 //!
 //! The frames are those that the browser itself drew. A screenshot would make one more, and never see a frame between two others.
+mod proof;
+
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::sync::{Mutex, PoisonError};
@@ -19,6 +21,8 @@ use crate::expect::{expect, poll};
 use crate::locator::Find;
 use crate::page::Page;
 use crate::steps::from_script;
+
+pub use proof::prove;
 
 /// What the element around a terminal has while the terminal holds its last frame.
 const HOLD: &str = "data-terminal-frame-hold";
