@@ -21,7 +21,7 @@ use crate::view::cursor::{Press, Selection, Shown};
 use crate::view::cursors::Held;
 use crate::view::font::Platform;
 use crate::view::pane::{ACROSS_BAR, DOWN_BAR};
-use crate::view::press::{self, Edge, Presses};
+use crate::view::press::{self, Edge, Presses, Reached, UnderMouse};
 use crate::view::scroll::{Reveal, Room, float, round, whole};
 use crate::view::shape::{sash_left, width_for_texts};
 use crate::view::target::{AtZone, zone_at};
@@ -693,47 +693,37 @@ impl State {
         self.follow_scrolls()?;
         // The place under the mouse is read from the page, so the rows have to be there.
         self.draw()?;
-        let (place, is_injected, columns) = if edge.is_upright() {
-            self.place_at_edge(side, edge, across, columns)
+        let reached = if edge.is_upright() {
+            self.reached_at_edge(side, edge, across, columns)
         } else {
             // Its columns are those of its place, whatever is wide in the row. Kept.
             let end = self.side(side).end_of_row(place.line);
             let column = if edge == Edge::Right { end.column } else { 1 };
-            let columns = i64::try_from(column).unwrap_or(1) - 1;
-            (Position::new(place.line, column), false, columns)
+            Reached {
+                place: Position::new(place.line, column),
+                is_injected: false,
+                columns: i64::try_from(column).unwrap_or(1) - 1,
+            }
         };
-        self.select_to(place, is_injected, columns, false)?;
+        self.select_to(reached.place, reached.is_injected, reached.columns, false)?;
         self.scroll_on_later()
     }
 
     /// The place in the first or last row that is under the mouse, or the end of that row.
-    fn place_at_edge(
-        &mut self,
-        side: Side,
-        edge: Edge,
-        across: f64,
-        columns: i64,
-    ) -> (Position, bool, i64) {
+    fn reached_at_edge(&mut self, side: Side, edge: Edge, across: f64, columns: i64) -> Reached {
         let view = self.side(side);
-        let visible = view.pane.visible();
-        let (row, is_at_end) = edge.row(&visible, view.pane.rows().count());
+        let row = edge.row(&view.pane.visible(), view.pane.rows().count());
         let text = view.pointer_at(across, 0.0);
         // The original keeps free of the lower bar even when there is none.
         let pointer = view.pointer_at(across, text.top + text.height - float(ACROSS_BAR) - 0.1);
-        match view.target(&pointer, None) {
-            Target::Text {
-                place, is_injected, ..
-            } if place.line == row && !is_at_end => {
-                (place, is_injected, view.columns_at(&pointer, Some(place)))
-            }
-            target if !is_at_end && target.place().is_some_and(|place| place.line == row) => {
-                let place = target.place().unwrap_or(Position::new(row, 1));
-                let within = Some(place).filter(|_| !matches!(target, Target::Zone(_)));
-                (place, false, view.columns_at(&pointer, within))
-            }
-            _ if edge == Edge::Above => (Position::new(row, 1), false, columns),
-            _ => (view.end_of_row(row), false, columns),
-        }
+        let target = view.target(&pointer, None);
+        let under = UnderMouse {
+            place: target.place(),
+            is_injected: matches!(target, Target::Text { is_injected, .. } if is_injected),
+            is_zone: matches!(target, Target::Zone(_)),
+        };
+        let columns_at = |place| view.columns_at(&pointer, place);
+        edge.reached(row, under, view.end_of_row(row.0), columns, columns_at)
     }
 
     // On a scrollbar
