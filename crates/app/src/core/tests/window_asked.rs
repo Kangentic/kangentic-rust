@@ -249,6 +249,7 @@ async fn a_file_a_link_and_a_folder_go_through_the_windows_program() {
 async fn a_notice_is_shown_by_the_window_and_a_click_on_it_is_told_to_the_pages() {
     let mut shown = shown().await;
     let mut follower = shown.window.follow::<AppPushes>().await.unwrap();
+    follower.next().await.unwrap();
     let input = json!({ "title": "Fix the door", "body": "It waits for you", "projectId": "p", "taskId": "t" });
     shown
         .send::<notifications::Show>(json!({ "input": input }))
@@ -287,6 +288,8 @@ async fn a_notice_is_shown_by_the_window_and_a_click_on_it_is_told_to_the_pages(
 async fn only_the_main_window_that_loses_the_keyboard_is_told_so() {
     let shown = shown().await;
     let mut follower = shown.window.follow::<AppPushes>().await.unwrap();
+    // The core has taken the follower once the state is there. A push from before that is not sent again.
+    follower.next().await.unwrap();
     for (page, what) in [
         (Some(2), Happened::Blurred),
         (None, Happened::Moved),
