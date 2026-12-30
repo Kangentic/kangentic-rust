@@ -69,9 +69,11 @@ use kangentic_git_core::push_command::HOOK_DETAIL_CAP;
 use kangentic_pty_lifecycle::wsl::{RunRelays, SystemWslTags, run_wsl};
 
 use super::starting::{SeenByAgents, Starting};
-use crate::remote::hosts::{AgentsWithTranscripts, HostTranscripts, host_transcripts};
 use crate::shipped::{HOOK_PROGRAM, beside_this_program};
 use crate::startup::own_homes::OwnHomes;
+use kangentic_agent_core::transcripts::on_hosts::{
+    AgentsWithTranscripts, HostTranscripts, host_transcripts,
+};
 
 /// `SESSION_ID_CAPTURE_CEILING_MS`, which the terminals have as a number with a fraction.
 const SESSION_ID_CAPTURE_CEILING_MS: i64 = 5 * 60_000;
