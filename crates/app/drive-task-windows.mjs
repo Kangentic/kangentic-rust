@@ -22,6 +22,7 @@ import { Hand } from '../../scripts/port-trials/board-both/hand.mjs';
 import { sleep } from '../../scripts/port-bench/cdp.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
 import { buildEnvironment, describeProgram, homeFolders, startProgram, stopRunningProgram } from '../../scripts/port-bench/programs.mjs';
+import { firstProject } from '../../scripts/port-bench/test-project.mjs';
 import { bridgeScript } from '../../scripts/port-spec/page-bridge.mjs';
 import { readTable } from '../../scripts/port-spec/table.mjs';
 
@@ -77,7 +78,7 @@ async function until(what, find, longest = 20_000) {
 /** The program that runs now, with its pages. */
 class App {
   static async start() {
-    const running = await startProgram(describeProgram(`port:${executable}`), home, { logFile: path.join(home, 'program.log') });
+    const running = await startProgram(describeProgram(`port:${executable}`), home, { logFile: path.join(home, 'program.log'), environment: firstProject() });
     const app = new App();
     app.running = running;
     app.page = running.page;

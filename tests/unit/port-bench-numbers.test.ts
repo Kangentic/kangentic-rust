@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { programsOfFolder } from '../../scripts/port-bench/app-window.mjs';
 import { pageOfProgram } from '../../scripts/port-bench/cdp.mjs';
@@ -14,11 +15,11 @@ import {
 } from '../../scripts/port-bench/numbers.mjs';
 import { readableName, whereTimeWent } from '../../scripts/port-bench/profile.mjs';
 import { buildEnvironment, homeFolders, liveDataFolders, refuseLiveFolder, refuseUpdatingPackage } from '../../scripts/port-bench/programs.mjs';
-import { cardsPerLane } from '../../scripts/port-bench/seed.mjs';
+import { cardsPerLane, copyHome } from '../../scripts/port-bench/seed.mjs';
 import { partOfStart, readMarks, startEntries } from '../../scripts/port-bench/start.mjs';
 import { programProcesses } from '../../scripts/port-bench/system.mjs';
 import { readRollup, readStat } from '../../scripts/port-bench/system-linux.mjs';
-import { purposeOf, testProjectName, testProjectOfThisRun } from '../../scripts/port-bench/test-project.mjs';
+import { firstProject, purposeOf, testProjectName, testProjectOfThisRun } from '../../scripts/port-bench/test-project.mjs';
 import { byName } from '../../scripts/port-bench/trace.mjs';
 
 const REFRESH_MS = 10;
@@ -413,6 +414,38 @@ describe('the project of a test window', () => {
   it('is the project of every measured home', () => {
     const { data, project } = homeFolders('home');
     expect(project).toBe(path.join(data, 'test-projects', testProjectOfThisRun()));
+  });
+
+  it('reaches the app by the variable that the app reads', () => {
+    const [[variable, name]] = Object.entries(firstProject());
+    expect(name).toBe(testProjectOfThisRun());
+    const app = fs.readFileSync(path.join(__dirname, '..', '..', 'crates', 'app', 'src', 'core', 'desk.rs'), 'utf8');
+    expect(app).toContain(`const TEST_PROJECT_IS: &str = "${variable}";`);
+  });
+
+  it('moves with a home that was seeded for another task', () => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'port-bench-home-'));
+    try {
+      const [from, to] = ['seeded', 'copy'].map((name) => path.join(folder, name));
+      const seeded = path.join(homeFolders(from).data, 'test-projects', 'speed-test-7');
+      fs.mkdirSync(seeded, { recursive: true });
+      fs.writeFileSync(path.join(seeded, 'a-file.txt'), 'kept');
+      const inDatabase = <T>(home: string, use: (database: DatabaseSync) => T): T => {
+        const database = new DatabaseSync(path.join(homeFolders(home).data, 'index.db'));
+        try { return use(database); } finally { database.close(); }
+      };
+      inDatabase(from, (database) => {
+        database.exec('CREATE TABLE projects (path TEXT, name TEXT)');
+        database.prepare('INSERT INTO projects VALUES (?, ?)').run(seeded, 'speed-test-7');
+      });
+      copyHome(from, to);
+      const { project } = homeFolders(to);
+      expect(fs.readFileSync(path.join(project, 'a-file.txt'), 'utf8')).toBe('kept');
+      expect({ ...inDatabase(to, (database) => database.prepare('SELECT * FROM projects').get()) }).toEqual({ path: project, name: path.basename(project) });
+      expect(fs.existsSync(seeded)).toBe(true);
+    } finally {
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
   });
 });
 

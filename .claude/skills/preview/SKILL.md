@@ -24,7 +24,7 @@ Not for `--electron`, `--status`, `--restart` or `--stop`.
 - Write `.kangentic/task-of-preview.json` in the worktree with the Write tool: `{"number":164,"title":"Its title"}`. In JSON a `"` in the title is `\"`
   and a `\` is `\\`. Never write it with a shell command, because a title can hold what a shell acts on. When the file is there, read it first, and leave
   it when it says the same.
-- Without the tool, or when it finds no task, go on without the file. The preview then shows the name of the worktree's folder, such as `#164`.
+- Without the tool, or when it finds no task, go on without the file. The preview then shows `#164` for the worktree `164`, and the folder's name when that is no number.
 - Never look the title up in a database or a data folder of the app.
 
 1. Run `node scripts/port-preview.mjs`, with `--fresh` when the user passed it, and with every `--env KEY=VALUE` they passed,

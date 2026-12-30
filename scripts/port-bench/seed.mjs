@@ -80,12 +80,19 @@ function makeProject(home) {
   writeFiles(project, true);
 }
 
-/** Copy a seeded home that nothing uses. The database names the project by its whole path, so that moves too. */
+/**
+ * Copy a seeded home that nothing uses. The database names the project by its whole path, so that moves too. A home that was
+ * seeded for another task has the project under the name of that one, and the copy gets the name of this run.
+ */
 export function copyHome(from, to) {
   fs.cpSync(from, to, { recursive: true });
-  const database = new DatabaseSync(path.join(homeFolders(to).data, 'index.db'));
+  const { data, project } = homeFolders(to);
+  const database = new DatabaseSync(path.join(data, 'index.db'));
   try {
-    database.prepare('UPDATE projects SET path = ?').run(homeFolders(to).project);
+    const seeded = database.prepare('SELECT path FROM projects').get().path;
+    const copied = path.join(path.dirname(project), path.basename(seeded));
+    if (copied !== project) fs.renameSync(copied, project);
+    database.prepare('UPDATE projects SET path = ?, name = ?').run(project, path.basename(project));
   } finally {
     database.close();
   }

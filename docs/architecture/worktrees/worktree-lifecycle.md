@@ -32,7 +32,6 @@ sources:
   - resource: crates/main/startup/src/worktree_task.rs
   - resource: crates/main/startup/src/windows/app_window.rs
     title: The window title
-  - resource: crates/devtools/main/src/preview.rs
   - resource: crates/app/src/preview/window.rs
   - resource: crates/main/ipc/task-handlers/src/directory_move.rs
   - resource: crates/renderer/utils/text/src/worktree_placement.rs
@@ -141,18 +140,17 @@ keeps the spare's folder, `spare_<8 hex>`, for good. A spare without an init scr
 to the task's own folder instead when git allows it. 0.74.0 gave no spare to a project without a script.
 It is written like any other, through `record_worktree`, so the invariant above holds.
 
-So the app that has the task never reads its number off the folder's name first. The window title reads
-it from the task row that records the worktree's path (`crates/main/startup/src/worktree_task.rs`), falling
+So the app that has the task never reads its number off the folder's name first. It looks for the task row that
+records the worktree's path (`crates/main/startup/src/worktree_task.rs`), and falls
 back to a numeric folder's display number and a legacy folder's id prefix only when no row that
 records the path has a title. `get_current_task` matches the path itself.
 
-The window title (`crates/main/startup/src/windows/app_window.rs`) is built in this order. A `/preview`
-task label (`#<N> - <title>`, `preview_task_label` in `crates/devtools/main/src/preview.rs`, builds with the developer tools only) wins outright,
-with no app name in front. A `/preview` has a data folder of its own, which does not hold the task, so its window takes the label from a
-file that the skill writes into the worktree (`name_of_task` in `crates/app/src/preview/window.rs`, see
-[Previews](../../contributing/rust-app.md#previews)). Otherwise it is `<app name> - #<N>` with the number from the task row. When
-the row cannot be read, the folder shows instead: `#<digits>` for a numeric folder, verbatim for any
-other. Outside a worktree it is the app name alone.
+Only the window of a `/preview` names a task in its title: `#<N> - <title>`, with no app name in front. A preview has a
+data folder of its own, which does not hold the task. So the window reads the label from a file that the skill writes into the
+worktree (`task_of_window` in `crates/app/src/preview/window.rs`, see
+[Previews](../../contributing/rust-app.md#previews)). Every other window is called "Kangentic Port", in a worktree too. The title that
+0.74.0 builds from the task row (`computed_window_title` in `crates/main/startup/src/windows/app_window.rs`) is worked out and
+not shown.
 
 Numeric folders are unique per project, not globally: everything here is project-scoped (per-project
 database, per-project worktrees directory). `display_id` never recycles, so a deleted task's number

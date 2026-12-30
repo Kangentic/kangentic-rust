@@ -140,7 +140,7 @@ async function isNamed(preview, name, when) {
   say(`${when} the taskbar says "${titles.join('" and "')}", and the title bar names the same task`);
 }
 
-async function stop(preview, files =() => runIn(preview.folder, '--stop')) {
+async function stop(preview, files = () => runIn(preview.folder, '--stop')) {
   const asked = performance.now();
   preview.page.close();
   const answer = await files();
