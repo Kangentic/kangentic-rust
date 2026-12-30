@@ -194,9 +194,10 @@ impl Page {
         Ok(self.engine.send_command(method, params, COMMAND)?)
     }
 
-    /// Hands each line that the page writes to its console to the listener: its kind, such as `error`, and its words.
+    /// Hands each line that the page writes to its console to the listener: its kind, such as `error`, and its words. The lines of its
+    /// frames are among them, also of those of another site.
     pub fn on_console(&self, listener: impl Fn(&str, &str) + Send + 'static) -> Result<()> {
-        self.on_event(
+        let ear = self.engine.on_protocol_event_in_all_frames(
             &["Runtime.consoleAPICalled", "Log.entryAdded"],
             move |method, event| {
                 if let Some((kind, words)) = console_line(method, event) {
@@ -204,6 +205,7 @@ impl Page {
                 }
             },
         );
+        self.keep(ear);
         self.send("Log.enable", json!({}))?;
         Ok(self.engine.arm_console_capture()?)
     }
@@ -216,7 +218,10 @@ impl Page {
         methods: &'static [&'static str],
         listener: impl Fn(&str, &Value) + Send + 'static,
     ) {
-        let ear = self.engine.on_protocol_event(methods, listener);
+        self.keep(self.engine.on_protocol_event(methods, listener));
+    }
+
+    fn keep(&self, ear: RustwrightListener) {
         self.ears
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -233,11 +238,15 @@ impl Page {
         Ok(self.engine.flush_listeners(&ears, limit)?)
     }
 
-    /// Hands each error that no script of the page caught to the listener.
+    /// Hands each error that no script of the page or of its frames caught to the listener.
     pub fn on_page_error(&self, listener: impl Fn(&str) + Send + 'static) -> Result<()> {
-        self.on_event(&["Runtime.exceptionThrown"], move |method, event| {
-            listener(&page_error(method, event));
-        });
+        let methods = &["Runtime.exceptionThrown"];
+        let ear = self
+            .engine
+            .on_protocol_event_in_all_frames(methods, move |method, event| {
+                listener(&page_error(method, event));
+            });
+        self.keep(ear);
         Ok(self.engine.arm_console_capture()?)
     }
 

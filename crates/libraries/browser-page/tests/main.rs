@@ -76,6 +76,11 @@ fn tells_what_the_page_says_and_what_it_did_not_catch() {
 }
 
 #[test]
+fn hears_a_frame_of_another_site() {
+    with_browser(page::hears_a_frame_of_another_site);
+}
+
+#[test]
 fn a_page_that_has_gone_is_heard_to_its_end() {
     with_browser(page::a_page_that_has_gone_is_heard_to_its_end);
 }

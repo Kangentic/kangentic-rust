@@ -156,6 +156,62 @@ pub fn tells_what_the_page_says_and_what_it_did_not_catch(browser: &Browser) {
 }
 
 /// A page that closes right after its last words, and a listener that is still at the first of them.
+/// Such a frame runs in a process of its own, and the browser tells of it apart from the page.
+pub fn hears_a_frame_of_another_site(browser: &Browser) {
+    let server = TcpListener::bind("127.0.0.1:0").expect("a server");
+    let address = server.local_addr().expect("its address");
+    let far = format!("http://localhost:{}", address.port());
+    std::thread::spawn(move || {
+        for mut asked in server.incoming().flatten() {
+            let mut request = [0; 2048];
+            let length = asked.read(&mut request).unwrap_or(0);
+            let request = String::from_utf8_lossy(&request[..length]).into_owned();
+            let (status, body) = match request.split(' ').nth(1) {
+                Some("/") => ("200 OK", format!("<iframe src='{far}/frame'></iframe>")),
+                Some("/frame") => (
+                    "200 OK",
+                    "<script>console.error('from the frame'); setTimeout(() => { throw new Error('not caught there'); });</script><img src='/missing'>".to_owned(),
+                ),
+                _ => ("404 Not Found", String::new()),
+            };
+            let answer = format!(
+                "HTTP/1.1 {status}\r\ncontent-type: text/html\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            let _ = asked.write_all(answer.as_bytes());
+        }
+    });
+    let page = open(browser, "");
+    let (errors, hear) = ears();
+    page.on_page_error(move |words| hear(words.to_owned()))
+        .expect("the ears");
+    let (lines, hear) = ears();
+    page.on_console(move |kind, words| hear(format!("{kind}: {words}")))
+        .expect("the ears");
+    // Those that listen from the start hear it, and so does one that comes when the frame is there.
+    page.goto(&format!("http://{address}/"), LONG)
+        .expect("the page");
+    let wanted = [
+        "error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "error: from the frame",
+    ];
+    let mut said = wait_for(&lines, wanted.len());
+    said.sort();
+    assert_eq!(said, wanted);
+    assert_eq!(wait_for(&errors, 1), ["Error: not caught there"]);
+    let (late, hear) = ears();
+    page.on_console(move |_, words| hear(words.to_owned()))
+        .expect("the ears");
+    page.eval_on_selector(
+        "css=iframe >> internal:control=enter-frame >> css=img",
+        "() => console.log('later')",
+        &Value::Null,
+        LONG,
+    )
+    .expect("a word from the frame");
+    assert_eq!(wait_for(&late, 1), ["later"]);
+}
+
 pub fn a_page_that_has_gone_is_heard_to_its_end(browser: &Browser) {
     let page = open(browser, "");
     let (lines, hear) = ears();
