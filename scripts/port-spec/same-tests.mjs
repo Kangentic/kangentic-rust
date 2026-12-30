@@ -111,64 +111,6 @@ export function countProblems(old, now) {
 
 /** Cases that say what does not happen, so none of the breaks makes them fail. Each was tried on a page that is broken where it looks. */
 const NOT_BROKEN = {
-  'ui/pr_link_badge.rs': [
-    {
-      why: 'On a page whose tip names another place to sign in, both files fail in it',
-      cases: [
-        'PR pill on a host with no sign-in > the tip names where to connect, and a saved sign-in removes the line and re-reads the PR',
-      ],
-    },
-  ],
-  'ui/move_to_done_completion_store.rs': [
-    {
-      why: 'On a page where no flight into Done lands, both files fail in it',
-      cases: [
-        'FlyingCard - timer and immediate-finalize paths > finalizeCompletion fires immediately when [data-done-drop-zone] is absent',
-        'FlyingCard - timer and immediate-finalize paths > stale fallback timer does not trigger an extra tasks.move after completingTask is replaced',
-      ],
-    },
-  ],
-  'ui/move_to_done_confirm.rs': [
-    {
-      why: 'On a page whose question has other words, both files fail in it',
-      cases: [
-        'Move to Done - Delete Worktree Confirmation > requestDoneConfirmDirect with pending changes shows danger dialog',
-      ],
-    },
-  ],
-  'ui/restore_from_done_shows_progress.rs': [
-    {
-      why: 'On a page that says Paused in place of what goes on, both files fail in it',
-      cases: [
-        'Restore from Done reports progress on both surfaces > the card shows the spawn label instead of Paused',
-        'Restore from Done reports progress on both surfaces > the detail shows the launch overlay, not the dead terminal and not a Resume button',
-      ],
-    },
-  ],
-  'ui/monitor_writes_reach_board.rs': [
-    {
-      why: 'On a page that does not hear of a change in another window, both files fail in it',
-      cases: [
-        'the main window hears about a write from the detached monitor > task:changedInOtherWindow for the open project reloads the board',
-      ],
-    },
-  ],
-  'ui/task_activity_indicators.rs': [
-    {
-      why: 'On a page where a card without an agent has a bar, both files fail in it',
-      cases: [
-        'Task Activity Indicators > exited idle without usage > exited session does not show initializing bar',
-        'Task Activity Indicators > exited idle without usage > stale exited session with null session_id does not show initializing bar',
-      ],
-    },
-    {
-      why: 'On a page whose bar for a paused or waiting agent does not show, both files fail in it',
-      cases: [
-        'Task Activity Indicators > suspended idle without usage > suspended task shows neither activity icon, and a "Paused" bottom bar with pause icon',
-        'Task Activity Indicators > queued idle without usage > queued task shows "Queued..." bottom bar with a still clock',
-      ],
-    },
-  ],
   'ui/notification_events.rs': [
     {
       why: 'On a page that does not hear which sound to play, both files fail in it',
@@ -287,42 +229,6 @@ const NOT_BROKEN = {
 
 /** Differences that come from what an old file does for its next case on the same page. Each case in Rust has a page of its own. */
 const CLEANED_UP = {
-  'ui/ssh_settings.rs': [
-    {
-      broken: 'no key arrives',
-      why: 'After each case the old file closes the settings with Escape',
-      cases: [
-        'shows an empty list and the ssh client it found',
-        'asks for the ssh client again when the tab opens, past the answer main has kept',
-        'adds a host through the fingerprint step and shows it connected',
-        'choosing a key file > fills the path from the picker, and keeps Add host disabled until there is one',
-        'choosing a key file > lands nowhere when Add host is cancelled while the file dialog is open, and a reopened form has no stale path',
-        'stays closed when Cancel is pressed while the host key is still being read',
-        'locks the address field of Add host while its key is being read, so the answer cannot land on another address',
-        'locks the address field of a host edit while the new address\'s key is being read',
-        'clears the password after a refused add, and keeps the rest of the form',
-        'shows an unreachable host with ssh\'s words, and reconnecting clears it',
-        'a host whose key changed > shows the key before and now, and trusts nothing until the user confirms',
-        'a host whose key changed > trusts the fingerprint it showed, and closes',
-        'asks before removing a host, and removing takes the row away',
-        'address suggestions from the SSH config > suggests names from the config as you type, with the machine each one is, and a pick fills the address',
-        'address suggestions from the SSH config > offers nothing for an address that is not a config name, and Continue is not covered by a list',
-        'editing a host in place > saves a new name at once, with no key to trust',
-        'editing a host in place > shows the new address\'s key first, and saves the address only once it is trusted',
-        'editing a host in place > needs a new sign-in with a new address when the key Kangentic made was for the old one',
-        'editing a host in place > keeps the form open with the reason in place when saving is refused, and drops the password',
-      ],
-    },
-  ],
-  'ui/mobile_devices_settings.rs': [
-    {
-      broken: 'half of the test ids are gone',
-      why: 'The project that the old file makes for its other cases cannot be made, and this case has a page without one',
-      cases: [
-        'Mobile Devices settings tab > tab appears below the separator and is visible with no project open',
-      ],
-    },
-  ],
   'ui/model_picker_aliases.rs': [
     {
       broken: 'no key arrives',
@@ -356,6 +262,15 @@ const CLEANED_UP = {
         'Model combobox with floating aliases > a press outside the field commits typed "Opus" as the alias while focus stays in the field',
         'Model combobox with floating aliases > a field holding an older version opens with the section expanded and names the newer version',
         'Model combobox with floating aliases > a query that matches only a specific version opens the section on its own',
+      ],
+    },
+  ],
+  'ui/settings_shown_before_saved_rust_only.rs': [
+    {
+      broken: 'no key arrives',
+      why: 'It ends with the settings closed by Escape, for the next case',
+      cases: [
+        'Theme > a tile picked before the follow switch is saved becomes the dark theme of the pair',
       ],
     },
   ],

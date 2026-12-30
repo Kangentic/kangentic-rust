@@ -310,6 +310,8 @@ fn finds_by_title() {
 - **`File::free` plays the cases on any worker, and each opens its own page.** That costs no start of a browser, because the worker keeps
   its own. `File::sharing` is for cases that only read one page: `shared` makes it once for each worker. `File::in_order` plays them one after
   the other.
+- **A long file has parts,** in a folder with its name: `settings_accounts/rows.rs` beside `settings_accounts.rs`, which has the list of cases. A
+  change of a part, or of another file that one takes from by `super::`, makes the file play again.
 - **What fills the stand-in** is a script in `tests/screens/seeds/<name>.js`, taken with `include_str!` and `launch_seeded`.
 - **A board with one task whose agent runs** is `OneAgent` in `tests/one_agent.rs`. A test names only what is different: the task, the settings, the
   column, or what the agent does.
@@ -322,8 +324,8 @@ fn finds_by_title() {
 - **What a page cannot do yet is built in `browser-page`,** with a question to Playwright beside it. Dialogs and uploads are
   missing there. Never look for a way around it in a test.
 
-A file that moves from TypeScript keeps the names of its cases, with the group before them: `The board > opens a card`. Commit the new file
-beside the old one. Then `/run-on-github proof <names>` plays both on GitHub, about ten files in one run, and
+A file that moves from TypeScript keeps the names of its cases, with the group before them: `The board > opens a card`. A `<name>.rust.spec.ts`
+becomes `<name>_rust_only.rs`, and its proof plays on the port alone. Commit the new file beside the old one. Then `/run-on-github proof <names>` plays both on GitHub, about ten files in one run, and
 
 ```
 node scripts/port-spec/same-tests.mjs --move <number of the run>
