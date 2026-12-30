@@ -130,8 +130,11 @@ mod completed_task_view;
 mod config_write_failed_toast;
 mod context_bar_effort;
 mod context_bar_fold;
+mod context_bar_popover;
 mod context_bar_shell_pill;
+mod context_bar_tool_breakdown;
 mod context_bar_version_pill;
+mod controls_have_names;
 mod conversation_auto_follow;
 mod conversation_expired_toast;
 mod conversation_open_position;
@@ -144,6 +147,7 @@ mod conversation_search;
 mod conversation_viewer;
 mod conversation_window_workspace_restore;
 mod cross_project_pages_command_terminal;
+mod cursor_context_bar;
 mod cycle_shortcuts;
 mod dictation_settings_search;
 mod diff_file_switch_no_flash;
@@ -151,10 +155,18 @@ mod diff_laid_out_state;
 mod diff_swap_stale_view_model;
 mod diff_view_mode_preference;
 mod diff_viewer_theme_preview;
+mod done_card_labels;
+mod feature_usage_telemetry;
 mod git_hold_prompt_setting;
+mod graphics_recovery;
 mod handoff_suspend_preserves_spawn_label;
+mod hotkeys_settings;
+mod idle_hint_activity_log;
 mod idle_timeout_toast;
+mod idle_toast;
+mod image_compression;
 mod kebab_menu_escape_guard;
+mod kimi_subagent_activity_log;
 mod knowledge_graph_context;
 mod notifications_tab;
 mod playwright_answers_rust_only;
@@ -387,7 +399,10 @@ pub const FILES: &[(&str, &File)] = &[
     ("command_terminal_browser", &command_terminal_browser::FILE),
     ("command_terminal_earlier", &command_terminal_earlier::FILE),
     ("command_terminal_gaps", &command_terminal_gaps::FILE),
-    ("command_terminal_launch_overlay", &command_terminal_launch_overlay::FILE),
+    (
+        "command_terminal_launch_overlay",
+        &command_terminal_launch_overlay::FILE,
+    ),
     ("command_terminal_rail", &command_terminal_rail::FILE),
     ("command_terminal_rename", &command_terminal_rename::FILE),
     ("command_terminal_shell", &command_terminal_shell::FILE),
@@ -406,20 +421,45 @@ pub const FILES: &[(&str, &File)] = &[
     ),
     ("context_bar_effort", &context_bar_effort::FILE),
     ("context_bar_fold", &context_bar_fold::FILE),
+    ("context_bar_popover", &context_bar_popover::FILE),
     ("context_bar_shell_pill", &context_bar_shell_pill::FILE),
+    (
+        "context_bar_tool_breakdown",
+        &context_bar_tool_breakdown::FILE,
+    ),
     ("context_bar_version_pill", &context_bar_version_pill::FILE),
+    ("controls_have_names", &controls_have_names::FILE),
     ("conversation_auto_follow", &conversation_auto_follow::FILE),
-    ("conversation_expired_toast", &conversation_expired_toast::FILE),
-    ("conversation_open_position", &conversation_open_position::FILE),
+    (
+        "conversation_expired_toast",
+        &conversation_expired_toast::FILE,
+    ),
+    (
+        "conversation_open_position",
+        &conversation_open_position::FILE,
+    ),
     ("conversation_paging", &conversation_paging::FILE),
-    ("conversation_pill_disabled_state", &conversation_pill_disabled_state::FILE),
-    ("conversation_pill_session_flips", &conversation_pill_session_flips::FILE),
+    (
+        "conversation_pill_disabled_state",
+        &conversation_pill_disabled_state::FILE,
+    ),
+    (
+        "conversation_pill_session_flips",
+        &conversation_pill_session_flips::FILE,
+    ),
     ("conversation_route_tabs", &conversation_route_tabs::FILE),
     ("conversation_scrollbar", &conversation_scrollbar::FILE),
     ("conversation_search", &conversation_search::FILE),
     ("conversation_viewer", &conversation_viewer::FILE),
-    ("conversation_window_workspace_restore", &conversation_window_workspace_restore::FILE),
-    ("cross_project_pages_command_terminal", &cross_project_pages_command_terminal::FILE),
+    (
+        "conversation_window_workspace_restore",
+        &conversation_window_workspace_restore::FILE,
+    ),
+    (
+        "cross_project_pages_command_terminal",
+        &cross_project_pages_command_terminal::FILE,
+    ),
+    ("cursor_context_bar", &cursor_context_bar::FILE),
     ("cycle_shortcuts", &cycle_shortcuts::FILE),
     (
         "dictation_settings_search",
@@ -442,13 +482,24 @@ pub const FILES: &[(&str, &File)] = &[
         "diff_viewer_theme_preview",
         &diff_viewer_theme_preview::FILE,
     ),
+    ("done_card_labels", &done_card_labels::FILE),
+    ("feature_usage_telemetry", &feature_usage_telemetry::FILE),
     ("git_hold_prompt_setting", &git_hold_prompt_setting::FILE),
+    ("graphics_recovery", &graphics_recovery::FILE),
     (
         "handoff_suspend_preserves_spawn_label",
         &handoff_suspend_preserves_spawn_label::FILE,
     ),
+    ("hotkeys_settings", &hotkeys_settings::FILE),
+    ("idle_hint_activity_log", &idle_hint_activity_log::FILE),
     ("idle_timeout_toast", &idle_timeout_toast::FILE),
+    ("idle_toast", &idle_toast::FILE),
+    ("image_compression", &image_compression::FILE),
     ("kebab_menu_escape_guard", &kebab_menu_escape_guard::FILE),
+    (
+        "kimi_subagent_activity_log",
+        &kimi_subagent_activity_log::FILE,
+    ),
     ("knowledge_graph_context", &knowledge_graph_context::FILE),
     ("notifications_tab", &notifications_tab::FILE),
     (
