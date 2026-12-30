@@ -43,7 +43,7 @@ pub fn chromium() -> Option<PathBuf> {
 }
 
 /// How many tests use the browser at once. Each opens up to six pages in it. With one test for each of 32 processors a page took more
-/// than the five seconds it has to open.
+/// than five seconds to open.
 const AT_ONCE: usize = 4;
 
 /// The turn of a test at the browser.
