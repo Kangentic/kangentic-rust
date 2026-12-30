@@ -311,11 +311,10 @@ fn finds_by_title() {
   its own. `File::sharing` is for cases that only read one page: `shared` makes it once for each worker. `File::in_order` plays them one after
   the other.
 - **A long file has parts,** in a folder with its name: `settings_accounts/rows.rs` beside `settings_accounts.rs`, which has the list of cases. A
-  change of a part, or of another file that one takes from by `super::`, makes the file play again.
+  change of a part, of another file that one takes from by `super::`, or of a text taken with `include_str!`, makes the file play again.
 - **What fills the stand-in** is a script in `tests/screens/seeds/<name>.js`, taken with `include_str!` and `launch_seeded`.
 - **A board with one task whose agent runs** is `OneAgent` in `tests/one_agent.rs`. A test names only what is different: the task, the settings, the
   column, or what the agent does.
-- **A long file has parts,** such as `tests/screens/command_terminal/panels.rs`. The list of its cases stays in the file above them.
 - **A function that runs in the page stays JavaScript,** as a text. Keep it small, and compare in Rust.
 - **Never wait until no toast is there.** Most go by themselves while the test waits, so it would pass also when one came that should not. The layer
   fails such an assertion. `assert_eq!(page.get_by_test_id("toast").count(), 0)` looks once, after something that shows that the step is over. For a toast
