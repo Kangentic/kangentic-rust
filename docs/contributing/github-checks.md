@@ -118,7 +118,8 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
   does it for any crate.
 - **`Own Parts`** plays the tests of the parts that stand in for a library, such as `drag` and `charts`, those in a page too. It fails
   when no test of a part runs one of its lines. It runs on Windows, where the answers of the libraries were recorded: Linux has other fonts. A pull request does not play the ones in a page. `port-check.mjs` does, for a card that changes such a part.
-- **`Electron`** plays the frozen app's own unit tests, and the shared specs of `tests/app/` on that app. Its code never changes, and the specs, the
+- **`Electron`** plays the frozen app's own unit tests, and on that app the shared specs of `tests/app/` and the screen tests in Rust,
+  whose program each of its four screen jobs compiles. Its code never changes, and the specs, the
   helpers and the packages do. A spec that no longer tells what 0.74.0 does fails only here. The unit tests get a newer Node than all other
   jobs, because on Linux an older one hears no change beside a folder it may not read.
 - **`Web Demo`** builds the demo of the website and plays its tests in a browser. It puts nothing online. The job fetches `wasm-opt` first,
