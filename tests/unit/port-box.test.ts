@@ -520,7 +520,7 @@ describe('port-box.mjs', () => {
     expect(readArguments(['mutants', 'run-guard', 'crates/main/run-guard/src/fence.rs'])).toEqual({ what: 'mutants', inside: ['run-guard', 'crates/main/run-guard/src/fence.rs'] });
     expect(readArguments(['mutants', 'git-core', '--shard=3/20', '--re=replace a::b']).inside).toEqual(['git-core', '--shard=3/20', '--re=replace a::b']);
     expect(() => readArguments(['shell', '--devtools'])).toThrow('port-box: ');
-    expect(() => readArguments(['ignored', 'pty-host', '--devtools'])).toThrow('is for the app');
+    expect(() => readArguments(['ignored', 'pty-host', '--devtools'])).toThrow('only for the crates that have those tools');
     expect(readArguments(['window'])).toEqual({ what: 'window', inside: [] });
     expect(readArguments(['window', 'system', 'speed', '--rounds=5'])).toEqual({ what: 'window', inside: ['system', 'speed', '--rounds=5'] });
     for (const wrong of [['mutants'], ['mutants', 'git-core', '--shard=20/20'], ['mutants', 'git-core', '--shard=1'], ['mutants', 'git-core', '--re='], ['mutants', '--shard=0/2'], ['test', '--re=a'], ['mutants', 'run-guard', '/etc/passwd'], ['lines', 'a', 'b'], ['specs', '--oldest-git'], ['install', 'dmg'], ['package', 'deb'], ['window', 'no-such-part'], ['window', '--oldest-git'], [], ['ignored', 'a', 'b'], ['ignored', '1/2', 'a'], ['test', '1/2'], ['ignored', '--original'], ['tests'], ['test', '--ignored'], ['test', 'a', '--include-ignored'], ['test', 'a', 'b'], ['test', '--original'], ['specs', '--vm'], ['bench', 'many'], ['bench', '8', '20'], ['bench', '--devtools'], ['bench', '--rounds=0'], ['specs', '--rounds=3'], ['tools', '--original'], ['specs', '--screens', '--small']]) {

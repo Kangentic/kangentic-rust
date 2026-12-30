@@ -102,7 +102,7 @@ export function readArguments([what, ...rest]) {
     if (part) parseShardArgument(part);
     // Cargo takes the feature only when the crate that has it is among the chosen ones. A part is cut from all of them.
     if (switches.includes(TOOLS) && words.some((crate) => crate !== part && !WITH_TOOLS.includes(crate) && !WITH_TOOLS.includes(`kangentic-${crate}`))) {
-      throw new Error(`port-box: ${TOOLS} is for the app and its core. Give ${WITH_TOOLS.join(' or ')}, or no crate`);
+      throw new Error(`port-box: ${TOOLS} is only for the crates that have those tools. Give ${WITH_TOOLS.join(' or ')}, or no crate`);
     }
     return { what, inside: [...words, ...switches] };
   }
