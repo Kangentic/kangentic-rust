@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { askAboutPages, connectAsAgent, startSite } from '../../tests/app/end-to-end/session-page-steps.mjs';
 import { sleep } from '../../scripts/port-bench/cdp.mjs';
 import { openLinuxWindow } from '../../scripts/port-bench/linux-window.mjs';
-import { testProjectName } from '../../scripts/port-bench/test-project.mjs';
+import { firstProject, testProjectName } from '../../scripts/port-bench/test-project.mjs';
 import { isTestBox } from '../../scripts/port-spec/box.mjs';
 import { bridgeScript } from '../../scripts/port-spec/page-bridge.mjs';
 import { readShapes } from '../../scripts/port-spec/shapes.mjs';
@@ -69,7 +69,7 @@ async function openTask(agent, { isShown = true } = {}) {
   git('commit', '--quiet', '--allow-empty', '-m', 'start');
 
   const env = {
-    ...process.env, KANGENTIC_DATA_DIR: data, KANGENTIC_TELEMETRY: '0', KANGENTIC_ERROR_REPORTING: '0', KANGENTIC_ANNOUNCEMENTS_URL: 'http://127.0.0.1:9/',
+    ...process.env, ...firstProject(), KANGENTIC_DATA_DIR: data, KANGENTIC_TELEMETRY: '0', KANGENTIC_ERROR_REPORTING: '0', KANGENTIC_ANNOUNCEMENTS_URL: 'http://127.0.0.1:9/',
   };
   const window = await openLinuxWindow({ executable: program, args: ['--unfocused'], env });
   const { page } = window;
