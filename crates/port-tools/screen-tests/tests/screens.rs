@@ -6,12 +6,14 @@ mod board_config;
 mod board_draws_what_shows_rust_only;
 mod board_gaps_projects;
 mod browser_page_rust_only;
+mod changes_menus_escape;
 mod changes_panel_keyboard_nav;
 mod combobox_current_row_check;
 mod cycle_shortcuts;
 mod dictation_settings_search;
 mod git_hold_prompt_setting;
 mod handoff_suspend_preserves_spawn_label;
+mod knowledge_graph_context;
 mod notifications_tab;
 mod playwright_answers_rust_only;
 mod project_sidebar_search;
@@ -33,6 +35,7 @@ pub const FILES: &[(&str, &File)] = &[
     ),
     ("board_gaps_projects", &board_gaps_projects::FILE),
     ("browser_page_rust_only", &browser_page_rust_only::FILE),
+    ("changes_menus_escape", &changes_menus_escape::FILE),
     (
         "changes_panel_keyboard_nav",
         &changes_panel_keyboard_nav::FILE,
@@ -51,6 +54,7 @@ pub const FILES: &[(&str, &File)] = &[
         "handoff_suspend_preserves_spawn_label",
         &handoff_suspend_preserves_spawn_label::FILE,
     ),
+    ("knowledge_graph_context", &knowledge_graph_context::FILE),
     ("notifications_tab", &notifications_tab::FILE),
     (
         "playwright_answers_rust_only",
