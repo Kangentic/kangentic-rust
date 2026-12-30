@@ -105,11 +105,14 @@ fn plain_value(value: &str) -> Option<String> {
     let (mut plain, mut is_quoted) = (String::new(), false);
     let mut letters = value.chars();
     while let Some(letter) = letters.next() {
-        match letter {
-            '\\' => plain.push(letters.next().filter(|next| matches!(next, '\\' | '"'))?),
-            '"' => is_quoted = !is_quoted,
-            '#' | ';' if !is_quoted => break,
-            letter => plain.push(letter),
+        if letter == '\\' {
+            plain.push(letters.next().filter(|next| matches!(next, '\\' | '"'))?);
+        } else if letter == '"' {
+            is_quoted = !is_quoted;
+        } else if !is_quoted && matches!(letter, '#' | ';') {
+            break;
+        } else {
+            plain.push(letter);
         }
     }
     Some(plain.trim_end().to_owned())
@@ -209,5 +212,21 @@ mod tests {
             RepositoryConfig::read(Path::new("not there")),
             RepositoryConfig::default()
         );
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_hides_all_it_may_say() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("config");
+        // A byte that is no UTF-8 stands in a value nobody asks for.
+        let text = b"[user]\n\tname = \xff\n[core]\n\tworktree = /real\n";
+        fs::write(&file, text).unwrap();
+        let read = RepositoryConfig::read(&file);
+        assert_eq!(read.work_trees, ["/real"]);
+        assert!(!read.hides_remotes && !read.hides_work_tree);
+        // A folder is there and has nothing to read.
+        let refused = RepositoryConfig::read(folder.path());
+        assert!(refused.hides_remotes && refused.hides_work_tree);
+        assert!(refused.work_trees.is_empty() && refused.local_remotes.is_empty());
     }
 }
