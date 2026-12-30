@@ -14,7 +14,7 @@ use kangentic_run_guard::RunGuard;
 use super::agents::{PreviewAgents, without_the_session};
 use super::data::TASK_TAG;
 use super::files::{Files, Running, is_alive, running_previews, turn_to_start};
-use super::follow::follow;
+use super::follow::{Asked, follow};
 use super::kept_page::Found;
 use super::kept_program;
 use super::options::{Kind, NO_ACTIVITY_HOLD, Open};
@@ -44,22 +44,7 @@ const SHUTDOWN: Duration = Duration::from_secs(45);
 const START: Duration = Duration::from_secs(30);
 const LOOK_AGAIN: Duration = Duration::from_millis(250);
 
-/// What the script gets when the app that somebody works in does not start. It takes a 1 for the word of a program that was kept
-/// before there was `--live`, and builds one that knows it.
-const LIVE_DID_NOT_START: u8 = 2;
-
 pub fn open(place: &Place, open: &Open) -> Result<ExitCode, AppError> {
-    let opened = open_from_here(place, open);
-    match opened {
-        Err(error) if open.kind.is_live() => {
-            eprintln!("kangentic-app: {error}");
-            Ok(ExitCode::from(LIVE_DID_NOT_START))
-        }
-        opened => opened,
-    }
-}
-
-fn open_from_here(place: &Place, open: &Open) -> Result<ExitCode, AppError> {
     let is_live = open.kind.is_live();
     let in_background = open.kind.opens_in_background();
     let (what, command) = if is_live {
@@ -83,7 +68,12 @@ fn open_from_here(place: &Place, open: &Open) -> Result<ExitCode, AppError> {
         println!("[preview] Checkout:     {}", worktree.display());
         if is_open_already(place, in_background)? {
             println!(
-                "[preview] The app of this checkout is open already, and its window came to the front."
+                "[preview] The app of this checkout is open already{}",
+                if in_background {
+                    ", and its window stays where it is."
+                } else {
+                    ", and its window came to the front."
+                }
             );
             return Ok(ExitCode::SUCCESS);
         }
@@ -111,7 +101,7 @@ fn open_from_here(place: &Place, open: &Open) -> Result<ExitCode, AppError> {
         None
     };
     let from = kept.unwrap_or_else(|| {
-        // Cargo has built the app alone. An older one of these is better than none, so a failure does not end it.
+        // Nothing may stand beside this program yet. An older one of these is better than none, so a failure does not end it.
         if let Err(error) = finish(beside_build(worktree), "cargo") {
             println!("[preview] What the app starts from beside itself did not build: {error}");
         }
@@ -167,6 +157,7 @@ fn open_from_here(place: &Place, open: &Open) -> Result<ExitCode, AppError> {
     if let Some(named) = named_data_dir().filter(|_| is_live) {
         supervisor.env(DATA_DIR, named);
     }
+    let asked = (is_live && is_kept).then(|| Asked::hear(files.clone()));
     let started = start_detached(&mut supervisor)
         .map_err(AppError::io("cannot start the preview's supervisor"))?;
 
@@ -207,9 +198,12 @@ fn open_from_here(place: &Place, open: &Open) -> Result<ExitCode, AppError> {
             "[preview]   It ends together with the program that started it, which lets nothing out."
         );
     }
-    if let Some(pid) = pid.filter(|_| is_live && is_kept) {
+    if is_live && pid.is_none() {
+        return Ok(ExitCode::FAILURE);
+    }
+    if let Some((pid, asked)) = pid.zip(asked) {
         println!("[preview]   Stop:    Ctrl+C, or close the window");
-        return Ok(follow(&files, pid));
+        return Ok(follow(&files, pid, &asked));
     }
     if !open.without_watcher && !is_live {
         // From the copy, so cargo can build this program while somebody watches.

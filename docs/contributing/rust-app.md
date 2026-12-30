@@ -10,6 +10,9 @@ sources:
   - resource: crates/app/src/live.rs
   - resource: crates/app/src/preview.rs
   - resource: crates/app/src/preview/updates.rs
+  - resource: crates/app/src/preview/markup.rs
+  - resource: crates/app/src/preview/stale.rs
+  - resource: crates/app/src/preview/follow.rs
   - resource: scripts/port-preview.mjs
   - resource: crates/app/src/clean.rs
   - resource: crates/main/run-guard/src/lib.rs
@@ -63,7 +66,7 @@ minimized then. A preview never takes the keyboard and needs no flag for it.
 included, and keeps the app up to date while you work in it. The app opens at once with the program and the page that were built last. What is newer
 is built behind the window. The command stays in the terminal and prints the log. Ctrl+C, a closed terminal and a closed window all end it, and the
 agents are paused first. A second Ctrl+C does not wait for that. `--stop` and `--status` work as for a preview, and a second start shows the window that is open.
-`--status` ends with 0 here also when all is built and waits for the restart, because the notice tells of that.
+`--status` ends with 3 for as long as the window offers a restart.
 
 `cargo run -p kangentic-app --features devtools -- live` starts the same app and returns, because Windows lets Cargo write no program that runs.
 
@@ -94,6 +97,7 @@ server of the page, Tailwind, the window and its core. The window opens minimize
 |---|---|
 | `--fresh` | Opens no project, so the Welcome screen shows. |
 | `--real-agents` | Its agents are the real Claude, on the cheapest model at the lowest effort. It costs tokens. See below. |
+| `--as-live` | Takes a change as the app you work in does: a new core and a whole new page wait, and the window offers a restart. |
 | `--env KEY=VALUE` | Sets a variable for the preview. Repeat it for more. Never a secret, none that a preview finds its data by, such as `TEMP`, and none of an agent's session, such as `CLAUDE_CONFIG_DIR`. |
 | `--no-watch` | Prints no command to watch the preview with. |
 | `--wait --port=<port>` | Waits until that preview ends. Exit code 0: ended cleanly. 1: nothing to watch. 2: crashed. 3: gone without a word. |

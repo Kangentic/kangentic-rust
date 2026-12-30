@@ -58,7 +58,7 @@ pub use self::options::{
 };
 pub use self::together::wait_until_inside;
 pub use self::window::{
-    EPHEMERAL_ARGUMENT, OfTheCore, WINDOW, hear_the_supervisor, show_minimized,
+    EPHEMERAL_ARGUMENT, OPEN_ELSEWHERE, OfTheCore, WINDOW, hear_the_supervisor, show_minimized,
 };
 
 use crate::error::AppError;

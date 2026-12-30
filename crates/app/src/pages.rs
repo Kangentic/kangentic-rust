@@ -164,7 +164,7 @@ pub struct Opening {
     pub without_graphics_card: bool,
     /// Whether no window may take the keyboard from the program in front.
     pub unfocused: bool,
-    /// In a preview that holds until a person restores its main window, as `previewStaysInBackground()` has it.
+    /// With live updates that holds until a person restores the main window.
     pub until_restored: bool,
 }
 

@@ -665,7 +665,9 @@ async function openLive(app) {
   app.output = '';
   app.code = undefined;
   const browser = `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=${app.debugging}`;
-  const child = spawn(process.execPath, [commandOf(app.folder), '--live', '--unfocused', '--env', browser], { cwd: app.folder });
+  // The folder is removed at the end, so it is never one that the shell names for another app.
+  const { KANGENTIC_DATA_DIR: _, ...env } = process.env;
+  const child = spawn(process.execPath, [commandOf(app.folder), '--live', '--unfocused', '--env', browser], { cwd: app.folder, env });
   for (const stream of [child.stdout, child.stderr]) stream.on('data', (text) => { app.output += text; });
   app.ended = once(child, 'close').then(([code]) => { app.code = code; return code; });
   await until('the app to say its number', () => app.code !== undefined || /PID: +\d+/.test(app.output), FIRST_PAGE_MS);
@@ -673,7 +675,10 @@ async function openLive(app) {
   app.pid = Number(worded(app.output, 'PID'));
   app.log = worded(app.output, 'Log');
   await until('its window', () => logOf(app).includes('The window is process'), 60_000);
-  app.data = dataOf(app);
+  const data = dataOf(app);
+  assert.equal(path.dirname(data), path.join(process.env.LOCALAPPDATA, 'kangentic-port'), 'its data is where a checkout has it');
+  assert.match(path.basename(data), /^app-[0-9a-f]+$/, 'and has the name of the clone');
+  app.data = data;
   await attach(app);
 }
 

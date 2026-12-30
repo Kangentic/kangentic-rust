@@ -2,7 +2,7 @@
 /**
  * Opens a preview of the Rust app from this worktree, asks one how far it is, or stops it. The options are those of the program:
  *
- *   node scripts/port-preview.mjs [--fresh] [--real-agents] [--no-watch] [--env KEY=VALUE]...
+ *   node scripts/port-preview.mjs [--fresh] [--real-agents] [--as-live] [--no-watch] [--env KEY=VALUE]...
  *   node scripts/port-preview.mjs --status [--wait [--within=<seconds>]]
  *   node scripts/port-preview.mjs --restart
  *   node scripts/port-preview.mjs --stop [--port=<port>]
@@ -35,7 +35,10 @@ function dataHome() {
   return process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share');
 }
 
-/** The program that was kept last. `shelf.rs` writes the list last, so one without it is not whole. */
+/**
+ * The program that was kept last. `shelf.rs` writes the list last, so one without it is not whole. One whose list has no code of its
+ * sources is from before there was `--live`, and does not know that word (`knows_code` of crates/app/src/preview/kept_page.rs).
+ */
 function keptProgram() {
   const home = dataHome();
   if (!home) return null;
@@ -45,13 +48,18 @@ function keptProgram() {
   try { entries = fs.readdirSync(shelf); } catch { /* none was kept yet */ }
   for (const name of entries.filter((entry) => !entry.startsWith('part-'))) {
     try {
-      const written = fs.statSync(path.join(shelf, name, 'made-from.json')).mtimeMs;
+      const list = path.join(shelf, name, 'made-from.json');
+      const written = fs.statSync(list).mtimeMs;
       const file = path.join(shelf, name, 'files', program);
-      if (fs.existsSync(file)) found.push({ file, written });
+      const knowsItsKind = () => !isLive || Object.keys(JSON.parse(fs.readFileSync(list, 'utf8')).made_from.code ?? {}).length > 0;
+      if (fs.existsSync(file) && knowsItsKind()) found.push({ file, written });
     } catch { /* it is on its way out */ }
   }
   return found.sort((one, other) => other.written - one.written)[0]?.file ?? null;
 }
+
+/** What was started last. */
+let running = null;
 
 /**
  * Runs our program with the words of this command, and answers its exit code. Null when it does not start.
@@ -69,6 +77,7 @@ function run(file, env) {
       stdio: isLive ? ['ignore', 'inherit', 'inherit'] : ['ignore', 'pipe', 'pipe'],
       detached: !isLive && process.platform === 'win32',
     });
+    running = started;
     started.stdout?.pipe(process.stdout);
     started.stderr?.pipe(process.stderr);
     started.once('error', (error) => {
@@ -79,8 +88,11 @@ function run(file, env) {
   });
 }
 
-// It ends once that program has, which closes the app first.
-if (isLive) for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => {});
+// It ends once that program has, which closes the app first. A terminal tells both of the first two. The third comes to this one alone.
+if (isLive) {
+  for (const signal of ['SIGINT', 'SIGHUP']) process.on(signal, () => {});
+  process.on('SIGTERM', () => running?.kill('SIGTERM'));
+}
 
 /** From a copy where it stays in the terminal, because Windows lets Cargo write no program that runs. */
 async function runBuilt() {
@@ -97,8 +109,7 @@ const built = path.join(checkout, 'target', 'debug', program);
 const kept = keptProgram();
 // The kept program is in no checkout. It takes this one for its own by the name of the program that Cargo would write here.
 let code = kept ? await run(kept, { KANGENTIC_COPIED_FROM: built }) : null;
-// One that was kept before there was `--live` answers 1. A newer one says 2 when the app does not start.
-if (code === null || (isLive && kept && code === 1)) {
+if (code === null) {
   console.log(`[preview] ${kept ? 'The program that was kept did not start' : 'No program was kept yet'}, so Cargo builds one.`);
   const build = spawnSync('cargo', ['build', '-p', 'kangentic-app', '--features', 'devtools'], { cwd: checkout, stdio: 'inherit' });
   if (build.error) console.error(`[preview] ${build.error.message}`);

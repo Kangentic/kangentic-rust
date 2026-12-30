@@ -422,7 +422,7 @@ pub fn open_preview(guard: &RunGuard, preview: &PreviewWindow) -> Result<ExitCod
     let _only = if is_live {
         match tauri::async_runtime::block_on(only_window::start(guard, None)) {
             Ok(Start::Opens(only)) => Some(only),
-            Ok(Start::IsOpen) => return Ok(ExitCode::SUCCESS),
+            Ok(Start::IsOpen) => return Ok(ExitCode::from(preview::OPEN_ELSEWHERE)),
             Err(error) => {
                 eprintln!("kangentic-app: cannot tell whether a window is open: {error}");
                 None
@@ -742,7 +742,7 @@ fn show(
         #[cfg(not(windows))]
         without_graphics_card: draws_without_graphics_card(settings),
         unfocused,
-        until_restored: is_preview,
+        until_restored: how.has_supervisor,
     });
     let displays = as_displays(&desks(app.handle())?);
     let saved = saved_window_bounds(settings, &displays);

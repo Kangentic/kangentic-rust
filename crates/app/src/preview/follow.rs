@@ -1,5 +1,5 @@
-//! Stays in the terminal beside the app that somebody works in, as `scripts/dev.js` does: prints what the log gets, and ends the app
-//! when the terminal is closed or somebody presses Ctrl+C there.
+//! Stays in the terminal beside the app that somebody works in: prints what the log gets, and ends the app when the terminal is
+//! closed or somebody presses Ctrl+C there.
 //!
 //! The app itself runs without this program. Whoever ends this one by force leaves the app as it is.
 
@@ -15,10 +15,37 @@ use super::files::{Files, is_alive, now_iso};
 
 const LOOK_AGAIN: Duration = Duration::from_millis(250);
 
-/// Until the supervisor with this number has ended, or somebody asked twice for the end. The second one skips the wait.
-pub fn follow(files: &Files, pid: u32) -> ExitCode {
-    let asked = Arc::new(AtomicU8::new(0));
-    hear_the_terminal(files.clone(), &asked);
+/// How often somebody in this terminal has asked for the end.
+pub struct Asked(Arc<AtomicU8>);
+
+impl Asked {
+    /// Hears it from now on. Before the supervisor starts, or a Ctrl+C in between would leave the app behind.
+    pub fn hear(files: Files) -> Self {
+        let asked = Arc::new(AtomicU8::new(0));
+        let count = Arc::clone(&asked);
+        // Without it Ctrl+C ends this program alone.
+        if let Ok(mut terminal) = tauri::async_runtime::block_on(async { Terminal::hear() }) {
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    terminal.says_end().await;
+                    if count.fetch_add(1, Ordering::Relaxed) == 0 {
+                        // The supervisor asks the app to close, as when somebody clicks there.
+                        let _ = fs::write(files.stop(), now_iso());
+                    }
+                }
+            });
+        }
+        Self(asked)
+    }
+
+    /// The second one skips the wait.
+    fn is_impatient(&self) -> bool {
+        self.0.load(Ordering::Relaxed) > 1
+    }
+}
+
+/// Until the supervisor with this number has ended, or somebody does not wait for that.
+pub fn follow(files: &Files, pid: u32, asked: &Asked) -> ExitCode {
     let mut log = File::open(files.log()).ok();
     loop {
         let runs = files.runs(pid, is_alive);
@@ -26,16 +53,22 @@ pub fn follow(files: &Files, pid: u32) -> ExitCode {
         if let Some(log) = &mut log {
             let _ = print_what_came(log, &mut io::stdout().lock());
         }
-        if !runs || asked.load(Ordering::Relaxed) > 1 {
+        if !runs || asked.is_impatient() {
             break;
         }
         thread::sleep(LOOK_AGAIN);
     }
     let ended = files.read_record().map(|record| record.exit_code);
-    match ended {
-        None | Some(0) => ExitCode::SUCCESS,
-        Some(_) => ExitCode::FAILURE,
+    if has_ended_well(ended, asked.is_impatient()) {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
     }
+}
+
+/// One that ended without a word has crashed, unless nobody waited for the word.
+fn has_ended_well(exit_code: Option<i32>, is_impatient: bool) -> bool {
+    exit_code.map_or(is_impatient, |code| code == 0)
 }
 
 /// A build prints more than one read takes. A terminal that is gone wants none of it.
@@ -46,42 +79,60 @@ fn print_what_came(log: &mut impl Read, terminal: &mut impl Write) -> io::Result
     terminal.flush()
 }
 
-fn hear_the_terminal(files: Files, asked: &Arc<AtomicU8>) {
-    let asked = Arc::clone(asked);
-    tauri::async_runtime::spawn(async move {
-        while terminal_says_end().await.is_ok() {
-            if asked.fetch_add(1, Ordering::Relaxed) == 0 {
-                // The supervisor asks the app to close, as when somebody clicks there.
-                let _ = fs::write(files.stop(), now_iso());
-            }
-        }
-    });
+/// What a terminal says when somebody presses Ctrl+C in it or closes it.
+#[cfg(windows)]
+struct Terminal {
+    stops: tokio::signal::windows::CtrlC,
+    breaks: tokio::signal::windows::CtrlBreak,
+    closes: tokio::signal::windows::CtrlClose,
 }
 
 #[cfg(windows)]
-async fn terminal_says_end() -> io::Result<()> {
-    use tokio::signal::windows::{ctrl_break, ctrl_c, ctrl_close};
-    let (mut stops, mut breaks, mut closes) = (ctrl_c()?, ctrl_break()?, ctrl_close()?);
-    tokio::select! {
-        _ = stops.recv() => {}
-        _ = breaks.recv() => {}
-        _ = closes.recv() => {}
+impl Terminal {
+    fn hear() -> io::Result<Self> {
+        use tokio::signal::windows::{ctrl_break, ctrl_c, ctrl_close};
+        Ok(Self {
+            stops: ctrl_c()?,
+            breaks: ctrl_break()?,
+            closes: ctrl_close()?,
+        })
     }
-    Ok(())
+
+    async fn says_end(&mut self) {
+        tokio::select! {
+            _ = self.stops.recv() => {}
+            _ = self.breaks.recv() => {}
+            _ = self.closes.recv() => {}
+        }
+    }
 }
 
 #[cfg(unix)]
-async fn terminal_says_end() -> io::Result<()> {
-    use tokio::signal::unix::{SignalKind, signal};
-    let mut stops = signal(SignalKind::interrupt())?;
-    let mut ends = signal(SignalKind::terminate())?;
-    let mut closes = signal(SignalKind::hangup())?;
-    tokio::select! {
-        _ = stops.recv() => {}
-        _ = ends.recv() => {}
-        _ = closes.recv() => {}
+struct Terminal {
+    stops: tokio::signal::unix::Signal,
+    ends: tokio::signal::unix::Signal,
+    closes: tokio::signal::unix::Signal,
+}
+
+#[cfg(unix)]
+impl Terminal {
+    /// Inside the runtime, which hears the system for it.
+    fn hear() -> io::Result<Self> {
+        use tokio::signal::unix::{SignalKind, signal};
+        Ok(Self {
+            stops: signal(SignalKind::interrupt())?,
+            ends: signal(SignalKind::terminate())?,
+            closes: signal(SignalKind::hangup())?,
+        })
     }
-    Ok(())
+
+    async fn says_end(&mut self) {
+        tokio::select! {
+            _ = self.stops.recv() => {}
+            _ = self.ends.recv() => {}
+            _ = self.closes.recv() => {}
+        }
+    }
 }
 
 #[cfg(test)]
@@ -103,12 +154,39 @@ mod tests {
 
         let files = Files::new(checkout.path(), 5174);
         files.make_folders().unwrap();
+        let asked = Asked(Arc::default());
+        // Nothing with this number holds the file, so the app has ended.
+        let ended = || format!("{:?}", follow(&files, u32::MAX - 1, &asked));
         for (code, expected) in [(0, ExitCode::SUCCESS), (1, ExitCode::FAILURE)] {
             files.write_record(code).unwrap();
-            // Nothing with this number holds the file, so the app has ended.
-            let ended = follow(&files, u32::MAX - 1);
-            assert_eq!(format!("{ended:?}"), format!("{expected:?}"));
+            assert_eq!(ended(), format!("{expected:?}"));
         }
         files.clear_record();
+        assert_eq!(
+            ended(),
+            format!("{:?}", ExitCode::FAILURE),
+            "without a word"
+        );
+    }
+
+    #[test]
+    fn only_whoever_does_not_wait_needs_no_word_of_the_end() {
+        for (exit_code, is_impatient, ended_well) in [
+            (Some(0), false, true),
+            (Some(1), true, false),
+            (None, false, false),
+            (None, true, true),
+        ] {
+            assert_eq!(has_ended_well(exit_code, is_impatient), ended_well);
+        }
+        let asked = Asked(Arc::default());
+        assert!(!asked.is_impatient());
+        asked.0.store(1, Ordering::Relaxed);
+        assert!(
+            !asked.is_impatient(),
+            "the first one waits for the app to close"
+        );
+        asked.0.store(2, Ordering::Relaxed);
+        assert!(asked.is_impatient());
     }
 }

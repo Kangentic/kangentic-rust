@@ -1,13 +1,13 @@
-//! What an app that somebody works in would get from a restart: `scripts/main-bundle-staleness.js`.
+//! What an app that somebody works in would get from a restart.
 //!
-//! The newest program is built and copied by the time it is told of here, so the restart waits for nothing. The original compares
-//! what its two builds wrote. Two programs of the same code are never the same bytes here, so this compares the code they were
-//! made from (`code.rs`), and only once the build has given another program.
+//! The newest program is built and copied by the time it is told of here, so the restart waits for nothing. Two programs of the
+//! same code are never the same bytes, so this compares the code they were made from (`code.rs`), and only once the build has
+//! given another program.
 
 use super::kept_page::MadeFrom;
 use super::parts::shows_in_page;
 
-/// The names of the original's lists are those of its bundles. The notice shows neither.
+/// What is in the list for the page. The notice shows neither.
 const PROGRAM: &str = "main";
 const PAGE: &str = "page";
 /// In every list that has the sources of the page that shows an artifact.

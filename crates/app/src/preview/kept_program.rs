@@ -58,8 +58,8 @@ pub fn best(place: &Place) -> Result<Option<Found>, AppError> {
 }
 
 /// Keeps the program that Cargo has written, by a build that began at `since` and wrote `newest`, and says what it is made from.
-/// `None` when a source was saved after that, or another command has written the program. The page that shows an artifact comes with it, when there is a finished
-/// one and that was begun at `viewer`.
+/// `None` when a source was saved after that, or another command has written the program. The page that shows an artifact comes
+/// with it, when there is a finished one and that was begun at `viewer`.
 pub fn keep_built(
     place: &Place,
     newest: &str,

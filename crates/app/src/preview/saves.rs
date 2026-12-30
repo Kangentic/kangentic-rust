@@ -15,7 +15,7 @@ use super::kept_page::{MADE_BY_A_TOOL, OF_ALL, add_all_in, name_in, read_content
 
 /// An editor writes a file in more than one step, and an agent writes more than one file.
 pub const SETTLES: Duration = Duration::from_millis(300);
-/// `DEBOUNCE_MS` of the original. Git writes the files of a merge one after the other.
+/// Git writes the files of a merge one after the other.
 pub const MERGE_SETTLES: Duration = Duration::from_secs(2);
 
 /// The system can tell of a save this long after it. It takes some milliseconds.
