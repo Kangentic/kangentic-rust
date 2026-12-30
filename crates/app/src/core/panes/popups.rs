@@ -24,6 +24,7 @@ use kangentic_ipc_handlers::app::Background as _;
 use kangentic_ipc_handlers::main_thread::MainThread;
 use kangentic_ipc_session_handlers::system::shell::ExternalLinks as _;
 use kangentic_ipc_session_handlers::system::windows::AppWindow as _;
+use kangentic_program::displays::rect;
 use kangentic_shared_types::BrowserPaneVisibility;
 use kangentic_startup::quit::clean_up::StepError;
 use kangentic_startup::windows::{
@@ -37,7 +38,6 @@ use tokio::time::timeout;
 use super::shown::{ShownPanes, is_for_a_person};
 use crate::core::desktop::Desktop;
 use crate::core::shared::OnTheDesk;
-use crate::displays::rect;
 use crate::window_messages::{
     Happened, OpenedWindow, Place, PopupOver, ShownMessage, Standing, WindowAct, WindowCall,
 };

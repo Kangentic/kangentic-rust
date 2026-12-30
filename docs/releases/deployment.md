@@ -5,7 +5,7 @@ description: "How an installer is made, what the app does about updates on each 
 tags: [release, auto-update, ci, signing]
 sources:
   - resource: crates/app/src/package.rs
-  - resource: crates/app/src/shipped.rs
+  - resource: crates/main/program/src/shipped.rs
   - resource: crates/app/tauri.conf.json
   - resource: crates/app/src/core/news.rs
     title: What the app has in place of an update engine
@@ -43,7 +43,7 @@ cargo run -p kangentic-app -- package
 
 It builds the installer of the system it runs on (`crates/app/src/package.rs`): with Tauri's bundler an NSIS installer on
 Windows and a dmg on macOS, and with `dpkg-deb` and `rpmbuild` a deb and an rpm on Linux. Then it opens the installer and compares every file in it with the list
-in `crates/app/src/shipped.rs`, and fails on one that is missing, changed or too many. It signs with nobody's name, installs nothing and sends nothing.
+in `crates/main/program/src/shipped.rs`, and fails on one that is missing, changed or too many. It signs with nobody's name, installs nothing and sends nothing.
 
 On Windows it adds Microsoft's C++ runtime and refuses to go on when the computer it runs on has none that is new enough. `--without-runtime`
 builds all the same, for that computer only. What is in each package, and what its installer does, is in

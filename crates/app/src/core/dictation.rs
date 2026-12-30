@@ -35,6 +35,8 @@ use kangentic_ipc_helpers::task_write_announce::SenderPage;
 use kangentic_ipc_session_handlers::transcription::{
     DictatedInput, DictationText, MicrophoneAccess, TranscriptionMessages, TranscriptionParts,
 };
+use kangentic_program::ProgramError;
+use kangentic_program::words::DICTATION_WORKER;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::ipc;
 use kangentic_transcription::client::{
@@ -61,7 +63,6 @@ use super::outside::{LogUntilQuit, SilentTelemetry};
 use super::pushes::Pushes;
 use super::shared::{OnTheDesk, Shared};
 use super::starting::Starting;
-use crate::error::AppError;
 use crate::messages::MAIN_PAGE;
 use crate::shipped::{SPEECH_FOLDER, libraries};
 use crate::window_messages::{BrowserProcess, Happened};
@@ -163,7 +164,7 @@ impl DictationSide {
 fn launcher(starting: &Starting) -> io::Result<Arc<dyn WorkerLauncher>> {
     Ok(Arc::new(kangentic_transcription::client::WorkerProgram {
         program: std::env::current_exe()?,
-        arguments: vec![crate::command::DICTATION_WORKER.into()],
+        arguments: vec![DICTATION_WORKER.into()],
         kills: starting.may_start.is_some(),
     }))
 }
@@ -227,15 +228,15 @@ mod no_network {
 }
 
 /// Becomes the worker with the speech library. It comes back only when it could not begin.
-pub fn become_dictation_worker() -> Result<std::process::ExitCode, AppError> {
+pub fn become_dictation_worker() -> Result<std::process::ExitCode, ProgramError> {
     // One thread, as the watchdog needs: a decode that holds it is what the watchdog is there to see.
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
-        .map_err(AppError::io("dictation cannot start its thread"))?;
+        .map_err(ProgramError::io("dictation cannot start its thread"))?;
     // Without the library a load fails, and the person reads why.
     let library = libraries(SPEECH_FOLDER)
-        .map_err(AppError::io("dictation cannot find its library"))?
+        .map_err(ProgramError::io("dictation cannot find its library"))?
         .unwrap_or_default();
     let worker = async {
         let options = EventLoopWatchdogOptions {

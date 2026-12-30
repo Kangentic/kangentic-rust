@@ -4,7 +4,7 @@
 //! corner, and what lies on it is measured from there in its own scale. A display never gets larger by that, so none
 //! covers another. With one display at the corner of the desktop these are the numbers Electron has.
 
-use kangentic_pop_out::{Display, Rect};
+pub use kangentic_program::displays::{as_displays, place};
 
 #[cfg(windows)]
 use crate::first_look::Border;
@@ -196,35 +196,6 @@ fn screens(app: &AppHandle) -> tauri::Result<Vec<Screen>> {
         !is_primary
     });
     Ok(screens)
-}
-
-pub fn rect(place: Place) -> Rect {
-    Rect {
-        x: place.x,
-        y: place.y,
-        width: place.width,
-        height: place.height,
-    }
-}
-
-pub fn place(rect: Rect) -> Place {
-    Place {
-        x: rect.x,
-        y: rect.y,
-        width: rect.width,
-        height: rect.height,
-    }
-}
-
-/// The displays, as the crates that hold the logic of the original's windows take them.
-pub fn as_displays(desks: &Desks) -> Vec<Display> {
-    let displays = desks.displays.iter();
-    displays
-        .map(|display| Display {
-            bounds: rect(display.bounds),
-            work_area: rect(display.work_area),
-        })
-        .collect()
 }
 
 /// `--ozone-platform` of the original. A desktop with Wayland draws the windows by X11 (`own_browser.rs`).

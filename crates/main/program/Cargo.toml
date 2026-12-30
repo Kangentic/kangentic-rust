@@ -1,0 +1,36 @@
+[package]
+name = "kangentic-program"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "What each program of the app knows of itself: its folders, the files beside it, and how it fails"
+
+# No original has more programs than one, so none of its files says this.
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+[dependencies]
+kangentic-app-link.workspace = true
+kangentic-core-link.workspace = true
+kangentic-crash-reports.workspace = true
+kangentic-pop-out.workspace = true
+kangentic-run-guard.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+# The names under which the app looks for what a package holds.
+kangentic-agent-common.workspace = true
+kangentic-agent-opencode.workspace = true
+kangentic-artifacts.workspace = true
+kangentic-startup.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+junction.workspace = true

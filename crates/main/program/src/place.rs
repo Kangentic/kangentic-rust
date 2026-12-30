@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use kangentic_run_guard::RunGuard;
 use sha2::{Digest, Sha256};
 
-use crate::error::AppError;
+use crate::ProgramError;
 
 /// Beside the daily app's folder and never in it. `kangentic-run-guard` checks that.
 const PORT_FOLDER: &str = "kangentic-port";
@@ -37,7 +37,7 @@ pub struct Place {
 
 impl Place {
     /// `flag` is what the start itself names. The variable goes before it.
-    pub fn find(flag: Option<&str>) -> Result<Self, AppError> {
+    pub fn find(flag: Option<&str>) -> Result<Self, ProgramError> {
         Ok(Self::of_checkout()?.with(named_data_dir(), flag))
     }
 
@@ -51,9 +51,9 @@ impl Place {
 
     /// With the folders of the checkout, whatever data folder is named. An app hands that name down to the shells in its
     /// terminals, and a preview that starts there is not that app's.
-    pub fn of_checkout() -> Result<Self, AppError> {
+    pub fn of_checkout() -> Result<Self, ProgramError> {
         let program =
-            original_program().map_err(AppError::io("cannot tell where this program is"))?;
+            original_program().map_err(ProgramError::io("cannot tell where this program is"))?;
         let home = data_home(|name| env::var_os(name))?;
         Ok(Self::of(checkout_around(&program), &home))
     }
@@ -75,8 +75,8 @@ impl Place {
         }
     }
 
-    pub fn checkout(&self) -> Result<&Path, AppError> {
-        self.checkout.as_deref().ok_or(AppError::NoCheckout)
+    pub fn checkout(&self) -> Result<&Path, ProgramError> {
+        self.checkout.as_deref().ok_or(ProgramError::NoCheckout)
     }
 }
 
@@ -113,7 +113,7 @@ pub fn folder_in(guard: &RunGuard, name: &str) -> io::Result<PathBuf> {
 }
 
 /// The folder a program may keep data in that no other computer needs.
-fn data_home(variable: impl Fn(&str) -> Option<OsString>) -> Result<PathBuf, AppError> {
+fn data_home(variable: impl Fn(&str) -> Option<OsString>) -> Result<PathBuf, ProgramError> {
     let folder = |name: &str| {
         variable(name)
             .filter(|value| !value.is_empty())
@@ -128,7 +128,7 @@ fn data_home(variable: impl Fn(&str) -> Option<OsString>) -> Result<PathBuf, App
         let home = || folder("HOME").map(|home| home.join(".local").join("share"));
         (folder("XDG_DATA_HOME").or_else(home), "HOME")
     };
-    found.ok_or(AppError::NoDataHome { variable })
+    found.ok_or(ProgramError::NoDataHome { variable })
 }
 
 /// A release never runs from a copy.
@@ -173,9 +173,21 @@ pub fn project_of(worktree: &Path) -> Option<PathBuf> {
         .then(|| kangentic.parent().map(Path::to_owned))?
 }
 
+/// A path as the original and Git write it. Windows puts `\\?\` before one whose links it followed.
+pub fn plain_path(path: &Path) -> PathBuf {
+    let text = path.to_string_lossy();
+    if let Some(share) = text.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{share}"));
+    }
+    match text.strip_prefix(r"\\?\") {
+        Some(short) => PathBuf::from(short),
+        None => path.to_path_buf(),
+    }
+}
+
 /// Two of these are equal when they name one file. Windows gives one path in more than one case.
 pub fn comparable(path: &Path) -> PathBuf {
-    let path = crate::core::plain_path(path);
+    let path = plain_path(path);
     if cfg!(windows) {
         PathBuf::from(path.to_string_lossy().to_lowercase())
     } else {
@@ -184,7 +196,6 @@ pub fn comparable(path: &Path) -> PathBuf {
 }
 
 /// A number that is the folder's own.
-#[cfg(webkit)]
 pub fn number_of(folder: &Path) -> [u8; 16] {
     let digest = Sha256::digest(folder.to_string_lossy().as_bytes());
     std::array::from_fn(|index| digest[index])
@@ -213,6 +224,18 @@ fn folder_name(checkout: &Path) -> String {
 mod tests {
     use super::*;
 
+    // runs-here: it only compares texts.
+    #[test]
+    fn a_resolved_path_is_written_without_its_long_form() {
+        for (long, short) in [
+            (r"\\?\C:\work", r"C:\work"),
+            (r"\\?\UNC\server\share\work", r"\\server\share\work"),
+            ("/home/dev", "/home/dev"),
+        ] {
+            assert_eq!(plain_path(Path::new(long)), Path::new(short));
+        }
+    }
+
     fn root() -> PathBuf {
         PathBuf::from(if cfg!(windows) { r"C:\work" } else { "/work" })
     }
@@ -231,7 +254,7 @@ mod tests {
     fn a_program_outside_a_checkout_has_one_folder() {
         let place = Place::of(None, &root());
         assert!(place.data_dir.ends_with("kangentic-port/app"));
-        assert!(matches!(place.checkout(), Err(AppError::NoCheckout)));
+        assert!(matches!(place.checkout(), Err(ProgramError::NoCheckout)));
     }
 
     #[test]
@@ -323,7 +346,7 @@ mod tests {
     fn says_which_variable_is_missing() {
         let refused = data_home(|_| Some(OsString::new()));
         assert!(
-            matches!(refused, Err(AppError::NoDataHome { .. })),
+            matches!(refused, Err(ProgramError::NoDataHome { .. })),
             "{refused:?}"
         );
     }

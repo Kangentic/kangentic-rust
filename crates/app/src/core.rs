@@ -106,6 +106,7 @@ use std::sync::Arc;
 
 use kangentic_core_link::{Claim, LinkError, Role, Services, claim};
 use kangentic_ipc_handlers::nothing_yet;
+use kangentic_program::ProgramError;
 use kangentic_run_guard::RunGuard;
 use tokio::runtime::Handle;
 
@@ -131,19 +132,18 @@ use self::services::{AfterTheBoard, SERVICES};
 use self::thread::DeskThread;
 #[cfg(windows)]
 use self::waiting_window::WaitingWindow;
-use crate::error::AppError;
 use crate::marks::mark;
 use crate::messages::{AskBuild, AskFirstBoard, BoardCanBeUsed, StopCore};
 
 /// Runs until somebody asks it to stop. `build` is what it says when a window asks which build it is.
-pub fn run(guard: &RunGuard, build: String) -> std::result::Result<ExitCode, AppError> {
+pub fn run(guard: &RunGuard, build: String) -> std::result::Result<ExitCode, ProgramError> {
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     let shares_pools = crate::memory_pools::share_memory_pools();
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .worker_threads(2)
         .build()
-        .map_err(AppError::io("the core cannot start its threads"))?;
+        .map_err(ProgramError::io("the core cannot start its threads"))?;
     let mut is_broken = false;
     let ended = runtime.block_on(async {
         // Before anything is opened, because only the one that has the claim may write.
@@ -160,7 +160,7 @@ pub fn run(guard: &RunGuard, build: String) -> std::result::Result<ExitCode, App
         }
         records.reports.send_earlier_failures().await;
         let desk = DeskThread::start_with(guard, Handle::current(), &records)
-            .map_err(AppError::io("the core cannot open its data folder"))
+            .map_err(ProgramError::io("the core cannot open its data folder"))
             .inspect_err(|_| records.end())?;
         mark("core-databases-open");
         #[cfg(windows)]

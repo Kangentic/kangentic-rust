@@ -5,9 +5,10 @@
 //!
 //! A path on an SSH host is none of this computer. Only a core with hosts takes one, and that runs in the test container.
 
-use std::path::{Component, Path, PathBuf};
+use std::path::{Component, Path};
 
 use kangentic_config::config::AppPaths;
+pub use kangentic_program::place::plain_path as plain;
 use kangentic_run_guard::RunRefused;
 use serde_json::Value;
 
@@ -42,18 +43,6 @@ struct Field<'a> {
     is_whole: bool,
     /// The folders beside it, which a part of a path is joined to.
     folders: &'a [&'a Path],
-}
-
-/// A path as the original and Git write it. Windows puts `\\?\` before one whose links it followed.
-pub fn plain(path: &Path) -> PathBuf {
-    let text = path.to_string_lossy();
-    if let Some(share) = text.strip_prefix(r"\\?\UNC\") {
-        return PathBuf::from(format!(r"\\{share}"));
-    }
-    match text.strip_prefix(r"\\?\") {
-        Some(short) => PathBuf::from(short),
-        None => path.to_path_buf(),
-    }
 }
 
 /// Refuses a message with a path outside the test projects in it, however deep. `name` is the message's.
@@ -250,18 +239,6 @@ pub mod tests {
         assert!(makes("", remote.clone(), true) && !makes("", remote.clone(), false));
         // A folder of this computer is checked beside a host too.
         assert!(!makes(&outside, remote, true) && !makes("", Value::Null, true));
-    }
-
-    // runs-here: it only compares texts.
-    #[test]
-    fn a_resolved_path_is_written_without_its_long_form() {
-        for (long, short) in [
-            (r"\\?\C:\work", r"C:\work"),
-            (r"\\?\UNC\server\share\work", r"\\server\share\work"),
-            ("/home/dev", "/home/dev"),
-        ] {
-            assert_eq!(plain(Path::new(long)), Path::new(short));
-        }
     }
 
     /// A link to a folder, which needs no rights on Windows.

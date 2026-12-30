@@ -336,7 +336,7 @@ async fn a_day_of_failures_tells_nothing_of_the_user() {
     assert_nothing_of_the_user(&server, core.folder.path());
 }
 
-/// A build for developers fails when a file says so (`failures/on_purpose.rs`).
+/// A build for developers fails when a file says so (`program/src/failures/on_purpose.rs`).
 #[cfg(feature = "devtools")]
 #[tokio::test]
 #[ignore = "needs the VM"]

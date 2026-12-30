@@ -5012,6 +5012,7 @@ dependencies = [
  "kangentic-page-patch",
  "kangentic-pop-out",
  "kangentic-pr",
+ "kangentic-program",
  "kangentic-protocol",
  "kangentic-pty-host",
  "kangentic-pty-lifecycle",
@@ -6823,6 +6824,26 @@ dependencies = [
  "tokio",
  "tracing",
  "url",
+]
+
+[[package]]
+name = "kangentic-program"
+version = "0.74.0"
+dependencies = [
+ "junction",
+ "kangentic-agent-common",
+ "kangentic-agent-opencode",
+ "kangentic-app-link",
+ "kangentic-artifacts",
+ "kangentic-core-link",
+ "kangentic-crash-reports",
+ "kangentic-pop-out",
+ "kangentic-run-guard",
+ "kangentic-startup",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.24",
 ]
 
 [[package]]

@@ -19,7 +19,7 @@ use RunBy::{Core, Nobody, Preview, Window};
 
 /// The modules of `crates/app/src`. One with a `/` after it is `name.rs` and all in its folder. What it does not name fails the
 /// test below.
-const OF_THE_APP: [(&str, RunBy); 56] = [
+const OF_THE_APP: [(&str, RunBy); 51] = [
     ("bridge.rs", Window),
     ("clean/", Nobody),
     ("command.rs", Window),
@@ -28,8 +28,6 @@ const OF_THE_APP: [(&str, RunBy); 56] = [
     ("core/", Core),
     ("displays.rs", Window),
     ("error.rs", Window),
-    ("failures.rs", Window),
-    ("failures/", Window),
     ("first_board.rs", Nobody),
     ("first_link.rs", Nobody),
     ("first_look.rs", Window),
@@ -41,7 +39,6 @@ const OF_THE_APP: [(&str, RunBy); 56] = [
     ("live.rs", Preview),
     ("mac_app.rs", Window),
     ("main.rs", Window),
-    ("marks.rs", Window),
     ("memory_pools.rs", Core),
     ("menu_click.rs", Window),
     ("nothing_to_see.rs", Nobody),
@@ -56,7 +53,6 @@ const OF_THE_APP: [(&str, RunBy); 56] = [
     ("page_step.rs", Preview),
     ("page_step/", Preview),
     ("pages.rs", Window),
-    ("place.rs", Window),
     // The window runs one file of the preview, and the core two.
     ("preview/agents.rs", Preview),
     ("preview/window.rs", Window),
@@ -64,7 +60,6 @@ const OF_THE_APP: [(&str, RunBy); 56] = [
     ("root.rs", Nobody),
     ("screen/", Nobody),
     ("shell.rs", Window),
-    ("shipped.rs", Window),
     ("taskbar.rs", Window),
     ("terminal_host.rs", Core),
     ("unpacked.rs", Window),
@@ -82,7 +77,7 @@ const OF_THE_APP: [(&str, RunBy); 56] = [
 
 /// What the window has from other crates and lives by. Of the others it takes single functions and types, which seldom change,
 /// so a change there counts for the core.
-const OF_THE_WINDOW: [&str; 11] = [
+const OF_THE_WINDOW: [&str; 12] = [
     // `page_logged.rs` and `start_list.rs` beside these are the core's.
     "crates/shared/app-link/src/dev",
     "crates/shared/app-link/src/messages",
@@ -94,6 +89,7 @@ const OF_THE_WINDOW: [&str; 11] = [
     "crates/main/browser/app-window/",
     "crates/main/browser/pane/",
     "crates/main/browser/chromium/",
+    "crates/main/program/",
     "crates/shared/core-link/",
     "crates/main/browser/pane-link/",
 ];
@@ -254,7 +250,14 @@ mod tests {
                 // Or `main.rs` names it for another crate.
                 let elsewhere = format!("/src/{used}");
                 let is_the_windows = of_module(&format!("{used}.rs")) == Some(Window)
-                    || OF_THE_WINDOW.iter().any(|name| name.ends_with(&elsewhere));
+                    || OF_THE_WINDOW.iter().any(|name| {
+                        name.ends_with(&elsewhere)
+                            || source
+                                .join("../../..")
+                                .join(name)
+                                .join(format!("src/{used}.rs"))
+                                .is_file()
+                    });
                 assert!(is_the_windows, "{module} uses {used}");
             }
         }
@@ -275,6 +278,7 @@ mod tests {
             ("crates/app/src/not_there_yet.rs", Window),
             ("crates/shared/app-link/src/window_messages.rs", Window),
             ("crates/shared/app-link/src/start_list.rs", Core),
+            ("crates/main/program/src/place.rs", Window),
             ("crates/main/browser/pane-link/src/server.rs", Window),
             ("crates/main/startup/src/windows.rs", Window),
             ("crates/main/startup/src/windows/menu.rs", Window),

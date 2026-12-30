@@ -7,8 +7,8 @@ sources:
   - resource: Cargo.toml
   - resource: crates/app/build.rs
   - resource: crates/app/src/live.rs
-  - resource: crates/app/src/place.rs
-  - resource: crates/app/src/shipped.rs
+  - resource: crates/main/program/src/place.rs
+  - resource: crates/main/program/src/shipped.rs
   - resource: crates/shared/types/src/ipc.rs
   - resource: crates/artifact-viewer/src/bridge/messages/table.rs
   - resource: scripts/dev.js
@@ -416,7 +416,7 @@ through the pages of a change. Nothing runs it by itself.
 
 ## Packaging
 
-`cargo run -p kangentic-app -- package` builds the installer of the system it runs on. What each package has in it is one list, `crates/app/src/shipped.rs`, and one more file is one more line there. SQLite with its vector extension, the screens, the texts and the sounds are
+`cargo run -p kangentic-app -- package` builds the installer of the system it runs on. What each package has in it is one list, `crates/main/program/src/shipped.rs`, and one more file is one more line there. SQLite with its vector extension, the screens, the texts and the sounds are
 inside the program. Beside it are:
 
 | Files | Why they are apart |

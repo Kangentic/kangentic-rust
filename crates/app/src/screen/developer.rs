@@ -159,7 +159,7 @@ fn use_word_after_a_patch() {
 }
 
 /// The page panics when a developer sends this event to its window, with the event's text as the words of the panic. The
-/// programs of the app have `failures/on_purpose.rs` for it.
+/// programs of the app have `program/src/failures/on_purpose.rs` for it.
 const FAILS: &str = "kangentic-fail-now";
 
 #[expect(clippy::panic, reason = "that is what it is for")]

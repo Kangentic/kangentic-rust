@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use kangentic_core_link::{Failure, LinkError, Services, WindowId};
+use kangentic_program::words::{UNFOCUSED, WAITING_WINDOW};
 use kangentic_run_guard::RunGuard;
 use tokio::io::{
     AsyncBufReadExt as _, AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _, BufReader,
@@ -25,7 +26,6 @@ use tokio::process::Command;
 use tokio::runtime::Handle;
 use tokio::time::{Instant, timeout};
 
-use crate::command::{UNFOCUSED, WAITING_WINDOW};
 use crate::place::DATA_DIR;
 use crate::window_arguments::locale_argument;
 use crate::window_messages::{KeepOneReady, OpenKind, OpenWaiting};

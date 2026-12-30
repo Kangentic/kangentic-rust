@@ -16,6 +16,7 @@ use kangentic_pop_out::{
     Display, MessageTarget, NewWindow, OpenContext, PopOutApp, PopOutPage, PopOutServices,
     PopOutWindow, PopOutWindowManager, Rect, SavedBounds, WindowError, WindowEvent, WindowSystem,
 };
+use kangentic_program::displays::{as_displays, place, rect};
 use kangentic_shared_types::{Number, PopOutKind, ipc};
 use kangentic_startup::windows::{
     pop_out_bounds_change, saved_pop_out_bounds, window_background_color,
@@ -29,7 +30,6 @@ use super::outside::LogUntilQuit;
 use super::reports;
 use super::shared::Shared;
 use crate::dev::IS_DEV;
-use crate::displays::{as_displays, place, rect};
 use crate::messages::MAIN_PAGE;
 use crate::window_arguments::PAGE_ARGUMENT_PREFIX;
 use crate::window_messages::{

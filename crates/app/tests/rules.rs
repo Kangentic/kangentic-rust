@@ -634,7 +634,7 @@ fn the_tools_for_developers_are_behind_their_feature() {
 }
 
 /// What a debug build does in another way than a release, and why that is no tool for developers.
-const DEBUG_BUILDS_DIFFER: [(&str, &str); 14] = [
+const DEBUG_BUILDS_DIFFER: [(&str, &str); 15] = [
     ("app/src/core/app_program.rs", "whether the app is packaged"),
     (
         "app/src/core/dictation.rs",
@@ -653,8 +653,12 @@ const DEBUG_BUILDS_DIFFER: [(&str, &str); 14] = [
         "whether the app is packaged",
     ),
     (
-        "app/src/place.rs",
+        "main/program/src/place.rs",
         "the core and a preview run from copies, so Cargo can replace the program",
+    ),
+    (
+        "main/program/src/failures.rs",
+        "whether the app is packaged",
     ),
     (
         "main/config/src/databases/open.rs",

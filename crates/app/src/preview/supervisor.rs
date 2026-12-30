@@ -233,7 +233,8 @@ fn sweep_after(stop: &Stop, log: &Log, start: impl FnOnce() -> io::Result<()>) {
 /// Asks the core of this data folder to end, and waits until it has. The window has asked it already, unless it crashed.
 fn end_core(data: &Path) -> Result<(), AppError> {
     let guard = RunGuard::new(data)?;
-    tauri::async_runtime::block_on(stop_core(&guard)).map(drop)
+    tauri::async_runtime::block_on(stop_core(&guard))?;
+    Ok(())
 }
 
 #[derive(Clone)]
@@ -1059,6 +1060,7 @@ fn restart_asked(file: &Path) -> std::io::Result<Option<bool>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use kangentic_program::ProgramError;
 
     #[test]
     fn a_stop_is_answered_before_anything_else_is_done() {
@@ -1206,7 +1208,7 @@ mod tests {
         let mut waiting = Waiting::new(Stale::new("1".to_owned(), None));
         let (tell, looks) = channel();
         waiting.begins(looks);
-        tell.send(("2".to_owned(), Err(AppError::NoCheckout)))
+        tell.send(("2".to_owned(), Err(ProgramError::NoCheckout.into())))
             .unwrap();
         waiting.hear(|build| build != "2");
         assert!(waiting.stale.list(false).0.is_empty() && !waiting.is_looked_at());

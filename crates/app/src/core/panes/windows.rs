@@ -14,6 +14,7 @@ use kangentic_browser_sessions::guests::Guest;
 use kangentic_browser_sessions::pop_out::{PopOutOwner, PopOutWindow, PopOutWindows};
 use kangentic_ipc_handlers::main_thread::MainThread;
 use kangentic_pop_out::{BoundsSaveHold, OpenOptions, PopOutWindowManager};
+use kangentic_program::displays::{as_displays, rect};
 use kangentic_shared_domain::browser::parse_command_terminal_browser_owner;
 use kangentic_shared_types::{
     Number, PopOutDescriptor, PopOutProjectParams, PopOutTaskDetailParams, PopOutTaskParams, ipc,
@@ -26,7 +27,6 @@ use crate::core::pop_outs::display_matching;
 use crate::core::pushes::Pushes;
 use crate::core::shared::OnTheDesk;
 use crate::core::window_link::WindowLink;
-use crate::displays::{as_displays, rect};
 use crate::pane_messages::PaneOwner;
 use crate::window_messages::{Desks, Happened, Place, Standing, WindowAct, WindowCall};
 

@@ -11,7 +11,7 @@ sources:
   - resource: crates/app/installer/
   - resource: crates/main/config/src/config/paths.rs
     title: Where the data folder is
-  - resource: crates/app/src/place.rs
+  - resource: crates/main/program/src/place.rs
     title: KANGENTIC_DATA_DIR
   - resource: crates/shared/domain/src/git.rs
     title: The oldest Git for worktrees

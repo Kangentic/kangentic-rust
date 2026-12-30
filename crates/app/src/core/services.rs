@@ -317,15 +317,18 @@ mod tests {
     fn nothing_else_starts_work_of_its_own() {
         let mut found = Vec::new();
         let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-        count_starts(&crates.join("app/src"), "app/src/", &mut found);
+        for folder in ["app/src/", "main/program/src/"] {
+            count_starts(&crates.join(folder), folder, &mut found);
+        }
         for name in OF_THE_CORE_ELSEWHERE {
             count_in(&crates.join(name), name.to_owned(), &mut found);
         }
         found.sort();
-        let allowed: Vec<(String, usize)> = OWN_WORK
+        let mut allowed: Vec<(String, usize)> = OWN_WORK
             .iter()
             .map(|(name, count, _)| ((*name).to_owned(), *count))
             .collect();
+        allowed.sort();
         assert_eq!(
             found, allowed,
             "a service starts from `SERVICES`, after the board (.claude/rules/rust-start.md)"

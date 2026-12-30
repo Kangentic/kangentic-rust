@@ -40,7 +40,7 @@ async function buildOriginal(outDir) {
 }
 
 function buildPort(outDir) {
-  // Where crates/app/src/place.rs keeps them.
+  // Where crates/main/program/src/place.rs keeps them.
   const home = { win32: process.env.LOCALAPPDATA, darwin: path.join(os.homedir(), 'Library/Application Support') }[process.platform] ?? process.env.XDG_DATA_HOME ?? path.join(os.homedir(), '.local/share');
   const tools = path.join(home, 'kangentic-port/tools');
   const run = (program, args, more = {}) => {
