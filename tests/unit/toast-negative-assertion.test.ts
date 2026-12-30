@@ -117,6 +117,7 @@ describe('toast negative assertions do not use a retrying matcher', () => {
   });
 
   it('scans a non-empty set of spec files', () => {
-    expect(uiTestFiles().length).toBeGreaterThan(50);
+    // The screen specs have moved to Rust, where `expect` itself refuses such a claim. These are the files that stay, from both folders.
+    expect(uiTestFiles().length).toBeGreaterThan(40);
   });
 });
