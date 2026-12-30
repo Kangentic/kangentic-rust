@@ -9,15 +9,23 @@
 )]
 
 mod app;
-mod artifacts;
-mod board;
-mod browser_pane;
-mod diff_editor;
 #[expect(
     dead_code,
     reason = "files that are still in TypeScript need more of it than those here"
 )]
+mod artifacts;
+mod board;
+#[expect(
+    dead_code,
+    reason = "files that are still in TypeScript need more of it than those here"
+)]
+mod browser_pane;
 mod dictation;
+#[expect(
+    dead_code,
+    reason = "files that are still in TypeScript need more of it than those here"
+)]
+mod diff_editor;
 #[expect(
     dead_code,
     reason = "files that are still in TypeScript need more of it than those here"
@@ -32,24 +40,26 @@ mod gestures;
     dead_code,
     reason = "files that are still in TypeScript need more of it than those here"
 )]
-mod layout_change;
+mod locator;
 #[expect(
     dead_code,
     reason = "files that are still in TypeScript need more of it than those here"
 )]
-mod locator;
 mod monitor_writes;
 #[expect(
     dead_code,
     reason = "files that are still in TypeScript need more of it than those here"
 )]
-mod one_agent;
+mod page;
 #[expect(
     dead_code,
     reason = "files that are still in TypeScript need more of it than those here"
 )]
-mod page;
 mod pane_scripts;
+#[expect(
+    dead_code,
+    reason = "files that are still in TypeScript need more of it than those here"
+)]
 mod steps;
 #[expect(
     dead_code,
@@ -62,8 +72,22 @@ mod terminal;
 #[macro_use]
 mod counted;
 
+#[expect(
+    dead_code,
+    reason = "files that are still in TypeScript need more of it than those here"
+)]
+mod layout_change;
+mod one_agent;
+#[expect(
+    dead_code,
+    reason = "files that are still in TypeScript need more of it than those here"
+)]
 mod runner;
 mod screens;
+#[expect(
+    dead_code,
+    reason = "files that are still in TypeScript need more of it than those here"
+)]
 mod values;
 #[expect(
     dead_code,
