@@ -121,12 +121,15 @@ export async function fetchSccache(folder, platform = process.platform) {
   return program;
 }
 
+/** A server gave another file than the one that was looked at. That is never passed over. */
+export class ChangedFile extends Error {}
+
 async function fetched({ url, sha256 }) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${url} answered ${response.status}`);
   const bytes = Buffer.from(await response.arrayBuffer());
   const found = createHash('sha256').update(bytes).digest('hex');
-  if (found !== sha256) throw new Error(`${url} is not the file it was: its hash is ${found}`);
+  if (found !== sha256) throw new ChangedFile(`${url} is not the file it was: its hash is ${found}`);
   return bytes;
 }
 

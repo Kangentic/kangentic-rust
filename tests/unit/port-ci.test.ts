@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { appPagesSteps, chosen, chosenCommands, crateSteps, groupSteps, linuxPackages, newLines, ownPartsSteps, play, run, rustVersion } from '../../scripts/port-ci.mjs';
+import { appPagesSteps, chosen, chosenCommands, crateSteps, groupSteps, linuxPackages, newLines, ownPartsSteps, play, run, rustVersion, startSccache } from '../../scripts/port-ci.mjs';
 import { annotate, annotation } from '../../scripts/port-ci/annotate.mjs';
 import { dropUnused, makeFront } from '../../scripts/port-ci/before-sccache.mjs';
 import { conflictsIn } from '../../scripts/port-ci/desktop.mjs';
@@ -18,7 +18,7 @@ import { CANVAS_FILE, isLeftOutCaseByCase, programShards, programSpecs, screenSh
 import { buildEnvironment, checkSteps, clippySteps, cratesIn, cratesInPart, cratesOf, GROUPS, groupOf, groupsOf, namedCrates, partOf, PROGRAMS, recordingSteps, testSteps, TOOLS_GROUP } from '../../scripts/port-ci/steps.mjs';
 import { addedLines, callsBrowser, chooseFiles, judge as judgeBreaks, shareOfNight } from '../../scripts/port-ci/mutants.mjs';
 import { decide, WHOLE_RUNS } from '../../scripts/port-ci/may-ship.mjs';
-import { BINARYEN, BINDGEN, BINDGEN_VERSION, BUNDLER, BUNDLER_VERSION, DX_VERSION, LLVM_COV, LLVM_COV_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
+import { BINARYEN, BINDGEN, BINDGEN_VERSION, BUNDLER, BUNDLER_VERSION, ChangedFile, DX_VERSION, LLVM_COV, LLVM_COV_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
 import { readArguments as readBoxArguments } from '../../scripts/port-box.mjs';
 import { hasIgnored, LEFT_OUT, testsOfPart } from '../../scripts/port-box/inside.mjs';
 import { EMPTY_PAGE } from '../../scripts/port-spec/build-page.mjs';
@@ -117,7 +117,35 @@ describe('the answers of the compiler', () => {
     const noKeeper = path.join(root, 'no-such-program');
     expect(JSON.parse(ask(noKeeper, [process.execPath, says, '@words']).stdout)[0]).toEqual(['@words']);
     expect(ask(noKeeper, [process.execPath, says, 'words']).status).not.toBe(0);
+    // By this word sccache starts the compiler itself when its server is gone.
+    fs.writeFileSync(says, 'console.log(process.env.SCCACHE_IGNORE_SERVER_IO_ERROR);');
+    expect(ask(process.execPath, [says]).stdout.trim()).toBe('1');
     fs.rmSync(root, { recursive: true, force: true });
+  }, 60_000);
+
+  it('are done without when the cache cannot be had, and the job goes on and says so', async () => {
+    const folder = folderWith({});
+    const environmentFile = path.join(folder, 'environment');
+    fs.writeFileSync(environmentFile, '');
+    const starting = async (fetchProgram: () => Promise<string>, status: number | null) => {
+      const said: string[] = [];
+      const ended = await startSccache({ fetchProgram, start: () => status, environmentFile, say: (text: string) => said.push(text) });
+      return { ended, said: said.join('\n'), environment: fs.readFileSync(environmentFile, 'utf8') };
+    };
+    const noAnswer = await starting(async () => { throw new Error('the server answered 503'); }, 0);
+    expect(noAnswer).toMatchObject({ ended: 0, environment: '' });
+    expect(noAnswer.said).toMatch(/^::warning title=.*the server answered 503$/);
+    // A file that somebody changed is no reason to go on.
+    await expect(starting(async () => { throw new ChangedFile('another hash'); }, 0)).rejects.toThrow('another hash');
+    for (const status of [1, null]) {
+      const notStarted = await starting(async () => 'sccache', status);
+      expect(notStarted).toMatchObject({ ended: 0, environment: '' });
+      expect(notStarted.said).toContain('did not start');
+    }
+    const works = await starting(async () => 'sccache', 0);
+    expect(works.said).toBe('sccache runs: sccache');
+    expect(works.environment).toMatch(/^RUSTC_WRAPPER=.*\nPORT_CI_SCCACHE=sccache\n/);
+    fs.rmSync(folder, { recursive: true, force: true });
   }, 60_000);
 
   it('are looked through before each save', () => {
