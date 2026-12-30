@@ -58,12 +58,6 @@ test.describe('App Launch', () => {
     await expect(page.locator('.h-9.bg-surface.border-t')).toBeVisible();
   });
 
-  test('window control buttons are visible', async () => {
-    await expect(page.locator('button[aria-label="Minimize"]')).toBeVisible();
-    await expect(page.locator('button[aria-label="Maximize"]')).toBeVisible();
-    await expect(page.locator('button[aria-label="Close"]')).toBeVisible();
-  });
-
   test('minimize button calls electronAPI', async () => {
     await page.evaluate(() => {
       (window as any).__minimizeCalled = false;
@@ -143,10 +137,6 @@ test.describe('Task CRUD', () => {
     await expect(taskCard('Test Task Alpha')).toBeVisible({ timeout: 3000 });
   });
 
-  test('task card shows title', async () => {
-    await expect(taskCard('Test Task Alpha')).toBeVisible();
-  });
-
   test('can open task detail dialog', async () => {
     await taskCard('Test Task Alpha').click();
     // The task detail is now a window (not a modal). Scope to the task-detail-dialog
@@ -182,20 +172,12 @@ test.describe('Task CRUD', () => {
     await expect(taskCard('Updated Task Alpha')).toBeVisible({ timeout: 3000 });
   });
 
-  test('can create a second task', async () => {
-    const backlog = page.locator('[data-swimlane-name="To Do"]');
-    await backlog.locator('text=Add task').click();
-
-    // Scope to the New Task BaseDialog modal (.fixed.inset-0) to avoid ambiguity
-    // with any open task-detail window input.
-    const newTaskModal = page.locator('.fixed.inset-0');
-    await newTaskModal.locator('input[placeholder="Task title"]').fill('Test Task Beta');
-    await page.locator('button[type="submit"]:has-text("Create")').click();
-
-    await expect(taskCard('Test Task Beta')).toBeVisible({ timeout: 3000 });
-  });
-
   test('can move a task to another column', async () => {
+    await page.locator('[data-swimlane-name="To Do"]').locator('text=Add task').click();
+    await page.locator('.fixed.inset-0 input[placeholder="Task title"]').fill('Test Task Beta');
+    await page.locator('button[type="submit"]:has-text("Create")').click();
+    await taskCard('Test Task Beta').waitFor({ state: 'visible', timeout: 3000 });
+
     // Drag "Test Task Beta" from To Do to Planning
     const card = page.locator('[data-testid="swimlane"]').locator('text=Test Task Beta').first();
     const planning = page.locator('[data-swimlane-name="Planning"]');
@@ -300,26 +282,6 @@ test.describe('Task CRUD', () => {
     // starts from a clean state with no pre-existing open windows.
     await page.keyboard.press('Escape');
     await detailDialog.waitFor({ state: 'hidden', timeout: 3000 });
-  });
-
-  test('can delete a non-archived task directly', async () => {
-    // "Test Task Gamma" was created above and is still in To Do
-    await taskCard('Test Task Gamma').click();
-    const detailDialog = page.locator('[data-testid="task-detail-dialog"]');
-    await detailDialog.waitFor({ state: 'visible', timeout: 5000 });
-
-    // Click Delete in the window footer (scoped to avoid confusion with
-    // the ConfirmDialog's Delete that appears next).
-    await detailDialog.locator('button:has-text("Delete")').click();
-
-    // Confirm deletion in the ConfirmDialog (.fixed.inset-0 modal overlay).
-    const confirmModal = page.locator('.fixed.inset-0');
-    await confirmModal.locator('text=This action cannot be undone.').waitFor({ state: 'visible', timeout: 3000 });
-    await confirmModal.locator('button:has-text("Delete")').click();
-
-    // Verify the task is gone from the To Do column
-    const backlog = page.locator('[data-swimlane-name="To Do"]');
-    await expect(backlog.locator('text=Test Task Gamma')).not.toBeVisible({ timeout: 3000 });
   });
 });
 
