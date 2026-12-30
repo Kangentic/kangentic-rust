@@ -323,6 +323,42 @@ const CLEANED_UP = {
       ],
     },
   ],
+  'ui/model_picker_aliases.rs': [
+    {
+      broken: 'no key arrives',
+      why: 'It ends with the dialog closed for the next case, by Escape and Discard',
+      cases: [
+        'Model combobox with floating aliases > leads with the Latest group, keeps an unaliased family on top, and folds every version into one collapsed section',
+        'Model combobox with floating aliases > a press outside the field commits typed "Opus" as the alias while focus stays in the field',
+        'Model combobox with floating aliases > a field holding an older version opens with the section expanded and names the newer version',
+        'Model combobox with floating aliases > a query that matches only a specific version opens the section on its own',
+      ],
+    },
+    {
+      broken: 'nobody can stop an event',
+      why: 'It ends with the dialog closed for the next case, by Escape and Discard. Discard is moving there, so which of these fail is chance',
+      cases: [
+        'Model combobox with floating aliases > leads with the Latest group, keeps an unaliased family on top, and folds every version into one collapsed section',
+        'Model combobox with floating aliases > a typed friendly name is committed when Shift+Tab moves focus out of the field',
+        'Model combobox with floating aliases > a typed friendly name is committed when forward Tab walks focus out of the field',
+        'Model combobox with floating aliases > a press outside the field commits typed "Opus" as the alias while focus stays in the field',
+        'Model combobox with floating aliases > a field holding an older version opens with the section expanded and names the newer version',
+        'Model combobox with floating aliases > a query that matches only a specific version opens the section on its own',
+      ],
+    },
+    {
+      broken: 'no labels and states',
+      why: 'It ends with the dialog closed for the next case, by Escape and Discard',
+      cases: [
+        'Model combobox with floating aliases > leads with the Latest group, keeps an unaliased family on top, and folds every version into one collapsed section',
+        'Model combobox with floating aliases > a typed friendly name is committed when Shift+Tab moves focus out of the field',
+        'Model combobox with floating aliases > a typed friendly name is committed when forward Tab walks focus out of the field',
+        'Model combobox with floating aliases > a press outside the field commits typed "Opus" as the alias while focus stays in the field',
+        'Model combobox with floating aliases > a field holding an older version opens with the section expanded and names the newer version',
+        'Model combobox with floating aliases > a query that matches only a specific version opens the section on its own',
+      ],
+    },
+  ],
 };
 
 /**
