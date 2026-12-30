@@ -29,6 +29,7 @@ use kangentic_retrieval_worker::worker::process::{WorkerSetup, serve};
 use kangentic_shared_types::KnowledgeGraphProjection;
 use rusqlite::Connection;
 use serde_json::{Value, json};
+use tokio::sync::Mutex;
 use tokio::sync::mpsc::unbounded_channel;
 use tokio::task::{LocalSet, spawn_local};
 
@@ -107,6 +108,10 @@ impl TurnLedger for Ledger {
 const DOCUMENTS: usize = 240;
 const TOO_LONG_MS: f64 = 10_000.0;
 
+/// A worker sets hooks for its whole process, and the one that started last takes them down when it ends. So one runs
+/// at a time, or the end of one stops what another counts.
+static ONE_WORKER: Mutex<()> = Mutex::const_new(());
+
 fn developer_tools(parts: DevelopmentParts) -> Rc<dyn DevelopmentMethods> {
     let changes = parts.clone();
     Rc::new(DeveloperTools(DevIndexMethods::new(DevIndexParts {
@@ -121,6 +126,7 @@ fn developer_tools(parts: DevelopmentParts) -> Rc<dyn DevelopmentMethods> {
 
 #[tokio::test]
 async fn a_development_build_seeds_the_index_and_builds_its_map() {
+    let _one = ONE_WORKER.lock().await;
     let folder = tempfile::tempdir().unwrap();
     let app = owner(folder.path());
     app.project("p").unwrap();
@@ -288,6 +294,7 @@ impl DevelopmentMethods for Asks {
 
 #[tokio::test]
 async fn a_map_of_no_width_says_so_and_a_closed_project_gets_none() {
+    let _one = ONE_WORKER.lock().await;
     let folder = tempfile::tempdir().unwrap();
     let app = owner(folder.path());
     app.project("p").unwrap();
