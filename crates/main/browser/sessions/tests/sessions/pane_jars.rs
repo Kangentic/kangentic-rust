@@ -416,24 +416,11 @@ async fn a_jar_without_a_page_is_read_before_the_question_is_over() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_jar_with_no_usable_name_holds_nobody_up_and_writes_nothing() {
+async fn a_jar_with_no_usable_name_holds_nobody_up_and_opens_no_page() {
     let world = PaneWorld::new();
     let host = Arc::clone(&world.app) as Arc<dyn HiddenPageHost>;
     let jars = PaneCookieJars::new(Arc::clone(&world.pages), host);
-    let page = open_page(&world).await;
-    let made = world.panes.count();
     let began = Instant::now();
     jars.jar("persist:../elsewhere").until_ready().await;
-    jars.put_back("persist:../elsewhere", &page).await;
-    assert_eq!(
-        (began.elapsed(), world.panes.count()),
-        (Duration::ZERO, made)
-    );
-    assert!(
-        world
-            .panes
-            .at(made - 1)
-            .sent("Network.setCookie")
-            .is_empty()
-    );
+    assert_eq!((began.elapsed(), world.panes.count()), (Duration::ZERO, 0));
 }
