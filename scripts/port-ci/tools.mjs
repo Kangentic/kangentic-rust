@@ -1,4 +1,4 @@
-// Fetches the two programs that build the page, to where scripts/port-spec/build-page.mjs looks for them, and the one that keeps
+// Fetches the programs that build the page, to where scripts/port-spec/build-page.mjs and `dx` look for them, and the one that keeps
 // what the compiler made of our crates.
 //
 // By their hashes: a release on GitHub can be changed by whoever owns it. `dx` as its makers built it can report its use to them.
@@ -148,31 +148,33 @@ export async function fetched({ url, sha256 }, { ask = fetch, pause = 5000, say 
   }
 }
 
-/** What makes the program of the web demo smaller. `dx` fetches the same version when it builds a small page, and the demo's build takes it from there. */
+/**
+ * What makes the program of a page smaller. `dx` fetches this version for every page when it is not there, also when `Dioxus.toml` leaves it out.
+ * It asks once, says "installed" when nothing came, and the build then fails. The web demo's build uses it too.
+ */
 export const BINARYEN_VERSION = '129';
 export const BINARYEN = {
   url: `https://github.com/WebAssembly/binaryen/releases/download/version_${BINARYEN_VERSION}/binaryen-version_${BINARYEN_VERSION}-x86_64-linux.tar.gz`,
   sha256: '50b9fa62b9abea752da92ec57e0c555fee578760cd237c40107957715d2976ba',
 };
 
-/** Puts it where demo/build-files.mts looks. */
-export async function fetchOptimizer(environment = process.env) {
-  if (process.platform !== 'linux') throw new Error('This one is for Linux. Here `cargo run -p kangentic-app -- screens --small` makes dx fetch it.');
+/** Puts it where `dx` and demo/build-files.mts look. */
+async function fetchOptimizer(environment, get) {
   const tools = path.join(environment.DX_HOME || path.join(environment.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), '.dx'), 'tools');
   const folder = path.join(tools, `binaryen-${BINARYEN_VERSION}`);
   const program = path.join(folder, 'bin', 'wasm-opt');
   if (fs.existsSync(program)) return program;
   fs.mkdirSync(folder, { recursive: true });
   const packed = path.join(folder, 'binaryen.tar.gz');
-  fs.writeFileSync(packed, await fetched(BINARYEN));
-  const { status } = spawnSync('tar', ['-xzf', packed, '-C', folder, '--strip-components=1'], { stdio: 'inherit' });
+  fs.writeFileSync(packed, await get(BINARYEN));
+  const { status } = spawnSync('tar', ['-xzf', 'binaryen.tar.gz', '--strip-components=1'], { cwd: folder, stdio: 'inherit' });
   fs.rmSync(packed);
   if (status !== 0 || !fs.existsSync(program)) throw new Error('wasm-opt could not be unpacked');
   return program;
 }
 
-export async function fetchTools(environment = process.env) {
-  if (process.platform !== 'linux') throw new Error('The page is built on Linux in the workflow. Here `cargo run -p kangentic-app -- screens` says how to get the tools.');
+export async function fetchTools(environment = process.env, { get = fetched, platform = process.platform } = {}) {
+  if (platform !== 'linux') throw new Error('The page is built on Linux in the workflow. Here `cargo run -p kangentic-app -- screens` says how to get the tools.');
   const data = environment.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share');
   const folder = path.join(data, 'kangentic-port', 'tools');
   const dx = path.join(folder, 'bin', 'dx');
@@ -180,12 +182,13 @@ export async function fetchTools(environment = process.env) {
   for (const file of [dx, tailwind]) fs.mkdirSync(path.dirname(file), { recursive: true });
   if (!fs.existsSync(dx)) {
     const packed = path.join(folder, 'dx.tar.gz');
-    fs.writeFileSync(packed, await fetched(DOWNLOADS.linux.dx));
+    fs.writeFileSync(packed, await get(DOWNLOADS.linux.dx));
     const { status } = spawnSync('tar', ['-xzf', packed, '-C', path.dirname(dx)], { stdio: 'inherit' });
     fs.rmSync(packed);
     if (status !== 0 || !fs.existsSync(dx)) throw new Error('dx could not be unpacked');
   }
-  if (!fs.existsSync(tailwind)) fs.writeFileSync(tailwind, await fetched(DOWNLOADS.linux.tailwind));
+  if (!fs.existsSync(tailwind)) fs.writeFileSync(tailwind, await get(DOWNLOADS.linux.tailwind));
   for (const file of [dx, tailwind]) fs.chmodSync(file, 0o755);
+  await fetchOptimizer(environment, get);
   return folder;
 }

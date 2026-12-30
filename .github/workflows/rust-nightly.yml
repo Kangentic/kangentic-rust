@@ -266,8 +266,6 @@ jobs:
           packages: 'true'
           page-tools: 'true'
           browser: 'true'
-      - name: Get what makes the program smaller
-        run: node scripts/port-ci.mjs optimizer
       - name: Build
         run: npm run build:demo
       - name: Test

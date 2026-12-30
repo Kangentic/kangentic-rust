@@ -20,7 +20,7 @@ import { buildEnvironment, checkSteps, clippySteps, cratesIn, cratesInPart, crat
 import { addedLines, callsBrowser, chooseFiles, judge as judgeBreaks, shareOfNight } from '../../scripts/port-ci/mutants.mjs';
 import { decide, WHOLE_RUNS } from '../../scripts/port-ci/may-ship.mjs';
 import { WINDOW_PARTS, windowSteps } from '../../scripts/port-ci/window.mjs';
-import { BINARYEN, BINDGEN, BINDGEN_VERSION, BUNDLER, BUNDLER_VERSION, ChangedFile, DX_VERSION, fetched, LLVM_COV, LLVM_COV_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
+import { BINARYEN, BINDGEN, BINDGEN_VERSION, BUNDLER, BUNDLER_VERSION, ChangedFile, DX_VERSION, fetched, fetchTools, LLVM_COV, LLVM_COV_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
 import { readArguments as readBoxArguments } from '../../scripts/port-box.mjs';
 import { hasIgnored, LEFT_OUT, programArguments, testsOfPart } from '../../scripts/port-box/inside.mjs';
 import { EMPTY_PAGE } from '../../scripts/port-spec/build-page.mjs';
@@ -1188,6 +1188,32 @@ describe('what the computers of GitHub get', () => {
     expect(read('Cargo.lock')).toContain(`name = "wasm-bindgen"\nversion = "${BINDGEN_VERSION}"`);
     expect(read('crates/app/src/package.rs')).toContain(`TAURI_VERSION: &str = "${BUNDLER_VERSION}"`);
     for (const { sha256 } of [...Object.values(SCCACHE), ...Object.values(BUNDLER), LLVM_COV, BINARYEN, BINDGEN]) expect(sha256).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  // Else `dx` fetches it by itself at the end of a build, with one try, and a pull request fails when that one does.
+  it('has the optimizer where dx looks, before dx builds a page', async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'port-ci-tools-'));
+    try {
+      const put = (...place: string[]) => {
+        const file = path.join(home, ...place);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, 'a program');
+      };
+      put('kangentic-port', 'tools', 'bin', 'dx');
+      put('kangentic-port', 'tools', `tailwindcss-${TAILWIND_VERSION}`, 'tailwindcss');
+      put('packed', 'binaryen-version_129', 'bin', 'wasm-opt');
+      spawnSync('tar', ['-czf', 'release.tar.gz', 'binaryen-version_129'], { cwd: path.join(home, 'packed') });
+      const asked: string[] = [];
+      const get = async ({ url }: { url: string }) => {
+        asked.push(url);
+        return fs.readFileSync(path.join(home, 'packed', 'release.tar.gz'));
+      };
+      for (let count = 0; count < 2; count += 1) await fetchTools({ XDG_DATA_HOME: home }, { get, platform: 'linux' });
+      expect(fs.existsSync(path.join(home, '.dx', 'tools', 'binaryen-129', 'bin', 'wasm-opt'))).toBe(true);
+      expect(asked).toEqual([BINARYEN.url]);
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
   });
 });
 
