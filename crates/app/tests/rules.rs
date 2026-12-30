@@ -1114,7 +1114,7 @@ fn what_one_part_needs_of_another_is_handed_in_once() {
 }
 
 /// Where a missing file is told from others by the kind of the error, and why it may be there.
-const TOLD_BY_KIND: [(&str, &str); 8] = [
+const TOLD_BY_KIND: [(&str, &str); 9] = [
     ("app/src/clean/builds.rs", "a tool for developers"),
     ("app/src/preview/kept_page.rs", "a tool for developers"),
     (
@@ -1128,6 +1128,10 @@ const TOLD_BY_KIND: [(&str, &str); 8] = [
     (
         "main/run-guard/src/lib.rs",
         "goes on to the parent, and refuses when the root is not there either",
+    ),
+    (
+        "port-tools/repo-tools/src/public_scan.rs",
+        "a tool for developers, which says so when it goes on without the list",
     ),
     ("shared/core-link/src/endpoint/unix.rs", "never on Windows"),
     (

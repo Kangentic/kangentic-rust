@@ -253,7 +253,10 @@ mod with_the_tools {
             .await
             .unwrap();
         let map = serde_json::to_value(map).unwrap();
-        assert_eq!(map["coverage"]["indexed"]["documents"], 12, "{map}");
+        // The seeded conversations have no file. One that an indexing pass has reached counts as one whose source is gone.
+        let counted = |bucket: &str| map["coverage"][bucket]["documents"].as_u64().unwrap();
+        let searchable = counted("indexed") + counted("sourceMissingButSearchable");
+        assert_eq!(searchable, 12, "{map}");
         let drawn: Value = serde_json::from_str(map["projectionJson"].as_str().unwrap()).unwrap();
         assert_eq!(drawn["nodes"].as_array().unwrap().len(), 12);
     }
