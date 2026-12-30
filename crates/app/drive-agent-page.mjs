@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { askAboutPages, connectAsAgent, startSite } from '../../tests/app/end-to-end/session-page-steps.mjs';
 import { sleep } from '../../scripts/port-bench/cdp.mjs';
 import { openLinuxWindow } from '../../scripts/port-bench/linux-window.mjs';
+import { testProjectName } from '../../scripts/port-bench/test-project.mjs';
 import { isTestBox } from '../../scripts/port-spec/box.mjs';
 import { bridgeScript } from '../../scripts/port-spec/page-bridge.mjs';
 import { readShapes } from '../../scripts/port-spec/shapes.mjs';
@@ -53,7 +54,7 @@ async function until(what, find, timeoutMs = 20_000) {
 async function openTask(agent, { isShown = true } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-page-'));
   const data = path.join(home, 'data');
-  const board = path.join(data, 'test-projects', agent);
+  const board = path.join(data, 'test-projects', testProjectName(agent));
   fs.mkdirSync(board, { recursive: true });
   const mock = path.join(root, 'tests', 'fixtures', `${agent}.js`);
   fs.chmodSync(mock, 0o755);

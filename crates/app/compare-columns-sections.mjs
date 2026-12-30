@@ -344,7 +344,8 @@ const projects = {
     await ask('tell where it is now', () => api.projects.relocate(second.id, places.moved));
     await ask('open it there', () => api.projects.open(second.id));
     await ask('its columns', () => api.swimlanes.list());
-    await ask('and the first again', () => api.projects.open(all.find((project) => /bench-project$/.test(project.path)).id));
+    const folderOf = (place) => place.split(/[\\/]/).at(-1);
+    await ask('and the first again', () => api.projects.open(all.find((project) => folderOf(project.path) === folderOf(places.project)).id));
   },
   read: async ({ api, ask }) => {
     for (const project of await ask('the projects', () => api.projects.list())) {

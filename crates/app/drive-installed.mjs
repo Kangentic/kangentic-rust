@@ -20,6 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { environmentOf, KEYS, openWindow, stopAtTheEnd, until } from '../../scripts/port-bench/app-window.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
+import { testProjectName } from '../../scripts/port-bench/test-project.mjs';
 import { isTestBox } from '../../scripts/port-spec/box.mjs';
 
 const words = process.argv.slice(2);
@@ -31,7 +32,8 @@ const program = path.resolve(given);
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'drive-installed-'));
 const pictures = path.resolve(picturesGiven ?? home);
 const data = path.join(home, 'data');
-const project = path.join(data, 'test-projects', 'web-shop');
+const projectName = testProjectName('web-shop');
+const project = path.join(data, 'test-projects', projectName);
 const env = environmentOf(data);
 const TITLE = 'Add a search box';
 const say = (text) => console.log(text);
@@ -64,8 +66,8 @@ const close = async () => {
 const stopCore = () => execFileSync(program, ['stop'], { env, encoding: 'utf8' }).trim();
 
 const isProjectOpen = () => app.page.waitFor(
-  () => document.querySelector('[data-testid^="project-row-"][data-active="true"]')?.innerText.includes('web-shop'),
-  undefined, { what: 'the project to be open' },
+  (name) => document.querySelector('[data-testid^="project-row-"][data-active="true"]')?.innerText.includes(name),
+  projectName, { what: 'the project to be open' },
 );
 
 const PRIORITY = '[data-testid="setting-row-showTaskPriority"]';

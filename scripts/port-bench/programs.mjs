@@ -18,6 +18,7 @@ import { isTestBox } from '../port-spec/box.mjs';
 import {
   commandLineOf, endProcesses, foregroundPid, hasShownWindow, identify, programProcesses, readProcesses, sendWindowsToBack,
 } from './system.mjs';
+import { testProjectOfThisRun } from './test-project.mjs';
 
 const partsFolder = path.dirname(fileURLToPath(import.meta.url));
 export const repositoryRoot = path.resolve(partsFolder, '..', '..');
@@ -208,7 +209,7 @@ export function homeFolders(home) {
   const data = path.join(home, 'data');
   return {
     data,
-    project: path.join(data, 'test-projects', 'bench-project'),
+    project: path.join(data, 'test-projects', testProjectOfThisRun()),
     user: path.join(home, 'user'),
     temporary: path.join(home, 'temporary'),
     settings: path.join(data, 'config.json'),

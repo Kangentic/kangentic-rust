@@ -13,6 +13,8 @@ sources:
   - resource: crates/app/src/preview/markup.rs
   - resource: crates/app/src/preview/stale.rs
   - resource: crates/app/src/preview/follow.rs
+  - resource: crates/app/src/preview/window.rs
+  - resource: scripts/port-bench/test-project.mjs
   - resource: scripts/port-preview.mjs
   - resource: crates/app/src/clean.rs
   - resource: crates/main/run-guard/src/lib.rs
@@ -116,13 +118,17 @@ server of the page, Tailwind, the window and its core. The window opens minimize
 | `--status [--wait [--within=<seconds>]]` | Says whether the last save is on the screen. With `--wait` it answers once the last save is on the screen, did not compile or needs a restart, or after 300 seconds. The program can still be built behind it. Exit code 0: on the screen. 1: no preview. 2: it did not compile. 3: a restart is needed. 4: still being built. |
 | `--restart` | Builds the program, starts the window and the core again, and keeps the board. It waits and ends like `--status --wait`. |
 
+- **It says which task it belongs to.** The title bar and the taskbar show `#<number> - <title>`. The `/preview` skill writes both into
+  `.kangentic/task-of-preview.json` of the worktree, for example `{"number":164,"title":"Its title"}`, and the window reads that file each time it opens. Without
+  the file it shows `#<number>` when the worktree's folder is a number, and the folder's name otherwise, such as `spare_1a2b3c4d`. A file with another number than the
+  folder is ignored. `--live` is always called "Kangentic Port".
 - **Its projects are copies.** A preview makes two Git clones of its worktree and opens the first. What you do in a preview
   never changes the worktree.
 - **Its data goes away with it.** The data folder is made when the preview starts and deleted when it ends. What a crash leaves
   goes with the next preview of the worktree, or with `clean`. A preview that ends because its worktree is removed next
   leaves its data for the next preview of any checkout.
 - **It starts from what the last one kept.** The page and the program of the last preview open at once, each with a key of all that it was
-  made from. When the key does not fit, the window opens with the earlier page, and the title and the log say so. The new one is built behind
+  made from. When the key does not fit, the window opens with the earlier page. The log says so, and the taskbar does behind the name. The new one is built behind
   it and loads by itself. The key goes by what is in the files and never by their times.
 - **All worktrees share what was kept,** in the folder `ready` below the port's data folder: the last three programs and the last three pages, about
   2 GB together. A new worktree opens with the one that is closest to it. `clean` leaves that folder alone.
@@ -198,6 +204,10 @@ data in `app` there. `KANGENTIC_DATA_DIR` names another folder.
 Each checkout has a data folder of its own below the port's folder, and a preview has one beside it. The app refuses to
 start on the data folder of the released app, and it opens no project outside the test projects of its data folder. Both
 checks are in `crates/main/run-guard`. Neither has a switch.
+
+The scripts that open a real window to measure or to check it make a project whose name says what they do and for which task, such as
+`speed-test-145` or `drive-panes-145`. The number is the worktree's folder (`scripts/port-bench/test-project.mjs`). In the main checkout and in the container
+the name has no number.
 
 ## Tests
 

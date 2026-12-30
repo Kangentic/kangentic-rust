@@ -18,6 +18,7 @@ import { cardsPerLane } from '../../scripts/port-bench/seed.mjs';
 import { partOfStart, readMarks, startEntries } from '../../scripts/port-bench/start.mjs';
 import { programProcesses } from '../../scripts/port-bench/system.mjs';
 import { readRollup, readStat } from '../../scripts/port-bench/system-linux.mjs';
+import { purposeOf, testProjectName, testProjectOfThisRun } from '../../scripts/port-bench/test-project.mjs';
 import { byName } from '../../scripts/port-bench/trace.mjs';
 
 const REFRESH_MS = 10;
@@ -386,6 +387,32 @@ describe('the environment of a measured program', () => {
     expect(environment.KANGENTIC_TELEMETRY).toBe('0');
     expect(environment.KANGENTIC_ERROR_REPORTING).toBe('0');
     expect(new URL(environment.KANGENTIC_ANNOUNCEMENTS_URL).hostname).toBe('127.0.0.1');
+  });
+});
+
+describe('the project of a test window', () => {
+  const inWorktrees = (folder: string) => path.join(path.sep, 'repo', '.kangentic', 'worktrees', folder);
+
+  it('is named after what the script does and the task it runs for', () => {
+    expect(testProjectName('speed-test', inWorktrees('145'))).toBe('speed-test-145');
+    expect(testProjectName('speed-test', inWorktrees('spare_1a2b'))).toBe('speed-test-spare_1a2b');
+  });
+
+  it('names no task in the main checkout and in the test container', () => {
+    expect(testProjectName('speed-test', path.join(path.sep, 'repo'))).toBe('speed-test');
+    expect(testProjectName('speed-test', path.join(path.sep, 'repo', 'worktrees', '145'))).toBe('speed-test');
+  });
+
+  it('says what each kind of script does', () => {
+    const inApp = (name: string) => path.join(path.sep, 'repo', 'crates', 'app', name);
+    expect(['drive.mjs', 'drive-places.mjs', 'compare-columns.mjs', 'board-both.mjs'].map(inApp).map(purposeOf))
+      .toEqual(['drive', 'drive-places', 'compare-columns', 'board-both']);
+    expect(['port-bench.mjs', 'port-actions.mjs', undefined].map(purposeOf)).toEqual(['speed-test', 'speed-test', 'speed-test']);
+  });
+
+  it('is the project of every measured home', () => {
+    const { data, project } = homeFolders('home');
+    expect(project).toBe(path.join(data, 'test-projects', testProjectOfThisRun()));
   });
 });
 

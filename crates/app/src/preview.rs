@@ -58,7 +58,8 @@ pub use self::options::{
 };
 pub use self::together::wait_until_inside;
 pub use self::window::{
-    EPHEMERAL_ARGUMENT, OPEN_ELSEWHERE, OfTheCore, WINDOW, hear_the_supervisor, show_minimized,
+    EPHEMERAL_ARGUMENT, OPEN_ELSEWHERE, OfTheCore, WINDOW, hear_the_supervisor, name_of_task,
+    show_minimized, task_title_argument,
 };
 
 use crate::error::AppError;

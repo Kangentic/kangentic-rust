@@ -63,6 +63,7 @@ function api() {
     isVisible: user32.func('int IsWindowVisible(intptr_t)'),
     isMinimized: user32.func('int IsIconic(intptr_t)'),
     titleLength: user32.func('int GetWindowTextLengthW(intptr_t)'),
+    title: user32.func('int GetWindowTextW(intptr_t, _Out_ void *, int)'),
     setWindowPosition: user32.func('int SetWindowPos(intptr_t, intptr_t, int, int, int, int, uint32_t)'),
     showWindow: user32.func('int ShowWindow(intptr_t, int)'),
     windowBox: user32.func('int GetWindowRect(intptr_t, void *)'),
@@ -367,6 +368,14 @@ export function windowStatesOf(pid) {
     found.push({ handle, isVisible: isVisible(handle) !== 0, isMinimized: isMinimized(handle) !== 0, hasTitle: titleLength(handle) > 0 });
   }
   return found;
+}
+
+/** What the title bar and the taskbar say of a window. */
+export function titleOf(handle) {
+  const { title, titleLength } = api();
+  // With the zero at its end.
+  const text = Buffer.alloc((titleLength(handle) + 1) * 2);
+  return text.toString('utf16le', 0, title(handle, text, text.length / 2) * 2);
 }
 
 /** Sends a message to one window and gives back its answer, or null when it does not answer in time. */

@@ -24,6 +24,7 @@ import { stopAtTheEnd } from '../../scripts/port-bench/app-window.mjs';
 import { attachToPage, freePort, sleep } from '../../scripts/port-bench/cdp.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
 import { openLinuxWindow } from '../../scripts/port-bench/linux-window.mjs';
+import { firstProject } from '../../scripts/port-bench/test-project.mjs';
 
 const checkout = fileURLToPath(new URL('../..', import.meta.url));
 const name = process.platform === 'win32' ? 'kangentic-app.exe' : 'kangentic-app';
@@ -32,7 +33,7 @@ const home = fs.mkdtempSync(path.join(os.tmpdir(), 'join-board-'));
 const pictures = path.resolve(process.argv[3] ?? home);
 const data = path.join(home, 'data');
 fs.mkdirSync(data);
-const env = { ...process.env, KANGENTIC_DATA_DIR: data };
+const env = { ...process.env, ...firstProject(), KANGENTIC_DATA_DIR: data };
 let passed = false;
 /** The buttons of the rail that show a page, and a text of each. The settings lie over the page before them. */
 const RAIL = {

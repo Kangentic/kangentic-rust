@@ -185,6 +185,7 @@ A store is a `GlobalSignal` with a plain struct in it, and its logic is methods 
 | Variable | For | What it does |
 |----------|-----|---------|
 | `KANGENTIC_DATA_DIR` | The app | Names another data folder. The app refuses the one of the released app |
+| `KANGENTIC_TEST_PROJECT` | The app | Names the project that a first start makes, and its folder. The scripts that open a window set it |
 | `KANGENTIC_START_MARKS` | The app | Names a file for the steps of a start, for measuring |
 | `KANGENTIC_ANNOUNCEMENTS_URL` | The app | Names another feed of announcements |
 | `KANGENTIC_BG_SHELL_WATCHER` | The app | Turns the watcher of background shells off. See [Background shells](../architecture/activity/background-shells.md) |

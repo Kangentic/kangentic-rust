@@ -25,7 +25,7 @@ use crate::live::{Tools, beside_build, finish, missing_beside, plain};
 use crate::only_window::{self, Start};
 use crate::place::{
     COPIED_FROM, DATA_DIR, Place, comparable, folder_in, named_data_dir, original_program,
-    runs_from_copies,
+    project_of, runs_from_copies,
 };
 
 /// How the commands of a preview are typed. The script starts a program that was kept, or builds one with the tools for
@@ -33,9 +33,6 @@ use crate::place::{
 pub const COMMAND: &str = "node scripts/port-preview.mjs";
 /// The word that starts the supervisor.
 pub const SUPERVISOR: &str = "preview-server";
-
-/// Where the worktrees of a project are.
-const WORKTREES: [&str; 2] = [".kangentic", "worktrees"];
 
 const PORTS: std::ops::RangeInclusive<u16> = 5174..=5273;
 /// A preview on its way out takes no longer.
@@ -252,16 +249,6 @@ fn as_typed(program: &Path) -> String {
     }
 }
 
-/// The project a worktree belongs to.
-fn project_of(worktree: &Path) -> Option<PathBuf> {
-    let worktrees = worktree.parent()?;
-    let kangentic = worktrees.parent()?;
-    let is = |folder: &Path, name: &str| folder.file_name().is_some_and(|found| found == name);
-    let [outer, inner] = WORKTREES;
-    (is(worktrees, inner) && is(kangentic, outer))
-        .then(|| kangentic.parent().map(Path::to_owned))?
-}
-
 /// The best of the programs that were kept, with what the app needs beside itself.
 fn kept_one(place: &Place, app: &Path, is_live: bool) -> Result<Option<PathBuf>, AppError> {
     // One from before there was `--live` knows no code either, and ends without a word when it is started with that.
@@ -391,15 +378,6 @@ mod tests {
     use std::net::TcpListener;
 
     use super::*;
-
-    #[test]
-    fn a_preview_belongs_to_a_worktree() {
-        let project = Path::new("repo");
-        let worktree = project.join(".kangentic").join("worktrees").join("7");
-        assert_eq!(project_of(&worktree).as_deref(), Some(project));
-        assert_eq!(project_of(project), None);
-        assert_eq!(project_of(&project.join("worktrees").join("7")), None);
-    }
 
     #[test]
     fn the_command_to_watch_with_can_be_typed_anywhere() {

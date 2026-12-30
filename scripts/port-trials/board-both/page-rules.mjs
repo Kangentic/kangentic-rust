@@ -3,19 +3,10 @@
  * Electron's own main process about a page and its windows, which the port does not have. Here the page tells what
  * happened to it, and Windows tells the titles of the program's windows.
  */
-import { createRequire } from 'node:module';
 import { sleep } from '../../port-bench/cdp.mjs';
-import { programProcesses, readProcesses, windowsOf } from '../../port-bench/system.mjs';
+import { programProcesses, readProcesses, titleOf, windowsOf } from '../../port-bench/system.mjs';
 import { asked, openPane, pane, read, START } from './browser.mjs';
 import { SITE } from './site.mjs';
-
-let windowText = null;
-function titleOf(handle) {
-  windowText ??= createRequire(import.meta.url)('koffi').load('user32.dll').func('int GetWindowTextW(intptr_t, _Out_ void *, int)');
-  const text = Buffer.alloc(512);
-  const length = windowText(handle, text, text.length / 2);
-  return text.toString('utf16le', 0, length * 2);
-}
 
 /** The titles of the windows that this run's program shows, without the one of the board. */
 function otherWindows({ running }) {

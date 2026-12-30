@@ -750,7 +750,11 @@ fn show(
         }
     };
     app.add_capability(may_ask)?;
-    let app_id = if Place::of_checkout()?.checkout.is_some() {
+    let checkout = Place::of_checkout()?.checkout;
+    // The app that somebody works in is no preview, and keeps its name.
+    let of_task = checkout.as_deref().filter(|_| is_preview);
+    let of_task = of_task.and_then(preview::name_of_task);
+    let app_id = if checkout.is_some() {
         DEV_PROCESS_APP_ID
     } else {
         APP_ID
@@ -806,6 +810,8 @@ fn show(
     if is_preview {
         arguments.push(preview::EPHEMERAL_ARGUMENT.to_owned());
     }
+    arguments.extend(of_task.as_deref().map(preview::task_title_argument));
+    let title = of_task.unwrap_or_else(|| TITLE.to_owned());
     if failures::are_heard() {
         arguments.push(ERROR_REPORTING_ARGUMENT.to_owned());
     }
@@ -833,7 +839,7 @@ fn show(
         let window = opening
             .window(app, MAIN, &arguments)
             .map_err(|error| AppError::io("cannot open the window")(io::Error::other(error)))?
-            .title(TITLE)
+            .title(&title)
             .background_color(color(first_color))
             .on_page_load(move |window, page| match page.event() {
                 PageLoadEvent::Started => {
@@ -924,7 +930,7 @@ fn show(
                 });
             }),
         };
-        preview::hear_the_supervisor(&window, core);
+        preview::hear_the_supervisor(&window, title, core);
     }
     let (others, handle) = (Arc::clone(pages), app.handle().clone());
     window.on_window_event(move |event| {
