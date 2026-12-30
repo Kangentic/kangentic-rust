@@ -320,6 +320,10 @@ fn finds_by_title() {
   fails such an assertion. `assert_eq!(page.get_by_test_id("toast").count(), 0)` looks once, after something that shows that the step is over. For a toast
   that only a click closes, and for a part that goes while its toast stays, say `expect(&toast).that_stays().to_have_count(0)`. A case about the time
   of a toast sees it first, and then says `that_goes()`. The layer does not see a `poll`, an `until_it_passes` or a `wait_hidden` that waits for the same.
+- **A window on its way out can still be seen.** So a claim that a window stays open passes after a wrong close too. Call `let_any_close_finish` before
+  it. A new window grows for a moment as well, so measure it when it stands still.
+- **See that a thing is free before you click it.** A click scrolls to what it is for, but a canvas puts that scroll back. Move the canvas or the window as a
+  user would, and claim that it moved.
 - **What a page cannot do yet is built in `browser-page`,** with a question to Playwright beside it. Dialogs and uploads are
   missing there. Never look for a way around it in a test.
 
