@@ -19,6 +19,7 @@ import { CANVAS_FILE, isLeftOutCaseByCase, programShards, programSpecs, proofSha
 import { buildEnvironment, checkSteps, clippySteps, cratesIn, cratesInPart, cratesOf, GROUPS, groupOf, groupsOf, namedCrates, partOf, PROGRAMS, recordingSteps, testSteps, TOOLS_GROUP } from '../../scripts/port-ci/steps.mjs';
 import { addedLines, callsBrowser, chooseFiles, judge as judgeBreaks, shareOfNight } from '../../scripts/port-ci/mutants.mjs';
 import { decide, WHOLE_RUNS } from '../../scripts/port-ci/may-ship.mjs';
+import { WINDOW_PARTS, windowSteps } from '../../scripts/port-ci/window.mjs';
 import { BINARYEN, BINDGEN, BINDGEN_VERSION, BUNDLER, BUNDLER_VERSION, ChangedFile, DX_VERSION, fetched, LLVM_COV, LLVM_COV_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
 import { readArguments as readBoxArguments } from '../../scripts/port-box.mjs';
 import { hasIgnored, LEFT_OUT, programArguments, testsOfPart } from '../../scripts/port-box/inside.mjs';
@@ -251,9 +252,9 @@ describe('the workflow file', () => {
     ]);
     expect([copiesOf(jobOf('unit-tests-linux')), copiesOf(jobOf('unit-tests-windows'))]).toEqual([5, 10]);
     expect(copiesOf(jobOf('lint'))).toBe(2);
-    expect(cacheJobs.map(({ id }) => id)).toEqual(['compiled', 'compiled-pages', 'image']);
-    expect(jobsIn(partWorkflow).map(({ id }) => id)).toEqual(['linux', 'windows', 'new-lines', 'proof-page', 'proof-original-page', 'proof-program', 'proof-parts', 'proof']);
-    expect(jobsIn(nightlyWorkflow).map(({ id }) => id)).toEqual(['unit-tests-macos', 'lines-linux', 'lines-windows', 'lines', 'breaks', 'own-parts', 'electron-unit-tests', 'electron-ui-tests', 'electron-e2e-tests', 'web-demo']);
+    expect(cacheJobs.map(({ id }) => id)).toEqual(['compiled', 'compiled-pages', 'image', 'chromium']);
+    expect(jobsIn(partWorkflow).map(({ id }) => id)).toEqual(['linux', 'window', 'windows', 'window-page', 'window-windows', 'new-lines', 'proof-page', 'proof-original-page', 'proof-program', 'proof-parts', 'proof']);
+    expect(jobsIn(nightlyWorkflow).map(({ id }) => id)).toEqual(['unit-tests-macos', 'lines-linux', 'lines-windows', 'lines', 'breaks', 'own-parts', 'electron-unit-tests', 'electron-ui-tests', 'electron-e2e-tests', 'web-demo', 'window-page', 'window-windows', 'chromium-age']);
     expect(jobsIn(installerWorkflow).map(({ id }) => id)).toEqual(['allowed', 'pages', 'linux', 'others']);
   });
 
@@ -687,8 +688,66 @@ describe('what a person asks for', () => {
 
   it('is offered by the workflow', () => {
     const options = /options: \[(crates.*)\]/.exec(partWorkflow)![1].split(', ');
-    expect(options).toHaveLength(5);
-    for (const run of options) expect(chosenCommands({ RUN: run, NAMES: 'one' }).length, run).toBeGreaterThan(0);
+    expect(options).toHaveLength(6);
+    // The window has a job of its own, which starts the test container by itself.
+    for (const run of options.filter((option) => option !== 'window')) expect(chosenCommands({ RUN: run, NAMES: 'one' }).length, run).toBeGreaterThan(0);
+  });
+});
+
+describe('the real window by hand', () => {
+  const jobOfWindow = jobsIn(partWorkflow).find(({ id }) => id === 'window')!;
+  /** Each step with a command, with the condition it runs on. */
+  const steps = [...jobOfWindow.body.matchAll(/ {6}- run: (.*)\n(?: {8}if: (.*)\n)?/g)].map((match) => ({ command: match[1], condition: match[2] ?? '' }));
+
+  it('plays the window in the test container, and builds packages only when they are asked for', () => {
+    expect(jobOfWindow.condition).toContain("inputs.run == 'window'");
+    expect(jobOfWindow.body).toMatch(/^ {10}image: 'true'$/m);
+    const forPackage = steps.filter(({ condition }) => condition.includes("inputs.names == 'package'")).map(({ command }) => command);
+    expect(forPackage).toEqual(['node scripts/port-box.mjs package', 'node scripts/port-box.mjs install', 'node scripts/port-box.mjs window installed']);
+    const others = steps.filter(({ condition }) => condition.includes("inputs.names != 'package'")).map(({ command }) => command);
+    expect(others).toEqual(['node scripts/port-box/chromium.mjs lint basics', 'node scripts/port-box.mjs window $PARTS']);
+    expect(steps).toHaveLength(5);
+  });
+
+  it('is played on Windows too, with a page that Linux built', () => {
+    const [page, played] = ['window-page', 'window-windows'].map((id) => jobsIn(partWorkflow).find((job) => job.id === id)!);
+    expect(page.condition).toContain("inputs.run == 'window'");
+    expect(played.needs).toEqual(['window-page']);
+    expect(played.body).toContain('- run: node scripts/port-ci.mjs window $PARTS\n        shell: bash');
+  });
+
+  it('is played on Windows each night, with all parts that end in a few minutes', () => {
+    const [page, played, age] = ['window-page', 'window-windows', 'chromium-age'].map((id) => jobsIn(nightlyWorkflow).find((job) => job.id === id)!);
+    expect(page.body).toContain('run: cargo run -p kangentic-app -- screens\n');
+    expect(played.needs).toEqual(['window-page']);
+    expect(played.body).toContain('run: node scripts/port-ci.mjs window\n');
+    expect(age.body).toContain('run: node scripts/port-chromium.mjs newest --at-most 7\n');
+    // The head names what a night costs: a job of a matrix is one for each part.
+    const computers = (isMac: boolean) => jobsIn(nightlyWorkflow).filter(({ body }) => /runs-on: macos/.test(body) === isMac).reduce((sum, job) => sum + copiesOf(job), 0);
+    expect([computers(true), computers(false)]).toEqual([2, Number(/ and (\d+) others/.exec(nightlyWorkflow)![1])]);
+  });
+
+  it('takes Chromium where a job of main keeps it, and the script looks there', () => {
+    const places = [cacheWorkflow, setupAction].map((text) => [...text.matchAll(/^ +path: (.*cef.*)\n +key: (chromium-.*)$/gm)].map((match) => [match[1], match[2]]));
+    expect(places[1]).toHaveLength(1);
+    expect(places[0]).toEqual(places[1]);
+    expect(places[1][0][0]).toBe('~/AppData/Local/kangentic-port/tools/cef/archives');
+    for (const text of [partWorkflow, nightlyWorkflow]) expect(jobsIn(text).find(({ id }) => id === 'window-windows')!.body).toContain("chromium: 'true'");
+  });
+
+  it('has a browser and an app built before the parts that need them', () => {
+    const labels = (names: string[]) => windowSteps(names, 'there').map(({ label }) => label);
+    expect(labels(['places'])).toEqual(['the browser', 'the app', 'places']);
+    expect(labels(['soak'])).toEqual(['the browser', 'the checks of the browser', 'the browser, soak']);
+    // Its row on memory is known to be red, so nobody gets it without asking.
+    expect(labels([])).not.toContain('the browser, soak');
+    expect(labels([])).toContain('the browser, sessions');
+    expect(() => windowSteps(['agent'], 'there')).toThrow('no part of the window');
+    for (const { command, args } of windowSteps(WINDOW_PARTS, 'there')) if (command === 'node') expect(fs.existsSync(path.join(ROOT, args[0])), args[0]).toBe(true);
+  });
+
+  it('keeps its pictures also after a check that failed', () => {
+    expect(jobOfWindow.body).toMatch(/upload-artifact@.*\n {8}if: \$\{\{ !cancelled\(\) \}\}\n/);
   });
 });
 
@@ -698,7 +757,7 @@ describe('the proof that files in Rust can take the place of others', () => {
 
   it('has jobs of its own, and no other one plays with it', () => {
     for (const id of ['proof-page', 'proof-original-page', 'proof-program', 'proof']) expect(partJob(id).condition, id).toContain(isProof);
-    expect(partJob('linux').condition).toMatch(/^inputs\.run != 'proof' && \(.*\)$/);
+    expect(partJob('linux').condition).toMatch(/^inputs\.run != 'proof' && inputs\.run != 'window' && \(.*\)$/);
     for (const id of ['windows', 'new-lines']) expect(partJob(id).condition, id).toContain("inputs.run == 'crates'");
   });
 

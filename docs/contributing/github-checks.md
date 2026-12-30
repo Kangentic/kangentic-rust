@@ -29,6 +29,8 @@ sources:
   - resource: scripts/port-ci/meter.mjs
   - resource: scripts/port-ci/mutants.mjs
   - resource: scripts/port-ci/may-ship.mjs
+  - resource: scripts/port-ci/window.mjs
+  - resource: scripts/port-chromium.mjs
   - resource: scripts/port-lines.mjs
   - resource: scripts/port-ci/watch.mjs
   - resource: scripts/port-box.mjs
@@ -79,7 +81,7 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
   a run of some `crates` by hand on Windows. A recording that changes after Code Review is not compared again by itself:
   `node scripts/port-record.mjs <record.ts> --check` does it.
 - **`macOS Compile` compiles and builds no program.** A pull request plays it when a changed file has a condition that is true on a Mac, when a
-  library changed, and when the job itself did. It compiles the app a second time as a package has it, with our Chromium in it. The account has
+  library changed, and when the job itself did. It compiles the app a second time as a package has it, with Chromium in it. The account has
   five of these computers. The tests run there each night, without those that start agents, and no merge waits for them.
 - **The merge with the desktop repo is tried by night and never fails.** The log names the files in conflict, for the day of that merge.
 - **No test gets a second try.**
@@ -127,6 +129,10 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
   jobs, because on Linux an older one hears no change beside a folder it may not read.
 - **`Web Demo`** builds the demo of the website and plays its tests in a browser. It puts nothing online. The job fetches `wasm-opt` first,
   by its hash.
+- **`Window (Windows)`** opens the app's real window on the desktop of GitHub's computer and plays all parts of `node scripts/port-ci.mjs window` that end in a few
+  minutes. Linux builds the page for it first.
+- **`Chromium Age`** fails when a newer version of [the Chromium we ship](../platforms/chromium.md) has been out for more than seven days: one of our line, or of a
+  later line when ours gets no more fixes. The head of `scripts/port-chromium.mjs` says how to take a new version. Until then no installer for users is built.
 
 ## The installers
 
@@ -218,6 +224,7 @@ of the screen tests comes beside the npm packages too, with a Playwright of its 
 | `rust-ours-pages` | the same for the page, outside libraries included | any crate changed |
 | `electron-code` | the frozen Electron code as `scripts/build.js` builds it | its sources, packages, settings or the scripts of its build changed |
 | `port-box-image` | the image of the test container | `scripts/port-box/setup.sh` or `docker.mjs` changed |
+| `chromium-windows` | Chromium's archive for Windows, 143 MB | `chromium.json` names another version |
 | `linux-packages` | the files of the Linux packages | `scripts/port-box/setup.sh` or GitHub's computers changed |
 
 - **Only `rust-cache.yml` saves them,** on each push to `main`. A pull request cannot read what another one saved, so a cache saved there
@@ -246,9 +253,13 @@ of the screen tests comes beside the npm packages too, with a Playwright of its 
 
 `/run-on-github` does this from a branch without a pull request, waits for the run and says what failed.
 
-`rust-ci.yml` started by hand plays the whole check. `rust-part.yml` takes `run` (`crates`, `screens`, `container`, `end-to-end` or `proof`), `names` for the
+`rust-ci.yml` started by hand plays the whole check. `rust-part.yml` takes `run` (`crates`, `screens`, `container`, `end-to-end`, `proof` or `window`), `names` for the
 crates or files, and for crates `system`, `parts` and `lines`. `parts` cuts many crates by measured seconds over three or six Windows computers. `lines` adds a job that fails when no test runs a line that the branch changed since `main`. A word in `id` names the run, and runs of one branch with different words go side by side. `crates`, `screens` and `proof` need at least one name, and for the others no name means all. The last job of
 the whole check is called `Result` then, and a part has no such job. So neither can pass for the check of a pull request.
+
+`window` opens the app's real window, with the ready-made Chromium that draws it, and plays the parts that `names` has. `system=linux` does it in the test container, and
+`system=windows` on the desktop of the computer itself, with the parts in the head of `scripts/port-ci/window.mjs`. On Linux it plays `drive` without a name. The head of `scripts/port-box/window.mjs` says what each part does. `package` as the only name builds the deb and the rpm in place of that, installs them on four systems and opens one.
+The pictures stay at the run for three days. No pull request starts either, because one part takes longer than the whole check may.
 
 `proof` shows that files of the screen tests in Rust can take the place of those in TypeScript. [The Rust app](rust-app.md) says what it plays. Three jobs
 build the page and the program of the tests in Rust, with the commands of the whole check, and the page of the frozen Electron app. Four parts share the files by their
