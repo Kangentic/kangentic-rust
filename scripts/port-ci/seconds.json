@@ -684,7 +684,7 @@
    "seconds": 42.7,
    "tests": 10
   },
-  "ui/column-run-order.spec.ts": {
+  "ui/column_run_order.rs": {
    "seconds": 15,
    "tests": 4
   },
@@ -704,7 +704,7 @@
    "seconds": 6.3,
    "tests": 3
   },
-  "ui/command-terminal-browser.spec.ts": {
+  "ui/command_terminal_browser.rs": {
    "seconds": 49,
    "tests": 24
   },
@@ -736,7 +736,7 @@
    "seconds": 290.9,
    "tests": 158
   },
-  "ui/commit-detail-selection.spec.ts": {
+  "ui/commit_detail_selection.rs": {
    "seconds": 4.2,
    "tests": 4
   },
@@ -748,7 +748,7 @@
    "seconds": 4.1,
    "tests": 6
   },
-  "ui/completed-task-changes.spec.ts": {
+  "ui/completed_task_changes.rs": {
    "seconds": 28,
    "tests": 15
   },
@@ -756,7 +756,7 @@
    "seconds": 3.8,
    "tests": 2
   },
-  "ui/completed-task-view.spec.ts": {
+  "ui/completed_task_view.rs": {
    "seconds": 111.9,
    "tests": 62
   },
@@ -792,27 +792,27 @@
    "seconds": 14.2,
    "tests": 4
   },
-  "ui/conversation-auto-follow.spec.ts": {
+  "ui/conversation_auto_follow.rs": {
    "seconds": 3,
    "tests": 1
   },
-  "ui/conversation-expired-toast.spec.ts": {
+  "ui/conversation_expired_toast.rs": {
    "seconds": 1.5,
    "tests": 1
   },
-  "ui/conversation-open-position.spec.ts": {
+  "ui/conversation_open_position.rs": {
    "seconds": 2.4,
    "tests": 2
   },
-  "ui/conversation-paging.spec.ts": {
+  "ui/conversation_paging.rs": {
    "seconds": 45.2,
    "tests": 19
   },
-  "ui/conversation-pill-disabled-state.spec.ts": {
+  "ui/conversation_pill_disabled_state.rs": {
    "seconds": 5.1,
    "tests": 5
   },
-  "ui/conversation-pill-session-flips.spec.ts": {
+  "ui/conversation_pill_session_flips.rs": {
    "seconds": 3.2,
    "tests": 2
   },
@@ -820,11 +820,11 @@
    "seconds": 42.4,
    "tests": 23
   },
-  "ui/conversation-scrollbar.spec.ts": {
+  "ui/conversation_scrollbar.rs": {
    "seconds": 1.8,
    "tests": 2
   },
-  "ui/conversation-search.spec.ts": {
+  "ui/conversation_search.rs": {
    "seconds": 11.5,
    "tests": 6
   },
@@ -848,7 +848,7 @@
    "seconds": 37.3,
    "tests": 17
   },
-  "ui/delete-task-optimistic.spec.ts": {
+  "ui/delete_task_optimistic.rs": {
    "seconds": 11.7,
    "tests": 7
   },
@@ -856,11 +856,11 @@
    "seconds": 17,
    "tests": 20
   },
-  "ui/design-agent-work-on-task.spec.ts": {
+  "ui/design_agent_work_on_task.rs": {
    "seconds": 1.3,
    "tests": 1
   },
-  "ui/design-guide-settings.spec.ts": {
+  "ui/design_guide_settings.rs": {
    "seconds": 3.7,
    "tests": 1
   },
@@ -868,7 +868,7 @@
    "seconds": 2,
    "tests": 1
   },
-  "ui/dialog-save-hotkey.spec.ts": {
+  "ui/dialog_save_hotkey.rs": {
    "seconds": 54.5,
    "tests": 21
   },
@@ -908,7 +908,7 @@
    "seconds": 3.5,
    "tests": 5
   },
-  "ui/diff-file-switch-no-flash.spec.ts": {
+  "ui/diff_file_switch_no_flash.rs": {
    "seconds": 15.4,
    "tests": 3
   },
@@ -920,7 +920,7 @@
    "seconds": 11.7,
    "tests": 4
   },
-  "ui/diff-view-mode-preference.spec.ts": {
+  "ui/diff_view_mode_preference.rs": {
    "seconds": 3.4,
    "tests": 2
   },
@@ -936,15 +936,15 @@
    "seconds": 7.5,
    "tests": 2
   },
-  "ui/drag-and-drop.spec.ts": {
+  "ui/drag_and_drop.rs": {
    "seconds": 12.4,
    "tests": 6
   },
-  "ui/drag-coalesce.spec.ts": {
+  "ui/drag_coalesce.rs": {
    "seconds": 0.4,
    "tests": 1
   },
-  "ui/drag-prefetch-remotes.spec.ts": {
+  "ui/drag_prefetch_remotes.rs": {
    "seconds": 1.6,
    "tests": 2
   },
@@ -956,7 +956,7 @@
    "seconds": 58.6,
    "tests": 42
   },
-  "ui/embedding-model-picker.spec.ts": {
+  "ui/embedding_model_picker.rs": {
    "seconds": 43.6,
    "tests": 24
   },
