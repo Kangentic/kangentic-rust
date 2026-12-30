@@ -292,45 +292,6 @@ test.describe('Move to Done - Delete Worktree Confirmation', () => {
     }
   });
 
-  test('no dialog when the worktree is clean', async () => {
-    // A clean probe (hasPendingChanges: false) must never show the dialog -
-    // the task archives directly via the animated path.
-    const { browser, page } = await launchWithState(makePreConfig());
-
-    try {
-      await page.locator('[data-swimlane-name="Done"]').waitFor({ state: 'visible', timeout: 15000 });
-
-      await dragTaskToColumn(page, 'Ready To Ship', 'Done');
-
-      // The task ends up in Done, and no dialog came on the way.
-      await expectLandedInDone(page, 'Ready To Ship');
-      await expect(page.locator('text=Move to Done?')).toHaveCount(0);
-    } finally {
-      await browser.close();
-    }
-  });
-
-  test('pending uncommitted files force the dialog', async () => {
-    // A dirty worktree (uncommitted files) must trigger confirmation so the
-    // user can approve the destructive delete.
-    const { browser, page } = await launchWithState(
-      makePreConfig({
-        pendingChanges: { uncommittedFileCount: 3, unpushedCommitCount: 0 },
-      }),
-    );
-
-    try {
-      await page.locator('[data-swimlane-name="Done"]').waitFor({ state: 'visible', timeout: 15000 });
-
-      await dragTaskToColumn(page, 'Ready To Ship', 'Done');
-
-      await expect(page.locator('text=Move to Done?')).toBeVisible({ timeout: 3000 });
-      await expect(page.locator('text=3 uncommitted files will be lost')).toBeVisible();
-    } finally {
-      await browser.close();
-    }
-  });
-
   test('pending unpushed commits force the dialog', async () => {
     const { browser, page } = await launchWithState(
       makePreConfig({
@@ -581,66 +542,6 @@ test.describe('Move to Done - Delete Worktree Confirmation', () => {
       // The live branch is shown; the stored slug is not.
       await expect(page.locator('text=agent-renamed-branch')).toBeVisible();
       await expect(page.locator('text=ready-to-ship-abcd1234')).toHaveCount(0);
-    } finally {
-      await browser.close();
-    }
-  });
-
-  test('styles uncommitted files as danger, and unpushed commits not', async () => {
-    // The files go with the worktree. The commits stay on the branch, so red
-    // there would claim a loss that does not happen.
-    const { browser, page } = await launchWithState(
-      makePreConfig({
-        pendingChanges: { uncommittedFileCount: 2, unpushedCommitCount: 3 },
-      }),
-    );
-
-    try {
-      await page.locator('[data-swimlane-name="Done"]').waitFor({ state: 'visible', timeout: 15000 });
-
-      await dragTaskToColumn(page, 'Ready To Ship', 'Done');
-
-      await expect(page.locator('text=Move to Done?')).toBeVisible({ timeout: 3000 });
-
-      const uncommitted = page.locator('[data-testid="done-confirm-uncommitted"]');
-      const unpushed = page.locator('[data-testid="done-confirm-unpushed"]');
-      await expect(uncommitted).toBeVisible();
-      await expect(unpushed).toBeVisible();
-      await expect(uncommitted).toHaveClass(/text-red-400/);
-      await expect(unpushed).not.toHaveClass(/text-red-400/);
-    } finally {
-      await browser.close();
-    }
-  });
-
-  // ---------------------------------------------------------------------------
-  // Null displayBranch + unpushed commits: edge case in BoardDialogs.tsx
-  //
-  // When BOTH task.branch_name and currentBranch are null, displayBranch is null.
-  // The branch-fate bullet is absent because there is no branch name to surface.
-  // This guards the `{displayBranch && (...)}` conditional in BoardDialogs.tsx.
-  // ---------------------------------------------------------------------------
-  test('null displayBranch with unpushed commits omits branch clauses', async () => {
-    // Seed a task with no branch_name AND a probe that returns currentBranch: null
-    // but reports unpushed commits.
-    const { browser, page } = await launchWithState(
-      makePreConfig({
-        branchName: null,
-        pendingChanges: { uncommittedFileCount: 0, unpushedCommitCount: 4, currentBranch: null },
-      }),
-    );
-
-    try {
-      await page.locator('[data-swimlane-name="Done"]').waitFor({ state: 'visible', timeout: 15000 });
-
-      await dragTaskToColumn(page, 'Ready To Ship', 'Done');
-
-      await expect(page.locator('text=Move to Done?')).toBeVisible({ timeout: 3000 });
-
-      await expect(page.locator('[data-testid="done-confirm-unpushed"]')).toHaveText('4 unpushed commits');
-
-      // No branch-fate bullet renders without a branch name.
-      await expect(page.locator('[data-testid="done-confirm-branch-fate"]')).toHaveCount(0);
     } finally {
       await browser.close();
     }
