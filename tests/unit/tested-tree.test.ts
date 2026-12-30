@@ -233,14 +233,14 @@ describe('a workflow that names its own checks', () => {
   const passed = (name: string) => ({ name, status: 'completed', conclusion: 'success', app: { slug: 'github-actions' } });
 
   it('is judged by those and not by the ones of ci.yml', async () => {
-    const api = fakeApi({ checks: [passed('Rust app')] });
-    expect((await decideTestedTree(PUSHED_SHA, api, ['Rust app'])).tested).toBe(true);
+    const api = fakeApi({ checks: [passed('Complete')] });
+    expect((await decideTestedTree(PUSHED_SHA, api, ['Complete'])).tested).toBe(true);
     expect((await decideTestedTree(PUSHED_SHA, api)).tested).toBe(false);
-    expect((await decideTestedTree(PUSHED_SHA, fakeApi({ checks: [passed('Result')] }), ['Rust app'])).tested).toBe(false);
+    expect((await decideTestedTree(PUSHED_SHA, fakeApi({ checks: [passed('Result')] }), ['Complete'])).tested).toBe(false);
   });
 
   it('writes them one a line, and gets those of ci.yml when it names none', () => {
-    expect(requiredFrom('Rust app\n  Another one \n')).toEqual(['Rust app', 'Another one']);
+    expect(requiredFrom('Complete\n  Another one \n')).toEqual(['Complete', 'Another one']);
     for (const nothing of [undefined, '', ' \n']) expect(requiredFrom(nothing)).toBe(REQUIRED_PASSES);
   });
 });

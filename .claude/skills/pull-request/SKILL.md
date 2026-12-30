@@ -391,13 +391,13 @@ Wait for the PR's CI checks to finish, then act on the last line.
    the whole table each time, so leave it.
 2. Act on its last line:
    - **`Checks: green`:** go to Step 8. A job is skipped when the change cannot break what it plays (`docs/contributing/github-checks.md`), and
-     `Rust app` is red when one was skipped that had to run. A green check cannot hide a flaky test (Step 6b says why).
+     `Complete` is red when one was skipped that had to run. A green check cannot hide a flaky test (Step 6b says why).
    - **`Checks: red: <names>`:** go to Step 7. It ends at the first red one, while others still run. `gh run view <run-id> --repo Kangentic/kangentic-rust`
      says why under ANNOTATIONS, and the whole log comes with the end of the run.
    - **`Checks: still running: <names>`:** run it again. When three in a row end with the very same names, the checks are stuck and
      not slow: go to Step 8b.
 
-The check that a merge needs is `Rust app`: it is green only when all jobs of `rust-ci.yml` are. The script waits for every row and not
+The check that a merge needs is `Complete`: it is green only when all jobs of `rust-ci.yml` are. The script waits for every row and not
 for that one alone. The numbers it ends with, 1 for red and 8 for still running, are no fault of a tool.
 
 ## Step 6b - Flakes fail the check (ZERO flaky tolerance)

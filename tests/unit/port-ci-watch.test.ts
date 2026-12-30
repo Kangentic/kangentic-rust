@@ -40,32 +40,32 @@ describe('waiting for the checks of GitHub', () => {
       [check('Clippy', 'pending'), check('Chosen part', 'skipping')],
       // GitHub does not list the last check before its turn.
       [check('Clippy', 'pass')],
-      [check('Clippy', 'pass'), check('Rust app', 'pending')],
-      [check('Clippy', 'pass'), check('Rust app', 'pass'), check('Chosen part', 'skipping')],
+      [check('Clippy', 'pass'), check('Complete', 'pending')],
+      [check('Clippy', 'pass'), check('Complete', 'pass'), check('Chosen part', 'skipping')],
     ));
-    expect(ended).toEqual({ line: 'Checks: green', status: 0, said: ['pass  Clippy', 'pass  Rust app'] });
+    expect(ended).toEqual({ line: 'Checks: green', status: 0, said: ['pass  Clippy', 'pass  Complete'] });
   });
 
   it('ends at the first red one, or waits for the rest when asked to', async () => {
     const run = (): (() => Promise<string>) => answers(
       [check('Clippy', 'fail'), check('Tests', 'pending')],
-      [check('Clippy', 'fail'), check('Tests', 'cancel'), check('Rust app', 'fail')],
+      [check('Clippy', 'fail'), check('Tests', 'cancel'), check('Complete', 'fail')],
     );
     expect((await play(run())).line).toBe('Checks: red: Clippy');
-    expect(await play(run(), true)).toMatchObject({ line: 'Checks: red: Clippy, Tests, Rust app', status: 1 });
+    expect(await play(run(), true)).toMatchObject({ line: 'Checks: red: Clippy, Tests, Complete', status: 1 });
   });
 
   it('takes the check that a merge needs for red when it was skipped', async () => {
-    expect((await play(answers([check('Clippy', 'pass'), check('Rust app', 'skipping')]))).line).toBe('Checks: red: Rust app');
+    expect((await play(answers([check('Clippy', 'pass'), check('Complete', 'skipping')]))).line).toBe('Checks: red: Complete');
   });
 
   it('stops after nine minutes with what still runs', async () => {
-    expect(await play(answers([check('Tests', 'pending'), check('Rust app', 'pending')]))).toMatchObject({ line: 'Checks: still running: Tests, Rust app', status: 8 });
+    expect(await play(answers([check('Tests', 'pending'), check('Complete', 'pending')]))).toMatchObject({ line: 'Checks: still running: Tests, Complete', status: 8 });
     expect(await play(answers('no checks reported on the branch'))).toMatchObject({ line: 'Checks: still running: none has begun', status: 8 });
   });
 
   it('goes on after a question that failed, and gives up at the third in a row', async () => {
-    expect((await play(answers('timeout', 'timeout', [check('Rust app', 'pass')]))).status).toBe(0);
+    expect((await play(answers('timeout', 'timeout', [check('Complete', 'pass')]))).status).toBe(0);
     await expect(play(answers('not signed in'))).rejects.toThrow('not signed in');
   });
 

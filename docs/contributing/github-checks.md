@@ -60,13 +60,13 @@ The file says where a job runs and what it waits for. What the job does is one c
 | Integration Test, in the container, in three parts | `node scripts/port-box.mjs ignored 1/3` | |
 | UI Test, in parts | `node scripts/port-ci.mjs screens 1/12` | the UI test page, the program of the tests in Rust and the app pages |
 | E2E Test, in parts | `node scripts/port-ci.mjs end-to-end 1/8` | the app and the app pages |
-| Rust app | `node scripts/port-ci/gate.mjs` | all |
+| Complete | `node scripts/port-ci/gate.mjs` | all |
 
 `page`, `app-page`, `programs` and `canvas-page` need Linux, because their tools are fetched for Linux. On another system `node scripts/port-spec.mjs <file>`
 and `cargo run -p kangentic-app -- screens` build the same pages.
 
 - **A part has a number, and its test step says what it plays.** `Windows Unit Test (6/10)` has the step `Test (screens 1/4)`.
-- **`Rust app` is the one check a merge needs.** It asks each job how it ended. A job that `Plan` asked for and that was skipped
+- **`Complete` is the one check a merge needs.** It asks each job how it ended. A job that `Plan` asked for and that was skipped
   is red, because GitHub itself counts a skipped job as passed. Keep the name: the skills and `scripts/tested-tree.mjs` look for it.
 - **A step that fails does not hide the next one.** Each job ends on the names of the tests that failed, and says
   why in an annotation. `gh run view <run-id>` prints those as soon as the job has ended, and the log only once the whole run has. Each job
@@ -101,7 +101,7 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
 - **No list is kept by hand.** Cargo says what is built from what. What Cargo does not know, such as a test that reads a file of another
   crate, is read from the paths in the source. A crate that no other is built from is started by some script, so it plays all levels.
 - **Two states count as good:** `main`, and the pull request at its last green check. The one that leaves less to play decides. So a pull
-  request that only caught up plays what `main` brought. `Rust app` keeps the name of the commit it was green on as the name of an
+  request that only caught up plays what `main` brought. `Complete` keeps the name of the commit it was green on as the name of an
   artifact, `tested-<commit>`, and the next run reads it.
 - **The whole check runs on `main` each night.** When it finds what a pull request let through, mend the choice in the same change.
 

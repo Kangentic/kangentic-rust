@@ -15,7 +15,7 @@ import { isEntrypoint } from '../lib/is-entrypoint.mjs';
 const REPOSITORY = ['--repo', 'Kangentic/kangentic-rust'];
 const PASSED = new Set(['pass', 'skipping']);
 /** The check that a merge needs. GitHub lists it only once all others are over, so a list without it is not whole. */
-const GATE = 'Rust app';
+const GATE = 'Complete';
 const EVERY_MS = 20_000;
 const MOST_MS = 9 * 60_000;
 

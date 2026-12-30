@@ -8,8 +8,8 @@ run-name: ${{ inputs.id && format('Rust app ({0})', inputs.id) || '' }}
 #
 # `pull_request_target` never goes under `on:`. It would hand the code of a stranger a token that may write.
 #
-# `Rust app` is the one check that a merge needs. Its name stays. .claude/skills/pull-request/ waits for it, and
-# scripts/tested-tree.mjs looks for it to spare `main` a second run of the same files.
+# `Complete` is the one check that a merge needs. The rule on `main` names it, so another name needs that rule changed too.
+# .claude/skills/pull-request/ waits for it, and scripts/tested-tree.mjs looks for it to spare `main` a second run of the same files.
 #
 # One short job says which of the others a pull request needs (scripts/port-ci/plan.mjs). These are the numbers when it needs all.
 # Jobs at once: 25 start together, and 20 more wait for the four that build. The account has 60 for all its repositories, so the
@@ -77,7 +77,7 @@ jobs:
         if: github.event_name == 'push'
         uses: ./.github/actions/tested-tree
         with:
-          required: Rust app
+          required: Complete
       - name: Choose the jobs
         id: plan
         run: node scripts/port-ci/plan.mjs
@@ -548,7 +548,7 @@ jobs:
   # check of the pull request, and a run by hand leaves out what the commits show to everybody. It always runs: GitHub takes a
   # skipped check for a passed one.
   rust-app:
-    name: ${{ github.event_name == 'workflow_dispatch' && 'Result' || 'Rust app' }}
+    name: ${{ github.event_name == 'workflow_dispatch' && 'Result' || 'Complete' }}
     needs: [plan, checks, lint, unit-tests-linux, unit-tests-windows, macos-check, build-ui-page, build-ui-tests, build-app, build-app-pages, ui-tests, agent-tests, e2e-tests]
     if: ${{ always() }}
     runs-on: ubuntu-24.04

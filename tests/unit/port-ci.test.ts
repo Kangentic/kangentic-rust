@@ -415,10 +415,10 @@ describe('the check that a merge needs', () => {
   });
 
   it('has the name that tested-tree looks for, and another one for a run by hand', () => {
-    expect(gate.body).toContain("name: ${{ github.event_name == 'workflow_dispatch' && 'Result' || 'Rust app' }}");
+    expect(gate.body).toContain("name: ${{ github.event_name == 'workflow_dispatch' && 'Result' || 'Complete' }}");
     // No job of the other two may have it either.
-    for (const { body } of [...cacheJobs, ...jobsIn(partWorkflow)]) expect(body).not.toMatch(/^ {4}name: Rust app$/m);
-    expect(/^ {10}required: (.*)$/m.exec(jobOf(PLAN).body)?.[1]).toBe('Rust app');
+    for (const { body } of [...cacheJobs, ...jobsIn(partWorkflow)]) expect(body).not.toMatch(/^ {4}name: Complete$/m);
+    expect(/^ {10}required: (.*)$/m.exec(jobOf(PLAN).body)?.[1]).toBe('Complete');
   });
 
   type Results = Record<string, { result: string; outputs?: { jobs?: string } }>;
