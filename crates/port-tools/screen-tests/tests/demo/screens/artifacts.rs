@@ -216,7 +216,8 @@ fn recorded_send() {
     poll(|| versions(&demo))
         .timeout(90_000)
         .to_be(json!([1, 2]));
-    expect(&demo.page.get_by_test_id("toast")).to_have_count(0);
+    // Looked at once: to wait until none is there would pass also after one that told of a refusal.
+    assert_eq!(demo.page.get_by_test_id("toast").count(), 0);
     expect_no_errors();
 }
 

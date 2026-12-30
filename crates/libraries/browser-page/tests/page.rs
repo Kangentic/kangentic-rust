@@ -505,6 +505,16 @@ pub fn reads_elements_as_they_are(browser: &Browser) {
         page.bounding_box("css=[hidden]", LONG).expect("no box"),
         None
     );
+    // A frame that is drawn at half its width and three quarters of its height, and so is what lies in it.
+    let small = open(
+        browser,
+        "<iframe style='border:0; width:200px; height:100px; transform:scale(.5,.75)'
+             srcdoc='<div id=inner style=width:100px;height:40px></div>'></iframe>",
+    );
+    let inside = "css=iframe >> internal:control=enter-frame >> css=#inner";
+    let area = small.bounding_box(inside, LONG).expect("an answer");
+    let area = area.expect("a box in the frame");
+    assert_eq!((area.width.round(), area.height.round()), (50.0, 30.0));
 
     assert!(page.is_visible("css=#box").expect("an answer"));
     assert!(!page.is_visible("css=[hidden]").expect("an answer"));
@@ -574,6 +584,8 @@ pub fn a_step_that_cannot_be_done_says_what_was_missing(browser: &Browser) {
     // One that throws is not tried again until the time is up.
     let thrown = call("css=#text", "() => { throw new Error('no') }", LONG);
     assert!(thrown.contains("Error: no"), "{thrown}");
+    let many = call("css=p", "(el) => el.id", LONG);
+    assert!(many.contains("strict mode violation"), "{many}");
     let radio = ended(page.set_checked("css=[type=radio]", false, LONG));
     assert!(radio.starts_with("Cannot uncheck radio button."), "{radio}");
     assert_eq!(
@@ -601,6 +613,18 @@ pub fn a_step_that_cannot_be_done_says_what_was_missing(browser: &Browser) {
         page.wait_for_selector(selector, state, true, LONG)
             .expect(state);
     }
+
+    // Two frames answer to one name. The first has what is asked for, so taking it would pass.
+    let page = open(
+        browser,
+        "<iframe srcdoc='<p>a</p>'></iframe><iframe srcdoc='<p>b</p>'></iframe>",
+    );
+    let within = "css=iframe >> internal:control=enter-frame >> css=p";
+    let looked = page.expect(within, &Check::Count(1), false, LONG);
+    let unmet = looked.expect("a look").expect_err("two frames");
+    assert!(unmet.reason.contains("strict mode violation"), "{unmet}");
+    let counted = page.count(within).expect_err("two frames").to_string();
+    assert!(counted.contains("strict mode violation"), "{counted}");
 }
 
 pub fn gives_and_takes_the_focus_and_makes_events(browser: &Browser) {
