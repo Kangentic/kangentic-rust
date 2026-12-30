@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use async_trait::async_trait;
 use futures_util::future::{BoxFuture, LocalBoxFuture};
@@ -20,6 +21,8 @@ use kangentic_automations::app::{
 };
 use kangentic_automations::{AutomationAgent, BackgroundCalls};
 use kangentic_db_repositories::RecordBackgroundCallInput;
+use kangentic_git_worktrees::worktrees::Worktrees;
+use kangentic_ipc_helpers::hide_project::PullRequestRefresh;
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_pr::agent_delivery::AgentDelivery;
 use kangentic_pr::git_actions::action_target::{
@@ -28,6 +31,7 @@ use kangentic_pr::git_actions::action_target::{
 use kangentic_pr::git_actions::actions::GitActionsReporter;
 use kangentic_pr::git_actions::draft_text::DraftWriter;
 use kangentic_pr::linking::{PrLinks, PrLinksParts, ProjectContext, TaskLock, TaskLocks};
+use kangentic_pr::refresh_scheduler::PrRefreshScheduler;
 use kangentic_pr::report::PrReporter;
 use kangentic_pty_lifecycle::turn_settled::SessionTurns;
 use kangentic_shared_types::{
@@ -228,25 +232,27 @@ fn app_actions(folder: &TempFolder) -> AppTargetActions {
     app_actions_with(folder, Arc::new(Unlinked))
 }
 
-fn app_actions_with(folder: &TempFolder, settings: Arc<dyn Settings>) -> AppTargetActions {
-    let temp = folder.at("temp");
-    std::fs::create_dir_all(&temp).unwrap();
-    let disk = FaultyDisk::default();
-    let worktrees = worktrees_on(&disk);
-    let pull_requests = registry(&worktrees, &folder.at("data"));
+/// The pull requests of the app.
+fn links_of(
+    folder: &TempFolder,
+    worktrees: &Worktrees,
+    projects: Arc<dyn Projects>,
+    settings: Arc<dyn Settings>,
+) -> PrLinks {
+    let pull_requests = registry(worktrees, &folder.at("data"));
     let usage = UsageAnalytics::new(
         Arc::new(Unlinked),
         Arc::new(Unlinked),
         Arc::new(SystemFiles),
         Box::new(Unlinked),
     );
-    let links = PrLinks::new(PrLinksParts {
+    PrLinks::new(PrLinksParts {
         registry: pull_requests,
         remotes: Arc::new(worktrees.clone()),
         git: worktrees.git().clone(),
         clock: Arc::new(TokioClock::new()),
         databases: Arc::new(Unlinked),
-        projects: Arc::new(Unlinked),
+        projects,
         project_context: Arc::new(|_: Option<&str>| -> Result<ProjectContext, ArtifactError> {
             unreachable!()
         }),
@@ -257,7 +263,15 @@ fn app_actions_with(folder: &TempFolder, settings: Arc<dyn Settings>) -> AppTarg
         locks: Arc::new(Unlinked),
         usage: Arc::new(usage),
         reports: Arc::new(PrReporter::new(Arc::new(Unasked))),
-    });
+    })
+}
+
+fn app_actions_with(folder: &TempFolder, settings: Arc<dyn Settings>) -> AppTargetActions {
+    let temp = folder.at("temp");
+    std::fs::create_dir_all(&temp).unwrap();
+    let disk = FaultyDisk::default();
+    let worktrees = worktrees_on(&disk);
+    let links = links_of(folder, &worktrees, Arc::new(Unlinked), settings);
     let actions = GitActions::new(GitActionsParts {
         links,
         sessions: Arc::new(Unlinked),
@@ -491,4 +505,47 @@ async fn a_draft_with_no_agent_to_write_it_is_the_title_of_the_task() {
             drafted: false,
         }
     );
+}
+
+/// Counts how often the app is asked which project is open, which a look at the pull requests begins with.
+#[derive(Default)]
+struct Looks(AtomicUsize);
+
+impl Projects for Looks {
+    fn get(&self, _: &str) -> Result<Option<Project>, ArtifactError> {
+        unreachable!()
+    }
+
+    fn has_any(&self) -> Result<bool, ArtifactError> {
+        unreachable!()
+    }
+
+    fn current(&self) -> Option<String> {
+        self.0.fetch_add(1, Ordering::Relaxed);
+        None
+    }
+}
+
+#[tokio::test]
+async fn the_pull_requests_of_a_hidden_project_are_not_looked_at() {
+    let folder = TempFolder::new();
+    let worktrees = worktrees_on(&FaultyDisk::default());
+    let looks = Arc::new(Looks::default());
+    let links = links_of(&folder, &worktrees, looks.clone(), Arc::new(Defaults));
+    let scheduler = PrRefreshScheduler::new(links);
+    let project: Project = input(json!({
+        "id": "p", "name": "Project", "path": "/app", "github_url": null, "default_agent": "claude",
+        "default_model": null, "default_effort": null, "group_id": null, "position": 0,
+        "last_opened": "2026-01-01T00:00:00.000Z", "created_at": "2026-01-01T00:00:00.000Z",
+    }));
+
+    scheduler.start_for_project(&project);
+    PullRequestRefresh::stop(&scheduler, "another");
+    tokio::task::yield_now().await;
+    assert_eq!(looks.0.load(Ordering::Relaxed), 1);
+
+    scheduler.start_for_project(&project);
+    PullRequestRefresh::stop(&scheduler, "p");
+    tokio::task::yield_now().await;
+    assert_eq!(looks.0.load(Ordering::Relaxed), 1);
 }

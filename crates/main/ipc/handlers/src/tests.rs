@@ -18,7 +18,10 @@ mod board_files;
 mod browser;
 mod browser_payload;
 mod churn;
+#[path = "../../task-handlers/src/tests/cleanup_world.rs"]
+mod cleanup_world;
 mod command_terminals;
+mod deleted_tasks;
 mod detail_ownership;
 mod disk;
 #[expect(dead_code, reason = "other crates use more of it")]
