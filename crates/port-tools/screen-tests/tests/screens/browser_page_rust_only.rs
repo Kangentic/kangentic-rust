@@ -18,6 +18,7 @@ pub const FILE: File = File::free(&[
         console_and_errors,
     ),
     ("a page that has gone is heard to its end", gone_page),
+    ("a page listens while others close", others_close),
     ("loads pages with the scripts that come first", loading),
     ("waits for a function of the page", waiting),
     (
@@ -53,6 +54,10 @@ fn console_and_errors() {
 
 fn gone_page() {
     page::a_page_that_has_gone_is_heard_to_its_end(&plain_browser());
+}
+
+fn others_close() {
+    page::a_page_listens_while_others_close(&plain_browser());
 }
 
 fn loading() {

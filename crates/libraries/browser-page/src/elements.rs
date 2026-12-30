@@ -164,7 +164,9 @@ impl Page {
         let end = Instant::now() + limit;
         let script = format!("{ONE}{body}");
         let mut lacks = format!("waiting for locator('{selector}')");
-        for turn in 0.. {
+        let mut turn = 0;
+        while turn == 0 || sleep_until_next_look(turn - 1, end) {
+            turn += 1;
             let left = end
                 .saturating_duration_since(Instant::now())
                 .max(Duration::from_millis(1));
@@ -189,9 +191,6 @@ impl Page {
                         format!("waiting for locator('{selector}'): {words}")
                     });
                 }
-            }
-            if !sleep_until_next_look(turn, end) {
-                break;
             }
         }
         Err(Error::Timeout {

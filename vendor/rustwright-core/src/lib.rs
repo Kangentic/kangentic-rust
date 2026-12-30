@@ -60159,7 +60159,13 @@ async fn handle_page_oopif_event(page: Arc<PageInner>, event: Value) {
             .unwrap()
             .finalize_console_replay_cutoff_on_detach(detached_session_id, event_sequence);
         if worker_detached {
-            clear_console_capture_for_session(&page, detached_session_id).await;
+            // This is so for each target that ends, a page of somebody else too. Who enables the console holds
+            // the lock until this listener has come past its events, so the listener must not wait for the lock.
+            let page = Arc::clone(&page);
+            let detached_session_id = detached_session_id.to_string();
+            tokio::spawn(async move {
+                clear_console_capture_for_session(&page, &detached_session_id).await;
+            });
         }
         page.iframe_setup_tasks.abort_generations(generations);
         return;

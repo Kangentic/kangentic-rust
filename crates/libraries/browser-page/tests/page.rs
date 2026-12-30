@@ -2,6 +2,7 @@
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -149,6 +150,25 @@ pub fn a_page_that_has_gone_is_heard_to_its_end(browser: &Browser) {
     page.hear_out(SHORT).expect_err("nobody is there to ask");
     drop(page);
     assert_eq!(wait_for(&lines, 50).len(), 50);
+}
+
+/// The browser tells every page when another one closes. That must not hold up a page that starts to listen at that moment.
+pub fn a_page_listens_while_others_close(browser: &Browser) {
+    let is_over = AtomicBool::new(false);
+    let listened: Result<(), Error> = std::thread::scope(|scope| {
+        for _ in 0..3 {
+            scope.spawn(|| {
+                while !is_over.load(Ordering::Relaxed) {
+                    open(browser, "").close().expect("a page that closes");
+                }
+            });
+        }
+        let listened = (0..40).try_for_each(|_| open(browser, "").on_console(|_, _| {}));
+        // Before a failure is told, else the others would go on for ever.
+        is_over.store(true, Ordering::Relaxed);
+        listened
+    });
+    listened.expect("the ears of each page");
 }
 
 pub fn loads_pages_with_the_scripts_that_come_first(browser: &Browser) {
