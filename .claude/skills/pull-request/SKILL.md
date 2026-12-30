@@ -32,7 +32,7 @@ other (Step 7).
 **Each push starts a whole run on GitHub,** so there are as few as can be:
 
 - All that belongs to the change is in the first push: code, tests, documents, reports and format.
-- One push mends every failure of a run, and it waits until that run is over.
+- One push mends every failure that a run has shown by the time the mend is tested (Step 7).
 - Never rebase or push again only because `main` moved. `/merge-pull-request` catches up once, when it is the PR's turn.
 
 **Usage:** `/pull-request [commit message]`
@@ -408,8 +408,8 @@ test passed at its first try.
 
 ## Step 7 - Auto-fix loop (max 3 rounds, fully automatic)
 
-Do NOT pause to ask. A round is one run: wait until the run is over, mend every failure
-it has, and push once. A push while it still runs ends it, and what it had not shown yet turns up in the next one. Hard cap: 3 rounds. After the 3rd unsuccessful round, go to Step 8b.
+Do NOT pause to ask. A round is one run and one push: mend while the rest still runs, and push when the mend is tested. The push ends
+the old run, whose computers would work for a commit that cannot pass any more. Hard cap: 3 rounds. After the 3rd unsuccessful round, go to Step 8b.
 
 For each round:
 
@@ -418,8 +418,12 @@ For each round:
    which answers only when the whole run has ended, also for one job. Each job says near its end why it
    failed, with the names of the tests, and then the memory, disk and minutes it used. Then play the job again here, or
    only the test that failed. "How to play a failed job again" below has the commands.
-2. **Wait for the rest of the run:** Step 6's script with `--to-the-end`, again while a check is pending. Then read every
-   failure, not only the first.
+2. **Look at the checks once more when the mend is tested:** `gh pr checks <pr> --repo Kangentic/kangentic-rust`.
+   - Nothing else is red: go on with item 4 and push at once, also while other jobs still run.
+   - Something else is red: mend that too, and push once for all of it.
+   - Only a few jobs are left, and they end within about two minutes: wait for them with Step 6's script and `--to-the-end`.
+
+   A red job by itself stops nothing. The others go on while you mend, because they may show a second fault.
 
    **The one exception is code that does not compile.** The annotation then has an error of the compiler, such as `error[E0308]`, and nearly
    every other job fails for the same reason. Stop the run, so that its computers are free for others:
@@ -437,7 +441,8 @@ For each round:
      changing production code to satisfy it. If Step 3.5 already re-ran it green, this is not the
      explanation and it is a real regression.
    - **The computer and not the code** (a download that broke off, a runner that was lost, a full disk):
-     `gh run rerun <run-id> --repo Kangentic/kangentic-rust --failed`, once. A test that failed is never started again
+     `gh run rerun <run-id> --repo Kangentic/kangentic-rust --failed`, once. GitHub does that only for a run that is over, so wait with
+     Step 6's script and `--to-the-end` first. A test that failed is never started again
      to see whether it passes. A job that came near its memory or disk needs a smaller group, not a second try.
    - **Flaky test** (it fails there and passes here on the same commit, or fails in one run of two): do NOT accept it.
      Delegate to `test-builder` to rewrite it deterministically (replace fixed waits with conditional
