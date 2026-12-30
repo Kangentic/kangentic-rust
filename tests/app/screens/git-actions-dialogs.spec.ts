@@ -331,7 +331,7 @@ test.describe('when an action is off', () => {
         await expect(button).toBeDisabled();
         await expect(button).toHaveAccessibleDescription(blocked.reason.replace('\n', ' '));
       });
-      expect((await actionCalls(page)).filter((call) => call.action === 'create-pull-request')).toEqual([]);
+      expect((await actionCalls(page)).filter((call) => call.action === 'createPullRequest')).toEqual([]);
       await page.context().close();
     });
   }
@@ -500,13 +500,13 @@ test.describe('the work-state read', () => {
       const windowId = await page.evaluate(() => {
         const stores = (window as unknown as {
           __zustandStores: {
-            session: { setState: (partial: { browserGuestTasks: Set<string>; browserHeldTasks: Set<string> }) => void };
+            session: { setState: (partial: { browserGuestTasks: Map<string, number>; browserHeldTasks: Set<string> }) => void };
             window: { getState: () => { windows: Record<string, { id: string; kind: string; anchor: string }>; parkWindow: (id: string) => void } };
           };
         }).__zustandStores;
         const store = stores.window;
         // The park reaper drops a parked window that keeps no live guest. Stand one in, as park-on-close does.
-        stores.session.setState({ browserGuestTasks: new Set(['task-git']), browserHeldTasks: new Set(['task-git']) });
+        stores.session.setState({ browserGuestTasks: new Map([['task-git', 1]]), browserHeldTasks: new Set(['task-git']) });
         const match = Object.values(store.getState().windows).find((candidate) => candidate.kind === 'task-detail' && candidate.anchor === 'task-git');
         if (!match) throw new Error('no task window');
         store.getState().parkWindow(match.id);

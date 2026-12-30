@@ -55,12 +55,6 @@
     "proof": "`it_follows_the_last_tab_only_while_it_shows_the_one_before` in crates/renderer/components/settings/panel/src/settings/settings_panel.rs."
   },
   {
-    "file": "ui/combobox-escape-layering.spec.ts",
-    "case": "Settings > Agent: Escape closes the model menu, not the panel, from the input and from an option, without re-firing the rescan",
-    "reason": "It puts a function of its own in the place of an action of a React store, to count its calls. The port's stores have no action a page can replace.",
-    "proof": "The walk `model keys` in crates/renderer/components/dialogs/forms/examples/original/walks.ts closes the menu with Escape from an option, and has each call of `onOpen` in both pages. That Escape leaves the panel open is in the cases of the agent and the font menu in this file, which pass."
-  },
-  {
     "file": "ui/dev-restart.spec.ts",
     "case": "dev restart > a stale main build raises the notice, its Restart restarts, and a fresh build takes it down",
     "reason": "It imports a source file of the original from its dev server, and hands it what that server says when the main process is out of date. The port's page has no such file.",
@@ -101,12 +95,6 @@
     "case": "Changes panel: dictating a comment > push-to-talk fills the focused field and auto-submit sends it",
     "reason": "It waits for the editor through `window.__monaco`, the library's own object. The port has an editor of its own and no such object. With a stand-in for that object that answers from what the page draws, which was not kept, all seven cases passed, once a real press beside a removed line reached it.",
     "proof": "With a plain wait of 3 seconds in place of the one for `window.__monaco`, in a copy of the file that was not kept, the case passed. `spoken_words_are_typed_replaced_and_sent` in crates/port-tools/running-agent/tests/running_agent/dictated.rs has the way into a running agent."
-  },
-  {
-    "file": "ui/git-actions-dialogs.spec.ts",
-    "case": "the work-state read > a parked window with Changes open reads nothing on a diff push",
-    "reason": "It puts a `Set` where the store has a `Map` from a task to a number, by the original's own type. The port reads it by that type and refuses it. With a `Map` the case passed.",
-    "proof": "The scene `Not on screen, and nothing to ask` in crates/renderer/hooks/fixtures/record/data.ts, for the recording `git-work-state`."
   },
   {
     "file": "ui/settings-panel.spec.ts",
@@ -296,42 +284,6 @@
     "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed. `restarts_a_development_build_from_outside` in crates/renderer/components/conversation/tests/layout/effects.rs has it with a working and an idle agent."
   },
   {
-    "file": "ui/knowledge-graph.spec.ts",
-    "case": "knowledge graph > \"Open task\" closes the graph and opens the task on the board",
-    "reason": "It seeds a conversation whose `source` is `transcript`. The original's type has `live`, and its main process sends no other of that name. The port reads the answer by that type and refuses it.",
-    "proof": "With `live` in its place the case passed."
-  },
-  {
-    "file": "ui/knowledge-graph.spec.ts",
-    "case": "knowledge graph > \"Open task\" reaches a finished task the board has not loaded yet",
-    "reason": "It seeds a conversation whose `source` is `transcript`. The original's type has `live`, and its main process sends no other of that name. The port reads the answer by that type and refuses it.",
-    "proof": "With `live` in its place the case passed."
-  },
-  {
-    "file": "ui/knowledge-graph.spec.ts",
-    "case": "knowledge graph > adding a project to the map flies there, rather than cutting",
-    "reason": "It finds the original's camera in React's own tree. The port has no such tree.",
-    "proof": "`where_its_camera_goes` in crates/renderer/components/knowledge-graph/page/tests/recorded/scene.rs follows the same moves of the original's camera: a pivot that a fly or a reset replaces, a reset with some regions hidden, and another map in the middle of a fly."
-  },
-  {
-    "file": "ui/knowledge-graph.spec.ts",
-    "case": "knowledge graph > a fly that replaces a deferred orbit pivot ends on its own target, not the map's centre",
-    "reason": "It finds the original's camera in React's own tree. The port has no such tree.",
-    "proof": "`where_its_camera_goes` in crates/renderer/components/knowledge-graph/page/tests/recorded/scene.rs follows the same moves of the original's camera: a pivot that a fly or a reset replaces, a reset with some regions hidden, and another map in the middle of a fly."
-  },
-  {
-    "file": "ui/knowledge-graph.spec.ts",
-    "case": "knowledge graph > reset view frames the regions still on the map, not the ones filtered out",
-    "reason": "It finds the original's camera in React's own tree. The port has no such tree.",
-    "proof": "`where_its_camera_goes` in crates/renderer/components/knowledge-graph/page/tests/recorded/scene.rs follows the same moves of the original's camera: a pivot that a fly or a reset replaces, a reset with some regions hidden, and another map in the middle of a fly."
-  },
-  {
-    "file": "ui/knowledge-graph.spec.ts",
-    "case": "knowledge graph > a row opens that task's conversation over the map, at the passage the answer used",
-    "reason": "It puts a function of its own in the place of an action of a React store, to see what a row opens. The port's stores have no action a page can replace.",
-    "proof": "`opens_conversations_and_closes_those_of_another_project` in crates/renderer/components/knowledge-graph/page/tests/recorded/logic.rs. The cases \"a task with no recorded conversation opens on the board\" and \"an answer across projects names each task's project and opens its conversation there\" of the same file pass."
-  },
-  {
     "file": "ui/mobile-devices-settings.spec.ts",
     "case": "Mobile Devices settings tab > the relay mode choice offers Local, Kangentic, and Custom in a dev build",
     "page": "ship",
@@ -451,12 +403,6 @@
     "case": "OS reduced-motion preference > Chromium reports no reduced-motion preference while the OS asks for one",
     "reason": "It turns motion off in the system and asks the page's browser what it hears of it. The rig draws the page in Playwright's browser, which lacks the arguments that the port gives its own windows, so the answer would be the rig's.",
     "proof": "`motion_never_follows_the_system` in crates/app/src/pages.rs for the windows, which looks at the switch that WebView2 is started with. A Browser pane has the same switch, in `BROWSER_ARGUMENTS` of crates/main/browser/pane/src/windows/browser.rs, and no test looks at it. `node scripts/port-box.mjs window system` asks the real window on Linux, where the desktop asks for less motion."
-  },
-  {
-    "file": "ui/command-terminal.spec.ts",
-    "case": "Command Terminal > Restart restore > pressing again after a hide starts a fresh wait, and the answer opens the panel exactly once",
-    "reason": "It puts a function of its own in the place of the store's `setCommandBarVisible`, and counts its calls. The port's screens call the store of the program, not the one that the spec sees.",
-    "proof": "The recording `command-bar` in crates/renderer/hooks/fixtures/components/record.ts has a story with a press, a hide, another press and both answers. `the_command_terminal_panel` in crates/renderer/hooks/tests/recorded/panels.rs plays it."
   },
   {
     "file": "ui/terminal-find-bar.spec.ts",
