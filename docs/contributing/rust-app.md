@@ -205,7 +205,7 @@ checks are in `crates/main/run-guard`. Neither has a switch.
 | `node scripts/port-spec.mjs <files>` | Some of the screen tests. `--changed` picks those that look at what you changed. |
 | `node scripts/port-box.mjs ignored <crate>` | The tests that start an agent or end a process, in the test container. |
 
-GitHub does not play the page tests of the parts. `port-check.mjs` does it here, for each part the branch changed. After a change of a
+GitHub plays the page tests of the parts by night only. `port-check.mjs` does it here, for each part the branch changed. After a change of a
 crate that parts use, such as `crates/libraries/page`, play those parts by hand with `port-page-tests.mjs`.
 
 The tests of a crate are one program, because each program is linked by itself. A new test file gets its `mod` line in the crate's
