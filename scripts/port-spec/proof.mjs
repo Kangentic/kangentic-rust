@@ -17,7 +17,8 @@ export const LIST = 'list.json';
 
 /** The old and the new file that a word names. */
 export function pairOf(word, { specs, groups }) {
-  const named = specsNamed(word, { specs, groups });
+  // With its ending a name would be the new file alone.
+  const named = specsNamed(word.replace(/\.rs$/, ''), { specs, groups });
   const pair = { old: named.find((spec) => !isRust(spec)), new: named.find(isRust) };
   if (named.length === 1 && pair.new) throw new Error(`${pair.new} has no old file beside it, so it has moved already`);
   if (named.length !== 2 || !pair.old || !pair.new) throw new Error(`${word} names ${named.join(', ') || 'nothing'}, and not one old and one new file`);

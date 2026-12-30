@@ -91,6 +91,11 @@ fn a_moving_element_never_stands_still_on_a_busy_page() {
 }
 
 #[test]
+fn a_value_that_is_undefined_is_not_in_the_answer() {
+    with_browser(page::a_value_that_is_undefined_is_not_in_the_answer);
+}
+
+#[test]
 fn tells_what_the_page_says_and_what_it_did_not_catch() {
     with_browser(page::tells_what_the_page_says_and_what_it_did_not_catch);
 }

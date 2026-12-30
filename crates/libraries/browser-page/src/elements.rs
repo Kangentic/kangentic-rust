@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use _rustwright::{RustwrightAct, RustwrightPointer, RwError, decode_wire_value};
 use serde_json::{Value, json};
 
-use crate::page::{Button, sleep_until_next_look, unless_loading};
+use crate::page::{Button, answer_of, sleep_until_next_look, unless_loading};
 use crate::{Check, Error, Page, Result, Unmet};
 
 /// Where an element is, from the left upper corner of the window.
@@ -350,7 +350,7 @@ impl Page {
         let wire = self
             .engine()
             .evaluate_selector(selector, body, false, limit)?;
-        Ok(serde_json::from_str(&decode_wire_value(&wire)?).map_err(RwError::from)?)
+        answer_of(&wire)
     }
 
     /// Right now, without waiting.
@@ -428,7 +428,7 @@ impl Page {
             },
             error => error.into(),
         })?;
-        Ok(serde_json::from_str(&decode_wire_value(&wire)?).map_err(RwError::from)?)
+        answer_of(&wire)
     }
 
     /// The answer of a function of the page that gets the element. It waits until there is one.

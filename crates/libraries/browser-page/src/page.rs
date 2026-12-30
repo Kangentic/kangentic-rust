@@ -289,12 +289,12 @@ impl Page {
         self.evaluate(write, &json!(html), COMMAND).map(drop)
     }
 
-    /// The answer of a function that runs in the page and gets this value.
+    /// The answer of a function that runs in the page and gets this value. A key whose value is `undefined` is not in it, as in JSON.
     pub fn evaluate(&self, function: &str, argument: &Value, limit: Duration) -> Result<Value> {
         let wire = self
             .engine
             .evaluate(function, Some(&argument.to_string()), millis(limit))?;
-        Ok(serde_json::from_str(&decode_wire_value(&wire)?).map_err(RwError::from)?)
+        answer_of(&wire)
     }
 
     /// Waits until the function says something true, looking at each frame the page draws.
@@ -375,6 +375,31 @@ impl Page {
 
     pub fn close(&self) -> Result<()> {
         Ok(self.engine.close(millis(COMMAND), false)?)
+    }
+}
+
+/// What a function in the page answered, as JSON.
+pub(crate) fn answer_of(wire: &str) -> Result<Value> {
+    let answer = serde_json::from_str(&decode_wire_value(wire)?).map_err(RwError::from)?;
+    Ok(without_undefined(answer))
+}
+
+/// The engine writes `undefined` as an object with this one key.
+fn is_undefined(value: &Value) -> bool {
+    value.get("__rustwright_cdp_undefined__") == Some(&Value::Bool(true))
+}
+
+/// As `JSON.stringify` does it: a key without a value goes, and in a list its place holds `null`.
+fn without_undefined(value: Value) -> Value {
+    match value {
+        value if is_undefined(&value) => Value::Null,
+        Value::Array(items) => items.into_iter().map(without_undefined).collect(),
+        Value::Object(entries) => entries
+            .into_iter()
+            .filter(|(_, value)| !is_undefined(value))
+            .map(|(key, value)| (key, without_undefined(value)))
+            .collect(),
+        value => value,
     }
 }
 

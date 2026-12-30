@@ -86,7 +86,7 @@ describe('screen tests in Rust', () => {
     const specs = ['ui/toast-behavior.spec.ts', 'ui/toast_behavior.rs', 'ui/board-search.spec.ts'];
     for (const word of ['toast-behavior', 'toast_behavior']) expect(specsNamed(word, { specs, groups: new Map() })).toEqual(specs.slice(0, 2));
     for (const word of ['toast_behavior.rs', `${RUST_SCREENS}/toast_behavior.rs`]) expect(specsNamed(word, { specs, groups: new Map() })).toEqual([specs[1]]);
-    expect(pairOf('toast-behavior', { specs, groups: new Map() })).toEqual({ old: specs[0], new: specs[1] });
+    for (const word of ['toast-behavior', 'ui/toast_behavior.rs']) expect(pairOf(word, { specs, groups: new Map() })).toEqual({ old: specs[0], new: specs[1] });
     expect(() => pairOf('board-search', { specs, groups: new Map() })).toThrow('not one old and one new file');
     expect(() => pairOf('toast-behavior', { specs: [specs[1]], groups: new Map() })).toThrow('it has moved already');
   });
