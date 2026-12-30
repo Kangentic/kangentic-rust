@@ -52,6 +52,7 @@ impl Drop for KeptRunning {
         // SAFETY: both belong to this thread, since neither can be sent to another. A failure means that it is gone.
         unsafe {
             if let Some(page) = &self.page {
+                // It fails when the browser is gone, and then nothing is left to close.
                 let _ = page.Close();
             }
             let _ = DestroyWindow(self.host);
