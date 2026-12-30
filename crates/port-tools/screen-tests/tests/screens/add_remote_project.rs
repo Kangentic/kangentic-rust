@@ -649,7 +649,7 @@ fn folders_left() {
     expect(&toasts).to_have_count(1);
     toasts.first().get_by_test_id("toast-body").click();
     // Such a notice never goes by itself, so only the click can have closed it.
-    expect(&toasts).to_have_count(0);
+    expect(&toasts).that_stays().to_have_count(0);
 }
 
 fn clear_data_cancelled() {
