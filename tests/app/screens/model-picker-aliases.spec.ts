@@ -183,12 +183,13 @@ test.describe('Model combobox with floating aliases', () => {
     const tip = page.locator('[data-tooltip]');
     if (await tip.isVisible().catch(() => false)) {
       await page.keyboard.press('Escape');
-      await expect(tip).toHaveCount(0);
+      // No claims in here: whether a tip is up can differ from play to play.
+      await tip.first().waitFor({ state: 'hidden', timeout: 5000 });
     }
     const openChevron = page.locator('button[aria-label="Close dropdown"]').first();
     if (await openChevron.isVisible().catch(() => false)) {
       await page.keyboard.press('Escape');
-      await expect(openChevron).toBeHidden({ timeout: 2000 });
+      await openChevron.waitFor({ state: 'hidden', timeout: 2000 });
     }
     await page.keyboard.press('Escape');
     await page.locator('button:has-text("Discard")').click();
@@ -244,7 +245,7 @@ test.describe('Model combobox with floating aliases', () => {
     expect(created?.model_override).toBe('sonnet');
   });
 
-  test('a typed friendly name is stored in the CLI\'s spelling once the menu closes', async () => {
+  test('Enter stores a typed friendly name in the spelling of the CLI, and a name the agent does not offer as typed', async () => {
     // Typed text commits per keystroke, and "Opus" now reads exactly like the
     // alias row, so a typed "Opus" must land as `opus`, never as `Opus`.
     await openAdvanced();
@@ -257,9 +258,7 @@ test.describe('Model combobox with floating aliases', () => {
     const tasks = await page.evaluate(() => window.electronAPI.tasks.list());
     const created = tasks.find((task: { title: string }) => task.title === 'Typed Alias Task');
     expect(created?.model_override).toBe('opus');
-  });
 
-  test('typed text that resolves to an id the agent does not offer is stored as typed', async () => {
     // "Gemini 2.5" would become `claude-gemini-2-5`, which is not in this
     // agent's list and not an alias, so the rewrite must leave the text alone.
     await openAdvanced();
@@ -268,9 +267,9 @@ test.describe('Model combobox with floating aliases', () => {
     await modelInput().fill('Gemini 2.5');
     await modelInput().press('Enter');
     await page.locator('input[placeholder="Task title"]').waitFor({ state: 'hidden', timeout: 3000 });
-    const tasks = await page.evaluate(() => window.electronAPI.tasks.list());
-    const created = tasks.find((task: { title: string }) => task.title === 'Unoffered Model Task');
-    expect(created?.model_override).toBe('Gemini 2.5');
+    const tasksAfter = await page.evaluate(() => window.electronAPI.tasks.list());
+    const unoffered = tasksAfter.find((task: { title: string }) => task.title === 'Unoffered Model Task');
+    expect(unoffered?.model_override).toBe('Gemini 2.5');
   });
 
   // Keyboard only, no click: a click anywhere fires the capture-phase mousedown
@@ -979,16 +978,21 @@ test.describe('Column Manager overview reads saved overrides by the column\'s ow
       .locator('td')
       .nth(3);
 
-  test('a saved older pin shows its newer-version mark and an alias pin its target in the tip', async () => {
+  test('a saved older pin shows its newer-version mark and an alias pin its target in the tip, and a lane on another agent neither', async () => {
     await withAliasPage(async (page) => {
+      await setAgentListOverrides(page, { ...CLAUDE_WITH_ALIASES, codex: { found: true } });
       await seedSavedLaneOverrides(page, {
         'Code Review': { agent: null, model: 'claude-sonnet-5' },
         Executing: { agent: null, model: 'opus' },
+        // Same model values on a Codex lane, which reports no aliases or model list.
+        Testing: { agent: 'codex', model: 'claude-sonnet-5' },
+        Merge: { agent: 'codex', model: 'opus' },
       });
       await openOverview(page);
 
       const olderPin = modelCell(page, 'Code Review').locator('[data-state]');
       await expect(olderPin).toHaveText('Sonnet 5');
+      await expect(modelCell(page, 'Code Review').locator('[data-overview-newer]')).toHaveCount(1);
       await expect(modelCell(page, 'Code Review').locator('[data-overview-newer]')).toHaveAccessibleName(
         'Sonnet 5.5 available',
       );
@@ -997,6 +1001,16 @@ test.describe('Column Manager overview reads saved overrides by the column\'s ow
       await expect(aliasPin).toHaveText('Opus');
       await expect(aliasPin).toHaveAccessibleDescription('Latest Opus, currently Opus 5.5');
       await expect(modelCell(page, 'Executing').locator('[data-overview-newer]')).toHaveCount(0);
+
+      // The Codex lanes are real value cells (the agent gate passes) with no marks.
+      const codexPin = modelCell(page, 'Testing').locator('[data-state="changed"]');
+      await expect(codexPin).toBeVisible();
+      await expect(modelCell(page, 'Testing').locator('[data-overview-newer]')).toHaveCount(0);
+
+      const codexAlias = modelCell(page, 'Merge').locator('[data-state="changed"]');
+      await expect(codexAlias).toBeVisible();
+      await expect(codexAlias).not.toHaveAccessibleDescription(/Latest/);
+      await expect(modelCell(page, 'Merge').locator('[data-overview-newer]')).toHaveCount(0);
     });
   });
 
@@ -1018,36 +1032,6 @@ test.describe('Column Manager overview reads saved overrides by the column\'s ow
       await expect(menu.locator('[data-model-alias="opus"]')).toHaveCount(1);
       // The rows outside Latest: the unaliased family and the custom model, no "Opus".
       await expect(menu.locator('[data-model-option]:not([data-model-alias])')).toHaveText(['Haiku 4.5', 'Workhorse']);
-    });
-  });
-
-  test('a lane on another agent shows neither the alias tip nor the newer-version mark', async () => {
-    await withAliasPage(async (page) => {
-      await setAgentListOverrides(page, { ...CLAUDE_WITH_ALIASES, codex: { found: true } });
-      await seedSavedLaneOverrides(page, {
-        // Claude control lanes: these prove the marks render in this very dialog.
-        'Code Review': { agent: null, model: 'claude-sonnet-5' },
-        Executing: { agent: null, model: 'opus' },
-        // Same model values on a Codex lane, which reports no aliases or model list.
-        Testing: { agent: 'codex', model: 'claude-sonnet-5' },
-        Merge: { agent: 'codex', model: 'opus' },
-      });
-      await openOverview(page);
-
-      await expect(modelCell(page, 'Code Review').locator('[data-overview-newer]')).toHaveCount(1);
-      await expect(modelCell(page, 'Executing').locator('[data-state]')).toHaveAccessibleDescription(
-        'Latest Opus, currently Opus 5.5',
-      );
-
-      // The Codex lanes are real value cells (the agent gate passes) with no marks.
-      const codexPin = modelCell(page, 'Testing').locator('[data-state="changed"]');
-      await expect(codexPin).toBeVisible();
-      await expect(modelCell(page, 'Testing').locator('[data-overview-newer]')).toHaveCount(0);
-
-      const codexAlias = modelCell(page, 'Merge').locator('[data-state="changed"]');
-      await expect(codexAlias).toBeVisible();
-      await expect(codexAlias).not.toHaveAccessibleDescription(/Latest/);
-      await expect(modelCell(page, 'Merge').locator('[data-overview-newer]')).toHaveCount(0);
     });
   });
 

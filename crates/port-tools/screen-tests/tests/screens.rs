@@ -201,6 +201,9 @@ mod knowledge_graph_context;
 mod label_input;
 mod languages_gaps;
 mod linear_import;
+mod mcp_connection_row;
+mod mobile_devices_settings;
+mod model_picker_aliases;
 mod move_stale_reload_no_lane_flash;
 mod move_to_done_archives;
 mod move_to_done_completion_store;
@@ -227,11 +230,18 @@ mod project_sidebar_search;
 mod restore_from_done_shows_progress;
 mod segmented_control;
 mod setting_text_input_commit;
+mod settings_accounts;
+mod settings_accounts_flows;
+mod settings_accounts_own_login;
 mod settings_artifacts;
 mod settings_pausing_agents;
 mod settings_stay_awake;
 mod sidebar_divider;
 mod sidebar_paused_count;
+mod ssh_host_removal_next_project;
+mod ssh_settings;
+mod status_bar_agent_not_found;
+mod stop_script_setting;
 mod task_card_context_window;
 mod task_card_display_id;
 mod view_toggle_no_cross_fade;
@@ -608,6 +618,9 @@ pub const FILES: &[(&str, &File)] = &[
     ("label_input", &label_input::FILE),
     ("languages_gaps", &languages_gaps::FILE),
     ("linear_import", &linear_import::FILE),
+    ("mcp_connection_row", &mcp_connection_row::FILE),
+    ("mobile_devices_settings", &mobile_devices_settings::FILE),
+    ("model_picker_aliases", &model_picker_aliases::FILE),
     (
         "move_stale_reload_no_lane_flash",
         &move_stale_reload_no_lane_flash::FILE,
@@ -670,11 +683,27 @@ pub const FILES: &[(&str, &File)] = &[
         "setting_text_input_commit",
         &setting_text_input_commit::FILE,
     ),
+    ("settings_accounts", &settings_accounts::FILE),
+    ("settings_accounts_flows", &settings_accounts_flows::FILE),
+    (
+        "settings_accounts_own_login",
+        &settings_accounts_own_login::FILE,
+    ),
     ("settings_artifacts", &settings_artifacts::FILE),
     ("settings_pausing_agents", &settings_pausing_agents::FILE),
     ("settings_stay_awake", &settings_stay_awake::FILE),
     ("sidebar_divider", &sidebar_divider::FILE),
     ("sidebar_paused_count", &sidebar_paused_count::FILE),
+    (
+        "ssh_host_removal_next_project",
+        &ssh_host_removal_next_project::FILE,
+    ),
+    ("ssh_settings", &ssh_settings::FILE),
+    (
+        "status_bar_agent_not_found",
+        &status_bar_agent_not_found::FILE,
+    ),
+    ("stop_script_setting", &stop_script_setting::FILE),
     ("task_card_context_window", &task_card_context_window::FILE),
     ("task_card_display_id", &task_card_display_id::FILE),
     (

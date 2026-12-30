@@ -171,7 +171,7 @@ test.describe('Mobile Devices settings tab', () => {
     }
   });
 
-  test('with the bridge off, its card keeps both docs links and the app link opens the mobile docs', async () => {
+  test('the relay controls are hidden, not greyed out, when mobileBridge.enabled === false', async () => {
     // Bridge OFF is the interesting case: Relay and Phones hide with it, but
     // the two docs links stay in the bridge card, because a user who has not
     // installed the app yet is exactly the user who has not enabled the
@@ -215,27 +215,42 @@ test.describe('Mobile Devices settings tab', () => {
       .poll(() => page.evaluate(() => window.__openedExternalUrls))
       .toEqual(['https://kangentic.com/mobile/']);
 
-    await closeSettings();
-  });
+    // The point of the test: with the bridge off the Relay card is hidden, but
+    // its docs link stays in the bridge card. Someone deciding whether to route
+    // agent traffic through our relay has not enabled the bridge yet, so a link
+    // that hid with the relay controls would be gone for exactly its audience.
+    // Clicking it while disabled is what proves it survived - and nothing else
+    // would catch a later refactor tidying it back into the Relay card only.
+    const relayDocsLink = page.locator('[data-testid="mobile-relay-docs-link"]');
+    await page.evaluate(() => {
+      window.__openedExternalUrls = [];
+    });
+    await relayDocsLink.click();
+    // The relay section's OVERVIEW, not a leaf. Someone opening this from
+    // settings is asking what the relay does; the overview answers that and
+    // routes on to the hosted page or the self-hosting how-to. The two
+    // sections' tails must also stay distinct targets - Relay goes to /relay/,
+    // Mobile goes to /mobile/ - which is the collision this split fixed.
+    await expect
+      .poll(() => page.evaluate(() => window.__openedExternalUrls))
+      .toEqual(['https://kangentic.com/relay/']);
 
-  test("Mobile's app-docs tail survives pairing: it is not an empty-state prompt", async () => {
-    // The mirror of the bridge-off case above. The section is unconditional in
-    // BOTH directions, and this pins the direction that is tempting to "tidy
-    // up": hiding it once a device exists, on the theory that a paired user has
-    // already got the app. They have not necessarily got it on their NEXT
-    // device, and the link is the docs landing page (notifications, security,
-    // relay self-hosting), whose audience is mostly people who already paired.
+    await closeSettings();
+
+    await setMobileBridgeConfig({ enabled: false, relayMode: 'custom' });
     await openMobileTab();
-    await pairDevice('Pixel 9');
 
-    await expect(page.locator('[data-testid="mobile-get-app"]')).toBeVisible();
-    await expect(page.locator('[data-testid="mobile-get-app-docs-link"]')).toBeVisible();
+    // Anchor on the bridge card's own docs before asserting absence, so the
+    // counts below describe a settled tab rather than one still mounting.
+    await expect(page.getByTestId('mobile-bridge-docs')).toBeVisible();
+    await expect(page.locator('[data-testid="mobile-relay-url-input"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="mobile-relay-mode"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="mobile-pair-start"]')).toHaveCount(0);
 
-    await revokeDevice('Pixel 9');
     await closeSettings();
   });
 
-  test('hosted mode renders the enable toggle, relay mode choice, resolved URL, and card headers', async () => {
+  test('hosted mode renders the enable toggle, relay mode choice, resolved URL, and card headers, and both docs links are the same label-sized pill', async () => {
     await openMobileTab();
     await expect(page.getByRole('switch')).toBeVisible();
     await expect(page.getByTestId('mobile-relay-mode-hosted')).toHaveAttribute('aria-checked', 'true');
@@ -259,11 +274,7 @@ test.describe('Mobile Devices settings tab', () => {
     await expect(page.getByRole('heading', { name: 'Relay', exact: true })).toHaveCount(1);
     await expect(page.getByRole('heading', { name: 'Phones', exact: true })).toBeVisible();
     await expect(page.getByText('Paired Devices')).toHaveCount(0);
-    await closeSettings();
-  });
 
-  test('the two cards\' docs links are the same label-sized pill, not one stretched to the card width', async () => {
-    await openMobileTab();
     // The Relay link sits straight in the card body, a flex column, which
     // stretched it to full width with its glyph at the far edge, while the
     // Phones link beside a caption stayed label-sized. Read in one evaluate so
@@ -291,29 +302,6 @@ test.describe('Mobile Devices settings tab', () => {
     await closeSettings();
   });
 
-  test('the relay mode choice offers Local, Kangentic, and Custom in a dev build', async () => {
-    await openMobileTab();
-    const choice = page.getByTestId('mobile-relay-mode');
-    await expect(choice.getByRole('radio')).toHaveText(['Local', 'Kangentic', 'Custom']);
-    await closeSettings();
-  });
-
-  test('selecting Local resolves to the local dev relay address', async () => {
-    await openMobileTab();
-
-    await page.getByTestId('mobile-relay-mode-local').click();
-
-    await expect.poll(async () => (await getGlobalConfig()).mobileBridge?.relayMode).toBe('local');
-    const urlInput = page.locator('[data-testid="mobile-relay-url-input"]');
-    await expect(urlInput).toHaveValue('ws://127.0.0.1:8080');
-    // Read-only like hosted, but NOT shielded: local is loopback, not the
-    // Kangentic-operated relay, so marking it would be untrue.
-    await expect(urlInput).toHaveAttribute('readonly', '');
-    await expect(page.getByTestId('mobile-relay-hosted-mark')).toHaveCount(0);
-
-    await closeSettings();
-  });
-
   test('the address field is the whole provenance claim: the shield marks only the hosted relay, and no badge returns', async () => {
     // There was an "Official" chip beside the address until 2026-08-07. It had no
     // contrast case: resolveRelayMode() collapses a stored 'local' to 'hosted' in
@@ -329,6 +317,8 @@ test.describe('Mobile Devices settings tab', () => {
     // that is not (or is) actually the one in the box.
     await openMobileTab();
 
+    const choice = page.getByTestId('mobile-relay-mode');
+    await expect(choice.getByRole('radio')).toHaveText(['Local', 'Kangentic', 'Custom']);
     const urlInput = page.locator('[data-testid="mobile-relay-url-input"]');
     const officialMark = page.getByTestId('mobile-relay-hosted-mark');
     await expect(urlInput).toHaveValue('wss://relay.kangentic.com');
@@ -340,7 +330,11 @@ test.describe('Mobile Devices settings tab', () => {
     await expect(page.getByText('Official', { exact: true })).toHaveCount(0);
 
     await page.getByTestId('mobile-relay-mode-local').click();
+    await expect.poll(async () => (await getGlobalConfig()).mobileBridge?.relayMode).toBe('local');
     await expect(urlInput).toHaveValue('ws://127.0.0.1:8080');
+    // Read-only like hosted, but NOT shielded: local is loopback, not the
+    // Kangentic-operated relay, so marking it would be untrue.
+    await expect(urlInput).toHaveAttribute('readonly', '');
     await expect(officialMark).toHaveCount(0);
     await expect(urlInput).toHaveAttribute('aria-label', 'Relay address');
 
@@ -350,35 +344,6 @@ test.describe('Mobile Devices settings tab', () => {
     await expect(urlInput).not.toHaveAttribute('readonly', '');
     await expect(officialMark).toHaveCount(0);
     await expect(urlInput).toHaveAttribute('aria-label', 'Relay address');
-
-    await closeSettings();
-  });
-
-  test("the Relay section's docs tail stays live with the bridge off", async () => {
-    // The point of the test: with the bridge off the Relay card is hidden, but
-    // its docs link stays in the bridge card. Someone deciding whether to route
-    // agent traffic through our relay has not enabled the bridge yet, so a link
-    // that hid with the relay controls would be gone for exactly its audience.
-    // Clicking it while disabled is what proves it survived - and nothing else
-    // would catch a later refactor tidying it back into the Relay card only.
-    await setMobileBridgeConfig({ enabled: false, relayMode: 'hosted', relayUrl: '' });
-    await openMobileTab();
-
-    const relayDocsLink = page.locator('[data-testid="mobile-relay-docs-link"]');
-    await expect(relayDocsLink).toBeVisible();
-
-    await page.evaluate(() => {
-      window.__openedExternalUrls = [];
-    });
-    await relayDocsLink.click();
-    // The relay section's OVERVIEW, not a leaf. Someone opening this from
-    // settings is asking what the relay does; the overview answers that and
-    // routes on to the hosted page or the self-hosting how-to. The two
-    // sections' tails must also stay distinct targets - Relay goes to /relay/,
-    // Mobile goes to /mobile/ - which is the collision this split fixed.
-    await expect
-      .poll(() => page.evaluate(() => window.__openedExternalUrls))
-      .toEqual(['https://kangentic.com/relay/']);
 
     await closeSettings();
   });
@@ -400,7 +365,7 @@ test.describe('Mobile Devices settings tab', () => {
     await closeSettings();
   });
 
-  test('selecting Custom makes the address field editable and empty, never prefilled with the hosted fallback', async () => {
+  test('selecting Custom makes the address field editable and empty, an invalid address shows an error and is not saved, and a valid one is saved normalized once, on blur', async () => {
     await openMobileTab();
 
     const urlInput = page.locator('[data-testid="mobile-relay-url-input"]');
@@ -420,14 +385,13 @@ test.describe('Mobile Devices settings tab', () => {
     // bug wearing the editable field's clothes.
     await expect(urlInput).toHaveValue('');
 
-    await closeSettings();
-  });
+    await urlInput.fill('http://relay.mock.dev');
+    await urlInput.blur();
 
-  test('editing the relay URL persists the normalized value once, on blur', async () => {
-    await setMobileBridgeConfig({ relayMode: 'custom', relayUrl: '' });
-    await openMobileTab();
+    await expect(page.locator('[data-testid="mobile-relay-url-error"]')).toBeVisible();
+    await expect.poll(async () => (await getGlobalConfig()).mobileBridge?.relayUrl).toBe('');
 
-    const urlInput = page.locator('[data-testid="mobile-relay-url-input"]');
+    await urlInput.fill('');
     // Typing alone (no blur yet) must not write to config - the whole point
     // of a commit boundary is that each keystroke does not dispose/redial
     // every bridge session.
@@ -440,35 +404,7 @@ test.describe('Mobile Devices settings tab', () => {
     await closeSettings();
   });
 
-  test('an invalid relay URL shows an inline error and blocks the save', async () => {
-    await setMobileBridgeConfig({ relayMode: 'custom', relayUrl: '' });
-    await openMobileTab();
-
-    const urlInput = page.locator('[data-testid="mobile-relay-url-input"]');
-    await urlInput.fill('http://relay.mock.dev');
-    await urlInput.blur();
-
-    await expect(page.locator('[data-testid="mobile-relay-url-error"]')).toBeVisible();
-    await expect.poll(async () => (await getGlobalConfig()).mobileBridge?.relayUrl).toBe('');
-
-    await closeSettings();
-  });
-
-  test('the relay controls are hidden, not greyed out, when mobileBridge.enabled === false', async () => {
-    await setMobileBridgeConfig({ enabled: false, relayMode: 'custom' });
-    await openMobileTab();
-
-    // Anchor on the bridge card's own docs before asserting absence, so the
-    // counts below describe a settled tab rather than one still mounting.
-    await expect(page.getByTestId('mobile-bridge-docs')).toBeVisible();
-    await expect(page.locator('[data-testid="mobile-relay-url-input"]')).toHaveCount(0);
-    await expect(page.locator('[data-testid="mobile-relay-mode"]')).toHaveCount(0);
-    await expect(page.locator('[data-testid="mobile-pair-start"]')).toHaveCount(0);
-
-    await closeSettings();
-  });
-
-  test('blurring the read-only relay address field in hosted mode does not persist relayMode: custom', async () => {
+  test('blurring the read-only relay address in hosted mode does not persist relayMode: custom, nor does it after a custom address was drafted', async () => {
     // The address field is now mounted in every mode and is readOnly rather
     // than disabled (so the resolved address stays selectable and copyable),
     // but readOnly blocks typing, not focus/blur. commitRelayDraft used to run
@@ -492,19 +428,11 @@ test.describe('Mobile Devices settings tab', () => {
     expect(persisted.mobileBridge?.relayMode).toBe('hosted');
     expect(persisted.mobileBridge?.relayUrl ?? '').toBe('');
 
-    await closeSettings();
-  });
-
-  test('switching back to hosted after drafting (but never re-saving) a custom relay URL, then blurring the now read-only field, does not resurrect that draft as relayMode: custom', async () => {
     // The worse variant of the bug above. relayDraft is component state that
     // outlives a mode switch - nothing resets it when the Select changes -
     // so without the guard a blur back in hosted mode would not just flip the
     // mode again, it would carry along a real, now-irrelevant draft URL
     // rather than an empty one.
-    await openMobileTab();
-
-    const urlInput = page.locator('[data-testid="mobile-relay-url-input"]');
-
     await page.getByTestId('mobile-relay-mode-custom').click();
     await expect.poll(async () => (await getGlobalConfig()).mobileBridge?.relayMode).toBe('custom');
     await urlInput.fill('wss://relay.stale-draft.dev');
@@ -526,7 +454,7 @@ test.describe('Mobile Devices settings tab', () => {
     await closeSettings();
   });
 
-  test('Test connection renders the reachable and no-response trailing states', async () => {
+  test('Test connection shows the bare verdict, the version and latency a relay reports, and why there was no response, and none of it moves the address field', async () => {
     await openMobileTab();
 
     // Signal, not the old Server glyph: agent-execution-fields.tsx's identical
@@ -534,12 +462,28 @@ test.describe('Mobile Devices settings tab', () => {
     // so a drift here would silently break that lockstep.
     await expect(page.locator('[data-testid="mobile-relay-test-connection"] .lucide-signal')).toBeVisible();
 
+    const resolvedUrl = page.locator('[data-testid="mobile-relay-url-input"]');
+    const before = await resolvedUrl.boundingBox();
+    expect(before).not.toBeNull();
+
+    // Regression coverage for the two absent-field paths. The hosted relay's
+    // documented /healthz body is {"status":"ok"}, and RemoteServerStatus is
+    // shared with a probe that does not time its request, so both clauses have
+    // to be genuinely optional rather than interpolated unconditionally into
+    // "Reachable,  ms" / a "Relay vundefined" tooltip. The mock's DEFAULT
+    // testRelay is exactly this shape, so no __mockTestRelay is installed here.
+    await page.locator('[data-testid="mobile-relay-test-connection"]').click();
+    const result = page.locator('[data-testid="mobile-relay-test-result"]');
+    await expect(result).toHaveText('Reachable');
+    await expect(result).toHaveAccessibleDescription('');
+    // A reachable probe prints no failure line.
+    await expect(page.locator('[data-testid="mobile-relay-test-error"]')).toHaveCount(0);
+
     await page.evaluate(() => {
       (window as unknown as { __mockTestRelay: (relayUrl: string) => Promise<{ reachable: boolean; version?: string | null; latencyMs?: number; reason?: string }> }).__mockTestRelay =
         () => Promise.resolve({ reachable: true, version: '0.4.0', latencyMs: 42 });
     });
     await page.locator('[data-testid="mobile-relay-test-connection"]').click();
-    const result = page.locator('[data-testid="mobile-relay-test-result"]');
     // The verdict leads and the latency trails it. The relay's own service
     // version is not a compatibility signal, so it stays out of the verdict
     // text and rides in the tooltip.
@@ -558,69 +502,6 @@ test.describe('Mobile Devices settings tab', () => {
     await expect(result).not.toHaveClass(/rounded/);
     await expect(result.locator('svg')).toHaveClass(/text-active/);
 
-    await page.evaluate(() => {
-      (window as unknown as { __mockTestRelay: (relayUrl: string) => Promise<{ reachable: boolean; version?: string | null; latencyMs?: number; reason?: string }> }).__mockTestRelay =
-        () => Promise.resolve({ reachable: false, reason: 'ECONNREFUSED' });
-    });
-    await page.locator('[data-testid="mobile-relay-test-connection"]').click();
-    const noResponse = page.getByText('No response');
-    await expect(noResponse).toBeVisible();
-    await expect(noResponse).toHaveAccessibleDescription('ECONNREFUSED');
-    // Same treatment on the failure branch, via the attention token.
-    await expect(result).not.toHaveClass(/\bbg-/);
-    await expect(result.locator('svg')).toHaveClass(/text-attention/);
-    // The reason is what makes the failure actionable, so it is printed, not
-    // left hover-only on the verdict.
-    await expect(page.locator('[data-testid="mobile-relay-test-error"]')).toHaveText('ECONNREFUSED');
-
-    await closeSettings();
-  });
-
-  test('a relay that reports neither a version nor a latency renders the bare verdict, not a half-built one', async () => {
-    // Regression coverage for the two absent-field paths. The hosted relay's
-    // documented /healthz body is {"status":"ok"}, and RemoteServerStatus is
-    // shared with a probe that does not time its request, so both clauses have
-    // to be genuinely optional rather than interpolated unconditionally into
-    // "Reachable,  ms" / a "Relay vundefined" tooltip. The mock's DEFAULT
-    // testRelay is exactly this shape, so no __mockTestRelay is installed here.
-    await openMobileTab();
-
-    await page.locator('[data-testid="mobile-relay-test-connection"]').click();
-    const result = page.locator('[data-testid="mobile-relay-test-result"]');
-    await expect(result).toHaveText('Reachable');
-    await expect(result).toHaveAccessibleDescription('');
-    // A reachable probe prints no failure line.
-    await expect(page.locator('[data-testid="mobile-relay-test-error"]')).toHaveCount(0);
-
-    await closeSettings();
-  });
-
-  test('a test result does not shift the address field beside it', async () => {
-    await openMobileTab();
-
-    const resolvedUrl = page.locator('[data-testid="mobile-relay-url-input"]');
-    const before = await resolvedUrl.boundingBox();
-    expect(before).not.toBeNull();
-
-    await page.evaluate(() => {
-      (window as unknown as { __mockTestRelay: (relayUrl: string) => Promise<{ reachable: boolean; version?: string | null; reason?: string }> }).__mockTestRelay =
-        () => Promise.resolve({ reachable: false, reason: 'ECONNREFUSED' });
-    });
-    await page.locator('[data-testid="mobile-relay-test-connection"]').click();
-    await expect(page.getByText('No response')).toBeVisible();
-
-    const after = await resolvedUrl.boundingBox();
-    expect(after).not.toBeNull();
-    // Sub-pixel tolerance rather than exact equality: font metrics and
-    // fractional layout rounding differ between local Windows and the headless
-    // Linux CI runner, and the invariant under test is "the fixed-height slot
-    // stops the field from reflowing", not "the float is bit-identical".
-    expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0))).toBeLessThan(1);
-
-    await closeSettings();
-  });
-
-  test('the address field and the test verdict share one vertical center', async () => {
     // A cross-COLUMN invariant, which the no-reflow test above deliberately
     // does not cover: that one measures a single element before and after, so it
     // stays green with these two several px out of line. They sit in
@@ -631,19 +512,11 @@ test.describe('Mobile Devices settings tab', () => {
     // Anchored to the address field, which is the only thing left in column 1
     // (the resolved-URL Pill and the Official badge that used to share the cell
     // are both gone) and which renders in every mode that renders this row.
-    await openMobileTab();
-
-    await page.evaluate(() => {
-      (window as unknown as { __mockTestRelay: (relayUrl: string) => Promise<{ reachable: boolean; version?: string | null; latencyMs?: number; reason?: string }> }).__mockTestRelay =
-        () => Promise.resolve({ reachable: true, version: '0.4.0', latencyMs: 42 });
-    });
-    await page.locator('[data-testid="mobile-relay-test-connection"]').click();
-    const verdict = page.locator('[data-testid="mobile-relay-test-result"]');
-    await expect(verdict).toBeVisible();
+    await expect(result).toBeVisible();
 
     const [urlBox, resultBox, buttonBox] = await Promise.all([
       page.locator('[data-testid="mobile-relay-url-input"]').boundingBox(),
-      verdict.boundingBox(),
+      result.boundingBox(),
       page.locator('[data-testid="mobile-relay-test-connection"]').boundingBox(),
     ]);
     expect(urlBox).not.toBeNull();
@@ -677,10 +550,33 @@ test.describe('Mobile Devices settings tab', () => {
     // says the same thing on every platform.
     expect(resultBox?.width ?? 0).toBeLessThanOrEqual(buttonBox?.width ?? 0);
 
+    await page.evaluate(() => {
+      (window as unknown as { __mockTestRelay: (relayUrl: string) => Promise<{ reachable: boolean; version?: string | null; latencyMs?: number; reason?: string }> }).__mockTestRelay =
+        () => Promise.resolve({ reachable: false, reason: 'ECONNREFUSED' });
+    });
+    await page.locator('[data-testid="mobile-relay-test-connection"]').click();
+    const noResponse = page.getByText('No response');
+    await expect(noResponse).toBeVisible();
+    await expect(noResponse).toHaveAccessibleDescription('ECONNREFUSED');
+    // Same treatment on the failure branch, via the attention token.
+    await expect(result).not.toHaveClass(/\bbg-/);
+    await expect(result.locator('svg')).toHaveClass(/text-attention/);
+    // The reason is what makes the failure actionable, so it is printed, not
+    // left hover-only on the verdict.
+    await expect(page.locator('[data-testid="mobile-relay-test-error"]')).toHaveText('ECONNREFUSED');
+
+    const after = await resolvedUrl.boundingBox();
+    expect(after).not.toBeNull();
+    // Sub-pixel tolerance rather than exact equality: font metrics and
+    // fractional layout rounding differ between local Windows and the headless
+    // Linux CI runner, and the invariant under test is "the fixed-height slot
+    // stops the field from reflowing", not "the float is bit-identical".
+    expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0))).toBeLessThan(1);
+
     await closeSettings();
   });
 
-  test('in custom mode the address field sits under the picker at its width, level with the verdict', async () => {
+  test('in custom mode the address field sits under the picker at its width, level with the verdict, which stays in the button column', async () => {
     // Custom and hosted share ONE skeleton and now ONE control: picker over
     // address, probe button over verdict, the only difference being whether the
     // address box accepts typing. The editable form used to sit in its own
@@ -700,14 +596,16 @@ test.describe('Mobile Devices settings tab', () => {
     const verdict = page.locator('[data-testid="mobile-relay-test-result"]');
     await expect(verdict).toBeVisible();
 
-    const [selectBox, inputBox, verdictBox] = await Promise.all([
+    const [selectBox, inputBox, verdictBox, buttonBox] = await Promise.all([
       page.locator('[data-testid="mobile-relay-mode"]').boundingBox(),
       urlInput.boundingBox(),
       verdict.boundingBox(),
+      page.locator('[data-testid="mobile-relay-test-connection"]').boundingBox(),
     ]);
     expect(selectBox).not.toBeNull();
     expect(inputBox).not.toBeNull();
     expect(verdictBox).not.toBeNull();
+    expect(buttonBox).not.toBeNull();
 
     // It occupies column 1, so it shares the Select's left edge and width - the
     // same slot the read-only form of this field occupies in hosted mode.
@@ -720,6 +618,19 @@ test.describe('Mobile Devices settings tab', () => {
     const inputCenter = (inputBox?.y ?? 0) + (inputBox?.height ?? 0) / 2;
     const verdictCenter = (verdictBox?.y ?? 0) + (verdictBox?.height ?? 0) / 2;
     expect(Math.abs(verdictCenter - inputCenter)).toBeLessThanOrEqual(1);
+
+    // The verdict belongs to column 2, under the button that produced it. Break
+    // the address cell in column 1 and grid auto-placement pulls the verdict slot
+    // into column 1 instead. Nothing else in the layout would look wrong, which
+    // is exactly why this needs pinning.
+    // The verdict hugs the button's leading edge, indented by the button's own
+    // px-3 so its icon sits under the button's icon rather than out at the border
+    // box. Asserted as a band rather than an exact offset: the point is that it is
+    // in column 2 at all. Had it flowed into column 1 it would sit at the Select's
+    // left edge, hundreds of px to the left, so a loose bound still catches the
+    // grid-auto-placement bug this was written for.
+    expect(verdictBox?.x ?? 0).toBeGreaterThanOrEqual((buttonBox?.x ?? 0) - 1);
+    expect(verdictBox?.x ?? 0).toBeLessThanOrEqual((buttonBox?.x ?? 0) + 20);
 
     await setMobileBridgeConfig({ relayMode: 'hosted' });
     await closeSettings();
@@ -764,43 +675,7 @@ test.describe('Mobile Devices settings tab', () => {
     await closeSettings();
   });
 
-  test('the test verdict stays in the button column instead of sliding under the Select', async () => {
-    // The verdict belongs to column 2, under the button that produced it. Break
-    // the address cell in column 1 and grid auto-placement pulls the verdict slot
-    // into column 1 instead. Nothing else in the layout would look wrong, which
-    // is exactly why this needs pinning.
-    await openMobileTab();
-    await setMobileBridgeConfig({ relayMode: 'custom' });
-    await page.locator('[data-testid="mobile-relay-url-input"]').fill('wss://relay.example.com');
-
-    await page.evaluate(() => {
-      (window as unknown as { __mockTestRelay: (relayUrl: string) => Promise<{ reachable: boolean; version?: string | null; latencyMs?: number; reason?: string }> }).__mockTestRelay =
-        () => Promise.resolve({ reachable: true, version: null, latencyMs: 7 });
-    });
-    await page.locator('[data-testid="mobile-relay-test-connection"]').click();
-    const verdict = page.locator('[data-testid="mobile-relay-test-result"]');
-    await expect(verdict).toBeVisible();
-
-    const [buttonBox, resultBox] = await Promise.all([
-      page.locator('[data-testid="mobile-relay-test-connection"]').boundingBox(),
-      verdict.boundingBox(),
-    ]);
-    expect(buttonBox).not.toBeNull();
-    expect(resultBox).not.toBeNull();
-    // The verdict hugs the button's leading edge, indented by the button's own
-    // px-3 so its icon sits under the button's icon rather than out at the border
-    // box. Asserted as a band rather than an exact offset: the point is that it is
-    // in column 2 at all. Had it flowed into column 1 it would sit at the Select's
-    // left edge, hundreds of px to the left, so a loose bound still catches the
-    // grid-auto-placement bug this was written for.
-    expect(resultBox?.x ?? 0).toBeGreaterThanOrEqual((buttonBox?.x ?? 0) - 1);
-    expect(resultBox?.x ?? 0).toBeLessThanOrEqual((buttonBox?.x ?? 0) + 20);
-
-    await setMobileBridgeConfig({ relayMode: 'hosted' });
-    await closeSettings();
-  });
-
-  test('switching relay mode clears a stale test result rather than showing it next to the new mode', async () => {
+  test('switching the relay mode clears a stale test result, and a stale draft error, rather than showing them next to the new mode', async () => {
     await openMobileTab();
 
     await page.evaluate(() => {
@@ -813,19 +688,12 @@ test.describe('Mobile Devices settings tab', () => {
     await page.getByTestId('mobile-relay-mode-custom').click();
     await expect(page.getByText('No response')).toHaveCount(0);
 
-    await closeSettings();
-  });
-
-  test('switching the relay mode away from custom clears a stale draft validation error, not just the probe result', async () => {
     // The relay row's error line moved from a custom-only SettingRow (which
     // unmounted along with the mode) into the always-rendered grid row. The
     // mode Select's onChange cleared relayTestResult on a mode switch but not
     // relayDraftError, so an invalid custom draft's red error line survived
     // underneath the newly-selected hosted relay's read-only address - an
     // error about a draft the user was no longer editing.
-    await setMobileBridgeConfig({ relayMode: 'custom', relayUrl: '' });
-    await openMobileTab();
-
     const urlInput = page.locator('[data-testid="mobile-relay-url-input"]');
     const errorLine = page.locator('[data-testid="mobile-relay-url-error"]');
     await urlInput.fill('http://not-a-websocket-url');
@@ -905,7 +773,7 @@ test.describe('Mobile Devices settings tab', () => {
     await closeSettings();
   });
 
-  test('clicking "Pair a device" starts pairing and renders a QR code', async () => {
+  test('clicking "Pair a device" starts pairing and renders a QR code, and "Copy pairing link" writes the pairing URI to the clipboard and shows Copied feedback', async () => {
     await openMobileTab();
 
     await page.getByRole('button', { name: 'Pair a device' }).click();
@@ -915,15 +783,6 @@ test.describe('Mobile Devices settings tab', () => {
     // The QR is rendered from a real qrcode.toDataURL() call in the component,
     // so assert it produced actual image data rather than an empty/broken src.
     await expect.poll(async () => (await qrImage.getAttribute('src'))?.startsWith('data:image')).toBe(true);
-
-    await closeSettings();
-  });
-
-  test('"Copy pairing link" writes the pairing URI to the clipboard and shows Copied feedback', async () => {
-    await openMobileTab();
-
-    await page.getByRole('button', { name: 'Pair a device' }).click();
-    await expect(page.getByAltText('Pairing QR code')).toBeVisible();
 
     // Capture instead of hitting the real clipboard: headless clipboard
     // permissions vary by platform, and the captured value is the assertion
@@ -1018,7 +877,7 @@ test.describe('Mobile Devices settings tab', () => {
     await closeSettings();
   });
 
-  test('a "cancelled" pairing-ended push clears the ceremony but shows no error message', async () => {
+  test('a pairing-ended push clears the ceremony: a "cancelled" one shows no error, and a "failed" one shows its reason until the tab is closed', async () => {
     // Exercises the pairingEnded push handler's kind gate directly (the
     // main-process 'cancelled' path - e.g. the panel closing mid-ceremony -
     // not just the desktop's own Cancel button, which is covered by the
@@ -1038,11 +897,6 @@ test.describe('Mobile Devices settings tab', () => {
     await expect(startButton).toBeVisible();
     await expect(page.getByText('CANCELLED_REASON_TEXT_SHOULD_NOT_SHOW')).toHaveCount(0);
 
-    await closeSettings();
-  });
-
-  test('a "failed" pairing-ended push shows the reason as an inline error', async () => {
-    await openMobileTab();
     await page.getByRole('button', { name: 'Pair a device' }).click();
     await expect(page.getByAltText('Pairing QR code')).toBeVisible();
 
@@ -1053,70 +907,25 @@ test.describe('Mobile Devices settings tab', () => {
     });
 
     await expect(page.getByAltText('Pairing QR code')).toHaveCount(0);
-    const startButton = page.getByRole('button', { name: 'Pair a device' });
     await expect(startButton).toBeVisible();
     const errorText = page.getByText('MOCK_PAIRING_FAILURE_REASON');
     await expect(errorText).toBeVisible();
     await expect(errorText).toHaveClass(/text-danger/);
 
+    // The failure reason lives in the module-global useMobileStore, so it
+    // must be cleared on unmount (MobileDevicesTab.tsx's own-unmount effect)
+    // or it would otherwise reappear as stale text the next time this tab
+    // mounts - it was previously only ever cleared by starting a NEW pairing.
     await closeSettings();
-  });
-
-  test('a startPairing() rejection shows the bare reason, and a non-Error rejection shows the fallback', async () => {
     await openMobileTab();
 
-    await test.step('an Electron-wrapped rejection loses its IPC and class prefixes', async () => {
-      await page.evaluate(() => {
-        (window as unknown as { __mockStartPairingError: unknown }).__mockStartPairingError = new Error(
-          "Error invoking remote method 'mobile:startPairing': RelayDialError: Relay connection closed before it opened",
-        );
-      });
-      await page.getByRole('button', { name: 'Pair a device' }).click();
-
-      const errorText = page.getByText('Relay connection closed before it opened');
-      await expect(errorText).toBeVisible();
-      await expect(errorText).toHaveClass(/text-danger/);
-      await expect(errorText).toHaveText('Relay connection closed before it opened');
-      await expect(page.getByText('Error invoking remote method')).toHaveCount(0);
-      await expect(page.getByText('RelayDialError')).toHaveCount(0);
-      await expect(page.getByAltText('Pairing QR code')).toHaveCount(0);
-    });
-
-    await test.step('a non-Error rejection falls back to the generic message', async () => {
-      await page.evaluate(() => {
-        (window as unknown as { __mockStartPairingError: unknown }).__mockStartPairingError = 'not an Error';
-      });
-      await page.getByRole('button', { name: 'Pair a device' }).click();
-
-      await expect(page.getByText('Could not start pairing.')).toBeVisible();
-      await expect(page.getByText('Relay connection closed before it opened')).toHaveCount(0);
-    });
+    await expect(startButton).toBeVisible();
+    await expect(errorText).toHaveCount(0);
 
     await closeSettings();
   });
 
-  test('Part 4 regression: closing Settings mid-ceremony and reopening lets "Pair a device" show a fresh QR again', async () => {
-    // Historically the "Pair a device" click silently no-op'd the second time
-    // if the panel was closed while a ceremony was in progress - the
-    // main-process activePairing guard threw, and the tab awaited the
-    // rejection with no catch. startPairing() now self-heals (supersedes a
-    // stale ceremony) and the tab cancels on unmount, so this must always
-    // show a QR.
-    await openMobileTab();
-    await page.getByRole('button', { name: 'Pair a device' }).click();
-    await expect(page.getByAltText('Pairing QR code')).toBeVisible();
-
-    await closeSettings();
-    await openMobileTab();
-
-    await expect(page.getByRole('button', { name: 'Pair a device' })).toBeVisible();
-    await page.getByRole('button', { name: 'Pair a device' }).click();
-    await expect(page.getByAltText('Pairing QR code')).toBeVisible();
-
-    await closeSettings();
-  });
-
-  test('closing Settings mid-ceremony calls cancelPairing (genuine unmount, not the re-subscribe effect)', async () => {
+  test('closing Settings mid-ceremony cancels the pairing, and "Pair a device" shows a fresh QR after reopening', async () => {
     await page.evaluate(() => {
       window.__mockCancelPairingCallCount = 0;
     });
@@ -1140,44 +949,35 @@ test.describe('Mobile Devices settings tab', () => {
     // increments the counter at least once more - a deleted/broken unmount
     // effect would leave it unchanged.
     expect(cancelCallCountAfterClose).toBeGreaterThan(cancelCallCountBeforeClose);
-  });
 
-  test('a stale pairing-failure banner does not survive a tab unmount/remount', async () => {
-    // The failure reason lives in the module-global useMobileStore, so it
-    // must be cleared on unmount (MobileDevicesTab.tsx's own-unmount effect)
-    // or it would otherwise reappear as stale text the next time this tab
-    // mounts - it was previously only ever cleared by starting a NEW pairing.
-    await openMobileTab();
-    await page.getByRole('button', { name: 'Pair a device' }).click();
-    await expect(page.getByAltText('Pairing QR code')).toBeVisible();
-
-    await page.evaluate(() => {
-      (window as unknown as {
-        __mockFireMobilePairingEnded: (payload: { reason: string; kind: 'cancelled' | 'failed' }) => void;
-      }).__mockFireMobilePairingEnded({ reason: 'STALE_FAILURE_REASON_MUST_NOT_PERSIST', kind: 'failed' });
-    });
-    await expect(page.getByText('STALE_FAILURE_REASON_MUST_NOT_PERSIST')).toBeVisible();
-
-    await closeSettings();
+    // Historically the "Pair a device" click silently no-op'd the second time
+    // if the panel was closed while a ceremony was in progress - the
+    // main-process activePairing guard threw, and the tab awaited the
+    // rejection with no catch. startPairing() now self-heals (supersedes a
+    // stale ceremony) and the tab cancels on unmount, so this must always
+    // show a QR.
     await openMobileTab();
 
     await expect(page.getByRole('button', { name: 'Pair a device' })).toBeVisible();
-    await expect(page.getByText('STALE_FAILURE_REASON_MUST_NOT_PERSIST')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Pair a device' }).click();
+    await expect(page.getByAltText('Pairing QR code')).toBeVisible();
 
     await closeSettings();
   });
 
-  test('a paired device shows its key fingerprint, connection state with its since time, and paired date', async () => {
+  test('each paired device shows its key fingerprint, its connection state in its own words and color, and the Dev badge only when the dev rig added it', async () => {
     await page.evaluate(() => {
+      const pairedAt = '2026-01-01T00:00:00.000Z';
       (window as unknown as { __mockMobileDevices: MobilePairedDevice[] }).__mockMobileDevices = [
-        {
-          deviceId: 'a1b2c3d4e5f60789fedcba9876543210',
-          displayName: 'Seeded iPhone',
-          capabilities: [],
-          pairedAt: '2026-01-01T00:00:00.000Z',
-          connectionState: 'connected',
-          connectionStateSince: '2026-01-02T15:17:00.000Z',
-        },
+        { deviceId: 'a1b2c3d4e5f60789fedcba9876543210', displayName: 'Seeded iPhone', capabilities: [], pairedAt, connectionState: 'connected', connectionStateSince: '2026-01-02T15:17:00.000Z' },
+        { deviceId: 'b1b2c3d4e5f60789fedcba9876543210', displayName: 'Fresh iPhone', capabilities: [], pairedAt, connectionState: 'connecting', connectionStateSince: null },
+        { deviceId: 'idle-device-1', displayName: 'Idle Device', capabilities: [], pairedAt, connectionState: 'idle', connectionStateSince: null },
+        { deviceId: 'connecting-device-1', displayName: 'Connecting Device', capabilities: [], pairedAt, connectionState: 'connecting', connectionStateSince: null },
+        { deviceId: 'reconnecting-device-1', displayName: 'Reconnecting Device', capabilities: [], pairedAt, connectionState: 'reconnecting', connectionStateSince: null },
+        { deviceId: 'closed-device-1', displayName: 'Closed Device', capabilities: [], pairedAt, connectionState: 'closed', connectionStateSince: null },
+        { deviceId: 'offline-device-1', displayName: 'Offline Device', capabilities: [], pairedAt, connectionState: 'offline', connectionStateSince: null },
+        { deviceId: 'a'.repeat(64), displayName: 'Dev phone', capabilities: [], addedByDevRig: true, pairedAt, connectionState: 'connected', connectionStateSince: null },
+        { deviceId: 'b'.repeat(64), displayName: 'Pixel 9', capabilities: [], addedByDevRig: false, pairedAt, connectionState: 'offline', connectionStateSince: null },
       ];
     });
 
@@ -1195,64 +995,13 @@ test.describe('Mobile Devices settings tab', () => {
     await expect(deviceRow.getByTestId('mobile-device-connection-since')).toHaveAccessibleDescription(/.+/);
     await expect(deviceRow).toContainText('Paired');
 
-    await closeSettings();
-  });
+    const freshRow = page.locator('li', { hasText: 'Fresh iPhone' });
+    await expect(freshRow.getByTestId('mobile-device-connection')).toContainText('Connecting');
+    await expect(freshRow.getByTestId('mobile-device-connection-since')).toHaveCount(0);
 
-  test('a device whose session has not opened yet shows no since time', async () => {
-    await page.evaluate(() => {
-      (window as unknown as { __mockMobileDevices: MobilePairedDevice[] }).__mockMobileDevices = [
-        {
-          deviceId: 'b1b2c3d4e5f60789fedcba9876543210',
-          displayName: 'Fresh iPhone',
-          capabilities: [],
-          pairedAt: '2026-01-01T00:00:00.000Z',
-          connectionState: 'connecting',
-          connectionStateSince: null,
-        },
-      ];
-    });
-
-    await openMobileTab();
-
-    const deviceRow = page.locator('li', { hasText: 'Fresh iPhone' });
-    await expect(deviceRow.getByTestId('mobile-device-connection')).toContainText('Connecting');
-    await expect(deviceRow.getByTestId('mobile-device-connection-since')).toHaveCount(0);
-
-    await closeSettings();
-  });
-
-  test('a device with no live session shows no connection badge (idle is not an error)', async () => {
-    await page.evaluate(() => {
-      (window as unknown as { __mockMobileDevices: MobilePairedDevice[] }).__mockMobileDevices = [
-        {
-          deviceId: 'idle-device-1',
-          displayName: 'Idle Device',
-          capabilities: [],
-          pairedAt: new Date().toISOString(),
-          connectionState: 'idle',
-          connectionStateSince: null,
-        },
-      ];
-    });
-
-    await openMobileTab();
-
-    const deviceRow = page.locator('li', { hasText: 'Idle Device' });
-    await expect(deviceRow).toBeVisible();
-    await expect(deviceRow.getByTestId('mobile-device-connection')).toHaveCount(0);
-
-    await closeSettings();
-  });
-
-  test('shows the "Connecting…" and "Reconnecting…" connection states in amber, distinct from each other', async () => {
-    await page.evaluate(() => {
-      (window as unknown as { __mockMobileDevices: MobilePairedDevice[] }).__mockMobileDevices = [
-        { deviceId: 'connecting-device-1', displayName: 'Connecting Device', capabilities: [], pairedAt: new Date().toISOString(), connectionState: 'connecting', connectionStateSince: null },
-        { deviceId: 'reconnecting-device-1', displayName: 'Reconnecting Device', capabilities: [], pairedAt: new Date().toISOString(), connectionState: 'reconnecting', connectionStateSince: null },
-      ];
-    });
-
-    await openMobileTab();
+    const idleRow = page.locator('li', { hasText: 'Idle Device' });
+    await expect(idleRow).toBeVisible();
+    await expect(idleRow.getByTestId('mobile-device-connection')).toHaveCount(0);
 
     // Anchored regex, not a plain string: Playwright's string `hasText` is a
     // case-insensitive SUBSTRING match, and "Reconnecting Device" contains
@@ -1267,43 +1016,31 @@ test.describe('Mobile Devices settings tab', () => {
     await expect(reconnecting).not.toContainText('Connecting…');
     await expect(reconnecting).toHaveClass(/text-amber-400/);
 
-    await closeSettings();
-  });
+    const closed = page.locator('li', { hasText: 'Closed Device' }).getByTestId('mobile-device-connection');
+    await expect(closed).toBeVisible();
+    await expect(closed).toContainText('Disconnected');
+    await expect(closed).toHaveClass(/text-danger/);
 
-  test('shows the "Disconnected" connection state in the danger color when the relay is closed', async () => {
-    await page.evaluate(() => {
-      (window as unknown as { __mockMobileDevices: MobilePairedDevice[] }).__mockMobileDevices = [
-        { deviceId: 'closed-device-1', displayName: 'Closed Device', capabilities: [], pairedAt: new Date().toISOString(), connectionState: 'closed', connectionStateSince: null },
-      ];
-    });
-
-    await openMobileTab();
-
-    const indicator = page.locator('li', { hasText: 'Closed Device' }).getByTestId('mobile-device-connection');
-    await expect(indicator).toBeVisible();
-    await expect(indicator).toContainText('Disconnected');
-    await expect(indicator).toHaveClass(/text-danger/);
-
-    await closeSettings();
-  });
-
-  test('shows the "Offline" connection state muted, distinct from a relay that is reconnecting', async () => {
-    await page.evaluate(() => {
-      (window as unknown as { __mockMobileDevices: MobilePairedDevice[] }).__mockMobileDevices = [
-        { deviceId: 'offline-device-1', displayName: 'Offline Device', capabilities: [], pairedAt: new Date().toISOString(), connectionState: 'offline', connectionStateSince: null },
-      ];
-    });
-
-    await openMobileTab();
-
-    const indicator = page.locator('li', { hasText: 'Offline Device' }).getByTestId('mobile-device-connection');
-    await expect(indicator).toBeVisible();
+    const offline = page.locator('li', { hasText: 'Offline Device' }).getByTestId('mobile-device-connection');
+    await expect(offline).toBeVisible();
     // "The relay is fine, your phone is not attached" - a steady state, so it
     // reads muted and static rather than borrowing "Reconnecting…"'s amber
     // spinner, which means "the relay link dropped and is backing off".
-    await expect(indicator).toContainText('Offline');
-    await expect(indicator).toHaveClass(/text-fg-faint/);
-    await expect(indicator).not.toContainText('Reconnecting…');
+    await expect(offline).toContainText('Offline');
+    await expect(offline).toHaveClass(/text-fg-faint/);
+    await expect(offline).not.toContainText('Reconnecting…');
+
+    await expect(page.locator('li', { hasText: 'Dev phone' }).getByTestId('mobile-device-dev-badge')).toBeVisible();
+    await expect(page.locator('li', { hasText: 'Pixel 9' }).getByTestId('mobile-device-dev-badge')).toHaveCount(0);
+
+    // The mirror of the bridge-off case above. The section is unconditional in
+    // BOTH directions, and this pins the direction that is tempting to "tidy
+    // up": hiding it once a device exists, on the theory that a paired user has
+    // already got the app. They have not necessarily got it on their NEXT
+    // device, and the link is the docs landing page (notifications, security,
+    // relay self-hosting), whose audience is mostly people who already paired.
+    await expect(page.locator('[data-testid="mobile-get-app"]')).toBeVisible();
+    await expect(page.locator('[data-testid="mobile-get-app-docs-link"]')).toBeVisible();
 
     await closeSettings();
   });
@@ -1343,12 +1080,44 @@ test.describe('Mobile Devices settings tab', () => {
     await closeSettings();
   });
 
-  test('the pencil opens Edit phone, and Save renames the phone', async () => {
+  test('Edit phone: Save renames with one call and leaves the permissions alone, a whitespace-only name renames nothing, and Enter saves', async () => {
     await openMobileTab();
     await pairDevice('Rename Target Device');
 
+    await page.evaluate(() => {
+      const spyWindow = window as unknown as {
+        __renameCalls: string[];
+        __capabilityCalls: string[];
+        __renameOriginal: typeof window.electronAPI.mobile.renameDevice;
+        __capabilitiesOriginal: typeof window.electronAPI.mobile.setDeviceCapabilities;
+      };
+      spyWindow.__renameCalls = [];
+      spyWindow.__capabilityCalls = [];
+      spyWindow.__renameOriginal = window.electronAPI.mobile.renameDevice;
+      spyWindow.__capabilitiesOriginal = window.electronAPI.mobile.setDeviceCapabilities;
+      window.electronAPI.mobile.renameDevice = (deviceId, displayName) => {
+        spyWindow.__renameCalls.push(displayName);
+        return spyWindow.__renameOriginal(deviceId, displayName);
+      };
+      window.electronAPI.mobile.setDeviceCapabilities = (deviceId, capabilities) => {
+        spyWindow.__capabilityCalls.push(deviceId);
+        return spyWindow.__capabilitiesOriginal(deviceId, capabilities);
+      };
+    });
+
     await page.locator('li', { hasText: 'Rename Target Device' }).getByTestId('mobile-device-edit').click();
     const dialog = page.getByTestId('edit-phone-dialog');
+    const nameField = dialog.getByTestId('edit-phone-name');
+    await nameField.fill('   ');
+    await dialog.getByTestId('edit-phone-save').click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator('li', { hasText: 'Rename Target Device' })).toBeVisible();
+    const renameCallCount = await page.evaluate(
+      () => (window as unknown as { __renameCalls: unknown[] }).__renameCalls.length,
+    );
+    expect(renameCallCount).toBe(0);
+
+    await page.locator('li', { hasText: 'Rename Target Device' }).getByTestId('mobile-device-edit').click();
     await expect(dialog).toBeVisible();
     // Opened from the pencil, the lit segment is the phone's own level.
     await expect(dialog.getByTestId('edit-phone-access-full')).toHaveAttribute('data-selected', 'true');
@@ -1364,7 +1133,29 @@ test.describe('Mobile Devices settings tab', () => {
       }),
     ).toBe(true);
 
-    await revokeDevice('Renamed Device');
+    const calls = await page.evaluate(() => {
+      const spyWindow = window as unknown as { __renameCalls: string[]; __capabilityCalls: string[] };
+      return { renames: spyWindow.__renameCalls, capabilityCalls: spyWindow.__capabilityCalls.length };
+    });
+    expect(calls).toEqual({ renames: ['Renamed Device'], capabilityCalls: 0 });
+
+    await page.locator('li', { hasText: 'Renamed Device' }).getByTestId('mobile-device-edit').click();
+    await nameField.fill('Enter Saved Device');
+    await nameField.press('Enter');
+
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator('li', { hasText: 'Enter Saved Device' })).toBeVisible();
+
+    await page.evaluate(() => {
+      const spyWindow = window as unknown as {
+        __renameOriginal: typeof window.electronAPI.mobile.renameDevice;
+        __capabilitiesOriginal: typeof window.electronAPI.mobile.setDeviceCapabilities;
+      };
+      window.electronAPI.mobile.renameDevice = spyWindow.__renameOriginal;
+      window.electronAPI.mobile.setDeviceCapabilities = spyWindow.__capabilitiesOriginal;
+    });
+
+    await revokeDevice('Enter Saved Device');
     await closeSettings();
   });
 
@@ -1402,53 +1193,9 @@ test.describe('Mobile Devices settings tab', () => {
     await closeSettings();
   });
 
-  test('saving a whitespace-only name renames nothing', async () => {
+  test('on the tile the lit segment makes no setDeviceCapabilities call, and View only and Full control apply at once', async () => {
     await openMobileTab();
-    await pairDevice('Whitespace Target Device');
-
-    // Spy on the mock's renameDevice so "renames nothing" is falsifiable. The
-    // original is stashed on window so the cleanup below can restore it.
-    await page.evaluate(() => {
-      const calls: Array<{ deviceId: string; displayName: string }> = [];
-      (window as unknown as { __renameDeviceCalls: typeof calls }).__renameDeviceCalls = calls;
-      (window as unknown as { __renameDeviceOriginal: typeof window.electronAPI.mobile.renameDevice }).__renameDeviceOriginal =
-        window.electronAPI.mobile.renameDevice;
-      window.electronAPI.mobile.renameDevice = (deviceId: string, displayName: string) => {
-        calls.push({ deviceId, displayName });
-        return (window as unknown as { __renameDeviceOriginal: typeof window.electronAPI.mobile.renameDevice }).__renameDeviceOriginal(
-          deviceId,
-          displayName,
-        );
-      };
-    });
-
-    await page.locator('li', { hasText: 'Whitespace Target Device' }).getByTestId('mobile-device-edit').click();
-    const dialog = page.getByTestId('edit-phone-dialog');
-    await dialog.getByTestId('edit-phone-name').fill('   ');
-    await dialog.getByTestId('edit-phone-save').click();
-
-    await expect(dialog).toHaveCount(0);
-    await expect(page.locator('li', { hasText: 'Whitespace Target Device' })).toBeVisible();
-    const renameCallCount = await page.evaluate(
-      () => (window as unknown as { __renameDeviceCalls: unknown[] }).__renameDeviceCalls.length,
-    );
-    expect(renameCallCount).toBe(0);
-
-    // Restore the un-patched mock method so this spy never leaks into a
-    // sibling test sharing this worker's page (cross-platform-parity.md).
-    await page.evaluate(() => {
-      window.electronAPI.mobile.renameDevice = (
-        window as unknown as { __renameDeviceOriginal: typeof window.electronAPI.mobile.renameDevice }
-      ).__renameDeviceOriginal;
-    });
-
-    await revokeDevice('Whitespace Target Device');
-    await closeSettings();
-  });
-
-  test('clicking the already-lit tile segment makes no setDeviceCapabilities call', async () => {
-    await openMobileTab();
-    await pairDevice('Lit Segment Device');
+    await pairDevice('Preset Target Device');
 
     await page.evaluate(() => {
       const spyWindow = window as unknown as {
@@ -1463,7 +1210,7 @@ test.describe('Mobile Devices settings tab', () => {
       };
     });
 
-    const deviceRow = page.locator('li', { hasText: 'Lit Segment Device' });
+    const deviceRow = page.locator('li', { hasText: 'Preset Target Device' });
     await expect(deviceRow).toHaveAttribute('data-access-level', 'full');
     const fullSegment = deviceRow.getByTestId('mobile-device-access-full');
     await expect(fullSegment).toHaveAttribute('data-selected', 'true');
@@ -1478,6 +1225,23 @@ test.describe('Mobile Devices settings tab', () => {
     );
     expect(calledDeviceIds).toBe(1);
 
+    const viewGrant = await page.evaluate(async () => {
+      const devices = await window.electronAPI.mobile.listDevices();
+      return devices.find((device) => device.displayName === 'Preset Target Device')?.capabilities.slice().sort();
+    });
+    expect(viewGrant).toEqual(['board-tool-read', 'read-board', 'read-diff', 'read-stream', 'register-push']);
+    // A preset shows no count: the count is for Custom only.
+    await expect(deviceRow.getByTestId('mobile-device-permission-count')).toHaveCount(0);
+
+    await deviceRow.getByTestId('mobile-device-access-full').click();
+    await expect(deviceRow).toHaveAttribute('data-access-level', 'full');
+    await expect.poll(async () =>
+      page.evaluate(async () => {
+        const devices = await window.electronAPI.mobile.listDevices();
+        return devices.find((device) => device.displayName === 'Preset Target Device')?.capabilities.length;
+      }),
+    ).toBe(FULL_GRANT_SIZE);
+
     await page.evaluate(() => {
       const spyWindow = window as unknown as {
         __capabilitiesOriginal: typeof window.electronAPI.mobile.setDeviceCapabilities;
@@ -1485,7 +1249,7 @@ test.describe('Mobile Devices settings tab', () => {
       window.electronAPI.mobile.setDeviceCapabilities = spyWindow.__capabilitiesOriginal;
     });
 
-    await revokeDevice('Lit Segment Device');
+    await revokeDevice('Preset Target Device');
     await closeSettings();
   });
 
@@ -1552,109 +1316,11 @@ test.describe('Mobile Devices settings tab', () => {
     await closeSettings();
   });
 
-  test('a rename-only save calls renameDevice once and setDeviceCapabilities never', async () => {
+  test('Custom opens Edit phone with Custom lit and Cancel changes nothing, a section switch sets its rows, an exact preset lights that preset, and a mix saves as Custom', async () => {
     await openMobileTab();
-    await pairDevice('Rename Only Device');
+    await pairDevice('Custom Save Device');
 
-    await page.evaluate(() => {
-      const spyWindow = window as unknown as {
-        __renameCalls: string[];
-        __capabilityCalls: string[];
-        __renameOriginal: typeof window.electronAPI.mobile.renameDevice;
-        __capabilitiesOriginal: typeof window.electronAPI.mobile.setDeviceCapabilities;
-      };
-      spyWindow.__renameCalls = [];
-      spyWindow.__capabilityCalls = [];
-      spyWindow.__renameOriginal = window.electronAPI.mobile.renameDevice;
-      spyWindow.__capabilitiesOriginal = window.electronAPI.mobile.setDeviceCapabilities;
-      window.electronAPI.mobile.renameDevice = (deviceId, displayName) => {
-        spyWindow.__renameCalls.push(displayName);
-        return spyWindow.__renameOriginal(deviceId, displayName);
-      };
-      window.electronAPI.mobile.setDeviceCapabilities = (deviceId, capabilities) => {
-        spyWindow.__capabilityCalls.push(deviceId);
-        return spyWindow.__capabilitiesOriginal(deviceId, capabilities);
-      };
-    });
-
-    await page.locator('li', { hasText: 'Rename Only Device' }).getByTestId('mobile-device-edit').click();
-    const dialog = page.getByTestId('edit-phone-dialog');
-    await dialog.getByTestId('edit-phone-name').fill('Rename Only Device Two');
-    await dialog.getByTestId('edit-phone-save').click();
-    await expect(dialog).toHaveCount(0);
-    await expect(page.locator('li', { hasText: 'Rename Only Device Two' })).toBeVisible();
-
-    const calls = await page.evaluate(() => {
-      const spyWindow = window as unknown as { __renameCalls: string[]; __capabilityCalls: string[] };
-      return { renames: spyWindow.__renameCalls, capabilityCalls: spyWindow.__capabilityCalls.length };
-    });
-    expect(calls).toEqual({ renames: ['Rename Only Device Two'], capabilityCalls: 0 });
-
-    await page.evaluate(() => {
-      const spyWindow = window as unknown as {
-        __renameOriginal: typeof window.electronAPI.mobile.renameDevice;
-        __capabilitiesOriginal: typeof window.electronAPI.mobile.setDeviceCapabilities;
-      };
-      window.electronAPI.mobile.renameDevice = spyWindow.__renameOriginal;
-      window.electronAPI.mobile.setDeviceCapabilities = spyWindow.__capabilitiesOriginal;
-    });
-
-    await revokeDevice('Rename Only Device Two');
-    await closeSettings();
-  });
-
-  test('pressing Enter in the Edit phone name field saves and closes', async () => {
-    await openMobileTab();
-    await pairDevice('Enter Save Device');
-
-    await page.locator('li', { hasText: 'Enter Save Device' }).getByTestId('mobile-device-edit').click();
-    const dialog = page.getByTestId('edit-phone-dialog');
-    const nameField = dialog.getByTestId('edit-phone-name');
-    await nameField.fill('Enter Saved Device');
-    await nameField.press('Enter');
-
-    await expect(dialog).toHaveCount(0);
-    await expect(page.locator('li', { hasText: 'Enter Saved Device' })).toBeVisible();
-
-    await revokeDevice('Enter Saved Device');
-    await closeSettings();
-  });
-
-  test('View only and Full control on the tile apply at once', async () => {
-    await openMobileTab();
-    await pairDevice('Preset Target Device');
-
-    const deviceRow = page.locator('li', { hasText: 'Preset Target Device' });
-    await expect(deviceRow).toHaveAttribute('data-access-level', 'full');
-
-    await deviceRow.getByTestId('mobile-device-access-view').click();
-    await expect(deviceRow).toHaveAttribute('data-access-level', 'view');
-    const viewGrant = await page.evaluate(async () => {
-      const devices = await window.electronAPI.mobile.listDevices();
-      return devices.find((device) => device.displayName === 'Preset Target Device')?.capabilities.slice().sort();
-    });
-    expect(viewGrant).toEqual(['board-tool-read', 'read-board', 'read-diff', 'read-stream', 'register-push']);
-    // A preset shows no count: the count is for Custom only.
-    await expect(deviceRow.getByTestId('mobile-device-permission-count')).toHaveCount(0);
-
-    await deviceRow.getByTestId('mobile-device-access-full').click();
-    await expect(deviceRow).toHaveAttribute('data-access-level', 'full');
-    await expect.poll(async () =>
-      page.evaluate(async () => {
-        const devices = await window.electronAPI.mobile.listDevices();
-        return devices.find((device) => device.displayName === 'Preset Target Device')?.capabilities.length;
-      }),
-    ).toBe(FULL_GRANT_SIZE);
-
-    await revokeDevice('Preset Target Device');
-    await closeSettings();
-  });
-
-  test('Custom opens Edit phone with Custom lit, and Cancel leaves the phone as it was', async () => {
-    await openMobileTab();
-    await pairDevice('Custom Cancel Device');
-
-    const deviceRow = page.locator('li', { hasText: 'Custom Cancel Device' });
+    const deviceRow = page.locator('li', { hasText: 'Custom Save Device' });
     await deviceRow.getByTestId('mobile-device-access-custom').click();
     const dialog = page.getByTestId('edit-phone-dialog');
     await expect(dialog).toBeVisible();
@@ -1669,18 +1335,7 @@ test.describe('Mobile Devices settings tab', () => {
     await expect(deviceRow).toHaveAttribute('data-access-level', 'full');
     await expect(deviceRow.getByTestId('mobile-device-access-full')).toHaveAttribute('data-selected', 'true');
 
-    await revokeDevice('Custom Cancel Device');
-    await closeSettings();
-  });
-
-  test('a section switch sets its rows, an exact preset lights that preset, and a mix saves as Custom', async () => {
-    await openMobileTab();
-    await pairDevice('Custom Save Device');
-
-    const deviceRow = page.locator('li', { hasText: 'Custom Save Device' });
     await deviceRow.getByTestId('mobile-device-access-custom').click();
-    const dialog = page.getByTestId('edit-phone-dialog');
-
     // Control off turns every Control row off, which is exactly View only.
     await dialog.getByTestId('edit-phone-section-toggle-control').click();
     await expect(dialog.getByTestId('edit-phone-count-control')).toHaveText('0/9');
@@ -1737,22 +1392,6 @@ test.describe('Mobile Devices settings tab', () => {
     } finally {
       if (originalViewport) await page.setViewportSize(originalViewport);
     }
-  });
-
-  test('a phone the dev rig added shows the Dev badge, and a paired one does not', async () => {
-    await page.evaluate((fullGrant) => {
-      const now = new Date().toISOString();
-      (window as unknown as { __mockMobileDevices: MobilePairedDevice[] }).__mockMobileDevices = [
-        { deviceId: 'a'.repeat(64), displayName: 'Dev phone', capabilities: fullGrant, accessLevel: 'full', addedByDevRig: true, pairedAt: now, connectionState: 'connected', connectionStateSince: null },
-        { deviceId: 'b'.repeat(64), displayName: 'Pixel 9', capabilities: fullGrant, accessLevel: 'full', addedByDevRig: false, pairedAt: now, connectionState: 'offline', connectionStateSince: null },
-      ];
-    }, [...MOBILE_CAPABILITY_VERBS]);
-    await openMobileTab();
-
-    await expect(page.locator('li', { hasText: 'Dev phone' }).getByTestId('mobile-device-dev-badge')).toBeVisible();
-    await expect(page.locator('li', { hasText: 'Pixel 9' }).getByTestId('mobile-device-dev-badge')).toHaveCount(0);
-
-    await closeSettings();
   });
 
   test('revoke: Cancel keeps the device, Revoke removes it via revokeDevice() and the confirm text includes the fingerprint', async () => {

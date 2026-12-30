@@ -115,9 +115,7 @@ test('opens the next project, with its own theme, and never paints the app-wide 
     return holder.__frames;
   });
   expect(frames.length).toBeGreaterThan(5);
-  for (const frame of frames) {
-    expect(frame, `a frame painted with html class "${frame}"`).toMatch(/theme-(moon|mint)/);
-  }
+  expect(frames.filter((frame) => !/theme-(moon|mint)/.test(frame)), 'html classes of frames without a project theme').toEqual([]);
 });
 
 test('goes to the empty state when no project is left, and the panel does not keep pointing at the removed one', async () => {
