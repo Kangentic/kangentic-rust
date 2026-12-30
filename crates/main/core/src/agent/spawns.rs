@@ -344,7 +344,7 @@ fn stop_scripts(
     })
 }
 
-/// `StopScriptComputer`. Its programs run in the test container, and a preview refuses them.
+/// What a Stop script asks of the app. Its programs run in the test container, and a preview refuses them.
 struct ScriptsInBox {
     git: Git,
     boards: BoardConfigManager,

@@ -382,7 +382,7 @@ impl LaunchOutputs for Printed {
     }
 }
 
-/// What stops with an agent that idled too long: `AppIdleTasks`, which owns its workflows. Here they are lent.
+/// What stops with an agent that idled too long.
 struct Idling {
     workflows: WorkflowsLater,
     typing: Rc<TerminalSubmitScheduler>,
