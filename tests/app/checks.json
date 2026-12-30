@@ -166,11 +166,11 @@
       "tests/ui/toast_click_through.rs",
       "tests/ui/todo_reset_no_ghost_session.rs",
       "tests/ui/todo_stale_exited_row_opens_edit.rs",
-      "tests/ui/toggle-card.spec.ts",
+      "tests/ui/toggle_card.rs",
       "tests/ui/toolbar_collapse_remeasure.rs",
-      "tests/ui/toolbar-narrow-window.spec.ts",
+      "tests/ui/toolbar_narrow_window.rs",
       "tests/ui/tooltip_behaviour.rs",
-      "tests/ui/tooltip.spec.ts",
+      "tests/ui/tooltip.rs",
       "tests/ui/unarchive_task_optimistic.rs",
       "tests/ui/view_toggle_no_cross_fade.rs",
       "tests/ui/write_batcher_integration.rs"
@@ -272,7 +272,7 @@
       "tests/ui/kebab_menu_escape_guard.rs",
       "tests/ui/task_detail_close_on_pause.rs",
       "tests/ui/task_detail_description_limit.rs",
-      "tests/ui/task-detail-description-peek.spec.ts",
+      "tests/ui/task_detail_description_peek.rs",
       "tests/ui/task_detail_header_overflow.rs",
       "tests/ui/task_detail_launch_overlay.rs",
       "tests/ui/task_detail_maximize.rs",
@@ -437,7 +437,7 @@
       "tests/ui/terminal_webgl_retry.rs",
       "tests/ui/terminal_webgl_subpixel_font.rs",
       "tests/ui/terminal_webgl_unavailable.rs",
-      "tests/ui/turn-retrying-activity-log.spec.ts"
+      "tests/ui/turn_retrying_activity_log.rs"
     ]
   },
   "check-browser": {
@@ -559,11 +559,11 @@
       "tests/ui/settings_project_target.rs",
       "tests/ui/settings_shortcuts.rs",
       "tests/ui/settings_stay_awake.rs",
+      "tests/ui/theme_swatch_grid.rs",
+      "tests/ui/updates_page.rs",
       "tests/ui/settings_tab_rail.rs",
       "tests/ui/ssh_host_removal_next_project.rs",
       "tests/ui/ssh_settings.rs",
-      "tests/ui/theme-swatch-grid.spec.ts",
-      "tests/ui/updates-page.spec.ts",
       "tests/ui/usage_dashboard.rs",
       "tests/ui/workflow_agent_pane.rs",
       "tests/ui/workflow_agent_prompt_setting.rs",
@@ -575,7 +575,7 @@
       "tests/ui/workflows_canvas_card_fit.rs",
       "tests/ui/workflows_canvas_gestures.rs",
       "tests/ui/workflows_canvas.rs",
-      "tests/ui/workflows-detail-layer.spec.ts",
+      "tests/ui/workflows_detail_layer.rs",
       "tests/ui/workflows_page_reconcile.rs",
       "tests/ui/workflows_page.rs",
       "tests/ui/workflows_view.rs"

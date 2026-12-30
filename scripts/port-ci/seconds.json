@@ -1452,7 +1452,7 @@
    "seconds": 2.1,
    "tests": 5
   },
-  "ui/task-detail-description-peek.spec.ts": {
+  "ui/task_detail_description_peek.rs": {
    "seconds": 7.7,
    "tests": 11
   },
@@ -1528,7 +1528,7 @@
    "seconds": 13.3,
    "tests": 9
   },
-  "ui/task-window-gaps.spec.ts": {
+  "ui/task_window_gaps.rs": {
    "seconds": 14.6,
    "tests": 9
   },
@@ -1648,7 +1648,7 @@
    "seconds": 1,
    "tests": 1
   },
-  "ui/theme-swatch-grid.spec.ts": {
+  "ui/theme_swatch_grid.rs": {
    "seconds": 20.2,
    "tests": 16
   },
@@ -1668,7 +1668,7 @@
    "seconds": 6.3,
    "tests": 4
   },
-  "ui/toggle-card.spec.ts": {
+  "ui/toggle_card.rs": {
    "seconds": 15.2,
    "tests": 23
   },
@@ -1676,7 +1676,7 @@
    "seconds": 3.5,
    "tests": 1
   },
-  "ui/toolbar-narrow-window.spec.ts": {
+  "ui/toolbar_narrow_window.rs": {
    "seconds": 46,
    "tests": 20
   },
@@ -1684,7 +1684,7 @@
    "seconds": 64.5,
    "tests": 20
   },
-  "ui/tooltip.spec.ts": {
+  "ui/tooltip.rs": {
    "seconds": 28.5,
    "tests": 11
   },
@@ -1692,7 +1692,7 @@
    "seconds": 52.2,
    "tests": 24
   },
-  "ui/turn-retrying-activity-log.spec.ts": {
+  "ui/turn_retrying_activity_log.rs": {
    "seconds": 0.1,
    "tests": 4
   },
@@ -1700,7 +1700,7 @@
    "seconds": 10.7,
    "tests": 5
   },
-  "ui/updates-page.spec.ts": {
+  "ui/updates_page.rs": {
    "seconds": 23.1,
    "tests": 12
   },
@@ -1796,7 +1796,7 @@
    "seconds": 12.7,
    "tests": 10
   },
-  "ui/workflows-detail-layer.spec.ts": {
+  "ui/workflows_detail_layer.rs": {
    "seconds": 3.7,
    "tests": 2
   },

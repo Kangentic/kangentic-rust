@@ -67,7 +67,7 @@ the same array.
     `stopPropagation`, so one press undoes one thing. A `window` capture listener runs before
     every `document` listener, so it beats the menus and dialogs alike. It yields the key, still
     closing the tip, when focus is in a `.xterm` (Escape is the agent interrupt) or a hotkey
-    rebind is capturing. `tests/app/screens/tooltip.spec.ts` pins it. A SELECTED COMMIT in the Changes
+    rebind is capturing. `crates/port-tools/screen-tests/tests/screens/tooltip.rs` pins it. A SELECTED COMMIT in the Changes
     panel is the in-gesture shape held as state: `ChangesPanel` adds a capture-phase `document`
     listener only while a History commit is selected and its window is focused, lets go of the
     commit, and calls `stopImmediatePropagation`, so the same press does not also close the task
