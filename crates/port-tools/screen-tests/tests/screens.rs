@@ -112,6 +112,15 @@ mod column_run_order;
 mod combobox_current_row_check;
 mod combobox_escape_layering;
 mod combobox_portal_clipping;
+mod command_terminal;
+mod command_terminal_branch;
+mod command_terminal_browser;
+mod command_terminal_earlier;
+mod command_terminal_gaps;
+mod command_terminal_launch_overlay;
+mod command_terminal_rail;
+mod command_terminal_rename;
+mod command_terminal_shell;
 mod commit_detail_selection;
 mod commit_graph_hash_link;
 mod commit_graph_panel;
@@ -123,6 +132,7 @@ mod context_bar_effort;
 mod context_bar_fold;
 mod context_bar_shell_pill;
 mod context_bar_version_pill;
+mod cross_project_pages_command_terminal;
 mod cycle_shortcuts;
 mod dictation_settings_search;
 mod diff_file_switch_no_flash;
@@ -361,6 +371,15 @@ pub const FILES: &[(&str, &File)] = &[
     ),
     ("combobox_escape_layering", &combobox_escape_layering::FILE),
     ("combobox_portal_clipping", &combobox_portal_clipping::FILE),
+    ("command_terminal", &command_terminal::FILE),
+    ("command_terminal_branch", &command_terminal_branch::FILE),
+    ("command_terminal_browser", &command_terminal_browser::FILE),
+    ("command_terminal_earlier", &command_terminal_earlier::FILE),
+    ("command_terminal_gaps", &command_terminal_gaps::FILE),
+    ("command_terminal_launch_overlay", &command_terminal_launch_overlay::FILE),
+    ("command_terminal_rail", &command_terminal_rail::FILE),
+    ("command_terminal_rename", &command_terminal_rename::FILE),
+    ("command_terminal_shell", &command_terminal_shell::FILE),
     ("commit_detail_selection", &commit_detail_selection::FILE),
     ("commit_graph_hash_link", &commit_graph_hash_link::FILE),
     ("commit_graph_panel", &commit_graph_panel::FILE),
@@ -378,6 +397,7 @@ pub const FILES: &[(&str, &File)] = &[
     ("context_bar_fold", &context_bar_fold::FILE),
     ("context_bar_shell_pill", &context_bar_shell_pill::FILE),
     ("context_bar_version_pill", &context_bar_version_pill::FILE),
+    ("cross_project_pages_command_terminal", &cross_project_pages_command_terminal::FILE),
     ("cycle_shortcuts", &cycle_shortcuts::FILE),
     (
         "dictation_settings_search",
