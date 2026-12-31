@@ -72,7 +72,7 @@ pub fn run(
     built_screens: bool,
     signed: bool,
 ) -> Result<ExitCode, AppError> {
-    let signer = Signer::of(signed, APPLE_TEAM)?;
+    let signer = Signer::of(signed, APPLE_TEAM, OS)?;
     let checkout = place.checkout()?;
     let tools = Tools::find(place)?;
     let target = left_out::workspace(cargo(checkout))?.target;

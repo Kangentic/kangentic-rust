@@ -24,8 +24,17 @@ pub enum Signer {
 
 impl Signer {
     /// The names of the app decide it, so none of ours ever stands under a trial, and no release goes out unsigned. `team` is the
-    /// one of these names that only the released app has.
-    pub fn of(is_signed: bool, team: &str) -> Result<Self, AppError> {
+    /// one of these names that only the released app has. Linux asks no package for a signature, and one of ours has none.
+    pub fn of(is_signed: bool, team: &str, system: &str) -> Result<Self, AppError> {
+        if system == "linux" {
+            return if is_signed {
+                Err(AppError::NotWhole(
+                    "nobody signs a package of Linux: use `package` without `--signed`".to_owned(),
+                ))
+            } else {
+                Ok(Self::Nobody)
+            };
+        }
         match (is_signed, team.is_empty()) {
             (false, true) => Ok(Self::Nobody),
             (true, true) => Ok(Self::Throwaway),
@@ -89,11 +98,23 @@ mod tests {
 
     #[test]
     fn the_names_of_the_app_say_who_signs_it() {
-        assert_eq!(Signer::of(false, "").unwrap(), Signer::Nobody);
-        assert_eq!(Signer::of(true, "").unwrap(), Signer::Throwaway);
-        assert_eq!(Signer::of(true, "TEAM").unwrap(), Signer::Released);
-        let refused = Signer::of(false, "TEAM").unwrap_err().to_string();
-        assert!(refused.contains("has to be signed"), "{refused}");
+        for system in ["windows", "macos"] {
+            let of = |is_signed, team| Signer::of(is_signed, team, system);
+            assert_eq!(of(false, "").unwrap(), Signer::Nobody);
+            assert_eq!(of(true, "").unwrap(), Signer::Throwaway);
+            assert_eq!(of(true, "TEAM").unwrap(), Signer::Released);
+            let refused = of(false, "TEAM").unwrap_err().to_string();
+            assert!(refused.contains("has to be signed"), "{refused}");
+        }
+    }
+
+    #[test]
+    fn nobody_signs_a_package_of_linux() {
+        for team in ["", "TEAM"] {
+            assert_eq!(Signer::of(false, team, "linux").unwrap(), Signer::Nobody);
+            let refused = Signer::of(true, team, "linux").unwrap_err().to_string();
+            assert!(refused.contains("nobody signs a package of Linux"));
+        }
     }
 
     #[test]

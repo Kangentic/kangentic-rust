@@ -1,0 +1,319 @@
+name: Release of the Rust app
+run-name: Release ${{ inputs.version }}
+
+# Builds the Rust app under the name that people know, signs it with the accounts of the desktop repo, and leaves one draft with all its
+# files. By hand only, from `main`, and a person publishes the draft. The way there: docs/contributing/rust-release.md
+#
+# It runs in Kangentic/kangentic only, where the certificates are. Everywhere else its first job says so and fails, and every other job is
+# left out. No other workflow and no command builds with these names: crates/main/program/build.rs refuses it.
+#
+# What only it catches: a secret that is gone, an account that signs no more, an answer of Apple that is a no. The packages themselves
+# are tried by rust-installers.yml, which runs the same commands with a signer of its own.
+#
+# It costs nine computers, two of them Macs, and no pull request waits for it.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'The version in Cargo.toml, such as 0.75.0'
+        required: true
+        type: string
+
+# Each job asks for what it needs beyond this.
+permissions:
+  contents: read
+
+# A second release never begins beside the first, and none is ended halfway.
+concurrency:
+  group: rust-release
+  cancel-in-progress: false
+
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 100000
+  GIT_HTTP_LOW_SPEED_TIME: 30
+  KANGENTIC_IDENTITY: released
+  # Not a secret: every installed app has it.
+  KANGENTIC_ERROR_REPORT_ADDRESS: ${{ vars.KANGENTIC_ERROR_REPORT_ADDRESS }}
+  KANGENTIC_SENTRY_ORG: ${{ vars.KANGENTIC_SENTRY_ORG }}
+  KANGENTIC_SENTRY_PROJECT: ${{ vars.KANGENTIC_SENTRY_PROJECT }}
+
+jobs:
+  right-repo:
+    name: Is this the desktop repo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Refuse any other
+        run: |
+          if [ "$GITHUB_REPOSITORY" != "Kangentic/kangentic" ]; then
+            echo "::error::Releases are made in Kangentic/kangentic only, because the certificates are there. This is $GITHUB_REPOSITORY, so nothing was built or signed."
+            exit 1
+          fi
+          echo "This is the desktop repo."
+
+  ready:
+    name: May it be released
+    needs: [right-repo]
+    if: github.repository == 'Kangentic/kangentic'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Ask whether every level passed
+        run: node scripts/port-ci/may-ship.mjs
+        env:
+          WHOM: users
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Look at the version
+        run: node scripts/port-release.mjs ready "$VERSION"
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+      # In seconds, and not after a build of an hour.
+      - name: Ask for the accounts
+        run: node scripts/port-release.mjs accounts
+        env:
+          APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          KANGENTIC_SENTRY_TOKEN: ${{ secrets.KANGENTIC_SENTRY_TOKEN }}
+
+  pages:
+    name: Build UI
+    needs: [ready]
+    if: github.repository == 'Kangentic/kangentic'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up
+        uses: ./.github/actions/rust-setup
+        with:
+          npm: 'false'
+          rust: 'true'
+          packages: 'true'
+          page-tools: 'true'
+      - name: Build
+        run: cargo run -p kangentic-app -- screens --small
+      - name: Hand them over
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pages
+          path: |
+            crates/app/screens
+            target/debug/artifact-viewer
+            target/page-names
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
+
+  # Nobody signs a package of Linux, as nobody signs one of 0.74.0.
+  linux:
+    name: Packages (${{ matrix.os }})
+    needs: [pages]
+    if: github.repository == 'Kangentic/kangentic'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    env:
+      PORT_BOX_PROCESSORS: 4
+      PORT_BOX_MEMORY: 12g
+      PORT_BOX_FREE: 0
+      PORT_BOX_JOBS: 4
+      # The build asks in the container, too, whether this is the workflow of a release.
+      PORT_BOX_HANDS_ON: KANGENTIC_IDENTITY GITHUB_REPOSITORY GITHUB_WORKFLOW_REF KANGENTIC_ERROR_REPORT_ADDRESS
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The container gets the commit as a bundle, and Git makes none that is whole from a cut history.
+          fetch-depth: 0
+          # The container sees this folder.
+          persist-credentials: false
+      - name: Set up
+        uses: ./.github/actions/rust-setup
+        with:
+          npm: container
+          rust: 'true'
+      - name: Get the pages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pages
+          path: .
+      - name: Build
+        run: node scripts/port-box.mjs package --built-screens
+      - name: Upload the names for error reports
+        run: node scripts/port-symbols.mjs upload
+        env:
+          # Where the container compiled the packages.
+          CARGO_TARGET_DIR: target/packages
+          KANGENTIC_SENTRY_UPLOAD: '1'
+          KANGENTIC_SENTRY_TOKEN: ${{ secrets.KANGENTIC_SENTRY_TOKEN }}
+      - name: Hand them over
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-${{ matrix.os }}
+          path: dist/port-box/packages
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
+
+  windows:
+    name: Installer (Windows)
+    needs: [pages]
+    if: github.repository == 'Kangentic/kangentic'
+    runs-on: windows-2025
+    timeout-minutes: 180
+    # Azure lets in only a workflow that runs in this environment.
+    environment: release-windows
+    permissions:
+      contents: read
+      # GitHub says to Azure who this workflow is. So there is no password.
+      id-token: write
+    env:
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      # Those of release.yml.
+      AZURE_SIGNING_ENDPOINT: https://eus.codesigning.azure.net/
+      AZURE_SIGNING_ACCOUNT: sign-kangentic
+      AZURE_CERT_PROFILE: kangentic-signing
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Before the build, so a lost right costs a minute. The build signs in again when it needs to.
+      - name: Sign in to Azure
+        run: node scripts/port-sign-windows.mjs sign-in
+      - name: Set up
+        uses: ./.github/actions/rust-setup
+        with:
+          rust: 'true'
+          chromium: 'true'
+      - name: Get the pages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pages
+          path: .
+      # It ends on scripts/port-check-signed.mjs, which reads the signature of each file.
+      - name: Build and sign
+        run: node scripts/port-ci.mjs installer --release
+      - name: Upload the names for error reports
+        run: node scripts/port-symbols.mjs upload
+        env:
+          KANGENTIC_SENTRY_UPLOAD: '1'
+          KANGENTIC_SENTRY_TOKEN: ${{ secrets.KANGENTIC_SENTRY_TOKEN }}
+      - name: Hand it over
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-windows
+          path: target/ship/bundle/nsis/*.exe
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
+
+  macos:
+    name: App (${{ matrix.os }})
+    needs: [pages]
+    if: github.repository == 'Kangentic/kangentic'
+    runs-on: ${{ matrix.os }}
+    # Apple takes minutes to look at a file, and on a bad day an hour.
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            environment: release-macos-arm64
+          - os: macos-26-intel
+            environment: release-macos-x64
+    environment: ${{ matrix.environment }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up
+        uses: ./.github/actions/rust-setup
+        with:
+          rust: 'true'
+      # As release.yml does. codesign was seen to wait for these two for ever, and goes on without them.
+      - name: Keep codesign from waiting
+        run: |
+          echo "127.0.0.1 ocsp.apple.com ocsp2.apple.com" | sudo tee -a /etc/hosts
+          sudo dscacheutil -flushcache
+          sudo killall -HUP mDNSResponder
+      - name: Take the certificate
+        run: node scripts/port-sign-mac.mjs take-certificate
+        env:
+          APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      - name: Get the pages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pages
+          path: .
+      # It ends on scripts/port-check-signed.mjs, too.
+      - name: Build, sign and show it to Apple
+        run: node scripts/port-ci.mjs installer --release
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      - name: Upload the names for error reports
+        run: node scripts/port-symbols.mjs upload
+        env:
+          KANGENTIC_SENTRY_UPLOAD: '1'
+          KANGENTIC_SENTRY_TOKEN: ${{ secrets.KANGENTIC_SENTRY_TOKEN }}
+      - name: Hand them over
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-${{ matrix.os }}
+          path: |
+            target/ship/bundle/dmg/*.dmg
+            target/ship/bundle/zip/*.zip
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
+
+  # After all of them, so there is never a draft with half of its files.
+  draft:
+    name: Draft with all files
+    needs: [linux, windows, macos]
+    if: github.repository == 'Kangentic/kangentic'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get the packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: packages-*
+          path: dist/port-release/built
+      # Each kind lies in a folder of its own in there.
+      - name: Lay them side by side
+        run: |
+          mkdir -p dist/port-release/packages
+          find dist/port-release/built -type f -exec mv -n -t dist/port-release/packages {} +
+      - name: Name them and write the feeds
+        run: node scripts/port-release.mjs pack dist/port-release/packages dist/port-release/files
+      - name: Make the draft
+        run: node scripts/port-release.mjs draft "$VERSION" dist/port-release/files
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}

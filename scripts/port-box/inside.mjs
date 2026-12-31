@@ -3,7 +3,7 @@
 //   packages         fetches what Cargo and npm need. The only one that has a network. With `tests-only` it leaves out the browsers and the
 //                    program for SSH hosts, which no test with #[ignore] starts. With `played` it fetches only what plays the end to end
 //                    files, for a run whose programs come from outside, with `npm` the npm packages alone, and with
-//                    `package` all but the browsers. A computer of GitHub runs
+//                    `package` all but the browsers and the program for an SSH host. A computer of GitHub runs
 //                    these two itself while it loads the image (scripts/port-ci/beside.mjs), and the container then finds them done
 //   test [crate]     compiles, and runs the tests that carry no #[ignore]
 //   ignored [crate]  runs the tests that carry #[ignore]: they start agents, listen on every address or end processes
@@ -371,7 +371,9 @@ async function packages(extra) {
   if (!await npm()) return 1;
   if (extra === 'tests-only') return 0;
   // It passes over a browser that is there, so a new name in this list needs no new lock file.
-  if (extra !== 'package' && !await works('npx', 'playwright', 'install', 'chromium', 'webkit')) return 1;
+  // None of what follows is in a package, and the program for a host is there for one processor only.
+  if (extra === 'package') return 0;
+  if (!await works('npx', 'playwright', 'install', 'chromium', 'webkit')) return 1;
   // What the app puts on an SSH host. It comes from src/, which never changes, and from Node's own server.
   const hasHostProgram = await whenChanged('host-program', path.join('scripts', 'build-host.mjs'), () => (
     works(process.execPath, path.join('scripts', 'build-host.mjs'), '--arch', 'x64')
@@ -586,7 +588,7 @@ const CHROMIUM = { CEF_PATH: '/box/work/chromium' };
 
 /** Unpacks the archive that port-box.mjs handed in, unless its files are there already. */
 async function unpackChromium() {
-  const { status } = await shown(process.execPath, [path.join('scripts', 'port-chromium.mjs'), 'get', 'linux_x86_64', '--from', '/box/in'], CHROMIUM);
+  const { status } = await shown(process.execPath, [path.join('scripts', 'port-chromium.mjs'), 'get', '--from', '/box/in'], CHROMIUM);
   if (status !== 0) write(['Chromium could not be unpacked.']);
   return status === 0;
 }

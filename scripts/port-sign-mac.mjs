@@ -5,6 +5,7 @@
  *   node scripts/port-sign-mac.mjs --as=<throwaway|released> app <app>
  *   node scripts/port-sign-mac.mjs --as=<throwaway|released> pack <app> <folder of the bundler>
  *   node scripts/port-sign-mac.mjs make-throwaway
+ *   node scripts/port-sign-mac.mjs take-certificate
  *
  * `package --signed` calls the first one for the files that lie beside the program, and the third for the app that Tauri's bundler
  * made. That bundler signs neither the helper apps nor those files with a name, asks for no timestamp and goes on without
@@ -13,9 +14,9 @@
  *
  * `pack` leaves the dmg that a person opens, and the zip that an installed app updates itself with. Both have the same app in them.
  *
- * `released` is the certificate that signs 0.74.0, which the release workflow puts into the keychain. Apple looks at the app and at the dmg and
- * gives each a ticket. `throwaway` is an identity that the last command makes. It changes the keychains of the user, so it runs on a
- * computer of GitHub only.
+ * `released` is the certificate that signs 0.74.0. `take-certificate` puts it into a keychain, out of the two variables that the workflow
+ * of a release sets. Apple looks at the app and at the dmg and gives each a ticket. `throwaway` is an identity that `make-throwaway`
+ * makes. Both change the keychains of the user, so they run on a computer of GitHub only.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -222,31 +223,34 @@ function pack(who, identity, app, bundles) {
   else console.log('port-sign-mac: a trial is not shown to Apple, so it has no ticket');
 }
 
-function makeThrowaway() {
+function folderOfSigner() {
   if (process.env.GITHUB_ACTIONS !== 'true') throw new Error('port-sign-mac: this changes the keychains of the user, so it runs on a computer of GitHub only');
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'port-signer-'));
-  const [settings, key, certificate, both] = ['settings.txt', 'key.pem', 'certificate.pem', 'both.p12'].map((name) => path.join(folder, name));
-  const password = randomBytes(16).toString('hex');
-  const keychain = path.join(folder, 'trial.keychain-db');
-  try {
-    fs.writeFileSync(settings, `[req]\ndistinguished_name = name\nx509_extensions = signer\nprompt = no\n[name]\nCN = ${THROWAWAY}\n[signer]\nbasicConstraints = critical, CA:false\nkeyUsage = critical, digitalSignature\nextendedKeyUsage = critical, codeSigning\n`);
-    const openssl = (...words) => run('/usr/bin/openssl', words);
-    openssl('req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '8', '-config', settings, '-keyout', key, '-out', certificate);
-    openssl('pkcs12', '-export', '-name', THROWAWAY, '-inkey', key, '-in', certificate, '-out', both, '-passout', `pass:${password}`);
-    const security = (...words) => run('security', words);
-    security('create-keychain', '-p', password, keychain);
-    security('set-keychain-settings', keychain);
-    security('unlock-keychain', '-p', password, keychain);
-    security('import', both, '-k', keychain, '-P', password, '-T', '/usr/bin/codesign');
-    // Else a window asks whether codesign may use the key.
-    security('set-key-partition-list', '-S', 'apple-tool:,apple:,codesign:', '-s', '-k', password, keychain);
-    const known = [...security('list-keychains', '-d', 'user').matchAll(/"([^"]+)"/g)].map(([, place]) => place);
-    security('list-keychains', '-d', 'user', '-s', keychain, ...known);
-  } finally {
-    for (const file of [key, both]) fs.rmSync(file, { force: true });
-  }
-  const identity = identityOf('throwaway');
-  // Before a build of an hour, and not after it.
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'port-signer-'));
+}
+
+/** Puts a certificate with its key into a keychain of its own, and lets `codesign` use it without asking a person. */
+function intoKeychain(folder, both, password) {
+  const keychain = path.join(folder, 'signer.keychain-db');
+  const lock = randomBytes(16).toString('hex');
+  const security = (...words) => {
+    const { status, signal, stdout } = spawnSync('security', words, { encoding: 'utf8', timeout: LONGEST_CALL_MS, stdio: ['ignore', 'pipe', 'inherit'] });
+    // An error of Node names the whole command, and these have passwords in them.
+    if (status !== 0) throw new Error(`port-sign-mac: security ${words[0]} ended with ${status ?? signal}`);
+    return stdout;
+  };
+  security('create-keychain', '-p', lock, keychain);
+  security('set-keychain-settings', keychain);
+  security('unlock-keychain', '-p', lock, keychain);
+  security('import', both, '-k', keychain, '-P', password, '-T', '/usr/bin/codesign');
+  // Else a window asks whether codesign may use the key.
+  security('set-key-partition-list', '-S', 'apple-tool:,apple:,codesign:', '-s', '-k', lock, keychain);
+  const known = [...security('list-keychains', '-d', 'user').matchAll(/"([^"]+)"/g)].map(([, place]) => place);
+  security('list-keychains', '-d', 'user', '-s', keychain, ...known);
+}
+
+/** Before a build of an hour, and not after it. */
+function tryIdentity(who, folder) {
+  const identity = identityOf(who);
   const trial = path.join(folder, 'trial');
   fs.copyFileSync('/usr/bin/true', trial);
   sign(identity, [trial]);
@@ -254,9 +258,40 @@ function makeThrowaway() {
   console.log(`port-sign-mac: this computer has the identity ${identity}, and signs with it`);
 }
 
+function takeCertificate() {
+  const folder = folderOfSigner();
+  const { APPLE_CERTIFICATE_BASE64: text, APPLE_CERTIFICATE_PASSWORD: password } = process.env;
+  if (!text || !password) throw new Error('port-sign-mac: nobody set APPLE_CERTIFICATE_BASE64 and APPLE_CERTIFICATE_PASSWORD, so nothing can be signed');
+  const both = path.join(folder, 'both.p12');
+  try {
+    fs.writeFileSync(both, Buffer.from(text, 'base64'), { mode: 0o600 });
+    intoKeychain(folder, both, password);
+  } finally {
+    fs.rmSync(both, { force: true });
+  }
+  tryIdentity('released', folder);
+}
+
+function makeThrowaway() {
+  const folder = folderOfSigner();
+  const [settings, key, certificate, both] = ['settings.txt', 'key.pem', 'certificate.pem', 'both.p12'].map((name) => path.join(folder, name));
+  const password = randomBytes(16).toString('hex');
+  try {
+    fs.writeFileSync(settings, `[req]\ndistinguished_name = name\nx509_extensions = signer\nprompt = no\n[name]\nCN = ${THROWAWAY}\n[signer]\nbasicConstraints = critical, CA:false\nkeyUsage = critical, digitalSignature\nextendedKeyUsage = critical, codeSigning\n`);
+    const openssl = (...words) => run('/usr/bin/openssl', words);
+    openssl('req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '8', '-config', settings, '-keyout', key, '-out', certificate);
+    openssl('pkcs12', '-export', '-name', THROWAWAY, '-inkey', key, '-in', certificate, '-out', both, '-passout', `pass:${password}`);
+    intoKeychain(folder, both, password);
+  } finally {
+    for (const file of [key, both]) fs.rmSync(file, { force: true });
+  }
+  tryIdentity('throwaway', folder);
+}
+
 function main() {
   const [first = '', ...rest] = process.argv.slice(2);
   if (first === 'make-throwaway') return makeThrowaway();
+  if (first === 'take-certificate') return takeCertificate();
   const who = first.startsWith('--as=') ? first.slice('--as='.length) : '';
   const identity = identityOf(who);
   const [what, app, bundles] = rest;

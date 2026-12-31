@@ -183,6 +183,10 @@ describe('the container of port-box', () => {
     expect(args(there).filter((word, index, all) => all[index - 1] === '--env')).toEqual(['RUSTC_WRAPPER=/box/work/sccache']);
     // A person's own settings stay outside.
     expect(args({ RUSTC_WRAPPER: 'sccache' })).not.toContain('--env');
+    // A workflow names what else its build has to know, and nothing that it did not name goes in.
+    const more = args({ ...there, PORT_BOX_HANDS_ON: 'WHO PLACE NOBODY', WHO: 'one', PLACE: 'two' });
+    expect(more).toEqual(expect.arrayContaining(['WHO=one', 'PLACE=two', 'RUSTC_WRAPPER=/box/work/sccache']));
+    expect(more.join(' ')).not.toMatch(/SECRET|NOBODY/);
     expect(() => args({ PORT_BOX_WORK: '/box/work' })).toThrow(/of GitHub/);
     expect(() => args({ ...there, PORT_BOX_WORK: '/home' })).toThrow(/\/box\/work/);
   });

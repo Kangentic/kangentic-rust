@@ -56,6 +56,17 @@ const REACHES_OUTSIDE = [
 
 const GUARD = "github.repository == 'Kangentic/kangentic'";
 
+/**
+ * The one job that runs in any repo, because it is the one that says no. It is let through only as long as it takes nothing: no action,
+ * no secret and no right. `port-release.test.ts` plays it.
+ */
+const SAYS_NO = { workflow: 'rust-release.yml', job: 'right-repo' };
+
+function onlySaysNo(name: string, job: Job): boolean {
+  return name === SAYS_NO.workflow && job.id === SAYS_NO.job
+    && /^ {4}permissions: \{\}$/m.test(job.body) && !/\buses:|\bsecrets\b|\$\{\{/.test(job.body) && !REACHES_OUTSIDE.some((pattern) => pattern.test(job.body));
+}
+
 function workflowNames(): string[] {
   return fs.readdirSync(WORKFLOWS_DIR).filter((name) => /\.ya?ml$/.test(name)).sort();
 }
@@ -164,7 +175,7 @@ function neverRunsHere(name: string, job: Job, jobs: Job[]): boolean {
 function unguardedJobs(name: string, source: string): string[] {
   if (!REACHES_OUTSIDE.some((pattern) => pattern.test(withoutComments(source).join('\n')))) return [];
   const jobs = jobsOf(name, source);
-  return jobs.filter((job) => !neverRunsHere(name, job, jobs)).map(({ id }) => id);
+  return jobs.filter((job) => !neverRunsHere(name, job, jobs) && !onlySaysNo(name, job)).map(({ id }) => id);
 }
 
 function replaceExactly(source: string, needle: string, replacement: string): string {
@@ -218,7 +229,18 @@ describe('no workflow starts by itself', () => {
 describe('a workflow that publishes, signs or writes refuses to run in this repo', () => {
   it('finds them', () => {
     const reaching = workflowNames().filter((name) => REACHES_OUTSIDE.some((pattern) => pattern.test(withoutComments(readWorkflow(name)).join('\n'))));
-    expect(reaching).toEqual(['cla.yml', 'deploy-demo.yml', 'publish-protocol.yml', 'release.yml', 'signing-credentials.yml']);
+    expect(reaching).toEqual(['cla.yml', 'deploy-demo.yml', 'publish-protocol.yml', 'release.yml', 'rust-release.yml', 'signing-credentials.yml']);
+  });
+
+  it('lets the job that says no run here only while it takes nothing', () => {
+    const source = readWorkflow(SAYS_NO.workflow);
+    expect(unguardedJobs(SAYS_NO.workflow, source)).toEqual([]);
+    expect(unguardedJobs('another.yml', source)).toEqual([SAYS_NO.job]);
+    const [none, first] = ['    permissions: {}\n', '      - name: Refuse any other\n'];
+    for (const [from, to] of [[none, ''], [none, '    permissions:\n      contents: read\n'], [first, `      - uses: somebody/else@v1\n${first}`], [first, `      - run: echo "\${{ secrets.APPLE_ID }}"\n${first}`]]) {
+      expect(unguardedJobs(SAYS_NO.workflow, replaceExactly(source, from, to)), to).toEqual([SAYS_NO.job]);
+    }
+    expect(unguardedJobs(SAYS_NO.workflow, replaceExactly(source, `    needs: [right-repo]\n    if: ${GUARD}\n`, ''))).toEqual(['ready']);
   });
 
   it.each(workflowNames())('%s has no job that could', (name) => {
