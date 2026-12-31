@@ -24,6 +24,9 @@ mod top_edge;
 
 pub use covered::follow_cover;
 
+/// A minimized window takes another size, and that is heard of already.
+pub fn follow_minimized(_: &Window, _: impl Fn(bool) + 'static) {}
+
 /// The class that Tauri's own runtime gives its windows.
 const CLASS: &str = "Tauri Window";
 

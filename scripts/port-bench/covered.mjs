@@ -10,7 +10,10 @@
 //   --seconds <n>      how long each state is measured (default 4)
 //   --out <file>       the rows as JSON
 //
-// The processor time is that of the program's own processes. What others used at the same time stands beside it.
+// The processor time is that of the program's own processes, and `ownPercent` that of the one with the window alone, which also looks
+// for covers. What others used at the same time stands beside it. Somebody who works here moves windows too. So a state is
+// measured again when the page was in another one or changed it meanwhile, and the windows are brought up again before that. `isSteady` is false
+// when no try helped, or when somebody minimized the window, and such a row says nothing.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -39,6 +42,7 @@ const PLACE = { x: 60, y: 40, width: 1000, height: 700 };
 /** A page of the port that has just come draws for ten seconds under a cover. */
 const UNTIL_REST_MS = 13_000;
 const SETTLE_MS = 2500;
+const MOST_TRIES = 5;
 
 /** As a user starts it: without the switches that keep a covered window drawing. */
 const asUsersHaveIt = (program) => ({
@@ -69,6 +73,14 @@ const drawing = () => new Promise((resolve) => {
   next = requestAnimationFrame(count);
   setTimeout(() => { cancelAnimationFrame(next); resolve({ state: document.visibilityState, frames }); }, 1000);
 });
+/** How often the page has heard until now that it is seen or not. */
+const changesOfSight = () => {
+  if (window.benchSight === undefined) {
+    window.benchSight = 0;
+    document.addEventListener('visibilitychange', () => { window.benchSight += 1; });
+  }
+  return window.benchSight;
+};
 const isEmpty = ({ pixels }) => {
   const first = pixels.readUInt32LE(0);
   for (let at = 0; at < pixels.length; at += 404) if (pixels.readUInt32LE(at) !== first) return false;
@@ -97,18 +109,32 @@ for (const { label, program, draws } of variants) {
       await page.evaluateWhenReady(waitForBoard, board, 90_000);
     }
     const window = windowStatesOf(running.root.pid).find((one) => one.isVisible && one.hasTitle);
-    const measure = async (state, marks) => {
+    const measureOnce = async (state, marks) => {
+      const before = await page.evaluate(changesOfSight);
       const { state: visibility, frames } = await page.evaluate(drawing);
       const end = startWindow(() => running.root, running.options);
       await sleep(Number(options.seconds) * 1000);
       const used = end();
-      const row = {
+      const isSeen = label === 'Rust, draws on' ? state !== 'minimized' : ['seen', 'covered in part'].includes(state);
+      const isMinimized = windowStatesOf(running.root.pid).find(({ handle }) => handle === window.handle)?.isMinimized === true;
+      const isSteady = await page.evaluate(changesOfSight) === before && (visibility === 'visible') === isSeen && isMinimized === (state === 'minimized');
+      return {
+        isSteady,
         label, state, marks, visibility, frames,
         corePercent: Math.round(used.programCorePercent * 10) / 10,
+        ownPercent: Math.round(used.rootCorePercent * 100) / 100,
         megabytes: Math.round(used.programBytes / 1024 / 1024),
         othersPercent: Math.round(used.outsidePercent),
         hasPicture: state === 'minimized' ? null : !isEmpty(pictureOf(window)),
       };
+    };
+    const measure = async (state, marks, bringBack = () => {}) => {
+      let row = await measureOnce(state, marks);
+      for (let tries = 1; tries < MOST_TRIES && !row.isSteady; tries += 1) {
+        bringBack();
+        await sleep(SETTLE_MS);
+        row = await measureOnce(state, marks);
+      }
       rows.push(row);
       console.log(JSON.stringify(row));
     };
@@ -117,20 +143,21 @@ for (const { label, program, draws } of variants) {
       if (options.played && isPort) await page.evaluate((count) => window.__played.start(count), marks);
       bringUp(window);
       await sleep(SETTLE_MS);
-      await measure('seen', marks);
+      await measure('seen', marks, () => bringUp(window));
       bringUp(window);
       cover = openCover(window);
+      const bothUp = () => { bringUp(window); bringUp(cover); };
       await sleep(UNTIL_REST_MS);
-      await measure('covered', marks);
+      await measure('covered', marks, bothUp);
       if (marks === 4) {
         cover.stir();
         await sleep(SETTLE_MS);
         await measure('covered, with a busy program over it', marks);
         cover.close();
-        cover = openCover(window);
-        cover.leaveFree(60);
+        bringUp(window);
+        cover = openCover(window, { leavesFree: 60 });
         await sleep(SETTLE_MS);
-        await measure('covered in part', marks);
+        await measure('covered in part', marks, bothUp);
       }
       cover.close();
       cover = null;

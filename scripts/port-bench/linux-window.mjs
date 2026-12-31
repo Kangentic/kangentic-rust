@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { isInstallBox, isTestBox } from '../port-spec/box.mjs';
 import { attachToPage, freePort, PORT_PAGE, sleep } from './cdp.mjs';
+import { DRAWS_COVERED } from './programs.mjs';
 
 const LONGEST_START_MS = 60_000;
 
@@ -38,14 +39,15 @@ export async function chromiumEnded({ timeoutMs = 20_000 } = {}) {
 
 /**
  * Starts the program and waits for its page. `ended` gives the code that it ended with. `withWebGL` lets Chromium draw
- * WebGL without a graphics card, which it does for nobody else.
+ * WebGL without a graphics card, which it does for nobody else. The page draws under other windows too, unless `env` has something else
+ * for that.
  */
 export async function openLinuxWindow({ executable, args = [], env, cwd, log = 'inherit', withWebGL = false }) {
   if (!isTestBox() && !isInstallBox()) throw new Error('The window of Linux is driven in the test container only: node scripts/port-box.mjs window');
   const port = await freePort();
   const spawnedAt = Date.now();
   const child = spawn(fs.realpathSync(executable), args, {
-    env: { ...env, KANGENTIC_BOX_DEBUGGING_PORT: String(port), ...(withWebGL ? { KANGENTIC_BOX_WEBGL: '1' } : {}) },
+    env: { [DRAWS_COVERED]: '1', ...env, KANGENTIC_BOX_DEBUGGING_PORT: String(port), ...(withWebGL ? { KANGENTIC_BOX_WEBGL: '1' } : {}) },
     cwd,
     stdio: ['ignore', log, log],
   });
