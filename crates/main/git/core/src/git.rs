@@ -15,6 +15,7 @@ use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::restart_policy::UtilityRestartPolicy;
 use kangentic_analytics::analytics::handled_report::{ChokepointReporter, ErrorReports};
 use kangentic_remote_link::node_error;
+#[cfg(windows)]
 use kangentic_shared_domain::file_call::system_error;
 use tokio::task::JoinHandle;
 

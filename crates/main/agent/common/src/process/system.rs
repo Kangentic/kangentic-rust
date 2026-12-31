@@ -847,6 +847,10 @@ mod tests {
     #[test]
     fn names_an_error_of_windows_as_node() {
         for (number, code) in [
+            (1, "EISDIR"),
+            (17, "EXDEV"),
+            (80, "EEXIST"),
+            (183, "EEXIST"),
             (2, "ENOENT"),
             (267, "ENOENT"),
             (4, "EMFILE"),
@@ -895,6 +899,11 @@ mod tests {
             (libc::ETXTBSY, "ETXTBSY"),
             (libc::ENOSPC, "ENOSPC"),
             (libc::EROFS, "EROFS"),
+            (libc::EEXIST, "EEXIST"),
+            (libc::EBUSY, "EBUSY"),
+            (libc::EXDEV, "EXDEV"),
+            (libc::EIO, "EIO"),
+            (libc::EDQUOT, "EDQUOT"),
             (0, "UNKNOWN"),
         ] {
             let error = io::Error::from_raw_os_error(number);
