@@ -99,13 +99,13 @@ The lowest place that can fail for the reason the bug would.
 | `crates/main/core` | that parts are connected: every message answered, every service in the list | `cargo test -p kangentic-core` |
 | container | a real terminal, a mock agent, the end of a process | `node scripts/port-box.mjs ignored <crate>` |
 | `crates/port-tools/screen-tests/`, and `tests/app/screens/` for old ones | what only a page shows: layout, focus, keys, clipping, dragging | `node scripts/port-spec.mjs <file>` |
-| `tests/app/end-to-end/` | the whole program: a terminal, a restart, a worktree | commit, then `node scripts/port-box.mjs specs <file>` |
+| `crates/port-tools/screen-tests/tests/end_to_end/`, and `tests/app/end-to-end/` for old ones | the whole program: a terminal, a restart, a worktree | commit, then `node scripts/port-box.mjs specs <file>` |
 | a script beside the app (`crates/app/*.mjs`) | the real window with its real core | `node crates/app/<script>` |
 
 The logic has all its cases in one place. A higher place has one test that the parts are connected.
 
 `docs/contributing/rust-app.md` says how a screen test is written. A behavior that one of them covers needs no new test: play it.
-A behavior that 0.74.0 does not have goes to a screen test named `<name>_rust_only.rs`, or to an end to end test named `<name>.rust.spec.ts`.
+A behavior that 0.74.0 does not have goes to a screen test or an end to end test named `<name>_rust_only.rs`.
 
 ## What makes a test flaky, and what to do
 

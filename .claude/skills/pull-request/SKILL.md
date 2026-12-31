@@ -260,7 +260,7 @@ them, and GitHub plays them in a moment. Each is scoped to its file:
 - a crate: `cargo test -p <crate>`, never with `--ignored`
 - `tests/unit/`: `npx vitest run tests/unit/<file>.test.ts`
 - `tests/app/screens/` and `crates/port-tools/screen-tests/`: `node scripts/port-spec.mjs <file>`
-- `tests/app/end-to-end/`, and a Rust test with `#[ignore]`: they start agents, so they run in the test container only:
+- `crates/port-tools/screen-tests/tests/end_to_end/`, `tests/app/end-to-end/` and a Rust test with `#[ignore]`: they start agents, so they run in the test container only:
   `node scripts/port-box.mjs specs <file>` and `node scripts/port-box.mjs ignored <crate>`
 
 Fix a failure here rather than spending a Step 7 round on it.

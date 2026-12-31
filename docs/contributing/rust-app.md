@@ -24,6 +24,11 @@ sources:
   - resource: crates/libraries/browser-page/src/lib.rs
   - resource: crates/port-tools/screen-tests/tests/app.rs
   - resource: crates/port-tools/screen-tests/tests/counted.rs
+  - resource: crates/port-tools/screen-tests/tests/end_to_end/agents.rs
+  - resource: crates/port-tools/screen-tests/tests/end_to_end/folders.rs
+  - resource: crates/port-tools/screen-tests/tests/end_to_end/main.rs
+  - resource: crates/port-tools/screen-tests/tests/end_to_end/program.rs
+  - resource: crates/port-tools/screen-tests/tests/end_to_end/recorder.rs
   - resource: crates/port-tools/screen-tests/tests/expect.rs
   - resource: crates/port-tools/screen-tests/tests/one_agent.rs
   - resource: crates/port-tools/screen-tests/tests/runner.rs
@@ -280,15 +285,18 @@ could end your own agents and servers. The one exception is
 
 Both are played in a browser. The screen tests show the page with a stand-in core, `mock-electron-api.js`, so nothing
 starts. They are Rust, in `crates/port-tools/screen-tests/`. One is still TypeScript, `artifact-viewer-page.spec.ts` in
-`tests/app/screens/`, because it opens the page of the canvas and not that of the app. `tests/app/end-to-end/` has the real core with its terminals, worktrees and restarts, and mock agents.
+`tests/app/screens/`, because it opens the page of the canvas and not that of the app.
+
+The end to end tests have the real core with its terminals, worktrees and restarts, and mock agents. They are Rust too, in `tests/end_to_end/` of the same
+crate. What is left in `tests/app/end-to-end/` plays on 0.74.0 alone, or asks for the tools for developers. No new file goes there.
 
 | It proves | It goes to |
 |---|---|
 | Logic, a parser, a store, the text of a part | a Rust test beside the code |
 | That a part of ours answers as the library it replaces | a recording in the part, and `crates/libraries/<part>/tests/page/<name>.spec.ts` for what only a page shows |
 | Layout, focus, keys, dragging, clipping, a state one can see | `tests/screens/<name>.rs` of the crate `kangentic-screen-tests` |
-| A terminal, a restart, a worktree, a program that ends | `tests/app/end-to-end/<name>.spec.ts` |
-| Something that 0.74.0 does not have | the same folders, as `<name>_rust_only.rs` or `<name>.rust.spec.ts` |
+| A terminal, a restart, a worktree, a program that ends | `tests/end_to_end/files/<name>.rs` of the same crate |
+| Something that 0.74.0 does not have | the same folders, as `<name>_rust_only.rs` |
 | The window itself: its frame, its place, its panes, a second start | a `drive*.mjs` in `crates/app/` |
 | The program as it ships: each screen beside 1, 4 and 20 played agents, with no error in its page | a step of `scripts/port-bench/walk.mjs`, which is run by hand before a release. Its head says how |
 
@@ -351,7 +359,23 @@ fn finds_by_title() {
 - **What a page cannot do yet is built in `browser-page`,** with a question to Playwright beside it. Dialogs and uploads are
   missing there. Never look for a way around it in a test.
 
-A file that moves from TypeScript keeps the names of its cases, with the group before them: `The board > opens a card`. A `<name>.rust.spec.ts`
+#### An end to end test in Rust
+
+It is written like a screen test, and has the same layer. These things are different:
+
+- **It starts only in the test container.** `cargo test` checks its lists and starts nothing. Commit, and play it with `node scripts/port-box.mjs specs <name>`, or on
+  GitHub with `/run-on-github end-to-end <name>`. With `--original`, or the word `original` on GitHub, it plays on 0.74.0 too.
+- **Its name goes into `tests/end_to_end/files.rs`** twice, as a `mod` and as a row of `FILES`. A name that the screen tests have too is asked for as `e2e/<name>`.
+- **`Desk` in `agents.rs` is the usual start:** a program with a project and mock agents. `Data` and `Project` in `folders.rs` are its folders, and `App` in
+  `program.rs` is the program alone. `board.rs`, `sessions.rs`, `terminals.rs`, `processes.rs` and `tools.rs` have the steps of these subjects. Look there first.
+- **The program and all that it started end with the case,** also when the case fails. With `File::sharing` one program serves all cases of a file.
+- **Agents are mocks.** `mock` in `folders.rs` gives the path of one. `Recorder` writes down how the program started one.
+- **A case has 45 seconds.** Ask for more by `set_timeout` where a restart or a wait of the app needs it.
+- **It has the date of the computer,** so it names no day.
+
+#### A file that moves from TypeScript
+
+It keeps the names of its cases, with the group before them: `The board > opens a card`. A `<name>.rust.spec.ts`
 becomes `<name>_rust_only.rs`, and its proof plays on the port alone. Commit the new file beside the old one. Then `/run-on-github proof <names>` plays both on GitHub, about ten files in one run, and
 
 ```

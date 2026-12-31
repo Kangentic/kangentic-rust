@@ -30,8 +30,8 @@ fail, the level that shows it, and the tests that prove it.
   `node scripts/port-tests-plan.mjs find <words>` shows rows, `merge <file>` adds and changes them, and `check` says what is wrong.
 - **Pick the lowest level that can fail for the reason the bug would.** `logic` is a function or a state machine with fakes.
   `crate` is a crate as others use it, with a real git, a real database, a real folder. `markup` is what a screen draws, with no
-  browser. `container` is a real terminal, a mock agent, the end of a process. `screen` and `whole-program` are Playwright on the
-  page and on the app. The lowest one has all cases. A higher one has one test that the parts are connected.
+  browser. `container` is a real terminal, a mock agent, the end of a process. `screen` and `whole-program` play the
+  page and the app in a browser. The lowest one has all cases. A higher one has one test that the parts are connected.
 - **Each way to fail in the row gets a test that fails when it happens.** What no test can show stands in the row under `open` or
   `untested` with the reason. A row with `harm` never has either: a lost or wrong file, a text sent to an agent, an ended process,
   a secret, a way in for others.
@@ -75,10 +75,11 @@ the reason the bug would. `docs/contributing/rust-app.md` says how to write each
 - **`crates/port-tools/screen-tests/`:** what only a page in a browser shows: focus, keys, dragging, clipping, what is drawn when.
   `tests/app/screens/` has the one that has not moved to Rust, of the canvas's own page. A new one is never TypeScript.
 - **`crates/port-tools/screen-tests/tests/demo/`:** what only the built web demo shows. See `web-demo-parity.md`.
-- **`tests/app/end-to-end/`:** the whole program with a mock agent: a terminal, a restart, a kill, a real work tree.
+- **`crates/port-tools/screen-tests/tests/end_to_end/`:** the whole program with a mock agent: a terminal, a restart, a kill, a real work tree.
+  `tests/app/end-to-end/` has what plays on 0.74.0 alone or asks for the tools for developers. A new one is never TypeScript.
 - **`crates/app/drive*.mjs`:** the real window: a second start, a window of its own, a Browser pane, the installed program.
 
-The tests there play on both programs. One for what 0.74.0 does not have ends in `_rust_only.rs` or `.rust.spec.ts`. A file of `tests/ui/` or
+The tests there play on both programs. One for what 0.74.0 does not have ends in `_rust_only.rs`. A file of `tests/ui/` or
 `tests/e2e/` belongs to the Electron app, and `tests/app/tests-plan-old-tests.json` says for each what covers it in the Rust app.
 
 ### The bar for a test

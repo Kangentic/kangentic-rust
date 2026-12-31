@@ -55,7 +55,8 @@ A design comes from the task's Design agent, never from here.
 - The tests you wrote or changed, by name. The skill `port-module` (section 5) says how much more to compile.
 - One screen test with each feature that is seen: `crates/port-tools/screen-tests/tests/screens/<feature>_rust_only.rs`, written as
   `docs/contributing/rust-app.md` says, and played with `node scripts/port-spec.mjs <feature>`. It takes the way a person
-  takes through the feature. The cases of the logic stay in Rust. What needs the real core goes to `tests/app/end-to-end/`.
+  takes through the feature. The cases of the logic stay in Rust. What needs the real core goes to
+  `crates/port-tools/screen-tests/tests/end_to_end/files/`.
 - A part in `crates/libraries/`: `node scripts/port-own-parts.mjs <part>` leaves no line open.
 - What starts an agent or ends a process: `#[ignore = "needs the VM"]`. The pull request plays it in the container.
 - The feature in the real app: `/preview`, then the `kangentic_devtools_*` tools. Look at it in `night` and `light`, at
