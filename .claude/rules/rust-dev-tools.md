@@ -24,8 +24,9 @@ feature `devtools` does, and a preview is nothing without it.
 - **One switch.** The feature `devtools` of `crates/app`, read through `crate::dev::IS_DEV`. Never `debug_assertions`: a page
   is built in a profile of its own, and there it says something else than in the program. Never a setting that turns the tools on
   in a build that has none.
-- **Another crate** with something of the kind gets a feature `devtools` of its own, off by default, and `crates/app/Cargo.toml`
-  turns it on together with its own.
+- **Another crate** with something of the kind takes `is_dev_build` as a parameter, and the app or the core hands its `IS_DEV` in. A
+  feature makes Cargo compile that crate, and all above it, once for a preview and once for the tests. Only where code itself has to
+  be missing does it get a feature `devtools` of its own, off by default, which `crates/app/Cargo.toml` turns on together with its own.
 - **The code has its places:** `crates/devtools/main`, `crates/devtools/screens`, `crates/main/core/src/developer/` and `screen/developer.rs`.
   `Developer` has the same functions with and without the feature, so a shared file calls it and needs no condition. Add a
   function to both `here.rs` and `nothing.rs`.
@@ -41,7 +42,8 @@ feature `devtools` does, and a preview is nothing without it.
 ## Enforcement (self-maintaining)
 
 - **Test:** `crates/app/tests/rules.rs` fails on a file of the app that uses the tools' crates without the switch, on a new use
-  of `debug_assertions`, and on a crate that has `devtools` on by default.
+  of `debug_assertions`, on a crate that has `devtools` on by default, and on a new crate that is built on one of the four that are
+  compiled twice.
 - **Test:** `crates/main/core/src/tests/developer_asked.rs` asks a build with and one without the feature for the tools and for
   each `dev:*` message. A pull request plays both.
 - **Build:** `crates/app/build.rs` stops a release program without the tools around a page that has them.

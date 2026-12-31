@@ -192,6 +192,19 @@ fn resolve(path: &Path) -> Result<PathBuf, RunRefused> {
     }
 }
 
+/// A path as the original and Git write it. Windows puts `\\?\` before one whose links it followed.
+#[must_use]
+pub fn plain_path(path: &Path) -> PathBuf {
+    let text = path.to_string_lossy();
+    if let Some(share) = text.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{share}"));
+    }
+    match text.strip_prefix(r"\\?\") {
+        Some(short) => PathBuf::from(short),
+        None => path.to_path_buf(),
+    }
+}
+
 /// Whether `path` is `parent` or below it, compared folder by folder, so `kangentic-rust` is not
 /// inside `kangentic`. Windows and macOS disks ignore case.
 fn is_within(path: &Path, parent: &Path) -> bool {
@@ -247,6 +260,18 @@ mod tests {
     #[cfg(unix)]
     fn link_folder(target: &Path, link: &Path) {
         std::os::unix::fs::symlink(target, link).unwrap();
+    }
+
+    // runs-here: it only compares texts.
+    #[test]
+    fn a_resolved_path_is_written_without_its_long_form() {
+        for (long, short) in [
+            (r"\\?\C:\work", r"C:\work"),
+            (r"\\?\UNC\server\share\work", r"\\server\share\work"),
+            ("/home/dev", "/home/dev"),
+        ] {
+            assert_eq!(plain_path(Path::new(long)), Path::new(short));
+        }
     }
 
     #[test]

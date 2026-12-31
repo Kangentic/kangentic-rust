@@ -105,7 +105,10 @@ pub trait AppParts {
 
 /// The body of `registerAllIpc`: takes each step once, in the order that the original does. Who hears an event first
 /// depends on it, and nothing may start an agent before the limits and the accounts are there.
-pub fn start_all(parts: &dyn AppParts) {
+///
+/// `is_dev_build` is `__KANGENTIC_DEV__`: whether the app has the tools for developers. It is handed in, because a feature of
+/// this crate would make Cargo build it, and all above it, once for a preview and once for the tests.
+pub fn start_all(parts: &dyn AppParts, is_dev_build: bool) {
     let before = [
         Step::TerminalHost,
         Step::PhoneLinkMade {
@@ -132,7 +135,7 @@ pub fn start_all(parts: &dyn AppParts) {
             is_enabled: phone_link
                 .and_then(|phone_link| phone_link.enabled)
                 .unwrap_or(false),
-            relay_url: resolve_relay_url(phone_link, cfg!(feature = "devtools")),
+            relay_url: resolve_relay_url(phone_link, is_dev_build),
         },
         Step::HostLosses,
         Step::Projects,
@@ -175,4 +178,48 @@ pub fn start_all(parts: &dyn AppParts) {
         Step::ConnectHosts,
     ];
     after.into_iter().for_each(|step| parts.start(step));
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+
+    use kangentic_shared_domain::mobile_bridge::LOCAL_DEV_RELAY_URL;
+    use kangentic_shared_types::{AppConfigMobileBridge, AppConfigMobileBridgeRelayMode};
+
+    use super::*;
+
+    /// Writes down the relay that a start with the local one chosen gives the phones.
+    #[derive(Default)]
+    struct Relay(RefCell<String>);
+
+    impl AppParts for Relay {
+        fn settings(&self) -> AppConfig {
+            AppConfig {
+                mobile_bridge: Some(AppConfigMobileBridge {
+                    relay_mode: Some(AppConfigMobileBridgeRelayMode::Local.into()),
+                    ..AppConfigMobileBridge::default()
+                }),
+                ..AppConfig::default()
+            }
+        }
+
+        fn start(&self, step: Step) {
+            if let Step::PhoneLink { relay_url, .. } = step {
+                self.0.replace(relay_url);
+            }
+        }
+    }
+
+    #[test]
+    fn only_an_app_with_the_tools_for_developers_dials_the_local_relay() {
+        for (is_dev_build, relay_url) in [
+            (true, LOCAL_DEV_RELAY_URL),
+            (false, KANGENTIC_HOSTED_RELAY_URL),
+        ] {
+            let parts = Relay::default();
+            start_all(&parts, is_dev_build);
+            assert_eq!(parts.0.into_inner(), relay_url);
+        }
+    }
 }

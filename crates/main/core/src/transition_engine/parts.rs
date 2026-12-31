@@ -507,7 +507,7 @@ impl PartsOfCore {
 
     /// Starts them in their order.
     pub fn start(self) -> Started {
-        start_all(&self);
+        start_all(&self, crate::dev::IS_DEV);
         // `registerAllIpc` answers these itself, in no step.
         analytics(
             &mut *self.registry.borrow_mut(),

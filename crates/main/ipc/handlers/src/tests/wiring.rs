@@ -553,7 +553,7 @@ impl App {
                 context,
                 is_quiet: self.is_started.get(),
             };
-            start_all(&starting);
+            start_all(&starting, false);
             self.listen();
         });
     }

@@ -23,7 +23,6 @@ doctest = false
 # The tools for developers: the inspection server and its tools for agents. `crates/app` turns it on together with its own.
 devtools = [
     "kangentic-app-link/devtools",
-    "kangentic-ipc-handlers/devtools",
     # A preview then takes the libraries and crates that the tests have compiled.
     "kangentic-library-features/tests",
 ]

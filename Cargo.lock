@@ -6162,7 +6162,6 @@ dependencies = [
  "kangentic-i18n",
  "kangentic-mobile-bridge-relay",
  "kangentic-port-fixtures",
- "kangentic-program",
  "kangentic-run-guard",
  "kangentic-shared-content",
  "kangentic-shared-domain",

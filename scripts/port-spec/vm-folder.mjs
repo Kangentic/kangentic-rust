@@ -29,6 +29,7 @@ export const COPIED = [
   'scripts/port-actions',
   'scripts/port-bench',
   'scripts/lib/build-environment.mjs',
+  'scripts/port-libraries.mjs',
   'scripts/port-run-copy.mjs',
   'crates/artifact-viewer/fixtures',
   // The list of all files is read from here too.

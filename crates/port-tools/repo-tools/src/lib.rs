@@ -7,6 +7,7 @@ mod checkout;
 pub mod docs;
 pub mod error;
 mod git;
+pub mod libraries;
 pub mod licenses;
 pub mod notices;
 mod patterns;
