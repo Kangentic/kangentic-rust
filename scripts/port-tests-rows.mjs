@@ -2,10 +2,11 @@
 //
 // A test in a row is `crates/<place>/<file>.rs#<name of the function>`, or `tests/app/<file>.spec.ts#<title>` for one that drives the
 // app, or `crates/libraries/<part>/tests/page/<file>.spec.ts#<title>` for the page of one of our own parts. A screen test in Rust is
-// `crates/port-tools/screen-tests/tests/screens/<file>.rs#<title>`, with or without its group. A program that checks the real window or browser is `<file>#<the sentence it says>`. All are read as text, so nothing has to be built.
+// `crates/port-tools/screen-tests/tests/screens/<file>.rs#<title>`, with or without its group, and one of the whole program the same below
+// `tests/end_to_end/files/`. A program that checks the real window or browser is `<file>#<the sentence it says>`. All are read as text, so nothing has to be built.
 import path from 'node:path';
 import { blank } from './port-safety.mjs';
-import { casesIn, RUST_SCREENS } from './port-spec/rust-screens.mjs';
+import { casesIn, RUST_FOLDERS } from './port-spec/rust-screens.mjs';
 
 /** The levels whose rows need a test. */
 export const HELD_LEVELS = ['logic', 'crate', 'markup', 'container', 'screen', 'whole-program'];
@@ -106,7 +107,7 @@ export function problemsOfTests(rows, tests, { titles = () => undefined, textOf 
       const [file, name] = [test.slice(0, test.indexOf('#')), test.slice(test.indexOf('#') + 1)];
       if (/^(tests\/app|crates\/libraries\/[^/]+\/tests\/page)\/.+\.spec\.ts#./.test(test)) {
         if (!titles(file)?.includes(name)) say(`there is no test ${test}`);
-      } else if (file.startsWith(`${RUST_SCREENS}/`)) {
+      } else if (Object.values(RUST_FOLDERS).some((folder) => file.startsWith(`${folder}/`))) {
         if (!titlesOfRust(textOf(file) ?? '').includes(name)) say(`there is no test ${test}`);
       } else if (CHECKED_BY_PROGRAMS.includes(row.level) && /^(crates|scripts|port)\/[^#]+\.((mjs|sh)#\S|rs#\S+\s)/.test(test)) {
         if (!says(textOf(file) ?? '', name)) say(`no check says ${test}`);

@@ -155,7 +155,7 @@ describe('port-spec', () => {
 
     it('finds a case in every file of the whole app', () => {
       const endToEnd = allSpecs(ROOT).filter((spec) => spec.startsWith('e2e/'));
-      expect(endToEnd).toContain('e2e/board-prompt-runs-once.spec.ts');
+      expect(endToEnd).toContain('e2e/board_prompt_runs_once.rs');
       const cases = listCases(ROOT, endToEnd);
       expect(endToEnd.filter((spec) => !cases.get(spec)?.length)).toEqual([]);
     }, 60_000);
