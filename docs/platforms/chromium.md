@@ -54,7 +54,7 @@ background, such as a preview (`keep_drawing` in `crates/main/browser/app-window
 A window that others cover whole rests the same way, a second after it was covered. One that has just opened first draws for ten seconds (`cover.rs` of `app-window`). Chromium cannot
 say by itself that the page is covered: it looks at top windows alone, and the page's window lies inside the app's. So the app finds out. On Windows (`system/windows/covered.rs`):
 
-- **When it looks.** Windows says when a window comes, goes, moves or takes the front, and nothing asks in between. That a window moved is only heard of
+- **When it looks.** Windows says when a window comes, goes, moves, or comes before or behind another one, and nothing asks in between. That a window moved is only heard of
   the programs whose windows cover ours, or lie in front of it while it is seen. While a program does such things all the time, the app looks every 150 ms at most and
   hears nothing between two looks. What a person does, such as minimizing a window, is looked at at once.
 - **How far it looks.** From the first window down until it is known whether anything of ours is left. Under one large window that is the first step.

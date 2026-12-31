@@ -3,7 +3,8 @@
 //
 //   node scripts/port-bench/covered.mjs --program electron-build --program port:<exe> --template <folder>
 //
-//   --program <p>      electron-build or port:<exe>. The port is measured twice: "draws on", as it was before it rested, and as it is
+//   --program <p>      electron-build or port:<exe>. Each is measured twice: "draws on", told to draw under other windows as it does when it is
+//                      seen, and as users have it
 //   --template <dir>   the seeded home. It is made there by the Electron build when it is not there yet
 //   --marks <list>     how many marks of 24 pixels turn in the page, as those of busy agents do (default 0,4,20)
 //   --played           agents are played in the port's page too, as many as marks (`played-agents.mjs`). Electron has the marks alone
@@ -45,6 +46,8 @@ const isInFront = options['in-front'];
 const PLACE = { x: 60, y: 40, width: 1000, height: 700 };
 /** A page of the port that has just come draws for ten seconds under a cover. */
 const UNTIL_REST_MS = 13_000;
+/** One that was covered before rests after a second. */
+const UNTIL_REST_AGAIN_MS = 4000;
 const SETTLE_MS = 2500;
 const MOST_TRIES = 5;
 
@@ -54,7 +57,7 @@ const asUsersHaveIt = (program) => ({
 });
 const variants = options.program.map(describeProgram).flatMap((program) => (program.kind === 'port'
   ? [{ label: 'Rust, draws on', program, draws: '1' }, { label: 'Rust', program, draws: '0' }]
-  : [{ label: 'Electron 0.74.0', program: asUsersHaveIt(program), draws: null }]));
+  : [{ label: 'Electron 0.74.0, draws on', program, draws: null }, { label: 'Electron 0.74.0', program: asUsersHaveIt(program), draws: null }]));
 const port = options.program.find((name) => name.startsWith('port:'));
 if (!port || !options.template) throw new Error('Name the port with --program port:<exe>, and the seeded home with --template');
 const { seeded, freshHome, logFile, clear } = await preparePlayed({ program: [port], template: options.template });
@@ -119,7 +122,7 @@ for (const { label, program, draws } of variants) {
       const end = startWindow(() => running.root, running.options);
       await sleep(Number(options.seconds) * 1000);
       const used = end();
-      const isSeen = label === 'Rust, draws on' ? state !== 'minimized' : ['seen', 'covered in part'].includes(state);
+      const isSeen = label.endsWith(', draws on') ? state !== 'minimized' : ['seen', 'covered in part'].includes(state);
       const isMinimized = windowStatesOf(running.root.pid).find(({ handle }) => handle === window.handle)?.isMinimized === true;
       const isSteady = await page.evaluate(changesOfSight) === before && (visibility === 'visible') === isSeen && isMinimized === (state === 'minimized');
       return {
@@ -153,7 +156,7 @@ for (const { label, program, draws } of variants) {
       }
       cover = openCover(window, { isBehind: !isInFront });
       const bothUp = () => (isInFront ? bringUpUnder : sendUnder)(cover, window);
-      await sleep(UNTIL_REST_MS);
+      await sleep(rows.some((row) => row.label === label) ? UNTIL_REST_AGAIN_MS : UNTIL_REST_MS);
       await measure('covered', marks, bothUp);
       if (marks === 4) {
         cover.stir();
