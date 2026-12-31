@@ -32,6 +32,9 @@ import { hasAll } from './what-stays.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PAGE_BY_NAMES = path.join(ROOT, 'scripts', 'port-ci', 'window-hand', 'page-by-names.ps1');
 const WM_CLOSE = 0x0010;
+const WM_COMMAND = 0x0111;
+/** The buttons of a question of Windows, by the numbers it gives them. */
+const [OK, CANCEL] = [1, 2];
 const LONGEST_INSTALL_MS = 180_000;
 /** The app looks for an update five seconds after its start. */
 const LONGEST_LOAD_MS = 120_000;
@@ -129,6 +132,62 @@ async function lookedAt(what, act, name = path.basename(program)) {
   await sleep(1_000);
   assert.equal(ended, undefined, `${what} ended a program of somebody else`);
   other.kill();
+}
+
+/** Somebody else keeps a library of the app so that nobody may write it. The update gives up then, and has changed nothing. */
+async function lockedFile() {
+  doing('updates while a file is locked');
+  const ready = path.join(home, 'locked');
+  const words = `$file = [IO.File]::Open(${quote(path.join(place, 'chromium', 'libcef.dll'))}, 'Open', 'Read', 'Read'); Set-Content -LiteralPath ${quote(ready)} -Value ''; Start-Sleep -Seconds 170`;
+  const other = spawn('powershell', ['-NoProfile', '-Command', words], { windowsHide: true, stdio: 'ignore' });
+  await until('the file to be locked', () => fs.existsSync(ready), 60_000);
+  const { status, error } = spawnSync(installers.next, ['--updated', '/S'], { timeout: LONGEST_INSTALL_MS });
+  assert.equal(error, undefined);
+  // Asked of Windows, because this script was held by the installer and has heard of no end.
+  assert.ok(readProcesses().some(({ pid }) => pid === other.pid), 'the installer ended who had the file');
+  assert.notEqual(status, 0, 'the installer went on with a locked file');
+  other.kill();
+  await until('the file to be free', () => other.exitCode !== null || other.signalCode !== null);
+  isInstalled(versions.this);
+  say(`a locked file stopped the installer with ${status}, and ${versions.this} is there as before`);
+}
+
+/** Answers the question of the installer. The installer's own window behind it takes no click until then, and a screen reader finds the question in that one too. */
+async function answer({ pid }, button) {
+  let names;
+  const handle = await until('the question of the installer', () => {
+    const seen = windowStatesOf(pid).filter((one) => one.isVisible && one.hasTitle);
+    const question = seen.find((one) => one.isEnabled);
+    if (seen.length < 2 || !question) return false;
+    names = namesIn(question.handle);
+    return names.includes('OK') && question.handle;
+  }, 60_000);
+  assert.ok(names.some((name) => name.includes(`${product} is running!`)), `it asks: ${names.join(', ')}`);
+  // By its number, because a screen reader is not told that these are buttons.
+  sendToWindow(handle, WM_COMMAND, button);
+  await until('the question to go away', () => !windowStatesOf(pid).some((one) => one.handle === handle && one.isVisible));
+}
+
+/** A person double-clicks the installer while the app runs, says Cancel, and does it again and says OK. */
+async function doubleClicked() {
+  const [{ pid }] = shown();
+  doing('double-clicks the installer, for Cancel');
+  const refused = spawn(installers.next, [], { stdio: 'ignore' });
+  await answer(refused, CANCEL);
+  await sleep(5_000);
+  assert.ok(running().some((one) => one.pid === pid), 'Cancel ended the app');
+  // Its window stays, and says that it was stopped.
+  refused.kill();
+  isInstalled(versions.next);
+  doing('double-clicks the installer, for OK');
+  const agreed = spawn(installers.next, [], { stdio: 'ignore' });
+  await answer(agreed, OK);
+  await until('the app to end', () => !running().some((one) => one.pid === pid), 60_000);
+  await until('the installer to close by itself', () => agreed.exitCode !== null, LONGEST_INSTALL_MS);
+  assert.equal(agreed.exitCode, 0);
+  await boardShows();
+  isInstalled(versions.next);
+  say('the installer asked before it ended the app: Cancel left it running, and OK installed and opened it');
 }
 
 /** The windows first, because one whose core has gone starts another. */
@@ -277,6 +336,7 @@ try {
 
   runInstaller(installers.this);
   isInstalled(versions.this);
+  await lockedFile();
   fs.rmSync(path.join(place, 'app-update.yml'), { force: true });
   askTheFeed();
   fs.rmSync(loaded, { recursive: true, force: true });
@@ -295,6 +355,8 @@ try {
   isInstalled(versions.next);
   hasAll(data, made);
   say(`${versions.this} installed ${versions.next} when the person asked for it, and opened again`);
+  await doubleClicked();
+  hasAll(data, made);
 
   // The app still runs, so it is ended here.
   await lookedAt('the uninstaller', async () => {
