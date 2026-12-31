@@ -379,6 +379,14 @@ export function windowsOf(isMeant, className = null) {
   return found;
 }
 
+/** Every top window there is, hidden ones too, by its handle. */
+export function allWindows() {
+  const { nextWindow } = api();
+  const found = [];
+  for (let handle = nextWindow(0, 0, 0, 0); Number(handle) !== 0; handle = nextWindow(0, handle, 0, 0)) found.push(describeWindow(Number(handle)));
+  return found;
+}
+
 /** Whether a process has a window on the screen that a person can see. A helper has no size. */
 export function hasShownWindow(pid) {
   return windowsOf((owner) => owner === pid).some((handle) => {

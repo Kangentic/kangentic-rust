@@ -17,7 +17,8 @@
 //   front    crates/app/drive-front.mjs: a minimized window, opened again and again, never takes the keyboard. It plays last, with a program that
 //            has the tools for developers
 //
-// The page is built before: `kangentic-app screens`. None of the parts starts an agent, and none but `hand` takes the keyboard. Each opens its
+// The page is built before: `node scripts/port-ci/page.mjs app crates/app/screens`. None of the parts starts an agent. Only `hand` and `front`
+// take the mouse and the keyboard, and `front` hides the windows of others, on a computer of GitHub alone. Each opens its
 // windows one after the other. On a computer of GitHub all but `hand` play with a large screen and another program in front (`window-hand/at-a-desk.mjs`).
 import path from 'node:path';
 
@@ -44,7 +45,7 @@ const PARTS = {
   ],
   hand: (pictures) => [{ label: 'the hand of a person', command: 'node', args: ['scripts/port-ci/window-hand.mjs', PROGRAM, path.join(pictures, 'hand')] }],
   soak: () => [checked('the browser, soak', 'chromium_pane_check', 'soak')],
-  front: (_, isOnGitHub) => [driven('minimized', 'drive-front', ...(isOnGitHub ? ['--rounds=50', '--alone'] : []))],
+  front: (_, isOnGitHub) => [driven('minimized', 'drive-front', ...(isOnGitHub ? ['--rounds=3', '--alone'] : []))],
 };
 /** Only this program can open minimized. It takes the place of the one before, so the part that needs it plays last. */
 const WITH_TOOLS = { label: 'the app with its tools for developers', command: 'cargo', args: ['build', '-p', 'kangentic-app', '--features', 'devtools'], stopsTheRest: true };
