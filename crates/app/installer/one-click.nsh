@@ -15,6 +15,12 @@ Var OneClick
 Var InstalledBefore
 Var OldFolder
 
+!macro LookAtFilesIn folder names
+  StrCpy $R1 "$INSTDIR${folder}"
+  StrCpy $R2 "${names}"
+  Call LookAtFiles
+!macroend
+
 !macro NSIS_HOOK_PREFINISHPAGE
   !define OLDAPPKEY "Software\${OLDAPP}"
   !define MUI_CUSTOMFUNCTION_GUIINIT StartOneClick
@@ -30,11 +36,54 @@ Var OldFolder
     ${EndIf}
   FunctionEnd
 
+  ; Two at once would write the same files. The installer of the Electron app takes a lock of this name too. Windows gives it
+  ; back when the program ends.
+  Function LetOnlyOneInstall
+    System::Call 'kernel32::CreateMutexW(p 0, i 1, w "${OLDAPP}") p ?e'
+    Pop $0
+    ${If} $0 <> 183
+      Return
+    ${EndIf}
+    ${IfNot} ${Silent}
+      ; The other one has the same title.
+      HideWindow
+      StrCpy $1 0
+      ${Do}
+        FindWindow $1 "#32770" "" 0 $1
+        ${If} $1 P= 0
+          ${Break}
+        ${EndIf}
+        System::Call 'user32::GetWindowTextW(p r1, w .r2, i ${NSIS_MAX_STRLEN})'
+        ${If} $1 P<> $HWNDPARENT
+        ${AndIf} $2 == "$(^SetupCaption)"
+          SendMessage $1 0x112 0xF120 0 /TIMEOUT=2000
+          System::Call 'user32::SetForegroundWindow(p r1)'
+          ${Break}
+        ${EndIf}
+      ${Loop}
+    ${EndIf}
+    SetErrorLevel 2
+    Quit
+  FunctionEnd
+
   ; Where the app is already, or else where the Electron app is or would be.
   Function ChooseFolder
     ; Windows removes no folder that somebody stands in, and Tauri's part went into the one it chose.
     SetOutPath $TEMP
     ReadRegStr $OldFolder SHCTX "${OLDAPPKEY}" "InstallLocation"
+    ${If} $OldFolder == ""
+      ; Its uninstaller lies in it: "<folder>\Uninstall <app>.exe" /currentuser
+      ReadRegStr $0 SHCTX "${WINDOWSUNINSTKEY}\${OLDAPP}" "UninstallString"
+      StrCpy $1 $0 1
+      ${If} $1 == '"'
+        StrCpy $0 $0 "" 1
+        ${StrLoc} $1 $0 '"' ">"
+        ${If} $1 <> 0
+          StrCpy $0 $0 $1
+          ${GetParent} $0 $OldFolder
+        ${EndIf}
+      ${EndIf}
+    ${EndIf}
     ${If} $CmdLineInstallDir != ""
       Return
     ${EndIf}
@@ -63,16 +112,18 @@ Var OldFolder
     ${Next}
   FunctionEnd
 
-  ; Puts 1 into $R3 when a file of the folder $R1 that ends in $R2 cannot be written.
+  ; Puts 1 into $R3 when a file of the folder $R1 whose name is like $R2 cannot be written.
   Function LookAtFiles
-    FindFirst $R4 $R5 "$R1\*.$R2"
+    FindFirst $R4 $R5 "$R1\$R2"
     ${DoWhile} $R5 != ""
-      ClearErrors
-      FileOpen $R6 "$R1\$R5" a
-      ${If} ${Errors}
-        StrCpy $R3 1
-      ${Else}
-        FileClose $R6
+      ${IfNot} ${FileExists} "$R1\$R5\*.*"
+        ClearErrors
+        FileOpen $R6 "$R1\$R5" a
+        ${If} ${Errors}
+          StrCpy $R3 1
+        ${Else}
+          FileClose $R6
+        ${EndIf}
       ${EndIf}
       FindNext $R4 $R5
     ${Loop}
@@ -84,18 +135,14 @@ Var OldFolder
   Function WaitForTheFiles
     ${For} $R7 1 120
       StrCpy $R3 0
-      ${For} $R8 1 3
-        StrCpy $R1 $INSTDIR
-        ${If} $R8 = 2
-          StrCpy $R1 "$INSTDIR\chromium"
-        ${ElseIf} $R8 = 3
-          StrCpy $R1 "$INSTDIR\conpty"
-        ${EndIf}
-        StrCpy $R2 "exe"
-        Call LookAtFiles
-        StrCpy $R2 "dll"
-        Call LookAtFiles
-      ${Next}
+      ; Beside the program the person may have files of their own.
+      !insertmacro LookAtFilesIn "" "*.exe"
+      !insertmacro LookAtFilesIn "" "*.dll"
+      !insertmacro LookAtFilesIn "\chromium" "*.*"
+      !insertmacro LookAtFilesIn "\chromium\locales" "*.*"
+      !insertmacro LookAtFilesIn "\conpty" "*.*"
+      !insertmacro LookAtFilesIn "\search" "*.*"
+      !insertmacro LookAtFilesIn "\speech" "*.*"
       ${If} $R3 = 0
         Return
       ${EndIf}
@@ -104,6 +151,17 @@ Var OldFolder
     nsis_tauri_utils::StrReplace "$(failedToKillApp)" "{{product_name}}" "${PRODUCTNAME}"
     Pop $FailedToKillAppMessage
     Abort $FailedToKillAppMessage
+  FunctionEnd
+
+  ; The browser starts no page when it finds a right of a single store app on this folder and none for all of them. `Program Files`
+  ; has that one, and a folder of the person has not. A new folder has lost it, so each update gives it again. It matters on few
+  ; computers, so an installation goes on without it.
+  Function LetTheBrowserRead
+    nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$INSTDIR" /grant *S-1-15-2-1:(OI)(CI)(RX)'
+    Pop $0
+    ${If} $0 != "0"
+      DetailPrint "Could not grant ALL APPLICATION PACKAGES read access to $INSTDIR (icacls returned $0)"
+    ${EndIf}
   FunctionEnd
 
   ; Its own uninstaller does it, called as its next installer would. It leaves the data of the person alone.
@@ -128,6 +186,11 @@ Var OldFolder
       ${For} $R7 1 5
         ClearErrors
         ExecWait '"$PLUGINSDIR\old-uninstaller.exe" $R8 _?=$OldFolder' $R9
+        ${If} ${Errors}
+          ; A rule of the computer can forbid a program to start from there.
+          ClearErrors
+          ExecWait '"$OldFolder\Uninstall ${PRODUCTNAME}.exe" $R8 _?=$OldFolder' $R9
+        ${EndIf}
         ${IfNot} ${Errors}
         ${AndIf} $R9 = 0
           ${Break}
@@ -147,6 +210,7 @@ Var OldFolder
 !macroend
 
 !macro NSIS_HOOK_PREINSTALL
+  Call LetOnlyOneInstall
   Call ChooseFolder
   ${GetOptions} $InstallerArgs "--updated" $0
   ${IfNot} ${Errors}
@@ -164,6 +228,7 @@ Var OldFolder
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
+  Call LetTheBrowserRead
   ${GetOptions} $InstallerArgs "--force-run" $0
   ${IfNot} ${Errors}
     Call RunMainBinary

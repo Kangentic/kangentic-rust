@@ -146,9 +146,11 @@ pub fn run(
             release.take(&built, Some(&to))?;
         }
     }
-    if let Some(place) = place_of_updates(UPDATES) {
+    if let Some(place) = updates_of(UPDATES, APPLE_TEAM)? {
         fs::write(files.join(PLACE_OF_UPDATES), place)
             .map_err(AppError::io("cannot say where the updates are"))?;
+    } else {
+        println!("The package does not say where its updates are, so the app never looks for one.");
     }
     if cfg!(windows) {
         check_libraries(&files, without_runtime)?;
@@ -504,6 +506,16 @@ fn place_of_updates(repository: &str) -> Option<String> {
     ))
 }
 
+/// Only the names of a release have a team of Apple. An app with them that looks for no update would stay on its version for ever.
+fn updates_of(repository: &str, team: &str) -> Result<Option<String>, AppError> {
+    let place = place_of_updates(repository);
+    if place.is_none() && !team.is_empty() {
+        let message = "the names of a release have no repository for its updates";
+        return Err(AppError::NotWhole(message.to_owned()));
+    }
+    Ok(place)
+}
+
 /// The names of this build. `tauri.conf.json` has the port's, for a build that is no package.
 fn names_of_app() -> Value {
     json!({
@@ -713,6 +725,7 @@ fn say_size(what: &str, file: &Path) {
 
 #[cfg(test)]
 mod tests {
+    use kangentic_updates::KIND_FILE;
     use kangentic_updates::feed::{PLACE_FILE, Place, Updates};
 
     use super::*;
@@ -762,6 +775,8 @@ mod tests {
         ]);
         let layout = Layout::of("linux");
         assert_eq!(differences(&layout, &expected, &whole), [""; 0]);
+        // The app reads there which package updates it.
+        assert_eq!(linux::kind_place(), format!("{}{KIND_FILE}", layout.files));
         let mut other = whole.clone();
         other.remove("usr/lib/KangenticPort/agent-hook").unwrap();
         other.insert("agent-hook".to_owned(), [1; 32]);
@@ -781,6 +796,13 @@ mod tests {
         assert_eq!(read.place, Place::GitHub { owner, repo });
         assert_eq!(read.cache_folder, "kangentic-port-updater");
         assert_eq!(PLACE_OF_UPDATES, PLACE_FILE);
+        // Of a release it is a fault, and not a choice.
+        assert_eq!(updates_of(UPDATES, APPLE_TEAM).unwrap(), None);
+        assert!(updates_of("", "TEAM123456").is_err());
+        assert_eq!(
+            updates_of("owner/name", "TEAM123456").unwrap(),
+            Some(released)
+        );
         // One that lies in an installer all the same stops the build.
         for system in ["windows", "linux", "macos"] {
             let layout = Layout::of(system);

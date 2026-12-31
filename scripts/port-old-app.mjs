@@ -23,6 +23,13 @@ export const PACKAGES = path.join(OUTPUT, 'packages');
 export const FEED_PORT = 45_871;
 const PACKAGE_KINDS = /\.(?:deb|rpm|exe|dmg|zip|yml)$/;
 
+/** What a build left for the trial, out of all the names in its folder. A feed alone installs nothing. */
+export function packagesIn(names) {
+  const found = names.filter((name) => PACKAGE_KINDS.test(name) && !name.startsWith('builder-'));
+  if (found.every((name) => name.endsWith('.yml'))) throw new Error('port-old-app: electron-builder left no installer');
+  return found;
+}
+
 export function namesOfThePort(read = () => fs.readFileSync(path.join(ROOT, 'crates', 'main', 'program', 'identity.json'), 'utf8')) {
   return JSON.parse(read()).port;
 }
@@ -67,8 +74,7 @@ function main() {
   run([path.join('scripts', 'build.js')]);
   run([path.join(path.dirname(require.resolve('electron-builder/package.json')), 'cli.js'), '--config', config, '--publish', 'never']);
   const built = path.join(ROOT, settings.directories.output);
-  const found = fs.readdirSync(built).filter((name) => PACKAGE_KINDS.test(name) && !name.startsWith('builder-'));
-  if (found.length === 0) throw new Error('port-old-app: electron-builder left no installer');
+  const found = packagesIn(fs.readdirSync(built));
   for (const name of found) fs.copyFileSync(path.join(built, name), path.join(packages, name));
   console.log(`port-old-app: ${found.join(', ')}`);
 }

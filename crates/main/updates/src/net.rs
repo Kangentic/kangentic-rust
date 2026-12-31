@@ -25,13 +25,16 @@ pub struct Answer {
     pub body: Box<dyn Body>,
 }
 
-/// The connection failed. The name is Chromium's, without its `net::`.
+/// The connection failed. The name is Chromium's, without its `net::`, but for [`CIRCLE`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Lost(pub &'static str);
 
 impl From<Lost> for Fault {
-    fn from(Lost(name): Lost) -> Self {
-        Self::new(format!("net::{name}"))
+    fn from(lost: Lost) -> Self {
+        if lost == CIRCLE {
+            return Self::new(CIRCLE.0);
+        }
+        Self::new(format!("net::{}", lost.0))
     }
 }
 
@@ -58,7 +61,8 @@ impl Net for SystemNet {
     async fn get(&self, url: &Url, accept: Option<&str>) -> Result<Answer, Lost> {
         // The settings and the certificates are on the disk.
         let client = tokio::task::spawn_blocking(client).await;
-        let client = client.ok().and_then(Result::ok).ok_or(Lost("ERR_FAILED"))?;
+        let client = client.map_err(|error| cannot_ask(&error))?;
+        let client = client.map_err(|error| cannot_ask(&error))?;
         let mut asking = client.get(url.clone());
         // Nothing between here and the server may answer with the release from before.
         asking = asking.header("Cache-Control", "no-cache");
@@ -71,6 +75,11 @@ impl Net for SystemNet {
             body: Box::new(Arriving(answer)),
         })
     }
+}
+
+fn cannot_ask(error: &dyn std::error::Error) -> Lost {
+    tracing::error!("[UPDATER] Nothing can be asked over the network: {error:?}");
+    Lost("ERR_FAILED")
 }
 
 struct Arriving(reqwest::Response);
@@ -130,7 +139,7 @@ fn name_by(
     system: Option<&'static str>,
 ) -> &'static str {
     if is_circle {
-        "ERR_TOO_MANY_REDIRECTS"
+        CIRCLE.0
     } else if texts.contains("dns error") {
         "ERR_NAME_NOT_RESOLVED"
     } else if texts.contains("invalid peer certificate") {
@@ -155,6 +164,9 @@ fn name_of(kind: ErrorKind) -> Option<&'static str> {
         _ => return None,
     })
 }
+
+/// It is a mistake of the server and not of the connection, so it is reported.
+pub const CIRCLE: Lost = Lost("Too many redirects (> 10)");
 
 /// Nobody listens there.
 pub const REFUSED: Lost = Lost("ERR_CONNECTION_REFUSED");
@@ -203,6 +215,11 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_network_that_cannot_be_asked_has_the_name_of_an_unknown_failure() {
+        assert_eq!(cannot_ask(&std::fmt::Error), Lost("ERR_FAILED"));
+    }
+
     // runs-here: it asks a server of its own on this computer.
     #[tokio::test]
     async fn a_body_that_stops_short_is_a_failure() {
@@ -215,6 +232,26 @@ mod tests {
             }
         };
         assert!(end.is_err(), "{end:?}");
+    }
+
+    // runs-here: it asks a server of its own on this computer.
+    #[tokio::test]
+    async fn a_server_that_sends_in_a_circle_is_no_lost_connection() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let mut asked = Vec::new();
+                while !asked.ends_with(b"\r\n\r\n") {
+                    asked.push(stream.read_u8().await.unwrap());
+                }
+                let answer = b"HTTP/1.1 302 Found\r\nLocation: /again\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                stream.write_all(answer).await.unwrap();
+            }
+        });
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap();
+        let failed = SystemNet.get(&url, None).await.err().unwrap();
+        assert_eq!(Fault::from(failed).message, "Too many redirects (> 10)");
     }
 
     // runs-here: it asks a port of this computer that nobody listens on.
@@ -244,7 +281,7 @@ mod tests {
     fn what_no_system_error_explains_is_told_by_its_text() {
         let reset = Some("ERR_CONNECTION_RESET");
         for (circle, late, texts, system, name) in [
-            (true, false, "", None, "ERR_TOO_MANY_REDIRECTS"),
+            (true, false, "", None, "Too many redirects (> 10)"),
             (
                 false,
                 false,

@@ -7,7 +7,7 @@ publish.workspace = true
 rust-version.workspace = true
 description = "Finds a new version of the app, downloads and checks it, and hands it to the system's installer"
 
-# It stands in for a library of the original, so no file of the original is here.
+# In 0.74.0 a library from npm does this work, so there is no file of `src/` to name.
 [package.metadata.port]
 sources = []
 open = []

@@ -1,5 +1,6 @@
 //! Who this app is to the system: its names, its ID and whose place it takes. `identity.json` has two sets, the port's own and
-//! the one of the released app, and `build.rs` picks one. Nothing else in the workspace or in a script writes these down.
+//! the one of the released app, and `build.rs` picks one. `crates/app/tauri.conf.json` has the port's once more, for a build that
+//! is no package, and a test of `shipped.rs` compares the two.
 
 #[cfg(test)]
 mod choice;

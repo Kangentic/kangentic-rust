@@ -394,6 +394,16 @@ impl WindowCalls {
     }
 
     fn act(&self, page: Option<u32>, act: WindowAct) -> Done {
+        // Only the core asks for it of the main window, when the app quits. The program would stay in the Dock, and it does
+        // so without a window too.
+        #[cfg(target_os = "macos")]
+        if page.is_none() && act == WindowAct::Destroy {
+            if let Ok(window) = self.window(page) {
+                window.destroy()?;
+            }
+            self.app.exit(0);
+            return json(());
+        }
         let window = self.window(page)?;
         if let Some(page) = page
             && self.pages.act_beside(&window, page, act)?
@@ -413,9 +423,6 @@ impl WindowCalls {
             WindowAct::Show | WindowAct::ShowInactive | WindowAct::ShowMinimized => window.show(),
             WindowAct::Focus => window.set_focus(),
             WindowAct::Close => window.close(),
-            // Only the core asks for it of the main window, when the app quits. On macOS the program would stay.
-            #[cfg(target_os = "macos")]
-            WindowAct::Destroy if page.is_none() => window.destroy().map(|()| self.app.exit(0)),
             WindowAct::Destroy => window.destroy(),
             WindowAct::Reload => window.reload(),
             WindowAct::Flash => window.request_user_attention(Some(UserAttentionType::Critical)),

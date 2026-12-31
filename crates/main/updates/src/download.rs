@@ -24,6 +24,9 @@ const ABOUT: &str = "update-info.json";
 const BUSY_TRIES: u32 = 60;
 const BUSY_PAUSE: Duration = Duration::from_millis(500);
 
+/// How many more names an unfinished download tries.
+const OTHER_NAMES: u32 = 3;
+
 /// How much of a kept package is read at once.
 const PIECE: usize = 256 * 1024;
 
@@ -105,14 +108,33 @@ impl Cache {
 
     async fn empty(&self) -> Result<(), Fault> {
         let failed =
-            |error: &io::Error| Fault::of_system("Cannot empty the folder of updates", error);
+            |error: &io::Error| Fault::of_system("Cannot make the folder of updates", error);
         match tokio::fs::remove_dir_all(&self.folder).await {
-            Err(error) if !is_not_found(&error) => return Err(failed(&error)),
+            Err(error) if !is_not_found(&error) => {
+                // A virus scanner or a running installer may hold an old file. The new one gets another name.
+                tracing::warn!("[UPDATER] Something stays in the folder of updates: {error}");
+            }
             _ => {}
         }
         tokio::fs::create_dir_all(&self.folder)
             .await
             .map_err(|error| failed(&error))
+    }
+
+    /// The file to write to, under another name when somebody holds one of an earlier try.
+    async fn unfinished(&self, name: &str) -> io::Result<(PathBuf, tokio::fs::File)> {
+        let mut path = self.folder.join(format!("temp-{name}"));
+        for number in 0..OTHER_NAMES {
+            match tokio::fs::File::create(&path).await {
+                Ok(file) => return Ok((path, file)),
+                Err(error) => {
+                    tracing::warn!("[UPDATER] Cannot write a temporary file: {error}");
+                    path = self.folder.join(format!("{number}-temp-{name}"));
+                }
+            }
+        }
+        let file = tokio::fs::File::create(&path).await?;
+        Ok((path, file))
     }
 
     async fn fetch(&self, net: &dyn Net, wanted: &Wanted) -> Result<CheckedFile, Fault> {
@@ -123,14 +145,15 @@ impl Cache {
             let message = format!("Cannot download \"{url}\", status {status}: ");
             return Err(Fault::new(message));
         }
-        let unfinished = self.folder.join(format!("temp-{}", wanted.name));
-        let created = tokio::fs::File::create(&unfinished).await;
-        let mut to = created.map_err(|error| failed(&error))?;
+        let created = self.unfinished(&wanted.name).await;
+        let (unfinished, mut to) = created.map_err(|error| failed(&error))?;
         let mut hash = Sha512::new();
         while let Some(piece) = answer.body.piece().await? {
             hash.update(&piece);
             to.write_all(&piece).await.map_err(|error| failed(&error))?;
         }
+        // It tells how the last write ended, and `sync_all` would not.
+        to.flush().await.map_err(|error| failed(&error))?;
         // The file has to be on the disk before its name says that it is whole.
         to.sync_all().await.map_err(|error| failed(&error))?;
         drop(to);
@@ -150,10 +173,8 @@ impl Cache {
             is_admin_rights_required: false,
         };
         let about = serde_json::to_vec(&about).unwrap_or_default();
-        if let Err(error) = tokio::fs::write(self.folder.join(ABOUT), about).await {
-            // The next run of the app downloads it again.
-            tracing::warn!("[UPDATER] The download is not noted: {error}");
-        }
+        let noted = tokio::fs::write(self.folder.join(ABOUT), about).await;
+        noted.map_err(|error| failed(&error))?;
         Ok(CheckedFile(file))
     }
 }
@@ -199,28 +220,48 @@ mod tests {
     use url::Url;
 
     use super::*;
-    use crate::net::{Answer, Body, Lost};
+    use crate::net::{Answer, Body, Lost, REFUSED};
 
-    /// Answers with one piece, and puts a folder where the note of the download goes.
+    /// Answers with one piece, and puts a folder in the way of what is written next.
     struct InTheWay {
-        folder: PathBuf,
+        blocks: Option<PathBuf>,
         piece: Option<Vec<u8>>,
+        /// Whether the connection is gone after that piece.
+        breaks: bool,
     }
 
     #[async_trait]
     impl Body for InTheWay {
         async fn piece(&mut self) -> Result<Option<Vec<u8>>, Lost> {
-            std::fs::create_dir_all(self.folder.join(ABOUT)).unwrap();
-            Ok(self.piece.take())
+            if let Some(place) = &self.blocks {
+                std::fs::create_dir_all(place).unwrap();
+            }
+            match self.piece.take() {
+                None if self.breaks => Err(REFUSED),
+                piece => Ok(piece),
+            }
         }
     }
 
+    #[derive(Default)]
+    struct Server {
+        /// Folders that are there before the file is made.
+        before: Vec<PathBuf>,
+        /// One that comes while the file arrives.
+        during: Option<PathBuf>,
+        breaks: bool,
+    }
+
     #[async_trait]
-    impl Net for Cache {
+    impl Net for Server {
         async fn get(&self, _: &Url, _: Option<&str>) -> Result<Answer, Lost> {
+            for place in &self.before {
+                std::fs::create_dir_all(place).unwrap();
+            }
             let body = InTheWay {
-                folder: self.folder.clone(),
+                blocks: self.during.clone(),
                 piece: Some(b"new".to_vec()),
+                breaks: self.breaks,
             };
             Ok(Answer {
                 status: 200,
@@ -229,24 +270,97 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn a_download_that_cannot_be_noted_is_used_and_a_full_folder_is_told() {
-        let caches = tempfile::tempdir().unwrap();
-        let cache = Cache::new(caches.path(), "app-updater");
-        let wanted = Wanted {
+    fn wanted() -> Wanted {
+        Wanted {
             name: "new.exe".to_owned(),
             url: Url::parse("http://127.0.0.1:1/new.exe").unwrap(),
             sha512: STANDARD.encode(Sha512::digest(b"new")),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_download_that_cannot_be_kept_is_told() {
+        let caches = tempfile::tempdir().unwrap();
+        let cache = Cache::new(caches.path(), "app-updater");
+        let server = Server {
+            during: Some(cache.folder().join(ABOUT)),
+            ..Server::default()
         };
-        let got = cache.get(&cache, &wanted).await.unwrap();
-        assert_eq!(std::fs::read(got.path()).unwrap(), b"new");
+        let refused = cache.get(&server, &wanted()).await.unwrap_err();
+        let known = "Cannot keep the update: ";
+        assert!(refused.message.starts_with(known), "{refused}");
 
         // Something that is no folder lies in its place.
         std::fs::remove_dir_all(cache.folder()).unwrap();
         std::fs::write(cache.folder(), "").unwrap();
-        let refused = cache.get(&cache, &wanted).await.unwrap_err();
-        let known = "Cannot empty the folder of updates: ";
+        let refused = cache.get(&server, &wanted()).await.unwrap_err();
+        let known = "Cannot make the folder of updates: ";
         assert!(refused.message.starts_with(known), "{refused}");
+    }
+
+    #[tokio::test]
+    async fn a_connection_that_breaks_off_leaves_nothing() {
+        let caches = tempfile::tempdir().unwrap();
+        let cache = Cache::new(caches.path(), "app-updater");
+        let server = Server {
+            breaks: true,
+            ..Server::default()
+        };
+        let refused = cache.get(&server, &wanted()).await.unwrap_err();
+        assert_eq!(refused.message, "net::ERR_CONNECTION_REFUSED");
+        assert_eq!(std::fs::read_dir(cache.folder()).unwrap().count(), 0);
+    }
+
+    /// Such as the file of an earlier try that a virus scanner still reads.
+    #[tokio::test]
+    async fn a_temporary_file_that_somebody_holds_is_left_alone() {
+        let caches = tempfile::tempdir().unwrap();
+        let cache = Cache::new(caches.path(), "app-updater");
+        let names = ["temp-new.exe", "0-temp-new.exe", "1-temp-new.exe"];
+        let mut held = names.map(|name| cache.folder().join(name)).to_vec();
+        let server = Server {
+            before: held.clone(),
+            ..Server::default()
+        };
+        let got = cache.get(&server, &wanted()).await.unwrap();
+        assert_eq!(std::fs::read(got.path()).unwrap(), b"new");
+        assert!(held.iter().all(|place| place.is_dir()));
+        // It is used again, and a note that nobody can read is as good as none.
+        let kept = cache.kept(&wanted()).await;
+        assert_eq!(kept, Some(got));
+        std::fs::write(cache.folder().join(ABOUT), "{").unwrap();
+        assert_eq!(cache.kept(&wanted()).await, None);
+
+        // It does not look for another name for ever.
+        held.push(cache.folder().join("2-temp-new.exe"));
+        let server = Server {
+            before: held,
+            ..Server::default()
+        };
+        let refused = cache.get(&server, &wanted()).await.unwrap_err();
+        let known = "Cannot keep the update: ";
+        assert!(refused.message.starts_with(known), "{refused}");
+    }
+
+    /// The old files stay then, and the new one arrives beside them.
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn an_old_package_that_somebody_holds_stops_no_download() {
+        let caches = tempfile::tempdir().unwrap();
+        let cache = Cache::new(caches.path(), "app-updater");
+        std::fs::create_dir_all(cache.folder()).unwrap();
+        let old = cache.folder().join("old.exe");
+        std::fs::write(&old, "old").unwrap();
+        let held = {
+            use std::os::windows::fs::OpenOptionsExt as _;
+            let mut options = std::fs::OpenOptions::new();
+            options.read(true).share_mode(0).open(&old).unwrap()
+        };
+        let server = Server::default();
+        let got = cache.get(&server, &wanted()).await.unwrap();
+        assert_eq!(std::fs::read(got.path()).unwrap(), b"new");
+        drop(held);
+        assert!(old.exists());
     }
 
     #[tokio::test(start_paused = true)]

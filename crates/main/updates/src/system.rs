@@ -204,8 +204,14 @@ mod tests {
         let (shell, mut words) = prints("done");
         let last = words.last_mut().unwrap();
         *last = if cfg!(windows) {
-            // Without quotes, which this shell and Rust write in two ways. The folder has no space in its name.
-            format!("{last}>{}", file.display())
+            // Without quotes, which this shell and Rust write in two ways. So each character that means something to the shell gets
+            // its sign, a space too.
+            let place = file.display().to_string();
+            let quoted = place
+                .replace('^', "^^")
+                .replace('&', "^&")
+                .replace(' ', "^ ");
+            format!("{last}>{quoted}")
         } else {
             format!("{last} > '{}'", file.display())
         };

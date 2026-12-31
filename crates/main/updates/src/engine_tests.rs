@@ -520,28 +520,114 @@ async fn an_update_that_macos_cannot_unpack_is_never_installed() {
         .await;
 }
 
+/// macOS with version 2 on the server, which can be unpacked.
+fn on_macos() -> World {
+    let own = Ended {
+        code: Some(0),
+        output: "designated => identifier \"com.example.app\"".to_owned(),
+        errors: String::new(),
+    };
+    let programs = FakePrograms {
+        ends: [("/usr/bin/codesign", own)].into(),
+        leaves: Some(Box::new(|name, words| {
+            if name == "/usr/bin/ditto" {
+                std::fs::create_dir(Path::new(&words[3]).join("App.app")).unwrap();
+            }
+        })),
+        ..FakePrograms::default()
+    };
+    let world = World::new(Platform::MacOs, programs);
+    world.release("latest-mac.yml", "App-2-x64-mac.zip");
+    world
+}
+
+/// The user turned the automatic updates off, so nothing is unpacked that may never be used.
+#[tokio::test]
+async fn macos_unpacks_at_the_click_when_updates_are_not_automatic() {
+    LocalSet::new()
+        .run_until(async {
+            let world = on_macos();
+            let engine = world.engine();
+            engine.set_installs_on_quit(false);
+            updated(&engine).await.unwrap();
+            assert_eq!(world.programs.asked(), [""; 0]);
+            world.events();
+            // Turned on again, it is still not there for the end of the app.
+            engine.set_installs_on_quit(true);
+            assert!(!engine.waits_for_the_end());
+            engine.set_installs_on_quit(false);
+            engine.quit_and_install();
+            assert_eq!(world.ended().await, [After::Ends]);
+            let asked = world.programs.asked();
+            assert!(asked[0].starts_with("/usr/bin/ditto|"), "{asked:?}");
+            let last = asked.last().unwrap();
+            assert!(last.starts_with("start /bin/sh|"), "{asked:?}");
+        })
+        .await;
+}
+
+/// The folder is emptied for a new download, so an older one that waits is gone with it.
+#[tokio::test]
+async fn an_update_whose_successor_does_not_arrive_is_not_installed() {
+    LocalSet::new()
+        .run_until(async {
+            let world = on_windows("One");
+            let engine = world.engine();
+            updated(&engine).await.unwrap();
+            assert!(engine.waits_for_the_end());
+            let text = feed("3.0.0", "App-Setup-3.exe", b"newer");
+            world.server.has(&format!("{PLACE}latest.yml"), text);
+            updated(&engine).await.unwrap_err();
+            assert!(!engine.waits_for_the_end());
+            engine.quit_and_install();
+            assert_eq!(world.programs.asked(), [""; 0]);
+            let last = world.events().pop().unwrap();
+            assert!(last.contains("No update filepath provided"), "{last}");
+        })
+        .await;
+}
+
+/// The installer reads the package as long as it asks for the password.
+#[tokio::test]
+async fn no_download_empties_the_folder_while_an_update_is_installed() {
+    LocalSet::new()
+        .run_until(async {
+            let world = World::with_update();
+            let engine = world.engine();
+            updated(&engine).await.unwrap();
+            world.server.asked();
+            engine.quit_and_install();
+            engine.download_update().await.unwrap_err();
+            assert_eq!(world.server.asked(), [""; 0]);
+            assert!(world.pending().join("app_2_amd64.deb").is_file());
+        })
+        .await;
+}
+
+/// The setting says at the download whether the end of the app installs it.
+#[tokio::test]
+async fn an_update_that_came_while_updates_were_off_waits_for_a_click() {
+    LocalSet::new()
+        .run_until(async {
+            let world = on_windows("One");
+            let engine = world.engine();
+            engine.set_installs_on_quit(false);
+            updated(&engine).await.unwrap();
+            engine.set_installs_on_quit(true);
+            engine.install_at_the_end();
+            assert_eq!(world.programs.asked(), [""; 0]);
+            world.events();
+            engine.quit_and_install();
+            assert_eq!(world.ended().await, [After::Ends]);
+        })
+        .await;
+}
+
 #[tokio::test]
 async fn a_restart_on_macos_waits_until_the_update_is_unpacked() {
     LocalSet::new()
         .run_until(async {
-            let own = Ended {
-                code: Some(0),
-                output: "designated => identifier \"com.example.app\"".to_owned(),
-                errors: String::new(),
-            };
-            let world = World::new(
-                Platform::MacOs,
-                FakePrograms {
-                    ends: [("/usr/bin/codesign", own)].into(),
-                    leaves: Some(Box::new(|name, words| {
-                        if name == "/usr/bin/ditto" {
-                            std::fs::create_dir(Path::new(&words[3]).join("App.app")).unwrap();
-                        }
-                    })),
-                    ..FakePrograms::default()
-                },
-            );
-            world.release("latest-mac.yml", "App-2-x64-mac.zip");
+            let world = on_macos();
             let engine = world.engine();
             engine.check_for_updates().await.unwrap();
             // The updater offers the restart as soon as it hears of the download.
@@ -626,6 +712,11 @@ async fn github_names_the_release_that_counts() {
     assert!(missing.message.contains("HttpError: 404"), "{missing}");
 
     net.has(&format!("{releases}/latest"), r#"{"tag_name":"v2.0.0"}"#);
+    let without = asked().await.unwrap_err();
+    let known = format!(
+        "Cannot find latest.yml in the latest release artifacts ({releases}/download/v2.0.0/latest.yml): HttpError: 404 "
+    );
+    assert!(without.message.starts_with(&known), "{without}");
     net.has(
         &format!("{releases}/download/v2.0.0/latest.yml"),
         feed("2.0.0", "a.exe", b"a"),

@@ -7332,8 +7332,8 @@
     "file": "crates/main/core/src/startup/app_program.rs",
     "function": "AppProgram::hear_the_window",
     "kind": "container",
-    "most": 12,
-    "reason": "A window that comes late gets its news in the container, in running_agent/news.rs, because only a whole core waits five seconds without one. Five lines are open there too: the desk ends the program and these listeners together, so none finds a program that is gone, run_with_window has no step that fails, and the last line is the end of a block. One more needs a downloaded update that waits for the end: the trials of an update in rust-installers.yml close the window of an installed app and see the new version. When the app may end is may_end_now, which has a test."
+    "most": 13,
+    "reason": "A window that comes late gets its news in the container, in running_agent/news.rs, because only a whole core waits five seconds without one. Five lines are open there too: the desk ends the program and these listeners together, so none finds a program that is gone, run_with_window has no step that fails, and the last line is the end of a block. Two more need a downloaded update that waits for the end: the trials of an update in rust-installers.yml close the window of an installed app and see the new version. When the app may end is may_end_now, which has a test, and how many agents work comes from the updater, whose recordings count them."
   },
   {
     "file": "crates/main/remote/link/src/node_error.rs",
@@ -7341,6 +7341,13 @@
     "kind": "other-system",
     "most": 4,
     "reason": "Only Linux and macOS give the number of an error. On Windows the numbers are those of libuv, so none is given."
+  },
+  {
+    "file": "crates/main/updates/src/net.rs",
+    "function": "SystemNet::get",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "They hand a failure on: that the thread for the settings panicked, or that the TLS library could not be set up. What becomes of it is cannot_ask, which has a test."
   },
   {
     "file": "crates/main/updates/src/system.rs",

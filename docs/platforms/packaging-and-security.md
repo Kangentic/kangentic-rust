@@ -88,7 +88,7 @@ refused without `--signed`. Nobody signs a package of Linux, as nobody signs one
 - **On Windows** `scripts/port-sign-windows.mjs` signs the files beside the program first. Then Tauri's bundler calls it for the program, the uninstaller, the parts of
   the installer and the installer itself. A library that Microsoft signed keeps its signature.
 - **On macOS** `scripts/port-sign-mac.mjs` signs the files beside the program, and after the bundler all of the app, from the inside out: each library, the helper apps
-  of Chromium, its framework, and the app last. Each part keeps its rights. Every helper app may compile scripts (`allow-jit`), because Chromium runs its pages in the plain one, and without that right the window stays empty. The bundler could sign the app too, but it leaves out the files beside the program, asks for no timestamp, and goes on
+  of Chromium, its framework, and the app last. Each part keeps its rights, and the script stops when the app has lost one. Every helper app may compile scripts (`allow-jit`), because Chromium runs its pages in the plain one, and without that right the window stays empty. The bundler could sign the app too, but it leaves out the files beside the program, asks for no timestamp, and goes on
   without a word when nobody set the account of Apple. From the signed app the script makes the zip that an update takes, and the dmg once more. For a release it has
   Apple look at the app and at the dmg, and puts Apple's ticket on both.
 
@@ -96,8 +96,7 @@ At the end `scripts/port-check-signed.mjs` reads the signature of the installer 
 without a timestamp and on a signer that is neither we nor, on Windows, Microsoft. The signature has to lie in the file: one from the catalog of the Windows it runs on says nothing of another computer. A timestamp keeps a signature good after its certificate has ended, which for ours on Windows is
 after three days. On macOS it also fails on a program without the hardened runtime and on another team than ours.
 
-0.74.0 was one archive (`app.asar`) with an unpacked half for native modules, and its installer gave all Windows app containers the right to read the folder, which
-Electron 44.5 needs to start. Neither is needed here, so there is no list of unpacked files and no such grant.
+0.74.0 was one archive (`app.asar`) with an unpacked half for native modules. Here there is none, and no list of unpacked files.
 
 ### The names
 
@@ -109,10 +108,14 @@ An installer with it takes the place of the app that people have, so `crates/mai
 
 The app installs to `%LOCALAPPDATA%\Programs\<command>`, where 0.74.0 is. When 0.74.0 is there, the installer (`crates/app/installer/one-click.nsh`) takes its place:
 
-1. It waits up to half a minute until the app that started it has ended, and then ends every program that still runs from the folder.
-2. It waits up to half a minute until each program and library there can be written. When somebody else keeps one locked, it stops, and nothing has changed.
-3. It has the uninstaller of 0.74.0 remove that app, called as the installer of 0.74.0 calls it. The data stays. When that fails, everything is put back and the installer stops.
-4. It keeps the shortcuts, which lead to a program of the same name. One that the person took away stays away.
+1. It stops when another installer of the app is open, and shows that one. The installer of 0.74.0 counts too, because both take the same lock.
+2. It waits up to half a minute until the app that started it has ended, and then ends every program that still runs from the folder.
+3. It waits up to half a minute until each program and library there can be written, and each file in the folders that the app makes. When somebody else keeps one locked, it
+   stops, and nothing has changed.
+4. It has the uninstaller of 0.74.0 remove that app, called as the installer of 0.74.0 calls it. The data stays. When that fails, everything is put back and the installer stops.
+5. It keeps the shortcuts, which lead to a program of the same name. One that the person took away stays away.
+6. It gives all Windows app containers (`ALL APPLICATION PACKAGES`) the right to read the folder, as the installer of 0.74.0 does. Chromium shows no page when a folder has such a right for one
+   container and none for all. An installation goes on when Windows does not take it.
 
 **It ends no program of somebody else.** Installer and uninstaller look at what each process runs, and end only one whose program lies in the folder of the app, or in
 `chromium` or `conpty` there (`crates/app/installer/end-programs.nsh`). That takes the place of Tauri's own check. Tauri's asks the Restart Manager of Windows, which

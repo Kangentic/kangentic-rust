@@ -7,7 +7,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { ACCOUNTS, filesOf, isHigher, missingAccounts, whyNotDrafted, whyNotReady, whyNotWhole } from '../../scripts/port-release.mjs';
-import { releaseFile } from '../../scripts/port-release-files.mjs';
+import { OLDEST_MACOS, releaseFile } from '../../scripts/port-release-files.mjs';
+import { darwinVersionForMacos } from '../../scripts/patch-mac-update-info.js';
 import { staySignedIn } from '../../scripts/port-sign-windows.mjs';
 import { readWorkflow } from './helpers/read-workflow';
 import { RELEASE_WORKFLOW } from './helpers/release-workflow';
@@ -29,6 +30,11 @@ describe('whether a checkout can become a release', () => {
     const guard = read('crates/main/run-guard/src/lib.rs');
     expect(whyNotReady({ ...good, guard })).toEqual([expect.stringContaining('A maintainer takes these limits out first')]);
     expect(whyNotReady({ ...good, guard: undefined })).toHaveLength(1);
+    // Either limit alone would keep a released app from its users, and both names are still in that crate.
+    for (const limit of ['check_project', 'live_data_dirs', 'LiveDataDir']) {
+      expect(guard).toContain(limit);
+      expect(whyNotReady({ ...good, guard: `fn left() { ${limit}; }` }), limit).toHaveLength(1);
+    }
   });
 
   it.each([
@@ -89,6 +95,11 @@ describe('the files of a release', () => {
     expect([...new Set(made.flatMap(({ name, feed }) => [name, feed]))].filter(Boolean).sort()).toEqual(files);
   });
 
+  it('are offered to no Mac on which the app does not open', () => {
+    const { bundle } = JSON.parse(read('crates/app/tauri.macos.conf.json'));
+    expect(OLDEST_MACOS).toBe(darwinVersionForMacos(bundle.macOS.minimumSystemVersion));
+  });
+
   it('are refused when one is missing or too many', () => {
     expect(whyNotWhole('0.75.0', files)).toEqual([]);
     expect(whyNotWhole('0.75.0', [...files.filter((name) => name !== 'latest-mac.yml'), 'notes.txt'])).toEqual(['latest-mac.yml is missing', 'notes.txt is no file of a release']);
@@ -132,11 +143,15 @@ describe('the workflow of a release', () => {
   const guard = "    if: github.repository == 'Kangentic/kangentic'\n";
   const needs = (id: string) => /^ {4}needs: \[(.*)\]$/m.exec(jobs[id])?.[1].split(', ') ?? [];
 
-  it('refuses any other repo in its first job, with a sentence, before it takes anything', () => {
+  // Windows has a program of this name that starts a Linux, or none.
+  it.skipIf(process.platform === 'win32')('refuses any other repo in its first job, with a sentence', () => {
     const script = /run: \|\n((?: {10}.*\n)+)/.exec(jobs['right-repo'])![1].replace(/^ {10}/gm, '');
     const inRepo = (name: string) => spawnSync('bash', ['-c', script], { encoding: 'utf8', env: { ...process.env, GITHUB_REPOSITORY: name } });
     expect(inRepo('Kangentic/kangentic-rust')).toMatchObject({ status: 1, stdout: expect.stringContaining('::error::Releases are made in Kangentic/kangentic only') });
     expect(inRepo('Kangentic/kangentic').status).toBe(0);
+  });
+
+  it('takes nothing in its first job', () => {
     expect(jobs['right-repo']).toContain('    permissions: {}\n');
     expect(jobs['right-repo']).not.toMatch(/uses:|secrets|\$\{\{/);
   });
@@ -154,6 +169,14 @@ describe('the workflow of a release', () => {
   it('asks whether every level passed, whether it is a new version and whether the accounts are there, before it builds', () => {
     for (const command of ['port-ci/may-ship.mjs', 'port-release.mjs ready "$VERSION"', 'port-release.mjs accounts']) expect(jobs.ready).toContain(command);
     expect(jobs.ready).toContain('WHOM: users');
+  });
+
+  it('installs the packages of Linux on four systems before it hands them over', () => {
+    const before = jobs.linux.slice(0, jobs.linux.indexOf('Hand them over'));
+    for (const install of [
+      'fedora:latest dnf install -y --nogpgcheck', 'opensuse/tumbleweed:latest zypper --non-interactive --no-gpg-checks install',
+      'debian:stable sh -c \'apt-get update -qq && apt-get install -y "$0"\'', 'ubuntu:24.04 sh -c \'apt-get update -qq && apt-get install -y "$0"\'',
+    ]) expect(before).toContain(install);
   });
 
   it('makes one draft and publishes nothing, and only that job may write', () => {

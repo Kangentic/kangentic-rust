@@ -22,6 +22,8 @@ const { expectedReleaseAssets } = createRequire(import.meta.url)('./release-asse
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const VERSION = /^\d+\.\d+\.\d+$/;
 const NOTES = path.join(ROOT, 'RELEASE_NOTES.md');
+/** The two limits of the port: only its test projects, and never the folder of the installed app. Either one stops a released app. */
+const LIMITS = /\b(?:check_project|live_data_dirs|LiveDataDir)\b/;
 
 /** What a release is built with, and which part of it fails without. Names only: the values are in the settings of the desktop repo. */
 export const ACCOUNTS = {
@@ -55,7 +57,7 @@ export function whyNotReady({ version, manifest, guard, newest, notes }) {
   const reasons = [];
   const here = /\[workspace\.package\]\r?\nversion = "([^"]+)"/.exec(manifest)?.[1];
   if (here !== version) reasons.push(`Cargo.toml has the version ${here}, and not ${version}. node scripts/port-version.mjs ${version} changes it`);
-  if (guard === undefined || /\bcheck_project\b/.test(guard)) {
+  if (guard === undefined || LIMITS.test(guard)) {
     reasons.push('crates/main/run-guard still keeps the app away from the data and the projects of its users, so a released app would refuse to start. A maintainer takes these limits out first');
   }
   if (!VERSION.test(newest ?? '')) reasons.push('nobody says which version people have');

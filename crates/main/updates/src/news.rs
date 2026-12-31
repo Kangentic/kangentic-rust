@@ -22,8 +22,9 @@ use kangentic_startup::updater::{
 };
 use tokio::runtime::Handle;
 
+use crate::engine::{Engine, EngineParts, Here};
 use crate::net::SystemNet;
-use crate::{Engine, EngineParts, Here, InstallPrograms};
+use crate::system::{InstallPrograms, can_write, idle_seconds, kernel_version, processor};
 
 /// See the module.
 pub struct News {
@@ -74,8 +75,8 @@ impl News {
             here: Here {
                 version: version.clone(),
                 system: platform,
-                processor: crate::processor(),
-                kernel: crate::kernel_version(),
+                processor: processor(),
+                kernel: kernel_version(),
                 program: program.executable.clone(),
                 resources: program.resources.clone(),
                 caches: caches_folder(platform, |name| std::env::var_os(name).map(PathBuf::from)),
@@ -100,8 +101,8 @@ impl News {
                 outside: Rc::new(Outside {
                     http: Arc::clone(&parts.http),
                     off_main: parts.off_main,
-                    can_write: crate::can_write,
-                    idle_seconds: crate::idle_seconds,
+                    can_write,
+                    idle_seconds,
                 }),
                 timers: Rc::clone(&parts.timers),
                 tasks: Rc::clone(&parts.tasks),
@@ -143,7 +144,8 @@ fn caches_folder(system: Platform, variable: impl Fn(&str) -> Option<PathBuf>) -
     let folder = |name| variable(name).filter(|folder| folder.is_absolute());
     let home = || folder("HOME");
     match system {
-        Platform::Windows => folder("LOCALAPPDATA"),
+        Platform::Windows => folder("LOCALAPPDATA")
+            .or_else(|| Some(folder("USERPROFILE")?.join("AppData").join("Local"))),
         Platform::MacOs => home().map(|home| home.join("Library").join("Caches")),
         Platform::Linux => folder("XDG_CACHE_HOME").or_else(|| Some(home()?.join(".cache"))),
     }
@@ -300,6 +302,11 @@ mod tests {
         let library = home.join("Library").join("Caches");
         for (system, variable, caches) in [
             (Platform::Windows, "LOCALAPPDATA", home.clone()),
+            (
+                Platform::Windows,
+                "USERPROFILE",
+                home.join("AppData").join("Local"),
+            ),
             (Platform::MacOs, "HOME", library),
             (Platform::Linux, "HOME", home.join(".cache")),
             (Platform::Linux, "XDG_CACHE_HOME", home.clone()),

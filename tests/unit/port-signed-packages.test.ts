@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { faultsOf, signatureOfMac } from '../../scripts/port-check-signed.mjs';
-import { addOpener, identityIn, insideOut, missingOfAccount as missingOfApple, programsOfMac } from '../../scripts/port-sign-mac.mjs';
+import { addOpener, identityIn, insideOut, missingOfAccount as missingOfApple, missingRights, programsOfMac } from '../../scripts/port-sign-mac.mjs';
 import { findSignTool, missingOfAccount, programsIn, quote, signatureInside, THROWAWAY } from '../../scripts/port-sign-windows.mjs';
 
 const good = { file: 'app.exe', status: 'Valid', kind: 'Authenticode', signer: THROWAWAY, hasTimestamp: true };
@@ -186,6 +186,18 @@ describe('signing on a Mac', () => {
     expect(identityIn(lines, /^Developer ID Application: .* \(TEAM123456\)$/)).toBe('B'.repeat(40));
     expect(() => identityIn(lines, 'Nobody')).toThrow('have 0 certificates');
     expect(() => identityIn(`${lines}\n${line(3, 'C', THROWAWAY)}`, THROWAWAY)).toThrow('have 2 certificates');
+  });
+
+  it('misses a right that signing took away', () => {
+    const wanted = fs.readFileSync(path.resolve(__dirname, '../../crates/app/installer/entitlements.plist'), 'utf8');
+    // `codesign` writes all in one line.
+    const told = wanted.replace(/<!--[\s\S]*?-->/g, '').replace(/\s*\n\s*/g, '');
+    expect(missingRights(wanted, told)).toEqual([]);
+    const library = 'com.apple.security.cs.disable-library-validation';
+    expect(missingRights(wanted, told.replace(`<key>${library}</key><true/>`, ''))).toEqual([library]);
+    expect(missingRights(wanted, told.replace(`<key>${library}</key><true/>`, `<key>${library}</key><false/>`))).toEqual([library]);
+    expect(missingRights(wanted, '')).toHaveLength(4);
+    expect(() => missingRights('', told)).toThrow('names none');
   });
 
   it('names what nobody set for the account of Apple', () => {

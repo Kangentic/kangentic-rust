@@ -102,8 +102,6 @@ mod page_step;
 mod pages;
 #[cfg(not(target_family = "wasm"))]
 mod preview;
-#[cfg(target_os = "linux")]
-mod relauncher;
 #[cfg(test)]
 #[path = "../tests/rules.rs"]
 mod rules;
@@ -150,7 +148,7 @@ fn main() -> std::process::ExitCode {
         return code;
     }
     #[cfg(target_os = "linux")]
-    if let Some(code) = relauncher::helped() {
+    if let Some(code) = kangentic_program::relauncher::helped() {
         return code;
     }
     match run() {

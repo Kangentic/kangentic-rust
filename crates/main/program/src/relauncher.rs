@@ -53,7 +53,14 @@ pub fn helped() -> Option<ExitCode> {
     });
     Some(match opened {
         Ok(_) => ExitCode::SUCCESS,
-        Err(_) => ExitCode::FAILURE,
+        Err(error) => {
+            // The old app read this, and is gone as a rule. Then nobody hears it.
+            let _ = writeln!(
+                std::io::stderr(),
+                "kangentic-app: the app does not open again: {error}"
+            );
+            ExitCode::FAILURE
+        }
     })
 }
 

@@ -3,9 +3,10 @@
 
 use std::path::Path;
 
+use kangentic_shared_domain::missing_file::is_not_found;
 use kangentic_startup::updater::quote_shell_path;
 
-use super::Programs;
+use super::{Ended, Programs};
 use crate::fault::Fault;
 
 /// Names another package manager, to try each of them on one computer.
@@ -99,10 +100,16 @@ fn manager(programs: &dyn Programs, package: LinuxPackage) -> String {
     let named = programs.variable(MANAGER_VARIABLE).unwrap_or_default();
     let named = named.trim();
     let all = package.managers();
-    if !named.is_empty() && programs.has(named) {
-        return named.to_owned();
-    }
-    let found = all.iter().find(|name| programs.has(name));
+    let is_of_name = |letter: char| letter.is_ascii_alphanumeric() || "_-".contains(letter);
+    let looked_for = if named.is_empty() {
+        all
+    } else if named.chars().all(is_of_name) {
+        &[named][..]
+    } else {
+        tracing::warn!("[UPDATER] {MANAGER_VARIABLE} names no program, so it is passed over");
+        all
+    };
+    let found = looked_for.iter().find(|name| programs.has(name));
     // Without any, the first one fails and says so.
     (*found.unwrap_or(&all[0])).to_owned()
 }
@@ -143,9 +150,17 @@ fn run_as_root(
 
 fn ended_by(programs: &dyn Programs, name: &str, arguments: &[String]) -> Result<(), Fault> {
     tracing::info!("[UPDATER] Executing: {name}");
-    let ended = programs
-        .run(name, arguments)
-        .map_err(|error| Fault::of_system(&format!("Cannot start {name}"), &error))?;
+    let ended = match programs.run(name, arguments) {
+        // As a shell tells it.
+        Err(error) if is_not_found(&error) => Ended {
+            code: Some(127),
+            errors: format!("{name}: not found"),
+            ..Ended::default()
+        },
+        ended => {
+            ended.map_err(|error| Fault::of_system(&format!("Cannot start {name}"), &error))?
+        }
+    };
     match ended.code {
         Some(0) => Ok(()),
         Some(code) => {
@@ -163,7 +178,7 @@ mod tests {
     use std::collections::HashSet;
 
     use super::super::fake::FakePrograms;
-    use super::super::{After, Ended, Installer};
+    use super::super::{After, Installer};
     use super::*;
     use crate::download::CheckedFile;
 
@@ -270,6 +285,18 @@ mod tests {
         let asked = programs.asked();
         assert_eq!(asked.len(), 2);
         assert!(asked[1].ends_with("|apt-get install -f -y"), "{asked:?}");
+
+        let missing = Ended {
+            code: Some(1),
+            ..Ended::default()
+        };
+        let command = format!("dpkg -i {FILE}");
+        let programs = FakePrograms {
+            ends_for: Some((Box::leak(command.into_boxed_str()), missing)),
+            ..with(&["pkexec", "dpkg"])
+        };
+        installed(&programs, LinuxPackage::Deb).unwrap();
+        assert_eq!(programs.asked().len(), 2);
     }
 
     /// The updater knows a closed prompt by these words.
@@ -299,7 +326,19 @@ mod tests {
         assert_eq!(manager(&named(" rpm "), LinuxPackage::Rpm), "rpm");
         assert_eq!(manager(&named("a; b"), LinuxPackage::Rpm), "dnf");
         assert_eq!(manager(&with(&[]), LinuxPackage::Rpm), "zypper");
+        // One that is not there is no reason to look for others.
+        assert_eq!(manager(&named("yum"), LinuxPackage::Rpm), "zypper");
         assert!(installed(&named("pacman"), LinuxPackage::Rpm).is_err());
+    }
+
+    #[test]
+    fn a_program_that_is_not_there_ends_as_a_shell_says_it() {
+        let programs = FakePrograms {
+            misses: true,
+            ..with(&["dnf"])
+        };
+        let failed = installed(&programs, LinuxPackage::Rpm).unwrap_err();
+        assert_eq!(failed.message, "Command sudo exited with code 127");
     }
 
     #[test]
