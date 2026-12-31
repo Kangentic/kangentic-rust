@@ -89,8 +89,12 @@ async function firstLaunch(run: Run): Promise<{ app: ElectronApplication; page: 
   return launched;
 }
 
-async function relaunch(run: Run): Promise<{ app: ElectronApplication; page: Page }> {
+async function relaunch(run: Run, taskWindows = 0): Promise<{ app: ElectronApplication; page: Page }> {
   const launched = await launchApp({ dataDir: run.dataDir, extraEnv: run.environment });
+  // A page that loads again before its windows are back saves that there are none, in both programs.
+  if (taskWindows > 0) {
+    await launched.page.getByTestId('task-detail-dialog').nth(taskWindows - 1).waitFor({ state: 'visible', timeout: 20_000 });
+  }
   await launched.page.evaluate((folder) => window.electronAPI.projects.openByPath(folder), run.projectPath);
   await launched.page.reload();
   await dismissOnboardingChecklist(launched.page);
@@ -476,7 +480,7 @@ test('the task windows of a project come back after a switch away and after a re
       return JSON.stringify(previous) === JSON.stringify(shown);
     }, { intervals: [500] }).toBe(true);
     await closeAppAndWaitForExit(app);
-    const second = await relaunch(run);
+    const second = await relaunch(run, titles.length);
     app = second.app;
     page = second.page;
     for (const taskId of taskIds) await waitForTaskSession(page, taskId, 30_000);

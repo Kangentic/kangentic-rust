@@ -204,6 +204,8 @@ test.describe('Command Terminal restart', () => {
     // === Phase 2: the relaunch ===
     launched = await launchApp({ dataDir, extraEnv: launchEnv });
     ({ app, page } = launched);
+    // A page that loads again before its windows are back saves that there are none, in both programs.
+    await page.locator('[data-testid="task-detail-dialog"]').waitFor({ state: 'visible', timeout: 20_000 });
     await page.evaluate((folder) => window.electronAPI.projects.openByPath(folder), projectPath);
     await page.reload();
     await dismissOnboardingChecklist(page);
@@ -257,6 +259,7 @@ test.describe('Command Terminal restart', () => {
   test('a real pty host crash brings the terminal back in its slot, under its tag', async () => {
     test.setTimeout(120_000);
     const { app, page } = await launchApp({ dataDir, extraEnv: launchEnv });
+    await page.locator('[data-testid="task-detail-dialog"]').waitFor({ state: 'visible', timeout: 20_000 });
     await page.evaluate((folder) => window.electronAPI.projects.openByPath(folder), projectPath);
     await page.reload();
     await dismissOnboardingChecklist(page);
