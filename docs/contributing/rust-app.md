@@ -397,8 +397,8 @@ The run plays three things:
   `assert!` with two conditions counts once, so write two. What runs inside a poll or a `toPass`, and what is made once for a whole file, is
   not counted. A `beforeEach` and an `afterEach` count in each case. In a loop each turn counts. Where the number of turns changes from play to play,
   join the claims into one in the old file first, and write the same in Rust.
-- **The port, broken on purpose in five ways:** no push arrives, no terminal shows anything, typed text is lost, a task stays where it is, and
-  an agent ends at once. `scripts/port-spec/breaks.mjs` has them. Both files have to fail the same cases on each.
+- **The port, broken on purpose in six ways:** no push arrives, no terminal shows anything, typed text is lost, a task stays where it is, what a
+  user sets, attaches or deletes is forgotten, and an agent ends at once. `scripts/port-spec/breaks.mjs` has them. Both files have to fail the same cases on each.
 
 The last job, `Proof, list`, has the answer: which files are proven, which differ and in what, and the cases that no break makes fail. It also
 names those of `tests/app/specs-left-out.json`, which play on 0.74.0 alone. Look at the cases that no break makes fail by hand: break the app

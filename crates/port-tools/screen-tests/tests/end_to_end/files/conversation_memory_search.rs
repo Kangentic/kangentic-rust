@@ -77,10 +77,11 @@ fn finds_what_was_said() {
     set_timeout(90_000);
     let name = "conversation-memory-search";
     let data = Data::new(name);
-    // The program looks for the transcripts in the home folder of its user.
-    let home = data.path().join("home");
-    fs::create_dir_all(&home).expect("a home folder");
-    let place = home.display().to_string();
+    // The program looks for the transcripts in the home folder of its user. Beside the data folder, because the port refuses to start
+    // when its data is around the place where the real app of that user would have its own.
+    let home =
+        Data::in_folder(&std::env::temp_dir().join(format!("{name}-home-{}", std::process::id())));
+    let place = home.path().display().to_string();
     let desk = Desk::open(
         data,
         name,
@@ -96,6 +97,7 @@ fn finds_what_was_said() {
     let row = session_of_task(page, &task).expect("the session of the task");
     let folder = row["cwd"].as_str().expect("the folder of the session");
     let transcript = home
+        .path()
         .join(".claude/projects")
         .join(slug(folder))
         .join(format!("{conversation}.jsonl"));

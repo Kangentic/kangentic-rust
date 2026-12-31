@@ -29,9 +29,9 @@ const inPage = (body) => `{
   }
 }`;
 
-/** Answers this message as the core does, and never asks it. */
-const unasked = (name, answer) => `core.invoke = (command, members) => (
-      command === 'core_request' && members.name === ${JSON.stringify(name)} ? Promise.resolve(${JSON.stringify(answer)}) : invoke(command, members)
+/** Answers these messages as the core does, and never asks it. */
+const unasked = (names, answer) => `core.invoke = (command, members) => (
+      command === 'core_request' && ${JSON.stringify(names)}.includes(members.name) ? Promise.resolve(${JSON.stringify(answer)}) : invoke(command, members)
     );`;
 
 export const BREAKS = {
@@ -44,7 +44,7 @@ export const BREAKS = {
   },
   // Its text comes while it prints, and as a whole when somebody asks. A canvas draws its letters in a font.
   'no terminal shows anything': {
-    page: inPage(`${unasked('session:getScrollback', '""')}
+    page: inPage(`${unasked(['session:getScrollback'], '""')}
     const answered = core.invoke;
     core.invoke = (command, members) => {
       if (command === 'terminal_join') silence(members.updates);
@@ -57,7 +57,20 @@ export const BREAKS = {
   'typed text is lost': {
     page: inPage("core.invoke = (command, members) => (command === 'terminal_type' ? Promise.resolve(null) : invoke(command, members));"),
   },
-  'a task stays where it is': { page: inPage(unasked('task:move', 'null')) },
+  'a task stays where it is': { page: inPage(unasked(['task:move'], 'null')) },
+  // For the cases about settings, files and projects. The language has a way of its own, by the arguments of the window. The Git in `broken/`
+  // stands for an app that leaves something in the home folder.
+  'what a user sets, attaches or deletes is forgotten': {
+    page: inPage(`${unasked(['config:set', 'attachment:add', 'project:delete'], 'null')}
+    const kept = core.invoke;
+    core.invoke = async (command, members) => {
+      const answer = await kept(command, members);
+      const isSettings = command === 'core_request' && ['config:get', 'config:getGlobal'].includes(members.name) && typeof answer === 'string';
+      return isSettings ? answer.replace(/"displayLanguage":"[^"]*"/, '"displayLanguage":"en"') : answer;
+    };
+    window.__kangenticWindowArguments = window.__kangenticWindowArguments?.filter((one) => !one.startsWith('--kangentic-locale='));`),
+    environment: { PATH: [path.join(ROOT, 'scripts', 'port-spec', 'broken'), process.env.PATH].join(path.delimiter) },
+  },
   // Node loads it before the mock agent, and nothing else is ended by it.
   'an agent ends at once': { environment: { NODE_OPTIONS: `--require=${path.join(ROOT, 'scripts', 'port-spec', 'end-agents.cjs')}` } },
 };
