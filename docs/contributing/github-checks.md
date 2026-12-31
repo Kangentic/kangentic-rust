@@ -59,12 +59,12 @@ The file says where a job runs and what it waits for. What the job does is one c
 | New Lines | `node scripts/port-ci.mjs new-lines` | |
 | macOS Compile | `node scripts/port-ci.mjs macos` | |
 | Build UI (for UI tests) | `node scripts/port-ci.mjs page` | |
-| Build Tests (for UI tests) | `node scripts/port-ci.mjs screen-program` | |
+| Build Tests (for UI and E2E tests) | `node scripts/port-ci.mjs screen-program` | |
 | Build App (for E2E tests) | `node scripts/port-ci.mjs programs`, and `original` when `main` has none | |
 | Build UI (for E2E tests) | `node scripts/port-ci.mjs app-pages`, which is `app-page` and `canvas-page` at once | |
 | Integration Test, in the container, in three parts | `node scripts/port-box.mjs ignored 1/3` | |
 | UI Test, in parts | `node scripts/port-ci.mjs screens 1/12` | the UI test page, the program of the tests in Rust and the app pages |
-| E2E Test, in parts | `node scripts/port-ci.mjs end-to-end 1/8` | the app and the app pages |
+| E2E Test, in parts | `node scripts/port-ci.mjs end-to-end 1/8` | the app, the programs of the tests in Rust and the app pages |
 | Complete | `node scripts/port-ci/gate.mjs` | all |
 
 `page`, `app-page`, `programs` and `canvas-page` need Linux, because their tools are fetched for Linux. On another system `node scripts/port-spec.mjs <file>`
@@ -269,9 +269,9 @@ the whole check is called `Result` then, and a part has no such job. So neither 
 `system=windows` on the desktop of the computer itself, with the parts in the head of `scripts/port-ci/window.mjs`. On Linux it plays `drive` without a name. The head of `scripts/port-box/window.mjs` says what each part does. `package` as the only name builds the deb and the rpm in place of that, installs them on four systems and opens one.
 The pictures stay at the run for three days. No pull request starts either, because one part takes longer than the whole check may.
 
-`proof` shows that files of the screen tests in Rust can take the place of those in TypeScript. [The Rust app](rust-app.md) says what it plays. Three jobs
-build the page and the program of the tests in Rust, with the commands of the whole check, and the page of the frozen Electron app. Four parts share the files by their
-seconds, and the last job makes one list, which stays at the run for 14 days. So a proof takes four computers at most. A part is red only
+`proof` shows that end to end files in Rust can take the place of those in TypeScript. [The Rust app](rust-app.md) says what it plays. Three jobs
+build the pages, both apps and the tests in Rust, with the commands of the whole check. Four parts share the files by their
+seconds and play them in the test container, and the last job makes one list, which stays at the run for 14 days. So a proof takes four computers at most. A part is red only
 when it could not play, and its files are `not played` in the list. A file that differs makes the last job red.
 
 ## Changing it

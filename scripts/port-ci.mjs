@@ -31,7 +31,6 @@
 //
 //   node scripts/port-ci.mjs crates [2/3] <names>
 //                                              clippy and the tests of a few crates, or of a part of them
-//   node scripts/port-ci.mjs original-page     builds the page of the frozen Electron app into dist/ui-bundle, for the proof
 //   node scripts/port-ci.mjs proof <2/4> <names>
 //                                              plays the second of four parts of the proof that files in Rust can take the place of those in
 //                                              TypeScript (scripts/port-spec/same-tests.mjs). `list` in place of the part joins what all found
@@ -87,7 +86,7 @@ import { HELD } from './port-own-parts.mjs';
 import { bindgenPlace } from './port-page-tests.mjs';
 import { allSpecs, readGroups } from './port-spec/files.mjs';
 import { pairOf } from './port-spec/proof.mjs';
-import { isRust } from './port-spec/rust-screens.mjs';
+import { isRust, TARGETS } from './port-spec/rust-screens.mjs';
 import { parseShardArgument } from './ui-shard-plan.mjs';
 
 /** On Linux GitHub's checkout stands at the place of the test container too, so both can use one cache. The job says where. */
@@ -95,8 +94,9 @@ const ROOT = process.env.PORT_CI_ROOT || path.resolve(path.dirname(fileURLToPath
 const PAGE = path.join(ROOT, 'dist', 'port-ci', 'page');
 const APP_PAGE = path.join(ROOT, 'dist', 'port-ci', 'app-page');
 const CANVAS_PAGE = path.join(APP_PAGE, 'viewer');
-const SCREEN_PROGRAM = path.join(ROOT, 'dist', 'port-ci', 'screen-program', 'screens');
-const ORIGINAL_PAGE = path.join(ROOT, 'dist', 'ui-bundle');
+const TEST_PROGRAMS = path.join(ROOT, 'dist', 'port-ci', 'screen-program');
+const SCREEN_PROGRAM = path.join(TEST_PROGRAMS, TARGETS.ui);
+const PROGRAMS_FOLDER = path.join(ROOT, 'dist', 'port-ci', 'programs');
 const PROOF = path.join(ROOT, 'dist', 'port-ci', 'proof');
 
 /** The packages that setup.sh of the test container installs, so there is one list. */
@@ -209,19 +209,15 @@ function electronScreens(words) {
 /** The page with the tools for developers, which the terminal files and `npm run test:screens` play. */
 const page = () => play([{ label: 'the page of the screen tests', command: 'node', args: ['scripts/port-ci/page.mjs', 'tests', PAGE], stopsTheRest: true }]);
 
-/** The screen tests that are written in Rust, as one program for all parts. */
-const screenProgram = () => play([{ label: 'the program of the screen tests', command: 'node', args: ['scripts/port-spec/rust-screens.mjs', SCREEN_PROGRAM] }]);
-
-/** The page of the frozen Electron app. The proof plays both kinds of files on it. */
-const originalPage = () => play([{ label: 'the page of the Electron app', command: 'node', args: ['scripts/build-ui-bundle.mjs'] }]);
+/** The screen tests and the end to end tests that are written in Rust, each as one program for all parts. */
+const screenProgram = () => play([{ label: 'the programs of the tests in Rust', command: 'node', args: ['scripts/port-spec/rust-screens.mjs', TEST_PROGRAMS] }]);
 
 /** A part of the proof, or `list`. A file that differs makes only the list red, so a red part is one that could not play. */
 function proof([part, ...words]) {
   const known = { specs: allSpecs(ROOT), groups: readGroups(ROOT) };
   const pairs = words.map((word) => pairOf(word, known));
   if (pairs.length === 0) throw new Error('Name at least one file that is there in both kinds');
-  const same = (label, files, environment = {}, ...more) => play([{ label, command: 'node', args: ['scripts/port-spec/same-tests.mjs', ...files, ...more], environment }]);
-  if (part === 'list') return same('each file is proven', [...new Set(pairs.map((pair) => pair.old))], {}, '--join', PROOF);
+  if (part === 'list') return play([{ label: 'each file is proven', command: 'node', args: ['scripts/port-spec/same-tests.mjs', ...new Set(pairs.map((pair) => pair.old)), '--join', PROOF] }]);
 
   const { shardIndex, shardTotal } = parseShardArgument(part);
   const { files, seconds } = proofShards(ROOT, pairs.map((pair) => pair.old), shardTotal)[shardIndex - 1];
@@ -229,11 +225,14 @@ function proof([part, ...words]) {
     console.log(`== part ${part} has no file, because there are fewer files than parts`);
     return [];
   }
-  if (!hasPage() || !hasScreenProgram() || !fs.existsSync(path.join(ORIGINAL_PAGE, 'index.html'))) throw new Error('The proof needs both pages and the program: page, original-page and screen-program');
   console.log(`== ${files.length} files, about ${Math.round(seconds)} seconds of cases in one play`);
-  return same(`proof, part ${part}`, files, {
-    PORT_SPEC_PAGE: PAGE, PORT_SPEC_ORIGINAL_PAGE: ORIGINAL_PAGE, PORT_SPEC_TESTS: SCREEN_PROGRAM, CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS: 'true',
-  }, '--write', path.join(PROOF, `part-${shardIndex}.json`));
+  withTestProgram();
+  const status = statusOf(['scripts/port-box.mjs', 'proof', ...files]) ?? 1;
+  const found = path.join(ROOT, 'dist', 'port-box', 'proof.json');
+  if (status !== 0 || !fs.existsSync(found)) return [{ label: `proof, part ${part}`, text: 'The container could not play it. It says why, in the log\n' }];
+  fs.mkdirSync(PROOF, { recursive: true });
+  fs.copyFileSync(found, path.join(PROOF, `part-${shardIndex}.json`));
+  return [];
 }
 
 /** The page the program shows, in the folder that port-box.mjs takes it from. */
@@ -247,7 +246,7 @@ async function programs() {
   if (failures.length > 0) return failures;
   const { packages, target_directory: target } = metadata();
   const files = programFiles(packages);
-  console.log(`== ${files.join(', ')}: ${keepPrograms(files, path.join(target, 'debug'), path.join(CI_FOLDER, 'programs'))} MB`);
+  console.log(`== ${files.join(', ')}: ${keepPrograms(files, path.join(target, 'debug'), PROGRAMS_FOLDER)} MB`);
   return failures;
 }
 
@@ -265,12 +264,19 @@ export const appPagesSteps = () => [
 ];
 const appPages = () => play(appPagesSteps());
 
+/** Puts the end to end tests in Rust beside the programs they start, from where the container takes them all. */
+function withTestProgram() {
+  const [from, to] = [TEST_PROGRAMS, PROGRAMS_FOLDER].map((folder) => path.join(folder, TARGETS.e2e));
+  if (fs.existsSync(PROGRAMS_FOLDER)) fs.copyFileSync(from, to);
+}
+
 /** Container and all. It says itself why a file failed. `more` are switches of port-box.mjs. */
 function endToEnd(words, more = []) {
   const { shardIndex, shardTotal } = parseShardArgument(words[0]);
   const { files, seconds } = programShards(ROOT, shardTotal)[shardIndex - 1];
   if (files.length === 0) throw new Error(`Part ${words[0]} has no file, and a run with nothing in it would pass.`);
   console.log(`== ${files.length} files, about ${Math.round(seconds)} seconds of cases`);
+  withTestProgram();
   return statusOf(['scripts/port-box.mjs', 'specs', ...files, ...more]) ?? 1;
 }
 
@@ -540,7 +546,6 @@ const JOBS = {
   'app-pages': appPages,
   original,
   'screen-program': screenProgram,
-  'original-page': originalPage,
   proof,
   screens,
   specs,

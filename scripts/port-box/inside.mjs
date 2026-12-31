@@ -14,6 +14,7 @@
 //                    runs both each time
 //   specs [groups or files] [switches of port-spec.mjs]   plays end to end files of the original, or with --screens the
 //                    files of the screens, on a page that was built outside
+//   proof <files>    whether end to end files in Rust can take the place of the old ones (scripts/port-spec/same-tests.mjs)
 //   window [parts]    drives the real window. window.mjs has the parts
 //   package          builds the deb and the rpm, and compares what is in them with the list
 //   bench [steps] [--rounds=3] [--profile]   counts how many busy agents the original and the port carry (scripts/port-bench/ladder.mjs).
@@ -28,6 +29,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { testCount, whyItFailed } from '../port-check-output.mjs';
 import { isTestBox } from '../port-spec/box.mjs';
+import { BUILT_ELSEWHERE, TARGETS } from '../port-spec/rust-screens.mjs';
 import { APP, docTestArguments, examplesToBuild, hasDocTests, PROGRAMS, RUNNING_AGENT, WITH_TOOLS } from '../port-ci/steps.mjs';
 import { measure } from '../port-lines.mjs';
 import { parseShardArgument, planShards } from '../ui-shard-plan.mjs';
@@ -559,6 +561,8 @@ export function takePrograms(from = '/box/in/programs', target = path.join(ROOT,
 async function portForSpecs(words) {
   if (!takePrograms()) return buildPort(words);
   takeScreens();
+  // Its own files in Rust play the end to end tests, and they came too.
+  process.env[BUILT_ELSEWHERE[TARGETS.e2e]] = path.join(ROOT, 'target', 'debug', TARGETS.e2e);
   console.log('== the programs of the port came from outside, so nothing is compiled');
   return true;
 }
@@ -632,6 +636,16 @@ async function tools(...words) {
   return status ?? 2;
 }
 
+/** Whether end to end files in Rust can take the place of the old ones. */
+async function proof(...files) {
+  if (!await portForSpecs([])) return 2;
+  const { status, text } = await shown('xvfb-run', [
+    '-a', process.execPath, path.join('scripts', 'port-spec', 'same-tests.mjs'), ...files, '--write', '/box/out/proof.json',
+  ], { CI: '1' });
+  write([text]);
+  return status ?? 2;
+}
+
 async function specs(...words) {
   const { allSpecs, isRustOnly, readGroups, specsNamed } = await import('../port-spec/files.mjs');
   const { resultsFolder } = await import('../port-spec.mjs');
@@ -672,7 +686,7 @@ async function specs(...words) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [what, ...rest] = process.argv.slice(2);
-  const work = { packages, test, ignored, lines, mutants, specs, bench, tools, window: windowParts, package: packageFiles }[what];
+  const work = { packages, test, ignored, lines, mutants, specs, proof, bench, tools, window: windowParts, package: packageFiles }[what];
   if (!work) throw new Error(`inside.mjs has no ${what}`);
   process.exitCode = await work(...rest);
 }

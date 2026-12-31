@@ -17,7 +17,7 @@ export const RUST_SCREENS = `${RUST_PROGRAM}/screens`;
 const WHOLE_PROGRAM = `${RUST_PROGRAM}/end_to_end`;
 /** Where the files of each tier are. Each tier has a program of its own, and `TARGETS` has its name. */
 export const RUST_FOLDERS = { ui: RUST_SCREENS, e2e: `${WHOLE_PROGRAM}/files` };
-const TARGETS = { ui: 'screens', e2e: 'end-to-end' };
+export const TARGETS = { ui: 'screens', e2e: 'end-to-end' };
 
 export const tierOf = (spec) => spec.split('/')[0];
 
@@ -96,7 +96,7 @@ export function rustTextKey(root, file) {
 }
 
 /** Names a program that another computer has built. */
-const BUILT_ELSEWHERE = { screens: 'PORT_SPEC_TESTS', 'end-to-end': 'PORT_SPEC_END_TO_END_TESTS' };
+export const BUILT_ELSEWHERE = { screens: 'PORT_SPEC_TESTS', 'end-to-end': 'PORT_SPEC_END_TO_END_TESTS' };
 
 /** The program that plays the files of a tier. */
 export const programOfTier = (root, tier) => rustProgram(root, TARGETS[tier]);
@@ -165,7 +165,9 @@ export async function playRust({ root, program, specs, fileOf, output, workers, 
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const copy = path.resolve(process.argv[2]);
-  fs.mkdirSync(path.dirname(copy), { recursive: true });
-  fs.copyFileSync(rustProgram(path.resolve(path.dirname(process.argv[1]), '..', '..')), copy);
+  const folder = path.resolve(process.argv[2]);
+  fs.mkdirSync(folder, { recursive: true });
+  for (const target of Object.values(TARGETS)) {
+    fs.copyFileSync(rustProgram(path.resolve(path.dirname(process.argv[1]), '..', '..'), target), path.join(folder, target));
+  }
 }

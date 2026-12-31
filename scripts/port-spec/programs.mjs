@@ -13,7 +13,7 @@ import { installWindow } from './box-page.mjs';
 import { isTestBox } from './box.mjs';
 import { VM_MARK } from './end-to-end.mjs';
 import { fileOf, helpersOf } from './files.mjs';
-import { bridgeScript } from './page-bridge.mjs';
+import { breakOf, bridgeScript } from './page-bridge.mjs';
 import { isRust, playRust, programOfTier } from './rust-screens.mjs';
 import { startServer } from './serve.mjs';
 import { readShapes } from './shapes.mjs';
@@ -69,12 +69,12 @@ function keyOf(root, program) {
 }
 
 /** What the Rust side of the end to end files cannot work out: the scripts of a page of the port, where it is served, and the versions. */
-function partsOfAPage(root, server) {
+function partsOfAPage(root, server, environment) {
   const table = readTable(root);
   const versionIn = (...parts) => JSON.parse(fs.readFileSync(path.join(root, ...parts, 'package.json'), 'utf8')).version;
   return {
     window: installWindow.toString(),
-    bridge: bridgeScript({ ...table, platform: process.platform }, readShapes(root, table)),
+    bridge: breakOf(environment) + bridgeScript({ ...table, platform: process.platform }, readShapes(root, table)),
     server: server ? `http://localhost:${server.port}/` : null,
     versions: { original: versionIn('node_modules', 'electron'), port: versionIn() },
   };
@@ -93,7 +93,7 @@ export async function playPrograms({ root, files, output, environment, play }) {
     const parts = path.join(output, 'page-parts.json');
     try {
       fs.mkdirSync(output, { recursive: true });
-      fs.writeFileSync(parts, JSON.stringify(partsOfAPage(root, server)));
+      fs.writeFileSync(parts, JSON.stringify(partsOfAPage(root, server, environment)));
       await playRust({ root, program, specs: inRust, fileOf, output, workers: 1, environment: { ...environment, PORT_SPEC_PAGE_PARTS: parts } });
     } finally {
       await server?.close();

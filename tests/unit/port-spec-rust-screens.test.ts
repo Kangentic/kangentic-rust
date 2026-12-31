@@ -12,8 +12,9 @@ import { listCases, openResults } from '../../scripts/port-spec/results.mjs';
 import { casesIn, chromiumProgram, isRust, partsOf, RUST_SCREENS, rustTextKey } from '../../scripts/port-spec/rust-screens.mjs';
 import { joined, listLines, pairOf, runProblem, versionsOf, whyItStays, WORKFLOW } from '../../scripts/port-spec/proof.mjs';
 import {
-  BREAKS, cannotProve, compareBroken, countProblems, COUNTS, differentNames, explained, judge, moveProven, namesInLists, NO_BREAK, readArguments as readProofArguments, renamed, roundProblems,
+  cannotProve, compareBroken, countProblems, COUNTS, differentNames, explained, judge, moveProven, namesInLists, NO_BREAK, readArguments as readProofArguments, renamed, roundProblems,
 } from '../../scripts/port-spec/same-tests.mjs';
+import { BREAKS } from '../../scripts/port-spec/breaks.mjs';
 import { COPIED } from '../../scripts/port-spec/vm-folder.mjs';
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -220,12 +221,12 @@ describe('screen tests in Rust', () => {
     });
 
     it('takes a difference for explained only on the one page, in the one file and for the one case that was looked at', () => {
-      const one = { spec: 'ui/toast_behavior.rs', broken: 'no labels and states', text: 'only the old one fails: opens' };
+      const one = { spec: 'ui/toast_behavior.rs', broken: 'a task stays where it is', text: 'only the old one fails: opens' };
       const known = [{ ...one, why: 'its clean-up' }, { spec: one.spec, broken: NO_BREAK, text: 'opens', why: 'it reads a color' }];
       expect(Object.keys(BREAKS)).toContain(one.broken);
       expect(Object.keys(BREAKS)).not.toContain(NO_BREAK);
       expect(explained(one, known)).toBe('its clean-up');
-      for (const other of [{ spec: 'ui/asana_auth.rs' }, { broken: 'no key arrives' }, { text: one.text.replace('old', 'new') }]) {
+      for (const other of [{ spec: 'ui/asana_auth.rs' }, { broken: 'no push arrives' }, { text: one.text.replace('old', 'new') }]) {
         expect(explained({ ...one, ...other }, known)).toBeNull();
       }
       expect(explained({ spec: one.spec, broken: NO_BREAK, text: 'opens' }, known)).toBe('it reads a color');
@@ -287,8 +288,9 @@ describe('screen tests in Rust', () => {
       const pair = usualPair;
       type Played = { name: string; status: string; errors: string[]; counted: Record<string, number> };
       type Asked = { app: string; kind: 'old' | 'new'; broken: string | null };
+      type Break = { page?: string; environment?: Record<string, string> };
       const played = (name: string, status = 'passed', counted = 1): Played => ({ name, status, errors: [], counted: { value: counted } });
-      const breakOf = (script: string | null) => Object.entries(BREAKS).find(([, text]) => text === script)?.[0] ?? null;
+      const breakOf = (given: Break | null) => Object.entries(BREAKS).find(([, one]) => one === given)?.[0] ?? null;
 
       /** Both cases pass on a whole page and fail on each broken one, but for what `answer` says. */
       const judged = async (answer: (asked: Asked, usual: Played[]) => Played[] | undefined, more = {}, pair = usualPair) => {
@@ -297,8 +299,8 @@ describe('screen tests in Rust', () => {
         await judge([pair], new Map([[pair.new, found]]), {
           names: new Map([[pair.old, ['one', 'two']], [pair.new, ['one', 'two']]]),
           leftOut: [],
-          playOnce: async (app: string, kinds: ('old' | 'new')[], script: string | null = null) => {
-            const broken = breakOf(script);
+          playOnce: async (app: string, kinds: ('old' | 'new')[], given: Break | null = null) => {
+            const broken = breakOf(given);
             plays.push(`${app} ${kinds.join('+')}${broken === null ? '' : ' broken'}`);
             const usual = ['one', 'two'].map((name) => played(name, broken === null ? 'passed' : 'failed'));
             return new Map(kinds.map((kind) => [pair[kind], answer({ app, kind, broken }, usual)] as const).filter(([, cases]) => cases !== undefined));
@@ -345,7 +347,7 @@ describe('screen tests in Rust', () => {
       });
 
       it('keeps a file whose case misses a broken page that the old one notices, until somebody has said why for that page', async () => {
-        const quiet = 'no key arrives';
+        const quiet = 'no push arrives';
         const answer = ({ kind, broken }: Asked, usual: Played[]) => (broken === quiet && kind === 'new' ? [played('one'), usual[1]] : usual);
         const text = 'only the old one fails: one';
         const known = (broken: string) => ({ known: [{ spec: pair.new, broken, text, why: 'seen to fail' }] });
@@ -361,7 +363,7 @@ describe('screen tests in Rust', () => {
       });
 
       it('takes no file for equal that gave no answer on a broken page', async () => {
-        const quiet = 'no key arrives';
+        const quiet = 'no push arrives';
         const nothingFails = (usual: Played[]) => usual.map(({ name }) => played(name));
         const gone = await judged(({ kind, broken }, usual) => (broken !== quiet ? usual : kind === 'old' ? undefined : nothingFails(usual)));
         expect(gone.problems).toEqual([`${quiet}, ui/a.spec.ts: not played: one`, `${quiet}, ui/a.spec.ts: not played: two`]);
@@ -380,16 +382,16 @@ describe('screen tests in Rust', () => {
     });
 
     it('says which file it cannot play', () => {
-      expect(cannotProve({ old: 'ui/toast-behavior.spec.ts', new: 'ui/toast_behavior.rs' })).toBeNull();
-      expect(cannotProve({ old: 'ui/artifact-viewer-page.spec.ts', new: 'ui/artifact_viewer_page.rs' })).toContain('canvases');
+      expect(cannotProve({ old: 'e2e/sign-in.spec.ts', new: 'e2e/sign_in.rs' })).toBeNull();
+      expect(cannotProve({ old: 'ui/artifact-viewer-page.spec.ts', new: 'ui/artifact_viewer_page.rs' })).toContain('whole program');
     });
 
     it('moves what a run has proven, and takes no file by its name', () => {
       expect(readProofArguments(['--move', '123'])).toMatchObject({ move: '123' });
-      for (const words of [['--move'], ['--move', 'toast'], ['--move', '123', 'toast'], ['toast', '--move', '123'], ['--move', '123', '--only', 'no key arrives']]) {
+      for (const words of [['--move'], ['--move', 'toast'], ['--move', '123', 'toast'], ['toast', '--move', '123'], ['--move', '123', '--only', 'no push arrives']]) {
         expect(() => readProofArguments(words), words.join(' ')).toThrow('--move takes');
       }
-      expect(() => readProofArguments(['toast', '--only', 'no key arrives', '--write', 'x.json'])).toThrow('nothing is proven');
+      expect(() => readProofArguments(['toast', '--only', 'no push arrives', '--write', 'x.json'])).toThrow('nothing is proven');
       expect(() => readProofArguments(['toast', '--rounds', '1'])).toThrow('There is no option');
       expect(() => readProofArguments([])).toThrow('Name a file');
     });

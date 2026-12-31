@@ -373,7 +373,8 @@ The run plays three things:
   `assert!` with two conditions counts once, so write two. What runs inside a poll or a `toPass`, and what is made once for a whole file, is
   not counted. A `beforeEach` and an `afterEach` count in each case. In a loop each turn counts. Where the number of turns changes from play to play,
   join the claims into one in the old file first, and write the same in Rust.
-- **Seven pages that are broken on purpose.** Both files have to fail the same cases on each.
+- **The port, broken on purpose in five ways:** no push arrives, no terminal shows anything, typed text is lost, a task stays where it is, and
+  an agent ends at once. `scripts/port-spec/breaks.mjs` has them. Both files have to fail the same cases on each.
 
 The last job, `Proof, list`, has the answer: which files are proven, which differ and in what, and the cases that no break makes fail. It also
 names those of `tests/app/specs-left-out.json`, which play on 0.74.0 alone. Look at the cases that no break makes fail by hand: break the app
@@ -382,8 +383,8 @@ what you saw. A difference that does not come from the case itself, such as a cl
 with its reason too, and so does another number of assertions, under `COUNTS`. Then the proof runs again.
 The commit that moves the file takes its entries out. A file that still differs stays in TypeScript.
 
-`node scripts/port-spec/same-tests.mjs <name>` plays the same here, to look at one file. `--only <break>` plays one broken page. The page here has no
-tools for developers, so a case that is left out of the page as it ships plays on GitHub and not here.
+`node scripts/port-box.mjs proof <name>` plays the same in the test container here, to look at one file. The proof is for end to end files alone,
+because those of the screens have moved.
 
 Not every case is worth moving, and whoever moves the file decides:
 

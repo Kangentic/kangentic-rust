@@ -35,7 +35,7 @@ const OF_CRATES = ['lint', 'unit-tests-linux', 'unit-tests-windows', 'new-lines'
 const OF_MACOS = ['macos-check'];
 /** Two kinds of tests play the page for canvases. */
 const OF_PAGE = ['build-ui-page', 'build-ui-tests', 'build-app-pages', 'ui-tests'];
-const OF_APP = ['build-app', 'build-app-pages', 'agent-tests', 'e2e-tests'];
+const OF_APP = ['build-app', 'build-app-pages', 'build-ui-tests', 'agent-tests', 'e2e-tests'];
 export const JOBS = [...new Set([...SMALL, ...OF_CRATES, ...OF_MACOS, ...OF_PAGE, ...OF_APP])];
 
 /** Text for people. In a folder of code it can be what a test reads, so there it is none. */

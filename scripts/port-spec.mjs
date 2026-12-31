@@ -97,7 +97,7 @@ export function chosenSpecs(wishes, { specs, groups, changed }) {
   return chosen;
 }
 
-function cargoMetadata() {
+export function cargoMetadata() {
   const { stdout, status, stderr } = spawnSync('cargo', ['metadata', '--no-deps', '--format-version', '1'], {
     cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true,
   });
