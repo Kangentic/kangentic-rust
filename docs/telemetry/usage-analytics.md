@@ -327,6 +327,9 @@ The id is 32 characters everywhere: what Umami receives, what Settings > Privacy
 - Per-feature content: `feature_used` says a feature was touched that day, never what it was
   used for
 
+The bundled Chromium of the Rust app asks for nothing by itself, only for what a page asks for. The check `quiet` of
+`crates/main/browser/app-window/examples/pane_check` holds that on Windows and Linux.
+
 ## Why
 
 - Understand how many people use Kangentic and on which platforms

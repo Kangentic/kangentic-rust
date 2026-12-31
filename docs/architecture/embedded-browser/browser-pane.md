@@ -106,6 +106,7 @@ What a page may do is decided in the core and not in the app's page:
 - **Permissions and downloads.** All permission requests are refused but one (decision 14), and a download goes to the Downloads folder (decision 13). `GuestPolicy` answers for a pane, its popups and a hidden page alike.
 - **Dialogs.** The browser draws no JavaScript dialog of a page. It is answered at once by what the agent last armed (see `kangentic_browser_handle_dialog` in [Browser actions](../../integrations/mcp-server/browser-actions.md)).
 - **Zoom** belongs to a site within one jar, because Chromium keeps one zoom for each host of a profile. Each task has a jar of its own, so its zoom does not reach another task's pane on the same dev server. Two panes of one jar, such as two Command Terminals of a project, share it.
+- **Chromium asks for nothing by itself.** On Windows and Linux only a page's own requests leave the computer, held by the check `quiet` of `pane_check` in `crates/main/browser/app-window`. So no form and no password is looked up at Google, and a name is looked up as the system does it. The switches are in `crates/main/browser/chromium/src/helper.rs`, the setting of a profile in `helper/page.rs`.
 - **Links of the app's own page** never open a window of the app. An address with an allowed scheme (`EXTERNAL_OPEN_SCHEMES` in `crates/shared/domain/src/browser.rs`) goes to the system's browser.
 
 Keys that the user types into the page go to the page. `GuestRules::takes_key` takes these first:

@@ -47,6 +47,8 @@ window, puts a page of Chromium into it, and answers what Tauri asks. The rest o
   program type into a terminal.
 - **The debugging protocol listens nowhere.** The feature `driven` of `crates/main/browser/chromium` can open a port for tests. The browser of a
   checkout has it, and `package` refuses such a browser.
+- **It asks for nothing by itself.** `SWITCHES` and `FEATURES_OFF` of `crates/main/browser/chromium/src/helper.rs` turn off what Chromium
+  sends without a page. After a new version of Chromium play `chromium_pane_check quiet`, because Chromium ignores a name it no longer knows.
 - **The app's page has a profile of its own,** `kng-app`, in the folder `panes` of the data folder. Cleaning up the jars of a project leaves it alone. It keeps no
   cookies, except in a preview, whose server learns from one which build the page runs.
 - **The sandbox is on.** On Windows CEF gives it only to a program that its own `bootstrap.exe` started, which is why that file ships.

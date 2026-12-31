@@ -25,7 +25,7 @@ use crate::app_window::{RunFolder, WebviewWindow, Wry, handle_of, start_browser}
 #[cfg(target_os = "linux")]
 use crate::certificate;
 use crate::pages::Pages;
-use crate::{checks, desktop, numbers, own, restart, soak, speed};
+use crate::{checks, desktop, numbers, own, quiet, restart, soak, speed};
 
 pub type Outcome<T = ()> = Result<T, Box<dyn Error + Send + Sync>>;
 
@@ -45,7 +45,7 @@ pub fn main() -> ExitCode {
 
 fn run_window() -> Outcome<i32> {
     let mode = std::env::args().nth(1).unwrap_or_default();
-    if restart::HALVES.contains(&mode.as_str()) {
+    if mode == quiet::PAGES || restart::HALVES.contains(&mode.as_str()) {
         let folder = std::env::args_os().nth(2).ok_or("name the folder")?;
         return run_app(&mode, RunGuard::new(Path::new(&folder))?.data_dir());
     }
@@ -66,11 +66,12 @@ fn run_window() -> Outcome<i32> {
         "speed",
         "certificate",
         "restart",
+        "quiet",
     ]
     .contains(&mode.as_str())
     {
         return Err(
-            "name a check: basics, edges, profiles, overlaps, covered, hang, crash, soak, own, numbers, speed, certificate or restart"
+            "name a check: basics, edges, profiles, overlaps, covered, hang, crash, soak, own, numbers, speed, certificate, restart or quiet"
                 .into(),
         );
     }
@@ -89,6 +90,12 @@ fn run_window() -> Outcome<i32> {
             return Err("only on Windows does a browser hold the folder of a profile".into());
         }
         return restart::play_both(&folder.data()?);
+    }
+    if mode == "quiet" {
+        if cfg!(target_os = "macos") {
+            return Err("the browser takes no switches from a test on macOS".into());
+        }
+        return quiet::play_logged(&folder.data()?);
     }
     run_app(&mode, &folder.data()?)
 }
@@ -214,6 +221,7 @@ fn check(
             "certificate" => certificate::run(&rig).await,
             "numbers" => numbers::run(&rig).await,
             "speed" => speed::run(&rig).await,
+            quiet::PAGES => quiet::pages(&rig).await,
             "restart-first" => restart::first(&rig).await,
             "restart-second" => restart::second(&rig).await,
             _ => soak::run(&rig).await,
