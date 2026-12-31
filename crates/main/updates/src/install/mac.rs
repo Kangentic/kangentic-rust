@@ -377,4 +377,65 @@ mod tests {
         assert!(installed(&programs, false).is_err());
         assert_eq!(programs.asked(), [""; 0]);
     }
+
+    /// The person has one app. Whatever goes wrong while the two change places, it is still there afterwards.
+    // runs-here: the script works on folders of this test alone, and stand-ins check and open in place of the system.
+    #[cfg(unix)]
+    #[test]
+    fn a_swap_that_cannot_be_finished_leaves_the_old_app_in_its_place() {
+        let moves = r#"/bin/mv "$@""#;
+        let moves_but_not_into_place = r#"case "$1" in *.new) return 1 ;; esac; /bin/mv "$@""#;
+        for (signature, mv, user, stays, is_opened) in [
+            // The second look refuses what lies there by now.
+            (1, moves, "501", "old", true),
+            // The old app has stepped aside already.
+            (0, moves_but_not_into_place, "501", "old", true),
+            // At the end of the app nothing is opened.
+            (0, moves, "", "new", false),
+        ] {
+            let folder = tempfile::tempdir().unwrap();
+            let old = folder.path().join("App.app");
+            let new = folder.path().join("unpacked").join("App.app");
+            for (app, version) in [(&old, "old"), (&new, "new")] {
+                fs::create_dir_all(app).unwrap();
+                fs::write(app.join("version"), version).unwrap();
+            }
+            let mut script = SWAP.to_owned();
+            for (program, stand_in) in [
+                ("/usr/bin/codesign", "checks"),
+                ("/usr/bin/open", "opens_app"),
+                ("/bin/mv", "moves"),
+            ] {
+                assert!(script.contains(program), "{program}");
+                script = script.replace(program, stand_in);
+            }
+            let script = format!(
+                "checks() {{ echo \"checked $*\"; return {signature}; }}\n\
+                 opens_app() {{ echo \"opened $1\"; }}\n\
+                 moves() {{ {mv}; }}\n{script}"
+            );
+            let ran = std::process::Command::new("/bin/sh")
+                .args(["-c", &script, SCRIPT_NAME])
+                .args([&new, &old])
+                .args([user, "", "-R=own"])
+                .output()
+                .unwrap();
+            let said = String::from_utf8_lossy(&ran.stdout);
+
+            // Empty when there is no app any more.
+            let version = fs::read_to_string(old.join("version")).unwrap_or_default();
+            assert_eq!(version, stays, "{said}");
+            let fresh = folder.path().join(".App.app.new");
+            assert!(!fresh.exists(), "{said}");
+            assert!(!folder.path().join(".App.app.old").exists(), "{said}");
+            // What is checked is the app that left the folder of the downloads.
+            let checked = format!(
+                "checked --verify --deep --strict -R=own {}",
+                fresh.display()
+            );
+            assert!(said.contains(&checked), "{said}");
+            let opened = format!("opened {}", old.display());
+            assert_eq!(said.contains(&opened), is_opened, "{said}");
+        }
+    }
 }
