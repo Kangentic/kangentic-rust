@@ -13,6 +13,7 @@
  * Here each part keeps its rights and gets the name, from the inside out, because a signature seals what lies in it.
  *
  * `pack` leaves the dmg that a person opens, and the zip that an installed app updates itself with. Both have the same app in them.
+ * It first adds what an installed 0.74.0 looks for once it has put this app in its place.
  *
  * `released` is the certificate that signs 0.74.0. `take-certificate` puts it into a keychain, out of the two variables that the workflow
  * of a release sets. Apple looks at the app and at the dmg and gives each a ticket. `throwaway` is an identity that `make-throwaway`
@@ -144,6 +145,20 @@ export function signApp(identity, app) {
   verifySpawnHelper({ helperPath: path.join(app, 'Contents', 'Resources', 'spawn-helper') });
 }
 
+/**
+ * The updater of 0.74.0 puts the new app in its place, and then has a program *inside the new app* open it: its own helper, which this
+ * app has not. Without a program there nothing opens, and the person sees an app that is gone. codesign takes a folder of that name only
+ * when it is a whole framework, and a link to any folder as it is.
+ */
+export function addOpener(app) {
+  const folder = path.join(app, 'Contents', 'Resources', 'open-after-update');
+  const opener = path.join(folder, 'Resources', 'ShipIt');
+  fs.mkdirSync(path.dirname(opener), { recursive: true });
+  fs.writeFileSync(opener, '#!/bin/sh\n# The updater of 0.74.0 starts this with its word for it and the place of this app.\n[ "$1" = ___launch___ ] && exec /usr/bin/open "$2"\n');
+  fs.chmodSync(opener, 0o755);
+  fs.symlinkSync('../Resources/open-after-update', path.join(app, 'Contents', 'Frameworks', 'Squirrel.framework'));
+}
+
 /** An error of Node names the whole command, and this one has the password in it. */
 function askApple(words, timeout) {
   const account = ['--apple-id', process.env.APPLE_ID, '--password', process.env.APPLE_APP_SPECIFIC_PASSWORD, '--team-id', process.env.APPLE_TEAM_ID];
@@ -207,6 +222,7 @@ function pack(who, identity, app, bundles) {
   const made = fs.readdirSync(path.join(bundles, 'dmg')).filter((name) => name.endsWith('.dmg'));
   if (made.length !== 1) throw new Error(`port-sign-mac: the bundler left ${made.length} files of the kind dmg, and not one`);
   const dmg = path.join(bundles, 'dmg', made[0]);
+  addOpener(app);
   signApp(identity, app);
   const packed = path.join(bundles, 'zip', made[0].replace(/\.dmg$/, '.zip'));
   fs.mkdirSync(path.dirname(packed), { recursive: true });

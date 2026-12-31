@@ -641,6 +641,8 @@ impl Layout {
                     "Info.plist",
                     "PkgInfo",
                     "Resources/icon.icns",
+                    // The signer adds it (`addOpener`), and a link to it below `Frameworks`.
+                    "Resources/open-after-update/",
                 ];
                 // The window that shows the app and the folder it goes to.
                 let mut around: Vec<String> = texts(&[
