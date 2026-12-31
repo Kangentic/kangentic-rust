@@ -492,8 +492,10 @@ fn shows_our_desktop() -> bool {
 
 #[cfg(test)]
 mod tests {
+    use tao::event_loop::EventLoop;
     use tauri_runtime::RuntimeInitArgs;
     use tauri_runtime::window::WindowBuilder as _;
+    use windows::Win32::Graphics::Dwm::{DWMWA_CLOAK, DwmSetWindowAttribute};
     use windows::Win32::UI::WindowsAndMessaging::{
         DispatchMessageW, HWND_BOTTOM, MSG, PM_REMOVE, PeekMessageW, SWP_NOACTIVATE, SWP_NOSIZE,
         SWP_SHOWWINDOW, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, WS_CAPTION,
@@ -668,21 +670,18 @@ mod tests {
         }
     }
 
-    // runs-here: its window lies outside of all screens, takes no keyboard and goes with the test
-    #[test]
-    fn a_window_hears_that_the_screen_is_locked_and_open_again() {
-        let events = super::super::events::<()>(RuntimeInitArgs::default(), true);
+    /// A window that shows, outside of all screens and behind all others.
+    fn far_away(events: &EventLoop<()>) -> Window {
         let window = Builder::new()
             .visible(false)
             .skip_taskbar(true)
-            .build(&events)
+            .build(events)
             .unwrap();
-        let number = window.hwnd();
         let flags = SWP_NOACTIVATE | SWP_NOSIZE | SWP_SHOWWINDOW;
         // SAFETY: the window is of this thread.
         unsafe {
             SetWindowPos(
-                HWND(number as *mut _),
+                HWND(window.hwnd() as *mut _),
                 Some(HWND_BOTTOM),
                 -30_000,
                 -30_000,
@@ -692,6 +691,15 @@ mod tests {
             )
         }
         .unwrap();
+        window
+    }
+
+    // runs-here: its window lies outside of all screens, takes no keyboard and goes with the test
+    #[test]
+    fn a_window_hears_that_the_screen_is_locked_and_open_again() {
+        let events = super::super::events::<()>(RuntimeInitArgs::default(), true);
+        let window = far_away(&events);
+        let number = window.hwnd();
         let heard = Rc::new(RefCell::new(Vec::new()));
         let hears = Rc::clone(&heard);
         follow_cover(&window, |_| {});
@@ -718,6 +726,41 @@ mod tests {
         assert_eq!(told(), [true]);
         look(false);
         assert_eq!(told(), [true, false]);
+    }
+
+    /// Windows cloaks each window of another desktop. A program can cloak its own, which reads the same.
+    // runs-here: its window lies outside of all screens, takes no keyboard and goes with the test
+    #[test]
+    fn a_window_that_windows_has_cloaked_is_covered_and_covers_nothing() {
+        let events = super::super::events::<()>(RuntimeInitArgs::default(), true);
+        let window = far_away(&events);
+        let number = window.hwnd();
+        let ours = HWND(number as *mut _);
+        let sight = || {
+            let mut looked = Looked::default();
+            looked.ask(number);
+            looked.sights
+        };
+        assert_eq!(sight(), [(number, Sight::Seen)]);
+        assert!(covers(ours).is_some());
+        let cloak = |is_cloaked: bool| {
+            let is_cloaked = BOOL::from(is_cloaked);
+            // SAFETY: the window is of this thread, and the call reads one `BOOL` that outlives it.
+            unsafe {
+                DwmSetWindowAttribute(
+                    ours,
+                    DWMWA_CLOAK,
+                    (&raw const is_cloaked).cast(),
+                    size_of::<BOOL>() as u32,
+                )
+            }
+            .unwrap();
+        };
+        cloak(true);
+        assert_eq!(sight(), [(number, Sight::Covered)]);
+        assert!(covers(ours).is_none());
+        cloak(false);
+        assert_eq!(sight(), [(number, Sight::Seen)]);
     }
 
     // runs-here: its window is never on the screen, and goes with the test
