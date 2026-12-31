@@ -70,10 +70,13 @@ export function needsTheApp(crates, { helpers, forTests }) {
   }).map((one) => `${name}: a stand-in for a library knows nothing of the app, and it depends on ${one.name}. Whoever uses it hands that in`));
 }
 
-/** Files below crates/ that no crate has. A rebase over the move leaves a new file in the old folder of its crate, and nothing compiles it. */
+/**
+ * Files below crates/ that no crate has. A rebase over the move leaves a new file in the old folder of its crate, and nothing compiles
+ * it. The page that says what a group of crates is for belongs to none of them.
+ */
 export function strays(files, crates) {
   const folders = crates.map(({ place }) => `${place}/`);
-  return files.filter((file) => !folders.some((folder) => file.startsWith(folder)))
+  return files.filter((file) => !file.endsWith('/README.md') && !folders.some((folder) => file.startsWith(folder)))
     .map((file) => `${file} is in no crate, so nothing compiles it. Move it to the folder its crate has now`);
 }
 
