@@ -2,13 +2,13 @@
  * How long an installed app takes from its start to its board, beside an installed 0.74.0, on new computers of GitHub:
  *
  *   node scripts/port-moves/starts.mjs seed <folder of 0.74.0> <file for the board>
- *   node scripts/port-moves/starts.mjs measure port <that file> <folder of this version> <folder of the next one>
- *   node scripts/port-moves/starts.mjs measure old <that file> <folder of 0.74.0>
+ *   node scripts/port-moves/starts.mjs measure port <on|off> <that file> <folder of this version> <folder of the next one>
+ *   node scripts/port-moves/starts.mjs measure old <on|off> <that file> <folder of 0.74.0>
  *   node scripts/port-moves/starts.mjs table <folder with the results>
  *
  * `seed` fills a board of 100 tasks on a computer of its own, because a computer that measures may not have run the app before.
  * `measure` has one program on each computer: both go into the same folder, and share files of Windows that the first one would have
- * read. Nothing looks into the installed files before the first start, or that would be no first one. `table` runs anywhere.
+ * read. `on` and `off` are for the virus scanner of Windows, which people have and GitHub switches off. Nothing looks into the installed files before the first start, or that would be no first one. `table` runs anywhere.
  *
  * Its clock is the screen (`start-pictures.mjs`). For the Rust app the steps of the start stand beside it, and 0.74.0 is started once more at
  * the end with a port for its page, whose own clock is compared with the screen. These computers have no graphics card. So the numbers
@@ -74,10 +74,25 @@ async function seed(oldFolder, file) {
 const scanner = () => JSON.parse(powershell(`$is = Get-MpComputerStatus; $set = Get-MpPreference
   [ordered]@{ mode = $is.AMRunningMode; realTime = $is.RealTimeProtectionEnabled; onAccess = $is.OnAccessProtectionEnabled; behavior = $is.BehaviorMonitorEnabled; isOff = $set.DisableRealtimeMonitoring; leftOut = @($set.ExclusionPath) } | ConvertTo-Json -Compress`));
 
+/** What a start without a window leaves behind: who may read the folder, what the browser wrote, and what Windows noted of the last minutes. */
+function tellWhy({ place }) {
+  const tell = (what, read) => {
+    try { say(`${what}: ${read()}`); } catch (error) { say(`${what}: not there, ${error.message.split('\n')[0]}`); }
+  };
+  for (const folder of [place, path.join(place, 'chromium')]) tell(`who may read ${path.basename(folder)}`, () => execFileSync('icacls', [folder], { encoding: 'utf8' }));
+  tell('the browser wrote', () => fs.readFileSync(path.join(place, 'chromium', 'debug.log'), 'utf8'));
+  const since = '(Get-Date).AddMinutes(-3)';
+  const event = 'ForEach-Object { "$($_.TimeCreated) $($_.ProviderName) $($_.Id) $($_.Message)" }';
+  for (const log of ['Application', 'System', 'Microsoft-Windows-Windows Defender/Operational', 'Microsoft-Windows-CodeIntegrity/Operational']) {
+    tell(`Windows noted in ${log}`, () => powershell(`Get-WinEvent -FilterHashtable @{ LogName = '${log}'; StartTime = ${since} } -MaxEvents 20 -ErrorAction SilentlyContinue | ${event}`));
+  }
+}
+
 /** People have the scanner of Windows. GitHub may have switched it off, or left out whole drives. Both programs get it the same way. */
-async function switchScannerOn() {
+async function setScanner(isOn) {
   const before = scanner();
   say(`the scanner before: ${JSON.stringify(before)}`);
+  if (!isOn) return { before, after: before };
   try {
     powershell(`$left = @((Get-MpPreference).ExclusionPath | Where-Object { $_ }); if ($left.Count -gt 0) { Remove-MpPreference -ExclusionPath $left }
       Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableIOAVProtection $false`);
@@ -175,9 +190,10 @@ async function watchStart({ app, home, isPort, kind, name, hasPage }) {
   }
 }
 
-async function measure(program, board, folder, nextFolder) {
+async function measure(program, scannerIs, board, folder, nextFolder) {
   const isPort = program === 'port';
   assert.ok(isPort || program === 'old', `${program} is neither port nor old`);
+  assert.ok(['on', 'off'].includes(scannerIs), `the scanner is on or off, not ${scannerIs}`);
   const app = installedApp();
   const installers = [folder, nextFolder ?? folder].map((from) => only(from, '.exe'));
   const versions = isPort ? installers.map((file) => app.versionIn(file)) : [OLD_VERSION, OLD_VERSION];
@@ -188,7 +204,7 @@ async function measure(program, board, folder, nextFolder) {
   execFileSync(TAR, ['-xf', path.resolve(board), '-C', seeded], { stdio: 'inherit' });
   copyHome(seeded, home);
   const result = {
-    program, versions, scanner: await switchScannerOn(), processor: os.cpus()[0].model, processors: os.cpus().length,
+    program, versions, scannerIs, scanner: await setScanner(scannerIs === 'on'), processor: os.cpus()[0].model, processors: os.cpus().length,
     memory: Math.round(os.totalmem() / 1024 ** 3), windows: os.release(), starts: [],
   };
   const pictures = [];
@@ -196,7 +212,19 @@ async function measure(program, board, folder, nextFolder) {
     for (let round = 1; round <= count; round += 1) {
       const name = `${kind}-${round}`;
       withoutNews(home, version);
-      const { start, settled, width } = await watchStart({ app, home, isPort, kind, name, hasPage });
+      let watched;
+      try {
+        watched = await watchStart({ app, home, isPort, kind, name, hasPage });
+      } catch (error) {
+        // The next one shows whether it is the first start alone that fails.
+        say(error.stack);
+        result.starts.push({ kind, name, failed: error.message });
+        pictureOfTheScreen(`${name}-failed`);
+        tellWhy(app);
+        await app.stop({ hasCore: isPort });
+        continue;
+      }
+      const { start, settled, width } = watched;
       pictures.push(settled);
       start.fromFirst = shareOfChange(settled, pictures[0], width, start.area);
       result.starts.push(start);
@@ -226,8 +254,9 @@ async function measure(program, board, folder, nextFolder) {
     tellLogs(home, say);
     throw error;
   }
-  const wrong = result.starts.filter(({ gaveUp, fromFirst }) => gaveUp > 0 || fromFirst > OTHER_SCREEN);
-  assert.deepEqual(wrong.map(({ name, gaveUp, fromFirst }) => ({ name, gaveUp, fromFirst })), [], 'these starts have no time');
+  fs.writeFileSync(path.join(RESULTS, 'starts.json'), `${JSON.stringify(result, null, 2)}\n`);
+  const wrong = result.starts.filter(({ failed, gaveUp, fromFirst }) => failed || gaveUp > 0 || fromFirst > OTHER_SCREEN);
+  assert.deepEqual(wrong.map(({ name, failed, gaveUp, fromFirst }) => ({ name, failed, gaveUp, fromFirst })), [], 'these starts have no time');
   say(`all ${result.starts.length} starts are there`);
 }
 
