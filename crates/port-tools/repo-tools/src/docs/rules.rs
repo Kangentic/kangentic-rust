@@ -24,6 +24,7 @@ pub const RULES: &[(&str, Rule)] = &[
     ("tools", tools),
     ("variables", variables),
     ("tables", tables),
+    ("platforms", platforms),
 ];
 
 /// Every line of every page.
@@ -670,6 +671,74 @@ fn tables(pages: &[Page], facts: &Facts) -> Vec<String> {
         }
     }
     found
+}
+
+const ARTIFACT_PAGE: &str = "docs/integrations/artifacts.md";
+
+/// Each service whose links are recognised has its row, and the number of logos and the list of those without one are
+/// right.
+fn platforms(pages: &[Page], facts: &Facts) -> Vec<String> {
+    let Some(page) = pages.iter().find(|page| page.path == ARTIFACT_PAGE) else {
+        return Vec::new();
+    };
+    let rows: HashSet<&str> = page
+        .text
+        .split('\n')
+        .filter_map(|line| line.strip_prefix("| ")?.split('|').next())
+        .map(str::trim)
+        .collect();
+    let without_a_row = facts
+        .platforms
+        .values()
+        .filter(|name| !rows.contains(name.as_str()));
+    let mut found: Vec<String> = without_a_row
+        .map(|name| format!("{ARTIFACT_PAGE}: {name} has no row"))
+        .collect();
+
+    // A sentence can go over the end of a line.
+    let text = page.text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let number = pattern(r"(\d+) platforms have one").captures(&text);
+    let logos = facts.logos.len();
+    if number.is_none_or(|parts| parts[1] != logos.to_string()) {
+        found.push(format!(
+            "{ARTIFACT_PAGE}: it has to say that {logos} platforms have one"
+        ));
+    }
+    let listed = pattern(r"([^.]*) have none in either set").captures(&text);
+    let listed = listed.map_or_else(String::new, |parts| parts[1].replace(" and ", ", "));
+    let listed: Names = listed
+        .split(", ")
+        .map(|name| name.trim().to_owned())
+        .filter(|name| !name.is_empty())
+        .collect();
+    let without_a_logo: Names = facts
+        .platforms
+        .iter()
+        .filter(|(id, _)| !facts.logos.contains(*id))
+        .map(|(_, name)| name.clone())
+        .collect();
+    let missing = without_a_logo.difference(&listed);
+    found.extend(missing.map(|name| {
+        format!("{ARTIFACT_PAGE}: {name} has no logo, and the list of those lacks it")
+    }));
+    let wrong = listed.difference(&without_a_logo);
+    found
+        .extend(wrong.map(|name| format!("{ARTIFACT_PAGE}: {name} is no platform without a logo")));
+    found
+}
+
+/// The file with the news that every installed app reads.
+pub const NEWS: &str = "announcements.json";
+
+/// The news link only to pages of the website that the app links to as well. The website keeps those where they are, and a
+/// change of the file reaches everybody without a release.
+pub fn news(text: &str, facts: &Facts) -> Vec<String> {
+    let website = pattern(r#"https?://(?:www\.)?kangentic\.com[^"\s]*"#);
+    let links = website.find_iter(text).map(|link| link.as_str());
+    links
+        .filter(|link| !facts.website.contains(*link))
+        .map(|link| format!("{NEWS}: {link} is no address of docs_links.rs"))
+        .collect()
 }
 
 /// The folders of pages that a Rust file may mean when it names one. Any other could be of the reader.

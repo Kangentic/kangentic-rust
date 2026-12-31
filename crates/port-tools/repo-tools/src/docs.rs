@@ -99,6 +99,12 @@ pub fn run(words: &[String]) -> Result<u8, ToolError> {
             .into_iter()
             .map(|text| ("code", text)),
     );
+    let news = facts::read_all(&root, &[rules::NEWS])?;
+    found.extend(
+        news.iter()
+            .flat_map(|file| rules::news(&file.text, &facts))
+            .map(|text| ("news", text)),
+    );
     let is_asked = |text: &str| {
         let is_in = |place: &String| {
             let rest = text.strip_prefix(place.as_str());

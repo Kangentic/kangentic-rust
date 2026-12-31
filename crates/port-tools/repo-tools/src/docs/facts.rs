@@ -47,6 +47,12 @@ pub struct Facts {
     pub leaves: Names,
     pub variables: Names,
     pub tables: IndexMap<String, Names>,
+    /// The services whose links are recognised as artifacts: the ID and the name.
+    pub platforms: IndexMap<String, String>,
+    /// The IDs of those that have a logo.
+    pub logos: Names,
+    /// The addresses of the website that the app links to, which the website keeps where they are.
+    pub website: Names,
     /// How the names of the unit tests begin that belong to the Rust app.
     pub own_tests: Names,
 }
@@ -224,6 +230,36 @@ fn tools_with(note: &str, definitions: &str) -> Names {
         }
     }
     found
+}
+
+/// The services in the list of artifact platforms, by their ID.
+pub fn platforms_of(code: &str) -> IndexMap<String, String> {
+    let one = pattern(r#"\bid: "(\w+)",\s+name: "([^"]+)""#);
+    let read = one.captures_iter(code);
+    read.map(|parts| (parts[1].to_owned(), parts[2].to_owned()))
+        .collect()
+}
+
+/// The services that have a logo. Another list in the same file has those of the agents.
+pub fn logos_of(code: &str) -> Names {
+    let after = code.split_once("ARTIFACT_PLATFORM_MARKS: [");
+    let list = after.map_or("", |(_, after)| after);
+    all_of(
+        r#"(?m)^ {4}\("(\w+)", VendorMark"#,
+        list.split("\n];").next().unwrap_or_default(),
+    )
+}
+
+/// The addresses in the one file that has the links to the website, and its first page.
+pub fn website_of(code: &str) -> Names {
+    let base = all_of(r#"DOCS_BASE_URL: &str = "([^"]+)""#, code);
+    let Some(base) = base.first() else {
+        return Names::new();
+    };
+    let pages = all_of(r#"= "(/[^"]+/)";"#, code);
+    let first = (!pages.is_empty()).then(|| "/".to_owned());
+    let all = first.into_iter().chain(pages);
+    all.map(|page| format!("{base}{page}")).collect()
 }
 
 /// Letters, digits and `_` that begin with no digit, two or more.
@@ -438,6 +474,11 @@ impl Facts {
             let schema = read(&format!("crates/main/db/database/src/schema/{schema}.sql"))?;
             facts.tables.extend(tables_of(&schema));
         }
+        facts.platforms = platforms_of(&read("crates/shared/content/src/artifacts/platforms.rs")?);
+        facts.logos = logos_of(&read(
+            "crates/renderer/components/common/src/marks/data.rs",
+        )?);
+        facts.website = website_of(&read("crates/shared/types/src/docs_links.rs")?);
         // `port-check.mjs` plays these tests, and the list is there.
         facts.own_tests = own_tests_of(&read("scripts/port-check-scope.mjs")?);
         Ok((facts, rust))
@@ -464,6 +505,9 @@ impl Facts {
             ("leaves", self.leaves.len()),
             ("variables", self.variables.len()),
             ("tables", self.tables.len()),
+            ("platforms", self.platforms.len()),
+            ("logos", self.logos.len()),
+            ("website", self.website.len()),
             ("own_tests", self.own_tests.len()),
         ];
         sizes
