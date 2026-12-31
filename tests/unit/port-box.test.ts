@@ -146,6 +146,13 @@ describe('the container of port-box', () => {
     expect(taken()).toHaveLength(taken(names).length - 1);
   });
 
+  it('takes the page of another computer for a package when it is told to, and for nothing else', () => {
+    expect(readArguments(['package'])).toEqual({ what: 'package', inside: [] });
+    expect(readArguments(['package', '--built-screens'])).toEqual({ what: 'package', inside: [], hasBuiltScreens: true });
+    expect(() => readArguments(['package', '--built'])).toThrow(/no option --built/);
+    expect(() => readArguments(['specs', '--built-screens'])).toThrow(/no option --built-screens/);
+  });
+
   it('hands in the archive of Chromium under its own name, by which the container finds it', () => {
     const files = { setup: 'setup', bundle: 'bundle', head: 'head', found: 'found', chromium: path.join('archives', 'cef_binary_1.tar.bz2') };
     for (const what of ['package', 'window']) {

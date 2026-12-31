@@ -151,7 +151,7 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
 the list. They stay at the run for a week. Those of Windows and macOS are signed by a certificate that the computer makes for itself and nobody else trusts, and the build fails on a
 file without a signature or a timestamp. A job on Linux builds the page for all of them.
 The packages for Linux on ARM and for a Mac with Intel are built and opened, and nothing updates to them. A real release is made by
-[another workflow](rust-release.md), in the desktop repo, with the same commands.
+[another workflow](../releases/releasing.md), in the desktop repo, with the same commands.
 The program comes in parts there, because as one piece it needs 12 to 16 GB to build and the Macs of GitHub have 7. It starts a little later so.
 
 It also shows that people with 0.74.0 get the Rust app. `scripts/port-old-app.mjs` builds 0.74.0 with the name and the ID of the port, and the

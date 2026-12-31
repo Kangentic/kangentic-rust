@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { WORKFLOWS_DIR, readWorkflow } from './helpers/read-workflow';
+import { RELEASE_WORKFLOW } from './helpers/release-workflow';
 
 // Three workflows in this repo start by themselves, the check of the Rust app, the caches it reads and the long tests of the night, and none that publishes, signs or writes runs here at
 // all. The one exception to the second is a scan that writes its results to this repo's own page.
@@ -60,7 +61,7 @@ const GUARD = "github.repository == 'Kangentic/kangentic'";
  * The one job that runs in any repo, because it is the one that says no. It is let through only as long as it takes nothing: no action,
  * no secret and no right. `port-release.test.ts` plays it.
  */
-const SAYS_NO = { workflow: 'rust-release.yml', job: 'right-repo' };
+const SAYS_NO = { workflow: RELEASE_WORKFLOW, job: 'right-repo' };
 
 function onlySaysNo(name: string, job: Job): boolean {
   return name === SAYS_NO.workflow && job.id === SAYS_NO.job
@@ -229,7 +230,7 @@ describe('no workflow starts by itself', () => {
 describe('a workflow that publishes, signs or writes refuses to run in this repo', () => {
   it('finds them', () => {
     const reaching = workflowNames().filter((name) => REACHES_OUTSIDE.some((pattern) => pattern.test(withoutComments(readWorkflow(name)).join('\n'))));
-    expect(reaching).toEqual(['cla.yml', 'deploy-demo.yml', 'publish-protocol.yml', 'release.yml', 'rust-release.yml', 'signing-credentials.yml']);
+    expect(reaching).toEqual(['cla.yml', 'deploy-demo.yml', 'publish-protocol.yml', 'release.yml', RELEASE_WORKFLOW, 'signing-credentials.yml'].sort());
   });
 
   it('lets the job that says no run here only while it takes nothing', () => {
