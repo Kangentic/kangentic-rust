@@ -1,11 +1,12 @@
 /**
- * Plays `windows.mjs` and watches it from outside, because a call into Windows that does not come back holds that script and its
- * own time limit too. GitHub keeps no log of a job that it had to stop, so this ends before that.
+ * Plays `windows.mjs` and watches it from outside, because GitHub keeps no log of a job that it had to stop, or whose computer it
+ * lost. So this ends before that, and says at once what it sees.
  *
  *   node scripts/port-moves/watched.mjs <the words of windows.mjs>
  *
- * When the trial says nothing for a while, it tells what the trial does, which programs are new since the start, with their age, their
- * processor time and what they were started with, and keeps a picture of the screen.
+ * When the trial says nothing for a while, it tells what the trial does, which programs are new since the start, with their age and
+ * their processor time, and keeps a picture of the screen. Everybody can read the log. So it has what a program was started with only
+ * for those that the trial started, because GitHub's own can have a token there.
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -44,6 +45,16 @@ for (const [from, to] of [[trial.stdout, 1], [trial.stderr, 2]]) {
   });
 }
 
+/** The trial and all that it started, or that one of those did. */
+function ofTheTrial(all) {
+  const found = new Set([trial.pid]);
+  for (let known = 0; known < found.size;) {
+    known = found.size;
+    for (const { pid, parentPid } of all) if (found.has(parentPid)) found.add(pid);
+  }
+  return found;
+}
+
 const newOnes = () => readProcesses().filter(({ pid }) => pid !== 0 && !before.has(pid));
 
 function look(name) {
@@ -51,8 +62,10 @@ function look(name) {
   say(`the trial does: ${fs.existsSync(note) ? fs.readFileSync(note, 'utf8') : 'nothing yet'}`);
   // Windows counts from the year 1601, in steps of 100 ns.
   const now = BigInt(Date.now() + 11_644_473_600_000) * 10_000n;
+  const ours = ofTheTrial(readProcesses());
   for (const { name: program, pid, parentPid, startedAt: since, cpuMs } of newOnes()) {
-    say(`  ${program} ${pid} of ${parentPid}, ${Number((now - since) / 10_000_000n)} s old, ${Math.round(cpuMs)} ms busy: ${commandLineOf(pid).slice(0, LONGEST_WORDS)}`);
+    const words = ours.has(pid) ? commandLineOf(pid).slice(0, LONGEST_WORDS) : 'not of the trial';
+    say(`  ${program} ${pid} of ${parentPid}, ${Number((now - since) / 10_000_000n)} s old, ${Math.round(cpuMs)} ms busy: ${words}`);
   }
   try {
     fs.mkdirSync(PICTURES, { recursive: true });

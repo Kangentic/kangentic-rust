@@ -110,8 +110,13 @@ An installer with it takes the place of the app that people have, so `crates/mai
 The app installs to `%LOCALAPPDATA%\Programs\<command>`, where 0.74.0 is. When 0.74.0 is there, the installer (`crates/app/installer/one-click.nsh`) takes its place:
 
 1. It waits up to half a minute until the app that started it has ended, and then ends every program that still runs from the folder.
-2. It has the uninstaller of 0.74.0 remove that app, called as the installer of 0.74.0 calls it. The data stays. When that fails, everything is put back and the installer stops.
-3. It keeps the shortcuts, which lead to a program of the same name. One that the person took away stays away.
+2. It waits up to half a minute until each program and library there can be written. When somebody else keeps one locked, it stops, and nothing has changed.
+3. It has the uninstaller of 0.74.0 remove that app, called as the installer of 0.74.0 calls it. The data stays. When that fails, everything is put back and the installer stops.
+4. It keeps the shortcuts, which lead to a program of the same name. One that the person took away stays away.
+
+**It ends no program of somebody else.** Installer and uninstaller look at what each process runs, and end only one whose program lies in the folder of the app, or in
+`chromium` or `conpty` there (`crates/app/installer/end-programs.nsh`). That takes the place of Tauri's own check. Tauri's asks the Restart Manager of Windows, which
+ends whatever has a file of the app open, such as a scanner or a backup.
 
 An update starts it with `--updated /S`, and with `--force-run` when the app has to open again. Those are the words of 0.74.0.
 

@@ -18,6 +18,7 @@ Var OldFolder
 !macro NSIS_HOOK_PREFINISHPAGE
   !define OLDAPPKEY "Software\${OLDAPP}"
   !define MUI_CUSTOMFUNCTION_GUIINIT StartOneClick
+  !include "${TAURIDIR}\installer\end-programs.nsh"
   Function StartOneClick
     ${If} $PassiveMode <> 1
       StrCpy $OneClick 1
@@ -50,52 +51,59 @@ Var OldFolder
     ${EndIf}
   FunctionEnd
 
-  ; Looks at the programs in the folder $R1. With 1 in $R2 it ends those that run, and else it puts 1 into $R3 for one.
-  Function LookIntoFolder
-    FindFirst $R4 $R5 "$R1\*.exe"
-    ${DoWhile} $R5 != ""
-      ${If} $R2 = 1
-        !insertmacro CheckIfAppIsRunning "$R1\$R5" "${PRODUCTNAME}"
-      ${Else}
-        ; Windows opens the file of a program that runs for no writing.
-        ClearErrors
-        FileOpen $R6 "$R1\$R5" a
-        ${If} ${Errors}
-          StrCpy $R3 1
-        ${Else}
-          FileClose $R6
-        ${EndIf}
-      ${EndIf}
-      FindNext $R4 $R5
-    ${Loop}
-    FindClose $R4
-  FunctionEnd
-
-  Function LookAtPrograms
-    StrCpy $R3 0
-    StrCpy $R1 $INSTDIR
-    Call LookIntoFolder
-    StrCpy $R1 "$INSTDIR\chromium"
-    Call LookIntoFolder
-    StrCpy $R1 "$INSTDIR\conpty"
-    Call LookIntoFolder
-  FunctionEnd
-
   ; An app that starts its own update ends by itself. After half a minute nobody waits any longer.
   Function WaitForTheApp
-    StrCpy $R2 0
+    StrCpy $EndThem 0
     ${For} $R7 1 120
-      Call LookAtPrograms
-      ${If} $R3 = 0
+      Call LookForPrograms
+      ${If} $ProgramsFound = 0
         ${Break}
       ${EndIf}
       Sleep 250
     ${Next}
   FunctionEnd
 
-  Function EndPrograms
-    StrCpy $R2 1
-    Call LookAtPrograms
+  ; Puts 1 into $R3 when a file of the folder $R1 that ends in $R2 cannot be written.
+  Function LookAtFiles
+    FindFirst $R4 $R5 "$R1\*.$R2"
+    ${DoWhile} $R5 != ""
+      ClearErrors
+      FileOpen $R6 "$R1\$R5" a
+      ${If} ${Errors}
+        StrCpy $R3 1
+      ${Else}
+        FileClose $R6
+      ${EndIf}
+      FindNext $R4 $R5
+    ${Loop}
+    FindClose $R4
+  FunctionEnd
+
+  ; Somebody else can have a file of the app open so that nobody may write it. A silent installer would leave out that file and
+  ; go on, and the app would be half old and half new. So nothing has changed yet when this gives up.
+  Function WaitForTheFiles
+    ${For} $R7 1 120
+      StrCpy $R3 0
+      ${For} $R8 1 3
+        StrCpy $R1 $INSTDIR
+        ${If} $R8 = 2
+          StrCpy $R1 "$INSTDIR\chromium"
+        ${ElseIf} $R8 = 3
+          StrCpy $R1 "$INSTDIR\conpty"
+        ${EndIf}
+        StrCpy $R2 "exe"
+        Call LookAtFiles
+        StrCpy $R2 "dll"
+        Call LookAtFiles
+      ${Next}
+      ${If} $R3 = 0
+        Return
+      ${EndIf}
+      Sleep 250
+    ${Next}
+    nsis_tauri_utils::StrReplace "$(failedToKillApp)" "{{product_name}}" "${PRODUCTNAME}"
+    Pop $FailedToKillAppMessage
+    Abort $FailedToKillAppMessage
   FunctionEnd
 
   ; Its own uninstaller does it, called as its next installer would. It leaves the data of the person alone.
@@ -146,10 +154,11 @@ Var OldFolder
     Call WaitForTheApp
   ${ElseIf} $OneClick = 1
     StrCpy $PassiveMode 0
-    !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+    Call EndTheApp
     StrCpy $PassiveMode 1
   ${EndIf}
-  Call EndPrograms
+  Call EndTheApp
+  Call WaitForTheFiles
   Call RemoveOldApp
   SetOutPath $INSTDIR
 !macroend

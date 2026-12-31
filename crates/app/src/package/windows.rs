@@ -25,4 +25,20 @@ mod tests {
         assert!(told.contains("one-click.nsh"), "{told}");
         assert!(!script.contains(COMMAND) && !script.contains(OLD_APP));
     }
+
+    /// The Restart Manager of Windows ends whoever has a file of the app open, and `taskkill` whoever has its name.
+    #[test]
+    fn nobody_else_is_ended_for_a_file_that_is_open() {
+        let script = include_str!("../../installer/one-click.nsh");
+        let ends = include_str!("../../installer/end-programs.nsh");
+        assert!(script.contains("!include \"${TAURIDIR}\\installer\\end-programs.nsh\""));
+        // Tauri's own macro is taken back, so its parts of the installer and the uninstaller use this one.
+        assert!(ends.contains("!macroundef CheckIfAppIsRunning\n!macro CheckIfAppIsRunning "));
+        assert_eq!(ends.matches("TerminateProcess(").count(), 1);
+        for text in [script, ends] {
+            for word in ["RmShutdown", "RestartManager_", "taskkill", "KillProcess"] {
+                assert!(!text.contains(word), "{word}");
+            }
+        }
+    }
 }
