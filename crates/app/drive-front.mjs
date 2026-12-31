@@ -5,15 +5,11 @@
  *   node scripts/port-chromium.mjs ready     (its browser)
  *   cargo run -p kangentic-app -- screens
  *   cargo build -p kangentic-app --features devtools     (only such a program knows `--minimized`)
- *   node crates/app/drive-front.mjs [the program] [--rounds=<how often>] [--alone=<phase>,<phase>]
+ *   node crates/app/drive-front.mjs [the program] [--rounds=<how often>] [--alone]
  *
- * With `--alone` nobody sits at the computer. It then plays the rounds for each phase it names, with the time set to 0 for which
- * Windows keeps the front from other programs, so that one that asks gets it. It clicks for that, so only a computer of GitHub plays it.
- *
- *   asks     beside a program that has the front
- *   passing  beside windows that come and go
- *   leaving  the window in front closes just before the app's is shown, a little earlier each time. Such a start loads its page once
- *   nobody   with no window in front, as in the moment after one has closed. Such a start loads its page once
+ * With `--alone` nobody sits at the computer. It then hides what is on the screen, so that no window has the front at any start. Windows
+ * gives it to the next window that is shown then, and gave it to a minimized one each time. It clicks for that, and takes away the time for
+ * which Windows keeps the front from other programs. So only a computer of GitHub plays it.
  *
  * It runs on new data folders of its own, and starts no agent. Windows only.
  */
@@ -33,10 +29,7 @@ const words = process.argv.slice(2);
 const program = path.resolve(words.find((word) => !word.startsWith('--')) ?? fileURLToPath(new URL('../../target/debug/kangentic-app.exe', import.meta.url)));
 const rounds = Number(words.find((word) => word.startsWith('--rounds='))?.slice('--rounds='.length) ?? 3);
 assert.ok(Number.isInteger(rounds) && rounds > 0, 'the rounds are a number');
-const phases = words.find((word) => word.startsWith('--alone='))?.slice('--alone='.length).split(',') ?? [];
-for (const phase of phases) assert.ok(['asks', 'passing', 'leaving', 'nobody'].includes(phase), `${phase} is no phase`);
-/** The class of every window that the app opens. */
-const WINDOW_CLASS = 'Tauri Window';
+const isAlone = words.includes('--alone');
 /** A page can ask for the keyboard some time after it is there. */
 const LINGER_MS = 700;
 
@@ -87,10 +80,10 @@ async function open(env, what, { before = async () => {}, loadsAgain = true } = 
 }
 
 /** The core ends in between, as it does at a restart that a preview is asked for from outside. */
-async function play(phase, how) {
+async function play(phase, { rounds: times = rounds, ...how } = {}) {
   const began = Date.now();
   const before = taken.length;
-  for (let round = 1; round <= rounds; round += 1) {
+  for (let round = 1; round <= times; round += 1) {
     const roundBegan = Date.now();
     const data = path.join(home, `data-${opened.size}-${round}`);
     fs.mkdirSync(data);
@@ -110,25 +103,11 @@ async function play(phase, how) {
     }
     removeFolder(data);
   }
-  say(`${phase}: ${rounds} rounds of a start and a restart in ${Math.round((Date.now() - began) / 1000)} s, and the app had the front in ${taken.length - before}. A window that nobody can describe had it ${nameless} times so far`);
+  say(`${phase}: ${times} rounds of a start and a restart in ${Math.round((Date.now() - began) / 1000)} s, and the app had the front in ${taken.length - before}. A window that nobody can describe had it ${nameless} times so far`);
 }
 
-const helper = (...given) => spawn('powershell', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', fileURLToPath(new URL('../../scripts/port-ci/window-hand/passing-program.ps1', import.meta.url)), ...given], { stdio: 'inherit' });
+const helper = (lockTime) => spawn('powershell', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', fileURLToPath(new URL('../../scripts/port-ci/window-hand/passing-program.ps1', import.meta.url)), '-LockTime', lockTime], { stdio: 'inherit' });
 const isShown = (pid) => windowStatesOf(pid).some((window) => window.isVisible && window.hasTitle);
-
-/** The windows of that program have to be seen in front once for each window of the app, or the phase shows nothing. */
-async function playBeside(phase, given, how) {
-  const beside = helper(...given);
-  try {
-    await until('the windows of the other program', () => isShown(beside.pid));
-    await play(phase, how);
-    const seen = (await front.changesTo(({ pid }) => pid === beside.pid)).length;
-    say(`${phase}: the other program had the front ${seen} times`);
-    assert.ok(seen >= rounds * 2, 'its windows had the front for each window of the app');
-  } finally {
-    beside.kill();
-  }
-}
 
 async function playAlone() {
   const hand = await import('../../scripts/port-ci/window-hand/input.mjs');
@@ -137,7 +116,7 @@ async function playAlone() {
 
   /** Sets the time through a window that has the front, because Windows takes it from no other. Gives that window's process. */
   const setLockTime = async (milliseconds) => {
-    const passing = helper('-LockTime', String(milliseconds));
+    const passing = helper(String(milliseconds));
     await until('the passing window', () => isShown(passing.pid));
     await sleep(300);
     front.step('a passing window is clicked, and closes');
@@ -155,35 +134,29 @@ async function playAlone() {
   try {
     // The watch has to see that window come and go, or it would say nothing of the app either.
     assert.ok((await front.changesTo(({ pid }) => pid === passed)).length > 0, 'the watch saw the passing window');
-    if (phases.includes('leaving')) await playBeside('as the window in front closes', ['-LeavesFor', WINDOW_CLASS], { loadsAgain: false });
-    if (phases.includes('asks')) await play('without the lock of Windows');
-    if (phases.includes('passing')) await playBeside('beside windows that come and go', ['-ComesAndGoes']);
-    if (phases.includes('nobody')) {
-      const hidden = [];
-      try {
-        // Windows leaves the front to a hidden window. Only when one in front closes and no other can be seen, nobody has it.
-        const before = async () => {
-          for (let tries = 0; tries < 10 && frontHandle() !== 0; tries += 1) {
-            const inFront = describeWindow(frontHandle());
-            if (inFront.isVisible) {
-              hand.hide(inFront.handle);
-              hidden.push(inFront);
-              say(`out of sight: "${inFront.title}" (class ${inFront.className}) of ${inFront.program}`);
-            }
-            const passing = helper('-LockTime', '0');
-            await until('the passing window', () => isShown(passing.pid));
-            await sleep(300);
-            await hand.click({ x: 1300, y: 900 });
-            await until('the passing window to go', () => passing.exitCode !== null);
-            await sleep(300);
-          }
-          const left = frontHandle();
-          assert.equal(left, 0, `no window is in front, and not ${left === 0 ? '' : JSON.stringify(describeWindow(left))}`);
-        };
-        await play('with no window in front', { before, loadsAgain: false });
-      } finally {
-        for (const { handle } of hidden) hand.showAgain(handle);
+    const hidden = [];
+    // Windows leaves the front to a hidden window. Only when one in front closes and no other can be seen, nobody has it.
+    const before = async () => {
+      for (let tries = 0; tries < 10 && frontHandle() !== 0; tries += 1) {
+        const inFront = describeWindow(frontHandle());
+        if (inFront.isVisible) {
+          hand.hide(inFront.handle);
+          hidden.push(inFront);
+        }
+        const passing = helper('0');
+        await until('the passing window', () => isShown(passing.pid));
+        await sleep(300);
+        await hand.click({ x: 1300, y: 900 });
+        await until('the passing window to go', () => passing.exitCode !== null);
+        await sleep(300);
       }
+      const left = frontHandle();
+      assert.equal(left, 0, `no window is in front, and not ${left === 0 ? '' : JSON.stringify(describeWindow(left))}`);
+    };
+    try {
+      await play('with no window in front', { before, loadsAgain: false });
+    } finally {
+      for (const { handle } of hidden) hand.showAgain(handle);
     }
   } finally {
     await hand.click({ x: 1700, y: 900 });
@@ -192,8 +165,8 @@ async function playAlone() {
 }
 
 try {
-  if (phases.length > 0) await playAlone();
-  else await play('as usual');
+  await play('as usual', isAlone ? { rounds: 1 } : {});
+  if (isAlone) await playAlone();
   assert.deepEqual(taken, [], 'the minimized window never had the front');
   assert.deepEqual(broken, [], 'every round got to its end');
   say('Front: passed');

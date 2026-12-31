@@ -733,13 +733,23 @@ describe('the real window by hand', () => {
 
   it('is played on Windows each night, with all parts that end in a few minutes', () => {
     const [page, played, age] = ['window-page', 'window-windows', 'chromium-age'].map((id) => jobsIn(nightlyWorkflow).find((job) => job.id === id)!);
-    expect(page.body).toContain('run: cargo run -p kangentic-app -- screens\n');
     expect(played.needs).toEqual(['window-page']);
     expect(played.body).toContain('run: node scripts/port-ci.mjs window\n');
     expect(age.body).toContain('run: node scripts/port-chromium.mjs newest --at-most 7\n');
     // The head names what a night costs: a job of a matrix is one for each part.
     const computers = (isMac: boolean) => jobsIn(nightlyWorkflow).filter(({ body }) => /runs-on: macos/.test(body) === isMac).reduce((sum, job) => sum + copiesOf(job), 0);
     expect([computers(true), computers(false)]).toEqual([2, Number(/ and (\d+) others/.exec(nightlyWorkflow)![1])]);
+  });
+
+  it('gets its page without the program, which Linux would compile for minutes and nobody opens there', () => {
+    for (const text of [partWorkflow, nightlyWorkflow]) {
+      const { body } = jobsIn(text).find(({ id }) => id === 'window-page')!;
+      const built = [...body.matchAll(/run: (.*(?:page\.mjs|build-page).*)$/gm)].map((match) => match[1]);
+      expect(built).toEqual(['node scripts/port-ci/page.mjs app crates/app/screens', 'cargo run -p kangentic-artifact-viewer --example build-page -- target/debug/artifact-viewer']);
+      expect(body).not.toContain('-p kangentic-app ');
+      // Both folders go on to Windows, where the program looks for them.
+      expect(body).toContain('            crates/app/screens\n            target/debug/artifact-viewer\n');
+    }
   });
 
   it('takes Chromium where a job of main keeps it, and the script looks there', () => {
@@ -767,7 +777,7 @@ describe('the real window by hand', () => {
     expect(labels(['front', 'places'])).toEqual(['the browser', 'the app', 'places', 'the app with its tools for developers', 'minimized']);
     expect(labels(['front'])).toEqual(['the browser', 'the app with its tools for developers', 'minimized']);
     // It clicks and changes a setting of Windows, so only where nobody sits.
-    expect([true, false].map((isOnGitHub) => windowSteps(['front'], 'there', { isOnGitHub }).at(-1)!.args.some((word) => word.startsWith('--alone=')))).toEqual([true, false]);
+    expect([true, false].map((isOnGitHub) => windowSteps(['front'], 'there', { isOnGitHub }).at(-1)!.args.includes('--alone'))).toEqual([true, false]);
     expect(() => windowSteps(['agent'], 'there')).toThrow('no part of the window');
     // Only there does a check get another screen and another program in front, and the hand brings its own.
     const ofADesk = (isOnGitHub: boolean) => windowSteps(['places', 'hand'], 'there', { isOnGitHub }).slice(-2).map(({ args }) => args[0].includes('at-a-desk'));
