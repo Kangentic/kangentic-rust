@@ -44,15 +44,15 @@
    "seconds": 1.7,
    "tests": 1
   },
-  "e2e/claude-activity-detection.spec.ts": {
+  "e2e/claude_activity_detection.rs": {
    "seconds": 10.8,
    "tests": 7
   },
-  "e2e/claude-hook-path.spec.ts": {
+  "e2e/claude_hook_path.rs": {
    "seconds": 3.5,
    "tests": 1
   },
-  "e2e/codex-activity-detection.spec.ts": {
+  "e2e/codex_activity_detection.rs": {
    "seconds": 8,
    "tests": 2
   },
@@ -76,7 +76,7 @@
    "seconds": 1.7,
    "tests": 1
   },
-  "e2e/copilot-activity-detection.spec.ts": {
+  "e2e/copilot_activity_detection.rs": {
    "seconds": 6.7,
    "tests": 3
   },
@@ -104,15 +104,15 @@
    "seconds": 4.8,
    "tests": 1
   },
-  "e2e/gemini-activity-detection.spec.ts": {
+  "e2e/gemini_activity_detection.rs": {
    "seconds": 2,
    "tests": 1
   },
-  "e2e/grok-activity-detection.spec.ts": {
+  "e2e/grok_activity_detection.rs": {
    "seconds": 7.1,
    "tests": 2
   },
-  "e2e/kimi-activity-detection.spec.ts": {
+  "e2e/kimi_activity_detection.rs": {
    "seconds": 17.9,
    "tests": 3
   },
@@ -124,7 +124,7 @@
    "seconds": 6.9,
    "tests": 1
   },
-  "e2e/opencode-activity-detection.spec.ts": {
+  "e2e/opencode_activity_detection.rs": {
    "seconds": 6.3,
    "tests": 3
   },
@@ -248,7 +248,7 @@
    "seconds": 1.4,
    "tests": 1
   },
-  "e2e/warp-activity-detection.spec.ts": {
+  "e2e/warp_activity_detection.rs": {
    "seconds": 4.9,
    "tests": 2
   },
