@@ -5,7 +5,8 @@
 // There are three answers and no list of names or paths:
 //   documents    only documents changed. The small checks, and nothing else.
 //   crates       only files of crates changed. Clippy and tests for those and for what is built from them. The screens when the
-//                page or the program that plays them is built from one of them, the container and end to end when the app is.
+//                page or the program that plays them is built from one of them, the container and end to end when the app is, or the
+//                programs that play them.
 //   everything   for all else, and for any doubt.
 // No job asks the frozen Electron code for its answers again. The unit tests compare the Rust code with the saved ones every time, and
 // `port-check.mjs --short` in Code Review asks again for those that a card changed.
@@ -33,7 +34,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const SMALL = ['checks'];
 const OF_CRATES = ['lint', 'unit-tests-linux', 'unit-tests-windows', 'new-lines'];
 const OF_MACOS = ['macos-check'];
-/** Two kinds of tests play the page for canvases. */
+/** Two kinds of tests play the page for canvases, and the same crate has the programs that play the screens and the whole app. */
 const OF_PAGE = ['build-ui-page', 'build-ui-tests', 'build-app-pages', 'ui-tests'];
 const OF_APP = ['build-app', 'build-app-pages', 'build-ui-tests', 'agent-tests', 'e2e-tests'];
 export const JOBS = [...new Set([...SMALL, ...OF_CRATES, ...OF_MACOS, ...OF_PAGE, ...OF_APP])];
@@ -110,7 +111,7 @@ export function planOf({ changed, crates, reads, read = () => '' }) {
   const jobs = [...new Set([
     ...SMALL, ...OF_CRATES, ...ofMacos,
     ...(isStarted || playsScreens || [...edited].some((name) => page.has(name)) ? OF_PAGE : []),
-    ...(isStarted || affected.has(APP) ? OF_APP : []),
+    ...(isStarted || playsScreens || affected.has(APP) ? OF_APP : []),
   ])];
   // Only their own tests read the other crates, so nothing else is built from what they read.
   for (const [name, { readsFolder }] of reads) if (readsFolder) affected.add(name);

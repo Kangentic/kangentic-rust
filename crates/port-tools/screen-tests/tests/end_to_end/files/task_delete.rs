@@ -48,6 +48,7 @@ fn start_by_mouse(page: &Page, title: &str) -> (String, String) {
         .timeout(2_000)
         .to_have_count(0);
     let session = wait_for_task_session(page, &task, 15_000);
+    poll(|| session_on_card(page, &task)).to_be(Some(session.clone()));
     (task, session)
 }
 
@@ -121,10 +122,14 @@ fn archives_one_that_ended() {
     let desk = desk();
     let page = &desk.page;
     let title = "Archived when over";
-    let (task, session) = start_by_mouse(page, title);
+    let (_, session) = start_by_mouse(page, title);
     kill(page, &session);
-    let status = || session_of_card(page, &task).map(|row| row.status);
-    poll(status).until(|status| status.as_deref() != Some("running"));
+    // By its own id, because a card that lost its session would say nothing of one that still runs.
+    let runs = || {
+        let mut rows = sessions(page).into_iter();
+        rows.any(|row| row.id == session && row.status == "running")
+    };
+    poll(runs).to_be(false);
     archive_in_window(page, title);
     expect(&cards_at_work(page, title)).to_have_count(0);
 }

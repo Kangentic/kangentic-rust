@@ -87,6 +87,7 @@ pub fn keeps_what_it_has(program: PathBuf) {
     assert!(browser.has(&second).expect("an answer"));
     // It closes itself, as a window of a program does.
     read(&second, "() => { setTimeout(() => window.close(), 0); }");
+    let end = Instant::now() + LONG;
     while browser.has(&second).expect("an answer") {
         assert!(Instant::now() < end, "the closed page is still there");
         std::thread::sleep(Duration::from_millis(20));

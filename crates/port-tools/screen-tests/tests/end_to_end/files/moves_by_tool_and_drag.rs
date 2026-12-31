@@ -21,8 +21,8 @@ use crate::processes::is_running;
 use crate::program::{App, Start};
 use crate::recorder::{Launch, Recorder};
 use crate::runner::File;
-use crate::sessions::{sessions_of, suspend, wait_for_task_session};
-use crate::steps::set_timeout;
+use crate::sessions::{running_of, suspend, wait_for_task_session};
+use crate::steps::{must, set_timeout};
 use crate::tools::{Answer, Caller};
 
 pub const FILE: File = File::free(&[
@@ -116,14 +116,6 @@ impl Run {
         );
         assert!(changed.expect("a change of the sessions") > 0);
     }
-}
-
-/// The sessions of a task that run.
-fn running_of(page: &Page, task: &str) -> Vec<String> {
-    let rows = sessions_of(page, task).into_iter();
-    rows.filter(|row| row.status == "running")
-        .map(|row| row.id)
-        .collect()
 }
 
 /// Pauses a task as its button does.
@@ -223,8 +215,8 @@ impl Moved<'_> {
     /// Another agent asks for a column, and is told this. The task's own agent goes on.
     #[track_caller]
     fn is_told(&self, column: &str, words: &str, sessions: &[String]) {
-        let answer = move_by_tool(self.caller, &self.number, column);
-        let answer = answer.map_or_else(|error| error, |answer| answer.text);
+        // An error of the protocol is no answer for an agent, whatever its words are.
+        let answer = must("the tool", move_by_tool(self.caller, &self.number, column)).text;
         assert!(answer.contains(words), "{column}: {answer}");
         assert_eq!(running_of(&self.run.page, self.task), sessions);
     }

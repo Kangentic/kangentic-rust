@@ -23,16 +23,6 @@
  *   shape, etc.).
  *
  * NEVER-MIGRATE LIST:
- *   session-resume,
- *   session-queue, agent-session-id-capture, background-shell-idle,
- *   kimi-* - relaunches Electron or custom extraEnv
- *   config-changes, done-worktree-lifecycle, devtools-inspection - distinct
- *   startup config
- *   project-delete - asserts registry purge
- *   *-activity-detection - each needs its own agent cliPath
- *   agent-session-resume, bulk-delete-worktrees
- *   session-model-name - uses agent.cliPaths shape + multiple agents
- *   session-move-lifecycle - uses maxConcurrentSessions:10 vs canonical 5
  *   browser-evidence-retry - 3 separate launchApp per variant (different CLIs)
  */
 import { test as base, type Page, type ElectronApplication } from '@playwright/test';

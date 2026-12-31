@@ -111,13 +111,17 @@ fn keeps_its_agent() {
 fn goes_to_done_and_back() {
     let desk = desk();
     let page = &desk.page;
-    let task = task_in(&desk, "Done and back", &column_id(page, "Planning"));
-    let original = present(conversation(page, &task, NEW), "conversation");
-    move_task(page, &task, &done_column(page));
-    wait_for_task_to_stop(page, &task, 15_000);
-    wait_until_archived(page, &task);
-    unarchive(page, &task, &column_id(page, "Code Review"));
-    assert_eq!(conversation(page, &task, RESUMED), Some(original));
+    // Into the column it came from, and into another one.
+    for column in ["Code Review", "Planning"] {
+        let title = format!("Done and back to {column}");
+        let task = task_in(&desk, &title, &column_id(page, "Planning"));
+        let original = present(conversation(page, &task, NEW), "conversation");
+        move_task(page, &task, &done_column(page));
+        wait_for_task_to_stop(page, &task, 15_000);
+        wait_until_archived(page, &task);
+        unarchive(page, &task, &column_id(page, column));
+        assert_eq!(conversation(page, &task, RESUMED), Some(original));
+    }
 }
 
 fn never_had_an_agent() {

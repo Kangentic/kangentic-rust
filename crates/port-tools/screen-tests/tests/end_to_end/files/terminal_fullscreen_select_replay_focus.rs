@@ -96,8 +96,8 @@ fn chooses_after_opening_again() {
     close_window(page);
     open_window(page, &task);
     assert!(scrollback(page, &session).contains(WHOLE_SCREEN));
-    // Nobody clicks into it. A key that comes before the terminal would go to the board.
-    page.wait_for_function(HAS_KEYS, (), 10_000);
+    // Nobody clicks into it. A key that comes before the terminal would go to the board, and a person types at once.
+    page.wait_for_function(HAS_KEYS, (), 3_000);
     page.press("ArrowDown");
     wait_until_shown(page, &session, THIRD);
 

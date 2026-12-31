@@ -5,7 +5,6 @@
  *   node scripts/port-spec/same-tests.mjs --move <run>      moves the files that a run on GitHub has proven. It plays nothing
  *   node scripts/port-box.mjs proof <names>                 plays the proof in the test container. Each names an old file and its new one
  *
- *   --only <break>  plays only this broken app, to look at one that differs
  *   --devtools      plays both programs with the tools for developers, which the `devtools-*` files need
  *   --write <file>  for a part of the run on GitHub: writes what it found there, and ends with 0 also when files differ
  *   --join <folder> for the end of that run: makes one list of what the parts wrote, and ends with 0 only when each file is proven
@@ -156,12 +155,12 @@ export function move(pair) {
 }
 
 export function readArguments(given) {
-  const wishes = { words: [], devtools: false, only: null, write: null, join: null, move: null };
+  const wishes = { words: [], devtools: false, write: null, join: null, move: null };
   for (let place = 0; place < given.length; place += 1) {
     const word = given[place];
     if (!word.startsWith('--')) wishes.words.push(word);
     else if (word === '--devtools') wishes.devtools = true;
-    else if (['--only', '--write', '--join', '--move'].includes(word)) wishes[word.slice(2)] = given[place += 1] ?? '';
+    else if (['--write', '--join', '--move'].includes(word)) wishes[word.slice(2)] = given[place += 1] ?? '';
     else throw new Error(`There is no option ${word}`);
   }
   if (wishes.move !== null) {
@@ -169,8 +168,6 @@ export function readArguments(given) {
     if (given.length > 2) throw new Error('--move takes nothing else. It moves what the run has proven, and no file by its name');
     return wishes;
   }
-  if (wishes.only !== null && !BREAKS[wishes.only]) throw new Error(`--only is one of: ${Object.keys(BREAKS).join(', ')}`);
-  if (wishes.write !== null && wishes.only !== null) throw new Error('--only plays a part of the proof, and nothing is proven by that');
   if (wishes.write === '' || wishes.join === '') throw new Error('--write takes a file, and --join a folder');
   if (wishes.words.length === 0) throw new Error('Name a file that is there in both kinds');
   return wishes;
@@ -188,7 +185,7 @@ const say = ({ problems }, text) => {
  * `playOnce(app, kinds, broken)` gives back what each file answered. `leftOut` are the cases that nobody plays against the port, because they
  * cannot pass there in either file. They play on the original alone, so no broken page is tried on them, and they are named.
  */
-export async function judge(pairs, found, { names, leftOut, playOnce, only = null, known = EXPLAINED, tell = console.log }) {
+export async function judge(pairs, found, { names, leftOut, playOnce, known = EXPLAINED, tell = console.log }) {
   const sayUnlessExplained = (pair, broken, text) => {
     const why = explained({ spec: pair.new, broken, text }, known);
     if (why) tell(`${pair.new}: ${text}. Explained: ${why}`);
@@ -199,7 +196,7 @@ export async function judge(pairs, found, { names, leftOut, playOnce, only = nul
   const casesOn = (app, pair, cases) => cases?.filter((one) => isPlayedOn(app, pair, one.name));
 
   const first = {};
-  for (let round = 1; only === null && round <= ROUNDS; round += 1) {
+  for (let round = 1; round <= ROUNDS; round += 1) {
     for (const app of ['port', 'original']) {
       const playing = pairsOn(app, pairs);
       if (playing.length === 0) continue;
@@ -223,7 +220,6 @@ export async function judge(pairs, found, { names, leftOut, playOnce, only = nul
 
   const unnoticed = new Map(pairs.map((pair) => [pair.new, new Set(wantedOn('port', pair, pair.new))]));
   for (const [name, broken] of Object.entries(BREAKS)) {
-    if (only !== null && only !== name) continue;
     const cases = await playOnce('port', ['old', 'new'], broken);
     for (const pair of pairs) {
       const [old, now] = [pair.old, pair.new].map((spec) => casesOn('port', pair, cases.get(spec)) ?? []);
@@ -240,7 +236,6 @@ export async function judge(pairs, found, { names, leftOut, playOnce, only = nul
       tell(`${name}: ${pair.new}: both fail ${noticed.length} of ${now.length}, and differ in ${differences.length}`);
     }
   }
-  if (only !== null) return;
   for (const pair of pairs) {
     const wanted = wantedOn('port', pair, pair.new);
     const left = [...unnoticed.get(pair.new)];
@@ -251,7 +246,7 @@ export async function judge(pairs, found, { names, leftOut, playOnce, only = nul
 
 /** Plays the pairs, and gives back what it found of each: `{ old, new, problems, unnoticed, leftOut, tried, minutes }`. `tried` is on how many cases
  * the broken pages were tried. */
-async function prove(pairs, { only, devtools: withTools }) {
+async function prove(pairs, { devtools: withTools }) {
   const found = new Map(pairs.map((pair) => [pair.new, { ...pair, problems: [], unnoticed: [], leftOut: [], tried: 0, ms: 0 }]));
 
   for (const pair of pairs) {
@@ -294,7 +289,7 @@ async function prove(pairs, { only, devtools: withTools }) {
     };
 
     try {
-      await judge(playable, found, { names, leftOut: readLeftOut(ROOT), playOnce, only });
+      await judge(playable, found, { names, leftOut: readLeftOut(ROOT), playOnce });
     } finally {
       endTurn();
     }
@@ -355,15 +350,14 @@ async function main() {
     return list.files.every(({ verdict }) => verdict === 'proven') ? 0 : 1;
   }
   const files = await prove(pairs, wishes);
+  const problems = files.flatMap((one) => one.problems.map((text) => `${one.new}: ${text}`));
+  for (const problem of problems) console.log(problem);
+  console.log(`Same tests: ${problems.length === 0 ? 'proven' : `${problems.length} differences`}`);
   if (wishes.write !== null) {
     fs.mkdirSync(path.dirname(path.resolve(wishes.write)), { recursive: true });
     fs.writeFileSync(wishes.write, JSON.stringify({ files }));
     return 0;
   }
-  const problems = files.flatMap((one) => one.problems.map((text) => `${one.new}: ${text}`));
-  for (const problem of problems) console.log(problem);
-  const good = wishes.only === null ? 'proven' : 'no difference, and only a part was played';
-  console.log(`Same tests: ${problems.length === 0 ? good : `${problems.length} differences`}`);
   return problems.length === 0 ? 0 : 1;
 }
 

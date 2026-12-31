@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { isTestBox } from './box.mjs';
+import { isRust } from './rust-screens.mjs';
 
 /** Each starts the app, asks its window something, and closes it. */
 export const RUNS_HERE = new Set([
@@ -48,7 +49,8 @@ export function mayStartAgents(root, model = machineModel) {
   return isTestBox() || isVirtualMachine(root, model);
 }
 
-export function mayRunHere(spec, { isVm }) {
+export function mayRunHere(spec, { isVm, isBox = isTestBox() }) {
+  if (isRust(spec)) return isBox;
   return isVm || RUNS_HERE.has(spec);
 }
 

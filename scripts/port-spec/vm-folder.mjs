@@ -1,6 +1,7 @@
 /**
- * Writes the folder a clean Windows needs to play every end to end file: both programs, Node, Git, the tests with
- * their mock agents, and real copies of the modules. `start.cmd` in it plays them and writes one results file.
+ * Writes the folder a clean Windows needs to play the end to end files in TypeScript: both programs, Node, Git, the tests with
+ * their mock agents, and real copies of the modules. `start.cmd` in it plays them and writes one results file. The files in Rust start
+ * their program in the test container only, so there each of their cases says that it was not played.
  *
  *   start.cmd             the port
  *   start.cmd --original  the original
@@ -14,6 +15,7 @@ import path from 'node:path';
 import { liveDataFolders, refuseLiveFolder } from '../port-bench/programs.mjs';
 import { VM_MARK } from './end-to-end.mjs';
 import { buildOriginalProgram, buildPortProgram } from './programs.mjs';
+import { RUST_FOLDERS } from './rust-screens.mjs';
 
 /** What the specs, the rig and the original's program read. `crates` has only what they read there. */
 export const COPIED = [
@@ -33,7 +35,7 @@ export const COPIED = [
   'scripts/port-run-copy.mjs',
   'crates/artifact-viewer/fixtures',
   // The list of all files is read from here too.
-  'crates/port-tools/screen-tests/tests/screens',
+  ...Object.values(RUST_FOLDERS),
   '.vite/build',
 ];
 

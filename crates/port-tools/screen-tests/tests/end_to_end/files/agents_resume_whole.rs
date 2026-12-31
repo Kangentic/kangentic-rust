@@ -8,7 +8,7 @@ use crate::counted::present;
 use crate::expect::poll;
 use crate::folders::Data;
 use crate::page::Page;
-use crate::recorder::Recorder;
+use crate::recorder::{Recorder, value_after};
 use crate::runner::File;
 use crate::sessions::{
     Row, activity, resume, scrollback, sessions_of, suspend, wait_for_task_session,
@@ -47,7 +47,12 @@ pub const FILE: File = File::free(&[
 ]);
 
 fn gemini() {
-    keeps_its_conversation("gemini", "--resume");
+    let (run, conversation) = keeps_its_conversation("gemini", "--resume");
+    // The program chose the name, so it has it even when Gemini never says one.
+    assert_eq!(
+        value_after(&run.launches()[0], &["--session-id"]),
+        Some(conversation.as_str())
+    );
 }
 
 fn grok() {
@@ -140,15 +145,8 @@ fn pause_and_resume(page: &Page, task: &str) {
     wait_for_task_session(page, task, 30_000);
 }
 
-/// What stands behind the first of these flags.
-fn value_after<'a>(arguments: &'a [String], flags: &[&str]) -> Option<&'a str> {
-    let place = arguments
-        .iter()
-        .position(|argument| flags.contains(&argument.as_str()))?;
-    arguments.get(place + 1).map(String::as_str)
-}
-
-fn keeps_its_conversation(agent: &str, flag: &str) {
+/// Pauses an agent and lets it go on. Gives back the conversation it had before and after.
+fn keeps_its_conversation(agent: &str, flag: &str) -> (Recorded, String) {
     set_timeout(120_000);
     let run = Recorded::start(agent, true);
     let page = &run.desk.page;
@@ -159,7 +157,8 @@ fn keeps_its_conversation(agent: &str, flag: &str) {
     // Some agents are given an id at the start, others report one a little later.
     let conversation = poll(|| conversation_of(page, &task))
         .timeout(45_000)
-        .until(Option::is_some);
+        .until(Option::is_some)
+        .expect("a conversation");
     run.expect_launches(1, 30_000);
 
     pause_and_resume(page, &task);
@@ -167,11 +166,12 @@ fn keeps_its_conversation(agent: &str, flag: &str) {
     run.expect_launches(2, 30_000);
     assert_eq!(
         value_after(&run.launches()[1], &[flag]),
-        conversation.as_deref()
+        Some(conversation.as_str())
     );
     poll(|| conversation_of(page, &task))
         .timeout(30_000)
-        .to_be(conversation.clone());
+        .to_be(Some(conversation.clone()));
+    (run, conversation)
 }
 
 fn goose() {

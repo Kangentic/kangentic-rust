@@ -6,9 +6,12 @@ use std::path::Path;
 use serde_json::Value;
 
 use crate::agents::settings;
-use crate::board::{create_project, create_task, drag_task, project_id, wait_for_board};
+use crate::board::{
+    create_project, create_task, drag_task, project_id, session_on_card, task_id, wait_for_board,
+};
 use crate::expect::poll;
 use crate::folders::{Data, Project};
+use crate::page::Page;
 use crate::program::App;
 use crate::runner::File;
 use crate::sessions::{sessions, wait_for_session_of};
@@ -39,6 +42,14 @@ fn names_the_program(lines: &[String]) -> bool {
     lines.iter().any(|line| line == ".kangentic/")
 }
 
+/// Takes the open project off the list.
+fn delete_project(page: &Page) {
+    page.evaluate_with(
+        "(id) => window.electronAPI.projects.delete(id)",
+        project_id(page),
+    );
+}
+
 fn takes_only_its_own() {
     set_timeout(135_000);
     let data = Data::new("project-delete");
@@ -57,6 +68,8 @@ fn takes_only_its_own() {
     create_task(&page, title, "Has an agent");
     drag_task(&page, title, "Code Review");
     let session = wait_for_session_of(&page, title, 15_000);
+    let task = task_id(&page, title);
+    poll(|| session_on_card(&page, &task)).to_be(Some(session.clone()));
 
     // The program hides its files from git, and writes no `.gitignore` into the repository.
     let own = folder.join(".kangentic");
@@ -65,10 +78,7 @@ fn takes_only_its_own() {
     assert!(own.join(".gitignore").exists());
     assert!(!folder.join(".gitignore").exists());
 
-    page.evaluate_with(
-        "(id) => window.electronAPI.projects.delete(id)",
-        project_id(&page),
-    );
+    delete_project(&page);
     poll(|| own.exists()).to_be(false);
     let lines = ignored_here(folder);
     assert!(!names_the_program(&lines), "{lines:?}");
@@ -91,4 +101,11 @@ fn takes_only_its_own() {
     wait_for_board(&page);
     let tasks: Vec<Value> = page.read("() => window.electronAPI.tasks.list()", Value::Null);
     assert!(tasks.is_empty(), "{tasks:?}");
+
+    // Its user has no files of Claude in it, and gets none.
+    let own = next.path().join(".kangentic");
+    assert!(own.exists());
+    delete_project(&page);
+    poll(|| own.exists()).to_be(false);
+    assert!(!next.path().join(".claude").exists());
 }

@@ -2,11 +2,12 @@
 use serde_json::json;
 
 use crate::agents::Desk;
+use crate::board::column_id;
 use crate::expect::expect;
 use crate::locator::Find;
 use crate::page::Page;
 use crate::runner::File;
-use crate::sessions::{scrollback, sessions_of, wait_for_task_scrollback, wait_for_task_session};
+use crate::sessions::{running_of, scrollback, wait_for_task_scrollback, wait_for_task_session};
 use crate::steps::set_timeout;
 use crate::terminal_text::id_after;
 
@@ -14,14 +15,6 @@ pub const FILE: File = File::free(&[(
     "Window light-dismiss - PTY survival after dismiss and reopen > light-dismiss releases the dialog claim without killing the PTY; reopening reattaches",
     survives_its_window,
 )]);
-
-/// The task's sessions that run.
-fn running_of(page: &Page, task: &str) -> Vec<String> {
-    let rows = sessions_of(page, task).into_iter();
-    rows.filter(|row| row.status == "running")
-        .map(|row| row.id)
-        .collect()
-}
 
 /// A click on a column where nothing is. It goes to the column itself, because the mouse could meet a card or the window.
 fn click_empty_board(page: &Page) {
@@ -41,7 +34,8 @@ fn survives_its_window() {
     let desk = Desk::start("window-light-dismiss-pty-survival", &["claude"], "default");
     let page = &desk.page;
     let title = "Survives its window";
-    let task = desk.plan(title, "Verify PTY is not killed by light-dismiss");
+    let column = column_id(page, "Executing");
+    let task = desk.task_in(title, "Verify PTY is not killed by light-dismiss", &column);
     let session = wait_for_task_session(page, &task, 15_000);
     let marker = "MOCK_CLAUDE_SESSION:";
     let text = wait_for_task_scrollback(page, &task, marker, 15_000).text;

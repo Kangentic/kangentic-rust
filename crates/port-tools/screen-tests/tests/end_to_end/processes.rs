@@ -3,6 +3,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
+use kangentic_run_guard::TestBox;
 use serde::Deserialize;
 
 use crate::expect::poll;
@@ -72,7 +73,11 @@ pub fn end_group(leader: u32) {
     kill(&format!("-{leader}"));
 }
 
+/// Only in the test container. Anywhere else the number can be that of a program of the user.
 fn kill(target: &str) {
+    if TestBox::here().is_err() {
+        return;
+    }
     // It can end by itself at this moment, and that is what this wants.
     let _ = Command::new("kill").args(["-KILL", "--", target]).status();
 }

@@ -25,8 +25,8 @@ const KEEP_DRAWING: &[&str] = &[
     "--disable-backgrounding-occluded-windows",
     "--disable-renderer-backgrounding",
 ];
-/// What the core may take to end once it was told to.
-const STOP: Duration = Duration::from_secs(10);
+/// What the core may take to end once it was told to. The program itself waits 15 seconds for that, and then says so.
+const STOP: Duration = Duration::from_secs(17);
 /// What a page may take for its last words.
 const LAST_WORDS: Duration = Duration::from_secs(1);
 
@@ -51,7 +51,8 @@ struct Inner {
     /// The open pages by their numbers, in the order they were opened.
     pages: Mutex<Vec<(u64, Page)>>,
     asks: Mutex<Sender<Asked>>,
-    is_closed: Mutex<bool>,
+    /// How the end of the core went, once all was closed.
+    closed: Mutex<Option<Result<(), String>>>,
 }
 
 enum Asked {
@@ -59,6 +60,8 @@ enum Asked {
     Line(String),
     /// A page wants its window closed.
     Close(u64),
+    /// All is closed, so nobody asks any more.
+    End,
 }
 
 /// Nothing under these locks can be left half written.
@@ -113,6 +116,19 @@ impl Port {
             .executable
             .parent()
             .ok_or("the program has no folder")?;
+        let tools = if has_tools() {
+            Some(tools_port()?)
+        } else {
+            None
+        };
+        let switch = tools.map(|port| format!("--remote-debugging-port={port}"));
+        let switches: Vec<&str> = KEEP_DRAWING
+            .iter()
+            .copied()
+            .chain(switch.as_deref())
+            .collect();
+        // The case ends here when no browser starts, and then no core may run yet.
+        let browser = browser(false, &switches, &[]);
         let mut command = Command::new(folder.join("kangentic-box-window"));
         command
             .arg(&setup.executable)
@@ -128,18 +144,6 @@ impl Port {
         let started = (|| {
             let port = port_of(&asked)
                 .ok_or_else(|| format!("its window never said its port:\n{}", window.said()))?;
-            let tools = if has_tools() {
-                Some(tools_port()?)
-            } else {
-                None
-            };
-            let switch = tools.map(|port| format!("--remote-debugging-port={port}"));
-            let switches: Vec<&str> = KEEP_DRAWING
-                .iter()
-                .copied()
-                .chain(switch.as_deref())
-                .collect();
-            let browser = browser(false, &switches, &[]);
             let context = browser
                 .new_context(ContextOptions {
                     viewport: (1920, 1080),
@@ -147,14 +151,18 @@ impl Port {
                     ..ContextOptions::default()
                 })
                 .map_err(|error| error.to_string())?;
-            Ok::<_, String>((port, tools, browser, context))
+            Ok::<_, String>((port, context))
         })();
-        let (port, tools, browser, context) = match started {
+        let (port, context) = match started {
             Ok(started) => started,
             Err(error) => {
                 drop(window);
-                stop_core(test_box, &setup.executable, &setup.environment);
-                return Err(error);
+                return Err(
+                    match stop_core(test_box, &setup.executable, &setup.environment) {
+                        Ok(()) => error,
+                        Err(too) => format!("{error}\n{too}"),
+                    },
+                );
             }
         };
         let parts = parts();
@@ -174,15 +182,17 @@ impl Port {
             window: Mutex::new(window),
             pages: Mutex::default(),
             asks: Mutex::new(tell),
-            is_closed: Mutex::new(false),
+            closed: Mutex::default(),
         });
         let port = Self {
             browser,
             inner: Arc::clone(&inner),
         };
         if let Err(error) = inner.open(MAIN, &language(&inner.data)) {
-            port.close();
-            return Err(error);
+            return Err(match port.close() {
+                Ok(()) => error,
+                Err(too) => format!("{error}\n{too}"),
+            });
         }
         if let (Some(tools), Some(main)) = (tools, port.pages().first()) {
             let address = format!("ws://127.0.0.1:{tools}/devtools/page/{}", main.id());
@@ -198,6 +208,11 @@ impl Port {
 
     pub fn process(&self) -> u32 {
         held(&self.inner.window).id()
+    }
+
+    /// The last of what its window and its core printed.
+    pub fn said(&self) -> String {
+        held(&self.inner.window).said()
     }
 
     pub fn pages(&self) -> Vec<Page> {
@@ -217,8 +232,9 @@ impl Port {
         Started::new(inner.test_box, &mut command, drop)
     }
 
-    pub fn close(&self) {
-        self.inner.close();
+    /// Ends all of it, or says why the core may still run.
+    pub fn close(&self) -> Result<(), String> {
+        self.inner.close()
     }
 }
 
@@ -259,6 +275,7 @@ impl Inner {
     fn answer(&self, asked: &Receiver<Asked>) {
         for asked in asked {
             match asked {
+                Asked::End => return,
                 Asked::Close(page) => self.close_window(page),
                 Asked::Line(line) => {
                     // What else the program prints is for whoever reads a failure.
@@ -272,15 +289,14 @@ impl Inner {
                     }
                 }
             }
-            if *held(&self.is_closed) {
-                return;
-            }
         }
     }
 
     fn close_window(&self, number: u64) {
         if number == MAIN {
-            return self.close();
+            // Whoever closes the program afterwards gets the same answer.
+            let _ = self.close();
+            return;
         }
         let page = {
             let mut pages = held(&self.pages);
@@ -314,11 +330,11 @@ impl Inner {
         }
     }
 
-    /// Ends all of it once. Whoever comes second waits until the first is done.
-    fn close(&self) {
-        let mut is_closed = held(&self.is_closed);
-        if *is_closed {
-            return;
+    /// Ends all of it once. Whoever comes second waits until the first is done, and gets its answer.
+    fn close(&self) -> Result<(), String> {
+        let mut closed = held(&self.closed);
+        if let Some(ended) = &*closed {
+            return ended.clone();
         }
         self.hear_last_words();
         held(&self.pages).clear();
@@ -329,19 +345,32 @@ impl Inner {
             window.close_input();
             window.wait_or_end(END);
         }
-        stop_core(self.test_box, &self.executable, &self.environment);
+        let ended = stop_core(self.test_box, &self.executable, &self.environment);
         keep_logs(&self.data);
-        *is_closed = true;
+        // The thread that answers holds all of this until it hears that. One that never began has nothing to hold.
+        let _ = held(&self.asks).send(Asked::End);
+        *closed = Some(ended.clone());
+        ended
     }
 }
 
-/// The core outlives the window, and only this command ends the one of this data folder.
-fn stop_core(test_box: TestBox, executable: &Path, environment: &[(String, String)]) {
+/// The core outlives the window, and only this command ends the one of this data folder. It says so when the core still runs.
+fn stop_core(
+    test_box: TestBox,
+    executable: &Path,
+    environment: &[(String, String)],
+) -> Result<(), String> {
     let mut command = Command::new(executable);
     command.arg("stop").envs(environment.iter().cloned());
-    match Started::new(test_box, &mut command, drop) {
-        Ok(mut stop) => stop.wait_or_end(STOP),
-        Err(error) => eprintln!("the core was not told to stop: {error}"),
+    let mut stop = Started::new(test_box, &mut command, drop)
+        .map_err(|error| format!("the core was not told to stop: {error}"))?;
+    stop.wait_or_end(STOP);
+    match stop.code() {
+        Some(0) => Ok(()),
+        code => Err(format!(
+            "the core may still run, because its stop ended with {code:?}:\n{}",
+            stop.said()
+        )),
     }
 }
 

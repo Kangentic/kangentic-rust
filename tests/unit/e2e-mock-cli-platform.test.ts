@@ -15,7 +15,7 @@ import path from 'node:path';
 // dismissed the dialog four times.
 //
 // Every mock in tests/fixtures ships a `.cmd` sibling that shells out to node.
-// `resolveMockAgentPath` in tests/app/end-to-end/helpers.ts picks the right one. This scan
+// `mockAgentPath` in tests/app/end-to-end/helpers.ts picks the right one. This scan
 // fails any spec that hand-rolls the path instead, so the trap cannot be re-set.
 
 const REPO_ROOT = path.resolve(__dirname, '../..');
@@ -44,7 +44,7 @@ describe('E2E mock CLI paths are platform-correct', () => {
     }
     expect(
       missing,
-      'These mock CLIs have no .cmd sibling, so resolveMockAgentPath would hand '
+      'These mock CLIs have no .cmd sibling, so mockAgentPath would hand '
       + 'Windows a path that does not exist. Add the wrapper (copy an existing one). '
       + 'Missing:\n' + missing.join('\n'),
     ).toEqual([]);
@@ -72,7 +72,7 @@ describe('E2E mock CLI paths are platform-correct', () => {
       // win32 branch alongside it (several specs predate the helper and are
       // correct that way).
       //
-      // Deliberately NOT accepting "imports resolveMockAgentPath" as sufficient:
+      // Deliberately NOT accepting "imports mockAgentPath" as sufficient:
       // an unused import satisfied that and let a hand-rolled bare-.js path
       // through, which is how this guard failed its own red-check the first time.
       // A spec that actually uses the helper has no reason to name the .js file,
@@ -87,7 +87,7 @@ describe('E2E mock CLI paths are platform-correct', () => {
       'These specs build a mock CLI path from a bare .js with no Windows handling. '
       + 'On Windows that spawns the "Select an app to open this .js file" dialog '
       + 'instead of the agent, so the session never starts and the spec can pass '
-      + 'vacuously. Use resolveMockAgentPath() from tests/app/end-to-end/helpers.ts. '
+      + 'vacuously. Use mockAgentPath() from tests/app/end-to-end/helpers.ts. '
       + 'Offenders:\n' + offenders.join('\n'),
     ).toEqual([]);
   });

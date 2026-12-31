@@ -33,7 +33,7 @@ process.env.NODE_ENV = 'production';
 // `KANGENTIC_BUILD_DEV=1` keeps the devtools / inspection bridge tree in the
 // produced bundle. Off by default so `npm run build` still produces a
 // production-shaped artifact; on for E2E runs that exercise the dev-only
-// inspection bridge endpoints (devtools-inspection.spec.ts) since the bridge
+// inspection bridge endpoints (devtools_inspection.rs) since the bridge
 // must be physically present in the binary the test launches.
 const keepDevtools = process.env.KANGENTIC_BUILD_DEV === '1';
 

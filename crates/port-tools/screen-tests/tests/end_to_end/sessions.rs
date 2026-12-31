@@ -162,6 +162,15 @@ pub fn running(page: &Page) -> Vec<String> {
         .collect()
 }
 
+/// The sessions of a task that run, by their ids.
+#[track_caller]
+pub fn running_of(page: &Page, task: &str) -> Vec<String> {
+    let rows = sessions_of(page, task).into_iter();
+    rows.filter(|row| row.status == "running")
+        .map(|row| row.id)
+        .collect()
+}
+
 /// Waits until the program knows this name of the conversation that a task's agent has.
 #[track_caller]
 pub fn wait_for_conversation(page: &Page, task: &str, conversation: &str, limit: u64) {

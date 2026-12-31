@@ -95,14 +95,13 @@ describe('what a pull request plays', () => {
     expect(jobs).toEqual(expect.arrayContaining(['build-ui-page', 'build-ui-tests', 'ui-tests']));
   });
 
-  it('plays the screens when the engine that plays them changed, and nothing of the app', () => {
+  it('plays the screens and the whole app when the engine that plays both changed', () => {
     const own = [...crates, ...cratesOf([
       member('browser-page', 'crates/libraries/browser-page'),
       member('screen-tests', 'crates/tools/screen-tests', [on('browser-page', { kind: 'dev' })]),
     ], '/work')];
     const { jobs } = planOf({ changed: ['crates/libraries/browser-page/src/page.rs'], crates: own, reads: readsOutside({ files, crates: own, read: (file: string) => sources[file] ?? '' }) });
-    expect(jobs).toEqual(expect.arrayContaining(['build-ui-page', 'build-ui-tests', 'ui-tests']));
-    expect(jobs).not.toContain('e2e-tests');
+    expect(jobs).toEqual(expect.arrayContaining(['build-ui-page', 'build-ui-tests', 'ui-tests', 'build-app', 'e2e-tests']));
   });
 
   it('takes in a crate that reads a file of the changed one, and the tests that walk all of them', () => {

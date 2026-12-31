@@ -41,7 +41,8 @@
 // The container has no folder, network or process of this computer. Only the step that fetches packages has a
 // network. What was found is in dist/port-box/results.txt. How it is made: scripts/port-box/docker.mjs and
 // setup.sh. It cannot show what only Windows has: its terminals (ConPTY), its shells
-// and how a window behaves there. For those `node scripts/port-spec.mjs --vm <folder>` writes a folder that a Windows machine plays.
+// and how a window behaves there. For those `node scripts/port-spec.mjs --vm <folder>` writes a folder that a Windows machine plays. It
+// plays the end to end files in TypeScript, and none in Rust.
 //
 // A computer of GitHub has less, so .github/workflows/rust-ci.yml sets these. Without them all is as above:
 //   PORT_BOX_PROCESSORS, PORT_BOX_MEMORY  what the container may use, such as 4 and 12g

@@ -3,7 +3,7 @@
  * cases a file has, and plays files with it. The program drives Chromium by itself (`crates/libraries/browser-page`). It takes
  * the one that Playwright brought, so both kinds of files see the same browser.
  *
- *   node scripts/port-spec/rust-screens.mjs <file>     builds the program and copies it there, for another computer
+ *   node scripts/port-spec/rust-screens.mjs <folder>   builds the programs of both tiers and copies them there, for another computer
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -61,6 +61,14 @@ function takenIn(file) {
     .filter((one) => fs.existsSync(one));
 }
 
+/** What starts the programs for the end to end files, and their helpers. Not the files and their list. */
+export function aroundEndToEnd(root) {
+  return fs.readdirSync(path.join(root, WHOLE_PROGRAM), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name !== 'files.rs')
+    .map((entry) => path.join(entry.parentPath, entry.name))
+    .filter((one) => !path.relative(root, one).replaceAll('\\', '/').startsWith(`${RUST_FOLDERS.e2e}/`));
+}
+
 /** What a file is played with beside the page: itself, its seeds, what lies around it in the program, and what drives the browser. */
 export function rustTextKey(root, file) {
   if (!fs.existsSync(file)) return null;
@@ -80,9 +88,7 @@ export function rustTextKey(root, file) {
     // The list of all files changes with each new one, and no case with it.
     ...inFolder(RUST_PROGRAM, (name) => name !== 'screens.rs'),
     ...around.flatMap((folder) => inFolder(folder, () => true, { recursive: true })),
-    // What starts the programs, and the helpers. Not the files and their list.
-    ...(tests === RUST_FOLDERS.e2e ? inFolder(WHOLE_PROGRAM, (name) => name !== 'files.rs', { recursive: true }) : [])
-      .filter((one) => !path.relative(root, one).replaceAll('\\', '/').startsWith(`${tests}/`)),
+    ...(tests === RUST_FOLDERS.e2e ? aroundEndToEnd(root) : []),
   ];
   const files = [...new Set([
     ...programs,

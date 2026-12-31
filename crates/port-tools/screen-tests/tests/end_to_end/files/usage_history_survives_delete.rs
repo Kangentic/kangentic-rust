@@ -8,7 +8,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::agents::Desk;
-use crate::board::{column_of, done_column, is_archived, move_task};
+use crate::board::{column_of, done_column, is_archived, move_task, session_on_card};
 use crate::expect::{expect, poll};
 use crate::locator::Find;
 use crate::page::Page;
@@ -72,6 +72,7 @@ fn still_counts() {
     let page = &desk.page;
     let task = desk.plan("Has a cost", "Generate some cost");
     let session = wait_for_task_session(page, &task, 15_000);
+    poll(|| session_on_card(page, &task)).to_be(Some(session.clone()));
     wait_for_task_scrollback(page, &task, "MOCK_CLAUDE_SESSION:", 15_000);
     write_status(&desk, &session);
     // The bar is there before the program has read the file, so only the name of the model says that it has.

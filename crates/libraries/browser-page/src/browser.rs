@@ -82,7 +82,7 @@ pub struct Launch {
     pub without: Vec<String>,
 }
 
-/// A Chromium without a window. It ends with `close`, or with the last copy.
+/// A Chromium. One that `launch` started has no window, and ends with `close` or with the last copy.
 #[derive(Clone)]
 pub struct Browser {
     engine: std::sync::Arc<RustwrightBrowser>,
@@ -162,8 +162,9 @@ impl Browser {
         })
     }
 
-    /// The pages that are open, for a browser that opens them itself. They are as it made them, and nothing is set in them. Each call
-    /// gives new handles, and `Page::id` says which page one is.
+    /// The pages that are open, for a browser that opens them itself. They keep their size, their medium and what says that a program drives
+    /// them. The engine sets in them what it needs to drive them: each counts as focused, and a choice of files goes to the engine. Each
+    /// call gives new handles, and `Page::id` says which page one is.
     pub fn pages(&self, limit: Duration) -> Result<Vec<Page>> {
         let open = self.engine.pages(limit)?;
         Ok(open.into_iter().map(Page::found).collect())
