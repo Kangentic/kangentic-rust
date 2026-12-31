@@ -12,7 +12,6 @@
  * shell starts in the project folder.
  */
 import fs from 'node:fs';
-import path from 'node:path';
 import { test, expect } from './shared-app';
 import { createTask, getTaskIdByTitle } from './helpers';
 import type { Session } from '../../../src/shared/types';
@@ -40,14 +39,14 @@ test('a task\'s shell runs in a real PTY, and exit ends it for good', async ({ f
   // A second start answers with the live shell instead of spawning another.
   expect((await startShell()).id).toBe(shell.id);
 
-  const marker = `kangentic-shell-${Date.now()}`;
-  await page.evaluate(({ sessionId, text }) => {
-    window.electronAPI.sessions.write(sessionId, `echo ${text}\r`);
-  }, { sessionId: shell.id, text: marker });
+  // The terminal shows what is typed, so the word stands whole only in what the shell answers.
+  await page.evaluate((sessionId) => {
+    window.electronAPI.sessions.write(sessionId, "echo kangentic''shell\r");
+  }, shell.id);
   await expect.poll(
     () => page.evaluate((sessionId) => window.electronAPI.sessions.getScrollback(sessionId), shell.id),
     { timeout: 15000 },
-  ).toContain(marker);
+  ).toContain('kangenticshell');
 
   await page.evaluate((sessionId) => {
     window.electronAPI.sessions.write(sessionId, 'exit\r');

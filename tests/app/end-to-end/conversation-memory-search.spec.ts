@@ -50,7 +50,8 @@ import {
   getSwimlaneIds,
   getTaskIdByTitle,
   moveTaskIpc,
-  waitForRunningSession,
+  currentProjectId,
+  waitForTaskSession,
   waitForScrollback,
   mockAgentPath,
   closeApp,
@@ -129,7 +130,6 @@ test.describe('Conversation memory search', () => {
     const swimlaneIds = await getSwimlaneIds(page);
     const taskId = await getTaskIdByTitle(page, title);
     await moveTaskIpc(page, taskId, swimlaneIds.planning);
-    await waitForRunningSession(page);
 
     // 2. Capture the live session's id + cwd. For a caller-owned agent (Claude),
     //    the DB row carries agent_session_id but the live registry Session does
@@ -137,22 +137,13 @@ test.describe('Conversation memory search', () => {
     //    scrollback marker - which is the exact caller-owned UUID Kangentic
     //    generated, passed via --session-id, and persisted as agent_session_id
     //    (the same value the indexer resolves the transcript path from).
-    let session: { id: string; cwd: string } | null = null;
-    await expect
-      .poll(
-        async () => {
-          session = await page.evaluate(async (id) => {
-            const sessions: Session[] = await window.electronAPI.sessions.list();
-            const found = sessions.find((candidate) => candidate.taskId === id);
-            return found ? { id: found.id, cwd: found.cwd } : null;
-          }, taskId);
-          return session !== null;
-        },
-        { timeout: 15000, intervals: [250, 500, 1000] },
-      )
-      .toBe(true);
-    expect(session).not.toBeNull();
-    const liveSession = session!;
+    const { sessionId: liveSessionId } = await waitForTaskSession(page, taskId);
+    const liveSession = await page.evaluate(async (id) => {
+      const sessions: Session[] = await window.electronAPI.sessions.list();
+      const found = sessions.find((candidate) => candidate.id === id);
+      if (!found) throw new Error('The session of the task is gone');
+      return { id: found.id, cwd: found.cwd };
+    }, liveSessionId);
 
     const scrollback = await waitForScrollback(page, 'MOCK_CLAUDE_SESSION:');
     const sessionIdMatch = scrollback.match(
@@ -211,12 +202,8 @@ test.describe('Conversation memory search', () => {
 
     // 4. Re-open the project via PROJECT_OPEN to trigger the backfill sweep.
     //    (openByPath, used on first open, does not start the retrieval service.)
-    const projectId = await page.evaluate(async () => {
-      const current = await window.electronAPI.projects.getCurrent();
-      return current?.id ?? null;
-    });
-    expect(projectId).toBeTruthy();
-    await page.evaluate((id) => window.electronAPI.projects.open(id), projectId!);
+    const projectId = await currentProjectId(page);
+    await page.evaluate((id) => window.electronAPI.projects.open(id), projectId);
 
     // 5. Poll the search IPC until the conversation hit for our session appears.
     //    The sweep is deferred (setImmediate + serial job chain); a tiny
@@ -239,7 +226,7 @@ test.describe('Conversation memory search', () => {
               );
               return match ?? null;
             },
-            { query: SEARCH_TOKEN, currentProjectId: projectId!, sessionId: liveSession.id },
+            { query: SEARCH_TOKEN, currentProjectId: projectId, sessionId: liveSession.id },
           );
           return conversationHit !== null;
         },
@@ -247,11 +234,8 @@ test.describe('Conversation memory search', () => {
       )
       .toBe(true);
 
-    // 6. Assert the hit ties back to our session and carries the seeded phrase.
-    expect(conversationHit).not.toBeNull();
+    // 6. The poll found it by its kind and its session. What is left is who said it, and the seeded phrase.
     const hit = conversationHit!;
-    expect(hit.kind).toBe('conversation');
-    expect(hit.sessionId).toBe(liveSession.id);
     expect(hit.agentName).toBe('Claude Code');
     expect(hit.snippet.toLowerCase()).toContain(SEARCH_TOKEN.toLowerCase());
   });

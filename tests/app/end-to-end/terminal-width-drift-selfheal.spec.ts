@@ -309,8 +309,9 @@ test.describe('terminal width-drift self-heal', () => {
     // No resize storm: once healed, the echo log stops moving, and the tail
     // after the rogue entry is exactly the single corrective re-assert.
     const finalEchoes = await settledPtyEchoes(page, 15000, SETTLE_MESSAGE);
+    // The log only grows, and the rogue entry was in it above.
     const lastRogueIndex = finalEchoes.map((echo) => echo.cols).lastIndexOf(rogueCols);
-    expect(lastRogueIndex).toBeGreaterThanOrEqual(0);
+    if (lastRogueIndex < 0) throw new Error('The echo log lost its rogue entry');
     expect(finalEchoes.slice(lastRogueIndex + 1)).toEqual([
       { cols: ownerDims.cols, rows: ownerDims.rows, origin: 'desktop' },
     ]);

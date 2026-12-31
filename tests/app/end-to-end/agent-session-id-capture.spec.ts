@@ -1,242 +1,63 @@
 /**
- * Consolidated E2E coverage for the session-ID capture pipeline across every
- * agent that supports it. Replaces five single-test specs (codex/droid/gemini/
- * kimi/opencode) with two parameterised describe blocks, each sharing one
- * Electron launch.
+ * An agent that names its conversation itself gets that name again when its task comes back, wherever the agent wrote it: Codex and Droid
+ * in a file of theirs, OpenCode in the terminal, and Kimi in its index of sessions when its welcome box does not say it.
  *
- * Each agent's capture path is exercised end-to-end via suspend/resume:
- *   capture path -> notifyAgentSessionId -> DB update -> resume command
- *
- * Per-agent capture path:
- *   - codex:     fromFilesystem (planted rollout JSONL with known UUID)
- *   - droid:     fromFilesystem (mock writes ~/.factory/sessions/<slug>/<uuid>.jsonl)
- *   - gemini:    none needed    (the id chosen at launch via --session-id)
- *   - kimi:      fromFilesystem, created by the typed first prompt
- *   - kimi-fs:   fromFilesystem (session_index.jsonl, banner and hint suppressed)
- *   - opencode:  fromOutput     ("session id: ses_..." regex)
- *
- * Layout:
- *   Describe 1 launches Electron with codex/gemini suppressors set in env so
- *     those mocks skip their default capture surfaces (header/rollout/session
- *     file) and the test exercises the alternate capture pipeline.
- *   Describe 2 launches a second Electron with MOCK_KIMI_NO_BANNER=1 so the
- *     PTY anchor never fires for the filesystem-fallback case (one of the
- *     two paths kimi supports).
- *
- * Suppressor env vars are agent-prefixed (MOCK_CODEX_*, MOCK_GEMINI_*) and
- * have no effect on the other mock binaries, so it is safe to set them
- * globally for the first describe.
+ * Each mock leaves out the other places where its agent would say the name. Agents that say it in the usual way are in
+ * `agent-session-resume.spec.ts`, and those that take a name from the program are there and in `agents-resume-whole.spec.ts`.
  */
 import { test, expect } from '@playwright/test';
 import {
-  launchApp,
+  cleanupTempProject,
+  cleanupTestDataDir,
+  closeApp,
+  codexHomeForDataDir,
   createProject,
   createTask,
   createTempProject,
-  cleanupTempProject,
-  getTestDataDir,
-  cleanupTestDataDir,
-  mockAgentPath,
-  setProjectDefaultAgent,
-  waitForScrollback,
-  waitForRunningSession,
-  waitForTaskSessionNotRunning,
-  waitForAgentSessionId,
-  getTaskIdByTitle,
   getSwimlaneIds,
+  getTaskIdByTitle,
+  getTestDataDir,
+  launchApp,
+  mockAgentPath,
   moveTaskIpc,
-  closeApp,
-  codexHomeForDataDir,
+  setProjectDefaultAgent,
+  waitForAgentSessionId,
+  waitForTaskScrollback,
+  waitForTaskSession,
+  waitForTaskSessionNotRunning,
   type AgentName,
 } from './helpers';
 import type { ElectronApplication, Page } from '@playwright/test';
-import type { Session } from '../../../src/shared/types';
 import path from 'node:path';
 import fs from 'node:fs';
 
-// The two describe blocks each launch an isolated Electron app with unique
-// TEST_NAMEs ('agent-session-id-capture', 'kimi-fs-capture'). Describe 1
-// passes suppressor env vars into the Electron process (MOCK_CODEX_NO_HEADER
-// etc.) via launchApp({ extraEnv }), so the env mutation is contained inside
-// the spawned Electron process, not in process.env. Running the blocks in
-// parallel shaves the sequential second-launch overhead on whichever shard
-// this file lands.
-test.describe.configure({ mode: 'parallel' });
-
-const runId = Date.now();
-
-// The UUID the Codex case plants explicitly. Mock binaries echo whatever the
-// resume command passes them, so a planted UUID is the truth value the test
-// asserts against.
-const KNOWN_CODEX_UUID = 'aaaa1111-bbbb-cccc-dddd-eeeeeeeeeeee';
-const MOCK_OPENCODE_SESSION_ID = 'ses_2349b5c91ffeKd6qajuUTR4clq';
-
-// --- Per-agent helpers (file/hook plant routines) --------------------------
-
-// Under the run's own CODEX_HOME (launchApp sets it), never the developer's ~/.codex.
-function codexSessionsDirForToday(dataDir: string): string {
-  const iso = new Date().toISOString();
-  return path.join(codexHomeForDataDir(dataDir), 'sessions', iso.slice(0, 4), iso.slice(5, 7), iso.slice(8, 10));
-}
-
-function writeCodexRolloutFile(dataDir: string, cwd: string): string {
-  const directory = codexSessionsDirForToday(dataDir);
-  fs.mkdirSync(directory, { recursive: true });
-  const isoTimestamp = new Date().toISOString();
-  const fileName = `rollout-${isoTimestamp.replace(/[:.]/g, '-').replace('Z', '')}-${KNOWN_CODEX_UUID}.jsonl`;
-  const filepath = path.join(directory, fileName);
-  fs.writeFileSync(filepath, JSON.stringify({
-    timestamp: isoTimestamp,
-    type: 'session_meta',
-    payload: { id: KNOWN_CODEX_UUID, cli_version: '0.118.0', cwd, timestamp: isoTimestamp },
-  }) + '\n');
-  return filepath;
-}
-
-// --- Shared test runner ----------------------------------------------------
-
-interface CaptureCase {
-  /** Adapter name, also drives the project default agent. */
-  agent: AgentName;
-  /** Marker the mock prints once on spawn (used to confirm the PTY came up). */
-  spawnMarker: string;
-  /** Marker the mock prints once on resume; carries the resumed UUID. */
-  resumeMarker: string;
-  /** Regex pattern that extracts a UUID from the resume marker line. */
-  uuidPattern: RegExp;
-  /**
-   * Per-agent capture-time work after spawn, before suspend. Plants files,
-   * injects hook events, or extracts a session marker. Returns the UUID
-   * the resume command MUST pass back. Receives the spawn-time scrollback
-   * so agents that capture from PTY output can extract the truth UUID.
-   */
-  resolveExpectedUuid(ctx: {
-    tmpDir: string;
-    spawnScrollback: string;
-    page: Page;
-  }): Promise<string> | string;
-  /** Best-effort cleanup of any planted files. */
-  cleanup?(tmpDir: string): void;
-}
-
-async function runCaptureCase(
-  page: Page,
-  tmpDir: string,
-  captureCase: CaptureCase,
-  taskTitle: string,
-): Promise<void> {
-  await setProjectDefaultAgent(page, captureCase.agent);
-
-  await createTask(page, taskTitle, `Capture pipeline for ${captureCase.agent}`);
-  const swimlaneIds = await getSwimlaneIds(page);
-  const taskId = await getTaskIdByTitle(page, taskTitle);
-
-  await moveTaskIpc(page, taskId, swimlaneIds.planning);
-  await waitForRunningSession(page);
-  const spawnScrollback = await waitForScrollback(page, captureCase.spawnMarker);
-
-  const expectedUuid = await captureCase.resolveExpectedUuid({
-    tmpDir,
-    spawnScrollback,
-    page,
-  });
-
-  // Conditional wait (replaces fixed post-plant sleeps): block until the
-  // capture pipeline has round-tripped the expected ID onto the live session.
-  // This is exactly the precondition the suspend->resume below depends on, so
-  // waiting for it directly removes both the flake and the wasted fixed delay.
-  await waitForAgentSessionId(page, taskId, expectedUuid);
-
-  await moveTaskIpc(page, taskId, swimlaneIds.done);
-  // Scope the suspend-completion wait to THIS task so the assertion is not
-  // coupled to other cases' still-alive keep-alive mocks in the shared run.
-  await waitForTaskSessionNotRunning(page, taskId);
-
-  await page.evaluate(async ({ taskId: id, swimlaneId }) => {
-    await window.electronAPI.tasks.unarchive({ id, targetSwimlaneId: swimlaneId });
-  }, { taskId, swimlaneId: swimlaneIds.planning });
-
-  await waitForRunningSession(page);
-  // Poll on the full UUID regex against this task's session only. Polling on
-  // the regex (not the bare marker) avoids the race where the marker prefix
-  // lands in scrollback before the rest of the line flushes. Scoping to the
-  // task's session avoids cross-test contamination from earlier agents'
-  // resume markers in the same shared Electron run.
-  let resumedMatch: RegExpMatchArray | null = null;
-  await expect.poll(async () => {
-    const scrollback = await page.evaluate(async (id) => {
-      const sessions: Session[] = await window.electronAPI.sessions.list();
-      const session = sessions.find((candidate) => candidate.taskId === id);
-      if (!session) return '';
-      return window.electronAPI.sessions.getScrollback(session.id);
-    }, taskId);
-    resumedMatch = scrollback.match(captureCase.uuidPattern);
-    return resumedMatch !== null;
-  }, {
-    timeout: 15000,
-    intervals: [200, 500, 1000],
-    message: `Expected ${captureCase.resumeMarker} with extractable UUID for ${captureCase.agent}`,
-  }).toBe(true);
-
-  expect(resumedMatch).toBeTruthy();
-  expect(resumedMatch![1]).toBe(expectedUuid);
-
-  // Tear down the resumed keep-alive mock before the next case runs. Each mock
-  // stays alive ~30s; without this, resumed PTYs accumulate across cases and
-  // can approach maxConcurrentSessions, and leave a running session that would
-  // confuse a later global wait. Move back to Done and wait (scoped) for it to
-  // suspend.
-  await moveTaskIpc(page, taskId, swimlaneIds.done);
-  await waitForTaskSessionNotRunning(page, taskId);
-
-  captureCase.cleanup?.(tmpDir);
-}
-
-// --- Describe 1: codex / droid / gemini / kimi-banner / opencode -----------
+const TEST_NAME = 'agent-session-id-capture';
+const CODEX_ID = 'aaaa1111-bbbb-cccc-dddd-eeeeeeeeeeee';
+const OPENCODE_ID = 'ses_2349b5c91ffeKd6qajuUTR4clq';
 
 test.describe('Agent session-ID capture pipeline', () => {
-  const TEST_NAME = 'agent-session-id-capture';
-  const PROJECT_NAME = `Agent Capture Test ${runId}`;
-
   let app: ElectronApplication;
   let page: Page;
-  let tmpDir: string;
+  let project: string;
   let dataDir: string;
 
   test.beforeAll(async () => {
-    tmpDir = createTempProject(TEST_NAME);
+    project = createTempProject(TEST_NAME);
     dataDir = getTestDataDir(TEST_NAME);
-    fs.writeFileSync(
-      path.join(dataDir, 'config.json'),
-      JSON.stringify({
-        agent: {
-          cliPaths: {
-            codex: mockAgentPath('codex'),
-            droid: mockAgentPath('droid'),
-            gemini: mockAgentPath('gemini'),
-            kimi: mockAgentPath('kimi'),
-            opencode: mockAgentPath('opencode'),
-          },
-          permissionMode: 'acceptEdits',
-          maxConcurrentSessions: 5,
-        },
-        git: { worktreesEnabled: false },
-      }),
-    );
-    const result = await launchApp({
-      dataDir,
-      // Codex/Gemini suppressors are agent-prefixed so they have no effect
-      // on the droid/kimi/opencode mocks in the same Electron run.
-      extraEnv: {
-        MOCK_CODEX_NO_HEADER: '1',
-        MOCK_CODEX_NO_ROLLOUT: '1',
-        MOCK_GEMINI_NO_HEADER: '1',
-        MOCK_GEMINI_NO_SESSION_FILE: '1',
+    const agents: AgentName[] = ['codex', 'droid', 'kimi', 'opencode'];
+    fs.writeFileSync(path.join(dataDir, 'config.json'), JSON.stringify({
+      agent: {
+        cliPaths: Object.fromEntries(agents.map((agent) => [agent, mockAgentPath(agent)])),
+        permissionMode: 'acceptEdits',
+        maxConcurrentSessions: 5,
       },
-    });
-    app = result.app;
-    page = result.page;
-    await createProject(page, PROJECT_NAME, tmpDir);
+      git: { worktreesEnabled: false },
+    }));
+    ({ app, page } = await launchApp({
+      dataDir,
+      extraEnv: { MOCK_CODEX_NO_HEADER: '1', MOCK_CODEX_NO_ROLLOUT: '1', MOCK_KIMI_NO_BANNER: '1' },
+    }));
+    await createProject(page, TEST_NAME, project);
   });
 
   test.afterAll(async () => {
@@ -245,134 +66,71 @@ test.describe('Agent session-ID capture pipeline', () => {
     cleanupTestDataDir(TEST_NAME);
   });
 
+  /** Writes the file that Codex would, below the home that this program gave it. */
+  function writeRollout(): void {
+    const now = new Date().toISOString();
+    const folder = path.join(codexHomeForDataDir(dataDir), 'sessions', now.slice(0, 4), now.slice(5, 7), now.slice(8, 10));
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, `rollout-${now.replace(/[:.]/g, '-').replace('Z', '')}-${CODEX_ID}.jsonl`), `${JSON.stringify({
+      timestamp: now,
+      type: 'session_meta',
+      payload: { id: CODEX_ID, cli_version: '0.118.0', cwd: project, timestamp: now },
+    })}\n`);
+  }
+
+  /** Has a task go to Done and back, and claims that its agent goes on with this conversation. `named` finds it in the first run. */
+  async function comesBack(agent: AgentName, named: (shown: string) => string): Promise<void> {
+    const mock = `MOCK_${agent.toUpperCase()}`;
+    await setProjectDefaultAgent(page, agent);
+    await createTask(page, `Capture of ${agent}`, `Capture pipeline for ${agent}`);
+    const lanes = await getSwimlaneIds(page);
+    const taskId = await getTaskIdByTitle(page, `Capture of ${agent}`);
+    await moveTaskIpc(page, taskId, lanes.planning);
+    const conversation = named((await waitForTaskScrollback(page, taskId, `${mock}_SESSION:`)).scrollback);
+    // The program has read it by then.
+    await waitForAgentSessionId(page, taskId, conversation);
+
+    await moveTaskIpc(page, taskId, lanes.done);
+    await waitForTaskSessionNotRunning(page, taskId);
+    await page.evaluate((move) => window.electronAPI.tasks.unarchive(move), { id: taskId, targetSwimlaneId: lanes.planning });
+    await waitForTaskSession(page, taskId);
+    await expect.poll(() => page.evaluate(async (id) => {
+      const texts: string[] = [];
+      for (const session of await window.electronAPI.sessions.list()) {
+        if (session.taskId === id) texts.push(await window.electronAPI.sessions.getScrollback(session.id));
+      }
+      return texts.join('\n');
+    }, taskId), { timeout: 15_000 }).toContain(`${mock}_RESUMED:${conversation}`);
+
+    // Its agent would else run beside those of the next cases.
+    await moveTaskIpc(page, taskId, lanes.done);
+    await waitForTaskSessionNotRunning(page, taskId);
+  }
+
+  function idAfter(marker: string): (shown: string) => string {
+    return (shown) => {
+      const id = new RegExp(`${marker}([\\w-]+)`).exec(shown)?.[1];
+      if (!id) throw new Error(`The mock said nothing after ${marker}`);
+      return id;
+    };
+  }
+
   test('Codex: planted rollout JSONL is captured and used on resume', async () => {
-    let plantedPath: string | null = null;
-    await runCaptureCase(page, tmpDir, {
-      agent: 'codex',
-      spawnMarker: 'MOCK_CODEX_SESSION:',
-      resumeMarker: 'MOCK_CODEX_RESUMED:',
-      uuidPattern: /MOCK_CODEX_RESUMED:([a-f0-9-]+)/,
-      resolveExpectedUuid: ({ tmpDir }) => {
-        plantedPath = writeCodexRolloutFile(dataDir, tmpDir);
-        return KNOWN_CODEX_UUID;
-      },
-      cleanup: () => {
-        if (plantedPath) {
-          try { fs.unlinkSync(plantedPath); } catch { /* ignore */ }
-        }
-      },
-    }, `Codex Capture ${runId}`);
+    await comesBack('codex', () => {
+      writeRollout();
+      return CODEX_ID;
+    });
   });
 
   test('Droid: filesystem scanner picks up the session ID for resume', async () => {
-    await runCaptureCase(page, tmpDir, {
-      agent: 'droid',
-      spawnMarker: 'MOCK_DROID_SESSION:',
-      resumeMarker: 'MOCK_DROID_RESUMED:',
-      uuidPattern: /MOCK_DROID_RESUMED:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i,
-      resolveExpectedUuid: ({ spawnScrollback }) => {
-        const match = spawnScrollback.match(
-          /MOCK_DROID_SESSION:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i,
-        );
-        if (!match) throw new Error('mock-droid did not emit a session UUID marker');
-        return match[1];
-      },
-    }, `Droid Capture ${runId}`);
-  });
-
-  test('Gemini: the id chosen at launch (--session-id) flows through to resume', async () => {
-    // Gemini takes the id Kangentic chooses (`supportsCallerSessionId`), so
-    // nothing is captured: the mock starts its session under `--session-id`
-    // and prints it, with its header and session file suppressed.
-    await runCaptureCase(page, tmpDir, {
-      agent: 'gemini',
-      spawnMarker: 'MOCK_GEMINI_SESSION:',
-      resumeMarker: 'MOCK_GEMINI_RESUMED:',
-      uuidPattern: /MOCK_GEMINI_RESUMED:([a-f0-9-]+)/,
-      resolveExpectedUuid: ({ spawnScrollback }) => {
-        const match = spawnScrollback.match(/MOCK_GEMINI_SESSION:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/);
-        if (!match) throw new Error('mock-gemini did not emit a session marker');
-        return match[1];
-      },
-    }, `Gemini Chosen Id ${runId}`);
-  });
-
-  test('Kimi: the session its typed first prompt created flows through to resume', async () => {
-    await runCaptureCase(page, tmpDir, {
-      agent: 'kimi',
-      spawnMarker: 'MOCK_KIMI_SESSION:',
-      resumeMarker: 'MOCK_KIMI_RESUMED:',
-      uuidPattern: /MOCK_KIMI_RESUMED:(session_[a-f0-9-]+)/,
-      resolveExpectedUuid: ({ spawnScrollback }) => {
-        const match = spawnScrollback.match(/MOCK_KIMI_SESSION:(session_[a-f0-9-]+)/);
-        if (!match) throw new Error('mock-kimi did not emit a session marker');
-        return match[1];
-      },
-    }, `Kimi Banner Capture ${runId}`);
+    await comesBack('droid', idAfter('MOCK_DROID_SESSION:'));
   });
 
   test('OpenCode: PTY-emitted session ID is captured and used on resume', async () => {
-    await runCaptureCase(page, tmpDir, {
-      agent: 'opencode',
-      spawnMarker: 'MOCK_OPENCODE_SESSION:' + MOCK_OPENCODE_SESSION_ID,
-      resumeMarker: 'MOCK_OPENCODE_RESUMED:',
-      uuidPattern: /MOCK_OPENCODE_RESUMED:(ses_[A-Za-z0-9_-]+)/,
-      resolveExpectedUuid: () => MOCK_OPENCODE_SESSION_ID,
-    }, `OpenCode Capture ${runId}`);
-  });
-});
-
-// --- Describe 2: kimi filesystem fallback (banner suppressed) --------------
-
-test.describe('Kimi filesystem fallback session-ID capture', () => {
-  const TEST_NAME = 'kimi-fs-capture';
-  const PROJECT_NAME = `Kimi FS Capture Test ${runId}`;
-
-  let app: ElectronApplication;
-  let page: Page;
-  let tmpDir: string;
-  let dataDir: string;
-
-  test.beforeAll(async () => {
-    tmpDir = createTempProject(TEST_NAME);
-    dataDir = getTestDataDir(TEST_NAME);
-    fs.writeFileSync(
-      path.join(dataDir, 'config.json'),
-      JSON.stringify({
-        agent: {
-          cliPaths: { kimi: mockAgentPath('kimi') },
-          permissionMode: 'acceptEdits',
-          maxConcurrentSessions: 5,
-        },
-        git: { worktreesEnabled: false },
-      }),
-    );
-    const result = await launchApp({
-      dataDir,
-      extraEnv: { MOCK_KIMI_NO_BANNER: '1' },
-    });
-    app = result.app;
-    page = result.page;
-    await createProject(page, PROJECT_NAME, tmpDir);
+    await comesBack('opencode', () => OPENCODE_ID);
   });
 
-  test.afterAll(async () => {
-    await closeApp(app);
-    cleanupTempProject(TEST_NAME);
-    cleanupTestDataDir(TEST_NAME);
-  });
-
-  test('filesystem fallback captures session UUID when banner is suppressed', async () => {
-    await runCaptureCase(page, tmpDir, {
-      agent: 'kimi',
-      spawnMarker: 'MOCK_KIMI_SESSION:',
-      resumeMarker: 'MOCK_KIMI_RESUMED:',
-      uuidPattern: /MOCK_KIMI_RESUMED:(session_[a-f0-9-]+)/,
-      resolveExpectedUuid: ({ spawnScrollback }) => {
-        const match = spawnScrollback.match(/MOCK_KIMI_SESSION:(session_[a-f0-9-]+)/);
-        if (!match) throw new Error('mock-kimi did not emit a session marker');
-        return match[1];
-      },
-    }, `Kimi FS Capture ${runId}`);
+  test('Kimi: filesystem fallback captures the session ID when the banner is suppressed', async () => {
+    await comesBack('kimi', idAfter('MOCK_KIMI_SESSION:'));
   });
 });

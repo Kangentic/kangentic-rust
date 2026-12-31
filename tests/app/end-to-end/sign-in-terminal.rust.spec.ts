@@ -126,7 +126,9 @@ test('a sign-in shows what its program printed, once and in order, and takes key
 
     await page.keyboard.type('!');
     await expect(dialog).toHaveCount(0);
-    await expect(names).toHaveText(['default@example.com', /^dev-.+@example\.com$/]);
+    await expect(names).toHaveCount(2);
+    await expect(names.first()).toHaveText('default@example.com');
+    await expect(names.last()).toHaveText(/^dev-.+@example\.com$/);
   } finally {
     await closeApp(app);
     cleanupTempProject(SUITE);
