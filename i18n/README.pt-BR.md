@@ -1,5 +1,5 @@
-<!-- readme-translation source-blob=261a3f50a461ba8a89aa7bdc36b0d99f1783e7c3 -->
-> Esta é uma tradução automática de [README.md](../README.md) em `261a3f5`. A versão em inglês é a canônica.
+<!-- readme-translation source-blob=4a7f30c3b9c0e8121675feffb0dfc734fe2d3d05 -->
+> Esta é uma tradução automática de [README.md](../README.md) em `4a7f30c`. A versão em inglês é a canônica.
 
 <p align="center">
   <a href="https://www.kangentic.com"><img src="https://raw.githubusercontent.com/Kangentic/branding/main/resources/web/logo.png" alt="Logotipo do Kangentic" width="96" /></a>
@@ -146,18 +146,23 @@ Os builds de lançamento enviam eventos de uso anônimos (Umami) e relatórios d
 
 ## Documentação
 
-Comece pelo [início rápido](https://www.kangentic.com/getting-started/) e depois consulte a [documentação](https://www.kangentic.com/overview/) sobre colunas, automações, fluxos de trabalho, o servidor MCP e a configuração.
+Comece pelo [início rápido](https://www.kangentic.com/getting-started/) e depois consulte a [documentação](https://www.kangentic.com/overview/) sobre colunas, automações, fluxos de trabalho, o servidor MCP e a configuração. O funcionamento interno do aplicativo está descrito em [`docs/`](../docs/index.md).
 
 ## Desenvolvimento
 
-Compilar a partir do código-fonte exige Node.js 22.14 ou posterior, ou 24 ou posterior.
+Compilar a partir do código-fonte exige Rust 1.93 ou posterior, e Node.js 22.14 ou posterior, ou 24 ou posterior. [CONTRIBUTING.md](../CONTRIBUTING.md#getting-started) informa o que mais é necessário e por que o aplicativo só abre projetos descartáveis.
 
 ```bash
-git clone https://github.com/Kangentic/kangentic.git
-cd kangentic
-npm install
-npm start
+git clone https://github.com/Kangentic/kangentic-rust.git
+cd kangentic-rust
+npm ci
+node scripts/port-preview.mjs --live   # opens the app, and shows your edits in it
+cargo test -p kangentic-shared-domain  # the tests of one crate
 ```
+
+A primeira inicialização para duas vezes, por causa do `dx` e do Tailwind, e mostra como obter cada um. Um aplicativo compilado a partir do código-fonte não envia eventos de uso nem relatórios de erros.
+
+O aplicativo está em [`crates/`](../crates/README.md): `app` é o programa, `main` o que roda por trás da janela, `renderer` as telas. `src/` é o aplicativo Electron que ele substitui, sem alterações, para comparação. O restante está no [guia do desenvolvedor](../docs/contributing/developer-guide.md).
 
 ## Contribuição
 
@@ -174,3 +179,5 @@ Para relatar um problema de segurança, consulte [SECURITY.md](../SECURITY.md).
 ## Licença
 
 [AGPL-3.0](../LICENSE). Para uma licença comercial, envie um email para licensing@kangentic.com.
+
+Códigos, fontes e ícones de terceiros mantêm suas próprias licenças, listadas em [THIRD_PARTY_NOTICES](../THIRD_PARTY_NOTICES). Os nomes e logotipos de outras empresas pertencem a seus proprietários e são exibidos apenas para identificar seus produtos.

@@ -1,5 +1,5 @@
-<!-- readme-translation source-blob=261a3f50a461ba8a89aa7bdc36b0d99f1783e7c3 -->
-> Bu, [README.md](../README.md) dosyasının `261a3f5` revizyonundaki halinin makine çevirisidir. Esas alınacak sürüm İngilizce sürümdür.
+<!-- readme-translation source-blob=4a7f30c3b9c0e8121675feffb0dfc734fe2d3d05 -->
+> Bu, [README.md](../README.md) dosyasının `4a7f30c` revizyonundaki halinin makine çevirisidir. Esas alınacak sürüm İngilizce sürümdür.
 
 <p align="center">
   <a href="https://www.kangentic.com"><img src="https://raw.githubusercontent.com/Kangentic/branding/main/resources/web/logo.png" alt="Kangentic logosu" width="96" /></a>
@@ -146,18 +146,23 @@ Yayın derlemeleri varsayılan olarak anonim kullanım olayları (Umami) ve hata
 
 ## Belgeler
 
-[Hızlı başlangıç](https://www.kangentic.com/getting-started/) ile başlayın; ardından sütunlar, otomasyonlar, iş akışları, MCP sunucusu ve yapılandırma için [belgelere](https://www.kangentic.com/overview/) geçin.
+[Hızlı başlangıç](https://www.kangentic.com/getting-started/) ile başlayın; ardından sütunlar, otomasyonlar, iş akışları, MCP sunucusu ve yapılandırma için [belgelere](https://www.kangentic.com/overview/) geçin. Uygulamanın içeride nasıl çalıştığı [`docs/`](../docs/index.md) içindedir.
 
 ## Geliştirme
 
-Kaynaktan derlemek için Node.js 22.14 veya sonrası ya da 24 veya sonrası gerekir.
+Kaynaktan derlemek için Rust 1.93 veya sonrası ile Node.js 22.14 veya sonrası ya da 24 veya sonrası gerekir. Başka nelerin gerektiği ve uygulamanın neden yalnızca gözden çıkarılabilir projeleri açtığı [CONTRIBUTING.md](../CONTRIBUTING.md#getting-started) içinde yazar.
 
 ```bash
-git clone https://github.com/Kangentic/kangentic.git
-cd kangentic
-npm install
-npm start
+git clone https://github.com/Kangentic/kangentic-rust.git
+cd kangentic-rust
+npm ci
+node scripts/port-preview.mjs --live   # opens the app, and shows your edits in it
+cargo test -p kangentic-shared-domain  # the tests of one crate
 ```
+
+İlk başlatma, `dx` ve Tailwind için iki kez durur ve her birinin nasıl edinileceğini yazdırır. Kaynaktan derlenen bir uygulama kullanım olayı veya hata raporu göndermez.
+
+Uygulama [`crates/`](../crates/README.md) içindedir: `app` programdır, `main` pencerenin arkasında çalışan kısımdır, `renderer` ekranlardır. `src/`, karşılaştırma için değiştirilmeden duran, yerini aldığı Electron uygulamasıdır. Gerisi [geliştirici kılavuzundadır](../docs/contributing/developer-guide.md).
 
 ## Katkıda bulunma
 
@@ -174,3 +179,5 @@ Bir güvenlik sorununu bildirmek için [SECURITY.md](../SECURITY.md) dosyasına 
 ## Lisans
 
 [AGPL-3.0](../LICENSE). Ticari lisans için licensing@kangentic.com adresine e-posta gönderin.
+
+Başkalarına ait kod, yazı tipi ve simgeler, [THIRD_PARTY_NOTICES](../THIRD_PARTY_NOTICES) içinde listelenen kendi lisanslarını korur. Diğer şirketlerin adları ve logoları sahiplerine aittir ve yalnızca ürünlerini adlandırmak için gösterilir.

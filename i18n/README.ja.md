@@ -1,5 +1,5 @@
-<!-- readme-translation source-blob=261a3f50a461ba8a89aa7bdc36b0d99f1783e7c3 -->
-> これは [README.md](../README.md) の `261a3f5` 時点の機械翻訳です。英語版が正式な版です。
+<!-- readme-translation source-blob=4a7f30c3b9c0e8121675feffb0dfc734fe2d3d05 -->
+> これは [README.md](../README.md) の `4a7f30c` 時点の機械翻訳です。英語版が正式な版です。
 
 <p align="center">
   <a href="https://www.kangentic.com"><img src="https://raw.githubusercontent.com/Kangentic/branding/main/resources/web/logo.png" alt="Kangentic ロゴ" width="96" /></a>
@@ -146,18 +146,23 @@ Kangentic のインターフェイスは、このページの上部に記載さ�
 
 ## ドキュメント
 
-まず[クイックスタート](https://www.kangentic.com/getting-started/)を読み、次に列、自動化、ワークフロー、MCP サーバー、構成に関する[ドキュメント](https://www.kangentic.com/overview/)に進んでください。
+まず[クイックスタート](https://www.kangentic.com/getting-started/)を読み、次に列、自動化、ワークフロー、MCP サーバー、構成に関する[ドキュメント](https://www.kangentic.com/overview/)に進んでください。アプリの内部の仕組みは [`docs/`](../docs/index.md) にあります。
 
 ## 開発
 
-ソースからビルドするには、Node.js 22.14 以降、または 24 以降が必要です。
+ソースからビルドするには、Rust 1.93 以降と、Node.js 22.14 以降、または 24 以降が必要です。ほかに必要なものと、アプリが使い捨てのプロジェクトしか開かない理由は [CONTRIBUTING.md](../CONTRIBUTING.md#getting-started) に記載しています。
 
 ```bash
-git clone https://github.com/Kangentic/kangentic.git
-cd kangentic
-npm install
-npm start
+git clone https://github.com/Kangentic/kangentic-rust.git
+cd kangentic-rust
+npm ci
+node scripts/port-preview.mjs --live   # opens the app, and shows your edits in it
+cargo test -p kangentic-shared-domain  # the tests of one crate
 ```
+
+初回の起動は `dx` と Tailwind のために 2 回停止し、それぞれの入手方法を表示します。ソースからビルドしたアプリは、使用状況イベントもエラーレポートも送信しません。
+
+アプリは [`crates/`](../crates/README.md) にあります。`app` はプログラム、`main` はウィンドウの背後で動く部分、`renderer` は画面です。`src/` は置き換え対象の Electron アプリで、比較のために変更せず残しています。詳しくは[開発者ガイド](../docs/contributing/developer-guide.md)をご覧ください。
 
 ## コントリビューション
 
@@ -174,3 +179,5 @@ npm start
 ## ライセンス
 
 [AGPL-3.0](../LICENSE)。商用ライセンスについては、licensing@kangentic.com までメールでお問い合わせください。
+
+第三者のコード、フォント、アイコンにはそれぞれのライセンスが適用されます。一覧は [THIRD_PARTY_NOTICES](../THIRD_PARTY_NOTICES) にあります。他社の名称とロゴは各所有者に帰属し、その製品を示す目的でのみ表示しています。

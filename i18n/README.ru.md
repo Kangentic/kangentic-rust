@@ -1,5 +1,5 @@
-<!-- readme-translation source-blob=261a3f50a461ba8a89aa7bdc36b0d99f1783e7c3 -->
-> Это машинный перевод [README.md](../README.md) на момент `261a3f5`. Канонической является версия на английском языке.
+<!-- readme-translation source-blob=4a7f30c3b9c0e8121675feffb0dfc734fe2d3d05 -->
+> Это машинный перевод [README.md](../README.md) на момент `4a7f30c`. Канонической является версия на английском языке.
 
 <p align="center">
   <a href="https://www.kangentic.com"><img src="https://raw.githubusercontent.com/Kangentic/branding/main/resources/web/logo.png" alt="Логотип Kangentic" width="96" /></a>
@@ -146,18 +146,23 @@ winget install Kangentic.Kangentic     # Windows
 
 ## Документация
 
-Начните с [краткого руководства](https://www.kangentic.com/getting-started/), затем перейдите к [документации](https://www.kangentic.com/overview/) по столбцам, автоматизациям, рабочим процессам, MCP-серверу и настройке.
+Начните с [краткого руководства](https://www.kangentic.com/getting-started/), затем перейдите к [документации](https://www.kangentic.com/overview/) по столбцам, автоматизациям, рабочим процессам, MCP-серверу и настройке. Как приложение устроено внутри, описано в [`docs/`](../docs/index.md).
 
 ## Разработка
 
-Для сборки из исходного кода требуется Node.js 22.14 или более поздней версии либо 24 или более поздней версии.
+Для сборки из исходного кода требуется Rust 1.93 или более поздней версии, а также Node.js 22.14 или более поздней версии либо 24 или более поздней версии. В [CONTRIBUTING.md](../CONTRIBUTING.md#getting-started) указано, что ещё нужно и почему приложение открывает только временные проекты.
 
 ```bash
-git clone https://github.com/Kangentic/kangentic.git
-cd kangentic
-npm install
-npm start
+git clone https://github.com/Kangentic/kangentic-rust.git
+cd kangentic-rust
+npm ci
+node scripts/port-preview.mjs --live   # opens the app, and shows your edits in it
+cargo test -p kangentic-shared-domain  # the tests of one crate
 ```
+
+Первый запуск останавливается дважды, из-за `dx` и из-за Tailwind, и выводит, как получить каждый из них. Приложение, собранное из исходного кода, не отправляет ни событий использования, ни отчётов об ошибках.
+
+Приложение находится в [`crates/`](../crates/README.md): `app` содержит программу, `main` то, что работает за окном, `renderer` экраны. `src/` содержит приложение на Electron, которое оно заменяет, без изменений, для сравнения. Остальное есть в [руководстве разработчика](../docs/contributing/developer-guide.md).
 
 ## Участие в разработке
 
@@ -174,3 +179,5 @@ npm start
 ## Лицензия
 
 [AGPL-3.0](../LICENSE). По вопросам коммерческой лицензии пишите на licensing@kangentic.com.
+
+Код, шрифты и значки других авторов сохраняют собственные лицензии, перечисленные в [THIRD_PARTY_NOTICES](../THIRD_PARTY_NOTICES). Названия и логотипы других компаний принадлежат их владельцам и показаны только для обозначения их продуктов.

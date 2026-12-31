@@ -1,5 +1,5 @@
-<!-- readme-translation source-blob=261a3f50a461ba8a89aa7bdc36b0d99f1783e7c3 -->
-> 這是 [README.md](../README.md) 於 `261a3f5` 的機器翻譯。請以英文版為準。
+<!-- readme-translation source-blob=4a7f30c3b9c0e8121675feffb0dfc734fe2d3d05 -->
+> 這是 [README.md](../README.md) 於 `4a7f30c` 的機器翻譯。請以英文版為準。
 
 <p align="center">
   <a href="https://www.kangentic.com"><img src="https://raw.githubusercontent.com/Kangentic/branding/main/resources/web/logo.png" alt="Kangentic 標誌" width="96" /></a>
@@ -146,18 +146,23 @@ Kangentic 的介面提供本頁頂端列出的每種語言。您可以在 Settin
 
 ## 文件
 
-請從[快速入門](https://www.kangentic.com/getting-started/)開始，接著參閱[文件](https://www.kangentic.com/overview/)，了解欄、自動化、工作流程、MCP 伺服器和設定。
+請從[快速入門](https://www.kangentic.com/getting-started/)開始，接著參閱[文件](https://www.kangentic.com/overview/)，了解欄、自動化、工作流程、MCP 伺服器和設定。應用程式的內部運作方式請見 [`docs/`](../docs/index.md)。
 
 ## 開發
 
-從原始碼建置需要 Node.js 22.14 或更新版本，或是 24 或更新版本。
+從原始碼建置需要 Rust 1.93 或更新版本，以及 Node.js 22.14 或更新版本，或是 24 或更新版本。[CONTRIBUTING.md](../CONTRIBUTING.md#getting-started) 列出其他所需項目，並說明應用程式為何只開啟可捨棄的專案。
 
 ```bash
-git clone https://github.com/Kangentic/kangentic.git
-cd kangentic
-npm install
-npm start
+git clone https://github.com/Kangentic/kangentic-rust.git
+cd kangentic-rust
+npm ci
+node scripts/port-preview.mjs --live   # opens the app, and shows your edits in it
+cargo test -p kangentic-shared-domain  # the tests of one crate
 ```
+
+首次啟動會因 `dx` 和 Tailwind 停止兩次，並輸出各自的取得方式。從原始碼建置的應用程式不會傳送使用事件，也不會傳送錯誤報告。
+
+應用程式位於 [`crates/`](../crates/README.md)：`app` 是程式，`main` 是在視窗背後執行的部分，`renderer` 是各個畫面。`src/` 是它所取代的 Electron 應用程式，維持原樣，用於比較。其餘內容請見[開發者指南](../docs/contributing/developer-guide.md)。
 
 ## 參與貢獻
 
@@ -174,3 +179,5 @@ npm start
 ## 授權
 
 [AGPL-3.0](../LICENSE)。如需商業授權，請寄送電子郵件至 licensing@kangentic.com。
+
+他人的程式碼、字型和圖示保留各自的授權，列於 [THIRD_PARTY_NOTICES](../THIRD_PARTY_NOTICES)。其他公司的名稱和標誌歸其擁有者所有，僅用於指明其產品。
