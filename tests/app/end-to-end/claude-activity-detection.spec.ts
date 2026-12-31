@@ -4,7 +4,7 @@
  * Verifies:
  * - Merged settings file contains hooks for tool_start, prompt, and idle events
  * - Events JSONL file watcher emits state changes to the renderer
- * - Task card shows LoaderCircle spinner when thinking, static dot when idle
+ * - The task's card wears the working mark while the agent works, and the idle mark when it does not
  *
  * Uses mock Claude CLI. Since mock Claude doesn't invoke hooks,
  * tests write event files directly to simulate Claude Code's behavior.
@@ -159,21 +159,6 @@ function findMergedSettings(): Record<string, unknown> | null {
 }
 
 /**
- * Extract the events output path from the merged settings hooks.
- * Looks for event-bridge commands referencing events.jsonl.
- */
-function findEventsOutputPath(): string | null {
-  const settings = findMergedSettings();
-  if (!settings) return null;
-  const hooks = settings.hooks as Record<string, Array<{ hooks: Array<{ command: string }> }>> | undefined;
-  if (!hooks?.Stop?.[0]?.hooks?.[0]?.command) return null;
-  const cmd: string = hooks.Stop[0].hooks[0].command;
-  // Extract the path from: node "bridge" "path" idle
-  const match = cmd.match(/"([^"]+events\.jsonl)"/);
-  return match ? match[1].replace(/\//g, path.sep) : null;
-}
-
-/**
  * Resolve the events.jsonl path for a specific task's currently-running
  * session. Polls until the session appears in the manager - PTY scrollback
  * markers can arrive before listSessions() reflects the new session, and
@@ -245,162 +230,51 @@ test.describe('Claude Agent -- Merged Settings Hooks', () => {
     expect(hooks.Stop).toBeInstanceOf(Array);
     const stopCommands = hooks.Stop.flatMap(e => e.hooks.map(h => h.command));
     expect(stopCommands.some(c => c.includes('event-bridge') && c.includes('idle'))).toBe(true);
-  });
-
-  test('hooks reference events file in session directory', async () => {
-    const settings = findMergedSettings();
-    expect(settings).toBeTruthy();
-    const hooks = settings!.hooks as Record<string, Array<{ hooks: Array<{ command: string }> }>>;
-
-    const stopCmd: string = hooks.Stop[0].hooks[0].command;
     // Events file should be in .kangentic/sessions/<id>/events.jsonl
-    expect(stopCmd).toMatch(/\.kangentic[/\\]sessions[/\\].*events\.jsonl/);
+    expect(stopCommands[0]).toMatch(/\.kangentic[/\\]sessions[/\\].*events\.jsonl/);
   });
 });
 
-test.describe('Claude Agent -- Activity State via IPC', () => {
+test.describe('Claude Agent -- Activity State', () => {
   test.beforeEach(async () => {
     await ensureBoard();
   });
 
-  test('a fresh session seeds thinking state', async () => {
-    const title = `Default State ${runId}`;
-    await createTask(page, title, 'Check fresh-spawn thinking seed');
+  test('a fresh session is thinking, and its events take it and the mark of its card to idle and back', async () => {
+    test.slow();
+    const title = `Marked Card ${runId}`;
+    await createTask(page, title, 'Test the marks of the card');
 
-    await dragTaskToColumn(title, 'Code Review');
+    await dragTaskToColumn(title, 'Planning');
     await waitForTerminalOutput('MOCK_CLAUDE_SESSION:');
+    const eventsPath = await eventsPathForTask(title);
+    const sessionId = path.basename(path.dirname(eventsPath));
+    const activity = async (): Promise<string> => {
+      const all = await page.evaluate(() => window.electronAPI.sessions.getActivity());
+      return (all as Record<string, string>)[sessionId];
+    };
+    // Mock Claude runs no hooks, so this writes what they would.
+    const write = (event: Record<string, unknown>): void => {
+      fs.mkdirSync(path.dirname(eventsPath), { recursive: true });
+      fs.appendFileSync(eventsPath, JSON.stringify({ ts: Date.now(), ...event }) + '\n');
+    };
+    const card = page.locator('[data-swimlane-name="Planning"]').locator('[data-task-id]').filter({ hasText: title });
+    const mark = card.locator('[data-card-title-row] svg[data-mark]').first();
 
     // A fresh spawn is already processing its initial prompt, so the activity
     // engine seeds 'thinking' (resumes and recovery spawns start idle instead).
     // The mock CLI fires no idle hook, so the seeded state persists here.
-    const activity = await page.evaluate(async () => {
-      return window.electronAPI.sessions.getActivity();
-    });
+    await expect.poll(activity, { timeout: 10000, message: 'Expected the fresh session to be thinking' }).toBe('thinking');
+    await expect(mark).toHaveAttribute('data-mark', 'agent-working', { timeout: 5000 });
 
-    const states = Object.values(activity) as string[];
-    expect(states).toContain('thinking');
-  });
+    write({ type: 'idle' });
+    await expect.poll(activity, { timeout: 10000, message: 'Expected the session to be idle' }).toBe('idle');
+    await expect(mark).toHaveAttribute('data-mark', 'agent-idle', { timeout: 5000 });
 
-  test('writing events JSONL transitions state to thinking', async () => {
-    // Each test creates its own session so findEventsOutputPath() can find a
-    // fresh settings.json on disk. Reusing the previous test's session is
-    // brittle: after b28c662 sessionDir uses ptySessionId via statusOutputPath,
-    // and ensureBoard() between tests can leave the previous session orphaned.
-    const title = `Thinking IPC ${runId}-${Date.now()}`;
-    await createTask(page, title, 'Test thinking transition via IPC');
-    await dragTaskToColumn(title, 'Planning');
-    await waitForTerminalOutput('MOCK_CLAUDE_SESSION:');
-
-    const eventsPath = await eventsPathForTask(title);
-    fs.mkdirSync(path.dirname(eventsPath), { recursive: true });
-
-    fs.appendFileSync(eventsPath, JSON.stringify({
-      ts: Date.now(),
-      type: 'tool_start',
-      tool: 'Read',
-    }) + '\n');
-
-    await expect.poll(async () => {
-      const activity = await page.evaluate(() => window.electronAPI.sessions.getActivity());
-      return Object.values(activity as Record<string, string>);
-    }, { timeout: 10000, message: 'Expected at least one session to reach thinking' }).toContain('thinking');
-  });
-
-  test('writing idle event transitions state back to idle', async () => {
-    const title = `Idle IPC ${runId}-${Date.now()}`;
-    await createTask(page, title, 'Test idle transition via IPC');
-    await dragTaskToColumn(title, 'Planning');
-    await waitForTerminalOutput('MOCK_CLAUDE_SESSION:');
-
-    const eventsPath = await eventsPathForTask(title);
-    fs.mkdirSync(path.dirname(eventsPath), { recursive: true });
-
-    fs.appendFileSync(eventsPath, JSON.stringify({
-      ts: Date.now(),
-      type: 'idle',
-    }) + '\n');
-
-    await expect.poll(async () => {
-      const activity = await page.evaluate(() => window.electronAPI.sessions.getActivity());
-      return Object.values(activity as Record<string, string>);
-    }, { timeout: 10000, message: 'Expected session to be idle' }).toContain('idle');
-  });
-});
-
-test.describe('Claude Agent -- Task Card Spinner', () => {
-  test.beforeEach(async () => {
-    await ensureBoard();
-  });
-
-  test('task card shows spinner when session is thinking', async () => {
-    const title = `Spinner Card ${runId}`;
-    await createTask(page, title, 'Test spinner on card');
-
-    await dragTaskToColumn(title, 'Planning');
-    await waitForTerminalOutput('MOCK_CLAUDE_SESSION:');
-
-    // Mock Claude never emits real hook events, so the session settles to
-    // idle after initialization. Simulate a PreToolUse hook by writing a
-    // tool_start event directly to the session's events JSONL - the file
-    // watcher picks it up and SessionTelemetry transitions the state to thinking.
-    const eventsPath = findEventsOutputPath();
-    expect(eventsPath).toBeTruthy();
-    fs.mkdirSync(path.dirname(eventsPath!), { recursive: true });
-    fs.appendFileSync(eventsPath!, JSON.stringify({
-      ts: Date.now(),
-      type: 'tool_start',
-      tool: 'Read',
-    }) + '\n');
-
-    // Poll IPC state until the session transitions to thinking. This avoids
-    // a fixed-timeout flake on slower machines where the file watcher debounce
-    // + main-to-renderer IPC round-trip exceeds the nominal 500ms wait.
-    await expect.poll(async () => {
-      const activity = await page.evaluate(async () => {
-        return window.electronAPI.sessions.getActivity();
-      });
-      return Object.values(activity as Record<string, string>);
-    }, { timeout: 5000 }).toContain('thinking');
-
-    // Scroll to Planning to see the card
-    await page.evaluate(() => {
-      const el = document.querySelector('[data-swimlane-name="Planning"]');
-      if (el) el.scrollIntoView({ inline: 'nearest', behavior: 'instant' });
-    });
-
-    // Look for the spinning loader (LoaderCircle renders as an SVG with animate-spin)
-    const spinner = page.locator('[data-swimlane-name="Planning"]').locator('.animate-spin').first();
-    await expect(spinner).toBeVisible({ timeout: 5000 });
-  });
-
-  test('task card hides spinner when session is idle', async () => {
-    // Write an idle event to transition the previous test's thinking
-    // session back to idle. The spinner attached to the task card (rendered
-    // via TaskCard's activity state) should disappear once the renderer
-    // processes the idle event.
-    const eventsPath = findEventsOutputPath();
-    expect(eventsPath).toBeTruthy();
-
-    fs.mkdirSync(path.dirname(eventsPath!), { recursive: true });
-    fs.appendFileSync(eventsPath!, JSON.stringify({
-      ts: Date.now(),
-      type: 'idle',
-    }) + '\n');
-
-    // Scroll to Planning to see the card
-    await page.evaluate(() => {
-      const el = document.querySelector('[data-swimlane-name="Planning"]');
-      if (el) el.scrollIntoView({ inline: 'nearest', behavior: 'instant' });
-    });
-
-    // Poll the activity state until it transitions to idle via IPC (the
-    // authoritative source). The UI spinner visibility is covered by the
-    // previous test's transition-to-thinking assertion.
-    await expect.poll(async () => {
-      const activity = await page.evaluate(async () => {
-        return window.electronAPI.sessions.getActivity();
-      });
-      return Object.values(activity as Record<string, string>);
-    }, { timeout: 5000 }).toContain('idle');
+    write({ type: 'tool_start', tool: 'Read' });
+    await expect.poll(activity, { timeout: 10000, message: 'Expected the session to be thinking' }).toBe('thinking');
+    await expect(mark).toHaveAttribute('data-mark', 'agent-working', { timeout: 5000 });
+    // The mock names no model, so the footer still says that the agent starts.
+    await expect(card.locator('.animate-spin').first()).toBeVisible({ timeout: 5000 });
   });
 });

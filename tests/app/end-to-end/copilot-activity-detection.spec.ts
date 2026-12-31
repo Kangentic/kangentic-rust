@@ -75,18 +75,18 @@ test.describe('Copilot Agent - Activity Detection', () => {
     cleanupTestDataDir(TEST_NAME);
   });
 
-  test('spawned Copilot session reports activity and settles to idle', async () => {
+  test('a Copilot session starts in Planning, settles to idle, and stops in Done', async () => {
     const title = `Copilot Activity ${runId}`;
     await createTask(page, title, 'Verify hooksAndPty activity detection');
 
     const swimlaneIds = await getSwimlaneIds(page);
     const taskId = await getTaskIdByTitle(page, title);
 
-    // Move to Planning - triggers agent spawn
+    // Planning has permission_mode='plan', which is the --plan flag of an interactive start.
     await moveTaskIpc(page, taskId, swimlaneIds.planning);
-
-    // Wait for mock CLI to start and emit session marker
-    await waitForScrollback(page, 'MOCK_COPILOT_SESSION:');
+    await waitForRunningSession(page);
+    const scrollback = await waitForScrollback(page, 'MOCK_COPILOT_SESSION:');
+    expect(scrollback).toContain('MOCK_COPILOT_SESSION:');
 
     // hooksAndPty strategy: silence-based detector should land on 'idle'
     // once the mock stops emitting output.
@@ -94,40 +94,7 @@ test.describe('Copilot Agent - Activity Detection', () => {
       const activity = await page.evaluate(() => window.electronAPI.sessions.getActivity());
       return Object.values(activity as Record<string, ActivityState>);
     }, { timeout: 15000 }).toContain('idle');
-  });
 
-  test('Planning swimlane spawns successfully and emits a session marker', async () => {
-    // The default Planning swimlane has permission_mode='plan'. Copilot's
-    // plan mode uses --plan flag with interactive spawn. This confirms the
-    // command builder and adapter wiring produce a real PTY session rather
-    // than silently failing.
-    const title = `Copilot Plan ${runId}`;
-    await createTask(page, title, 'Verify plan mode spawn');
-
-    const swimlaneIds = await getSwimlaneIds(page);
-    const taskId = await getTaskIdByTitle(page, title);
-
-    await moveTaskIpc(page, taskId, swimlaneIds.planning);
-
-    // Marker confirms the mock received a session ID from the adapter.
-    const scrollback = await waitForScrollback(page, 'MOCK_COPILOT_SESSION:', 15000);
-    expect(scrollback).toContain('MOCK_COPILOT_SESSION:');
-  });
-
-  test('moving to Done suspends the session', async () => {
-    const title = `Copilot Suspend ${runId}`;
-    await createTask(page, title, 'Verify session suspend on move to Done');
-
-    const swimlaneIds = await getSwimlaneIds(page);
-    const taskId = await getTaskIdByTitle(page, title);
-
-    // Spawn session by moving to Planning
-    await moveTaskIpc(page, taskId, swimlaneIds.planning);
-    await waitForRunningSession(page);
-    await waitForScrollback(page, 'MOCK_COPILOT_SESSION:');
-
-    // Move to Done - should suspend the session. Scoped to this task: earlier
-    // tests in this file leave their sessions running in the same app.
     await moveTaskIpc(page, taskId, swimlaneIds.done);
     await waitForTaskSessionNotRunning(page, taskId);
   });
