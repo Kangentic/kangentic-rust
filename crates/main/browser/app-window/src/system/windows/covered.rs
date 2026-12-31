@@ -512,6 +512,7 @@ mod tests {
     use tauri_runtime::RuntimeInitArgs;
     use tauri_runtime::window::WindowBuilder as _;
     use windows::Win32::Graphics::Dwm::{DWMWA_CLOAK, DwmSetWindowAttribute};
+    use windows::Win32::Graphics::Gdi::{CreateEllipticRgn, CreateRectRgn, SetWindowRgn};
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DestroyWindow, DispatchMessageW, HWND_BOTTOM, MSG, PM_REMOVE,
         PeekMessageW, SWP_NOACTIVATE, SWP_NOSIZE, SWP_SHOWWINDOW, SetLayeredWindowAttributes,
@@ -813,6 +814,21 @@ mod tests {
             unsafe { SetLayeredWindowAttributes(ours, COLORREF(0), alpha, flags) }.unwrap();
             assert_eq!(is_layer_solid(ours), is_solid, "{alpha} {flags:?}");
         }
+    }
+
+    // runs-here: its window lies outside of all screens, takes no keyboard and goes with the test
+    #[test]
+    fn a_window_with_a_shape_covers_nothing() {
+        let events = super::super::events::<()>(RuntimeInitArgs::default(), true);
+        let window = far_away(&events);
+        let ours = HWND(window.hwnd() as *mut _);
+        assert!(covers(ours).is_some());
+        // SAFETY: the window is of this thread, and Windows owns each shape from then on.
+        unsafe { SetWindowRgn(ours, Some(CreateEllipticRgn(0, 0, 90, 60)), false) };
+        assert!(covers(ours).is_none());
+        // SAFETY: as above.
+        unsafe { SetWindowRgn(ours, Some(CreateRectRgn(0, 0, 90, 60)), false) };
+        assert!(covers(ours).is_some());
     }
 
     // runs-here: its window is never on the screen, and goes with the test
