@@ -359,6 +359,9 @@ mod tests {
         assert_eq!(wanted(&page), Wanted::Page);
         let example = words(&format!("{without_archive}examples/pages-1.wasm"));
         assert_eq!(wanted(&example), Wanted::Other);
+        // Taken for the page, it would replace the note of the first build.
+        let without_ours = words("one.o away/libserde-2.rlib -o away/wasm-dev/app.wasm");
+        assert_eq!(wanted(&without_ours), Wanted::Other);
         let patch = words("one.o board.rlib --pie -o target/wasm-dev/libapp-patch-17.wasm");
         assert_eq!(wanted(&patch), Wanted::Patch);
         let before = words("one.o board.rlib -o target/wasm-dev/deps/app-1.wasm");
@@ -488,7 +491,8 @@ mod tests {
             fs::write(folder.join(format!("libdeps-{number}.a")), "").unwrap();
         };
         write("lacks", &line(&linked.real, board));
-        write("whole", "/of the compiler/libcore-3.rlib");
+        // A line end alone is no other path.
+        write("whole", "/of the compiler/libcore-3.rlib\r\n");
         // Of a build that was cut off.
         fs::write(folder.join("libdeps-cut.a"), "").unwrap();
         let left = || {
