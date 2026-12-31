@@ -120,6 +120,8 @@ Nothing puts it on the web from this repo. The public demo is the one of 0.74.0.
   `cargo tools review-pack <base>` writes one file with every change of a branch, for the finders of a code review.
   `cargo tools notices --repo` writes `THIRD_PARTY_NOTICES` again, after a change of what is ported or of its list in `src/notices/lists.rs`.
 - `cargo tools docs` checks that these pages name files, commands, settings, messages and tools that exist. It is a step of the check.
+- `cargo tools circles` fails when crates of this repo use each other in a circle, and names the links. Cargo allows one that a dev-dependency closes, but
+  then no [live update](rust-app.md#live-updates) of the logic reaches the page from a crate below it. Move the test or example to the crate that uses both. It is a step of the check too.
 - `node scripts/port-host-asset.mjs` packs the program for an SSH host. See [SSH remote](../platforms/ssh-remote.md).
 - `npm run cursor:rules` writes the Cursor copies of `.claude/rules/` and `.claude/agents/`. `npm install` runs it too. See
   [Agent instructions](agent-instructions.md).

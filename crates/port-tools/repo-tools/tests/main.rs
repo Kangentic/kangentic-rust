@@ -7,6 +7,7 @@
 
 mod api;
 mod bash_guard;
+mod circles;
 mod docs;
 mod libraries;
 mod licenses;
