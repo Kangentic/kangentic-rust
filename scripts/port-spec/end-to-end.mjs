@@ -3,7 +3,8 @@
  *
  * Most of them start agents and shells and end processes. A fault there can end the user's own agents, so outside
  * the test container (`scripts/port-box.mjs`) and a virtual machine only the files of `RUNS_HERE` play, for the port and for the original alike. It is a list and not a
- * search for words: the `browser-*` files start agents through `shared-app.ts` and never say so.
+ * search for words: the `browser-*` files start agents through `shared-app.ts` and never say so. A file in Rust is never on it, because its
+ * program starts in the container only.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -21,7 +22,6 @@ export const RUNS_HERE = new Set([
   // Skips itself everywhere but on Linux, where it writes GTK settings to a temporary folder for its own app.
   'e2e/os-reduced-motion.spec.ts',
   'e2e/push-callback-guard.spec.ts',
-  'e2e/webgl-atlas-font.spec.ts',
 ]);
 
 /** `--vm` writes it into its folder. A checkout never has it. */

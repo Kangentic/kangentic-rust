@@ -4414,7 +4414,7 @@
     "function": "Rc::close",
     "kind": "container",
     "most": 3,
-    "reason": "It hands one call on to a part that needs a running app. tests/app/end-to-end/terminal-input-second-renderer.spec.ts fails without it: the monitor's own window has to close."
+    "reason": "It hands one call on to a part that needs a running app. crates/port-tools/screen-tests/tests/end_to_end/files/terminal_input_second_renderer.rs fails without it: the monitor's own window has to close."
   },
   {
     "file": "crates/main/ipc/task-handlers/src/task_move/in_app.rs",
@@ -4428,7 +4428,7 @@
     "function": "monitor",
     "kind": "container",
     "most": 4,
-    "reason": "It hands one call on to a part that needs a running app. tests/app/end-to-end/terminal-input-second-renderer.spec.ts fails without it: the monitor's own window has to show the card of a session."
+    "reason": "It hands one call on to a part that needs a running app. crates/port-tools/screen-tests/tests/end_to_end/files/terminal_input_second_renderer.rs fails without it: the monitor's own window has to show the card of a session."
   },
   {
     "file": "crates/main/pty/lifecycle/src/lifecycle/deferred_kill.rs",

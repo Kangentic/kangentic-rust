@@ -491,6 +491,9 @@ describe('screen tests in Rust', () => {
       const lists = namesInLists({ old: 'ui/toast-behavior.spec.ts', new: 'ui/toast_behavior.rs' });
       expect(lists).toContainEqual(['tests/app/tests-plan.json', '"tests/app/screens/toast-behavior.spec.ts#', `"${RUST_SCREENS}/toast_behavior.rs#`]);
       expect(lists).toContainEqual(['tests/app/checks.json', '"tests/ui/toast-behavior.spec.ts"', '"tests/ui/toast_behavior.rs"']);
+      for (const name of ['tests/app/lines-not-run.json', '.claude/rules/test-value.md']) {
+        expect(lists).toContainEqual([name, 'tests/app/screens/toast-behavior.spec.ts', `${RUST_SCREENS}/toast_behavior.rs`]);
+      }
       for (const [name] of lists) expect(fs.existsSync(path.join(ROOT, name)), name).toBe(true);
     });
 

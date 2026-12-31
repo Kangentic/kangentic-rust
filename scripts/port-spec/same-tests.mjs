@@ -114,13 +114,15 @@ export function cannotProve({ old }) {
   return old.startsWith('e2e/') ? null : 'it is no end to end file, and this proof starts the whole program';
 }
 
-/** The lists that name a file, each with the words it uses. */
+/** The lists and rules that name a file, each with the words it uses. */
 export function namesInLists({ old, new: now }) {
+  const rules = fs.readdirSync(path.join(ROOT, '.claude/rules')).map((name) => `.claude/rules/${name}`);
   return [
     ['tests/app/tests-plan.json', `"${fileOf(old)}#`, `"${fileOf(now)}#`],
     ['tests/app/checks.json', `"tests/${old}"`, `"tests/${now}"`],
     ['tests/app/specs-left-out.json', `"${old}"`, `"${now}"`],
     ['scripts/port-ci/seconds.json', `"${old}"`, `"${now}"`],
+    ...['tests/app/lines-not-run.json', ...rules].map((name) => [name, fileOf(old), fileOf(now)]),
   ];
 }
 
@@ -142,7 +144,8 @@ export function renamed(text, before, after) {
 export function move(pair) {
   for (const [name, before, after] of namesInLists(pair)) {
     const file = path.join(ROOT, name);
-    fs.writeFileSync(file, renamed(fs.readFileSync(file, 'utf8'), before, after));
+    const text = fs.readFileSync(file, 'utf8');
+    if (text.includes(before)) fs.writeFileSync(file, renamed(text, before, after));
   }
   fs.rmSync(path.join(ROOT, fileOf(pair.old)));
   console.log(`${fileOf(pair.new)} has taken the place of ${fileOf(pair.old)}`);
