@@ -86,7 +86,8 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
   for a line that is still open the crates that use its crate. A change over fifty crates takes it up to 25 minutes, and it is the slowest job then.
 - **`Format, Licenses, Docs` also fails on any change of the Electron app's code,** because that is the frozen reference.
 - **`macOS Compile` compiles and builds no program.** A pull request plays it when a changed file has a condition that is true on a Mac, when a
-  library changed, and when the job itself did. It takes the app as a package has it, with Chromium in it. The night compiles the one with WebKit, which only a preview has. The account has
+  library changed, and when the job itself did. It takes the app as a package has it, with Chromium in it. The night compiles the one with WebKit, which only a preview has.
+  So a green job says nothing about a line under `cfg(webkit)`. The account has
   five of these computers. The tests run there each night, without those that start agents, and no merge waits for them.
 - **The merge with the desktop repo is tried by night and never fails.** The log names the files in conflict, for the day of that merge.
 - **No test gets a second try.**

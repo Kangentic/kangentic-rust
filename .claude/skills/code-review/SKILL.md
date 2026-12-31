@@ -62,7 +62,7 @@ A missing test is a recording first: add the input to `fixtures/record.ts`, reco
 
 One round. Every finding has its row, a test gap too, and any second look you ask for is done before you check.
 
-Then run `node scripts/port-format.mjs`, and play the tests of each place you mended, by name: `cargo test -p <crate> <name>`. After large fixes of your own, `node scripts/port-check.mjs <base> --own` takes their place. Run `--short` once more when you changed a recording or a page of the docs. When a fix breaks something, undo it and try another way once. After that the finding is `blocked`.
+Then run `node scripts/port-format.mjs`, and play the tests of each place you mended, by name: `cargo test -p <crate> <name>`. After large fixes of your own, `node scripts/port-check.mjs <base> --own` takes their place. A part that stands in for a library, which `port-module` (section 5) lists, gets `node scripts/port-own-parts.mjs <part>` when you mended it, or when the branch changed it and `Checked here` does not name it: no pull request plays that. Run `--short` once more when you changed a recording or a page of the docs. When a fix breaks something, undo it and try another way once. After that the finding is `blocked`.
 
 Start nothing else, here or on GitHub. The pull request plays the rest, and `/pull-request` fixes what it finds. Keep your turn open while a command runs in the background: when memory is short, Claude Code stops those of a session whose turn has ended.
 
