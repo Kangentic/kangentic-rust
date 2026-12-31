@@ -10,6 +10,7 @@ sources:
   - resource: .github/workflows/rust-nightly.yml
   - resource: .github/workflows/rust-installers.yml
   - resource: scripts/port-moves/windows.mjs
+  - resource: scripts/port-moves/watched.mjs
   - resource: scripts/port-moves/mac.mjs
   - resource: scripts/port-moves/old-app.mjs
   - resource: .github/actions/rust-setup/action.yml
@@ -161,8 +162,9 @@ nothing of the old app may be left. No agent and no link to a phone starts in th
 that the update left, and the same phone connects to it with no new pairing. On Ubuntu 22.04 and Debian 12 that program does not start, because it is
 built on Ubuntu 24.04.
 
-`node scripts/port-moves/windows.mjs` does the same on GitHub's computer with Windows, and nowhere else, because it installs programs. It reads the window as a
+`node scripts/port-moves/watched.mjs` does the same on GitHub's computer with Windows, and nowhere else, because it installs programs. It reads the window as a
 screen reader does. It also looks at the signature of each installed file, and at the end takes the Rust app away and installs 0.74.0 again.
+The steps are in `windows.mjs`. When they stand still, `watched.mjs` says which programs run and keeps pictures of the screen at the run.
 
 `node scripts/port-moves/mac.mjs` does it on GitHub's Mac. A Mac takes an update only from who signed the installed app, so the script looks at the packages and then signs all
 three apps with one certificate. Nothing there reads the window for it. It reads the steps of the start, in which the page says that its board can be used, and keeps pictures of the

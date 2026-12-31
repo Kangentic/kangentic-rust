@@ -119,7 +119,7 @@ An update starts it with `--updated /S`, and with `--force-run` when the app has
 install 0.74.0 then. The data stays through both.
 
 The uninstaller has a box "Delete the application data", which comes with Tauri. The app keeps no data in the folders it deletes, so the data stays either way.
-`node scripts/port-moves/windows.mjs` plays all of this on a computer of GitHub ([The installers](../contributing/github-checks.md#the-installers)).
+`node scripts/port-moves/watched.mjs` plays all of this on a computer of GitHub ([The installers](../contributing/github-checks.md#the-installers)).
 
 ## Linux System Dependencies
 

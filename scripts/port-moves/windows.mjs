@@ -3,10 +3,11 @@
  * one to a newer, and in the end the person goes back to 0.74.0. This version has the number of 0.74.0 too, so what both update to is
  * the next one.
  *
- *   node scripts/port-moves/windows.mjs <folder of 0.74.0> <folder of this version> <folder of the next one> <phone_after_update.exe>
+ *   node scripts/port-moves/watched.mjs <folder of 0.74.0> <folder of this version> <folder of the next one> <phone_after_update.exe>
  *
- * Each folder has one installer, and the last two the certificate it was signed with. It installs programs, sets variables of the
- * user and changes whom the computer trusts, so it runs on a computer of GitHub only.
+ * That one starts this script with a folder for its data, and watches it. Each folder has one installer, and the last two the
+ * certificate it was signed with. It installs programs, sets variables of the user and changes whom the computer trusts, so it runs on
+ * a computer of GitHub only.
  *
  * An installed app cannot be driven from outside. So the script reads its window as a screen reader does, presses the one button it
  * needs by its name, and looks into the files that the app leaves.
@@ -14,7 +15,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -37,12 +37,10 @@ const LONGEST_INSTALL_MS = 180_000;
 const LONGEST_LOAD_MS = 120_000;
 /** How long nothing may open after an app that was closed for good. */
 const QUIET_MS = 15_000;
-/** The whole of it takes 5 minutes. GitHub keeps no log of a job that it had to stop, so the script ends before that. */
-const LONGEST_TRIAL_MS = 25 * 60_000;
 
 if (process.env.GITHUB_ACTIONS !== 'true' || process.platform !== 'win32') throw new Error('port-moves: this installs programs, so it runs on a Windows computer of GitHub only');
-const [oldFolder, thisFolder, nextFolder, opener] = process.argv.slice(2).map((word) => path.resolve(word));
-if (!opener) throw new Error('port-moves: use <folder of 0.74.0> <folder of this version> <folder of the next one> <phone_after_update.exe>');
+const [oldFolder, thisFolder, nextFolder, opener, home] = process.argv.slice(2).map((word) => path.resolve(word));
+if (!home) throw new Error('port-moves: use <folder of 0.74.0> <folder of this version> <folder of the next one> <phone_after_update.exe> with watched.mjs');
 
 const names = namesOfThePort();
 const { product, command, old_app: oldApp } = names;
@@ -50,11 +48,14 @@ const local = process.env.LOCALAPPDATA;
 const place = path.join(local, 'Programs', command);
 const program = path.join(place, `${product}.exe`);
 const loaded = path.join(local, `${command}-updater`, 'pending');
-const home = fs.mkdtempSync(path.join(os.tmpdir(), 'moves-'));
 const [data, feed] = [path.join(home, 'data'), path.join(home, 'feed')];
 const pictures = path.join(ROOT, 'dist', 'port-moves', 'pictures');
 const UNINSTALL = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall';
-const say = (text) => console.log(`== ${text}`);
+const time = () => new Date().toISOString().slice(11, 19);
+/** At once. Windows keeps what goes through `console.log` into a pipe until the script waits, and a call that hangs never lets it. */
+const say = (text) => fs.writeSync(1, `== ${time()} ${text}\n`);
+/** For who watches from outside: what comes next, in case it does not come back. */
+const doing = (what) => fs.writeFileSync(path.join(home, 'doing'), `${what}, since ${time()}`);
 
 const only = (folder, ending) => {
   const found = fs.readdirSync(folder, { recursive: true }).filter((name) => name.endsWith(ending));
@@ -76,9 +77,12 @@ const namesIn = (handle) => JSON.parse(byNames(handle) || '[]');
 
 /** Waits for the one window of the app, with these words on its page. */
 async function windowShows(words, timeoutMs = LONGEST_INSTALL_MS) {
+  doing('looks for a window of the app');
   const [{ pid }, ...others] = await until('a window of the app', () => shown().length > 0 && shown(), timeoutMs);
   assert.deepEqual(others, [], 'one window');
+  doing('looks for its title');
   const handle = await until('its title', () => handleOf(pid));
+  doing(`reads its page for ${words.join(', ')}`);
   let last = [];
   try {
     await until(`the page with ${words.join(', ')}`, () => {
@@ -94,6 +98,7 @@ async function windowShows(words, timeoutMs = LONGEST_INSTALL_MS) {
 /** The first start of a version shows what is new over the board. */
 async function boardShows() {
   const window = await windowShows(['Projects']);
+  doing('closes what is new');
   byNames(window.handle, '-Press', 'Projects');
   return windowShows(['To Do', 'Planning', WAITS, PAUSED]);
 }
@@ -107,6 +112,7 @@ const versionOfProgram = () => powershell(`(Get-Item -LiteralPath ${quote(progra
 
 /** The windows first, because one whose core has gone starts another. */
 async function stop() {
+  doing('stops the app');
   for (const { pid } of shown()) close({ handle: handleOf(pid) });
   await until('the window to close', () => shown().length === 0, 60_000);
   execFileSync(program, ['stop'], { encoding: 'utf8', timeout: 60_000 });
@@ -114,6 +120,7 @@ async function stop() {
 }
 
 function runInstaller(file, ...words) {
+  doing(`runs ${path.basename(file)}`);
   const { status, error } = spawnSync(file, ['/S', ...words], { timeout: LONGEST_INSTALL_MS });
   assert.equal(status, 0, `${path.basename(file)} ended with ${error?.message ?? status}`);
 }
@@ -126,12 +133,14 @@ const shortcuts = () => Object.fromEntries(['Desktop', 'Programs'].map((folder) 
 
 /** What Windows knows of the app, and what lies in its folder. Nothing of 0.74.0 is among it. */
 function isInstalled(version) {
+  doing(`compares what is installed with ${version}`);
   assert.equal(versionOfProgram(), version);
   const entry = registry(`${UNINSTALL}\\${product}`);
   assert.equal(entry?.DisplayVersion, version);
   assert.equal(entry.InstallLocation.replaceAll('"', '').toLowerCase(), place.toLowerCase());
   for (const key of [`HKCU:\\Software\\${oldApp}`, `${UNINSTALL}\\${oldApp}`]) assert.equal(registry(key), null, key);
   for (const name of [`Uninstall ${product}.exe`, 'resources', 'locales', 'ffmpeg.dll']) assert.equal(fs.existsSync(path.join(place, name)), false, `${name} of 0.74.0`);
+  doing('looks at the signatures');
   execFileSync('node', ['scripts/port-check-signed.mjs', '--as=throwaway', place], { cwd: ROOT, stdio: 'inherit', timeout: LONGEST_INSTALL_MS });
 }
 
@@ -185,11 +194,6 @@ const [updates, gitLab, relay] = [await startFeed(feed), await startGitLab(), aw
 const protocol = await loadProtocol(home);
 let old;
 let passed = false;
-setTimeout(() => {
-  say('still not at its end, so it stops here');
-  tellLogs(home);
-  process.exit(1);
-}, LONGEST_TRIAL_MS).unref();
 try {
   gateRefuses();
 
@@ -209,6 +213,7 @@ try {
   isInstalled(versions.next);
   assert.deepEqual(shortcuts(), { Desktop: '', Programs: program }, 'the shortcut that the person took away');
   hasAll(data, made);
+  doing('lets the phone connect');
   await phoneConnects({ opener, product, data, relay, phone: made.phone, env });
   say(`${versions.next} took its place and opened by itself, with all that was there. The phone connected with no new pairing`);
   await stop();
@@ -223,6 +228,7 @@ try {
   await nextIsLoaded();
   // It is ready a moment after its file is there.
   await sleep(3_000);
+  doing('waits for the update after the close');
   close(closed);
   await until(`${versions.next} to be installed`, () => fs.existsSync(program) && running().length === 0 && versionOfProgram() === versions.next, LONGEST_UPDATE_MS);
   await sleep(QUIET_MS);
@@ -274,9 +280,10 @@ try {
   say(`the feed was asked for: ${updates.asked.join(', ')}`);
   say(`what runs: ${running().map(({ name, pid }) => `${name} ${pid}`).join(', ')}`);
   say(`what lies in ${place}: ${fs.existsSync(place) ? fs.readdirSync(place).join(', ') : 'nothing'}`);
-  tellLogs(home);
+  tellLogs(home, say);
   throw error;
 } finally {
+  doing('ends');
   old?.kill();
   // What is left open has the output of this script too, and keeps the step of the workflow from ending. The helpers of an app
   // can outlive it.
