@@ -10,6 +10,7 @@ use kangentic_browser_page::Media;
 use kangentic_run_guard::TestBox;
 use serde_json::{Value, json};
 
+use crate::expect::poll;
 use crate::folders::Data;
 use crate::page::{Page, ears};
 use crate::steps::{OUTSIDE, apart, from_script, left, must};
@@ -185,6 +186,24 @@ impl App {
 
     /// Ends the program as its user does, and waits until it is gone.
     pub fn close(self) {}
+
+    /// Ends the program, and claims that its process is gone. For a test that then opens its database, or starts the next on its data.
+    #[track_caller]
+    pub fn close_until_gone(self) {
+        let process = self.process();
+        self.close();
+        poll(|| started::is_running(process))
+            .timeout(10_000)
+            .to_be(false);
+    }
+
+    /// The process of the port's window, or the main one of 0.74.0.
+    pub fn process(&self) -> u32 {
+        match &self.program {
+            Program::Port(port) => port.process(),
+            Program::Original(original) => original.process(),
+        }
+    }
 
     fn end(&mut self) {
         // A page of a failed case takes its picture as it goes, so the pages go first.
