@@ -70,6 +70,18 @@ fn finds_one_over_three_crates_and_each_one_apart() {
 }
 
 #[test]
+fn circles_that_share_a_crate_are_one() {
+    let links = ["a > b", "b > a dev", "a > c", "c > a dev"];
+    let wanted = [
+        "a uses b (dependencies)",
+        "a uses c (dependencies)",
+        "b uses a (dev-dependencies)",
+        "c uses a (dev-dependencies)",
+    ];
+    assert_eq!(found(&["a", "b", "c"], &links), [wanted]);
+}
+
+#[test]
 fn a_crate_that_its_own_tests_name_is_one_too() {
     let circles = found(&["alone"], &["alone > alone dev"]);
     assert_eq!(circles, [["alone uses alone (dev-dependencies)"]]);
@@ -96,6 +108,18 @@ fn the_command_names_the_links_and_how_to_take_one_out() {
             format!("[package]\nname = \"{name}\"\nversion = \"1.0.0\"\nedition = \"2024\"\n");
         fs::write(own.join("Cargo.toml"), manifest + more).unwrap();
     };
+    let check = || {
+        let place = folder.path().to_str().unwrap();
+        let ended = run(&checkout(), &["circles", place], "");
+        (ended.code, ended.stdout, ended.stderr)
+    };
+    // A manifest that Cargo cannot read is no answer, and never "none".
+    fs::write(folder.path().join("Cargo.toml"), "[workspace").unwrap();
+    let (code, says, errors) = check();
+    assert_eq!((code, says.as_str()), (1, ""));
+    assert!(errors.contains("cargo metadata"), "{errors}");
+    assert!(!errors.contains("in a circle"), "{errors}");
+
     let workspace = "[workspace]\nresolver = \"3\"\nmembers = [\"browser\", \"window\"]\n";
     fs::write(folder.path().join("Cargo.toml"), workspace).unwrap();
     write("browser", "");
@@ -103,11 +127,6 @@ fn the_command_names_the_links_and_how_to_take_one_out() {
         "window",
         "[dependencies]\nbrowser = { path = \"../browser\" }\n",
     );
-    let check = || {
-        let place = folder.path().to_str().unwrap();
-        let ended = run(&checkout(), &["circles", place], "");
-        (ended.code, ended.stdout, ended.stderr)
-    };
     let (code, says, errors) = check();
     assert_eq!(
         (code, says.as_str()),
@@ -117,8 +136,8 @@ fn the_command_names_the_links_and_how_to_take_one_out() {
         ),
         "{errors}"
     );
-    // For one system alone, as the link was that this is here for.
-    let back = "[target.'cfg(not(target_os = \"macos\"))'.dev-dependencies]\nwindow = { path = \"../window\" }\n";
+    // For one system alone, as the link was that this is here for, and under another name.
+    let back = "[target.'cfg(not(target_os = \"macos\"))'.dev-dependencies]\nother = { package = \"window\", path = \"../window\" }\n";
     write("browser", back);
     let (code, says, errors) = check();
     assert_eq!((code, says.as_str()), (1, ""));

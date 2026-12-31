@@ -5,8 +5,9 @@
 //! cargo run -p kangentic-app-window --example chromium_pane_check -- basics
 //! ```
 //!
-//! On Linux and macOS the first line is `cargo build -p kangentic-chromium-pane --features engine`. `main.rs` of `session_check`
-//! and `page_check` are started the same way.
+//! On Linux and macOS the first line is `cargo build -p kangentic-chromium-pane --features engine`. On macOS the second one takes
+//! `--features kangentic-chromium-pane/engine` too, because the browser is in the example itself there. `main.rs` of
+//! `session_check` and `page_check` are started the same way.
 //!
 //! The modes: `basics`, `edges`, `profiles`, `overlaps`, `covered`, `hang`, `crash` and `soak` are what a pane has to do with any
 //! browser. `own` asks what this one has to answer beyond that. `numbers` stops with none, one and ten panes for another

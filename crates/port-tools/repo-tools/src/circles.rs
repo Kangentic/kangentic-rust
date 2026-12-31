@@ -2,7 +2,7 @@
 //!
 //! Cargo allows such a circle when one of its links is only for tests, examples or benches. The builder of the page (`dx`) counts that
 //! link as well, and then a logic edit in a crate that the circle uses, directly or not, never reaches an open preview. Nothing
-//! else says so: the page builds, and all tests pass.
+//! else says so, because the page builds and all tests pass.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -121,7 +121,7 @@ pub fn run(folder: Option<&str>) -> Result<u8, ToolError> {
         }
     }
     eprintln!(
-        "circles: a logic edit in any crate below a circle no longer reaches an open preview. Take one link out, most often one of dev-dependencies: move the test or example that needs it to the crate that uses both"
+        "circles: a logic edit in any crate below a circle no longer reaches an open preview. Take one link out, most often one of dev-dependencies. For that, move the test or example that needs it to the crate that uses the other"
     );
     Ok(1)
 }
