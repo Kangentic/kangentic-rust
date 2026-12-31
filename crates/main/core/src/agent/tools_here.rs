@@ -13,6 +13,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_core::project_context::AppTools;
 use kangentic_agent_mcp_http::diagnostics_tools::{BaseRefs, RunningApp};
+use kangentic_agent_mcp_http::paths_of_agents::PathsOfAgents;
 use kangentic_agent_mcp_http::project_resolver::ToolApp;
 use kangentic_agent_mcp_http::register_project::{RegistrationApp, RegistrationHosts};
 use kangentic_agent_mcp_http::{CommandContext, ToolError};
@@ -41,7 +42,6 @@ use tokio::time::Instant;
 
 use crate::pushes::Pushes;
 use crate::remote::hosts::HostsLater;
-use crate::retrieval::search::PathsOfAgents;
 use crate::shared::AppProjects;
 
 /// What adds a project, on the desk's thread.

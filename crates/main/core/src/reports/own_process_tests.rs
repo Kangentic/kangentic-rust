@@ -597,8 +597,7 @@ async fn a_busy_database_and_too_many_files_say_who_held_them() {
     let reports = &played.reports;
     reports.publish();
     reports.start(None);
-    let (link, _news) = WindowLink::new(Arc::new(UnavailablePanes));
-    let search = AroundTheWorker(link);
+    let search = AroundTheWorker(WindowLink::new(Arc::new(UnavailablePanes)).0);
     let failed = |class: &str, errno: &str| {
         let mut details = tagged("db");
         details.tags.insert("errno".to_owned(), errno.to_owned());
