@@ -24,6 +24,7 @@ mod steps;
 mod agents;
 mod board;
 mod folders;
+mod processes;
 mod program;
 mod recorder;
 mod sessions;
@@ -38,6 +39,8 @@ mod echoes;
 mod files;
 #[path = "../runner.rs"]
 mod runner;
+mod terminals;
+mod tools;
 
 use std::process::ExitCode;
 use std::time::Duration;
@@ -55,6 +58,7 @@ fn main() -> ExitCode {
         );
         runner::prove();
         terminal_text::prove();
+        tools::prove();
         program::prove();
         return ExitCode::SUCCESS;
     }

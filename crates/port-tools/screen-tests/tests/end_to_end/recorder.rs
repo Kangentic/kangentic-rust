@@ -10,7 +10,6 @@ use crate::folders::{Data, mock};
 /// One start of the agent.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Launch {
-    #[expect(dead_code, reason = "the tests that end an agent need it")]
     pub pid: u32,
     pub args: Vec<String>,
 }

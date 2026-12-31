@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+use crate::expect::poll;
 use crate::folders::Project;
 use crate::locator::{Find, Role};
 use crate::page::Page;
@@ -17,7 +18,7 @@ pub fn wait_for_board(page: &Page) {
         .wait_visible(5_000);
 }
 
-/// Opens a project that the program has not seen, and shows its board.
+/// Opens a project by its folder and shows its board, whether the program knows it or not.
 #[track_caller]
 pub fn create_project(app: &App, project: &Project) {
     let page = app.page();
@@ -25,6 +26,15 @@ pub fn create_project(app: &App, project: &Project) {
     page.reload();
     dismiss_onboarding(&page);
     wait_for_board(&page);
+}
+
+/// Opens another project by its row in the sidebar.
+#[track_caller]
+pub fn switch_project(page: &Page, project: &str) {
+    page.get_by_test_id(&format!("project-row-{project}"))
+        .click();
+    poll(|| project_id(page)).timeout(15_000).to_be(project);
+    wait_for_board(page);
 }
 
 /// Closes the first steps, which open with the first project of a data folder and lie over the board. They come within a second or not at
