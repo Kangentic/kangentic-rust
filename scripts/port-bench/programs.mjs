@@ -145,7 +145,11 @@ export function describeProgram(argument) {
       label: isEmpty ? 'Empty page' : 'Rust port',
       executable,
       argumentsFor: () => (isEmpty ? ['empty'] : []),
-      environmentFor: (home, port) => ({ [DRIVEN_PORT]: String(port), [DRAWS_COVERED]: '1' }),
+      environmentFor: (home, port) => ({
+        [DRIVEN_PORT]: String(port), [DRAWS_COVERED]: '1',
+        // Set by hand, to try a switch with any of the benches.
+        ...(process.env[DRIVEN_SWITCHES] ? { [DRIVEN_SWITCHES]: process.env[DRIVEN_SWITCHES] } : {}),
+      }),
       shownVersion: appVersion,
       // Its core outlives the window, in a process of its own.
       coreExecutable: fs.realpathSync.native(executable),

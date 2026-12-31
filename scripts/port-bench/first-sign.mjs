@@ -34,7 +34,7 @@ const HARMLESS_COMMANDS = ['core_request', 'core_follow', 'core_unfollow', 'term
 /** Messages to the core that are held back. */
 const HELD_BACK = [
   '^(dialog|popOut|window|transcribe|leftoverProcesses|mobile|analytics|dev|diagnostics|handoff):',
-  '^session:(spawn|kill|suspend|resume|reset|shellStart|reveal|copyFile|setTransient|inject)',
+  '^session:(spawn|readyTransient|kill|suspend|resume|reset|shellStart|reveal|copyFile|setTransient|inject)',
   '^shell:(open|show|exec)', '^agent:(summarize|probe)', '^app:', '^accounts:(?!list$)', '^boards:.*:(?!authStatus$)',
   '^updater:(check|install)', '^ssh:(?!list)', '^git:(commit$|push|pull|create|draft|discard|stage|prefetch)', '^language:set', '^gpuHealth:set',
   '^task:(delete|bulk|move|unarchive|switch|updateFrom|send|prSend|changesComment|create)', '^project:(create|delete|openByPath|relocate|ensure)', '^projectGroup:delete',
