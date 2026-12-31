@@ -7,13 +7,13 @@
  *   cargo build -p kangentic-app --features devtools     (only such a program knows `--minimized`)
  *   node crates/app/drive-front.mjs [the program] [--rounds=<how often>] [--alone=<phase>,<phase>]
  *
- * With `--alone` nobody sits at the computer. It then plays the rounds once more for each phase it names, with the time set to 0 for which
+ * With `--alone` nobody sits at the computer. It then plays the rounds for each phase it names, with the time set to 0 for which
  * Windows keeps the front from other programs, so that one that asks gets it. It clicks for that, so only a computer of GitHub plays it.
  *
  *   asks     beside a program that has the front
  *   passing  beside windows that come and go
  *   leaving  the window in front closes at the moment in which the app's is shown, so that Windows looks for the next one
- *   nobody   with no program in front
+ *   nobody   with no window in front, as in the moment after one has closed. Such a start loads its page once
  *
  * It runs on new data folders of its own, and starts no agent. Windows only.
  */
@@ -51,8 +51,9 @@ const taken = [];
 const broken = [];
 const MOST_BROKEN = 4;
 
-/** One start: the board, and its page loaded again, as a preview does when a newer page is built. */
-async function open(env, what) {
+/** One start: the board, and its page loaded again, as a preview does when a newer page is built. `before` prepares the front. */
+async function open(env, what, { before = async () => {}, loadsAgain = true } = {}) {
+  await before();
   const from = Date.now();
   front.step(`${what}: the program starts`);
   const app = await openWindow({ program, env, args: ['--minimized'] });
@@ -62,12 +63,14 @@ async function open(env, what) {
     const shown = windowStatesOf(app.pid).filter((window) => window.isVisible && window.hasTitle);
     assert.ok(shown.length > 0 && shown.every((window) => window.isMinimized), `${what}: the window is minimized`);
     await sleep(LINGER_MS);
-    front.step(`${what}: the page loads again`);
-    await app.page.evaluate(() => { window.isOfBefore = true; setTimeout(() => location.reload(), 0); });
-    await app.page.waitFor(() => !window.isOfBefore && document.readyState === 'complete', undefined, { timeoutMs: 60_000, what: 'the page to load again' });
-    await app.boardIsThere();
-    front.step(`${what}: the board is there again`);
-    await sleep(LINGER_MS);
+    if (loadsAgain) {
+      front.step(`${what}: the page loads again`);
+      await app.page.evaluate(() => { window.isOfBefore = true; setTimeout(() => location.reload(), 0); });
+      await app.page.waitFor(() => !window.isOfBefore && document.readyState === 'complete', undefined, { timeoutMs: 60_000, what: 'the page to load again' });
+      await app.boardIsThere();
+      front.step(`${what}: the board is there again`);
+      await sleep(LINGER_MS);
+    }
     front.step(`${what}: the window closes`);
     await app.close();
   } catch (error) {
@@ -81,7 +84,7 @@ async function open(env, what) {
 }
 
 /** The core ends in between, as it does at a restart that a preview is asked for from outside. */
-async function play(phase) {
+async function play(phase, how) {
   const began = Date.now();
   const before = taken.length;
   for (let round = 1; round <= rounds; round += 1) {
@@ -90,9 +93,9 @@ async function play(phase) {
     fs.mkdirSync(data);
     const env = environmentOf(data);
     try {
-      await open(env, `${phase}, start ${round}`);
+      await open(env, `${phase}, start ${round}`, how);
       execFileSync(program, ['stop'], { env, encoding: 'utf8' });
-      await open(env, `${phase}, restart ${round}`);
+      await open(env, `${phase}, restart ${round}`, how);
     } catch (error) {
       // The others still say who had the front.
       broken.push(`${phase}, round ${round}: ${error.message}`);
@@ -156,10 +159,20 @@ async function playAlone() {
       const [window] = windowStatesOf(other).filter((one) => one.isVisible && one.hasTitle);
       hand.hide(window.handle);
       try {
-        await sleep(500);
-        const left = frontHandle();
-        say(`with that program out of sight, in front: ${left === 0 ? 'no window' : JSON.stringify(describeWindow(left))}`);
-        await play('with no program in front');
+        // Windows leaves the front to a hidden window. Only when one in front closes and no other can be seen, nobody has it.
+        const before = async () => {
+          if (frontHandle() !== 0) {
+            const passing = helper('-LockTime', '0');
+            await until('the passing window', () => isShown(passing.pid));
+            await sleep(300);
+            await hand.click({ x: 1300, y: 900 });
+            await until('the passing window to go', () => passing.exitCode !== null);
+            await sleep(300);
+          }
+          const left = frontHandle();
+          assert.equal(left, 0, `no window is in front, and not ${left === 0 ? '' : JSON.stringify(describeWindow(left))}`);
+        };
+        await play('with no window in front', { before, loadsAgain: false });
       } finally {
         hand.showAgain(window.handle);
       }
@@ -171,8 +184,8 @@ async function playAlone() {
 }
 
 try {
-  await play('as usual');
   if (phases.length > 0) await playAlone();
+  else await play('as usual');
   assert.deepEqual(taken, [], 'the minimized window never had the front');
   assert.deepEqual(broken, [], 'every round got to its end');
   say('Front: passed');
