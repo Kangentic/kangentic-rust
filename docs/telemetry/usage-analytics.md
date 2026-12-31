@@ -18,6 +18,9 @@ sources:
   - resource: src/main/diagnostics/async-file-queue.ts
   - resource: src/main/browser/browser-pane-driver.ts
     title: browser_capture_unavailable
+  - resource: crates/main/browser/chromium/src/helper.rs
+    title: SWITCHES and FEATURES_OFF
+  - resource: crates/main/browser/app-window/examples/pane_check/quiet.rs
 ---
 # Usage analytics
 

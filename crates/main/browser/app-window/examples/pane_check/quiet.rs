@@ -1,7 +1,8 @@
 //! Whom the browser asks for something by itself. `quiet` plays the pages in a program of its own, with Chromium's log of the
 //! net switched on, and reads that log once the browser has let go of it.
 //!
-//! The log holds what this computer did. So it stays in the folder of the run, and only names of hosts are printed.
+//! The log holds what this computer did. So it stays in the folder of the run, and only names and addresses of hosts are
+//! printed.
 
 use std::collections::{BTreeSet, HashMap};
 use std::net::{IpAddr, SocketAddr};
@@ -27,7 +28,8 @@ const SWITCHES: &str = "KANGENTIC_DRIVEN_SWITCHES";
 const SHOP: &str = "shop.test";
 
 /// A system that is set to find its proxy by itself has each browser look this name up in the local network. A page behind such
-/// a proxy needs it, and the user's setting asks for it.
+/// a proxy needs it, and the user's setting asks for it. Where a computer answers to that name the check fails,
+/// because the proxy's script is fetched from there.
 const PROXY: &str = "wpad";
 
 /// The last thing Chromium began by itself came five seconds after its start, and one second after a form was sent.
@@ -118,6 +120,9 @@ impl Asked {
             number("UDP_CONNECT")?,
             number("UDP_BYTES_SENT")?,
         );
+        let begin = log["constants"]["logEventPhase"]["PHASE_BEGIN"]
+            .as_i64()
+            .ok_or("this Chromium does not say what begins an event")?;
         let events = log["events"].as_array().ok_or("the log has no events")?;
         let mut asked = Self::default();
         // Who asks, as the number Chromium has for it, and where a UDP socket leads. Both by the source of an event.
@@ -129,6 +134,17 @@ impl Asked {
             }
             let kind = event["type"].as_i64();
             let address = params["address"].as_str();
+            // Only the end of such an event may leave it out. Under another name nothing would be found any more.
+            let what = match kind {
+                _ if event["phase"].as_i64() != Some(begin) => None,
+                Some(kind) if kind == request => Some("url"),
+                Some(kind) if kind == name => Some("host"),
+                Some(kind) if kind == tcp || kind == udp => Some("address"),
+                _ => None,
+            };
+            if let Some(what) = what.filter(|what| !params[*what].is_string()) {
+                return Err(format!("an event of this Chromium has no {what}: {event}").into());
+            }
             if kind == Some(request) {
                 let url = params["url"].as_str().unwrap_or_default();
                 asked.request(url, askers.get(&source).copied());
@@ -149,8 +165,11 @@ impl Asked {
                     sockets.insert(source, address);
                 }
             } else if kind == Some(sent)
-                // To learn whether this computer has IPv6, Chromium opens a socket and sends nothing.
-                && let Some(address) = sockets.get(&source).filter(|address| !is_here(address))
+                // A socket without a connection names the address with each packet. To learn whether this computer has IPv6,
+                // Chromium opens a socket and sends nothing.
+                && let Some(address) = address
+                    .or_else(|| sockets.get(&source).copied())
+                    .filter(|address| !is_here(address))
             {
                 asked.others.insert(format!("a packet to {address}"));
             }

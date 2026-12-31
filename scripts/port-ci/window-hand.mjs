@@ -362,6 +362,22 @@ await check('a Browser pane hears the buttons at the side, and leaves its page b
   assert.equal(await run('window.sides.join()'), '3,4');
 }));
 
+/** Three turns in and three out, with Ctrl held. A scale that is counted wrong adds up, and shows at the third turn at the latest. */
+async function zoomByTurns(scale, first) {
+  const near = (wanted) => async () => {
+    const has = await scale();
+    if (Math.abs(has - wanted) < 0.01) return true;
+    throw new Error(`the page is drawn at ${has}, not at ${wanted}, and was at ${first} before`);
+  };
+  for (const [turn, times] of [[1, 1.1], [1, 1.21], [1, 1.331], [-1, 1.21], [-1, 1.1], [-1, 1]]) {
+    hand.turnWheel(turn);
+    await until(`${times} times the first size`, near(first * times));
+    // Chromium zooms by itself before the app does, and a turn that counts twice only shows after the first zoom.
+    await sleep(500);
+    await near(first * times)();
+  }
+}
+
 await check('the wheel zooms a Browser pane while Ctrl is held, unless its page takes the wheel', () => withPane(async ({ middle, run }) => {
   const scale = async () => Number(await run('devicePixelRatio'));
   await hand.click(middle);
@@ -369,19 +385,8 @@ await check('the wheel zooms a Browser pane while Ctrl is held, unless its page 
   hand.turnWheel(-1);
   await until('the page to scroll', async () => Number(await run('scrollY')) > 0);
   assert.equal(await scale(), first, 'the wheel alone zooms nothing');
-  const near = (wanted) => async () => {
-    const has = await scale();
-    if (Math.abs(has - wanted) < 0.01) return true;
-    throw new Error(`the page is drawn at ${has}, not at ${wanted}, and was at ${first} before`);
-  };
   await hand.whileHeld(KEY.Control, async () => {
-    for (const [turn, times] of [[1, 1.1], [1, 1.21], [-1, 1.1], [-1, 1]]) {
-      hand.turnWheel(turn);
-      await until(`${times} times the first size`, near(first * times));
-      // Chromium zooms by itself before the app does, and a turn that counts twice only shows after the first zoom.
-      await sleep(500);
-      await near(first * times)();
-    }
+    await zoomByTurns(scale, first);
     await run("window.turns = []; addEventListener('wheel', (event) => { event.preventDefault(); window.turns.push(event.cancelable); }, { passive: false }); 1");
     // Of turns that follow each other closely Chromium lets a page take only the first, and this one is a new turn.
     await sleep(1_500);
@@ -546,6 +551,12 @@ await check('another scaling of the screen reaches the window, its page and its 
     await hand.click(await onScreen(SEARCH));
     await hand.type(hand.letter('a'));
     await until('a letter where the press was', async () => await valueOf(SEARCH) === 'a');
+    await withPane(async ({ middle, run }) => {
+      const drawnAt = async () => Number(await run('devicePixelRatio'));
+      await hand.click(middle);
+      await until('the pane to follow', async () => Math.abs(await drawnAt() - scale) < 0.01);
+      await hand.whileHeld(KEY.Control, () => zoomByTurns(drawnAt, scale));
+    });
     return `${first} to ${scale}`;
   } finally {
     hand.scaleScreen(0);
