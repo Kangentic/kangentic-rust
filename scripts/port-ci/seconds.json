@@ -176,10 +176,6 @@
    "seconds": 1.7,
    "tests": 2
   },
-  "e2e/session-reconciliation.spec.ts": {
-   "seconds": 6.1,
-   "tests": 1
-  },
   "e2e/session-resume-expired.spec.ts": {
    "seconds": 2.7,
    "tests": 2

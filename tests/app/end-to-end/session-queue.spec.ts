@@ -23,6 +23,9 @@ import {
   getTestDataDir,
   cleanupTestDataDir,
   closeApp,
+  getSwimlaneIds,
+  getTaskIdByTitle,
+  moveTaskIpc,
 } from './helpers';
 import type { ElectronApplication, Page } from '@playwright/test';
 import path from 'node:path';
@@ -88,6 +91,19 @@ async function waitForRunningCount(page: Page, count: number, timeoutMs = 15000)
     .toBe(count);
 }
 
+/** Makes three tasks and moves them to Planning, one right after the other. Gives back their ids. */
+async function startThree(page: Page, titles: string[]): Promise<string[]> {
+  for (const title of titles) await createTask(page, title, 'Test simultaneous spawn');
+  const { planning } = await getSwimlaneIds(page);
+  const taskIds: string[] = [];
+  for (const title of titles) {
+    const taskId = await getTaskIdByTitle(page, title);
+    taskIds.push(taskId);
+    await moveTaskIpc(page, taskId, planning);
+  }
+  return taskIds;
+}
+
 /** One row of main's session registry, as `sessions.list()` reports it. */
 interface SessionRow {
   id: string;
@@ -147,59 +163,11 @@ test.describe('Claude Agent -- Multiple Simultaneous Spawns', () => {
   });
 
   test('3 tasks moved to Planning each get a distinct running session', async () => {
-    const titles = [`Multi A ${runId}`, `Multi B ${runId}`, `Multi C ${runId}`];
-
-    // Create all 3 tasks
-    for (const title of titles) {
-      await createTask(page, title, 'Test simultaneous spawn');
-    }
-
-    // Get the Planning swimlane ID
-    const planningSwimlaneId = await page.evaluate(async () => {
-      const swimlanes = await window.electronAPI.swimlanes.list();
-      const planning = swimlanes.find((swimlane) => swimlane.name === 'Planning');
-      return planning?.id;
-    });
-    expect(planningSwimlaneId).toBeTruthy();
-
-    // Move all 3 tasks to Planning via IPC in rapid succession
-    for (const title of titles) {
-      const taskId = await page.evaluate(async (t) => {
-        const tasks = await window.electronAPI.tasks.list();
-        const task = tasks.find((candidateTask) => candidateTask.title === t);
-        return task?.id;
-      }, title);
-      expect(taskId).toBeTruthy();
-
-      await page.evaluate(async ({ taskId, swimlaneId }) => {
-        await window.electronAPI.tasks.move({
-          taskId,
-          targetSwimlaneId: swimlaneId,
-          targetPosition: 0,
-        });
-      }, { taskId: taskId!, swimlaneId: planningSwimlaneId! });
-    }
-
-    // Wait for all 3 sessions to be running
+    const taskIds = await startThree(page, ['Multi A', 'Multi B', 'Multi C']);
     await waitForRunningCount(page, 3);
-
-    // Verify each task has a distinct session
-    const sessions = await page.evaluate(async () => {
-      const sessions = await window.electronAPI.sessions.list();
-      return sessions
-        .filter((session) => session.status === 'running')
-        .map((session) => ({ id: session.id, taskId: session.taskId }));
-    });
-
-    expect(sessions.length).toBe(3);
-
-    // All session IDs should be unique
-    const sessionIds = new Set(sessions.map((runningSession) => runningSession.id));
-    expect(sessionIds.size).toBe(3);
-
-    // All task IDs should be unique
-    const taskIds = new Set(sessions.map((runningSession) => runningSession.taskId));
-    expect(taskIds.size).toBe(3);
+    const rows = (await listSessionRows(page)).filter((row) => row.status === 'running');
+    expect(new Set(rows.map((row) => row.taskId))).toEqual(new Set(taskIds));
+    expect(new Set(rows.map((row) => row.id)).size).toBe(3);
   });
 });
 
@@ -230,40 +198,7 @@ test.describe('Claude Agent -- Session Queue', () => {
   });
 
   test('3rd task queues when maxConcurrentSessions is 2, promotes when one exits', async () => {
-    const titles = [`Queue A ${runId}`, `Queue B ${runId}`, `Queue C ${runId}`];
-
-    // Create all 3 tasks
-    for (const title of titles) {
-      await createTask(page, title, 'Test queue overflow');
-    }
-
-    // Get the Planning swimlane ID
-    const planningSwimlaneId = await page.evaluate(async () => {
-      const swimlanes = await window.electronAPI.swimlanes.list();
-      const planning = swimlanes.find((swimlane) => swimlane.name === 'Planning');
-      return planning?.id;
-    });
-    expect(planningSwimlaneId).toBeTruthy();
-
-    // Move all 3 tasks to Planning via IPC
-    const taskIds: string[] = [];
-    for (const title of titles) {
-      const taskId = await page.evaluate(async (t) => {
-        const tasks = await window.electronAPI.tasks.list();
-        const task = tasks.find((candidateTask) => candidateTask.title === t);
-        return task?.id;
-      }, title);
-      expect(taskId).toBeTruthy();
-      taskIds.push(taskId!);
-
-      await page.evaluate(async ({ taskId, swimlaneId }) => {
-        await window.electronAPI.tasks.move({
-          taskId,
-          targetSwimlaneId: swimlaneId,
-          targetPosition: 0,
-        });
-      }, { taskId: taskId!, swimlaneId: planningSwimlaneId! });
-    }
+    const taskIds = await startThree(page, ['Queue A', 'Queue B', 'Queue C']);
 
     // At cap 2, two of the three tasks run and the third waits in the queue.
     // Polled as one value so a timeout prints the counts it last saw.

@@ -372,7 +372,6 @@
       "tests/e2e/session-no-false-resume.spec.ts",
       "tests/e2e/session-queue.spec.ts",
       "tests/e2e/session-rapid-moves.spec.ts",
-      "tests/e2e/session-reconciliation.spec.ts",
       "tests/e2e/session-resume-expired.spec.ts",
       "tests/e2e/session_resume_os_killed.rs",
       "tests/e2e/session-resume.spec.ts",

@@ -61,6 +61,8 @@ interface ResumeCase {
    * hooks.json maps hook names at the root).
    */
   expectSettingsFile?: { relative: string; namedHookKey?: string };
+  /** What the mock says when its first prompt came with `-i`. A bare one would end Qwen after its first answer. */
+  promptMarker?: string;
 }
 
 const CASES: ResumeCase[] = [
@@ -89,6 +91,7 @@ const CASES: ResumeCase[] = [
     resumeMarker: 'MOCK_QWEN_RESUMED:',
     uuidPattern: /MOCK_QWEN_(SESSION|RESUMED):([a-f0-9-]+)/,
     expectSettingsFile: { relative: path.join('.qwen', 'settings.json') },
+    promptMarker: 'MOCK_QWEN_PROMPT:',
   },
   {
     // Antigravity prints its conversation id ONLY in the graceful-shutdown
@@ -167,6 +170,12 @@ test.describe('Agent suspend/resume pipeline', () => {
       const originalSessionId = extractSessionId(spawnScrollback, caseSpec.uuidPattern, 'SESSION');
       expect(originalSessionId).toBeTruthy();
 
+      if (caseSpec.promptMarker) {
+        const shown = await waitForScrollback(page, caseSpec.promptMarker);
+        const prompt = shown.slice(shown.indexOf(caseSpec.promptMarker) + caseSpec.promptMarker.length).split(/[\r\n]/)[0];
+        expect(prompt.length).toBeGreaterThan(0);
+      }
+
       // Hook-plumbing sanity for adapters that write merged settings files
       // into the project cwd. Without these, real CLIs would never fire
       // hooks even with the adapter wired correctly.
@@ -206,27 +215,4 @@ test.describe('Agent suspend/resume pipeline', () => {
       expect(resumedSessionId).toBe(originalSessionId);
     });
   }
-
-  test('Qwen: fresh spawn with a description delivers -i <prompt> to the mock CLI', async () => {
-    // Regression guard for the `-i <prompt>` flag (was once a bare
-    // positional, which would trigger Qwen's headless one-shot mode).
-    await setProjectDefaultAgent(page, 'qwen');
-
-    const taskTitle = `Qwen Prompt Test ${runId}`;
-    const promptText = 'Refactor the auth module';
-    await createTask(page, taskTitle, promptText);
-
-    const swimlaneIds = await getSwimlaneIds(page);
-    const taskId = await getTaskIdByTitle(page, taskTitle);
-
-    await moveTaskIpc(page, taskId, swimlaneIds.planning);
-    await waitForRunningSession(page);
-
-    const scrollback = await waitForScrollback(page, 'MOCK_QWEN_PROMPT:');
-    const markerIndex = scrollback.indexOf('MOCK_QWEN_PROMPT:');
-    const afterMarker = scrollback.slice(markerIndex + 'MOCK_QWEN_PROMPT:'.length);
-    const receivedPrompt = afterMarker.split(/[\r\n]/)[0];
-    expect(receivedPrompt.length).toBeGreaterThan(0);
-    expect(scrollback).toContain('MOCK_QWEN_SESSION:');
-  });
 });
