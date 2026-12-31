@@ -17,7 +17,7 @@ import { JOBS as PLANNED } from '../../scripts/port-ci/plan.mjs';
 import { BUILD, keepPrograms, programFiles } from '../../scripts/port-ci/programs.mjs';
 import { CANVAS_FILE, isLeftOutCaseByCase, programShards, programSpecs, proofShards, screenShards, screenSpecs, secondsFrom, secondsFromLog } from '../../scripts/port-ci/screens.mjs';
 import { buildEnvironment, checkSteps, clippySteps, cratesIn, cratesInPart, cratesOf, GROUPS, groupOf, groupsOf, namedCrates, partOf, PROGRAMS, recordingSteps, testSteps, TOOLS_GROUP } from '../../scripts/port-ci/steps.mjs';
-import { addedLines, callsBrowser, chooseFiles, judge as judgeBreaks, shareOfNight } from '../../scripts/port-ci/mutants.mjs';
+import { addedLines, callsBrowser, chooseFiles, holdsInContainer, isInContainer, judge as judgeBreaks, shareOfNight } from '../../scripts/port-ci/mutants.mjs';
 import { decide, WHOLE_RUNS } from '../../scripts/port-ci/may-ship.mjs';
 import { WINDOW_PARTS, windowSteps } from '../../scripts/port-ci/window.mjs';
 import { BINARYEN, BINDGEN, BINDGEN_VERSION, BUNDLER, BUNDLER_VERSION, ChangedFile, DX_VERSION, fetchBundler, fetched, fetchTools, LLVM_COV, LLVM_COV_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
@@ -1038,6 +1038,34 @@ describe('the breaks of the night', () => {
     expect(callsBrowser('use crate::web_system::Row;\n// Like the original, without dioxusly words.')).toBe(false);
   });
 
+  it('are in no file that another system compiles, by its mod line or one above it', () => {
+    const files: Record<string, string> = {
+      'a/src/lib.rs': 'mod system;\n#[cfg(target_os = "macos")]\npub mod mac;\n/// Both.\n#[cfg(any(windows, target_os = "linux"))]\n#[doc(hidden)]\npub(crate) mod shared;\n#[cfg(feature = "devtools")]\nmod tools;\n',
+      'a/src/system.rs': '#[cfg(windows)]\nmod windows;\n#[cfg(not(windows))]\nmod other;\nmod windows_too;\n',
+      'a/src/system/windows.rs': 'mod blur;\n',
+      'a/src/mac.rs': 'mod dock;\n',
+      'a/src/whole.rs': '//! Only there.\n#![cfg(windows)]\n',
+      'a/src/inside.rs': 'use std::fs;\n#[cfg(windows)]\nfn one() {}\n',
+    };
+    const isThere = (name: string) => isInContainer(`a/src/${name}.rs`, (file: string) => files[file]);
+    expect(['system/windows', 'system/windows/blur', 'mac', 'mac/dock', 'whole'].filter(isThere)).toEqual([]);
+    const compiled = ['lib', 'system', 'system/other', 'system/windows_too', 'shared', 'tools', 'inside'];
+    expect(compiled.filter(isThere)).toEqual(compiled);
+    // The three files of the night of 31 December.
+    const read = (file: string) => (fs.existsSync(path.join(ROOT, file)) ? fs.readFileSync(path.join(ROOT, file), 'utf8') : undefined);
+    const windows = 'crates/main/browser/app-window/src/system/windows';
+    const three = [`${windows}.rs`, ...fs.readdirSync(path.join(ROOT, windows)).map((name) => `${windows}/${name}`)].filter((file) => file.endsWith('.rs'));
+    expect(three.length).toBeGreaterThan(2);
+    for (const file of three) expect(isInContainer(file, read), file).toBe(false);
+  });
+
+  it.each([
+    ['windows', false], ['unix', true], ['not(windows)', true], ['target_os = "macos"', false], ['any(windows, target_os = "linux")', true], ['all(unix, not(target_os = "macos"))', true],
+    ['all(windows, feature = "devtools")', false], ['all(unix, feature = "devtools")', undefined], ['any(windows, feature = "devtools")', undefined], ['not(feature = "devtools")', undefined], ['target_family = "wasm"', false],
+  ])('know whether cfg(%s) holds in the container', (condition, holds) => {
+    expect(holdsInContainer(condition)).toBe(holds);
+  });
+
   it('are about an hour of them, and another share the next night', () => {
     const day = 24 * 60 * 60 * 1000;
     expect(shareOfNight(800, day)).toEqual([]);
@@ -1052,6 +1080,9 @@ describe('the breaks of the night', () => {
     const missed = 'Breaks: 3 noticed, 1 not noticed, 0 never ended, 0 do not compile\nnot noticed  a.rs: x\n';
     expect(judgeBreaks(2, missed)).toEqual({ passed: true, missed: ['not noticed  a.rs: x'] });
     expect(judgeBreaks(0, 'Breaks: 3 noticed, 0 not noticed')).toEqual({ passed: true, missed: [] });
+    // Ten that nobody noticed, and not one that somebody did: the container did not compile them.
+    const none = (count: number) => `Breaks: 0 noticed, ${count} not noticed, 0 never ended, 0 do not compile\n${'not noticed  a.rs: x\n'.repeat(count)}`;
+    expect([none(9), none(10), none(10).replace(' 0 noticed', ' 1 noticed')].map((results) => judgeBreaks(2, results).passed)).toEqual([true, false, true]);
     // The tests failed without a break, the container never began, and it was ended.
     for (const [status, results] of [[4, 'Breaks: 0 noticed'], [2, ''], [2, 'Breaks: 0 noticed'], [null, missed]] as const) expect(judgeBreaks(status, results).passed).toBe(false);
   });
