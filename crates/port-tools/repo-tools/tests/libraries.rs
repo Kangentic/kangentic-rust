@@ -351,6 +351,21 @@ fn the_shelf_holds_two_of_a_group_and_no_leftovers() {
     assert_eq!(port.copies(), ["page-d", "page-e"]);
 }
 
+/// Else two newer copies of the program would push out the one of the page that was just made.
+#[test]
+fn the_two_places_of_a_group_are_its_own() {
+    let port = Port::new();
+    // Years from now, so that both are newer than the one that is kept here.
+    for key in ["a", "b"] {
+        let list = port
+            .at("shelf")
+            .join(format!("program-{key}/made-from.json"));
+        port.write(&list, r#"{"units":1}"#, 1_000_000_000);
+    }
+    port.keep("a", &port.built("one"));
+    assert_eq!(port.copies(), ["page-a", "program-a", "program-b"]);
+}
+
 /// Says that a folder is some years old. Windows opens one only when it is asked to.
 fn age(folder: &Path) {
     let mut how = File::options();
