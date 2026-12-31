@@ -8,7 +8,7 @@ use serde::ser::{self, Impossible, Serialize, Serializer};
 #[derive(Debug, Clone, PartialEq)]
 pub enum Shape {
     Null,
-    Flag,
+    Flag(bool),
     Number,
     Text(String),
     List(Vec<Shape>),
@@ -79,8 +79,8 @@ impl Serializer for Shaper {
         serialize_f32: f32, serialize_f64: f64
     );
 
-    fn serialize_bool(self, _: bool) -> Shaped {
-        Ok(Shape::Flag)
+    fn serialize_bool(self, value: bool) -> Shaped {
+        Ok(Shape::Flag(value))
     }
 
     fn serialize_char(self, value: char) -> Shaped {

@@ -5,9 +5,9 @@
 //
 // The recordings of crates/protocol/fixtures show what the package's functions answer. They miss a member that no function reads, and a
 // new one that no sample has. The TypeScript types have them all, so this asks the TypeScript compiler. crates/protocol/tests/package.rs
-// reads the file. It reads nothing of src/.
+// reads the file. This script reads packages/protocol and nothing of the frozen src/.
 //
-// A type is a name ("text", "number", "flag", "null", "bytes", "anything") or one of { texts }, { list }, { map }, { type }, { either }.
+// A type is a name ("text", "number", "flag", "true", "null", "bytes", "anything") or one of { texts }, { list }, { map }, { type }, { either }.
 // A member with "?" behind its name can be missing.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,6 +24,7 @@ const NOT_SENT = new Set([
   'X25519KeyPair', 'Ed25519KeyPair', 'HandshakeStateOptions', 'HandshakeWriteResult', 'HandshakeReadResult', 'NoisePattern', 'NoiseToken', 'KKHandshakeOptions',
   'PairingInitiatorOptions', 'PairingResponderOptions', 'SecretstreamDirectionPair', 'ShortAuthenticationString', 'CapabilitySet', 'JsonValue', 'Transport', 'TransportState',
   'Unsubscribe', 'CapabilityRequestPayloadMap', 'CapabilityResponsePayloadMap',
+  'CipherState', 'HandshakeState', 'SecretstreamState', 'UnsupportedVerbError',
 ]);
 
 /** All the package says, read from its folder. */
@@ -67,6 +68,7 @@ export async function packageTypes(folder = PACKAGE) {
     // `string & {}` is any text, written so that an editor still offers the known ones beside it.
     if (type.isIntersection() && type.types.some((member) => has(member, ts.TypeFlags.String))) return 'text';
     if (has(type, ts.TypeFlags.NumberLike)) return 'number';
+    if (has(type, ts.TypeFlags.BooleanLiteral)) return checker.typeToString(type);
     if (has(type, ts.TypeFlags.BooleanLike)) return 'flag';
     if (has(type, ts.TypeFlags.Null)) return 'null';
     if (type.isUnion()) return describeUnion(type.types.filter((member) => !has(member, ts.TypeFlags.Undefined)), alias ?? place);
@@ -81,7 +83,10 @@ export async function packageTypes(folder = PACKAGE) {
   function describeUnion(members, place) {
     const texts = members.filter((member) => has(member, ts.TypeFlags.StringLiteral));
     const others = members.filter((member) => !texts.includes(member)).map((member) => describe(member, place));
-    const kinds = [...(texts.length > 0 ? [textsOf(texts, place)] : []), ...others].map((kind) => JSON.stringify(kind));
+    // The compiler takes `boolean` apart into its two values.
+    const isFlag = others.includes('true') && others.includes('false');
+    const whole = isFlag ? ['flag', ...others.filter((kind) => kind !== 'true' && kind !== 'false')] : others;
+    const kinds = [...(texts.length > 0 ? [textsOf(texts, place)] : []), ...whole].map((kind) => JSON.stringify(kind));
     const each = [...new Set(kinds)].sort().map((kind) => JSON.parse(kind));
     return each.length === 1 ? each[0] : { either: each };
   }
@@ -110,6 +115,9 @@ export async function packageTypes(folder = PACKAGE) {
     .map((symbol) => ((symbol.flags & ts.SymbolFlags.Alias) !== 0 ? checker.getAliasedSymbol(symbol) : symbol));
   const isType = (symbol) => (symbol.flags & (ts.SymbolFlags.TypeAlias | ts.SymbolFlags.Interface)) !== 0;
   const isFunction = (symbol) => (symbol.flags & ts.SymbolFlags.Function) !== 0;
+  const isValue = (symbol) => (symbol.flags & ts.SymbolFlags.Variable) !== 0;
+  const strange = exported.filter((each) => !isType(each) && !isFunction(each) && !isValue(each) && !NOT_SENT.has(each.name));
+  if (strange.length > 0) throw new Error(`port-protocol-types: this script does not write down what these are: ${strange.map(({ name }) => name).join(', ')}`);
   const inMessages = exported.filter((each) => isType(each) && !NOT_SENT.has(each.name) && (each.flags & ts.SymbolFlags.Variable) === 0)
     .map((symbol) => [checker.getDeclaredTypeOfSymbol(symbol), symbol.name]);
   // The lists come first, so that each goes by its own name and not by that of a member that takes one of it.
@@ -129,7 +137,6 @@ export async function packageTypes(folder = PACKAGE) {
     if (JSON.stringify(kind).includes('"type"')) readers[symbol.name] = kind;
   }
 
-  const isValue = (symbol) => (symbol.flags & ts.SymbolFlags.Variable) !== 0;
   const loaded = await load(entry);
   return {
     requests: inMap('CapabilityRequestPayloadMap'),
@@ -138,7 +145,6 @@ export async function packageTypes(folder = PACKAGE) {
     types: inOrder(types),
     lists: inOrder(lists),
     values: inOrder(Object.fromEntries(exported.filter(isValue).map(({ name }) => [name, loaded[name]]))),
-    functions: exported.filter(isFunction).map(({ name }) => name).sort(),
   };
 }
 

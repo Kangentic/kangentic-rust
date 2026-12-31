@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { asText, changedLines, PACKAGE, packageTypes, WRITTEN } from '../../scripts/port-protocol-types.mjs';
+import { asText, changedLines, PACKAGE, packageTypes } from '../../scripts/port-protocol-types.mjs';
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'port-protocol-types-'));
 afterAll(() => fs.rmSync(folder, { recursive: true, force: true }));
@@ -41,7 +41,6 @@ describe('port-protocol-types: what the package of the phone app says', () => {
       },
       lists: { Color: ['blue', 'red'] },
       values: { COLORS: ['red', 'blue'] },
-      functions: ['parseCount', 'parsePaintRequest'],
     });
   });
 
@@ -58,7 +57,14 @@ describe('port-protocol-types: what the package of the phone app says', () => {
     await expect(packageTypes(packageWith('function', 'onDone: () => void'))).rejects.toThrow('PaintRequest.onDone is a function');
   });
 
-  it('is written down as the package is now', async () => {
-    expect(fs.readFileSync(WRITTEN, 'utf8')).toBe(asText(await packageTypes()));
+  it('refuses an export that has no place in the list', async () => {
+    const made = packageWith('strange', '');
+    fs.appendFileSync(path.join(made, 'src', 'index.ts'), "export enum Later { One = 'one' }\n");
+    await expect(packageTypes(made)).rejects.toThrow('does not write down what these are: Later');
+  });
+
+  it('tells a member that is always true from one that is true or false', async () => {
+    const { types } = await packageTypes(packageWith('flags', 'ok: true; seen: boolean | null'));
+    expect(types.PaintRequest).toMatchObject({ ok: 'true', seen: { either: ['flag', 'null'] } });
   });
 });

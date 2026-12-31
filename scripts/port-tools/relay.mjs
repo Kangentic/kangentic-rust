@@ -175,7 +175,7 @@ export function makePhone(protocol, name, keys = protocol.generateX25519KeyPair(
       const message = protocol.decodeMessage(plaintext);
       if (message.type === 'event') phone.events.push(message.event);
       else if (message.type === 'capability-response') {
-        // What comes after an answer goes on from it.
+        // A terminal that is opened from this answer goes on with the events that come after it.
         phone.eventsAtAnswer = phone.events.length;
         answers.get(message.requestId)?.(message);
       }
