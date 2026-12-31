@@ -320,9 +320,19 @@ mod tests {
     use kangentic_boards_shared::error::NetworkFailure;
     use kangentic_boards_shared::outside::HttpResponse;
     use kangentic_run_guard::RunGuard;
+    use kangentic_shared_domain::file_call::with_text;
 
     use super::*;
     use crate::thread::DeskThread;
+
+    /// The report tells a full disk from a folder without rights by this number.
+    #[test]
+    fn a_failure_that_is_reported_keeps_the_number_of_the_system() {
+        let refused = with_text(io::Error::from_raw_os_error(5), "open 'roster.json'".into());
+        assert_eq!(copy_of(&refused).raw_os_error(), Some(5));
+        let without = io::Error::from(io::ErrorKind::InvalidData);
+        assert_eq!(copy_of(&without).kind(), io::ErrorKind::InvalidData);
+    }
 
     /// A network that keeps the addresses it was asked for, and answers as the push service does.
     #[derive(Default)]
