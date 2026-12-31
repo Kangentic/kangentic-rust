@@ -14,8 +14,8 @@
 //   hand     window-hand.mjs: the title bar, the edges, the menus, the keyboard, files, dark mode and scaling, with the mouse and the keys
 //            of the computer. So only a computer of GitHub plays it
 //   soak     ten minutes of eleven busy pages. Its row on memory is red, as it is in Electron
-//   front    crates/app/drive-front.mjs: a minimized window, opened again and again, never takes the keyboard. It plays last, with a program that
-//            has the tools for developers
+//   front    crates/app/drive-front.mjs: a minimized window, opened again and again, never takes the keyboard. It plays only when it is named,
+//            because its program with the tools for developers takes minutes to build, and last of all
 //
 // The page is built before: `node scripts/port-ci/page.mjs app crates/app/screens`. None of the parts starts an agent. Only `hand` and `front`
 // take the mouse and the keyboard, and `front` hides the windows of others, on a computer of GitHub alone. Each opens its
@@ -52,7 +52,7 @@ const WITH_TOOLS = { label: 'the app with its tools for developers', command: 'c
 
 export const WINDOW_PARTS = Object.keys(PARTS);
 /** Without a name all that ends in a few minutes. */
-const usual = (isOnGitHub) => WINDOW_PARTS.filter((part) => part !== 'soak' && (!['hand', 'covered'].includes(part) || isOnGitHub));
+const usual = (isOnGitHub) => WINDOW_PARTS.filter((part) => !['soak', 'front'].includes(part) && (!['hand', 'covered'].includes(part) || isOnGitHub));
 
 const atADesk = ({ label, command, args }) => ({ label, command: 'node', args: ['scripts/port-ci/window-hand/at-a-desk.mjs', command, ...args] });
 

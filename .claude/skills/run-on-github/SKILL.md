@@ -20,7 +20,7 @@ check of a pull request.
 | Tests that start agents | `container` | none for all, or crates |
 | End to end files | `end-to-end` | none for all, or files. The word `original` among them plays them on 0.74.0 too |
 | The app's real window on Linux, with the ready-made Chromium | `window`, with `-f system=linux` | none for `drive`, or parts such as `panes system secrets`. `package` builds the deb and the rpm, installs them on four systems and opens one |
-| The app's real window on Windows | `window`, with `-f system=windows` | none for all that ends in a few minutes, or parts such as `drive panes browser`. `hand` plays the title bar, the menus and files with a real mouse. `soak` plays only when it is named |
+| The app's real window on Windows | `window`, with `-f system=windows` | none for all that ends in a few minutes, or parts such as `drive panes browser`. `hand` plays the title bar, the menus and files with a real mouse. `front` opens the app minimized while no window is in front. It and `soak` play only when they are named |
 | The proof that new end to end files in Rust can take the place of the old ones | `proof` | files that are there in both kinds. Ten take about 40 minutes |
 
 One end to end file takes 17 minutes, because its one computer first builds the app and both pages. The whole check takes 9 to 15, with 48
