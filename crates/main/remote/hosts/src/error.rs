@@ -251,6 +251,10 @@ mod tests {
             assert_eq!(error.syscall.as_deref(), Some("rename"));
             let error = HostError::open_file(&refused, "write");
             assert_eq!(error.message(), format!("{words}, write"));
+            // The disk words its errors, and the number stays the one of the system.
+            let worded = kangentic_shared_domain::file_call::with_text(refused, "w".to_owned());
+            let error = HostError::file(&worded, "open", "a");
+            assert_eq!(error.message(), format!("{words}, open 'a'"));
         }
     }
 }

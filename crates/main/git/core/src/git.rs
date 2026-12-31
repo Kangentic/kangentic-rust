@@ -253,6 +253,10 @@ mod tests {
         for (number, message) in cases {
             let error = node_error(&io::Error::from_raw_os_error(number), "open", "a");
             assert_eq!(error.message, message);
+            // The disk words its errors, and the number stays the one of the system.
+            let worded = io::Error::from_raw_os_error(number);
+            let worded = kangentic_shared_domain::file_call::with_text(worded, "w".to_owned());
+            assert_eq!(node_error(&worded, "open", "a").message, message);
         }
         let error = node_error(&io::ErrorKind::NotADirectory.into(), "stat", "a/b");
         assert_eq!(error.message, "ENOTDIR: not a directory, stat 'a/b'");

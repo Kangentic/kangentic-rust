@@ -77,3 +77,19 @@ pub(crate) fn rename_when_free(
     }
     files.rename(from, to)
 }
+
+/// Only Windows says by these numbers that another program has the folder open.
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+    use kangentic_shared_domain::file_call::with_text;
+
+    /// The disk words its errors, and a folder that another program has open is still waited for.
+    #[test]
+    fn a_held_folder_is_known_in_the_words_of_the_disk() {
+        for number in [32, 33] {
+            let refused = with_text(io::Error::from_raw_os_error(number), "rename".to_owned());
+            assert!(is_held(&refused), "{number}");
+        }
+    }
+}
