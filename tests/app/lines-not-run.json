@@ -4,7 +4,119 @@
     "function": "Restarts::workflow_agent",
     "kind": "container",
     "most": 19,
-    "reason": "It turns the three results of a workflow agent's restart into those of an account change. The restart ends a real process."
+    "reason": "It turns the three results of a workflow agent's restart into those of an account change. The restart ends a real process. No run there has a restart that is put off or fails. The two arms give the same word back."
+  },
+  {
+    "file": "crates/main/core/src/accounts.rs",
+    "function": "NoAccountSessions::get",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, for a session that runs. This one stands in where the port may start no agent, which may_start.rs decides, and there is no session."
+  },
+  {
+    "file": "crates/main/core/src/accounts.rs",
+    "function": "NoAccountSessions::agent_name",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, for a session that runs. This one stands in where the port may start no agent, which may_start.rs decides, and there is no session."
+  },
+  {
+    "file": "crates/main/core/src/accounts.rs",
+    "function": "NoAccountSessions::cli_target",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, for a session that runs. This one stands in where the port may start no agent, which may_start.rs decides, and there is no session."
+  },
+  {
+    "file": "crates/main/core/src/accounts.rs",
+    "function": "NoAccountSessions::home_account_id",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, for a session that runs. This one stands in where the port may start no agent, which may_start.rs decides, and there is no session."
+  },
+  {
+    "file": "crates/main/core/src/accounts.rs",
+    "function": "NoAccountSessions::path_context",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, for a session that runs. This one stands in where the port may start no agent, which may_start.rs decides, and there is no session."
+  },
+  {
+    "file": "crates/main/core/src/accounts.rs",
+    "function": "NoAccountSessions::reported_plan_mode",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, for a session that runs. This one stands in where the port may start no agent, which may_start.rs decides, and there is no session."
+  },
+  {
+    "file": "crates/main/core/src/accounts.rs",
+    "function": "NoAccountSessions::end_command_terminal",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The trait asks for it, for a session that runs. This one stands in where the port may start no agent, which may_start.rs decides, and there is no session."
+  },
+  {
+    "file": "crates/main/core/src/accounts.rs",
+    "function": "NoAccountSessions::end_shell_pane",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, for a session that runs. This one stands in where the port may start no agent, which may_start.rs decides, and there is no session."
+  },
+  {
+    "file": "crates/main/core/src/accounts.rs",
+    "function": "NoAccountSessions::automated_keys_blocker",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, for a session that runs. This one stands in where the port may start no agent, which may_start.rs decides, and there is no session."
+  },
+  {
+    "file": "crates/main/core/src/accounts.rs",
+    "function": "NoAccountSessions::open_work",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, for a session that runs. This one stands in where the port may start no agent, which may_start.rs decides, and there is no session."
+  },
+  {
+    "file": "crates/main/core/src/accounts.rs",
+    "function": "NoAccountSessions::activity_stats_snapshot",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, for a session that runs. This one stands in where the port may start no agent, which may_start.rs decides, and there is no session."
+  },
+  {
+    "file": "crates/main/core/src/accounts.rs",
+    "function": "NoAccountSessions::pending_draft",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, for a session that runs. This one stands in where the port may start no agent, which may_start.rs decides, and there is no session."
+  },
+  {
+    "file": "crates/main/core/src/accounts.rs",
+    "function": "NoAccountSessions::activity",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, for a session that runs. This one stands in where the port may start no agent, which may_start.rs decides, and there is no session."
+  },
+  {
+    "file": "crates/main/core/src/accounts.rs",
+    "function": "NoAccountSessions::read_pending_draft",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, for a session that runs. This one stands in where the port may start no agent, which may_start.rs decides, and there is no session."
+  },
+  {
+    "file": "crates/main/core/src/accounts.rs",
+    "function": "NoAccountSessions::command_terminal",
+    "kind": "cannot-happen",
+    "most": 7,
+    "reason": "The trait asks for it, for a session that runs. This one stands in where the port may start no agent, which may_start.rs decides, and there is no session."
+  },
+  {
+    "file": "crates/main/core/src/accounts.rs",
+    "function": "NoAccountSessions::workflow_agent",
+    "kind": "cannot-happen",
+    "most": 7,
+    "reason": "The trait asks for it, for a session that runs. This one stands in where the port may start no agent, which may_start.rs decides, and there is no session."
   },
   {
     "file": "crates/main/core/src/startup/app_program.rs",
@@ -18,7 +130,7 @@
     "function": "CoreApp::begin",
     "kind": "container",
     "most": 19,
-    "reason": "Only a core that runs agents, or that runs for longer than a test, gets here. How many of these lines a run of the tests reaches depends on its time."
+    "reason": "Only a core that runs agents, or that runs for longer than a test, gets here. How many of these lines a run of the tests reaches depends on its time. The open lines are for App Nap of macOS, and for a computer that runs low on memory."
   },
   {
     "file": "crates/main/core/src/startup/app_program.rs",
@@ -39,7 +151,7 @@
     "function": "CoreApp::keep_client_id",
     "kind": "container",
     "most": 1,
-    "reason": "Only a core that runs agents gets here, and that one runs in the container."
+    "reason": "It runs in the container in a core that crashes, and a program that crashes writes no count. running_agent/failures.rs compares the id that this keeps with the one in the report."
   },
   {
     "file": "crates/main/core/src/startup/app_program.rs",
@@ -67,7 +179,7 @@
     "function": "CoreApp::quit",
     "kind": "container",
     "most": 18,
-    "reason": "It ends a whole program with its core and its window. crates/app/preview-check.mjs restarts and stops a daily run in its part `merges`, and a preview in its part `edits`. Which core closes its window first is ends_with_its_window, which has a test here."
+    "reason": "It ends a whole program with its core and its window. crates/app/preview-check.mjs restarts and stops a daily run in its part `merges`, and a preview in its part `edits`. Which core closes its window first is ends_with_its_window, which has a test here. Nobody counts those programs."
   },
   {
     "file": "crates/main/core/src/startup/app_program.rs",
@@ -81,14 +193,14 @@
     "function": "CoreApp::resolve_client_id",
     "kind": "container",
     "most": 12,
-    "reason": "Only a core that runs agents gets here, and that one runs in the container."
+    "reason": "It runs in the container in a core that crashes, and a program that crashes writes no count. running_agent/failures.rs compares the id that this keeps with the one in the report."
   },
   {
     "file": "crates/main/core/src/startup/app_program.rs",
     "function": "CoreApp::run",
     "kind": "container",
     "most": 15,
-    "reason": "Only a core that runs agents, or that runs for longer than a test, gets here. How many of these lines a run of the tests reaches depends on its time."
+    "reason": "Only a core that runs agents, or that runs for longer than a test, gets here. How many of these lines a run of the tests reaches depends on its time. The open lines are for a computer that wakes up, and for a build with the tools for developers."
   },
   {
     "file": "crates/main/core/src/startup/app_program.rs",
@@ -107,9 +219,9 @@
   {
     "file": "crates/main/core/src/startup/app_program.rs",
     "function": "CoreApp::take_census",
-    "kind": "container",
+    "kind": "cannot-happen",
     "most": 12,
-    "reason": "Only a core that runs agents gets here, and that one runs in the container."
+    "reason": "Only a computer that runs low on memory gets here. When it is asked has a test: memory_is_low in crates/main/startup/src/program/tests.rs."
   },
   {
     "file": "crates/main/core/src/startup/app_program.rs",
@@ -169,31 +281,122 @@
   },
   {
     "file": "crates/main/core/src/startup/app_program.rs",
-    "function": "OpenWindow::send",
-    "kind": "cannot-happen",
-    "most": 3,
-    "reason": "Only the updater and the announcements send through it, once they have found news on the internet, which no test asks."
-  },
-  {
-    "file": "crates/main/core/src/startup/app_program.rs",
     "function": "OpenWindow::show",
     "kind": "cannot-happen",
     "most": 3,
     "reason": "The trait asks for it, and the core never calls it: the program of the window keeps and shows its window itself."
   },
   {
-    "file": "crates/main/core/src/startup/awake.rs",
-    "function": "Awake::check_app_nap",
-    "kind": "container",
-    "most": 29,
-    "reason": "Only a core that runs agents gets here, and that one runs in the container. What it notes has a test: core/src/reports/own_process_tests.rs."
+    "file": "crates/main/core/src/startup/app_program.rs",
+    "function": "OnlyItself::exit",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "Only the end of a core whose clean-up took more than 6 seconds calls it, and it ends the process of the tests."
+  },
+  {
+    "file": "crates/main/core/src/startup/app_program.rs",
+    "function": "DeskTasks::off_main",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. Only the readers of terminals work with it, and the program of the start and its news only spawn."
+  },
+  {
+    "file": "crates/main/core/src/startup/app_program.rs",
+    "function": "OpenWindow::show_minimized_inactive",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The trait asks for it. The start calls it when a window is ready to show, which the core never says: the program of the window shows its window itself."
+  },
+  {
+    "file": "crates/main/core/src/startup/app_program.rs",
+    "function": "OpenWindow::toggle_dev_tools",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The trait asks for it. Only a key that the window sends to the core calls it, and the core gets none: the program of the window hears its keys itself."
+  },
+  {
+    "file": "crates/main/core/src/startup/app_program.rs",
+    "function": "ByTheWindow::quit",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "A quit without a restart comes only from the restart file of the developers' script of 0.74.0, and the port never names such a file."
+  },
+  {
+    "file": "crates/main/core/src/startup/app_program.rs",
+    "function": "CoreApp::sample_memory",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "One line is for a program that is gone, and the desk ends it together with this task. The other needs a computer that runs low on memory. What follows then has a test: memory_is_low in crates/main/startup/src/program/tests.rs."
+  },
+  {
+    "file": "crates/main/core/src/startup/app_program.rs",
+    "function": "CoreApp::set_browser_data_folder",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The trait asks for it. The start calls it only for the argument --user-data-dir=, which nothing hands to a core: the program of the window gives the browser its folder."
+  },
+  {
+    "file": "crates/main/core/src/startup/app_program.rs",
+    "function": "CoreApp::tool_server_failed",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The trait asks for it. start_tool_server of the core always answers that it went well, because the server is made and told of its failures elsewhere."
+  },
+  {
+    "file": "crates/main/core/src/startup/app_program.rs",
+    "function": "CoreApp::note_cpu_speed_limit",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The trait asks for it. It follows PowerEvent::SpeedLimit, and no SystemEvent of the core becomes that one."
+  },
+  {
+    "file": "crates/main/core/src/startup/app_program.rs",
+    "function": "CoreApp::release_worktree",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The trait asks for it. Only Program::worktree_removing calls it, and the core never calls that: git.rs tells those who watch a worktree itself."
+  },
+  {
+    "file": "crates/main/core/src/startup/app_program.rs",
+    "function": "AppProgram::hear_the_window",
+    "kind": "cannot-happen",
+    "most": 4,
+    "reason": "The desk ends the program and these listeners together, so none finds a program that is gone, and run_with_window has no step that fails. The last line is the end of a block, passed when a window opens whose news have begun, and nothing is left to do then."
+  },
+  {
+    "file": "crates/main/core/src/startup/app_program.rs",
+    "function": "AppProgram::start",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The core has its place before the program is made, so request_single_instance_lock always says yes, and no step of prepare fails in a build for users."
+  },
+  {
+    "file": "crates/main/core/src/startup/app_program.rs",
+    "function": "AppProgram::hear_the_system",
+    "kind": "other-system",
+    "most": 38,
+    "reason": "What Linux tells comes from its login manager over the system bus, which the container does not have. The three lines for the desk are of a program that is gone, and the desk ends both together. What each event does is in told_by_the_system, which has tests."
+  },
+  {
+    "file": "crates/main/core/src/startup/app_program.rs",
+    "function": "end_on_a_signal",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Only a system that refuses to tell a program of its signals gets here."
+  },
+  {
+    "file": "crates/main/core/src/startup/app_program.rs",
+    "function": "CoreApp::checkpoint_is_written",
+    "kind": "other-system",
+    "most": 6,
+    "reason": "Only the shutdown of the computer waits for it. Linux tells that by its login manager over the system bus, which the container does not have."
   },
   {
     "file": "crates/main/core/src/startup/awake.rs",
-    "function": "Awake::new",
-    "kind": "container",
-    "most": 3,
-    "reason": "Only a process whose core has published its reports. The running app in the container does."
+    "function": "Awake::check_app_nap",
+    "kind": "other-system",
+    "most": 29,
+    "reason": "Only macOS has App Nap, and the start asks for a check of it only there. What it notes has a test: core/src/reports/own_process_tests.rs."
   },
   {
     "file": "crates/main/core/src/artifacts/design_app.rs",
@@ -210,25 +413,60 @@
     "reason": "It tells the user that the checks before a Design agent's start failed. Only a core that may start agents has such a start."
   },
   {
+    "file": "crates/main/core/src/artifacts/design_app.rs",
+    "function": "DesignApp::resolve_cli",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only the line for an agent that nobody knows is open. A start asks the same list of agents before, and refuses one that is not in it."
+  },
+  {
+    "file": "crates/main/core/src/artifacts/design_app.rs",
+    "function": "DesignApp::pull_host_files",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only the line for an agent that nobody knows is open. A start asks the same list of agents before, and refuses one that is not in it."
+  },
+  {
+    "file": "crates/main/core/src/artifacts/design_app.rs",
+    "function": "DesignApp::project_id",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. Only `ArtifactLinks::link` asks this, and the core gives that one the sessions themselves (`of_links`) and not the part of the Design agent."
+  },
+  {
+    "file": "crates/main/core/src/artifacts/design_app.rs",
+    "function": "DesignApp::task_id",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. Only `ArtifactLinks::link` asks this, and the core gives that one the sessions themselves (`of_links`) and not the part of the Design agent."
+  },
+  {
+    "file": "crates/main/core/src/artifacts/design_app.rs",
+    "function": "DesignApp::design_agent_for",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. Only `ArtifactLinks::link` asks this, and the core gives that one the sessions themselves (`of_links`) and not the part of the Design agent."
+  },
+  {
     "file": "crates/main/core/src/artifacts/design_store.rs",
     "function": "DesignApp::deliver",
     "kind": "container",
     "most": 45,
-    "reason": "It decides whether a note is typed into the Design agent, held or refused. It needs a Design agent in a terminal."
+    "reason": "It decides whether a note is typed into the Design agent, held or refused. It needs a Design agent in a terminal. The open lines are a host that did not take a file, and the end of the core."
   },
   {
     "file": "crates/main/core/src/artifacts/design_store.rs",
     "function": "DesignApp::paste",
     "kind": "container",
     "most": 23,
-    "reason": "It tells a paste that did not go in from any other failure. It types through the real session manager into a terminal."
+    "reason": "It tells a paste that did not go in from any other failure. It types through the real session manager into a terminal. The open lines are a failure of another kind than a paste, which no part gives, and the end of the core."
   },
   {
     "file": "crates/main/core/src/artifacts/design_store.rs",
     "function": "DesignApp::send_target",
     "kind": "container",
     "most": 20,
-    "reason": "It decides whether a message goes to the running Design agent or is held. It asks the real session manager for that agent."
+    "reason": "It decides whether a message goes to the running Design agent or is held. It asks the real session manager for that agent. The open lines are for the end of the core."
   },
   {
     "file": "crates/main/core/src/pty/live.rs",
@@ -242,21 +480,21 @@
     "function": "Records::hear",
     "kind": "container",
     "most": 11,
-    "reason": "It takes the log and the panics of the whole process, which the program of the tests keeps for itself. tests/running_agent/failures.rs reads what arrives."
+    "reason": "It takes the log and the panics of the whole process, which the program of the tests keeps for itself. tests/running_agent/failures.rs reads what arrives. The open lines are for a panic of the core. running_agent/failures.rs makes one in a build with the tools for developers, and the count has none."
   },
   {
     "file": "crates/main/core/src/diagnostics/memory_census.rs",
     "function": "census",
-    "kind": "container",
+    "kind": "cannot-happen",
     "most": 29,
-    "reason": "Only a core that runs agents gets here, and that one runs in the container."
+    "reason": "What the census asks for once it is taken, and only a computer that runs low on memory takes one. The census itself has its tests in crates/main/diagnostics."
   },
   {
     "file": "crates/main/core/src/diagnostics/memory_census.rs",
     "function": "requester",
-    "kind": "container",
+    "kind": "cannot-happen",
     "most": 9,
-    "reason": "Only a core that runs agents gets here, and that one runs in the container."
+    "reason": "The census asks for it, and only a computer that runs low on memory has one. The census itself has its tests in crates/main/diagnostics."
   },
   {
     "file": "crates/main/core/src/transition_engine/moves.rs",
@@ -264,6 +502,55 @@
     "kind": "cannot-happen",
     "most": 15,
     "reason": "The one of AgentLaunches. Only a resume asks for it, and resumes() in session_messages.rs always gives AppLaunches. The trait wants it. The one of MoveStarts is run by every move that makes a worktree."
+  },
+  {
+    "file": "crates/main/core/src/transition_engine/moves.rs",
+    "function": "WorktreeOnly::overrides",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. Only a resume calls it, and resumes() in session_messages.rs always gives AppLaunches."
+  },
+  {
+    "file": "crates/main/core/src/transition_engine/moves.rs",
+    "function": "WorktreeOnly::condition_check",
+    "kind": "cannot-happen",
+    "most": 9,
+    "reason": "The trait asks for it. Only a resume calls it, and resumes() in session_messages.rs always gives AppLaunches."
+  },
+  {
+    "file": "crates/main/core/src/transition_engine/moves.rs",
+    "function": "WorktreeOnly::resume_suspended",
+    "kind": "cannot-happen",
+    "most": 6,
+    "reason": "The trait asks for it. Only a resume calls it, and resumes() in session_messages.rs always gives AppLaunches."
+  },
+  {
+    "file": "crates/main/core/src/transition_engine/moves.rs",
+    "function": "WorktreeOnly::enter",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. Only a resume calls it, and resumes() in session_messages.rs always gives AppLaunches."
+  },
+  {
+    "file": "crates/main/core/src/transition_engine/moves.rs",
+    "function": "WorktreeOnly::start_explicitly",
+    "kind": "cannot-happen",
+    "most": 9,
+    "reason": "The trait asks for it. Only a phone that starts a task calls it, and a core that starts no agent reaches no phone."
+  },
+  {
+    "file": "crates/main/core/src/transition_engine/moves.rs",
+    "function": "Resends::resend",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It is the answer for a project without a folder. The only caller, the move of a task, gives that answer itself before it asks."
+  },
+  {
+    "file": "crates/main/core/src/transition_engine/moves.rs",
+    "function": "own_turns",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The type asks for a way to start work. The wait for a turn is all that uses it, and that takes only the timers."
   },
   {
     "file": "crates/main/core/src/agent/naming.rs",
@@ -287,10 +574,31 @@
     "reason": "It waits for the name that a naming agent gives. Only a core that may start agents makes Naming."
   },
   {
+    "file": "crates/main/core/src/agent/naming.rs",
+    "function": "TerminalNames::hear",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The match has to answer every kind of event. The list above it asks for two kinds, and each has an arm of its own."
+  },
+  {
+    "file": "crates/main/core/src/agent/naming.rs",
+    "function": "NamingDesk::resolve",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "CommandTerminalNamer always hands in the project of the Command Terminal, and one opens only in a project that was found."
+  },
+  {
+    "file": "crates/main/core/src/agent/naming.rs",
+    "function": "NamingDesk::ask",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "CommandTerminalNamer asks an agent once for each time it found one, and holds the ticket until the answer is there."
+  },
+  {
     "file": "crates/main/core/src/agent/no_agents.rs",
     "function": "*",
     "kind": "cannot-happen",
-    "most": 368,
+    "most": 365,
     "reason": "It answers for the agents where the port may start none, which may_start.rs decides, so nobody who has the app meets it. An answer that a test of the core needs is run there. It goes when the port may start agents everywhere."
   },
   {
@@ -308,18 +616,11 @@
     "reason": "It answers for the agents where the port may start none, which may_start.rs decides, so nobody who has the app meets it. An answer that a test of the core needs is run there. It goes when the port may start agents everywhere."
   },
   {
-    "file": "crates/main/core/src/outside.rs",
-    "function": "Log::degraded",
-    "kind": "cannot-happen",
-    "most": 2,
-    "reason": "The end of a block that has returned one line above, and the line where a macro begins."
-  },
-  {
     "file": "crates/main/core/src/agent/owner_words.rs",
     "function": "OwnerWords::turn_started_by_owner",
     "kind": "container",
     "most": 13,
-    "reason": "It says whether the owner started the turn of a running agent. Without an owner's list it is no, and only a core that may start agents has the list."
+    "reason": "It says whether the owner started the turn of a running agent. Without an owner's list it is no, and only a core that may start agents has the list. The open line is a core without agents, which has no list and no session to ask for."
   },
   {
     "file": "crates/main/core/src/browser/panes/outside.rs",
@@ -354,7 +655,7 @@
     "function": "PhonesOutside::link",
     "kind": "container",
     "most": 74,
-    "reason": "The core makes the side of the phones only when it runs agents."
+    "reason": "The core makes the side of the phones only when it runs agents. The open line is for a system without certificates."
   },
   {
     "file": "crates/main/core/src/remote/phones/outside.rs",
@@ -368,7 +669,14 @@
     "function": "WorkOnProjects::pause_task",
     "kind": "container",
     "most": 20,
-    "reason": "It pauses a running agent and notes that the app did it, not the user. The pause ends a real process."
+    "reason": "It pauses a running agent and notes that the app did it, not the user. The pause ends a real process. The open line is the way of a core without agents, which has nothing to pause."
+  },
+  {
+    "file": "crates/main/core/src/projects.rs",
+    "function": "AppProjects::last_opened",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. The core reads the project of a start through its desk, so no message and no part of the app calls this one."
   },
   {
     "file": "crates/main/core/src/reports.rs",
@@ -415,23 +723,44 @@
   {
     "file": "crates/main/core/src/retrieval/search.rs",
     "function": "AroundTheWorker::note_app_nap_failure",
-    "kind": "container",
+    "kind": "other-system",
     "most": 3,
-    "reason": "Only the search worker of a running app calls it. What it notes has a test: core/src/reports/own_process_tests.rs."
+    "reason": "Only macOS has App Nap, and the search worker tells of it only there. What it notes has a test: core/src/reports/own_process_tests.rs."
   },
   {
     "file": "crates/main/core/src/retrieval/search.rs",
     "function": "AroundTheWorker::record_write_hold",
-    "kind": "container",
+    "kind": "cannot-happen",
     "most": 5,
-    "reason": "Only the search worker of a running app calls it."
+    "reason": "Only a search worker whose write holds the database for longer than its budget tells of it, and none in a test has that much to write. When it tells has tests in crates/main/retrieval/index."
+  },
+  {
+    "file": "crates/main/core/src/retrieval/search.rs",
+    "function": "SearchSide::new",
+    "kind": "library",
+    "most": 6,
+    "reason": "One part makes the client of the search by meaning, which needs a downloaded model of hundreds of megabytes. The other looks for a lock of the databases, and is asked only while macOS holds back App Nap for the worker."
+  },
+  {
+    "file": "crates/main/core/src/retrieval/search.rs",
+    "function": "AroundTheWorker::is_unfocused",
+    "kind": "other-system",
+    "most": 3,
+    "reason": "It is asked only after the worker said that it holds an activity against App Nap, which only macOS has."
+  },
+  {
+    "file": "crates/main/core/src/retrieval/search.rs",
+    "function": "AroundTheWorker::first_run_after_update",
+    "kind": "library",
+    "most": 3,
+    "reason": "It is asked only when sqlite-vec did not load. The extension is a part of the program, so there is no file that could be missing or blocked."
   },
   {
     "file": "crates/main/core/src/pty/session_side.rs",
     "function": "SessionSide::new",
     "kind": "container",
     "most": 201,
-    "reason": "Only a core that runs agents gets here, and that one runs in the container."
+    "reason": "Only a core that runs agents gets here, and that one runs in the container. The open lines are for a terminal host that no longer answers."
   },
   {
     "file": "crates/main/core/src/pty/session_side.rs",
@@ -459,21 +788,42 @@
     "function": "StartSide::new",
     "kind": "container",
     "most": 16,
-    "reason": "Only a core that runs agents gets here, and that one runs in the container."
+    "reason": "Only a core that runs agents gets here, and that one runs in the container. The open line is a core whose parts could not be made."
   },
   {
     "file": "crates/main/core/src/startup/start.rs",
     "function": "CoreProgram::start",
     "kind": "container",
     "most": 3,
-    "reason": "It starts the core as a process of its own."
+    "reason": "The window's program starts the core with it, and that program is not counted. Each end to end test and crates/app/drive.mjs begins with it."
   },
   {
     "file": "crates/main/core/src/thread.rs",
     "function": "make",
     "kind": "container",
     "most": 39,
-    "reason": "Only a core that runs agents gets here, and that one runs in the container."
+    "reason": "Only a core that runs agents gets here, and that one runs in the container. The open lines are for a preview, and for a core whose parts could not be made."
+  },
+  {
+    "file": "crates/main/core/src/thread.rs",
+    "function": "run",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Only a system that gives the program no more thread gets here."
+  },
+  {
+    "file": "crates/main/core/src/thread.rs",
+    "function": "DeskThread::keep_one_ready",
+    "kind": "other-system",
+    "most": 3,
+    "reason": "It takes the window that waits for the next start. Only Windows has one, and making it starts the program of the app with a real window."
+  },
+  {
+    "file": "crates/main/core/src/thread.rs",
+    "function": "DeskThread::register",
+    "kind": "other-system",
+    "most": 2,
+    "reason": "The two lines pass on what the window that waits says. Only Windows has one, and it needs a real window on a screen. What it decides is tested with a stand-in."
   },
   {
     "file": "crates/main/agent/adapters/droid/src/command_builder.rs",
@@ -488,6 +838,27 @@
     "kind": "container",
     "most": 16,
     "reason": "It makes a project on a host, which has to be there over SSH."
+  },
+  {
+    "file": "crates/main/core/src/agent/tools_here.rs",
+    "function": "ToolsHere::config",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. Only the tools that name a project call it, and they have the other type of the trait. This one is made for the tool that adds a project, which never asks for it."
+  },
+  {
+    "file": "crates/main/core/src/agent/tools_here.rs",
+    "function": "ToolsHere::command_context",
+    "kind": "cannot-happen",
+    "most": 6,
+    "reason": "The trait asks for it. Only the tools that name a project call it, and they have the other type of the trait. This one is made for the tool that adds a project, which never asks for it."
+  },
+  {
+    "file": "crates/main/core/src/agent/tools_here.rs",
+    "function": "ToolsHere::embedder",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. Only the tools that name a project call it, and they have the other type of the trait. This one is made for the tool that adds a project, which never asks for it."
   },
   {
     "file": "crates/main/core/src/workflows/workflow_agents.rs",
@@ -515,49 +886,112 @@
     "function": "WorkflowAgents::paste",
     "kind": "container",
     "most": 16,
-    "reason": "It decides which results of a paste count as not arrived. It types through the real session manager into a terminal."
+    "reason": "It decides which results of a paste count as not arrived. It types through the real session manager into a terminal. The open lines are for a text that was not typed in. Why one is not has tests in why_missed."
+  },
+  {
+    "file": "crates/main/core/src/workflows/workflow_agents.rs",
+    "function": "WorkflowAgents::agent",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The line is for an agent that is not in the list. `prepare` in `workflows/src/agent/start.rs` refuses such an agent before the start gets here."
+  },
+  {
+    "file": "crates/main/core/src/workflows/workflow_agents.rs",
+    "function": "WorkflowAgents::create_session_id",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The line is for an agent that makes no session of its own. The start asks only one whose facts say that it can, and the facts come from the same agent."
+  },
+  {
+    "file": "crates/main/core/src/workflows/workflow_agents.rs",
+    "function": "WorkflowAgents::rides_command_line",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The line is for an agent that is not in the list. `prepare` in `workflows/src/agent/start.rs` refuses such an agent before the start gets here."
   },
   {
     "file": "crates/main/core/src/lib.rs",
     "function": "run",
     "kind": "container",
     "most": 36,
-    "reason": "It is the whole life of the core's process, and takes the log and the panics of that process. running-agent starts the program and with it this. What it serves has tests here, which call serve."
+    "reason": "It is the whole life of the core's process, and takes the log and the panics of that process. running-agent starts the program and with it this. What it serves has tests here, which call serve. The open lines are for a second core on one folder, for Windows, and for a core whose thread of the databases is gone."
   },
   {
     "file": "crates/main/core/src/startup/start.rs",
     "function": "connect",
     "kind": "container",
     "most": 3,
-    "reason": "Why a core that started has ended again. Only a real program that starts and ends gets here. What it reads is written by write_failure, which has a test."
+    "reason": "Why a core that started has ended again. The window's program asks it, and that program is not counted. What it reads is written by write_failure, which has a test."
+  },
+  {
+    "file": "crates/main/core/src/startup/start.rs",
+    "function": "CoreProgram::of",
+    "kind": "cannot-happen",
+    "most": 6,
+    "reason": "Only a build for users starts its core from its own file. The lines are counted in a debug build, which always makes a copy."
+  },
+  {
+    "file": "crates/main/core/src/startup/start.rs",
+    "function": "copy_of",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The end of the case that another window made the same copy between the look and the rename, on Windows and while that copy runs. No test can put a program there in between."
   },
   {
     "file": "crates/main/core/src/dictation.rs",
     "function": "become_dictation_worker",
     "kind": "container",
     "most": 22,
-    "reason": "It is the start of a process of its own, and never comes back. What it runs is run_worker, which crates/main/transcription/tests/app/process.rs starts in the container."
+    "reason": "It is the start of a process of its own, which never comes back and so writes no count. What it runs is run_worker, which crates/main/transcription/tests/app/process.rs starts in the container."
   },
   {
     "file": "crates/main/core/src/dictation.rs",
-    "function": "launcher",
+    "function": "NoSteps::set_sync_span_label_sink",
     "kind": "container",
-    "most": 7,
-    "reason": "The program of a test is not the app, so a test has another one. Each core that the container starts makes this one."
+    "most": 1,
+    "reason": "It runs in the process of the dictation worker, which never comes back, so its counts are never written. It does nothing: this worker names no steps."
+  },
+  {
+    "file": "crates/main/core/src/dictation.rs",
+    "function": "Reports::dictation_used",
+    "kind": "library",
+    "most": 1,
+    "reason": "Only a dictation that ended with a text gets here, which needs a speech model of some hundred megabytes. It does nothing, because the port counts no use."
+  },
+  {
+    "file": "crates/main/core/src/dictation.rs",
+    "function": "AskedByTheWebView::status",
+    "kind": "other-system",
+    "most": 3,
+    "reason": "The trait asks for it. Only on macOS does the app ask the system for the microphone."
+  },
+  {
+    "file": "crates/main/core/src/dictation.rs",
+    "function": "AskedByTheWebView::ask",
+    "kind": "other-system",
+    "most": 3,
+    "reason": "The trait asks for it. Only on macOS does the app ask the system for the microphone."
   },
   {
     "file": "crates/main/core/src/retrieval/workers.rs",
     "function": "become_search_worker",
     "kind": "container",
     "most": 4,
-    "reason": "It is the start of a process of its own, and never comes back. The running app in the container has this worker."
+    "reason": "It is the start of a process of its own, and never comes back. The running app in the container has this worker. The open line is its end, and the worker is ended from outside."
+  },
+  {
+    "file": "crates/main/core/src/retrieval/workers.rs",
+    "function": "become_embed_worker",
+    "kind": "container",
+    "most": 2,
+    "reason": "It is the start of a process of its own, and never comes back, so its counts are never written."
   },
   {
     "file": "crates/main/core/src/remote/hosts.rs",
     "function": "HostSide::new",
     "kind": "container",
     "most": 139,
-    "reason": "Only a core that runs agents and may reach other computers makes it, and that one runs in the container."
+    "reason": "Only a core that runs agents and may reach other computers makes it, and that one runs in the container. The open lines are for Windows, which refuses to rename onto a file that is open and has its own ssh, and for programs of a host that cannot be read."
   },
   {
     "file": "crates/main/core/src/agent/preview_agents.rs",
@@ -6125,10 +6559,752 @@
     "reason": "The tool saves a rule only for a caller that has a task or a Command Terminal. Which one it has is read from its session, and a core without agents has no session."
   },
   {
+    "file": "crates/main/core/src/agent/no_task_agents.rs",
+    "function": "NoDesignAgent::refusal",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. Only the tool that passes on notes about a design asks, and it refuses before that: a core without agents gives no caller a part in a design."
+  },
+  {
+    "file": "crates/main/core/src/agent/no_task_agents.rs",
+    "function": "NoDesignAgent::is_up",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. Only the tool that passes on notes about a design asks, and it refuses before that: a core without agents gives no caller a part in a design."
+  },
+  {
+    "file": "crates/main/core/src/agent/no_task_agents.rs",
+    "function": "NoDesignAgent::session",
+    "kind": "cannot-happen",
+    "most": 7,
+    "reason": "The trait asks for it. Only the tool that passes on notes about a design asks, and it refuses before that: a core without agents gives no caller a part in a design."
+  },
+  {
     "file": "crates/main/artifacts/src/originals/markdown.rs",
     "function": "inset",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The parent of a task item is always a list."
+  },
+  {
+    "file": "crates/main/startup/src/news.rs",
+    "function": "NoFeed::set_installs_on_quit",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The trait asks for it. The port has no feed for updates, so the updater ends its start as not supported before it asks."
+  },
+  {
+    "file": "crates/main/startup/src/news.rs",
+    "function": "NoFeed::quit_and_install",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The trait asks for it. The port has no feed for updates, so none is ever downloaded that a quit could install."
+  },
+  {
+    "file": "crates/main/startup/src/news.rs",
+    "function": "NobodyWorks::count_working",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Only an update that was downloaded waits until nobody works. The port has no feed for updates, so there is none."
+  },
+  {
+    "file": "crates/main/startup/src/news.rs",
+    "function": "NobodyWorks::subscribe",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Only an update that was downloaded waits until nobody works. The port has no feed for updates, so there is none."
+  },
+  {
+    "file": "crates/main/startup/src/news.rs",
+    "function": "Outside::idle_seconds",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Only an update that was downloaded waits until nobody works. The port has no feed for updates, so there is none."
+  },
+  {
+    "file": "crates/main/core/src/startup/quit.rs",
+    "function": "NoSessions::agent_never_ran",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, once for each session that still runs, and the list of a core without agents is always empty."
+  },
+  {
+    "file": "crates/main/core/src/startup/quit.rs",
+    "function": "CoreParts::run",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The clean-up begins after the program was set, so there is always one."
+  },
+  {
+    "file": "crates/main/core/src/startup/quit.rs",
+    "function": "CoreParts::open_project_id",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The clean-up asks it only in a preview that ends for good, and the tests start none. Which project it takes along has a test in crates/main/startup/src/quit/clean_up_tests.rs."
+  },
+  {
+    "file": "crates/main/core/src/startup/quit.rs",
+    "function": "CoreParts::delete_project_from_index",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The clean-up asks it only in a preview that ends for good, and the tests start none. Which project it takes along has a test in crates/main/startup/src/quit/clean_up_tests.rs."
+  },
+  {
+    "file": "crates/main/core/src/startup/system_events.rs",
+    "function": "make",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a Windows that refuses to register the class of a hidden window gets here."
+  },
+  {
+    "file": "crates/main/core/src/startup/system_events.rs",
+    "function": "ask_for_the_rest",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "Only a Windows that refuses to tell a window of the lock screen and of sleep gets here."
+  },
+  {
+    "file": "crates/main/core/src/shared.rs",
+    "function": "ShownEverywhere::path",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. The messages about projects ask only for the id of the open project. All that ask for its folder have OpenNow."
+  },
+  {
+    "file": "crates/main/core/src/shared.rs",
+    "function": "Announcer::new",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The end of a loop that ends with the desk, and its thread with it."
+  },
+  {
+    "file": "crates/main/core/src/window/waiting_window.rs",
+    "function": "WaitingWindow::new",
+    "kind": "other-system",
+    "most": 8,
+    "reason": "It starts the program of the app again for a window that waits. Only Windows has such windows, and that needs a real window on a screen. What it decides is tested with a stand-in for Outside."
+  },
+  {
+    "file": "crates/main/core/src/window/waiting_window.rs",
+    "function": "ThisProgram::start",
+    "kind": "other-system",
+    "most": 22,
+    "reason": "It starts the program of the app again for a window that waits. Only Windows has such windows, and that needs a real window on a screen. What it decides is tested with a stand-in for Outside."
+  },
+  {
+    "file": "crates/main/core/src/window/pop_outs.rs",
+    "function": "manager",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Only a build with the tools for developers that was started in the background gets here."
+  },
+  {
+    "file": "crates/main/core/src/window/pop_outs.rs",
+    "function": "WindowBeside::show_minimized_inactive",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Only a build with the tools for developers that was started in the background gets here."
+  },
+  {
+    "file": "crates/main/core/src/window/pop_outs.rs",
+    "function": "AppOfPopOuts::show_text_context_menu",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The trait asks for it, and the core never calls it: the program of the window shows the menu of a text itself."
+  },
+  {
+    "file": "crates/main/core/src/window/desktop.rs",
+    "function": "Desktop::hear",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The end of a loop that ends with the desk, and its thread with it."
+  },
+  {
+    "file": "crates/main/core/src/window/desktop.rs",
+    "function": "Desktop::is_registered",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. Only its try_each calls it, and the core has one of its own that asks the window once for all keys."
+  },
+  {
+    "file": "crates/main/core/src/window/desktop.rs",
+    "function": "Desktop::unregister",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The trait asks for it. Only its try_each calls it, and the core has one of its own that asks the window once for all keys."
+  },
+  {
+    "file": "crates/main/core/src/developer.rs",
+    "function": "NoTraces::append_with_rotation",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The trait asks for it. The recorder is made switched off, and one that is switched off writes nothing."
+  },
+  {
+    "file": "crates/main/core/src/developer.rs",
+    "function": "NoTraces::reset_rotation",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The trait asks for it. The recorder is made switched off, and one that is switched off writes nothing."
+  },
+  {
+    "file": "crates/main/core/src/developer.rs",
+    "function": "NoTraces::delete",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The trait asks for it. The recorder is made switched off, and one that is switched off writes nothing."
+  },
+  {
+    "file": "crates/main/core/src/developer/nothing.rs",
+    "function": "Developer::install",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "It stands in for the tools for developers in a build without them, and only a build with them asks for it."
+  },
+  {
+    "file": "crates/main/core/src/developer/nothing.rs",
+    "function": "Developer::quit",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It stands in for the tools for developers in a build without them, and only a build with them asks for it."
+  },
+  {
+    "file": "crates/main/core/src/developer/nothing.rs",
+    "function": "Developer::register_preview_tools",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "It stands in for the tools for developers in a build without them, and only a preview asks for it."
+  },
+  {
+    "file": "crates/main/core/src/developer/nothing.rs",
+    "function": "Developer::create_preview_clone",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "It stands in for the tools for developers in a build without them, and only a preview asks for it."
+  },
+  {
+    "file": "crates/main/core/src/developer/nothing.rs",
+    "function": "Developer::fill_preview_clone",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "It stands in for the tools for developers in a build without them, and only a preview asks for it."
+  },
+  {
+    "file": "crates/main/core/src/developer/nothing.rs",
+    "function": "Developer::preview_task_label",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "It stands in for the tools for developers in a build without them, and only a preview asks for it."
+  },
+  {
+    "file": "crates/main/core/src/diagnostics.rs",
+    "function": "NoAgents::activity",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, for a session of the list. The list of a core that starts no agent is always empty."
+  },
+  {
+    "file": "crates/main/core/src/diagnostics.rs",
+    "function": "NoAgents::activity_reason",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, for a session of the list. The list of a core that starts no agent is always empty."
+  },
+  {
+    "file": "crates/main/core/src/diagnostics.rs",
+    "function": "NoAgents::last_event",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, for a session of the list. The list of a core that starts no agent is always empty."
+  },
+  {
+    "file": "crates/main/core/src/diagnostics.rs",
+    "function": "NoAgents::usage",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, for a session of the list. The list of a core that starts no agent is always empty."
+  },
+  {
+    "file": "crates/main/core/src/diagnostics.rs",
+    "function": "NoAgents::output_peek",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The trait asks for it, for a session of the list. The list of a core that starts no agent is always empty."
+  },
+  {
+    "file": "crates/main/core/src/diagnostics.rs",
+    "function": "NoAgents::stop",
+    "kind": "cannot-happen",
+    "most": 7,
+    "reason": "The trait asks for it, for a process that a clean-up has reported. A core that starts no agent ends no process, so it reports none."
+  },
+  {
+    "file": "crates/main/core/src/diagnostics.rs",
+    "function": "NoAgents::check",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, for a process that a clean-up has reported. A core that starts no agent ends no process, so it reports none."
+  },
+  {
+    "file": "crates/main/core/src/pushes.rs",
+    "function": "Pushes::send",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a push that cannot be written as JSON gets here, and each is a struct of texts, numbers and lists."
+  },
+  {
+    "file": "crates/main/core/src/pushes.rs",
+    "function": "Pushes::send_push_to",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a push that cannot be written as JSON gets here, and each is a struct of texts, numbers and lists."
+  },
+  {
+    "file": "crates/main/core/src/agent/agents.rs",
+    "function": "NothingStarts::is_settled",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. Only the list of agents in the core waits for the start, and a worker, which has this one, never asks which agents are there."
+  },
+  {
+    "file": "crates/main/core/src/agent/agents.rs",
+    "function": "NothingStarts::when_settled",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. Only the list of agents in the core waits for the start, and a worker, which has this one, never asks which agents are there."
+  },
+  {
+    "file": "crates/main/core/src/agent/agents.rs",
+    "function": "AgentSide::new",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a preview is told to trust folders below its data alone, and the tests start none."
+  },
+  {
+    "file": "crates/main/core/src/agent/may_start.rs",
+    "function": "MayStart::here",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "It needs a PreviewJob, which only a program in the job of a preview's launcher gets, and the tests start none. crates/app/preview-check.mjs does."
+  },
+  {
+    "file": "crates/main/core/src/agent/may_start.rs",
+    "function": "MayStart::gate",
+    "kind": "cannot-happen",
+    "most": 4,
+    "reason": "It needs a PreviewJob, which only a program in the job of a preview's launcher gets, and the tests start none. crates/app/preview-check.mjs does."
+  },
+  {
+    "file": "crates/main/core/src/agent/may_start.rs",
+    "function": "MayStart::in_test_box",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It needs a PreviewJob, which only a program in the job of a preview's launcher gets, and the tests start none. crates/app/preview-check.mjs does."
+  },
+  {
+    "file": "crates/main/core/src/agent/starting.rs",
+    "function": "SeenByAgents::in_preview",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It needs a PreviewJob, which only a program in the job of a preview's launcher gets, and the tests start none. crates/app/preview-check.mjs does."
+  },
+  {
+    "file": "crates/main/core/src/agent/starting.rs",
+    "function": "Starting::new",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "It needs a PreviewJob, which only a program in the job of a preview's launcher gets, and the tests start none. crates/app/preview-check.mjs does."
+  },
+  {
+    "file": "crates/main/core/src/transition_engine/task_side.rs",
+    "function": "DatabaseAt::token",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. Only the check of who owns a folder calls it, which has a database of its own. The worktrees made ahead of time, which have this one, ask for the tasks alone."
+  },
+  {
+    "file": "crates/main/core/src/transition_engine/task_side.rs",
+    "function": "DatabaseAt::set_token",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. Only the check of who owns a folder calls it, which has a database of its own. The worktrees made ahead of time, which have this one, ask for the tasks alone."
+  },
+  {
+    "file": "crates/main/core/src/transition_engine/task_side.rs",
+    "function": "DatabaseAt::session_ids",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. Only the check of who owns a folder calls it, which has a database of its own. The worktrees made ahead of time, which have this one, ask for the tasks alone."
+  },
+  {
+    "file": "crates/main/core/src/db/database_dialog.rs",
+    "function": "OverTheMainWindow::all",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, to find a window for a dialog that has none or whose window is gone. This one is always given the main window, which is never gone."
+  },
+  {
+    "file": "crates/main/core/src/db/database_dialog.rs",
+    "function": "OverTheMainWindow::is_visible",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, to find a window for a dialog that has none or whose window is gone. This one is always given the main window, which is never gone."
+  },
+  {
+    "file": "crates/main/core/src/git/removed_worktrees.rs",
+    "function": "AppDistros::is_running",
+    "kind": "other-system",
+    "most": 3,
+    "reason": "Only a CLI in a distro of WSL gets here, which needs a Windows computer with a distro and with agents."
+  },
+  {
+    "file": "crates/main/core/src/git/removed_worktrees.rs",
+    "function": "AppDistros::facts",
+    "kind": "other-system",
+    "most": 3,
+    "reason": "Only a CLI in a distro of WSL gets here, which needs a Windows computer with a distro and with agents."
+  },
+  {
+    "file": "crates/main/core/src/git/removed_worktrees.rs",
+    "function": "tell_the_agents",
+    "kind": "other-system",
+    "most": 3,
+    "reason": "Only Windows asks where the CLI of a project is, to find one in a distro of WSL, and only a core with agents asks. The tests have agents in the container alone, which is Linux."
+  },
+  {
+    "file": "crates/main/core/src/boards/import_scripts.rs",
+    "function": "SessionsAfar::shell",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a desk that ended while it was asked for the shell gets here, and whoever asks ends with it."
+  },
+  {
+    "file": "crates/main/core/src/pty/spawn_helper.rs",
+    "function": "spawn_helper",
+    "kind": "other-system",
+    "most": 4,
+    "reason": "Only macOS starts a program through this helper. Which file is taken has a test: find_executable_spawn_helper."
+  },
+  {
+    "file": "crates/main/core/src/artifacts.rs",
+    "function": "MainPage::is_minimized",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. A window is only looked at when it may come to the front, and stays_in_background above always says that it may not."
+  },
+  {
+    "file": "crates/main/core/src/artifacts.rs",
+    "function": "MainPage::restore",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The trait asks for it. A window is only looked at when it may come to the front, and stays_in_background above always says that it may not."
+  },
+  {
+    "file": "crates/main/core/src/artifacts.rs",
+    "function": "MainPage::focus",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The trait asks for it. A window is only looked at when it may come to the front, and stays_in_background above always says that it may not."
+  },
+  {
+    "file": "crates/main/core/src/artifacts.rs",
+    "function": "AgentsOfArtifacts::new",
+    "kind": "cannot-happen",
+    "most": 5,
+    "reason": "Only a core without agents makes this one, as some tests of the core do. It has no session, and only a tool of a session's agent asks for the conversation here."
+  },
+  {
+    "file": "crates/main/core/src/agent/intervals.rs",
+    "function": "IntervalSide::hear",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The match has to answer every kind of event. The list above it asks for four kinds, and each has an arm of its own."
+  },
+  {
+    "file": "crates/main/core/src/agent/plan_approvals.rs",
+    "function": "PlanSide::hear",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The match has to answer every kind of event. The list above it asks for three kinds, and each has an arm of its own."
+  },
+  {
+    "file": "crates/main/core/src/agent/steering.rs",
+    "function": "SteeringSide::hear",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The match has to answer every kind of event. The list above it asks for three kinds, and each has an arm of its own."
+  },
+  {
+    "file": "crates/main/core/src/agent/turn_ends.rs",
+    "function": "turns_heard",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The match has to answer every kind of event. The list above it asks for seven kinds, and each has an arm of its own."
+  },
+  {
+    "file": "crates/main/core/src/agent/turn_ends.rs",
+    "function": "held_messages_heard",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The match has to answer every kind of event. The list above it asks for six kinds, and each has an arm of its own."
+  },
+  {
+    "file": "crates/main/core/src/agent/turn_ends.rs",
+    "function": "queued_starts_heard",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The match has to answer every kind of event. The list above it asks for three kinds, and each has an arm of its own."
+  },
+  {
+    "file": "crates/main/core/src/pty/live_sessions.rs",
+    "function": "SessionsAfar::listen",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The match has to answer every kind of event. The list above it asks for three kinds, and each has an arm of its own."
+  },
+  {
+    "file": "crates/main/core/src/pty/live_sessions.rs",
+    "function": "LiveSessions::agent_name",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. LiveSessions is given as Sessions only to the end of a task and to the update of a host program, and neither asks this. All others get AppSessionManager."
+  },
+  {
+    "file": "crates/main/core/src/pty/live_sessions.rs",
+    "function": "LiveSessions::cli_target",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. LiveSessions is given as Sessions only to the end of a task and to the update of a host program, and neither asks this. All others get AppSessionManager."
+  },
+  {
+    "file": "crates/main/core/src/pty/live_sessions.rs",
+    "function": "LiveSessions::home_account_id",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. LiveSessions is given as Sessions only to the end of a task and to the update of a host program, and neither asks this. All others get AppSessionManager."
+  },
+  {
+    "file": "crates/main/core/src/pty/live_sessions.rs",
+    "function": "LiveSessions::path_context",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. LiveSessions is given as Sessions only to the end of a task and to the update of a host program, and neither asks this. All others get AppSessionManager."
+  },
+  {
+    "file": "crates/main/core/src/pty/live_sessions.rs",
+    "function": "LiveSessions::reported_plan_mode",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. LiveSessions is given as Sessions only to the end of a task and to the update of a host program, and neither asks this. All others get AppSessionManager."
+  },
+  {
+    "file": "crates/main/core/src/pty/live_sessions.rs",
+    "function": "HeldReport::settle",
+    "kind": "container",
+    "most": 3,
+    "reason": "Only the end of a removal that waited for a program calls it. What it makes of each end has a test here."
+  },
+  {
+    "file": "crates/main/core/src/pty/live_typing.rs",
+    "function": "LiveTyping::write",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a preview with real agents looks at what is typed, and no test may start a real agent. What the check refuses has a test in the same file."
+  },
+  {
+    "file": "crates/main/core/src/pty/live_typing.rs",
+    "function": "TypingParts::paste_for_all",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only a preview with real agents gets the paste that refuses costly settings, and no test may start a real agent. What it refuses has a test in the same file."
+  },
+  {
+    "file": "crates/main/core/src/pty/live_typing.rs",
+    "function": "LivePasteErrors::sender_message",
+    "kind": "container",
+    "most": 1,
+    "reason": "It says why a text was not typed in, and needs a paste into a real terminal that failed. The words have tests in crates/main/pty."
+  },
+  {
+    "file": "crates/main/core/src/artifacts/design_adapters.rs",
+    "function": "DesignApp::names",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. Only the choice of the first Design agent asks for the names, and `projects.rs` gives that one the list of agents itself."
+  },
+  {
+    "file": "crates/main/core/src/artifacts/design_adapters.rs",
+    "function": "Designer::session_type",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. Only the choice of the first Design agent, the list of agents and what counts the use and the turns of a Design agent ask this, and each of them takes the agent from the list of agents. This one comes only from `designer()`, which the start of a Design agent and a publish ask."
+  },
+  {
+    "file": "crates/main/core/src/artifacts/design_adapters.rs",
+    "function": "Designer::reads_transcripts",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. Only the choice of the first Design agent, the list of agents and what counts the use and the turns of a Design agent ask this, and each of them takes the agent from the list of agents. This one comes only from `designer()`, which the start of a Design agent and a publish ask."
+  },
+  {
+    "file": "crates/main/core/src/artifacts/design_adapters.rs",
+    "function": "Designer::publishes_artifacts",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. Only the choice of the first Design agent, the list of agents and what counts the use and the turns of a Design agent ask this, and each of them takes the agent from the list of agents. This one comes only from `designer()`, which the start of a Design agent and a publish ask."
+  },
+  {
+    "file": "crates/main/core/src/artifacts/design_adapters.rs",
+    "function": "Designer::remote_cli_name",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. Only the choice of the first Design agent, the list of agents and what counts the use and the turns of a Design agent ask this, and each of them takes the agent from the list of agents. This one comes only from `designer()`, which the start of a Design agent and a publish ask."
+  },
+  {
+    "file": "crates/main/core/src/artifacts/design_adapters.rs",
+    "function": "Designer::is_installed",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The trait asks for it. Only the choice of the first Design agent, the list of agents and what counts the use and the turns of a Design agent ask this, and each of them takes the agent from the list of agents. This one comes only from `designer()`, which the start of a Design agent and a publish ask."
+  },
+  {
+    "file": "crates/main/core/src/artifacts/design_adapters.rs",
+    "function": "Designer::create_session_id",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The three lines are for an agent that makes no session of its own. `resolve_fresh_agent_session_id` asks only one that says it can, and that is read from the same agent."
+  },
+  {
+    "file": "crates/main/core/src/artifacts/design_adapters.rs",
+    "function": "Designer::abandon_fresh_session",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. It is called only for a conversation that was made on a server of the agent, and `name_conversation` in `design_agent/launch.rs` always names no server."
+  },
+  {
+    "file": "crates/main/core/src/artifacts/design_agents.rs",
+    "function": "DesignAgentSide::hear",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The arm for all other events. It listens only to the kinds that its other arms name."
+  },
+  {
+    "file": "crates/main/core/src/ipc/program_answers.rs",
+    "function": "answer",
+    "kind": "cannot-happen",
+    "most": 4,
+    "reason": "Only a build for developers answers this message, and a build for users is counted. A test of the core holds that nobody answers it there."
+  },
+  {
+    "file": "crates/main/core/src/ipc/session_messages.rs",
+    "function": "OwnLines::is_there",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. It is asked only for a page that was connected to a terminal by a port of its own, and no message of the Rust app connects one: a page takes its terminal with `join_terminal`."
+  },
+  {
+    "file": "crates/main/core/src/ipc/session_messages.rs",
+    "function": "OwnLines::post",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. It is asked only for a page that was connected to a terminal by a port of its own, and no message of the Rust app connects one: a page takes its terminal with `join_terminal`."
+  },
+  {
+    "file": "crates/main/core/src/ipc/session_messages.rs",
+    "function": "OwnLines::report_failure",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The trait asks for it. It is asked only for a page that was connected to a terminal by a port of its own, and no message of the Rust app connects one: a page takes its terminal with `join_terminal`."
+  },
+  {
+    "file": "crates/main/core/src/git.rs",
+    "function": "NoUsage::client_id",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it. The port counts no use, and only what counts a first use or a step asks for it. One such counter never reads its file and stops before this, and the other is only asked which sites were told."
+  },
+  {
+    "file": "crates/main/core/src/git.rs",
+    "function": "NoUsage::write",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The trait asks for it. The port counts no use, so nobody reads the file of what was counted where this stands in, and without that file the counting stops before it gets here."
+  },
+  {
+    "file": "crates/main/core/src/transition_engine/parts.rs",
+    "function": "PartsOfCore::new",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "Both are the way out of a failure that the values here cannot make: a board service that is there twice, in a fixed list of twelve, and a web client that refuses its own fixed settings."
+  },
+  {
+    "file": "crates/main/core/src/window/desktop_side.rs",
+    "function": "DesktopSide::new",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It is the folder for an account without a home. The system names one for each account, and the core has refused to start before this when there is none (user_home in agent/starting.rs)."
+  },
+  {
+    "file": "crates/main/core/src/ipc/background_answers.rs",
+    "function": "Answerer::answer",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Who asks for a check or a draft gets an agent only when it says that it can answer, and it says so by the same feature that makes this function answer."
+  },
+  {
+    "file": "crates/main/core/src/ipc/background_answers.rs",
+    "function": "Answerer::summarize",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The choice of an agent for a name and the run itself both ask first whether it can summarize, and it says so by the same feature that makes this function answer."
+  },
+  {
+    "file": "crates/main/core/src/ipc/background_answers.rs",
+    "function": "Answerer::discover_capabilities",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only an agent that takes an effort is asked what it knows, and each of those has the feature."
+  },
+  {
+    "file": "crates/main/core/src/ipc/background_answers.rs",
+    "function": "Answerer::answer_from_context",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "An answer of the search chooses only among the agents that say they answer from a context, and they say so by the same feature."
+  },
+  {
+    "file": "crates/main/core/src/remote/phones.rs",
+    "function": "PhoneSide::begin",
+    "kind": "library",
+    "most": 3,
+    "reason": "The link is not made only when the TLS library refuses its own versions or finds no certificates of the system, which no setting of the app changes. The other arm is a service that starts after the end of the core has begun."
+  },
+  {
+    "file": "crates/main/core/src/remote/phones/answers.rs",
+    "function": "told",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Signing an entry with the key of this computer fails only for a key of a wrong length, and its type has a fixed one."
+  },
+  {
+    "file": "crates/main/core/src/remote/phones/answers.rs",
+    "function": "AnsweredLater::when_storage_ready",
+    "kind": "library",
+    "most": 1,
+    "reason": "The end of the case without a link. There is none only when the TLS library could not be set up, or when the core ends before its services begin."
+  },
+  {
+    "file": "crates/main/core/src/remote/hosts/updates.rs",
+    "function": "Restarts::pause_task",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The question whether an agent may be paused fails only when the desk is gone, and this runs on the desk. What becomes of such a failure is outcome_for_update, which has a test here."
+  },
+  {
+    "file": "crates/main/core/src/remote/hosts/updates.rs",
+    "function": "UpdatesAfar::on_session_change",
+    "kind": "container",
+    "most": 9,
+    "reason": "Only a connected host asks for it. What it starts is tell_of_changes, which has a test here."
   }
 ]
