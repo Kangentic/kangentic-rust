@@ -57,7 +57,7 @@ fn of_program(server: &StandIn, program: &str) -> Vec<Report> {
 }
 
 /// The processes of this app that were started with this word.
-fn processes(data: &Path, word: &str) -> Vec<u32> {
+pub(super) fn processes(data: &Path, word: &str) -> Vec<u32> {
     let own = format!("KANGENTIC_DATA_DIR={}\0", data.display());
     let all = fs::read_dir("/proc").unwrap().flatten();
     let numbers = all.filter_map(|entry| entry.file_name().to_str()?.parse::<u32>().ok());

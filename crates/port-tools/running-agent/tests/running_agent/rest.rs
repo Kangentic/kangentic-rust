@@ -140,7 +140,7 @@ pub(super) async fn terminals(core: &AgentRun) -> Vec<Value> {
 }
 
 /// The conversations that the list of earlier ones has.
-async fn earlier(core: &AgentRun, project_id: &str) -> Vec<Value> {
+pub(super) async fn earlier(core: &AgentRun, project_id: &str) -> Vec<Value> {
     let asked = json!({ "projectId": project_id });
     let listed = core
         .send::<sessions::ListCommandTerminalHistory>(asked)

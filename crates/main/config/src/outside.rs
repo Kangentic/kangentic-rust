@@ -12,6 +12,7 @@ pub use kangentic_analytics::analytics::handled_report::ReportLevel;
 use kangentic_database::{DatabaseError, OpenFailure, sqlite_code, sqlite_message};
 use kangentic_db_repositories::RepositoryError;
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
+use kangentic_shared_domain::file_call::system_error;
 use kangentic_shared_types::{ActivityState, Session};
 use serde_json::Value;
 
@@ -153,8 +154,9 @@ pub fn caught_error(error: &(dyn Error + 'static)) -> CaughtError {
         return caught_disk(error);
     }
     if let Some(error) = error.downcast_ref::<io::Error>() {
-        // An error of this crate can be on its way inside one.
-        if let Some(inner) = error.get_ref() {
+        // An error of this crate can be on its way inside one. Other words for what the system said hide no such error.
+        let has_other_words = !std::ptr::eq(system_error(error), error);
+        if let Some(inner) = error.get_ref().filter(|_| !has_other_words) {
             return caught_error(inner);
         }
         return CaughtError {

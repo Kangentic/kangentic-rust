@@ -751,8 +751,10 @@ mod tests {
         let moved = std::fs::read_to_string(to.join("page.html"));
         assert_eq!(moved.unwrap(), "a page");
         assert!(!from.exists());
+        let asked_at = std::time::Instant::now();
         let failed = files.rename(&text(&from), &text(&to)).await.unwrap_err();
         assert_eq!(failed.kind(), io::ErrorKind::NotFound);
+        assert!(asked_at.elapsed() < RENAME_DELAYS[2], "it was tried again");
     }
 
     /// An agent can name any path of this computer.

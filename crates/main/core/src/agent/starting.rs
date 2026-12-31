@@ -1,6 +1,6 @@
 //! Which programs the core may start, decided once. In the test container it may start any, and sees the home folder and
 //! the variables there. In a preview it is what `preview_programs.rs` lets through. Everywhere else it is Git alone
-//! (`only_git.rs`), and the agents see an empty computer.
+//! (`OnlyGit`), and the agents see an empty computer.
 
 use std::io;
 use std::path::{Path, PathBuf};

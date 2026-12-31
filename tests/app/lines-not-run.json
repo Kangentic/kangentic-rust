@@ -4,7 +4,7 @@
     "function": "Restarts::workflow_agent",
     "kind": "container",
     "most": 19,
-    "reason": "It turns the three results of a workflow agent's restart into those of an account change. The restart ends a real process. No run there has a restart that is put off or fails. The two arms give the same word back."
+    "reason": "It turns the three results of a workflow agent's restart into those of an account change. The restart ends a real process. The open lines give the words for a restart that is put off and for one that failed. `workflows/src/agent/access.rs` decides both, and its tests hold them. Here they would take an agent that is in the middle of something at the moment of the change, or a start that fails right after the old one ended."
   },
   {
     "file": "crates/main/core/src/accounts.rs",
@@ -123,7 +123,7 @@
     "function": "ByTheWindow::write_file",
     "kind": "cannot-happen",
     "most": 3,
-    "reason": "Only the restart file of the developers' script of 0.74.0 asks for it, and the port never names such a file."
+    "reason": "Only a build with the tools for developers that was opened as a preview has a restart file, so nobody who has the app gets here. What is written has its tests in `startup/src/relaunch.rs`."
   },
   {
     "file": "crates/main/core/src/startup/app_program.rs",
@@ -312,7 +312,7 @@
     "function": "ByTheWindow::quit",
     "kind": "cannot-happen",
     "most": 1,
-    "reason": "A quit without a restart comes only from the restart file of the developers' script of 0.74.0, and the port never names such a file."
+    "reason": "Only a preview quits here without asking the window for a restart, because the program that opened it reads its restart file. Nobody who has the app gets here. `startup/src/relaunch.rs` holds the order."
   },
   {
     "file": "crates/main/core/src/startup/app_program.rs",
@@ -907,7 +907,7 @@
     "function": "run",
     "kind": "container",
     "most": 36,
-    "reason": "It is the whole life of the core's process, and takes the log and the panics of that process. running-agent starts the program and with it this. What it serves has tests here, which call serve. The open lines are for a second core on one folder, for Windows, and for a core whose thread of the databases is gone."
+    "reason": "It is the whole life of the core's process, and takes the log and the panics of that process. running-agent starts the program and with it this. What it serves has tests here, which call serve. A second core on one folder is started there too. The open lines are for Windows, and for a core whose thread of the databases is gone."
   },
   {
     "file": "crates/main/core/src/startup/start.rs",

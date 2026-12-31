@@ -122,7 +122,11 @@ impl AgentRun {
     }
 
     /// A Command Terminal whose conversation the app knows: its session and the file of the conversation.
-    async fn command_terminal(&self, project_id: &str, project_path: &str) -> (String, PathBuf) {
+    pub(super) async fn command_terminal(
+        &self,
+        project_id: &str,
+        project_path: &str,
+    ) -> (String, PathBuf) {
         let asked = json!({ "input": { "projectId": project_id } });
         let session = self
             .send::<sessions::SpawnTransient>(asked)
@@ -169,7 +173,7 @@ impl AgentRun {
         processes.lines().map(runs).collect()
     }
 
-    fn database(&self, project_id: &str) -> Connection {
+    pub(super) fn database(&self, project_id: &str) -> Connection {
         let file = self
             .folder
             .path()

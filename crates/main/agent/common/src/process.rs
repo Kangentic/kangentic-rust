@@ -23,7 +23,7 @@ use crate::shared::child_env::{Environment, process_environment};
 use crate::text_enum::text_enum;
 
 pub use system::SystemProcesses;
-pub(crate) use system::{call_text, code_of, file_error, named_call};
+pub(crate) use system::{call_text, code_of, named_call};
 
 /// An error of Node's: its message, and its `code` such as `ENOENT`.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

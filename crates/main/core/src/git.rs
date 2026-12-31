@@ -107,7 +107,7 @@ pub struct GitSide {
     pub pull_requests: Arc<PullRequestRegistry>,
     pub links: PrLinks,
     pub clients: ServiceClients,
-    /// Says who holds a folder. What it may end is refused by `only_git.rs`.
+    /// Says who holds a folder. What it may end is refused by `OnlyGit`.
     pub reaper: Arc<ZombieReaper>,
     /// Copies files into new worktrees. The end stops it.
     pub copies: Arc<WorktreeCopyClient>,

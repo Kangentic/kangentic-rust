@@ -21,7 +21,7 @@
 //! In a preview that its launcher has put in a job, a Git that takes too long is ended, because the fence sees to it that
 //! nothing else is.
 //!
-//! Agents and their terminals do not come here. The core starts those (`session_side.rs`), and only where its `may_start.rs`
+//! Agents and their terminals do not come here. The core starts those (`pty/session_side.rs` there), and only where its `may_start.rs`
 //! lets it.
 
 use std::env;

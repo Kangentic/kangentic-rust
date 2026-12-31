@@ -13,7 +13,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::parse_wsl_cli_path;
 use kangentic_agent_common::agent::wsl_distro::{NetworkingMode, WslDistros, describe_wsl_failure};
 use kangentic_agent_common::agent::wsl_hook_transport::{
-    WSL_MCP_REQUEST_HEAD, WSL_MCP_TOKEN_ENV, prepare_hook_folder,
+    WSL_MCP_REQUEST_HEAD, WSL_MCP_TOKEN_ENV, prepare_wsl_hook_transport,
 };
 use kangentic_agent_common::files::Files;
 use kangentic_agent_common::shared::child_env::{Environment, child_process_env};
@@ -24,7 +24,6 @@ use kangentic_agent_copilot::StartRunRelay;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_pty_lifecycle::readers::wsl_mcp_relay::{RelayHttp, RelayPost};
 use kangentic_pty_output::process_tag::tag::list_in_wslenv;
-use kangentic_remote_link::node_error::file_error;
 use kangentic_shared_domain::js::trim;
 use kangentic_shared_types::{Is, McpConnectionCheck};
 use url::Url;
@@ -208,9 +207,7 @@ impl ConnectionCheck {
         let files = Arc::clone(&self.files);
         let made = unblocked(move || {
             let made = files.create_temp_directory(&prefix);
-            made.map_err(|error| {
-                file_error(&error, "mkdtemp", Some(&format!("{prefix}XXXXXX"))).to_string()
-            })
+            made.map_err(|error| error.to_string())
         });
         let directory = match made.await {
             Ok(directory) => directory,
@@ -232,13 +229,11 @@ impl ConnectionCheck {
     ) -> Option<String> {
         let (files, inside, platform) =
             (Arc::clone(&self.files), directory.to_owned(), self.platform);
-        let prepared = unblocked(move || prepare_hook_folder(&*files, &inside, platform));
+        let prepared = unblocked(move || prepare_wsl_hook_transport(&*files, &inside, platform));
         let paths = match prepared.await {
             Ok(paths) => paths,
-            Err(refused) => {
-                let error = file_error(&refused.error, refused.call, Some(&refused.path));
-                return Some(error.to_string());
-            }
+            // The disk names the call and the path.
+            Err(refused) => return Some(refused.to_string()),
         };
         let events = self.platform.join(&[directory, "events.jsonl"]);
         let relay = (self.start_relay)(directory, &events);

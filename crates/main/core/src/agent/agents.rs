@@ -2,7 +2,7 @@
 //!
 //! The adapters are the real ones, on a computer that holds nothing. Their home folder is an empty one inside the
 //! data folder, they see no variable of this computer, and they find no program. So no settings, sign-in or
-//! conversation of the owner's agents is read. The only program they could start is Git (`only_git.rs`).
+//! conversation of the owner's agents is read. The only program they could start is Git (`OnlyGit`).
 //!
 //! Which home folder, variables and programs they have is up to `starting.rs`.
 

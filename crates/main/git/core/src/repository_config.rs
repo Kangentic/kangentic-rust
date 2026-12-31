@@ -1,4 +1,4 @@
-//! What a repository's own settings say about places outside it. Git reads them after `programs.rs` has let it start.
+//! What a repository's own settings say about places outside it. Git reads them after `OnlyGit` has let it start.
 //!
 //! This is no whole reader of the format. What it cannot read for sure it says so, and the guard then takes the strict way.
 

@@ -955,6 +955,8 @@ mod tests {
         std::fs::create_dir(at("keys")).unwrap();
         rename_folder(at("keys"), at("aside")).await.unwrap();
         assert!(folder.path().join("aside").is_dir());
+        let failed = rename_folder(at("aside"), at("aside/in")).await;
+        assert_ne!(failed.unwrap_err().code(), Some("ENOENT"));
     }
 
     /// The program of a host comes whole or not at all, and a server that says nothing holds nobody.

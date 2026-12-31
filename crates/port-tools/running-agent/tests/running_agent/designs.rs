@@ -4,10 +4,6 @@
 //! same notes where no Design agent is set, and last what goes wrong: an agent that does not start,
 //! one that takes no note, and one whose program has ended. After those a page that is published,
 //! an agent that names its conversation itself, and what waits for an agent that is not there yet.
-//!
-//! The expected words are those of `artifact-commands.ts`, `design-roles.ts`,
-//! `design-guide-commands.ts`, `artifact-messages.ts`, `design-serve.ts` and `dev-port-commands.ts`
-//! of 0.74.0.
 
 use kangentic_artifact_viewer::bridge::messages::{local_artifacts, sessions};
 use kangentic_shared_types::{LocalArtifact, Project};
@@ -18,9 +14,10 @@ use super::agents::{also_in_the_agent, found, type_in_terminal};
 use super::between_agents::tell_hooks;
 use super::columns::{TURN_OVER, heard};
 use super::tools::{Caller, session_of};
+use super::typed::WAITS_FOR_GO;
 use super::workflows::{
-    CHATS, NO_CHAT_YET, PROCESS_BY_CONVERSATION, change_executing, is_running, process_of,
-    write_slow_cursor,
+    NO_CHAT_YET, PROCESS_BY_CONVERSATION, change_executing, chats_of, is_running, lines_for_cursor,
+    process_of, write_slow_cursor,
 };
 use super::*;
 
@@ -84,7 +81,7 @@ async fn first_message_is_sent(core: &AgentRun, conversation: &str) {
 }
 
 /// The conversation of a task's Design agent, as its task keeps it for the next start.
-fn kept_conversation(core: &AgentRun, project_id: &str, task_id: &str) -> Option<Value> {
+pub(super) fn kept_conversation(core: &AgentRun, project_id: &str, task_id: &str) -> Option<Value> {
     let file = core.folder.path();
     let file = file.join(format!("data/projects/{project_id}.db"));
     let database = Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
@@ -371,7 +368,7 @@ async fn the_design_agent_saves_pages_that_the_owner_and_the_tasks_agent_send_no
     studio.core.finish_run().await;
 }
 
-/// `handleDesignGuide`: a rule needs a note that the owner sent, and only the Design agent that got
+/// A rule needs a note that the owner sent, and only the Design agent that got
 /// it makes one.
 #[tokio::test]
 #[ignore = "needs the VM"]
@@ -586,7 +583,7 @@ async fn page(port: u16, path: &str) -> Option<String> {
     Some(answer)
 }
 
-/// `design-serve.ts`: the command of the board's file runs on a port of its own for as long as the
+/// The command of the board's file runs on a port of its own for as long as the
 /// Design agent is there.
 #[tokio::test]
 #[ignore = "needs the VM"]
@@ -1000,19 +997,7 @@ async fn a_design_agent_that_names_its_conversation_does_not_start_for_a_task_th
     // So that the Design agent is the only one.
     change_executing(&core, json!({ "auto_spawn": false })).await;
     let project = core.project().await;
-    // What only the app writes into each: the variable of its hooks, and its server's name.
-    let is_ours = |(name, sign): (&str, &str)| {
-        let file = Path::new(&project.path).join(".cursor").join(name);
-        fs::read_to_string(file).is_ok_and(|text| text.contains(sign))
-    };
-    let files = [
-        ("hooks.json", "KANGENTIC_EVENTS_PATH_INTERACTIVE"),
-        ("mcp.json", "\"kangentic\""),
-    ];
-    let chats = || -> Vec<String> {
-        let chats = fs::read_to_string(core.folder.path().join(CHATS)).unwrap_or_default();
-        chats.lines().map(str::to_owned).collect()
-    };
+    let chats = || chats_of(&core);
     let not_yet = core.folder.path().join(NO_CHAT_YET);
 
     let task = core.working_task().await;
@@ -1031,15 +1016,19 @@ async fn a_design_agent_that_names_its_conversation_does_not_start_for_a_task_th
         // It is refused as soon as the start is called off. One that comes before that waits for
         // the start, which then is called off long before this wait is over.
         let note = try_notes(&core, &project, &task, &canvas.id, "Make it blue.");
-        if let Ok(answer) = timeout(Duration::from_secs(5), note).await {
-            let moved_on = "The task moved on before its Design agent started.";
-            assert_eq!(answer.unwrap_err(), moved_on);
-        }
+        let mut note = std::pin::pin!(note);
+        let early = timeout(Duration::from_secs(5), &mut note).await;
         fs::remove_file(&not_yet).unwrap();
+        let answer = match early {
+            Ok(answer) => answer,
+            Err(_) => note.await,
+        };
+        let moved_on = "The task moved on before its Design agent started.";
+        assert_eq!(answer.unwrap_err(), moved_on);
     };
     tokio::join!(core.move_to(&task.id, "Done"), calling_off);
     until("the project's files are as before", LIMIT, || {
-        files.map(is_ours) == [false, false]
+        lines_for_cursor(&project.path) == [false, false]
     })
     .await;
 
@@ -1055,7 +1044,7 @@ async fn a_design_agent_that_names_its_conversation_does_not_start_for_a_task_th
     assert_eq!(core.started_with(&its_own), 1);
     // Nothing was started for the task that is done.
     assert_eq!(core.started_with("--resume="), 1);
-    assert_eq!(files.map(is_ours), [true, true]);
+    assert_eq!(lines_for_cursor(&project.path), [true, true]);
     core.finish_run().await;
 }
 
@@ -1065,7 +1054,10 @@ async fn a_design_agent_that_names_its_conversation_does_not_start_for_a_task_th
 #[ignore = "needs the VM"]
 async fn an_edit_pressed_twice_waits_once_and_a_note_to_an_agent_that_starts_comes_after_it() {
     let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
-    also_in_the_agent(&core, STARTS_BADLY);
+    also_in_the_agent(&core, &WAITS_FOR_GO.replace('\n', " "));
+    let folder = core.folder.path().to_owned();
+    let (go, waits) = (folder.join("go"), folder.join("waits"));
+    fs::write(&go, "").unwrap();
     let project = core.project().await;
     let (task, own) = task_with_agent(&core, &project).await;
     core.agent_with("Fix the door").await;
@@ -1083,33 +1075,32 @@ async fn an_edit_pressed_twice_waits_once_and_a_note_to_an_agent_that_starts_com
         let held = serde_json::to_value(held).unwrap();
         assert_eq!(held["outcome"], "held", "{press}: {held}");
     }
-    let asks_first = core.folder.path().join("asks-first");
-    fs::write(&asks_first, "").unwrap();
-    let owner = Caller::of(Path::new(&project.path), None).await;
-    owner
-        .does("kangentic_resume_task", json!({ "taskId": task.id }))
-        .await;
-    found("the terminal is there", async || {
-        let live = core.send::<sessions::List>(json!({})).await;
-        let live = serde_json::to_value(live).unwrap();
-        let mut live = live.as_array().unwrap().iter();
-        live.any(|one| one["taskId"] == json!(task.id) && one["status"] == "running")
-            .then_some(())
-    })
-    .await;
-    let sent = owner_notes(&core, &project, &task, &id, "Make it blue.").await;
-    assert_eq!(sent["outcome"], "sent", "{sent}");
+    fs::remove_file(&go).unwrap();
     let read_file = core.read.clone();
     let read = || fs::read_to_string(&read_file).unwrap_or_default();
-    let build = "Build v1 of the local artifact";
-    assert!(!read().contains(build) && !read().contains("Make it blue."));
-    fs::remove_file(&asks_first).unwrap();
+    let (build, note) = ("Build v1 of the local artifact", "Make it blue.");
+    let owner = Caller::of(Path::new(&project.path), None).await;
+    let telling = async {
+        until("the agent is starting", LIMIT, || waits.exists()).await;
+        let sent = owner_notes(&core, &project, &task, &id, note).await;
+        assert_eq!(sent["outcome"], "sent", "{sent}");
+        // Longer than a paste takes.
+        sleep(Duration::from_secs(2)).await;
+        let early = fs::read_to_string(folder.join("early.txt")).unwrap_or_default();
+        for text in [build, note] {
+            assert!(!early.contains(text), "{early:?}");
+        }
+        fs::write(&go, "").unwrap();
+    };
+    let resume = json!({ "taskId": task.id });
+    tokio::join!(owner.does("kangentic_resume_task", resume), telling);
     until("the agent has both", NEXT_WRITE, || {
-        read().contains(build) && read().contains("Make it blue.")
+        read().contains(build) && read().contains(note)
     })
     .await;
     sleep(TURN_OVER).await;
-    for text in [build, "Make it blue."] {
+    assert!(read().find(build) < read().find(note), "{}", read());
+    for text in [build, note] {
         assert_eq!(read().matches(text).count(), 1, "{text}: {}", read());
         assert_eq!(core.started_with(text), 0, "{text}");
     }

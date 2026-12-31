@@ -44,7 +44,8 @@ use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::{WebSocketStream, accept_async, client_async};
 
 use super::agents::{also_in_the_agent, conversation_file, found, type_in_terminal};
-use super::columns::heard;
+use super::by_itself::plan;
+use super::columns::{TURN_OVER, heard};
 use super::task_window::say_in;
 use super::*;
 
@@ -753,8 +754,8 @@ async fn hears_what_is_new(
         core.has_read("Thank you.")
     })
     .await;
-    // Longer than a turn and the reading after it.
-    sleep(NOBODY_DIALS).await;
+    // The reading comes after the turn.
+    sleep(TURN_OVER).await;
     // Its answer comes after all that was sent before.
     link.get("read-board", json!({})).await;
     let told = link.events.iter().filter(|event| of_conversation(event));
@@ -846,23 +847,14 @@ async fn a_phone_hears_what_is_new_in_a_conversation_and_sends_a_file_to_its_age
     core.finish_run().await;
 }
 
-/// Whether a program of this app runs that was started with `word`. It has the data folder among
-/// its variables.
-#[cfg(unix)]
+/// Whether a program of this app runs that was started with `word`.
+#[cfg(target_os = "linux")]
 fn has_program(core: &AgentRun, word: &str) -> bool {
-    let data = core.folder.path().join("data");
-    let own = format!("KANGENTIC_DATA_DIR={}\0", data.display());
-    let mut processes = fs::read_dir("/proc").unwrap().flatten();
-    processes.any(|process| {
-        let read = |file: &str| fs::read(process.path().join(file)).unwrap_or_default();
-        let (command, variables) = (read("cmdline"), read("environ"));
-        command.split(|byte| *byte == 0).nth(1) == Some(word.as_bytes())
-            && String::from_utf8_lossy(&variables).contains(&own)
-    })
+    !super::failures::processes(&core.folder.path().join("data"), word).is_empty()
 }
 
 /// `/proc` is only in the container, where these tests run.
-#[cfg(not(unix))]
+#[cfg(not(target_os = "linux"))]
 const fn has_program(_: &AgentRun, _: &str) -> bool {
     false
 }
@@ -1000,26 +992,15 @@ async fn take_message(mut stream: TcpStream) -> Option<Value> {
 }
 
 /// Starts a workflow with one task, and gives the id of the task.
-async fn workflow_with_one_task(core: &AgentRun, project: &str, title: &str) -> String {
-    let asked = json!({ "projectId": project, "sourceTaskId": null });
-    let workflow = core.ask("workflow:create", asked).await;
-    let place = json!({ "projectId": project, "workflowId": workflow["id"] });
-    let ask = async |name: &str, more: Value| {
-        let mut fields = place.clone();
-        let more = more.as_object().unwrap().clone();
-        fields.as_object_mut().unwrap().extend(more);
-        core.ask(name, fields).await
-    };
-    let name = json!({ "title": "Mend the house" });
-    ask("workflow:rename", name).await;
-    let key = ask("workflow:addTask", json!({ "input": { "title": title } })).await;
-    let route = json!({ "key": key, "swimlaneIds": [core.column("Executing").await] });
-    ask("workflow:setRoute", route).await;
-    ask("workflow:start", json!({ "resetTaskIds": [] })).await;
+async fn workflow_with_one_task(core: &AgentRun, title: &str) -> String {
+    let plan = plan(core).await;
+    plan.ask("workflow:rename", json!({ "title": "Mend the house" }))
+        .await;
+    plan.add(title).await;
+    plan.ask("workflow:start", json!({ "resetTaskIds": [] }))
+        .await;
     found("the workflow has made its task", async || {
-        let detail = ask("workflow:get", json!({})).await;
-        let task = detail["tasks"][0]["task"]["id"].as_str();
-        task.map(str::to_owned)
+        plan.task(title).await
     })
     .await
 }
@@ -1054,7 +1035,7 @@ async fn a_phone_that_is_away_hears_when_a_workflow_waits_and_when_it_is_complet
     })
     .await;
 
-    let task = workflow_with_one_task(&core, &project.id, "Hang the door").await;
+    let task = workflow_with_one_task(&core, "Hang the door").await;
     let told = service.message(&phone, &key, "input-required").await;
     assert_eq!(told["projectId"], json!(project.id));
     assert_eq!(told["taskId"], json!(task));
@@ -1100,10 +1081,20 @@ async fn answers_what_goes_wrong(core: &AgentRun, relay: &Relay, pushes: &mut Fo
     assert_eq!(reached["reachable"], json!(true), "{reached}");
     assert_eq!(reached["version"], json!("9.9.9"), "{reached}");
     // Not a relay, an address outside without encryption, and one where nobody listens.
-    for address in ["nonsense", "ws://example.invalid", "ws://127.0.0.1:9"] {
+    let no_relay = "Enter a full relay URL, e.g. wss://relay.example.com.";
+    let not_sealed = "Your phone will refuse to pair with a relay that is not using TLS. Use wss://, \
+                      or ws:// only for localhost, 127.0.0.1, or [::1].";
+    for (address, reason) in [
+        ("nonsense", Some(no_relay)),
+        ("ws://example.invalid", Some(not_sealed)),
+        // The system words this one.
+        ("ws://127.0.0.1:9", None),
+    ] {
         let answer = test(address).await;
         assert_eq!(answer["reachable"], json!(false), "{address}: {answer}");
-        assert!(answer["reason"].is_string(), "{address}: {answer}");
+        let told = answer["reason"].as_str().unwrap();
+        assert_eq!(told, reason.unwrap_or(told), "{address}");
+        assert!(!told.is_empty(), "{address}");
     }
 
     let first = core.pairing_code().await;

@@ -130,6 +130,16 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
         "the sign-ins, which `SERVICES` starts",
     ),
     (
+        "main/git/worktrees/src/only_git.rs",
+        2,
+        "git, which a question or a service asks for, and the wait for its end",
+    ),
+    (
+        "main/git/worktrees/src/worktree_copy/worktree_copies_here.rs",
+        1,
+        "each copy into a new worktree",
+    ),
+    (
         "main/core/src/remote/hosts.rs",
         6,
         "the connections to the hosts, which `SERVICES` starts, and what a host or a page asks of the desk",

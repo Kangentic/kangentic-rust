@@ -15,8 +15,8 @@ use serde::Serialize;
 use super::agents::{found, runs, type_in_terminal};
 use super::by_itself::plan;
 use super::columns::TURN_OVER;
-use super::designs::begin_again;
-use super::rest::{sessions_that, terminals};
+use super::designs::{begin_again, kept_conversation};
+use super::rest::{earlier, sessions_that, terminals};
 use super::task_window::{git_in, say_in};
 use super::tools::Caller;
 use super::*;
@@ -784,8 +784,10 @@ async fn is_cut_and_comes_back(core: &AgentRun, host: &Host, afar: &Afar) {
 async fn a_design_agent_starts_there(host: &Host, asked_at: &Path, afar: &Afar) -> Value {
     let before = host.starts().len();
     let agent = Caller::of(asked_at, Some(&afar.session_id)).await;
+    // Its own words, so that what an earlier one has read does not count.
+    let words = format!("Draw the door for agent {before}.");
     let message = json!({
-        "agent": "design", "message": "Draw the door.",
+        "agent": "design", "message": words,
         "taskId": afar.task_id, "project": PROJECT_NAME,
     });
     // For a moment nothing may start on a host whose program is about to be replaced.
@@ -798,7 +800,7 @@ async fn a_design_agent_starts_there(host: &Host, asked_at: &Path, afar: &Afar) 
     .await;
     assert!(sent.contains("Design agent is starting"), "{sent}");
     until("the Design agent has the message", NEXT_WRITE, || {
-        host.starts().len() == before + 1 && host.has_read("Draw the door.")
+        host.starts().len() == before + 1 && host.has_read(&words)
     })
     .await;
     let start = host.starts().remove(before);
@@ -843,14 +845,6 @@ async fn a_used_terminal(core: &AgentRun, host: &Host, afar: &Afar) -> Value {
     start
 }
 
-/// The conversations of the Command Terminals that have ended.
-async fn earlier(core: &AgentRun, project_id: &str) -> Vec<Value> {
-    let asked = json!({ "projectId": project_id });
-    let listed = answer::<sessions::ListCommandTerminalHistory>(core, asked).await;
-    let listed = listed.as_array().unwrap().iter();
-    listed.map(|one| one["agentSessionId"].clone()).collect()
-}
-
 /// A shell beside the task that stays open. Gives the number of its process.
 async fn an_open_shell(core: &AgentRun, host: &Host, afar: &Afar) -> u64 {
     let owner = json!({ "kind": "task", "taskId": afar.task_id });
@@ -883,17 +877,9 @@ fn left(core: &AgentRun, project_id: &str, conversation: &Value) -> (String, Opt
 
 /// Waits until the task keeps this conversation of its Design agent for the next start.
 async fn the_task_keeps(core: &AgentRun, afar: &Afar, conversation: &Value) {
-    let file = format!("data/projects/{}.db", afar.project_id);
-    let file = core.folder.path().join(file);
-    let kept = || {
-        let database = Connection::open_with_flags(&file, OpenFlags::SQLITE_OPEN_READ_ONLY);
-        let sql = "SELECT design_agent_conversation FROM tasks WHERE id = ?";
-        let read = |row: &rusqlite::Row<'_>| row.get::<_, Option<String>>(0);
-        let kept = database.unwrap().query_row(sql, [&afar.task_id], read);
-        serde_json::from_str::<Value>(&kept.unwrap()?).ok()
-    };
     until("the task keeps the conversation", LIMIT, || {
-        kept().is_some_and(|kept| kept["agentSessionId"] == *conversation)
+        let kept = kept_conversation(core, &afar.project_id, &afar.task_id);
+        kept.is_some_and(|kept| kept["agentSessionId"] == *conversation)
     })
     .await;
 }

@@ -2,18 +2,12 @@
 //! core, a start and a resume that fail, an agent that pauses its own workflow, the message that
 //! gets a stopped agent going after a restart, a turn that hangs, the agent that plans the
 //! workflow, also one that names its conversation itself, and a plan that an agent saves.
-//!
-//! The expected words are those of `workflow-commands.ts`, `workflow-service.ts`,
-//! `workflow-recovery.ts`, `workflow-nudge.ts`, `workflow-hang-check.ts`, `workflow-agent.ts` and
-//! `agent-cli-not-found.ts` of 0.74.0.
 
 use std::time::SystemTime;
 
 use kangentic_artifact_viewer::bridge::messages::{tasks as task_messages, workflows};
 
-#[cfg(unix)]
-use super::agents::runs;
-use super::agents::{also_in_the_agent, conversation_file, found};
+use super::agents::{also_in_the_agent, conversation_file, found, runs};
 use super::between_agents::tell_hooks;
 use super::by_itself::{Plan, plan};
 use super::columns::{TURN_OVER, heard};
@@ -69,7 +63,7 @@ const NOT_FOUND: &str =
 
 /// An agent that ends at once leaves its shell behind, so no terminal ends. The app gives a start
 /// 30 seconds and then looks at the processes twice, which took 47 seconds in 0.74.0.
-const MISSED_START: Duration = Duration::from_secs(100);
+pub(super) const MISSED_START: Duration = Duration::from_secs(100);
 
 /// Longer than the minute between two looks for a turn that hangs.
 const NEXT_HANG_CHECK: Duration = Duration::from_secs(90);
@@ -99,10 +93,23 @@ pub(super) fn write_slow_cursor(folder: &Path, _: &Path) -> PathBuf {
     agent
 }
 
-/// `/proc` is only in the container, where these tests run.
-#[cfg(not(unix))]
-const fn runs(_: u64) -> bool {
-    false
+/// The conversations that Cursor has made so far.
+pub(super) fn chats_of(core: &AgentRun) -> Vec<String> {
+    let chats = fs::read_to_string(core.folder.path().join(CHATS)).unwrap_or_default();
+    chats.lines().map(str::to_owned).collect()
+}
+
+/// Whether the app has its lines in the two files that Cursor reads in a project.
+pub(super) fn lines_for_cursor(project: &str) -> [bool; 2] {
+    // What only the app writes into each: the variable of its hooks, and its server's name.
+    let files = [
+        ("hooks.json", "KANGENTIC_EVENTS_PATH_INTERACTIVE"),
+        ("mcp.json", "\"kangentic\""),
+    ];
+    files.map(|(name, sign)| {
+        let file = Path::new(project).join(".cursor").join(name);
+        fs::read_to_string(file).is_ok_and(|text| text.contains(sign))
+    })
 }
 
 /// The newest session of a task, as the database has it.
@@ -165,6 +172,13 @@ async fn start_with(plan: &Plan<'_>, titles: &[&str]) -> Vec<String> {
     for title in titles {
         until(title, LIMIT, || plan.core.started_with(title) > 0).await;
     }
+    let sessions = Path::new(&plan.core.project().await.path).join(".kangentic/sessions");
+    until("each has ended its turn", LIMIT, || {
+        let sessions = fs::read_dir(&sessions).into_iter().flatten().flatten();
+        let ended = sessions.filter(|session| session.path().join("turn-end.emitted").exists());
+        ended.count() >= titles.len()
+    })
+    .await;
     sleep(TURN_OVER).await;
     let mut ids = Vec::new();
     for title in titles {
@@ -179,7 +193,7 @@ async fn title_of(plan: &Plan<'_>) -> String {
 }
 
 /// The number that the user reads on a task's card.
-async fn number_of(core: &AgentRun, task_id: &str) -> i64 {
+pub(super) async fn number_of(core: &AgentRun, task_id: &str) -> i64 {
     let tasks = core.ask("task:list", json!({ "swimlaneId": null })).await;
     let mut tasks = tasks.as_array().unwrap().iter();
     let task = tasks.find(|task| task["id"] == json!(task_id)).unwrap();
@@ -721,19 +735,7 @@ async fn an_agent_that_names_its_conversation_plans_a_workflow_and_none_starts_f
     core.set(json!({ "workflows": { "agent": "cursor", "model": "auto" } }))
         .await;
     let project = core.project().await;
-    // What only the app writes into each: the variable of its hooks, and its server's name.
-    let is_ours = |(name, sign): (&str, &str)| {
-        let file = Path::new(&project.path).join(".cursor").join(name);
-        fs::read_to_string(file).is_ok_and(|text| text.contains(sign))
-    };
-    let files = [
-        ("hooks.json", "KANGENTIC_EVENTS_PATH_INTERACTIVE"),
-        ("mcp.json", "\"kangentic\""),
-    ];
-    let chats = || -> Vec<String> {
-        let chats = fs::read_to_string(core.folder.path().join(CHATS)).unwrap_or_default();
-        chats.lines().map(str::to_owned).collect()
-    };
+    let chats = || chats_of(&core);
     let size = json!({ "cols": 100, "rows": 30 });
     let not_yet = core.folder.path().join(NO_CHAT_YET);
 
@@ -751,7 +753,9 @@ async fn an_agent_that_names_its_conversation_plans_a_workflow_and_none_starts_f
     let gone = json!("This workflow no longer exists.");
     assert_eq!(status["unavailable"], gone, "{status}");
     assert_eq!(status["session"], Value::Null, "{status}");
-    assert_eq!(files.map(is_ours), [false, false]);
+    // Long enough for a start that was not called off to have written them.
+    sleep(TURN_OVER).await;
+    assert_eq!(lines_for_cursor(&project.path), [false, false]);
 
     let planned = plan(&core).await;
     let status = planned.ask("workflow:agentOpen", size).await;
@@ -767,13 +771,13 @@ async fn an_agent_that_names_its_conversation_plans_a_workflow_and_none_starts_f
     assert_eq!(core.started_with(&format!("--resume={conversation}")), 1);
     // Nothing was started for the workflow that was deleted.
     assert_eq!(core.started_with("--resume="), 1);
-    assert_eq!(files.map(is_ours), [true, true]);
+    assert_eq!(lines_for_cursor(&project.path), [true, true]);
 
     planned
         .ask("workflow:delete", json!({ "options": null }))
         .await;
     until("the project's files are as before", LIMIT, || {
-        files.map(is_ours) == [false, false]
+        lines_for_cursor(&project.path) == [false, false]
     })
     .await;
     core.finish_run().await;

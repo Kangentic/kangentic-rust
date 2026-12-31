@@ -94,6 +94,7 @@ pub fn describe_failure(error: &(dyn Error + 'static)) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use kangentic_shared_domain::file_call::with_text;
     use rusqlite::ffi;
 
     fn sqlite(code: i32, message: &str) -> rusqlite::Error {
@@ -147,6 +148,15 @@ mod tests {
             (caught.name.as_deref(), caught.message),
             (Some("Error"), unusable.to_string())
         );
+    }
+
+    #[test]
+    fn a_refused_file_keeps_its_code_with_other_words() {
+        let text = "ENOENT: no such file or directory, open '/x'";
+        let refused = with_text(io::Error::from_raw_os_error(2), text.to_owned());
+        let caught = caught_error(&refused);
+        assert_eq!(caught.message, text);
+        assert_eq!(caught.code, Some(ErrorCode::Text("ENOENT".to_owned())));
     }
 
     /// The words are the `stage` tags of the original's reports, and none is sent for a folder.

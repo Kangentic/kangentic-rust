@@ -44,6 +44,12 @@ pub(super) fn runs(process_id: u64) -> bool {
     fs::read(format!("/proc/{process_id}/cmdline")).is_ok_and(|command| !command.is_empty())
 }
 
+/// `/proc` is only in the container, where these tests run.
+#[cfg(not(unix))]
+pub(super) const fn runs(_: u64) -> bool {
+    false
+}
+
 /// The state of a task's newest session, and who paused it.
 fn session_of(
     core: &AgentRun,

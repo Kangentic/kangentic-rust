@@ -394,6 +394,24 @@ async fn gives_the_prompt_as_an_argument_and_refuses_a_file_without_a_flag() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_prompt_that_the_disk_refuses_is_told_in_the_words_of_the_disk() {
+    let bench = Bench::on(Platform::Linux);
+    bench.files.create_directories("/run").unwrap();
+    bench.files.refuse_next_write("/run/kangentic-prompt.md");
+    let mut asked = options();
+    asked.prompt_via = PromptVia::File {
+        flag: "--prompt-file".to_owned(),
+        directory: None,
+    };
+    let refused = run_cli_print_summarize(&bench.runs, asked).await;
+    assert_eq!(
+        refused.unwrap_err().to_string(),
+        "ENOSPC: no space left on device, write"
+    );
+    assert!(bench.processes.started().is_empty());
+}
+
+#[tokio::test(start_paused = true)]
 async fn stops_the_runs_of_one_chat_and_at_a_quit_the_rest() {
     let bench = Bench::on(Platform::Linux);
     let runs = &bench.runs;
