@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: Shutdown
-description: "What ends the core and what does not (closing the window ends nothing), the order of the clean-up: settings written, metrics flushed into each session's own record, records marked suspended, terminals ended with the young-session grace, the bounded wait for their exits, and the 6 second failsafe."
+description: "What ends the core and what does not (closing the window ends nothing, but for a waiting update), the order of the clean-up: settings written, metrics flushed into each session's own record, records marked suspended, terminals ended with the young-session grace, the bounded wait for their exits, and the 6 second failsafe."
 tags: [sessions, shutdown, quit, pty-drain]
 sources:
   - resource: crates/main/startup/src/quit/clean_up.rs
@@ -13,6 +13,8 @@ sources:
     title: HARD_SHUTDOWN_DEADLINE and QuitCause
   - resource: crates/main/startup/src/program/end.rs
   - resource: crates/main/core/src/startup/quit.rs
+  - resource: crates/main/core/src/startup/app_program.rs
+    title: The end for an update
   - resource: crates/main/core/src/thread.rs
   - resource: crates/main/core/src/startup/system_events.rs
   - resource: crates/app/src/window_closes.rs
@@ -27,7 +29,7 @@ sources:
 
 ## What ends the core
 
-Closing the window ends nothing. The window is a program of its own, and the core, the terminal host and the agents go on. The next start opens a window on the same core. In 0.74.0 closing the app ended the agents.
+Closing the window ends nothing, but for the update in the table below. The window is a program of its own, and the core, the terminal host and the agents go on. The next start opens a window on the same core. In 0.74.0 closing the app ended the agents.
 
 These end the core, and the agents on this computer with it:
 
@@ -36,6 +38,8 @@ These end the core, and the agents on this computer with it:
 | The app's program started with the word `stop` | It sends the `StopCore` message (`stop_core()` in `crates/main/core/src/startup/start.rs`) |
 | A restart the app asked for, such as after a setting that needs one | The window sends the same message, waits until the core has ended, and starts again |
 | A preview that closes its window | The same message, from the window |
+| An update that the app restarts for | The core ends the window first, because a window that finds its core gone starts another (`end_for_the_update()` in `app_program.rs`) |
+| The window closes while an update waits for the end, and no agent or terminal runs or starts | The core ends, and on Windows and macOS the update is installed on the way out ([The update engine](../../releases/deployment.md#the-update-engine)) |
 | SIGINT, SIGTERM or SIGHUP on macOS and Linux | `end_on_a_signal()` in `crates/main/core/src/startup/app_program.rs`. On Windows the core hears no signal |
 | Windows signs out or shuts down | The core hears `WM_ENDSESSION` through a hidden window of its own (`system_events.rs`), because it outlives the app's window |
 | Linux shuts down | The core hears logind and holds the shutdown until it has ended |
