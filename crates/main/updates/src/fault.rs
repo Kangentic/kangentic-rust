@@ -81,7 +81,13 @@ mod tests {
                 .message
                 .starts_with("Cannot keep the update: ")
         );
-        let other = Fault::of_system("Cannot keep the update", &io::ErrorKind::TimedOut.into());
-        assert_eq!(other.code, None);
+        for (kind, code) in [
+            (io::ErrorKind::NotFound, Some("ENOENT")),
+            (io::ErrorKind::PermissionDenied, Some("EACCES")),
+            (io::ErrorKind::TimedOut, None),
+        ] {
+            let other = Fault::of_system("Cannot keep the update", &kind.into());
+            assert_eq!(other.code.as_deref(), code);
+        }
     }
 }

@@ -138,31 +138,33 @@ impl Engine {
     /// Whether an update is there that is to be installed when the app ends.
     #[must_use]
     pub fn waits_for_the_end(&self) -> bool {
-        let is_ready = || {
-            let downloaded = self.downloaded.borrow();
-            let prepared = downloaded.as_ref().map(|one| one.prepared.is_some());
-            prepared.unwrap_or_default()
-        };
-        self.installs_on_quit.get() && !self.is_installing.get() && is_ready()
+        self.for_the_end().is_some()
+    }
+
+    fn for_the_end(&self) -> Option<Prepared> {
+        if !self.installs_on_quit.get() || self.is_installing.get() {
+            return None;
+        }
+        self.downloaded.borrow().as_ref()?.prepared.clone()
+    }
+
+    /// Ends the app, as an installer asks for it.
+    pub fn end_the_app(&self, after: After) {
+        if let Some(ends) = self.ends.get() {
+            ends(after);
+        }
     }
 
     /// Installs what waits, without starting the app again. The app ends right after this.
     pub fn install_at_the_end(&self) {
-        if !self.waits_for_the_end() {
+        let Some(prepared) = self.for_the_end() else {
             return;
-        }
+        };
         self.is_installing.set(true);
         tracing::info!("[UPDATER] Installing the update as the app ends");
         let installed = self.read_own().and_then(|own| {
-            let downloaded = self.downloaded.borrow();
-            let prepared = downloaded.as_ref().and_then(|one| one.prepared.as_ref());
-            match prepared {
-                Some(prepared) => {
-                    let programs = &*self.parts.programs;
-                    own.installer.install(programs, prepared, false).map(drop)
-                }
-                None => Ok(()),
-            }
+            let programs = &*self.parts.programs;
+            own.installer.install(programs, &prepared, false)
         });
         if let Err(fault) = installed {
             // Its text is for the updater, which sorts and counts it.
@@ -353,11 +355,7 @@ impl UpdateEngine for Engine {
                 return;
             };
             match installed {
-                Ok(after) => {
-                    if let Some(ends) = this.ends.get() {
-                        ends(after);
-                    }
-                }
+                Ok(after) => this.end_the_app(after),
                 Err(fault) => {
                     this.is_installing.set(false);
                     // Its text is for the updater, which sorts and counts it.

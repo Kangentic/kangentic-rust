@@ -945,12 +945,34 @@ fn no_build_can_send_what_a_user_does_or_what_broke() {
         builders.push((file.to_owned(), text));
     }
     assert!(builders.len() > 50, "only {} files", builders.len());
-    let given = builders.iter().find(|(_, text)| text.contains(ADDRESS));
-    assert!(
-        given.is_none(),
-        "{:?} gives an address",
-        given.map(|(file, _)| file)
-    );
+    // The workflow of a release takes it from the settings of the one repository that it runs in. What it builds has the
+    // released identity, which compiles nowhere else, and the script only asks whether an address is there.
+    let named = builders.iter().flat_map(|(file, text)| {
+        let name = file.rsplit('/').next().unwrap_or(file);
+        let lines = text.lines().map(str::trim);
+        let naming = lines.filter(|line| line.contains(ADDRESS));
+        naming.map(move |line| (name, line))
+    });
+    let known = [
+        (
+            "port-release.mjs",
+            "KANGENTIC_ERROR_REPORT_ADDRESS: 'the address that the app sends its error reports to',",
+        ),
+        (
+            "rust-release.yml",
+            "KANGENTIC_ERROR_REPORT_ADDRESS: ${{ vars.KANGENTIC_ERROR_REPORT_ADDRESS }}",
+        ),
+        (
+            "rust-release.yml",
+            "PORT_BOX_HANDS_ON: KANGENTIC_IDENTITY GITHUB_REPOSITORY GITHUB_WORKFLOW_REF KANGENTIC_ERROR_REPORT_ADDRESS",
+        ),
+    ];
+    assert_eq!(named.collect::<BTreeSet<_>>(), BTreeSet::from(known));
+    let release = builders
+        .iter()
+        .find(|(file, _)| file.ends_with("/rust-release.yml"));
+    let (_, release) = release.expect("the workflow of a release");
+    assert!(release.contains("\n  KANGENTIC_IDENTITY: released\n"));
 }
 
 /// What a program here can reach another computer with, over the network or from the page.

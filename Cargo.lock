@@ -8665,6 +8665,7 @@ dependencies = [
  "kangentic-pty-lifecycle",
  "kangentic-shared-content",
  "kangentic-shared-domain",
+ "kangentic-shared-types",
  "kangentic-startup",
  "libc",
  "reqwest 0.13.5",

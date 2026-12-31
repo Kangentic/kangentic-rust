@@ -52,5 +52,6 @@ libc.workspace = true
 
 [dev-dependencies]
 kangentic-library-features = { workspace = true, features = ["tests"] }
+kangentic-shared-types.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

@@ -69,7 +69,7 @@ impl News {
                 kernel: crate::kernel_version(),
                 program: executable.clone(),
                 resources: resources.clone(),
-                caches: caches_folder(|name| std::env::var_os(name).map(PathBuf::from)),
+                caches: caches_folder(platform, |name| std::env::var_os(name).map(PathBuf::from)),
                 title: identity::TITLE.to_owned(),
             },
             net: Arc::new(SystemNet),
@@ -130,14 +130,13 @@ impl News {
 }
 
 /// Where this user's programs keep what they can make or fetch again.
-fn caches_folder(variable: impl Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
+fn caches_folder(system: Platform, variable: impl Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
     let folder = |name| variable(name).filter(|folder| folder.is_absolute());
-    if cfg!(windows) {
-        folder("LOCALAPPDATA")
-    } else if cfg!(target_os = "macos") {
-        folder("HOME").map(|home| home.join("Library").join("Caches"))
-    } else {
-        folder("XDG_CACHE_HOME").or_else(|| folder("HOME").map(|home| home.join(".cache")))
+    let home = || folder("HOME");
+    match system {
+        Platform::Windows => folder("LOCALAPPDATA"),
+        Platform::MacOs => home().map(|home| home.join("Library").join("Caches")),
+        Platform::Linux => folder("XDG_CACHE_HOME").or_else(|| Some(home()?.join(".cache"))),
     }
 }
 
@@ -154,6 +153,7 @@ mod tests {
     use kangentic_boards_shared::error::NetworkFailure;
     use kangentic_boards_shared::outside::{HttpRequest, HttpResponse};
     use kangentic_pty_lifecycle::main_thread::TokioTasks;
+    use kangentic_shared_types::UpdatePhase;
     use kangentic_startup::news::NobodyWorks;
     use serde_json::json;
     use tokio::task::LocalSet;
@@ -239,6 +239,11 @@ mod tests {
             assert_eq!(history, json!({ "ok": true, "releases": [entry] }));
             let url = "https://api.github.com/repos/kangentic/kangentic/releases?per_page=20";
             assert_eq!(releases.asked.lock().unwrap()[0], url);
+            // The updater hears what the engine says: this program is no package, so it has no feed.
+            let own = news(folder.path(), &releases);
+            let looked = own.engine.check_for_updates().await.unwrap_err();
+            assert!(looked.starts_with("Cannot read app-update.yml"), "{looked}");
+            assert_eq!(own.updater.status().phase, UpdatePhase::Checking);
             let refused = news(folder.path(), &server(403, "{}".to_owned())).updater;
             let history = json!(refused.release_history().await);
             assert_eq!(history, json!({ "ok": false }));
@@ -277,16 +282,17 @@ mod tests {
             let home = home.clone();
             move |name: &str| (name == known).then(|| home.clone())
         };
-        if cfg!(windows) {
-            assert_eq!(caches_folder(only("LOCALAPPDATA")), Some(home.clone()));
-        } else if cfg!(target_os = "macos") {
-            let caches = home.join("Library").join("Caches");
-            assert_eq!(caches_folder(only("HOME")), Some(caches));
-        } else {
-            assert_eq!(caches_folder(only("HOME")), Some(home.join(".cache")));
-            assert_eq!(caches_folder(only("XDG_CACHE_HOME")), Some(home.clone()));
+        let library = home.join("Library").join("Caches");
+        for (system, variable, caches) in [
+            (Platform::Windows, "LOCALAPPDATA", home.clone()),
+            (Platform::MacOs, "HOME", library),
+            (Platform::Linux, "HOME", home.join(".cache")),
+            (Platform::Linux, "XDG_CACHE_HOME", home.clone()),
+        ] {
+            assert_eq!(caches_folder(system, only(variable)), Some(caches));
+            let relative = |_: &str| Some(PathBuf::from("caches"));
+            assert_eq!(caches_folder(system, relative), None);
+            assert_eq!(caches_folder(system, |_| None), None);
         }
-        assert_eq!(caches_folder(|_| Some(PathBuf::from("caches"))), None);
-        assert_eq!(caches_folder(|_| None), None);
     }
 }

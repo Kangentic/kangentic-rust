@@ -162,6 +162,10 @@ pub(crate) mod fake {
     pub struct FakePrograms {
         /// How a program ends, by its name. All others end well.
         pub ends: HashMap<&'static str, Ended>,
+        /// How any program ends that gets this word.
+        pub ends_for: Option<(&'static str, Ended)>,
+        /// Whether the system starts nothing that goes on by itself.
+        pub starts_nothing: bool,
         pub has: HashSet<&'static str>,
         pub signers: HashMap<PathBuf, String>,
         pub read_only: bool,
@@ -190,6 +194,11 @@ pub(crate) mod fake {
             if let Some(leaves) = &self.leaves {
                 leaves(name, arguments);
             }
+            if let Some((word, ended)) = &self.ends_for
+                && arguments.iter().any(|argument| argument == word)
+            {
+                return Ok(ended.clone());
+            }
             let well = Ended {
                 code: Some(0),
                 ..Ended::default()
@@ -199,6 +208,9 @@ pub(crate) mod fake {
 
         fn start(&self, program: &Path, arguments: &[String]) -> io::Result<()> {
             self.note(&format!("start {}", program.display()), arguments);
+            if self.starts_nothing {
+                return Err(io::ErrorKind::PermissionDenied.into());
+            }
             Ok(())
         }
 

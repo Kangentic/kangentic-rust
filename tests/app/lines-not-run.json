@@ -351,13 +351,6 @@
   },
   {
     "file": "crates/main/core/src/startup/app_program.rs",
-    "function": "AppProgram::hear_the_window",
-    "kind": "container",
-    "most": 10,
-    "reason": "A window that comes late gets its news in the container, in running_agent/news.rs, because only a whole core waits five seconds without one. Four lines are open there too: the desk ends the program and these listeners together, so none finds a program that is gone, run_with_window has no step that fails, and the last line is the end of a block."
-  },
-  {
-    "file": "crates/main/core/src/startup/app_program.rs",
     "function": "AppProgram::start",
     "kind": "cannot-happen",
     "most": 2,
@@ -6622,6 +6615,27 @@
     "reason": "The parent of a task item is always a list."
   },
   {
+    "file": "crates/main/browser/app-window/src/runtime.rs",
+    "function": "Post::run",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The windows have to open between two looks of another thread, a few instructions apart. The work goes the same way as in the line for windows that are open, which has a test."
+  },
+  {
+    "file": "crates/main/browser/app-window/src/runtime.rs",
+    "function": "ThreadOfWindows::run",
+    "kind": "library",
+    "most": 3,
+    "reason": "Only a real browser hands work to the thread of the windows. What becomes of the work is Post, which has a test."
+  },
+  {
+    "file": "crates/main/browser/app-window/src/runtime.rs",
+    "function": "Windows::start",
+    "kind": "library",
+    "most": 14,
+    "reason": "It makes the loop of real windows, which no test opens. What becomes of early work is Post, which has a test. The trials of an update in rust-installers.yml open the packaged app and look at its page."
+  },
+  {
     "file": "crates/main/core/src/startup/quit.rs",
     "function": "NoSessions::agent_never_ran",
     "kind": "cannot-happen",
@@ -7315,10 +7329,45 @@
     "reason": "Only a connected host asks for it. What it starts is tell_of_changes, which has a test here."
   },
   {
+    "file": "crates/main/core/src/startup/app_program.rs",
+    "function": "AppProgram::hear_the_window",
+    "kind": "container",
+    "most": 12,
+    "reason": "A window that comes late gets its news in the container, in running_agent/news.rs, because only a whole core waits five seconds without one. Five lines are open there too: the desk ends the program and these listeners together, so none finds a program that is gone, run_with_window has no step that fails, and the last line is the end of a block. One more needs a downloaded update that waits for the end: the trials of an update in rust-installers.yml close the window of an installed app and see the new version. When the app may end is may_end_now, which has a test."
+  },
+  {
     "file": "crates/main/remote/link/src/node_error.rs",
     "function": "with_number",
     "kind": "other-system",
     "most": 4,
     "reason": "Only Linux and macOS give the number of an error. On Windows the numbers are those of libuv, so none is given."
+  },
+  {
+    "file": "crates/main/updates/src/system.rs",
+    "function": "processor",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "Only a Mac with an Apple chip that runs the app for Intel gets here. Which package such a computer gets has a test in engine_tests.rs."
+  },
+  {
+    "file": "crates/main/updates/src/system.rs",
+    "function": "InstallPrograms::start",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "It writes a line to the log when Windows keeps the installer in the job of the app. The app is in no job that forbids to leave, and a test cannot put itself into one."
+  },
+  {
+    "file": "crates/main/updates/src/system/windows.rs",
+    "function": "idle_seconds",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Windows answers this question to every program of a signed-in user."
+  },
+  {
+    "file": "crates/main/updates/src/system/windows.rs",
+    "function": "name_in",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Windows has just said that the signature is whole, and such a one has an answer, a signer and a certificate. Without one the update has no signer and is refused."
   }
 ]

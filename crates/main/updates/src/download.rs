@@ -3,7 +3,7 @@
 //! The folder is the one the Electron app uses, with the same files in it: the package under its name once it is whole and has
 //! the hash of the feed, and `update-info.json` beside it.
 
-use std::io;
+use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -23,6 +23,9 @@ const ABOUT: &str = "update-info.json";
 /// How long a new file may be held by another program, such as a virus scanner that looks at it.
 const BUSY_TRIES: u32 = 60;
 const BUSY_PAUSE: Duration = Duration::from_millis(500);
+
+/// How much of a kept package is read at once.
+const PIECE: usize = 256 * 1024;
 
 /// A package on the disk whose hash is the one of the feed. Only [`Cache::get`] makes one, and only one of these is installed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -178,20 +181,13 @@ fn is_busy(error: &io::Error) -> bool {
 
 fn hash_of(file: &Path) -> io::Result<String> {
     let mut hash = Sha512::new();
-    io::copy(&mut std::fs::File::open(file)?, &mut HashWriter(&mut hash))?;
-    Ok(STANDARD.encode(hash.finalize()))
-}
-
-struct HashWriter<'hash>(&'hash mut Sha512);
-
-impl io::Write for HashWriter<'_> {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        self.0.update(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
+    let mut file = std::fs::File::open(file)?;
+    let mut piece = vec![0; PIECE];
+    loop {
+        match file.read(&mut piece)? {
+            0 => return Ok(STANDARD.encode(hash.finalize())),
+            length => hash.update(piece.get(..length).unwrap_or_default()),
+        }
     }
 }
 
@@ -199,7 +195,59 @@ impl io::Write for HashWriter<'_> {
 mod tests {
     use std::future::ready;
 
+    use async_trait::async_trait;
+    use url::Url;
+
     use super::*;
+    use crate::net::{Answer, Body, Lost};
+
+    /// Answers with one piece, and puts a folder where the note of the download goes.
+    struct InTheWay {
+        folder: PathBuf,
+        piece: Option<Vec<u8>>,
+    }
+
+    #[async_trait]
+    impl Body for InTheWay {
+        async fn piece(&mut self) -> Result<Option<Vec<u8>>, Lost> {
+            std::fs::create_dir_all(self.folder.join(ABOUT)).unwrap();
+            Ok(self.piece.take())
+        }
+    }
+
+    #[async_trait]
+    impl Net for Cache {
+        async fn get(&self, _: &Url, _: Option<&str>) -> Result<Answer, Lost> {
+            let body = InTheWay {
+                folder: self.folder.clone(),
+                piece: Some(b"new".to_vec()),
+            };
+            Ok(Answer {
+                status: 200,
+                body: Box::new(body),
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn a_download_that_cannot_be_noted_is_used_and_a_full_folder_is_told() {
+        let caches = tempfile::tempdir().unwrap();
+        let cache = Cache::new(caches.path(), "app-updater");
+        let wanted = Wanted {
+            name: "new.exe".to_owned(),
+            url: Url::parse("http://127.0.0.1:1/new.exe").unwrap(),
+            sha512: STANDARD.encode(Sha512::digest(b"new")),
+        };
+        let got = cache.get(&cache, &wanted).await.unwrap();
+        assert_eq!(std::fs::read(got.path()).unwrap(), b"new");
+
+        // Something that is no folder lies in its place.
+        std::fs::remove_dir_all(cache.folder()).unwrap();
+        std::fs::write(cache.folder(), "").unwrap();
+        let refused = cache.get(&cache, &wanted).await.unwrap_err();
+        let known = "Cannot empty the folder of updates: ";
+        assert!(refused.message.starts_with(known), "{refused}");
+    }
 
     #[tokio::test(start_paused = true)]
     async fn waits_for_a_file_that_somebody_holds_but_not_for_ever() {
