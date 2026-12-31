@@ -11,8 +11,6 @@ use kangentic_analytics::analytics::handled_report::ErrorReports;
 use kangentic_analytics::analytics::usage::UsageEvents;
 use kangentic_boards_shared::outside::Http;
 use kangentic_config::disk::LocalDisk;
-use kangentic_program::place::original_program;
-use kangentic_program::{identity, shipped};
 use kangentic_pty_lifecycle::main_thread::Tasks;
 use kangentic_startup::announcements::{
     ANNOUNCEMENTS_URL_VARIABLE, Announcements, AnnouncementsSettings,
@@ -34,8 +32,20 @@ pub struct News {
     pub announcements: Rc<Announcements>,
 }
 
+/// The program that an update replaces.
+pub struct ThisProgram {
+    pub executable: PathBuf,
+    /// What the package brought beside it.
+    pub resources: PathBuf,
+    /// What a question of the system calls it.
+    pub title: &'static str,
+    /// The team that signs it on macOS.
+    pub apple_team: &'static str,
+}
+
 /// What the news are read with.
 pub struct NewsParts {
+    pub program: ThisProgram,
     pub http: Arc<dyn Http>,
     pub off_main: Arc<OffMain>,
     pub quit_cause: Arc<QuitCause>,
@@ -58,8 +68,7 @@ impl News {
     pub fn new(parts: NewsParts) -> Self {
         let platform = Platform::current();
         let version = env!("CARGO_PKG_VERSION").to_owned();
-        let executable = original_program().unwrap_or_default();
-        let resources = shipped::folder(&executable, std::env::consts::OS);
+        let program = parts.program;
         let text = |path: &Path| path.to_string_lossy().into_owned();
         let engine = Engine::new(EngineParts {
             here: Here {
@@ -67,10 +76,10 @@ impl News {
                 system: platform,
                 processor: crate::processor(),
                 kernel: crate::kernel_version(),
-                program: executable.clone(),
-                resources: resources.clone(),
+                program: program.executable.clone(),
+                resources: program.resources.clone(),
                 caches: caches_folder(platform, |name| std::env::var_os(name).map(PathBuf::from)),
-                title: identity::TITLE.to_owned(),
+                title: program.title.to_owned(),
             },
             net: Arc::new(SystemNet),
             programs: Arc::new(InstallPrograms),
@@ -83,9 +92,9 @@ impl News {
                     is_packaged: !cfg!(debug_assertions),
                     version: version.clone(),
                     platform,
-                    resources_path: text(&resources),
-                    executable: text(&executable),
-                    apple_team: identity::APPLE_TEAM,
+                    resources_path: text(&program.resources),
+                    executable: text(&program.executable),
+                    apple_team: program.apple_team,
                 },
                 engine: Rc::clone(&engine) as Rc<dyn UpdateEngine>,
                 outside: Rc::new(Outside {
@@ -207,6 +216,12 @@ mod tests {
         // Neither the versions nor the announcements start a program.
         let off_main = OffMain::new(Arc::new(SystemProcesses), Platform::current(), None);
         News::new(NewsParts {
+            program: ThisProgram {
+                executable: data.join("app"),
+                resources: data.to_owned(),
+                title: "App",
+                apple_team: "",
+            },
             http: server.clone(),
             off_main: Arc::new(off_main),
             quit_cause: Arc::default(),

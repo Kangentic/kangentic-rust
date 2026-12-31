@@ -33,13 +33,14 @@ use kangentic_ipc_handlers::register_all::listeners;
 use kangentic_ipc_handlers::register_all::messages::{Answering, Answers};
 use kangentic_ipc_helpers::app::OpenProject as _;
 use kangentic_ipc_helpers::task_write_announce::SenderPage;
+use kangentic_program::{identity, place::original_program, shipped};
 use kangentic_run_guard::RunGuard;
 use kangentic_shared_types::{IpcLogEntryError, ipc};
 use kangentic_startup::news::NobodyWorks;
 use kangentic_startup::running::updates::updater_deps;
 use kangentic_startup::start::BootSettle;
 use kangentic_startup::updater::UpdaterDeps;
-use kangentic_updates::{News, NewsParts};
+use kangentic_updates::{News, NewsParts, ThisProgram};
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 use tokio::sync::{Notify, mpsc, oneshot};
@@ -849,7 +850,14 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
             agents: Rc::new(NobodyWorks),
         },
     };
+    let executable = original_program().unwrap_or_default();
     let news = Rc::new(News::new(NewsParts {
+        program: ThisProgram {
+            resources: shipped::folder(&executable, std::env::consts::OS),
+            executable,
+            title: identity::TITLE,
+            apple_team: identity::APPLE_TEAM,
+        },
         http,
         off_main: Arc::clone(&starting.off_main),
         quit_cause: Arc::clone(&quit_cause),
