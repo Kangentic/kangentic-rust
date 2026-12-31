@@ -3,8 +3,8 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use kangentic_artifact_viewer::bridge::messages::sessions::OnPtyResized;
 use kangentic_ui_stores_board::Subscription;
+use kangentic_window_api::messages::sessions::OnPtyResized;
 use serde_json::json;
 
 use super::TerminalPane;

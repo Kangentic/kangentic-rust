@@ -3,7 +3,6 @@
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::browser::EnsureJar;
 use kangentic_shared_domain::browser::browser_partition_for_owner;
 use kangentic_shared_types::BrowserPaneVisibility;
 use kangentic_ui_common::page::{WebEvent, mounted};
@@ -18,6 +17,7 @@ use kangentic_ui_stores_board::screen::{
     Life, SESSIONS, use_effect_after_children, use_effect_on, use_shown,
 };
 use kangentic_ui_stores_board::sessions::BrowserNavigateRequest;
+use kangentic_window_api::messages::browser::EnsureJar;
 use wasm_bindgen::JsCast;
 use web_sys::HtmlInputElement;
 

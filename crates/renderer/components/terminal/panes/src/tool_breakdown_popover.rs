@@ -2,9 +2,6 @@
 
 use dioxus::prelude::*;
 use indexmap::IndexMap;
-use kangentic_artifact_viewer::bridge::messages::sessions::{
-    GetToolBreakdown, GetToolResultTokens,
-};
 use kangentic_i18n::t;
 use kangentic_shared_types::{Number, PerToolStat};
 use kangentic_ui_common::outside::use_outside;
@@ -16,6 +13,7 @@ use kangentic_ui_common::popover_position::{
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::WRENCH;
 use kangentic_ui_stores_board::screen::{Life, Screens, use_effect_on};
+use kangentic_window_api::messages::sessions::{GetToolBreakdown, GetToolResultTokens};
 
 use crate::by_tool_table::ByToolTable;
 use crate::terminals_page::use_terminals_page;

@@ -60,7 +60,6 @@ dioxus.workspace = true
 # Already in the workspace through other libraries. For work that waits for two answers at once.
 futures-util.workspace = true
 indexmap.workspace = true
-kangentic-artifact-viewer.workspace = true
 kangentic-core-link.workspace = true
 kangentic-i18n.workspace = true
 kangentic-shared-content.workspace = true
@@ -70,6 +69,7 @@ kangentic-ui-kit.workspace = true
 kangentic-ui-stores-board.workspace = true
 kangentic-ui-utils-board.workspace = true
 kangentic-ui-utils-text.workspace = true
+kangentic-window-api.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 wasm-bindgen.workspace = true

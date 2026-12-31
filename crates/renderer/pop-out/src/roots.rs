@@ -17,7 +17,7 @@ mod pop_out_workflows_root;
 mod prewarm_diff_editor;
 
 use indexmap::IndexSet;
-use kangentic_artifact_viewer::bridge::messages::sessions::SetFocused;
+use kangentic_window_api::messages::sessions::SetFocused;
 pub(super) use pop_out_browser_root::PopOutBrowserRoot;
 pub(super) use pop_out_changes_file_root::PopOutChangesFileRoot;
 pub(super) use pop_out_changes_root::PopOutChangesRoot;

@@ -30,12 +30,12 @@ kangentic-library-features.workspace = true
 futures-util.workspace = true
 # The program itself is started, and never linked. This says that a change of the app reaches these tests.
 kangentic-app.workspace = true
-kangentic-artifact-viewer.workspace = true
 kangentic-core-link.workspace = true
 kangentic-library-features = { workspace = true, features = ["tests"] }
 kangentic-protocol.workspace = true
 kangentic-run-guard.workspace = true
 kangentic-shared-types.workspace = true
+kangentic-window-api.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true

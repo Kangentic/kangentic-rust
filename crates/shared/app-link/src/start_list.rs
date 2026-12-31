@@ -3,10 +3,10 @@
 //! Both programs read this one file. The core answers every message in [`FIRST_BOARD`] in one piece of work, and the page's link (`first_link.rs`) lets nothing else through until the board is on the screen.
 //! How to add to it: `.claude/rules/rust-start.md`.
 
-use kangentic_artifact_viewer::bridge::messages::{
+use kangentic_core_link::Request;
+use kangentic_window_api::messages::{
     app, automations, board_config, config, project_groups, projects, swimlanes, tasks,
 };
-use kangentic_core_link::Request;
 
 /// The questions of the first board. The one message answers each of them once. Asked again, it goes to the core.
 pub const FIRST_BOARD: [&str; 12] = [

@@ -1,7 +1,6 @@
 //! The browser beside a task: `BrowserTab.tsx`.
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::browser::ClearStorage;
 use kangentic_i18n::t;
 use kangentic_shared_types::AppConfig;
 use kangentic_ui_backlog::asking::{Show as _, ask, go_on};
@@ -15,6 +14,7 @@ use kangentic_ui_settings_panel::settings::shared::SettingTextInput;
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
+use kangentic_window_api::messages::browser::ClearStorage;
 
 use crate::tile::{change, glyph, ids, saves, tile};
 use crate::toast::failure_toast;

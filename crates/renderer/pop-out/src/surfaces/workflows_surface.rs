@@ -1,5 +1,5 @@
-use kangentic_artifact_viewer::bridge::messages::{sessions, workflows};
 use kangentic_shared_types::PopOutWorkflowsParams;
+use kangentic_window_api::messages::{sessions, workflows};
 
 use super::monitor_surface::follow_queue;
 use super::{follow_agent_list, follow_browser_panes, load_browser_panes};

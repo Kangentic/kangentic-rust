@@ -7,7 +7,6 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_artifact_viewer::bridge::messages::{backlog, git};
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
@@ -25,6 +24,7 @@ use kangentic_ui_stores::{Board, Shared, Store, Subscription};
 use kangentic_ui_stores_board::board::BoardWindow;
 use kangentic_ui_stores_board::screen::{Screens, ask};
 use kangentic_ui_utils_board::renderer_failure::RendererFailures;
+use kangentic_window_api::messages::{backlog, git};
 use serde_json::json;
 
 use super::HeldCore;

@@ -4,9 +4,9 @@
 //! What a page asks for only after a click is not here. It is answered as not available yet.
 
 use indexmap::IndexMap;
-use kangentic_artifact_viewer::bridge::messages::{mobile, sessions, ssh};
 use kangentic_core_link::{LinkError, Request, Services};
 use kangentic_shared_types::QueueSnapshot;
+use kangentic_window_api::messages::{mobile, sessions, ssh};
 
 /// Answers every `R` with the same value.
 fn always<R: Request>(

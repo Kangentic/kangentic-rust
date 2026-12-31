@@ -3,11 +3,11 @@
 
 use std::rc::Rc;
 
-use kangentic_artifact_viewer::bridge::messages::{
-    Call, backlog, git, monitor, sessions, task_detail_ownership, tasks,
-};
 use kangentic_core_link::{Failure, Request};
 use kangentic_ui_kit::link::{Answer, CoreLink, Following, RawUpdate};
+use kangentic_window_api::messages::{
+    Call, backlog, git, monitor, sessions, task_detail_ownership, tasks,
+};
 use serde_json::Value;
 
 use super::board::main_process::MainProcess;

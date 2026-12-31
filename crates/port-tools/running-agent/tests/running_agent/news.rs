@@ -2,8 +2,8 @@
 //! has come, keeps what is for this computer, and tells the window. Without a window it asks
 //! nobody. The server is one of this test.
 
-use kangentic_artifact_viewer::bridge::messages::announcements;
 use kangentic_core_link::Follower;
+use kangentic_window_api::messages::announcements;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpListener;
 use tokio::task::JoinHandle;

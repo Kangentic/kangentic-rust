@@ -258,7 +258,7 @@ function viewerFor(files, isOriginal) {
   // Another computer can have built it.
   if (process.env.PORT_SPEC_VIEWER) return { PORT_SPEC_VIEWER: process.env.PORT_SPEC_VIEWER };
   const folder = path.join(ROOT, 'dist', 'port-spec', 'viewer');
-  const { status } = spawnSync('cargo', ['run', '-p', 'kangentic-artifact-viewer', '--example', 'build-page', '--', folder], {
+  const { status } = spawnSync('cargo', ['run', '-p', 'kangentic-artifact-page', '--example', 'build-page', '--', folder], {
     cwd: ROOT, stdio: ['ignore', 'inherit', 'inherit'], windowsHide: true,
   });
   if (status !== 0) throw new Error('The page for canvases did not build');

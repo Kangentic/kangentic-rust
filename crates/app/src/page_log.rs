@@ -10,12 +10,12 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use js_sys::{Date, Error, Object, Promise, Reflect};
-use kangentic_artifact_viewer::bridge::crash::{
-    Thrown, WindowError, WindowNow, unhandled_rejection, window_error, window_versions,
-};
-use kangentic_artifact_viewer::bridge::messages::own::CrashReport;
 use kangentic_core_link::Request;
 use kangentic_shared_types::{CrashRecord, Number, SeenByCore};
+use kangentic_window_api::crash::{
+    Thrown, WindowError, WindowNow, unhandled_rejection, window_error, window_versions,
+};
+use kangentic_window_api::messages::own::CrashReport;
 use tracing::field::{Field, Visit};
 #[cfg(not(feature = "devtools"))]
 use tracing::span::{Attributes, Id, Record};

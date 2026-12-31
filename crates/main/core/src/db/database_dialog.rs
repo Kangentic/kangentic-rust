@@ -7,7 +7,6 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use kangentic_artifact_viewer::bridge::messages::projects::OnPathMissing;
 use kangentic_config::databases::{
     Databases, DialogWindows, GlobalDatabaseDialog, MessageBox, SoftDatabase,
 };
@@ -15,6 +14,7 @@ use kangentic_ipc_helpers::app::Failure;
 use kangentic_ipc_task_handlers::projects::ProjectMessages;
 use kangentic_shared_types::ipc;
 use kangentic_startup::quit::clean_up::StepError;
+use kangentic_window_api::messages::projects::OnPathMissing;
 use serde_json::Value;
 use tokio::runtime::Handle;
 use tokio::sync::Notify;

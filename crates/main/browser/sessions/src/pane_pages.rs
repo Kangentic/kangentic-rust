@@ -7,7 +7,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
-use kangentic_artifact_viewer::bridge::guest::guest_page_script;
+use crate::guest_page_script::guest_page_script;
 use kangentic_browser_cdp::{CommandError, Subscription, WindowState};
 use kangentic_browser_pane::{
     CdpEvents, Pane, PaneError, PaneEvent, PaneSetup, PaneSystem, Place, PopupRequest,

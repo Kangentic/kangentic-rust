@@ -5,11 +5,11 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use kangentic_artifact_viewer::bridge::messages::{notifications, window};
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{NotificationEventKey, NotificationInput, OrUnknown};
 use kangentic_ui_stores_board::window::Window as _;
+use kangentic_window_api::messages::{notifications, window};
 
 use crate::main_window::MainWindow;
 

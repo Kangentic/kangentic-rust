@@ -6,8 +6,6 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use indexmap::{IndexMap, IndexSet};
-use kangentic_artifact_viewer::bridge::messages::{git, monitor, pop_out, projects, window};
-use kangentic_artifact_viewer::bridge::window_start::WindowStart;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
 use kangentic_ui_kit::link::{Core, FakeCore};
@@ -28,6 +26,8 @@ use kangentic_ui_utils_board::renderer_failure::RendererFailures;
 use kangentic_ui_utils_board::terminal_grid_registry::TerminalTrace;
 use kangentic_ui_utils_text::page::{TimerId, Timers};
 use kangentic_ui_utils_text::terminal_webgl::WebglAttachments;
+use kangentic_window_api::messages::{git, monitor, pop_out, projects, window};
+use kangentic_window_api::window_start::WindowStart;
 use serde_json::Value;
 use wasm_bindgen::JsCast as _;
 

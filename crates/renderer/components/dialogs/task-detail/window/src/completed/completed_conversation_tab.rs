@@ -1,10 +1,10 @@
 //! The conversation of a finished task: `CompletedConversationTab.tsx`.
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::transcripts;
 use kangentic_i18n::{compare_text, t};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{LOADER_CIRCLE, MESSAGE_SQUARE};
+use kangentic_window_api::messages::transcripts;
 
 use super::use_task_report::{Turn, use_answer};
 use crate::app::use_task_detail_app;

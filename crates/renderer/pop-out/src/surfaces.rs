@@ -1,8 +1,8 @@
 //! How each kind of window starts. The changes of the settings and the graphics status come from
 //! [`use_pop_out_bootstrap`](super::use_pop_out_bootstrap).
 
-use kangentic_artifact_viewer::bridge::messages::{agents, browser, sessions};
 use kangentic_shared_types::SessionStatus;
+use kangentic_window_api::messages::{agents, browser, sessions};
 
 use super::app::PopOutApp;
 use kangentic_ui_stores_board::screen::Life;

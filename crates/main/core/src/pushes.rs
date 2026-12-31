@@ -3,7 +3,6 @@
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, OnceLock};
 
-use kangentic_artifact_viewer::bridge::messages::{Push, PushShape, board_config, config, pushes};
 use kangentic_browser_pane::{ProcessFailure, ProcessFailureReason, ProcessKind};
 use kangentic_browser_sessions::pane_page::crash_word;
 use kangentic_config::config::BoardWindow;
@@ -11,6 +10,7 @@ use kangentic_core_link::SharedState;
 use kangentic_diagnostics::crash_capture::MainFailure;
 use kangentic_diagnostics::install::Diagnostics;
 use kangentic_shared_types::{Number, ipc};
+use kangentic_window_api::messages::{Push, PushShape, board_config, config, pushes};
 use serde_json::Value;
 use tokio::sync::watch;
 

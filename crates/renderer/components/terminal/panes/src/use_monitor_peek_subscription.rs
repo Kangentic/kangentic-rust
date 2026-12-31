@@ -1,10 +1,10 @@
 //! Asks for the last lines of the terminals whose cards show them, for as long as the monitor is on the page. The main
 //! process reads no other terminal for it, and none at all without a monitor.
 
-use kangentic_artifact_viewer::bridge::messages::monitor::{OnPeek, SetPeekSubscribed};
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_window_manager::use_windows_app;
+use kangentic_window_api::messages::monitor::{OnPeek, SetPeekSubscribed};
 
 use crate::terminals_page::use_terminals_page;
 

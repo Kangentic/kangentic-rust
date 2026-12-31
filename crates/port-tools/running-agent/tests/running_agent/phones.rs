@@ -11,7 +11,6 @@ use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use futures_util::{SinkExt as _, StreamExt as _};
-use kangentic_artifact_viewer::bridge::messages::mobile;
 use kangentic_core_link::Follower;
 use kangentic_protocol::capabilities::levels::MOBILE_VIEW_VERBS;
 use kangentic_protocol::capabilities::verbs::CapabilityVerb;
@@ -36,6 +35,7 @@ use kangentic_protocol::wire::messages::BridgeMessage;
 use kangentic_protocol::wire::session_frame::{
     SessionFrameKind, unwrap_session_frame, wrap_session_frame,
 };
+use kangentic_window_api::messages::mobile;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc;

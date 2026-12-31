@@ -2,14 +2,14 @@
 
 use std::rc::Rc;
 
-use kangentic_artifact_viewer::bridge::messages::browser::{
-    ClearTaskUrl, CloseOffscreenSurface, ClosePaneByUser,
-};
 use kangentic_ui_kit::link::Core;
 use kangentic_ui_stores_board::screen::ask;
 use kangentic_ui_stores_board::sessions::BrowserOpenOptions;
 use kangentic_ui_stores_board::window::Window;
 use kangentic_ui_stores_board::{Running, Sessions, start};
+use kangentic_window_api::messages::browser::{
+    ClearTaskUrl, CloseOffscreenSurface, ClosePaneByUser,
+};
 
 use crate::app::BrowserApp;
 

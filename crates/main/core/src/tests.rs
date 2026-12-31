@@ -4,10 +4,6 @@ use std::path::Path;
 use std::sync::LazyLock;
 use std::time::Duration;
 
-use kangentic_artifact_viewer::bridge::messages::{
-    self, attachments, automations, backlog_attachments, board_config, config, git, project_groups,
-    projects as project_messages, sessions, swimlanes, tasks as task_messages,
-};
 use kangentic_config::databases::DatabaseConnection;
 use kangentic_core_link::{Failure, Request, Update, Window};
 use kangentic_database::SystemStamps;
@@ -16,6 +12,10 @@ use kangentic_ipc_helpers::app::OpenProject as _;
 use kangentic_ipc_helpers::task_write_announce::SenderPage;
 use kangentic_run_guard::TestBox;
 use kangentic_shared_types::{ConfigPatch, Number, Swimlane, Task};
+use kangentic_window_api::messages::{
+    self, attachments, automations, backlog_attachments, board_config, config, git, project_groups,
+    projects as project_messages, sessions, swimlanes, tasks as task_messages,
+};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 

@@ -5,12 +5,6 @@ use std::rc::{Rc, Weak};
 
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
-use kangentic_artifact_viewer::bridge::messages::browser::{
-    CaptureAndSend, ClearViewportOverride, GetViewportOverride, OnAgentInput, OnPaneShortcut,
-    OnUserKeyDuringDrive, OnViewportOverride, OnZoomChanged, RegisterPane, SetPaneVisibility,
-    SetPaneWidgetSize, UnregisterPane,
-};
-use kangentic_artifact_viewer::bridge::messages::own::AgentInputArmed;
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::browser::{
@@ -31,6 +25,12 @@ use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::{Shared, Subscription};
 use kangentic_ui_utils_board::agent_input_focus_guard::AGENT_INPUT_GUARD_TAIL_MS;
 use kangentic_ui_utils_board::browser_navigation_registry::BrowserNavigationTarget;
+use kangentic_window_api::messages::browser::{
+    CaptureAndSend, ClearViewportOverride, GetViewportOverride, OnAgentInput, OnPaneShortcut,
+    OnUserKeyDuringDrive, OnViewportOverride, OnZoomChanged, RegisterPane, SetPaneVisibility,
+    SetPaneWidgetSize, UnregisterPane,
+};
+use kangentic_window_api::messages::own::AgentInputArmed;
 use serde_json::Value;
 use url::Url;
 use wasm_bindgen::JsCast;

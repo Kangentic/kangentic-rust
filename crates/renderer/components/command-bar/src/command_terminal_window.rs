@@ -5,7 +5,6 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use indexmap::IndexSet;
-use kangentic_artifact_viewer::bridge::messages::shell::{OpenExternal, OpenPath};
 use kangentic_i18n::{language, t};
 use kangentic_shared_domain::activity_engine::{is_active, requires_user_interaction};
 use kangentic_shared_domain::browser::command_terminal_browser_owner;
@@ -48,6 +47,7 @@ use kangentic_ui_utils_text::tooltip::tip_label;
 use kangentic_ui_window_manager::ManagedWindow;
 use kangentic_ui_window_manager::dnd::gesture_page::Pointer;
 use kangentic_ui_window_manager::tiling::host_arrangement::window_ids_in_reading_order;
+use kangentic_window_api::messages::shell::{OpenExternal, OpenPath};
 use wasm_bindgen::JsCast;
 use web_sys::Element as WebElement;
 

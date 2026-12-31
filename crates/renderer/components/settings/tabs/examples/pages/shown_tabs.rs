@@ -5,10 +5,6 @@
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::{
-    Call, Push, accounts, agents, analytics, board_config, browser, config, dialog, dictation,
-    gpu_health, keybindings, knowledge_graph, language, mcp_server, mobile, notifications, shell,
-};
 use kangentic_core_link::{Failure, Request};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::keybindings::registry::effective_combo;
@@ -69,6 +65,10 @@ use kangentic_ui_utils_text::icon_registry::IconCatalogSource;
 use kangentic_ui_utils_text::progress_color::progress_color;
 use kangentic_ui_utils_text::project_probe::ProjectProbes;
 use kangentic_ui_utils_text::rate_limit_window::window_elapsed_percentage;
+use kangentic_window_api::messages::{
+    Call, Push, accounts, agents, analytics, board_config, browser, config, dialog, dictation,
+    gpu_health, keybindings, knowledge_graph, language, mcp_server, mobile, notifications, shell,
+};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 

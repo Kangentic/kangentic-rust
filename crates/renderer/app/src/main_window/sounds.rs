@@ -4,12 +4,12 @@ use std::rc::Rc;
 
 use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
-use kangentic_artifact_viewer::bridge::messages::notifications::ReadSound;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{NotificationConfig, NotificationEventKey};
 use kangentic_ui_utils_board::Registration;
 use kangentic_ui_utils_board::event_sound_player::{OpenSound, SoundHost, SoundSource};
 use kangentic_ui_utils_board::page::{Clock, Spawn};
+use kangentic_window_api::messages::notifications::ReadSound;
 
 use super::{MainPage, MainWindowParts};
 use crate::app_window::AppStores;

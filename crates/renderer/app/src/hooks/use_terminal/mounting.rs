@@ -4,8 +4,6 @@
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
-use kangentic_artifact_viewer::bridge::messages::sessions::ResetTerminal;
-use kangentic_artifact_viewer::bridge::messages::shell::OpenExternal;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::pty::{RoundTripInput, is_single_keystroke, is_single_mouse_report};
 use kangentic_shared_types::Number;
@@ -31,6 +29,8 @@ use kangentic_ui_utils_text::terminal_webgl::{
     AttachWebglOptions, DEFAULT_RETRY_DELAYS_MS, WEBGL_ATTACH_BUDGET,
 };
 use kangentic_ui_utils_text::write_batcher::WriteBatcher;
+use kangentic_window_api::messages::sessions::ResetTerminal;
+use kangentic_window_api::messages::shell::OpenExternal;
 use serde_json::json;
 
 use super::TerminalPane;

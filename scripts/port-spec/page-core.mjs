@@ -419,7 +419,7 @@ function installRig(shapes, filled) {
   if (canvas) {
     const measureText = canvas.measureText;
     canvas.measureText = function measured(words) {
-      // This is how `crates/artifact-viewer/src/bridge/local_fonts.rs` measures, and nothing else does.
+      // This is how `crates/shared/window-api/src/local_fonts.rs` measures, and nothing else does.
       return /^32px "?[^",]+"?, (?:sans-)?serif$/.test(this.font) ? { width: words.length * 16 } : measureText.call(this, words);
     };
   }

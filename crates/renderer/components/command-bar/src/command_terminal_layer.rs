@@ -6,11 +6,6 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use indexmap::IndexSet;
-use kangentic_artifact_viewer::bridge::messages::git::{
-    OnDiffChanged, SubscribeDiff, UnsubscribeDiff,
-};
-use kangentic_artifact_viewer::bridge::messages::pop_out::Open;
-use kangentic_artifact_viewer::bridge::messages::sessions::OnRemoved;
 use kangentic_i18n::{language, t};
 use kangentic_shared_domain::command_terminal::{
     COMMAND_RAIL_COLLAPSED_WIDTH_PX, COMMAND_RAIL_MIN_WIDTH_PX, MAX_COMMAND_TERMINALS,
@@ -44,6 +39,9 @@ use kangentic_ui_window_manager::tiling::host_arrangement::{
     is_host_arranged, window_ids_in_reading_order,
 };
 use kangentic_ui_window_manager::tiling::resolve_layout::{TILE_GAP_PX, held_split_sizes};
+use kangentic_window_api::messages::git::{OnDiffChanged, SubscribeDiff, UnsubscribeDiff};
+use kangentic_window_api::messages::pop_out::Open;
+use kangentic_window_api::messages::sessions::OnRemoved;
 use web_sys::Element as WebElement;
 
 use crate::command_terminal_context::{

@@ -61,8 +61,6 @@ path = "tests/main.rs"
 dioxus.workspace = true
 indexmap.workspace = true
 jiff.workspace = true
-# What these screens ask the main process: its messages stand there, one type for each method.
-kangentic-artifact-viewer.workspace = true
 kangentic-i18n.workspace = true
 kangentic-protocol.workspace = true
 kangentic-shared-content.workspace = true
@@ -80,6 +78,8 @@ kangentic-ui-stores.workspace = true
 kangentic-ui-stores-board.workspace = true
 kangentic-ui-utils-board.workspace = true
 kangentic-ui-utils-text.workspace = true
+# What these screens ask the main process: its messages stand there, one type for each method.
+kangentic-window-api.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true

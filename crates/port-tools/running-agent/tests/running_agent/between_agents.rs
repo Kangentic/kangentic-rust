@@ -7,9 +7,7 @@
 
 use std::io::Write as _;
 
-use kangentic_artifact_viewer::bridge::messages::{
-    accounts, config, handoffs, knowledge_graph, sessions,
-};
+use kangentic_window_api::messages::{accounts, config, handoffs, knowledge_graph, sessions};
 
 use super::agents::{also_in_the_agent, conversation_file, found, type_in_terminal};
 use super::columns::heard;

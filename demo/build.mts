@@ -84,10 +84,10 @@ function runCargo(what: string, args: string[]): void {
   if (status !== 0) throw new Error(`[demo] ${what} did not build (${status})`);
 }
 
-/** The page that shows a canvas, which the Artifacts view opens in a frame of its own (`crates/artifact-viewer`). */
+/** The page that shows a canvas, which the Artifacts view opens in a frame of its own (`crates/renderer/artifact-page`). */
 function buildViewerFiles(): ViewerFile[] {
   const folder = path.join(targetFolder(), 'demo-viewer');
-  runCargo('the canvas viewer', ['-p', 'kangentic-artifact-viewer', '--example', 'build-page', '--', folder]);
+  runCargo('the canvas viewer', ['-p', 'kangentic-artifact-page', '--example', 'build-page', '--', folder]);
   return VIEWER_FILES.map((name) => ({ name, source: readFileSync(path.join(folder, name)) }));
 }
 

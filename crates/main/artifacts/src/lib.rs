@@ -18,6 +18,7 @@ pub mod answer_turns;
 pub mod artifacts;
 pub mod blank_canvas;
 pub mod board_pick;
+pub mod board_script;
 pub mod browser;
 pub mod builds;
 pub mod canvas_manifest_file;

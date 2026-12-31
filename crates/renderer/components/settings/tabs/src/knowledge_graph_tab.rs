@@ -4,9 +4,6 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::knowledge_graph::{
-    GetStatus, RebuildIndex, RebuildPlan,
-};
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::retrieval::answer_agent::{
@@ -39,6 +36,7 @@ use kangentic_ui_settings_panel::settings::settings_card::{
 };
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
+use kangentic_window_api::messages::knowledge_graph::{GetStatus, RebuildIndex, RebuildPlan};
 
 use crate::answer_agent_rows::{
     AnswerAgentChoice, AnswerAgentPatch, AnswerAgentRows, AnswerAgentSettings,

@@ -8,7 +8,6 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexSet;
-use kangentic_artifact_viewer::bridge::window_start::WindowStart;
 use kangentic_core_link::Failure;
 use kangentic_shared_types::*;
 use kangentic_ui_kit::link::{Answer as CoreAnswer, CoreLink, Following, RawUpdate};
@@ -21,6 +20,7 @@ use kangentic_ui_stores_board::open::DiffContent;
 use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_stores_board::window::{Answer, OpenProject};
 use kangentic_ui_stores_board::{Ids, Shared, Subscription};
+use kangentic_window_api::window_start::WindowStart;
 use serde_json::{Value, json};
 
 use crate::fake_window::{FakeWindow, sorted};
@@ -116,7 +116,7 @@ impl Default for Names {
         let recorded = |name: &str| {
             let folder = concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/../../artifact-viewer/fixtures"
+                "/../../shared/window-api/fixtures"
             );
             let text = std::fs::read_to_string(format!("{folder}/{name}.json")).unwrap();
             let recording: Value = serde_json::from_str(&text).unwrap();

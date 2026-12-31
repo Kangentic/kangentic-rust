@@ -1,7 +1,6 @@
 //! Commit, push, pull and create a pull request, for whoever shows a checkout: `useGitActions.tsx`.
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::git;
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::retrieval::answer_agent::automation_agent_ready;
@@ -23,6 +22,7 @@ use kangentic_ui_hooks::use_git_work_state::{
 use kangentic_ui_stores::toasts::{self, NewToast};
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores::{Running, Shared};
+use kangentic_window_api::messages::git;
 
 use super::AtPageEnd;
 use super::commit_dialog::CommitDialog;

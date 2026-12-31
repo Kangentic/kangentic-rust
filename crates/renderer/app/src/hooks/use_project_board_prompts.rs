@@ -4,13 +4,13 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use dioxus::core::use_hook;
-use kangentic_artifact_viewer::bridge::messages::board_config::{
-    GetPrompts, OnChanged, OnLocalApplied, OnPromptsChanged,
-};
 use kangentic_shared_content::board::prompts::{BoardPrompt, resolve_board_prompts};
 use kangentic_shared_types::BoardPromptFiles;
 use kangentic_ui_hooks::reactive::{Live, use_effect_with, use_live};
 use kangentic_ui_stores_board::{Subscription, start};
+use kangentic_window_api::messages::board_config::{
+    GetPrompts, OnChanged, OnLocalApplied, OnPromptsChanged,
+};
 
 use crate::frame::{Frame, use_frame};
 

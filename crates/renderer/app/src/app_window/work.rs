@@ -4,9 +4,6 @@
 
 use super::AppWindow;
 use indexmap::IndexMap;
-use kangentic_artifact_viewer::bridge::messages::{
-    backlog, knowledge_graph, local_artifacts, monitor, pop_out, sessions, tasks, usage, workflows,
-};
 use kangentic_shared_content::error_reporting::handled_error_copy::{
     CaughtError, HandledErrorContexts,
 };
@@ -33,6 +30,9 @@ use kangentic_ui_stores::usage_dashboard::UsageDashboardWindow;
 use kangentic_ui_stores::workflows::{BlockerCard, TerminalGrid, WorkflowTaskEdit, WorkflowWindow};
 use kangentic_ui_stores::workflows_page::WorkflowsPageWindow;
 use kangentic_ui_stores_board::window::Answer;
+use kangentic_window_api::messages::{
+    backlog, knowledge_graph, local_artifacts, monitor, pop_out, sessions, tasks, usage, workflows,
+};
 use serde_json::{Value, json};
 
 impl BacklogWindow for AppWindow {

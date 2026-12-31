@@ -1,14 +1,14 @@
 //! What the page and the core say to each other beside the messages of the original, which are in
-//! `kangentic-artifact-viewer`.
+//! `kangentic-window-api`.
 
 use indexmap::IndexMap;
-use kangentic_artifact_viewer::bridge::messages::Push;
 #[cfg(not(target_family = "wasm"))]
 use kangentic_core_link::Failure;
 use kangentic_core_link::{Request, Topic};
 use kangentic_shared_content::error_reporting::handled_error_copy::{
     CaughtError, HandledErrorContexts,
 };
+use kangentic_window_api::messages::Push;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use serde_json::value::RawValue;
@@ -169,7 +169,7 @@ impl Request for StopCore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kangentic_artifact_viewer::bridge::messages::{board_config, config};
+    use kangentic_window_api::messages::{board_config, config};
 
     #[test]
     fn a_push_is_read_as_what_it_is_and_as_nothing_else() {

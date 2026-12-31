@@ -1,7 +1,6 @@
 //! Running an agent on a server: `agent-execution-fields.tsx`.
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::agents::ProbeExecutionServer;
 use kangentic_i18n::t;
 use kangentic_shared_types::{
     AgentDetectionInfo, AgentExecutionServer, AgentExecutionServerAuth, AgentProjectExecution,
@@ -19,6 +18,7 @@ use kangentic_ui_settings_panel::settings::setting_scope::{SettingScope, use_sco
 use kangentic_ui_settings_panel::settings::settings_card::{CardChoiceRow, CardRow, CardTile};
 use kangentic_ui_settings_panel::settings::shared::INPUT_CLASS;
 use kangentic_ui_stores::Shared;
+use kangentic_window_api::messages::agents::ProbeExecutionServer;
 use serde_json::json;
 
 use crate::tile::{change, choice, filled, tile, typed};

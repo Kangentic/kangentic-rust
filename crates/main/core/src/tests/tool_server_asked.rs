@@ -1,9 +1,9 @@
 //! The tools of agents, asked over the network as an agent asks them, with the address that the core writes for agents
 //! into the project. What is expected is what the tools of 0.74.0 do to the board, but that no agent starts.
 
-use kangentic_artifact_viewer::bridge::messages::mcp_server::CheckConnection;
-use kangentic_artifact_viewer::bridge::messages::workflows;
 use kangentic_shared_types::McpConnectionCheck;
+use kangentic_window_api::messages::mcp_server::CheckConnection;
+use kangentic_window_api::messages::workflows;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpStream;
 

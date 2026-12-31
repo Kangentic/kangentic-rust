@@ -1,8 +1,5 @@
 //! Opens the window of a task over the Workflows page, once the main process says that this page shows it.
 
-use kangentic_artifact_viewer::bridge::messages::task_detail_ownership::{
-    OnCloseHere, OnOpenHere, RequestOpen,
-};
 use kangentic_i18n::t;
 use kangentic_shared_types::{
     TaskDetailDestination, TaskDetailHost, TaskDetailOwnershipSyncOwnedEntry as OwnedDetail,
@@ -17,6 +14,7 @@ use kangentic_ui_window_manager::store::monitor_anchor::{
     monitor_detail_anchor, parse_monitor_anchor,
 };
 use kangentic_ui_window_manager::{OpenWindow, WindowContentKind, WindowsApp, use_windows_app};
+use kangentic_window_api::messages::task_detail_ownership::{OnCloseHere, OnOpenHere, RequestOpen};
 
 use crate::app::{WorkflowsApp, use_workflows_app};
 

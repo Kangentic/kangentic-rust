@@ -9,7 +9,6 @@ use async_trait::async_trait;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_core::registry::AgentRegistry;
-use kangentic_artifact_viewer::bridge::messages::dev::SeedKnowledgeGraphDemo;
 use kangentic_artifacts::artifacts::linking::ArtifactLinks;
 use kangentic_artifacts::originals::conversions::FileConversions;
 use kangentic_artifacts::outside::TaskLocks;
@@ -42,6 +41,7 @@ use kangentic_retrieval_index::retrieval_client::RetrievalClient;
 use kangentic_retrieval_index::retrieval_service::{EmbedEngine, RetrievalService};
 use kangentic_retrieval_index::retrieval_service::{IndexSweep, IndexSweepSteps};
 use kangentic_shared_types::Project;
+use kangentic_window_api::messages::dev::SeedKnowledgeGraphDemo;
 use kangentic_workflows::Workflows;
 
 use super::inspected::OnDesk;

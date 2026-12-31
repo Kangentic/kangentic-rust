@@ -14,10 +14,6 @@ use std::rc::Rc;
 
 use dioxus::prelude::Element;
 use futures_util::future::LocalBoxFuture;
-use kangentic_artifact_viewer::bridge::messages::tasks::TakeConversationExpired;
-use kangentic_artifact_viewer::bridge::messages::{
-    Push, agent, backlog, monitor, swimlanes, tasks,
-};
 use kangentic_i18n::language;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
@@ -42,6 +38,8 @@ use kangentic_ui_utils_board::page::Spawn;
 use kangentic_ui_utils_text::open::AgentWaitKindOf;
 use kangentic_ui_utils_text::terminal_webgl::WebglAttachments;
 use kangentic_ui_window_manager::app::WindowsApp;
+use kangentic_window_api::messages::tasks::TakeConversationExpired;
+use kangentic_window_api::messages::{Push, agent, backlog, monitor, swimlanes, tasks};
 use serde_json::json;
 
 use crate::app_window::AppStores;

@@ -9,7 +9,6 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use futures_util::FutureExt;
-use kangentic_artifact_viewer::bridge::messages::{analytics, git, tasks};
 use kangentic_i18n::t;
 use kangentic_shared_domain::git::task_git_base;
 use kangentic_shared_types::{
@@ -54,6 +53,7 @@ use kangentic_ui_task_detail::app::use_task_detail_app;
 use kangentic_ui_task_detail::git::use_git_actions::{GitCheckout, use_git_actions};
 use kangentic_ui_task_detail::git::use_staging_actions::use_staging_actions;
 use kangentic_ui_utils_board::escape_ownership;
+use kangentic_window_api::messages::{analytics, git, tasks};
 use wasm_bindgen::JsCast;
 
 use self::reader::{Completed, Drawn, Files, Listed, Reader, Restore, has_file};

@@ -4,9 +4,6 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::mobile::{
-    CancelPairing, OnPairingConfirmed, OnPairingEnded, OnPairingSas, OnStateChanged, TestRelay,
-};
 use kangentic_i18n::{Text, t};
 use kangentic_protocol::roster::fingerprint::{FINGERPRINT_GROUPS, format_key_fingerprint};
 use kangentic_shared_domain::js;
@@ -41,6 +38,9 @@ use kangentic_ui_settings_panel::settings::settings_card::{CardTile, SettingsCar
 use kangentic_ui_stores::mobile::MobileState;
 use kangentic_ui_stores::{Shared, Subscription};
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
+use kangentic_window_api::messages::mobile::{
+    CancelPairing, OnPairingConfirmed, OnPairingEnded, OnPairingSas, OnStateChanged, TestRelay,
+};
 use serde_json::json;
 use wasm_bindgen::JsCast as _;
 use wasm_bindgen_futures::JsFuture;

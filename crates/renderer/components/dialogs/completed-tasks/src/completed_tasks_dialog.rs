@@ -4,7 +4,6 @@ use std::collections::HashSet;
 
 use dioxus::prelude::*;
 use indexmap::{IndexMap, IndexSet};
-use kangentic_artifact_viewer::bridge::messages::sessions::ListSummaries;
 use kangentic_i18n::t;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{ConfigPatch, Number, SessionSummary, Task, TaskUnarchiveInput};
@@ -22,6 +21,7 @@ use kangentic_ui_stores_board::screen::{BOARD, Life, use_effect_on, use_shown};
 use kangentic_ui_stores_board::{Ids, Rows, Shared, Subscription};
 use kangentic_ui_utils_board::format_session::format_cost;
 use kangentic_ui_utils_board::format_tokens::format_token_count;
+use kangentic_window_api::messages::sessions::ListSummaries;
 use serde_json::{Map, Value};
 
 use crate::bulk_toolbar::BulkToolbar;

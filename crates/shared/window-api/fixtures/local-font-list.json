@@ -1,0 +1,10 @@
+{
+  "sources": ["src/preload/buffered-push.ts","src/preload/local-fonts.ts","src/preload/pty-port-client.ts","src/preload/push-callback-guard.ts"],
+  "cases": [
+    {"input":[[["Consolas"]],[1,1]],"output":{"rounds":[[["Consolas"]],[["Consolas"]]],"queries":1}},
+    {"input":[[["Consolas"]],[2]],"output":{"rounds":[[["Consolas"],["Consolas"]]],"queries":1}},
+    {"input":[[null,["Consolas"]],[1,1,1]],"output":{"rounds":[[[]],[["Consolas"]],[["Consolas"]]],"queries":2}},
+    {"input":[[[]],[1,1]],"output":{"rounds":[[[]],[[]]],"queries":2}},
+    {"input":[[null,[]],[3,2]],"output":{"rounds":[[[],[],[]],[[],[]]],"queries":2}}
+  ]
+}

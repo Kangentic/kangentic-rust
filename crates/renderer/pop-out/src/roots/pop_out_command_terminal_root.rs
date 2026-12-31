@@ -1,10 +1,10 @@
 use dioxus::prelude::*;
 use futures_util::future::try_join3;
-use kangentic_artifact_viewer::bridge::messages::projects;
-use kangentic_artifact_viewer::bridge::messages::sessions::WaitForCommandTerminalRestore;
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::PopOutProjectParams;
+use kangentic_window_api::messages::projects;
+use kangentic_window_api::messages::sessions::WaitForCommandTerminalRestore;
 
 use super::publish_focused_terminals;
 use crate::app::{PopOutApp, use_pop_out_app};

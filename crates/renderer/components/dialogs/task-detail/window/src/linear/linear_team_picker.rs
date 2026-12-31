@@ -1,7 +1,6 @@
 //! The teams of Linear to import from: `LinearTeamPicker.tsx`.
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::backlog_linear::ListTeams;
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::reported_failure_marker::rejection_message;
 use kangentic_shared_types::{ExternalSource, ImportSource, LinearTeamSummary, OrUnknown};
@@ -13,6 +12,7 @@ use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::LOADER_CIRCLE;
 use kangentic_ui_kit::link::use_core;
 use kangentic_ui_stores_board::screen::use_effect_on;
+use kangentic_window_api::messages::backlog_linear::ListTeams;
 
 fn is_source_of(source: &ImportSource, team: &LinearTeamSummary) -> bool {
     source.source == OrUnknown::Known(ExternalSource::Linear) && source.repository == team.key

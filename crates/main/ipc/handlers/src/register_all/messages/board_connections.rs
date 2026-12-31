@@ -3,13 +3,13 @@
 
 use std::fmt;
 
-use kangentic_artifact_viewer::bridge::messages;
 use kangentic_boards_asana::AsanaConnection;
 use kangentic_boards_bitbucket::BitbucketConnection;
 use kangentic_boards_gitlab::GitLabConnection;
 use kangentic_boards_jira::JiraConnection;
 use kangentic_boards_linear::LinearConnection;
 use kangentic_boards_trello::TrelloConnection;
+use kangentic_window_api::messages;
 
 use super::{Answers, Has, later, now};
 use crate::app::Failure;

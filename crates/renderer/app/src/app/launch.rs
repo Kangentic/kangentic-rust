@@ -3,9 +3,6 @@
 use futures_util::FutureExt as _;
 use futures_util::future::join;
 use jiff::Timestamp;
-use kangentic_artifact_viewer::bridge::messages::{
-    announcements, browser, crash_notice, gpu_health, mcp_server, pop_out, projects, updater,
-};
 use kangentic_i18n::t;
 use kangentic_shared_types::{ConfigPatch, UpdaterCheckForUpdateReason};
 use kangentic_ui_hooks::update_notices::lands_on_updates;
@@ -17,6 +14,9 @@ use kangentic_ui_stores_board::window::Window as _;
 use kangentic_ui_stores_board::{Shared, Subscription};
 use kangentic_ui_utils_board::crash_notice::{crash_notice_toast, show_waiting_crash_notice};
 use kangentic_ui_utils_board::gpu_notice::resolve_gpu_notice;
+use kangentic_window_api::messages::{
+    announcements, browser, crash_notice, gpu_health, mcp_server, pop_out, projects, updater,
+};
 use serde_json::{Map, json};
 
 use crate::helper_toasts::timed_toast;

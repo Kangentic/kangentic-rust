@@ -1,11 +1,11 @@
 //! The Agent Monitor, the processes a finished task left and the window of a task's details, asked of the running core.
 //! What is expected is what the original's handlers do in an app with no agent.
 
-use kangentic_artifact_viewer::bridge::messages::{
+use kangentic_shared_types::{LeftoverStopOutcome, TaskDetailDestination, TaskDetailHost};
+use kangentic_window_api::messages::{
     analytics, board_config, leftover_processes, monitor, notifications, task_detail_ownership,
     workflows,
 };
-use kangentic_shared_types::{LeftoverStopOutcome, TaskDetailDestination, TaskDetailHost};
 
 use super::*;
 

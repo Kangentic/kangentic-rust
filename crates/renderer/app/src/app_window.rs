@@ -16,7 +16,6 @@ use std::rc::Rc;
 use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
 use jiff::tz::TimeZone;
-use kangentic_artifact_viewer::bridge::messages::Push;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::{
     CaughtError, HandledErrorContexts,
@@ -37,6 +36,7 @@ use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocus;
 use kangentic_ui_utils_text::icon_registry::IconRegistry;
 use kangentic_ui_utils_text::page::Timers;
 use kangentic_ui_window_manager::store::window_store::{WindowManager, WindowManagers};
+use kangentic_window_api::messages::Push;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

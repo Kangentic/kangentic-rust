@@ -1,6 +1,6 @@
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::monitor;
 use kangentic_shared_types::Task;
+use kangentic_window_api::messages::monitor;
 
 use super::app::use_pop_out_app;
 use kangentic_ui_stores_board::Shared;

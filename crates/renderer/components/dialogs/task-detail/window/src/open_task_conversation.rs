@@ -1,6 +1,5 @@
 //! Opens the conversation of a task in its own window: `open-task-conversation.ts`.
 
-use kangentic_artifact_viewer::bridge::messages::transcripts;
 use kangentic_i18n::{compare_text, t};
 use kangentic_shared_domain::sessions::is_live_session_status;
 use kangentic_shared_types::SerializedWorkspaceWindowKind;
@@ -8,6 +7,7 @@ use kangentic_ui_stores::Running;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::sessions::PendingTuiAnchor;
+use kangentic_window_api::messages::transcripts;
 
 use crate::app::TaskDetailApp;
 

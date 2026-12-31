@@ -2,13 +2,13 @@
 
 use dioxus::core::use_hook;
 use indexmap::IndexMap;
-use kangentic_artifact_viewer::bridge::messages::{board_config, config, swimlanes};
 use kangentic_shared_types::{
     AgentProjectExecution, AppConfig, BoardProfile, OrUnknown, PermissionMode, Project, Swimlane,
     SwimlaneRole,
 };
 use kangentic_ui_hooks::reactive::{Live, use_effect_with, use_live, use_store};
 use kangentic_ui_stores_board::Shared;
+use kangentic_window_api::messages::{board_config, config, swimlanes};
 use serde::Serialize;
 
 use crate::frame::{Frame, until_dropped, use_frame};

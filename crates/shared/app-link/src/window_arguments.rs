@@ -3,9 +3,9 @@
 //! The original gives a window `additionalArguments`, and its preload reads them from `process.argv`. A page has no
 //! command line. So whoever opens the window puts the same arguments on it, before the page's program runs.
 
-use kangentic_artifact_viewer::bridge::window_start::WindowStart;
 use kangentic_shared_domain::pop_out::pop_out_surface;
 use kangentic_shared_types::ipc;
+use kangentic_window_api::window_start::WindowStart;
 
 use crate::messages::SentPush;
 

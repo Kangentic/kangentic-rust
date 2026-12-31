@@ -4,7 +4,6 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::{backlog, monitor, tasks};
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
@@ -21,6 +20,7 @@ use kangentic_ui_stores_board::{Running, Shared, Subscription, rows};
 use kangentic_ui_task_detail::task_detail_host::TaskDetailActions;
 use kangentic_ui_task_detail::{TaskDetailHost, TaskDetailHostProvider};
 use kangentic_ui_window_manager::TaskDetailRenderInput;
+use kangentic_window_api::messages::{backlog, monitor, tasks};
 
 use crate::monitor_detail_layer::MonitorDetailBody;
 use crate::resync_board_after_monitor_write::resync_board_after_monitor_write;

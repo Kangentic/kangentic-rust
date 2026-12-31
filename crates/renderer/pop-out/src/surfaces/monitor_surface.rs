@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 
-use kangentic_artifact_viewer::bridge::messages::{local_artifacts, monitor, sessions, workflows};
+use kangentic_window_api::messages::{local_artifacts, monitor, sessions, workflows};
 
 use super::{follow_agent_list, follow_browser_panes, load_browser_panes};
 use crate::app::PopOutApp;

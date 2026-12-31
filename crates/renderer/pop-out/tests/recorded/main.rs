@@ -24,7 +24,6 @@ use std::thread;
 
 use dioxus::core::NoOpMutations;
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::window_start::WindowStart;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_types::*;
 use kangentic_ui_kit::link::Core;
@@ -51,6 +50,7 @@ use kangentic_ui_utils_board::terminal_grid_registry::TerminalTrace;
 use kangentic_ui_utils_text::page::{TimerId, Timers};
 use kangentic_ui_utils_text::terminal_webgl::WebglAttachments;
 use kangentic_ui_utils_text::window_closing::WindowClosing;
+use kangentic_window_api::window_start::WindowStart;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 

@@ -1,10 +1,10 @@
 //! The messages of Settings > Accounts, asked of the running core. What is expected is what `accounts.ts` does with the
 //! same rows, on a computer that has none of the agents.
 
-use kangentic_artifact_viewer::bridge::messages::accounts;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{AgentAccountInsert, AgentAccountRepository};
 use kangentic_shared_types::AgentAccount;
+use kangentic_window_api::messages::accounts;
 
 use super::*;
 use crate::window_messages::{Standing, WindowAnswer, WindowAsks, WindowCall, WindowStands};

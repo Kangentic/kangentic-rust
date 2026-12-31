@@ -7,12 +7,10 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use dioxus::prelude::use_hook;
-use kangentic_artifact_viewer::bridge::messages::task_detail_ownership::{
-    OnCloseHere, OnOpenHere, RequestOpen,
-};
 use kangentic_shared_types::{TaskDetailDestination, TaskDetailHost};
 use kangentic_ui_hooks::reactive::{use_effect_with, use_store};
 use kangentic_ui_stores_board::{Subscription, start};
+use kangentic_window_api::messages::task_detail_ownership::{OnCloseHere, OnOpenHere, RequestOpen};
 
 use super::window_parking::task_detail_window_input;
 use crate::app::WindowsApp;

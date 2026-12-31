@@ -9,20 +9,6 @@ use dioxus::prelude::*;
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_artifact_viewer::bridge::messages::Call;
-use kangentic_artifact_viewer::bridge::messages::browser::{
-    GetCommandTerminalState, NavigatePopOut, SetCommandTerminalState,
-};
-use kangentic_artifact_viewer::bridge::messages::config::GetGlobal;
-use kangentic_artifact_viewer::bridge::messages::git::{SubscribeDiff, UnsubscribeDiff};
-use kangentic_artifact_viewer::bridge::messages::own::ReadyTransient;
-use kangentic_artifact_viewer::bridge::messages::pop_out::{Focus, Open};
-use kangentic_artifact_viewer::bridge::messages::sessions::{
-    ListCommandTerminalHistory, RemoveCommandTerminalHistory, RenameCommandTerminalHistory,
-    RenameTransient, SearchCommandTerminalHistory, WaitForCommandTerminalRestore,
-};
-use kangentic_artifact_viewer::bridge::messages::shell::{Exec, OpenExternal, OpenPath};
-use kangentic_artifact_viewer::bridge::messages::window::CaptureRegion;
 use kangentic_core_link::{Failure, Request};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
@@ -58,6 +44,20 @@ use kangentic_ui_window_manager::{
     ConversationInput, ConversationView, ManagedWindow, TaskWorkflowPanelInput, WindowManagers,
     WindowViews, WindowsApp, WindowsHost, WindowsParts,
 };
+use kangentic_window_api::messages::Call;
+use kangentic_window_api::messages::browser::{
+    GetCommandTerminalState, NavigatePopOut, SetCommandTerminalState,
+};
+use kangentic_window_api::messages::config::GetGlobal;
+use kangentic_window_api::messages::git::{SubscribeDiff, UnsubscribeDiff};
+use kangentic_window_api::messages::own::ReadyTransient;
+use kangentic_window_api::messages::pop_out::{Focus, Open};
+use kangentic_window_api::messages::sessions::{
+    ListCommandTerminalHistory, RemoveCommandTerminalHistory, RenameCommandTerminalHistory,
+    RenameTransient, SearchCommandTerminalHistory, WaitForCommandTerminalRestore,
+};
+use kangentic_window_api::messages::shell::{Exec, OpenExternal, OpenPath};
+use kangentic_window_api::messages::window::CaptureRegion;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 

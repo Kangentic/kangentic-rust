@@ -6,7 +6,6 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::sessions::SetFocused;
 use kangentic_shared_types::{SerializedWorkspace, SessionStatus, Task};
 use kangentic_ui_common::page::{self, Listener};
 use kangentic_ui_hooks::reactive::use_store;
@@ -27,6 +26,7 @@ use kangentic_ui_window_manager::{
     BoardTaskDetail, TaskDetailRenderInput, WindowContentKind, WindowManager, WindowManagerLayer,
     WindowManagerLayerOptions, WindowsApp, use_windows_app,
 };
+use kangentic_window_api::messages::sessions::SetFocused;
 
 use crate::monitor_task_detail_host::MonitorTaskDetailHost;
 use crate::monitor_workspace_restore::{

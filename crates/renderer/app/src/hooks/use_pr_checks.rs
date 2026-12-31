@@ -8,12 +8,12 @@ use dioxus::prelude::{Callback, use_callback};
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, Shared as SharedAnswer};
 use indexmap::IndexMap;
-use kangentic_artifact_viewer::bridge::messages::tasks::ListPrChecks;
 use kangentic_shared_types::{
     Number, OrUnknown, PRCheckStatus, PRChecks, PRMergeReadiness, PRState, Task,
 };
 use kangentic_ui_hooks::reactive::{Live, use_effect_with, use_live};
 use kangentic_ui_stores_board::{Subscription, start};
+use kangentic_window_api::messages::tasks::ListPrChecks;
 
 use crate::frame::{Frame, until_dropped, use_frame};
 

@@ -9,8 +9,6 @@ use std::rc::{Rc, Weak};
 
 use futures_util::future::ready;
 use js_sys::{Date, Promise, Reflect};
-use kangentic_artifact_viewer::bridge::messages::Push as _;
-use kangentic_artifact_viewer::bridge::messages::browser::OnZoomChanged;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::Number;
@@ -22,6 +20,8 @@ use kangentic_ui_kit::link::{Core, tell_window};
 use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_stores_board::screen::{Screens, ask};
 use kangentic_ui_stores_board::{Running, Subscription};
+use kangentic_window_api::messages::Push as _;
+use kangentic_window_api::messages::browser::OnZoomChanged;
 use serde_json::{Value, json};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{future_to_promise, spawn_local};

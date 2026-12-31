@@ -1,7 +1,6 @@
 //! The commands and skills of an agent, with a search field: `CommandSearchList.tsx`.
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::agent;
 use kangentic_i18n::t;
 use kangentic_shared_types::AgentCommand;
 use kangentic_ui_common::list_keys::unique_keys;
@@ -9,6 +8,7 @@ use kangentic_ui_common::page::{self, use_element_ref};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{LOADER_CIRCLE, SEARCH};
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
+use kangentic_window_api::messages::agent;
 
 use crate::app::use_task_detail_app;
 

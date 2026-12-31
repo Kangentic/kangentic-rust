@@ -4,7 +4,6 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::gpu_health::SetAccelerationAndRestart;
 use kangentic_i18n::t;
 use kangentic_shared_domain::agent::agent_session_cap;
 use kangentic_shared_types::{AppConfig, AppConfigGraphicsAccelerationOffBy};
@@ -24,6 +23,7 @@ use kangentic_ui_settings_panel::settings::settings_card::{
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
+use kangentic_window_api::messages::gpu_health::SetAccelerationAndRestart;
 
 use crate::tile::{glyph, ids, saves, tile};
 

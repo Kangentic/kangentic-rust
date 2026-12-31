@@ -1,10 +1,10 @@
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::browser::OnNavigateRequest;
 use kangentic_i18n::t;
 use kangentic_shared_domain::browser::parse_command_terminal_browser_owner;
 use kangentic_shared_domain::git::resolve_project_root;
 use kangentic_shared_domain::sessions::find_live_command_terminal_session;
 use kangentic_shared_types::PopOutTaskParams;
+use kangentic_window_api::messages::browser::OnNavigateRequest;
 
 use crate::app::{BrowserPane, use_pop_out_app};
 use crate::use_pop_out_task_row::use_pop_out_task_row;

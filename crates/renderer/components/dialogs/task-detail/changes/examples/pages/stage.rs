@@ -11,9 +11,6 @@ use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexSet;
 use js_sys::{Date, Object, Promise, Reflect};
-use kangentic_artifact_viewer::bridge::messages::{
-    Call, analytics, clipboard, config, git, pop_out, shell, tasks,
-};
 use kangentic_core_link::{Failure, Request};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
@@ -38,6 +35,9 @@ use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::open::{DiffContent, DiffImageContent};
 use kangentic_ui_stores_board::screen::Screens;
 use kangentic_ui_utils_board::page::Spawn;
+use kangentic_window_api::messages::{
+    Call, analytics, clipboard, config, git, pop_out, shell, tasks,
+};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};

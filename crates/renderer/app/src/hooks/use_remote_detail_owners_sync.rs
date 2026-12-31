@@ -2,9 +2,9 @@
 
 use std::collections::HashSet;
 
-use kangentic_artifact_viewer::bridge::messages::task_detail_ownership::OnRemoteOwnersChanged;
 use kangentic_ui_hooks::reactive::use_effect_with;
 use kangentic_ui_stores_board::Shared;
+use kangentic_window_api::messages::task_detail_ownership::OnRemoteOwnersChanged;
 
 use crate::frame::use_frame;
 

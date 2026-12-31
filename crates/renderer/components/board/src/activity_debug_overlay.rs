@@ -8,7 +8,6 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use kangentic_artifact_viewer::bridge::messages::sessions::GetActivityStats;
 use kangentic_shared_domain::activity_engine::NO_ACTIVITY_HOLD_FLAG;
 use kangentic_shared_domain::js::{first_units, to_fixed};
 use kangentic_shared_types::{
@@ -26,6 +25,7 @@ use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::screen::{BOARD, Life, SESSIONS, Screens, use_effect_on, use_shown};
 use kangentic_ui_stores_board::window::ToastVariant;
+use kangentic_window_api::messages::sessions::GetActivityStats;
 use serde_json::{Map, json};
 use wasm_bindgen::JsCast;
 use web_sys::{Element as WebElement, HtmlElement};

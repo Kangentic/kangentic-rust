@@ -42,13 +42,13 @@ chromium-in-app = ["dep:kangentic-app-window", "kangentic-chromium-pane/engine"]
 [dependencies]
 indexmap.workspace = true
 kangentic-app-link.workspace = true
-kangentic-artifact-viewer.workspace = true
 kangentic-core-link.workspace = true
 kangentic-i18n.workspace = true
 kangentic-library-features.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
+kangentic-window-api.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

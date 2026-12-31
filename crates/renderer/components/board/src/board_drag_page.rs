@@ -2,12 +2,12 @@
 
 use std::rc::Rc;
 
-use kangentic_artifact_viewer::bridge::messages::git;
 use kangentic_shared_types::{GitPendingChangesInput, GitPendingChangesResult};
 use kangentic_ui_common::tab_focus::PageTimers;
 use kangentic_ui_hooks::use_board_drag_drop::{BoardDragPage, BoardDragWindow};
 use kangentic_ui_hooks::window::{Answer, HooksWindow};
 use kangentic_ui_stores::toasts::NewToast;
+use kangentic_window_api::messages::git;
 
 use crate::board_page::BoardPage;
 use crate::browser_page::{BrowserFrames, BrowserPage};

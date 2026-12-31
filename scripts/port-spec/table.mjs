@@ -1,12 +1,12 @@
 /**
  * Which method of `window.electronAPI` stands behind each message the port sends, and in which order it takes the
  * message's members. It comes from the recordings of `src/preload/preload.ts`, which
- * `crates/artifact-viewer` holds the port's own messages to.
+ * `crates/shared/window-api` holds the port's own messages to.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 
-const FIXTURES = path.join('crates', 'artifact-viewer', 'fixtures');
+const FIXTURES = path.join('crates', 'shared', 'window-api', 'fixtures');
 
 function cases(root, name) {
   return JSON.parse(fs.readFileSync(path.join(root, FIXTURES, `${name}.json`), 'utf8')).cases;

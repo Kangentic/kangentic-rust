@@ -717,7 +717,7 @@ const PROGRAMS: [(&str, &str, &str); 3] = [
 /// Those that report nothing, and why.
 const REPORT_NOTHING: [(&str, &str); 2] = [
     (
-        "artifact-viewer/src/main.rs",
+        "renderer/artifact-page/src/main.rs",
         "a page in a Browser pane, and the original reports nothing of one",
     ),
     (

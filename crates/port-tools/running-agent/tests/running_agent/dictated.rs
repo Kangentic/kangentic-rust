@@ -4,7 +4,7 @@
 //! The expected keys are those of `src/main/ipc/handlers/transcription.ts` of 0.74.0. The worker has no part in it, because
 //! the page sends the text.
 
-use kangentic_artifact_viewer::bridge::messages::dictation;
+use kangentic_window_api::messages::dictation;
 
 use super::tools::session_of;
 use super::*;

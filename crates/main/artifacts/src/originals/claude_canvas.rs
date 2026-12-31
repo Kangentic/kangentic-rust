@@ -5,10 +5,10 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::board_script::before_body_end;
 use futures_util::future::join_all;
 use indexmap::{IndexMap, IndexSet};
 use kangentic_agent_common::shared::escape_html::escape_html;
-use kangentic_artifact_viewer::board_script::before_body_end;
 use kangentic_i18n::{Message, Text, msg, t, text};
 use kangentic_shared_content::artifacts::canvas_manifest::{
     CanvasBoard, CanvasManifest, MAX_BOARD_TITLE_LENGTH, MAX_CANVAS_BOARDS, PAGE_ENTRY_FILE,

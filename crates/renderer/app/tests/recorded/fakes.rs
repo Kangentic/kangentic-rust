@@ -4,13 +4,6 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_artifact_viewer::bridge::messages::analytics::TrackFeatureUsed;
-use kangentic_artifact_viewer::bridge::messages::clipboard::SaveImage;
-use kangentic_artifact_viewer::bridge::messages::shell::OpenExternal;
-use kangentic_artifact_viewer::bridge::messages::{
-    Push, board_config, config, dialog, projects, sessions, ssh, swimlanes, task_detail_ownership,
-    tasks,
-};
 use kangentic_core_link::{Failure, Request};
 use kangentic_shared_content::error_reporting::handled_error_copy::{
     CaughtError, HandledErrorContexts,
@@ -34,6 +27,13 @@ use kangentic_ui_stores_board::{Running, SessionState, Shared, Subscription, sta
 use kangentic_ui_utils_board::page::{Clock, Spawn};
 use kangentic_ui_utils_board::renderer_failure::RendererFailures;
 use kangentic_ui_utils_text::page::Frames;
+use kangentic_window_api::messages::analytics::TrackFeatureUsed;
+use kangentic_window_api::messages::clipboard::SaveImage;
+use kangentic_window_api::messages::shell::OpenExternal;
+use kangentic_window_api::messages::{
+    Push, board_config, config, dialog, projects, sessions, ssh, swimlanes, task_detail_ownership,
+    tasks,
+};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 

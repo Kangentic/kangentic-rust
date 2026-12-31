@@ -420,7 +420,7 @@ pub fn viewer_build(checkout: &Path, folder: &Path) -> Command {
     viewer.args([
         "run",
         "-p",
-        "kangentic-artifact-viewer",
+        "kangentic-artifact-page",
         "--example",
         "build-page",
         "--",

@@ -3,9 +3,6 @@
 use std::cell::RefCell;
 
 use indexmap::IndexSet;
-use kangentic_artifact_viewer::bridge::messages::browser::{
-    GetCommandTerminalState, OnPaneCloseRequest, OnPaneOpenRequest, SetCommandTerminalState,
-};
 use kangentic_shared_domain::browser::{
     command_terminal_browser_owner, is_command_terminal_browser_owner,
     parse_command_terminal_browser_owner,
@@ -25,6 +22,9 @@ use kangentic_ui_stores_board::sessions::{
 };
 use kangentic_ui_stores_board::{Running, SessionState, Subscription};
 use kangentic_ui_utils_board::agent_pane_open::{BrowserPanes, apply_agent_pane_open};
+use kangentic_window_api::messages::browser::{
+    GetCommandTerminalState, OnPaneCloseRequest, OnPaneOpenRequest, SetCommandTerminalState,
+};
 
 use web_sys::Event;
 

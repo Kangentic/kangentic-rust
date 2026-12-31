@@ -1,7 +1,6 @@
 //! The logins of each agent, their order and their usage: `AccountsTab.tsx`.
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::accounts::AddKeyFile;
 use kangentic_i18n::{ListForm, join_list, language, t};
 use kangentic_shared_domain::agent::account_display_name;
 use kangentic_shared_types::{
@@ -45,6 +44,7 @@ use kangentic_ui_utils_board::account_cards::{
 };
 use kangentic_ui_utils_board::agent_display_name::agent_display_name;
 use kangentic_ui_utils_board::dnd_accessibility::DRAG_START_DISTANCE_PX;
+use kangentic_window_api::messages::accounts::AddKeyFile;
 
 use crate::kept_focus::use_kept_focus;
 use crate::rich::with_parts;

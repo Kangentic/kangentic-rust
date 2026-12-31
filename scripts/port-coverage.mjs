@@ -24,7 +24,9 @@ const ELSEWHERE = [
   ['agent-codex', ['src/main/agent/handoff'], 'the adapters use it, and it cleans the transcripts of Codex'],
   ['agent-common', ['src/main/shared', 'src/main/utility-process', 'src/main/terminal-links'], 'every adapter is built from them'],
   ['agent-launch', ['src/main/accounts', 'src/main/board-prompts', 'src/main/issue-links', 'src/main/plan-approval', 'src/main/running-work-approval'], 'the crate is what surrounds a start, and each part is small'],
-  ['artifact-viewer', ['src/preload'], 'its page is the one that needs a bridge'],
+  ['artifact-page', ['src/artifact-viewer'], 'a page of its own, which the renderer shows in a frame'],
+  ['artifacts', ['src/artifact-viewer/board-height-reporter.ts'], 'the server puts it into each board, and the page never reads it'],
+  ['browser-sessions', ['src/preload/guest-preload.ts', 'src/preload/passkey-conditional-shim.ts'], 'what a page of the pane gets from this crate'],
   ['automations', ['src/main/background-calls', 'src/main/changes-comments', 'src/main/held-messages', 'src/main/stop-script'], 'small, and automations run them'],
   ['boards-github-issues', ['src/main/boards/adapters/github-common', 'src/main/boards/adapters/github-projects'], 'both use the one client.rs'],
   ['config', ['src/main/db', 'src/main/projects/project-paused-tasks.ts'], 'a circle: the manager of the boards uses the open databases, and those use the settings'],
@@ -55,10 +57,12 @@ const ELSEWHERE = [
   ['ui-task-detail', ['src/renderer/components/dialogs/git', 'src/renderer/components/linear'], SMALL],
   ['ui-terminal', ['src/renderer/components/monitor', 'src/renderer/components/shared', 'src/renderer/components/shell-pane'], 'a crate that compiles by itself already'],
   ['ui-utils-text', ['src/renderer/addons/fit-addon.ts'], SMALL],
+  ['window-api', ['src/preload'], 'both sides of a window use it, the page and the core'],
   ['ui-workflows', ['src/renderer/components/search', 'src/renderer/components/updates'], SMALL],
 ];
 /** Crates whose place says no more than a folder that holds many parts, so the check would allow them everything below it. */
 const WIDE = {
+  'artifact-page': 'the page that shows an artifact, which 0.74.0 has beside its renderer',
   startup: 'the order of a start, which lies in single files of src/main',
   'ui-app': 'the root of the page, and hooks that would be a circle in renderer/hooks',
   'ui-common': 'what many screens use, which lies right in src/renderer/components, and what would be a circle in the backlog',

@@ -21,7 +21,6 @@ pub mod use_sidebar_drag_drop;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::shell::{OpenPath, ShowItemInFolder};
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
@@ -46,6 +45,7 @@ use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::screen::{Screens, ask, use_effect_on};
 use kangentic_ui_utils_board::dnd_accessibility::DRAG_START_DISTANCE_PX;
 use kangentic_ui_utils_text::project_folder_toast::toast_project_folder_left;
+use kangentic_window_api::messages::shell::{OpenPath, ShowItemInFolder};
 use wasm_bindgen::JsCast;
 use web_sys::HtmlElement;
 

@@ -7,10 +7,6 @@
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use kangentic_artifact_viewer::bridge::messages::browser::{
-    ClosePaneByUser, EnsureJar, NavigatePopOut, OnNavigateRequest, RegisterPane, UnregisterPane,
-};
-use kangentic_artifact_viewer::bridge::messages::pop_out as pop_out_messages;
 use kangentic_browser_pane::*;
 use kangentic_browser_pane_link::{
     Back, MAIN_WINDOW, PaneNews, PaneServer, Said, Saying, window_of_page,
@@ -18,6 +14,10 @@ use kangentic_browser_pane_link::{
 use kangentic_core_link::Follower;
 use kangentic_shared_domain::browser::{browser_partition_for_owner, design_agent_browser_owner};
 use kangentic_shared_types::{Number, PopOutDescriptor, PopOutTaskParams, ipc};
+use kangentic_window_api::messages::browser::{
+    ClosePaneByUser, EnsureJar, NavigatePopOut, OnNavigateRequest, RegisterPane, UnregisterPane,
+};
+use kangentic_window_api::messages::pop_out as pop_out_messages;
 
 use super::tool_server_asked::Agent;
 use super::*;

@@ -11,6 +11,7 @@ import { markupLines } from '../../../../src/main/artifacts/local/markup-lines';
 import { cropOnPage, pictureSize } from '../../../../src/main/artifacts/local/picture-size';
 import { micromark } from 'micromark';
 import { gfm, gfmHtml } from 'micromark-extension-gfm';
+import { boardScript } from './board-script';
 import { files } from './files';
 import { kit } from './kit';
 import { MARKDOWN } from './markdown';
@@ -350,4 +351,4 @@ const recordings = {
   },
 };
 
-export default { ...recordings, ...taskArtifacts, ...designer, ...bitmaps };
+export default { ...boardScript, ...recordings, ...taskArtifacts, ...designer, ...bitmaps };

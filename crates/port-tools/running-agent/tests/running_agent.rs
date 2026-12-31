@@ -60,14 +60,14 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
-use kangentic_artifact_viewer::bridge::messages::{
-    Push as _, board_config, config, monitor, projects, sessions, swimlanes, tasks,
-};
 use kangentic_core_link::{Request, Role, Topic, Update, Window};
 use kangentic_run_guard::{RunGuard, TestBox};
 use kangentic_shared_types::{
     BoardPromptSendResultOutcome, ChangesCommentResultOutcome, MonitorSessionRow, Number, Task,
     TaskReportSummaryState,
+};
+use kangentic_window_api::messages::{
+    Push as _, board_config, config, monitor, projects, sessions, swimlanes, tasks,
 };
 use rusqlite::{Connection, OpenFlags};
 use serde_json::{Value, json};

@@ -9,7 +9,6 @@ use dioxus::prelude::*;
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use jiff::tz::TimeZone;
-use kangentic_artifact_viewer::bridge::window_start::WindowStart;
 use kangentic_core_link::Failure;
 use kangentic_port_fixtures::Case;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
@@ -51,6 +50,7 @@ use kangentic_ui_window_manager::{
     BoardTaskDetail, ConversationInput, ConversationView, ManagedWindow, OpenWindow,
     TaskWorkflowPanelInput, WindowManagers, WindowViews, WindowsApp, WindowsParts,
 };
+use kangentic_window_api::window_start::WindowStart;
 use serde_json::{Map, Value, json};
 
 use crate::messages::{MESSAGES, Message, settings_of};

@@ -5,9 +5,6 @@
 use super::AppWindow;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_artifact_viewer::bridge::messages::{
-    analytics, automations, board_config, browser, git, sessions, swimlanes, tasks,
-};
 use kangentic_shared_domain::pop_out::task_detail_pop_out_key;
 use kangentic_shared_types::{
     AutomationRunAgainResult, AutomationWriteInput, BoardArchivedPreview,
@@ -28,6 +25,9 @@ use kangentic_ui_stores_board::window::Answer;
 use kangentic_ui_stores_board::{Shared, Subscription};
 use kangentic_ui_utils_board::board_workflow;
 use kangentic_ui_utils_text::workflow_refusal;
+use kangentic_window_api::messages::{
+    analytics, automations, board_config, browser, git, sessions, swimlanes, tasks,
+};
 use serde_json::{Map, Value};
 
 impl BoardWindow for AppWindow {

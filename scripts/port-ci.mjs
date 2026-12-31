@@ -255,7 +255,7 @@ async function programs() {
 const original = () => play([{ label: 'the frozen Electron code', command: 'node', args: ['scripts/build.js'] }]);
 
 /** The page that shows an agent's canvases. It lies beside the other one there, and has a screen file of its own. */
-const CANVAS_PAGE_STEP = { label: 'the page for canvases', command: 'cargo', args: ['run', '-p', 'kangentic-artifact-viewer', '--example', 'build-page', '--', CANVAS_PAGE] };
+const CANVAS_PAGE_STEP = { label: 'the page for canvases', command: 'cargo', args: ['run', '-p', 'kangentic-artifact-page', '--example', 'build-page', '--', CANVAS_PAGE] };
 const canvasPage = () => play([CANVAS_PAGE_STEP]);
 
 /** Each in a target folder of its own, because Cargo lets one build at a time into a folder. */

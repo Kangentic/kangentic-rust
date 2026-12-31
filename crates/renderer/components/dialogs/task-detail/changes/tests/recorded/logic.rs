@@ -6,7 +6,6 @@ use std::rc::Rc;
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_artifact_viewer::bridge::messages::{git, pop_out};
 use kangentic_core_link::Failure;
 use kangentic_diff_editor::compare::Algorithm;
 use kangentic_diff_editor::page::Side;
@@ -41,6 +40,7 @@ use kangentic_ui_pop_out::app::DiffContentScope;
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores_board::open::{DiffContent, DiffImageContent, DiffImageSide};
+use kangentic_window_api::messages::{git, pop_out};
 use serde::Deserialize;
 use serde_json::{Value, json};
 

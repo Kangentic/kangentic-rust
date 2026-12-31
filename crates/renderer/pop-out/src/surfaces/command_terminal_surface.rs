@@ -1,5 +1,5 @@
-use kangentic_artifact_viewer::bridge::messages::{pop_out, sessions};
 use kangentic_shared_types::PopOutProjectParams;
+use kangentic_window_api::messages::{pop_out, sessions};
 
 use super::{
     follow_agent_list, follow_browser_panes, follow_exits, follow_sessions, load_browser_panes,

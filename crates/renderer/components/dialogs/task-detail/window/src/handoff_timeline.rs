@@ -1,13 +1,13 @@
 //! The agents a task went through: `HandoffTimeline.tsx`.
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::handoffs;
 use kangentic_i18n::t;
 use kangentic_shared_types::HandoffRecord;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::ARROW_RIGHT;
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use kangentic_ui_utils_board::agent_display_name::agent_short_name;
+use kangentic_window_api::messages::handoffs;
 
 use crate::app::use_task_detail_app;
 

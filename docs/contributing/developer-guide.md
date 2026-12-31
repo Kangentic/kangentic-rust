@@ -10,7 +10,7 @@ sources:
   - resource: crates/main/program/src/place.rs
   - resource: crates/main/program/src/shipped.rs
   - resource: crates/shared/types/src/ipc.rs
-  - resource: crates/artifact-viewer/src/bridge/messages/table.rs
+  - resource: crates/shared/window-api/src/messages/table.rs
   - resource: scripts/dev.js
   - resource: scripts/build.js
   - resource: scripts/worktree-preview.js
@@ -70,11 +70,10 @@ CEF_PATH=<folder> cargo build -p kangentic-chromium-pane --features engine --bin
 | `crates/main/remote` | Projects on an SSH host: `hosts`, `link`, and `host-program`, which runs there |
 | `crates/main/retrieval` | Search and the Knowledge Graph: `index`, `worker`, `embedder` |
 | `crates/main/` (the rest) | One crate for each subsystem: `boards`, `pr`, `automations`, `workflows`, `mobile-bridge`, `config`, `accounts`, `artifacts`, `transcription`, `startup` and more |
-| `crates/renderer` | The screens: `kit` (the look, icons, the way to the core), `components/` (one crate for each part of the app), `stores/`, `hooks`, `utils/`, `window-manager`, `pop-out` |
+| `crates/renderer` | The screens: `kit` (the look, icons, the way to the core), `components/` (one crate for each part of the app), `stores/`, `hooks`, `utils/`, `window-manager`, `pop-out`, `artifact-page` (the page that shows a saved artifact) |
 | `crates/libraries` | What stands in for a JavaScript library: the terminal's view, dragging, the diff editor, charts, Markdown, the flow canvas, the MCP server. None knows anything of the app |
-| `crates/shared` | What the core and the page both use: `types` (messages, settings, rows), `domain` (rules with no input or output), `content`, `core-link` (the way between the two), `app-link` (what the page, the window and the core of the app say to each other), `i18n` |
+| `crates/shared` | What the core and the page both use: `window-api` (the table of all messages), `types` (settings, rows, names of the messages), `domain` (rules with no input or output), `content`, `core-link` (the way between the two), `app-link` (what the page, the window and the core of the app say to each other), `i18n` |
 | `crates/protocol` | What the phone and the desktop say to each other |
-| `crates/artifact-viewer` | The table of all messages, and the page that shows a saved artifact |
 | `crates/devtools` | The inspection server and its tools, in development builds only |
 | `crates/port-tools` | What compares, measures and checks. None of it ships |
 | `src/` | The Electron app of 0.74.0, unchanged |
@@ -148,7 +147,7 @@ knowing about it:
 ### New message
 
 A screen asks the core with a message. The layers are the name (`crates/shared/types/src/ipc.rs`), the types beside it, one line in the table
-(`crates/artifact-viewer/src/bridge/messages/table.rs`), the work in the crate of its part, the handler (`crates/main/ipc/handlers/src/register_all/messages/`), the store that asks, and an
+(`crates/shared/window-api/src/messages/table.rs`), the work in the crate of its part, the handler (`crates/main/ipc/handlers/src/register_all/messages/`), the store that asks, and an
 answer in the `FakeCore` of the example pages. `/add-ipc-endpoint` goes through them in order. While parity is the goal, a message is one that 0.74.0 has: the table is compared with a recording of its bridge.
 
 ### New store

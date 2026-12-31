@@ -5,13 +5,13 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use indexmap::{IndexMap, IndexSet};
-use kangentic_artifact_viewer::bridge::messages::sessions::{
-    ListCommandTerminalHistory, OnCommandTerminalHistoryChanged,
-};
 use kangentic_shared_types::CommandTerminalHistoryEntry;
 use kangentic_ui_hooks::reactive::{Live, Whole, use_live, use_memo_with, use_store};
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use kangentic_ui_stores_board::{Rows, Shared};
+use kangentic_window_api::messages::sessions::{
+    ListCommandTerminalHistory, OnCommandTerminalHistoryChanged,
+};
 
 use crate::command_terminal_page::use_command_terminal_page;
 

@@ -1,7 +1,6 @@
 //! The task windows over the Workflows page, in the app's window and in the page's own.
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::sessions::SetFocused;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_pop_out::app::use_pop_out_app;
 use kangentic_ui_pop_out::read_descriptor::read_pop_out_descriptor;
@@ -18,6 +17,7 @@ use kangentic_ui_window_manager::store::monitor_anchor::parse_monitor_anchor;
 use kangentic_ui_window_manager::{
     TaskDetailRenderInput, WindowManagerLayer, WindowManagerLayerOptions,
 };
+use kangentic_window_api::messages::sessions::SetFocused;
 
 use crate::app::use_workflows_app;
 

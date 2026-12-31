@@ -13,7 +13,6 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, Shared as SharedFuture};
-use kangentic_artifact_viewer::bridge::messages::{clipboard, git};
 use kangentic_diff_editor::page::{DiffEditor, Options, Side};
 use kangentic_diff_editor::tokens::Theme;
 use kangentic_i18n::t;
@@ -41,6 +40,7 @@ use kangentic_ui_utils_board::diff_clipboard::{DiffSide, copy_diff_selection};
 use kangentic_ui_utils_board::diff_scroll_memory::make_diff_scroll_key;
 use kangentic_ui_utils_text::markdown_repo_link::anchor_element_ids;
 use kangentic_ui_utils_text::text_measure::mono_font_family;
+use kangentic_window_api::messages::{clipboard, git};
 use wasm_bindgen::{JsCast, JsValue};
 
 pub use self::viewing::{ChangeDirection, ChangeFocus};

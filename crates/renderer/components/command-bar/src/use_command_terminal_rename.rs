@@ -1,12 +1,12 @@
 //! The name of a running terminal, and its change.
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::sessions::RenameTransient;
 use kangentic_i18n::{language, t};
 use kangentic_shared_domain::command_terminal::{
     command_terminal_display_name, normalize_command_terminal_name,
 };
 use kangentic_ui_hooks::reactive::{Live, use_live, use_store};
+use kangentic_window_api::messages::sessions::RenameTransient;
 
 use crate::command_terminal_page::{failure_toast, use_command_terminal_page};
 

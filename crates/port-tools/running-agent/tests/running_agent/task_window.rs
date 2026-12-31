@@ -4,7 +4,7 @@
 //! The expected answers are those of `session-pause.ts`, `session-resume.ts`, the reset in `sessions.ts` and
 //! `held-messages.ts` of 0.74.0.
 
-use kangentic_artifact_viewer::bridge::messages::{config, sessions, transcripts};
+use kangentic_window_api::messages::{config, sessions, transcripts};
 
 use super::*;
 

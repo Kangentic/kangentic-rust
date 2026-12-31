@@ -348,9 +348,9 @@ const _: () = assert!(FINISHED_ON_FIRST_BOARD == ARCHIVED_PREVIEW_LIMIT);
 mod tests {
     use super::*;
     use crate::messages::{AppStarted, AskBuild};
-    use kangentic_artifact_viewer::bridge::messages::{config, sessions, tasks};
     use kangentic_core_link::Failure;
     use kangentic_ui_kit::link::FakeCore;
+    use kangentic_window_api::messages::{config, sessions, tasks};
     use serde_json::value::to_raw_value;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicU32, Ordering};

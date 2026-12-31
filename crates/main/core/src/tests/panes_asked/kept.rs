@@ -1,8 +1,8 @@
 //! What a pane tells its page, which window may look into it, and what is kept of the places of the windows.
 
-use kangentic_artifact_viewer::bridge::messages::browser::OnPaneCloseRequest;
-use kangentic_artifact_viewer::bridge::messages::config::GetGlobal;
-use kangentic_artifact_viewer::bridge::messages::local_artifacts::MarkLiveLinkGuest;
+use kangentic_window_api::messages::browser::OnPaneCloseRequest;
+use kangentic_window_api::messages::config::GetGlobal;
+use kangentic_window_api::messages::local_artifacts::MarkLiveLinkGuest;
 
 use super::*;
 

@@ -3,7 +3,6 @@
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::{dialog, projects};
 use kangentic_i18n::{Piece, pieces, t};
 use kangentic_shared_domain::sessions::{
     is_design_agent_session, is_shell_pane_session, is_workflow_agent_session,
@@ -20,6 +19,7 @@ use kangentic_ui_kit::icon::LOADER_CIRCLE;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::{Shared, start};
+use kangentic_window_api::messages::{dialog, projects};
 
 use crate::frame::{Frame, use_frame};
 

@@ -1,12 +1,6 @@
 //! What an app starts from, what changes in it meanwhile, and what of it a recording shows.
 
 use indexmap::IndexMap;
-use kangentic_artifact_viewer::bridge::messages::Push;
-use kangentic_artifact_viewer::bridge::messages::browser::{OnPaneCloseRequest, OnPaneOpenRequest};
-use kangentic_artifact_viewer::bridge::messages::git::OnDiffChanged;
-use kangentic_artifact_viewer::bridge::messages::sessions::{
-    OnCommandTerminalHistoryChanged, OnExit, OnRemoved,
-};
 use kangentic_shared_types::{
     ActivityState, AgentDetectionInfo, AppConfig, BoardConfigGetShortcutsResultItem,
     BrowserCrashKind, Number, Session,
@@ -16,6 +10,12 @@ use kangentic_ui_stores_board::sessions::{
     CommandTerminalReveal, TransientSessionEntry, build_session_by_task_id, transient_key,
 };
 use kangentic_ui_stores_board::{Ids, Shared};
+use kangentic_window_api::messages::Push;
+use kangentic_window_api::messages::browser::{OnPaneCloseRequest, OnPaneOpenRequest};
+use kangentic_window_api::messages::git::OnDiffChanged;
+use kangentic_window_api::messages::sessions::{
+    OnCommandTerminalHistoryChanged, OnExit, OnRemoved,
+};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 

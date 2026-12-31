@@ -3,7 +3,7 @@
 //!
 //! The expected answers are those of `steering-tools.ts`, `turn-wait-tools.ts` and `background-shell-tools.ts` of 0.74.0.
 
-use kangentic_artifact_viewer::bridge::messages::{config, sessions};
+use kangentic_window_api::messages::{config, sessions};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpStream;
 

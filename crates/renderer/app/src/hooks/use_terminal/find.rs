@@ -6,13 +6,13 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use futures_util::future::{LocalBoxFuture, ready};
-use kangentic_artifact_viewer::bridge::messages::sessions::{CloseHistoryView, OpenHistoryView};
 use kangentic_shared_types::HistoryViewOpenResult;
 use kangentic_ui_utils_board::Registration;
 use kangentic_ui_utils_text::terminal_find::{
     FindDirection, FindResults, TerminalBufferReach, TerminalFind, TerminalSearch,
     clear_terminal_find, run_terminal_find,
 };
+use kangentic_window_api::messages::sessions::{CloseHistoryView, OpenHistoryView};
 
 use super::TerminalPane;
 use super::page_terminal::PageTerminal;

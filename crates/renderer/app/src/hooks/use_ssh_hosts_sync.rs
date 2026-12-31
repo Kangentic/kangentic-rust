@@ -1,7 +1,7 @@
 //! Keeps the list of SSH hosts the one the main process has.
 
-use kangentic_artifact_viewer::bridge::messages::ssh::OnHostsChanged;
 use kangentic_ui_hooks::reactive::use_effect_with;
+use kangentic_window_api::messages::ssh::OnHostsChanged;
 
 use crate::frame::use_frame;
 

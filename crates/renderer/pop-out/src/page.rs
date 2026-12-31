@@ -2,8 +2,8 @@
 
 use std::cell::RefCell;
 
-use kangentic_artifact_viewer::bridge::window_start::WindowStart;
 use kangentic_shared_types::PopOutAdoption;
+use kangentic_window_api::window_start::WindowStart;
 use wasm_bindgen::JsCast as _;
 use wasm_bindgen::closure::Closure;
 use web_sys::KeyboardEvent;

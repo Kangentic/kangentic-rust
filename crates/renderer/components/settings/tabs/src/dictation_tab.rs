@@ -4,7 +4,6 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::dictation::GetInfo;
 use kangentic_i18n::{Message, msg, t};
 use kangentic_shared_domain::dictation::{
     DictationPreset, NO_MODEL, effective_mode, license_links, order_languages, preset_slots,
@@ -35,6 +34,7 @@ use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use kangentic_ui_utils_board::keybindings::format_combo;
 use kangentic_ui_utils_text::push_to_talk_buttons::push_to_talk_combo;
+use kangentic_window_api::messages::dictation::GetInfo;
 use serde_json::json;
 
 use crate::app::use_settings_tabs_app;

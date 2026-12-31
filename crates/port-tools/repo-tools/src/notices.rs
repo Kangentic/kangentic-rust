@@ -26,7 +26,7 @@ pub const REPO_FILE: &str = "THIRD_PARTY_NOTICES";
 
 /// The programs in a package that run on the computer that builds, and those of the page.
 const PROGRAMS: [&str; 2] = ["kangentic-app", "kangentic-agent-core"];
-const PAGES: [&str; 2] = ["kangentic-app", "kangentic-artifact-viewer"];
+const PAGES: [&str; 2] = ["kangentic-app", "kangentic-artifact-page"];
 
 const OF_A_PACKAGE: &str = "This program holds code, data and libraries of others. Each part names them, and then their license.";
 const OF_THE_REPO: &str = "\

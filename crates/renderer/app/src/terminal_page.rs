@@ -8,11 +8,6 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use futures_channel::oneshot;
 use futures_util::future::LocalBoxFuture;
-use kangentic_artifact_viewer::bridge::messages::clipboard::{ReadImage, WriteText};
-use kangentic_artifact_viewer::bridge::messages::sessions::{
-    CopyFileToHost, NotifyUserInterrupt, ResolveLinkPaths, RevealLinkPath,
-};
-use kangentic_artifact_viewer::bridge::pty_port::{PtyPort, PtyPortClient};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::Number;
 use kangentic_ui_common::faults::Faults;
@@ -41,6 +36,11 @@ use kangentic_ui_utils_text::terminal_webgl::WebglAttachments;
 use kangentic_ui_utils_text::tooltip::TipSlot;
 use kangentic_ui_window_manager::terminal::browser::PageElement;
 use kangentic_ui_window_manager::terminal::manager_resize_gate::ManagerResizeGate;
+use kangentic_window_api::messages::clipboard::{ReadImage, WriteText};
+use kangentic_window_api::messages::sessions::{
+    CopyFileToHost, NotifyUserInterrupt, ResolveLinkPaths, RevealLinkPath,
+};
+use kangentic_window_api::pty_port::{PtyPort, PtyPortClient};
 
 use wasm_bindgen_futures::JsFuture;
 

@@ -1,9 +1,6 @@
 //! What the main process tells about the computer, artifacts, agents and accounts, and a click on a notice of the
 //! desktop.
 
-use kangentic_artifact_viewer::bridge::messages::{
-    accounts, agents, config, leftover_processes, local_artifacts, notifications,
-};
 use kangentic_i18n::t;
 use kangentic_shared_domain::notifications::COMMAND_TERMINAL_NOTIFICATION_TASK_ID;
 use kangentic_shared_types::{AgentAccountContinuationReason, AgentAccountsAllFull};
@@ -16,6 +13,9 @@ use kangentic_ui_hooks::window::HooksWindow as _;
 use kangentic_ui_stores::toasts::{Callback, NewToast, ToastAction, ToastActionIcon, ToastStay};
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::Subscription;
+use kangentic_window_api::messages::{
+    accounts, agents, config, leftover_processes, local_artifacts, notifications,
+};
 
 use super::toasts::{REASON_MS, lasting, opening, saying};
 use crate::main_window::MainWindow;

@@ -6,7 +6,6 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use futures_util::FutureExt;
-use kangentic_artifact_viewer::bridge::messages::tasks;
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
@@ -32,6 +31,7 @@ use kangentic_ui_stores::workflows_page::WorkflowsPageView;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::screen::{BOARD, use_effect_on, use_shown};
 use kangentic_ui_stores_board::window::ToastVariant;
+use kangentic_window_api::messages::tasks;
 use serde_json::{Map, Value, json};
 
 use crate::app::{WorkflowsApp, use_workflows_app};

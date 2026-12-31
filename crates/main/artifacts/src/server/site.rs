@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::ops::RangeInclusive;
 use std::sync::{Arc, Mutex};
 
+use crate::board_script::{before_body_end, board_height_reporter};
 use async_trait::async_trait;
 use bytes::Bytes;
 use indexmap::IndexMap;
@@ -13,7 +14,6 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports,
 };
-use kangentic_artifact_viewer::board_script::{before_body_end, board_height_reporter};
 use kangentic_protocol::crypto::primitives::bytes_to_hex;
 use kangentic_shared_content::artifacts::local_artifacts::{
     MAX_ARTIFACT_FILE_BYTES, MAX_ARTIFACT_FILES, VersionDigest,

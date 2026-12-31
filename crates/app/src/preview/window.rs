@@ -194,7 +194,7 @@ impl MinimizableWindow for Hidden {
 
 #[cfg(test)]
 mod tests {
-    use kangentic_artifact_viewer::bridge::window_start::WindowStart;
+    use kangentic_window_api::window_start::WindowStart;
 
     use super::*;
     use crate::dev::IS_DEV;

@@ -2,7 +2,6 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::pop_out::AwaitAdoption;
 use kangentic_i18n::language;
 use kangentic_shared_domain::browser::parse_command_terminal_browser_owner;
 use kangentic_shared_domain::command_terminal::command_terminal_display_name;
@@ -11,6 +10,7 @@ use kangentic_shared_domain::pop_out::{
 };
 use kangentic_shared_domain::sessions::find_live_command_terminal_session;
 use kangentic_shared_types::{PopOutAdoption, PopOutDescriptor, PopOutKind};
+use kangentic_window_api::messages::pop_out::AwaitAdoption;
 use serde_json::Value;
 
 use super::app::use_pop_out_app;

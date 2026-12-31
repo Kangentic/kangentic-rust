@@ -134,7 +134,7 @@ protect holds as it did. Read them with this in mind:
   `executeJavaScript` runs the renderer's own guest scripts in that page, as Electron runs them in
   the guest's main world, so the annotation layer and Inspect draw for real, and `demo/boot.js`
   counts what the guest's own `createElement` makes as the page's. The Artifacts view's
-  `<webview>` loads the real viewer page (`crates/artifact-viewer/`), which the build emits beside a
+  `<webview>` loads the real viewer page (`crates/renderer/artifact-page/`), which the build emits beside a
   canvas an agent saved in a recording (`fixtures/demo/artifacts/`, read back by
   `scripts/lib/demo-mcp-capture.mjs` from the save it made against a `/preview`, never written by
   hand). Its times are moved to one minute before the frame's clock as it is read back. Each board

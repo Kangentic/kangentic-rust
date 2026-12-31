@@ -9,7 +9,6 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
-use kangentic_artifact_viewer::bridge::messages::Push;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::pop_out::task_detail_pop_out_key;
@@ -32,6 +31,7 @@ use kangentic_ui_utils_board::overlay_gate::OverlayGate;
 use kangentic_ui_utils_text::page::Timers;
 use kangentic_ui_utils_text::terminal_layout_transition::TerminalLayouts;
 use kangentic_ui_utils_text::window_closing::WindowClosing;
+use kangentic_window_api::messages::Push;
 use serde_json::Value;
 
 use crate::dnd::gesture_page::BrowserGestures;

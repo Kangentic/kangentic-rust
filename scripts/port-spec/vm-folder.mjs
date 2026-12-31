@@ -34,7 +34,7 @@ export const COPIED = [
   'scripts/lib/build-environment.mjs',
   'scripts/port-libraries.mjs',
   'scripts/port-run-copy.mjs',
-  'crates/artifact-viewer/fixtures',
+  'crates/shared/window-api/fixtures',
   // The list of all files is read from here too.
   ...Object.values(RUST_FOLDERS),
   '.vite/build',

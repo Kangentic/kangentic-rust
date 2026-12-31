@@ -25,7 +25,6 @@ use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::shared::paths::is_same_path;
 use kangentic_agent_core::agent_list::AgentList;
 use kangentic_analytics::analytics::handled_report::ErrorReports;
-use kangentic_artifact_viewer::bridge::messages::ssh;
 use kangentic_automations::ChokepointReports;
 use kangentic_boards_shared::outside::{Http, HttpRequest};
 use kangentic_config::config::{HostTeamFile, HostTeamFiles, HostTeamRead, HostTeamWrite};
@@ -78,6 +77,7 @@ use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserConfigurationError;
 use kangentic_shared_types::{Project, ProjectRemote, ipc};
 use kangentic_transition_engine::spawn_progress::SpawnProgress;
+use kangentic_window_api::messages::ssh;
 use tokio::runtime::Handle;
 use tokio::sync::oneshot;
 

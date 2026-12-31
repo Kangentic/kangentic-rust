@@ -7,7 +7,6 @@ use dioxus::prelude::*;
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use indexmap::{IndexMap, IndexSet};
-use kangentic_artifact_viewer::bridge::messages::projects::SearchEntries;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     AgentDetectionInfo, AppConfigAutomation, AppConfigBacklogPriority, PRMergeReadiness, PRState,
@@ -52,6 +51,7 @@ use kangentic_ui_utils_board::overlay_gate::OverlayGate;
 use kangentic_ui_utils_text::icon_registry::{ICON_CATALOG_TEXT, IconCatalogSource};
 use kangentic_ui_utils_text::link_open::LinkTarget;
 use kangentic_ui_window_manager::terminal::browser::BrowserWindow;
+use kangentic_window_api::messages::projects::SearchEntries;
 use wasm_bindgen::JsCast as _;
 use web_sys::HtmlTextAreaElement;
 

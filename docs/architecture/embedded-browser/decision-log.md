@@ -38,7 +38,7 @@ sources:
   - resource: crates/main/agent/common/src/agent/browser_policy_hook.rs
   - resource: crates/main/agent/mcp-http/src/browser_tools.rs
   - resource: crates/main/pty/host/src/dev_ports.rs
-  - resource: crates/artifact-viewer/src/bridge/guest.rs
+  - resource: crates/main/browser/sessions/src/guest_page_script.rs
   - resource: crates/shared/domain/src/browser/owner.rs
   - resource: crates/shared/domain/src/browser/zoom.rs
   - resource: crates/renderer/components/browser/src/
@@ -585,7 +585,7 @@ Task #1290. An agent opened a `for-user` pane, asked the owner to sign in, and t
 
 Task #1304. A sign-in page asks for a passkey as it loads (`navigator.credentials.get({ mediation: 'conditional' })`), so that a saved one can show in the email field's autofill. Chrome keeps that silent. A browser inside an app has no such list, and on 0.74.0 Windows drew "Choose a passkey" at once, on every Google, GitHub and Microsoft sign-in page the owner opened.
 
-*The mechanism.* `guest_page_script` (`crates/artifact-viewer/src/bridge/guest.rs`) runs before the page's first script, in every frame of a pane, a popup and a hidden page:
+*The mechanism.* `guest_page_script` (`crates/main/browser/sessions/src/guest_page_script.rs`) runs before the page's first script, in every frame of a pane, a popup and a hidden page:
 
 - `isConditionalMediationAvailable()` answers false, and `getClientCapabilities()` says no to `conditionalGet` and `conditionalCreate`.
 - A request with `mediation: 'conditional'` is held, not sent. It stays open until its `signal` aborts, and then rejects with the signal's reason, which is what Chrome does when nothing is picked. Any other request goes on unchanged, so a click on "Sign in with a passkey" reaches the system.

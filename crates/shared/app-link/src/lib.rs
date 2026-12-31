@@ -1,5 +1,5 @@
 //! What the three programs of the app say to each other beside the messages of the original, which are in
-//! `kangentic-artifact-viewer`: the page, the window's program and the core.
+//! `kangentic-window-api`: the page, the window's program and the core.
 //!
 //! - [`messages`]: between the page and the core. [`page_logged`] is one more of them.
 //! - `window_messages`: between the window's program and the core. The page has none of it.

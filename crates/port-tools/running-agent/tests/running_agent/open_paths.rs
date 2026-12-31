@@ -4,8 +4,8 @@
 //! terminal that gets another size, a task whose agent is unknown after a restart, an agent that
 //! has lost its conversation, and the last lines of an agent in the Agent Monitor.
 
-use kangentic_artifact_viewer::bridge::messages::accounts;
 use kangentic_core_link::Follower;
+use kangentic_window_api::messages::accounts;
 
 use super::agents::{also_in_the_agent, found, runs, type_in_terminal};
 use super::between_agents::tell_hooks;

@@ -2,7 +2,6 @@
 
 use std::rc::Rc;
 
-use kangentic_artifact_viewer::bridge::messages::shell::ShowItemInFolder;
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::Number;
@@ -14,6 +13,7 @@ use kangentic_ui_stores::toasts::{Callback, NewToast, ToastAction, ToastStay, To
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_utils_board::open::{self, PersistentToastInput, TimedToastInput};
 use kangentic_ui_utils_text::open::{OpeningToast, OpeningToasts};
+use kangentic_window_api::messages::shell::ShowItemInFolder;
 
 const NOT_SAVED_TOAST_MS: f64 = 12_000.0;
 

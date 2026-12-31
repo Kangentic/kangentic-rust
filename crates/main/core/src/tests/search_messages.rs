@@ -1,8 +1,8 @@
 //! The messages about the search and the Knowledge Graph, asked of the running core over real databases and files. What
 //! is expected is what the handlers of `search.ts` do.
 
-use kangentic_artifact_viewer::bridge::messages::{knowledge_graph, search};
 use kangentic_shared_types::SearchHit;
+use kangentic_window_api::messages::{knowledge_graph, search};
 
 use super::git_messages::fill_repository;
 use super::tool_server_asked::Agent;

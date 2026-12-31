@@ -5,7 +5,6 @@ use std::rc::Rc;
 
 use dioxus::core::schedule_update;
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::mcp_server::CheckConnection;
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::reported_failure_marker::rejection_message;
 use kangentic_shared_types::{AppConfig, Is, McpConnectionCheck, McpServerCheckConnectionOptions};
@@ -26,6 +25,7 @@ use kangentic_ui_settings_panel::settings::settings_search::use_setting_visible;
 use kangentic_ui_settings_panel::settings::shared::ReportedError;
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
+use kangentic_window_api::messages::mcp_server::CheckConnection;
 
 use crate::tile::{glyph, ids, saves, tile};
 

@@ -2,7 +2,6 @@
 
 use std::rc::Rc;
 
-use kangentic_artifact_viewer::bridge::messages::tasks;
 use kangentic_i18n::t;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
@@ -13,6 +12,7 @@ use kangentic_ui_hooks::stop_script_toast::stop_script_failure_body;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::Subscription;
+use kangentic_window_api::messages::tasks;
 
 use super::notifier::{Notice, Notifier};
 use super::projects::reload_board;

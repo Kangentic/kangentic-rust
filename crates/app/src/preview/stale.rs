@@ -11,7 +11,7 @@ use super::parts::shows_in_page;
 const PROGRAM: &str = "main";
 const PAGE: &str = "page";
 /// In every list that has the sources of the page that shows an artifact.
-const VIEWER: &str = "crates/artifact-viewer/examples/build-page.rs";
+const VIEWER: &str = "crates/renderer/artifact-page/examples/build-page.rs";
 
 /// One program.
 #[derive(Debug, Clone)]

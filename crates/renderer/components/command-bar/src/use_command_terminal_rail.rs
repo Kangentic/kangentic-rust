@@ -7,7 +7,6 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::config::GetGlobal;
 use kangentic_shared_domain::command_terminal::{
     COMMAND_RAIL_COLLAPSED_WIDTH_PX, COMMAND_RAIL_MAX_WIDTH_PX, COMMAND_RAIL_MIN_WIDTH_PX,
     resolve_rail_width, saved_rail_width,
@@ -21,6 +20,7 @@ use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use kangentic_ui_utils_board::folding_edge_drag::{FoldingEdgeDrag, resolve_folding_edge_drag};
 use kangentic_ui_window_manager::dnd::gesture_page::Pointer;
 use kangentic_ui_window_manager::terminal::manager_resize_gate::ManagerResizeGesture;
+use kangentic_window_api::messages::config::GetGlobal;
 use wasm_bindgen::JsCast;
 use web_sys::HtmlElement;
 

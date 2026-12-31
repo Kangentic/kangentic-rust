@@ -2,10 +2,10 @@
 //! and files. What is expected is what `transcripts.ts`, `usage-stats.ts` and `system.ts` do.
 
 use kangentic_agent_common::files::Files as _;
-use kangentic_artifact_viewer::bridge::messages::{
+use kangentic_startup::files::OwnFiles;
+use kangentic_window_api::messages::{
     agent, agents, app, handoffs, keybindings, sessions, shell, transcripts, usage,
 };
-use kangentic_startup::files::OwnFiles;
 
 use super::*;
 

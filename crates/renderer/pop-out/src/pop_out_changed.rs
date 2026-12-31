@@ -1,11 +1,11 @@
 use std::collections::HashSet;
 
-use kangentic_artifact_viewer::bridge::messages::monitor;
 use kangentic_shared_domain::pop_out::{
     parse_pop_out_instance_key, parse_project_pop_out_instance_key,
     shell_pane_owner_from_pop_out_params,
 };
 use kangentic_shared_types::{PopOutKind, PopOutTaskParams};
+use kangentic_window_api::messages::monitor;
 
 use super::app::PopOutApp;
 use kangentic_ui_stores_board::sessions::{

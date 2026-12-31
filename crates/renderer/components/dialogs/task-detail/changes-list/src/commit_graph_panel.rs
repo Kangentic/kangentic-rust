@@ -4,7 +4,6 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::git::CommitGraph;
 use kangentic_i18n::t;
 use kangentic_shared_types::{
     GitCommitGraphCommit, GitCommitGraphInput, GitCommitGraphResult, GitTaskChangesEmptyReason,
@@ -24,6 +23,7 @@ use kangentic_ui_kit::{Icon, use_core};
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::screen::{Life, Screens, ask, use_effect_on};
 use kangentic_ui_task_detail::completed::completed_changes_empty::empty_reason_copy;
+use kangentic_window_api::messages::git::CommitGraph;
 
 use crate::commit_graph_svg::{CommitGraphSvg, ROW_HEIGHT_PX, lane_color};
 use crate::outside::use_outside;
