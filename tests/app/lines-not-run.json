@@ -1733,7 +1733,7 @@
     "function": "TransportFactory::transport",
     "kind": "container",
     "most": 8,
-    "reason": "It only hands the dial to the relay socket. tests/app/end-to-end/phone-link.spec.ts counts the calls a stand-in relay gets and checks that each is open, so it fails without it."
+    "reason": "It only hands the dial to the relay socket. crates/port-tools/screen-tests/tests/end_to_end/files/phone_link.rs counts the calls a stand-in relay gets and checks that each is open, so it fails without it."
   },
   {
     "file": "crates/main/ipc/handlers/src/register_all/answers/terminals.rs",
@@ -2111,7 +2111,7 @@
     "function": "Rc::reap",
     "kind": "container",
     "most": 13,
-    "reason": "It only hands the reap on to TaskCleanup. tests/app/end-to-end/command-terminal-restart.spec.ts waits for the process that a Command Terminal's agent left to end, so it fails without it."
+    "reason": "It only hands the reap on to TaskCleanup. crates/port-tools/screen-tests/tests/end_to_end/files/command_terminal_restart.rs waits for the process that a Command Terminal's agent left to end, so it fails without it."
   },
   {
     "file": "crates/main/ipc/session-handlers/src/system/notifications.rs",
@@ -4407,7 +4407,7 @@
     "function": "AppTaskResumes::resume_on_open",
     "kind": "container",
     "most": 6,
-    "reason": "It hands one call on to a part that needs a running app. tests/app/end-to-end/moves-by-tool-and-drag.spec.ts fails without it: it opens a task and waits for its agent to start."
+    "reason": "It hands one call on to a part that needs a running app. crates/port-tools/screen-tests/tests/end_to_end/files/moves_by_tool_and_drag.rs fails without it: it opens a task and waits for its agent to start."
   },
   {
     "file": "crates/main/ipc/task-handlers/src/pop_out.rs",
@@ -4421,7 +4421,7 @@
     "function": "TaskCleanup::delete_worktree",
     "kind": "container",
     "most": 17,
-    "reason": "It hands one call on to a part that needs a running app. tests/app/end-to-end/done-worktree-lifecycle.spec.ts fails without it: a move to Done has to take the worktree's folder away."
+    "reason": "It hands one call on to a part that needs a running app. crates/port-tools/screen-tests/tests/end_to_end/files/done_worktree_lifecycle.rs fails without it: a move to Done has to take the worktree's folder away."
   },
   {
     "file": "crates/main/ipc/handlers/src/register_all/messages/tasks.rs",
@@ -6577,7 +6577,7 @@
     "function": "core_parts",
     "kind": "container",
     "most": 71,
-    "reason": "The core of the app's own terminal host, with real terminals and programs. tests/app/end-to-end/moves-by-tool-and-drag.spec.ts fails without it: an agent has to start in a terminal of that host."
+    "reason": "The core of the app's own terminal host, with real terminals and programs. crates/port-tools/screen-tests/tests/end_to_end/files/moves_by_tool_and_drag.rs fails without it: an agent has to start in a terminal of that host."
   },
   {
     "file": "crates/main/agent/core/src/project_context/services.rs",

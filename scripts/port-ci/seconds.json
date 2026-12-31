@@ -24,7 +24,7 @@
    "seconds": 53.4,
    "tests": 7
   },
-  "e2e/background-shell-idle.spec.ts": {
+  "e2e/background_shell_idle.rs": {
    "seconds": 11,
    "tests": 3
   },
@@ -36,11 +36,11 @@
    "seconds": 7.4,
    "tests": 1
   },
-  "e2e/browser-ctrl-enter-pty.spec.ts": {
+  "e2e/browser_ctrl_enter_pty.rs": {
    "seconds": 3.5,
    "tests": 1
   },
-  "e2e/bulk-delete-worktrees.spec.ts": {
+  "e2e/bulk_delete_worktrees.rs": {
    "seconds": 1.7,
    "tests": 1
   },
@@ -60,11 +60,11 @@
    "seconds": 2.5,
    "tests": 4
   },
-  "e2e/command-terminal-reload-recovery.spec.ts": {
+  "e2e/command_terminal_reload_recovery.rs": {
    "seconds": 2.3,
    "tests": 1
   },
-  "e2e/command-terminal-restart.spec.ts": {
+  "e2e/command_terminal_restart.rs": {
    "seconds": 26.1,
    "tests": 2
   },
@@ -72,7 +72,7 @@
    "seconds": 2.3,
    "tests": 1
   },
-  "e2e/conversation-memory-search.spec.ts": {
+  "e2e/conversation_memory_search.rs": {
    "seconds": 1.7,
    "tests": 1
   },
@@ -96,11 +96,11 @@
    "seconds": 0,
    "tests": 1
   },
-  "e2e/done-worktree-lifecycle.spec.ts": {
+  "e2e/done_worktree_lifecycle.rs": {
    "seconds": 2.9,
    "tests": 2
   },
-  "e2e/finished-task-record.spec.ts": {
+  "e2e/finished_task_record.rs": {
    "seconds": 4.8,
    "tests": 1
   },
@@ -116,11 +116,11 @@
    "seconds": 17.9,
    "tests": 3
   },
-  "e2e/moves-by-tool-and-drag.spec.ts": {
+  "e2e/moves_by_tool_and_drag.rs": {
    "seconds": 53.6,
    "tests": 3
   },
-  "e2e/nothing-leaves.spec.ts": {
+  "e2e/nothing_leaves.rs": {
    "seconds": 6.9,
    "tests": 1
   },
@@ -128,7 +128,7 @@
    "seconds": 6.3,
    "tests": 3
   },
-  "e2e/other-project.spec.ts": {
+  "e2e/other_project.rs": {
    "seconds": 32.5,
    "tests": 4
   },
@@ -136,15 +136,15 @@
    "seconds": 25.6,
    "tests": 3
   },
-  "e2e/phone-link.spec.ts": {
+  "e2e/phone_link.rs": {
    "seconds": 1.9,
    "tests": 1
   },
-  "e2e/project-delete.spec.ts": {
+  "e2e/project_delete.rs": {
    "seconds": 7.7,
    "tests": 3
   },
-  "e2e/project-folder-ownership.spec.ts": {
+  "e2e/project_folder_ownership.rs": {
    "seconds": 9.3,
    "tests": 2
   },
@@ -188,7 +188,7 @@
    "seconds": 9.9,
    "tests": 4
   },
-  "e2e/settings-after-restart.spec.ts": {
+  "e2e/settings_after_restart.rs": {
    "seconds": 31,
    "tests": 5
   },
@@ -200,11 +200,11 @@
    "seconds": 4.1,
    "tests": 1
   },
-  "e2e/task-delete.spec.ts": {
+  "e2e/task_delete.rs": {
    "seconds": 5.1,
    "tests": 4
   },
-  "e2e/task-process-reap.spec.ts": {
+  "e2e/task_process_reap.rs": {
    "seconds": 8.9,
    "tests": 1
   },
@@ -240,7 +240,7 @@
    "seconds": 13.5,
    "tests": 2
   },
-  "e2e/two-programs.rust.spec.ts": {
+  "e2e/two_programs_rust_only.rs": {
    "seconds": 5.2,
    "tests": 1
   },

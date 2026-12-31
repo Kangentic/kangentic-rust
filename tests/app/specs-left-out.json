@@ -12,7 +12,7 @@
     "proof": "crates/artifact-viewer/src/bridge/local_fonts.rs has the list and its order, from a recording. The real window may read them: `node crates/app/compare-columns.mjs look settings night \"scene=fonts\"` opens the font picker of Settings in both programs, and the list is the same."
   },
   {
-    "file": "e2e/project-folder-ownership.spec.ts",
+    "file": "e2e/project_folder_ownership.rs",
     "case": "a project folder across launches > a second instance on a copy of the index sweeps nothing, and the owner still does",
     "reason": "It opens one project from two data folders. The port opens only projects inside the test folder of its own data folder, so the second program refuses this one before it looks who owns it.",
     "proof": "`the_owner_keeps_the_folder_and_a_copy_of_its_database_does_not_get_it` in crates/main/git/worktrees/src/project_ownership.rs says whose a folder is. `opens_a_project` in crates/main/ipc/task-handlers/src/tests/projects.rs replays a recording where a folder of another database is opened and not swept. `each_kind_of_orphan_goes_its_own_way` in crates/main/transition-engine/engine/tests/recordings/pruning.rs has what the owner sweeps."
@@ -222,7 +222,7 @@
     "proof": "With `--devtools` the page is a development build, and GitHub plays that one."
   },
   {
-    "file": "e2e/command-terminal-restart.spec.ts",
+    "file": "e2e/command_terminal_restart.rs",
     "case": "Command Terminal restart > a real pty host crash brings the terminal back in its slot, under its tag",
     "reason": "It finds the process with the terminals through Electron's own list of processes (`app.getAppMetrics`). The port's terminals run in a process that Electron does not know.",
     "proof": "`a_terminal_comes_back_in_its_slot_when_the_process_with_the_terminals_is_gone` in crates/port-tools/running-agent/tests/running_agent/agents.rs ends the real process in the container, and looks for the same slot, tag and conversation."
