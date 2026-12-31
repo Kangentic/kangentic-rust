@@ -43,6 +43,10 @@ const ROWS = [
   ['click', 'A click by an agent', 'ms'],
   ['read', 'A read by an agent', 'ms'],
   ['picture', 'A picture by an agent', 'ms'],
+  ['wait', 'A wait by an agent, for what is there', 'ms'],
+  ['load', 'A page loaded by an agent: the answer', 'ms'],
+  ['loadShown', 'A page loaded by an agent, until it shows: the same site', 'ms'],
+  ['siteShown', 'A page loaded by an agent, until it shows: another site', 'ms'],
   ['heavyFirst', 'Heavy page loaded: the first pane', 'ms'],
   ['heavyOther', 'Heavy page loaded: the first pane of another task', 'ms'],
   ['heavyAgain', 'Heavy page loaded: a task that had one before', 'ms'],
@@ -89,16 +93,20 @@ rows.innerHTML = Array.from({ length: 3000 }, (_, i) => \`<tr><td>\${i}</td><td>
 window.kept = new Float64Array(2000000).fill(1.5); window.ticks = 0;
 setInterval(() => { ticks++; count.textContent = ticks; rows.rows[ticks % 3000].cells[1].textContent = 'changed ' + ticks; }, 250);</script>`;
 const told = new Map();
-const site = http.createServer((request, response) => {
+const answerPage = (request, response) => {
   const { pathname, search } = new URL(request.url, 'http://127.0.0.1');
   if (pathname !== '/told') return void response.writeHead(200, { 'Content-Type': 'text/html' }).end(pathname === '/heavy' ? HEAVY : LIGHT);
   let body = '';
   request.on('data', (part) => { body += part; });
   request.on('end', () => { told.set(search, JSON.parse(body)); response.end(); });
   return undefined;
-});
+};
+const [site, otherSite] = [http.createServer(answerPage), http.createServer(answerPage)];
 await new Promise((resolve) => { site.listen(0, '127.0.0.1', resolve); });
+await new Promise((resolve) => { otherSite.listen(0, '127.0.0.2', resolve); });
 const SITE = `http://127.0.0.1:${site.address().port}`;
+/** Another address is another site, so the browser changes the process of the page. */
+const OTHER_SITE = `http://127.0.0.2:${otherSite.address().port}`;
 let visit = 0;
 
 const until = async (what, find, timeoutMs = 20_000) => {
@@ -222,7 +230,7 @@ const closePane = ({ page, isPort }, at) => page.evaluate(async ([isOfPort, key]
 
 const PARTS = {
   async panes(run, taskOf) {
-    const values = { paneFirst: [], paneLater: [], click: [], read: [], picture: [] };
+    const values = { paneFirst: [], paneLater: [], click: [], read: [], picture: [], wait: [], load: [], loadShown: [], siteShown: [] };
     values.paneFirst.push((await openPane(run, 0, '/light', { taskId: taskOf.id })).shown);
     for (let at = 1; at <= 4; at += 1) {
       await sleep(500);
@@ -236,12 +244,34 @@ const PARTS = {
       [`click ${at}`, 'kangentic_browser_click', { ...own, selector: '#go' }],
       [`read ${at}`, 'kangentic_browser_query_dom', { ...own, selector: '#head' }],
       [`picture ${at}`, 'kangentic_browser_screenshot', { ...own, format: 'png' }],
+      [`wait ${at}`, 'kangentic_browser_wait', { ...own, selector: '#head' }],
     ]).flat();
     const answers = await callTools(run, calls, { onTime: (name, milliseconds) => { times[name] = milliseconds; } });
     const failed = Object.entries(answers).find(([, answer]) => !answer?.content || answer.isError);
     if (failed) throw new Error(`a tool failed: ${JSON.stringify(failed).slice(0, 500)}`);
     // The first of each attaches to the page.
-    for (const kind of ['click', 'read', 'picture']) for (let at = 1; at <= 10; at += 1) values[kind].push(times[`${kind} ${at}`]);
+    for (const kind of ['click', 'read', 'picture', 'wait']) for (let at = 1; at <= 10; at += 1) values[kind].push(times[`${kind} ${at}`]);
+    // The pane is on the first site. So each pair stays on its site once and then leaves it.
+    for (const address of [SITE, OTHER_SITE, OTHER_SITE, SITE, SITE, OTHER_SITE, OTHER_SITE, SITE]) {
+      visit += 1;
+      const search = `?${visit}`;
+      const isSame = address === values.lastSite || values.lastSite === undefined;
+      values.lastSite = address;
+      let asked = 0;
+      // The first call of a row waits up to 2 s for a screen that says it is ready, and a bare pane has none. So a click goes ahead.
+      const answer = (await callTools(run, [['before', 'kangentic_browser_click', { ...own, selector: '#go' }],
+        ['load', 'kangentic_browser_navigate', { ...own, url: `${address}/light${search}` }]], {
+        onTime: (name, milliseconds) => {
+          if (name === 'before') asked = Date.now();
+          else if (isSame) values.load.push(milliseconds);
+        },
+      })).load;
+      if (!answer?.content || answer.isError) throw new Error(`a page was not loaded: ${JSON.stringify(answer).slice(0, 500)}`);
+      const { shown } = await until('the page an agent loads', () => told.get(search));
+      values[isSame ? 'loadShown' : 'siteShown'].push(shown - asked);
+      await sleep(500);
+    }
+    delete values.lastSite;
     return values;
   },
 
@@ -534,8 +564,10 @@ try {
   console.error(error);
   process.exitCode = 1;
 } finally {
-  site.closeAllConnections();
-  site.close();
+  for (const server of [site, otherSite]) {
+    server.closeAllConnections();
+    server.close();
+  }
   try {
     if (options.out && !options.work) fs.rmSync(work, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
   } catch (error) {

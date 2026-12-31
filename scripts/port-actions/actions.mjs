@@ -9,7 +9,7 @@ import { sleep } from '../port-bench/cdp.mjs';
 import { drawsAtFullRate, droppedShare, median, summarizeFrames } from '../port-bench/numbers.mjs';
 import { framesBetween, pageNow, startFrameLog, stopFrameLog } from '../port-bench/page-probes.mjs';
 import { CHANGED_TEXT, SEARCH_WORD } from '../port-bench/seed.mjs';
-import { clickOn, ESCAPE, findPlace, shows, timeClick, timeKey, waitUntilShown } from './press.mjs';
+import { clickOn, ESCAPE, findPlace, installClock, shows, timeClick, timeKey, waitUntilShown } from './press.mjs';
 import { watchCost } from './running-cost.mjs';
 import { conversationsIndexed, LAST_WORDS, LONG_LANE } from './seed.mjs';
 import { timeTool } from './tool-calls.mjs';
@@ -21,6 +21,9 @@ const TASK_WINDOW = id('task-detail-dialog');
 const CLOSE_TASK = id('task-detail-close');
 const CARD = '[data-swimlane-name] [data-task-id]';
 const DIFF = id('diff-editor-area');
+const NEW_TASK = '[data-swimlane-name="To Do"] [data-testid="swimlane-add-task"]';
+const NEW_TASK_DIALOG = id('new-task-dialog');
+const PANEL_KEY = { key: 'P', code: 'KeyP', keyCode: 80, modifiers: 2 | 8 };
 export const SETTINGS_TABS = [
   'general', 'theme', 'agent', 'git', 'browser', 'shortcuts', 'boardPrompts', 'accounts', 'board', 'task', 'changes',
   'terminal', 'behavior', 'performance', 'hotkeys', 'notifications', 'language', 'workflows', 'dictation',
@@ -56,6 +59,8 @@ function recordTimes(record, name, times) {
 }
 
 const TASK_SHOWN = { present: [TASK_WINDOW, id('changes-toggle')] };
+const PANEL_SHOWN = { present: [id('command-terminal-panel'), id('command-terminal-start-new')] };
+const FORM_SHOWN = { present: [TASK_WINDOW, id('task-detail-edit-scroll'), id('task-description')] };
 
 /** Look a task up in Quick Find, and give the selector of its result. */
 export async function findTask({ page, program }, title) {
@@ -80,7 +85,7 @@ async function openTask(context) {
     {
       name: 'Open a task from its card (its form)',
       find: (index) => cardOf(cards['To Do'].at(-1 - index)),
-      shown: { present: [TASK_WINDOW, id('task-detail-edit-scroll'), id('task-description')] },
+      shown: FORM_SHOWN,
     },
     { name: 'Open a task from Quick Find (its window)', find: (index) => findTask(context, `Executing card ${12 + index}:`), shown: TASK_SHOWN },
     // The badge on its Changes button comes last, because it waits for git.
@@ -152,9 +157,9 @@ async function railPages({ page, record, note }) {
 }
 
 async function settingsAndNewTask({ page, record, note }) {
-  const dialog = id('new-task-dialog');
+  const dialog = NEW_TASK_DIALOG;
   for (const round of ['the first', 'again']) {
-    const time = await timeClick(page, '[data-swimlane-name="To Do"] [data-testid="swimlane-add-task"]', { present: [dialog, `${dialog} button[type="submit"]`] });
+    const time = await timeClick(page, NEW_TASK, { present: [dialog, `${dialog} button[type="submit"]`] });
     note(`New Task, ${round}`, time);
     recordTimes(record, `New Task dialog, ${round}`, [time]);
     await page.press(ESCAPE);
@@ -352,6 +357,79 @@ async function tools({ seeded, record, holdMs }) {
   }
 }
 
+/** Record the one press of a start. */
+function recordFirst({ record, note }, name, time) {
+  note(name, time);
+  recordTimes(record, `The first thing after a start: ${name}`, [time]);
+}
+
+async function firstForm(context) {
+  const { page, seeded } = context;
+  recordFirst(context, 'a task from its card (its form)', await timeClick(page, cardOf(seeded.projects.bench.cards['To Do'].at(-1)), FORM_SHOWN));
+}
+
+async function firstFind(context) {
+  const { page, program } = context;
+  recordFirst(context, 'the window of Quick Find', await timeKey(page, program.screen.searchKey, { present: [program.screen.searchInput] }));
+}
+
+/** The dialog opens with no clock. The time is that of its button, until the board has the card. */
+async function firstNewTask(context) {
+  const { page } = context;
+  const title = 'A task made by the bench';
+  await clickOn(page, NEW_TASK);
+  await clickOn(page, `${NEW_TASK_DIALOG} input[type="text"]`);
+  await page.type(title);
+  await sleep(500);
+  recordFirst(context, 'a new task, until its card', await timeClick(page, `${NEW_TASK_DIALOG} button[type="submit"]`, { text: [{ selector: CARD, has: title }] }));
+}
+
+/** Runs in the port's page. A panel with no terminal asks for a shell ahead, and no shell may start here. */
+function holdShellBack() {
+  const { core } = window.__TAURI__;
+  const ask = core.invoke;
+  core.invoke = (command, members, ...rest) => (
+    command === 'core_request' && members.name === 'session:readyTransient' ? new Promise(() => {}) : ask(command, members, ...rest)
+  );
+}
+
+/** With no terminal in the project, so the panel is empty and neither program starts one. */
+async function firstPanel(context) {
+  const { page, program } = context;
+  if (program.kind === 'port') await page.evaluate(holdShellBack);
+  recordFirst(context, 'the Command Terminal panel', await timeKey(page, PANEL_KEY, PANEL_SHOWN));
+}
+
+/**
+ * Everything somebody may do first after a start, with no clock: a task's form, Quick Find, a task's window, a new task and
+ * the Command Terminal panel. `scripts/port-first-functions.mjs` records what the page runs for it.
+ */
+export async function openFirstThings(context) {
+  const { page, seeded } = context;
+  await page.evaluate(installClock, { holdMs: 0 });
+  await page.evaluate(holdShellBack);
+  await clickOn(page, cardOf(seeded.cards['To Do'].at(-1)));
+  await waitUntilShown(page, FORM_SHOWN);
+  await sleep(500);
+  await closeWindow(page);
+
+  await clickOn(page, await findTask(context, 'Executing card 1:'));
+  await waitUntilShown(page, TASK_SHOWN);
+  await sleep(500);
+  await closeWindow(page);
+
+  const title = 'A task made by the bench';
+  await clickOn(page, NEW_TASK);
+  await clickOn(page, `${NEW_TASK_DIALOG} input[type="text"]`);
+  await page.type(title);
+  await clickOn(page, `${NEW_TASK_DIALOG} button[type="submit"]`);
+  await waitUntilShown(page, { text: [{ selector: CARD, has: title }] });
+
+  await page.press(PANEL_KEY);
+  await waitUntilShown(page, PANEL_SHOWN);
+  await sleep(500);
+}
+
 const COST_SETTLE_MS = 20_000;
 
 async function runningCost({ running, home, record, note, costMs }) {
@@ -366,8 +444,8 @@ async function runningCost({ running, home, record, note, costMs }) {
 /**
  * Every probe, and in `rows` how each row of the goals begins that it answers. `needsAgents` marks the ones that
  * start agents or shells. They run in the test container only, through `scripts/port-actions/port-box-agents.mjs`.
- * `starts` says in which start of a program a probe runs. The ones that measure "the first time" share one start,
- * and the rest would disturb them.
+ * `starts` says in which start of a program a probe runs. The ones of `board` share one start, so "the first" is
+ * the first of its kind there. Each `first-` has a start of its own, because it is the first thing somebody does.
  */
 export const ACTIONS = [
   { id: 'open-task', rows: ['Open a task'], starts: 'board', run: openTask },
@@ -382,5 +460,7 @@ export const ACTIONS = [
   { id: 'pause-resume', rows: ['Pause 20 sessions'], needsAgents: true },
   { id: 'search-indexing', rows: ['Search while the index is built'], starts: 'unread', run: searchWhileIndexing },
   { id: 'tools', rows: ['A tool of an agent'], starts: 'board', run: tools },
+  ...Object.entries({ 'first-form': firstForm, 'first-find': firstFind, 'first-new-task': firstNewTask, 'first-panel': firstPanel })
+    .map(([name, run]) => ({ id: name, rows: ['The first thing after a start'], starts: name, run })),
   { id: 'idle', rows: ['Writes to the disk'], starts: 'idle', run: runningCost },
 ];
