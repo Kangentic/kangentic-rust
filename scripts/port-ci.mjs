@@ -376,8 +376,11 @@ async function ownParts(words) {
   return play(ownPartsSteps(words.length > 0 ? words : HELD));
 }
 
-/** In parts, as in the container: the program as one piece needs 12 to 16 GB, and the Macs of GitHub have 7. It starts a little later. */
-async function installer() {
+/** In parts, as in the container: the program as one piece needs 12 to 16 GB, and the Macs of GitHub have 7. It starts a little later.
+ *  With `--release` the account of a release signs, and the workflow has put it there. */
+async function installer(words) {
+  const isRelease = words.includes('--release');
+  if (words.length > (isRelease ? 1 : 0)) throw new Error('port-ci: installer takes --release and nothing else');
   if (process.platform === 'linux') throw new Error('Those of Linux are built in the test container: node scripts/port-box.mjs package');
   await fetchBundler(path.join(toolsFolder(), 'bin'));
   const chromium = process.env.CEF_PATH || path.join(toolsFolder(), 'cef');
@@ -386,10 +389,10 @@ async function installer() {
   const makesSigner = isWindows ? ['scripts/port-sign-windows.mjs', 'make-throwaway', certificate] : ['scripts/port-sign-mac.mjs', 'make-throwaway'];
   const failures = await play([
     { label: 'the files of Chromium', command: 'node', args: ['scripts/port-chromium.mjs', 'get', '--to', chromium], stopsTheRest: true },
-    { label: 'a certificate for this trial', command: 'node', args: makesSigner, stopsTheRest: true },
+    ...(isRelease ? [] : [{ label: 'a certificate for this trial', command: 'node', args: makesSigner, stopsTheRest: true }]),
     { label: 'the installer', command: 'cargo', args: ['run', '-p', APP, '--', 'package', '--built-screens', '--signed'], environment: { ...IN_PARTS, CEF_PATH: chromium } },
   ]);
-  if (failures.length === 0 && isWindows) {
+  if (failures.length === 0 && isWindows && !isRelease) {
     // The build empties this folder. Whoever tries the installer has to believe its signer first.
     const beside = path.join(ROOT, 'target', 'ship', 'bundle', 'signer');
     fs.mkdirSync(beside, { recursive: true });

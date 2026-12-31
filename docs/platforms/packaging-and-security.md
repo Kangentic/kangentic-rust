@@ -83,7 +83,7 @@ because an app with parts of Chromium does not start without one.
 ### Who signs
 
 `package --signed` signs every program and library. The names of the app decide who does. Those of a release take the accounts that sign 0.74.0, and such a build is
-refused without `--signed`. The names of this repository take a certificate that a computer of GitHub makes for a trial and that nobody else trusts.
+refused without `--signed`. Nobody signs a package of Linux, as nobody signs one of 0.74.0. The names of this repository take a certificate that a computer of GitHub makes for a trial and that nobody else trusts.
 
 - **On Windows** `scripts/port-sign-windows.mjs` signs the files beside the program first. Then Tauri's bundler calls it for the program, the uninstaller, the parts of
   the installer and the installer itself. A library that Microsoft signed keeps its signature.

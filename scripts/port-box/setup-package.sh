@@ -7,9 +7,24 @@ set -euo pipefail
 # As setup.sh has them.
 RUST=1.93.1
 RUSTUP=1.29.4
-RUSTUP_SHA256=dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13
 NODE=24.15.0
-NODE_SHA256=472655581fb851559730c48763e0c9d3bc25975c59d518003fc0849d3e4ba0f6
+# A package is built on the processor that it is for.
+case "$(uname -m)" in
+  x86_64)
+    NODE_KIND=x64
+    NODE_SHA256=472655581fb851559730c48763e0c9d3bc25975c59d518003fc0849d3e4ba0f6
+    RUSTUP_SHA256=dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13
+    ;;
+  aarch64)
+    NODE_KIND=arm64
+    NODE_SHA256=f3d5a797b5d210ce8e2cb265544c8e482eaedcb8aa409a8b46da7e8595d0dda0
+    RUSTUP_SHA256=62688ed6e38d7331725d3d7d6029811188350be85d74f07f6edf22929a8a9125
+    ;;
+  *)
+    echo "setup-package: there is no package for $(uname -m)" >&2
+    exit 1
+    ;;
+esac
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
@@ -27,11 +42,11 @@ fetch() {
   echo "$3  $2" | sha256sum --check --quiet
 }
 
-fetch "https://nodejs.org/dist/v$NODE/node-v$NODE-linux-x64.tar.xz" /tmp/node.tar.xz "$NODE_SHA256"
+fetch "https://nodejs.org/dist/v$NODE/node-v$NODE-linux-$NODE_KIND.tar.xz" /tmp/node.tar.xz "$NODE_SHA256"
 tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 --no-same-owner
 
 export RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo
-fetch "https://static.rust-lang.org/rustup/archive/$RUSTUP/x86_64-unknown-linux-gnu/rustup-init" /tmp/rustup-init "$RUSTUP_SHA256"
+fetch "https://static.rust-lang.org/rustup/archive/$RUSTUP/$(uname -m)-unknown-linux-gnu/rustup-init" /tmp/rustup-init "$RUSTUP_SHA256"
 chmod +x /tmp/rustup-init
 /tmp/rustup-init -y --no-modify-path --profile minimal --default-toolchain "$RUST"
 ln -s /opt/cargo/bin/* /usr/local/bin/

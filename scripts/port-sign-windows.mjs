@@ -4,6 +4,7 @@
  *   node scripts/port-sign-windows.mjs --as=<throwaway|released> <file or folder>...
  *   node scripts/port-sign-windows.mjs make-throwaway <file for its certificate>
  *   node scripts/port-sign-windows.mjs trust <certificate>...
+ *   node scripts/port-sign-windows.mjs sign-in
  *
  * `package --signed` calls the first one: once for the folder of files that it packs, and Tauri's bundler once for each file that
  * it makes. In a folder it signs only what nobody signed, so a library of Microsoft keeps its own signature.
@@ -11,6 +12,10 @@
  * `released` is the account that signs 0.74.0, called as `build/windowsSign.js` calls it. `throwaway` is a certificate that the
  * second command makes on the computer of a trial. Its key never leaves that computer. Another one that has to believe it is told by
  * the third command. These two change whom the computer trusts, so they run on a computer of GitHub only.
+ *
+ * A sign-in at Azure lasts about an hour, and a build longer. So `released` signs in again when little of that is left. The workflow
+ * of a release gives it what that takes: GitHub says to Azure which workflow this is, and there is no password. `sign-in` does only
+ * that, before the build begins.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -31,9 +36,9 @@ const TRIES = 4;
 
 export const quote = (text) => `'${String(text).replaceAll("'", "''")}'`;
 
-export function powershell(command) {
+export function powershell(command, more = {}) {
   return execFileSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', `$ErrorActionPreference = 'Stop'; ${command}`], {
-    encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'],
+    encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, ...more },
   }).trim();
 }
 
@@ -70,14 +75,43 @@ export function findSignTool(kits = path.join(process.env['ProgramFiles(x86)'] ?
 /** The names the account needs and nobody set. */
 export const missingOfAccount = (environment) => ACCOUNT.filter((name) => !environment[name]);
 
+const SIGNING_SERVICE = 'https://codesigning.azure.net';
+/** What a file may take, with every try. */
+const LEAST_LEFT_MS = 10 * 60_000;
+const SIGN_IN = ['ACTIONS_ID_TOKEN_REQUEST_URL', 'ACTIONS_ID_TOKEN_REQUEST_TOKEN', 'AZURE_CLIENT_ID', 'AZURE_TENANT_ID'];
+
+/** What Azure's own program says of the token for signing: the second it ends in, or nothing. */
+const askExpiry = () => powershell(`$ends = az account get-access-token --resource ${quote(SIGNING_SERVICE)} --query expires_on --output tsv 2>$null; if ($LASTEXITCODE -eq 0) { $ends }`);
+
+async function signInAtAzure({ ACTIONS_ID_TOKEN_REQUEST_URL: place, ACTIONS_ID_TOKEN_REQUEST_TOKEN: pass, AZURE_CLIENT_ID: client, AZURE_TENANT_ID: tenant }) {
+  const answer = await fetch(`${place}&audience=${encodeURIComponent('api://AzureADTokenExchange')}`, { headers: { Authorization: `Bearer ${pass}` }, signal: AbortSignal.timeout(30_000) });
+  if (!answer.ok) throw new Error(`port-sign-windows: GitHub answered ${answer.status}, and did not say who this workflow is`);
+  const { value } = await answer.json();
+  // By a variable, so the text of an error cannot have it.
+  powershell(`az login --service-principal --username ${quote(client)} --tenant ${quote(tenant)} --federated-token $env:PORT_SIGN_IN --allow-no-subscriptions --output none
+    if ($LASTEXITCODE -ne 0) { throw 'Azure refused the sign-in' }`, { PORT_SIGN_IN: value });
+}
+
+/** Signs in when the sign-in that is there ends soon. */
+export async function staySignedIn({ environment = process.env, expiry = askExpiry, signIn = signInAtAzure, now = Date.now } = {}) {
+  const isEnough = () => Number(expiry()) * 1000 - now() > LEAST_LEFT_MS;
+  if (isEnough()) return 'still signed in';
+  const missing = SIGN_IN.filter((name) => !environment[name]);
+  if (missing.length > 0) throw new Error(`port-sign-windows: nobody is signed in at Azure, and nobody set ${missing.join(', ')}`);
+  await signIn(environment);
+  if (!isEnough()) throw new Error('port-sign-windows: Azure let us in and gives no token for signing. Look at the role of the app that signs');
+  return 'signed in';
+}
+
 const signers = {
   throwaway: () => {
     const tool = findSignTool();
     return (file) => execFileSync(tool, ['sign', '/fd', 'SHA256', '/n', THROWAWAY, '/tr', TIMESTAMP_SERVER, '/td', 'SHA256', file], { stdio: 'inherit' });
   },
-  released: () => {
+  released: async () => {
     const missing = missingOfAccount(process.env);
     if (missing.length > 0) throw new Error(`port-sign-windows: nobody set ${missing.join(', ')}, so nothing can be signed`);
+    console.log(`port-sign-windows: ${await staySignedIn()} at Azure`);
     if (powershell('@(Get-Module -ListAvailable -Name TrustedSigning).Count') === '0') ensureTrustedSigningModule();
     return (file) => powershell(signingCommand(file, process.env));
   },
@@ -97,13 +131,13 @@ function underItsKind(file, work) {
   }
 }
 
-function sign(who, places) {
+async function sign(who, places) {
   if (!signers[who] || places.length === 0) throw new Error('port-sign-windows: use --as=<throwaway|released> <file or folder>...');
   const named = places.filter((place) => !fs.statSync(place).isDirectory());
   const inFolders = signaturesOf(programsIn(places.filter((place) => !named.includes(place))));
   const files = [...named, ...inFolders.filter(({ status }) => status === 'NotSigned').map(({ file }) => file)];
   for (const { file, signer } of inFolders.filter(({ status }) => status !== 'NotSigned')) console.log(`port-sign-windows: ${file} keeps the signature of ${signer}`);
-  const signOne = signers[who]();
+  const signOne = await signers[who]();
   for (const file of files) {
     for (let time = 1; ; time += 1) {
       try {
@@ -138,11 +172,12 @@ function trust(certificates) {
   console.log(`port-sign-windows: this computer trusts ${certificates.join(', ')}`);
 }
 
-function main() {
+async function main() {
   const [first = '', ...rest] = process.argv.slice(2);
+  if (first === 'sign-in') return console.log(`port-sign-windows: ${await staySignedIn()} at Azure`);
   if (first === 'make-throwaway') return makeThrowaway(rest);
   if (first === 'trust') return trust(rest);
   return sign(first.startsWith('--as=') ? first.slice('--as='.length) : '', rest);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

@@ -22,6 +22,7 @@
 //   node scripts/port-box.mjs window [parts] [--rounds=3]
 //                                             the real window. scripts/port-box/window.mjs has the parts
 //   node scripts/port-box.mjs package          builds the deb and the rpm on Ubuntu 22.04, and puts them in dist/port-box/packages
+//       [--built-screens]                     with the page that lies in this checkout already, as on a computer with ARM
 //   node scripts/port-box.mjs install [deb|rpm|system]
 //                                             installs each of those on plain systems, starts it, takes it away. The systems are
 //                                             ubuntu-22.04, debian-12, ubuntu-24.04 and fedora
@@ -83,7 +84,7 @@ import { parseShardArgument } from './ui-shard-plan.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GIGABYTE = 1024 ** 3;
 
-const USAGE = 'port-box: use test [crate], ignored [crate or part such as 1/2], lines [crate], mutants <crate> [files] [--shard=0/20] [--re=<expression>], specs [groups or files] [--original] [--without-name] [--quick] [--small] [--screens] [--webkit], proof <files>, window [parts] [--rounds=3], package, install [deb|rpm|ubuntu-22.04|debian-12|ubuntu-24.04|fedora], moves [the same], image <file>, bench [steps] [--rounds=3] [--profile], tools [checks] or shell. test, ignored, specs and proof take --devtools, and the first two --oldest-git or --newest-git';
+const USAGE = 'port-box: use test [crate], ignored [crate or part such as 1/2], lines [crate], mutants <crate> [files] [--shard=0/20] [--re=<expression>], specs [groups or files] [--original] [--without-name] [--quick] [--small] [--screens] [--webkit], proof <files>, window [parts] [--rounds=3], package [--built-screens], install [deb|rpm|ubuntu-22.04|debian-12|ubuntu-24.04|fedora], moves [the same], image <file>, bench [steps] [--rounds=3] [--profile], tools [checks] or shell. test, ignored, specs and proof take --devtools, and the first two --oldest-git or --newest-git';
 
 /** The tools for developers of the app, which any other build has none of. */
 const TOOLS = '--devtools';
@@ -97,11 +98,13 @@ const isChoiceOfBreaks = (word) => /^--re=./.test(word) || (/^--shard=\d+\/\d+$/
 const SPEC_SWITCHES = ['--original', '--without-name', '--quick', '--webkit', TOOLS];
 const SCREENS = '--screens';
 
+/** The page of a package lies in this checkout already, where `screens --small` puts it. */
+const BUILT_SCREENS = '--built-screens';
 /** One part of the tests with #[ignore], such as `1/2`. */
 const isPart = (word) => /^\d+\/\d+$/.test(word);
 
 export function readArguments([what, ...rest]) {
-  const known = { specs: [...SPEC_SWITCHES, SCREENS, '--small'], test: [TOOLS, ...GITS], ignored: [TOOLS, ...GITS], proof: [TOOLS], bench: ['--profile'] }[what] ?? [];
+  const known = { specs: [...SPEC_SWITCHES, SCREENS, '--small'], test: [TOOLS, ...GITS], ignored: [TOOLS, ...GITS], proof: [TOOLS], bench: ['--profile'], package: [BUILT_SCREENS] }[what] ?? [];
   const switches = rest.filter((word) => known.includes(word) || ((what === 'bench' || what === 'window') && /^--rounds=[1-9]$/.test(word)) || (what === 'mutants' && isChoiceOfBreaks(word)));
   const words = rest.filter((word) => !switches.includes(word));
   const option = words.find((word) => word.startsWith('-'));
@@ -129,6 +132,7 @@ export function readArguments([what, ...rest]) {
   }
   if (what === 'tools') return { what, inside: words };
   if (what === 'bench' && words.length <= 1 && words.every((word) => /^\d+(,\d+)*$/.test(word))) return { what, inside: [...words, ...switches], profiles: switches.includes('--profile') };
+  if (what === 'package' && words.length === 0 && switches.includes(BUILT_SCREENS)) return { what, inside: [], hasBuiltScreens: true };
   if ((what === 'shell' || what === 'package') && words.length === 0) return { what, inside: [] };
   if (what === 'image' && words.length === 1) return { what, inside: [], file: words[0] };
   if ((what === 'install' || what === 'moves') && words.length <= 1) {
@@ -319,7 +323,7 @@ async function main() {
       const kind = wishes.profiles ? ['--names'] : isSmall ? ['--small'] : [];
       // Those are the ones without the tools and not small, so any other wish is built here.
       const pages = kind.length === 0 && !wishes.inside.includes(TOOLS) ? builtPages() : undefined;
-      Object.assign(files, pages ?? buildScreens(waitForMemory, kind, wishes.inside.includes(TOOLS)));
+      Object.assign(files, pages ?? (wishes.hasBuiltScreens ? screensHere() : buildScreens(waitForMemory, kind, wishes.inside.includes(TOOLS))));
       if (wishes.what === 'package') {
         files.pageNames = pageNamesOf(files.screens);
         // The container has another home folder, so it cannot find this one.
@@ -328,7 +332,7 @@ async function main() {
       if (!isClean() || git('rev-parse', 'HEAD') !== commit) throw new Error('port-box: the files changed while the page was built. Start again');
     }
     // Both build the program that holds Chromium. Its archive is fetched once for this computer.
-    if (['window', 'package'].includes(wishes.what)) files.chromium = await archiveIn(path.join(toolsFolder(), 'cef', 'archives'), readPin().archives.linux_x86_64);
+    if (['window', 'package'].includes(wishes.what)) files.chromium = await archiveIn(path.join(toolsFolder(), 'cef', 'archives'), readPin().archives[process.arch === 'arm64' ? 'linux_aarch64' : 'linux_x86_64']);
     files.programs = builtPrograms(wishes);
     // On GitHub the checkout of the container is this very one. A run that compiles nothing takes it as it is.
     if (files.programs && process.env.PORT_BOX_WORK) delete files.bundle;
@@ -491,7 +495,17 @@ function buildScreens(waitForMemory, switches, withTools) {
   const features = withTools ? ['--features', 'devtools'] : [];
   const { status } = spawnSync('cargo', ['run', ...FROM_A_COPY, '-p', 'kangentic-app', ...features, '--', 'screens', ...switches], { cwd: ROOT, stdio: 'inherit', windowsHide: true });
   if (status !== 0) throw new Error('port-box: the page could not be built. The reason is above');
-  return { screens: path.join(ROOT, 'crates', 'app', 'screens'), viewer: path.join(ROOT, 'target', 'debug', 'artifact-viewer') };
+  return SCREENS_HERE;
+}
+
+const SCREENS_HERE = { screens: path.join(ROOT, 'crates', 'app', 'screens'), viewer: path.join(ROOT, 'target', 'debug', 'artifact-viewer') };
+
+/** Those that another computer built. Its tools for that are there for one processor only. */
+function screensHere() {
+  for (const file of [path.join(SCREENS_HERE.screens, 'page-number.txt'), SCREENS_HERE.viewer]) {
+    if (!fs.existsSync(file)) throw new Error(`port-box: ${BUILT_SCREENS} finds no ${path.relative(ROOT, file)}. cargo run -p kangentic-app -- screens --small makes it`);
+  }
+  return SCREENS_HERE;
 }
 
 /** Gives a person the container. It ends with their shell. */

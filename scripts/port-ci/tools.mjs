@@ -57,13 +57,14 @@ export const BINDGEN = {
 export const BUNDLER_VERSION = '2.13.1';
 const bundler = (target, sha256) => ({ url: `https://github.com/tauri-apps/tauri/releases/download/tauri-cli-v${BUNDLER_VERSION}/cargo-tauri-${target}.zip`, sha256 });
 export const BUNDLER = {
-  win32: bundler('x86_64-pc-windows-msvc', 'b4ecddd30c3150e0c9ca829a2b65d8c56e03adfb94bb9bb2437cafb2c0b32f3c'),
-  darwin: bundler('aarch64-apple-darwin', '226c0e0983c7f94df459997f673a8a118c63771b0175f6acf5a21b9307f2f468'),
+  'win32-x64': bundler('x86_64-pc-windows-msvc', 'b4ecddd30c3150e0c9ca829a2b65d8c56e03adfb94bb9bb2437cafb2c0b32f3c'),
+  'darwin-arm64': bundler('aarch64-apple-darwin', '226c0e0983c7f94df459997f673a8a118c63771b0175f6acf5a21b9307f2f468'),
+  'darwin-x64': bundler('x86_64-apple-darwin', 'e6e9fbb485e76150007e0977da7739195d1ff001b1eb9d0c59449871db4f9bc7'),
 };
 
-export async function fetchBundler(folder, platform = process.platform) {
-  const wanted = BUNDLER[platform];
-  if (!wanted) throw new Error(`There is no bundler for ${platform} here`);
+export async function fetchBundler(folder, platform = process.platform, processor = process.arch) {
+  const wanted = BUNDLER[`${platform}-${processor}`];
+  if (!wanted) throw new Error(`There is no bundler for ${platform} on ${processor} here`);
   const program = path.join(folder, platform === 'win32' ? 'cargo-tauri.exe' : 'cargo-tauri');
   if (fs.existsSync(program)) return program;
   fs.mkdirSync(folder, { recursive: true });

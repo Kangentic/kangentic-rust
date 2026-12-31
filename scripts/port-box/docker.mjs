@@ -73,7 +73,8 @@ function workMount(place, { PORT_BOX_WORK: folder, GITHUB_ACTIONS: isOnGitHub } 
 
 /** What a build in the container is told from outside: the program that knows what was compiled before, and how many compilers run. */
 const HANDED_ON = ['RUSTC_WRAPPER', 'PORT_CI_SCCACHE', 'SCCACHE_DIR', 'SCCACHE_IDLE_TIMEOUT', 'PORT_BOX_JOBS'];
-const handedOn = (environment = process.env) => (environment.PORT_BOX_WORK ? HANDED_ON.filter((name) => environment[name]).flatMap((name) => ['--env', `${name}=${environment[name]}`]) : []);
+/** And what else a workflow names in `PORT_BOX_HANDS_ON`. That of a release has names that stand in no script. */
+const handedOn = (environment = process.env) => (environment.PORT_BOX_WORK ? [...HANDED_ON, ...(environment.PORT_BOX_HANDS_ON ?? '').split(' ')].filter((name) => environment[name]).flatMap((name) => ['--env', `${name}=${environment[name]}`]) : []);
 
 /** The arguments of `docker create`. `isSetup` makes an image, which only root can. `isInstall` installs a package, and `isMove` updates one too. */
 export function createArguments({ image, command, hasNetwork = false, isSetup = false, isInstall = false, isMove = false, isAlone = false, place = NAME, script = process.pid, environment }) {

@@ -918,7 +918,7 @@ describe('an installer for users', () => {
     const [two, one] = ["inputs.system != 'linux'", (system: string) => `inputs.system == 'all' || inputs.system == '${system}'`] as const;
     const either = (system: string) => `inputs.whom == 'users' || ${system}`;
     expect(conditions).toEqual({
-      pages: either(two), linux: either(one('linux')), others: either(two), 'old-app': '',
+      pages: '', linux: either(one('linux')), others: either(two), 'old-app': '',
       'moves-linux': either(one('linux')), 'moves-windows': either(one('windows')), 'moves-macos': either(one('macos')),
     });
     expect(others.every(({ needs }) => needs.includes('allowed'))).toBe(true);
@@ -928,19 +928,25 @@ describe('an installer for users', () => {
   });
 
   it('leaves a system out only of a trial', () => {
-    const left = [...installerWorkflow.matchAll(/^ {10}- os: (.*)$/gm)].map(([, value]) => value);
-    expect(left).toHaveLength(5);
+    // These two are only built, so their next version is of no use to anybody.
+    const onlyThis = [...installerWorkflow.matchAll(/^ {10}- os: ([\w.-]+)\n {12}version: next$/gm)].map(([, value]) => value);
+    expect(onlyThis).toEqual(['ubuntu-24.04-arm', 'macos-26-intel']);
+    const left = [...installerWorkflow.matchAll(/^ {10}- os: (.*)$/gm)].map(([, value]) => value).filter((value) => !onlyThis.includes(value));
+    expect(left).toHaveLength(6);
     for (const value of left) expect(value).toMatch(/^\$\{\{ inputs\.whom != 'users' && .* && '[\w.-]+' \|\| 'none' \}\}$/);
     const computers = jobsIn(installerWorkflow).map(({ body }) => {
       const matrix = /^ {6}matrix:\n((?: {8}.*\n)+)/m.exec(body)?.[1] ?? '';
       const lists = [...matrix.matchAll(/^ {8}\w+: \[(.*)\]$/gm)].map(([, values]) => values.split(', '));
-      const all = lists.reduce((total, values) => total * values.length, 1);
-      const macs = /runs-on: macos/.test(body) ? 1 : lists.flat().includes('macos-15') ? all / lists.find((values) => values.includes('macos-15'))!.length : 0;
-      return { all, macs };
+      const every = lists.reduce((total, values) => total * values.length, 1);
+      const systems = lists.find((values) => values.some((value) => /^(macos|ubuntu)-/.test(value))) ?? [];
+      const without = systems.filter((system) => onlyThis.includes(system));
+      const isMac = (system: string) => system.startsWith('macos-');
+      const macs = /runs-on: macos/.test(body) ? 1 : (every / (systems.length || 1)) * systems.filter(isMac).length - without.filter(isMac).length;
+      return { all: every - without.length, macs };
     });
     const sum = (of: 'all' | 'macs') => computers.reduce((total, one) => total + one[of], 0);
-    expect([sum('all'), sum('macs')]).toEqual([15, 4]);
-    expect(installerWorkflow).toContain('# It costs fifteen computers, and four of them are Macs, three at once.');
+    expect([sum('all'), sum('macs')]).toEqual([17, 5]);
+    expect(installerWorkflow).toContain('# It costs seventeen computers, and five of them are Macs, four at once.');
   });
 });
 
