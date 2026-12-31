@@ -63,6 +63,8 @@ function api() {
     isVisible: user32.func('int IsWindowVisible(intptr_t)'),
     isMinimized: user32.func('int IsIconic(intptr_t)'),
     isEnabled: user32.func('int IsWindowEnabled(intptr_t)'),
+    isThere: user32.func('int IsWindow(intptr_t)'),
+    className: user32.func('int GetClassNameW(intptr_t, _Out_ void *, int)'),
     titleLength: user32.func('int GetWindowTextLengthW(intptr_t)'),
     title: user32.func('int GetWindowTextW(intptr_t, _Out_ void *, int)'),
     setWindowPosition: user32.func('int SetWindowPos(intptr_t, intptr_t, int, int, int, int, uint32_t)'),
@@ -322,6 +324,28 @@ export function foregroundPid() {
   if (Number(handle) === 0) return 0;
   windowProcess(handle, owner);
   return owner[0];
+}
+
+/** The handle of the window in front, or 0 while none is. */
+export const frontHandle = () => Number(api().foregroundWindow());
+
+/** Whether a window is still there, whether it is on the screen or the taskbar, and whether it is minimized. */
+export function stateOf(handle) {
+  const { isThere, isVisible, isMinimized } = api();
+  return { isThere: isThere(handle) !== 0, isVisible: isVisible(handle) !== 0, isMinimized: isMinimized(handle) !== 0 };
+}
+
+/** Whose window this is and what it looks like. The program is named without its folder, which can have a person's name in it. */
+export function describeWindow(handle) {
+  const { windowProcess, className } = api();
+  const owner = [0];
+  windowProcess(handle, owner);
+  // No class has a longer name.
+  const name = Buffer.alloc(257 * 2);
+  const length = className(handle, name, 257);
+  return {
+    handle, pid: owner[0], program: path.basename(executableOf(owner[0]) ?? 'an unknown program'), title: titleOf(handle), className: name.toString('utf16le', 0, length * 2), ...stateOf(handle),
+  };
 }
 
 /** How many windows of a class, and of a size when one is given, are on the screen inside the windows of a process. */

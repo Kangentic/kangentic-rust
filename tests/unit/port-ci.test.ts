@@ -763,6 +763,11 @@ describe('the real window by hand', () => {
     // Its windows come in front of all others, so on a person's computer it plays only when that person says so.
     expect([usual(true), usual(false)].map((all) => all.includes('under other windows'))).toEqual([true, false]);
     expect([true, false].map((isOnGitHub) => windowSteps(['covered'], 'there', { isOnGitHub }).at(-1)!.args.includes('--in-front'))).toEqual([true, false]);
+    // Its program has the tools for developers and takes the place of the other one, which every other part needs.
+    expect(labels(['front', 'places'])).toEqual(['the browser', 'the app', 'places', 'the app with its tools for developers', 'minimized']);
+    expect(labels(['front'])).toEqual(['the browser', 'the app with its tools for developers', 'minimized']);
+    // It clicks and changes a setting of Windows, so only where nobody sits.
+    expect([true, false].map((isOnGitHub) => windowSteps(['front'], 'there', { isOnGitHub }).at(-1)!.args.includes('--alone'))).toEqual([true, false]);
     expect(() => windowSteps(['agent'], 'there')).toThrow('no part of the window');
     // Only there does a check get another screen and another program in front, and the hand brings its own.
     const ofADesk = (isOnGitHub: boolean) => windowSteps(['places', 'hand'], 'there', { isOnGitHub }).slice(-2).map(({ args }) => args[0].includes('at-a-desk'));
