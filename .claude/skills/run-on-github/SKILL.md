@@ -71,6 +71,9 @@ runs. With two whole checks and nine parts on, a check took 17 minutes in place 
 `node scripts/port-ci/watch.mjs run <run-id> --to-the-end` with the Bash `timeout` at 600000. It says each result once and ends on `Checks: green`,
 `Checks: red: <names>` or, after nine minutes, `Checks: still running: <names>`. Then start it again.
 
+A run by hand is the proof at the end and no step of the search. When a second run of the same part is red, the next one compares all ideas at
+once, or the question goes to a smaller test. While a run plays, do what is left of the card: tests, docs, report.
+
 A job that failed says why as soon as it has ended, while the others still run: `gh run view <run-id> --repo Kangentic/kangentic-rust` prints it under
 ANNOTATIONS. The whole text comes only when the whole run is over: `gh run view <run-id> --repo Kangentic/kangentic-rust --log-failed`.
 
