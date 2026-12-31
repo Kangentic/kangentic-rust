@@ -168,7 +168,9 @@ mod tests {
         fs::write(at.join("crates/panel/Cargo.toml"), "").unwrap();
         let (tell, heard) = channel();
         let mut watcher = notify::recommended_watcher(move |event: notify::Result<Event>| {
-            let event = event.unwrap();
+            // Windows tells of the folders that go at the end of a test as an error. A word that is missing before that ends the
+            // wait of asked_for.
+            let Ok(event) = event else { return };
             if matches!(event.kind, EventKind::Create(_) | EventKind::Remove(_)) {
                 event
                     .paths
