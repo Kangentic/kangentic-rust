@@ -162,8 +162,10 @@ export async function openWindow({ program, env, args = [] }) {
   try {
     await window.boardIsThere();
   } catch (error) {
+    const shown = await window.page.evaluate(() => ({ address: location.href, state: document.readyState, seen: document.visibilityState, text: document.body?.innerText.slice(0, 400) }))
+      .catch((silent) => silent.message);
     window.kill();
-    throw error;
+    throw new Error(`${error.message}. The page: ${JSON.stringify(shown)}`, { cause: error });
   }
   return window;
 }
