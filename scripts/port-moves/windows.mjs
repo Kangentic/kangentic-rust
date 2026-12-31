@@ -37,6 +37,8 @@ const LONGEST_INSTALL_MS = 180_000;
 const LONGEST_LOAD_MS = 120_000;
 /** How long nothing may open after an app that was closed for good. */
 const QUIET_MS = 15_000;
+/** The whole of it takes 5 minutes. GitHub keeps no log of a job that it had to stop, so the script ends before that. */
+const LONGEST_TRIAL_MS = 25 * 60_000;
 
 if (process.env.GITHUB_ACTIONS !== 'true' || process.platform !== 'win32') throw new Error('port-moves: this installs programs, so it runs on a Windows computer of GitHub only');
 const [oldFolder, thisFolder, nextFolder, opener] = process.argv.slice(2).map((word) => path.resolve(word));
@@ -130,20 +132,20 @@ function isInstalled(version) {
   assert.equal(entry.InstallLocation.replaceAll('"', '').toLowerCase(), place.toLowerCase());
   for (const key of [`HKCU:\\Software\\${oldApp}`, `${UNINSTALL}\\${oldApp}`]) assert.equal(registry(key), null, key);
   for (const name of [`Uninstall ${product}.exe`, 'resources', 'locales', 'ffmpeg.dll']) assert.equal(fs.existsSync(path.join(place, name)), false, `${name} of 0.74.0`);
-  execFileSync('node', ['scripts/port-check-signed.mjs', '--as=throwaway', place], { cwd: ROOT, stdio: 'inherit' });
+  execFileSync('node', ['scripts/port-check-signed.mjs', '--as=throwaway', place], { cwd: ROOT, stdio: 'inherit', timeout: LONGEST_INSTALL_MS });
 }
 
 /** The gate lets nothing pass that Windows would warn of. It is tried on files that it has to refuse. */
 function gateRefuses() {
   const refused = (file) => {
-    const { status, stdout } = spawnSync('node', ['scripts/port-check-signed.mjs', '--as=throwaway', file], { cwd: ROOT, encoding: 'utf8' });
+    const { status, stdout } = spawnSync('node', ['scripts/port-check-signed.mjs', '--as=throwaway', file], { cwd: ROOT, encoding: 'utf8', timeout: LONGEST_INSTALL_MS });
     assert.notEqual(status, 0, `the gate let ${file} pass`);
     return stdout;
   };
   assert.match(refused(installers.old), /has no valid signature: NotSigned/);
   const own = path.join(home, 'own.exe');
   fs.copyFileSync(installers.old, own);
-  execFileSync('node', ['scripts/port-sign-windows.mjs', 'make-throwaway', path.join(home, 'own.cer')], { cwd: ROOT, stdio: 'inherit' });
+  execFileSync('node', ['scripts/port-sign-windows.mjs', 'make-throwaway', path.join(home, 'own.cer')], { cwd: ROOT, stdio: 'inherit', timeout: LONGEST_INSTALL_MS });
   powershell(`$signer = Get-ChildItem Cert:\\CurrentUser\\My -CodeSigningCert | Where-Object Subject -eq ${quote(`CN=${THROWAWAY}`)} | Select-Object -First 1
     Set-AuthenticodeSignature -LiteralPath ${quote(own)} -Certificate $signer -HashAlgorithm SHA256 | Out-Null`);
   assert.match(refused(own), /has a signature without a timestamp/);
@@ -176,12 +178,17 @@ for (const [name, value] of Object.entries(env)) {
   if (name.startsWith('KANGENTIC_')) powershell(`[Environment]::SetEnvironmentVariable(${quote(name)}, ${quote(value)}, 'User')`);
 }
 Object.assign(process.env, env);
-execFileSync('node', ['scripts/port-sign-windows.mjs', 'trust', only(thisFolder, '.cer'), only(nextFolder, '.cer')], { cwd: ROOT, stdio: 'inherit' });
+execFileSync('node', ['scripts/port-sign-windows.mjs', 'trust', only(thisFolder, '.cer'), only(nextFolder, '.cer')], { cwd: ROOT, stdio: 'inherit', timeout: LONGEST_INSTALL_MS });
 makeFolders({ data, feed });
 const [updates, gitLab, relay] = [await startFeed(feed), await startGitLab(), await startRelay()];
 const protocol = await loadProtocol(home);
 let old;
 let passed = false;
+setTimeout(() => {
+  say('still not at its end, so it stops here');
+  tellLogs(home);
+  process.exit(1);
+}, LONGEST_TRIAL_MS).unref();
 try {
   gateRefuses();
 
@@ -260,6 +267,8 @@ try {
   say('the person took the Rust app away and installed 0.74.0 again, and it has both tasks');
   passed = true;
 } catch (error) {
+  // At once, because what is closed below can take its time.
+  say(error.stack);
   try { pictureOfTheScreen('failed'); } catch (failed) { say(`no picture: ${failed.message}`); }
   say(`the feed was asked for: ${updates.asked.join(', ')}`);
   say(`what runs: ${running().map(({ name, pid }) => `${name} ${pid}`).join(', ')}`);

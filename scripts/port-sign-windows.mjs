@@ -36,9 +36,12 @@ const TRIES = 4;
 
 export const quote = (text) => `'${String(text).replaceAll("'", "''")}'`;
 
+/** One call signs one file or reads all signatures, which takes seconds. */
+const LONGEST_CALL_MS = 600_000;
+
 export function powershell(command, more = {}) {
   return execFileSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', `$ErrorActionPreference = 'Stop'; ${command}`], {
-    encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, ...more },
+    encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, ...more }, timeout: LONGEST_CALL_MS,
   }).trim();
 }
 

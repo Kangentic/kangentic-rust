@@ -362,7 +362,7 @@ async fn an_app_that_is_gone_hears_nothing_more() {
         .await;
 }
 
-/// Another program of the user can write into that folder.
+/// A kept package is used only while its hash is still that of the release.
 #[tokio::test]
 async fn a_kept_package_that_was_changed_is_downloaded_again() {
     LocalSet::new()
