@@ -23,13 +23,14 @@ const SETTLED: Duration = Duration::from_secs(40 * 60);
 const FOLDERS: [&str; 2] = ["core", "preview"];
 
 /// How the names begin that the scripts of this repository give to their folders in Temp. Nothing else there is looked at.
-const OF_SCRIPTS: [&str; 26] = [
+const OF_SCRIPTS: [&str; 27] = [
     "agent-page-",
     "board-both-",
     "compare-columns-",
     "compare-outside-",
     "compare-session-end-",
     "drive-covered-",
+    "drive-front-",
     "drive-installed-",
     "drive-panes-",
     "drive-starts-",

@@ -15,7 +15,7 @@ export const wasLeft = ({ before }) => before === null || !before.now.isThere ||
 
 const named = (window) => (window === null
   ? 'no window'
-  : `"${window.title}" (class ${window.className}${window.isMinimized ? ', minimized' : ''}) of ${window.program}, process ${window.pid}`);
+  : `${window.pid === 0 ? `${window.handle.toString(16)} ` : ''}"${window.title}" (class ${window.className}${window.isMinimized ? ', minimized' : ''}) of ${window.program}, process ${window.pid}`);
 
 const nowOf = ({ before }) => {
   if (before === null) return '';
@@ -76,9 +76,13 @@ if (!isMainThread && workerData?.watchesFront) {
   let isFirst = true;
   const look = () => {
     const handle = frontHandle();
-    if (!isFirst && handle === (window?.handle ?? 0)) return;
+    const isSame = !isFirst && handle === (window?.handle ?? 0);
+    // Windows can name a window that nobody can describe yet. It counts as another one as soon as somebody can.
+    if (isSame && window?.pid !== 0) return;
+    const now = handle === 0 ? null : describeWindow(handle);
+    if (isSame && (now === null || now.pid === 0)) return;
     const before = window && { ...window, now: stateOf(window.handle) };
-    window = handle === 0 ? null : describeWindow(handle);
+    window = now;
     parentPort.postMessage({ change: { at: Date.now(), window, before, isFirst } });
     isFirst = false;
   };
