@@ -89,7 +89,7 @@ const fill = async ([folder, waits, paused, site, token, relay]) => {
   await make(waits);
   const task = await make(paused);
   await api.tasks.move({ taskId: task.id, targetSwimlaneId: lane('Planning') }, project.id);
-  const connected = await api.boards.gitlab.connectToken({ site, token });
+  const connected = await api.backlog.gitlab.connectToken({ site, token });
   await api.config.set({ showTaskPriority: false, mobileBridge: { enabled: true, relayMode: 'custom', relayUrl: relay } });
   const heard = { sas: [], confirmed: [] };
   window.moveHeard = heard;
@@ -126,7 +126,7 @@ export async function fillOldApp(page, { data, gitLab, relay, protocol }) {
   await pause(page, made);
   const phone = await pair(page, protocol);
   const session = await page.evaluate(() => window.electronAPI.sessions.list().then(([one]) => one.id));
-  const account = await page.evaluate((site) => window.electronAPI.boards.gitlab.authStatus(site), gitLab.url);
+  const account = await page.evaluate((site) => window.electronAPI.backlog.gitlab.authStatus(site), gitLab.url);
   assert.equal(account.connected, true);
   return { ...made, phone, session, account, phoneFiles: phoneFiles(data) };
 }
