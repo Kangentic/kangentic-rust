@@ -40,6 +40,9 @@ const front = await watchFront();
 const opened = new Set();
 const isOurs = ({ pid, program: name }) => opened.has(pid) || name.toLowerCase() === 'kangentic-chromium.exe';
 const taken = [];
+/** The rounds that did not get to their end, with the reason. */
+const broken = [];
+const MOST_BROKEN = 4;
 
 /** One start: the board, and its page loaded again, as a preview does when a newer page is built. */
 async function open(env, what) {
@@ -75,19 +78,26 @@ async function play(phase) {
   const began = Date.now();
   const before = taken.length;
   for (let round = 1; round <= rounds; round += 1) {
-    const data = path.join(home, 'data');
+    const roundBegan = Date.now();
+    const data = path.join(home, `data-${opened.size}-${round}`);
     fs.mkdirSync(data);
     const env = environmentOf(data);
     try {
       await open(env, `${phase}, start ${round}`);
       execFileSync(program, ['stop'], { env, encoding: 'utf8' });
       await open(env, `${phase}, restart ${round}`);
+    } catch (error) {
+      // The others still say who had the front.
+      broken.push(`${phase}, round ${round}: ${error.message}`);
+      say(`${broken.at(-1)}\n${await front.story(roundBegan)}`);
+      if (broken.length > MOST_BROKEN) throw error;
     } finally {
-      stopAtTheEnd(program, env);
+      const said = stopAtTheEnd(program, env);
+      if (broken.length > 0) say(said);
     }
     removeFolder(data);
   }
-  say(`${phase}: ${rounds} starts and ${rounds} restarts in ${Math.round((Date.now() - began) / 1000)} s, and the app had the front in ${taken.length - before}`);
+  say(`${phase}: ${rounds} rounds of a start and a restart in ${Math.round((Date.now() - began) / 1000)} s, and the app had the front in ${taken.length - before}`);
 }
 
 const helper = (...given) => spawn('powershell', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', fileURLToPath(new URL('../../scripts/port-ci/window-hand/passing-program.ps1', import.meta.url)), ...given], { stdio: 'inherit' });
@@ -147,6 +157,7 @@ try {
   await play('as usual');
   if (isAlone) await playAlone();
   assert.deepEqual(taken, [], 'the minimized window never had the front');
+  assert.deepEqual(broken, [], 'every round got to its end');
   say('Front: passed');
 } finally {
   await front.end();
