@@ -9,11 +9,11 @@ use kangentic_artifact_viewer::bridge::messages::{
 use kangentic_ipc_handlers::register_all::messages::{Answering, Answers};
 use kangentic_ipc_helpers::app::Failure;
 use kangentic_startup::updater::CheckReason;
+use kangentic_updates::News;
 use serde_json::json;
 
 use crate::dev::IS_DEV;
 use crate::startup::app_program::AppProgram;
-use crate::startup::news::News;
 use crate::thread::Registry;
 use crate::window_messages::OpenNamed;
 

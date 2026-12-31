@@ -4,31 +4,28 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use kangentic_activity_tracking::Timers;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
+use kangentic_analytics::analytics::handled_report::ErrorReports;
+use kangentic_analytics::analytics::usage::UsageEvents;
 use kangentic_boards_shared::outside::Http;
-use kangentic_config::config::app_config;
 use kangentic_config::disk::LocalDisk;
 use kangentic_program::place::original_program;
 use kangentic_program::{identity, shipped};
-use kangentic_pty_sessions::manager::SessionManager;
+use kangentic_pty_lifecycle::main_thread::Tasks;
 use kangentic_startup::announcements::{
     ANNOUNCEMENTS_URL_VARIABLE, Announcements, AnnouncementsSettings,
 };
-use kangentic_startup::news::{Feed, NobodyWorks, Outside};
+use kangentic_startup::news::{Feed, Outside};
 use kangentic_startup::quit::QuitCause;
-use kangentic_startup::running::updates::updater_deps;
 use kangentic_startup::updater::{
     UpdateEngine, Updater, UpdaterDeps, UpdaterParts, UpdaterSettings,
 };
-use kangentic_transition_engine::spawn_progress::SpawnProgress;
-use kangentic_updates::net::SystemNet;
-use kangentic_updates::{Engine, EngineParts, Here, InstallPrograms};
+use tokio::runtime::Handle;
 
-use super::app_program::{DeskTasks, is_test};
-use crate::desk::Desk;
-use crate::git::NoUsage;
-use crate::outside::Log;
+use crate::net::SystemNet;
+use crate::{Engine, EngineParts, Here, InstallPrograms};
 
 /// See the module.
 pub struct News {
@@ -38,45 +35,38 @@ pub struct News {
 }
 
 /// What the news are read with.
-pub struct NewsFrom {
+pub struct NewsParts {
     pub http: Arc<dyn Http>,
     pub off_main: Arc<OffMain>,
     pub quit_cause: Arc<QuitCause>,
-    /// Only with agents, so only where `may_start.rs` lets them start.
-    pub sessions: Option<Rc<SessionManager>>,
-    pub starts: Rc<SpawnProgress>,
+    /// The setting, and the agents that an update waits for.
+    pub deps: UpdaterDeps,
+    pub runtime: Handle,
+    pub timers: Rc<Timers>,
+    pub tasks: Rc<dyn Tasks>,
+    pub usage: Arc<dyn UsageEvents>,
+    pub reports: Arc<dyn ErrorReports>,
+    /// The app's data folder.
+    pub data: PathBuf,
+    /// A test plays the app, so nobody asks for announcements by himself.
+    pub is_test: bool,
 }
 
 impl News {
     /// Nothing is asked before the program has a window.
-    pub fn new(desk: &Desk, from: NewsFrom) -> Self {
-        let NewsFrom {
-            http,
-            off_main,
-            quit_cause,
-            sessions,
-            starts,
-        } = from;
+    #[must_use]
+    pub fn new(parts: NewsParts) -> Self {
         let platform = Platform::current();
         let version = env!("CARGO_PKG_VERSION").to_owned();
         let executable = original_program().unwrap_or_default();
         let resources = shipped::folder(&executable, std::env::consts::OS);
         let text = |path: &Path| path.to_string_lossy().into_owned();
-        let configs = desk.configs.clone();
-        let deps = match sessions {
-            Some(sessions) => updater_deps(configs, || true, sessions, starts),
-            // Without agents nothing waits, and nothing restarts by itself.
-            None => UpdaterDeps {
-                is_auto_update_enabled: Box::new(move || app_config(&configs.load()).auto_update),
-                agents: Rc::new(NobodyWorks),
-            },
-        };
         let engine = Engine::new(EngineParts {
             here: Here {
                 version: version.clone(),
                 system: platform,
-                processor: kangentic_updates::processor(),
-                kernel: kangentic_updates::kernel_version(),
+                processor: crate::processor(),
+                kernel: crate::kernel_version(),
                 program: executable.clone(),
                 resources: resources.clone(),
                 caches: caches_folder(|name| std::env::var_os(name).map(PathBuf::from)),
@@ -84,8 +74,8 @@ impl News {
             },
             net: Arc::new(SystemNet),
             programs: Arc::new(InstallPrograms),
-            runtime: desk.runtime.clone(),
-            tasks: Rc::new(DeskTasks),
+            runtime: parts.runtime,
+            tasks: Rc::clone(&parts.tasks),
         });
         let updater = Updater::new(
             UpdaterParts {
@@ -99,18 +89,18 @@ impl News {
                 },
                 engine: Rc::clone(&engine) as Rc<dyn UpdateEngine>,
                 outside: Rc::new(Outside {
-                    http: Arc::clone(&http),
-                    off_main,
-                    can_write: kangentic_updates::can_write,
-                    idle_seconds: kangentic_updates::idle_seconds,
+                    http: Arc::clone(&parts.http),
+                    off_main: parts.off_main,
+                    can_write: crate::can_write,
+                    idle_seconds: crate::idle_seconds,
                 }),
-                timers: Rc::clone(&desk.timers),
-                tasks: Rc::new(DeskTasks),
-                quit_cause,
-                usage: Arc::new(NoUsage),
-                reports: Arc::new(Log),
+                timers: Rc::clone(&parts.timers),
+                tasks: Rc::clone(&parts.tasks),
+                quit_cause: parts.quit_cause,
+                usage: parts.usage,
+                reports: parts.reports,
             },
-            Some(deps),
+            Some(parts.deps),
         );
         let hears = Rc::downgrade(&updater);
         engine.tells(Rc::new(move |event| {
@@ -120,17 +110,16 @@ impl News {
         }));
         let announcements = Announcements::new(
             AnnouncementsSettings {
-                archive_file: Path::new(desk.databases.paths().config_dir())
-                    .join("announcements-archive.json"),
+                archive_file: parts.data.join("announcements-archive.json"),
                 url: std::env::var(ANNOUNCEMENTS_URL_VARIABLE).ok(),
                 app_version: version,
                 platform: platform.as_str().to_owned(),
-                is_test: is_test(),
+                is_test: parts.is_test,
             },
             Arc::new(LocalDisk),
-            Rc::new(Feed(http)),
-            Rc::clone(&desk.timers),
-            Rc::new(DeskTasks),
+            Rc::new(Feed(parts.http)),
+            parts.timers,
+            parts.tasks,
         );
         Self {
             updater,
@@ -157,16 +146,40 @@ mod tests {
     use std::sync::Mutex;
 
     use async_trait::async_trait;
-    use kangentic_activity_tracking::{SystemClock, Timers};
+    use kangentic_activity_tracking::SystemClock;
     use kangentic_agent_common::process::SystemProcesses;
+    use kangentic_analytics::analytics::caught::Caught;
+    use kangentic_analytics::analytics::handled_report::ReportDetails;
+    use kangentic_analytics::analytics::umami::UmamiProps;
     use kangentic_boards_shared::error::NetworkFailure;
     use kangentic_boards_shared::outside::{HttpRequest, HttpResponse};
-    use kangentic_run_guard::RunGuard;
+    use kangentic_pty_lifecycle::main_thread::TokioTasks;
+    use kangentic_startup::news::NobodyWorks;
     use serde_json::json;
-    use tokio::runtime::Handle;
     use tokio::task::LocalSet;
 
     use super::*;
+
+    /// Counts nothing and reports nothing.
+    struct Nobody;
+
+    impl UsageEvents for Nobody {
+        fn track_event(&self, _: &str, _: Option<UmamiProps>) {}
+
+        fn client_id(&self) -> Option<String> {
+            None
+        }
+    }
+
+    impl ErrorReports for Nobody {
+        fn report_handled_error(&self, _: &Caught, _: ReportDetails) -> bool {
+            false
+        }
+
+        fn is_shutting_down(&self) -> bool {
+            false
+        }
+    }
 
     /// Has one answer for everybody.
     struct Server {
@@ -190,42 +203,43 @@ mod tests {
         }
     }
 
-    fn news(desk: &Desk, server: &Arc<Server>) -> News {
-        let nobody_hears = Rc::new(|_: &str, _: Option<&str>| {});
+    fn news(data: &Path, server: &Arc<Server>) -> News {
         // Neither the versions nor the announcements start a program.
         let off_main = OffMain::new(Arc::new(SystemProcesses), Platform::current(), None);
-        News::new(
-            desk,
-            NewsFrom {
-                http: server.clone(),
-                off_main: Arc::new(off_main),
-                quit_cause: Arc::default(),
-                sessions: None,
-                starts: SpawnProgress::new(Rc::clone(&desk.timers), nobody_hears),
+        News::new(NewsParts {
+            http: server.clone(),
+            off_main: Arc::new(off_main),
+            quit_cause: Arc::default(),
+            deps: UpdaterDeps {
+                is_auto_update_enabled: Box::new(|| true),
+                agents: Rc::new(NobodyWorks),
             },
-        )
+            runtime: Handle::current(),
+            timers: Rc::new(Timers::new(Rc::new(SystemClock::default()))),
+            tasks: Rc::new(TokioTasks),
+            usage: Arc::new(Nobody),
+            reports: Arc::new(Nobody),
+            data: data.to_owned(),
+            is_test: true,
+        })
     }
 
     // runs-here: the server is a part of this test, and the data is in a temporary folder.
     #[tokio::test]
     async fn the_versions_and_the_announcements_come_from_the_makers_pages() {
         let folder = tempfile::tempdir().unwrap();
-        let guard = RunGuard::new(folder.path()).unwrap();
-        let timers = Rc::new(Timers::new(Rc::new(SystemClock::default())));
         let asks = async {
-            let desk = Desk::new(&guard, Handle::current(), timers).unwrap();
-
             let released = json!([{
                 "tag_name": "v0.70.0", "published_at": "2026-01-02T00:00:00Z", "body": "Notes",
             }]);
             let releases = server(200, released.to_string());
-            let updater = news(&desk, &releases).updater;
+            let updater = news(folder.path(), &releases).updater;
             let history = json!(updater.release_history().await);
             let entry = json!({ "version": "0.70.0", "publishedAt": "2026-01-02T00:00:00Z", "body": "Notes" });
             assert_eq!(history, json!({ "ok": true, "releases": [entry] }));
             let url = "https://api.github.com/repos/kangentic/kangentic/releases?per_page=20";
             assert_eq!(releases.asked.lock().unwrap()[0], url);
-            let refused = news(&desk, &server(403, "{}".to_owned())).updater;
+            let refused = news(folder.path(), &server(403, "{}".to_owned())).updater;
             let history = json!(refused.release_history().await);
             assert_eq!(history, json!({ "ok": false }));
 
@@ -236,7 +250,7 @@ mod tests {
                 { "id": "over", "title": "Hello", "body": "Old", "expiresAt": "2020-01-01T00:00:00Z" },
             ] });
             let feed = server(200, feed.to_string());
-            let announcements = news(&desk, &feed).announcements;
+            let announcements = news(folder.path(), &feed).announcements;
             announcements.check().await;
             let url =
                 "https://raw.githubusercontent.com/Kangentic/kangentic/main/announcements.json";
@@ -250,8 +264,7 @@ mod tests {
             assert_eq!(told(), [("now".to_owned(), false)]);
             announcements.mark_read("now");
             assert_eq!(told(), [("now".to_owned(), true)]);
-            let kept = desk.databases.paths().config_dir();
-            assert!(kept.join("announcements-archive.json").is_file());
+            assert!(folder.path().join("announcements-archive.json").is_file());
         };
         LocalSet::new().run_until(asks).await;
     }

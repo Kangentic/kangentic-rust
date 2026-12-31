@@ -24,6 +24,7 @@ use kangentic_activity_tracking::{Clock, SystemClock, Timers};
 use kangentic_agent_core::agent_ahead;
 use kangentic_artifact_viewer::bridge::messages::own::CrashReport;
 use kangentic_artifact_viewer::bridge::messages::projects::OnPathMissing;
+use kangentic_config::config::app_config;
 use kangentic_core_link::{Failure, LinkError, Request, Services, WindowId};
 use kangentic_diagnostics::host_memory_census::ReportedCensus;
 use kangentic_diagnostics::ipc_recorder::SAFE_CHANNELS;
@@ -34,7 +35,11 @@ use kangentic_ipc_helpers::app::OpenProject as _;
 use kangentic_ipc_helpers::task_write_announce::SenderPage;
 use kangentic_run_guard::RunGuard;
 use kangentic_shared_types::{IpcLogEntryError, ipc};
+use kangentic_startup::news::NobodyWorks;
+use kangentic_startup::running::updates::updater_deps;
 use kangentic_startup::start::BootSettle;
+use kangentic_startup::updater::UpdaterDeps;
+use kangentic_updates::{News, NewsParts};
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 use tokio::sync::{Notify, mpsc, oneshot};
@@ -50,10 +55,12 @@ use super::agent::tools::ServerLater;
 use super::desk::{Desk, DeskError, Disks, Result};
 use super::diagnostics::memory_census::census;
 use super::diagnostics::stretches;
+use super::git::NoUsage;
 use super::git::folder_check::{LooksAhead, OfMessage};
 use super::ipc::first_board;
 use super::ipc::program_answers;
 use super::log::Records;
+use super::outside::Log;
 use super::paths::{Allowed, check_paths};
 use super::projects::{NothingRuns, tools_file};
 use super::pty::live::LiveAgents;
@@ -61,10 +68,10 @@ use super::pushes::{Pushes, values_of};
 use super::reports;
 use super::shared::{AppProjects, OnTheDesk, Shared};
 use super::startup::app_program::{
-    AgentsOfProgram, AppProgram, ProgramFrom, carries_on, facts, keep_the_first_version,
+    AgentsOfProgram, AppProgram, DeskTasks, ProgramFrom, carries_on, facts, is_test,
+    keep_the_first_version,
 };
 use super::startup::awake::Awake;
-use super::startup::news::{News, NewsFrom};
 use super::startup::own_homes::OwnHomes;
 use super::startup::quit::{EndingRuns, LastNumbers, Quit};
 use super::startup::services::{AGENT_AHEAD, OPEN_PROJECT, PROGRAM, TOOL_SERVER};
@@ -833,16 +840,28 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
             })
         })));
     let quit_cause = Arc::clone(&records.reports.quit_cause);
-    let news = Rc::new(News::new(
-        &desk,
-        NewsFrom {
-            http,
-            off_main: Arc::clone(&starting.off_main),
-            quit_cause: Arc::clone(&quit_cause),
-            sessions: live.as_ref().map(|live| Rc::clone(&live.side.manager)),
-            starts: progress,
+    let configs = desk.configs.clone();
+    let deps = match &live {
+        Some(live) => updater_deps(configs, || true, Rc::clone(&live.side.manager), progress),
+        // Without agents nothing waits, and nothing restarts by itself.
+        None => UpdaterDeps {
+            is_auto_update_enabled: Box::new(move || app_config(&configs.load()).auto_update),
+            agents: Rc::new(NobodyWorks),
         },
-    ));
+    };
+    let news = Rc::new(News::new(NewsParts {
+        http,
+        off_main: Arc::clone(&starting.off_main),
+        quit_cause: Arc::clone(&quit_cause),
+        deps,
+        runtime: desk.runtime.clone(),
+        timers: Rc::clone(&desk.timers),
+        tasks: Rc::new(DeskTasks),
+        usage: Arc::new(NoUsage),
+        reports: Arc::new(Log),
+        data: desk.databases.paths().config_dir().into(),
+        is_test: is_test(),
+    }));
     let kept = live.as_ref().map(|live| {
         let terminals: Arc<dyn HostTransport> = live.side.host.clone();
         (&live.side.manager, terminals)
