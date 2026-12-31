@@ -28,7 +28,7 @@ code: where things are, how they are built, and what to follow when you add to t
 - **Rust** 1.93 or newer through `rustup`, with the target `wasm32-unknown-unknown` for the page.
 - **Windows:** the C++ build tools of Visual Studio. **macOS:** the Xcode Command Line Tools. **Linux:** the development packages of GTK 3 and of WebKitGTK 4.1. Tauri's crates compile against the second, and the app does not load it.
 - **Git** 2.26 or newer, which the app needs too, for its worktrees.
-- **Node.js** 22.14 or newer, or 24, with `npm ci`. The app does not run on Node. The scripts, the tests of the original and `package` do.
+- **Node.js** 22.14 or newer, or 24, with `npm ci` in a clone of its own and `npm install` in a worktree. The app does not run on Node. The scripts, the tests of the original and `package` do.
 - `dx` and Tailwind come from the app's own commands, which say how. Never use a `dx` from the path.
 
 ## Quick start

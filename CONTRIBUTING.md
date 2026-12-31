@@ -54,7 +54,7 @@ The CLA is modeled after the [Apache Individual Contributor License Agreement](h
 - Windows: the C++ build tools of Visual Studio. macOS: the Xcode Command Line Tools. Linux: a C compiler, `pkg-config` and the development packages of GTK 3 and WebKitGTK 4.1. `scripts/port-box/setup.sh` has the names of the Ubuntu packages
 - [Node.js](https://nodejs.org/) 22.14+ or 24+. The app does not run on Node, but the check scripts and the git hooks do
 - Git 2.26+
-- For the screen tests, the browser they run in: `npx playwright install chromium`, after `npm ci`
+- For the screen tests, the browser they run in: `npx playwright install chromium`, after the setup below
 - For the tests in the test container, [Docker](https://www.docker.com/)
 
 You need no agent CLI. The tests and previews use mock agents. See
