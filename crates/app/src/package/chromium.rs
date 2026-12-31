@@ -172,7 +172,7 @@ fn sign(app: &Path, is_plain: bool, made: &Path) -> Result<Command, AppError> {
     Ok(command)
 }
 
-/// As `crates/main/browser/chromium/examples/mac_bundle.sh` writes it.
+/// As `crates/main/browser/app-window/examples/mac_bundle.sh` writes it.
 fn helper_info(name: &str, identifier: &str) -> String {
     let version = env!("CARGO_PKG_VERSION");
     format!(

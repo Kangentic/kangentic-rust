@@ -1,7 +1,7 @@
 #!/bin/sh
 # Puts a built program, Chromium and its helper apps into an app bundle, for a check on a Mac:
 #
-#   sh crates/main/browser/chromium/examples/mac_bundle.sh <program> <helper> <framework> <folder>
+#   sh crates/main/browser/app-window/examples/mac_bundle.sh <program> <helper> <framework> <folder>
 #
 # Chromium finds its parts only in a bundle. This one is signed for this Mac alone and has a name of its own, so it
 # is nothing to ship. In a real installer one team signs every part: the framework first, then the

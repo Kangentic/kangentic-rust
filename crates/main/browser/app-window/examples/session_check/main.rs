@@ -2,7 +2,7 @@
 //! `chromium_pane_check` says:
 //!
 //! ```text
-//! cargo run -p kangentic-chromium-pane --example chromium_session_check
+//! cargo run -p kangentic-app-window --example chromium_session_check
 //! ```
 
 #[path = "../shared/app_window.rs"]

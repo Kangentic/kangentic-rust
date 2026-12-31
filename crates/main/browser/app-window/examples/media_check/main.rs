@@ -3,7 +3,7 @@
 //! ```text
 //! node scripts/port-chromium/media.mjs <folder>
 //! node scripts/port-chromium.mjs ready
-//! cargo run -p kangentic-chromium-pane --example chromium_media_check -- <folder> [<folder for pictures>]
+//! cargo run -p kangentic-app-window --example chromium_media_check -- <folder> [<folder for pictures>]
 //! ```
 //!
 //! The page does the asking and prints one line for each file. A file passes when it plays, or lacks just what `expected`

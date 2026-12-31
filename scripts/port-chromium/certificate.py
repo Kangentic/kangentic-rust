@@ -1,4 +1,4 @@
-# The server of the check `certificate` (crates/main/browser/chromium/examples/pane_check/certificate.rs), in the test container.
+# The server of the check `certificate` (crates/main/browser/app-window/examples/pane_check/certificate.rs), in the test container.
 #
 # It makes up a client certificate and puts it into the store that Chromium reads on Linux, which is below HOME. Then it
 # serves a page over TLS that asks for a client certificate, and whose title says which one came. The first line it

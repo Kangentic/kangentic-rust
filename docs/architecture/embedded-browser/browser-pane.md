@@ -296,7 +296,7 @@ Two things cost time when forgotten:
 - **The driver's protocol:** `crates/main/browser/cdp/tests/` has the mouse and key messages, focus, screenshots and that a watching call cannot act.
 - **The pane on the screen:** `crates/renderer/components/browser/tests/` has the annotation list, the addresses, the scripts, the canvas, the pictures and the markup. `crates/renderer/utils/board/tests/recorded/fields.rs` and `focus.rs` have the text targets, the chip's place and where dictation goes.
 - **The core's side of a pane:** `crates/main/core/src/tests/panes_asked.rs`.
-- **With a real browser,** started by hand: the examples `pane_check`, `session_check` and `page_check` in `crates/main/browser/chromium`, and `crates/app/drive-panes.mjs` and `crates/app/drive-agent-page.mjs`, which play the whole app.
+- **With a real browser,** started by hand: the examples `pane_check`, `session_check` and `page_check` in `crates/main/browser/app-window`, and `crates/app/drive-panes.mjs` and `crates/app/drive-agent-page.mjs`, which play the whole app.
 - **Not tested by a machine:** whether Google's refusal address still matches, a real passkey, and everything on a Mac.
 
 ## Files

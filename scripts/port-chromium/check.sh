@@ -7,6 +7,8 @@ set -euo pipefail
 out=/box/out
 export CEF_PATH=/box/work/chromium
 programs=target/debug/examples
+# The browser, and the window whose examples the checks are. In one command, so that nothing is compiled twice.
+both=(-p kangentic-chromium-pane -p kangentic-app-window --features kangentic-chromium-pane/engine)
 
 screen() { xvfb-run -a -s '-screen 0 1920x1200x24' "$@"; }
 
@@ -42,7 +44,7 @@ electron() {
 }
 
 if [ "$1" = electron ]; then
-  cargo build --offline --locked -p kangentic-chromium-pane --example chromium_media_check
+  cargo build --offline --locked -p kangentic-app-window --example chromium_media_check
   electron
   exit
 fi
@@ -56,13 +58,13 @@ for name in "$@"; do
   if [ "$name" = lint ]; then
     status=passed
     # The other checks play all the same, because a turn of the container is dear.
-    cargo clippy --offline --locked -p kangentic-chromium-pane --features engine --all-targets -- -D warnings || status=FAILED
+    cargo clippy --offline --locked "${both[@]}" --all-targets -- -D warnings || status=FAILED
     cargo test --offline --locked -p kangentic-chromium-pane --features engine --lib || status=FAILED
     echo "lint: $status, $((SECONDS - started)) s" | tee -a "$out/results.txt"
   fi
 done
 started=$SECONDS
-cargo build --offline --locked -p kangentic-chromium-pane --features engine --bins --examples
+cargo build --offline --locked "${both[@]}" --bins --examples
 echo "built: $((SECONDS - started)) s" | tee -a "$out/results.txt"
 
 beside=() alone=()

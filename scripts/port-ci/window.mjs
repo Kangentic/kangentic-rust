@@ -59,7 +59,7 @@ export function windowSteps(names, pictures, { isOnGitHub = process.env.GITHUB_A
   return [
     { label: 'the browser', command: 'node', args: ['scripts/port-chromium.mjs', 'ready'], stopsTheRest: true },
     ...(needsApp ? [{ label: 'the app', command: 'cargo', args: ['build', '-p', 'kangentic-app'], stopsTheRest: true }] : []),
-    ...(needsChecks ? [{ label: 'the checks of the browser', command: 'cargo', args: ['build', '-p', 'kangentic-chromium-pane', '--example', 'chromium_pane_check', '--example', 'chromium_session_check', '--example', 'chromium_page_check'], stopsTheRest: true }] : []),
+    ...(needsChecks ? [{ label: 'the checks of the browser', command: 'cargo', args: ['build', '-p', 'kangentic-app-window', '--example', 'chromium_pane_check', '--example', 'chromium_session_check', '--example', 'chromium_page_check'], stopsTheRest: true }] : []),
     ...parts.flatMap((part) => PARTS[part](pictures, isOnGitHub).map((step) => (isOnGitHub && part !== 'hand' ? atADesk(step) : step))),
   ];
 }
