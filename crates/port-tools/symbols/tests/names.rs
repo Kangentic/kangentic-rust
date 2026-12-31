@@ -35,6 +35,12 @@ fn small_page() -> Vec<u8> {
 
 /// The same with a name for the one of the browser.
 fn small_page_with(name_of_import: Option<&str>) -> Vec<u8> {
+    let own = ["_ZN8the_page4draw17h0123456789abcdefE", "the_page::click"];
+    small_page_named(name_of_import, own)
+}
+
+/// The same with other names for the two of its own.
+fn small_page_named(name_of_import: Option<&str>, own: [&str; 2]) -> Vec<u8> {
     let mut types = TypeSection::new();
     types.ty().function([], []);
     let mut imports = ImportSection::new();
@@ -54,8 +60,8 @@ fn small_page_with(name_of_import: Option<&str>) -> Vec<u8> {
     if let Some(name) = name_of_import {
         map.append(0, name);
     }
-    map.append(1, "_ZN8the_page4draw17h0123456789abcdefE");
-    map.append(2, "the_page::click");
+    map.append(1, own[0]);
+    map.append(2, own[1]);
     let mut names = NameSection::new();
     names.functions(&map);
     let mut page = Module::new();
@@ -167,6 +173,21 @@ fn a_function_of_the_browser_is_never_compiled_ahead() {
     assert_eq!(first::list(&functions, &[0]), "");
     let noted = first::note(&page, &first::list(&functions, &[2])).unwrap();
     assert_eq!(note_in(&noted.page), [1, 2, 0, 1, 0]);
+}
+
+#[test]
+fn functions_with_one_name_are_found_once() {
+    // Written without their types, two builds of one generic function both read as `the_page::draw`.
+    let own = [
+        "_ZN8the_page4draw17h0123456789abcdefE",
+        "_ZN8the_page4draw17hfedcba9876543210E",
+    ];
+    let page = small_page_named(None, own);
+    // One name of three is there. The two functions that bear it must not make it a list of this page.
+    let list = format!("{}0000000000\n0000000001\n", list_of(&[1]));
+    let noted = first::note(&page, &list).unwrap();
+    assert_eq!((noted.functions, noted.lines, noted.found), (2, 3, 1));
+    assert!(!noted.is_of_this_page());
 }
 
 #[test]
