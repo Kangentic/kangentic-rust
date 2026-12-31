@@ -160,7 +160,7 @@ function coreAndTerminalProcesses(dataDir: string): number[] {
 async function killApp(app: ElectronApplication, run: Run): Promise<void> {
   const electron = app.process().pid;
   const program = process.env.PORT_SPEC_PROGRAM === 'port' ? coreAndTerminalProcesses(run.dataDir) : electron ? [electron] : [];
-  expect(program.length, 'no process of the app was found to kill').toBeGreaterThan(0);
+  if (program.length === 0) throw new Error('no process of the app was found to kill');
   for (const pid of program) process.kill(pid, 'SIGKILL');
   const all = [...program, ...run.launches().map((launch) => launch.pid)];
   await expect.poll(() => all.filter((pid) => isProcessAlive(pid)), { timeout: 30_000 }).toEqual([]);
@@ -336,9 +336,9 @@ test('a picked prompt is sent once to a terminal of its own, with the panel hidd
       });
       if (!saved.ok) throw new Error(`The prompt was not saved: ${JSON.stringify(saved)}`);
       const entry = saved.files.team.find((candidate) => 'id' in candidate && candidate.name === 'What is left');
-      return entry && 'id' in entry ? entry.id : '';
+      if (!entry || !('id' in entry) || !entry.id) throw new Error('The saved prompt has no id');
+      return entry.id;
     }, { projectPath: run.projectPath, text: body });
-    expect(promptId).not.toBe('');
     const sent = () => run.launches().filter((launch) => launch.args.includes(body)).length;
     const pick = async () => {
       await page.getByTestId('board-prompts-picker').click();

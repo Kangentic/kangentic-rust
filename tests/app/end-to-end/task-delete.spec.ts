@@ -5,13 +5,13 @@
  *  - Archiving a task with a running session doesn't crash the app
  *  - Archiving a task with an exited session doesn't crash the app
  *  - The task is removed from the board after archiving
- *  - Deleting a queued session task via IPC doesn't crash
- *  - Archiving a task without a session works cleanly
+ *  - Deleting a task whose session waits in the queue ends that session
+ *  - Deleting a task that never had a session works from its window
  *
  * Uses mock-claude so tests work without a real Claude installation.
  *
- * NOT migrated to shared-app fixture: the "delete task with queued session"
- * test modifies maxConcurrentSessions to 1 via config IPC and restores it in
+ * NOT migrated to shared-app fixture: the test with the queued session
+ * modifies maxConcurrentSessions to 1 via config IPC and restores it in
  * the test body (not a try/finally). With a shared Electron instance, if this
  * test fails before the restore step, subsequent --repeat-each runs see
  * maxConcurrentSessions=1 and the "wait for running session" step times out.
@@ -264,7 +264,7 @@ test.describe('Task Delete', () => {
     await expect(activeColumns.locator(`text=${title}`)).toHaveCount(0, { timeout: 5000 });
   });
 
-  test('delete task with queued session does not crash', async () => {
+  test('a deleted task is gone, one whose session waits in the queue and one that never had a session', async () => {
     const titleA = `QueueSlot ${runId}`;
     const titleB = `QueueWait ${runId}`;
 
@@ -327,35 +327,26 @@ test.describe('Task Delete', () => {
       });
     }, { taskId: taskBId, laneId: planningId });
 
-    // Wait for the session entry to be created (queued or running)
+    // Task A holds the only slot, so B's session has to wait.
     // expect.poll, not page.waitForFunction: an async predicate there resolves
     // on its first evaluation, so it never waited.
+    let taskBSessionId: string | null = null;
     await expect
       .poll(
-        async () => page.evaluate(async (title) => {
-          const tasks = await window.electronAPI.tasks.list();
-          const task = tasks.find((candidateTask: { title: string }) => candidateTask.title === title);
-          return task?.session_id != null;
-        }, titleB),
+        async () => {
+          const sessionB = await page.evaluate(async (title) => {
+            const tasks = await window.electronAPI.tasks.list();
+            const task = tasks.find((candidateTask: { title: string }) => candidateTask.title === title);
+            const sessions = await window.electronAPI.sessions.list();
+            const session = sessions.find((candidate: { id: string }) => candidate.id === task?.session_id);
+            return session ? { id: session.id, status: session.status } : null;
+          }, titleB);
+          taskBSessionId = sessionB?.id ?? null;
+          return sessionB?.status ?? null;
+        },
         { timeout: 10_000, intervals: [100, 250, 500] },
       )
-      .toBe(true);
-
-    // Verify task B has a session_id
-    const taskBSessionId = await page.evaluate(async (title) => {
-      const tasks = await window.electronAPI.tasks.list();
-      const t = tasks.find((tk: { title: string }) => tk.title === title);
-      return t?.session_id ?? null;
-    }, titleB);
-    expect(taskBSessionId).not.toBeNull();
-
-    // Session B should be queued or running (queue promotion can be near-instant)
-    const sessionBStatus = await page.evaluate(async (sid) => {
-      const sessions = await window.electronAPI.sessions.list();
-      const s = sessions.find((session: { id: string }) => session.id === sid);
-      return s?.status ?? null;
-    }, taskBSessionId);
-    expect(['queued', 'running']).toContain(sessionBStatus);
+      .toBe('queued');
 
     // Delete task B (the one with the queued session) via IPC
     await page.evaluate(async (id) => {
@@ -373,14 +364,14 @@ test.describe('Task Delete', () => {
       }, titleB);
     }, { timeout: 5000 }).toBe(false);
 
-    // Verify the queued session is no longer queued (killed sessions stay in
-    // the in-memory map but are marked exited, not removed entirely)
+    // The session neither waits any more nor started without its task (killed sessions
+    // stay in the in-memory map but are marked exited, not removed entirely)
     const queuedSessionStatus = await page.evaluate(async (sid) => {
       const sessions = await window.electronAPI.sessions.list();
       const s = sessions.find((s: { id: string }) => s.id === sid);
       return s?.status ?? 'gone';
     }, taskBSessionId);
-    expect(queuedSessionStatus).not.toBe('queued');
+    expect(['queued', 'running']).not.toContain(queuedSessionStatus);
 
     // Verify task A's session is still running
     const taskASession = await page.evaluate(async (title) => {
@@ -404,9 +395,8 @@ test.describe('Task Delete', () => {
         await window.electronAPI.sessions.kill(t.session_id);
       }
     }, titleA);
-  });
 
-  test('delete task without session from detail dialog', async () => {
+    // A task that never had a session goes through its own window.
     const title = `Remove NoSession ${runId}`;
     await createTask(page, title, 'No session');
 
