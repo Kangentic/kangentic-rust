@@ -11,9 +11,15 @@ import { sleep } from './cdp.mjs';
 import { kindOfProcess, partsByKind } from './numbers.mjs';
 import * as linux from './system-linux.mjs';
 
+const SYSTEM_PERFORMANCE_INFORMATION = 2;
 const SYSTEM_PROCESS_INFORMATION = 5;
 const STATUS_INFO_LENGTH_MISMATCH = 0xc0000004;
 const DISPLAY_REFRESH = 116;
+const [DISPLAY_WIDTH, DISPLAY_HEIGHT] = [8, 10];
+const COPY_PIXELS = 0x00cc0020;
+/** Takes one pixel of several, and mixes none. */
+const LEAVE_PIXELS_OUT = 3;
+const PAGE_BYTES = 4096;
 const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
 const PROCESS_COMMAND_LINE_INFORMATION = 60;
 const LONGEST_PATH = 32_768;
@@ -78,6 +84,8 @@ function api() {
     pictureContext: gdi32.func('intptr_t CreateCompatibleDC(intptr_t)'),
     deleteContext: gdi32.func('int DeleteDC(intptr_t)'),
     picture: gdi32.func('intptr_t CreateCompatibleBitmap(intptr_t, int, int)'),
+    stretchMode: gdi32.func('int SetStretchBltMode(intptr_t, int)'),
+    stretch: gdi32.func('int StretchBlt(intptr_t, int, int, int, int, intptr_t, int, int, int, int, uint32_t)'),
     select: gdi32.func('intptr_t SelectObject(intptr_t, intptr_t)'),
     deleteObject: gdi32.func('int DeleteObject(intptr_t)'),
     pixelsOf: gdi32.func('int GetDIBits(intptr_t, intptr_t, uint32_t, uint32_t, void *, void *, uint32_t)'),
@@ -447,17 +455,22 @@ export function placeOf({ handle }) {
   return { x, y, width: box.readInt32LE(8) - x, height: box.readInt32LE(12) - y };
 }
 
-/** What a window shows, also behind others: its pixels in rows from the top, each as blue, green, red and one that says nothing. */
-export function pictureOf({ handle }) {
-  const { paintWindow, screenContext, releaseContext, pictureContext, deleteContext, picture, select, deleteObject, pixelsOf } = api();
-  const { width, height } = placeOf({ handle });
-  // From top to bottom, in 32 bits.
+/** Says that a picture goes from top to bottom, in 32 bits. */
+function headerOf(width, height) {
   const header = Buffer.alloc(40);
   header.writeUInt32LE(40, 0);
   header.writeInt32LE(width, 4);
   header.writeInt32LE(-height, 8);
   header.writeUInt16LE(1, 12);
   header.writeUInt16LE(32, 14);
+  return header;
+}
+
+/** What a window shows, also behind others: its pixels in rows from the top, each as blue, green, red and one that says nothing. */
+export function pictureOf({ handle }) {
+  const { paintWindow, screenContext, releaseContext, pictureContext, deleteContext, picture, select, deleteObject, pixelsOf } = api();
+  const { width, height } = placeOf({ handle });
+  const header = headerOf(width, height);
   const pixels = Buffer.alloc(width * height * 4);
   const screen = screenContext(0);
   const context = pictureContext(screen);
@@ -473,6 +486,44 @@ export function pictureOf({ handle }) {
     releaseContext(0, screen);
   }
   return { width, height, pixels };
+}
+
+/**
+ * Looks at the whole screen again and again. Each look gives one pixel of `step` in both directions, in rows from the top, as `pictureOf`
+ * gives them. That takes a few milliseconds, so a start can be watched with it.
+ */
+export function watchTheScreen(step) {
+  const { screenContext, releaseContext, deviceCapability, pictureContext, deleteContext, picture, select, deleteObject, pixelsOf, stretchMode, stretch } = api();
+  const screen = screenContext(0);
+  const [fullWidth, fullHeight] = [DISPLAY_WIDTH, DISPLAY_HEIGHT].map((which) => deviceCapability(screen, which));
+  const [width, height] = [fullWidth, fullHeight].map((size) => Math.floor(size / step));
+  const header = headerOf(width, height);
+  const context = pictureContext(screen);
+  const painted = picture(screen, width, height);
+  stretchMode(context, LEAVE_PIXELS_OUT);
+  const look = () => {
+    const pixels = Buffer.alloc(width * height * 4);
+    const before = select(context, painted);
+    const isCopied = stretch(context, 0, 0, width, height, screen, 0, 0, width * step, height * step, COPY_PIXELS);
+    select(context, before);
+    if (!isCopied || !pixelsOf(context, painted, 0, height, pixels, header, 0)) throw new Error('the screen cannot be read');
+    return pixels;
+  };
+  const close = () => {
+    deleteObject(painted);
+    deleteContext(context);
+    releaseContext(0, screen);
+  };
+  return { width, height, step, look, close };
+}
+
+/** How many bytes Windows has read from the disks since it started, for files that were not in memory. */
+export function bytesFromDisk() {
+  const answer = Buffer.alloc(1024);
+  const status = api().listProcesses(SYSTEM_PERFORMANCE_INFORMATION, answer, answer.length, [0]);
+  if (status !== 0) throw new Error(`Windows does not say what it read (0x${status.toString(16)})`);
+  // The number of pages is the 13th of the small numbers, after four large ones.
+  return answer.readUInt32LE(80) * PAGE_BYTES;
 }
 
 /** How many colors the middle of a window has, also behind others. One that painted nothing has one. */

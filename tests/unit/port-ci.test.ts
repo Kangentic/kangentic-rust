@@ -255,7 +255,7 @@ describe('the workflow file', () => {
     expect(cacheJobs.map(({ id }) => id)).toEqual(['compiled', 'compiled-pages', 'image', 'chromium']);
     expect(jobsIn(partWorkflow).map(({ id }) => id)).toEqual(['linux', 'window', 'windows', 'window-page', 'window-windows', 'proof-pages', 'proof-app', 'proof-program', 'proof-parts', 'proof']);
     expect(jobsIn(nightlyWorkflow).map(({ id }) => id)).toEqual(['unit-tests-macos', 'lines-linux', 'lines-windows', 'lines', 'breaks', 'own-parts', 'electron-unit-tests', 'electron-ui-tests', 'electron-e2e-tests', 'web-demo', 'window-page', 'window-windows', 'chromium-age']);
-    expect(jobsIn(installerWorkflow).map(({ id }) => id)).toEqual(['allowed', 'pages', 'linux', 'others', 'old-app', 'moves-linux', 'moves-windows', 'moves-macos']);
+    expect(jobsIn(installerWorkflow).map(({ id }) => id)).toEqual(['allowed', 'pages', 'linux', 'others', 'old-app', 'moves-linux', 'moves-windows', 'moves-macos', 'starts-seed', 'starts-windows']);
   });
 
   it('names each action of others by its full hash', () => {
@@ -900,7 +900,7 @@ describe('an installer for users', () => {
   const commit = 'a'.repeat(40);
   const green = { id: 1, head_sha: commit, event: 'schedule', status: 'completed', conclusion: 'success', created_at: '2026-12-29T03:00:00Z' };
   type Run = typeof green;
-  const asked = async (runs: Partial<Record<string, Partial<Run>[]>>, more: { whom?: string; packagesOf?: string; ref?: string; commit?: string } = {}) => {
+  const asked = async (runs: Partial<Record<string, Partial<Run>[]>>, more: { whom?: string; packagesOf?: string; starts?: string; ref?: string; commit?: string } = {}) => {
     const said: string[] = [];
     const ask = async (place: string) => {
       const name = /workflows\/([\w.-]+)\/runs\?head_sha=/.exec(place)![1];
@@ -917,6 +917,12 @@ describe('an installer for users', () => {
     expect(await asked(both, { packagesOf: '123' })).toMatchObject({ status: 1, said: expect.stringContaining('only a trial takes the packages') });
     expect((await asked({}, { whom: 'trial', packagesOf: '123' })).status).toBe(0);
     expect((await asked({}, { whom: 'trial', packagesOf: 'the last one' })).status).toBe(1);
+  });
+
+  it('never leaves the updates out for a measurement', async () => {
+    expect(await asked(both, { starts: 'pilot' })).toMatchObject({ status: 1, said: expect.stringContaining('only a trial measures starts') });
+    expect((await asked(both, { starts: 'none' })).status).toBe(0);
+    expect((await asked({}, { whom: 'trial', starts: 'all' })).status).toBe(0);
   });
 
   it('is built when both whole runs passed on its commit', async () => {
@@ -956,10 +962,13 @@ describe('an installer for users', () => {
     const [two, one] = ["inputs.system != 'linux'", (system: string) => `inputs.system == 'all' || inputs.system == '${system}'`] as const;
     const either = (system: string) => `(inputs.whom == 'users' || ${system})`;
     const builds = "inputs.packages_of == ''";
-    const updates = (system: string, built: string) => `\${{ !cancelled() && needs.allowed.result == 'success' && (inputs.packages_of != '' || (needs.${built}.result == 'success' && needs.old-app.result == 'success')) && ${either(one(system))} }}`;
+    const areBuilt = (built: string) => `(inputs.packages_of != '' || (needs.${built}.result == 'success' && needs.old-app.result == 'success'))`;
+    const allowed = "!cancelled() && needs.allowed.result == 'success'";
+    const updates = (system: string, built: string) => `\${{ ${allowed} && ${areBuilt(built)} && inputs.starts == 'none' && ${either(one(system))} }}`;
     expect(conditions).toEqual({
       pages: builds, linux: `${builds} && ${either(one('linux'))}`, others: `${builds} && ${either(two)}`, 'old-app': builds,
       'moves-linux': updates('linux', 'linux'), 'moves-windows': updates('windows', 'others'), 'moves-macos': updates('macos', 'others'),
+      'starts-seed': `\${{ ${allowed} && inputs.starts != 'none' && ${areBuilt('others')} }}`, 'starts-windows': `\${{ ${allowed} && needs.starts-seed.result == 'success' }}`,
     });
     // All that a job updates comes from one run.
     for (const { body } of others.filter(({ id }) => id.startsWith('moves-'))) {
@@ -978,7 +987,8 @@ describe('an installer for users', () => {
     const left = [...installerWorkflow.matchAll(/^ {10}- os: (.*)$/gm)].map(([, value]) => value).filter((value) => !onlyThis.includes(value));
     expect(left).toHaveLength(6);
     for (const value of left) expect(value).toMatch(/^\$\{\{ inputs\.whom != 'users' && .* && '[\w.-]+' \|\| 'none' \}\}$/);
-    const computers = jobsIn(installerWorkflow).map(({ body }) => {
+    // Those that measure starts stand in place of the ones that update.
+    const computers = jobsIn(installerWorkflow).filter(({ id }) => !id.startsWith('starts-')).map(({ body }) => {
       const matrix = /^ {6}matrix:\n((?: {8}.*\n)+)/m.exec(body)?.[1] ?? '';
       const lists = [...matrix.matchAll(/^ {8}\w+: \[(.*)\]$/gm)].map(([, values]) => values.split(', '));
       const every = lists.reduce((total, values) => total * values.length, 1);

@@ -7,10 +7,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
+import { inflateSync } from 'node:zlib';
 import { load } from 'js-yaml';
 import { describe, expect, it } from 'vitest';
 import { environmentOf, FEED_PORT, namesOfThePort, packagesIn, settingsOf } from '../../scripts/port-old-app.mjs';
 import { feedText, makeReleaseFiles, releaseFile } from '../../scripts/port-release-files.mjs';
+import { areaOf, KINDS, pngOf, readStart, shareOfChange, startTables } from '../../scripts/port-moves/start-pictures.mjs';
 import { versionAfter, withVersion } from '../../scripts/port-version.mjs';
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -139,5 +141,57 @@ describe('the version of a trial', () => {
   it('is refused when it is none', () => {
     expect(() => withVersion(files, 'newest')).toThrow('not a version');
     expect(() => withVersion({ ...files, manifest: '' }, '0.75.0')).toThrow('no version of the workspace');
+  });
+});
+
+describe('the clock of a start', () => {
+  const [WIDTH, HEIGHT] = [40, 30];
+  const all = { left: 0, top: 0, right: WIDTH, bottom: HEIGHT };
+  /** A picture of one shade, with some of its first pixels in another. */
+  const picture = (shade: number, others = 0, other = 255) => {
+    const pixels = Buffer.alloc(WIDTH * HEIGHT * 4, shade);
+    pixels.fill(other, 0, others * 4);
+    return pixels;
+  };
+  const DESK = picture(120);
+  const EMPTY_WINDOW = picture(20);
+  const BOARD = picture(20, 400);
+
+  it('takes the first picture that is nearly the last one, and the window before it', () => {
+    // The last one has a number more than the board had, 5 pixels of 1200.
+    const frames = [[0, DESK], [200, picture(120, 100)], [300, EMPTY_WINDOW], [900, picture(20, 380)], [950, BOARD], [4000, picture(20, 405)]]
+      .map(([at, pixels]) => ({ at: at as number, pixels: pixels as Buffer }));
+    const { window, board, course } = readStart(frames, WIDTH, all);
+    expect([frames[window].at, frames[board].at]).toEqual([300, 950]);
+    expect(course.map(({ at }) => at)).toEqual([0, 200, 300, 900, 950]);
+  });
+
+  it('has no time for a start that changed nothing on the screen', () => {
+    expect(() => readStart([{ at: 0, pixels: BOARD }, { at: 90, pixels: BOARD }], WIDTH, all)).toThrow('looked the same');
+  });
+
+  it('looks only at the place of the window, and takes nearly the same color for the same', () => {
+    const area = areaOf({ x: 32, y: 8, width: 96, height: 96 }, { width: WIDTH, height: HEIGHT, step: 4 });
+    expect(area).toEqual({ left: 10, top: 4, right: 30, bottom: 24 });
+    // The first ten rows of the picture are 400 pixels, and six of them lie in the window.
+    expect(shareOfChange(EMPTY_WINDOW, BOARD, WIDTH, area)).toBeCloseTo((6 * 20) / (20 * 20));
+    expect(shareOfChange(EMPTY_WINDOW, picture(25), WIDTH, area)).toBe(0);
+    expect(shareOfChange(EMPTY_WINDOW, picture(27), WIDTH, area)).toBe(1);
+    // A window can be larger than the screen.
+    expect(areaOf({ x: -40, y: -40, width: 900, height: 900 }, { width: WIDTH, height: HEIGHT, step: 4 })).toEqual(all);
+  });
+
+  it('keeps a picture as a PNG with its colors in their order', () => {
+    const bytes = pngOf({ width: 1, height: 1, pixels: Buffer.from([1, 2, 3, 0]) });
+    expect(bytes.subarray(1, 4).toString('latin1')).toBe('PNG');
+    const size = bytes.readUInt32BE(33);
+    expect([...inflateSync(bytes.subarray(41, 41 + size))]).toEqual([0, 3, 2, 1]);
+  });
+
+  it('gives each computer one voice, and shows them all', () => {
+    const computer = (program: string, ...boards: number[]) => ({ program, starts: boards.map((board) => ({ kind: 'cold', board, window: 100, megabytes: 1 })) });
+    const rows = startTables([computer('port', 900, 1000, 5000), computer('port', 800), computer('old', 3000)]);
+    const cold = KINDS.find(({ id }) => id === 'cold')!.name;
+    expect(rows.find((row) => row.startsWith(`| ${cold}`))).toBe(`| ${cold} | **900** (800, 1000) | **3000** (3000) |`);
   });
 });
