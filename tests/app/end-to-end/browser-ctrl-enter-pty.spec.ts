@@ -93,8 +93,10 @@ test.describe('BrowserPane + Terminal Ctrl+Enter regression guard', () => {
 
     // Open the task detail dialog. Anti-pattern 8: use .filter({ hasText }) to
     // avoid matching multiple dialogs if other dialogs are somehow open.
+    // The card is found by its id: nothing tells the page of a move it asked for
+    // by IPC, so the board still draws it in To Do.
     const card = page
-      .locator('[data-swimlane-name="Planning"]')
+      .locator(`[data-task-id="${taskId}"]`)
       .locator(`text=${taskTitle}`)
       .first();
     await card.click();
