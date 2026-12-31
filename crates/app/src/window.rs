@@ -781,7 +781,7 @@ fn show(
     if is_preview {
         arguments.push(preview::EPHEMERAL_ARGUMENT.to_owned());
     }
-    #[cfg(windows)]
+    #[cfg(own_browser)]
     if is_preview || minimized {
         // An agent works in it while it is minimized, and looks at what it draws.
         kangentic_app_window::keep_drawing();

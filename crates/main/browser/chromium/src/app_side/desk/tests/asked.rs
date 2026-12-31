@@ -224,15 +224,23 @@ async fn a_page_rests_behind_its_picture_until_it_has_drawn_again() {
         assert_eq!(message, ToHelper::DevTools { pane: id });
         let command: serde_json::Value = serde_json::from_slice(&body).unwrap();
         assert_eq!(command["method"], "Runtime.evaluate");
+        // The answer waits until the page has drawn a frame and begins the next one.
+        let (asks, waits) = (
+            &command["params"]["expression"],
+            &command["params"]["awaitPromise"],
+        );
+        let frames = asks.as_str().unwrap().matches("requestAnimationFrame(");
+        assert_eq!((frames.count(), waits.as_bool()), (2, Some(true)));
         command["id"].as_u64().unwrap()
     };
-    let draws = |number: u64| {
-        let answer = format!(r#"{{"id":{number},"result":{{}}}}"#);
+    let answers = |number: u64, what: &str| {
+        let answer = format!(r#"{{"id":{number},{what}}}"#);
         (helper.said)(Said::Message(
             ToApp::DevTools { pane: id },
             answer.into_bytes(),
         ));
     };
+    let draws = |number| answers(number, r#""result":{}"#);
 
     assert_eq!(next(&rig.windows), Window::Shown(host, true));
     // The picture is there before the window is empty.
@@ -261,6 +269,10 @@ async fn a_page_rests_behind_its_picture_until_it_has_drawn_again() {
         }
     );
     draws(first);
+    pane.rest(false).await.unwrap();
+    assert_eq!(next(&rig.windows), late);
+    // A page that was loaded again has not drawn, and its picture stays for its time.
+    answers(wakes(), r#""error":{"code":-32000,"message":"gone"}"#);
     pane.rest(false).await.unwrap();
     assert_eq!(next(&rig.windows), late);
     draws(wakes());

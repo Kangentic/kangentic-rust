@@ -1080,10 +1080,13 @@ impl Desk {
             return;
         };
         match message {
-            Message::Answer { id, .. } if live.has_drawn == Some(id) => {
+            Message::Answer { id, answer } if live.has_drawn == Some(id) => {
                 live.has_drawn = None;
                 let host = live.host;
-                self.on_window(move |windows| windows.let_picture_go(host, Duration::ZERO));
+                // One that is loaded again meanwhile answers with an error, and has not drawn. The picture goes with its time then.
+                if answer.is_ok() {
+                    self.on_window(move |windows| windows.let_picture_go(host, Duration::ZERO));
+                }
             }
             Message::Answer { id, answer } => {
                 // One that comes after a crash was answered already.

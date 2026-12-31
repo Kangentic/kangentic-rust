@@ -21,8 +21,8 @@ use windows::Win32::System::StationsAndDesktops::{
 };
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EVENT_OBJECT_CLOAKED, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_REORDER, EVENT_OBJECT_SHOW,
-    EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_DESKTOPSWITCH, EVENT_SYSTEM_FOREGROUND,
+    EVENT_OBJECT_CLOAKED, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_REORDER,
+    EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_DESKTOPSWITCH, EVENT_SYSTEM_FOREGROUND,
     EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND, EnumWindows,
     GA_ROOT, GWL_EXSTYLE, GWL_STYLE, GetAncestor, GetClassNameW, GetDesktopWindow,
     GetForegroundWindow, GetLayeredWindowAttributes, GetSystemMetrics, GetWindowLongPtrW,
@@ -34,6 +34,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::BOOL;
 
 use crate::cover::{Sight, Watched};
+
+mod screen;
 
 /// What Windows says at one moment is looked at once.
 const TOGETHER: Duration = Duration::from_millis(16);
@@ -77,6 +79,7 @@ pub fn follow_cover(window: &Window, hears: impl Fn(bool) + 'static) {
             hook((first, last, 0));
         }
         listen_to(&[]);
+        screen::follow();
     }
     let watched = Watched::new(hears);
     WATCHED.with(|all| all.borrow_mut().insert(window.hwnd(), watched));
@@ -113,6 +116,8 @@ extern "system" fn told(
             match event {
                 // The desktop has the order of all windows. In another one it is about the parts of a window.
                 EVENT_OBJECT_REORDER => window == GetDesktopWindow(),
+                // One that is gone by now has no root, and it may have covered ours.
+                EVENT_OBJECT_HIDE if !IsWindow(Some(window)).as_bool() => object == OBJID_WINDOW.0,
                 _ => object == OBJID_WINDOW.0 && GetAncestor(window, GA_ROOT) == window,
             }
         }
@@ -122,8 +127,9 @@ extern "system" fn told(
     let wait = wait_after(event, looked);
     let is_sooner = RINGS_AT.get().is_none_or(|at| now + wait < at);
     if is_sooner && (event == EVENT_SYSTEM_DESKTOPSWITCH || is_of_a_window()) {
-        RINGS_AT.set(Some(now + wait));
         look_in(wait);
+        // Without a timer the next event has to ask for the look.
+        RINGS_AT.set((TIMER.get() != 0).then_some(now + wait));
         // What comes until then changes nothing, and each event would cost.
         if event >= EVENT_OBJECT_SHOW && TIMER.get() != 0 {
             hear_less();
@@ -153,12 +159,16 @@ extern "system" fn rings(_: HWND, _: u32, timer: usize, _: u32) {
     RINGS_AT.set(None);
     // Before the look, so that what happens during it is not missed.
     hear_again();
-    look(MAY_ASK.get() == Some(true) && !shows_our_desktop());
+    let is_open = shows_our_desktop();
+    if is_open {
+        MAY_ASK.set(Some(true));
+    }
+    look(screen::is_off() || (MAY_ASK.get() == Some(true) && !is_open));
     LOOKED_AT.set(Some(Instant::now()));
 }
 
-/// While the screen is locked nobody sees a window that would be seen.
-fn look(is_locked: bool) {
+/// While the screen is locked or off, nobody sees a window that would be seen.
+fn look(is_dark: bool) {
     let mut seen = Looked::default();
     WATCHED.with(|all| {
         // SAFETY: the call takes any handle.
@@ -177,7 +187,7 @@ fn look(is_locked: bool) {
             let sights = seen.sights.iter().filter(|(number, _)| number == window);
             for (_, sight) in sights {
                 let sight = match *sight {
-                    Sight::Seen if is_locked => Sight::Covered,
+                    Sight::Seen if is_dark => Sight::Covered,
                     sight => sight,
                 };
                 let (is_news, wait) = watched.now(sight, now);
@@ -186,6 +196,12 @@ fn look(is_locked: bool) {
             }
         }
     });
+    // Another program can move ours out from under its cover.
+    let is_covered = seen
+        .sights
+        .iter()
+        .any(|(_, sight)| *sight == Sight::Covered);
+    seen.in_front.extend(is_covered.then(std::process::id));
     listen_to(&seen.in_front);
     if let Some(wait) = again {
         look_in(wait.max(TOGETHER));
@@ -497,10 +513,11 @@ mod tests {
     use tauri_runtime::window::WindowBuilder as _;
     use windows::Win32::Graphics::Dwm::{DWMWA_CLOAK, DwmSetWindowAttribute};
     use windows::Win32::UI::WindowsAndMessaging::{
-        DispatchMessageW, HWND_BOTTOM, MSG, PM_REMOVE, PeekMessageW, SWP_NOACTIVATE, SWP_NOSIZE,
-        SWP_SHOWWINDOW, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, WS_CAPTION,
-        WS_VISIBLE,
+        CreateWindowExW, DestroyWindow, DispatchMessageW, HWND_BOTTOM, MSG, PM_REMOVE,
+        PeekMessageW, SWP_NOACTIVATE, SWP_NOSIZE, SWP_SHOWWINDOW, SetLayeredWindowAttributes,
+        SetWindowLongPtrW, SetWindowPos, WINDOW_EX_STYLE, WS_CAPTION, WS_VISIBLE,
     };
+    use windows::core::w;
 
     use super::*;
     use crate::builder::Builder;
@@ -759,8 +776,17 @@ mod tests {
         cloak(true);
         assert_eq!(sight(), [(number, Sight::Covered)]);
         assert!(covers(ours).is_none());
+        // Its own place is heard for as long as it is covered.
+        follow_cover(&window, |_| {});
+        let place = EVENT_OBJECT_LOCATIONCHANGE;
+        let hears_ours =
+            || RINGING.with_borrow(|all| all.contains_key(&(place, place, std::process::id())));
+        look(false);
+        assert!(hears_ours());
         cloak(false);
         assert_eq!(sight(), [(number, Sight::Seen)]);
+        look(false);
+        assert!(!hears_ours());
     }
 
     // runs-here: its window is never on the screen, and goes with the test
@@ -865,6 +891,25 @@ mod tests {
         tells_of(EVENT_OBJECT_REORDER, unsafe { GetDesktopWindow() });
         assert!(RINGS_AT.get().is_some());
         assert_eq!(heard().1, 0);
+        rings(HWND::default(), 0, TIMER.get(), 0);
+        // A cover that has closed can be gone before its word comes. One that is gone says nothing else that counts.
+        // SAFETY: the class is one of Windows, and the window is of this thread and never shown.
+        let gone = unsafe {
+            let (look, class) = (WINDOW_EX_STYLE(0), w!("STATIC"));
+            let made = CreateWindowExW(
+                look, class, None, WS_POPUP, 0, 0, 9, 9, None, None, None, None,
+            );
+            let made = made.unwrap();
+            DestroyWindow(made).unwrap();
+            made
+        };
+        tells_of(EVENT_OBJECT_SHOW, gone);
+        assert!(RINGS_AT.get().is_none());
+        tells_of(EVENT_OBJECT_HIDE, gone);
+        let later = RINGS_AT.get().unwrap();
+        // What a person does comes before the look that a busy program asked for, and another desktop has no window.
+        tells_of(EVENT_SYSTEM_DESKTOPSWITCH, gone);
+        assert!(RINGS_AT.get().unwrap() < later);
     }
 
     /// What a look costs on this computer, with the windows that are open on it.

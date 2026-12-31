@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { sleep } from '../port-bench/cdp.mjs';
+import { framesInASecond, turnMarks } from '../port-bench/page-probes.mjs';
 import { readProcesses } from '../port-bench/system-linux.mjs';
 import { buildEnvironment, DRAWS_COVERED } from '../port-bench/programs.mjs';
 import { boardOf, openPrograms, x } from './three-programs.mjs';
@@ -21,22 +22,6 @@ const SETTLE_MS = 13_000;
 const NAME = { electron: 'Electron 0.74.0', port: 'Rust' };
 
 fs.mkdirSync(output, { recursive: true });
-
-const setMarks = (count) => {
-  for (let at = 0; at < count; at += 1) {
-    const mark = document.createElement('div');
-    mark.style.cssText = `position:fixed;left:${8 + at * 34}px;bottom:8px;width:24px;height:24px;border:4px solid red;border-top-color:transparent;border-radius:50%;z-index:99999;pointer-events:none`;
-    document.body.append(mark);
-    mark.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 1400, iterations: Infinity });
-  }
-};
-const drawing = () => new Promise((resolve) => {
-  let frames = 0;
-  let next = 0;
-  const count = () => { frames += 1; next = requestAnimationFrame(count); };
-  next = requestAnimationFrame(count);
-  setTimeout(() => { cancelAnimationFrame(next); resolve({ visibility: document.visibilityState, frames, hasKeyboard: document.hasFocus() }); }, 1000);
-});
 
 /** The processor time of all that began after `known`, but for this script's own helpers. */
 const usedSince = (known) => readProcesses().filter(({ pid }) => !known.has(pid)).reduce((sum, { exactCpuMs }) => sum + exactCpuMs, 0);
@@ -61,11 +46,11 @@ for (const name of ['electron', 'port']) {
   try {
     const { page } = running;
     await boardOf(running, seeded.count);
-    await page.evaluate(setMarks, MARKS);
+    await page.evaluate(turnMarks, MARKS);
     const window = x('getactivewindow');
     const measure = async (state) => {
       await sleep(SETTLE_MS);
-      const { visibility, frames, hasKeyboard } = await page.evaluate(drawing);
+      const { visibility, frames, hasKeyboard } = await page.evaluate(framesInASecond);
       const before = usedSince(known);
       await sleep(MEASURE_MS);
       const row = { program: NAME[name], state, visibility, frames, hasKeyboard, corePercent: Math.round((usedSince(known) - before) / MEASURE_MS * 1000) / 10 };

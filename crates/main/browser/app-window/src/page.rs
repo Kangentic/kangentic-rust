@@ -2,6 +2,7 @@
 
 use std::borrow::Cow;
 use std::collections::HashMap;
+use std::ffi::OsStr;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -59,6 +60,11 @@ pub fn draw_with(chromium: AppChromium, profile: ProfileName) {
 /// From now on a page draws while nobody can see its window too, for whoever works in it from outside.
 pub fn keep_drawing() {
     KEEPS_DRAWING.store(true, Ordering::Relaxed);
+}
+
+/// Whether a page draws on under other windows. This is what `KANGENTIC_DRAWS_COVERED` says, and users have none.
+pub(crate) fn draws_covered(said: Option<&OsStr>) -> bool {
+    said.is_some_and(|said| said == "1")
 }
 
 /// Why nobody sees a page.
@@ -600,6 +606,13 @@ mod tests {
             assert!(!unseen.may_rest(true));
         }
         assert!(!Unseen::default().may_rest(false));
+    }
+
+    #[test]
+    fn a_page_rests_under_other_windows_unless_a_script_asks_for_more() {
+        assert!(!draws_covered(None));
+        assert!(!draws_covered(Some(OsStr::new("0"))));
+        assert!(draws_covered(Some(OsStr::new("1"))));
     }
 
     // Nobody has tried it on macOS, and nothing rests there.

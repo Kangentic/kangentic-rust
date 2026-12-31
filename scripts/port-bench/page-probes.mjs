@@ -318,6 +318,29 @@ export function readTextAt() {
   return window.__portBench.textAt;
 }
 
+/** Has this many marks turn in the page, as those of busy agents do, and takes away the ones before. */
+export function turnMarks(count) {
+  for (const mark of document.querySelectorAll('[data-bench-mark]')) mark.remove();
+  for (let at = 0; at < count; at += 1) {
+    const mark = document.createElement('div');
+    mark.dataset.benchMark = '';
+    mark.style.cssText = `position:fixed;left:${8 + (at % 10) * 34}px;bottom:${8 + Math.floor(at / 10) * 34}px;width:24px;height:24px;border:4px solid red;border-top-color:transparent;border-radius:50%;z-index:99999;pointer-events:none`;
+    document.body.append(mark);
+    mark.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 1400, iterations: Infinity });
+  }
+}
+
+/** What the page hears of its window, and how often it draws in a second. Asking for each frame has it draw them. */
+export function framesInASecond() {
+  return new Promise((resolve) => {
+    let frames = 0;
+    let next = 0;
+    const count = () => { frames += 1; next = requestAnimationFrame(count); };
+    next = requestAnimationFrame(count);
+    setTimeout(() => { cancelAnimationFrame(next); resolve({ visibility: document.visibilityState, frames, hasKeyboard: document.hasFocus() }); }, 1000);
+  });
+}
+
 export function readKeyAt() {
   return window.__portBench.keyAt;
 }
