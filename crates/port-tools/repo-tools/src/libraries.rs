@@ -423,11 +423,10 @@ fn entries(folder: &Path) -> Vec<PathBuf> {
 
 /// Every file below a folder, with where it goes. A folder that is not there has none.
 fn files_in(from: &Path, into: &Path, found: &mut Vec<(PathBuf, PathBuf)>) -> io::Result<()> {
-    let entries = match fs::read_dir(from) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
-        entries => entries?,
-    };
-    for entry in entries {
+    if !from.try_exists()? {
+        return Ok(());
+    }
+    for entry in fs::read_dir(from)? {
         let entry = entry?;
         let (path, into) = (entry.path(), into.join(entry.file_name()));
         if entry.file_type()?.is_dir() {
