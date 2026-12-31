@@ -2,12 +2,13 @@
  * What lets a signed package of Windows or macOS go out and what stops it. The gate is held here on answers as the system gives them.
  * The trial on GitHub holds it on real files.
  */
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { faultsOf, signatureOfMac } from '../../scripts/port-check-signed.mjs';
-import { identityIn, insideOut, missingOfAccount as missingOfApple, programsOfMac } from '../../scripts/port-sign-mac.mjs';
+import { addOpener, identityIn, insideOut, missingOfAccount as missingOfApple, programsOfMac } from '../../scripts/port-sign-mac.mjs';
 import { findSignTool, missingOfAccount, programsIn, quote, signatureInside, THROWAWAY } from '../../scripts/port-sign-windows.mjs';
 
 const good = { file: 'app.exe', status: 'Valid', kind: 'Authenticode', signer: THROWAWAY, hasTimestamp: true };
@@ -121,6 +122,21 @@ describe('the gate on a Mac', () => {
     expect(faultOf(toldOnMac(), 'throwaway', null, 'a sealed resource is missing or invalid')).toEqual(['App has no valid signature: a sealed resource is missing or invalid']);
     expect(faultOf(toldOnMac(), 'released', 'TEAM123456')).toEqual(['App is signed by the team of nobody, and not by TEAM123456', 'a release has the signature of a trial']);
     expect(faultOf(toldOnMac({ signer: DEVELOPER, team: 'OTHER' }), 'released', 'TEAM123456')).toEqual(['App is signed by the team OTHER, and not by TEAM123456']);
+  });
+});
+
+describe.skipIf(process.platform === 'win32')('an app of macOS that took the place of 0.74.0', () => {
+  it('has a program where the old updater looks for the one that opens it', () => {
+    const app = fs.mkdtempSync(path.join(os.tmpdir(), 'port-opener-'));
+    fs.mkdirSync(path.join(app, 'Contents', 'Frameworks'), { recursive: true });
+    addOpener(app);
+    const place = path.join(app, 'Contents', 'Frameworks', 'Squirrel.framework', 'Resources', 'ShipIt');
+    expect(fs.readFileSync(place, 'utf8')).toContain('[ "$1" = ___launch___ ] && exec /usr/bin/open "$2"');
+    // It starts, and opens nothing for any other word.
+    expect(spawnSync(place, ['install', app]).status).toBe(1);
+    // A link is signed as one. A folder of that name would have to be a framework.
+    expect(insideOut([app])).toEqual([]);
+    fs.rmSync(app, { recursive: true, force: true });
   });
 });
 

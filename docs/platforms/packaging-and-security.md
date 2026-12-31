@@ -143,7 +143,8 @@ from this repository has no such file ([Deployment](../releases/deployment.md#au
 because an update has to be of the same kind.
 
 What differs by system is told by the error and not by the system. On Linux a password prompt that somebody dismissed is no fault, and an install without a package manager never
-updates. On macOS an app on a read-only volume never updates, and neither does a copy that somebody signed again after the download. See
+updates. The updater of 0.74.0 opens the new app on a Mac through a program inside it, `Contents/Frameworks/Squirrel.framework/Resources/ShipIt`, which was its own helper. So the signer puts a small script there.
+On macOS an app on a read-only volume never updates, and neither does a copy that somebody signed again after the download. See
 [macOS read-only volumes](../releases/deployment.md#macos-read-only-volumes) and [macOS signature mismatch](../releases/deployment.md#macos-signature-mismatch).
 
 ## What a page may do

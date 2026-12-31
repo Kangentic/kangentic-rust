@@ -7,7 +7,7 @@
  * `install.sh move` starts it, for `node scripts/port-box.mjs moves`, and looks at the packages before and after. The old app is the
  * one of `scripts/port-old-app.mjs`. It asks `FEED_PORT` of this computer for updates, and the files there have the names of a release.
  *
- * No agent of the Rust app starts here, so what was paused is compared and not taken up again. The link to a phone is off here as
+ * No agent of the Rust app starts here, and such an app lists no session. So the pause is read from the database. The link to a phone is off here as
  * well: its two files have to be the same ones, and a program of its own then lets the phone connect with them.
  */
 import assert from 'node:assert/strict';
@@ -20,7 +20,8 @@ import { AppWindow, environmentOf, until } from '../port-bench/app-window.mjs';
 import { attachToPage, freePort, PORT_PAGE } from '../port-bench/cdp.mjs';
 import { processesOf } from '../port-bench/linux-window.mjs';
 import { startFeed, tellLogs } from '../port-moves/feed.mjs';
-import { fillOldApp, installUpdate, loadUpdate, makeFolders, openOldApp, PAUSED, phoneConnects, phoneFiles, startGitLab, WAITS } from '../port-moves/old-app.mjs';
+import { fillOldApp, installUpdate, loadUpdate, makeFolders, openOldApp, PAUSED, phoneConnects, startGitLab, WAITS } from '../port-moves/old-app.mjs';
+import { hasAll } from '../port-moves/what-stays.mjs';
 import { namesOfThePort } from '../port-old-app.mjs';
 import { isInstallBox } from '../port-spec/box.mjs';
 import { startRelay } from '../port-tools/relay.mjs';
@@ -75,11 +76,9 @@ try {
   assert.equal(await app.cardOf(PAUSED), made.task, 'the task that was paused');
   assert.equal(await app.columnOf(made.task), 'Planning');
   await app.cardOf(WAITS);
-  const sessions = await app.ask('session:list');
-  assert.deepEqual(sessions.map(({ id, taskId, status }) => ({ id, taskId, status })), [{ id: made.session, taskId: made.task, status: 'suspended' }]);
   assert.equal((await app.ask('config:getGlobal')).showTaskPriority, false, 'the setting');
   assert.deepEqual(await app.ask('boards:gitlab:authStatus', { target: gitLab.project }), made.account, 'the sign-in');
-  assert.deepEqual(phoneFiles(data), made.phoneFiles, 'the files of the phone');
+  hasAll(data, made);
   say('the Rust app opened by itself, and has the project, both tasks, the pause, the setting, the sign-in and the files of the phone');
   const cLibrary = Number(process.report.getReport().header.glibcVersionRuntime);
   if (cLibrary < OLDEST_C_LIBRARY) say(`left out: the phone. This system has version ${cLibrary} of the C library, and its program needs ${OLDEST_C_LIBRARY}`);
