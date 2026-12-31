@@ -61,6 +61,7 @@ workspace = true
 
 [dependencies]
 kangentic-i18n.workspace = true
+kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
 
 indexmap.workspace = true

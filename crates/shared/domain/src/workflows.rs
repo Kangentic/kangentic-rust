@@ -22,7 +22,7 @@ use kangentic_shared_types::{
 };
 use serde::Serialize;
 
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 /// The agent that plans workflows, as Settings has it.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]

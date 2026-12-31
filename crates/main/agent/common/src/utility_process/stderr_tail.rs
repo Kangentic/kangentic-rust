@@ -12,9 +12,9 @@ use tokio::sync::oneshot;
 
 use crate::js_regex::either_case;
 use crate::text_decoder::Utf8Decoder;
-use crate::text_enum::text_enum;
 use crate::{Platform, lock};
 use kangentic_shared_domain::js;
+use kangentic_shared_types::text_enum;
 
 text_enum! {
     /// What a worker's input or output is connected to.

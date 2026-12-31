@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::js;
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 /// The file that makes a folder a canvas.
 pub const CANVAS_MANIFEST_FILE: &str = "canvas.json";

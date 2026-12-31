@@ -105,6 +105,52 @@ macro_rules! string_enum {
 }
 pub(crate) use string_enum;
 
+/// Declares an enum for a union of string literals of another crate, with the text of each value. That crate needs `serde`.
+/// An unknown text is refused with the words of `serde`, where an enum of this crate names itself.
+#[macro_export]
+macro_rules! text_enum {
+    (
+        $(#[$meta:meta])*
+        pub enum $name:ident {
+            $($(#[$variant_meta:meta])* $variant:ident = $text:literal,)+
+        }
+    ) => {
+        $(#[$meta])*
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, ::serde::Serialize, ::serde::Deserialize)]
+        pub enum $name {
+            $($(#[$variant_meta])* #[doc = concat!("`", $text, "`")] #[serde(rename = $text)] $variant,)+
+        }
+
+        impl $name {
+            /// Every value, in the order the original lists them.
+            pub const ALL: &'static [Self] = &[$(Self::$variant,)+];
+
+            /// The text the value has in JSON.
+            #[must_use]
+            pub const fn as_str(self) -> &'static str {
+                match self {
+                    $(Self::$variant => $text,)+
+                }
+            }
+        }
+
+        impl $crate::StringEnum for $name {
+            const NAME: &'static str = stringify!($name);
+            const ALL: &'static [Self] = Self::ALL;
+
+            fn as_str(self) -> &'static str {
+                self.as_str()
+            }
+        }
+
+        impl ::std::fmt::Display for $name {
+            fn fmt(&self, formatter: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+                formatter.pad(self.as_str())
+            }
+        }
+    };
+}
+
 struct TextVisitor<T, F> {
     name: &'static str,
     read: F,

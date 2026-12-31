@@ -100,6 +100,8 @@ kangentic-i18n.workspace = true
 kangentic-protocol.workspace = true
 kangentic-shared-types.workspace = true
 regex.workspace = true
+# JavaScript's own regular expressions, so a pattern of the original stands as it was written.
+regress.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 url.workspace = true

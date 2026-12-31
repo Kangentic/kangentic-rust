@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use super::refusal::is_refusal;
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 /// Something the user set up wrong.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]

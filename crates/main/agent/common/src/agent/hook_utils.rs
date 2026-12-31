@@ -23,8 +23,8 @@ use kangentic_shared_types::SessionEvent;
 
 use crate::files::Files;
 use crate::shared::paths::to_forward_slash;
-use crate::text_enum::text_enum;
 use crate::{Platform, lock};
+use kangentic_shared_types::text_enum;
 
 /// `parseBridgeEventLine(line)`: one line of an events file as the event bridge wrote it.
 ///

@@ -14,8 +14,6 @@
 //! - **No files, threads, processes or clock.** The screens use this crate, so it has to build for
 //!   `wasm32-unknown-unknown`. A function that needs the time takes it.
 
-mod text_enum;
-
 pub mod activity_engine;
 pub mod agent;
 pub mod browser;

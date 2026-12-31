@@ -5,7 +5,7 @@ use kangentic_shared_types::{
 };
 use serde::Serialize;
 
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 fn filled(text: &Option<String>) -> Option<&str> {
     text.as_deref().filter(|text| !text.is_empty())

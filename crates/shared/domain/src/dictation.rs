@@ -2,12 +2,12 @@
 
 use kangentic_i18n::{Message, msg};
 use kangentic_shared_types::{
-    DictationConfig, DictationEngineTier, DictationMode, ModelLicenseId, OrUnknown, StringEnum,
+    DictationConfig, DictationEngineTier, DictationMode, ModelLicenseId, OrUnknown,
 };
 use serde::Serialize;
 
 use crate::i18n::LocalizedText;
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 /// A language to dictate in.
 #[derive(Debug, Clone, Copy)]

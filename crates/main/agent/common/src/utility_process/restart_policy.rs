@@ -15,11 +15,11 @@ use serde_json::{Map, Value, json};
 use crate::clock::{Clock, SystemClock};
 use crate::lock;
 use crate::telemetry::{HandledError, Telemetry};
-use crate::text_enum::text_enum;
 use crate::utility_process::late_timer::LateTimerBucket;
 use crate::utility_process::stderr_tail::{
     STDERR_SUMMARY_LENGTH, StderrSource, summarize_stderr_tail, watchdog_line,
 };
+use kangentic_shared_types::text_enum;
 
 /// The waits before each new start. The last one repeats.
 pub const DEFAULT_BACKOFF_MS: [i64; 3] = [1_000, 5_000, 15_000];

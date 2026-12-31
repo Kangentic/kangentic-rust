@@ -1,14 +1,12 @@
 //! Where JavaScript's text answers differently from Rust's, beside what `kangentic_shared_domain::js` has.
 
 use std::borrow::Cow;
-use std::sync::OnceLock;
 
-use regress::{Match, Regex};
 use serde_json::Value;
 
 pub(crate) use kangentic_shared_domain::js::{
-    cut_to_string as first_units, in_property_order, is_space, join_spaces, length, stringify,
-    trim, trim_end, trim_start,
+    Pattern, cut_to_string as first_units, in_property_order, is_space, join_spaces, length,
+    stringify, trim, trim_end, trim_start,
 };
 
 /// `text.slice(-count)` for a count above 0, with half an emoji as U+FFFD.
@@ -49,72 +47,10 @@ fn without_lone_halves(text: &str) -> String {
     static ESCAPE: Pattern = Pattern::new(
         r"\\(?:u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}|u([dD][89a-fA-F][0-9a-fA-F]{2})|[\s\S])",
     );
-    ESCAPE.replace_all(text, |found| match found.group(1) {
+    ESCAPE.replace_all(text, |_, found| match found.group(1) {
         Some(_) => r"\ufffd".to_owned(),
         None => text[found.range()].to_owned(),
     })
-}
-
-/// A regular expression of the original, as it was written there. It compiles on its first use.
-#[derive(Debug)]
-pub(crate) struct Pattern {
-    source: &'static str,
-    flags: &'static str,
-    compiled: OnceLock<Regex>,
-}
-
-impl Pattern {
-    /// `/source/`
-    pub(crate) const fn new(source: &'static str) -> Self {
-        Self::with_flags(source, "")
-    }
-
-    /// `/source/flags`, without `g`: the call decides how many matches it wants.
-    pub(crate) const fn with_flags(source: &'static str, flags: &'static str) -> Self {
-        Self {
-            source,
-            flags,
-            compiled: OnceLock::new(),
-        }
-    }
-
-    #[expect(
-        clippy::expect_used,
-        reason = "every pattern is a constant, and the tests use each one"
-    )]
-    fn regex(&self) -> &Regex {
-        self.compiled.get_or_init(|| {
-            Regex::with_flags(self.source, self.flags).expect("a pattern of the original")
-        })
-    }
-
-    /// `pattern.test(text)`
-    pub(crate) fn matches(&self, text: &str) -> bool {
-        self.find(text).is_some()
-    }
-
-    /// `pattern.exec(text)`
-    pub(crate) fn find(&self, text: &str) -> Option<Match> {
-        self.regex().find(text)
-    }
-
-    /// `text.matchAll(pattern)`
-    pub(crate) fn find_all(&self, text: &str) -> impl Iterator<Item = Match> {
-        self.regex().find_iter(text)
-    }
-
-    /// `text.replaceAll(pattern, ...)`
-    pub(crate) fn replace_all(&self, text: &str, written: impl Fn(&Match) -> String) -> String {
-        let mut replaced = String::with_capacity(text.len());
-        let mut start = 0;
-        for found in self.regex().find_iter(text) {
-            replaced.push_str(&text[start..found.start()]);
-            replaced.push_str(&written(&found));
-            start = found.end();
-        }
-        replaced.push_str(&text[start..]);
-        replaced
-    }
 }
 
 #[cfg(test)]

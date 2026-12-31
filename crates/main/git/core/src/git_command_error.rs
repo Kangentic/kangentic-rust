@@ -8,7 +8,7 @@ use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_shared_domain::js;
 
 use crate::error::{Cause, as_a, chain, source_of};
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 /// Patterns more than one list uses.
 pub(crate) mod phrases {

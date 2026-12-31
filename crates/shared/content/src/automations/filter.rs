@@ -11,7 +11,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::js;
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 /// One of the project's priority levels. Its number is its place in the list.
 pub trait PriorityLevelName {

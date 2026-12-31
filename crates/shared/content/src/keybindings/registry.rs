@@ -9,7 +9,7 @@ use kangentic_i18n::{Message, msg};
 use serde::Serialize;
 
 use crate::js;
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 text_enum! {
     /// Where a shortcut is live.

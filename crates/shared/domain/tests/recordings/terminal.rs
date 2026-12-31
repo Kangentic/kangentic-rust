@@ -2,7 +2,7 @@ use kangentic_shared_domain::pty::*;
 use kangentic_shared_domain::templates::*;
 use kangentic_shared_domain::terminal::*;
 use kangentic_shared_domain::utils::*;
-use kangentic_shared_types::{Is, Number, PastedImageCapability, StringEnum};
+use kangentic_shared_types::{Is, Number, PastedImageCapability};
 use proptest::prelude::*;
 use serde_json::json;
 

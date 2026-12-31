@@ -17,7 +17,7 @@ use serde_json::Value;
 use super::tool_diff::parse_plan_tool;
 use crate::js;
 use crate::terminal::strip_ansi_escapes;
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 /// Who approved a plan, for the user to read. Its `english()` is what an agent reads.
 #[must_use]

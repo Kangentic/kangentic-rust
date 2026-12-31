@@ -3,7 +3,6 @@ use kangentic_i18n::{Message, t};
 use kangentic_shared_domain::templates::{
     TaskTemplateContext, TaskTemplateVarInfo, template_vars_for,
 };
-use kangentic_shared_types::StringEnum;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::BRACES;
 use kangentic_ui_utils_text::template_vars::TemplateVariableOption;

@@ -2,7 +2,7 @@
 
 use kangentic_shared_types::ActivityState;
 
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 text_enum! {
     /// The two buckets every activity falls in.

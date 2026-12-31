@@ -20,7 +20,7 @@ use std::sync::Arc;
 use tokio::sync::mpsc;
 
 use crate::shared::child_env::{Environment, process_environment};
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 pub use system::SystemProcesses;
 pub(crate) use system::{call_text, code_of, named_call};

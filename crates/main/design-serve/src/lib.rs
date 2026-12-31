@@ -30,7 +30,7 @@ use uuid::Uuid;
 use kangentic_git_core::error::Cause;
 use kangentic_git_core::git::blocking;
 use kangentic_git_core::git_worktree_report::report;
-use kangentic_git_core::text_enum;
+use kangentic_shared_types::text_enum;
 
 pub mod app_deps;
 // The tests share stand-ins with kangentic-git-core, which look for its modules here.

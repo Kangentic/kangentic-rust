@@ -14,7 +14,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::git::Git;
 use crate::git_spawn::{GitSpawnOptions, is_git_timeout_error};
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 const FETCH_THROTTLE_MS: i64 = 30 * 1000;
 pub(crate) const FETCH_TIMEOUT: Duration = Duration::from_secs(15);

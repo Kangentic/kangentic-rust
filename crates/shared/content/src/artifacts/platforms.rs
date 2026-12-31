@@ -8,7 +8,7 @@ use regress::Match;
 use url::Url;
 
 use crate::js::{self, Pattern, is_space};
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 text_enum! {
     /// What a platform's links hold.
@@ -990,7 +990,7 @@ const TILDE: u16 = b'~' as u16;
 
 /// A link label as CommonMark matches it.
 fn normalize_link_label(label: &str) -> String {
-    js::collapse_spaces(js::trim(label)).to_lowercase()
+    js::join_spaces(js::trim(label)).to_lowercase()
 }
 
 /// A Markdown text in UTF-16, which is what the original counts in. Code is blanked in place, one space for
@@ -1244,7 +1244,7 @@ fn name_from_link_text(text: &str, url: &str) -> Option<String> {
     static ADDRESS: Pattern = Pattern::with_flags(r"\.[a-z]{2,}(?:[/:?#]|$)", "i");
     let without_images = IMAGE.regex().replace_all(text, "");
     let wraps = |character: char| matches!(character, '*' | '_' | '`') || is_space(character);
-    let name = js::collapse_spaces(without_images.trim_matches(wraps));
+    let name = js::join_spaces(without_images.trim_matches(wraps));
     if name.is_empty() || js::length(&name) > MAX_LINK_TEXT_NAME {
         return None;
     }

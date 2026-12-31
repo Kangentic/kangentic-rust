@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use super::tool_diff::{FileEdit, parse_file_edit_tool};
 use crate::js;
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 /// The version of [`ConversationEvent`]'s shape.
 pub const CONVERSATION_EVENT_SCHEMA_VERSION: u32 = 1;

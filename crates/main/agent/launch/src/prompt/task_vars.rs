@@ -7,9 +7,7 @@ use kangentic_shared_content::artifacts::task_artifacts::artifact_display_name;
 use kangentic_shared_domain::issue_links::{IssueLinkServers, is_pull_request_link};
 use kangentic_shared_domain::templates::{TASK_TEMPLATE_VARS, TaskTemplateVarName};
 use kangentic_shared_domain::utils::sanitize_for_pty;
-use kangentic_shared_types::{
-    AutomationTrigger, OrUnknown, StringEnum, Task, TaskArtifact, TaskIssueLink,
-};
+use kangentic_shared_types::{AutomationTrigger, OrUnknown, Task, TaskArtifact, TaskIssueLink};
 
 use super::{
     TaskXmlArtifact, TaskXmlInput, TemplateVars, WorkflowLines, WorkflowXmlInput, build_task_xml,

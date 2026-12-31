@@ -15,7 +15,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::js::{base_36, length, trim};
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 pub const DEFAULT_BOARD_PROMPT_ICON: &str = "message-square-text";
 /// In UTF-16 units, as JavaScript counts a text.

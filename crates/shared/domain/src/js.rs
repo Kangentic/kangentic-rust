@@ -1,5 +1,7 @@
 //! What JavaScript does and Rust does not, where an answer depends on it.
 
+mod reg_exp;
+
 use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::fmt::Write as _;
@@ -15,6 +17,8 @@ use jiff::{Timestamp, ToSpan};
 use kangentic_shared_types::Number;
 use regex::Regex;
 use serde_json::{Map, Value};
+
+pub use reg_exp::Pattern;
 
 /// JavaScript's `\s` as a character class for `regex`. It has U+FEFF and not U+0085, where Rust's has it
 /// the other way round.

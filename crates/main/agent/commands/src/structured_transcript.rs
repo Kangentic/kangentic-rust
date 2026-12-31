@@ -12,7 +12,7 @@ use kangentic_shared_domain::conversation::{
     render_transcript_budgeted, search_transcript, slice_transcript_around_uuid,
 };
 use kangentic_shared_domain::js::first_units;
-use kangentic_shared_types::{Number, StringEnum, TranscriptEntry, ValueLocation};
+use kangentic_shared_types::{Number, TranscriptEntry, ValueLocation};
 use serde_json::{Map, Value, json};
 
 use crate::app::{HistoryAgent, StoredConversation};

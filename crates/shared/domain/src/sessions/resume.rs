@@ -4,11 +4,11 @@
 
 use indexmap::{IndexMap, IndexSet};
 use kangentic_i18n::{Message, msg};
-use kangentic_shared_types::{SessionStatus, StringEnum, SwimlaneRole, Task};
+use kangentic_shared_types::{SessionStatus, SwimlaneRole, Task};
 use serde::Serialize;
 
 use super::{SessionRow, is_live_session_status};
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 /// The columns with no Resume.
 pub const RESUME_HIDDEN_ROLES: [SwimlaneRole; 2] = [SwimlaneRole::Todo, SwimlaneRole::Done];

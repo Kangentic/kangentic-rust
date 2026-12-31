@@ -46,9 +46,9 @@ pub struct ArtifactMergeResult {
 /// A name on one line, cut to its most, or `None` for no name.
 #[must_use]
 pub fn clean_artifact_name(name: Option<&str>) -> Option<String> {
-    let one_line = js::collapse_spaces(name.unwrap_or_default());
+    let one_line = js::join_spaces(name.unwrap_or_default());
     js::filled(Some(js::trim(&one_line)))
-        .map(|name| js::first_units(name, MAX_ARTIFACT_NAME_LENGTH))
+        .map(|name| js::cut_to_string(name, MAX_ARTIFACT_NAME_LENGTH))
 }
 
 /// Names a row. Where the name came from is only kept for a name nobody chose, and an empty text is no place.

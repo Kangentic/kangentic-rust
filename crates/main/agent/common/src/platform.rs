@@ -2,7 +2,7 @@
 //!
 //! It is a value, not a `cfg`, because the original reads it at run time, and each recording names one.
 
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 text_enum! {
     /// An operating system the app runs on.
