@@ -166,6 +166,15 @@ describe('the clock of a start', () => {
     expect(course.map(({ at }) => at)).toEqual([0, 200, 300, 900, 950]);
   });
 
+  it('names the picture in which the screen went back, and none when it did not', () => {
+    const start = (...pictures: Buffer[]) => pictures.map((pixels, index) => ({ at: index * 50, pixels }));
+    const nearer = picture(20, 200);
+    expect(readStart(start(DESK, EMPTY_WINDOW, picture(255), EMPTY_WINDOW, BOARD), WIDTH, all).back).toBe(2);
+    expect(readStart(start(DESK, EMPTY_WINDOW, nearer, BOARD), WIDTH, all).back).toBe(-1);
+    // Before the window is there, it is the desk that changes.
+    expect(readStart(start(DESK, picture(120, 400), DESK, EMPTY_WINDOW, BOARD), WIDTH, all).back).toBe(-1);
+  });
+
   it('has no time for a start that changed nothing on the screen', () => {
     expect(() => readStart([{ at: 0, pixels: BOARD }, { at: 90, pixels: BOARD }], WIDTH, all)).toThrow('looked the same');
   });

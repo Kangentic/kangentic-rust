@@ -49,7 +49,7 @@ const OTHER_SCREEN = 0.1;
 const QUIET_PERCENT = 10;
 const LATER_STARTS = 2;
 const COLD_STARTS = 3;
-/** What the app writes when it stopped waiting for its board. A start with one of them has no time. */
+/** What the app writes when it no longer waits for its board to begin the rest. The board still comes, and the screen has its time. */
 const GAVE_UP = ['the first board took too long', 'no window has said that its board can be used'];
 const TAR = path.join(process.env.SystemRoot ?? '', 'System32', 'tar.exe');
 
@@ -175,13 +175,14 @@ async function watchStart({ app, home, isPort, kind, name, hasPage }) {
     // The one before the board shows whether the clock took the right moment.
     keep(Math.max(read.board - 1, 0), 'before');
     keep(read.board, 'board');
+    if (read.back >= 0) keep(read.back, 'back');
     pictureOfTheScreen(`${name}-settled`);
     const marks = Object.fromEntries(Object.entries(readMarks(marksFile, spawnedAt)).map(([step, at]) => [step, at - spawnedAt]));
     return {
       settled: frames.at(-1).pixels,
       width: screen.width,
       start: {
-        kind, name, board: frames[read.board].at, window: frames[read.window]?.at ?? null, megabytes: frames[read.board].disk / 1024 / 1024,
+        kind, name, board: frames[read.board].at, window: frames[read.window]?.at ?? null, back: frames[read.back]?.at ?? null, megabytes: frames[read.board].disk / 1024 / 1024,
         longestGap, area, course: read.course, marks, page: await ofThePage, gaveUp: timesGivenUp(data) - givenUp,
       },
     };
@@ -189,6 +190,9 @@ async function watchStart({ app, home, isPort, kind, name, hasPage }) {
     screen.close();
   }
 }
+
+/** Where the browser of a program keeps what it makes at its first start. */
+const browserFolder = (home, isPort) => (isPort ? path.join(homeFolders(home).data, 'panes') : path.join(home, 'user-data'));
 
 async function measure(program, scannerIs, board, folder, nextFolder) {
   const isPort = program === 'port';
@@ -247,6 +251,9 @@ async function measure(program, scannerIs, board, folder, nextFolder) {
     app.runInstaller(installers[1]);
     say(`${versions[1]} is installed over it`);
     await play('updated', 1, { version: versions[1] });
+    // Whether the first start is slow because its browser has no folder yet, or because Windows never ran such a program.
+    fs.rmSync(browserFolder(home, isPort), { recursive: true, maxRetries: 20, retryDelay: 250 });
+    await play('new-folder', 1, { version: versions[1] });
     // The page of an installed Rust app answers nobody.
     if (!isPort) await play('asked', 1, { version: versions[1], hasPage: true });
   } catch (error) {
@@ -257,8 +264,8 @@ async function measure(program, scannerIs, board, folder, nextFolder) {
     throw error;
   }
   fs.writeFileSync(path.join(RESULTS, 'starts.json'), `${JSON.stringify(result, null, 2)}\n`);
-  const wrong = result.starts.filter(({ failed, gaveUp, fromFirst }) => failed || gaveUp > 0 || fromFirst > OTHER_SCREEN);
-  assert.deepEqual(wrong.map(({ name, failed, gaveUp, fromFirst }) => ({ name, failed, gaveUp, fromFirst })), [], 'these starts have no time');
+  const wrong = result.starts.filter(({ failed, fromFirst }) => failed || fromFirst > OTHER_SCREEN);
+  assert.deepEqual(wrong.map(({ name, failed, fromFirst }) => ({ name, failed, fromFirst })), [], 'these starts have no time');
   say(`all ${result.starts.length} starts are there`);
 }
 
