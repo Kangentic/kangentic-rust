@@ -24,7 +24,7 @@ use serde_json::{Value, json};
 
 use crate::at_once::at_once;
 use crate::checkout;
-use crate::error::{ToolError, of_file, of_json};
+use crate::error::{ToolError, of_file};
 
 /// What is built together, and in which folders below `target`. The page takes its tools from a second one.
 pub const GROUPS: [(&str, &[&str]); 2] = [
@@ -49,35 +49,48 @@ const GIVEN_UP: Duration = Duration::from_secs(60 * 60);
 /// Cargo's notes. A build looks at them first, so they come last.
 const NOTES: &str = ".fingerprint";
 
-/// The command. `words` are what follows its name.
+/// The command. `words` are what follows its name: what to do, and the groups when not both are meant.
 pub fn run(words: &[String]) -> Result<(), ToolError> {
+    let is_group = |word: &String| GROUPS.iter().any(|(group, _)| group == word);
+    let (is_take, named) = match words.split_first() {
+        Some((word, named)) if word == "take" && named.iter().all(is_group) => (true, named),
+        Some((word, named)) if word == "keep" && named.iter().all(is_group) => (false, named),
+        _ => {
+            let how = "say `take` or `keep`, and `program` or `page` for one group alone";
+            return Err(ToolError::Refused(how.into()));
+        }
+    };
     let checkout = checkout::root()?;
     let shelf = Shelf(shelf_of_all()?);
-    let named = std::env::var_os("CARGO_TARGET_DIR").filter(|named| !named.is_empty());
-    let target = checkout.join(named.unwrap_or_else(|| "target".into()));
+    let other = std::env::var_os("CARGO_TARGET_DIR").filter(|other| !other.is_empty());
+    let target = checkout.join(other.unwrap_or_else(|| "target".into()));
     let lock = read(&checkout.join("Cargo.lock"))?;
     let libraries = Libraries::of(&lock);
     let key = key_of(&checkout, &libraries)?;
+    let mut ended = Ok(());
     for (group, profiles) in GROUPS {
+        if !named.is_empty() && !named.iter().any(|name| name == group) {
+            continue;
+        }
         let began = Instant::now();
-        let (done, did) = match words {
-            [word] if word == "take" => (shelf.take(group, profiles, &key, &target)?, "Took"),
-            [word] if word == "keep" => (
-                shelf.keep(group, profiles, &key, &target, &libraries)?,
-                "Kept",
-            ),
-            _ => return Err(ToolError::Refused("say `take` or `keep`".into())),
+        let (done, did) = if is_take {
+            (shelf.take(group, profiles, &key, &target), "Took")
+        } else {
+            let kept = shelf.keep(group, profiles, &key, &target, &libraries);
+            (kept, "Kept")
         };
         match done {
-            Done::Copied { files, bytes } => println!(
+            Ok(Done::Copied { files, bytes }) => println!(
                 "{did} the finished libraries of the {group}: {files} files, {} MB in {:.1} s",
                 bytes / 1_000_000,
                 began.elapsed().as_secs_f64()
             ),
-            Done::Nothing(why) => println!("The libraries of the {group}: {why}"),
+            Ok(Done::Nothing(why)) => println!("The libraries of the {group}: {why}"),
+            // The other group has nothing to do with it.
+            Err(error) => ended = ended.and(Err(error)),
         }
     }
-    Ok(())
+    ended
 }
 
 /// Beside the pages and programs that previews keep. `data_home` of `crates/main/program/src/place.rs` has the same places.
@@ -139,7 +152,8 @@ const SAY_HOW: [&str; 3] = [
     "crates/port-tools/library-features/Cargo.toml",
 ];
 
-/// The same for two checkouts whose libraries come out the same: the compiler, the versions, their features and the profiles.
+/// The same for two checkouts whose libraries come out the same: the compiler, the versions, the features that all our crates
+/// share and the profiles. A feature in the manifest of one crate is not in it, and Cargo compiles such a library again.
 fn key_of(checkout: &Path, libraries: &Libraries) -> Result<String, ToolError> {
     let compiler = checkout::output(checkout, "rustc", &["-vV"])?;
     let mut said = String::new();
@@ -203,26 +217,17 @@ impl Shelf {
         if !profiles.iter().all(is_new) {
             return Ok(Done::Nothing("this worktree has its own"));
         }
-        let mut all = Vec::new();
-        for (profile, folder) in profiles.iter().zip(&folders) {
-            let half = folder.join(UNFINISHED);
-            if half.exists() {
-                fs::remove_dir_all(&half).map_err(of_file(&half))?;
-            }
-            let from = copy.folder.join(profile);
-            for part in ["deps", "build", NOTES] {
-                // Under another name first: with half of the notes a build would believe that no more is there.
-                let into = if part == NOTES { UNFINISHED } else { part };
-                files_in(&from.join(part), &folder.join(into), &mut all).map_err(of_file(&from))?;
-            }
-        }
-        let done = copy_all(&all)?;
-        for folder in &folders {
-            let (notes, unfinished) = (folder.join(NOTES), folder.join(UNFINISHED));
-            fs::rename(unfinished, &notes).map_err(of_file(&notes))?;
-        }
+        // Nothing is built here yet, also when the copy fails.
         begin(target, group, key)?;
-        Ok(done)
+        let mut all = Vec::new();
+        let filled = fill(copy, profiles, &folders, &mut all);
+        if filled.is_err() {
+            for (_, into) in &all {
+                // What was not copied yet is not there, and Cargo writes over what stays.
+                let _ = fs::remove_file(into);
+            }
+        }
+        filled
     }
 
     /// Puts the libraries of this group on the shelf, unless as many are there already.
@@ -252,6 +257,10 @@ impl Shelf {
         };
         let found = folders.iter().map(|folder| units(folder, libraries));
         let found: Vec<Vec<Unit>> = found.collect::<io::Result<_>>().map_err(of_file(target))?;
+        // A build that was stopped early has the tools of the page and nothing for the page itself.
+        if found.iter().any(Vec::is_empty) {
+            return Ok(Done::Nothing("nothing of it was built here"));
+        }
         let count: usize = found.iter().map(Vec::len).sum();
         let place = self.place(group, key);
         let copies = self.copies(group);
@@ -259,9 +268,6 @@ impl Shelf {
         let (more, than) = IS_MORE;
         if there.is_some_and(|there| count * than < there.units * more) {
             return Ok(Done::Nothing("the shelf has as many"));
-        }
-        if count == 0 {
-            return Ok(Done::Nothing("nothing of it was built here"));
         }
 
         let beside = self.unfinished();
@@ -283,13 +289,16 @@ impl Shelf {
         let kept = copy_all(&all).and_then(|done| {
             let list = beside.join(LIST);
             fs::write(&list, json!({ "units": count }).to_string()).map_err(of_file(&list))?;
-            if there.is_some() {
-                let old = self.unfinished();
-                fs::rename(&place, &old).map_err(of_file(&place))?;
-                forget(&old);
+            // Also one without a list, of which somebody could not take away all.
+            let old = place.exists().then(|| self.unfinished());
+            if let Some(old) = &old {
+                fs::rename(&place, old).map_err(of_file(&place))?;
             }
-            fs::rename(&beside, &place).map_err(of_file(&place))?;
-            Ok(done)
+            let put = fs::rename(&beside, &place).map_err(of_file(&place));
+            if let Some(old) = &old {
+                forget(old);
+            }
+            put.map(|()| done)
         });
         if kept.is_err() {
             forget(&beside);
@@ -316,10 +325,9 @@ impl Shelf {
             .into_iter()
             .filter(|folder| name_of(folder).starts_with(&start))
             .filter_map(|folder| {
-                let list = folder.join(LIST);
-                let written = fs::metadata(&list).ok()?.modified().ok()?;
-                let text = fs::read_to_string(&list).ok()?;
-                let about: Value = serde_json::from_str(&text).map_err(of_json(&list)).ok()?;
+                let written = listed(&folder)?;
+                let text = fs::read_to_string(folder.join(LIST)).ok()?;
+                let about: Value = serde_json::from_str(&text).ok()?;
                 let units = usize::try_from(about["units"].as_u64()?).ok()?;
                 Some(Copy {
                     folder,
@@ -332,15 +340,21 @@ impl Shelf {
         copies
     }
 
-    /// Takes away the oldest of a group, and what nobody finished.
+    /// Takes away the oldest of a group, what is left of one without a list, and what nobody finished.
     fn make_room(&self, group: &str) {
-        let old = self.copies(group).into_iter().skip(MOST);
-        old.for_each(|copy| forget(&copy.folder));
-        for folder in entries(&self.0) {
-            let written = fs::metadata(&folder).and_then(|about| about.modified());
-            let is_old =
-                written.is_ok_and(|written| written.elapsed().unwrap_or_default() > GIVEN_UP);
-            if is_old && name_of(&folder).starts_with(UNFINISHED) {
+        let start = format!("{group}-");
+        // Read before the whole ones, so that one which comes meanwhile is not in it.
+        let folders = entries(&self.0);
+        let copies = self.copies(group).into_iter().take(MOST);
+        let stay: Vec<PathBuf> = copies.map(|copy| copy.folder).collect();
+        for folder in folders {
+            let name = name_of(&folder);
+            let is_old = || {
+                let written = fs::metadata(&folder).and_then(|about| about.modified());
+                written.is_ok_and(|written| written.elapsed().unwrap_or_default() > GIVEN_UP)
+            };
+            let is_spare = name.starts_with(&start) && !stay.contains(&folder);
+            if is_spare || name.starts_with(UNFINISHED) && is_old() {
                 forget(&folder);
             }
         }
@@ -352,6 +366,44 @@ struct Copy {
     written: SystemTime,
     /// How much was compiled for it.
     units: usize,
+}
+
+/// When the list of a copy was written. `None` when it has none.
+fn listed(copy: &Path) -> Option<SystemTime> {
+    let list = fs::metadata(copy.join(LIST)).ok()?;
+    list.modified().ok()
+}
+
+/// Copies one into the folders of the profiles. `all` gets each file with where it goes.
+fn fill(
+    copy: &Copy,
+    profiles: &[&str],
+    folders: &[PathBuf],
+    all: &mut Vec<(PathBuf, PathBuf)>,
+) -> Result<Done, ToolError> {
+    for (profile, folder) in profiles.iter().zip(folders) {
+        let half = folder.join(UNFINISHED);
+        if half.exists() {
+            fs::remove_dir_all(&half).map_err(of_file(&half))?;
+        }
+        let from = copy.folder.join(profile);
+        for part in ["deps", "build", NOTES] {
+            // Under another name first: with half of the notes a build would believe that no more is there.
+            let into = if part == NOTES { UNFINISHED } else { part };
+            files_in(&from.join(part), &folder.join(into), all).map_err(of_file(&from))?;
+        }
+    }
+    let done = copy_all(all)?;
+    // Another worktree can have put a larger one in its place meanwhile, and half of each fits nothing.
+    if listed(&copy.folder) != Some(copy.written) {
+        let why = "another worktree has just replaced this copy";
+        return Err(ToolError::Refused(why.into()));
+    }
+    for folder in folders {
+        let (notes, unfinished) = (folder.join(NOTES), folder.join(UNFINISHED));
+        fs::rename(unfinished, &notes).map_err(of_file(&notes))?;
+    }
+    Ok(done)
 }
 
 /// Where a `target` says which key it had before anything was built in it.
@@ -461,7 +513,8 @@ fn files_in(from: &Path, into: &Path, found: &mut Vec<(PathBuf, PathBuf)>) -> io
     for entry in fs::read_dir(from)? {
         let entry = entry?;
         let (path, into) = (entry.path(), into.join(entry.file_name()));
-        if entry.file_type()?.is_dir() {
+        let kind = entry.file_type()?;
+        if kind.is_dir() || kind.is_symlink() && path.is_dir() {
             files_in(&path, &into, found)?;
         } else {
             found.push((path, into));
@@ -495,7 +548,9 @@ fn copy(from: &Path, into: &Path) -> Result<u64, ToolError> {
     let written = time(from)?;
     // Windows copies the time too.
     if time(into)? != written {
-        let file = File::options().write(true).open(into);
+        // Elsewhere a file that nobody may write is opened to read, which is enough for its owner to set the time.
+        let mut how = File::options();
+        let file = how.read(true).write(cfg!(windows)).open(into);
         file.and_then(|file| file.set_modified(written))
             .map_err(of_file(into))?;
     }
@@ -546,6 +601,35 @@ mod tests {
             assert!(!seen.contains(&key()), "{file}");
             seen.push(key());
         }
+    }
+
+    /// Another worktree replaces it while this one copies. Its list is then another one, or gone.
+    // runs-here: it only copies files in a folder of its own.
+    #[test]
+    fn a_copy_that_was_replaced_meanwhile_gives_no_notes() {
+        let folder = tempfile::tempdir().unwrap();
+        let (shelf, target) = (folder.path().join("copy"), folder.path().join("debug"));
+        for file in ["debug/deps/one.rlib", "debug/.fingerprint/one/lib"] {
+            let file = shelf.join(file);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, "").unwrap();
+        }
+        fs::write(shelf.join(LIST), "{}").unwrap();
+        let written = listed(&shelf).unwrap();
+        let fill_from = |written: SystemTime| {
+            let copy = Copy {
+                folder: shelf.clone(),
+                written,
+                units: 1,
+            };
+            let folders = std::slice::from_ref(&target);
+            fill(&copy, &["debug"], folders, &mut Vec::new())
+        };
+        assert!(fill_from(written - Duration::from_secs(1)).is_err());
+        assert!(!target.join(NOTES).exists());
+        // What the first one left is no hindrance.
+        assert!(fill_from(written).is_ok());
+        assert!(target.join(NOTES).join("one/lib").exists());
     }
 
     #[test]

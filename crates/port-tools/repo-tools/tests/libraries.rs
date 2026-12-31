@@ -218,6 +218,72 @@ fn only_a_whole_copy_with_the_right_key_is_taken() {
     fs::remove_file(port.at("shelf/page-a/made-from.json")).unwrap();
     assert_eq!(port.take("a", "two"), none);
     assert!(!port.at("two").join(PAGE[0]).exists());
+    // One of which somebody could not take away all makes room for a whole one.
+    assert!(matches!(
+        port.keep("a", &port.built("one")),
+        Done::Copied { .. }
+    ));
+    assert_eq!(port.copies(), ["page-a"]);
+    assert!(matches!(port.take("a", "two"), Done::Copied { .. }));
+}
+
+/// A file that cannot be copied is a folder here, where the copy has a file.
+#[test]
+fn a_copy_that_fails_leaves_nothing_and_can_be_taken_again() {
+    let port = Port::new();
+    port.keep("a", &port.built("one"));
+    let own = port.at("two").join(PAGE[1]);
+    let hindrance = own.join(format!("deps/libserde-{}.rlib", MARKS[0]));
+    fs::create_dir_all(&hindrance).unwrap();
+    port.write(&own.join("part-/old/lib"), "half", 1);
+    let target = port.at("two");
+    assert!(port.shelf().take("page", &PAGE, "a", &target).is_err());
+    for profile in PAGE.map(|profile| target.join(profile)) {
+        assert!(!profile.join(".fingerprint").exists());
+        let deps = names_in(&profile.join("deps"));
+        assert!(!deps.iter().any(|name| name.ends_with(".d")), "{deps:?}");
+    }
+    fs::remove_dir(&hindrance).unwrap();
+    assert!(matches!(
+        port.take("a", "two"),
+        Done::Copied { files: 8, .. }
+    ));
+    let serde = format!("serde-{}", MARKS[0]);
+    assert_eq!(names_in(&own.join(".fingerprint")), [serde]);
+}
+
+/// Some libraries write such files while they are built.
+// runs-here: it only copies files in a folder of its own.
+#[test]
+fn a_file_that_nobody_may_write_is_copied_with_its_time() {
+    let port = Port::new();
+    let built = port.built("one");
+    let out = format!("build/serde-{}/out/made.rs", MARKS[0]);
+    let made = built.join(PAGE[0]).join(&out);
+    let mut rights = fs::metadata(&made).unwrap().permissions();
+    rights.set_readonly(true);
+    fs::set_permissions(&made, rights).unwrap();
+    port.keep("a", &built);
+    port.take("a", "two");
+    let taken = port.at("two").join(PAGE[0]).join(&out);
+    assert!(fs::metadata(&taken).unwrap().permissions().readonly());
+    assert_eq!(modified(&taken), time(1));
+}
+
+// runs-here: it only copies files in a folder of its own.
+#[cfg(unix)]
+#[test]
+fn a_link_to_a_folder_is_copied_as_what_is_in_it() {
+    let port = Port::new();
+    let built = port.built("one");
+    let out = format!("build/serde-{}/out", MARKS[0]);
+    let real = port.at("real");
+    port.write(&real.join("inner.rs"), "inner", 5);
+    std::os::unix::fs::symlink(&real, built.join(PAGE[0]).join(&out).join("link")).unwrap();
+    port.keep("a", &built);
+    port.take("a", "two");
+    let taken = port.at("two").join(PAGE[0]).join(&out);
+    assert_eq!(modified(&taken.join("link/inner.rs")), time(5));
 }
 
 /// After a change of the versions both kinds lie in one `target`. The one of the second mark has the same version as the first.
@@ -276,6 +342,42 @@ fn the_shelf_holds_two_of_a_group_and_no_leftovers() {
     fs::create_dir(port.at("shelf/part-1")).unwrap();
     port.keep("d", &built);
     assert_eq!(port.copies(), ["page-c", "page-d", "part-1"]);
+    // One that nobody writes any more goes, and so does what is left of a copy without its list.
+    let left = port.at("shelf/page-left");
+    fs::create_dir(&left).unwrap();
+    let old = port.at("shelf/part-1");
+    age(&old);
+    port.keep("e", &built);
+    assert_eq!(port.copies(), ["page-d", "page-e"]);
+}
+
+/// Says that a folder is some years old. Windows opens one only when it is asked to.
+fn age(folder: &Path) {
+    let mut how = File::options();
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_WRITE_ATTRIBUTES: u32 = 0x100;
+        const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+        how.access_mode(FILE_WRITE_ATTRIBUTES)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
+    }
+    #[cfg(not(windows))]
+    how.read(true);
+    how.open(folder).unwrap().set_modified(time(0)).unwrap();
+}
+
+#[test]
+fn a_keep_that_fails_leaves_the_shelf_as_it_was() {
+    let port = Port::new();
+    // The place of the copy is below a file, so nothing can be written there.
+    fs::write(port.at("shelf"), "").unwrap();
+    let built = port.built("one");
+    fs::write(built.join("libraries-of-page.txt"), "a").unwrap();
+    let libraries = Libraries::of(LOCK);
+    let kept = port.shelf().keep("page", &PAGE, "a", &built, &libraries);
+    assert!(kept.is_err());
+    assert_eq!(fs::read_to_string(port.at("shelf")).unwrap(), "");
 }
 
 #[test]
@@ -289,6 +391,9 @@ fn a_worktree_without_a_build_of_the_page_keeps_none() {
         port.unit(&target.join(profile), "kangentic-app", "0.74.0", MARKS[0]);
     }
     assert_eq!(port.keep("a", &target), nothing);
+    // A build that was stopped before the first library of the page itself.
+    port.unit(&target.join(PAGE[0]), "serde", "1.0.2", MARKS[1]);
+    assert_eq!(port.keep("a", &target), nothing);
     assert!(port.copies().is_empty());
 }
 
@@ -298,11 +403,12 @@ fn a_worktree_without_a_build_of_the_page_keeps_none() {
 fn the_command_keeps_and_takes() {
     let port = Port::new();
     let built = port.at("one").join("debug");
-    let run = |word: &str, worktree: &str| {
+    let run = |words: &str, worktree: &str| {
         let mut command = std::process::Command::new(crate::PROGRAM);
         let homes = ["LOCALAPPDATA", "HOME", "XDG_DATA_HOME"];
         command
-            .args(["libraries", word])
+            .arg("libraries")
+            .args(words.split(' '))
             .current_dir(crate::checkout())
             .env("CARGO_TARGET_DIR", port.at(worktree))
             .envs(homes.map(|name| (name, port.at("home"))));
@@ -349,4 +455,14 @@ fn the_command_keeps_and_takes() {
     let refused = run("drop", "two");
     assert_eq!(refused.code, 1);
     assert!(refused.stderr.contains("say `take` or `keep`"));
+
+    // One group alone, and a failure of the first does not keep the second from its turn.
+    let alone = run("take page", "three");
+    assert!(alone.stdout.starts_with("The libraries of the page:"));
+    assert_eq!(run("take pages", "three").code, 1);
+    let marker = port.at("four/libraries-of-program.txt");
+    fs::create_dir_all(marker).unwrap();
+    let failed = run("take", "four");
+    assert_eq!(failed.code, 1);
+    assert!(failed.stdout.contains("The libraries of the page:"));
 }

@@ -814,7 +814,8 @@ fn no_crate_has_the_tools_for_developers_by_default() {
     assert!(seen > 3, "only {seen} crates have the feature");
 }
 
-/// Every crate that depends on one of these is built once for a preview and once for the tests.
+/// Every crate that depends on one of these is built once for a preview and once for the tests. This is about the program. In
+/// the page `kangentic-ui-settings-panel` has the feature too, and what is built on it is not looked at.
 const BUILT_TWICE: [&str; 4] = [
     "kangentic-app",
     "kangentic-app-link",
@@ -838,11 +839,18 @@ fn few_crates_are_built_on_those_with_the_tools_for_developers() {
     for manifest in manifests(&crates()) {
         let text = fs::read_to_string(&manifest).unwrap();
         // What only tests take from another crate is in no preview.
-        let (used, _) = text
-            .split_once("\n[dev-dependencies]")
-            .unwrap_or((&text, ""));
+        let mut is_for_tests = false;
+        let used: Vec<&str> = text
+            .lines()
+            .filter(|line| {
+                if line.starts_with('[') {
+                    is_for_tests = line.contains("dev-dependencies");
+                }
+                !is_for_tests
+            })
+            .collect();
         let depends = |name: &&str| {
-            used.lines().any(|line| {
+            used.iter().any(|line| {
                 line.strip_prefix(*name)
                     .is_some_and(|rest| rest.starts_with(['.', ' ']))
             })

@@ -247,7 +247,7 @@ step('the crates that have to stay small are small', process.execPath, ['scripts
 checkFeatures();
 step(`format, ${members.size} crates`, process.execPath, ['scripts/port-format.mjs', '--check']);
 if (affected.size > 0 && !onlyShort) {
-  takeLibraries(root);
+  takeLibraries(root, ['program']);
   const passed = step(`clippy, ${affected.size} of ${members.size} crates`, 'cargo', ['clippy', ...selected, '--all-targets', '--keep-going', '--', '-D', 'warnings']);
   if (passed && tools.length > 0) step('clippy for the app with its tools for developers', 'cargo', ['clippy', ...withTools(tools), '--all-targets', '--', '-D', 'warnings']);
   if (inPage.length > 0) {

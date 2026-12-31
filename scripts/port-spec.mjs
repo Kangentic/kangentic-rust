@@ -342,7 +342,7 @@ async function main() {
     try {
       results.reload();
       // Where the page comes from outside there may be no compiler.
-      if (!wishes.original && !process.env.PORT_SPEC_PAGE) takeLibraries(ROOT);
+      if (!wishes.original && !process.env.PORT_SPEC_PAGE) takeLibraries(ROOT, ['program']);
       await playAll({ screens, programs, results, wishes, output });
     } finally {
       endTurn();
