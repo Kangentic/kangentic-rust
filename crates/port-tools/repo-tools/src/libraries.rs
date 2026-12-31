@@ -529,6 +529,7 @@ mod tests {
     }
 
     /// A library with another feature is another build of it, and the versions stay the same.
+    // runs-here: it only asks the compiler for its version, and writes in a folder of its own.
     #[test]
     fn the_features_the_profiles_and_the_settings_of_cargo_are_in_the_key() {
         let folder = tempfile::tempdir().unwrap();
