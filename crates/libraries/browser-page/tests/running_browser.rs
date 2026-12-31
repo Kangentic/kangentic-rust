@@ -52,6 +52,16 @@ pub fn keeps_what_it_has(program: PathBuf) {
     let browser = Browser::connect(&address, LONG).expect("a browser to take");
     let pages = || browser.pages(LONG).expect("its pages");
     let first = pages().remove(0);
+    // Its DevTools listens before the page that it starts with has loaded.
+    first
+        .expect(
+            "css=p",
+            &Check::Text(Text::from("here before")),
+            false,
+            LONG,
+        )
+        .expect("a look")
+        .expect("the text of the page it starts with");
     let look = "() => [document.body.innerText, innerWidth, navigator.webdriver]";
     // The last value is what a browser without a window says by itself. The engine can hide it, and must not.
     assert_eq!(read(&first, look), json!(["here before", 900, true]));
