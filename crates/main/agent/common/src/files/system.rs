@@ -145,6 +145,14 @@ fn open(path: &str) -> io::Result<File> {
     })
 }
 
+fn rest_of(mut file: impl Read) -> io::Result<Vec<u8>> {
+    let mut contents = Vec::new();
+    match file.read_to_end(&mut contents) {
+        Ok(_) => Ok(contents),
+        Err(error) => Err(named_call(error, "read")),
+    }
+}
+
 /// The error of a folder that could not be made. Windows has no word of its own for one below a file.
 fn not_made(error: io::Error, path: &str) -> io::Error {
     let call = format!("mkdir '{path}'");
@@ -178,20 +186,11 @@ impl Files for SystemFiles {
     }
 
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {
-        let mut contents = Vec::new();
-        open(path)?
-            .read_to_end(&mut contents)
-            .map_err(|error| named_call(error, "read"))?;
-        Ok(contents)
+        rest_of(open(path)?)
     }
 
     fn read_start(&self, path: &str, length: usize) -> io::Result<Vec<u8>> {
-        let mut start = Vec::new();
-        open(path)?
-            .take(u64::try_from(length).unwrap_or(u64::MAX))
-            .read_to_end(&mut start)
-            .map_err(|error| named_call(error, "read"))?;
-        Ok(start)
+        rest_of(open(path)?.take(u64::try_from(length).unwrap_or(u64::MAX)))
     }
 
     fn names_in(&self, directory: &str) -> io::Result<Vec<String>> {
@@ -387,6 +386,11 @@ mod tests {
         }
         let error = SystemFiles.write(&inside, b"").unwrap_err();
         assert!(crate::files::is_not_found(&error));
+        // A file that is open already is named by nobody.
+        let written = write_with(OpenOptions::new().read(true), &file, b"x");
+        assert!(written.unwrap_err().to_string().ends_with(", write"));
+        let read = rest_of(OpenOptions::new().write(true).open(&file).unwrap());
+        assert!(read.unwrap_err().to_string().ends_with(", read"));
     }
 
     #[test]

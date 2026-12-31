@@ -16,11 +16,8 @@ impl fmt::Display for FileCallError {
     }
 }
 
-impl Error for FileCallError {
-    fn source(&self) -> Option<&(dyn Error + 'static)> {
-        Some(&self.system)
-    }
-}
+/// It names no cause, as Node's error has none. What the system said would be reported as one.
+impl Error for FileCallError {}
 
 /// The error with other words. Its kind stays, and [`system_error`] finds what the system said.
 #[must_use]

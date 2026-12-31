@@ -730,6 +730,8 @@ async fn a_design_agent_that_does_not_start_says_why_and_one_that_asks_gets_the_
     let project = core.project().await;
     keep_conversations_by_project(&core, &project);
     let (task, own) = task_with_agent(&core, &project).await;
+    // Else it would find the file that is meant for the Design agent, and end too.
+    core.agent_with("Fix the door").await;
     let page = Path::new(&project.path).join("door.html");
     fs::write(&page, "<h1>A door</h1>").unwrap();
     let asked = json!({ "path": page, "name": "The door" });
