@@ -102,12 +102,8 @@ test('each question about the page has an answer', async () => {
     expect(readLockfile(board)).toBeNull();
 
     const refused = Object.entries(asked.statuses()).filter(([, status]) => status !== 200).map(([route]) => route);
-    // The original's page has its stores for the tools under its dev server only, and the port has sessions only where
-    // it may start agents.
-    const known = isOriginal
-      ? ['/renderer-state', '/store-state']
-      : ['/terminal-state', '/pty-pipeline', '/memory-census', '/engine-state'];
-    expect(refused).toEqual(known);
+    // The memory is read on Windows only. The original's page has its stores for the tools under its dev server only.
+    expect(refused).toEqual([...(isOriginal ? ['/renderer-state', '/store-state'] : []), '/memory-census']);
   } finally {
     await closeApp(app);
     cleanupTempProject(SUITE);
