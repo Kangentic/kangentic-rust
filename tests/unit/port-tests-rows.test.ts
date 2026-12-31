@@ -121,11 +121,11 @@ describe('port-tests-rows', () => {
     expect(problems('crates/renderer/board/tests/lists.spec.ts#a row is dragged')).toHaveLength(1);
   });
 
-  it('takes a screen test in Rust at each level, by its title with or without the group', () => {
-    const file = 'crates/port-tools/screen-tests/tests/screens/drag.rs';
+  it.each(['screens', 'end_to_end/files'])('takes a test in Rust of %s at each level, by its title with or without the group', (folder) => {
+    const file = `crates/port-tools/screen-tests/tests/${folder}/drag.rs`;
     const text = 'pub const FILE: File = File::free(&[\n    ("The board > a card is dragged", dragged),\n    ("Settings > Behavior shows one value", shown),\n]);\n// a card is thrown\n';
     const textOf = (asked: string) => (asked === file ? text : undefined);
-    for (const level of ['logic', 'markup', 'screen']) {
+    for (const level of ['logic', 'container', 'screen', 'whole-program']) {
       const problems = (test: string) => problemsOfTests([row({ level, tests: [test] })], tests, { textOf });
       for (const name of ['a card is dragged', 'The board > a card is dragged', 'Settings > Behavior shows one value']) expect(problems(`${file}#${name}`), name).toEqual([]);
       expect(problems(`${file}#a card is thrown`)).toEqual([`fetch-ends: there is no test ${file}#a card is thrown`]);
