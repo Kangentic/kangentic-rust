@@ -216,7 +216,7 @@ commands are in [Working on the Rust app](rust-app.md#tests).
 | `markup` | What a screen draws, without a browser | The crate's folder of tests | The same |
 | `container` | A real terminal, a mock agent, the end of a process | Marked `#[ignore = "needs the VM"]` | `node scripts/port-box.mjs ignored <crate>`, never on this computer |
 | `screen` | What only a browser shows: focus, layout, dragging | `crates/port-tools/screen-tests/`, and `tests/app/screens/` for old ones | `npm run test:screens`, or `node scripts/port-spec.mjs <files>` for some |
-| `whole-program` | That the parts are connected | `tests/app/end-to-end/` | `npm run test:end-to-end`, in the container |
+| `whole-program` | That the parts are connected | `crates/port-tools/screen-tests/tests/end_to_end/`, and `tests/app/end-to-end/` for old ones | `npm run test:end-to-end`, in the container |
 
 - **Expected values come from the original.** `node scripts/port-record.mjs <record.ts>` runs its code and writes the answers down. Never edit a recording by hand.
 - **A crate's tests are one program,** `tests/main.rs`, with a `mod` line for each file. Only a test that sets something for the whole process is a program of its own.

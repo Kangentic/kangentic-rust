@@ -284,7 +284,7 @@ All runtime data lives under `<project>/.kangentic/`, which ignores itself throu
 
 ### Testing
 
-The Rust app: `cargo test`, `crates/port-tools/screen-tests/` with `tests/app/screens/` (`npm run test:screens`) and `tests/app/end-to-end/` (`npm run test:end-to-end`, in
+The Rust app: `cargo test`, and `crates/port-tools/screen-tests/` with what is left in `tests/app/` (`npm run test:screens`, and `npm run test:end-to-end` in
 the container). Where a test goes: [docs/contributing/rust-app.md](docs/contributing/rust-app.md). The Electron app has three tiers (unit / UI / E2E), in
 [docs/contributing/developer-guide.md](docs/contributing/developer-guide.md). The scoped-run discipline
 below is the part that must stay in context.

@@ -129,7 +129,7 @@ crates/           # The Rust app, in the folders src/ has
   libraries/      # What stands in for a JavaScript library
 src/              # The Electron app of 0.74.0, unchanged
 tests/
-  app/            # Playwright tests of the Rust app (screens/ and end-to-end/)
+  app/            # Lists of the tests of the Rust app, and the few that are still TypeScript
   unit/ ui/ e2e/  # Tests of the Electron app, and unit tests of the repository's scripts and docs
 docs/             # Docs as concepts by topic; start at docs/index.md
 ```
@@ -198,7 +198,7 @@ See [docs/contributing/rust-app.md](docs/contributing/rust-app.md#tests) for whe
 - **Lints of one crate:** `cargo clippy --all-targets -p <crate>`
 - **Screens** (`crates/port-tools/screen-tests/` and `tests/app/screens/`, a browser, a stand-in core): `node scripts/port-spec.mjs <files>` for some of
   them, `npm run test:screens` for all
-- **The whole program** (`tests/app/end-to-end/`, mock agents): `npm run test:end-to-end`, in the test container
+- **The whole program** (`crates/port-tools/screen-tests/tests/end_to_end/`, mock agents): `npm run test:end-to-end`, in the test container
 
 A test that starts an agent or ends a process is marked `#[ignore = "needs the VM"]` and runs only in the test
 container, with `node scripts/port-box.mjs ignored <crate>`. Never run one directly on your computer. The container
