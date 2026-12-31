@@ -8,13 +8,13 @@ sources:
   - resource: crates/main/agent/adapters/opencode/src/opencode/version.rs
   - resource: crates/main/agent/adapters/opencode/src/opencode/command.rs
   - resource: crates/main/agent/adapters/opencode/src/opencode/plugin.rs
-  - resource: src/main/agent/adapters/opencode/plugin/kangentic-activity.mjs
+  - resource: crates/main/agent/adapters/opencode/plugin/kangentic-activity.mjs
   - resource: crates/main/agent/adapters/opencode/src/opencode/history.rs
   - resource: crates/main/agent/adapters/opencode/src/opencode/remote.rs
   - resource: crates/main/agent/adapters/opencode/src/opencode/remote_v2.rs
   - resource: crates/main/agent/adapters/opencode/src/opencode/distro.rs
   - resource: crates/main/agent/adapters/opencode/src/opencode/messages.rs
-  - resource: src/main/agent/adapters/opencode/plugin/kangentic-activity-v2.mjs
+  - resource: crates/main/agent/adapters/opencode/plugin/kangentic-activity-v2.mjs
   - resource: crates/main/agent/adapters/opencode/src/opencode/transcript.rs
   - resource: crates/main/agent/adapters/opencode/src/opencode/submitted.rs
   - resource: crates/main/agent/adapters/opencode/src/opencode/discovery.rs
@@ -126,7 +126,7 @@ How a spawn gets the plugin depends on the major and on where the CLI runs:
 
 A copy in the worktree would be read, and is not used. OpenCode 1 runs an npm install of `@opencode-ai/plugin` in every `.opencode` it finds and waits for it before plugins load. Measured on 1.18.31: 66 s, 3,672 files and 55.8 MB in the worktree, against 1.1 s and nothing written for the named plugin.
 
-`OpenCodeCommandBuilder::env` sends `plugin: ["file:///..."]` whether the MCP server is on or off, and on a resume too (`names_activity_plugin`). OpenCode 1 collects `plugin` from every config source (`mergePluginOrigins`), so ours is added to the user's. It drops a local plugin only on an exact repeat of the URL, so a copy an earlier build or a crash left in the project root would load beside ours wherever the root is read, and write every event twice. Each OpenCode 1 spawn removes such a leftover first (`remove_leftover_plugin`, the `.js` and the older `.mjs`), then the folders it left empty. OpenCode's own `node_modules` in `.opencode` is never touched. No entry is sent when the app's copy of the script is missing, or when a distro has no path for it, because OpenCode reports a plugin it cannot load. The plugins stay JavaScript because OpenCode loads them. They are `src/main/agent/adapters/opencode/plugin/*.mjs`, and an installed app has them in `plugins/opencode` beside its program.
+`OpenCodeCommandBuilder::env` sends `plugin: ["file:///..."]` whether the MCP server is on or off, and on a resume too (`names_activity_plugin`). OpenCode 1 collects `plugin` from every config source (`mergePluginOrigins`), so ours is added to the user's. It drops a local plugin only on an exact repeat of the URL, so a copy an earlier build or a crash left in the project root would load beside ours wherever the root is read, and write every event twice. Each OpenCode 1 spawn removes such a leftover first (`remove_leftover_plugin`, the `.js` and the older `.mjs`), then the folders it left empty. OpenCode's own `node_modules` in `.opencode` is never touched. No entry is sent when the app's copy of the script is missing, or when a distro has no path for it, because OpenCode reports a plugin it cannot load. The plugins stay JavaScript because OpenCode loads them. They are `crates/main/agent/adapters/opencode/plugin/*.mjs`, and an installed app has them in `plugins/opencode` beside its program.
 
 **Copies.** OpenCode 1's folder discovery reads only `{plugin,plugins}/*.{ts,js}` (read from the 1.18.31 binary), so the SSH copy is installed as `kangentic-activity.js`. The limit is on discovery alone: a named `.mjs` loads. Measured on 1.18.31 on Windows: a named plugin in a linked worktree wrote `session_start`, `prompt`, `tool_start`, `tool_end` and `idle`, and a `status.json`, with `git status` clean, and one at the project root wrote each line once with a leftover copy planted there first. A `.js` copy, with the cwd at the project root, wrote `session_start` and `idle`. The waits were captured live the same way: a `question` call wrote the idle tagged `question`, and a bash command the config asks about wrote the one tagged `approval`, each right after its `tool_start`. Their answers were not captured. A resume (`--session`) loads the plugin too: it writes nothing until the next turn, whose `prompt`, tool lines, `idle` and `status.json` then arrive, and silence settles the session idle meanwhile.
 

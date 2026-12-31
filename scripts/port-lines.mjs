@@ -166,7 +166,7 @@ function shownAndKept(command, args, environment) {
  * two folders up, and one in target/lines/debug does not.
  */
 export function putPlugins(build, root = ROOT) {
-  const adapters = path.join(root, 'src', 'main', 'agent', 'adapters');
+  const adapters = path.join(root, 'crates', 'main', 'agent', 'adapters');
   for (const agent of fs.readdirSync(adapters)) {
     const plugin = path.join(adapters, agent, 'plugin');
     if (fs.existsSync(plugin)) fs.cpSync(plugin, path.join(build, 'debug', 'plugins', agent), { recursive: true });

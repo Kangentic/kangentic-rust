@@ -106,9 +106,9 @@ describe('what the counters say', () => {
   it('puts the plugins of the agents beside the programs', () => {
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'port-lines-'));
     try {
-      const plugin = path.join(folder, 'src', 'main', 'agent', 'adapters', 'opencode', 'plugin');
+      const plugin = path.join(folder, 'crates', 'main', 'agent', 'adapters', 'opencode', 'plugin');
       fs.mkdirSync(plugin, { recursive: true });
-      fs.mkdirSync(path.join(folder, 'src', 'main', 'agent', 'adapters', 'codex'));
+      fs.mkdirSync(path.join(folder, 'crates', 'main', 'agent', 'adapters', 'codex'));
       fs.writeFileSync(path.join(plugin, 'activity.mjs'), 'export {};');
       putPlugins(path.join(folder, 'lines'), folder);
       expect(fs.readdirSync(path.join(folder, 'lines', 'debug', 'plugins'))).toEqual(['opencode']);

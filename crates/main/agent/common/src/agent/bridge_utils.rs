@@ -34,7 +34,7 @@ pub fn resolve_plugin_script(
 ) -> String {
     let file = format!("{name}.mjs");
     let in_source = [
-        "src",
+        "crates",
         "main",
         "agent",
         "adapters",
@@ -79,8 +79,8 @@ mod tests {
     #[test]
     fn finds_a_plugin_beside_the_app_first() {
         let installed = "/repo/target/debug/plugins/opencode/kangentic-activity.mjs";
-        let in_tree = "/repo/src/main/agent/adapters/opencode/plugin/kangentic-activity.mjs";
-        let in_work = "/work/src/main/agent/adapters/opencode/plugin/kangentic-activity.mjs";
+        let in_tree = "/repo/crates/main/agent/adapters/opencode/plugin/kangentic-activity.mjs";
+        let in_work = "/work/crates/main/agent/adapters/opencode/plugin/kangentic-activity.mjs";
         let activity = |present: &[&str]| resolve(present, "opencode", "kangentic-activity");
         assert_eq!(activity(&[]), installed);
         assert_eq!(activity(&[in_work]), in_work);
