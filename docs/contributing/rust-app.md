@@ -386,7 +386,8 @@ node scripts/port-spec/same-tests.mjs --move <number of the run>
 ```
 
 deletes each old file that the run has proven, and names the new one in the lists that had it. That is a second commit. A file whose old or
-new text is no longer the one that was proven stays, and the command says so. So after a change of either file it needs another run.
+new text is no longer the one that was proven stays, and the command says so. So after a change of either file, or of a helper that the end to
+end files of its kind share, it needs another run.
 In `seconds.json` the new file gets the seconds of the old one, until somebody writes that list anew.
 
 The proof compares the two files of your branch. A case that you took out of the old file before is in no list of the run, so name it in the

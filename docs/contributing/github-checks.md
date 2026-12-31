@@ -106,7 +106,7 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
 | Answer | When | What runs |
 |---|---|---|
 | Documents | Only documents changed, and no crate compiles one of them in | The small checks |
-| Crates | Only files of crates changed | Clippy and tests for those crates and for all that is built from them. The screens when the page, or the program that plays them, is built from a changed crate. The container and end to end when the app is |
+| Crates | Only files of crates changed | Clippy and tests for those crates and for all that is built from them. The screens when the page, or the program that plays them, is built from a changed crate. The container and end to end when the app is, or the program that plays them |
 | Everything | All else: another library in the lockfile, a script, a workflow, a spec. Any doubt and any error too | All jobs |
 
 - **No list is kept by hand.** Cargo says what is built from what. What Cargo does not know, such as a test that reads a file of another
