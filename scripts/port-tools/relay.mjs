@@ -132,9 +132,9 @@ function dial(relay, slot) {
   });
 }
 
-export function makePhone(protocol, name) {
-  const keys = protocol.generateX25519KeyPair();
-  const phone = { id: protocol.bytesToHex(keys.publicKey), name, events: [], errors: [], desktopKey: undefined };
+/** One phone and its link to one desktop. Two that are given the same `keys` are one phone that is paired with two desktops. */
+export function makePhone(protocol, name, keys = protocol.generateX25519KeyPair()) {
+  const phone = { id: protocol.bytesToHex(keys.publicKey), name, events: [], errors: [], desktopKey: undefined, eventsAtAnswer: 0 };
   let link;
   let streams;
   let last = 0;
@@ -174,7 +174,11 @@ export function makePhone(protocol, name) {
       }
       const message = protocol.decodeMessage(plaintext);
       if (message.type === 'event') phone.events.push(message.event);
-      else if (message.type === 'capability-response') answers.get(message.requestId)?.(message);
+      else if (message.type === 'capability-response') {
+        // What comes after an answer goes on from it.
+        phone.eventsAtAnswer = phone.events.length;
+        answers.get(message.requestId)?.(message);
+      }
     } catch (error) {
       phone.errors.push(error.message);
     }
