@@ -132,7 +132,21 @@ function install(app) {
 const settingsFile = path.join(data, 'config.json');
 const settings = () => JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
 
+/** The core of the app has a word behind its name, and the window has none. */
+const windowsOf = (program) => run('ps', ['-axo', 'command=']).split('\n').filter((line) => line.trim() === program);
+
+/** As Cmd+Q does it. */
+async function quit() {
+  // Read before, because an update may take the app away in the moment it has ended.
+  const program = programOf(installed);
+  if (windowsOf(program).length === 0) return;
+  run('osascript', ['-e', `tell application id "${about(installed, 'CFBundleIdentifier')}" to quit`]);
+  await until('the window to end', () => windowsOf(program).length === 0, 60_000);
+}
+
+/** The window first, because one whose core has gone starts another. */
 async function stop() {
+  await quit();
   run(programOf(installed), ['stop']);
   await until('the app to end', () => running().length === 0, 60_000);
 }
@@ -223,7 +237,7 @@ try {
   await boardShows('this-version');
   await until('the page to tell of the next version', () => settings().lastSeenReleaseNotesVersion === versions.next, LONGEST_LOAD_MS);
   picture('update-ready');
-  await stop();
+  await quit();
   await until(`${versions.next} to be installed`, () => fs.existsSync(installed) && versionOf(installed) === versions.next, LONGEST_UPDATE_MS);
   await sleep(QUIET_MS);
   assert.deepEqual(running(), [], 'nobody asked for a window');
@@ -242,6 +256,8 @@ try {
   tellLogs(home);
   const shipIt = path.join(os.homedir(), 'Library', 'Caches', `${names.app_id}.ShipIt`);
   if (fs.existsSync(shipIt)) tellLogs(shipIt);
+  // An app that is left open keeps the step of the workflow from ending.
+  for (const { pid } of running()) spawnSync('kill', ['-9', String(pid)]);
   throw error;
 } finally {
   old?.kill();

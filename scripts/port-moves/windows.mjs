@@ -69,7 +69,7 @@ const running = () => readProcesses().filter(({ pid }) => pid !== 0 && executabl
 const shown = () => running().filter(({ pid, name }) => name === path.basename(program).toLowerCase() && hasShownWindow(pid));
 const handleOf = (pid) => windowStatesOf(pid).find((one) => one.isVisible && one.hasTitle)?.handle;
 
-const byNames = (handle, ...words) => execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', PAGE_BY_NAMES, String(handle), ...words], { encoding: 'utf8' }).trim();
+const byNames = (handle, ...words) => execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', PAGE_BY_NAMES, String(handle), ...words], { encoding: 'utf8', timeout: 60_000 }).trim();
 const namesIn = (handle) => JSON.parse(byNames(handle) || '[]');
 
 /** Waits for the one window of the app, with these words on its page. */
@@ -103,7 +103,10 @@ const start = () => {
 const close = ({ handle }) => sendToWindow(handle, WM_CLOSE, 0);
 const versionOfProgram = () => powershell(`(Get-Item -LiteralPath ${quote(program)}).VersionInfo.ProductVersion`);
 
+/** The windows first, because one whose core has gone starts another. */
 async function stop() {
+  for (const { pid } of shown()) close({ handle: handleOf(pid) });
+  await until('the window to close', () => shown().length === 0, 60_000);
   execFileSync(program, ['stop'], { encoding: 'utf8', timeout: 60_000 });
   await until('the app to end', () => running().length === 0, 60_000);
 }
@@ -262,6 +265,10 @@ try {
   say(`what runs: ${running().map(({ name, pid }) => `${name} ${pid}`).join(', ')}`);
   say(`what lies in ${place}: ${fs.existsSync(place) ? fs.readdirSync(place).join(', ') : 'nothing'}`);
   tellLogs(home);
+  // An app that is left open keeps the step of the workflow from ending.
+  for (const { pid } of running()) {
+    try { process.kill(pid); } catch { /* It has ended with another one. */ }
+  }
   throw error;
 } finally {
   old?.kill();

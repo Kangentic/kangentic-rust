@@ -347,6 +347,7 @@ jobs:
           run-id: ${{ inputs.packages_of || github.run_id }}
           github-token: ${{ github.token }}
       - name: Install and update it
+        timeout-minutes: 40
         run: node scripts/port-moves/windows.mjs dist/port-moves/old dist/port-moves/this dist/port-moves/next dist/port-moves/phone/phone_after_update.exe
       - name: Keep the picture of a failure
         if: failure()
@@ -394,6 +395,7 @@ jobs:
           run-id: ${{ inputs.packages_of || github.run_id }}
           github-token: ${{ github.token }}
       - name: Install and update it
+        timeout-minutes: 40
         run: node scripts/port-moves/mac.mjs dist/port-moves/old dist/port-moves/this dist/port-moves/next
       # Nothing else shows what is on the screen of a Mac.
       - name: Keep the pictures
