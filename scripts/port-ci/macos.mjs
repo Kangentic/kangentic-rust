@@ -7,15 +7,20 @@ const HAS_MACOS_CODE = /target_os = "macos"|target_vendor = "apple"|\bcfg!?\(.*\
 /** What the job is made of. A change of it is tried where it runs. */
 const MAKES_THE_JOB = /^(?:\.github\/(?:workflows\/rust-ci\.yml$|actions\/rust-setup\/)|scripts\/port-ci\/macos\.mjs$)/;
 
-/** A new library can have code for macOS too, so the list of all of them counts. */
+/** A new library can have code for macOS too, so the list of all of them counts. `plan.mjs` leaves it out when only our own crates moved in it. */
 export const needsMacos = (files, read) => files.some((file) => file === 'Cargo.lock' || MAKES_THE_JOB.test(file) || (/\.(?:rs|toml)$/.test(file) && HAS_MACOS_CODE.test(read(file))));
 
 const APP = 'kangentic-app';
-/** The app as a package has it, with Chromium in it. `types-only` needs no Chromium to compile. */
-const PACKAGED = 'chromium-in-app,kangentic-chromium-pane/types-only';
+/**
+ * The app as a package has it, with Chromium in it. `types-only` needs no Chromium to compile. A preview on a Mac has WebKit, and the night
+ * compiles and tests that. Both here would compile nearly every crate twice, because Chromium's libraries change what the others are built with.
+ */
+const PACKAGED = [`${APP}/chromium-in-app`, 'kangentic-chromium-pane/types-only'];
 
 /** Compiles without linking a program. `names` are the crates a change can break, and none means all. */
-export const macosSteps = (names) => [
-  { label: 'check for macOS', command: 'cargo', args: ['check', ...(names.length === 0 ? ['--workspace'] : names.flatMap((name) => ['-p', name])), '--all-targets', '--keep-going'] },
-  ...(names.length === 0 || names.includes(APP) ? [{ label: 'check the packaged app for macOS', command: 'cargo', args: ['check', '-p', APP, '--features', PACKAGED, '--keep-going'] }] : []),
-];
+export const macosSteps = (names) => [{
+  label: 'check for macOS',
+  command: 'cargo',
+  args: ['check', ...(names.length === 0 ? ['--workspace'] : names.flatMap((name) => ['-p', name])), '--all-targets', '--keep-going',
+    ...(names.length === 0 || names.includes(APP) ? ['--features', PACKAGED.join(',')] : [])],
+}];

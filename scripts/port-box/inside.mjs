@@ -82,15 +82,12 @@ export function hasIgnored(folder) {
   });
 }
 
-/**
- * The app starts the first beside itself, as the hook of an agent, and puts the second on an SSH host. They are of other crates, so Cargo
- * does not build them for the app's tests.
- */
-const PROGRAMS_BESIDE = { label: 'the programs beside the app', args: ['build', '-p', 'kangentic-agent-core', '-p', 'kangentic-remote-host-program', '--bins'] };
+/** The app starts the second beside itself, as the hook of an agent, and puts the third on an SSH host. */
+const STARTED = [APP, 'kangentic-agent-core', 'kangentic-remote-host-program'];
 
-/** The step that compiles the tests, and the app's program with them, which they start. In one build, so that both have the same libraries. */
-const withTheApp = (step) => (step.label === 'compile'
-  ? { ...step, args: [...step.args, ...(step.args.includes(APP) ? [] : ['-p', APP]), '--bins'] }
+/** The step that compiles the tests, and the programs with them that they start. In one build, so that all have the same libraries. */
+const withPrograms = (step) => (step.label === 'compile'
+  ? { ...step, args: [...step.args, ...STARTED.filter((name) => !step.args.includes(name)).flatMap((name) => ['-p', name]), '--bins'] }
   : step);
 
 /**
@@ -207,7 +204,7 @@ export function ignoredSteps(packages, crate, hasOne = ({ manifest_path: manifes
   const at = steps.findIndex(({ label }) => label === 'tests');
   const args = [...steps[at].args, '--', '--ignored', ...LEFT_OUT.flatMap((name) => ['--skip', name])];
   const all = { label: 'tests with #[ignore]', args };
-  const before = args.includes(RUNNING_AGENT) ? [...steps.slice(0, at).map(withTheApp), PROGRAMS_BESIDE] : steps.slice(0, at);
+  const before = args.includes(RUNNING_AGENT) ? steps.slice(0, at).map(withPrograms) : steps.slice(0, at);
   return [...before, part === undefined ? all : cutStep(all, part)];
 }
 

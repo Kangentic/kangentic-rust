@@ -209,10 +209,11 @@ open a PR, the quick local pass is:
 
 ```bash
 node scripts/port-format.mjs
-node scripts/port-check.mjs main
+cargo test -p <crate> <name>
 ```
 
-The second one is everything a branch has to pass. It ends on `Rust checks: passed`.
+GitHub checks the rest for your pull request. For a change over many crates, `node scripts/port-check.mjs main --own` finds most of it
+before that. It plays the lints and all tests of the crates you changed, and ends on `Rust checks: passed`.
 
 ### Commit Messages
 
@@ -316,7 +317,7 @@ of the code behind it, and a proposal is the cheaper place to find that out.
 1. Create a branch from `main` in your fork. For a feature, design, or architecture change,
    agree on its shape first (see [Propose before you build](#propose-before-you-build))
 2. Make your changes and add or update tests for them
-3. Run the quick local pass above (`port-format`, `port-check`)
+3. Run the quick local pass above
 4. Sign the CLA on your first PR, as [above](#contributor-license-agreement-cla)
 5. Open the PR once the change is ready for review. Work in progress stays on your branch until
    then, not in a draft PR. The template prompts you for What / Why / How / Tests and a short
@@ -325,7 +326,7 @@ of the code behind it, and a proposal is the cheaper place to find that out.
 
 ### What to expect
 
-- `node scripts/port-check.mjs main` has to end on `Rust checks: passed` for your branch before it can merge. Say in
+- The check `Complete` on GitHub has to be green before your branch can merge. Say in
   the PR what you ran, and on which system.
 - A maintainer may push follow-up commits to your branch for polish or hardening before merging.
   This is normal and not a reflection on your work; it is how we keep the bar consistent. A change

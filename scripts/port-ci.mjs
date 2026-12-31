@@ -506,8 +506,12 @@ function installRust() {
   rustup('default', version);
 }
 
+/** All of src/ at `ce556826c`, as Git names it. Nothing there may ever differ, whoever changed it. */
+const FROZEN = 'be72686b92294f63fac2c37242e1c7ab9829b99d';
+export const FROZEN_STEP = { label: 'src/ is frozen', command: 'git', args: ['diff', '--stat', '--exit-code', FROZEN, 'HEAD:src'] };
+
 const JOBS = {
-  checks: () => play(checkSteps(crates(), fs.readdirSync(path.join(ROOT, 'tests', 'unit')))),
+  checks: () => play([FROZEN_STEP, ...checkSteps(crates(), fs.readdirSync(path.join(ROOT, 'tests', 'unit')))]),
   clippy(words) {
     const all = crates();
     const part = CLIPPY_PARTS.includes(words[0]) ? words.shift() : undefined;

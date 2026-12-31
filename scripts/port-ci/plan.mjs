@@ -8,7 +8,7 @@
 //                page or the program that plays them is built from one of them, the container and end to end when the app is.
 //   everything   for all else, and for any doubt.
 // No job asks the frozen Electron code for its answers again. The unit tests compare the Rust code with the saved ones every time, and
-// port-check.mjs in Code Review asks again for those that a card changed.
+// `port-check.mjs --short` in Code Review asks again for those that a card changed.
 //
 // macOS is compiled only when a changed file has code of its own for it, because the account has 5 of those computers. The night does it
 // each time, and plays the tests there too (rust-nightly.yml).
@@ -23,7 +23,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isEntrypoint } from '../lib/is-entrypoint.mjs';
-import { affectedBy, closest } from '../port-check-base.mjs';
+import { affectedBy, changesALibrary, closest } from '../port-check-base.mjs';
 import { needsMacos } from './macos.mjs';
 import { APP, cratesOf, SCREEN_TESTS } from './steps.mjs';
 
@@ -31,7 +31,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
 /** Always played: format, licenses, scripts and docs. */
 const SMALL = ['checks'];
-const OF_CRATES = ['lint', 'unit-tests-linux', 'unit-tests-windows'];
+const OF_CRATES = ['lint', 'unit-tests-linux', 'unit-tests-windows', 'new-lines'];
 const OF_MACOS = ['macos-check'];
 /** Two kinds of tests play the page for canvases. */
 const OF_PAGE = ['build-ui-page', 'build-ui-tests', 'build-app-pages', 'ui-tests'];
@@ -119,8 +119,15 @@ export function planOf({ changed, crates, reads, read = () => '' }) {
 
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
 const list = (text) => text.split('\0').filter(Boolean);
+/** Our own crates stand in `Cargo.lock` too. A change of only those comes with a `Cargo.toml`, and that one says which crate it is. */
+export function withoutOwnLock(changed, lockIn) {
+  if (!changed.includes('Cargo.lock')) return changed;
+  const [before, now] = [lockIn('before'), lockIn('now')];
+  // Both ways, because a new library counts here too.
+  return changesALibrary(before, now) || changesALibrary(now, before) ? changed : changed.filter((file) => file !== 'Cargo.lock');
+}
 /** A renamed file is one that is gone and one that is new. */
-const changedSince = (commit) => list(git('diff', '--name-only', '--no-renames', '-z', commit, 'HEAD'));
+const changedSince = (commit) => withoutOwnLock(list(git('diff', '--name-only', '--no-renames', '-z', commit, 'HEAD')), (when) => git('show', `${when === 'now' ? 'HEAD' : commit}:Cargo.lock`));
 
 /** How the last job names the commit whose check was green. */
 export const TESTED = /^tested-([0-9a-f]{40})$/;

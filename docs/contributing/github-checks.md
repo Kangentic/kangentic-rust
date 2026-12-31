@@ -56,6 +56,7 @@ The file says where a job runs and what it waits for. What the job does is one c
 | Format, Licenses, Docs | `node scripts/port-ci.mjs checks`, and by night `desktop` | |
 | Lint App and Lint UI | `node scripts/port-ci.mjs clippy programs`, or `page` | |
 | Linux Unit Test and Windows Unit Test, in parts | `node scripts/port-ci.mjs tests core 1/5`, or `screens` or `tools` | |
+| New Lines | `node scripts/port-ci.mjs new-lines` | |
 | macOS Compile | `node scripts/port-ci.mjs macos` | |
 | Build UI (for UI tests) | `node scripts/port-ci.mjs page` | |
 | Build Tests (for UI tests) | `node scripts/port-ci.mjs screen-program` | |
@@ -78,11 +79,14 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
 - **Tests that start agents or end processes run in the container only,** on GitHub as anywhere else. No command of `port-ci.mjs`
   passes `--ignored` on.
 - **No job asks the frozen Electron code for its answers again.** The unit tests compare the Rust code with the saved answers, the
-  recordings, on both systems. `port-check.mjs` in Code Review looks before that whether a recording is what the Electron code says, and so does
+  recordings, on both systems. `port-check.mjs --short` in Code Review looks before that whether a recording is what the Electron code says, and so does
   a run of some `crates` by hand on Windows. A recording that changes after Code Review is not compared again by itself:
   `node scripts/port-record.mjs <record.ts> --check` does it.
+- **`New Lines` fails when no test runs a line that the pull request brings.** It compiles the changed crates with counters in them, on Windows, and
+  for a line that is still open the crates that use its crate. A change over fifty crates takes it up to 25 minutes, and it is the slowest job then.
+- **`Format, Licenses, Docs` also fails on any change of the Electron app's code,** because that is the frozen reference.
 - **`macOS Compile` compiles and builds no program.** A pull request plays it when a changed file has a condition that is true on a Mac, when a
-  library changed, and when the job itself did. It compiles the app a second time as a package has it, with Chromium in it. The account has
+  library changed, and when the job itself did. It takes the app as a package has it, with Chromium in it. The night compiles the one with WebKit, which only a preview has. The account has
   five of these computers. The tests run there each night, without those that start agents, and no merge waits for them.
 - **The merge with the desktop repo is tried by night and never fails.** The log names the files in conflict, for the day of that merge.
 - **No test gets a second try.**
@@ -101,7 +105,7 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
 |---|---|---|
 | Documents | Only documents changed, and no crate compiles one of them in | The small checks |
 | Crates | Only files of crates changed | Clippy and tests for those crates and for all that is built from them. The screens when the page, or the program that plays them, is built from a changed crate. The container and end to end when the app is |
-| Everything | All else: the lockfile, a script, a workflow, a spec. Any doubt and any error too | All jobs |
+| Everything | All else: another library in the lockfile, a script, a workflow, a spec. Any doubt and any error too | All jobs |
 
 - **No list is kept by hand.** Cargo says what is built from what. What Cargo does not know, such as a test that reads a file of another
   crate, is read from the paths in the source. A crate that no other is built from is started by some script, so it plays all levels.
@@ -118,12 +122,12 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
 - **`Lines`** counts which lines the tests run. The container counts Linux, with the tests that start agents, and a second job counts Windows,
   because each system compiles lines that the other does not. The last job joins both line by line and fails when the share is below `LEAST_SHARE` in
   `scripts/port-lines.mjs`, or when one of the two counts is missing or from another commit. A line in `tests/app/lines-not-run.json` counts as run. The
-  number only goes up: the job says when it can be raised. New lines are held before that, by `port-check.mjs` in Code Review.
+  number only goes up: the job says when it can be raised. New lines are held before that, by the job `New Lines` of the pull request.
 - **`Breaks`** takes the crate that grew most in the last day, leaves out screens and files that call the browser, breaks its three largest changed files in one place after the other,
   and plays its tests each time. It takes as many breaks as fit in about an hour, and another share the next night. A break that no test noticed is a notice at the job and no failure. `node scripts/port-box.mjs mutants <crate>`
   does it for any crate.
 - **`Own Parts`** plays the tests of the parts that stand in for a library, such as `drag` and `charts`, those in a page too. It fails
-  when no test of a part runs one of its lines. It runs on Windows, where the answers of the libraries were recorded: Linux has other fonts. A pull request does not play the ones in a page. `port-check.mjs` does, for a card that changes such a part.
+  when no test of a part runs one of its lines. It runs on Windows, where the answers of the libraries were recorded: Linux has other fonts. A pull request does not play the ones in a page. Whoever changes such a part does: `node scripts/port-own-parts.mjs <part>`.
 - **`Electron`** plays the frozen app's own unit tests, and on that app the shared specs of `tests/app/` and the screen tests in Rust,
   whose program each of its four screen jobs compiles. Its code never changes, and the specs, the
   helpers and the packages do. A spec that no longer tells what 0.74.0 does fails only here. The unit tests get a newer Node than all other
@@ -255,7 +259,7 @@ of the screen tests comes beside the npm packages too, with a Playwright of its 
 `/run-on-github` does this from a branch without a pull request, waits for the run and says what failed.
 
 `rust-ci.yml` started by hand plays the whole check. `rust-part.yml` takes `run` (`crates`, `screens`, `container`, `end-to-end`, `proof` or `window`), `names` for the
-crates or files, and for crates `system`, `parts` and `lines`. `parts` cuts many crates by measured seconds over three or six Windows computers. `lines` adds a job that fails when no test runs a line that the branch changed since `main`. A word in `id` names the run, and runs of one branch with different words go side by side. `crates`, `screens` and `proof` need at least one name, and for the others no name means all. The last job of
+crates or files, and for crates `system` and `parts`. `parts` cuts many crates by measured seconds over three or six Windows computers. A word in `id` names the run, and runs of one branch with different words go side by side. `crates`, `screens` and `proof` need at least one name, and for the others no name means all. The last job of
 the whole check is called `Result` then, and a part has no such job. So neither can pass for the check of a pull request.
 
 `window` opens the app's real window, with the ready-made Chromium that draws it, and plays the parts that `names` has. `system=linux` does it in the test container, and

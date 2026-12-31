@@ -34,7 +34,7 @@ commit type (e.g. feat!:) and describe the migration. If none, write "None". -->
 - [ ] No em-dashes or `--` used as punctuation
 - [ ] Tests added or updated for this change
 - [ ] Docs updated if anchor source changed (types, IPC channels, migrations, adapters, settings)
-- [ ] `node scripts/port-check.mjs main` ended on `Rust checks: passed`, on this system:
+- [ ] The tests I added or changed pass, on this system:
 - [ ] Artifact, screenshots, or clip included for UI changes
 - [ ] Feature, design, or architecture change has already been reviewed in an issue or discussion
 - [ ] CLA signed (or will sign on first PR)

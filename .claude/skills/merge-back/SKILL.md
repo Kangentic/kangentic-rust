@@ -81,7 +81,7 @@ Run these on the commits as they will go up. A failure stops the push. Mend it, 
    ```
 
    **Everything else:** `node scripts/port-ci.mjs checks`, the small job of GitHub, a few minutes. When a file under `crates/` or a
-   `Cargo` file changed, also `node scripts/port-check.mjs origin/main --own --here`, which has to end on `Rust checks: passed`.
+   `Cargo` file changed, also `node scripts/port-check.mjs origin/main --own`, which has to end on `Rust checks: passed`.
 
 When a package is missing, run `npm install`, and never `npm ci`.
 

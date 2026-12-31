@@ -232,8 +232,9 @@ the name has no number.
 | `cargo test -p <crate>` | The tests of one crate, recordings of the original included. |
 | `cargo clippy --all-targets -p <crate>` | The lints of one crate. |
 | `node scripts/port-format.mjs` | Formats what changed. |
-| `node scripts/port-check.mjs main --own` | What Code Review checks before the pull request: format, clippy and tests of the crates the card changed. It ends on `Rust checks: passed`. With more than three changed crates, or the app, it names the command that plays them on GitHub, and only the parts that stand in for a library run all their tests here. `--here` plays them all here. |
-| `node scripts/port-check.mjs main` | The same, and each crate that uses a changed one. GitHub does that for a pull request. |
+| `node scripts/port-check.mjs main --own` | The early check of a large or risky change: format, clippy, tests and new lines of the crates you changed. It ends on `Rust checks: passed`. |
+| `node scripts/port-check.mjs main --short` | What Code Review plays: the steps that read text, and the changed recordings. It compiles nothing of the app. |
+| `node scripts/port-check.mjs main` | As `--own`, and each crate that uses a changed one. GitHub does that for a pull request. |
 | `node scripts/port-tests-plan.mjs find <words>` | The rows of `tests/app/tests-plan.json`: each behavior, the ways it can fail, and the tests that prove it. |
 | `node scripts/port-lines.mjs run <crate>` | Counts the lines the tests of a crate run. `--missing <folder>` then lists the others. |
 | `node scripts/port-own-parts.mjs <part>` | All tests of a part that stands in for a library, native and in a page. That is each one in `crates/libraries/`, git, the start of a terminal and the texts. It names each line that none of them runs. |
@@ -243,11 +244,11 @@ the name has no number.
 | `node scripts/port-spec.mjs <files>` | Some of the screen tests. `--changed` picks those that look at what you changed. |
 | `node scripts/port-box.mjs ignored <crate>` | The tests that start an agent or end a process, in the test container. Those of the whole program are in `running-agent`. |
 
-GitHub plays the page tests of the parts by night only. `port-check.mjs` does it here, for each part the branch changed. After a change of a
+GitHub plays the page tests of the parts by night only. `port-check.mjs main --own` does it here, for each part the branch changed. After a change of a
 crate that parts use, such as `crates/libraries/page`, play those parts by hand with `port-page-tests.mjs`.
 
 The tests of a crate are one program, because each program is linked by itself. A new test file gets its `mod` line in the crate's
-`tests/main.rs`. `port-check.mjs` fails on a file without one, on a new behavior without a test, and on a new line that no test runs.
+`tests/main.rs`. The pull request fails on a file without one, on a new behavior without a test, and on a new line that no test runs.
 `.claude/rules/test-value.md` says what earns a test and where it belongs.
 
 Code that starts an agent or a shell, or ends a process, runs on your computer in a preview alone, because a mistake in it

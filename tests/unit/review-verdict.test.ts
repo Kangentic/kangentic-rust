@@ -344,8 +344,8 @@ describe('review-verdict.mjs: validation', () => {
   });
 
   it('requires every check and only its allowed values', () => {
-    const problems = validateFindings({ checks: { typecheck: 'none', hmrVitest: 'pass' }, findings: [] });
-    expect(problems).toContain('checks.typecheck must be one of pass, fail');
+    const problems = validateFindings({ checks: { typecheck: 'skipped', hmrVitest: 'pass' }, findings: [] });
+    expect(problems).toContain('checks.typecheck must be one of pass, fail, none');
     expect(problems).toContain('checks.scopedTests must be one of pass, fail, none');
   });
 
@@ -470,6 +470,14 @@ describe('review-verdict.mjs: summary counts', () => {
     const report = reportOf(severities.map((severity, severityIndex) => findingOf(severityIndex + 1, { severity })));
     expect(validateFindings(report)).toEqual([]);
     expect(renderSummary(report).split('\n')).toContain('- Findings: 1 critical, 2 high, 3 medium, 4 low');
+  });
+
+  it('says aloud that a pass compiled nothing, and only then', () => {
+    const said = '- Nothing was compiled in this pass. The pull request does that.';
+    const summaryOf = (typecheck: string) => renderSummary(reportOf([], { checks: { ...PASSING_CHECKS, typecheck } })).split('\n');
+    expect(summaryOf('none')).toContain(said);
+    expect(summaryOf('none').at(-1)).toBe('Verdict: Ready');
+    expect(summaryOf('pass')).not.toContain(said);
   });
 
   it('names each check by its lowercased label and its own value', () => {

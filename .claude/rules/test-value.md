@@ -136,8 +136,8 @@ The numbers and the other workflows named here are those of the Electron app's C
 
 ## Enforcement (self-maintaining)
 
-- **Script (the Rust app):** `node scripts/port-check.mjs` fails when a row has no test, when a test that a row names is gone, when a
-  row with `harm` leaves a failure open, and when no test runs a line that the branch changed. Rows with `waits` came before their test,
+- **CI (the Rust app):** the pull request fails when a row has no test, when a test that a row names is gone, when a
+  row with `harm` leaves a failure open, and, in its job `New Lines`, when no test runs a line that the branch changed. Rows with `waits` came before their test,
   and the task `test-rest` gives them one. A new row cannot wait, and neither can one that lost its test. It also fails on a row that is
   gone, and on one whose tests all carry `#[ignore]` at a level that runs here.
 - **Gap (the Rust app):** a test of another crate that ran a line and is gone is not noticed until that line's crate is counted again.

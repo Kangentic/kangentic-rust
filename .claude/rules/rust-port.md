@@ -122,11 +122,10 @@ The error, unsafe and trait rules follow Microsoft's
 ## Enforcement (self-maintaining)
 
 - **Script:** `node scripts/port-check.mjs` runs format, clippy, the tests of every crate the branch
-  touches, the recordings and the coverage claims. No job of a pull request or of the night asks the Electron code whether a recording is
-  still what it answers, so this script in Code Review is the place that does. After a pass it looks only at what changed since, a rebase
-  included. Write reports and commit while it runs. A crate you edit meanwhile is looked at next time. Code Review
-  adds `--own`, for the changed crates alone, and GitHub checks all others for the pull request. Executing runs only the format, `cargo check --tests` and the
-  tests it wrote or changed. Keep your turn open while it, or any long command, runs in the background: when
+  touches, the recordings and the coverage claims. With `--own` it takes the changed crates alone, for a large or risky change in Executing. With
+  `--short` it compiles none of them: Code Review plays that. No job of a pull request or of the night asks the Electron code whether a
+  recording is still what it answers, so that is the place that does. After a pass it looks only at what changed since, a rebase
+  included. Write reports and commit while it runs. A crate you edit meanwhile is looked at next time. Keep your turn open while it, or any long command, runs in the background: when
   memory is short, Claude Code stops the background commands of a session whose turn has ended. Wait with
   `node scripts/port-wait.mjs <output file> <pattern>`, again after ten minutes. The check goes on after an error and
   names it only at the end. So start this beside every check, in the background too, and mend a failure as soon as it
@@ -135,7 +134,7 @@ The error, unsafe and trait rules follow Microsoft's
   start of a `use_hook` or in a closure given to `VirtualDom::new`. It reads text, so a claim in a helper that a component calls gets past it,
   and one in a handler that stands in a component is refused too.
 - **Script:** `node scripts/port-own-parts.mjs <part>` names each line of a part that none of its own tests runs, in a page too. It is a step
-  of `port-check` for a part the branch changed: all lines of the parts in its list `HELD`, and the changed lines of the others.
+  of `port-check` without `--short` for a part the branch changed: all lines of the parts in its list `HELD`, and the changed lines of the others.
   Its list `ELSEWHERE` has the parts outside of `crates/libraries/`: git, the start of a terminal and the texts.
 - **Gap:** GitHub plays the page tests of a part by night only (`Own Parts`), and `port-check` none of a part that only uses a changed crate. After a change of such a
   crate, such as `crates/libraries/page`, play its users with `node scripts/port-page-tests.mjs <part>...`.

@@ -113,8 +113,7 @@ Nothing puts it on the web from this repo. The public demo is the one of 0.74.0.
 
 ### Other build and check scripts
 
-- `node scripts/port-check.mjs main --own` is what Code Review checks here. Its steps are in [Working on the Rust app](rust-app.md#tests). GitHub checks the rest for
-  the pull request.
+- `node scripts/port-check.mjs main --own` checks a large change before its pull request. [Working on the Rust app](rust-app.md#tests) has its other forms.
 - `cargo tools` lists the commands of this repo that are written in Rust (`crates/port-tools/repo-tools`). They compile into `target/tools` the first time, which takes some 10
   seconds, and a start takes half a second more than the program itself. `cargo tools public-scan <from>..<to>` says what those commits would show to everybody.
   `cargo tools api <crate>` shows its public names, and with names behind it their definitions without the source around them.
@@ -220,7 +219,7 @@ commands are in [Working on the Rust app](rust-app.md#tests).
 
 - **Expected values come from the original.** `node scripts/port-record.mjs <record.ts>` runs its code and writes the answers down. Never edit a recording by hand.
 - **A crate's tests are one program,** `tests/main.rs`, with a `mod` line for each file. Only a test that sets something for the whole process is a program of its own.
-- **`port-check.mjs` holds it.** It fails on a row that is new and has no test, on a test that is gone, on a test file that no program has, and on a new line that no test runs.
+- **The pull request holds it.** It fails on a row that is new and has no test, on a test that is gone, on a test file that no program has, and on a new line that no test runs.
 - **Lines are counted** with `node scripts/port-lines.mjs run <crate>`. The page has no counters, so the lines of screens are not held.
 
 How each card is tested on its way to `main` is in [Board test gate](board-test-gate.md).
