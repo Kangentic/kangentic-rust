@@ -1,0 +1,167 @@
+/**
+ * An installed 0.74.0 with what a person has in it, for the trials of an update to the Rust app: two tasks, one of them paused, a
+ * changed setting, a board sign-in and a paired phone. `scripts/port-box/move.mjs` plays it on Linux and `windows.mjs` on Windows.
+ *
+ * The phone keeps its keys in the script, as a real one keeps them to itself. So one script lives from the pairing to the end.
+ */
+import assert from 'node:assert/strict';
+import { execFile, execFileSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { until } from '../port-bench/app-window.mjs';
+import { attachToPage } from '../port-bench/cdp.mjs';
+import { makeReleaseFiles } from '../port-release-files.mjs';
+import { makePhone } from '../port-tools/relay.mjs';
+import { listen, makeFeed } from './feed.mjs';
+
+export const OLD_VERSION = '0.74.0';
+export const WAITS = 'Add a search box';
+export const PAUSED = 'Mend the login';
+const TOKEN = 'token-of-the-trial';
+const PHONE = 'Phone of the trial';
+const PHONE_FILES = ['mobile-bridge-identity.json', 'mobile-bridge-roster.json'];
+const SIGN_IN = 'gitlab-credentials.json';
+export const LONGEST_UPDATE_MS = 300_000;
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+export const projectIn = (data) => path.join(data, 'test-projects', 'web-shop');
+export const phoneFiles = (data) => PHONE_FILES.map((name) => fs.readFileSync(path.join(data, name)));
+
+/** A GitLab that knows one token. */
+export async function startGitLab() {
+  const answers = {
+    '/api/v4/version': { version: '17.0.0' },
+    '/api/v4/user': { id: 1, username: 'dev', name: 'Dev' },
+    '/api/v4/personal_access_tokens/self': { id: 1, scopes: ['api'] },
+  };
+  const server = http.createServer((request, response) => {
+    const { pathname } = new URL(request.url, 'http://localhost');
+    const isKnown = pathname === '/api/v4/version' || request.headers.authorization === `Bearer ${TOKEN}`;
+    const answer = answers[pathname];
+    response.writeHead(!isKnown ? 401 : answer ? 200 : 404, { 'content-type': 'application/json' });
+    response.end(JSON.stringify(isKnown ? answer ?? { message: '404 Not Found' } : { message: '401 Unauthorized' }));
+  });
+  return { url: `http://127.0.0.1:${await listen(server, 0)}`, close: () => server.close() };
+}
+
+/** Makes the project, the settings, and a feed that has nothing newer. The agent is the mock of the specs. */
+export function makeFolders({ data, feed }) {
+  const project = projectIn(data);
+  fs.mkdirSync(project, { recursive: true });
+  const git = (...words) => execFileSync('git', ['-C', project, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...words]);
+  git('init', '--quiet', '--initial-branch=main');
+  git('commit', '--quiet', '--allow-empty', '-m', 'start');
+  const mock = path.join(ROOT, 'tests', 'fixtures', process.platform === 'win32' ? 'mock-claude.cmd' : 'mock-claude.js');
+  fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({
+    hasCompletedFirstRun: true, displayLanguage: 'en', hasAnsweredLanguageSuggestion: true, lastWhatsNewShownVersion: OLD_VERSION,
+    autoUpdate: true, stayAwake: false, agent: { cliPaths: { claude: mock } }, git: { worktreesEnabled: false, autoFetch: false },
+  }));
+  makeFeed(feed, OLD_VERSION);
+}
+
+/** Starts it with its page on `port`. `ended` gives how it ended. */
+export async function openOldApp({ program, data, env, log, port }) {
+  const output = fs.openSync(log, 'a');
+  const app = spawn(program, [`--remote-debugging-port=${port}`, `--user-data-dir=${data}`], { env, stdio: ['ignore', output, output] });
+  const ended = new Promise((resolve) => { app.once('exit', (code, signal) => resolve(code ?? signal)); });
+  const isAlive = () => app.exitCode === null && app.signalCode === null;
+  const kill = () => { if (isAlive()) app.kill('SIGKILL'); };
+  try {
+    const page = await attachToPage(port, { timeoutMs: 60_000, isAlive });
+    await page.evaluateWhenReady(() => typeof window.electronAPI?.projects?.list === 'function' && window.electronAPI.projects.list().then(Array.isArray));
+    return { page, ended, kill };
+  } catch (error) {
+    kill();
+    throw error;
+  }
+}
+
+/** What a person had in 0.74.0. */
+const fill = async ([folder, waits, paused, site, token, relay]) => {
+  const api = window.electronAPI;
+  const project = await api.projects.openByPath(folder);
+  const lanes = await api.swimlanes.list(project.id);
+  const lane = (name) => lanes.find((one) => one.name === name).id;
+  const make = (title) => api.tasks.create({ title, description: `About: ${title}`, swimlane_id: lane('To Do') }, project.id);
+  await make(waits);
+  const task = await make(paused);
+  await api.tasks.move({ taskId: task.id, targetSwimlaneId: lane('Planning') }, project.id);
+  const connected = await api.boards.gitlab.connectToken({ site, token });
+  await api.config.set({ showTaskPriority: false, mobileBridge: { enabled: true, relayMode: 'custom', relayUrl: relay } });
+  const heard = { sas: [], confirmed: [] };
+  window.moveHeard = heard;
+  api.mobile.onPairingSas((payload) => heard.sas.push(payload));
+  api.mobile.onPairingConfirmed((payload) => heard.confirmed.push(payload));
+  return { project: project.id, task: task.id, connected };
+};
+
+async function pause(page, { project, task }) {
+  const statusOf = () => page.evaluate((id) => window.electronAPI.sessions.list().then((all) => all.find(({ taskId }) => taskId === id)?.status), task);
+  await until('the agent to run', async () => await statusOf() === 'running', 60_000);
+  await page.evaluate(([id, of]) => window.electronAPI.sessions.suspend(id, of), [task, project]);
+  await until('the agent to be paused', async () => await statusOf() === 'suspended', 60_000);
+}
+
+async function pair(page, protocol) {
+  const phone = makePhone(protocol, PHONE);
+  const heard = () => page.evaluate(() => window.moveHeard);
+  await until('the link of the phone', () => page.evaluate(() => window.electronAPI.mobile.getStatus().then(({ enabled }) => enabled)));
+  const { qrUri } = await page.evaluate(() => window.electronAPI.mobile.startPairing());
+  const pairing = await phone.pair(qrUri);
+  const { sas: [sas] } = await until('the digits', async () => { const all = await heard(); return all.sas.length > 0 && all; });
+  assert.equal(sas.digits, pairing.digits);
+  pairing.confirm();
+  await until('the phone to be paired', async () => (await heard()).confirmed.length > 0);
+  pairing.leave();
+  return phone;
+}
+
+/** Fills it, and gives what has to be there after the update. */
+export async function fillOldApp(page, { data, gitLab, relay, protocol }) {
+  const made = await page.evaluate(fill, [projectIn(data), WAITS, PAUSED, gitLab.url, TOKEN, relay.url]);
+  assert.equal(made.connected.ok, true, `GitLab: ${JSON.stringify(made.connected)}`);
+  await pause(page, made);
+  const phone = await pair(page, protocol);
+  const session = await page.evaluate(() => window.electronAPI.sessions.list().then(([one]) => one.id));
+  const account = await page.evaluate((site) => window.electronAPI.boards.gitlab.authStatus(site), gitLab.url);
+  assert.equal(account.connected, true);
+  return { ...made, phone, session, account, phoneFiles: phoneFiles(data) };
+}
+
+/** Lets 0.74.0 find the packages in `from` as a newer version, and waits until it can install it. */
+export async function loadUpdate(page, { from, feed, version }) {
+  const status = () => page.evaluate(() => window.electronAPI.updater.getStatus());
+  const check = () => page.evaluate(() => window.electronAPI.updater.checkForUpdate('manual').then(() => true));
+  await check();
+  await until('the old app to be the newest', async () => (await status()).phase === 'up-to-date', 60_000);
+  makeReleaseFiles({ from, to: feed, notes: 'The Rust app.' });
+  await check();
+  try {
+    await until('the update to be loaded', async () => (await status()).phase === 'ready', LONGEST_UPDATE_MS);
+  } catch (error) {
+    throw new Error(`${error.message}: ${JSON.stringify(await status())}`);
+  }
+  assert.equal((await status()).version, version);
+}
+
+/** Has 0.74.0 end and install what it loaded. */
+export async function installUpdate({ page, ended }) {
+  // It ends within this call.
+  page.evaluate(() => { window.electronAPI.updater.installUpdate(); }).catch(() => {});
+  return Promise.race([ended, until('0.74.0 to end', () => false, LONGEST_UPDATE_MS)]);
+}
+
+/**
+ * Lets the phone connect to the keys that lie in the data folder now, and opens the sign-in beside them. The installed app opens no
+ * link in a trial, so `opener` does it, the example `phone_after_update` of `kangentic-mobile-bridge`.
+ */
+export async function phoneConnects({ opener, product, data, relay, phone, env }) {
+  const opening = promisify(execFile)(opener, [product, data, relay.url, SIGN_IN], { env, encoding: 'utf8' });
+  const [{ stdout }] = await Promise.all([opening, phone.connect(relay.url)]);
+  phone.leave();
+  assert.match(stdout, new RegExp(`^established ${phone.id}$`, 'm'), 'the phone');
+  assert.ok(stdout.includes(TOKEN), 'the sign-in');
+}

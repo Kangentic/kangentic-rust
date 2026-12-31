@@ -123,6 +123,8 @@ xattr -cr /Applications/<app>.app
 - **macOS:** drag the app from Applications to the Trash.
 - **Linux:** remove the package with `apt`, `dnf` or `zypper`.
 
+To go back to an app of 0.74.0 on Windows, uninstall this one first. The installer of 0.74.0 does not remove it.
+
 Your data stays. To remove it too, delete the app's data folder. **Do not delete a folder of the table below for that:** until this
 app replaces 0.74.0, those hold the data of 0.74.0. [Data, and what the app refuses](../contributing/rust-app.md#data-and-what-the-app-refuses)
 names this app's own.

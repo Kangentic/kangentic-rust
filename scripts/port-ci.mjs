@@ -26,6 +26,7 @@
 //                                              the same for the end to end tests, in the test container
 //   node scripts/port-ci.mjs installer         builds the installer of Windows or macOS with screens that `screens --small` left. The container builds
 //                                              those of Linux: node scripts/port-box.mjs package
+//   node scripts/port-ci.mjs phone             builds the program that lets a phone connect after an update into dist/port-ci/phone
 //   node scripts/port-ci.mjs window [parts]    the app's real window on Windows (scripts/port-ci/window.mjs). The page is built before
 //   node scripts/port-ci.mjs desktop           says whether the desktop repo's main still merges. It never fails
 //
@@ -380,10 +381,31 @@ async function installer() {
   if (process.platform === 'linux') throw new Error('Those of Linux are built in the test container: node scripts/port-box.mjs package');
   await fetchBundler(path.join(toolsFolder(), 'bin'));
   const chromium = process.env.CEF_PATH || path.join(toolsFolder(), 'cef');
-  return play([
+  const certificate = path.join(CI_FOLDER, 'signer', 'throwaway.cer');
+  const isSigned = process.platform === 'win32';
+  const status = await play([
     { label: 'the files of Chromium', command: 'node', args: ['scripts/port-chromium.mjs', 'get', '--to', chromium], stopsTheRest: true },
-    { label: 'the installer', command: 'cargo', args: ['run', '-p', APP, '--', 'package', '--built-screens'], environment: { ...IN_PARTS, CEF_PATH: chromium } },
+    ...(isSigned ? [{ label: 'a certificate for this trial', command: 'node', args: ['scripts/port-sign-windows.mjs', 'make-throwaway', certificate], stopsTheRest: true }] : []),
+    { label: 'the installer', command: 'cargo', args: ['run', '-p', APP, '--', 'package', '--built-screens', ...(isSigned ? ['--signed'] : [])], environment: { ...IN_PARTS, CEF_PATH: chromium } },
   ]);
+  if (status === 0 && isSigned) {
+    // The build empties this folder. Whoever tries the installer has to believe its signer first.
+    const beside = path.join(ROOT, 'target', 'ship', 'bundle', 'signer');
+    fs.mkdirSync(beside, { recursive: true });
+    fs.copyFileSync(certificate, path.join(beside, 'throwaway.cer'));
+  }
+  return status;
+}
+
+/** The program that lets a phone connect after an update, for the trials of one. */
+async function phone() {
+  const name = 'phone_after_update';
+  const status = await play([{ label: name, command: 'cargo', args: ['build', '-p', 'kangentic-mobile-bridge', '--example', name] }]);
+  if (status !== 0) return status;
+  const file = `${name}${process.platform === 'win32' ? '.exe' : ''}`;
+  fs.mkdirSync(path.join(CI_FOLDER, 'phone'), { recursive: true });
+  fs.copyFileSync(path.join(ROOT, 'target', 'debug', 'examples', file), path.join(CI_FOLDER, 'phone', file));
+  return 0;
 }
 
 function realWindow(words) {
@@ -553,6 +575,7 @@ const JOBS = {
   lines,
   'own-parts': ownParts,
   installer,
+  phone,
   window: realWindow,
   libraries,
   ours,

@@ -1,7 +1,8 @@
-/** The server of a release, for the two trials of an update in a container: `move.mjs` and `update.mjs`. */
+/** The server of a release, for the trials of an update: `scripts/port-box/move.mjs`, `scripts/port-box/update.mjs` and `windows.mjs`. */
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import process from 'node:process';
 import { FEED_PORT } from '../port-old-app.mjs';
 import { feedText } from '../port-release-files.mjs';
 
@@ -15,7 +16,8 @@ export const listen = (server, port) => new Promise((resolve, reject) => {
 export function makeFeed(folder, version) {
   fs.mkdirSync(folder, { recursive: true });
   const files = [{ name: 'nothing', sha512: '', size: 0 }];
-  fs.writeFileSync(path.join(folder, 'latest-linux.yml'), feedText({ version, files, date: '2026-01-02T03:04:05.000Z' }));
+  const name = process.platform === 'win32' ? 'latest.yml' : 'latest-linux.yml';
+  fs.writeFileSync(path.join(folder, name), feedText({ version, files, date: '2026-01-02T03:04:05.000Z' }));
 }
 
 /** Gives out the files of a folder. `asked` has each question, with what it got. */
@@ -36,7 +38,7 @@ export async function startFeed(folder) {
 
 /** The end of each log below a folder, for the reader of a failure. */
 export function tellLogs(folder, say = console.log) {
-  const logs = fs.readdirSync(folder, { recursive: true }).filter((name) => /\.(?:log|txt)$/.test(name) || name.includes('/logs/'));
+  const logs = fs.readdirSync(folder, { recursive: true }).filter((name) => /\.(?:log|txt)$/.test(name) || name.split(path.sep).includes('logs'));
   for (const name of logs) {
     const file = path.join(folder, name);
     if (fs.statSync(file).isFile()) say(`--- ${name}\n${fs.readFileSync(file, 'utf8').split('\n').slice(-80).join('\n')}`);

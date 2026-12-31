@@ -5,6 +5,7 @@ description: "How an installer is made, how the app finds, checks and installs a
 tags: [release, auto-update, ci, signing]
 sources:
   - resource: crates/app/src/package.rs
+  - resource: crates/app/src/package/signing.rs
   - resource: crates/main/program/src/shipped.rs
   - resource: crates/app/tauri.conf.json
   - resource: crates/main/core/src/startup/news.rs
@@ -52,7 +53,8 @@ cargo run -p kangentic-app -- package
 
 It builds the installer of the system it runs on (`crates/app/src/package.rs`): with Tauri's bundler an NSIS installer on
 Windows and a dmg on macOS, and with `dpkg-deb` and `rpmbuild` a deb and an rpm on Linux. Then it opens the installer and compares every file in it with the list
-in `crates/main/program/src/shipped.rs`, and fails on one that is missing, changed or too many. It signs with nobody's name, installs nothing and sends nothing.
+in `crates/main/program/src/shipped.rs`, and fails on one that is missing, changed or too many. Without `--signed` it signs with nobody's name. It installs nothing. With `--signed` a server of Microsoft is asked for the time
+([Who signs on Windows](../platforms/packaging-and-security.md#who-signs-on-windows)).
 
 On Windows it adds Microsoft's C++ runtime and refuses to go on when the computer it runs on has none that is new enough. `--without-runtime`
 builds all the same, for that computer only. What is in each package, and what its installer does, is in
@@ -149,7 +151,7 @@ from Fedora 45 on `rpm` installs it only with `--nosignature`.
 
 ### Rollback
 
-Install the older version's installer over the newer one. On Linux `apt install`, `zypper install` and `rpm -U` refuse an older package, and
+Install the older version's installer over the newer one. From this app to 0.74.0 on Windows, uninstall this app first. On Linux `apt install`, `zypper install` and `rpm -U` refuse an older package, and
 `dnf install` takes it. Use `sudo dpkg -i <file>.deb`, `sudo zypper install --oldpackage <file>.rpm` or `sudo rpm -Uvh --oldpackage <file>.rpm`. On Windows an update leaves files that the newer version had and the older one has not,
 which does no harm. The databases need no step back, because the app changes no table ([Migrations](../database/migrations.md)). The
 `npx kangentic@X.Y.Z` launcher installs versions of the Electron app only. It does not know this app's installers.

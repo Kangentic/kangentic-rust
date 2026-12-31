@@ -4,17 +4,19 @@ run-name: ${{ format('Installers for {0}', inputs.whom) }}
 # Builds the installers of the three systems, by hand. Each one is opened, and every file in it compared with the list in
 # crates/main/program/src/shipped.rs. It catches what no test sees: a library that is missing, a page that was not packed.
 #
-# It also updates an installed 0.74.0 to the Linux packages, as the old app does it by itself, and looks for what the person had. Only
-# an installed app shows that: which command is left, whether the old app starts the new one, and whether its saved sign-in opens.
-# For that it builds the packages once more with the next version, and 0.74.0 under the names of the port. No release has either. The
-# same computers then update the packages of this version to the next one, as the Rust app does it.
+# It also updates an installed 0.74.0 to the packages of Linux and Windows, as the old app does it by itself, and looks for what the
+# person had. Only an installed app shows that: which command is left, whether the old app starts the new one, and whether its saved
+# sign-in opens. For that it builds the packages once more with the next version, and 0.74.0 under the names of the port. No release has
+# either. The same computers then update this version to the next one, as the Rust app does it. The one with Windows also looks at each
+# installed file for a signature, and goes back to 0.74.0.
 #
-# Nobody signs them, nothing is released, and they have the name and the ID of the port. They lie at the run as files for a week.
+# Those of Windows are signed by a certificate that the computer makes for itself, which nobody else trusts. Nothing is released, and
+# all have the name and the ID of the port. They lie at the run as files for a week.
 #
 # One for `users` is built only when a whole run of rust-ci.yml and one of rust-nightly.yml passed on this very commit of main. The
 # first job asks, and all others wait for its yes.
 #
-# It costs nine computers, and one of them is a Mac. Five or fewer run at once.
+# It costs eleven computers, and one of them is a Mac. Six or fewer run at once.
 on:
   workflow_dispatch:
     inputs:
@@ -133,7 +135,7 @@ jobs:
           overwrite: true
 
   others:
-    name: Installer (${{ matrix.system }})
+    name: Installer (${{ matrix.system }}, ${{ matrix.version }} version)
     needs: [allowed, pages]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
@@ -142,8 +144,13 @@ jobs:
       matrix:
         include:
           - system: Windows
+            version: this
+            os: windows-2025
+          - system: Windows
+            version: next
             os: windows-2025
           - system: macOS
+            version: this
             os: macos-15
     steps:
       - name: Checkout
@@ -158,14 +165,18 @@ jobs:
         with:
           name: pages
           path: .
+      - name: Take the next version
+        if: matrix.version == 'next'
+        run: node scripts/port-version.mjs next
       - name: Build
         run: node scripts/port-ci.mjs installer
       - name: Keep it
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: installer-${{ matrix.system }}-${{ inputs.whom }}
+          name: installer-${{ matrix.system }}-${{ matrix.version }}-${{ inputs.whom }}
           path: |
             target/ship/bundle/nsis/*.exe
+            target/ship/bundle/signer/*.cer
             target/ship/bundle/dmg/*.dmg
           retention-days: 7
           if-no-files-found: error
@@ -189,13 +200,28 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up
         uses: ./.github/actions/rust-setup
+        with:
+          rust: 'true'
+          packages: 'true'
+          libraries: ${{ matrix.os }}
       - name: Build
         run: node scripts/port-old-app.mjs
+      # An installed app opens no link to a phone in a trial. This one does, with the keys that the update left.
+      - name: Build what connects a phone
+        run: node scripts/port-ci.mjs phone
       - name: Hand it over
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: old-app-${{ matrix.system }}
           path: dist/port-old-app/packages
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
+      - name: Hand that over too
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: phone-${{ matrix.system }}
+          path: dist/port-ci/phone
           retention-days: 7
           if-no-files-found: error
           overwrite: true
@@ -233,5 +259,52 @@ jobs:
         with:
           name: old-app-Linux
           path: dist/port-box/old
+      - name: Get what connects a phone
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: phone-Linux
+          path: dist/port-box/phone
       - name: Update it
         run: node scripts/port-box.mjs moves ${{ matrix.kind }}
+
+  moves-windows:
+    name: Update from 0.74.0 and from this version (Windows)
+    needs: [allowed, others, old-app]
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up
+        uses: ./.github/actions/rust-setup
+      - name: Get the newer installer
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer-Windows-next-${{ inputs.whom }}
+          path: dist/port-moves/next
+      - name: Get the one of this version
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer-Windows-this-${{ inputs.whom }}
+          path: dist/port-moves/this
+      - name: Get 0.74.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: old-app-Windows
+          path: dist/port-moves/old
+      - name: Get what connects a phone
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: phone-Windows
+          path: dist/port-moves/phone
+      - name: Install and update it
+        run: node scripts/port-moves/windows.mjs dist/port-moves/old dist/port-moves/this dist/port-moves/next dist/port-moves/phone/phone_after_update.exe
+      - name: Keep the picture of a failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failed-moves-windows
+          path: dist/port-moves/pictures
+          retention-days: 7
+          if-no-files-found: warn
+          overwrite: true

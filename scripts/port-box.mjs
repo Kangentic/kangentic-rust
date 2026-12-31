@@ -28,7 +28,8 @@
 //   node scripts/port-box.mjs moves [deb|rpm|system]
 //                                             updates an installed 0.74.0 to those packages, as the old app does it by itself. The
 //                                             old packages of scripts/port-old-app.mjs lie in dist/port-box/old. Then it
-//                                             updates the packages in dist/port-box/before, of an earlier version of this app
+//                                             updates the packages in dist/port-box/before, of an earlier version of this app. A phone
+//                                             connects by the program in dist/port-box/phone
 //   node scripts/port-box.mjs bench [8,20,40]  counts how many busy agents the original and the port carry
 //       [--rounds=3]                          climbs of each, in turns: the middle and the spread
 //       [--profile]                           the port alone, and in which functions its page spends the time
@@ -406,7 +407,7 @@ function packageIn(folder, kind, maker) {
 
 const DRIVEN_BY = ['scripts/port-bench', 'scripts/port-spec', 'crates/app/drive.mjs', 'crates/app/drive-panes.mjs', 'crates/app/drive-installed.mjs'];
 const MOVED_BY = [
-  ...DRIVEN_BY, 'scripts/port-box/move.mjs', 'scripts/port-box/update.mjs', 'scripts/port-box/feed.mjs', 'scripts/port-box/keyring.mjs', 'scripts/port-tools/relay.mjs', 'scripts/port-old-app.mjs', 'scripts/port-release-files.mjs',
+  ...DRIVEN_BY, 'scripts/port-box/move.mjs', 'scripts/port-box/update.mjs', 'scripts/port-moves', 'scripts/port-box/keyring.mjs', 'scripts/port-tools/relay.mjs', 'scripts/port-old-app.mjs', 'scripts/port-release-files.mjs',
   'crates/main/program/identity.json', 'tests/fixtures/mock-claude.js',
 ];
 
@@ -431,6 +432,11 @@ async function install(docker, systems, { folder, output, isMove }) {
         fs.mkdirSync(path.join(input, 'in', name));
         fs.copyFileSync(file, path.join(input, 'in', name, path.basename(file)));
       }
+      const opener = path.join(output, 'phone', 'phone_after_update');
+      if (!fs.existsSync(opener)) throw new Error('port-box: dist/port-box/phone has no phone_after_update. It is an example of kangentic-mobile-bridge, built on Ubuntu 24.04');
+      fs.copyFileSync(opener, path.join(input, 'in', 'phone_after_update'));
+      // An artifact of GitHub loses the right to run.
+      fs.chmodSync(path.join(input, 'in', 'phone_after_update'), 0o755);
       // It needs npm packages, and all else here plays without them.
       const { buildProtocol } = await import('./port-tools/relay.mjs');
       await buildProtocol(path.join(checkout, 'protocol.mjs'));

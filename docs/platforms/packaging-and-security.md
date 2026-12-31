@@ -12,6 +12,10 @@ sources:
   - resource: crates/app/src/package/libraries.rs
   - resource: crates/app/src/package/linux.rs
   - resource: crates/app/src/package/chromium.rs
+  - resource: crates/app/src/package/windows.rs
+  - resource: crates/app/src/package/signing.rs
+  - resource: scripts/port-sign-windows.mjs
+  - resource: scripts/port-check-signed.mjs
   - resource: crates/app/tauri.conf.json
   - resource: crates/app/tauri.linux.conf.json
   - resource: crates/app/tauri.macos.conf.json
@@ -72,7 +76,18 @@ Tauri's bundler makes the installers of Windows and macOS from `crates/app/tauri
 | macOS | DMG | macOS 13 or newer, with the hardened runtime and the four rights of `crates/app/installer/entitlements.plist`. |
 | Linux | deb, rpm | Runs one short script after the files are there. It puts the link in `/usr/bin` back, which the removal script of the Electron app takes away. `chrome-sandbox` lies in the package as root's file that runs as root, which Chromium needs to shut its pages in. |
 
-**Nobody signs an installer yet.** On a Mac the app gets a signature that counts on that Mac alone, because an app with parts of Chromium does not start without one.
+**Nobody signs an installer that this repository gives out.** On a Mac the app gets a signature that counts on that Mac alone, because an app with parts of Chromium does not start without one.
+
+### Who signs on Windows
+
+`package --signed` signs every program and library: the files beside the program first, and then, by Tauri's bundler, the program, the uninstaller, the parts of
+the installer and the installer itself. Both call `scripts/port-sign-windows.mjs`. A library that Microsoft signed keeps its signature.
+
+The names of the app decide who signs. Those of a release take the account that signs 0.74.0, and such a build is refused without `--signed`. The names of
+this repository take a certificate that a computer of GitHub makes for a trial and that nobody else trusts.
+
+At the end `scripts/port-check-signed.mjs` reads the signature of the installer and of every file in it. It fails on a file without a valid one, on one
+without a timestamp and on a signer that is neither we nor Microsoft. A timestamp keeps a signature good after its certificate has ended, which for ours is after three days.
 
 0.74.0 was one archive (`app.asar`) with an unpacked half for native modules, and its installer gave all Windows app containers the right to read the folder, which
 Electron 44.5 needs to start. Neither is needed here, so there is no list of unpacked files and no such grant.
@@ -83,15 +98,21 @@ Electron 44.5 needs to start. Neither is needed here, so there is no list of unp
 Windows lists the Electron app, and the Apple team. Every build in this repo has the set `port`: the product `KangenticPort` and the command `kangentic-port`. The set `released` is that of 0.74.0.
 An installer with it takes the place of the app that people have, so `crates/main/program/build.rs` refuses it everywhere but in the release workflow of the desktop repo.
 
-On Windows the app installs to `%LOCALAPPDATA%\KangenticPort`. Its installer does two things
-otherwise than 0.74.0's (`crates/app/installer/one-click.nsh`):
+### In the place of 0.74.0 on Windows
 
-- It ends the app's main program and what that started, and not everything that runs from the folder. An `agent-hook.exe` that runs at that moment can
-  keep its file from being replaced.
-- The uninstaller has a box "Delete the application data", which comes with Tauri. The app keeps no data in the folders it deletes, so the data stays
-  either way.
+The app installs to `%LOCALAPPDATA%\Programs\<command>`, where 0.74.0 is. When 0.74.0 is there, the installer (`crates/app/installer/one-click.nsh`) takes its place:
 
-Both were read from the script, and nobody has run them.
+1. It waits up to half a minute until the app that started it has ended, and then ends every program that still runs from the folder.
+2. It has the uninstaller of 0.74.0 remove that app, called as the installer of 0.74.0 calls it. The data stays. When that fails, everything is put back and the installer stops.
+3. It keeps the shortcuts, which lead to a program of the same name. One that the person took away stays away.
+
+An update starts it with `--updated /S`, and with `--force-run` when the app has to open again. Those are the words of 0.74.0.
+
+**The way back is not another install on top.** The installer of 0.74.0 does not know this app and would leave it listed in Windows. So remove this app first and
+install 0.74.0 then. The data stays through both.
+
+The uninstaller has a box "Delete the application data", which comes with Tauri. The app keeps no data in the folders it deletes, so the data stays either way.
+`node scripts/port-moves/windows.mjs` plays all of this on a computer of GitHub ([The installers](../contributing/github-checks.md#the-installers)).
 
 ## Linux System Dependencies
 
