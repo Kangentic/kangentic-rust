@@ -17,7 +17,6 @@ use kangentic_agent_launch::launch::{FreshAgentSessionId, ShimLaunch, ShimLaunch
 use kangentic_agent_mcp_http::caller_url::append_caller_session;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::usage::AnalyticsFeature;
-use kangentic_browser_sessions::automation_config::resolve_browser_automation_config;
 use kangentic_db_repositories::CommandTerminalHistoryRow;
 use kangentic_ipc_helpers::app::AgentSessionReport;
 use kangentic_ipc_helpers::command_terminal_background_session::{
@@ -30,6 +29,7 @@ use kangentic_pty_lifecycle::spawn::spawn_failure_handler::SpawnRequest;
 use kangentic_pty_lifecycle::spawn::typed_launch_input::TypedLaunchSource;
 use kangentic_pty_sessions::manager::StartError;
 use kangentic_shared_content::error_reporting::refusal::{RefusalError, SignInRefusedError};
+use kangentic_shared_domain::browser::resolve_browser_automation_config;
 use kangentic_shared_domain::git::resolve_project_root;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::utils::is_unix_like_shell;

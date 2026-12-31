@@ -6,14 +6,14 @@ use kangentic_agent_launch::board_prompts::{PromptProject, PromptVarsHost, VarsF
 use kangentic_agent_launch::prompt::{
     RemoteAgentPaths, TaskVarsHost, WorkflowLines, WorkflowXmlInput,
 };
-use kangentic_artifacts::artifacts::design_guide_block::design_guide_block;
 use kangentic_artifacts::artifacts::design_guide_delivery::configured_design_guide;
 use kangentic_boards_gitlab::GitLabAccounts;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{AttachmentRepository, DevPortRepository, LocalAttachmentFiles};
+use kangentic_dev_ports::get_dev_port_for_task;
 use kangentic_ipc_handlers::git_stats_capture::resolve_default_base_branch;
-use kangentic_pty_host::dev_ports::get_dev_port_for_task;
 use kangentic_remote_hosts::host_paths::AgentPaths;
+use kangentic_shared_content::artifacts::design_guide_block::design_guide_block;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::Task;
 use kangentic_workflows::app::{Databases, Projects};

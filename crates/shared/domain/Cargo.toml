@@ -9,6 +9,8 @@ description = "The rules several parts of the app share: workflows, agents, conv
 
 [package.metadata.port]
 sources = [
+    "src/main/browser/browser-automation-config.ts",
+    "src/main/pr/pr-readiness-note.ts",
     "src/shared/activity-engine/activity-state.ts",
     "src/shared/activity-engine/background-shell-hold.ts",
     "src/shared/agent/agent-accounts.ts",
@@ -79,8 +81,8 @@ sources = [
     "src/shared/workflows/workflow-agent-prompt.ts",
     "src/shared/workflows/workflow-lock.ts",
     "src/shared/workflows/workflow-refusals.ts",
-    "src/shared/workflows/workflow-route.ts",
     "src/shared/workflows/workflow-route-rule.ts",
+    "src/shared/workflows/workflow-route.ts",
     "src/shared/workflows/workflow-run-settings.ts",
     "src/shared/workflows/workflow-shown-state.ts",
     "src/shared/workflows/workflow-waiting.ts",

@@ -2,8 +2,8 @@
 
 use indexmap::IndexMap;
 use kangentic_port_fixtures::load;
-use kangentic_shared_domain::git::PR_REFRESH_INTERVAL_MS;
-use kangentic_shared_types::AppConfig;
+use kangentic_shared_domain::git::{PR_REFRESH_INTERVAL_MS, pr_readiness_note};
+use kangentic_shared_types::{AppConfig, OrUnknown, PRMergeReadiness, PRState};
 use serde_json::{Value, json};
 
 use super::{pr_repoll_in_flight_from_git_config, pr_resolve_options_from_git_config};
@@ -176,5 +176,14 @@ fn reads_the_settings_of_a_project() {
             { "bypassCountsAsReady": options.bypass_counts_as_ready },
             pr_repoll_in_flight_from_git_config(git.as_ref()),
         ]));
+    }
+}
+
+#[test]
+fn a_note_says_whether_a_pull_request_can_merge() {
+    for case in load(env!("CARGO_MANIFEST_DIR"), "pr-readiness-note") {
+        let state: Option<OrUnknown<PRState>> = case.argument(0);
+        let readiness: Option<OrUnknown<PRMergeReadiness>> = case.argument(1);
+        case.assert_returns(&pr_readiness_note(state.as_ref(), readiness.as_ref()));
     }
 }

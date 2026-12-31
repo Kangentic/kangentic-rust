@@ -9,6 +9,7 @@ description = "The shared rules for artifacts, automations, board prompts, error
 
 [package.metadata.port]
 sources = [
+    "src/main/artifacts/design-guide-block.ts",
     "src/shared/artifacts/artifact-marks.ts",
     "src/shared/artifacts/artifact-platforms.ts",
     "src/shared/artifacts/artifact-viewer-protocol.ts",

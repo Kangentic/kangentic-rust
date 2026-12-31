@@ -16,7 +16,6 @@ use tokio::sync::{Notify, watch};
 pub use kangentic_browser_cdp::DriveTier;
 
 use crate::agent_input::AgentInputSignal;
-use crate::automation_config::ResolvedBrowserAutomationConfig;
 use crate::drive_failures::{DriveFailures, FailureSources};
 use crate::drive_log::{DriveRecord, log_drive};
 use crate::drive_queue::{GUEST_DRIVE_WAIT_TIMEOUT, GuestDriveQueues};
@@ -27,6 +26,7 @@ use crate::passkeys::{PasskeyGuard, PasskeyGuardSurface};
 use crate::registry::{BrowserPaneEntry, PaneRegistry};
 use crate::sync::lock;
 use crate::targets::{TargetRefusal, TargetSelector};
+use kangentic_shared_domain::browser::ResolvedBrowserAutomationConfig;
 
 pub(crate) const SETTINGS_HINT: &str = "Settings -> Browser automation";
 

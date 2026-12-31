@@ -13,11 +13,11 @@ use super::client::{GitHubClient, IssueQuery};
 use crate::error::BoardError;
 use crate::js::SPACE;
 use crate::shared::adapter::{
-    BoardAdapter, Downloads, FindImported, IssueLookupResult, PrerequisiteResult, SourceProject,
-    Supported, look_up_imported,
+    BoardAdapter, Downloads, FindImported, PrerequisiteResult, SourceProject, Supported,
+    look_up_imported,
 };
 use crate::shared::source_store::SourceUrlParser;
-use kangentic_shared_domain::issue_links::ParsedIssueLink;
+use kangentic_shared_domain::issue_links::{IssueLookupResult, ParsedIssueLink};
 
 /// Reads a link to a repository.
 pub const URL_PARSER: SourceUrlParser = SourceUrlParser {

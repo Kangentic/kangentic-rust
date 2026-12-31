@@ -24,11 +24,11 @@ use kangentic_config::config::{
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
 use kangentic_i18n::Locale;
-use kangentic_pr::linking::{PrLinkRequest, PrLinkResult, PrLinks};
+use kangentic_pr::linking::{PrLinkRequest, PrLinks};
 use kangentic_pr::registry::PullRequestRegistry;
 use kangentic_shared_types::{
     BoardPromptChange, BoardPromptChangeResult, BoardPromptEntry, BoardPromptFiles,
-    BoardPromptScope, SwimlaneRole, Task, TaskArtifactSource,
+    BoardPromptScope, PrLinkResult, SwimlaneRole, Task, TaskArtifactSource,
 };
 use kangentic_workflows::app::Databases;
 use serde_json::{Value, json};

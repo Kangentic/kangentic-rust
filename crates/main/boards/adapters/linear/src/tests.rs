@@ -19,14 +19,14 @@ use super::*;
 use crate::error::NetworkFailure;
 use crate::js_date::parse_date;
 use crate::outside::{Clock, Http, HttpRequest, HttpResponse};
-use crate::shared::adapter::{BoardAdapter, FindImported, IssueLookupResult};
+use crate::shared::adapter::{BoardAdapter, FindImported};
 use crate::shared::loopback_sign_in::{
     CallbackQuery, LoopbackAnswer, LoopbackSignInResult, LoopbackSignIns,
 };
 use crate::testing::{
     FakeBrowser, FakeHttp, ServiceRig, answers_of, outcome, requests_of, to_json,
 };
-use kangentic_shared_domain::issue_links::ParsedIssueLink;
+use kangentic_shared_domain::issue_links::{IssueLookupResult, ParsedIssueLink};
 
 const NOW: &str = "2026-11-17T12:00:00.000Z";
 const FILE: &str = "/config/linear-credentials.json";

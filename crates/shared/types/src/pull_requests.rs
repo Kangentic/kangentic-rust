@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::json::required;
 use crate::text_enum::string_enum;
-use crate::{Number, OrUnknown};
+use crate::{Number, OrUnknown, Task};
 
 string_enum! {
     /// Normalized, platform-agnostic pull-request state.
@@ -126,6 +126,17 @@ string_enum! {
         ResolverUnavailable = "resolver-unavailable",
         TransientError = "transient-error",
     }
+}
+
+/// What came of a look for the pull request of a task.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PrLinkResult {
+    /// What came of it.
+    pub status: PRLinkStatus,
+    /// The task as it is now.
+    pub task: Option<Task>,
+    /// Why no platform could be asked.
+    pub message: Option<String>,
 }
 
 /// Stands in for the name of a fork the host no longer names, such as a deleted one. Nothing can be pushed

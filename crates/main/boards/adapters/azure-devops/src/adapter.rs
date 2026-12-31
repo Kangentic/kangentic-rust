@@ -5,12 +5,12 @@ use std::sync::{Arc, LazyLock};
 use async_trait::async_trait;
 use kangentic_boards_shared::error::BoardError;
 use kangentic_boards_shared::shared::adapter::{
-    BoardAdapter, Downloads, FindImported, IssueLookupResult, PrerequisiteResult, SourceProject,
-    Supported, look_up_imported,
+    BoardAdapter, Downloads, FindImported, PrerequisiteResult, SourceProject, Supported,
+    look_up_imported,
 };
 use kangentic_boards_shared::shared::mapping::extract_inline_image_urls;
 use kangentic_boards_shared::shared::source_store::SourceUrlParser;
-use kangentic_shared_domain::issue_links::ParsedIssueLink;
+use kangentic_shared_domain::issue_links::{IssueLookupResult, ParsedIssueLink};
 use kangentic_shared_domain::js::{SPACE, decode_uri_component};
 use kangentic_shared_types::{
     ExternalSource, FileAttachmentRef, ImportExecuteInputIssue, ImportFetchInput,

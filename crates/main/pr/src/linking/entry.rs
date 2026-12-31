@@ -14,8 +14,9 @@ use kangentic_shared_types::{
 };
 use rusqlite::Connection;
 
-use super::{PrLinkRequest, PrLinkResult, PrLinks, filled, short};
+use super::{PrLinkRequest, PrLinks, filled, result_of, short};
 use crate::shared::connector::{PrLookupCaller, PrResolveOptions};
+use kangentic_shared_types::PrLinkResult;
 
 /// `LinkPROptions`: which task, and how to look. The task is the one with the id, or else of the session, or
 /// else of the branch.
@@ -135,7 +136,7 @@ impl PrLinks {
     /// # Errors
     /// When the task or its project cannot be read or written.
     pub async fn link_pr(&self, options: LinkPrOptions) -> Result<PrLinkResult, ArtifactError> {
-        let no_task = PrLinkResult::of(PRLinkStatus::NoAnchor, None);
+        let no_task = result_of(PRLinkStatus::NoAnchor, None);
         let parts = self.parts();
         let session_id = filled(options.session_id.as_deref());
         let project_id = options

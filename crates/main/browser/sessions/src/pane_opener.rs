@@ -15,7 +15,6 @@ use kangentic_shared_domain::js;
 use kangentic_shared_types::{BROWSER_PANE_OPEN_TIMEOUT_MS, BrowserPaneOpenPurpose};
 use serde::Serialize;
 
-use crate::automation_config::ResolvedBrowserAutomationConfig;
 use crate::design_browser::{DesignBrowser, is_on_server, is_web_url};
 use crate::guest_stores::GuestId;
 use crate::lanes::{LaneManager, OpenLane};
@@ -32,6 +31,7 @@ use crate::state_files::BrowserUrlStore;
 use crate::surface_reach::{NO_CALLER_BROWSER_DETAIL, caller_may_reach_surface};
 use crate::sync::lock;
 use crate::targets::TargetSelector;
+use kangentic_shared_domain::browser::ResolvedBrowserAutomationConfig;
 
 /// How long a window has to take its panes down.
 pub const PANE_CLOSE_TIMEOUT: Duration = Duration::from_secs(3);

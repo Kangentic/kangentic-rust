@@ -7,7 +7,6 @@ pub mod agent_input;
 pub mod annotation_drafts;
 pub mod app_reports;
 pub mod app_windows;
-pub mod automation_config;
 pub mod cookies;
 pub mod design_browser;
 pub mod dev_server_error;

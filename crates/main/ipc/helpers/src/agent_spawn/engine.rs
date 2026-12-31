@@ -23,12 +23,12 @@ use kangentic_automations::{
     ConditionPromptRow, JoinedCondition, MessageDelivery, MoveRequest, OnProgress, RunAutomations,
     StartAgent,
 };
-use kangentic_browser_sessions::automation_config::resolve_browser_automation_config;
 use kangentic_db_repositories::RepositoryError;
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_shared_content::artifacts::design_guide_changes::design_guide_in_effect;
 use kangentic_shared_content::automations::final_line_match::UserMessageRead;
+use kangentic_shared_domain::browser::resolve_browser_automation_config;
 use kangentic_shared_types::{
     AutomationConfig, AutomationTrigger, DEFAULT_AGENT, NotificationInput,
 };

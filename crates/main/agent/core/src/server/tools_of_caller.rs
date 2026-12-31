@@ -42,7 +42,6 @@ use kangentic_analytics::analytics::usage::{AnalyticsFeature, UsageAnalytics};
 use kangentic_artifacts::artifacts::design_roles::{DesignCaller, DesignRole, design_role_of};
 use kangentic_artifacts::browser::AgentBrowser;
 use kangentic_browser_cdp::{DriveTier, ShotFiles};
-use kangentic_browser_sessions::automation_config::ResolvedBrowserAutomationConfig;
 use kangentic_browser_sessions::engine::BrowserEngine;
 use kangentic_browser_sessions::pane_detach::PaneDetacher;
 use kangentic_browser_sessions::pane_driver::PaneDriver;
@@ -53,6 +52,7 @@ use kangentic_browser_sessions::viewport::Viewports;
 use kangentic_mcp_server::{Caller, ToolHost, Tools};
 use kangentic_remote_hosts::host_transfer::ProjectHosts;
 use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
+use kangentic_shared_domain::browser::ResolvedBrowserAutomationConfig;
 use serde_json::Value;
 use tokio::runtime::Handle;
 

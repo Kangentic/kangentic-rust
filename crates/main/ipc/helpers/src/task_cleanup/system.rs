@@ -14,7 +14,6 @@ use kangentic_artifacts::artifacts::design_agent::DesignAgents;
 use kangentic_automations::AbortSignal;
 use kangentic_automations::stop_script::{StopScripts, TerminalStopTask};
 use kangentic_browser_sessions::annotation_drafts::AnnotationDrafts;
-use kangentic_devtools::preview::stop::PreviewStops;
 use kangentic_git_core::worktree_head::WorktreeHead;
 use kangentic_git_worktrees::Worktrees;
 use kangentic_git_worktrees::git_queue::GitQueuePriority;
@@ -23,8 +22,7 @@ use kangentic_git_worktrees::worktree_manager::WorktreeManager;
 use kangentic_git_worktrees::worktree_removal::{WorktreeRemovalOptions, WorktreeRemovalProfile};
 
 use super::outside::{
-    DesignAgentEnds, Distros, DraftRemoval, RemovableWorktrees, TerminalStops, WorktreePreviews,
-    WorktreeRemover,
+    DesignAgentEnds, Distros, DraftRemoval, RemovableWorktrees, TerminalStops, WorktreeRemover,
 };
 use crate::app::{BackgroundStop, Failure, ServiceAgent};
 use crate::command_terminal_background_session::BackgroundStops;
@@ -43,14 +41,6 @@ impl TerminalStops for Rc<StopScripts> {
             tasks,
             signal,
         ))
-    }
-}
-
-impl WorktreePreviews for PreviewStops {
-    fn stop<'a>(&'a self, worktree_paths: &'a [String]) -> LocalBoxFuture<'a, ()> {
-        Box::pin(async move {
-            Self::stop(self, worktree_paths).await;
-        })
     }
 }
 

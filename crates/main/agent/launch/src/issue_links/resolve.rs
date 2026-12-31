@@ -1,8 +1,7 @@
-use kangentic_boards_shared::shared::adapter::IssueLookupResult;
 use kangentic_shared_content::artifacts::platforms::parse_artifact_url;
 use kangentic_shared_domain::issue_links::{
-    GithubRemote, IssueLinkServers, IssueReference, IssueReferenceRefusal, ParsedIssueLink,
-    azure_work_item_from_remote, github_issue_from_remote, is_same_pull_request,
+    GithubRemote, IssueLinkServers, IssueLookupResult, IssueReference, IssueReferenceRefusal,
+    ParsedIssueLink, azure_work_item_from_remote, github_issue_from_remote, is_same_pull_request,
     parse_issue_or_pull_request_link, parse_issue_reference, to_task_issue_link,
 };
 use kangentic_shared_types::{

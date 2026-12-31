@@ -7,10 +7,10 @@ use std::time::Duration;
 use kangentic_browser_cdp::CommandError;
 use url::Url;
 
-use crate::automation_config::ResolvedBrowserAutomationConfig;
 use crate::guests::Guest;
 use crate::loopback::{ipv4_parts, is_loopback_host, without_brackets};
 use crate::pane_driver::{BodyError, DriveRefusal, SETTINGS_HINT};
+use kangentic_shared_domain::browser::ResolvedBrowserAutomationConfig;
 
 /// How long a page has to load, also one that starts again after a crash.
 pub const NAVIGATE_TIMEOUT: Duration = Duration::from_secs(20);

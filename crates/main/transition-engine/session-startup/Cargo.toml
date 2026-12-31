@@ -31,7 +31,6 @@ kangentic-agent-common.workspace = true
 kangentic-agent-launch.workspace = true
 kangentic-analytics.workspace = true
 kangentic-automations.workspace = true
-kangentic-browser-sessions.workspace = true
 kangentic-config.workspace = true
 kangentic-database.workspace = true
 kangentic-db-repositories.workspace = true

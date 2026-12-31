@@ -28,8 +28,8 @@ use kangentic_config::config::{
 };
 use kangentic_database::{Stamps, global_in_memory, project_in_memory};
 use kangentic_db_repositories::{FailureLog, SoftAccess};
+use kangentic_dev_ports::{DevPortLedger, DevPortRange, PortProbe};
 use kangentic_i18n::Locale;
-use kangentic_pty_host::dev_ports::{DevPortLedger, DevPortRange, PortProbe};
 use kangentic_remote_hosts::error::{HostError, Result as HostResult};
 use kangentic_remote_hosts::host_paths::AgentPaths;
 use kangentic_remote_hosts::host_transfer::{HostAccess, HostCommandAccess};

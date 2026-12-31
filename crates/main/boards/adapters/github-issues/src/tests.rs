@@ -10,10 +10,10 @@ use serde_json::{Map, Value, json};
 use super::*;
 use crate::error::{BoardError, CommandCode, CommandFailure};
 use crate::outside::{CommandOutput, CommandRequest, HttpResponse};
-use crate::shared::adapter::{BoardAdapter, FindImported, IssueLookupResult};
+use crate::shared::adapter::{BoardAdapter, FindImported};
 use crate::shared::unclassified_defect::PrLookupCaller;
 use crate::testing::{FakeCommands, FakeHttp, FixedClock, RecordedReports};
-use kangentic_shared_domain::issue_links::ParsedIssueLink;
+use kangentic_shared_domain::issue_links::{IssueLookupResult, ParsedIssueLink};
 
 const NOW: i64 = 1_780_272_000_000;
 

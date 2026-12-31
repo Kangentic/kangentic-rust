@@ -220,7 +220,7 @@ sibling task cannot be handed one in between. `port` stays the primary key, so a
 PORT still cannot be held twice.
 
 A row is ADVISORY, never authoritative: whether a port is actually usable is
-answered by a bind-and-connect probe (`crates/main/pty/host/src/dev_ports.rs`),
+answered by a bind-and-connect probe (`crates/main/dev-ports/src/lib.rs`),
 which is what lets a stale reservation self-correct instead of permanently
 burning a port. Rows are released when the task is deleted
 (`TaskRepository::delete`) or its project is removed (`ProjectRepository::delete`);

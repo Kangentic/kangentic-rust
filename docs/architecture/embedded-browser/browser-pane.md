@@ -10,7 +10,7 @@ sources:
   - resource: crates/main/browser/pane-link/src/
   - resource: crates/main/browser/cdp/src/
   - resource: crates/main/browser/sessions/src/annotation_drafts.rs
-  - resource: crates/main/browser/sessions/src/automation_config.rs
+  - resource: crates/shared/domain/src/browser/automation_config.rs
   - resource: crates/main/browser/sessions/src/agent_input.rs
   - resource: crates/main/browser/sessions/src/cookies.rs
   - resource: crates/main/browser/sessions/src/dev_server_error.rs
@@ -352,6 +352,6 @@ crates/renderer/window-manager/src/bridge/
   window_parking.rs                    parked windows and held panes (decisions 35 and 36)
   use_browser_download_toast.rs        the toast of a finished download
 
-crates/main/pty/host/src/dev_ports.rs  the list of dev ports (decision 30)
+crates/main/dev-ports/src/lib.rs  the list of dev ports (decision 30)
 crates/devtools/main/src/cookie_jars.rs  lists and copies jars, in a build for developers
 ```

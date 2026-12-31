@@ -23,7 +23,7 @@ use kangentic_ipc_helpers::agent_spawn::ResumeControllers;
 use kangentic_ipc_helpers::queue_snapshot::empty_queue_snapshot;
 use kangentic_ipc_helpers::resume_miss::{FailedResume, ResumeMissOutcome};
 use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
-use kangentic_pr::linking::{LinkPrOptions, PrLinkResult};
+use kangentic_pr::linking::LinkPrOptions;
 use kangentic_pr::shared::connector::PrLookupCaller;
 use kangentic_pty_lifecycle::session_row::Grid;
 use kangentic_pty_lifecycle::spawn::agent_start_refused::StartRefusal;
@@ -35,8 +35,8 @@ use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::pty::ScrollbackInvokeResult;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, AppConfig, AssistantMessageTrailEntry, EventType, Number,
-    OrUnknown, PermissionMode, PtyResizeOrigin, QueueSnapshot, Session, SessionEvent, SessionUsage,
-    SpawnSessionInput, StartBlockedReason, StoredCliTarget, SuspendedBy, Task, ipc,
+    OrUnknown, PermissionMode, PrLinkResult, PtyResizeOrigin, QueueSnapshot, Session, SessionEvent,
+    SessionUsage, SpawnSessionInput, StartBlockedReason, StoredCliTarget, SuspendedBy, Task, ipc,
 };
 use kangentic_transition_engine::cleanup_outside::TaskLock;
 use kangentic_transition_engine::session_lifecycle::BrowserHolds;

@@ -3,8 +3,8 @@
 use async_trait::async_trait;
 use kangentic_boards_shared::error::BoardError;
 use kangentic_boards_shared::shared::adapter::{
-    BoardAdapter, Downloads, FindImported, IssueLookupResult, PreparedSource, PrerequisiteResult,
-    SourceProject, Supported, look_up_imported,
+    BoardAdapter, Downloads, FindImported, PreparedSource, PrerequisiteResult, SourceProject,
+    Supported, look_up_imported,
 };
 use kangentic_boards_shared::shared::connect_messages::{
     not_connected_message, rejected_token_message,
@@ -13,7 +13,7 @@ use kangentic_boards_shared::shared::download_file::download_all_or_fail;
 use kangentic_boards_shared::shared::mapping::extract_inline_image_urls;
 use kangentic_boards_shared::shared::network_error::{is_no_answer_status, network_code};
 use kangentic_boards_shared::shared::site_credential_store::Sites;
-use kangentic_shared_domain::issue_links::ParsedIssueLink;
+use kangentic_shared_domain::issue_links::{IssueLookupResult, ParsedIssueLink};
 use kangentic_shared_domain::js::{encode_uri_component, trim};
 use kangentic_shared_types::{
     BitbucketAuthStatus, BitbucketAuthStatusReason, BitbucketDeployment, BoardConnectPrefill,

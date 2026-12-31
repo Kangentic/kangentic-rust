@@ -93,7 +93,6 @@ kangentic-browser-sessions.workspace = true
 kangentic-config.workspace = true
 kangentic-database.workspace = true
 kangentic-db-repositories.workspace = true
-kangentic-devtools.workspace = true
 kangentic-diagnostics.workspace = true
 kangentic-git-core.workspace = true
 kangentic-git-worktrees.workspace = true

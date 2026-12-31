@@ -3,8 +3,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use kangentic_agent_launch::issue_links::*;
-use kangentic_boards_shared::shared::adapter::IssueLookupResult;
-use kangentic_shared_domain::issue_links::{IssueLinkServers, ParsedIssueLink};
+use kangentic_shared_domain::issue_links::{IssueLinkServers, IssueLookupResult, ParsedIssueLink};
 use kangentic_shared_types::{ExternalSource, IssueLinkRefusal, IssueTracker};
 use serde::Deserialize;
 use serde_json::{Value, json};

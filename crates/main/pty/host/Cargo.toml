@@ -10,7 +10,6 @@ autotests = false
 
 [package.metadata.port]
 sources = [
-    "src/main/dev-ports/dev-port-allocator.ts",
     "src/main/pty/host/agent-process-presence.ts",
     "src/main/pty/host/dead-root-orphans.ts",
     "src/main/pty/host/exited-root-wait.ts",

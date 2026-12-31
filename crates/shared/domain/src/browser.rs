@@ -1,10 +1,12 @@
 //! The Browser pane: who owns it, where its sign-ins are kept, its zoom and its links.
 
+mod automation_config;
 mod guest_shortcuts;
 mod owner;
 mod partition;
 mod zoom;
 
+pub use automation_config::*;
 pub use guest_shortcuts::*;
 pub use owner::*;
 pub use partition::*;

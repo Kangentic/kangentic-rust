@@ -22,7 +22,6 @@ sources = [
     "src/main/artifacts/design-agent-send.ts",
     "src/main/artifacts/design-agent-usage.ts",
     "src/main/artifacts/design-agent.ts",
-    "src/main/artifacts/design-guide-block.ts",
     "src/main/artifacts/design-guide-delivery.ts",
     "src/main/artifacts/design-guide-source.ts",
     "src/main/artifacts/design-guide-store.ts",

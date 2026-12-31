@@ -6,7 +6,7 @@ use std::sync::{LazyLock, Mutex};
 use async_trait::async_trait;
 use kangentic_boards_shared::error::BoardError;
 use kangentic_boards_shared::shared::adapter::{
-    BoardAdapter, DownloadedAttachment, Downloads, FindImported, IssueLookupResult, PreparedSource,
+    BoardAdapter, DownloadedAttachment, Downloads, FindImported, PreparedSource,
     PrerequisiteResult, SourceProject, Supported, look_up_imported,
 };
 use kangentic_boards_shared::shared::connect_messages::{
@@ -16,7 +16,7 @@ use kangentic_boards_shared::shared::download_file::download_file;
 use kangentic_boards_shared::shared::mapping::extract_inline_image_urls;
 use kangentic_boards_shared::shared::network_error::{is_no_answer_status, network_code};
 use kangentic_boards_shared::shared::site_credential_store::Sites;
-use kangentic_shared_domain::issue_links::ParsedIssueLink;
+use kangentic_shared_domain::issue_links::{IssueLookupResult, ParsedIssueLink};
 use kangentic_shared_domain::js::trim;
 use kangentic_shared_types::{
     BoardConnectPrefill, ExternalSource, GitLabAuthStatus, GitLabAuthStatusReason,

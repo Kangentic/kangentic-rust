@@ -31,6 +31,21 @@ pub struct ParsedIssueLink {
     pub pull_request: bool,
 }
 
+/// What a lookup of one linked issue found.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "status", rename_all = "kebab-case")]
+pub enum IssueLookupResult {
+    /// The issue, with its title.
+    Found {
+        /// The title.
+        title: String,
+    },
+    /// The service says there is no such issue, or not for this user.
+    NotFound,
+    /// The service could not be asked.
+    Unavailable,
+}
+
 /// The user's own servers, which a link's host alone does not tell. The default has none.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct IssueLinkServers {

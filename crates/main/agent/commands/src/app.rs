@@ -28,10 +28,9 @@ use kangentic_db_repositories::{
     AttachmentFiles, DevPortListeners, DevPortRepository, FailureLog, RepositoryError,
     TaskRepository, WorkflowHomeLinks,
 };
+use kangentic_dev_ports::{DevPortLedger, DevPortRange, PortProbe};
 use kangentic_git_core::GitError;
 use kangentic_git_worktrees::{WorktreeError, Worktrees};
-use kangentic_pr::linking::PrLinkResult;
-use kangentic_pty_host::dev_ports::{DevPortLedger, DevPortRange, PortProbe};
 use kangentic_remote_hosts::host_paths::AgentPaths;
 use kangentic_remote_hosts::host_transfer::HostAccess;
 use kangentic_remote_hosts::port_forward_plan::PortForwardPlan;
@@ -42,8 +41,8 @@ use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_domain::sessions::RunGroup;
 use kangentic_shared_types::{
     AppConfigBacklogPriority, AutomationRunAgainResult, BoardPromptChange, BoardPromptChangeResult,
-    BoardPromptFiles, GitTaskChangesResult, PlanApproval, ResolveIssueLinkResult, Swimlane,
-    SwimlaneRole, Task, TaskMoveInput, TaskReport, UsageDashboardStats, UsageStatsScope,
+    BoardPromptFiles, GitTaskChangesResult, PlanApproval, PrLinkResult, ResolveIssueLinkResult,
+    Swimlane, SwimlaneRole, Task, TaskMoveInput, TaskReport, UsageDashboardStats, UsageStatsScope,
     UsageTimePeriod, Workflow,
 };
 use kangentic_usage_stats::{UsageStatsHost, UsageStatsRequest, UsageStatsService};

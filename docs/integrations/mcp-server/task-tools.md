@@ -23,7 +23,7 @@ sources:
   - resource: crates/main/agent/mcp-http/src/label_priority_schema.rs
   - resource: crates/main/agent/commands/src/task_ordering.rs
   - resource: crates/main/agent/commands/src/lib.rs
-  - resource: crates/main/pr/src/readiness_note.rs
+  - resource: crates/shared/domain/src/git/readiness_note.rs
 ---
 # Task tools
 
@@ -192,7 +192,7 @@ Authoritatively resolve and link the pull request for a task through the reposit
 
 A `prUrl` in a repository none of the project's remotes name is pinned: every later resolve reads it by its URL alone and never replaces or clears it (see [PR linking](../pull-requests/pr-linking.md#a-pull-request-in-another-repository)). When the resolver finds nothing for an explicit `prUrl`, the link is kept and the reply is a refusal naming the URL. An issue link to that same pull request is removed, so the card shows it once. Any other pull request the task relates to is a link, through `kangentic_link_issue`.
 
-Returns the linked PR (number, url, state, merge readiness) on success. The reply's `, merge <readiness>` note is left off for a merged or closed PR (`pr_readiness_note`, `crates/main/pr/src/readiness_note.rs`, shared with the linker's log line), since only an open or draft PR has a merge to be ready for. A merged PR used to read "merged, merge unknown", which an agent took as a merge still in doubt. "Searched and found nothing" is a normal result naming the anchors it searched by. "Nothing to search by" (no PR number, worktree, branch, commit, or pushed branch on the task) is a refusal with `isError: true` that names the two remedies: pass `branch`, or set `prUrl` / `prNumber` with `kangentic_update_task`. A resolver that is unavailable or errored transiently is a refusal too.
+Returns the linked PR (number, url, state, merge readiness) on success. The reply's `, merge <readiness>` note is left off for a merged or closed PR (`pr_readiness_note`, `crates/shared/domain/src/git/readiness_note.rs`, shared with the linker's log line), since only an open or draft PR has a merge to be ready for. A merged PR used to read "merged, merge unknown", which an agent took as a merge still in doubt. "Searched and found nothing" is a normal result naming the anchors it searched by. "Nothing to search by" (no PR number, worktree, branch, commit, or pushed branch on the task) is a refusal with `isError: true` that names the two remedies: pass `branch`, or set `prUrl` / `prNumber` with `kangentic_update_task`. A resolver that is unavailable or errored transiently is a refusal too.
 
 ## kangentic_link_issue
 

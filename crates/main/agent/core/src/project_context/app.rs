@@ -16,14 +16,14 @@ use kangentic_artifacts::outside::TaskLocks;
 use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_config::config::{BoardFileError, PriorityLevelLookup, PrunedReferences, Values};
 use kangentic_ipc_helpers::task_delete::TaskArtifacts;
-use kangentic_pr::linking::{PrLinkRequest, PrLinkResult};
+use kangentic_pr::linking::PrLinkRequest;
 use kangentic_remote_hosts::host_transfer::HostAccessLookup;
 use kangentic_remote_hosts::port_forward_plan::PortForwardPlan;
 use kangentic_retrieval_index::calls::RetrievalCalls;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{
-    BoardPromptChange, BoardPromptChangeResult, BoardPromptFiles, GitTaskChangesResult, Swimlane,
-    SwimlaneRole, Task, TaskMoveInput, TaskSetRuntimeOverrideResult,
+    BoardPromptChange, BoardPromptChangeResult, BoardPromptFiles, GitTaskChangesResult,
+    PrLinkResult, Swimlane, SwimlaneRole, Task, TaskMoveInput, TaskSetRuntimeOverrideResult,
 };
 use kangentic_workflows::agent_app::Background;
 

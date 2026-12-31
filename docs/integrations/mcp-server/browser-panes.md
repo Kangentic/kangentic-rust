@@ -19,7 +19,7 @@ sources:
   - resource: crates/main/browser/sessions/src/viewport.rs
   - resource: crates/main/browser/sessions/src/throttle.rs
   - resource: crates/main/browser/cdp/src/throttle.rs
-  - resource: crates/main/browser/sessions/src/automation_config.rs
+  - resource: crates/shared/domain/src/browser/automation_config.rs
   - resource: crates/main/agent/mcp-http/src/server_instructions.rs
   - resource: crates/main/agent/common/src/agent/browser_policy_hook.rs
   - resource: crates/main/browser/sessions/src/surface_reach.rs

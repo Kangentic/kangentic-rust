@@ -13,7 +13,7 @@ use kangentic_analytics::analytics::usage::AnalyticsFeature;
 use kangentic_ipc_helpers::agent_spawn::ResumeControllers;
 use kangentic_ipc_helpers::resume_miss::{FailedResume, ResumeMissOutcome};
 use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
-use kangentic_pr::linking::{LinkPrOptions, PrLinkResult};
+use kangentic_pr::linking::LinkPrOptions;
 use kangentic_pty_lifecycle::session_row::Grid;
 use kangentic_pty_sessions::reports::launch::LaunchRetryOutcome;
 use kangentic_pty_sessions::reports::output_class::LaunchOutputClass;
@@ -21,8 +21,8 @@ use kangentic_shared_domain::pty::ScrollbackInvokeResult;
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, AssistantMessageTrailEntry, EventType, LaunchStartPath, Number,
-    OrUnknown, PermissionMode, PtyResizeOrigin, QueueSnapshot, Session, SessionEvent, SessionUsage,
-    SpawnSessionInput, StartBlockedReason, SuspendedBy, Task,
+    OrUnknown, PermissionMode, PrLinkResult, PtyResizeOrigin, QueueSnapshot, Session, SessionEvent,
+    SessionUsage, SpawnSessionInput, StartBlockedReason, SuspendedBy, Task,
 };
 use kangentic_workflows::service_app::PauseOutcome;
 use serde_json::Value;

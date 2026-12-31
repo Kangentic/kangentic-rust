@@ -25,15 +25,15 @@ use kangentic_ipc_helpers::queue_snapshot::read_queue_snapshot;
 use kangentic_ipc_helpers::resume_miss::{FailedResume, ResumeMissOutcome, ResumeMisses};
 use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
 use kangentic_ipc_helpers::task_git::notices::SpawnNotices;
-use kangentic_pr::linking::{LinkPrOptions, PrLinkResult, PrLinks};
+use kangentic_pr::linking::{LinkPrOptions, PrLinks};
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_pty_sessions::reports::launch::LaunchRetryOutcome;
 use kangentic_pty_sessions::reports::output_class::LaunchOutputClass;
 use kangentic_shared_domain::pty::ScrollbackInvokeResult;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, LaunchStartPath, Number, OrUnknown, PermissionMode,
-    QueueSnapshot, Session, SessionEvent, SessionUsage, SpawnSessionInput, StartBlockedReason,
-    StoredCliTarget, SuspendedBy, Task, TaskArtifactSource,
+    PrLinkResult, QueueSnapshot, Session, SessionEvent, SessionUsage, SpawnSessionInput,
+    StartBlockedReason, StoredCliTarget, SuspendedBy, Task, TaskArtifactSource,
 };
 use kangentic_workflows::SessionRefresh;
 use serde_json::Value;

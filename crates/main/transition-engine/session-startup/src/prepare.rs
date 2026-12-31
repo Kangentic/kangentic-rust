@@ -9,9 +9,9 @@ use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_launch::launch::{resolve_execution_target, resolve_launch_options};
 use kangentic_agent_launch::plan_approval::SpawnedSession;
 use kangentic_agent_launch::prompt::{ExpiredConversationRecapInput, RecapMode, RecapTask};
-use kangentic_browser_sessions::automation_config::resolve_browser_automation_config;
 use kangentic_db_repositories::{SessionInput, TaskRepository};
 use kangentic_pty_lifecycle::spawn::spawn_failure_handler::SpawnRequest;
+use kangentic_shared_domain::browser::resolve_browser_automation_config;
 use kangentic_shared_domain::js::first_units;
 use kangentic_shared_types::{
     AgentAccountKind, AppConfig, LaunchStartPath, OpeningPromptDelivery, ResumeEvidenceSummary,

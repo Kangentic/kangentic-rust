@@ -3,9 +3,10 @@
 use std::cell::Cell;
 
 use kangentic_git_core::push_command::is_safe_branch_name;
-use kangentic_pr::readiness_note::pr_readiness_note;
 use kangentic_shared_content::artifacts::platforms::parse_artifact_url;
-use kangentic_shared_domain::git::{pr_number_from_url, pull_request_url_without_suffix};
+use kangentic_shared_domain::git::{
+    pr_number_from_url, pr_readiness_note, pull_request_url_without_suffix,
+};
 use kangentic_shared_domain::issue_links::{
     is_same_pull_request, issue_link_key, parse_issue_or_pull_request_link,
 };

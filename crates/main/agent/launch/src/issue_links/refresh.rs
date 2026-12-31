@@ -2,9 +2,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use indexmap::IndexSet;
-use kangentic_boards_shared::shared::adapter::IssueLookupResult;
 use kangentic_shared_content::artifacts::platforms::parse_artifact_url;
-use kangentic_shared_domain::issue_links::parse_issue_or_pull_request_link;
+use kangentic_shared_domain::issue_links::{IssueLookupResult, parse_issue_or_pull_request_link};
 
 use super::{IssueLinkHost, look_up_issue, ready_issue_link_servers};
 

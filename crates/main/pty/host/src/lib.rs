@@ -9,14 +9,12 @@
 //! - [`system_terminals`] starts a real terminal.
 //! - [`spawn`] starts the programs that need no terminal.
 //! - [`transcripts`] writes what each session prints to the database of its project.
-//! - [`dev_ports`] gives each task a port of its own for its development server.
 //!
 //! The host is a process of its own, so a busy app never holds up a terminal, and a terminal that prints a lot
 //! never holds up the app.
 
 pub mod client;
 pub mod core;
-pub mod dev_ports;
 pub mod entry;
 pub mod handled_errors;
 pub mod host_link;

@@ -4483,6 +4483,7 @@ dependencies = [
  "kangentic-database",
  "kangentic-db-repositories",
  "kangentic-design-serve",
+ "kangentic-dev-ports",
  "kangentic-git-core",
  "kangentic-git-worktrees",
  "kangentic-i18n",
@@ -4490,7 +4491,6 @@ dependencies = [
  "kangentic-port-fixtures",
  "kangentic-pr",
  "kangentic-protocol",
- "kangentic-pty-host",
  "kangentic-pty-lifecycle",
  "kangentic-remote-hosts",
  "kangentic-remote-link",
@@ -4605,6 +4605,7 @@ dependencies = [
  "kangentic-crash-reports",
  "kangentic-database",
  "kangentic-db-repositories",
+ "kangentic-dev-ports",
  "kangentic-diagnostics",
  "kangentic-git-core",
  "kangentic-git-worktrees",
@@ -4800,7 +4801,6 @@ dependencies = [
  "indexmap",
  "jiff",
  "kangentic-agent-common",
- "kangentic-boards-shared",
  "kangentic-i18n",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
@@ -5252,7 +5252,6 @@ dependencies = [
  "kangentic-agent-common",
  "kangentic-agent-launch",
  "kangentic-analytics",
- "kangentic-artifacts",
  "kangentic-database",
  "kangentic-db-repositories",
  "kangentic-git-core",
@@ -5842,6 +5841,7 @@ dependencies = [
  "kangentic-database",
  "kangentic-db-repositories",
  "kangentic-design-serve",
+ "kangentic-dev-ports",
  "kangentic-devtools",
  "kangentic-devtools-screens",
  "kangentic-diagnostics",
@@ -6024,6 +6024,22 @@ dependencies = [
  "tokio",
  "tokio-util",
  "uuid",
+]
+
+[[package]]
+name = "kangentic-dev-ports"
+version = "0.74.0"
+dependencies = [
+ "futures-util",
+ "kangentic-database",
+ "kangentic-db-repositories",
+ "kangentic-library-features",
+ "kangentic-shared-types",
+ "rusqlite",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+ "windows 0.101.0",
 ]
 
 [[package]]
@@ -6449,7 +6465,6 @@ dependencies = [
  "kangentic-config",
  "kangentic-database",
  "kangentic-db-repositories",
- "kangentic-devtools",
  "kangentic-diagnostics",
  "kangentic-git-core",
  "kangentic-git-worktrees",
@@ -7845,7 +7860,6 @@ dependencies = [
  "kangentic-agent-launch",
  "kangentic-analytics",
  "kangentic-automations",
- "kangentic-browser-sessions",
  "kangentic-config",
  "kangentic-database",
  "kangentic-db-repositories",
@@ -8936,7 +8950,6 @@ dependencies = [
  "kangentic-agent-common",
  "kangentic-agent-launch",
  "kangentic-analytics",
- "kangentic-browser-sessions",
  "kangentic-config",
  "kangentic-database",
  "kangentic-db-repositories",
