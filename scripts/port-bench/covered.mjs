@@ -20,7 +20,7 @@ import { bringUp, openCover } from './cover.mjs';
 import { BLOCK_COLORS, waitForBoard } from './page-probes.mjs';
 import { playAgents } from './played-agents.mjs';
 import { preparePlayed } from './played-window.mjs';
-import { describeProgram, DRIVEN_DRAWS, homeFolders, KEEP_DRAWING, startProgram } from './programs.mjs';
+import { describeProgram, DRAWS_COVERED, homeFolders, KEEP_DRAWING, startProgram } from './programs.mjs';
 import { DRAG_LANES } from './seed.mjs';
 import { stopCore } from './start.mjs';
 import { minimizeWindows, pictureOf, startWindow, windowStatesOf } from './system.mjs';
@@ -81,7 +81,7 @@ for (const { label, program, draws } of variants) {
   const { settings } = homeFolders(home);
   fs.writeFileSync(settings, JSON.stringify({ ...JSON.parse(fs.readFileSync(settings, 'utf8')), windowBounds: PLACE, windowMaximized: false }));
   const isPort = program.kind === 'port';
-  const environment = isPort ? { [DRIVEN_DRAWS]: draws } : {};
+  const environment = isPort ? { [DRAWS_COVERED]: draws } : {};
   const running = await startProgram(isPort ? { ...program, argumentsFor: () => ['--unfocused'] } : program, home, { logFile, environment });
   let cover = null;
   try {

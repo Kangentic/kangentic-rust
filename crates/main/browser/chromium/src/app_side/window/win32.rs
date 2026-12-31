@@ -42,8 +42,6 @@ extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LPARAM) -
     if message == WM_DESTROY {
         let gone = GONE.with(|gone| gone.borrow_mut().remove(&(window.0 as isize)));
         title_cover::forget(window);
-        // Windows would keep its bitmap.
-        picture::let_go(window, Duration::ZERO);
         if let Some(gone) = gone {
             gone();
         }

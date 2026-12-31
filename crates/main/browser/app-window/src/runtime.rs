@@ -329,12 +329,17 @@ fn make<T: UserEvent, F: Fn(RawWindow<'_>)>(
             let handle = system::handle_of(&window)?;
             let page = Page::open(&pending.label, handle, size, parts);
             let covers = Arc::downgrade(&page);
-            system::follow_cover(&window, move |is_covered| {
-                // A page that is gone draws nothing.
-                if let Some(page) = covers.upgrade() {
-                    page.covered(is_covered);
-                }
-            });
+            // The benches and the scripts that work in the app's window ask for it, because the person at the computer has other
+            // windows over it.
+            let draws_covered = std::env::var_os("KANGENTIC_DRAWS_COVERED");
+            if draws_covered.is_none_or(|draws| draws != "1") {
+                system::follow_cover(&window, move |is_covered| {
+                    // A page that is gone draws nothing.
+                    if let Some(page) = covers.upgrade() {
+                        page.covered(is_covered);
+                    }
+                });
+            }
             Some(page)
         }
         None => None,
