@@ -8,5 +8,7 @@
 mod crypto;
 mod lists_and_bytes;
 mod messages;
+mod package;
 mod payloads;
+mod shape;
 mod support;

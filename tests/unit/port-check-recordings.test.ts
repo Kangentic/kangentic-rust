@@ -34,6 +34,11 @@ describe('port-check: which recordings are played again', () => {
     expect(play('scripts/port-originals.mjs')).toEqual(Object.keys(TEXTS));
   });
 
+  it('the ones of the protocol when the package of the phone app changed', () => {
+    const played = recordingsToPlay({ recorders: ['protocol', 'board'], changed: ['packages/protocol/src/wire/payloads.ts'], textOf: () => '' });
+    expect(played).toEqual(['protocol']);
+  });
+
   it('ends when two recorders borrow from each other', () => {
     expect(play('crates/trip/fixtures/other.ts')).toEqual(['round', 'trip']);
     expect(play('crates/board/fixtures/world.ts')).not.toContain('round');

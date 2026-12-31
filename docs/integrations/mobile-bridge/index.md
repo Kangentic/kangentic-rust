@@ -3,6 +3,7 @@
 ## Start here
 
 * [Mobile bridge overview](overview.md) - The mobile bridge's local relay mode and dev quick pair, where the desktop side and the shared protocol crate live, how the app wires them up, and how protocol changes stay wire-compatible with the phone app and the relay.
+* [Changing the phone protocol](changing-the-protocol.md) - How to change what the desktop and the phone app say to each other: the Rust crate first, then the npm package, the recordings and the list of types that hold the two together, when the protocol version goes up, what an older phone or desktop does with something new, and how the package is released.
 
 ## Pairing and security
 

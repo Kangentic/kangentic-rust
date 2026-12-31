@@ -4,8 +4,10 @@ Shared wire protocol for the Kangentic mobile bridge: frame encoding, the Noise-
 and session handshakes, secretstream-style AEAD framing, the signed device roster, capability
 verbs, and the transcript/board/activity event contract types the mobile app consumes.
 
-This package is the single source of truth for the desktop (`src/main/mobile-bridge/`) and
-`kangentic-mobile` implementations of the protocol. It is pure TypeScript on top of
+The phone app takes the protocol from this package. The Rust desktop app has it as the crate
+`crates/protocol`, which is the source: a change is made there first, and this package follows. The
+recordings and the list of types in `crates/protocol/fixtures/` hold the two together, and
+`docs/integrations/mobile-bridge/changing-the-protocol.md` has the steps. This package is pure TypeScript on top of
 [`@noble/curves`](https://github.com/paulmillr/noble-curves),
 [`@noble/hashes`](https://github.com/paulmillr/noble-hashes), and
 [`@noble/ciphers`](https://github.com/paulmillr/noble-ciphers) so the exact same handshake code

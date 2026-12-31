@@ -1,0 +1,64 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { asText, changedLines, PACKAGE, packageTypes, WRITTEN } from '../../scripts/port-protocol-types.mjs';
+
+const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'port-protocol-types-'));
+afterAll(() => fs.rmSync(folder, { recursive: true, force: true }));
+
+/** A package with one verb, and these lines in the type of its request. */
+function packageWith(name: string, members: string): string {
+  const made = path.join(folder, name);
+  fs.mkdirSync(path.join(made, 'src'), { recursive: true });
+  fs.copyFileSync(path.join(PACKAGE, 'tsconfig.build.json'), path.join(made, 'tsconfig.build.json'));
+  fs.writeFileSync(path.join(made, 'src', 'index.ts'), `
+export type Color = 'red' | 'blue';
+export interface Part { name: string }
+export interface PaintRequest { color: Color; ${members} }
+export interface CapabilityRequestPayloadMap { paint: PaintRequest }
+export type PaintAnswer = { ok: boolean } | { left: number | null };
+export interface CapabilityResponsePayloadMap { paint: PaintAnswer }
+export const COLORS: readonly Color[] = ['red', 'blue'];
+export function parsePaintRequest(value: unknown): PaintRequest { return value as PaintRequest; }
+export function parseCount(value: unknown): number { return Number(value); }
+`);
+  return made;
+}
+
+describe('port-protocol-types: what the package of the phone app says', () => {
+  it('names each member, each list of texts, each value and what reads a message', async () => {
+    const types = await packageTypes(packageWith('whole', 'parts?: Part[]; notes: Record<string, string>; action?: undefined'));
+    expect(types).toEqual({
+      requests: { paint: { type: 'PaintRequest' } },
+      responses: { paint: { either: [{ type: 'PaintAnswer(left)' }, { type: 'PaintAnswer(ok)' }] } },
+      readers: { parsePaintRequest: { type: 'PaintRequest' } },
+      types: {
+        'PaintAnswer(left)': { left: { either: ['null', 'number'] } },
+        'PaintAnswer(ok)': { ok: 'flag' },
+        PaintRequest: { color: { texts: ['blue', 'red'] }, 'parts?': { list: { type: 'Part' } }, notes: { map: 'text' } },
+        Part: { name: 'text' },
+      },
+      lists: { Color: ['blue', 'red'] },
+      values: { COLORS: ['red', 'blue'] },
+      functions: ['parseCount', 'parsePaintRequest'],
+    });
+  });
+
+  it('shows one more member as one changed line, also a member that can be missing', async () => {
+    const [before, after] = [await packageTypes(packageWith('before', '')), await packageTypes(packageWith('after', 'size?: number'))].map(asText);
+    expect(changedLines(before, before)).toEqual([]);
+    expect(changedLines(before, after)).toEqual([
+      '- "PaintRequest": {"color":{"texts":["blue","red"]}}',
+      '+ "PaintRequest": {"color":{"texts":["blue","red"]},"size?":"number"}',
+    ]);
+  });
+
+  it('refuses a type that no message can hold', async () => {
+    await expect(packageTypes(packageWith('function', 'onDone: () => void'))).rejects.toThrow('PaintRequest.onDone is a function');
+  });
+
+  it('is written down as the package is now', async () => {
+    expect(fs.readFileSync(WRITTEN, 'utf8')).toBe(asText(await packageTypes()));
+  });
+});

@@ -82,6 +82,9 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
   then says the memory, disk and minutes it used. A computer of GitHub has 4 processors, 16 GB of memory and at least 80 GB of free disk.
 - **Tests that start agents or end processes run in the container only,** on GitHub as anywhere else. No command of `port-ci.mjs`
   passes `--ignored` on.
+- **`Format, Licenses, Docs` asks the package of the phone app for its answers again.** `packages/protocol` is not frozen and follows the crate. So the
+  job plays its recordings, compares it with `crates/protocol/fixtures/package-types.json`, checks its types and plays its unit tests
+  ([Changing the phone protocol](../integrations/mobile-bridge/changing-the-protocol.md)).
 - **No job asks the frozen Electron code for its answers again.** The unit tests compare the Rust code with the saved answers, the
   recordings, on both systems. `port-check.mjs --short` in Code Review looks before that whether a recording is what the Electron code says, and so does
   a run of some `crates` by hand on Windows. A recording that changes after Code Review is not compared again by itself:

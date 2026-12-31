@@ -378,7 +378,7 @@ indexes it and Cursor gets no copy.
 - `cli-features-over-custom-layers.md` - do not shadow an agent CLI's native controls.
 - `dev-tooling-build-exclusion.md` - dev tooling is build-excluded via `__KANGENTIC_DEV__`.
 - `docs-stay-in-sync.md` - what a page of `docs/` tells changes with the code, before the first push.
-- `protocol-release-parity.md` - every `protocol-v*` tag needs a `CHANGELOG.md` entry; never hand-tag a protocol release.
+- `protocol-release-parity.md` - `crates/protocol` changes first, the package follows; each `protocol-v*` tag has a changelog entry.
 - `skill-authoring.md` - when to fork a skill and how to route agents.
 - `board-config-parity.md` - team-shared swimlane fields round-trip to `kangentic.json`.
 - `board-adapter-coverage.md` - a new board integration gets its docs row, and a browser sign-in its daily check row, owner steps and a pasted key beside it.

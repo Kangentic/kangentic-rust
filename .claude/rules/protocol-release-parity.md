@@ -1,12 +1,17 @@
 ---
 paths:
   - "packages/protocol/**"
+  - "crates/protocol/**"
 ---
-# Rule: every published protocol version has a changelog entry
+# Rule: the protocol changes in the crate first, and every published version has a changelog entry
+
+**`crates/protocol` is the source, and `packages/protocol` follows it.** Both change in one pull request, with new recordings and a new list of
+types. The steps, and what an older phone or desktop does with something new, are in
+`docs/integrations/mobile-bridge/changing-the-protocol.md`.
 
 **The package is never released from this repo.** The release skills below live only in the repo of the
-Electron app, `Kangentic/kangentic`. Never tag or publish from here. The rest of this file is that repo's
-rule, kept as reference.
+Electron app, `Kangentic/kangentic`. Never tag or publish from here. Points 1 to 4 below
+and the skills under Enforcement are that repo's rule, kept as reference.
 
 `@kangentic/protocol` ships on its own cadence through `/release-protocol`, which bumps the
 version, writes a `CHANGELOG.md` entry, commits `chore(protocol-release): protocol-vX.Y.Z`, tags,
@@ -43,6 +48,9 @@ a defect after one. The tag, not the version field, is the line.
 
 ## Enforcement (self-maintaining)
 
+- **Test (crate against package):** `crates/protocol/tests/package.rs` and the recordings fail when the crate has a member, a text, a number or an
+  answer that the package lacks. The job `Format, Licenses, Docs` of each pull request fails when the package has changed and its recordings or
+  `package-types.json` have not (`protocolSteps` in `scripts/port-ci/steps.mjs`).
 - **Skill (pre-flight):** `/release-protocol` verifies tag-to-entry parity across the whole
   `protocol-v*` sequence before it releases, and backfills any gap it finds. This is what turns a
   single missed release into a self-healing one instead of a permanent hole.
@@ -58,6 +66,6 @@ a defect after one. The tag, not the version field, is the line.
 
 ## Scope
 
-`@kangentic/protocol` releases and `packages/protocol/CHANGELOG.md`. The desktop app's own
+The two sources of the protocol, `@kangentic/protocol` releases and `packages/protocol/CHANGELOG.md`. The desktop app's own
 `CHANGELOG.md` and `RELEASE_NOTES.md` are `/release`'s concern and are not governed here. The two
 version sequences are deliberately decoupled and must not be synchronized.
