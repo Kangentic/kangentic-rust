@@ -57,6 +57,7 @@ import { recordingsToPlay } from './port-check-recordings.mjs';
 import { REPO_TESTS, reachesEveryCrate } from './port-check-scope.mjs';
 import { changedBetween, filesNow, lastGood, passedAt, rememberPass } from './port-check-seen.mjs';
 import { changedHere, cratesToCount, look } from './port-lines.mjs';
+import { keepLibraries, takeLibraries } from './port-libraries.mjs';
 import { memoryGate } from './port-memory.mjs';
 import { partsOf } from './port-own-parts.mjs';
 import { pruneIncremental } from './port-prune.mjs';
@@ -246,6 +247,7 @@ step('the crates that have to stay small are small', process.execPath, ['scripts
 checkFeatures();
 step(`format, ${members.size} crates`, process.execPath, ['scripts/port-format.mjs', '--check']);
 if (affected.size > 0 && !onlyShort) {
+  takeLibraries(root);
   const passed = step(`clippy, ${affected.size} of ${members.size} crates`, 'cargo', ['clippy', ...selected, '--all-targets', '--keep-going', '--', '-D', 'warnings']);
   if (passed && tools.length > 0) step('clippy for the app with its tools for developers', 'cargo', ['clippy', ...withTools(tools), '--all-targets', '--', '-D', 'warnings']);
   if (inPage.length > 0) {
@@ -315,6 +317,7 @@ for (const part of partsOf(changed).filter((one) => members.has(`kangentic-${one
 if (!onlyOwn && affected.size < members.size && changed.includes('Cargo.lock') && changesALibrary(wasIn('Cargo.lock'), readNow('Cargo.lock'))) step('type check of the whole workspace', 'cargo', ['check', '--workspace', '--all-targets']);
 playRecordings();
 others();
+if (affected.size > 0 && failures.length === 0) keepLibraries(root);
 pruneIncremental(path.join(root, 'target'), { edited: [...edited] });
 
 const failed = failures.length === 0 ? [] : owedAfter(failures);

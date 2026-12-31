@@ -180,6 +180,9 @@ Run `node scripts/port-format.mjs`, and play the tests you wrote or changed: `ca
 only for a changed crate that has no test to play. A test build takes nothing from a check, so Cargo would compile any other crate
 twice. A new or changed recording needs `node scripts/port-record.mjs crates/<place>/fixtures/record.ts --check`.
 
+In a new worktree run `cargo tools libraries take` once before your first `cargo`. It brings the outside libraries that another worktree has
+compiled. The scripts `port-check`, `port-spec` and `port-preview` do it themselves.
+
 **How much more you compile is your judgment.** The pull request plays clippy, all tests, each new line and the crates that use yours,
 on Linux and Windows. So a compile here only finds the same earlier. That is worth it when a failure is likely, or hard to mend for the agent
 that meets it two columns later without what you know now. Weigh the size, the risk and how sure you are:

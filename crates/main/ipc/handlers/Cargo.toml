@@ -40,10 +40,6 @@ sources = [
 [lints]
 workspace = true
 
-[features]
-# `__KANGENTIC_DEV__` in a release build, as the page of the app always is. `kangentic-app` turns it on with its own.
-devtools = []
-
 [dependencies]
 base64.workspace = true
 futures-util.workspace = true

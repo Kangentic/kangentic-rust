@@ -30,6 +30,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { takeLibraries } from './port-libraries.mjs';
 import { buildOriginalPage, buildPortPage } from './port-spec/build-page.mjs';
 import { CAUSES, causeOf, drawnIds, withSetupErrors } from './port-spec/causes.mjs';
 import { mayRunHere, mayStartAgents } from './port-spec/end-to-end.mjs';
@@ -340,6 +341,8 @@ async function main() {
     const endTurn = takeTurn(path.join(ROOT, 'dist', 'port-spec'));
     try {
       results.reload();
+      // Where the page comes from outside there may be no compiler.
+      if (!wishes.original && !process.env.PORT_SPEC_PAGE) takeLibraries(ROOT);
       await playAll({ screens, programs, results, wishes, output });
     } finally {
       endTurn();

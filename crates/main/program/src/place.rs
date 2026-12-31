@@ -7,6 +7,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use kangentic_run_guard::RunGuard;
+pub use kangentic_run_guard::plain_path;
 use sha2::{Digest, Sha256};
 
 use crate::ProgramError;
@@ -173,18 +174,6 @@ pub fn project_of(worktree: &Path) -> Option<PathBuf> {
         .then(|| kangentic.parent().map(Path::to_owned))?
 }
 
-/// A path as the original and Git write it. Windows puts `\\?\` before one whose links it followed.
-pub fn plain_path(path: &Path) -> PathBuf {
-    let text = path.to_string_lossy();
-    if let Some(share) = text.strip_prefix(r"\\?\UNC\") {
-        return PathBuf::from(format!(r"\\{share}"));
-    }
-    match text.strip_prefix(r"\\?\") {
-        Some(short) => PathBuf::from(short),
-        None => path.to_path_buf(),
-    }
-}
-
 /// Two of these are equal when they name one file. Windows gives one path in more than one case.
 pub fn comparable(path: &Path) -> PathBuf {
     let path = plain_path(path);
@@ -223,18 +212,6 @@ fn folder_name(checkout: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    // runs-here: it only compares texts.
-    #[test]
-    fn a_resolved_path_is_written_without_its_long_form() {
-        for (long, short) in [
-            (r"\\?\C:\work", r"C:\work"),
-            (r"\\?\UNC\server\share\work", r"\\server\share\work"),
-            ("/home/dev", "/home/dev"),
-        ] {
-            assert_eq!(plain_path(Path::new(long)), Path::new(short));
-        }
-    }
 
     fn root() -> PathBuf {
         PathBuf::from(if cfg!(windows) { r"C:\work" } else { "/work" })

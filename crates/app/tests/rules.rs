@@ -814,6 +814,51 @@ fn no_crate_has_the_tools_for_developers_by_default() {
     assert!(seen > 3, "only {seen} crates have the feature");
 }
 
+/// Every crate that depends on one of these is built once for a preview and once for the tests.
+const BUILT_TWICE: [&str; 4] = [
+    "kangentic-app",
+    "kangentic-app-link",
+    "kangentic-core",
+    "kangentic-program",
+];
+
+/// Those that may: the program, its core, and the pages that show the app to a browser.
+const ON_TOP_OF_THEM: [&str; 5] = [
+    "app",
+    "main/core",
+    "main/program",
+    "port-tools/demo-page",
+    "port-tools/spec-page",
+];
+
+/// `rust-dev-tools.md`: a feature for the tools makes Cargo compile a crate twice, and all that is built on it.
+#[test]
+fn few_crates_are_built_on_those_with_the_tools_for_developers() {
+    let mut found = BTreeSet::new();
+    for manifest in manifests(&crates()) {
+        let text = fs::read_to_string(&manifest).unwrap();
+        // What only tests take from another crate is in no preview.
+        let (used, _) = text
+            .split_once("\n[dev-dependencies]")
+            .unwrap_or((&text, ""));
+        let depends = |name: &&str| {
+            used.lines().any(|line| {
+                line.strip_prefix(*name)
+                    .is_some_and(|rest| rest.starts_with(['.', ' ']))
+            })
+        };
+        if BUILT_TWICE.iter().any(depends) {
+            let folder = manifest.parent().unwrap().strip_prefix(crates()).unwrap();
+            found.insert(folder.to_string_lossy().replace('\\', "/"));
+        }
+    }
+    assert_eq!(
+        found,
+        ON_TOP_OF_THEM.map(str::to_owned).into(),
+        "take what you need from a crate below these, or let the app hand it in"
+    );
+}
+
 /// The types of the app that stand for this trait, each with its file.
 fn stand_for(name: &str, sources: &[(String, String)]) -> Vec<(String, String)> {
     let mut types = Vec::new();

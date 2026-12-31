@@ -1,0 +1,343 @@
+//! Copies of finished libraries, made from small folders that look like Cargo's.
+
+use std::fs::{self, File};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+use kangentic_repo_tools::libraries::{Done, Libraries, Shelf};
+
+use crate::ended;
+
+const LOCK: &str = r#"
+[[package]]
+name = "serde"
+version = "1.0.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+
+[[package]]
+name = "cc"
+version = "1.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+
+[[package]]
+name = "kangentic-app"
+version = "0.74.0"
+
+[[package]]
+name = "vendored"
+version = "0.1.0"
+"#;
+
+/// The page's two folders, because they have every step that the program's one has.
+const PAGE: [&str; 2] = ["wasm-dev", "wasm32-unknown-unknown/wasm-dev"];
+
+const MARKS: [&str; 5] = [
+    "aaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbb",
+    "cccccccccccccccc",
+    "dddddddddddddddd",
+    "eeeeeeeeeeeeeeee",
+];
+
+struct Port(tempfile::TempDir);
+
+impl Port {
+    fn new() -> Self {
+        Self(tempfile::tempdir().unwrap())
+    }
+
+    fn at(&self, name: &str) -> PathBuf {
+        self.0.path().join(name)
+    }
+
+    fn shelf(&self) -> Shelf {
+        Shelf(self.at("shelf"))
+    }
+
+    fn write(&self, file: &Path, text: &str, second: u64) {
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, text).unwrap();
+        let file = File::options().write(true).open(file).unwrap();
+        file.set_modified(time(second)).unwrap();
+    }
+
+    /// One library or crate, compiled for one profile.
+    fn unit(&self, profile: &Path, package: &str, version: &str, mark: &str) {
+        let name = format!("{package}-{mark}");
+        self.write(
+            &profile.join(".fingerprint").join(&name).join("lib"),
+            mark,
+            3,
+        );
+        let out = profile.join("build").join(&name).join("out");
+        self.write(&out.join("made.rs"), package, 1);
+        let file = |end: &str| {
+            profile
+                .join("deps")
+                .join(format!("lib{package}-{mark}.{end}"))
+        };
+        self.write(&file("rlib"), version, 2);
+        let source = format!(r"C:\cargo\registry\src\index-1\{package}-{version}\src\lib.rs");
+        self.write(&file("d"), &format!("lib: {source}\n"), 2);
+    }
+
+    /// A worktree that has built the page: a library, one in the version from before, a crate of ours and a vendored one.
+    fn built(&self, worktree: &str) -> PathBuf {
+        let target = self.at(worktree);
+        for profile in PAGE.map(|profile| target.join(profile)) {
+            self.unit(&profile, "serde", "1.0.2", MARKS[0]);
+            self.unit(&profile, "serde", "1.0.1", MARKS[1]);
+            self.unit(&profile, "kangentic-app", "0.74.0", MARKS[2]);
+            self.unit(&profile, "vendored", "0.1.0", MARKS[3]);
+            self.write(&profile.join("incremental/app-1/part"), "ours", 4);
+        }
+        target
+    }
+
+    fn keep(&self, key: &str, target: &Path) -> Done {
+        let libraries = Libraries::of(LOCK);
+        let kept = self.shelf().keep("page", &PAGE, key, target, &libraries);
+        kept.unwrap()
+    }
+
+    fn take(&self, key: &str, worktree: &str) -> Done {
+        let target = self.at(worktree);
+        self.shelf().take("page", &PAGE, key, &target).unwrap()
+    }
+
+    /// What is on the shelf, by name.
+    fn copies(&self) -> Vec<String> {
+        names_in(&self.at("shelf"))
+    }
+}
+
+fn time(second: u64) -> SystemTime {
+    SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000 + second)
+}
+
+fn names_in(folder: &Path) -> Vec<String> {
+    let entries = fs::read_dir(folder).into_iter().flatten().flatten();
+    let mut names: Vec<_> = entries
+        .map(|entry| entry.file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+fn modified(file: &Path) -> SystemTime {
+    fs::metadata(file).unwrap().modified().unwrap()
+}
+
+// runs-here: it only copies files in a folder of its own.
+#[test]
+fn a_new_worktree_gets_the_libraries_with_their_times_and_nothing_of_ours() {
+    let port = Port::new();
+    let built = port.built("one");
+    assert!(matches!(
+        port.keep("a", &built),
+        Done::Copied { files: 8, .. }
+    ));
+    assert!(matches!(
+        port.take("a", "two"),
+        Done::Copied { files: 8, .. }
+    ));
+    for profile in PAGE.map(|profile| port.at("two").join(profile)) {
+        let serde = format!("serde-{}", MARKS[0]);
+        assert_eq!(
+            names_in(&profile.join(".fingerprint")),
+            std::slice::from_ref(&serde)
+        );
+        assert_eq!(
+            names_in(&profile.join("build")),
+            std::slice::from_ref(&serde)
+        );
+        let files = [format!("lib{serde}.d"), format!("lib{serde}.rlib")];
+        assert_eq!(names_in(&profile.join("deps")), files);
+        assert!(!profile.join("incremental").exists());
+        assert!(!profile.join("part-").exists());
+        let out = profile.join("build").join(&serde).join("out/made.rs");
+        assert_eq!(modified(&out), time(1));
+        assert_eq!(modified(&profile.join("deps").join(&files[1])), time(2));
+        let note = profile.join(".fingerprint").join(&serde).join("lib");
+        assert_eq!(modified(&note), time(3));
+    }
+}
+
+#[test]
+fn a_worktree_that_has_built_something_takes_nothing() {
+    let port = Port::new();
+    port.keep("a", &port.built("one"));
+    // One of the two folders is enough: they fit each other.
+    let own = port.at("two").join(PAGE[1]);
+    port.unit(&own, "serde", "1.0.2", MARKS[4]);
+    assert_eq!(
+        port.take("a", "two"),
+        Done::Nothing("this worktree has its own")
+    );
+    assert!(!port.at("two").join(PAGE[0]).exists());
+    assert_eq!(names_in(&own.join(".fingerprint")).len(), 1);
+}
+
+#[test]
+fn nothing_is_copied_while_a_build_runs() {
+    let port = Port::new();
+    let built = port.built("one");
+    port.keep("a", &built);
+    let hold = |target: &Path| {
+        let folder = target.join(PAGE[1]);
+        fs::create_dir_all(&folder).unwrap();
+        let lock = File::create(folder.join(".cargo-lock")).unwrap();
+        lock.lock().unwrap();
+        lock
+    };
+    let running = Done::Nothing("a build runs here");
+    let lock = hold(&port.at("two"));
+    assert_eq!(port.take("a", "two"), running);
+    drop(lock);
+    let lock = hold(&built);
+    assert_eq!(port.keep("b", &built), running);
+    drop(lock);
+    assert!(matches!(port.keep("b", &built), Done::Copied { .. }));
+}
+
+#[test]
+fn without_the_right_copy_the_newest_is_taken_and_never_a_half_one() {
+    let port = Port::new();
+    assert_eq!(
+        port.take("a", "two"),
+        Done::Nothing("nobody has kept any yet")
+    );
+    assert!(!port.at("two").exists());
+    let built = port.built("one");
+    port.keep("a", &built);
+    port.keep("b", &built);
+    let list = |key: &str| port.at("shelf").join(format!("page-{key}/made-from.json"));
+    let age = |key: &str, second: u64| {
+        let file = File::options().write(true).open(list(key)).unwrap();
+        file.set_modified(time(second)).unwrap();
+    };
+    age("a", 1);
+    age("b", 2);
+    // So that one can see whose it was.
+    let mark = |key: &str| {
+        let into = port
+            .at("shelf")
+            .join(format!("page-{key}/{}/deps", PAGE[0]));
+        fs::write(into.join(format!("from-{key}")), "").unwrap();
+    };
+    mark("a");
+    mark("b");
+    let took = |key: &str, worktree: &str, from: &str| {
+        port.take(key, worktree);
+        let deps = port.at(worktree).join(PAGE[0]).join("deps");
+        deps.join(format!("from-{from}")).exists()
+    };
+    assert!(took("a", "right", "a"));
+    assert!(took("c", "newest", "b"));
+    fs::remove_file(list("b")).unwrap();
+    assert!(took("b", "half", "a"));
+}
+
+#[test]
+fn a_copy_makes_way_for_one_that_has_clearly_more() {
+    let port = Port::new();
+    let built = port.built("one");
+    port.keep("a", &built);
+    assert_eq!(
+        port.keep("a", &built),
+        Done::Nothing("the shelf has as many")
+    );
+    port.unit(&built.join(PAGE[0]), "cc", "1.2.0", MARKS[4]);
+    assert!(matches!(
+        port.keep("a", &built),
+        Done::Copied { files: 12, .. }
+    ));
+    assert_eq!(port.copies(), ["page-a"]);
+    let into = port.at("shelf/page-a").join(PAGE[0]).join("build");
+    assert_eq!(names_in(&into).len(), 2);
+}
+
+#[test]
+fn the_shelf_holds_two_of_a_group_and_no_leftovers() {
+    let port = Port::new();
+    let built = port.built("one");
+    for (second, key) in ["a", "b", "c"].into_iter().enumerate() {
+        // Two in a row can get one time from Linux.
+        port.keep(key, &built);
+        let list = port.at("shelf").join(format!("page-{key}/made-from.json"));
+        if let Ok(list) = File::options().write(true).open(list) {
+            list.set_modified(time(second as u64)).unwrap();
+        }
+    }
+    assert_eq!(port.copies(), ["page-b", "page-c"]);
+    // One that somebody still writes stays.
+    fs::create_dir(port.at("shelf/part-1")).unwrap();
+    port.keep("d", &built);
+    assert_eq!(port.copies(), ["page-c", "page-d", "part-1"]);
+}
+
+#[test]
+fn a_worktree_without_a_build_of_the_page_keeps_none() {
+    let port = Port::new();
+    let nothing = Done::Nothing("nothing of it was built here");
+    assert_eq!(port.keep("a", &port.at("none")), nothing);
+    // Only our own crates.
+    let target = port.at("one");
+    for profile in PAGE {
+        port.unit(&target.join(profile), "kangentic-app", "0.74.0", MARKS[0]);
+    }
+    assert_eq!(port.keep("a", &target), nothing);
+    assert!(port.copies().is_empty());
+}
+
+/// As a script calls it: in this checkout, with a shelf and a `target` in a folder of the test.
+// runs-here: it starts this very program, which only copies files between those two and asks the compiler for its version.
+#[test]
+fn the_command_keeps_and_takes() {
+    let port = Port::new();
+    let built = port.at("one").join("debug");
+    port.unit(&built, "serde_json", "0.0.0", MARKS[0]);
+    port.unit(&built, "kangentic-app", "0.74.0", MARKS[1]);
+    // Of a version that `Cargo.lock` really has, whichever that is.
+    fs::remove_file(built.join(format!("deps/libserde_json-{}.d", MARKS[0]))).unwrap();
+    let run = |word: &str, worktree: &str| {
+        let mut command = std::process::Command::new(crate::PROGRAM);
+        let homes = ["LOCALAPPDATA", "HOME", "XDG_DATA_HOME"];
+        command
+            .args(["libraries", word])
+            .current_dir(crate::checkout())
+            .env("CARGO_TARGET_DIR", port.at(worktree))
+            .envs(homes.map(|name| (name, port.at("home"))));
+        // The compiler is found through the home folder.
+        for name in ["RUSTUP_HOME", "CARGO_HOME"] {
+            let folder = if name == "RUSTUP_HOME" {
+                ".rustup"
+            } else {
+                ".cargo"
+            };
+            let own = std::env::home_dir().unwrap().join(folder);
+            command.env(name, std::env::var_os(name).unwrap_or(own.into()));
+        }
+        ended(&mut command, "")
+    };
+    let kept = run("keep", "one");
+    assert_eq!(kept.code, 0, "{}", kept.stderr);
+    assert!(
+        kept.stdout
+            .starts_with("Kept the finished libraries of the program: 3 files")
+    );
+    assert!(
+        kept.stdout
+            .contains("of the page: nothing of it was built here")
+    );
+    let taken = run("take", "two");
+    assert!(
+        taken
+            .stdout
+            .starts_with("Took the finished libraries of the program: 3 files")
+    );
+    assert_eq!(names_in(&port.at("two/debug/.fingerprint")).len(), 1);
+    let refused = run("drop", "two");
+    assert_eq!(refused.code, 1);
+    assert!(refused.stderr.contains("say `take` or `keep`"));
+}

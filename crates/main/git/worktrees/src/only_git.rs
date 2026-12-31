@@ -36,8 +36,7 @@ use kangentic_agent_common::process::{
     SignalTarget, SpawnOptions,
 };
 use kangentic_git_core::repository_config::{RepositoryConfig, address_of_file, local_folder};
-use kangentic_program::place::plain_path as plain;
-use kangentic_run_guard::{RunGuard, RunRefused};
+use kangentic_run_guard::{RunGuard, RunRefused, plain_path as plain};
 use tokio::sync::mpsc::{self, UnboundedSender};
 
 use crate::sparse_exclusion::WORKTREE_SPARSE_PATTERNS;

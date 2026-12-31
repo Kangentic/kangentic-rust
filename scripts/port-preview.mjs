@@ -26,6 +26,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { keepLibraries, takeLibraries } from './port-libraries.mjs';
 
 const checkout = path.resolve(import.meta.dirname, '..');
 const program = process.platform === 'win32' ? 'kangentic-app.exe' : 'kangentic-app';
@@ -111,6 +112,9 @@ async function runBuilt() {
 
 const built = path.join(checkout, 'target', 'debug', program);
 const kept = keptProgram();
+const asks = ['--status', '--restart', '--stop'].some((word) => process.argv.includes(word));
+// The program builds behind its window what has changed, and in a new worktree that would be every library.
+if (!asks) takeLibraries(checkout);
 // The kept program is in no checkout. It takes this one for its own by the name of the program that Cargo would write here.
 let code = kept ? await run(kept, { KANGENTIC_COPIED_FROM: built }) : null;
 if (code === null) {
@@ -119,4 +123,6 @@ if (code === null) {
   if (build.error) console.error(`[preview] ${build.error.message}`);
   code = build.status === 0 ? await runBuilt() : build.status;
 }
+// Only now has the preview ended that built them.
+if (code === 0 && process.argv.includes('--stop')) keepLibraries(checkout);
 process.exitCode = code ?? 1;

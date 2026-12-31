@@ -17,6 +17,8 @@ sources:
   - resource: crates/app/src/preview/window.rs
   - resource: scripts/port-bench/test-project.mjs
   - resource: scripts/port-preview.mjs
+  - resource: scripts/port-libraries.mjs
+  - resource: crates/port-tools/repo-tools/src/libraries.rs
   - resource: crates/app/src/clean.rs
   - resource: crates/main/run-guard/src/lib.rs
   - resource: crates/libraries/browser-page/src/lib.rs
@@ -65,6 +67,21 @@ Never use a `dx` that is on the path: that one can report its use to its makers.
 the next ones seconds.
 
 `npm install` is needed for the scripts that compare with the original and for `package`, not to run the app.
+
+### The first build of a new worktree
+
+Most of it is libraries from outside, which another worktree has compiled already. A new worktree takes a copy of them, in about three seconds:
+
+- `cargo tools libraries take` copies them into `target/`. `port-preview`, `port-check` and `port-spec` do it before their first build. Type it
+  yourself before a first `cargo test` or `cargo build`. A worktree in which something was built already takes nothing.
+- `cargo tools libraries keep` puts those of this worktree on the shelf. A `port-check` that passed and a preview that is stopped do it when
+  the shelf has none for this compiler, these versions and these profiles, or clearly fewer.
+- **A copy can be old, and never wrong.** The name of each file holds the version, the features, the profile and the compiler, and Cargo uses only
+  what fits. After a change of `Cargo.lock` it compiles the libraries that changed and what is built on them, and with another compiler all of them.
+- Our own crates are not in it. Their names hold the path of the worktree, so each one compiles its own.
+- **The shelf** is the folder `ready/libraries` below the port's data folder. It has the last two copies for the program and the last two for the
+  page, 4.2 GB for one of each on Windows. A newer one takes the oldest away. Deleting the folder costs one long build. What a worktree
+  took lies in its `target/` and goes with it.
 
 ## The commands
 
