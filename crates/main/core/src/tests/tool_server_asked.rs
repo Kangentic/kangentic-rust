@@ -502,14 +502,11 @@ async fn an_agent_does_in_the_browser_only_what_the_settings_allow() {
 
 /// Asks every tool of the list in the settings. The answer is the names that the server does not have.
 async fn tools_missing(desktop: &Desktop) -> Vec<String> {
-    let original = repository_file("src/renderer/components/settings/mcp-tool-manifest.ts");
-    let named: Vec<&str> = names_after(&original, "name: '").collect();
-    assert!(named.len() > 80, "{}", named.len());
-
     let agent = Agent::of(desktop).await;
     let asked = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {} });
     let listed = agent.post(&agent.token, &asked).await;
-    let (there, missing): (Vec<&str>, Vec<&str>) = named
+    let (there, missing): (Vec<&String>, Vec<&String>) = NAMES
+        .settings_tools
         .iter()
         .partition(|name| listed.contains(&format!("\"{name}\"")));
 
@@ -521,7 +518,7 @@ async fn tools_missing(desktop: &Desktop) -> Vec<String> {
         assert!(answer.contains("\"jsonrpc\""), "{name}: {answer}");
         assert!(!answer.contains("not available yet"), "{name}: {answer}");
     }
-    missing.into_iter().map(str::to_owned).collect()
+    missing.into_iter().cloned().collect()
 }
 
 // runs-here: it listens on 127.0.0.1 alone, and starts no process
