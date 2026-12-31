@@ -72,10 +72,11 @@ wrap_client! {
                 #[cfg(not(target_os = "macos"))]
                 super::renderer::WHEEL_ZOOMED => {
                     let turned = message.argument_list().map_or(0.0, |list| list.double(0));
-                    if super::system::holds_control()
-                        && let Some(is_in) = page::zooms(self.pane, turned)
-                    {
-                        tell(self.pane, PaneEvent::WheelZoomed { is_in });
+                    if super::system::holds_control() {
+                        let zooms = page::zooms(self.pane, turned);
+                        for _ in 0..zooms.unsigned_abs() {
+                            tell(self.pane, PaneEvent::WheelZoomed { is_in: zooms > 0 });
+                        }
                     }
                     return 1;
                 }

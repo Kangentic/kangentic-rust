@@ -354,20 +354,28 @@ pub(super) fn apply_zoom(pane: PaneId) {
     }
 }
 
-/// Whether the page zooms in or out now that the wheel turned with Ctrl held. `turned` is in turns times the scale of the screen.
+/// How often the page zooms now that the wheel turned with Ctrl held, below 0 for out. `turned` is in turns times the scale of
+/// the screen.
 #[cfg(not(target_os = "macos"))]
-pub(super) fn zooms(pane: PaneId, turned: f64) -> Option<bool> {
-    let scale = super::system::scale_of(host(pane)?.window_handle());
-    with(pane, |page| whole_turn(&mut page.turned, turned / scale)).flatten()
+pub(super) fn zooms(pane: PaneId, turned: f64) -> i32 {
+    let Some(host) = host(pane) else { return 0 };
+    let scale = super::system::scale_of(host.window_handle());
+    with(pane, |page| whole_turns(&mut page.turned, turned / scale)).unwrap_or(0)
 }
 
-/// Chromium counts so too: parts add up, the nearest whole number counts, and that is one zoom however large it is.
+/// From the smallest size of a page to the largest, 25 to 500 % in steps of a tenth.
 #[cfg(not(target_os = "macos"))]
-fn whole_turn(rest: &mut f64, turned: f64) -> Option<bool> {
+const ALL_STEPS: i32 = 32;
+
+/// Parts of a turn add up, and the nearest whole number counts, as in Chromium. While a page is busy, Chromium joins the turns
+/// it has not told the page yet into one, so each whole turn is a zoom of its own. The number comes from the page's process, and
+/// more than `ALL_STEPS` changes nothing.
+#[cfg(not(target_os = "macos"))]
+fn whole_turns(rest: &mut f64, turned: f64) -> i32 {
     *rest += turned;
     let whole = rest.round();
     *rest -= whole;
-    (whole != 0.0).then_some(whole > 0.0)
+    (whole as i32).clamp(-ALL_STEPS, ALL_STEPS)
 }
 
 /// The app answered for a permission. Chromium writes that in the profile and would never ask again, but Electron
@@ -925,8 +933,8 @@ mod tests {
             let mut rest = 0.0;
             for sign in [1.0, -1.0, -1.0, 1.0, 1.0, 1.0] {
                 let turned = sign * f64::from(hears) * size / 120.0;
-                let zooms = super::whole_turn(&mut rest, turned);
-                assert_eq!(zooms, Some(sign > 0.0), "{hears} at {size}");
+                let zooms = super::whole_turns(&mut rest, turned);
+                assert_eq!(f64::from(zooms), sign, "{hears} at {size}");
             }
         }
     }
@@ -935,14 +943,20 @@ mod tests {
     #[test]
     fn parts_of_a_turn_zoom_once_they_are_most_of_one() {
         let mut rest = 0.0;
-        let zooms = [0.25; 8].map(|part| super::whole_turn(&mut rest, part));
-        let (none, one) = (None, Some(true));
-        assert_eq!(zooms, [none, one, none, none, none, one, none, none]);
-        assert_eq!(
-            super::whole_turn(&mut rest, 3.0),
-            Some(true),
-            "a fast turn is one zoom"
-        );
+        let zooms = [0.25; 8].map(|part| super::whole_turns(&mut rest, part));
+        assert_eq!(zooms, [0, 1, 0, 0, 0, 1, 0, 0]);
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn turns_that_a_busy_page_hears_as_one_zoom_once_each() {
+        // Two turns back, heard by a page at 110 % and by one at 100 %.
+        for turned in [-218.0 * 1.1 / 120.0, -2.0] {
+            let mut rest = 0.0;
+            assert_eq!(super::whole_turns(&mut rest, turned), -2);
+            assert_eq!(super::whole_turns(&mut rest, 1.0), 1, "and nothing is left");
+        }
+        assert_eq!(super::whole_turns(&mut 0.0, 1e300), super::ALL_STEPS);
     }
 
     #[test]
