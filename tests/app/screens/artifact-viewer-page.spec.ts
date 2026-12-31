@@ -1,5 +1,5 @@
 /**
- * The canvas viewer page itself (#1370), built from src/artifact-viewer and
+ * The canvas viewer page itself (crates/artifact-viewer), built and
  * served through page.route on a fake origin with a tiny two-board canvas.
  *
  * The pure height arithmetic is in tests/unit/artifact-viewer-math.test.ts. This
@@ -17,8 +17,7 @@
  * Artifacts view cannot explain, a slow old version drawn over the newer one the
  * user picked, or a canvas that a bad number sends off screen.
  *
- * The built viewer comes from scripts/build-artifact-viewer.js into a temp
- * folder, so no `npm run build` is needed and no source path is loaded in the page.
+ * scripts/port-spec.mjs builds the viewer and hands in its folder. With --original it is the one of 0.74.0.
  */
 import { test, expect, type Frame, type Locator, type Page, type Route } from '@playwright/test';
 import { createHash } from 'node:crypto';
@@ -26,17 +25,22 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PNG } from 'pngjs';
-import { MOUSE_BACK_BUTTON, type ViewerEvent, type ViewerShowResult, type ViewerViewState } from '../../../src/shared/artifacts/artifact-viewer-protocol';
-import { MAX_ZOOM, MIN_ZOOM } from '../../../src/artifact-viewer/view-math';
-import { boardHeightReporter } from '../../../src/artifact-viewer/board-height-reporter';
-import { convertFile } from '../../../src/main/artifacts/local/file-originals';
-import { HOLD_LOOPS_SCRIPT } from '../../../src/main/artifacts/local/board-frames';
-import { clickScript, wheelScript } from '../../../src/main/artifacts/local/motion-steps';
-import { PAGE_HEIGHT, PAGE_WIDTH, pictureSize } from '../../../src/main/artifacts/local/picture-size';
-
-const { buildArtifactViewer } = require('../../../scripts/build-artifact-viewer.js') as {
-  buildArtifactViewer: (projectDir: string, options?: { outDir?: string }) => Promise<string>;
-};
+import {
+  boardHeightReporter,
+  clickScript,
+  convertFile,
+  HOLD_LOOPS_SCRIPT,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  MOUSE_BACK_BUTTON,
+  PAGE_HEIGHT,
+  PAGE_WIDTH,
+  pictureSize,
+  wheelScript,
+  type ViewerEvent,
+  type ViewerShowResult,
+  type ViewerViewState,
+} from './helpers/canvas-page-parts';
 
 const ORIGIN = 'http://artifact-host.invalid';
 const TOKEN = 'a'.repeat(48);
@@ -113,7 +117,13 @@ test.beforeAll(async () => {
   // The Rust app has a viewer of its own, which the rig builds before the files are played.
   const built = process.env.PORT_SPEC_VIEWER;
   if (built) fs.cpSync(built, viewerDir, { recursive: true });
-  else await buildArtifactViewer(path.join(__dirname, '..', '..', '..'), { outDir: viewerDir });
+  else {
+    // Only a run on the original builds its page, so the script is loaded here.
+    const { buildArtifactViewer } = require('../../../scripts/build-artifact-viewer.js') as {
+      buildArtifactViewer: (projectDir: string, options?: { outDir?: string }) => Promise<string>;
+    };
+    await buildArtifactViewer(path.join(__dirname, '..', '..', '..'), { outDir: viewerDir });
+  }
 });
 
 test.afterAll(() => {

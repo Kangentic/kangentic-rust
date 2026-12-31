@@ -31,12 +31,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import PQueue from 'p-queue';
-import { importTsModule } from '../lib/bundle-ts-module.mjs';
 import { gitOutput } from '../lib/git-output.mjs';
 import { isEntrypoint } from '../lib/is-entrypoint.mjs';
 import { readFlags, refuseIfAutomated } from './cli.mjs';
 import { createClaudeCaller, DEFAULT_CLAUDE_EFFORT, DEFAULT_CLAUDE_MODEL } from './engines/claude.mjs';
 import { loadGlossary } from './glossary.mjs';
+import { readLanguages, SOURCE_LOCALE } from './app-languages.mjs';
 import { languageName } from './prompt.mjs';
 import { DEFAULT_MAX_RETRIES } from './translate-catalog.mjs';
 import {
@@ -58,7 +58,6 @@ import {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(here, '..', '..');
-const LOCALES_MODULE = path.join(REPO_ROOT, 'src', 'shared', 'i18n', 'locales.ts');
 
 const VALUE_FLAGS = ['--locales', '--concurrency', '--model', '--effort', '--cli'];
 const SWITCH_FLAGS = ['--stale', '--check'];
@@ -228,7 +227,7 @@ async function main() {
   const options = parseArgs(process.argv.slice(2));
   if (!options.check) refuseIfAutomated('Every translation is a real model call.');
 
-  const { SHIPPED_LOCALES, LOCALE_NATIVE_NAMES, SOURCE_LOCALE } = await importTsModule(LOCALES_MODULE);
+  const { locales: SHIPPED_LOCALES, nativeNames: LOCALE_NATIVE_NAMES } = readLanguages();
   const translatedLocales = SHIPPED_LOCALES.filter((locale) => locale !== SOURCE_LOCALE);
   const unknownLocales = options.locales.filter((locale) => !translatedLocales.includes(locale));
   if (unknownLocales.length > 0) throw new Error(`Not a shipped translation locale: ${unknownLocales.join(', ')}. Shipped: ${translatedLocales.join(', ')}`);

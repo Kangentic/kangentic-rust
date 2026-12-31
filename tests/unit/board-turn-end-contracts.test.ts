@@ -32,8 +32,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { renderClosingBlock, renderSummary } from '../../scripts/review-verdict.mjs';
-import { matchFinalLine } from '../../src/shared/automations/final-line-match';
-import { needsOwnerQuestion } from '../../src/main/workflows/workflow-needs-owner';
+import { lastLineMeets, questionForOwner } from './helpers/board-last-line';
 
 const REPOSITORY_ROOT = path.resolve(__dirname, '../..');
 
@@ -170,9 +169,9 @@ describe('board turn-end contracts: Code Review', () => {
       }],
     };
     const message = renderSummary(personOnly);
-    expect(matchFinalLine(finalLineOf('Code Review', 'Back for revisions'), message).met, 'it must not take the Executing round trip').toBe(false);
-    expect(matchFinalLine(finalLineOf('Code Review', 'On to Testing'), message).met, 'it must not move on').toBe(false);
-    expect(needsOwnerQuestion(message)).toBe('sign in and capture a reply');
+    expect(lastLineMeets(finalLineOf('Code Review', 'Back for revisions'), message), 'it must not take the Executing round trip').toBe(false);
+    expect(lastLineMeets(finalLineOf('Code Review', 'On to Testing'), message), 'it must not move on').toBe(false);
+    expect(questionForOwner(message)).toBe('sign in and capture a reply');
   });
 
   it('sends the review reply back to Executing, since the steps live in it', () => {
@@ -202,8 +201,8 @@ describe('board turn-end contracts: Testing', () => {
     const escalateStep = sectionOf(pullRequestSkill, skillPath, '## Step 8b - Escalate');
     expectTextIn(escalateStep, `${skillPath} Step 8b`, '`Needs owner: <the question>`');
     const message = 'Three rounds failed.\n\nNeeds owner: is the old limit still right?';
-    expect(matchFinalLine(finalLineOf('Testing', 'On to Merge'), message).met, 'it must not move on').toBe(false);
-    expect(needsOwnerQuestion(message)).toBe('is the old limit still right?');
+    expect(lastLineMeets(finalLineOf('Testing', 'On to Merge'), message), 'it must not move on').toBe(false);
+    expect(questionForOwner(message)).toBe('is the old limit still right?');
   });
 });
 
@@ -225,8 +224,8 @@ describe('board turn-end contracts: Executing', () => {
   // no row on `Needs owner:`, so the row's own Text match keeps its nudge off that line there.
   it('keeps the Apply findings nudge off a reply that ends on Needs owner, and lets the agent end on it', () => {
     const matcher = finalLineOf('Executing', 'Apply findings');
-    expect(matchFinalLine(matcher, 'The publish needs an npm login.\n\nNeeds owner: sign in to npm').met, 'a Needs owner reply must not be nudged').toBe(false);
-    expect(matchFinalLine(matcher, 'Two findings left.').met, 'any other reply is nudged').toBe(true);
+    expect(lastLineMeets(matcher, 'The publish needs an npm login.\n\nNeeds owner: sign in to npm'), 'a Needs owner reply must not be nudged').toBe(false);
+    expect(lastLineMeets(matcher, 'Two findings left.'), 'any other reply is nudged').toBe(true);
     expectTextIn(turnEndRow('Executing', 'Apply findings').message ?? '', 'the Apply findings message', 'a line that starts "Needs owner:"');
   });
 });
@@ -272,9 +271,9 @@ describe('board turn-end contracts: Merge', () => {
   it('leaves a stop only a person can settle in Merge, on the line the app reads', () => {
     expectTextIn(outcomeSection, `${skillPath} Outcome line`, '`Needs owner: <the question>`');
     const message = 'The rebase conflicts in src/a.ts.\n\nNeeds owner: keep the new export or the old one?';
-    expect(matchFinalLine(finalLineOf('Merge', 'Finish'), message).met, 'it must not finish').toBe(false);
-    expect(matchFinalLine(finalLineOf('Merge', 'Back to Testing'), message).met, 'it must not go back to Testing').toBe(false);
-    expect(needsOwnerQuestion(message)).toBe('keep the new export or the old one?');
+    expect(lastLineMeets(finalLineOf('Merge', 'Finish'), message), 'it must not finish').toBe(false);
+    expect(lastLineMeets(finalLineOf('Merge', 'Back to Testing'), message), 'it must not go back to Testing').toBe(false);
+    expect(questionForOwner(message)).toBe('keep the new export or the old one?');
   });
 });
 
@@ -317,7 +316,7 @@ describe('board turn-end contracts: row shape', () => {
     for (const { columnName, row, finalLine } of agentLineRows) {
       for (const { columnName: otherColumn, row: otherRow, finalLine: otherFinalLine } of agentLineRows) {
         if (otherColumn !== columnName || otherRow === row || everyPatternNegated(otherFinalLine)) continue;
-        expect(matchFinalLine(otherFinalLine, finalLine).met, `${columnName}: "${finalLine}" matches "${otherRow.name}"`).toBe(false);
+        expect(lastLineMeets(otherFinalLine, finalLine), `${columnName}: "${finalLine}" matches "${otherRow.name}"`).toBe(false);
       }
     }
   });
