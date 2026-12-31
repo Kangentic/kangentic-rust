@@ -95,6 +95,7 @@ function watchLeft(program, env) {
   };
 }
 
+const LONGEST_ANSWER_MS = 5_000;
 const pause = (milliseconds) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
 
 /**
@@ -148,6 +149,16 @@ async function openWindowsWindow(program, args, env) {
   }
 }
 
+/** Whether the core still answers a page that shows no board. */
+async function answersOf(window) {
+  const said = [];
+  for (const name of ['project:getCurrent', 'swimlane:list']) {
+    const answer = window.ask(name).then((value) => JSON.stringify(value).slice(0, 200), (error) => `failed, ${error.message}`);
+    said.push(`${name}: ${await Promise.race([answer, sleep(LONGEST_ANSWER_MS).then(() => 'no answer')])}`);
+  }
+  return said.join('; ');
+}
+
 /** Opens the window, and waits until its board can be used. It never takes the keyboard from the program in front. */
 export async function openWindow({ program, env, args = [] }) {
   const given = ['--unfocused', ...args];
@@ -162,10 +173,11 @@ export async function openWindow({ program, env, args = [] }) {
   try {
     await window.boardIsThere();
   } catch (error) {
-    const shown = await window.page.evaluate(() => ({ address: location.href, state: document.readyState, seen: document.visibilityState, text: document.body?.innerText.slice(0, 400) }))
+    const shown = await window.page.evaluate(() => ({ address: location.href, state: document.readyState, seen: document.visibilityState, text: document.body?.innerText.slice(0, 400), trouble: document.querySelector('[data-testid="trouble"]')?.innerText }))
       .catch((silent) => silent.message);
+    const core = await answersOf(window);
     window.kill();
-    throw new Error(`${error.message}. The page: ${JSON.stringify(shown)}`, { cause: error });
+    throw new Error(`${error.message}. The page: ${JSON.stringify(shown)}. The core: ${core}`, { cause: error });
   }
   return window;
 }

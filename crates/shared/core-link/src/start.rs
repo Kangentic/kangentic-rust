@@ -28,7 +28,8 @@ const LOOK_AGAIN: Duration = Duration::from_millis(20);
 /// Two windows can both find none and both start one. The second process fails to
 /// [`claim`](crate::claim) and ends, and both windows reach the first.
 ///
-/// `start` runs where it may block, because Windows makes a new process on the calling thread.
+/// `start` runs where it may block, because Windows makes a new process on the calling thread. `wait` begins anew once it
+/// is done.
 ///
 /// # Errors
 /// Whatever `start` failed with. After `wait`, [`LinkError::NotRunning`] when there is still none, or
@@ -40,7 +41,7 @@ pub async fn find_or_start(
     start: impl FnOnce() -> io::Result<()> + Send + 'static,
 ) -> Result<Window, LinkError> {
     let mut start = Some(start);
-    let deadline = Instant::now() + wait;
+    let mut deadline = Instant::now() + wait;
     loop {
         let found = tokio::time::timeout_at(deadline, Window::connect(guard, role))
             .await
@@ -51,6 +52,8 @@ pub async fn find_or_start(
                     tokio::task::spawn_blocking(start)
                         .await
                         .map_err(io::Error::other)??;
+                    // Windows can hold a new program back for longer than the whole wait, to look for viruses in it.
+                    deadline = Instant::now() + wait;
                 }
             }
             // It was just ending, or has yet to answer. Look again.
