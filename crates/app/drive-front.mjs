@@ -47,6 +47,8 @@ const front = await watchFront();
 const opened = new Set();
 const isOurs = ({ pid, program: name }) => opened.has(pid) || name.toLowerCase() === 'kangentic-chromium.exe';
 const taken = [];
+/** The changes to a window that Windows names and nobody can describe. They are only said, because it may be anybody's. */
+let nameless = 0;
 /** The rounds that did not get to their end, with the reason. */
 const broken = [];
 const MOST_BROKEN = 4;
@@ -78,6 +80,7 @@ async function open(env, what, { before = async () => {}, loadsAgain = true } = 
     throw error;
   }
   const own = (await front.changesTo(isOurs)).filter(({ at }) => at >= from);
+  nameless += (await front.changesTo(({ pid }) => pid === 0)).filter(({ at }) => at >= from).length;
   if (own.length === 0) return;
   taken.push({ what, wasLeft: own.every(wasLeft) });
   say(`${what}: the app had the front.\n${await front.story(from)}`);
@@ -107,7 +110,7 @@ async function play(phase, how) {
     }
     removeFolder(data);
   }
-  say(`${phase}: ${rounds} rounds of a start and a restart in ${Math.round((Date.now() - began) / 1000)} s, and the app had the front in ${taken.length - before}`);
+  say(`${phase}: ${rounds} rounds of a start and a restart in ${Math.round((Date.now() - began) / 1000)} s, and the app had the front in ${taken.length - before}. A window that nobody can describe had it ${nameless} times so far`);
 }
 
 const helper = (...given) => spawn('powershell', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', fileURLToPath(new URL('../../scripts/port-ci/window-hand/passing-program.ps1', import.meta.url)), ...given], { stdio: 'inherit' });

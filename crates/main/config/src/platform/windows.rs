@@ -11,7 +11,10 @@ use windows::Win32::System::SystemServices::POWER_REQUEST_CONTEXT_VERSION;
 use windows::Win32::System::Threading::{
     POWER_REQUEST_CONTEXT_SIMPLE_STRING, REASON_CONTEXT, REASON_CONTEXT_0,
 };
-use windows::Win32::UI::WindowsAndMessaging::{SW_SHOWMINNOACTIVE, ShowWindow};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GWL_EXSTYLE, GetWindowLongPtrW, SW_SHOWMINNOACTIVE, SetWindowLongPtrW, ShowWindow,
+    WS_EX_NOACTIVATE,
+};
 use windows::core::PWSTR;
 
 use super::NativeCallError;
@@ -87,15 +90,99 @@ impl PowerSaveBlocker for ExecutionRequired {
     }
 }
 
-/// Shows a window minimized. Windows documents this state as one that activates nothing.
+/// Shows a window minimized. Windows documents this state as one that activates nothing. But while no window has the
+/// front, as after one has closed, Windows gives it to the next one that is shown, a minimized one too. It leaves out
+/// one with `WS_EX_NOACTIVATE`. That style goes again at once, so that a click on the taskbar works as ever.
 pub(super) fn show_minimized_not_activated(window: isize) {
-    // SAFETY: Windows checks the handle, and does nothing for one that names no window.
-    let _was_visible = unsafe { ShowWindow(HWND(window as *mut _), SW_SHOWMINNOACTIVE) };
+    let window = HWND(window as *mut _);
+    // SAFETY: Windows checks the handle in each call, and does nothing for one that names no window. The number set is
+    // a style and no pointer.
+    unsafe {
+        let styles = GetWindowLongPtrW(window, GWL_EXSTYLE);
+        SetWindowLongPtrW(window, GWL_EXSTYLE, styles | WS_EX_NOACTIVATE.0 as isize);
+        let _was_visible = ShowWindow(window, SW_SHOWMINNOACTIVE);
+        SetWindowLongPtrW(window, GWL_EXSTYLE, styles);
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
+
+    use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DefWindowProcW, DestroyWindow, IsIconic, RegisterClassW, WM_SIZE,
+        WNDCLASSW, WS_EX_TOOLWINDOW, WS_OVERLAPPEDWINDOW,
+    };
+    use windows::core::w;
+
     use super::*;
+
+    thread_local! {
+        /// Whether Windows could pick the window, each time it got its size on the way to the screen.
+        static COULD_BE_PICKED: RefCell<Vec<bool>> = const { RefCell::new(Vec::new()) };
+    }
+
+    fn can_be_picked(window: HWND) -> bool {
+        // SAFETY: Windows checks the handle.
+        let styles = unsafe { GetWindowLongPtrW(window, GWL_EXSTYLE) };
+        styles & WS_EX_NOACTIVATE.0 as isize == 0
+    }
+
+    unsafe extern "system" fn note(
+        window: HWND,
+        message: u32,
+        first: WPARAM,
+        second: LPARAM,
+    ) -> LRESULT {
+        if message == WM_SIZE {
+            COULD_BE_PICKED.with_borrow_mut(|seen| seen.push(can_be_picked(window)));
+        }
+        // SAFETY: the values are those that Windows gave.
+        unsafe { DefWindowProcW(window, message, first, second) }
+    }
+
+    /// Windows gives the front away only while no window has it, and no test can make that so on a desk. So this looks at
+    /// what keeps Windows from it. `crates/app/drive-front.mjs` plays it with the app on a computer of GitHub.
+    // runs-here: a small window of its own, minimized at once and without a place in the taskbar
+    #[test]
+    fn windows_cannot_pick_a_window_while_it_is_shown_minimized() {
+        let class = WNDCLASSW {
+            lpfnWndProc: Some(note),
+            lpszClassName: w!("kangentic-shown-minimized"),
+            ..WNDCLASSW::default()
+        };
+        // SAFETY: the class and its name outlive the calls, and `note` is a window procedure.
+        let window = unsafe {
+            assert_ne!(RegisterClassW(&raw const class), 0);
+            CreateWindowExW(
+                WS_EX_TOOLWINDOW,
+                class.lpszClassName,
+                w!("shown minimized"),
+                WS_OVERLAPPEDWINDOW,
+                0,
+                0,
+                200,
+                100,
+                None,
+                None,
+                None,
+                None,
+            )
+        }
+        .unwrap();
+        COULD_BE_PICKED.take();
+
+        show_minimized_not_activated(window.0 as isize);
+
+        assert_eq!(COULD_BE_PICKED.take(), [false]);
+        // SAFETY: Windows checks the handle.
+        assert!(unsafe { IsIconic(window) }.as_bool());
+        // Whoever clicks it in the taskbar gets it with the keyboard.
+        assert!(can_be_picked(window));
+        // SAFETY: the window is of this thread.
+        unsafe { DestroyWindow(window) }.unwrap();
+    }
 
     /// The fallback's own request. Its failure shows only in the log, so a blocker that holds proves nothing.
     #[test]
