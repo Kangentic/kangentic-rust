@@ -61,7 +61,7 @@ page names these in a note, the section `metadata.code.compilation_priority`, an
   (`compile_ahead.rs`). A Browser pane, a canvas and a page that was loaded again after a crash run without it.
 - **Nothing compiled is kept for the next start.** Chromium keeps code only for a page whose answers carry the time they were made, and those from our own files have none. So the note helps each start.
 - **No spare process.** Chromium likes to keep a renderer ready for the next site. That feature is off, as in Electron, because the spare one starts before the page's own and would take the switch.
-  The app then holds some 65 MB less at rest. In return a further Browser pane in the same cookie jar takes about 30 ms longer. Each task has a jar of its own, and a pane of another task takes as long as with the spare.
+  The app then holds some 65 MB less at rest. In return a change to another site inside a Browser pane takes some 25 ms longer, and so does a further page in the same cookie jar. A pane of another task takes as long as with the spare, and so does a change within one site.
 
 ## A window that nobody sees
 
