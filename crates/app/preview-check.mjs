@@ -253,6 +253,9 @@ async function checkTools(preview, when) {
   await ask('/click', { selector: '[data-testid="new-task-dialog"] button[type="submit"]' });
   await hasCard(preview.page, title, 'the card that a tool made');
   assert.ok(JSON.stringify(await ask('/store-state?store=board&path=tasks')).includes(title), 'the store of the page has it');
+  // The test container has a stand-in for the window, with no menu of the system.
+  const { opened, kind, closed } = (await ask('/click', { selector: lane, button: 'right' })).nativeMenu;
+  assert.deepEqual({ opened, kind, closed }, { opened: true, kind: 'edit', closed: true });
   const shown = windowStatesOf(preview.window).filter((window) => window.isVisible && window.hasTitle);
   assert.ok(shown.length > 0 && shown.every((window) => window.isMinimized), 'the window is still minimized');
   assert.notEqual(foregroundPid(), preview.window, 'the tools took no keyboard');

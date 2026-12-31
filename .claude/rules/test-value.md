@@ -76,7 +76,7 @@ the reason the bug would. `docs/contributing/rust-app.md` says how to write each
   `tests/app/screens/` has the one that has not moved to Rust, of the canvas's own page. A new one is never TypeScript.
 - **`crates/port-tools/screen-tests/tests/demo/`:** what only the built web demo shows. See `web-demo-parity.md`.
 - **`crates/port-tools/screen-tests/tests/end_to_end/`:** the whole program with a mock agent: a terminal, a restart, a kill, a real work tree.
-  `tests/app/end-to-end/` has what plays on 0.74.0 alone or asks for the tools for developers. A new one is never TypeScript.
+  `tests/app/end-to-end/` has what plays on 0.74.0 alone. A new one is never TypeScript.
 - **`crates/app/drive*.mjs`:** the real window: a second start, a window of its own, a Browser pane, the installed program.
 
 The tests there play on both programs. One for what 0.74.0 does not have ends in `_rust_only.rs`. A file of `tests/ui/` or

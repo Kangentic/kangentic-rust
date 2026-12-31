@@ -1,267 +1,267 @@
 {
  "files": {
   "e2e/activity_in_the_program.rs": {
-   "seconds": 9.7,
+   "seconds": 10.8,
    "tests": 1
   },
   "e2e/agent_accounts.rs": {
-   "seconds": 7.5,
+   "seconds": 3.5,
    "tests": 1
   },
   "e2e/agent_activity_special_modes.rs": {
-   "seconds": 41,
+   "seconds": 42.2,
    "tests": 4
   },
   "e2e/agent_session_id_capture.rs": {
-   "seconds": 43.5,
-   "tests": 6
+   "seconds": 30.4,
+   "tests": 4
   },
   "e2e/agent_session_resume.rs": {
-   "seconds": 25.1,
-   "tests": 6
+   "seconds": 24.2,
+   "tests": 5
   },
   "e2e/agents_resume_whole.rs": {
-   "seconds": 53.4,
+   "seconds": 55.1,
    "tests": 7
   },
   "e2e/background_shell_idle.rs": {
-   "seconds": 11,
+   "seconds": 15.1,
    "tests": 3
   },
   "e2e/board_prompt_runs_once.rs": {
-   "seconds": 13,
+   "seconds": 8.7,
    "tests": 1
   },
   "e2e/board_prompts.rs": {
-   "seconds": 7.4,
+   "seconds": 9.8,
    "tests": 1
   },
   "e2e/browser_ctrl_enter_pty.rs": {
-   "seconds": 3.5,
+   "seconds": 4.9,
    "tests": 1
   },
   "e2e/bulk_delete_worktrees.rs": {
-   "seconds": 1.7,
+   "seconds": 4.9,
    "tests": 1
   },
   "e2e/claude_activity_detection.rs": {
-   "seconds": 10.8,
-   "tests": 7
+   "seconds": 5.9,
+   "tests": 2
   },
   "e2e/claude_hook_path.rs": {
-   "seconds": 3.5,
+   "seconds": 8.3,
    "tests": 1
   },
   "e2e/codex_activity_detection.rs": {
-   "seconds": 8,
-   "tests": 2
+   "seconds": 11.1,
+   "tests": 1
   },
   "e2e/column_agent_limit.rs": {
-   "seconds": 2.5,
+   "seconds": 4.2,
    "tests": 4
   },
   "e2e/command_terminal_reload_recovery.rs": {
-   "seconds": 2.3,
+   "seconds": 6.9,
    "tests": 1
   },
   "e2e/command_terminal_restart.rs": {
-   "seconds": 26.1,
+   "seconds": 20.9,
    "tests": 2
   },
   "e2e/config_changes.rs": {
-   "seconds": 2.3,
+   "seconds": 8.4,
    "tests": 1
   },
   "e2e/conversation_memory_search.rs": {
-   "seconds": 1.7,
+   "seconds": 4.7,
    "tests": 1
   },
   "e2e/copilot_activity_detection.rs": {
-   "seconds": 6.7,
-   "tests": 3
+   "seconds": 7.5,
+   "tests": 1
   },
   "e2e/cursor_activity_detection.rs": {
-   "seconds": 89.3,
-   "tests": 5
+   "seconds": 32.3,
+   "tests": 2
   },
-  "e2e/devtools-inspection.spec.ts": {
+  "e2e/devtools_inspection.rs": {
    "seconds": 0,
    "tests": 3
   },
-  "e2e/devtools-page.spec.ts": {
+  "e2e/devtools_page.rs": {
    "seconds": 0,
    "tests": 1
   },
-  "e2e/devtools-sessions.spec.ts": {
+  "e2e/devtools_sessions.rs": {
    "seconds": 0,
    "tests": 1
   },
   "e2e/done_worktree_lifecycle.rs": {
-   "seconds": 2.9,
+   "seconds": 3.8,
    "tests": 2
   },
   "e2e/finished_task_record.rs": {
-   "seconds": 4.8,
+   "seconds": 6,
    "tests": 1
   },
   "e2e/gemini_activity_detection.rs": {
-   "seconds": 2,
+   "seconds": 5.5,
    "tests": 1
   },
   "e2e/grok_activity_detection.rs": {
-   "seconds": 7.1,
+   "seconds": 13.9,
    "tests": 2
   },
   "e2e/kimi_activity_detection.rs": {
-   "seconds": 17.9,
+   "seconds": 28.4,
    "tests": 3
   },
   "e2e/moves_by_tool_and_drag.rs": {
-   "seconds": 53.6,
+   "seconds": 52.3,
    "tests": 3
   },
   "e2e/nothing_leaves.rs": {
-   "seconds": 6.9,
+   "seconds": 7.1,
    "tests": 1
   },
   "e2e/opencode_activity_detection.rs": {
-   "seconds": 6.3,
-   "tests": 3
+   "seconds": 7.5,
+   "tests": 1
   },
   "e2e/other_project.rs": {
-   "seconds": 32.5,
+   "seconds": 33.1,
    "tests": 4
   },
   "e2e/outside_changes.rs": {
-   "seconds": 25.6,
+   "seconds": 24.5,
    "tests": 3
   },
   "e2e/phone_link.rs": {
-   "seconds": 1.9,
+   "seconds": 2.1,
    "tests": 1
   },
   "e2e/project_delete.rs": {
-   "seconds": 7.7,
-   "tests": 3
+   "seconds": 6.5,
+   "tests": 1
   },
   "e2e/project_folder_ownership.rs": {
-   "seconds": 9.3,
+   "seconds": 8.8,
    "tests": 2
   },
   "e2e/resume_miss_heal.rs": {
-   "seconds": 4.4,
+   "seconds": 4.7,
    "tests": 1
   },
   "e2e/session_exit.rs": {
-   "seconds": 1.6,
-   "tests": 2
+   "seconds": 4.7,
+   "tests": 1
   },
   "e2e/session_model_name.rs": {
-   "seconds": 9.8,
+   "seconds": 11,
    "tests": 3
   },
   "e2e/session_move_lifecycle.rs": {
-   "seconds": 8.2,
+   "seconds": 9.3,
    "tests": 6
   },
   "e2e/session_no_false_resume.rs": {
-   "seconds": 6.1,
-   "tests": 2
+   "seconds": 6.7,
+   "tests": 1
   },
   "e2e/session_queue.rs": {
-   "seconds": 2.6,
+   "seconds": 8.7,
    "tests": 2
   },
   "e2e/session_rapid_moves.rs": {
-   "seconds": 1.7,
-   "tests": 2
+   "seconds": 3.9,
+   "tests": 1
   },
   "e2e/session_resume_expired.rs": {
-   "seconds": 2.7,
+   "seconds": 3.2,
    "tests": 2
   },
   "e2e/session_resume_os_killed.rs": {
-   "seconds": 8.1,
+   "seconds": 8.8,
    "tests": 1
   },
   "e2e/session_resume.rs": {
-   "seconds": 9.9,
-   "tests": 4
+   "seconds": 15.9,
+   "tests": 2
   },
   "e2e/settings_after_restart.rs": {
-   "seconds": 31,
+   "seconds": 30.8,
    "tests": 5
   },
   "e2e/shell_pane.rs": {
-   "seconds": 2,
+   "seconds": 5.1,
    "tests": 1
   },
   "e2e/sign_in_terminal_rust_only.rs": {
-   "seconds": 4.1,
+   "seconds": 3.8,
    "tests": 1
   },
   "e2e/task_delete.rs": {
-   "seconds": 5.1,
-   "tests": 4
+   "seconds": 7.5,
+   "tests": 3
   },
   "e2e/task_process_reap.rs": {
-   "seconds": 8.9,
+   "seconds": 13.4,
    "tests": 1
   },
   "e2e/task_prompt.rs": {
-   "seconds": 5.7,
-   "tests": 3
+   "seconds": 3.1,
+   "tests": 2
   },
   "e2e/terminal_fit_invariant.rs": {
-   "seconds": 8.3,
+   "seconds": 12.4,
    "tests": 1
   },
   "e2e/terminal_fullscreen_select_replay_focus.rs": {
-   "seconds": 1.9,
+   "seconds": 3.5,
    "tests": 1
   },
   "e2e/terminal_input_second_renderer.rs": {
-   "seconds": 1.8,
+   "seconds": 4.8,
    "tests": 1
   },
   "e2e/terminal_rendering.rs": {
-   "seconds": 1.9,
+   "seconds": 4.1,
    "tests": 1
   },
   "e2e/terminal_width_drift_selfheal.rs": {
-   "seconds": 2.3,
+   "seconds": 5.1,
    "tests": 1
   },
   "e2e/terminals_come_back.rs": {
-   "seconds": 51.3,
+   "seconds": 47.1,
    "tests": 5
   },
   "e2e/turn_end_automation.rs": {
-   "seconds": 13.5,
+   "seconds": 14.9,
    "tests": 2
   },
   "e2e/two_programs_rust_only.rs": {
-   "seconds": 5.2,
+   "seconds": 6.8,
    "tests": 1
   },
   "e2e/usage_history_survives_delete.rs": {
-   "seconds": 1.4,
+   "seconds": 4.3,
    "tests": 1
   },
   "e2e/warp_activity_detection.rs": {
-   "seconds": 4.9,
-   "tests": 2
+   "seconds": 7.3,
+   "tests": 1
   },
   "e2e/webgl_atlas_font.rs": {
-   "seconds": 0,
+   "seconds": 0.6,
    "tests": 2
   },
   "e2e/window_light_dismiss_pty_survival.rs": {
-   "seconds": 1.9,
+   "seconds": 4.9,
    "tests": 1
   },
   "e2e/workflow_engine.rs": {
-   "seconds": 47.9,
+   "seconds": 49.6,
    "tests": 4
   },
   "ui/activity_debug_overlay.rs": {

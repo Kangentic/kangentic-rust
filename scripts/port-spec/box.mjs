@@ -51,7 +51,6 @@ export function boxEnvironment(given = {}) {
  * Starts the port's core behind `crates/port-tools/box-window`, which is built beside the program. Gives back the process and
  * the port of its WebSocket. It ends when its input closes, and the core goes on after it, as after a window.
  * `onAsk` gets each window the core opens or closes, and `closed` says that the page of one is gone.
- * `tools` names the DevTools of the main page, for a build with the tools for developers.
  */
 export async function startBoxWindow(executable, environment) {
   const child = spawn(path.join(path.dirname(executable), 'kangentic-box-window'), [executable], {
@@ -80,9 +79,6 @@ export async function startBoxWindow(executable, environment) {
     },
     closed(page) {
       if (child.stdin.writable) child.stdin.write(`${page}\n`);
-    },
-    tools(address) {
-      if (child.stdin.writable) child.stdin.write(`${JSON.stringify({ tools: address })}\n`);
     },
     end: () => { child.stdin.end(); },
   };
