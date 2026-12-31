@@ -369,7 +369,7 @@ mod linux_system {
     use std::thread;
     use std::time::Duration;
 
-    use cef::sys;
+    use cef::{ImplDisplay, sys};
     use kangentic_run_guard::TestBox;
     use x11rb::connection::Connection;
     use x11rb::protocol::Event;
