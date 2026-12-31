@@ -224,7 +224,7 @@
    "seconds": 1.9,
    "tests": 1
   },
-  "e2e/terminal-input-second-renderer.spec.ts": {
+  "e2e/terminal_input_second_renderer.rs": {
    "seconds": 1.8,
    "tests": 1
   },
@@ -256,7 +256,7 @@
    "seconds": 4.9,
    "tests": 2
   },
-  "e2e/webgl-atlas-font.spec.ts": {
+  "e2e/webgl_atlas_font.rs": {
    "seconds": 0,
    "tests": 2
   },

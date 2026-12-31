@@ -218,7 +218,7 @@ at the Windows timer floor.
   `tests/unit/pty-host-core.test.ts` pins the host side: output only to the ports that show the
   session, one write queue for a renderer's keystrokes and main's writes, the seal, the scrollback
   answer's place among the output, and the draft mirror.
-  `tests/app/end-to-end/terminal-input-second-renderer.spec.ts` types into a terminal in the detached Agent
+  `crates/port-tools/screen-tests/tests/end_to_end/files/terminal_input_second_renderer.rs` types into a terminal in the detached Agent
   Monitor and reads the echo there, then closes it and types into the main window's, so two real
   webContents each get their own port and closing one forgets only that one.
 - **Test (worktree list):** `tests/unit/worktree-list-off-main.test.ts` runs real git through the
