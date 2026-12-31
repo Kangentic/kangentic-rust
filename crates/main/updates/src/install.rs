@@ -156,6 +156,8 @@ pub(crate) mod fake {
 
     use super::*;
 
+    type Leaves = Box<dyn Fn(&str, &[String]) + Send + Sync>;
+
     #[derive(Default)]
     pub struct FakePrograms {
         /// How a program ends, by its name. All others end well.
@@ -167,7 +169,7 @@ pub(crate) mod fake {
         pub user: u32,
         pub variables: HashMap<&'static str, &'static str>,
         /// What a program that ran leaves behind.
-        pub leaves: Option<Box<dyn Fn(&str, &[String]) + Send + Sync>>,
+        pub leaves: Option<Leaves>,
         pub asked: Mutex<Vec<String>>,
     }
 

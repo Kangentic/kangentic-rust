@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use kangentic_shared_domain::missing_file::is_not_found;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha512};
 use tokio::io::AsyncWriteExt as _;
@@ -103,7 +104,7 @@ impl Cache {
         let failed =
             |error: &io::Error| Fault::of_system("Cannot empty the folder of updates", error);
         match tokio::fs::remove_dir_all(&self.folder).await {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(failed(&error)),
+            Err(error) if !is_not_found(&error) => return Err(failed(&error)),
             _ => {}
         }
         tokio::fs::create_dir_all(&self.folder)
