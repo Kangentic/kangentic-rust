@@ -8,10 +8,11 @@ use indexmap::IndexMap;
 
 use kangentic_repo_tools::docs::are_sections_there;
 use kangentic_repo_tools::docs::facts::{
-    Facts, Keys, Names, Source, board_keys, camel, keys_below, own_tests_of, structs_of, tables_of,
+    Facts, Keys, Names, Source, board_keys, camel, keys_below, logos_of, own_tests_of,
+    platforms_of, structs_of, tables_of, website_of,
 };
 use kangentic_repo_tools::docs::page::Page;
-use kangentic_repo_tools::docs::rules::{NameReader, RULES, code};
+use kangentic_repo_tools::docs::rules::{NameReader, RULES, code, news};
 
 use crate::{PROGRAM, checkout, ended, run, without_own_settings};
 
@@ -70,6 +71,11 @@ fn facts() -> Facts {
         tables: tables
             .map(|(name, columns)| (name.to_owned(), columns))
             .into(),
+        platforms: [("figma", "Figma"), ("bolt", "Bolt"), ("lucid", "Lucid")]
+            .map(|(id, name)| (id.to_owned(), name.to_owned()))
+            .into(),
+        logos: set(&["figma"]),
+        website: set(&["https://kangentic.com/", "https://kangentic.com/mobile/"]),
         own_tests: set(&["port-"]),
         ..Facts::of_files(set(&[
             "crates/main/git/src/lib.rs",
@@ -457,6 +463,65 @@ fn tables_wants_each_table_and_column_and_refuses_one_that_is_none() {
 }
 
 #[test]
+fn platforms_wants_a_row_for_each_and_the_right_ones_without_a_logo() {
+    let good = "| Figma | x |\n| Bolt | x |\n| Lucid | x |\n\nOf these 1\nplatforms have one. Bolt and\nLucid have none in either set.\n";
+    let with = |from: &str, to: &str| {
+        assert!(good.contains(from), "{from}");
+        found_on(
+            "docs/integrations/artifacts.md",
+            "platforms",
+            &good.replace(from, to),
+        )
+    };
+    finds(&with("Figma", "Figma"), &[]);
+    finds(&with("| Bolt | x |\n", ""), &["Bolt has no row"]);
+    finds(
+        &with("Of these 1", "Of these 2"),
+        &["say that 1 platforms have one"],
+    );
+    finds(&with("Bolt and\n", ""), &["Bolt has no logo, and the list"]);
+    finds(
+        &with("Bolt and", "Bolt, Figma and"),
+        &["Figma is no platform without a logo"],
+    );
+    // Only this page has the list.
+    finds(&found("platforms", ""), &[]);
+}
+
+#[test]
+fn news_link_only_to_addresses_that_the_website_keeps() {
+    let link = |address: &str| news(&format!("{{ \"url\": \"{address}\" }}"), &facts());
+    for fine in [
+        "https://kangentic.com/",
+        "https://kangentic.com/mobile/",
+        "https://apps.example.com/kangentic",
+    ] {
+        finds(&link(fine), &[]);
+    }
+    for gone in [
+        "https://kangentic.com/docs/",
+        "https://www.kangentic.com/mobile/",
+    ] {
+        finds(&link(gone), &[gone]);
+    }
+}
+
+#[test]
+fn takes_the_platforms_their_logos_and_the_addresses_from_the_code() {
+    let code = "[\n        Platform {\n            id: \"adobexd\",\n            name: \"Adobe XD\",\n            kind: Kind::Design,\n        },\n]";
+    let wanted = [("adobexd".to_owned(), "Adobe XD".to_owned())];
+    assert_eq!(platforms_of(code), IndexMap::from(wanted));
+    let marks = "const AGENT_MARKS: [X; 1] = [\n    (\"claude\", VendorMark { }),\n];\nconst ARTIFACT_PLATFORM_MARKS: [(&str, X); 1] = [\n    (\"figma\", VendorMark { }),\n];\nconst OTHER: [X; 1] = [\n    (\"x\", VendorMark { }),\n];";
+    assert_eq!(logos_of(marks), set(&["figma"]));
+    let links = "pub const DOCS_BASE_URL: &str = \"https://a.test\";\n    A, \"a\" = \"/a/b/\";";
+    assert_eq!(
+        website_of(links),
+        set(&["https://a.test/", "https://a.test/a/b/"])
+    );
+    assert_eq!(website_of("nothing"), Names::new());
+}
+
+#[test]
 fn code_refuses_a_page_that_is_gone_and_an_address_of_the_website_but_not_in_a_test() {
     let rust = |path: &str, text: &str| {
         code(
@@ -563,7 +628,23 @@ fn refuses_a_page_that_is_not_there_and_does_not_call_it_fine() {
 }
 
 /// A checkout with something for each list that the command reads from the code, and one page that names nothing.
-const CHECKOUT: [(&str, &str); 14] = [
+const CHECKOUT: [(&str, &str); 18] = [
+    (
+        "announcements.json",
+        r#"{ "url": "https://kangentic.com/mobile/" }"#,
+    ),
+    (
+        "crates/shared/content/src/artifacts/platforms.rs",
+        "id: \"figma\",\n name: \"Figma\",",
+    ),
+    (
+        "crates/renderer/components/common/src/marks/data.rs",
+        "ARTIFACT_PLATFORM_MARKS: [X; 1] = [\n    (\"figma\", VendorMark",
+    ),
+    (
+        "crates/shared/types/src/docs_links.rs",
+        "DOCS_BASE_URL: &str = \"https://kangentic.com\";\nA, \"mobile\" = \"/mobile/\";",
+    ),
     ("package.json", r#"{ "scripts": { "build": "x" } }"#),
     (
         "scripts/port-check-scope.mjs",
@@ -722,6 +803,9 @@ fn ends_with_1_for_each_thing_it_finds_and_for_a_list_that_came_out_empty() {
     }
     // Only what is asked for counts.
     assert_eq!(docs(&["docs/contributing"]).code, 0);
+    put("announcements.json", "https://kangentic.com/gone/");
+    let in_the_news = "news: announcements.json: https://kangentic.com/gone/ is no address";
+    assert!(docs(&[]).stdout.contains(in_the_news));
 
     put(
         "crates/renderer/components/settings/panel/src/settings/settings_tabs.rs",
