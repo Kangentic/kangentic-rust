@@ -62,7 +62,7 @@ fn goes_on_after_a_hard_end() {
     let file = present(Some(project_id(&page)), "project");
     // Nobody else may have the database open while it is changed.
     drop(page);
-    app.close();
+    app.close_until_gone();
 
     // Closing has marked the session as paused, so it gets the state that a hard end leaves.
     let database = Connection::open(data.path().join("projects").join(format!("{file}.db")))

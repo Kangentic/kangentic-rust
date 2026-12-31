@@ -9,6 +9,14 @@ use kangentic_run_guard::TestBox;
 /// How much of its words is kept for a failure.
 const KEPT: usize = 4_000;
 
+/// Whether this process of the test container runs. One that has ended keeps its number until somebody asks how, and that is no running one.
+pub fn is_running(process: u32) -> bool {
+    let about = std::fs::read_to_string(format!("/proc/{process}/stat")).unwrap_or_default();
+    // Its name stands in brackets, and can have some of its own.
+    let state = about.rsplit_once(')').map(|(_, rest)| rest.trim_start());
+    state.is_some_and(|state| !state.starts_with(['Z', 'X']))
+}
+
 pub struct Started {
     child: Child,
     input: Option<ChildStdin>,

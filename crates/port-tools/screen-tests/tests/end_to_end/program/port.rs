@@ -176,6 +176,10 @@ impl Port {
         &self.browser
     }
 
+    pub fn process(&self) -> u32 {
+        held(&self.inner.window).id()
+    }
+
     pub fn pages(&self) -> Vec<Page> {
         held(&self.inner.pages)
             .iter()

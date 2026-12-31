@@ -73,6 +73,10 @@ impl Original {
         &self.browser
     }
 
+    pub fn process(&self) -> u32 {
+        self.started.borrow().id()
+    }
+
     /// Its open pages, in the order its windows were made.
     pub fn pages(&self) -> Result<Vec<Page>, String> {
         let mut pages = self
