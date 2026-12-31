@@ -758,9 +758,9 @@
   {
     "file": "crates/main/browser/app-window/src/window.rs",
     "function": "WindowCalls::set_icon",
-    "kind": "library",
+    "kind": "cannot-happen",
     "most": 4,
-    "reason": "It runs in the loop of the real windows. The window job of GitHub plays the app in it. What can be an icon has a test in shapes.rs."
+    "reason": "Tauri asks for it, and the app never does. The icon of a window comes with its description."
   },
   {
     "file": "crates/main/browser/app-window/src/window.rs",
