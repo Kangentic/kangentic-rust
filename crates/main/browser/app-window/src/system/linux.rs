@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use gtk::gdk::{EventMask, EventVisibility, EventWindowState, VisibilityState, WindowState};
 use gtk::glib::{self, Propagation};
-use gtk::prelude::{GtkWindowExt as _, MonitorExt as _, WidgetExt as _};
+use gtk::prelude::{GtkWindowExt as _, MonitorExt as _, WidgetExt as _, WidgetExtManual as _};
 use kangentic_browser_pane::WindowHandle;
 use raw_window_handle::{
     HasWindowHandle as _, RawDisplayHandle, RawWindowHandle, XlibDisplayHandle, XlibWindowHandle,
