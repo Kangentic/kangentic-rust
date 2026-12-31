@@ -16,6 +16,7 @@ use kangentic_agent_common::process::NodeError;
 use kangentic_agent_launch::disk::Disk;
 #[cfg(windows)]
 use kangentic_git_core::windows_error_codes::code_of_windows_error;
+use kangentic_shared_domain::file_call::system_error;
 
 /// An error of the disk's.
 #[derive(Debug, Clone, thiserror::Error)]
@@ -119,7 +120,7 @@ const CODES: &[(&str, i32, &str)] = &[
 
 /// Windows has numbers of libuv's own. Elsewhere it is the system's, below zero.
 fn errno_of(error: &io::Error, on_windows: i32) -> i32 {
-    match error.raw_os_error() {
+    match system_error(error).raw_os_error() {
         Some(number) if cfg!(unix) => -number,
         _ => on_windows,
     }
@@ -178,7 +179,7 @@ const fn exact(path: &str) -> Cow<'_, str> {
 fn code_of(error: &io::Error) -> &'static str {
     /// Libuv's `readlink` gives it for an ordinary folder.
     const ERROR_NOT_A_REPARSE_POINT: i32 = 4390;
-    match error.raw_os_error() {
+    match system_error(error).raw_os_error() {
         Some(ERROR_NOT_A_REPARSE_POINT) => "EINVAL",
         Some(number) => code_of_windows_error(number).unwrap_or("UNKNOWN"),
         None => code_of_kind(error.kind()),
@@ -187,7 +188,7 @@ fn code_of(error: &io::Error) -> &'static str {
 
 #[cfg(unix)]
 fn code_of(error: &io::Error) -> &'static str {
-    match error.raw_os_error() {
+    match system_error(error).raw_os_error() {
         Some(libc::E2BIG) => "E2BIG",
         Some(libc::EACCES) => "EACCES",
         Some(libc::EAGAIN) => "EAGAIN",

@@ -4,11 +4,11 @@
 //! runs it on tokio's threads for blocking work.
 
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Write};
+use std::io;
 use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::files::{EntryKind, Files, SystemFiles, is_not_found};
+use kangentic_agent_common::files::{EntryKind, Files, SystemFiles, is_not_found, write_with};
 use kangentic_shared_types::SessionIdStoreEvidence;
 
 use crate::js::Pattern;
@@ -100,11 +100,7 @@ impl Disk for SystemFiles {
     }
 
     fn append(&self, path: &str, contents: &[u8]) -> io::Result<()> {
-        OpenOptions::new()
-            .append(true)
-            .create(true)
-            .open(path)?
-            .write_all(contents)
+        write_with(OpenOptions::new().append(true).create(true), path, contents)
     }
 }
 

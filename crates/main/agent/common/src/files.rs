@@ -11,7 +11,7 @@ mod windows;
 
 mod system;
 pub use kangentic_shared_domain::missing_file::{is_not_a_directory, is_not_found};
-pub use system::SystemFiles;
+pub use system::{SystemFiles, write_with};
 
 #[cfg(test)]
 mod memory;

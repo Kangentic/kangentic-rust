@@ -14,6 +14,7 @@ use kangentic_remote_link::link::host_unreachable::{
 use kangentic_remote_link::node_error::{file_error, text_of};
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserConfigurationError;
+use kangentic_shared_domain::file_call::system_error;
 
 /// What a report makes of an error.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -118,7 +119,7 @@ impl HostError {
 
     fn of_call(error: &io::Error, call: &str, what: &str) -> Self {
         // Windows has more numbers than Rust has kinds, and a refused call is EPERM to Node there.
-        let error = if cfg!(windows) && error.raw_os_error().is_some() {
+        let error = if cfg!(windows) && system_error(error).raw_os_error().is_some() {
             let code = errno_name(error);
             let words = text_of(code).unwrap_or("unknown error");
             RemoteError::new(format!("{code}: {words}, {what}")).with_code(code)

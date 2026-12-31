@@ -6,6 +6,8 @@ use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use kangentic_shared_domain::file_call::system_error;
+
 /// The files and folders this crate reads and writes.
 pub trait Disk: Send + Sync {
     /// Whether something is there. It follows links, so a link whose target is gone is not there.
@@ -197,6 +199,7 @@ pub fn node_message(source: io::Error, call: &str) -> String {
 /// The name Node gives a system error.
 #[must_use]
 pub fn errno_name(error: &io::Error) -> &'static str {
+    let error = system_error(error);
     let named = if cfg!(windows) {
         error.raw_os_error().map(windows_errno)
     } else {

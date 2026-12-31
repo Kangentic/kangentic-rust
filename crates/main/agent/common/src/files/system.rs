@@ -1,11 +1,13 @@
 //! The real disk.
 
-use std::fs::{self, File, FileType, Metadata};
-use std::io::{self, Read};
+use std::fs::{self, File, FileType, Metadata, OpenOptions};
+use std::io::{self, Read, Write as _};
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 
 use super::{EntryKind, FileIdentity, FileStat, Files};
+use crate::process::{call_text, code_of, named_call};
+use kangentic_shared_domain::file_call::with_text;
 use kangentic_shared_domain::missing_file::remove_tree;
 
 /// The disk of this computer.
@@ -112,6 +114,47 @@ const fn set_private(_directory: &str) -> io::Result<()> {
     Ok(())
 }
 
+/// Whether the refused path is a folder. Windows says of one only that it refuses, and Node says what it is.
+fn is_refused_folder(error: &io::Error, path: &str) -> bool {
+    cfg!(windows) && error.kind() == io::ErrorKind::PermissionDenied && Path::new(path).is_dir()
+}
+
+/// Opens a file as asked and writes to it. A failure has Node's words, which name no path for a file that is open already.
+///
+/// # Errors
+/// When the file cannot be opened or written.
+pub fn write_with(options: &OpenOptions, path: &str, contents: &[u8]) -> io::Result<()> {
+    let mut file = options.open(path).map_err(|error| {
+        let call = format!("open '{path}'");
+        if is_refused_folder(&error, path) {
+            return with_text(error, call_text("EISDIR", &call));
+        }
+        named_call(error, &call)
+    })?;
+    file.write_all(contents)
+        .map_err(|error| named_call(error, "write"))
+}
+
+/// Opens a file to read. A folder fails in Node only when it is read, so its error names no path.
+fn open(path: &str) -> io::Result<File> {
+    File::open(path).map_err(|error| {
+        if is_refused_folder(&error, path) {
+            return with_text(error, call_text("EISDIR", "read"));
+        }
+        named_call(error, &format!("open '{path}'"))
+    })
+}
+
+/// The error of a folder that could not be made. Windows has no word of its own for one below a file.
+fn not_made(error: io::Error, path: &str) -> io::Error {
+    let call = format!("mkdir '{path}'");
+    let mut above = Path::new(path).ancestors().skip(1);
+    if cfg!(windows) && above.any(Path::is_file) {
+        return with_text(error, call_text("ENOTDIR", &call));
+    }
+    named_call(error, &call)
+}
+
 impl Files for SystemFiles {
     fn stat(&self, path: &str) -> io::Result<FileStat> {
         fs::metadata(path).map(|metadata| stat_of(&metadata))
@@ -135,14 +178,19 @@ impl Files for SystemFiles {
     }
 
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {
-        fs::read(path)
+        let mut contents = Vec::new();
+        open(path)?
+            .read_to_end(&mut contents)
+            .map_err(|error| named_call(error, "read"))?;
+        Ok(contents)
     }
 
     fn read_start(&self, path: &str, length: usize) -> io::Result<Vec<u8>> {
         let mut start = Vec::new();
-        File::open(path)?
+        open(path)?
             .take(u64::try_from(length).unwrap_or(u64::MAX))
-            .read_to_end(&mut start)?;
+            .read_to_end(&mut start)
+            .map_err(|error| named_call(error, "read"))?;
         Ok(start)
     }
 
@@ -164,15 +212,19 @@ impl Files for SystemFiles {
     }
 
     fn write(&self, path: &str, contents: &[u8]) -> io::Result<()> {
-        fs::write(path, contents)
+        let mut options = OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        write_with(&options, path, contents)
     }
 
     fn copy(&self, from: &str, to: &str) -> io::Result<()> {
-        fs::copy(from, to).map(|_| ())
+        let copied = fs::copy(from, to).map(|_| ());
+        copied.map_err(|error| named_call(error, &format!("copyfile '{from}' -> '{to}'")))
     }
 
     fn rename(&self, from: &str, to: &str) -> io::Result<()> {
         fs::rename(from, to)
+            .map_err(|error| named_call(error, &format!("rename '{from}' -> '{to}'")))
     }
 
     fn remove_file(&self, path: &str) -> io::Result<()> {
@@ -188,18 +240,19 @@ impl Files for SystemFiles {
     }
 
     fn create_directories(&self, path: &str) -> io::Result<()> {
-        fs::create_dir_all(path)
+        fs::create_dir_all(path).map_err(|error| not_made(error, path))
     }
 
     fn create_private_directory(&self, path: &str) -> io::Result<()> {
         let mut builder = fs::DirBuilder::new();
         #[cfg(unix)]
         std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
-        builder.recursive(false).create(path)
+        let made = builder.recursive(false).create(path);
+        made.map_err(|error| named_call(error, &format!("mkdir '{path}'")))
     }
 
     fn make_private(&self, directory: &str) -> io::Result<()> {
-        set_private(directory)
+        set_private(directory).map_err(|error| named_call(error, &format!("chmod '{directory}'")))
     }
 
     fn create_temp_directory(&self, prefix: &str) -> io::Result<String> {
@@ -218,7 +271,11 @@ impl Files for SystemFiles {
                 Err(error)
                     if error.kind() == io::ErrorKind::AlreadyExists
                         && !Path::new(prefix).is_dir() => {}
-                Err(error) => return Err(error),
+                Err(error) => {
+                    // Node names the pattern, and not the name it tried.
+                    let text = call_text(code_of(&error), &format!("mkdtemp '{prefix}XXXXXX'"));
+                    return Err(with_text(error, text));
+                }
             }
         }
     }
@@ -263,6 +320,73 @@ mod tests {
         SystemFiles.remove_tree(&first).unwrap();
         SystemFiles.remove_tree(&first).unwrap();
         assert!(!SystemFiles.exists(&first));
+    }
+
+    /// The words of Node 24, on each system. Without the path nobody knows which folder to look at.
+    #[test]
+    fn a_refused_write_names_its_call_and_its_path() {
+        let folder = tempfile::tempdir().unwrap();
+        let at = |name: &str| folder.path().join(name).to_str().unwrap().to_owned();
+        let (file, inside, below) = (at("file"), at("none/a"), at("file/a/b"));
+        SystemFiles.write(&file, b"x").unwrap();
+        let (kept, none, other) = (at("kept"), at("none"), at("other"));
+        SystemFiles.create_private_directory(&kept).unwrap();
+        let missing = "ENOENT: no such file or directory";
+        let cases = [
+            (
+                SystemFiles.write(&inside, b""),
+                format!("{missing}, open '{inside}'"),
+            ),
+            (
+                SystemFiles.write(&kept, b""),
+                format!("EISDIR: illegal operation on a directory, open '{kept}'"),
+            ),
+            (
+                SystemFiles.create_directories(&below),
+                format!("ENOTDIR: not a directory, mkdir '{below}'"),
+            ),
+            (
+                SystemFiles.create_directories(&file),
+                format!("EEXIST: file already exists, mkdir '{file}'"),
+            ),
+            (
+                SystemFiles.rename(&none, &other),
+                format!("{missing}, rename '{none}' -> '{other}'"),
+            ),
+            (
+                SystemFiles.copy(&none, &other),
+                format!("{missing}, copyfile '{none}' -> '{other}'"),
+            ),
+            (
+                SystemFiles.create_private_directory(&inside),
+                format!("{missing}, mkdir '{inside}'"),
+            ),
+            (
+                SystemFiles.create_temp_directory(&inside).map(|_| ()),
+                format!("{missing}, mkdtemp '{inside}XXXXXX'"),
+            ),
+            (
+                SystemFiles.read(&none).map(|_| ()),
+                format!("{missing}, open '{none}'"),
+            ),
+            (
+                SystemFiles.read_start(&none, 3).map(|_| ()),
+                format!("{missing}, open '{none}'"),
+            ),
+            (
+                SystemFiles.read(&kept).map(|_| ()),
+                "EISDIR: illegal operation on a directory, read".to_owned(),
+            ),
+            (
+                SystemFiles.read_start(&kept, 3).map(|_| ()),
+                "EISDIR: illegal operation on a directory, read".to_owned(),
+            ),
+        ];
+        for (answer, text) in cases {
+            assert_eq!(answer.unwrap_err().to_string(), text);
+        }
+        let error = SystemFiles.write(&inside, b"").unwrap_err();
+        assert!(crate::files::is_not_found(&error));
     }
 
     #[test]

@@ -17,12 +17,13 @@ use kangentic_agent_claude::claude::physical_path::physical_path;
 use kangentic_agent_claude::claude::repository_root::claude_repository_root;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::{CliPlace, cli_path_for_target};
-use kangentic_agent_common::files::{SystemFiles, is_not_found};
+use kangentic_agent_common::files::{SystemFiles, is_not_found, write_with};
 use kangentic_agent_common::shared::paths::to_forward_slash;
 use kangentic_agent_launch::folders::{
     folder_exists, gone_kangentic_made_folders, is_kangentic_made_folder, preview_project_root,
     still_gone,
 };
+use kangentic_shared_domain::file_call::system_error;
 use kangentic_shared_domain::js;
 use serde_json::{Value, json};
 
@@ -77,7 +78,7 @@ impl WriteWithMode for SystemFiles {
         options.write(true).create(true).truncate(true);
         #[cfg(unix)]
         std::os::unix::fs::OpenOptionsExt::mode(&mut options, mode);
-        io::Write::write_all(&mut options.open(path)?, contents)
+        write_with(&options, path, contents)
     }
 }
 
@@ -259,7 +260,7 @@ fn is_held(error: &io::Error) -> bool {
         ErrorKind::PermissionDenied | ErrorKind::ResourceBusy
     ) || cfg!(windows)
         && matches!(
-            error.raw_os_error(),
+            system_error(error).raw_os_error(),
             Some(SHARING_VIOLATION | LOCK_VIOLATION)
         )
 }

@@ -520,7 +520,7 @@ async fn a_yes_that_another_agent_sends_resets_nothing_and_the_owners_does() {
 
 /// A Command Terminal wants a repository. The core has written in it already, so nothing is copied
 /// over that.
-fn start_repository_beside(path: &str) {
+pub(super) fn start_repository_beside(path: &str) {
     git_in(
         path,
         &["init", "--quiet", "--template=", "--initial-branch=main"],

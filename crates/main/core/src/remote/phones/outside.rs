@@ -40,6 +40,7 @@ use kangentic_mobile_bridge_relay::uploads::store::{
 use kangentic_protocol::crypto::random::{RandomSource, SystemRandom};
 use kangentic_remote_hosts::disk::Disk as HostDisk;
 use kangentic_remote_hosts::host_attachments::{COPY_BUDGET, copy_attachments_to_host};
+use kangentic_shared_domain::file_call::system_error;
 use kangentic_shared_domain::mobile_bridge::KANGENTIC_HOSTED_RELAY_URL;
 use kangentic_startup::files::JsonFiles;
 use serde_json::Value;
@@ -255,7 +256,7 @@ impl GuardedWrites for Writes {
 }
 
 fn copy_of(error: &io::Error) -> io::Error {
-    error
+    system_error(error)
         .raw_os_error()
         .map_or_else(|| error.kind().into(), io::Error::from_raw_os_error)
 }

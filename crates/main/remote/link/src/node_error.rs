@@ -5,6 +5,7 @@
 
 use std::io;
 
+use kangentic_shared_domain::file_call::system_error;
 use kangentic_shared_domain::missing_file::is_not_found;
 use kangentic_shared_types::Number;
 
@@ -162,7 +163,7 @@ pub fn listen_error(error: &io::Error, name: &str) -> RemoteError {
 /// Node writes a system's error number negative. On Windows its numbers are libuv's own, so none is given.
 fn with_number(mut error: RemoteError, source: &io::Error) -> RemoteError {
     if cfg!(unix) {
-        error.errno = source
+        error.errno = system_error(source)
             .raw_os_error()
             .map(|number| Number::new(-f64::from(number)));
     }
@@ -172,6 +173,7 @@ fn with_number(mut error: RemoteError, source: &io::Error) -> RemoteError {
 /// `error.code`
 #[must_use]
 pub fn code_of(error: &io::Error) -> String {
+    let error = system_error(error);
     if let Some(code) = exact_code(error).or_else(|| code_of_kind(error)) {
         return code.to_owned();
     }
