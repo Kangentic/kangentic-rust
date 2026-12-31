@@ -182,14 +182,14 @@ Step 3.6 looks at the documents of the whole branch either way.
 
 Kangentic tracks a task's work by the local branch name stored in `tasks.branch_name`. The worktree
 folder no longer depends on the branch. It is chosen once, as the task's number, and never moves
-(`taskWorktreeFolderFor` in `src/main/git/task-worktree-folder.ts`). But on a Done->back round-trip
-`createWorktree` (`src/main/git/worktree-manager.ts`) looks up the stored name with
+(`task_worktree_folder_for` in `crates/main/git/core/src/task_worktree_folder.rs`). But on a Done->back round-trip
+`create_worktree` (`crates/main/git/worktrees/src/worktree_manager.rs`) looks up the stored name with
 `rev-parse --verify`. A renamed LOCAL branch no longer matches, so it cuts a NEW branch off the base
 and the task's commits are left behind. We therefore NEVER rename the local branch.
 
 A branch only needs to look professional where it is PUBLIC: the remote branch and the PR head. We
 push the unchanged local branch to a clean remote name and open the PR from that. PR state resolves
-by `pr_number` (branch-independent; `src/main/pr/pr-linking.ts`), so the local-vs-remote name
+by `pr_number` (branch-independent; `crates/main/pr/src/linking.rs`), so the local-vs-remote name
 mismatch is a non-issue once Step 5b links the number.
 
 Compute `<branch>`, the clean public name. The local HEAD is the push SOURCE and is never touched:

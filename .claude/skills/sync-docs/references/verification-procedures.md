@@ -1,140 +1,63 @@
-# Verification Procedures
+# How to compare a list with its doc
 
-Step-by-step extraction instructions for each anchor type. Used by the `doc-auditor` agent.
+For the `doc-auditor` agent. The files and the docs of each anchor are in [anchors.md](anchors.md).
 
-Where a step names a file of `src/`, read the Rust file that the first table of [anchors.md](anchors.md) has for it. The docs follow that
-one. The file of `src/` is the original to compare it with.
+## In general
 
-## Multi-Doc Anchors
+1. Read the source file and take out every item, with its line.
+2. Read the target doc and find the table or list that holds these items.
+3. Report what is in the source and not in the doc (missing), and what is in the doc and not in the source (extra).
+4. Where `src/` still has the original, compare the Rust list with it too. A difference there is a finding of its own.
 
-When an anchor maps to multiple target docs, one doc is the **canonical** location (marked in the anchor table) and the others should contain only a cross-reference link. The auditor verifies the full table exists in the canonical doc and that secondary docs link to it rather than duplicating content.
+**Several docs.** One is marked as canonical and holds the whole list. The others link to it. Where the anchor says that
+another doc holds the same values too, both have to be complete.
 
-## Concept Folder Targets
+**A folder as the target** (`architecture/ipc/`, `integrations/mcp-server/`). Glob its `*.md`, leave out `index.md`, and read each concept that
+the anchor names, or whose `sources:` names the file. What is specific to an agent is in that agent's own concept. The
+YAML at the top of a concept is never part of the list.
 
-Every doc in `docs/` is a concept, and some anchors are split across several of them rather than
-one file. A target that names a folder (`architecture/ipc/`, `integrations/mcp-server/`) or a set
-of concepts means: Glob that folder's `*.md`, skip `index.md`, and read every concept the anchor
-table names, or every concept whose `sources:` names the file you are checking. The per-agent
-tables (Permission Modes, Command Building) live in each adapter's own concept under
-`docs/integrations/agents/`, each IPC group in exactly one of the `docs/architecture/ipc/`
-concepts, and each table's schema in one of the `docs/database/` table concepts. The YAML
-frontmatter at the top of a concept is metadata, never part of the enumeration being compared.
+## An enum
 
-## Type Union Anchors
+1. Find `enum <Name>` in the file.
+2. Take the text of each variant, and not its Rust name. In `crates/shared/types` it stands beside the variant.
+3. Compare with the doc.
 
-**Applies to:** `PermissionMode`, `ActionType`, `SessionStatus`, `SessionRecordStatus`, `SwimlaneRole`, `SuspendedBy`, `ThemeMode`
+## A struct or the settings
 
-1. Read `src/shared/types.ts`
-2. Find the `type X =` declaration
-3. Extract each `|`-separated variant (strip quotes for string literals)
-4. Read the target doc file
-5. Search for a table or list that enumerates these variants
-6. Compare: report any variants in source but not in doc (missing) or in doc but not in source (extra)
+1. Find `struct <Name>`. A field's name in a file or message is the camelCase of the Rust name, unless a `serde` attribute gives another.
+2. For `AppConfig` go into each nested struct and write its fields as a path, such as `terminal.fontSize`.
+3. Take the default of each from the `Default` in the same file.
+4. Compare the paths and the defaults with the tables of `docs/settings/app-config.md`. For `BoardConfig` and `BoardColumnConfig` it is
+   `docs/settings/board-config.md`.
 
-## Object Const Anchors
+## Messages
 
-**Applies to:** `EventType`, `HookEvent`, `EventTypeActivity`
+1. Read `channels!` in `crates/shared/types/src/ipc.rs`. A comment such as `// Projects` begins a group.
+2. Count the texts of each group.
+3. Find the group in one of the three concepts of `docs/architecture/ipc/`.
+4. Compare the texts, and the count in the group's heading.
 
-1. Read `src/shared/types.ts`
-2. Find the `const X = {` or `const X: Record<...> = {` declaration
-3. Extract each top-level key
-4. Read the target doc file
-5. Search for a table or list that enumerates these keys
-6. Compare: report missing and extra keys
+## The database
 
-## Config Anchors
+**Tables.** `project.sql` and `global.sql` hold each table as it is now. Take the columns of each `CREATE TABLE` with type and
+constraints, and compare them with the table's section in `docs/database/`.
 
-**Applies to:** `AppConfig`, `DEFAULT_CONFIG`, `pickOverridableSubset`, `BoardConfig`, `BoardColumnConfig`
+**First rows.** `upkeep.rs` puts in the default columns (name, role, position, `is_archived`). No action, transition or automation is among them. Compare with
+Default Seed Data in `docs/database/storage-model.md`.
 
-### AppConfig / DEFAULT_CONFIG
-1. Read `src/shared/types.ts`
-2. Find the `AppConfig` interface and `DEFAULT_CONFIG` object
-3. Recursively flatten to dot-paths (e.g., `terminal.fontSize`, `board.columns`)
-4. Note default values from `DEFAULT_CONFIG`
-5. Read `docs/settings/app-config.md`
-6. Find the config keys table
-7. Compare: report missing dot-paths and any default values that differ
+**Repairs.** Compare what `upkeep.rs` changes in an older file with `docs/database/migrations.md`.
 
-### BoardConfig / BoardColumnConfig
-1. Read `src/shared/types.ts`
-2. Find the `BoardConfig` and `BoardColumnConfig` interfaces
-3. Extract each field name and type
-4. Read `docs/settings/board-config.md`
-5. Find the board config section
-6. Compare: report missing fields
+## Settings
 
-## IPC Channel Anchors
+**Tabs.** Take the label, `category` and `tier` of each tab in `settings_tabs.rs`, in order. Compare with `docs/user-guide/settings.md` and
+`docs/settings/settings-panel.md`, the split between a project's tabs and the others included.
 
-1. Read `src/shared/ipc-channels.ts`
-2. Extract all string values from the `IPC` object, preserving the comment-header grouping
-3. Count channels per group
-4. Read `docs/architecture/ipc/board-channels.md`, `session-channels.md` and `app-channels.md`
-5. Find the IPC channel tables (one section per group, each group in exactly one of the three)
-6. Compare per group:
-   - Missing channels (in source but not in doc table)
-   - Extra channels (in doc but not in source)
-   - Group count mismatches
+**Registered settings.** Take the key, label and tab of each entry in `settings_registry.rs`, and compare the keys with `docs/settings/app-config.md`.
 
-## Database Schema Anchors
+## Template variables
 
-### Table Schemas
-1. Read every file in `src/main/db/migrations/` (`global-schema.ts`, `project-schema.ts`, `default-data.ts`, `spawn-agent-config-migration.ts`, and any future migration file). Note: `src/main/db/migrations.ts` is only a 2-line re-export shim -- the real content lives in the directory.
-2. Walk all migrations in order
-3. For each `CREATE TABLE`, extract all column definitions (name, type, constraints)
-4. For each `ALTER TABLE ... ADD COLUMN`, add the column to the table
-5. Build cumulative schema per table
-6. Read `docs/database/board-tables.md`, `session-tables.md` and `knowledge-graph-tables.md` (the
-   per-project tables) and `docs/database/storage-model.md` (the global tables)
-7. Find each table's schema section (one heading per table)
-8. Compare: report missing columns, extra columns, type mismatches
+**Shortcuts.** Take the names from `template_vars.rs` and compare them with Shortcuts in `docs/settings/board-config.md`. No other doc lists them.
 
-### Seed Data
-1. In the migration files (especially `default-data.ts`), find all `INSERT` statements in migration functions
-2. Extract the default swimlanes (name, role, position, `is_archived`). No actions, transitions or
-   automations are seeded, so there is nothing else to extract
-3. Read `docs/database/storage-model.md`
-4. Find the seed data section
-5. Compare: report missing or changed seed entries
-
-### Migration List
-1. Count all migrations and extract their descriptions (from comments or function names)
-2. Read `docs/database/migrations.md`
-3. Find the migration history section
-4. Compare: report missing migrations
-
-## UI Anchors
-
-### Settings Tabs
-1. Read `src/renderer/components/settings/settings-tabs.ts`
-2. Find the `SETTINGS_TABS` array definition
-3. Extract each tab's label/id and note its `category` ('project' vs 'system') and `tier`
-4. Read `docs/user-guide/settings.md` and `docs/settings/settings-panel.md`
-5. Verify all tabs are documented and the project/shared split is described correctly
-6. Compare: report missing tabs
-
-### Settings Registry
-1. Read `src/renderer/components/settings/settings-registry.ts`
-2. Extract each registered setting entry (key, type, label, tab)
-3. Read `docs/settings/app-config.md`
-4. Find the key tables (one section per key group)
-5. Compare: report missing registry entries
-
-## Shortcut Template Variable Anchors
-
-1. Read `src/renderer/utils/template-vars.ts`
-2. Extract all exported template variable names (`{{cwd}}`, `{{branchName}}`, `{{taskTitle}}`,
-   `{{projectPath}}`) and their descriptions
-3. Read `docs/settings/board-config.md#shortcuts` (canonical)
-4. Compare: report missing variables. `docs/architecture/automations/transition-engine.md` and `docs/integrations/agents/adapter-interface.md`
-   only cross-reference this system with a link - they do not enumerate it.
-
-## Task Template Variable Anchors (auto_command / spawn_agent promptTemplate)
-
-1. Read `src/shared/templates/task-template-vars.ts` (`TASK_TEMPLATE_VAR_NAMES` / `TASK_TEMPLATE_VARS`)
-2. Extract every keyword name (currently 28) and their `chip`/`description` fields
-3. Read `docs/architecture/automations/transition-engine.md` ("## Template Variables", canonical) and
-   `docs/architecture/system-overview.md` (the "Template variables available" line, cross-reference)
-4. Compare: report any chip missing from either doc, or documented with stale prose (e.g.
-   describing `{{baseBranch}}` as resolving empty rather than falling back to the effective
-   project default). `tests/unit/task-template-vars-parity.test.ts` runs this same check
-   mechanically in CI.
+**Tasks.** Take the names from `crates/shared/domain/src/templates/vars.rs`. Compare them with Template Variables in
+`docs/architecture/automations/transition-engine.md` and with the line "Template variables available" in `docs/architecture/system-overview.md`. Read the text beside each
+name too: `{{baseBranch}}` falls back to the project's default and is not empty.

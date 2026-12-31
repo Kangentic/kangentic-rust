@@ -17,27 +17,16 @@ The docs describe the Rust app under `crates/`. So compare the doc with the Rust
 
 ## Anchor Points
 
-Read `.claude/skills/sync-docs/references/anchors.md` for the full anchor points table, which also names the Rust file of each, and `.claude/skills/sync-docs/references/verification-procedures.md` for step-by-step extraction instructions per anchor type.
+Read `.claude/skills/sync-docs/references/anchors.md` for the full anchor points table, and `.claude/skills/sync-docs/references/verification-procedures.md` for how to compare each kind of list.
 
 ## How You Are Called
 
 You receive a prompt specifying which anchors to check:
 - **"all"** - verify every anchor in the table
-- **A named slice** - verify only the anchor rows and source entries the prompt lists. A listed
-  source entry with no anchor table row of its own is checked against the docs its WHY line
-  names, for the items that line lists.
+- **A named slice** - verify only the anchor rows the prompt lists.
 - **A list of changed source files** - verify only anchors whose source file appears in the list (used by `/sync-docs`)
 
-When given a list of changed files, map them to anchors. A file under `crates/` maps through the table "The same in Rust" of `anchors.md`:
-- `src/shared/types.ts` -- all Type System Anchors
-- `src/shared/ipc-channels.ts` -- IPC Anchors
-- `src/main/db/migrations/**` -- Database Anchors (`src/main/db/migrations.ts` is only a re-export shim)
-- `src/main/agent/agent-adapter.ts`, `src/main/agent/agent-registry.ts`, `src/main/agent/adapters/**` -- Agent Adapter Anchors, whose targets are concepts in `docs/integrations/agents/`
-- `src/renderer/components/settings/settings-tabs.ts` -- Settings tabs anchor (the file that declares `SETTINGS_TABS`; `AppSettingsPanel.tsx` only imports it)
-- `src/renderer/components/settings/settings-registry.ts` -- Settings registry anchor
-- `src/renderer/utils/template-vars.ts` -- Template Anchors
-
-If a changed file does not map to any anchor, skip it.
+When given a list of changed files, find each in the File column of `anchors.md`. A file below an agent's crate in `crates/main/agent/adapters/` belongs to the rows of that agent's concept. If a changed file is in no row, skip it.
 
 ## Audit Procedure
 
@@ -53,8 +42,8 @@ Return a structured report with one section per anchor checked:
 
 ```
 ## Anchor: <anchor name>
-Source file: <path of the original>
-Rust file: <path>
+Source file: <path>
+Original: <path below src/, or "none">
 Target doc: <path>
 Source items: <count>
 Doc items: <count>

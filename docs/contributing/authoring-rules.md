@@ -10,16 +10,16 @@ sources:
 # Authoring a rule
 
 When you codify a new convention, add it as a `.claude/rules/*.md` file following the existing ones
-(for example `board-config-parity.md`).
+(for example `rust-board-fields.md`).
 
 1. **One concern per file**, with a descriptive kebab-case filename.
 2. **Decide loading, and measure what it costs.** Always-on rules (no frontmatter) load every
    session, so reserve them for universal, file-independent conventions (tool use, house style,
-   security); we run 4, totalling about 12k characters. Everything subsystem-specific gets `paths:`
+   security); we run 4, totalling about 14k characters. Everything subsystem-specific gets `paths:`
    frontmatter so it loads only when a matching file enters context. The number to watch is not that
    always-on count but the union an ordinary edit pulls in, because a rule scoped to `crates/renderer/**`
-   matches every screen. Measured on 2026-09-21 on the code of 0.74.0, an edit of a board card loaded 129k
-   characters of CLAUDE.md plus rules, and one of the terminals 65k. `node scripts/measure-rule-load.js` prints it
+   matches every screen. Measured on 2026-12-31, an edit of a board card loads 78k
+   characters of AGENTS.md, CLAUDE.md and rules, and one of the terminals 70k. `node scripts/measure-rule-load.js` prints it
    per subsystem (`--verbose` names each rule). Run it when you add a rule or widen a glob. If your
    change moves a subsystem's number a lot, narrow the glob or split the rule rather than accepting
    it. This is a procedure, not a gate: there is no measured point at which the union starts hurting,

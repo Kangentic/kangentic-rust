@@ -9,8 +9,8 @@ which adds the few notes that apply only to Claude Code.
 ## This repository is the Rust port of the desktop app
 
 It began on 2026-12-23 as a copy of the Kangentic desktop repo at `ce556826c` (0.74.0), and moves the app
-from Electron to Rust. Every section below this one describes the Electron code. Where a later
-section disagrees with this one, this one wins.
+from Electron to Rust. The sections below this one describe the app in `crates/`. Where one of
+them disagrees with this one, this one wins.
 
 - **The goal is 1:1 parity with 0.74.0.** The port does what that version does, bugs included: no new
   feature, no redesign, no renamed setting, no reworded text. When the original looks wrong, port it
@@ -25,7 +25,7 @@ section disagrees with this one, this one wins.
   The port is compared with Electron 0.74.0 on the same computer: start time, memory, processor use, typing
   delay, drag smoothness, install size.
 - **The Electron code is a frozen reference.** `src/` stays byte-identical to `ce556826c`. Never edit
-  it, or a test of it, to make the port pass. The path-scoped rules in `.claude/rules/` describe that
+  it, or a test of it, to make the port pass. The older path-scoped rules in `.claude/rules/` describe that
   code: carry over the behavior they protect, not the file layout or the TypeScript way of doing it.
 - **To port something,** follow `.claude/skills/port-module/SKILL.md`.
 - **The Rust lives in `crates/`,** in the folders of `src/`: `src/main/git` is in `crates/main/git/`. What stands in for
@@ -104,92 +104,62 @@ follow [CONTRIBUTING.md](CONTRIBUTING.md). The maintainers' board tasks have the
   `.github/pull_request_template.md`, with its sections and checklist filled in.
 - **Ready, not draft.** Open the PR only when it is ready for review. Never open a draft PR.
 
-## Tech Stack
+## Tech stack
 
-- **Runtime:** Electron 45 + Node 24
-- **Frontend:** React 19, Zustand, Tailwind CSS 4, Lucide React icons
-- **Backend:** better-sqlite3, node-pty, git through the pty host
-- **Build:** Vite (renderer), esbuild (main/preload), electron-builder (packaging)
-- **Testing:** Playwright with Electron support
-- **Package:** NSIS (Windows), DMG (macOS), deb/rpm (Linux)
+- **Language:** Rust, edition 2024. The page is Rust too, compiled to WebAssembly
+- **Page:** Dioxus, Tailwind CSS 4, icons from Lucide
+- **Window:** Tauri's crates, with a bundled Chromium (CEF) that draws the page and the Browser panes
+- **Core:** Tokio, SQLite through `rusqlite`, git as a program
+- **Tests:** `cargo test`, a browser for the screens, Docker for what starts agents
+- **Packages:** NSIS (Windows), DMG (macOS), deb and rpm (Linux), built by the app's own `package` command
 
-## Project Structure
+## Project structure
 
 ```
-crates/           # The Rust port, in the folders of src/. main/run-guard/ keeps it off live data
-build/            # Platform-specific signing & entitlement files
-config/           # Vite configs (renderer, used by scripts/dev.js)
-packages/
-  launcher/       # Public npm package ("kangentic") - thin npx installer
-    bin/          # kangentic.js launcher script
-  protocol/       # Public npm package ("@kangentic/protocol") - shared mobile bridge
-                  #   wire schema, Noise crypto, capability verbs (desktop + future mobile app)
-src/
-  main/           # Electron main process
-    agent/        # Agent adapter system
-      shared/     # Shared utilities (interpolateTemplate, resolveBridgeScript, execVersion)
-      adapters/   # Per-agent subfolders (claude/, codex/, gemini/, qwen-code/, opencode/, aider/)
-      commands/   # MCP command handlers
-    automations/  # Column automation adapter system (mirrors agent/, boards/, pr/)
-      shared/     # AutomationAdapter contract, context, errors, describe helpers
-      adapters/   # Per-type subfolders (send-message/, run-script/, webhook/, notify/, move-to-column/, legacy/)
-      automation-registry.ts  # Central AutomationRegistry + automationRegistry singleton
-    boards/       # Board integration adapter system (mirrors agent/)
-      shared/     # BoardAdapter interface + auth, mapping, download, rate-limit helpers
-      adapters/   # Per-provider subfolders (github-issues/, azure-devops/, jira/, etc.)
-      board-registry.ts  # Central BoardRegistry + boardRegistry singleton
-    db/           # SQLite database, migrations, repositories
-    transition-engine/  # Transition engine (action execution)
-    git/          # Worktree manager
-    held-messages/  # Messages held for a task with no running agent, sent in its next agent's opening message
-    ipc/          # IPC handler registration
-    platform/     # OS power holds while agents run: the macOS App Nap activity, Stay awake
-    mobile-bridge/  # Mobile companion app bridge: identity, signed roster, QR pairing,
-                    #   capability router, relay transport client (consumes @kangentic/protocol)
-    project-ownership/  # Whether this instance owns a project's folder (token + marker), and the set-aside the sweep moves to
-    pr/           # PR subsystem (mirrors agent/boards): shared/ contract + errors,
-                  #   adapters/github/ connector, pr-registry, linking, refresh, scheduler
-    pty/          # PTY session manager, shell resolver
-    running-work-approval/  # The owner's yes, read from the conversation, before an agent resets running tasks
-    stop-script/  # A project's Stop script: after an idle pause, before every reap
-    workflows/    # Linked tasks that run on their own: pure engine/ core (starts, lock) + main host,
-                  #   turn-end step check, operations behind the kangentic_*_workflow MCP tools
-  preload/        # Context bridge (preload.ts)
-  renderer/       # React UI
-    components/   # Board, dialogs, layout, terminal, sidebar
-    hooks/        # useTerminal
-    stores/       # Zustand stores (board, config, project, session)
-  shared/         # Code two processes run: types.ts, ipc-channels.ts, and one folder per domain
-                  #   (agent/, git/, workflows/...), named after its src/main or renderer folder
-  artifact-viewer/  # The canvas viewer page the loopback artifact server serves
-  locales/        # Lingui PO catalogs, one per area per locale (lingui.config.ts)
-tests/
-  e2e/            # Playwright E2E tests
-scripts/          # Build and dev scripts
+crates/             # The app
+  app/              # The program: the window, the page with every screen, `live`, `preview`, `package`
+  main/             # What runs behind the window, one folder for each subsystem
+    core/           #   connects the parts and answers the page
+    program/        #   what each process knows of itself: data folder, kind of build
+    run-guard/      #   keeps the app off live data and off programs it did not start
+    agent/          #   starting and watching agents, one crate for each in adapters/, the MCP server
+    pty/            #   terminals and sessions
+    activity-engine/  transition-engine/  automations/  workflows/   # busy or waiting, a move, what a column does
+    db/  config/  git/  ipc/       # tables, settings and board file, worktrees, the handlers of the messages
+    browser/  remote/  retrieval/  transcription/  mobile-bridge/  boards/  pr/  artifacts/ ...
+  renderer/         # The screens: kit/ (look, icons), components/, stores/, hooks/, utils/, window-manager/
+  shared/           # What core and page both use: types/, domain/, content/, i18n/ and the links between them
+  libraries/        # What stands in for a JavaScript library. None knows anything of the app
+  protocol/         # What phone and desktop say to each other
+  artifact-viewer/  # The page of a saved canvas, and the table of all messages
+  devtools/         # The inspection server, in development builds only
+  port-tools/       # What tests, measures and checks. None of it ships
+src/                # The Electron app of 0.74.0, unchanged, to compare with
+tests/              # app/ has the lists of the Rust app's tests. The rest is of src/, the scripts and the docs
+demo/               # The web demo: the app's screens in a plain browser
+docs/               # Start at docs/index.md
+packages/           # The npm packages: launcher/ ("kangentic") and protocol/ ("@kangentic/protocol")
+scripts/            # Check, preview, measure and record. `port-*` is for the Rust app
+build/              # What an installer needs beside the program. Some files are of the Electron app's packaging
+vendor/             # Code of others that we changed
 ```
+
+The [developer guide](docs/contributing/developer-guide.md) says what is in each folder of `main/`.
 
 ## Commands
 
-- `npm start` - **Never run it here** (see the first section). It starts development mode on the live
-  app's data folder; `/preview --electron` runs the same thing on a folder of its own
-- `npm run build` - Production build to `.vite/build/`
-- `npm test` - Run all Playwright E2E tests
+- `node scripts/port-preview.mjs --live` - The app, up to date with this checkout while you work. `/preview` opens one beside it with data of its own
+- `cargo test -p <crate> <name>` and `cargo clippy --all-targets -p <crate>` - Tests and lints of one crate
+- `node scripts/port-spec.mjs <files>` - Some screen tests. `node scripts/port-box.mjs ignored <crate>` plays what needs the container
+- `node scripts/port-format.mjs` - Formats what changed
+- `cargo tools` - Lists the checks of this repo that are written in Rust
+- `cargo run -p kangentic-app -- package` - Builds the installer of this system
+- `npm run build:demo` - The web demo into `dist/demo/`. `npm run test:demo` plays its tests, `npm run demo:serve` serves it (`demo/README.md`)
+- `npm start` - **Never run it here** (see the first section). It starts the Electron app on the live app's data
 
-- `npm run i18n:extract` - Update the PO catalogs after adding, changing or removing UI text;
-  `npm run i18n:check` is the gate CI and the release build run (`.claude/rules/i18n.md`)
-- `npm run package` - Package for distribution (unpacked directory)
-- `npm run make` - Build installer (NSIS on Windows, DMG on macOS, deb/rpm on Linux)
-- `npm run build:demo` - Build the renderer for a plain browser into `dist/demo/` (the web demo
-  the site and docs embed; see `demo/README.md`). `npm run test:demo` smoke-tests that build;
-  `npm run demo:serve` serves it for a manual look (open `/demo/stage.html`); `npm run demo:measure`
-  reports its weight and boot timings; `npm run demo:posters` shoots the docs poster set from it
-  and zips it with a manifest (the `demo-posters-<version>.zip` release asset). This is the WEB
-  build, not `/preview`, which launches a desktop app and serves none of it.
+All others are in [Working on the Rust app](docs/contributing/rust-app.md).
 
-**Worktrees need `npm install`:** Git worktrees do not share `node_modules/` with the main
-repo. Always run `npm install` in a worktree before running any npm scripts (`npm run
-typecheck`, `npm run build`, `npx playwright test`, etc.). Without it, binaries like `tsc`
-won't be found.
+**Worktrees need `npm install`** before any npm script, because git worktrees do not share `node_modules/`. Building and running the app needs none.
 
 **Never run `npm ci` in a worktree whose `node_modules` is a link.** `/preview --electron` makes it a junction
 into the main checkout. Measured on npm 12, `npm ci` there exits 0 and empties the main checkout's
@@ -198,11 +168,9 @@ Write no script of your own below such a link either: it lies outside your workt
 card stands still. It goes in your scratchpad.
 
 **Background servers carry `--kangentic-no-activity-hold`:** a server or watcher you start in
-the background and leave running (`npm run demo:serve`, a scratchpad HTTP server) puts that
-flag in its command, as a trailing shell comment when the program rejects unknown flags
-(`npm run demo:serve # --kangentic-no-activity-hold`). Without it the activity engine holds the
-task active for as long as the server lives: the board shows it working through every Stop,
-and the column's On agent turn end automations never run.
+the background and leave running puts that flag in its command, as a trailing shell comment when the
+program rejects unknown flags (`npm run demo:serve # --kangentic-no-activity-hold`). Without it the
+board shows the task working through every Stop, and the column's On agent turn end automations never run.
 
 ## Docs
 
@@ -214,49 +182,32 @@ source file maps to.
 
 ## Architecture
 
-### Data Flow
-1. User drags a task between columns (swimlanes)
-2. `TASK_MOVE` IPC handler fires in main process
-3. The priority ladder decides the task's session (reset, suspend, keep, or respawn), and the
-   destination column's automations run
-4. A column that runs an agent starts it through `spawnAgent`: the agent's adapter builds its
-   CLI command, and the PTY session runs in the pty host
-5. Terminal output streams to renderer via IPC
+The app is one program that starts itself again for each process it needs. **The window** holds the page. **The core** has the
+databases, git, the sessions and the MCP server, and goes on with the agents when the window closes. **The terminal host** has
+every terminal. Workers for search and dictation start when they are needed.
+[System overview](docs/architecture/system-overview.md) has the rest.
 
-### Key Patterns
-- **IPC channels** defined in `src/shared/ipc-channels.ts` - single source of truth. Wiring an
-  endpoint through all 7 layers: see `.claude/rules/ipc-7-layer-parity.md`.
-- **Stores** use Zustand with IPC bridge: renderer store calls `window.electronAPI.*`, main
-  process handles via `ipcMain.handle`
-- **PTY sessions** handle cross-platform shells (PowerShell needs `& ` prefix, WSL splits into
-  exe + args, fish/nushell skip `--login`)
-- **Claude CLI** is invoked with `cwd` set to the project directory (or worktree path) so that
-  `.claude/`, `CLAUDE.md`, and commands are loaded into context
-- **HMR / dev-mode parity** - The team dogfoods Kangentic from `npm start` daily, so dev mode
-  must be visually and behaviourally indistinguishable from a production boot. Patterns A
-  through D and their enforcement: `.claude/rules/hmr-patterns.md`.
-- **Command Terminal** - Ctrl+Shift+P opens one panel: a rail (Add terminal, Earlier
-  conversations) beside up to four auto-tiled "transient" sessions, hosted in a SECOND window-manager
-  layer (`components/command-bar/`) separate from the board task-detail layer. Windows are keyed
-  by a durable SLOT, geometry is global but population is per-project (reconciled before the
-  layer mounts), a reattach NEVER fetches or checks out, the branch is a per-project fact
-  re-derived by one layer bridge, ended conversations are recorded and resumable, and the panel
-  can move to a window of its own but never shows in both.
-  Rules: `.claude/rules/command-terminal.md`. Design history: [docs/architecture/renderer/command-terminal.md](docs/architecture/renderer/command-terminal.md).
-- **Activity marks** - The fifteen activity glyphs are owned upstream in
-  `@kangentic/branding`, NOT hand-authored here, and render only through
-  `components/ActivityMark.tsx`. Motion is always on a COMPOSITED property, marks are
-  `currentColor` only (the call site supplies the tone), and an icon that changes ELEMENT TYPE
-  between states must render through `components/IconSlot.tsx` or it swallows the click.
-  Rules: `.claude/rules/activity-marks.md`. Design history: [docs/architecture/renderer/activity-marks.md](docs/architecture/renderer/activity-marks.md).
-- **Settings tab separator** - Each tab in `SETTINGS_TABS` (`settings-tabs.ts`) declares a
-  `category`: `'project'` tabs save per project and are hidden with no project open; `'system'`
-  tabs save to global config and work with no project open. There is no Global/Project scope
-  toggle. A setting's `tabId` must match its `scope` (`.claude/rules/settings-tab-scope.md`,
-  enforced by `tests/unit/settings-tab-scope-parity.test.ts`). Which tab holds what, the three
-  system tiers and why: [docs/settings/settings-panel.md](docs/settings/settings-panel.md).
+A move of a card:
 
-### Per-Project Directory
+1. The page moves the card at once and sends `task:move` to the core
+2. The core writes the place and runs the old column's On exit automations
+3. The priority rules decide the task's session (reset, suspend, keep, or start again)
+4. The new column's On enter automations run. The agent starts before the first one that needs it
+5. The terminal's output goes from the terminal host straight to the window
+
+### Key patterns
+
+- **Messages** between page and core have their names in `crates/shared/types/src/ipc.rs`. `/add-ipc-endpoint` goes through all layers.
+- **Stores** of the page are a `GlobalSignal` with a plain struct in it, so a live update keeps them.
+- **Outside access is behind a trait,** and the tests pass a fake.
+- **An agent's program** starts with the project's folder or the task's worktree as its folder, so that it finds `.claude/`, `CLAUDE.md` and its commands.
+- **Shells differ:** PowerShell needs `& ` in front, WSL is a program and its arguments, fish and nushell get no `--login`.
+- **People work in the app while it is updated live.** An update never closes a dialog and never loses typed text.
+- **The Command Terminal** (Ctrl+Shift+P) is a window layer of its own beside the one of the tasks: [Command Terminal](docs/architecture/renderer/command-terminal.md).
+- **Settings** save per project or for the whole app, by the tab they are in: [Settings panel](docs/settings/settings-panel.md).
+
+### Per-project directory
+
 All runtime data lives under `<project>/.kangentic/`, which ignores itself through its own
 `.gitignore`. Kangentic never edits the repo's tracked `.gitignore`; its local paths go in
 `.git/info/exclude`, once:
@@ -264,8 +215,7 @@ All runtime data lives under `<project>/.kangentic/`, which ignores itself throu
 - `sessions/<claudeSessionId>/` - per-session files (`settings.json`, `status.json`, `activity.json`)
 - `worktrees/<slug>/` - git worktree checkouts
 - `removed-worktrees/<folder>-<timestamp>-<random>/` - worktrees a Done move set aside, deleted in the background
-  while no Post-Worktree Script runs
-- `browser-annotations/<taskId>/` - a Browser pane's unsent annotations (`draft.json`) and their page captures
+- `browser-annotations/<taskId>/` - a Browser pane's unsent annotations and their page captures
 - `uploads/<time>-<uploadId>/` - a file a paired phone uploaded, kept a day unused or a week after it is pasted
 - `project-owner.json` - the marker that says which per-project database owns this folder
 - `artifacts/<taskId>/<artifactId>/` - pages and canvases agents saved: `artifact.json`, `original/`, `v<N>/`
@@ -274,72 +224,37 @@ All runtime data lives under `<project>/.kangentic/`, which ignores itself throu
 - `set-aside/<worktrees|tasks|artifacts>/<name>-<timestamp>-<random>/` - orphans the sweep moved aside, kept 14 days
 
 ### Database
-- Global DB (`<configDir>/index.db`) for projects list. configDir is `%APPDATA%/kangentic/`
-  (Win), `~/Library/Application Support/kangentic/` (Mac), `~/.config/kangentic/` (Linux)
-- Per-project DB (`<configDir>/projects/<projectId>.db`) for tasks, swimlanes, actions, sessions
-- Migrations run automatically on open
-- **Timestamps** are UTC ISO 8601 strings written via `new Date().toISOString()` (never SQLite
-  `DEFAULT CURRENT_TIMESTAMP` or naive strings). Display formatting is the renderer's job
-  (`src/renderer/lib/datetime.ts`). See `.claude/rules/utc-timestamps.md`.
+
+- `index.db` in the data folder has the list of projects, and `projects/<projectId>.db` each project's tasks, columns and sessions.
+- The data folder of an installed Kangentic is its configDir: `%APPDATA%/kangentic/` (Win), `~/Library/Application Support/kangentic/`
+  (Mac), `~/.config/kangentic/` (Linux). The Rust app never opens it. Its own is `kangentic-port`, in the system's place for app data.
+- What a file from 0.74.0 lacks is added when it opens: [Migrations](docs/database/migrations.md).
+- **Timestamps** are UTC text in ISO 8601 with milliseconds and a `Z`, never a default of SQLite. Only the page formats them for people.
 
 ### Testing
 
-The Rust app: `cargo test`, and `crates/port-tools/screen-tests/` with what is left in `tests/app/` (`npm run test:screens`, and `npm run test:end-to-end` in
-the container). Where a test goes: [docs/contributing/rust-app.md](docs/contributing/rust-app.md). The Electron app has three tiers (unit / UI / E2E), in
-[docs/contributing/developer-guide.md](docs/contributing/developer-guide.md). The scoped-run discipline
-below is the part that must stay in context.
+What the app does stands in `tests/app/tests-plan.json`, one row for each behavior with the tests that prove it. A new behavior
+comes with its row. Where a test goes: `.claude/rules/test-value.md` and [Working on the Rust app](docs/contributing/rust-app.md#tests).
+The Electron app's tests are frozen with it, and no pull request plays them.
 
-#### The board test gate (Testing and Merge columns)
+**The board's gate.** Testing runs `/pull-request` (rebase, push, open the pull request, fix what its checks find). Merge runs
+`/merge-pull-request` (merge when green and up to date, then fast-forward local `main`), one task at a time. Before them Code Review
+runs `/code-review` in the task's worktree and commits its own `*(review)` pass, which is expected, then ends Ready or Blocked.
+[Board test gate](docs/contributing/board-test-gate.md) has the reasons.
 
-**Testing** runs `/pull-request` (rebase, push, open the pull request, fix what its checks find) and
-**Merge** runs `/merge-pull-request` (merge it when it is green and up to date, then fast-forward
-local `main`). Only Merge takes one task at a time. Upstream, the **Code Review** column runs
-`/code-review` in the task's own worktree and commits its own `*(review)` pass, which is expected,
-then ends Ready or Blocked. `/test` is for manual local runs only. What each column runs and why:
-[docs/contributing/board-test-gate.md](docs/contributing/board-test-gate.md).
+**While you work, stay with what you changed.** Run the tests you wrote or changed, by name, and one existing test that your change
+touches. The check of the pull request is the full one.
 
-#### When to test
-
-`/test` is the full local gate (typecheck, build, then unit + UI + E2E, all tests, no selection
-heuristic), run manually when you want it; `/test quick` runs unit + UI only for the fast inner
-loop. Full-tier runs are reserved for the `/test` command or explicit user request. While working on
-a task, stay scoped to what you changed - the check of the pull request is the full gate.
-
-**Always fine:**
-- `npm run typecheck` - run freely at any point.
-- Running tests you just added or modified, scoped to those files:
-  - `npx vitest run tests/unit/my-new.test.ts`
-  - `node scripts/port-spec.mjs my-new`
-- Single-file validation of an existing test directly affected by your change (same scoped form).
-
-**Never run unless the user explicitly asks, or `/test` is executing:**
-- `npm test`, `npm run test:screens`, `npm run test:end-to-end`
-- `npm run test:unit` (unscoped vitest)
-- `npx vitest run` (no file path)
-- `npx playwright test` and `npx playwright test --project=ui` (no spec path)
-
-If a run would execute tests you did not add or modify, it is a full-tier run. Stop and let
-`/test` handle it.
-
-**Full validation** is the check of the pull request, or the `/test` command for a manual run.
-
-### Performance
-
-Terminal ownership handoff (one xterm per session, enforced via `dialogSessionIds`), the
-activity-log event pipeline (hook -> event-bridge.js -> JSONL -> store, replacing an aggregate
-terminal), WebGL rendering with automatic canvas fallback, and 200ms PTY resize debouncing.
-Details: [docs/architecture/sessions/terminal-ownership.md](docs/architecture/sessions/terminal-ownership.md),
-[docs/architecture/sessions/output-streaming.md](docs/architecture/sessions/output-streaming.md) and
-[docs/architecture/system-overview.md](docs/architecture/system-overview.md).
+**Never run unless the user asks, or `/test` is executing:** `cargo test` without `-p`, `npm run test:screens`, `npm run test:end-to-end`,
+`npm test`, `npm run test:unit`, `npx vitest run` with no file, `npx playwright test` with no spec.
 
 ## Conventions
 
 Enforceable standards live as focused, auto-loaded rules in `.claude/rules/`. A rule without a
 `paths:` header loads every session; a rule with one loads when you touch matching files. Claude
 Code reads `.claude/rules/` directly. Cursor reads generated copies in `.cursor/rules/`, which
-`npm run cursor:rules` writes and every `npm install` and `npm start` refreshes. The copies are
-gitignored, so edit the `.claude/rules/` file, never the copy. Each rule names its enforcement (a
-`tests/unit/` test that runs in CI, and/or an auditor agent invoked during `/code-review`).
+`npm run cursor:rules` writes and every `npm install` refreshes. The copies are gitignored, so edit the
+`.claude/rules/` file, never the copy. Each rule names its enforcement.
 
 **Always-on rules:**
 - `writing-style.md` - no AI tells in authored prose; no em-dashes, en-dashes, `--`, or curly quotes.
@@ -357,72 +272,81 @@ indexes it and Cursor gets no copy.
 - `rust-board-fields.md` - each field of a column reaches the team's file and the tools or says why not, and a tool's path belongs to a named computer.
 - `rust-dev-tools.md` - the tools for developers are behind one feature: a preview has them in every part, and a build for users never does.
 - `rust-error-reports.md` - every program writes its failures down, only the core sends them, no word of the user is in one, and a release keeps its names.
-- `task-lifecycle-lock.md` - wrap per-task async mutation in `withTaskLock`.
-- `hmr-patterns.md` - dev-mode HMR parity patterns A through D.
-- `ui-conventions.md` - shared primitives, font floor, no hover-only controls, hover never the selected look, one icon per story, the 964x600 floor, brief copy that does not wrap.
-- `one-tooltip.md` - every tooltip is `Tooltip`; no native `title` anywhere in the renderer, truncated values included; no tip that repeats a visible label, and no "Click to...".
-- `toast-shape.md` - a toast reports only what the user cannot see (no success toast for a result already on screen); every toast is a title over one line; a timed toast has no button (its card may open its subject), a toast with a button is persistent.
-- `popover-escapes-clipping.md` - a menu popover portals to `document.body` with `strategy: 'fixed'`; `z-index` never escapes an overflow clip.
-- `light-dismiss-denylist.md` - clicking outside a task window closes it; overlays mount outside the `data-dismiss-layer` subtree.
-- `synchronous-shutdown.md` - the `before-quit` path is synchronous; only the bounded PTY exit drain may `preventDefault`.
-- `utc-timestamps.md` - DB writes use `new Date().toISOString()`.
-- `guarded-sync-writes.md` - a synchronous write is routed through `safeWriteJson` or marked `// sync-write-ok:` with a reason.
-- `error-reporting.md` - a catch reports, rethrows, or says `// report-ok:` why not; a report sends a fixed message, enum tags and no user text, never from a worker.
-- `ipc-7-layer-parity.md` - wire an IPC endpoint through all 7 layers.
-- `shared-domain-folders.md` - `src/shared` holds only code two processes run, in domain folders with no barrels, importing no main, renderer, Electron or Node module.
-- `project-scoped-ipc.md` - renderer-driven task/session mutations forward an explicit interaction-time `projectId`.
-- `esbuild-cjs-imports.md` - ES `import`, not bare `require()`, in bundled main/preload code.
-- `dependency-block-parity.md` - `dependencies` is the esbuild externals plus what `electron-builder.yml` names; everything bundled is a devDependency.
-- `agent-adapters-boundary.md` - no agent-name branching outside `src/main/agent/adapters/`.
-- `automation-adapters.md` - an automation type is declared once in `AUTOMATION_MANIFEST`; the runner owns escaping, timeouts, and retry.
-- `cli-features-over-custom-layers.md` - do not shadow an agent CLI's native controls.
-- `dev-tooling-build-exclusion.md` - dev tooling is build-excluded via `__KANGENTIC_DEV__`.
+- `terminals.md` - the terminal host waits for nothing, a session ends in one way, and only a task's own programs end with it.
+- `browser-panes.md` - one way to drive a page, one place that copies cookies, a window that keeps its page, and what a click outside closes.
+- `screen-controls.md` - one control for one job: menus, dialogs, tooltips, shortcuts, toasts, marks and the parts of a settings tab.
+- `stored-data.md` - times in UTC, a failed write that is told, a format number for the team's file, and only a proven owner deletes.
+- `search-and-dictation.md` - the index, the embedding and the speech library stay in their workers.
+- `boards-and-tools.md` - what a new board service, automation, tool or agent model brings with it, and what the rpm needs.
+- `test-value.md` - what earns a test, which tier it belongs to, and what earns a CI job.
 - `docs-stay-in-sync.md` - what a page of `docs/` tells changes with the code, before the first push.
-- `protocol-release-parity.md` - `crates/protocol` changes first, the package follows; each `protocol-v*` tag has a changelog entry.
-- `skill-authoring.md` - when to fork a skill and how to route agents.
-- `board-config-parity.md` - team-shared swimlane fields round-trip to `kangentic.json`.
-- `board-adapter-coverage.md` - a new board integration gets its docs row, and a browser sign-in its daily check row, owner steps and a pasted key beside it.
-- `external-scripts-parity.md` - unbundled bridge/plugin scripts register in `EXTERNAL_SCRIPTS` and are copied by both `build.js` and `dev.js`.
-- `activity-state-classification.md` - bucket `ActivityState` idle-vs-active only via `src/shared/activity-engine/activity-state.ts`.
-- `activity-marks.md` - marks come from `@kangentic/branding` via `ActivityMark`; composited motion only; `IconSlot` for element-type swaps.
-- `command-terminal.md` - slot-keyed windows in an auto-tiled panel, main-owned slots and cap, global geometry against per-project population, a reattach that never checks out, a terminal that ends when its agent exits, no pause that reaches one, a running terminal that survives a restart, resumable Earlier conversations, and a detached window that never shows beside the panel.
-- `board-completing-task-chokepoint.md` - hide in-flight Done-completing tasks at KanbanBoard's `tasksPerLane`, never per-lane.
-- `keybindings-registry.md` - shortcuts declared in `KEYBINDINGS` and bound via `useKeybinding`, not ad-hoc keydown listeners.
-- `keyboard-drag-intent.md` - `IntentKeyboardSensor` is the only dnd-kit keyboard sensor, and it arms only on Tab-placed focus.
-- `restore-no-animation-replay.md` - a project switch or restore paints flat: no entrance replay, no value pulse.
 - `cross-platform-parity.md` - code and tests behave identically on Windows/macOS/Linux/CI.
-- `browser-automation-driver.md` - one shipped CDP driver; every `kangentic_browser_*` tool routes through `withGuest`.
-- `mcp-tool-list-parity.md` - every registered MCP tool stays in sync with `MCP_TOOL_MANIFEST` and has a heading in a `docs/integrations/mcp-server/` concept.
-- `mcp-tool-host-values.md` - an MCP tool answers from the layer its fact belongs to: the host's path, pid or port for where the agent works, a labeled local value for this computer, `location` on each, and an input path is a host path for a remote project.
-- `mcp-column-field-parity.md` - every `Swimlane` field is a parameter of both MCP column tools, or classified unexposed with a reason.
-- `central-embedding-engine.md` - only `embed-engine.ts` embeds; call sites index and `markDirty()`, never embed inline.
-- `retrieval-out-of-process.md` - the index and agent transcript reads run in the `kangentic-retrieval` worker; main schedules and relays.
-- `pty-host-out-of-process.md` - every PTY and its per-chunk work run in the `kangentic-pty-host` utility process; main holds mirrors and async reads; keystrokes and echo ride each renderer's own port; the host's I/O thread starts no process.
-- `main-starts-no-process.md` - main starts no child process on its own thread; a start goes through an off-main drop-in, or is classified with its reason.
-- `dictation-out-of-process.md` - `sherpa-onnx-node` is imported only inside the `kangentic-dictation` utilityProcess worker.
-- `pop-out-surface-registry.md` - every `BrowserWindow` comes from `createWindow` or the pop-out manager, through the registries.
-- `spawn-entry-point-parity.md` - every agent spawn routes through `spawnAgent` / `prepareAgentSpawn` and `runSpawnPreamble`.
-- `project-folder-ownership.md` - only a database that proved it owns a folder sweeps it; a missing worktree never deletes a card; a read never copies settings into a project.
-- `linux-package-dependencies.md` - rpm dependencies are soname capabilities, never package names.
+- `web-demo-parity.md` - the web build is the real screens over a stand-in core.
+- `protocol-release-parity.md` - `crates/protocol` changes first, the package follows; each `protocol-v*` tag has a changelog entry.
 - `release-gates-fail-loudly.md` - a release-path step that guarantees something fails loudly when it cannot.
 - `scratch-probes.md` - a committed `scripts/probe-*` is named where its decision lives, or deleted; no probe runs on GitHub.
-- `task-template-vars-parity.md` - promptTemplate keywords are declared once in `TASK_TEMPLATE_VARS`.
+- `skill-authoring.md` - when to fork a skill and how to route agents.
+
+The rest describe the Electron code. A port keeps the behavior they protect, and the rules above say where it is held in Rust.
+
+- `task-lifecycle-lock.md` - wrap per-task async mutation in `withTaskLock`.
+- `hmr-patterns.md` - live updates keep the page's state.
+- `ui-conventions.md` - shared controls, font floor, no hover-only controls, the 964x600 floor, brief copy.
+- `one-tooltip.md` - every tooltip is `Tooltip`; no native `title`.
+- `toast-shape.md` - a toast reports only what the user cannot see, as a title over one line.
+- `popover-escapes-clipping.md` - a menu popover is drawn over the whole page.
+- `light-dismiss-denylist.md` - clicking outside a task window closes it.
+- `synchronous-shutdown.md` - the way out waits for nothing without a limit.
+- `utc-timestamps.md` - DB writes use `new Date().toISOString()`.
+- `guarded-sync-writes.md` - a failed write of a file never ends the app.
+- `error-reporting.md` - a catch reports, rethrows, or says why not.
+- `ipc-7-layer-parity.md` - wire an IPC endpoint through all 7 layers.
+- `shared-domain-folders.md` - `src/shared` holds only code two processes run.
+- `project-scoped-ipc.md` - a change that a user makes names the project they made it in.
+- `esbuild-cjs-imports.md` - ES `import`, not bare `require()`, in bundled code.
+- `dependency-block-parity.md` - which npm packages are `dependencies`.
+- `agent-adapters-boundary.md` - no agent-name branching outside the adapters.
+- `automation-adapters.md` - an automation type is declared once.
+- `cli-features-over-custom-layers.md` - do not shadow an agent CLI's native controls.
+- `dev-tooling-build-exclusion.md` - dev tooling is build-excluded via `__KANGENTIC_DEV__`.
+- `board-config-parity.md` - team-shared column fields round-trip to `kangentic.json`.
+- `board-adapter-coverage.md` - what a new board integration brings with it.
+- `external-scripts-parity.md` - unbundled scripts are copied by both builds.
+- `activity-state-classification.md` - one place sorts idle and active.
+- `activity-marks.md` - marks come from `@kangentic/branding`, with composited motion only.
+- `command-terminal.md` - the Command Terminal's windows, slots and conversations.
+- `board-completing-task-chokepoint.md` - where a task on its way to Done is hidden.
+- `keybindings-registry.md` - shortcuts are declared in one list.
+- `keyboard-drag-intent.md` - a card is dragged by keyboard only after Tab reached it.
+- `restore-no-animation-replay.md` - a project switch or restore paints flat.
+- `browser-automation-driver.md` - one driver for every `kangentic_browser_*` tool.
+- `mcp-tool-list-parity.md` - every MCP tool is in the manifest and the docs.
+- `mcp-tool-host-values.md` - an MCP tool says which computer a value belongs to.
+- `mcp-column-field-parity.md` - every column field is a parameter of both column tools.
+- `central-embedding-engine.md` - only one engine embeds.
+- `retrieval-out-of-process.md` - search runs in a worker of its own.
+- `pty-host-out-of-process.md` - every terminal runs in a process of its own.
+- `main-starts-no-process.md` - main starts no child process on its own thread.
+- `dictation-out-of-process.md` - the speech library is loaded in its worker alone.
+- `pop-out-surface-registry.md` - every window comes from one registry.
+- `spawn-entry-point-parity.md` - every agent start takes one of two ways.
+- `project-folder-ownership.md` - only a database that proved it owns a folder sweeps it; a missing worktree never deletes a card.
+- `linux-package-dependencies.md` - rpm dependencies are soname capabilities, never package names.
+- `task-template-vars-parity.md` - template keywords are declared once.
 - `settings-tab-scope.md` - a setting's tab must match its persistence scope.
-- `settings-card-design.md` - every settings tab is `SettingsCard`s whose bodies hold only tiles; depth lifts, switches align, descriptions are one sentence on one line, short fixed choices are segmented controls.
-- `derived-detail-ownership.md` - task-detail ownership is a host's COMPLETE mounted set, reconciled, never accumulated.
-- `retained-pane-never-remounts.md` - a window with an open Browser pane is RETAINED across a project switch; hide it with `opacity: 0`.
-- `terminal-arrival-focus.md` - an arriving terminal never decides its own focus; route it through `mayTakeArrivalFocus`.
-- `agent-driven-focus.md` - no agent call shows a window, an agent-driven pane SHOWS its focus move, and the driver never takes guest focus itself.
-- `xterm-unicode11-parity.md` - every xterm `Terminal` activates Unicode 11 widths; hand-rolled parsers use `wcwidthV11`.
-- `xterm-query-replies.md` - a terminal whose `onData` reaches a PTY swallows XTVERSION and keeps the `vtExtensions` replies off, before its first write.
-- `cookie-jar-sharing.md` - jar cookies are copied only through `cookie-seed.ts`, and partitions stay task-keyed.
-- `pty-teardown-grace.md` - an agent whose console close is its graceful exit (Claude on Windows and Linux) is closed, never typed into; any other young agent gets its exit sequence and the 1500 ms grace; a reap waits for the agent a killed shell left; a dead shell's agent is asked to exit before anything is terminated.
-- `task-process-tag.md` - task PTYs carry `KANGENTIC_TASK_ID`; a terminal transition kills only tagged processes in the task's directories, never shared, visible or tmux ones; env text never leaves a reader.
-- `web-demo-parity.md` - the web build is the real renderer over the mock bridge; every `ElectronAPI` method has a mock.
-- `session-replica-contract.md` - the renderer session store is a replica of main's registry, and a removal is its own push.
-- `ssh-remote.md` - a remote PTY has no pid here (`PtyHandle.pid` is null), a spawn names its host, nothing of this computer reaches a host, only the host proves a path absent, a drop is a state, a quit leaves remote agents running and the next launch takes them back.
-- `test-value.md` - what earns a test, which tier it belongs to, and what earns a CI job, against the 60-job and 5-macOS caps.
-- `i18n.md` - UI text goes through Lingui: `.tsx` macros, `msg` plus `i18n._` in `.ts`, translated where it renders, agent text English, one PO file per area.
+- `settings-card-design.md` - every settings tab is cards that hold only tiles.
+- `derived-detail-ownership.md` - which window shows a task is reconciled, never accumulated.
+- `retained-pane-never-remounts.md` - a window with an open Browser pane is kept across a project switch.
+- `terminal-arrival-focus.md` - an arriving terminal never decides its own focus.
+- `agent-driven-focus.md` - no agent call shows a window or takes the keyboard.
+- `xterm-unicode11-parity.md` - every terminal counts widths by Unicode 11.
+- `xterm-query-replies.md` - a terminal never answers a query into an agent's prompt.
+- `cookie-jar-sharing.md` - cookies are copied in one place, and each task has its own.
+- `pty-teardown-grace.md` - how an agent is ended so that it keeps its conversation.
+- `task-process-tag.md` - only processes that carry a task's tag are ended with it.
+- `session-replica-contract.md` - the page's sessions are a copy of the registry's.
+- `ssh-remote.md` - what holds for a project on an SSH host.
+- `i18n.md` - UI text goes through the catalogs, agent text stays English.
 
 **Local overrides:** there is no per-rule local file. Put machine-specific instructions in your
 agent's own uncommitted instructions file, never in a committed one.
@@ -430,41 +354,28 @@ agent's own uncommitted instructions file, never in a committed one.
 **Other conventions (workflow, not extracted to rules):**
 - Skills live in `.claude/skills/` and subagents in `.claude/agents/`. Claude Code reads both
   as written, and Cursor loads the skills from there too. Cursor reads generated subagent copies in
-  `.cursor/agents/` (`model: inherit`, a one-line description, `readonly` for a read-only agent),
-  which `npm run cursor:rules` writes with the rules. Edit the `.claude/agents/` file, never the copy.
+  `.cursor/agents/`, which `npm run cursor:rules` writes with the rules. Edit the `.claude/agents/` file, never the copy.
 - Prefer editing existing files over creating new ones.
-- When adding or updating tests, use the `/test` command to ensure correct tier classification.
 - A plain **local commit** (snapshot work in progress, protect changes before `/preview`) goes
   through `/commit`: it stages and commits on the current branch only, with no push and no
   rebase. A bare request to "commit" / "commit changes" means `/commit`.
-- **Changes land through a pull request.** The board drives it: the **Testing** column runs `/pull-request`
-  and the **Merge** column runs `/merge-pull-request`. Only land, merge or push when the user explicitly asks or the
-  card is in that column.
+- **Changes land through a pull request.** Only land, merge or push when the user explicitly asks or the
+  card is in the column that does it.
 - `/commit`, `/merge-back`, `/pull-request` and `/merge-pull-request` all write conventional-commit messages.
-- `/sync-docs` keeps `docs/` aligned with source.
 - npm dependencies stay as 0.74.0 pins them, because the Electron code is a frozen reference.
+
+**Lints:** clippy denies `unwrap`, `expect`, `panic!` and an `unsafe` block without its reason. For TypeScript `npm run lint` tolerates no
+warning (`--max-warnings 0`), and a suppressed line says why.
 
 ### Authoring a rule
 
 A new convention is one `.claude/rules/<kebab-name>.md` with a context paragraph, `## The rule`,
 `## Enforcement (self-maintaining)` and `## Scope`. Give it `paths:` frontmatter unless it must
-hold in every session (we run 4 always-on rules, one of them indexed in `CLAUDE.md` because it binds
-only Claude Code), name the strongest enforcement available, and add its one-line pointer to the
-index above (`tests/unit/rules-index-parity.test.ts` checks it). Its Cursor copy needs no edit:
-`npm run cursor:rules` regenerates it. Run `node scripts/measure-rule-load.js` when you add a rule
-or widen a glob. The full procedure, the read-trigger gap and why:
+hold in every session (we run 4 always-on rules, one of them indexed in `CLAUDE.md`), name the strongest
+enforcement available, and add its one-line pointer to the index above (`tests/unit/rules-index-parity.test.ts`
+checks it). Run `node scripts/measure-rule-load.js` when you add a rule or widen a glob. The full procedure and why:
 [docs/contributing/authoring-rules.md](docs/contributing/authoring-rules.md). How Claude Code and
 Cursor share these files: [docs/contributing/agent-instructions.md](docs/contributing/agent-instructions.md).
-
-**Linting:** `npm run lint` runs `eslint src/ --max-warnings 0` in CI
-(`.github/workflows/ci.yml`), so ESLint rules (`no-explicit-any`, `no-require-imports`, etc.)
-are enforced on every push. No warnings are tolerated: `--max-warnings 0` makes ANY warning
-(including `react-hooks/exhaustive-deps`) fail the lint check, so warnings can never silently
-accumulate. Fix a warning properly where the dependency is safe to add (stable refs, Zustand
-actions) or restructure (wrap an unstable `?? {}`/`?? []` fallback in `useMemo`); only when an
-omission is deliberate, suppress that one line with `// eslint-disable-next-line
-react-hooks/exhaustive-deps -- <reason>` and a concrete reason. Use a `tests/unit/` check for
-conventions ESLint cannot express (em-dashes, IPC and board-config parity, ...).
 
 **This file has a size budget.** `tests/unit/rules-index-parity.test.ts` fails when this file and
 `CLAUDE.md` together pass 40,000 characters, the point Claude Code warns at for one file. Both load

@@ -59,7 +59,7 @@ All git commands run from the **current working directory** - never `cd <path> &
 The PR's head branch may NOT equal the worktree's local branch. `/pull-request` pushes the unchanged
 local branch to a clean PUBLIC remote name (`<type>/<desc>`) and opens the PR from THAT, keeping the
 local branch as the session-safe slug-hex (see `/pull-request` Step 1.5). So resolve the PR the way
-`src/main/pr/pr-linking.ts` does - by the stored `pr_number` first (branch-independent), falling back
+`crates/main/pr/src/linking.rs` does - by the stored `pr_number` first (branch-independent), falling back
 to the head branch only when there is no stored number.
 
 1. `<branch>` is the current LOCAL branch from pre-flight. It is used later ONLY for local git
