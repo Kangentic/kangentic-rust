@@ -1,7 +1,7 @@
 // Runs the checks a branch needs, and says whether the Electron type check, lint and unit tests have to
 // run as well.
 //
-//   node scripts/port-check.mjs [base] [--own [--here]] [--again]     base defaults to main; uncommitted files count too
+//   node scripts/port-check.mjs [base] [--own | --short] [--again]     base defaults to main; uncommitted files count too
 //
 // Clippy and the tests cover the crates the branch changed and every crate that depends on one of
 // them. The rest of the workspace is the same as before, so it is type-checked only when a library both use changed.
@@ -38,20 +38,18 @@
 // Only for a new line that no test of its own crate runs does it ask the crates that use that one. What it passed on is kept apart, so
 // a check without --own never takes it for its own.
 //
-// With --own a branch that changed more than three crates, or the app, plays only the short steps here. It names the command that plays
-// clippy, the tests, the recordings and the new lines of its crates on GitHub, and ends on `Rust checks: the crates on GitHub` with exit code 3,
-// because nobody has checked them yet. --here plays them here all the same. The step for the parts that stand in for a library runs here
-// either way, because a pull request's run on GitHub neither plays their pages nor asks for all their lines.
+// --short is for a code review. It plays the steps that read text and the changed recordings, and compiles no crate of the app. The pull
+// request plays all else. So with a changed crate it ends on `Rust checks: the short steps passed`, and no later check takes that for a pass.
 //
-// The last line is `Rust checks: passed`, `Rust checks: failed`, `Rust checks: the crates on GitHub` or `Rust checks: nothing to check`. It is
-// the last of these when the branch changed only notes in port/, or nothing.
+// The last line is `Rust checks: passed`, `Rust checks: the short steps passed`, `Rust checks: failed` or `Rust checks: nothing to check`. It
+// is the last of these when the branch changed only notes in port/, or nothing.
 // The line before it is `Electron tiers: not needed`, or `Electron tiers: needed (<file>)`.
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { affectedBy, changesALibrary, closest, cratesWith, isForGitHub, owedAfter, runOnGitHub, toCountAgain } from './port-check-base.mjs';
+import { affectedBy, changesALibrary, closest, cratesWith, owedAfter, toCountAgain } from './port-check-base.mjs';
 import { isOfPage } from './port-check-features.mjs';
 import { APP, docTestArguments, examplesToBuild, hasDocTests, WITH_TOOLS, withTools } from './port-ci/steps.mjs';
 import { testCount, whyItFailed } from './port-check-output.mjs';
@@ -70,8 +68,9 @@ os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL);
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const again = process.argv.includes('--again');
-const onlyOwn = process.argv.includes('--own');
-const allHere = process.argv.includes('--here');
+const onlyShort = process.argv.includes('--short');
+/** The short steps look at the changed crates alone too, so a pass of those counts for them. */
+const onlyOwn = onlyShort || process.argv.includes('--own');
 const base = process.argv.slice(2).find((argument) => !argument.startsWith('--')) ?? 'main';
 const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\0').filter(Boolean);
 
@@ -108,11 +107,10 @@ const sayInBoth = (text) => {
   console.log(text);
   fs.appendFileSync(path.join(root, LOG), `${text}\n`);
 };
-const ON_GITHUB = 'the crates on GitHub';
 const verdict = (result) => {
   sayInBoth(`\nElectron tiers: ${firstElectronFile ? `needed (${firstElectronFile})` : 'not needed'}`);
   sayInBoth(`Rust checks: ${result}`);
-  process.exit({ failed: 1, [ON_GITHUB]: 3 }[result] ?? 0);
+  process.exit(result === 'failed' ? 1 : 0);
 };
 const state = { files: filesNow(root), mergeBase, onlyOwn };
 const known = again ? undefined : passedAt(root, state);
@@ -134,7 +132,6 @@ const readNow = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const edited = cratesWith(ofBranch, members);
 /** With --own no other crate is looked at, whatever changed. */
 const own = onlyOwn ? edited : undefined;
-const cratesOnGitHub = onlyOwn && !allHere && isForGitHub(edited);
 /** What there is to look at when the files of `good` are known to be good. */
 function comparedWith(good, changed, owed) {
   const wasIn = (file) => spawnSync('git', ['-C', root, 'show', `${good}:${file}`], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout;
@@ -153,7 +150,7 @@ if (good !== mergeBase) {
   const owed = last.owed ? `, but for ${last.owed.length > 4 ? `${last.owed.length} crates and steps` : last.owed.join(', ')}` : '';
   console.log(`== every step passed at ${last.at}${owed}. So only what changed since is looked at: ${affected.size} of ${members.size} crates. --again takes all`);
 }
-if (onlyOwn && hasRust) console.log(`== only the crates the branch changed, ${edited.size} of ${members.size}. The ones that depend on them are left to the pull request`);
+if (onlyOwn && !onlyShort && hasRust) console.log(`== only the crates the branch changed, ${edited.size} of ${members.size}. The ones that depend on them are left to the pull request`);
 /** Whether that step failed last time. It runs then, although nothing it reads has changed since. */
 const isOwed = (label) => last?.owed?.includes(label) ?? false;
 const log = fs.openSync(path.join(root, LOG), 'w');
@@ -220,8 +217,8 @@ if (isOwed(PLAN_ROWS) || changed.length > 0) {
 }
 const LINES = 'scripts/port-lines.mjs';
 const LINES_LIST = 'tests/app/lines-not-run.json is in order';
-// With Rust code in the branch the step for its new lines reads the list.
-if (!hasRust && (isOwed(LINES_LIST) || changed.includes('tests/app/lines-not-run.json'))) step(LINES_LIST, process.execPath, [LINES, '--list'], { runsAgain: true });
+// With Rust code in the branch the step for its new lines reads the list, and --short has no such step.
+if ((!hasRust || onlyShort) && (isOwed(LINES_LIST) || changed.includes('tests/app/lines-not-run.json'))) step(LINES_LIST, process.execPath, [LINES, '--list'], { runsAgain: true });
 const licenses = () => step('licenses', 'cargo', ['tools', 'licenses'], { runsAgain: true });
 if (!hasRust) {
   checkFeatures();
@@ -234,7 +231,7 @@ if (!hasRust) {
 
 // Before the builds as well as after them: a check over most crates fills up to 40 GB, and what is left of the
 // builds before it would stand beside that.
-pruneIncremental(path.join(root, 'target'), { edited: [...edited] });
+if (!onlyShort) pruneIncremental(path.join(root, 'target'), { edited: [...edited] });
 
 const selected = [...affected].flatMap((name) => ['-p', name]);
 const screens = [...affected].filter((name) => members.get(name).drawsScreens);
@@ -248,7 +245,7 @@ step('no result is thrown away without a reason', process.execPath, ['scripts/po
 step('the crates that have to stay small are small', process.execPath, ['scripts/port-crate-size.mjs']);
 checkFeatures();
 step(`format, ${members.size} crates`, process.execPath, ['scripts/port-format.mjs', '--check']);
-if (affected.size > 0 && !cratesOnGitHub) {
+if (affected.size > 0 && !onlyShort) {
   const passed = step(`clippy, ${affected.size} of ${members.size} crates`, 'cargo', ['clippy', ...selected, '--all-targets', '--keep-going', '--', '-D', 'warnings']);
   if (passed && tools.length > 0) step('clippy for the app with its tools for developers', 'cargo', ['clippy', ...withTools(tools), '--all-targets', '--', '-D', 'warnings']);
   if (inPage.length > 0) {
@@ -261,7 +258,7 @@ if (affected.size > 0 && !cratesOnGitHub) {
     if (!passed && !fs.existsSync((stdout ?? '').trim())) console.log(`The compiler cannot build for the page yet. Run: rustup target add ${PAGE}`);
   }
 }
-if (failures.length > failedBefore) {
+if (failures.length > failedBefore && !onlyShort) {
   pruneIncremental(path.join(root, 'target'), { edited: [...edited] });
   explain();
   console.log('Fix this first. The tests, the type check of the workspace and the recordings did not run.');
@@ -271,18 +268,21 @@ const others = () => {
   licenses();
   step('coverage claims', process.execPath, ['scripts/port-coverage.mjs', '--check'], { runsAgain: true });
 };
-/** Not a part that was only built again because something below it changed. */
-const ownParts = () => {
-  const parts = partsOf(changed).filter((part) => members.has(`kangentic-${part}`));
-  for (const part of parts) step(`every line of ${part} is run by a test of its own`, process.execPath, ['scripts/port-own-parts.mjs', part, '--changed', base]);
+const playRecordings = () => {
+  const recordOf = (crate) => `crates/${crate}/fixtures/record.ts`;
+  const folders = crateFolders(root);
+  const recorders = folders.filter((crate) => fs.existsSync(path.join(root, recordOf(crate))));
+  const playing = (crate) => `recordings of ${crate}`;
+  const reached = recordingsToPlay({ recorders, folders, changed, textOf: (crate) => codeIn(path.join(root, 'crates', crate, 'fixtures')) });
+  const recordings = recorders.filter((crate) => reached.includes(crate) || isOwed(playing(crate)));
+  console.log(`== recordings: ${recordings.length} of ${recorders.length} crates have one that a changed file can reach, or that failed before`);
+  for (const crate of recordings) step(playing(crate), process.execPath, ['scripts/port-record.mjs', recordOf(crate), '--check'], { runsAgain: true });
 };
-if (cratesOnGitHub) {
-  ownParts();
+if (onlyShort) {
+  playRecordings();
   others();
   explain();
-  if (failures.length > 0) verdict('failed');
-  sayInBoth(`\n== ${edited.size} crates changed${edited.has(APP) ? ', and the app is one of them' : ''}. GitHub plays them, from a commit that /run-on-github pushed:\n${runOnGitHub(edited)}`);
-  verdict(ON_GITHUB);
+  verdict(failures.length > 0 ? 'failed' : 'the short steps passed');
 }
 const counted = cratesToCount(look(), changedHere(mergeBase));
 let allCounted = true;
@@ -307,17 +307,13 @@ if (allCounted) {
   // It looks at all lines of the branch each time, so it is never left out for what passed before.
   step('each new line is run by a test', process.execPath, [LINES, '--changed', mergeBase], { runsAgain: true, tells: /no run compiled/ });
 }
-ownParts();
+// Not a part that was only built again because something below it changed.
+for (const part of partsOf(changed).filter((one) => members.has(`kangentic-${one}`))) {
+  step(`every line of ${part} is run by a test of its own`, process.execPath, ['scripts/port-own-parts.mjs', part, '--changed', base]);
+}
 // The other crates are what they were, and everything they are built from is too, but for a library.
 if (!onlyOwn && affected.size < members.size && changed.includes('Cargo.lock') && changesALibrary(wasIn('Cargo.lock'), readNow('Cargo.lock'))) step('type check of the whole workspace', 'cargo', ['check', '--workspace', '--all-targets']);
-const recordOf = (crate) => `crates/${crate}/fixtures/record.ts`;
-const folders = crateFolders(root);
-const recorders = folders.filter((crate) => fs.existsSync(path.join(root, recordOf(crate))));
-const playing = (crate) => `recordings of ${crate}`;
-const reached = recordingsToPlay({ recorders, folders, changed, textOf: (crate) => codeIn(path.join(root, 'crates', crate, 'fixtures')) });
-const recordings = recorders.filter((crate) => reached.includes(crate) || isOwed(playing(crate)));
-console.log(`== recordings: ${recordings.length} of ${recorders.length} crates have one that a changed file can reach, or that failed before`);
-for (const crate of recordings) step(playing(crate), process.execPath, ['scripts/port-record.mjs', recordOf(crate), '--check'], { runsAgain: true });
+playRecordings();
 others();
 pruneIncremental(path.join(root, 'target'), { edited: [...edited] });
 

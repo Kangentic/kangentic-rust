@@ -102,16 +102,24 @@ describe('what a card checks on this computer', () => {
   const textOf = (file: string): string => fs.readFileSync(path.resolve(__dirname, '../..', file), 'utf8');
   const wholeChecks = (file: string): string[] => textOf(file).match(/node scripts\/port-check\.mjs[^`]*/g) ?? [];
 
-  it.each(['AGENTS.md', '.claude/skills/code-review/SKILL.md', '.claude/skills/port-module/SKILL.md'])('%s asks for the changed crates alone', (file) => {
+  it.each(['AGENTS.md', '.claude/skills/code-review/SKILL.md', '.claude/skills/port-module/SKILL.md'])('%s never asks for the crates that use a changed one', (file) => {
     const calls = wholeChecks(file);
     expect(calls.length).toBeGreaterThan(0);
-    for (const call of calls) expect(call).toMatch(/ --own$/);
+    for (const call of calls) expect(call).toMatch(/ --(own|short)$/);
   });
 
-  // Code Review plays all tests of these crates a moment later, so Executing would only do it twice.
-  it.each(['kangentic.json', '.claude/skills/scaffold-feature/SKILL.md'])('%s only compiles them', (file) => {
-    expect(textOf(file)).toContain('`cargo check --tests');
-    expect(wholeChecks(file)).toEqual([]);
+  // The pull request plays all of it a moment later.
+  it('is the short steps in a review, and nothing before the push', () => {
+    expect(wholeChecks('.claude/skills/code-review/SKILL.md')[0]).toMatch(/ --short$/);
+    expect(wholeChecks('.claude/skills/pull-request/SKILL.md').filter((call) => / /.test(call.replace('node ', '')))).toEqual([]);
+    expect(wholeChecks('kangentic.json')).toEqual([]);
+  });
+
+  it('says in one place how much an agent compiles, and the others point there', () => {
+    expect(textOf('.claude/skills/port-module/SKILL.md')).toContain('## 5. Check and commit');
+    for (const file of ['AGENTS.md', '.claude/skills/code-review/SKILL.md', '.claude/skills/scaffold-feature/SKILL.md']) expect(textOf(file), file).toMatch(/`port-module` \(section 5\)/);
+    // Executing writes it, and a review reads it.
+    for (const file of ['.claude/skills/port-module/SKILL.md', '.claude/skills/code-review/SKILL.md']) expect(textOf(file), file).toContain('`Checked here: ');
   });
 });
 

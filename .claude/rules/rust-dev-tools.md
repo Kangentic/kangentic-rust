@@ -43,7 +43,7 @@ feature `devtools` does, and a preview is nothing without it.
 - **Test:** `crates/app/tests/rules.rs` fails on a file of the app that uses the tools' crates without the switch, on a new use
   of `debug_assertions`, and on a crate that has `devtools` on by default.
 - **Test:** `crates/main/core/src/tests/developer_asked.rs` asks a build with and one without the feature for the tools and for
-  each `dev:*` message. `node scripts/port-check.mjs` runs the app's tests in both.
+  each `dev:*` message. A pull request plays both.
 - **Build:** `crates/app/build.rs` stops a release program without the tools around a page that has them.
 - **Script:** `node crates/app/preview-check.mjs board` works in a minimized preview through the server, before and after a
   change of the core and after a restart. Windows only, and nobody runs it by itself.

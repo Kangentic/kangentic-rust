@@ -84,9 +84,9 @@ section disagrees with this one, this one wins.
   can touch. Builds and commits stay with you.
 - **The board has no Design column.** The port copies screens the Electron app already has, so nothing
   here is designed. Never add the column back or ask a Design agent for a canvas.
-- **Check Rust changes before you commit them.** Executing: `node scripts/port-format.mjs`, `cargo check --tests -p <crate>` for each
-  crate you changed, and the tests you wrote or changed, by name. Code Review then runs `node scripts/port-check.mjs <base> --own` over
-  those crates. It ends on `Rust checks: passed`, or names a run on GitHub that has to be green. All else is the pull request's. Run none of it here first.
+- **Check Rust changes before you commit them.** Executing: `node scripts/port-format.mjs` and the tests you wrote or changed, by name. A small,
+  sure change needs no more. Compile a large or risky one early, while you still know it: `node scripts/port-check.mjs main --own`. The skill
+  `port-module` (section 5) helps you judge. Code Review compiles nothing by habit, and all else is the pull request's.
 - **The whole check runs on GitHub** for each pull request: `rust-ci.yml`, in `docs/contributing/github-checks.md`. The Electron
   app's workflows never start here.
 - **Rust tests that start a real agent or kill processes carry `#[ignore]`.** No command

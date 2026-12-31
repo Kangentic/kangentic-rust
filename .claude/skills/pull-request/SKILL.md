@@ -125,19 +125,16 @@ the dirty paths, say which carry changes you did not write, and summarize what t
 `git add -A` and proceed. If the extra work looks half-finished (a test that does not compile, a
 dangling edit), say so and fix it as part of your commit rather than stopping.
 
-## Step 0 - Local gate (format and compile only)
+## Step 0 - Local gate (format only)
 
-Executing and Code Review already checked the crates this branch changes. Here only what would waste a whole round on
-GitHub:
+GitHub compiles and plays everything in a moment, so nothing of that is done here first. Here only what would waste a round:
 
 1. If `node_modules` is missing (a fresh worktree - worktrees do not share it with the main repo), run `npm install`
    first. If it fails with EBUSY, a file is locked by a running process; report it and stop.
 2. Run `node scripts/port-format.mjs`. It writes the format, so what it changed goes into the next commit.
-3. When the branch changes a Rust file or a `Cargo.toml`, run `cargo check --tests -p <crate>` with one `-p` for each of
-   those crates.
-4. When it changes a `.ts` or `.mjs` file outside `crates/`, run `npm run typecheck:src`.
+3. When it changes a `.ts` or `.mjs` file outside `crates/`, run `npm run typecheck:src`.
 
-Fix what these find. Do NOT run `node scripts/port-check.mjs` or a whole test folder: GitHub does that.
+Fix what these find. Do NOT run `node scripts/port-check.mjs` or a whole test folder.
 
 ## Step 1 - Commit Changes
 
@@ -234,6 +231,8 @@ Run: `git rebase origin/<sourceBranch>`
 **If conflicts occur, resolve them yourself.** Keep both changes when they can both stand. When they cannot, what already
 landed on `<sourceBranch>` wins, and you rework this branch's change to fit it. Name each such choice in your report.
 Never leave a half-finished rebase. When only a person can choose, run `git rebase --abort` and end on `Needs owner:`.
+A conflict in a Rust file is the one reason to compile before the push: play the tests of that place, or run
+`cargo check --tests -p <crate>` when it has none.
 
 When `Cargo.lock` conflicts, never merge it by hand. Run `git checkout --ours -- Cargo.lock` (in a rebase, that is the
 copy of `<sourceBranch>`), then `cargo metadata --format-version 1`, which adds this branch's crates, then
@@ -255,20 +254,8 @@ Write any missing tests for the new functionality BEFORE the PR is created, so C
 Keep this proportional: a clean no-op on a thin or trivial diff is the expected outcome, so the
 Testing column stays fast.
 
-**Re-run any tests the Code Review pass added.** Those files went green when `/code-review` wrote
-them, but against the tree as it stood **then** - and Step 3 has since rebased onto a source branch
-that may well have moved.
-
-Find them in the review commit rather than in the working tree; the pass committed itself, so they
-are not sitting there untracked. Two Bash calls:
-
-1. `git log --format=%H --grep="(review)" origin/<sourceBranch>..HEAD` to get the review commit(s). Keep
-   the quotes; unquoted parentheses are a shell syntax error.
-2. `git show --name-only --format= <sha>` and take the `tests/` paths. Use `--format=` rather than
-   adding `--stat`: it suppresses the commit header so the output is bare paths, ready to pass
-   straight to a scoped test run.
-
-The tests of a crate are in the crate, so take the `crates/` paths too. Then re-run each, scoped to it:
+Play only the tests that this step wrote or that a conflict of Step 3 touched. Those of the Code Review pass were green when it wrote
+them, and GitHub plays them in a moment. Each is scoped to its file:
 
 - a crate: `cargo test -p <crate>`, never with `--ignored`
 - `tests/unit/`: `npx vitest run tests/unit/<file>.test.ts`
@@ -276,8 +263,7 @@ The tests of a crate are in the crate, so take the `crates/` paths too. Then re-
 - `tests/app/end-to-end/`, and a Rust test with `#[ignore]`: they start agents, so they run in the test container only:
   `node scripts/port-box.mjs specs <file>` and `node scripts/port-box.mjs ignored <crate>`
 
-An empty `chore(review):` ledger commit lists no files, so it adds nothing to re-run. **Keep it scoped**: a whole folder
-is GitHub's. Fix a failure here rather than spending a Step 7 round on it.
+Fix a failure here rather than spending a Step 7 round on it.
 
 ## Step 3.6 - The documents, once more
 
@@ -434,8 +420,7 @@ For each round:
    - **Review-added test gone stale** (the failing test came from the Code Review pass): it passed
      when `/code-review` wrote it, but against the pre-rebase base. A failure is more likely drift
      from the moved base than a regression in your own code, so read what it asserts before
-     changing production code to satisfy it. If Step 3.5 already re-ran it green, this is not the
-     explanation and it is a real regression.
+     changing production code to satisfy it.
    - **The computer and not the code** (a download that broke off, a runner that was lost, a full disk):
      `gh run rerun <run-id> --repo Kangentic/kangentic-rust --failed`, once. GitHub does that only for a run that is over, so wait with
      Step 6's script and `--to-the-end` first. A test that failed is never started again
@@ -467,6 +452,7 @@ the one test first.
 | Build UI (for UI tests) | `node scripts/port-spec.mjs <file>` builds it | |
 | Build Tests (for UI tests) | `cargo check --tests -p kangentic-screen-tests` | |
 | Build App, Build UI (for E2E tests) | `cargo run -p kangentic-app -- screens` | |
+| New Lines | `node scripts/port-ci.mjs new-lines` | `cargo test -p <crate> <name>` for the test that was missing |
 | UI Test (n/m) | `node scripts/port-spec.mjs <files> --devtools --again` | `node scripts/port-spec.mjs <file> --devtools --again` |
 | Integration Test (n/m), E2E Test (n/m) | `node scripts/port-box.mjs ignored`, or `specs` | the same with a crate or a file |
 

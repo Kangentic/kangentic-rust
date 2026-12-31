@@ -176,15 +176,26 @@ can send may be left out. Say why in the commit body.
 
 ## 5. Check and commit
 
-Run `node scripts/port-format.mjs`, then `cargo check --tests -p <crate>` with one `-p` for each crate you changed, and
-`cargo test -p <crate> <name>` for the tests you wrote or changed. A new or changed recording also needs
-`node scripts/port-record.mjs crates/<place>/fixtures/record.ts --check`. Commit with `/commit`, and name in the body any bug you kept and anything you left out of `sources`. A bug that
-somebody could misuse stays out of it, as `rust-port.md` says. A report goes where the card says.
+Run `node scripts/port-format.mjs`, and play the tests you wrote or changed: `cargo test -p <crate> <name>`. A changed crate with no test
+to play gets `cargo check --tests -p <crate>`, and no other does: a test build takes nothing from a check, so the crate would be compiled
+twice. A new or changed recording needs `node scripts/port-record.mjs crates/<place>/fixtures/record.ts --check`.
 
-Clippy, all tests of these crates, the lines no test runs and the licenses are Code Review's, with
-`node scripts/port-check.mjs main --own`. The crates that only use yours, the screens and the test container are the pull
-request's, on GitHub. When a test fails, mend that and play it alone until you
-trust it, 20 times for one that fails only now and then.
+**How much more you compile is your judgment.** The pull request plays clippy, all tests, each new line and the crates that use yours,
+on Linux and Windows. So a compile here only finds the same earlier. That is worth it when a failure is likely, or hard to mend for the agent
+that meets it two columns later without what you know now. Weigh the size, the risk and how sure you are:
+
+- One function in one crate, and its test passes: hand it over.
+- A public type in `shared/` that forty crates use, or a change over many crates: `cargo check --tests --workspace` finds the ones that no longer fit, and
+  `node scripts/port-check.mjs main --own` plays all tests and lints of the ones you changed.
+- Code for Linux, or a new library that has some: this computer cannot show it, so `/run-on-github` with those crates.
+
+A part that stands in for a library is played whole here when you changed it: `node scripts/port-own-parts.mjs <part>`. No pull request does.
+
+Commit with `/commit`, and name in the body any bug you kept and anything you left out of `sources`. A bug that
+somebody could misuse stays out of it, as `rust-port.md` says. The body of the last commit also has one line, of 100 characters at most, for the
+review: `Checked here: tests of git-core. Left to the pull request: clippy, its users.` A report goes where the card says.
+
+When a test fails, mend that and play it alone until you trust it, 20 times for one that fails only now and then.
 
 One pass is enough. When `main` moves after it, do not rebase and do not check again: the Testing column
 rebases, and GitHub checks everything, whatever landed. Rebase earlier only for something you need from `main`.

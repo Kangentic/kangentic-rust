@@ -673,13 +673,14 @@ describe('the steps inside', () => {
     const app = crate('kangentic-app');
     const agents = crate('kangentic-running-agent');
     const ofAgents = ignoredSteps([...packages, app, agents], 'running-agent');
-    expect(ofAgents[0].args).toEqual(['build', '-p', 'kangentic-running-agent', '--tests', '--keep-going', '-p', 'kangentic-app', '--bins']);
-    expect(ofAgents.at(-2)!.args).toEqual(['build', '-p', 'kangentic-agent-core', '-p', 'kangentic-remote-host-program', '--bins']);
+    expect(ofAgents[0].args).toEqual(['build', '-p', 'kangentic-running-agent', '--tests', '--keep-going', '-p', 'kangentic-app', '-p', 'kangentic-agent-core', '-p', 'kangentic-remote-host-program', '--bins']);
+    // A second build would have other libraries, and compile most crates again.
+    expect(ofAgents.map(({ args }) => args[0])).toEqual(['build', 'test']);
     expect(ignoredSteps([...packages, app, agents], undefined, ({ name }: { name: string }) => name !== 'kangentic-core-link')[0].args.filter((word: string) => word === 'kangentic-app')).toHaveLength(1);
     expect(ignoredSteps([...packages, app, agents], 'app').flatMap(({ args }) => args)).not.toContain('--bins');
     // Cargo refuses the app's feature there, so only the steps that build the app get it.
     const withTools = (steps: { args: string[] }[]) => steps.map(({ args }) => featuresOfStep(['--devtools'], args).length > 0);
-    expect(withTools(ofAgents)).toEqual([true, false, true]);
+    expect(withTools(ofAgents)).toEqual([true, true]);
     expect(withTools(testSteps(packages, undefined))).toEqual([true, true, true, true]);
     expect(featuresOfStep([], ['build', '--workspace'])).toEqual([]);
     expect(featuresOfStep(['--devtools'], ['test', '-p', 'kangentic-core'])).toEqual(['--features', 'kangentic-core/devtools']);

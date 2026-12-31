@@ -137,7 +137,7 @@ measures in a real window.
 
 ## Enforcement (self-maintaining)
 
-- **Script:** `node scripts/port-check.mjs` runs clippy for `wasm32-unknown-unknown` on every crate the branch
+- **Lint:** the job `Lint UI` of a pull request runs clippy for `wasm32-unknown-unknown` on every crate the branch
   touches that uses `dioxus`, `ui-kit` or `wasm-bindgen`, its examples included.
 - **Test:** `crates/renderer/kit/tests/styles.rs` fails when the styles are not the original's.
 - **Review:** `/code-review` reads for state outside a `GlobalSignal`, a class put together from parts, and

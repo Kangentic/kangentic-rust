@@ -145,7 +145,7 @@ Never use `--debug`, `--ui` or `--headed`. They open windows on the user's scree
 4. Write it. See it fail, then pass.
 5. A test with waits, threads or tasks runs 20 times, from one build:
    `node -e 'for (let run = 0; run < 20; run += 1) require("child_process").execSync("cargo test -p <crate> <name> --quiet", { stdio: "inherit" })'`
-6. `node scripts/port-format.mjs`, `cargo clippy --all-targets -p <crate>`, and `cargo tools safety`.
+6. `node scripts/port-format.mjs` and `cargo tools safety`. The pull request runs clippy.
 7. For a new recording: `node scripts/port-record.mjs crates/<place>/fixtures/record.ts --check`.
 
 ## Report

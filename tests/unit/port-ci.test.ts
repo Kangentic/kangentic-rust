@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { appPagesSteps, chosen, chosenCommands, crateSteps, groupSteps, linuxPackages, newLines, ownPartsSteps, play, run, rustVersion, startSccache } from '../../scripts/port-ci.mjs';
+import { appPagesSteps, chosen, chosenCommands, crateSteps, FROZEN_STEP, groupSteps, linuxPackages, newLines, ownPartsSteps, play, run, rustVersion, startSccache } from '../../scripts/port-ci.mjs';
 import { annotate, annotation } from '../../scripts/port-ci/annotate.mjs';
 import { dropUnused, makeFront } from '../../scripts/port-ci/before-sccache.mjs';
 import { conflictsIn } from '../../scripts/port-ci/desktop.mjs';
@@ -248,12 +248,12 @@ describe('the Linux packages', () => {
 describe('the workflow file', () => {
   it('is read whole', () => {
     expect(jobs.map(({ id }) => id)).toEqual([
-      'plan', 'checks', 'lint', 'unit-tests-linux', 'unit-tests-windows', 'macos-check', 'build-ui-page', 'build-ui-tests', 'build-app', 'build-app-pages', 'ui-tests', 'agent-tests', 'e2e-tests', 'rust-app',
+      'plan', 'checks', 'lint', 'unit-tests-linux', 'unit-tests-windows', 'new-lines', 'macos-check', 'build-ui-page', 'build-ui-tests', 'build-app', 'build-app-pages', 'ui-tests', 'agent-tests', 'e2e-tests', 'rust-app',
     ]);
     expect([copiesOf(jobOf('unit-tests-linux')), copiesOf(jobOf('unit-tests-windows'))]).toEqual([5, 10]);
     expect(copiesOf(jobOf('lint'))).toBe(2);
     expect(cacheJobs.map(({ id }) => id)).toEqual(['compiled', 'compiled-pages', 'image', 'chromium']);
-    expect(jobsIn(partWorkflow).map(({ id }) => id)).toEqual(['linux', 'window', 'windows', 'window-page', 'window-windows', 'new-lines', 'proof-page', 'proof-original-page', 'proof-program', 'proof-parts', 'proof']);
+    expect(jobsIn(partWorkflow).map(({ id }) => id)).toEqual(['linux', 'window', 'windows', 'window-page', 'window-windows', 'proof-page', 'proof-original-page', 'proof-program', 'proof-parts', 'proof']);
     expect(jobsIn(nightlyWorkflow).map(({ id }) => id)).toEqual(['unit-tests-macos', 'lines-linux', 'lines-windows', 'lines', 'breaks', 'own-parts', 'electron-unit-tests', 'electron-ui-tests', 'electron-e2e-tests', 'web-demo', 'window-page', 'window-windows', 'chromium-age']);
     expect(jobsIn(installerWorkflow).map(({ id }) => id)).toEqual(['allowed', 'pages', 'linux', 'others']);
   });
@@ -578,6 +578,15 @@ describe('the commands of a job', () => {
     expect(path.basename(recordings[0].environment.HOME)).toBe('port-ci-nobody');
   });
 
+  it('fail on any difference in the frozen code, whoever made it', () => {
+    const { command, args } = FROZEN_STEP;
+    const answer = (words: string[]) => spawnSync(command, words, { cwd: ROOT, encoding: 'utf8' });
+    expect(answer(args)).toMatchObject({ status: 0, stdout: '' });
+    // Another folder in its place stands for a changed one.
+    expect(answer(args.map((word) => word.replace('HEAD:src', 'HEAD:src/shared'))).status).toBe(1);
+    expect(read('scripts/port-ci.mjs')).toContain('checks: () => play([FROZEN_STEP, ...checkSteps(');
+  });
+
   it('take the tests of the scripts and the workflows, and none of the frozen app', () => {
     const steps = checkSteps(CRATES, ['port-ci.test.ts', 'ci-workflow-hygiene.test.ts', 'board-store.test.ts', 'port-notes.md']);
     const tests = steps.at(-1)!.args.filter((word: string) => word.startsWith('tests/'));
@@ -767,7 +776,7 @@ describe('the proof that files in Rust can take the place of others', () => {
   it('has jobs of its own, and no other one plays with it', () => {
     for (const id of ['proof-page', 'proof-original-page', 'proof-program', 'proof']) expect(partJob(id).condition, id).toContain(isProof);
     expect(partJob('linux').condition).toMatch(/^inputs\.run != 'proof' && inputs\.run != 'window' && \(.*\)$/);
-    for (const id of ['windows', 'new-lines']) expect(partJob(id).condition, id).toContain("inputs.run == 'crates'");
+    expect(partJob('windows').condition).toContain("inputs.run == 'crates'");
   });
 
   it('takes four computers at most, and each file is in one part', () => {
@@ -841,7 +850,7 @@ describe('the new lines of a branch', () => {
   });
 
   it('have the whole history, because Git says which are new', () => {
-    expect(jobsIn(partWorkflow).find(({ id }) => id === 'new-lines')!.body).toContain('fetch-depth: 0');
+    expect(jobOf('new-lines').body).toContain('fetch-depth: 0');
   });
 });
 

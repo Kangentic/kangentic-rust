@@ -14,7 +14,7 @@ sources:
 
 The maintainers work on this repo from a Kangentic board, and a card lands through a pull request. A contributor needs
 none of it: [CONTRIBUTING.md](../../CONTRIBUTING.md) has the way in through a pull request of their own. Moving a task into the **Testing** column runs `/pull-request`: it rebases the branch onto
-`origin/main`, checks format and compile, pushes, opens the pull request, waits for its checks on GitHub, and fixes what they find.
+`origin/main`, checks the format, pushes, opens the pull request, waits for its checks on GitHub, and fixes what they find.
 Moving it into **Merge** runs `/merge-pull-request`: it merges the pull request when every check is green and the branch is up to date,
 then fast-forwards local `main`. `/test` is for **manual local runs** only and is not wired to a column.
 
@@ -28,16 +28,15 @@ stay closed to admins too. A push of documents, skills and board settings alone 
 Each push starts a whole run, so there are few. The documents get their second look before the first push, one push mends every failure that
 a run has shown by the time the mend is tested, and a branch catches up with `main` once, in Merge.
 
-**Executing** compiles the crates the card changed with `cargo check --tests`, and plays the tests it wrote or changed, by name. **Code Review**
-checks those crates whole, once, on this computer: `node scripts/port-check.mjs main --own`. The crates that use them, the screens and the
-test container are left to the pull request. A whole check here fills the computer, and then few cards can work side by side.
+Each check plays once, in the cheapest place that catches it, and for nearly all of them that is the pull request.
 
-The size of the card decides where. When it changed more than three crates, or the app, `port-check.mjs` plays only the short steps here and names the command
-for GitHub, and Code Review reads the code while that runs. It takes three computers: Linux, Windows, and one more on Windows that counts whether
-a test runs each new line. All tests of a changed part that stands in for a library, the ones in its page too, still run here, because GitHub plays
-those by night only. One crate takes a minute here when nothing else builds. With five other cards at it the same check took 29 minutes.
-
-Code Review does not start the whole check. That takes 46 of the 60 computers of the account.
+- **Executing** plays the tests it wrote or changed, by name. How much more it compiles is the agent's judgment. A small, sure change goes on as
+  it is. A large or risky one is compiled early, by the agent that still knows it, with `node scripts/port-check.mjs main --own`.
+  `.claude/skills/port-module/SKILL.md` has the reasons and three examples. The body of its last commit says what it checked and what it left.
+- **Code Review** reads. It plays `node scripts/port-check.mjs main --short`, which compiles nothing of the app, and the tests of each place it
+  mended. That is also the only place that asks the Electron code whether a changed recording still holds. When the pass compiled nothing, its summary says so.
+- **Testing** compiles nothing before the push, unless the rebase had a conflict in a Rust file.
+- **The night** plays every line of the parts that stand in for a library, because their pages need the answers of Windows. Executing plays a part it changed.
 
 Before each push both skills run `cargo tools public-scan` over the new commits, because everybody can read them from then on.
 

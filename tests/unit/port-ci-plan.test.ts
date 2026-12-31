@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { JOBS as ALL_JOBS, lastGreen, planOf, readsOutside, wholeRun } from '../../scripts/port-ci/plan.mjs';
+import { JOBS as ALL_JOBS, lastGreen, planOf, readsOutside, wholeRun, withoutOwnLock } from '../../scripts/port-ci/plan.mjs';
 import { macosSteps } from '../../scripts/port-ci/macos.mjs';
 import { cratesOf } from '../../scripts/port-ci/steps.mjs';
 import { closest } from '../../scripts/port-check-base.mjs';
@@ -81,7 +81,7 @@ describe('what a pull request plays', () => {
   it('is the changed crate and all that is built from it', () => {
     const git = plan('crates/main/git/src/lib.rs', 'docs/index.md');
     expect(names(git.affected)).toEqual(['app', 'git', 'page']);
-    expect(git.jobs).toEqual(['checks', 'lint', 'unit-tests-linux', 'unit-tests-windows', 'build-app', 'build-app-pages', 'agent-tests', 'e2e-tests']);
+    expect(git.jobs).toEqual(['checks', 'lint', 'unit-tests-linux', 'unit-tests-windows', 'new-lines', 'build-app', 'build-app-pages', 'agent-tests', 'e2e-tests']);
   });
 
   it('plays the screens when the page is built from it', () => {
@@ -126,11 +126,21 @@ describe('what a pull request plays', () => {
     for (const file of ['crates/main/jira/src/lib.rs', 'crates/main/git/src/lib.rs', 'scripts/port-ci/plan.mjs', 'docs/index.md', 'crates/main/git/src/gone.rs']) expect(asks(file), file).toBe(false);
   });
 
-  it('compiles the app for macOS as a package has it too, whenever the app is among the crates', () => {
-    const features = (crateNames: string[]) => macosSteps(crateNames).map(({ args }) => args[args.indexOf('--features') + 1]).filter((words) => words.includes('chromium-in-app'));
-    expect(features([])).toHaveLength(1);
-    expect(features(['kangentic-git', 'kangentic-app'])).toHaveLength(1);
-    expect(features(['kangentic-git'])).toHaveLength(0);
+  it('compiles for macOS once, and the app as a package has it whenever it is among the crates', () => {
+    const isPackaged = (crateNames: string[]) => macosSteps(crateNames).map(({ args }) => args.join(' ').includes('--features kangentic-app/chromium-in-app,'));
+    expect(isPackaged([])).toEqual([true]);
+    expect(isPackaged(['kangentic-git', 'kangentic-app'])).toEqual([true]);
+    expect(isPackaged(['kangentic-git'])).toEqual([false]);
+  });
+
+  it('counts the list of libraries only when a library in it moved', () => {
+    const library = (version: string) => `[[package]]\nname = "serde"\nversion = "${version}"\nsource = "registry"\n\n`;
+    const own = (...names: string[]) => `[[package]]\nname = "kangentic-git"\nversion = "0.1.0"\ndependencies = [${names.map((name) => `"${name}"`).join(', ')}]\n\n`;
+    const left = (before: string, now: string) => withoutOwnLock(['Cargo.lock', 'crates/main/git/Cargo.toml'], (when: string) => (when === 'now' ? now : before));
+    expect(left(library('1.0.0') + own(), library('1.0.0') + own('serde'))).toEqual(['crates/main/git/Cargo.toml']);
+    expect(left(library('1.0.0') + own(), library('1.0.1') + own())).toContain('Cargo.lock');
+    expect(left(own(), library('1.0.0') + own('serde'))).toContain('Cargo.lock');
+    expect(left(library('1.0.0') + own('serde'), own())).toContain('Cargo.lock');
   });
 
   it('names at least one crate, because no name means all of them', () => {

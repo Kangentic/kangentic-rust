@@ -41,7 +41,7 @@
  *
  * Findings file shape:
  *   {
- *     "checks": { "typecheck": "pass|fail", "hmrVitest": "pass|fail|none", "scopedTests": "pass|fail|none" },
+ *     "checks": { "typecheck": "pass|fail|none", "hmrVitest": "pass|fail|none", "scopedTests": "pass|fail|none" },
  *     "findings": [{
  *       "id": 1, "severity": "critical|high|medium|low", "category": "Correctness",
  *       "location": "src/a.ts:42", "file": "src/a.ts", "symbol": "parseFoo" (optional),
@@ -69,7 +69,8 @@ const CHECKS = [
   {
     key: 'typecheck',
     label: 'Typecheck',
-    allowed: ['pass', 'fail'],
+    // `none` when the pass compiled nothing. The pull request does it then, and the summary says so.
+    allowed: ['pass', 'fail', 'none'],
     step: 'run `npm run typecheck` and fix the errors it reports',
   },
   {
@@ -220,6 +221,7 @@ export function renderSummary(report) {
   lines.push(
     `- Checks: ${CHECKS.map((check) => `${check.label.toLowerCase()} ${report.checks[check.key]}`).join(', ')}`,
   );
+  if (report.checks.typecheck === 'none') lines.push('- Nothing was compiled in this pass. The pull request does that.');
   lines.push('');
   lines.push(`### Decisions made (${decisions.length})`);
   lines.push('');
