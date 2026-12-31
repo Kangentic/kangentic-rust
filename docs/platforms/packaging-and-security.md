@@ -88,7 +88,7 @@ refused without `--signed`. Nobody signs a package of Linux, as nobody signs one
 - **On Windows** `scripts/port-sign-windows.mjs` signs the files beside the program first. Then Tauri's bundler calls it for the program, the uninstaller, the parts of
   the installer and the installer itself. A library that Microsoft signed keeps its signature.
 - **On macOS** `scripts/port-sign-mac.mjs` signs the files beside the program, and after the bundler all of the app, from the inside out: each library, the helper apps
-  of Chromium, its framework, and the app last. Each part keeps its rights. The bundler could sign the app too, but it leaves out the files beside the program, asks for no timestamp, and goes on
+  of Chromium, its framework, and the app last. Each part keeps its rights. Every helper app may compile scripts (`allow-jit`), because Chromium runs its pages in the plain one, and without that right the window stays empty. The bundler could sign the app too, but it leaves out the files beside the program, asks for no timestamp, and goes on
   without a word when nobody set the account of Apple. From the signed app the script makes the zip that an update takes, and the dmg once more. For a release it has
   Apple look at the app and at the dmg, and puts Apple's ticket on both.
 

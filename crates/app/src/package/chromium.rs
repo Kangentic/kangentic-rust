@@ -104,7 +104,7 @@ impl Chromium {
     /// Makes the helper apps of macOS in `made`, and gives what the bundler has to be told of them and the framework.
     ///
     /// The bundler signs the framework and the app, and not the helpers. They are signed here for this Mac alone, with the
-    /// rights each of them needs. `Signer::pack_mac` keeps the rights and puts a name in.
+    /// rights they need. `Signer::pack_mac` keeps the rights and puts a name in.
     pub fn parts_of_mac(
         &self,
         made: &Path,
@@ -122,7 +122,7 @@ impl Chromium {
             let about = helper_info(&name, &format!("{identifier}.helper{ending}"));
             fs::write(app.join("Contents").join("Info.plist"), about).map_err(failed())?;
             fs::copy(built, programs.join(&name)).map_err(failed())?;
-            finish(sign(&app, ending.is_empty(), made)?, "codesign")?;
+            finish(sign(&app, made)?, "codesign")?;
             files.insert(format!("Frameworks/{name}.app"), json!(app));
         }
         let framework = self.file(FRAMEWORK);
@@ -136,8 +136,10 @@ impl Chromium {
     }
 }
 
-/// What `mac-pane.md` asks for: Chromium compiles scripts while it runs, in two of the three.
-const COMPILES_SCRIPTS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+/// Chromium starts all its processes in the plain helper, those of the pages too. A page compiles its scripts while it runs, and
+/// without the right to that its process ends at once and the window stays empty. Libraries of another signer are allowed,
+/// because the framework is signed by the bundler and these are not.
+const RIGHTS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>com.apple.security.cs.allow-jit</key><true/>
@@ -145,22 +147,9 @@ const COMPILES_SCRIPTS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 </dict></plist>
 "#;
 
-/// Libraries of another signer are allowed in each: the framework is signed by the bundler and these are not.
-const LOADS_THE_FRAMEWORK: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>com.apple.security.cs.disable-library-validation</key><true/>
-</dict></plist>
-"#;
-
-fn sign(app: &Path, is_plain: bool, made: &Path) -> Result<Command, AppError> {
-    let (name, allowed) = if is_plain {
-        ("helper.plist", LOADS_THE_FRAMEWORK)
-    } else {
-        ("helper-with-scripts.plist", COMPILES_SCRIPTS)
-    };
-    let entitlements = made.join(name);
-    fs::write(&entitlements, allowed)
+fn sign(app: &Path, made: &Path) -> Result<Command, AppError> {
+    let entitlements = made.join("helper.plist");
+    fs::write(&entitlements, RIGHTS)
         .map_err(AppError::io("cannot write the entitlements of a helper"))?;
     let mut command = plain(Path::new("codesign"), made);
     command.args([
@@ -278,6 +267,24 @@ mod tests {
         let words = words.join(" ");
         assert!(words.contains("--features engine --"), "{words}");
         assert!(words.contains(&format!("--profile {PROFILE}")), "{words}");
+    }
+
+    // runs-here: it only reads the words of the command, and starts nothing.
+    #[test]
+    fn a_helper_of_macos_may_compile_the_scripts_of_a_page() {
+        let made = tempfile::tempdir().unwrap();
+        let sign = sign(Path::new("KangenticPort Helper.app"), made.path()).unwrap();
+        let words: Vec<_> = sign.get_args().collect();
+        let after = |word: &str| {
+            let at = words.iter().position(|one| *one == word).unwrap();
+            words[at + 1]
+        };
+        assert_eq!(after("--options"), "runtime");
+        let rights = fs::read_to_string(after("--entitlements")).unwrap();
+        for right in ["allow-jit", "disable-library-validation"] {
+            let given = format!("<key>com.apple.security.cs.{right}</key><true/>");
+            assert!(rights.contains(&given), "{rights}");
+        }
     }
 
     #[test]

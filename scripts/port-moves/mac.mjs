@@ -171,8 +171,8 @@ async function boardShows(name) {
     await stop();
     open();
   }
-  const helpers = running().map(({ program }) => path.basename(program)).filter((one) => one.includes('Helper'));
-  assert.ok(helpers.some((one) => one.endsWith('(Renderer)')), `a program that draws a page: ${helpers.join(', ')}`);
+  const helpers = run('ps', ['-axo', 'command=']).split('\n').filter((line) => line.startsWith(`${installed}/`)).map((line) => / --type=([\w-]+)/.exec(line)?.[1]).filter(Boolean);
+  assert.ok(helpers.includes('renderer'), `a program that draws a page: ${helpers.join(', ')}`);
   await sleep(2_000);
   picture(name);
 }
