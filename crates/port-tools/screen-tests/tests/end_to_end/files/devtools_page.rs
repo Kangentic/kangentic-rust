@@ -185,16 +185,11 @@ fn answers_about_the_page() {
     pause(3_000);
     assert!(lockfile(&project).is_none());
 
-    // The original's page has its stores for the tools under its dev server only, and the port has sessions only where it may start agents.
+    // The memory is read on Windows only. The original's page has its stores for the tools under its dev server only.
     let known: &[&str] = if is_port() {
-        &[
-            "/terminal-state",
-            "/pty-pipeline",
-            "/memory-census",
-            "/engine-state",
-        ]
+        &["/memory-census"]
     } else {
-        &["/renderer-state", "/store-state"]
+        &["/renderer-state", "/store-state", "/memory-census"]
     };
     assert_eq!(asked.refused(), known);
 }
