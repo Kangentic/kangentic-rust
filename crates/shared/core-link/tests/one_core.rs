@@ -93,6 +93,31 @@ async fn one_that_never_answers_ends_the_wait_in_time() {
     assert!(started.elapsed() < Duration::from_secs(8));
 }
 
+/// Windows looks for viruses in a new program before it lets it run, and that can take longer than the wait.
+// runs-here: the core is a task of this test, and no program starts
+#[tokio::test]
+async fn the_wait_begins_once_the_start_is_done() {
+    let folder = DataFolder::new();
+    let guard = folder.guard();
+    let wait = Duration::from_secs(1);
+    let (started, core) = std::sync::mpsc::channel();
+    let (runtime, of_core) = (tokio::runtime::Handle::current(), guard.clone());
+    let start = move || {
+        std::thread::sleep(wait + Duration::from_millis(200));
+        let mut services = Services::new();
+        services.answer(|_, WhoAreYou| async { Ok(7) }).unwrap();
+        let _runtime = runtime.enter();
+        started
+            .send(Core::start(&of_core, Role::Core, services))
+            .map_err(std::io::Error::other)
+    };
+    let window = find_or_start(&guard, Role::Core, wait, start)
+        .await
+        .unwrap();
+    assert_eq!(window.request(&WhoAreYou).await.unwrap(), 7);
+    core.recv().unwrap().stop().await;
+}
+
 // runs-here: starts only this test program again, as a core that a request ends
 #[tokio::test]
 async fn is_started_when_missing_found_when_running_and_started_again_after_a_crash() {
