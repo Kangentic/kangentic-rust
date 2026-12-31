@@ -37,7 +37,7 @@ use crate::cover::{Sight, Watched};
 
 /// What Windows says at one moment is looked at once.
 const TOGETHER: Duration = Duration::from_millis(16);
-/// How far apart two looks are while some program shows, hides or moves its windows all the time. A look takes a fifth of a millisecond.
+/// How far apart two looks are while some program shows, hides or moves its windows all the time. A look takes half a millisecond at the most.
 const APART: Duration = Duration::from_millis(150);
 /// What a person does to a window. It is always heard.
 const DONE: [(u32, u32); 4] = [
@@ -153,12 +153,12 @@ extern "system" fn rings(_: HWND, _: u32, timer: usize, _: u32) {
     RINGS_AT.set(None);
     // Before the look, so that what happens during it is not missed.
     hear_again();
-    look();
+    look(MAY_ASK.get() == Some(true) && !shows_our_desktop());
     LOOKED_AT.set(Some(Instant::now()));
 }
 
-fn look() {
-    let is_locked = MAY_ASK.get() == Some(true) && !shows_our_desktop();
+/// While the screen is locked nobody sees a window that would be seen.
+fn look(is_locked: bool) {
     let mut seen = Looked::default();
     WATCHED.with(|all| {
         // SAFETY: the call takes any handle.
@@ -173,19 +173,17 @@ fn look() {
     let mut news = Vec::new();
     let mut again: Option<Duration> = None;
     WATCHED.with(|all| {
-        let mut all = all.borrow_mut();
-        for (window, sight) in &seen.sights {
-            let Some(watched) = all.get_mut(window) else {
-                continue;
-            };
-            let sight = if is_locked && *sight == Sight::Seen {
-                Sight::Covered
-            } else {
-                *sight
-            };
-            let (is_news, wait) = watched.now(sight, now);
-            news.extend(is_news.map(|is_covered| (Rc::clone(&watched.hears), is_covered)));
-            again = again.into_iter().chain(wait).min();
+        for (window, watched) in all.borrow_mut().iter_mut() {
+            let sights = seen.sights.iter().filter(|(number, _)| number == window);
+            for (_, sight) in sights {
+                let sight = match *sight {
+                    Sight::Seen if is_locked => Sight::Covered,
+                    sight => sight,
+                };
+                let (is_news, wait) = watched.now(sight, now);
+                news.extend(is_news.map(|is_covered| (Rc::clone(&watched.hears), is_covered)));
+                again = again.into_iter().chain(wait).min();
+            }
         }
     });
     listen_to(&seen.in_front);
@@ -260,23 +258,11 @@ impl Looked {
             let is_there = IsWindowVisible(window).as_bool() && !IsIconic(window).as_bool();
             (is_there, GetForegroundWindow() == window)
         };
-        let sight = if !is_there {
-            Sight::Away
-        } else if is_in_front {
-            // Somebody types into it, whatever lies over it.
-            Sight::Seen
-        } else if is_cloaked(window) {
-            // On another desktop.
-            Sight::Covered
-        } else {
-            let place = place_of(window).map(|place| cut_to(place, all_screens()));
-            if let Some(place) = place.filter(|place| !is_empty(*place)) {
-                self.left.push((number, vec![place]));
-                return;
-            }
-            Sight::Seen
-        };
-        self.sights.push((number, sight));
+        let place = || place_of(window).map(|place| cut_to(place, all_screens()));
+        match at_once(is_there, is_in_front, || is_cloaked(window), place) {
+            Ok(sight) => self.sights.push((number, sight)),
+            Err(place) => self.left.push((number, vec![place])),
+        }
     }
 
     fn walk(&mut self) {
@@ -312,6 +298,30 @@ impl Looked {
     fn answer(&mut self, number: isize, sight: Sight) {
         self.sights.push((number, sight));
         self.in_front.extend(&self.met);
+    }
+}
+
+/// What a window is whatever lies over it, or the place on the screens that others would have to cover.
+fn at_once(
+    is_there: bool,
+    is_in_front: bool,
+    is_cloaked: impl FnOnce() -> bool,
+    place: impl FnOnce() -> Option<RECT>,
+) -> Result<Sight, RECT> {
+    if !is_there {
+        return Ok(Sight::Away);
+    }
+    // Somebody types into it.
+    if is_in_front {
+        return Ok(Sight::Seen);
+    }
+    // On another desktop.
+    if is_cloaked() {
+        return Ok(Sight::Covered);
+    }
+    match place() {
+        Some(place) if !is_empty(place) => Err(place),
+        _ => Ok(Sight::Seen),
     }
 }
 
@@ -485,7 +495,9 @@ mod tests {
     use tauri_runtime::RuntimeInitArgs;
     use tauri_runtime::window::WindowBuilder as _;
     use windows::Win32::UI::WindowsAndMessaging::{
-        DispatchMessageW, MSG, PM_REMOVE, PeekMessageW, WS_CAPTION, WS_VISIBLE,
+        DispatchMessageW, HWND_BOTTOM, MSG, PM_REMOVE, PeekMessageW, SWP_NOACTIVATE, SWP_NOSIZE,
+        SWP_SHOWWINDOW, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, WS_CAPTION,
+        WS_VISIBLE,
     };
 
     use super::*;
@@ -603,6 +615,25 @@ mod tests {
     }
 
     #[test]
+    fn a_window_in_front_is_seen_and_one_on_another_desktop_is_not() {
+        let there = place(0, 0, 100, 100);
+        let of = |is_there, is_in_front, is_cloaked: bool, place| {
+            at_once(is_there, is_in_front, || is_cloaked, || place)
+        };
+        assert_eq!(of(false, true, false, Some(there)), Ok(Sight::Away));
+        assert_eq!(of(true, true, true, Some(there)), Ok(Sight::Seen));
+        assert_eq!(of(true, false, true, Some(there)), Ok(Sight::Covered));
+        // The others have to cover this place.
+        assert_eq!(of(true, false, false, Some(there)), Err(there));
+        // On no screen, and one that Windows says nothing of.
+        assert_eq!(
+            of(true, false, false, Some(place(5, 0, 5, 9))),
+            Ok(Sight::Seen)
+        );
+        assert_eq!(of(true, false, false, None), Ok(Sight::Seen));
+    }
+
+    #[test]
     fn a_menu_a_floating_and_a_see_through_window_cover_nothing() {
         let (usual, popup) = ((WS_CAPTION | WS_VISIBLE).0, (WS_POPUP | WS_VISIBLE).0);
         assert!(may_cover(usual, 0, "Notepad"));
@@ -637,6 +668,84 @@ mod tests {
         }
     }
 
+    // runs-here: its window lies outside of all screens, takes no keyboard and goes with the test
+    #[test]
+    fn a_window_hears_that_the_screen_is_locked_and_open_again() {
+        let events = super::super::events::<()>(RuntimeInitArgs::default(), true);
+        let window = Builder::new()
+            .visible(false)
+            .skip_taskbar(true)
+            .build(&events)
+            .unwrap();
+        let number = window.hwnd();
+        let flags = SWP_NOACTIVATE | SWP_NOSIZE | SWP_SHOWWINDOW;
+        // SAFETY: the window is of this thread.
+        unsafe {
+            SetWindowPos(
+                HWND(number as *mut _),
+                Some(HWND_BOTTOM),
+                -30_000,
+                -30_000,
+                0,
+                0,
+                flags,
+            )
+        }
+        .unwrap();
+        let heard = Rc::new(RefCell::new(Vec::new()));
+        let hears = Rc::clone(&heard);
+        follow_cover(&window, |_| {});
+        // The second one to hear takes the place of the first.
+        follow_cover(&window, move |is_covered| {
+            hears.borrow_mut().push(is_covered);
+        });
+        let told = || heard.borrow().clone();
+        look(false);
+        assert!(told().is_empty());
+        // A window that has just come draws its board first, and somebody looks again.
+        rings(HWND::default(), 0, TIMER.get(), 0);
+        look(true);
+        assert!(told().is_empty() && TIMER.get() != 0);
+        // It is there for a while.
+        let earlier = Instant::now().checked_sub(Duration::from_secs(20)).unwrap();
+        WATCHED.with(|all| {
+            let mut all = all.borrow_mut();
+            let watched = all.get_mut(&number).unwrap();
+            watched.now(Sight::Away, earlier);
+            watched.now(Sight::Covered, earlier);
+        });
+        look(true);
+        assert_eq!(told(), [true]);
+        look(false);
+        assert_eq!(told(), [true, false]);
+    }
+
+    // runs-here: its window is never on the screen, and goes with the test
+    #[test]
+    fn a_window_that_lets_something_through_covers_nothing() {
+        let events = super::super::events::<()>(RuntimeInitArgs::default(), true);
+        let window = Builder::new().visible(false).build(&events).unwrap();
+        let ours = HWND(window.hwnd() as *mut _);
+        // SAFETY: the window is of this thread.
+        unsafe {
+            let extended = GetWindowLongPtrW(ours, GWL_EXSTYLE);
+            SetWindowLongPtrW(ours, GWL_EXSTYLE, extended | WS_EX_LAYERED.0 as isize);
+        }
+        assert!(
+            !is_layer_solid(ours),
+            "it has not said what it lets through"
+        );
+        for (alpha, flags, is_solid) in [
+            (255, LWA_ALPHA, true),
+            (254, LWA_ALPHA, false),
+            (255, LWA_COLORKEY, false),
+        ] {
+            // SAFETY: as above.
+            unsafe { SetLayeredWindowAttributes(ours, COLORREF(0), alpha, flags) }.unwrap();
+            assert_eq!(is_layer_solid(ours), is_solid, "{alpha} {flags:?}");
+        }
+    }
+
     // runs-here: its window is never on the screen, and goes with the test
     #[test]
     fn a_window_that_is_hidden_hears_nothing_and_one_that_is_gone_is_forgotten() {
@@ -645,7 +754,7 @@ mod tests {
         let heard = Rc::new(Cell::new(0));
         let hears = Rc::clone(&heard);
         follow_cover(&window, move |_| hears.set(hears.get() + 1));
-        look();
+        look(false);
         let count = || WATCHED.with(|all| all.borrow().len());
         assert_eq!((heard.get(), count()), (0, 1));
         drop(window);
@@ -656,7 +765,7 @@ mod tests {
             // SAFETY: as above.
             unsafe { DispatchMessageW(&raw const message) };
         }
-        look();
+        look(false);
         assert_eq!((heard.get(), count()), (0, 0));
     }
 
@@ -685,10 +794,16 @@ mod tests {
             );
         };
         let tells = |event| tells_of(event, ours);
-        look();
+        look(false);
         let (all, hears) = heard();
         assert!(all >= BUSY.len());
         assert_eq!(hears, all);
+        // The places of a program are heard for as long as it lies in front of ours.
+        listen_to(&[std::process::id()]);
+        assert_eq!(heard().0, BUSY.len() + 1);
+        listen_to(&[]);
+        assert_eq!(heard(), (BUSY.len(), BUSY.len()));
+        let all = BUSY.len();
         // What a person does takes nothing off, and the look is on its way.
         tells(EVENT_SYSTEM_FOREGROUND);
         assert_eq!(heard(), (all, all));
