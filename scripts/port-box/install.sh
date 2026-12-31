@@ -8,9 +8,6 @@
 set -euo pipefail
 
 what=$1 kind=$2
-folder=/usr/lib/KangenticPort
-program=/usr/bin/kangentic-app
-sandbox=$folder/chromium/chrome-sandbox
 # As setup.sh has them.
 NODE=24.15.0
 NODE_SHA256=472655581fb851559730c48763e0c9d3bc25975c59d518003fc0849d3e4ba0f6
@@ -25,6 +22,13 @@ if [ "$kind" = deb ]; then
 else
   name=$(rpm --query --package --queryformat '%{NAME}' "$package")
 fi
+
+# What a person types is a link to the program, which lies with the files of the app.
+program=/usr/bin/$name
+find_folder() {
+  folder=$(dirname "$(readlink --canonicalize-existing "$program")") || fail "$program leads nowhere"
+  case "$folder" in /usr/lib/?*) ;; *) fail "$program leads to $folder" ;; esac
+}
 
 files() {
   if [ "$kind" = deb ]; then dpkg --listfiles "$name"; else rpm --query --list "$name"; fi
@@ -43,7 +47,7 @@ check_libraries() {
 }
 
 check_sandbox() {
-  local about
+  local about sandbox=$folder/chromium/chrome-sandbox
   about=$(stat --format '%U:%G %a' "$sandbox")
   [ "$about" = 'root:root 4755' ] || fail "the sandbox of Chromium is $about"
   say "the sandbox of Chromium is $about"
@@ -67,7 +71,7 @@ check_engines() {
 check_gone() {
   local left=''
   while read -r file; do
-    if [ -e "$file" ] && [ ! -d "$file" ]; then left+=" $file"; fi
+    if [ -L "$file" ] || { [ -e "$file" ] && [ ! -d "$file" ]; }; then left+=" $file"; fi
   done < /tmp/files.txt
   [ ! -e "$folder" ] || left+=" $folder"
   [ -z "$left" ] || fail "the package left behind:$left"
@@ -83,6 +87,7 @@ if [ "$what" = fetch ]; then
     dnf install -y -q "$package" > /tmp/install.txt 2>&1 || { tail -40 /tmp/install.txt; fail 'dnf does not install it'; }
   fi
   say "installed $name with what it asks for, on $(. /etc/os-release && echo "$PRETTY_NAME")"
+  find_folder
   check_sandbox
   check_libraries
   files > /tmp/files.txt
@@ -112,10 +117,12 @@ fi
 # Neither this package nor the one of 0.74.0 is signed, and rpm itself refuses such a one from Fedora 45 on.
 if [ "$kind" = deb ]; then dpkg --install "$package" > /dev/null; else rpm --install --nosignature "$package"; fi
 say "installed $name again, with no network"
+find_folder
 check_sandbox
 # As an update does it: over the one that is there, whose scripts for a removal run too.
 if [ "$kind" = deb ]; then dpkg --install "$package" > /dev/null; else rpm --upgrade --replacepkgs --nosignature "$package"; fi
 say 'installed over itself'
+find_folder
 check_sandbox
 check_engines
 files > /tmp/files.txt

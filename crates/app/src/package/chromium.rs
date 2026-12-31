@@ -8,6 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use kangentic_program::identity::PRODUCT;
 use serde_json::{Value, json};
 
 use super::{CARRY_RUNTIME, PROFILE};
@@ -21,11 +22,13 @@ const FRAMEWORK: &str = "Chromium Embedded Framework.framework";
 /// A browser that was built for the tests has this variable's name in it (`helper.rs` of the crate).
 const FOR_TESTS: &[u8] = b"KANGENTIC_DRIVEN_PORT";
 
-/// The app's program, whose name the helper apps begin with.
-const PROGRAM: &str = "kangentic-app";
-
 /// The helper apps: what stands behind the name, and behind the app's identifier.
 const HELPERS: [(&str, &str); 3] = [("", ""), (" (GPU)", ".gpu"), (" (Renderer)", ".renderer")];
+
+/// Chromium looks for them by the name of the app's program.
+fn helper_name(kind: &str) -> String {
+    format!("{PRODUCT} Helper{kind}")
+}
 
 pub struct Chromium {
     /// The files of this system, of the version that `Cargo.lock` names.
@@ -111,7 +114,7 @@ impl Chromium {
         let helpers = made.join("helpers");
         let mut files = serde_json::Map::new();
         for (name, ending) in HELPERS {
-            let name = format!("{PROGRAM} Helper{name}");
+            let name = helper_name(name);
             let app = helpers.join(format!("{name}.app"));
             let failed = || AppError::io(format!("cannot make {name}"));
             let programs = app.join("Contents").join("MacOS");
@@ -204,7 +207,7 @@ fn helper_info(name: &str, identifier: &str) -> String {
 pub fn places_of_mac() -> Vec<String> {
     let framework = format!("Frameworks/{FRAMEWORK}/Chromium Embedded Framework");
     let helpers = HELPERS.iter().map(|(name, _)| {
-        let name = format!("{PROGRAM} Helper{name}");
+        let name = helper_name(name);
         format!("Frameworks/{name}.app/Contents/MacOS/{name}")
     });
     [framework].into_iter().chain(helpers).collect()
@@ -281,7 +284,7 @@ mod tests {
     fn a_helper_of_macos_has_its_name_in_its_program_and_in_its_info() {
         let places = places_of_mac();
         assert_eq!(places.len(), 4);
-        for name in ["kangentic-app Helper", "kangentic-app Helper (Renderer)"] {
+        for name in ["KangenticPort Helper", "KangenticPort Helper (Renderer)"] {
             assert!(places.contains(&format!("Frameworks/{name}.app/Contents/MacOS/{name}")));
             let info = helper_info(name, "com.kangentic.port.helper");
             assert!(info.contains(&format!(

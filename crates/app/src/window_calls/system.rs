@@ -204,10 +204,12 @@ pub use elsewhere::{keeping_the_keyboard, let_another_program_come_to_the_front,
 #[cfg(not(windows))]
 mod elsewhere {
     use crate::shell::WebviewWindow;
+    #[cfg(target_os = "linux")]
+    use kangentic_program::identity::COMMAND;
+    use kangentic_program::identity::TITLE;
     use notify_rust::{Notification, NotificationResponse};
 
     use super::{Error, NoticeEnd, ShownNotice};
-    use crate::window::TITLE;
 
     /// Only Windows has a program ask for that.
     pub fn let_another_program_come_to_the_front() {}
@@ -223,9 +225,7 @@ mod elsewhere {
             #[cfg(target_os = "linux")]
             {
                 // The desktop takes the app's picture from there.
-                shown.hint(notify_rust::Hint::DesktopEntry(
-                    crate::shipped::PRODUCT.to_owned(),
-                ));
+                shown.hint(notify_rust::Hint::DesktopEntry(COMMAND.to_owned()));
                 if notice.silent == Some(true) {
                     shown.hint(notify_rust::Hint::SuppressSound(true));
                 }
@@ -456,7 +456,7 @@ mod on_a_desktop {
             body: "It waits for you".to_owned(),
             actions: vec!["default".to_owned(), "default".to_owned()],
             is_silent,
-            entry: "KangenticPort".to_owned(),
+            entry: "kangentic-port".to_owned(),
         };
         let end = show_notice(notice("Click me", Some(true)), "")
             .await

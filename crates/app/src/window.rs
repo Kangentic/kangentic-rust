@@ -16,10 +16,10 @@ use kangentic_core::BROWSER_FOLDER;
 use kangentic_core::{CoreProgram, build_of, find_core, open_project, stop_core};
 use kangentic_core_link::{Failure, JoinFrom, Request, SnapshotOf, TerminalId};
 use kangentic_program::ProgramError;
+use kangentic_program::identity::{APP_ID, TITLE};
 use kangentic_run_guard::RunGuard;
 use kangentic_shared_types::ipc;
 use kangentic_startup::program::resolve_graphics_mode;
-use kangentic_startup::running::APP_ID;
 use kangentic_startup::windows::{
     DEV_PROCESS_APP_ID, saved_window_bounds, window_background_color,
 };
@@ -69,9 +69,6 @@ use crate::window_panes::{self, WindowPanes};
 
 #[cfg(windows)]
 mod waiting;
-
-/// `productName` in `tauri.conf.json` has no space, because it names the installed app's folder.
-pub const TITLE: &str = "Kangentic Port";
 
 /// What the window shows.
 pub enum Shows {

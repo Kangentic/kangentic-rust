@@ -2,12 +2,13 @@
 //!
 //! `crates/port-tools/symbols` does the work, and `scripts/port-symbols.mjs` is for whoever reads a report with them.
 
-use std::env::consts::EXE_SUFFIX;
+use std::env::consts::{EXE_SUFFIX, OS};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::{env, fs};
 
 use kangentic_core::check_address;
+use kangentic_program::identity::program_on;
 use serde_json::{Value, json};
 
 use super::PROFILE;
@@ -20,7 +21,7 @@ const COMMIT: &str = "KANGENTIC_BUILD_COMMIT";
 /// `build.rs` hands it to the linker.
 const LINKER_MAP: &str = "KANGENTIC_LINKER_MAP";
 
-/// The app's program, which the bundler builds on Windows and macOS.
+/// The app's program as Cargo calls it. Its names are kept under this one, whatever the package calls it.
 const APP: &str = "kangentic-app";
 
 /// One build that people install, and where its names are kept.
@@ -110,6 +111,11 @@ impl Release {
         folder.join(format!("{name}{EXE_SUFFIX}"))
     }
 
+    /// Where the bundler leaves the app's program, under the name of the package.
+    pub fn packed(&self) -> PathBuf {
+        self.built(program_on(OS))
+    }
+
     /// `shipped` gets the program without names.
     pub fn take(&self, program: &Path, shipped: Option<&Path>) -> Result<(), AppError> {
         let mut take = self.command("take");
@@ -120,22 +126,26 @@ impl Release {
     /// What the bundler has to run between its build and its packing. Windows has the names in a file of their own,
     /// and Linux has no bundler.
     pub fn before_bundling(&self) -> Option<Value> {
-        let program = self.built(APP);
-        let words = [
-            &self.tool,
-            Path::new("take"),
-            &program,
-            &self.folder,
-            &program,
-        ];
-        let words = words.map(|word| format!("\"{}\"", word.display()));
-        cfg!(target_os = "macos")
-            .then(|| json!({ "script": words.join(" "), "cwd": self.checkout }))
+        let (built, packed) = (self.built(APP), self.packed());
+        let quoted = |word: &Path| format!("\"{}\"", word.display());
+        // The bundler has given it the name of the package by then.
+        let script = format!(
+            "cp {} {} && {} take {} {} {}",
+            quoted(&packed),
+            quoted(&built),
+            quoted(&self.tool),
+            quoted(&built),
+            quoted(&self.folder),
+            quoted(&packed),
+        );
+        cfg!(target_os = "macos").then(|| json!({ "script": script, "cwd": self.checkout }))
     }
 
     /// Takes the rest, and fails unless every program of this system has its names.
     pub fn finish(&self) -> Result<(), AppError> {
         if cfg!(windows) {
+            fs::copy(self.packed(), self.built(APP))
+                .map_err(AppError::io("cannot copy the app's program"))?;
             self.take(&self.built(APP), None)?;
         }
         let screens = self.checkout.join("crates").join("app").join("screens");

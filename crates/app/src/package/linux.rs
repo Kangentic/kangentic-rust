@@ -8,14 +8,15 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use kangentic_program::identity::{COMMAND, PRODUCT, PUBLISHER, TITLE};
 use serde_json::Value;
 
 use super::{Contents, contents, empty_folder};
 use crate::error::AppError;
 use crate::live::{cargo, finish, plain};
-use crate::shipped::{CHROMIUM_FOLDER, PRODUCT};
+use crate::shipped::CHROMIUM_FOLDER;
 
-/// The app's program.
+/// The app's program as Cargo calls it. A package calls it [`COMMAND`].
 pub const PROGRAM: &str = "kangentic-app";
 
 /// Chromium shuts its pages in with this program, which has to be root's and to run as root.
@@ -29,16 +30,14 @@ pub fn build(checkout: &Path) -> Command {
     let mut command = cargo(checkout);
     command.args(["build", "--profile", super::PROFILE, "-p", PROGRAM]);
     command.args(["--bin", PROGRAM, "--features", "tauri/custom-protocol"]);
+    // As the bundler hands them to `tauri-build`.
+    command.env("TAURI_CONFIG", super::names_of_app().to_string());
     command
 }
 
 /// What a package says of itself.
 pub struct Package {
-    /// As both package managers call it.
-    name: String,
     version: &'static str,
-    publisher: String,
-    description: String,
     section: String,
     for_deb: Vec<String>,
     for_rpm: Vec<String>,
@@ -53,20 +52,17 @@ impl Package {
             serde_json::from_slice(&text)
                 .map_err(|error| AppError::NotWhole(format!("{name}: {error}")))
         };
-        Self::from(&read("tauri.conf.json")?, &read("tauri.linux.conf.json")?)
+        Self::from(&read("tauri.linux.conf.json")?)
             .ok_or_else(|| AppError::NotWhole("the settings of the packages".to_owned()))
     }
 
-    fn from(all: &Value, linux: &Value) -> Option<Self> {
+    fn from(linux: &Value) -> Option<Self> {
         let text = |value: &Value| value.as_str().map(str::to_owned);
         let list =
             |value: &Value| -> Option<Vec<String>> { value.as_array()?.iter().map(text).collect() };
         let linux = &linux["bundle"]["linux"];
         Some(Self {
-            name: name_of(PRODUCT),
             version: env!("CARGO_PKG_VERSION"),
-            publisher: text(&all["bundle"]["publisher"])?,
-            description: text(&all["bundle"]["shortDescription"])?,
             section: text(&linux["deb"]["section"])?,
             for_deb: list(&linux["deb"]["depends"])?,
             for_rpm: list(&linux["rpm"]["depends"])?,
@@ -93,13 +89,16 @@ impl Package {
         let about = tree.join("DEBIAN");
         empty_folder(&about)?;
         fs::write(about.join("control"), self.control(processor, size)).map_err(failed())?;
-        // `dpkg --verify` finds a file with it that somebody changed.
+        fs::write(about.join("postinst"), after_install_of_deb()).map_err(failed())?;
+        // `dpkg --verify` finds a file with it that somebody changed. A link is no file to it.
         let mut sums = plain(Path::new("md5sum"), tree);
-        sums.arg("--").args(files.keys());
+        let is_file = |place: &&String| !tree.join(place).is_symlink();
+        sums.arg("--").args(files.keys().filter(is_file));
         sums.stdout(fs::File::create(about.join("md5sums")).map_err(failed())?);
         finish(sums, "md5sum")?;
         // `dpkg-deb` refuses a folder that others may not read.
         set_modes(&about).map_err(failed())?;
+        let_run(&about.join("postinst")).map_err(failed())?;
         let name = format!("{PRODUCT}_{}_{processor}.deb", self.version);
         let mut pack = plain(Path::new("dpkg-deb"), tree);
         // Every dpkg reads gzip. What Ubuntu takes by itself, the one of Debian 11 does not.
@@ -110,15 +109,12 @@ impl Package {
 
     fn control(&self, processor: &str, size: u64) -> String {
         format!(
-            "Package: {}\nVersion: {}\nArchitecture: {processor}\nInstalled-Size: {}\nMaintainer: {}\nSection: {}\n\
-             Priority: optional\nDepends: {}\nDescription: {}\n",
-            self.name,
+            "Package: {COMMAND}\nVersion: {}\nArchitecture: {processor}\nInstalled-Size: {}\nMaintainer: {PUBLISHER}\nSection: {}\n\
+             Priority: optional\nDepends: {}\nDescription: {TITLE}\n",
             self.version,
             size.div_ceil(1024),
-            self.publisher,
             self.section,
             self.for_deb.join(", "),
-            self.description,
         )
     }
 
@@ -151,32 +147,24 @@ impl Package {
         format!(
             "%global debug_package %{{nil}}\n%global __os_install_post %{{nil}}\n%global _build_id_links none\n\
              %global _binary_payload w6.gzdio\n%global _rpmfilename {PRODUCT}-{version}-1.{processor}.rpm\n\
-             Name: {}\nVersion: {version}\nRelease: 1\nSummary: {}\nLicense: {}\nAutoReqProv: no\n{asks}\n\
-             %description\n{}\n\n\
+             Name: {COMMAND}\nVersion: {version}\nRelease: 1\nSummary: {TITLE}\nLicense: {}\nAutoReqProv: no\n{asks}\n\
+             %description\n{TITLE}\n\n\
              %install\nmkdir -p \"%{{buildroot}}\"\ncp -a \"{tree}/.\" \"%{{buildroot}}/\"\n\n\
-             %files\n%defattr(-,root,root,-)\n/usr/bin/{PROGRAM}\n/usr/lib/{PRODUCT}\n{}\n{}\n",
-            self.name,
-            self.description,
+             %posttrans\n{}\n\
+             %files\n%defattr(-,root,root,-)\n/{}\n/{}\n/usr/lib/{PRODUCT}\n/{}\n/{}\n",
             env!("CARGO_PKG_LICENSE"),
-            self.description,
-            format_args!("/{}", menu_place()),
-            format_args!("/{}", icon_place()),
+            take_command_back(),
+            command_place(),
+            old_place(),
+            menu_place(),
+            icon_place(),
             version = self.version,
             tree = tree.display(),
         )
     }
 
-    /// The entry of the menu. The window says `kangentic-app` for its class, so the desktop shows it with this icon.
-    fn menu_entry(&self) -> String {
-        format!(
-            "[Desktop Entry]\nCategories=Development;\nComment={}\nExec={PROGRAM}\nStartupWMClass={PROGRAM}\nIcon={PROGRAM}\n\
-             Name={PRODUCT}\nTerminal=false\nType=Application\n",
-            self.description
-        )
-    }
-
     /// Puts all but the app's program where it is installed, below `tree`. `files` are those of the list in `shipped.rs`.
-    pub fn lay_out(&self, tree: &Path, files: &Path, icon: &Path) -> Result<PathBuf, AppError> {
+    pub fn lay_out(tree: &Path, files: &Path, icon: &Path) -> Result<PathBuf, AppError> {
         let failed = || AppError::io("cannot lay out the package");
         empty_folder(tree)?;
         let of_app = tree.join("usr").join("lib").join(PRODUCT);
@@ -187,12 +175,62 @@ impl Package {
         let menu = tree.join(menu_place());
         menu.parent()
             .map_or(Ok(()), fs::create_dir_all)
-            .and_then(|()| fs::write(&menu, self.menu_entry()))
+            .and_then(|()| fs::write(&menu, menu_entry()))
             .map_err(failed())?;
-        let programs = tree.join("usr").join("bin");
-        fs::create_dir_all(&programs).map_err(failed())?;
-        Ok(programs.join(PROGRAM))
+        let program = tree.join(program_place());
+        link(&command_leads_to(), &tree.join(command_place())).map_err(failed())?;
+        let old = format!("../../{}", program_place());
+        link(&old, &tree.join(old_place())).map_err(failed())?;
+        Ok(program)
     }
+}
+
+/// The entry of the menu. The window has the name of the program for its class, so the desktop shows it with this icon.
+fn menu_entry() -> String {
+    format!(
+        "[Desktop Entry]\nCategories=Development;\nComment={TITLE}\nExec={COMMAND}\nStartupWMClass={COMMAND}\nIcon={COMMAND}\n\
+         Name={PRODUCT}\nTerminal=false\nType=Application\n"
+    )
+}
+
+/// The app's program lies with its files, as the Electron app's does.
+pub fn program_place() -> String {
+    format!("usr/lib/{PRODUCT}/{COMMAND}")
+}
+
+/// What a person types, a link to the program.
+pub fn command_place() -> String {
+    format!("usr/bin/{COMMAND}")
+}
+
+fn command_leads_to() -> String {
+    format!("../lib/{PRODUCT}/{COMMAND}")
+}
+
+/// Where the Electron app has its program. After an update that one starts itself again from there, so a link stands in its place.
+pub fn old_place() -> String {
+    format!("opt/{PRODUCT}/{COMMAND}")
+}
+
+/// The Electron app makes its command one of `update-alternatives`, and takes the file away when it goes, which is after the
+/// files of this package are there. So this puts the link back, and leaves no alternative that leads to the old program.
+fn take_command_back() -> String {
+    format!(
+        "if command -v update-alternatives > /dev/null 2>&1; then\n  \
+         update-alternatives --remove {COMMAND} /{} > /dev/null 2>&1 || true\nfi\n\
+         ln -sfn {} /{}\n",
+        old_place(),
+        command_leads_to(),
+        command_place(),
+    )
+}
+
+/// `dpkg` calls it for other reasons too, such as an update that was broken off.
+fn after_install_of_deb() -> String {
+    format!(
+        "#!/bin/sh\nset -e\nif [ \"$1\" = configure ]; then\n{}fi\n",
+        take_command_back()
+    )
 }
 
 /// Without the right owner and mode Chromium starts no page on a system that lets no program shut itself in.
@@ -229,25 +267,13 @@ fn is_sandbox_whole(list: &str) -> bool {
     })
 }
 
-/// `KangenticPort` is `kangentic-port` to a package manager.
-fn name_of(product: &str) -> String {
-    let mut name = String::new();
-    for letter in product.chars() {
-        if letter.is_uppercase() && !name.is_empty() {
-            name.push('-');
-        }
-        name.extend(letter.to_lowercase());
-    }
-    name
-}
-
 fn menu_place() -> String {
-    format!("usr/share/applications/{PRODUCT}.desktop")
+    format!("usr/share/applications/{COMMAND}.desktop")
 }
 
 /// `icons/icon.png` has this size.
 fn icon_place() -> String {
-    format!("usr/share/icons/hicolor/512x512/apps/{PROGRAM}.png")
+    format!("usr/share/icons/hicolor/512x512/apps/{COMMAND}.png")
 }
 
 fn copy(from: &Path, to: &Path) -> io::Result<()> {
@@ -257,10 +283,21 @@ fn copy(from: &Path, to: &Path) -> io::Result<()> {
     fs::copy(from, to).map(drop)
 }
 
+fn link(leads_to: &str, link: &Path) -> io::Result<()> {
+    if let Some(folder) = link.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    #[cfg(unix)]
+    return std::os::unix::fs::symlink(leads_to, link);
+    // Only a test on another system gets here. What it compares are the places.
+    #[cfg(not(unix))]
+    fs::write(link, leads_to)
+}
+
 fn size_of(tree: &Path, files: &Contents) -> io::Result<u64> {
     let sizes = files
         .keys()
-        .map(|place| Ok(tree.join(place).metadata()?.len()));
+        .map(|place| Ok(tree.join(place).symlink_metadata()?.len()));
     sizes.sum()
 }
 
@@ -272,7 +309,11 @@ fn set_modes(folder: &Path) -> io::Result<()> {
     let set = |path: &Path, mode| fs::set_permissions(path, fs::Permissions::from_mode(mode));
     set(folder, 0o755)?;
     for entry in fs::read_dir(folder)? {
-        let path = entry?.path();
+        let entry = entry?;
+        let path = entry.path();
+        if entry.file_type()?.is_symlink() {
+            continue;
+        }
         if path.is_dir() {
             set_modes(&path)?;
         } else if path.ends_with(Path::new(CHROMIUM_FOLDER).join(SANDBOX)) {
@@ -283,6 +324,18 @@ fn set_modes(folder: &Path) -> io::Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(unix)]
+fn let_run(script: &Path) -> io::Result<()> {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    fs::set_permissions(script, fs::Permissions::from_mode(0o755))
+}
+
+#[cfg(not(unix))]
+fn let_run(_: &Path) -> io::Result<()> {
+    Err(io::ErrorKind::Unsupported.into())
 }
 
 /// Only Linux makes these packages.
@@ -339,23 +392,63 @@ mod tests {
         // Where a PNG says how wide it is.
         assert_eq!(fs::read(&icon).unwrap()[16..20], 512_u32.to_be_bytes());
         let tree = folder.path().join("tree");
-        let program = package().lay_out(&tree, &files, &icon).unwrap();
-        assert_eq!(program, tree.join("usr/bin/kangentic-app"));
+        let program = Package::lay_out(&tree, &files, &icon).unwrap();
+        assert_eq!(program, tree.join("usr/lib/KangenticPort/kangentic-port"));
         let places: Vec<_> = contents(&tree).unwrap().into_keys().collect();
         assert_eq!(
             places,
             [
+                "opt/KangenticPort/kangentic-port",
+                "usr/bin/kangentic-port",
                 "usr/lib/KangenticPort/search/one.so",
-                "usr/share/applications/KangenticPort.desktop",
-                "usr/share/icons/hicolor/512x512/apps/kangentic-app.png",
+                "usr/share/applications/kangentic-port.desktop",
+                "usr/share/icons/hicolor/512x512/apps/kangentic-port.png",
             ]
         );
         // The desktop starts what the entry names, and knows the window and its icon by the name of that program.
-        let menu = tree.join("usr/share/applications/KangenticPort.desktop");
+        let menu = tree.join("usr/share/applications/kangentic-port.desktop");
         let menu = fs::read_to_string(menu).unwrap();
         let name = program.file_name().unwrap().to_str().unwrap();
         for key in ["Exec", "StartupWMClass", "Icon"] {
             assert!(menu.contains(&format!("\n{key}={name}\n")), "{menu}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_command_and_the_place_of_the_old_app_lead_to_the_program() {
+        let folder = tempfile::tempdir().unwrap();
+        let icon = Path::new(env!("CARGO_MANIFEST_DIR")).join("icons/icon.png");
+        let files = folder.path().join("files");
+        fs::create_dir(&files).unwrap();
+        let tree = folder.path().join("tree");
+        let program = Package::lay_out(&tree, &files, &icon).unwrap();
+        copy(&icon, &program).unwrap();
+        for place in [command_place(), old_place()] {
+            let found = tree.join(&place).canonicalize().unwrap();
+            assert_eq!(found, program.canonicalize().unwrap(), "{place}");
+        }
+        // The program is counted once.
+        let size = size_of(&tree, &contents(&tree).unwrap()).unwrap();
+        let whole = 2 * fs::metadata(&icon).unwrap().len();
+        assert!(size > whole && size < whole + 1024, "{size}");
+    }
+
+    #[test]
+    fn both_packages_put_the_command_back_after_the_old_app_took_it_away() {
+        let deb = after_install_of_deb();
+        assert!(deb.starts_with("#!/bin/sh\nset -e\nif [ \"$1\" = configure ]; then\n"));
+        // The old removal script of an rpm runs after `%post`, and before `%posttrans`.
+        let rpm = package().recipe(Path::new("/tree"), "x86_64");
+        let (_, after) = rpm.split_once("\n%posttrans\n").unwrap();
+        for script in [&*deb, after] {
+            assert!(
+                script.contains(
+                    "\nln -sfn ../lib/KangenticPort/kangentic-port /usr/bin/kangentic-port\n"
+                ),
+                "{script}"
+            );
+            assert!(script.contains("--remove kangentic-port /opt/KangenticPort/kangentic-port "));
         }
     }
 

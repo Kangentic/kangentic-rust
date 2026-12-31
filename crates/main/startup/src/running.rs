@@ -15,9 +15,6 @@ use serde_json::Value;
 
 use crate::shell_env::ShellEnv;
 
-/// The identity of an installed port. It is never the one of the app it is measured against.
-pub const APP_ID: &str = "com.kangentic.port";
-
 /// `ABANDONED_LAUNCHES_FILE_PATH`
 pub const ABANDONED_LAUNCHES_FILE: &str = "abandoned-launches.json";
 

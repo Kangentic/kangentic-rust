@@ -1,0 +1,20 @@
+{
+  "port": {
+    "product": "KangenticPort",
+    "title": "Kangentic Port",
+    "app_id": "com.kangentic.port",
+    "publisher": "Kangentic Port",
+    "command": "kangentic-port",
+    "old_app": "8ff02009-0577-59a0-88cc-3308dbe11d20",
+    "apple_team": ""
+  },
+  "released": {
+    "product": "Kangentic",
+    "title": "Kangentic",
+    "app_id": "com.kangentic.app",
+    "publisher": "Kangentic",
+    "command": "kangentic",
+    "old_app": "cf868213-c11a-509c-810e-2eec8c442eae",
+    "apple_team": "AF8KY83RAF"
+  }
+}
