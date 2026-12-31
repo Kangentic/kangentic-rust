@@ -596,10 +596,43 @@ mod tests {
                 is_minimized,
                 is_covered,
             };
-            assert_eq!(unseen.may_rest(false), cfg!(windows));
+            assert_eq!(unseen.may_rest(false), cfg!(not(target_os = "macos")));
             assert!(!unseen.may_rest(true));
         }
         assert!(!Unseen::default().may_rest(false));
+    }
+
+    // Nobody has tried it on macOS, and nothing rests there.
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn a_page_that_rests_for_two_reasons_wakes_when_both_are_gone() {
+        let page = Page {
+            address: String::new(),
+            stage: Mutex::new(Stage::Opening(Vec::new())),
+            speaker: Arc::default(),
+            failures: Arc::default(),
+            followers: Arc::default(),
+            dragged: Arc::default(),
+            unseen: Mutex::default(),
+            rests: AtomicBool::new(false),
+        };
+        // Whether it rests, and how often the browser was told.
+        let now = || {
+            let told = match &*locked(&page.stage) {
+                Stage::Opening(told) => told.len(),
+                _ => 0,
+            };
+            (page.rests.load(Ordering::Relaxed), told)
+        };
+        page.covered(false);
+        assert_eq!(now(), (false, 0));
+        page.covered(true);
+        assert_eq!(now(), (true, 1));
+        page.minimized(true);
+        page.covered(false);
+        assert_eq!(now(), (true, 1), "it is minimized still");
+        page.minimized(false);
+        assert_eq!(now(), (false, 2));
     }
 
     #[test]

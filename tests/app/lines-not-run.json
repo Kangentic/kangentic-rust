@@ -1095,7 +1095,7 @@
     "file": "crates/main/browser/app-window/src/page.rs",
     "function": "Page::open",
     "kind": "library",
-    "most": 64,
+    "most": 65,
     "reason": "It needs a page that a real browser draws. The window job of GitHub plays the app with its pages."
   },
   {
@@ -1123,15 +1123,15 @@
     "file": "crates/main/browser/app-window/src/page.rs",
     "function": "Page::rest",
     "kind": "library",
-    "most": 6,
+    "most": 1,
     "reason": "It needs a page that a real browser draws. The window job of GitHub plays the app with its pages. When a page rests is may_rest, which has a test."
   },
   {
     "file": "crates/main/browser/app-window/src/runtime.rs",
     "function": "make",
     "kind": "library",
-    "most": 44,
-    "reason": "It runs in the loop of the real windows. The window job of GitHub plays the app in it."
+    "most": 65,
+    "reason": "It runs in the loop of the real windows. The window job of GitHub plays the app in it. Its part `covered` lays another window over it. When a page rests has tests in cover.rs and page.rs."
   },
   {
     "file": "crates/main/browser/app-window/src/runtime.rs",
@@ -1225,6 +1225,20 @@
     "reason": "Only a screen that is pulled out between two calls gets here."
   },
   {
+    "file": "crates/main/browser/app-window/src/system/windows.rs",
+    "function": "follow_minimized",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "Windows has nothing to do here, because a minimized window takes another size there. Linux has its own."
+  },
+  {
+    "file": "crates/main/browser/app-window/src/system/windows/covered.rs",
+    "function": "Looked::ask",
+    "kind": "library",
+    "most": 1,
+    "reason": "It needs a window that somebody can see, and the tests here show none. The part `covered` of the window job of GitHub plays it. What becomes of the place has tests in the file."
+  },
+  {
     "file": "crates/main/browser/app-window/src/system/windows/top_edge.rs",
     "function": "follow",
     "kind": "cannot-happen",
@@ -1274,11 +1288,39 @@
     "reason": "Linux and macOS put no color over a page. Windows has its own."
   },
   {
+    "file": "crates/main/browser/chromium/src/app_side/window.rs",
+    "function": "HostWindows::let_picture_go",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "Linux and macOS lay no picture over a page. Windows has its own."
+  },
+  {
+    "file": "crates/main/browser/chromium/src/app_side/window.rs",
+    "function": "HostWindows::keep_picture",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "Linux and macOS lay no picture over a page. Windows has its own."
+  },
+  {
     "file": "crates/main/browser/chromium/src/app_side/window/win32/title_cover.rs",
     "function": "lay",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "Windows refuses the shape only for a window that is gone, and this one was found or made right before."
+  },
+  {
+    "file": "crates/main/browser/chromium/src/app_side/window/win32/picture.rs",
+    "function": "taken",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Windows refuses the picture only for a window that is gone, and its size was asked for right before."
+  },
+  {
+    "file": "crates/main/browser/chromium/src/app_side/window/win32/picture.rs",
+    "function": "lay",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "Windows refuses the window only when it is out of resources, or the one around it is gone."
   },
   {
     "file": "crates/main/ipc/handlers/src/browser/parts.rs",
