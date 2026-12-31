@@ -190,6 +190,7 @@ that meets it two columns later without what you know now. Weigh the size, the r
 - Code for Linux, or a new library that has some: this computer cannot show it, so `/run-on-github` with those crates.
 
 A part that stands in for a library is played whole here when you changed it: `node scripts/port-own-parts.mjs <part>`. No pull request does.
+That is each one in `crates/libraries/`, and `git-core`, `pty-host` (the start of a terminal) and `i18n`.
 
 Commit with `/commit`, and name in the body any bug you kept and anything you left out of `sources`. A bug that
 somebody could misuse stays out of it, as `rust-port.md` says. The body of the last commit also has one line, of 100 characters at most, for the

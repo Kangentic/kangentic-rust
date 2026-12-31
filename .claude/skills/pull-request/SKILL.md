@@ -409,7 +409,7 @@ For each round:
 
    **The one exception is code that does not compile.** The annotation then has an error of the compiler, such as `error[E0308]`, and nearly
    every other job fails for the same reason. Stop the run, so that its computers are free for others:
-   `gh run cancel <run-id> --repo Kangentic/kangentic-rust`. The jobs that it ends read as red and are none. Mend the error, and go on with item 4.
+   `gh run cancel <run-id> --repo Kangentic/kangentic-rust`. The jobs that it ends read as red and are none. Mend the error, run `cargo check --tests -p <crate>`, and go on with item 4.
    A lint of Clippy, a red test and a job whose computer failed never stop a run.
 2. Classify each problem and act automatically:
    - **Real regression** (the code is wrong): fix the code with `Edit`.
