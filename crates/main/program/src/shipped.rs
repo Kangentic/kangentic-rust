@@ -9,10 +9,6 @@ use std::{env, io};
 
 use crate::place::{checkout_around, original_program};
 
-/// `productName` of `tauri.conf.json`, and the name of the folder on Linux. It has no space, because the hook
-/// program's path is part of commands that some agents take apart at spaces.
-pub const PRODUCT: &str = "KangenticPort";
-
 /// The programs, scripts and pages that the app starts or serves.
 pub const HOOK_PROGRAM: &str = "agent-hook";
 pub const VIEWER_FOLDER: &str = "artifact-viewer";
@@ -223,14 +219,14 @@ const CREDITS: &str = "CREDITS.html";
 /// The licenses of everything in the package that others wrote.
 pub const NOTICES: &str = "THIRD-PARTY-NOTICES.txt";
 
-/// The folder that holds the files of `list` for the program at `program`: its own folder on Windows and in a
-/// checkout, `Contents/Resources` in an app of macOS, and `lib/KangenticPort` beside a `bin` on Linux.
+/// The folder that holds the files of `list` for the program at `program`: its own folder, and
+/// `Contents/Resources` in an app of macOS. On Linux `/usr/bin` has a link, and the system names the program it leads to.
 pub fn folder(program: &Path, system: &str) -> PathBuf {
     let own = program.parent().unwrap_or(Path::new(""));
-    let above = own.parent().unwrap_or(Path::new(""));
-    match system {
-        "macos" if own.ends_with("Contents/MacOS") => above.join("Resources"),
-        "linux" if own.ends_with("bin") => above.join("lib").join(PRODUCT),
+    match own.parent() {
+        Some(above) if system == "macos" && own.ends_with("Contents/MacOS") => {
+            above.join("Resources")
+        }
         _ => own.to_path_buf(),
     }
 }
@@ -316,6 +312,7 @@ pub fn node_processor(processor: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::identity;
     use kangentic_agent_common::Platform;
     use kangentic_agent_common::agent::bridge_utils::{agent_hook_program, resolve_plugin_script};
     use kangentic_agent_common::files::SystemFiles;
@@ -569,10 +566,10 @@ mod tests {
         let slashes = |path: String| path.replace('\\', "/");
         let installed = "/Users/dev/Applications/KangenticPort.app/Contents";
         assert_eq!(
-            slashes(folder(&format!("{installed}/MacOS/kangentic-app"), "macos")),
+            slashes(folder(&format!("{installed}/MacOS/KangenticPort"), "macos")),
             format!("{installed}/Resources")
         );
-        let linux = slashes(folder("/usr/bin/kangentic-app", "linux"));
+        let linux = slashes(folder("/usr/lib/KangenticPort/kangentic-port", "linux"));
         assert_eq!(linux, "/usr/lib/KangenticPort");
         for (system, _) in SYSTEMS {
             let built = slashes(folder("/repo/target/debug/kangentic-app", system));
@@ -600,11 +597,13 @@ mod tests {
     /// `tauri-build` copies what these files name each time the crate is compiled, so a file that only a package
     /// needs would break every build without it.
     #[test]
-    fn the_settings_name_the_product_and_none_of_the_files() {
+    fn the_settings_name_the_port_and_none_of_the_files() {
         let settings = |text: &str| serde_json::from_str::<serde_json::Value>(text).unwrap();
         let main = settings(include_str!("../../../app/tauri.conf.json"));
-        assert_eq!(main["productName"], PRODUCT);
-        assert_eq!(main["identifier"], kangentic_startup::running::APP_ID);
+        // A build of any other identity is told so in `package.rs`.
+        assert_eq!(main["productName"], identity::PRODUCT);
+        assert_eq!(main["identifier"], identity::APP_ID);
+        assert_eq!(main["bundle"]["publisher"], identity::PUBLISHER);
         let systems = [
             include_str!("../../../app/tauri.macos.conf.json"),
             include_str!("../../../app/tauri.linux.conf.json"),

@@ -5,6 +5,9 @@ description: "What an installer of the Rust app holds and where each file comes 
 tags: [packaging, installer, linux, auto-update, security]
 sources:
   - resource: crates/main/program/src/shipped.rs
+  - resource: crates/main/program/identity.json
+    title: The names of the app, those of this repo and those of a release
+  - resource: crates/main/program/src/identity.rs
   - resource: crates/app/src/package.rs
   - resource: crates/app/src/package/libraries.rs
   - resource: crates/app/src/package/linux.rs
@@ -39,7 +42,8 @@ The screens, the texts of every language, the sounds and SQLite are inside the p
 The npm packages are taken as files. No JavaScript of them runs, and only the two OpenCode plugins are JavaScript that ships. The models for dictation and search
 are downloaded when a person picks one.
 
-On Windows the files lie beside the program, on macOS in `Contents/Resources`, and on Linux in `/usr/lib/<product>` with the program in `/usr/bin`.
+On Windows the files lie beside the program, on macOS in `Contents/Resources`, and on Linux in `/usr/lib/<product>`, with the program among them. There `/usr/bin/<command>` is a link to the program, and so is
+`/opt/<product>/<command>`, where the Electron app has its own.
 
 ### The installer is opened and compared
 
@@ -66,14 +70,20 @@ Tauri's bundler makes the installers of Windows and macOS from `crates/app/tauri
 |----------|--------|---------|
 | Windows | NSIS installer | Installs for the user alone, with no pages, and opens the app at the end. It asks only when the app still runs. It downloads nothing. |
 | macOS | DMG | macOS 13 or newer, with the hardened runtime and the four rights of `crates/app/installer/entitlements.plist`. |
-| Linux | deb, rpm | Runs no script. `chrome-sandbox` lies in the package as root's file that runs as root, which Chromium needs to shut its pages in. |
+| Linux | deb, rpm | Runs one short script after the files are there. It puts the link in `/usr/bin` back, which the removal script of the Electron app takes away. `chrome-sandbox` lies in the package as root's file that runs as root, which Chromium needs to shut its pages in. |
 
 **Nobody signs an installer yet.** On a Mac the app gets a signature that counts on that Mac alone, because an app with parts of Chromium does not start without one.
 
 0.74.0 was one archive (`app.asar`) with an unpacked half for native modules, and its installer gave all Windows app containers the right to read the folder, which
 Electron 44.5 needs to start. Neither is needed here, so there is no list of unpacked files and no such grant.
 
-The product is called `KangenticPort`, and on Windows it installs to `%LOCALAPPDATA%\KangenticPort`. Its installer does two things
+### The names
+
+`crates/main/program/identity.json` has every name that a system knows the app by, in two sets: the product, the app ID, the publisher, the command, the ID under which
+Windows lists the Electron app, and the Apple team. Every build in this repo has the set `port`: the product `KangenticPort` and the command `kangentic-port`. The set `released` is that of 0.74.0.
+An installer with it takes the place of the app that people have, so `crates/main/program/build.rs` refuses it everywhere but in the release workflow of the desktop repo.
+
+On Windows the app installs to `%LOCALAPPDATA%\KangenticPort`. Its installer does two things
 otherwise than 0.74.0's (`crates/app/installer/one-click.nsh`):
 
 - It ends the app's main program and what that started, and not everything that runs from the folder. An `agent-hook.exe` that runs at that moment can

@@ -1,6 +1,7 @@
 //! What each program of the app knows of itself, whichever it is: the window's, the core, the terminals or a worker.
 //!
 //! - [`place`]: where the app keeps its things, and which checkout a program was built in.
+//! - [`identity`]: its names and its ID.
 //! - [`shipped`]: the files an installed app has beside its program.
 //! - [`failures`]: what a program writes down when it fails.
 //! - [`marks`]: when each step of a start was done.
@@ -11,6 +12,7 @@
 pub mod displays;
 mod error;
 pub mod failures;
+pub mod identity;
 pub mod marks;
 pub mod place;
 pub mod shipped;

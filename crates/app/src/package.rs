@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
 use kangentic_crash_reports::address_for_a_build;
+use kangentic_program::identity::{APP_ID, PRODUCT, PUBLISHER, TITLE, program_on};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -144,12 +145,12 @@ pub fn run(
     let expected =
         contents(&files).map_err(AppError::io("cannot read the files of the package"))?;
     let settings = target.join("package").join("tauri.json");
-    let mut told = resources(&files, &expected);
+    let mut told = names_of_app();
+    told["bundle"]["resources"] = resources(&files, &expected);
     if cfg!(target_os = "macos") {
         let shipped = made.join(shipped::CHROMIUM_PROGRAM);
         release.take(&release.built(shipped::CHROMIUM_PROGRAM), Some(&shipped))?;
-        let mut parts =
-            chromium.parts_of_mac(&made, &shipped, kangentic_startup::running::APP_ID)?;
+        let mut parts = chromium.parts_of_mac(&made, &shipped, APP_ID)?;
         // For this Mac alone. An app with parts of Chromium does not start unsigned.
         parts["signingIdentity"] = json!("-");
         told["bundle"]["macOS"] = parts;
@@ -174,7 +175,7 @@ pub fn run(
         let package = Package::of(checkout)?;
         let tree = target.join("package").join("tree");
         let icon = checkout.join("crates/app/icons/icon.png");
-        let program = package.lay_out(&tree, &files, &icon)?;
+        let program = Package::lay_out(&tree, &files, &icon)?;
         let built = release.built(linux::PROGRAM);
         fs::copy(&built, &program).map_err(AppError::io("cannot copy the app's program"))?;
         release.take(&built, Some(&program))?;
@@ -434,14 +435,24 @@ fn check_missing(folder: &Path, without_runtime: bool) -> Result<(), AppError> {
     Ok(())
 }
 
-/// What the bundler reads on top of `tauri.conf.json`. It is never a file of the crate: `tauri-build` copies each
+/// The files the bundler packs beside the program. It is never a file of the crate: `tauri-build` copies each
 /// file it names whenever the crate is compiled.
 fn resources(files: &Path, contents: &Contents) -> Value {
     let places = contents.keys().map(|place| {
         let from = files.join(place).to_string_lossy().replace('\\', "/");
         (from, Value::String(place.clone()))
     });
-    json!({ "bundle": { "resources": places.collect::<serde_json::Map<_, _>>() } })
+    Value::Object(places.collect())
+}
+
+/// The names of this build. `tauri.conf.json` has the port's, for a build that is no package.
+fn names_of_app() -> Value {
+    json!({
+        "productName": PRODUCT,
+        "identifier": APP_ID,
+        "mainBinaryName": program_on(OS),
+        "bundle": { "publisher": PUBLISHER, "shortDescription": TITLE },
+    })
 }
 
 fn contents(folder: &Path) -> io::Result<Contents> {
@@ -541,48 +552,57 @@ fn check_installer(
 /// Where an installer of a system has the files of the list, and what it has beside them.
 struct Layout {
     /// The folder of the list's files, with a `/` behind it.
-    files: &'static str,
+    files: String,
     /// What has to be there too, the app's own program first.
     needs: Vec<String>,
     /// What the bundler adds: whole places, and folders with a `/` behind them.
-    adds: &'static [&'static str],
+    adds: Vec<String>,
 }
 
 impl Layout {
     fn of(system: &str) -> Self {
+        let program = program_on(system);
+        let texts = |places: &[&str]| places.iter().map(|place| (*place).to_owned()).collect();
         match system {
             "windows" => Self {
-                files: "",
-                needs: vec!["kangentic-app.exe".to_owned()],
-                adds: &["$PLUGINSDIR/", "uninstall.exe"],
+                files: String::new(),
+                needs: vec![format!("{program}.exe")],
+                adds: texts(&["$PLUGINSDIR/", "uninstall.exe"]),
             },
             "macos" => {
-                let inside = "KangenticPort.app/Contents";
-                let program = format!("{inside}/MacOS/kangentic-app");
-                let parts = chromium::places_of_mac().into_iter();
-                let parts = parts.map(|place| format!("{inside}/{place}"));
+                let inside = format!("{PRODUCT}.app/Contents");
+                let parts = chromium::places_of_mac();
+                let needs = [format!("MacOS/{program}")].into_iter().chain(parts);
+                let adds = [
+                    "Frameworks/",
+                    "_CodeSignature/",
+                    "Info.plist",
+                    "PkgInfo",
+                    "Resources/icon.icns",
+                ];
+                // The window that shows the app and the folder it goes to.
+                let mut around: Vec<String> = texts(&[
+                    "Applications",
+                    ".background/",
+                    ".DS_Store",
+                    ".VolumeIcon.icns",
+                ]);
+                around.extend(adds.map(|place| format!("{inside}/{place}")));
                 Self {
-                    files: "KangenticPort.app/Contents/Resources/",
-                    needs: [program].into_iter().chain(parts).collect(),
-                    adds: &[
-                        "KangenticPort.app/Contents/Frameworks/",
-                        "KangenticPort.app/Contents/_CodeSignature/",
-                        "KangenticPort.app/Contents/Info.plist",
-                        "KangenticPort.app/Contents/PkgInfo",
-                        "KangenticPort.app/Contents/Resources/icon.icns",
-                        // The window that shows the app and the folder it goes to.
-                        "Applications",
-                        ".background/",
-                        ".DS_Store",
-                        ".VolumeIcon.icns",
-                    ],
+                    files: format!("{inside}/Resources/"),
+                    needs: needs.map(|place| format!("{inside}/{place}")).collect(),
+                    adds: around,
                 }
             }
             _ => Self {
-                files: "usr/lib/KangenticPort/",
-                needs: vec!["usr/bin/kangentic-app".to_owned()],
+                files: format!("usr/lib/{PRODUCT}/"),
+                needs: vec![
+                    linux::program_place(),
+                    linux::command_place(),
+                    linux::old_place(),
+                ],
                 // The entry of the menu and its icon.
-                adds: &["usr/share/"],
+                adds: texts(&["usr/share/"]),
             },
         }
     }
@@ -592,7 +612,7 @@ impl Layout {
             || self
                 .adds
                 .iter()
-                .any(|added| place == *added || (added.ends_with('/') && place.starts_with(added)))
+                .any(|added| place == added || (added.ends_with('/') && place.starts_with(added)))
     }
 }
 
@@ -611,7 +631,7 @@ fn differences(layout: &Layout, expected: &Contents, found: &Contents) -> Vec<St
         .filter(|place| !found.contains_key(*place));
     faults.extend(missing.map(|place| format!("{place} is not in it")));
     let is_listed = |place: &str| {
-        let listed = place.strip_prefix(layout.files);
+        let listed = place.strip_prefix(&layout.files);
         listed.is_some_and(|listed| expected.contains_key(listed))
     };
     let strangers = found
@@ -641,7 +661,7 @@ mod tests {
     fn an_installer_has_each_file_as_it_is_and_no_other() {
         let expected = files(&[("agent-hook.exe", 1), ("search/onnxruntime.dll", 2)]);
         let own = [
-            ("kangentic-app.exe", 8),
+            ("KangenticPort.exe", 8),
             ("uninstall.exe", 9),
             ("$PLUGINSDIR/System.dll", 7),
         ];
@@ -656,7 +676,7 @@ mod tests {
             [
                 "agent-hook.exe is another file",
                 "search/onnxruntime.dll is not in it",
-                "kangentic-app.exe is not in it",
+                "KangenticPort.exe is not in it",
                 "notes.txt is not in the list",
             ]
         );
@@ -666,13 +686,17 @@ mod tests {
     fn a_package_of_linux_has_them_in_its_own_folder() {
         let expected = files(&[("agent-hook", 1)]);
         let whole = files(&[
-            ("usr/bin/kangentic-app", 8),
+            ("usr/bin/kangentic-port", 7),
+            ("opt/KangenticPort/kangentic-port", 7),
+            ("usr/lib/KangenticPort/kangentic-port", 8),
             ("usr/lib/KangenticPort/agent-hook", 1),
-            ("usr/share/applications/KangenticPort.desktop", 4),
+            ("usr/share/applications/kangentic-port.desktop", 4),
         ]);
         let layout = Layout::of("linux");
         assert_eq!(differences(&layout, &expected, &whole), [""; 0]);
-        let other = files(&[("agent-hook", 1), ("usr/bin/kangentic-app", 8)]);
+        let mut other = whole.clone();
+        other.remove("usr/lib/KangenticPort/agent-hook").unwrap();
+        other.insert("agent-hook".to_owned(), [1; 32]);
         assert_eq!(
             differences(&layout, &expected, &other),
             ["agent-hook is not in it", "agent-hook is not in the list"]
@@ -693,7 +717,7 @@ mod tests {
             2,
         )]));
         assert_eq!(differences(&layout, &expected, &found), [""; 0]);
-        let helper = "KangenticPort.app/Contents/Frameworks/kangentic-app Helper (GPU).app/Contents/MacOS/kangentic-app Helper (GPU)";
+        let helper = "KangenticPort.app/Contents/Frameworks/KangenticPort Helper (GPU).app/Contents/MacOS/KangenticPort Helper (GPU)";
         found.remove(helper).unwrap();
         assert_eq!(
             differences(&layout, &expected, &found),
@@ -708,7 +732,7 @@ mod tests {
         fs::write(folder.path().join("search").join("one.dll"), "1").unwrap();
         let found = contents(folder.path()).unwrap();
         let settings = resources(folder.path(), &found);
-        let places = settings["bundle"]["resources"].as_object().unwrap();
+        let places = settings.as_object().unwrap();
         let (from, to) = places.iter().next().unwrap();
         assert!(
             from.ends_with("/search/one.dll") && !from.contains('\\'),

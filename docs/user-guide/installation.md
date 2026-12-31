@@ -32,7 +32,7 @@ and opens only projects in the `test-projects` folder of its data folder. Agents
 - **Git 2.26 or later** for worktrees. Run `git --version` to check.
 - **Windows 10 or 11.** The installer brings all that the app needs.
 - **macOS 13 (Ventura) or later.** Nobody has run the app on a Mac yet.
-- **Linux:** Ubuntu 22.04, Debian 12 or anything newer, when the package was built on Ubuntu 22.04. One built on Ubuntu 24.04 needs glibc 2.38, which those two do not have. A desktop with Wayland needs XWayland.
+- **Linux:** Ubuntu 22.04, Debian 12 or anything newer, when the package was built on Ubuntu 22.04. One built on Ubuntu 24.04 needs glibc 2.38, which those two do not have. The command is `kangentic-port`. A desktop with Wayland needs XWayland.
 
 The app needs no Node.js, and neither do the hooks it gives your agents. Some agent CLIs need Node themselves.
 

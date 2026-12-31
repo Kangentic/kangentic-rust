@@ -564,7 +564,7 @@ fn secret_store(
     Arc::new(WindowsSecretStore::new(files, data_folder))
 }
 
-/// Under the port's own name, so it never meets the password of the installed Kangentic.
+/// Under the name of this build, so the port never meets the password of the installed Kangentic.
 #[cfg(not(windows))]
 fn secret_store(
     _files: Arc<dyn boards::SecretFiles>,
@@ -579,7 +579,7 @@ fn secret_store(
         return Arc::new(BoxSecrets::new(in_box));
     }
 
-    let keyring = SystemKeyring(crate::shipped::PRODUCT);
+    let keyring = SystemKeyring(kangentic_program::identity::PRODUCT);
     Arc::new(KeyringSecretStore::new(Arc::new(keyring)))
 }
 

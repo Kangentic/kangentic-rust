@@ -45,7 +45,10 @@ function unpackedProgram() {
   const place = path.join(ROOT, 'target', 'ship', 'unpacked');
   fs.rmSync(place, { recursive: true, force: true });
   execFileSync('dpkg-deb', ['--extract', path.join(folder, deb), place]);
-  return path.join(place, 'usr', 'bin', 'kangentic-app');
+  const programs = path.join(place, 'usr', 'bin');
+  const [command, ...others] = fs.readdirSync(programs);
+  if (!command || others.length > 0) throw new Error(`The package has not one command: ${[command, ...others]}`);
+  return path.join(programs, command);
 }
 
 /** `--rounds=5` as the script takes it. */
