@@ -8,6 +8,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { POINTER } from '../port-chromium/ready.mjs';
 import { freePort, sleep } from './cdp.mjs';
 import {
   isThere, placeOf, readAllCardsAt, readClickAnswer, readClicks, readPageSteps, waitForFirstPaint, watchClicks, watchFirstClick,
@@ -133,6 +134,9 @@ function freshCopy(program, home, round) {
   fs.mkdirSync(folder, { recursive: true });
   const executable = path.join(folder, path.basename(program.executable));
   fs.copyFileSync(program.executable, executable);
+  // It says where the browser lies. Without it the copy ends before it shows a page.
+  const pointer = path.join(path.dirname(program.executable), POINTER);
+  if (fs.existsSync(pointer)) fs.copyFileSync(pointer, path.join(folder, POINTER));
   // Windows copies the time too, and the program tells builds apart by it.
   fs.utimesSync(executable, new Date(), new Date());
   return { ...program, executable, coreExecutable: executable };
