@@ -18,19 +18,21 @@ use kangentic_agent_common::telemetry::{HandledError, Telemetry as _};
 use kangentic_analytics::analytics::handled_report::{self, ReportLevel};
 use kangentic_artifact_viewer::bridge::messages::{mcp_server, swimlanes, tasks};
 use kangentic_artifacts::artifacts::domain_report::MessageReports as _;
-use kangentic_browser_pane::{ProcessFailure, ProcessFailureReason, ProcessKind};
+use kangentic_browser_pane::{ProcessFailure, ProcessFailureReason, ProcessKind, UnavailablePanes};
 use kangentic_config::databases::SoftlyOptions;
 use kangentic_config::outside::{self as settings, HandledReport, ReportTags};
 use kangentic_crash_reports::{Kind, Record, Spool};
 use kangentic_db_repositories::{FailureLog as _, ProjectRoots as _, SoftAccess};
 use kangentic_ipc_helpers::app::OpenProject as _;
 use kangentic_ipc_helpers::task_write_announce::SenderPage;
+use kangentic_retrieval_index::retrieval_client::RetrievalApp as _;
 use kangentic_shared_types::{McpConnectionCheck, SeenByCore};
 use tokio::task::LocalSet;
 
 use super::super::desk::Desk;
 use super::super::outside::{FoldersOfReports, Log, SilentTelemetry};
 use super::super::pushes::Pushes;
+use super::super::retrieval::search::AroundTheWorker;
 use super::super::thread::DeskThread;
 use super::*;
 use stand_in::StandIn;
@@ -593,7 +595,10 @@ async fn a_busy_database_and_too_many_files_say_who_held_them() {
         return;
     };
     let reports = &played.reports;
+    reports.publish();
     reports.start(None);
+    let (link, _news) = WindowLink::new(Arc::new(UnavailablePanes));
+    let search = AroundTheWorker(link);
     let failed = |class: &str, errno: &str| {
         let mut details = tagged("db");
         details.tags.insert("errno".to_owned(), errno.to_owned());
@@ -610,14 +615,20 @@ async fn a_busy_database_and_too_many_files_say_who_held_them() {
         failed(class, "SQLITE_BUSY");
         // It waits a moment for whoever holds the database. The clock of this test does not.
         tokio::time::sleep(Duration::from_millis(SQLITE_BUSY_REPORT_DELAY_MS * 2)).await;
+        // From the second report on, the search is one that held it.
+        search.record_write_hold(7_000.0);
     }
     let all = played.arrived();
     let held: Vec<_> = all
         .iter()
         .filter(|event| event["tags"]["errno"] == "SQLITE_BUSY")
-        .map(|event| event["contexts"]["sqlite_busy"]["pty_host_held"].as_str())
+        .map(|event| {
+            let busy = &event["contexts"]["sqlite_busy"];
+            ["pty_host_held", "retrieval_longest_hold"].map(|who| busy[who].as_str().unwrap())
+        })
         .collect();
-    assert_eq!(held, [Some("yes"), Some("no"), Some("unknown")]);
+    let expected = [["yes", "none"], ["no", "5-10s"], ["unknown", "5-10s"]];
+    assert_eq!(held, expected);
     let files = all.iter().find(|event| event["tags"]["errno"] == "EMFILE");
     assert!(files.unwrap()["contexts"]["descriptor_table"].is_object());
 }

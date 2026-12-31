@@ -343,7 +343,7 @@ fn models(paths: &AppPaths) -> Arc<ModelsOnDisk> {
 }
 
 /// The app around the worker with the index.
-struct AroundTheWorker(WindowLink);
+pub struct AroundTheWorker(pub WindowLink);
 
 impl RetrievalApp for AroundTheWorker {
     /// `app_focused`: whether any window of the app has the keyboard.
@@ -456,7 +456,11 @@ impl AgentPaths for PathsOfAgents {
 
 #[cfg(test)]
 mod tests {
+    use kangentic_core_link::{Role, Services, Update, Window, claim};
+    use kangentic_run_guard::RunGuard;
+
     use super::*;
+    use crate::messages::AppPushes;
 
     #[test]
     fn a_path_that_an_agent_names_on_a_host_is_found_on_this_computer() {
@@ -476,18 +480,38 @@ mod tests {
     }
 
     #[test]
-    fn a_failure_is_reported_with_its_step_and_the_progress_of_a_map_reaches_the_windows() {
+    fn a_failure_is_reported_with_its_step_and_without_its_words() {
         let error = kangentic_analytics::analytics::caught::Caught::named("Error", "it broke");
         let report = || report_step()(&error, &[("step", "answer")]);
         let line = crate::log::tests::logged(report);
         // The words of the error stay here, because they can name a file of the user.
         let has = |words| line.contains(words);
         assert!(has("\"step\": \"answer\"") && !has("it broke"), "{line}");
+    }
 
+    /// Another project's map would show this one's progress.
+    // runs-here: the window is a connection of this test
+    #[tokio::test]
+    async fn the_progress_of_a_map_reaches_the_windows_with_its_project() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
         let pushes = Pushes::default();
+        let mut services = Services::new();
+        services.share(pushes.state()).unwrap();
+        let claim = claim(&guard, Role::Core).unwrap();
+        tokio::spawn(claim.serve(services, std::future::pending()));
+        let window = Window::connect(&guard, Role::Core).await.unwrap();
+        let mut follower = window.follow::<AppPushes>().await.unwrap();
+        follower.next().await.unwrap();
+
         let progress = json!({ "pass": 1, "stage": "placing", "percent": 40 });
-        let progress = serde_json::from_value(progress).unwrap();
-        GraphPushes(pushes.clone()).build_progress("p", &progress);
-        assert_eq!(pushes.count(), 1);
+        let made = serde_json::from_value(progress.clone()).unwrap();
+        GraphPushes(pushes).build_progress("p", &made);
+        let Update::Change { change, .. } = follower.next().await.unwrap() else {
+            panic!("nothing was missed");
+        };
+        assert_eq!(change.channel, ipc::KNOWLEDGE_GRAPH_BUILD_PROGRESS);
+        let expected = json!({ "projectId": "p", "progress": progress });
+        assert_eq!(change.params, expected);
     }
 }
