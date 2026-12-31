@@ -177,9 +177,14 @@ pub fn is_over() -> bool {
 
 /// What a step that asks for `wanted` milliseconds may take.
 pub fn step_limit(wanted: Option<u64>) -> Duration {
-    let left = left().max(Duration::from_millis(1));
+    let left = answer_limit();
     let wanted = wanted.or_else(quick_step).map(Duration::from_millis);
     wanted.map_or(left, |wanted| wanted.clamp(Duration::from_millis(1), left))
+}
+
+/// What the page may take to answer a function. `--quick` does not shorten it, as Playwright gives this no time of its own either.
+pub fn answer_limit() -> Duration {
+    left().max(Duration::from_millis(1))
 }
 
 /// `--quick`: a step without a time of its own waits 5 seconds and not for the whole case.

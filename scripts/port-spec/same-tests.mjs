@@ -47,6 +47,9 @@ export function differentNames(old, now) {
  */
 const failedOf = (cases) => new Set(cases.filter(({ status }) => status !== 'passed' && status !== 'skipped').map(({ name }) => name));
 
+/** The first words of each failure. The results of a broken page are gone after its play. */
+const whyFailed = (cases) => cases.filter(({ errors }) => errors?.length > 0).map(({ name, errors }) => `${name}: ${errors[0].slice(0, 600)}`);
+
 /** What differs between what the two files say about one broken page, and what both noticed. */
 export function compareBroken(old, now) {
   const [oldFailed, newFailed] = [failedOf(old), failedOf(now)];
@@ -229,6 +232,9 @@ export async function judge(pairs, found, { names, leftOut, playOnce, only = nul
       const { differences, noticed } = compareBroken(old, now);
       for (const one of noticed) unnoticed.get(pair.new).delete(one);
       for (const text of differences) sayUnlessExplained(pair, name, text);
+      if (differences.length > 0) {
+        for (const [spec, played] of [[pair.old, old], [pair.new, now]]) for (const why of whyFailed(played)) tell(`${name}, ${spec}: ${why}`);
+      }
       tell(`${name}: ${pair.new}: both fail ${noticed.length} of ${now.length}, and differ in ${differences.length}`);
     }
   }

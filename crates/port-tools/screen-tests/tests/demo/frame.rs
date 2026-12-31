@@ -12,7 +12,7 @@ use crate::locator::{Find, Locator};
 use crate::page::{Open, Page, console_errors, page_errors};
 use crate::scenes::{list, text};
 use crate::server::Server;
-use crate::steps::{must, step_limit};
+use crate::steps::{answer_limit, must};
 
 /// `demo/boot.js` gives itself 20 seconds to show the scene. The first load of the program comes on top of that.
 pub const READY: u64 = 25_000;
@@ -161,7 +161,7 @@ impl Demo {
     #[track_caller]
     pub fn refusal(&self, function: &str, argument: &Value) -> String {
         let engine = self.page.engine();
-        match engine.evaluate(function, argument, step_limit(None)) {
+        match engine.evaluate(function, argument, answer_limit()) {
             Ok(answer) => panic!("it threw nothing and gave {answer}"),
             Err(error) => error.to_string(),
         }

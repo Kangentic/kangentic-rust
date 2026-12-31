@@ -322,6 +322,15 @@ describe('screen tests in Rust', () => {
         ]);
       });
 
+      it('says why each case failed where only one of the files noticed a break', async () => {
+        const quiet = 'no push arrives';
+        const said: string[] = [];
+        await judged(({ kind, broken }, usual) => (
+          broken === quiet ? [{ ...played('one', kind === 'new' ? 'failed' : 'passed'), errors: kind === 'new' ? ['no answer in 5000 ms'] : [] }, usual[1]] : usual
+        ), { tell: (text: string) => said.push(text) });
+        expect(said.filter((text) => text.includes('no answer'))).toEqual([`${quiet}, ui/a.rs: one: no answer in 5000 ms`]);
+      });
+
       it('plays a file for the port alone never on the original', async () => {
         const own = { old: 'ui/a.rust.spec.ts', new: 'ui/a_rust_only.rs' };
         const { problems, unnoticed, plays } = await judged((_asked, usual) => usual, {}, own);
