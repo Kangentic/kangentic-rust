@@ -369,7 +369,12 @@ await check('the wheel zooms a Browser pane while Ctrl is held, unless its page 
   hand.turnWheel(-1);
   await until('the page to scroll', async () => Number(await run('scrollY')) > 0);
   assert.equal(await scale(), first, 'the wheel alone zooms nothing');
-  const near = (wanted) => async () => Math.abs(await scale() - wanted) < 0.01;
+  // The size says what went wrong: 1.1 times the first is a turn back that was lost, 1.21 a turn that counted twice.
+  const near = (wanted) => async () => {
+    const has = await scale();
+    if (Math.abs(has - wanted) < 0.01) return true;
+    throw new Error(`the page is drawn at ${has}, not at ${wanted}, and was at ${first} before`);
+  };
   await hand.whileHeld(KEY.Control, async () => {
     hand.turnWheel(1);
     await until('a larger page', near(first * 1.1));
