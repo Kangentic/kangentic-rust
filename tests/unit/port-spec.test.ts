@@ -180,6 +180,13 @@ describe('port-spec', () => {
       expect(endToEnd.length).toBeGreaterThan(RUNS_HERE.size);
     });
 
+    it('take a file in Rust for the test container alone, which a virtual machine is not', () => {
+      const inRust = 'e2e/session_exit.rs';
+      expect(mayRunHere(inRust, { isVm: true, isBox: false })).toBe(false);
+      expect(mayRunHere(inRust, { isVm: true, isBox: true })).toBe(true);
+      expect(mayRunHere(agentSpec, { isVm: true, isBox: false })).toBe(true);
+    });
+
     it('are refused by the launcher too, which Playwright reaches without the script', async () => {
       const { launchProgram } = await import('../../scripts/port-spec/electron-launcher');
       await expect(launchProgram({}, agentSpec, {})).rejects.toThrow('needs the VM');
