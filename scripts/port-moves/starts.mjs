@@ -208,6 +208,7 @@ async function measure(program, scannerIs, board, folder, nextFolder) {
     memory: Math.round(os.totalmem() / 1024 ** 3), windows: os.release(), starts: [],
   };
   const pictures = [];
+  const end = () => app.stop({ hasCore: isPort, env: buildEnvironment(home) });
   const play = async (kind, count, { version, hasPage = false }) => {
     for (let round = 1; round <= count; round += 1) {
       const name = `${kind}-${round}`;
@@ -221,7 +222,7 @@ async function measure(program, scannerIs, board, folder, nextFolder) {
         result.starts.push({ kind, name, failed: error.message });
         pictureOfTheScreen(`${name}-failed`);
         tellWhy(app);
-        await app.stop({ hasCore: isPort });
+        await end();
         continue;
       }
       const { start, settled, width } = watched;
@@ -233,10 +234,11 @@ async function measure(program, scannerIs, board, folder, nextFolder) {
       say(`${name}: ${JSON.stringify(rest)}`);
       say(`  what was still to come: ${course.map(({ at, left }) => `${at} ms ${(left * 100).toFixed(1)}%`).join(', ')}`);
       if (isPort) say(`  its own steps: ${JSON.stringify(marks)}`);
-      await app.stop({ hasCore: isPort });
+      await end();
     }
   };
   try {
+    if (isPort) app.trust(folder, nextFolder);
     app.runInstaller(installers[0]);
     say(`${versions[0]} is installed`);
     await play('first', 1, { version: versions[0] });
