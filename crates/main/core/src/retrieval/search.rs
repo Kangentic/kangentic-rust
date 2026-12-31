@@ -15,6 +15,7 @@ use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::process::SystemProcesses;
 use kangentic_agent_common::utility_process::restart_policy::UtilityRestartPolicy;
 use kangentic_agent_mcp_http::answer_searches::AnswerSearches;
+use kangentic_agent_mcp_http::paths_of_agents::PathsOfAgents;
 use kangentic_agent_mcp_http::search_tools::SearchTools;
 use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter};
 use kangentic_analytics::analytics::usage::FirstRunAfterUpdate;
@@ -24,14 +25,12 @@ use kangentic_config::outside::{Later, caught_error};
 use kangentic_database::SystemStamps;
 use kangentic_diagnostics::event_loop_lag::LagMonitor;
 use kangentic_git_worktrees::search_core::SearchParts;
-use kangentic_git_worktrees::worktree_list::AgentPaths;
 use kangentic_ipc_helpers::app::HANDLER_STEP;
 use kangentic_ipc_helpers::task_write_announce::TaskBoardChange;
 use kangentic_ipc_task_handlers::search::{
     AnswerSessions, AppAnswerers, GraphWindows, ReportStep, SearchMessageParts, SearchMessages,
 };
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
-use kangentic_remote_hosts::host_paths;
 use kangentic_retrieval_embedder::code::BranchCodeStatus;
 use kangentic_retrieval_embedder::embedder::ModelsOnDisk;
 use kangentic_retrieval_embedder::embedder::WorkerEmbedStore;
@@ -58,8 +57,7 @@ use kangentic_retrieval_index::retrieval_service::{
 use kangentic_retrieval_worker::agents::WorkerAgents;
 use kangentic_retrieval_worker::worker::checkpoints::is_checkpoint_hold_line;
 use kangentic_shared_types::{
-    KnowledgeGraphAnswerStreamPush, KnowledgeGraphBuildProgress, Number, ProjectRemote,
-    ValueLocation, ipc,
+    KnowledgeGraphAnswerStreamPush, KnowledgeGraphBuildProgress, Number, ipc,
 };
 use kangentic_transcription::models::{Downloader, NodeHttp, SystemDisk};
 use kangentic_transition_engine::session_paths::session_output_paths;
@@ -423,61 +421,10 @@ impl GraphWindows for GraphPushes {
     }
 }
 
-/// A project's paths as its agents see them, for a crate that has a trait for them.
-pub struct PathsOfAgents(host_paths::AgentPaths);
-
-impl PathsOfAgents {
-    pub fn new(path: &str, remote: Option<&ProjectRemote>, platform: Platform) -> Self {
-        Self(host_paths::AgentPaths::for_project(path, remote, platform))
-    }
-}
-
-impl AgentPaths for PathsOfAgents {
-    fn location(&self) -> ValueLocation {
-        self.0.location()
-    }
-
-    fn shell_folder(&self) -> &str {
-        &self.0.shell_folder
-    }
-
-    fn project_folder(&self) -> &str {
-        &self.0.project_folder
-    }
-
-    fn is_host_path(&self, candidate: &str) -> bool {
-        self.0.is_host_path(candidate)
-    }
-
-    fn local_of_agent(&self, agent_path: &str) -> String {
-        self.0.from_agent(agent_path)
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use kangentic_core_link::{Role, Services, Update, Window, claim};
-    use kangentic_run_guard::RunGuard;
-
     use super::*;
-    use crate::messages::AppPushes;
-
-    #[test]
-    fn a_path_that_an_agent_names_on_a_host_is_found_on_this_computer() {
-        let remote = ProjectRemote {
-            host_id: "h".to_owned(),
-            path: "/srv/app".to_owned(),
-        };
-        let here = "/home/dev/app";
-        let on_host = PathsOfAgents::new(here, Some(&remote), Platform::Linux);
-        let local = PathsOfAgents::new(here, None, Platform::Linux);
-        let (inside, outside) = ("/srv/app/src/a.rs", "/srv/apple/a.rs");
-        assert!(on_host.is_host_path(inside) && !on_host.is_host_path(outside));
-        assert_eq!(on_host.local_of_agent(inside), "/home/dev/app/src/a.rs");
-        assert_eq!(on_host.local_of_agent(outside), outside);
-        assert!(!local.is_host_path(inside));
-        assert_eq!(local.local_of_agent(inside), inside);
-    }
+    use crate::pushes::tests::heard;
 
     #[test]
     fn a_failure_is_reported_with_its_step_and_without_its_words() {
@@ -490,28 +437,15 @@ mod tests {
     }
 
     /// Another project's map would show this one's progress.
-    // runs-here: the window is a connection of this test
     #[tokio::test]
     async fn the_progress_of_a_map_reaches_the_windows_with_its_project() {
-        let folder = tempfile::tempdir().unwrap();
-        let guard = RunGuard::new(folder.path()).unwrap();
-        let pushes = Pushes::default();
-        let mut services = Services::new();
-        services.share(pushes.state()).unwrap();
-        let claim = claim(&guard, Role::Core).unwrap();
-        tokio::spawn(claim.serve(services, std::future::pending()));
-        let window = Window::connect(&guard, Role::Core).await.unwrap();
-        let mut follower = window.follow::<AppPushes>().await.unwrap();
-        follower.next().await.unwrap();
-
         let progress = json!({ "pass": 1, "stage": "placing", "percent": 40 });
         let made = serde_json::from_value(progress.clone()).unwrap();
-        GraphPushes(pushes).build_progress("p", &made);
-        let Update::Change { change, .. } = follower.next().await.unwrap() else {
-            panic!("nothing was missed");
-        };
-        assert_eq!(change.channel, ipc::KNOWLEDGE_GRAPH_BUILD_PROGRESS);
+        let pushes = Pushes::default();
+        let tell = || GraphPushes(pushes.clone()).build_progress("p", &made);
+        let heard = heard(&pushes, 1, tell).await;
+        let channel = ipc::KNOWLEDGE_GRAPH_BUILD_PROGRESS.to_owned();
         let expected = json!({ "projectId": "p", "progress": progress });
-        assert_eq!(change.params, expected);
+        assert_eq!(heard, [(channel, expected)]);
     }
 }

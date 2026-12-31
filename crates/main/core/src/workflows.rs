@@ -593,7 +593,6 @@ pub mod tests {
     use kangentic_analytics::analytics::caught::Caught;
     use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
     use kangentic_automations::app::{StoppedTasks, TaskStop};
-    use kangentic_core_link::{Role, Services, Update, Window, claim};
     use kangentic_db_repositories::{AutomationRunRepository, WorkflowTask};
     use kangentic_run_guard::RunGuard;
     use kangentic_workflows::app::Databases as _;
@@ -604,7 +603,7 @@ pub mod tests {
     use crate::agent::agent_parts::AgentParts;
     use crate::agent::no_agents::NoAgents;
     use crate::artifacts::design_app::gone::gone;
-    use crate::messages::AppPushes;
+    use crate::pushes::tests::heard;
     use crate::shared::Facts;
     use crate::window::desktop::PageNumbers;
 
@@ -669,19 +668,10 @@ pub mod tests {
         assert_eq!(*marks.0.borrow(), [(task.id, Some(TaskStop::Turn))]);
     }
 
-    // runs-here: the link is one of this test, in a temp folder.
     #[tokio::test]
     async fn the_windows_and_the_board_hear_what_a_workflow_did() {
         let gone = gone().await;
         let notices = NoticesToWindows::new(&gone.desk, &gone.shared);
-        let mut services = Services::new();
-        services.share(gone.desk.pushes.state()).unwrap();
-        let claim = claim(&gone.guard, Role::Core).unwrap();
-        tokio::spawn(claim.serve(services, std::future::pending()));
-        let window = Window::connect(&gone.guard, Role::Core).await.unwrap();
-        let mut follower = window.follow::<AppPushes>().await.unwrap();
-        follower.next().await.unwrap();
-
         let completed = json!({
             "workflowId": "w", "title": "Paint", "taskCount": 2, "projectId": "p",
         });
@@ -692,21 +682,20 @@ pub mod tests {
         let reopened = json!({
             "projectId": "p", "workflowId": "w", "kind": "paused", "taskDisplayIds": [15],
         });
-        notices.workflow_completed(&serde_json::from_value(completed.clone()).unwrap());
-        notices.workflow_stalled(&serde_json::from_value(stalled.clone()).unwrap());
-        notices.workflow_reopened(&serde_json::from_value(reopened.clone()).unwrap());
-        notices.task_moved_by_automation("p");
-        for (channel, params) in [
+        let tell = || {
+            notices.workflow_completed(&serde_json::from_value(completed.clone()).unwrap());
+            notices.workflow_stalled(&serde_json::from_value(stalled.clone()).unwrap());
+            notices.workflow_reopened(&serde_json::from_value(reopened.clone()).unwrap());
+            notices.task_moved_by_automation("p");
+        };
+        let expected = [
             ("workflow:completed", json!({ "event": completed })),
             ("workflow:stalled", json!({ "event": stalled })),
             ("workflow:reopenNotice", json!({ "event": reopened })),
             ("task:movedByAutomation", json!({ "projectId": "p" })),
-        ] {
-            let Update::Change { change, .. } = follower.next().await.unwrap() else {
-                panic!("nothing was missed");
-            };
-            assert_eq!((change.channel.as_str(), change.params), (channel, params));
-        }
+        ];
+        let expected = expected.map(|(channel, params)| (channel.to_owned(), params));
+        assert_eq!(heard(&gone.desk.pushes, 4, tell).await, expected);
 
         let heard = Rc::new(RefCell::new(Vec::new()));
         let hears = Rc::clone(&heard);

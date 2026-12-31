@@ -648,7 +648,7 @@ mod tests {
 
     use super::*;
     use crate::artifacts::design_app::gone::{Gone, gone};
-    use crate::messages::AppPushes;
+    use crate::pushes::tests::heard;
     use crate::window::window_link::News;
     use crate::window_messages::{Happened, Standing, WindowAsks, WindowHappened, WindowStands};
 
@@ -794,26 +794,15 @@ mod tests {
     }
 
     /// An import into a page that is gone is called off.
-    // runs-here: the window is a connection of this test
     #[tokio::test]
     async fn an_import_tells_the_windows_how_far_it_is_and_knows_the_pages_that_are_gone() {
-        let folder = tempfile::tempdir().unwrap();
-        let guard = RunGuard::new(folder.path()).unwrap();
         let (link, _news) = WindowLink::new(Arc::new(kangentic_browser_pane::UnavailablePanes));
         let pushes = Pushes::default();
-        let mut services = Services::new();
-        services.share(pushes.state()).unwrap();
-        let claim = claim(&guard, Role::Core).unwrap();
-        tokio::spawn(claim.serve(services, std::future::pending()));
-        let window = Window::connect(&guard, Role::Core).await.unwrap();
-        let mut follower = window.follow::<AppPushes>().await.unwrap();
-        follower.next().await.unwrap();
-
         let gone = GonePages::default();
         let pages = ImportingPages {
             gone: gone.clone(),
             windows: Views {
-                pushes,
+                pushes: pushes.clone(),
                 link,
                 numbers: PageNumbers::default(),
             },
@@ -823,11 +812,9 @@ mod tests {
         assert!(pages.is_gone(7) && !pages.is_gone(8));
 
         let progress = json!({ "importId": "i", "sentBytes": 1, "totalBytes": 2 });
-        pages.import_progress(8, &serde_json::from_value(progress.clone()).unwrap());
-        let Update::Change { change, .. } = follower.next().await.unwrap() else {
-            panic!("nothing was missed");
-        };
-        assert_eq!(change.channel, ipc::ARTIFACTS_IMPORT_PROGRESS);
-        assert_eq!(change.params, json!({ "progress": progress }));
+        let made = serde_json::from_value(progress.clone()).unwrap();
+        let heard = heard(&pushes, 1, || pages.import_progress(8, &made)).await;
+        let channel = ipc::ARTIFACTS_IMPORT_PROGRESS.to_owned();
+        assert_eq!(heard, [(channel, json!({ "progress": progress }))]);
     }
 }

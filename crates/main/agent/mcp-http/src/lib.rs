@@ -24,6 +24,7 @@ mod forward;
 pub mod handler_helpers;
 mod js;
 pub mod label_priority_schema;
+pub mod paths_of_agents;
 pub mod profile_tools;
 pub mod project_mention;
 pub mod project_resolver;

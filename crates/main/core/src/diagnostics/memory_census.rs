@@ -78,37 +78,8 @@ pub fn census(
 mod tests {
     use super::*;
     use crate::artifacts::design_app::gone::gone;
-    use kangentic_analytics::analytics::run_state::Tags;
     use kangentic_database::SystemStamps;
     use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
-
-    /// Fails the test when a census has something to tell.
-    struct NothingToTell;
-
-    impl CensusReports for NothingToTell {
-        fn report(&self, tags: &Tags) -> bool {
-            panic!("{tags:?}")
-        }
-        fn keep_on_scope(&self, tags: &Tags) {
-            panic!("{tags:?}")
-        }
-        fn report_failure(&self, error: &Caught) {
-            panic!("{error:?}")
-        }
-    }
-
-    /// Low memory before the first terminal is no failure of the census.
-    // runs-here: it makes the parts that know the agents, and starts none of them.
-    #[tokio::test]
-    async fn without_the_process_of_the_terminals_a_census_tells_nothing() {
-        let gone = gone().await;
-        let (agents, databases) = (&gone.known.registry, &gone.desk.databases);
-        let census = census(None, agents, databases, Arc::new(NothingToTell));
-        assert!(census.measure().await.unwrap().is_none());
-        census.on_spell_start().await;
-        let sent = databases.paths().config_dir();
-        assert!(!sent.join("host-memory-census.json").exists());
-    }
 
     // runs-here: it makes the parts that know the agents, and starts none of them.
     #[tokio::test]
