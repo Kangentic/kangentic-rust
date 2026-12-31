@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 
 use crate::locator::{Find, Locator};
 use crate::steps::{
-    OUTSIDE, apart, date_shift, from_script, is_failing, must, page_now, step_limit,
+    OUTSIDE, answer_limit, apart, date_shift, from_script, is_failing, must, page_now, step_limit,
 };
 
 /// What the page of the rig says for the run, and which test ids it drew.
@@ -382,7 +382,7 @@ impl Page {
     #[track_caller]
     pub fn evaluate_with(&self, function: &str, argument: impl Serialize) -> Value {
         let engine = self.engine();
-        match engine.evaluate(function, &json!(argument), step_limit(None)) {
+        match engine.evaluate(function, &json!(argument), answer_limit()) {
             Ok(answer) => answer,
             Err(error) => panic!("a function in the page: {error}\n{function}"),
         }
