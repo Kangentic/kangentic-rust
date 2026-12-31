@@ -234,6 +234,7 @@ fn environment(data: &Path, more: &[(&str, &str)]) -> Vec<(String, String)> {
         ("KANGENTIC_DATA_DIR", data.display().to_string()),
         ("KIMI_CODE_HOME", inside("kimi-code-home")),
         ("CODEX_HOME", inside("codex-home")),
+        ("GROK_HOME", inside("grok-home")),
         ("KANGENTIC_TELEMETRY", "0".to_owned()),
         ("KANGENTIC_ERROR_REPORTING", "0".to_owned()),
         (

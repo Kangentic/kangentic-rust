@@ -1,4 +1,6 @@
 //! What the tests do with a project, its columns and its tasks.
+use std::time::Duration;
+
 use serde_json::{Value, json};
 
 use crate::folders::Project;
@@ -74,6 +76,30 @@ pub fn column_id(page: &Page, name: &str) -> String {
     id.unwrap_or_else(|| panic!("no column has the name {name}"))
 }
 
+/// The id of the column where tasks end, whatever it is called.
+#[track_caller]
+pub fn done_column(page: &Page) -> String {
+    let id: Option<String> = page.read(
+        "async () => (await window.electronAPI.swimlanes.list()).find((lane) => lane.role === 'done')?.id ?? null",
+        Value::Null,
+    );
+    id.expect("a column where tasks end")
+}
+
+/// Gives the tasks of the open project to this agent, and shows its board again.
+#[track_caller]
+pub fn set_default_agent(page: &Page, agent: &str) {
+    page.evaluate_with(
+        "async (agent) => {
+          const project = await window.electronAPI.projects.getCurrent();
+          if (project?.id) await window.electronAPI.projects.setDefaultAgent(project.id, agent);
+        }",
+        agent,
+    );
+    page.reload();
+    wait_for_board(page);
+}
+
 /// Moves a task to the top of a column, without the mouse.
 #[track_caller]
 pub fn move_task(page: &Page, task: &str, column: &str) {
@@ -81,6 +107,33 @@ pub fn move_task(page: &Page, task: &str, column: &str) {
         "(move) => window.electronAPI.tasks.move(move)",
         json!({ "taskId": task, "targetSwimlaneId": column, "targetPosition": 0 }),
     );
+}
+
+/// Moves a task to another column with the mouse.
+#[track_caller]
+pub fn drag_task(page: &Page, title: &str, column: &str) {
+    let card = page
+        .locator("[data-testid=\"swimlane\"]")
+        .locator(&format!("text={title}"))
+        .first();
+    card.wait_visible(5_000);
+    let target = page.locator(&format!("[data-swimlane-name=\"{column}\"]"));
+    target.wait_visible(5_000);
+    target
+        .evaluate("(column) => column.scrollIntoView({ inline: 'nearest', behavior: 'instant' })");
+    // The board may still roll, and a card starts to move only when the mouse has gone a little way.
+    let pause = |milliseconds| std::thread::sleep(Duration::from_millis(milliseconds));
+    pause(100);
+    let (from, to) = (card.bounding_box(), target.bounding_box());
+    let (x, y) = (from.x + from.width / 2.0, from.y + from.height / 2.0);
+    page.mouse_move(x, y);
+    page.mouse_down();
+    page.mouse_move_in(x + 10.0, y, 3);
+    pause(100);
+    page.mouse_move_in(to.x + to.width / 2.0, to.y + 80.0, 15);
+    pause(200);
+    page.mouse_up();
+    pause(500);
 }
 
 /// The id of the project that is open.
