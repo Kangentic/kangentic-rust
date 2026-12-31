@@ -17,7 +17,7 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { LOCALE_NATIVE_NAMES, SHIPPED_LOCALES, SOURCE_LOCALE } from '../../src/shared/i18n/locales';
+import { languagesOf, readLanguages, SOURCE_LOCALE } from '../../scripts/i18n/app-languages.mjs';
 import { loadGlossary } from '../../scripts/i18n/glossary.mjs';
 import {
   composeTranslation,
@@ -35,6 +35,7 @@ import {
 } from '../../scripts/i18n/readme.mjs';
 
 const REPO_ROOT = path.resolve(__dirname, '../..');
+const { locales: SHIPPED_LOCALES, nativeNames: LOCALE_NATIVE_NAMES }: { locales: string[]; nativeNames: Record<string, string> } = readLanguages();
 const SWITCHER_START = '<!-- language-switcher -->';
 const SWITCHER_END = '<!-- /language-switcher -->';
 const TRANSLATIONS_DIRECTORY = 'i18n';
@@ -102,6 +103,22 @@ const readmeFiles: Array<{ file: string; locale: string }> = [
   { file: 'README.md', locale: SOURCE_LOCALE },
   ...translatedLocales.map((locale) => ({ file: readmePath(locale), locale })),
 ].filter(({ file }) => fs.existsSync(path.join(REPO_ROOT, file)));
+
+describe('the languages of the app', () => {
+  const locales = 'const ALL: [Self; 2] = [\n Self::En,\n Self::PtBr,\n];\nconst fn code(self) {\n Self::En => "en",\n Self::PtBr => "pt-BR",\n}';
+  const names = 'const fn locale_native_name(locale: Locale) {\n Locale::En => "English",\n Locale::PtBr => "Português",\n}\nfn other() { Locale::En => "x" }';
+
+  it('come from its code, in its order', () => {
+    expect(languagesOf(locales, names)).toEqual({ locales: ['en', 'pt-BR'], nativeNames: { en: 'English', 'pt-BR': 'Português' } });
+    expect(SHIPPED_LOCALES[0]).toBe(SOURCE_LOCALE);
+    expect(SHIPPED_LOCALES.length).toBeGreaterThan(10);
+  });
+
+  it('are refused when the code has another form', () => {
+    expect(() => languagesOf('', '')).toThrow('no list');
+    expect(() => languagesOf(locales, names.replace('Locale::PtBr', 'Locale::Pt'))).toThrow('PtBr');
+  });
+});
 
 describe('translated READMEs', () => {
   it('has one i18n/README.<locale>.md for every shipped language but English, and no other', () => {

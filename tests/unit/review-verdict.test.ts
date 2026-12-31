@@ -42,7 +42,7 @@ import {
   renderLedger,
   renderNoChanges,
 } from '../../scripts/review-verdict.mjs';
-import { matchFinalLine } from '../../src/shared/automations/final-line-match';
+import { lastLineMeets } from './helpers/board-last-line';
 
 const SCRIPT_PATH = path.resolve(__dirname, '../../scripts/review-verdict.mjs');
 
@@ -640,8 +640,8 @@ describe('review-verdict.mjs: --no-changes', () => {
       'Verdict: Blocked',
     ]);
     const message = renderNoChanges('main');
-    expect(matchFinalLine('Verdict: Blocked', message).met).toBe(true);
-    expect(matchFinalLine('Verdict: Ready', message).met).toBe(false);
+    expect(lastLineMeets('Verdict: Blocked', message)).toBe(true);
+    expect(lastLineMeets('Verdict: Ready', message)).toBe(false);
   });
 
   it('names the working tree alone when no base resolved', () => {
