@@ -202,8 +202,8 @@ fn commit_of(checkout: &Path) -> Option<String> {
 /// Leaves the folders of this computer out of a page, through the variable that its build takes flags from. A folder with a space in its
 /// name stays in, because a space ends a flag there. Then the last step of `package` says no.
 ///
-/// The names of the functions say their types too. Without that a thousand functions have one name, and the list of those that a
-/// start runs (`first-functions.txt`) could not tell them apart.
+/// The names of the functions say their types too. Without that a thousand functions have one name, and the list of those that are
+/// compiled ahead (`first-functions.txt`) could not tell them apart.
 pub fn tell_page(build: &mut Command, variable: &str, checkout: &Path) {
     let mut flags = without_folders(checkout);
     flags.retain(|flag| !flag.contains(' '));

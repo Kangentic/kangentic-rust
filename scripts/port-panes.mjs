@@ -44,7 +44,7 @@ const ROWS = [
   ['read', 'A read by an agent', 'ms'],
   ['picture', 'A picture by an agent', 'ms'],
   ['wait', 'A wait by an agent, for what is there', 'ms'],
-  ['load', 'A page loaded by an agent: the answer', 'ms'],
+  ['load', 'A page loaded by an agent, the answer: the same site', 'ms'],
   ['loadShown', 'A page loaded by an agent, until it shows: the same site', 'ms'],
   ['siteShown', 'A page loaded by an agent, until it shows: another site', 'ms'],
   ['heavyFirst', 'Heavy page loaded: the first pane', 'ms'],
@@ -252,11 +252,12 @@ const PARTS = {
     // The first of each attaches to the page.
     for (const kind of ['click', 'read', 'picture', 'wait']) for (let at = 1; at <= 10; at += 1) values[kind].push(times[`${kind} ${at}`]);
     // The pane is on the first site. So each pair stays on its site once and then leaves it.
+    let lastSite = SITE;
     for (const address of [SITE, OTHER_SITE, OTHER_SITE, SITE, SITE, OTHER_SITE, OTHER_SITE, SITE]) {
       visit += 1;
       const search = `?${visit}`;
-      const isSame = address === values.lastSite || values.lastSite === undefined;
-      values.lastSite = address;
+      const isSame = address === lastSite;
+      lastSite = address;
       let asked = 0;
       // The first call of a row waits up to 2 s for a screen that says it is ready, and a bare pane has none. So a click goes ahead.
       const answer = (await callTools(run, [['before', 'kangentic_browser_click', { ...own, selector: '#go' }],
@@ -271,7 +272,6 @@ const PARTS = {
       values[isSame ? 'loadShown' : 'siteShown'].push(shown - asked);
       await sleep(500);
     }
-    delete values.lastSite;
     return values;
   },
 

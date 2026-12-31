@@ -4,8 +4,9 @@
  *
  * Every program gets one throwaway home folder with everything in it: its data, its settings, a user
  * folder and the test project. The environment is a short list built from nothing, so no login, token
- * or `KANGENTIC_*` value of this session reaches it. PATH holds Windows, Git and the folder of this
- * Node only, so a search for agent programs finds a real one only when it is installed beside Node.
+ * or `KANGENTIC_*` value of this session reaches it. The one exception is `DRIVEN_SWITCHES` below.
+ * PATH holds Windows, Git and the folder of this Node only, so a search for agent programs finds a
+ * real one only when it is installed beside Node.
  */
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -147,7 +148,7 @@ export function describeProgram(argument) {
       argumentsFor: () => (isEmpty ? ['empty'] : []),
       environmentFor: (home, port) => ({
         [DRIVEN_PORT]: String(port), [DRAWS_COVERED]: '1',
-        // Set by hand, to try a switch with any of the benches.
+        // Set by hand, to try a switch of the browser with a bench. `port-first-functions.mjs` needs switches of its own and sets those.
         ...(process.env[DRIVEN_SWITCHES] ? { [DRIVEN_SWITCHES]: process.env[DRIVEN_SWITCHES] } : {}),
       }),
       shownVersion: appVersion,
@@ -437,8 +438,9 @@ async function stopProgram(running, hasEnded, { keepCore = false, closes = true 
     await sleep(200);
   }
   running.page?.close();
-  runningNow = null;
   const ended = endProcesses([...seen.values()]);
   if (ended.length > 0) await sleep(1000);
+  // Not before the sleep. A core that was kept still runs then, and Ctrl+C has to find it.
+  runningNow = null;
   return { endedByForce: ended.map((entry) => entry.name) };
 }

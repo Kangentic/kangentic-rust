@@ -126,6 +126,24 @@ export function stopCore(program, home) {
 }
 
 /**
+ * End a program and the core it left running. The window goes first, because one that loses its core starts another, which would
+ * hold the home. A core that does not end when asked is ended by force.
+ */
+export async function stopWithCore(running, home) {
+  if (running.program.kind !== 'port') {
+    await running.stop();
+    return;
+  }
+  await running.stop({ keepCore: true });
+  try {
+    stopCore(running.program, home);
+  } catch (error) {
+    console.log(`  the core did not end when asked: ${error.message.split('\n')[0]}`);
+    await running.stop({ closes: false });
+  }
+}
+
+/**
  * The same program from a file nobody ran before, as after a build. It counts as another build, so the
  * core of the copy before it, which still runs, has to go.
  */

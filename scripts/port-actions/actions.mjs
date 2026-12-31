@@ -373,15 +373,23 @@ async function firstFind(context) {
   recordFirst(context, 'the window of Quick Find', await timeKey(page, program.screen.searchKey, { present: [program.screen.searchInput] }));
 }
 
+const MADE_TITLE = 'A task made by the bench';
+const MAKE_TASK = `${NEW_TASK_DIALOG} button[type="submit"]`;
+const MADE_SHOWN = { text: [{ selector: CARD, has: MADE_TITLE }] };
+
+/** Open the dialog of a new task and type its title, up to the button that makes it. */
+async function fillNewTask(page) {
+  await clickOn(page, NEW_TASK);
+  await clickOn(page, `${NEW_TASK_DIALOG} input[type="text"]`);
+  await page.type(MADE_TITLE);
+}
+
 /** The dialog opens with no clock. The time is that of its button, until the board has the card. */
 async function firstNewTask(context) {
   const { page } = context;
-  const title = 'A task made by the bench';
-  await clickOn(page, NEW_TASK);
-  await clickOn(page, `${NEW_TASK_DIALOG} input[type="text"]`);
-  await page.type(title);
+  await fillNewTask(page);
   await sleep(500);
-  recordFirst(context, 'a new task, until its card', await timeClick(page, `${NEW_TASK_DIALOG} button[type="submit"]`, { text: [{ selector: CARD, has: title }] }));
+  recordFirst(context, 'a new task, until its card', await timeClick(page, MAKE_TASK, MADE_SHOWN));
 }
 
 /** Runs in the port's page. A panel with no terminal asks for a shell ahead, and no shell may start here. */
@@ -418,12 +426,9 @@ export async function openFirstThings(context) {
   await sleep(500);
   await closeWindow(page);
 
-  const title = 'A task made by the bench';
-  await clickOn(page, NEW_TASK);
-  await clickOn(page, `${NEW_TASK_DIALOG} input[type="text"]`);
-  await page.type(title);
-  await clickOn(page, `${NEW_TASK_DIALOG} button[type="submit"]`);
-  await waitUntilShown(page, { text: [{ selector: CARD, has: title }] });
+  await fillNewTask(page);
+  await clickOn(page, MAKE_TASK);
+  await waitUntilShown(page, MADE_SHOWN);
 
   await page.press(PANEL_KEY);
   await waitUntilShown(page, PANEL_SHOWN);
