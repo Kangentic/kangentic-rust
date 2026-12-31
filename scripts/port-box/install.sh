@@ -149,9 +149,15 @@ PKEXEC
   chmod 755 /usr/local/bin/pkexec
 }
 
-# An update asks every source of packages for news, and there is no network.
+# An update asks every source of packages for news, and there is no network. Fedora has had the files of its sources in more than one
+# folder, and this holds for each of them.
 forget_sources() {
-  [ "$kind" = deb ] || sed -i 's/^enabled=1/enabled=0/' /etc/yum.repos.d/*.repo
+  [ "$kind" = rpm ] || return 0
+  mkdir -p /etc/dnf/repos.override.d
+  printf '[*]\nenabled=0\n' > /etc/dnf/repos.override.d/99-trial.repo
+  local sources
+  sources=$(dnf repo list --enabled --quiet) || fail 'dnf does not say which sources it has'
+  [ -z "$sources" ] || fail "dnf still asks a source: $sources"
 }
 
 version_of() {
