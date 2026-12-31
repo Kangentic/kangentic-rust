@@ -354,6 +354,9 @@ fn failures_have_the_names_node_gives_them() {
     for (number, name) in known {
         let error = io::Error::from_raw_os_error(*number);
         assert_eq!(system_code(&error), Some(*name), "{number}");
+        // The disk words its errors, and the number stays the one of the system.
+        let worded = kangentic_shared_domain::file_call::with_text(error, "w".to_owned());
+        assert_eq!(system_code(&worded), Some(*name), "{number}");
     }
 }
 

@@ -880,6 +880,9 @@ mod tests {
         ] {
             let error = io::Error::from_raw_os_error(number);
             assert_eq!(code_of(&error), code, "{number}");
+            // The disk words its errors, and whoever asks for the code gets the same one.
+            let worded = with_text(error, "w".to_owned());
+            assert_eq!(code_of(&worded), code, "{number}");
         }
     }
 
@@ -916,6 +919,9 @@ mod tests {
         ] {
             let error = io::Error::from_raw_os_error(number);
             assert_eq!(code_of(&error), code, "{number}");
+            // The disk words its errors, and whoever asks for the code gets the same one.
+            let worded = with_text(error, "w".to_owned());
+            assert_eq!(code_of(&worded), code, "{number}");
         }
     }
 

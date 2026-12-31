@@ -152,11 +152,13 @@ mod tests {
 
     #[test]
     fn a_refused_file_keeps_its_code_with_other_words() {
-        let text = "ENOENT: no such file or directory, open '/x'";
-        let refused = with_text(io::Error::from_raw_os_error(2), text.to_owned());
+        // The fifth answer of a system, whose kind alone says another code.
+        let code = if cfg!(windows) { "EPERM" } else { "EIO" };
+        let text = format!("{code}: refused, open '/x'");
+        let refused = with_text(io::Error::from_raw_os_error(5), text.clone());
         let caught = caught_error(&refused);
         assert_eq!(caught.message, text);
-        assert_eq!(caught.code, Some(ErrorCode::Text("ENOENT".to_owned())));
+        assert_eq!(caught.code, Some(ErrorCode::Text(code.to_owned())));
     }
 
     /// The words are the `stage` tags of the original's reports, and none is sent for a folder.

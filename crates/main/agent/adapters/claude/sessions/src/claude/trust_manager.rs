@@ -597,3 +597,19 @@ fn gone_folders(machine: &Machine) -> Vec<String> {
     let gone = gone_kangentic_made_folders(made, |folder| folder_exists(&*machine.disk, folder));
     gone.into_iter().map(str::to_owned).collect()
 }
+
+/// Only Windows says by these numbers that another program has the file open.
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+    use kangentic_shared_domain::file_call::with_text;
+
+    /// The disk words its errors, and a file that another program has open is still waited for.
+    #[test]
+    fn a_held_file_is_known_in_the_words_of_the_disk() {
+        for number in [32, 33] {
+            let refused = with_text(io::Error::from_raw_os_error(number), "rename".to_owned());
+            assert!(is_held(&refused), "{number}");
+        }
+    }
+}

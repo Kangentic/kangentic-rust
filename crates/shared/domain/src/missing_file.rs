@@ -89,6 +89,20 @@ mod tests {
         assert!(!is_not_found(&io::ErrorKind::PermissionDenied.into()));
     }
 
+    /// The disk words its errors with the call and the path, and the words must not change what they say of the file.
+    #[cfg(windows)]
+    #[test]
+    fn an_error_with_other_words_says_the_same_of_the_file() {
+        let of = |code| crate::file_call::with_text(io::Error::from_raw_os_error(code), "w".into());
+        // ERROR_BAD_NETPATH and ERROR_BAD_NET_NAME
+        for code in [53, 67] {
+            assert!(!is_not_found(&of(code)), "{code}");
+        }
+        // ERROR_DIRECTORY, which Rust alone takes for `ENOTDIR`.
+        let below_a_file = of(267);
+        assert!(is_not_found(&below_a_file) && !super::is_not_a_directory(&below_a_file));
+    }
+
     /// Node says `UNKNOWN` for both. Else a conversation on a share would be given up when the network is away.
     #[cfg(windows)]
     #[test]

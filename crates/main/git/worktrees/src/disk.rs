@@ -786,6 +786,20 @@ mod tests {
         assert_eq!(disk().mkdir(&at("file")).unwrap_err().code(), "EEXIST");
     }
 
+    /// The disk words its errors, and the code and the number stay those Node gives the system's.
+    #[test]
+    fn an_error_with_other_words_has_the_code_of_the_system() {
+        let refused = io::Error::from_raw_os_error(5);
+        let refused = kangentic_shared_domain::file_call::with_text(refused, "w".to_owned());
+        let error = DiskError::new(&refused, "copyfile", "a");
+        let expected = if cfg!(windows) {
+            ("EPERM", -4048)
+        } else {
+            ("EIO", -5)
+        };
+        assert_eq!((error.code(), error.errno), expected);
+    }
+
     /// Git Bash and WSL make such names, and `foo.` is not `foo`.
     #[cfg(windows)]
     #[test]
