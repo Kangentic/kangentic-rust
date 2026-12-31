@@ -625,9 +625,19 @@ async fn guest_script(rig: &Rig, one: &Tab) -> Outcome {
         json!({"source": source, "worldName": "guest"}),
     )
     .await?;
+    let from = one.client.heard();
     one.go(&rig.pages.here("/blue")).await?;
     // A page gets no mouse before it has drawn once.
     pause(500).await;
+    let ready = lock(&one.client.events)[from..]
+        .iter()
+        .filter(|event| matches!(event, PaneEvent::DomReady))
+        .count();
+    rig.check(
+        "a page with a hidden script says once that it is ready",
+        ready == 1,
+        ready,
+    );
     let mut heard = Vec::new();
     for button in ["left", "back", "forward"] {
         one.click(200, 200, button).await?;
