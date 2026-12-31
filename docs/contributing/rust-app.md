@@ -66,12 +66,13 @@ because Cargo then compiles the whole crate twice at the same time. So the tests
 3. Run `node scripts/port-preview.mjs` in a worktree below `.kangentic/worktrees/`, or
    `node scripts/port-preview.mjs --live` in any checkout.
 4. The first time it stops and names a tool that is missing: `dx`, which does the live updates, and then Tailwind. It prints
-   how to get each into the port's own tools folder. Do that, and run it again. All worktrees share that folder.
+   how to get each into the port's own tools folder. Tailwind is one file, saved under the name it prints. Do that, and run it again. All worktrees share that folder.
 
 Never use a `dx` that is on the path: that one can report its use to its makers. The first build takes minutes and
 the next ones seconds.
 
-`npm install` is needed for the scripts that compare with the original and for `package`, not to run the app.
+`npm ci` is needed for the scripts that compare with the original and for `package`, not to run the app. In a fresh clone `npm install` can
+take the digests of some packages out of `package-lock.json`.
 
 ### The first build of a new worktree
 
@@ -240,7 +241,10 @@ stays. `crates/app/src/preview/parts.rs` says which part of the app each module 
 
 The port's folder is `%LOCALAPPDATA%\kangentic-port` on Windows, `~/Library/Application Support/kangentic-port` on macOS and
 `$XDG_DATA_HOME/kangentic-port` (or `~/.local/share/kangentic-port`) on Linux (`crates/main/program/src/place.rs`). An installed app keeps its
-data in `app` there. `KANGENTIC_DATA_DIR` names another folder.
+data in `app` there. `KANGENTIC_DATA_DIR` names another folder for the data. The tools (`tools`) and what earlier builds left for the next (`ready`)
+stay in the port's folder.
+
+A first start on an empty data folder makes a project named "Test project" in `test-projects` and opens it.
 
 Each checkout has a data folder of its own below the port's folder, and a preview has one beside it. The app refuses to
 start on the data folder of the released app, and it opens no project outside the test projects of its data folder. Both

@@ -51,10 +51,10 @@ The CLA is modeled after the [Apache Individual Contributor License Agreement](h
 ### Prerequisites
 
 - [Rust](https://rustup.rs/) 1.93 or newer through `rustup`, with the target of the page: `rustup target add wasm32-unknown-unknown`
-- Windows: the C++ build tools of Visual Studio. macOS: the Xcode Command Line Tools. Linux: a C compiler, `pkg-config` and the development packages of WebKitGTK 4.1. `scripts/port-box/setup.sh` has the names of the Ubuntu packages
+- Windows: the C++ build tools of Visual Studio. macOS: the Xcode Command Line Tools. Linux: a C compiler, `pkg-config` and the development packages of GTK 3 and WebKitGTK 4.1. `scripts/port-box/setup.sh` has the names of the Ubuntu packages
 - [Node.js](https://nodejs.org/) 22.14+ or 24+. The app does not run on Node, but the check scripts and the git hooks do
 - Git 2.26+
-- For the screen tests, the browser they run in: `npx playwright install chromium`, after `npm install`
+- For the screen tests, the browser they run in: `npx playwright install chromium`, after `npm ci`
 - For the tests in the test container, [Docker](https://www.docker.com/)
 
 You need no agent CLI. The tests and previews use mock agents. See
@@ -68,13 +68,18 @@ your PR comes from a fork.
 ```bash
 git clone https://github.com/<you>/kangentic-rust.git
 cd kangentic-rust
-npm install
+npm ci
 node scripts/port-preview.mjs --live
 ```
 
 That opens the app and shows your edits in the open window. The first time it stops and names a tool that is missing,
-first `dx` and then Tailwind, and prints how to get it. Do that, and run it again. The first build takes minutes and the
-next ones seconds.
+first `dx` and then Tailwind, and prints how to get it. Tailwind is one file: download the one of your system from the page it
+names, and save it under the path and the name it prints. Then run the command again. The first build takes minutes and the
+next ones seconds. `The window is process <number>` in the output means that the window is open. It ends with Ctrl+C, or when
+you close the window.
+
+The tests of one crate are `cargo test -p <name>`. The name is in the `Cargo.toml` of its folder: `crates/main/git/core` is
+`kangentic-git-core`.
 
 On Linux, build the program that draws the window once before that. The first command prints the folder for `CEF_PATH`:
 
@@ -91,7 +96,7 @@ The app opens only projects inside the `test-projects` folder of its own data fo
 it refuses to start on the data of an installed Kangentic. A project's worktrees and sessions live in the project itself,
 so this keeps a bug in the port away from your real work. Neither check has a switch.
 
-There are two ways to get a project it accepts:
+The first start makes such a project, "Test project", and opens it. There are two ways to get another one:
 
 - **Put a small Git repository you can lose into `test-projects`.** Set `KANGENTIC_DATA_DIR` to an absolute path of an
   empty folder before you start the app, and put the repository in `test-projects` inside that folder. Then open it
