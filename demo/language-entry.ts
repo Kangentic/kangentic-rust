@@ -4,7 +4,7 @@
  * choreography, confirms Restart now on a display language, so every other frame loads this
  * one-line loader and nothing else.
  */
-import type { AppLocale } from '../src/shared/i18n/locales';
+import type { AppLocale } from './from-app/types';
 
 declare global {
   interface Window {

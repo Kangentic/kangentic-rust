@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { TranscriptEntry } from '../../src/shared/types';
+import type { TranscriptEntry } from '../../demo/from-app/types';
 import { loadDemoMessageTrails, loadDemoTranscripts } from '../captures/helpers/demo-scrollback';
 import { SESSION_MIDDLEWARE } from '../captures/helpers/demo-dataset';
 import { SCENES } from '../captures/scenes';

@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { loadDemoArtifactPictures, type DemoArtifact } from '../captures/helpers/demo-artifacts';
-import type { LocalArtifact } from '../../src/shared/types';
+import type { LocalArtifact } from '../../demo/from-app/local-artifacts';
 
 const ARTIFACT_ID = 'abcdefghijkl';
 

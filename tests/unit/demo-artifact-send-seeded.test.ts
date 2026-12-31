@@ -15,7 +15,8 @@ import { loadDemoArtifactPictures, loadDemoArtifacts, loadDemoArtifactStills } f
 import { SCENES } from '../captures/scenes';
 import { sendTurnMs } from '../../scripts/lib/demo-artifact-send.mjs';
 import { sendsRecordedNotes } from '../../demo/artifact-send';
-import type { ArtifactSendInput, LocalArtifact } from '../../src/shared/types';
+import type { LocalArtifact } from '../../demo/from-app/local-artifacts';
+import type { ArtifactSendInput } from '../../demo/from-app/types';
 
 // The capture's own --stop-when reading, so the check below runs the rig's code over the recording.
 const { stopWhenTail } = require('../../scripts/capture-agent-scrollback.js') as { stopWhenTail: (raw: string, fromIndex?: number | null) => string };

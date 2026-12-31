@@ -12,10 +12,8 @@
  * file and nothing else. The mock is a classic script that ran before any module, so its bridge
  * is here to wrap.
  */
-import type { ElectronAPI } from '../src/shared/types';
 import type { RecordedArtifactSend } from './artifact-send';
-
-type LocalArtifactsBridge = ElectronAPI['localArtifacts'];
+import type { LocalArtifactsBridge } from './from-app/types';
 
 /** What the toast says when the browser will not let the page write the clipboard. */
 const CLIPBOARD_REFUSED = 'Your browser did not let the demo use the clipboard.';

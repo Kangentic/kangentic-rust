@@ -18,7 +18,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MESSAGE_TRAIL_ENTRY_MAX_CHARS, MESSAGE_TRAIL_MAX_ENTRIES } from '../../src/main/agent/message-trail-tracker';
+import { MESSAGE_TRAIL_ENTRY_MAX_CHARS, MESSAGE_TRAIL_MAX_ENTRIES } from '../../demo/from-app/message-trail-limit';
 import { loadDemoMessageTrails } from '../captures/helpers/demo-scrollback';
 import { SESSION_BOUTIQUE_A11Y, SESSION_MIDDLEWARE } from '../captures/helpers/demo-dataset';
 

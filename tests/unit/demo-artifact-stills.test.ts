@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { LocalArtifact } from '../../src/shared/types';
+import type { LocalArtifact } from '../../demo/from-app/local-artifacts';
 import { loadDemoArtifactStills, type DemoArtifact } from '../captures/helpers/demo-artifacts';
 import { artifactAsOfVersion } from '../captures/helpers/demo-dataset';
 

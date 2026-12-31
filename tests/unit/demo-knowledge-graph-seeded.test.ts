@@ -24,7 +24,7 @@ import {
   shippedKnowledgeGraph,
 } from '../../tests/captures/helpers/demo-dataset';
 import { SCENES } from '../../tests/captures/scenes';
-import { KNOWLEDGE_GRAPH_GRANULARITIES } from '../../src/shared/types';
+import { KNOWLEDGE_GRAPH_GRANULARITIES } from '../../demo/from-app/types';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const FIXTURES_DIR = path.join(REPO_ROOT, 'tests', 'captures', 'fixtures', 'demo');

@@ -34,13 +34,6 @@
  * them so the Done move lands on the archived row's own `archived_at`.
  */
 import completedTaskReport from '../../../demo/from-app/completed-task-report.json';
-import type { assembleTaskReport } from '../../../src/main/ipc/helpers/task-report-assemble';
-import type { TaskReportSessionRecord } from '../../../src/main/db/repositories/session-repository';
-import type { TaskBackgroundCallRow } from '../../../src/main/db/repositories/background-call-repository';
-import type { TaskConversationUsageRow } from '../../../src/main/retrieval/conversation/conversation-usage-store';
-import type { TaskKnowledge } from '../../../src/main/retrieval/task-knowledge';
-import type { SessionActivityInterval } from '../../../src/main/activity-engine/activity-interval-store';
-import type { ActivityState, AutomationRun, GitTaskChangesResult, Swimlane, TaskMoveRecord, TaskReport } from '../../../src/shared/types';
 import contosoHistory from '../fixtures/demo/history/contoso-web.json';
 import {
   DEMO_ARCHIVED_RUNS, DEMO_ARCHIVED_SUMMARIES, DEMO_LANES_BY_PROJECT, PROJECT_CONTOSO,
@@ -113,26 +106,26 @@ const SENT_BACK_CHECK_MS = FIRST_REVIEW.endMs - 6_000;
 const PASSED_CHECK_MS = 672_000;
 
 /** Every column of the contoso board, with the fields the assembler reads (id, name, color, icon, role, position). */
-const SWIMLANES: Swimlane[] = DEMO_LANES_BY_PROJECT[PROJECT_CONTOSO].map((lane, position) => ({
+const SWIMLANES = DEMO_LANES_BY_PROJECT[PROJECT_CONTOSO].map((lane, position) => ({
   id: demoLaneId(PROJECT_CONTOSO, lane.slug), name: lane.name, description: null, role: lane.role, position,
   color: lane.color, icon: lane.icon, is_archived: lane.is_archived, is_ghost: false, permission_mode: null,
-  auto_spawn: lane.auto_spawn, auto_command: null, auto_command_mode: 'immediate', first_message_enabled: true, first_message: null, first_message_filter: null, first_message_condition: null, plan_exit_target_id: null,
-  plan_approval: 'manual', agent_override: lane.agent, model_override: null, effort_override: null, handoff_context: false,
-  session_target: lane.slug === 'review' ? 'isolated' : 'main', session_spawn_strategy: 'create_or_resume', max_agents: null,
+  auto_spawn: lane.auto_spawn, auto_command: null, auto_command_mode: 'immediate' as const, first_message_enabled: true, first_message: null, first_message_filter: null, first_message_condition: null, plan_exit_target_id: null,
+  plan_approval: 'manual' as const, agent_override: lane.agent, model_override: null, effort_override: null, handoff_context: false,
+  session_target: lane.slug === 'review' ? 'isolated' as const : 'main' as const, session_spawn_strategy: 'create_or_resume' as const, max_agents: null,
   created_at: timestampAt(-ONE_DAY_MS),
 }));
 
 /** Each move ends the phase before it, so a run's session and its column stay in step. */
-const MOVES: TaskMoveRecord[] = [
-  { id: 'move-1', task_id: DEMO_COMPLETED_TASK_ID, from_swimlane_id: TODO, to_swimlane_id: EXECUTING, origin: 'renderer', reason: null, at: timestampAt(0) },
-  { id: 'move-2', task_id: DEMO_COMPLETED_TASK_ID, from_swimlane_id: EXECUTING, to_swimlane_id: REVIEW, origin: 'renderer', reason: null, at: timestampAt(FIRST_BUILD.endMs) },
-  { id: 'move-3', task_id: DEMO_COMPLETED_TASK_ID, from_swimlane_id: REVIEW, to_swimlane_id: EXECUTING, origin: 'automation', reason: 'Back for revisions', at: timestampAt(FIRST_REVIEW.endMs) },
-  { id: 'move-4', task_id: DEMO_COMPLETED_TASK_ID, from_swimlane_id: EXECUTING, to_swimlane_id: REVIEW, origin: 'renderer', reason: null, at: timestampAt(SECOND_BUILD.endMs) },
-  { id: 'move-5', task_id: DEMO_COMPLETED_TASK_ID, from_swimlane_id: REVIEW, to_swimlane_id: DONE, origin: 'renderer', reason: null, at: timestampAt(DONE_MS) },
+const MOVES = [
+  { id: 'move-1', task_id: DEMO_COMPLETED_TASK_ID, from_swimlane_id: TODO, to_swimlane_id: EXECUTING, origin: 'renderer' as const, reason: null, at: timestampAt(0) },
+  { id: 'move-2', task_id: DEMO_COMPLETED_TASK_ID, from_swimlane_id: EXECUTING, to_swimlane_id: REVIEW, origin: 'renderer' as const, reason: null, at: timestampAt(FIRST_BUILD.endMs) },
+  { id: 'move-3', task_id: DEMO_COMPLETED_TASK_ID, from_swimlane_id: REVIEW, to_swimlane_id: EXECUTING, origin: 'automation' as const, reason: 'Back for revisions', at: timestampAt(FIRST_REVIEW.endMs) },
+  { id: 'move-4', task_id: DEMO_COMPLETED_TASK_ID, from_swimlane_id: EXECUTING, to_swimlane_id: REVIEW, origin: 'renderer' as const, reason: null, at: timestampAt(SECOND_BUILD.endMs) },
+  { id: 'move-5', task_id: DEMO_COMPLETED_TASK_ID, from_swimlane_id: REVIEW, to_swimlane_id: DONE, origin: 'renderer' as const, reason: null, at: timestampAt(DONE_MS) },
 ];
 
 /** Each record carries its conversation's cumulative readings, as the CLI reports them; main takes each leg's share. */
-function sessionRecords(): TaskReportSessionRecord[] {
+function sessionRecords() {
   const cumulative = new Map<string, { costUsd: number; durationMs: number; inputTokens: number; outputTokens: number }>();
   return PHASES.map((phase) => {
     const conversation = phase.column === 'review' ? REVIEW_CONVERSATION : MAIN_CONVERSATION;
@@ -176,48 +169,48 @@ const BACK_FOR_REVISIONS_ID = 'automation-cw-back-for-revisions';
 const BACK_FOR_REVISIONS_CONDITION = 'The review found work the implementer can do';
 const CHECK_MODEL = 'claude-haiku-5-5';
 
-const AUTOMATION_RUNS: AutomationRun[] = [
+const AUTOMATION_RUNS = [
   {
-    id: 'automation-run-1', automation_id: BACK_FOR_REVISIONS_ID, automation_name: 'Back for revisions', type: 'move_to_column',
-    task_id: DEMO_COMPLETED_TASK_ID, swimlane_id: REVIEW, trigger: 'turn_end', status: 'succeeded', detail: 'Moved to Executing', attempts: 1,
+    id: 'automation-run-1', automation_id: BACK_FOR_REVISIONS_ID, automation_name: 'Back for revisions', type: 'move_to_column' as const,
+    task_id: DEMO_COMPLETED_TASK_ID, swimlane_id: REVIEW, trigger: 'turn_end' as const, status: 'succeeded' as const, detail: 'Moved to Executing', attempts: 1,
     started_at: timestampAt(SENT_BACK_CHECK_MS), finished_at: timestampAt(FIRST_REVIEW.endMs),
     condition_met: true, condition_reason: 'The smoke step in ci.yml is not the script the review ran, so it asks for the tested one.',
     final_line_met: null, final_line_reason: null,
     check: {
       callId: 'call-check-1', agent: 'claude', model: CHECK_MODEL, modelReported: true, effort: 'low',
       inputTokens: 9_150, cacheCreationInputTokens: 0, cacheReadInputTokens: 2_900, outputTokens: 350, costUsd: 0.005,
-      durationMs: 4_800, outcome: 'succeeded', rowsAnswered: 1,
+      durationMs: 4_800, outcome: 'succeeded' as const, rowsAnswered: 1,
     },
   },
   {
-    id: 'automation-run-2', automation_id: BACK_FOR_REVISIONS_ID, automation_name: 'Back for revisions', type: 'move_to_column',
-    task_id: DEMO_COMPLETED_TASK_ID, swimlane_id: REVIEW, trigger: 'turn_end', status: 'skipped', detail: 'The condition was not met', attempts: 1,
+    id: 'automation-run-2', automation_id: BACK_FOR_REVISIONS_ID, automation_name: 'Back for revisions', type: 'move_to_column' as const,
+    task_id: DEMO_COMPLETED_TASK_ID, swimlane_id: REVIEW, trigger: 'turn_end' as const, status: 'skipped' as const, detail: 'The condition was not met', attempts: 1,
     started_at: timestampAt(PASSED_CHECK_MS), finished_at: timestampAt(PASSED_CHECK_MS + 4_000),
     condition_met: false, condition_reason: 'The review fixed what it found and leaves one question for you: which host to deploy to.',
     final_line_met: null, final_line_reason: null,
     check: {
       callId: 'call-check-2', agent: 'claude', model: CHECK_MODEL, modelReported: true, effort: 'low',
       inputTokens: 8_240, cacheCreationInputTokens: 0, cacheReadInputTokens: 2_410, outputTokens: 300, costUsd: 0.004,
-      durationMs: 3_900, outcome: 'succeeded', rowsAnswered: 1,
+      durationMs: 3_900, outcome: 'succeeded' as const, rowsAnswered: 1,
     },
   },
 ];
 
 /** A Condition check's call row, read off the automation run it answered so the two cannot disagree. */
-function conditionCheckCall(automationRun: AutomationRun): TaskBackgroundCallRow {
+function conditionCheckCall(automationRun: (typeof AUTOMATION_RUNS)[number]) {
   const check = automationRun.check;
   if (!check) throw new Error(`${automationRun.id} records no condition check`);
   const tokenCounts = [check.inputTokens, check.cacheCreationInputTokens, check.cacheReadInputTokens, check.outputTokens];
   return {
-    id: check.callId, job: 'condition_check', swimlaneId: automationRun.swimlane_id, modelId: check.model, effort: check.effort,
+    id: check.callId, job: 'condition_check' as const, swimlaneId: automationRun.swimlane_id, modelId: check.model, effort: check.effort,
     tokens: tokenCounts.reduce<number>((sum, count) => sum + (count ?? 0), 0),
     costUsd: check.costUsd, durationMs: check.durationMs, startedAt: automationRun.started_at,
   };
 }
 
-const BACKGROUND_CALLS: TaskBackgroundCallRow[] = [
+const BACKGROUND_CALLS = [
   ...AUTOMATION_RUNS.map(conditionCheckCall),
-  { id: 'call-summary', job: 'task_summary', swimlaneId: null, modelId: CHECK_MODEL, effort: 'low', tokens: 9_300, costUsd: 0.006, durationMs: 6_200, startedAt: timestampAt(DONE_MS + 18_000) },
+  { id: 'call-summary', job: 'task_summary' as const, swimlaneId: null, modelId: CHECK_MODEL, effort: 'low', tokens: 9_300, costUsd: 0.006, durationMs: 6_200, startedAt: timestampAt(DONE_MS + 18_000) },
 ];
 
 /**
@@ -226,13 +219,13 @@ const BACKGROUND_CALLS: TaskBackgroundCallRow[] = [
  * conversation's input and output are its phases' own (671,185 and 6,795 for the main one, 1,003,621
  * and 7,800 for the review one), and the kinds within them are shared out by that input.
  */
-const LEDGER: TaskConversationUsageRow[] = [
+const LEDGER = [
   { agentSessionId: MAIN_CONVERSATION, turns: 17, freshInputTokens: 37, cacheWriteTokens: 17_703, cacheReadTokens: 653_445, outputTokens: 6_795 },
   { agentSessionId: REVIEW_CONVERSATION, turns: 18, freshInputTokens: 37, cacheWriteTokens: 26_470, cacheReadTokens: 977_114, outputTokens: 7_800 },
 ];
 
 /** The run committed nothing; these are the change as it reached main, in the run's own two steps. */
-const COMMITS: TaskKnowledge['commits'] = [
+const COMMITS = [
   { sha: '9c71e0f4a2b6d83517c9e0a4f2b8d6135e7a90c2', subject: 'Run the tested smoke script in CI and gate deploy on DEPLOY_TARGET', committedAt: timestampAt(1_265_000) },
   { sha: '4e2b9d17c0a85f3361e7b9a2d4c08f51e6a3b7d9', subject: 'Add the CI/CD workflow, pin Node 24, and add the lockfile npm ci needs', committedAt: timestampAt(236_000) },
 ];
@@ -251,17 +244,17 @@ const ACTIVITY_BY_PHASE: AuthoredSpan[][] = [
   [['active', 622_000, PASSED_CHECK_MS], ['waiting', PASSED_CHECK_MS, PASSED_CHECK_MS + 26_000]],
 ];
 
-function activityIntervals(): SessionActivityInterval[] {
+function activityIntervals() {
   let nextId = 1;
-  return PHASES.flatMap((phase, phaseIndex) => ACTIVITY_BY_PHASE[phaseIndex].map(([kind, startMs, endMs]): SessionActivityInterval => {
-    const state: ActivityState = kind === 'active' ? 'thinking' : kind === 'approval' ? 'permission' : 'idle';
+  return PHASES.flatMap((phase, phaseIndex) => ACTIVITY_BY_PHASE[phaseIndex].map(([kind, startMs, endMs]) => {
+    const state = kind === 'active' ? 'thinking' as const : kind === 'approval' ? 'permission' as const : 'idle' as const;
     return {
-      id: nextId++, sessionId: phase.recordId, taskId: DEMO_COMPLETED_TASK_ID, agent: 'task',
-      disposition: kind === 'active' ? 'active' : 'idle', state, previousState: kind === 'active' ? 'idle' : 'thinking',
-      enterTrigger: kind === 'active' ? 'event:prompt' : 'event:idle',
+      id: nextId++, sessionId: phase.recordId, taskId: DEMO_COMPLETED_TASK_ID, agent: 'task' as const,
+      disposition: kind === 'active' ? 'active' as const : 'idle' as const, state, previousState: kind === 'active' ? 'idle' as const : 'thinking' as const,
+      enterTrigger: kind === 'active' ? 'event:prompt' as const : 'event:idle' as const,
       startedMs: ANCHOR_MS + startMs, startedAt: timestampAt(startMs),
       endedMs: ANCHOR_MS + endMs, endedAt: timestampAt(endMs), durationMs: endMs - startMs,
-      exitTrigger: kind === 'active' ? 'event:idle' : 'event:prompt', recordedAt: timestampAt(endMs), reasonKind: null,
+      exitTrigger: kind === 'active' ? 'event:idle' as const : 'event:prompt' as const, recordedAt: timestampAt(endMs), reasonKind: null,
     };
   }));
 }
@@ -272,7 +265,7 @@ const CHANGED_FILES = ['package-lock.json', '.github/workflows/ci.yml', 'README.
 const SUMMARY_TEXT = 'Added .github/workflows/ci.yml, which runs npm ci, the typecheck, the tests, the build and an API smoke test on pull requests and pushes to main, then uploads the app with its server source. Pinned Node 24 in .nvmrc, added the package-lock.json that npm ci needs, and documented the pipeline in the README. The deploy job is wired but deploys nothing yet: it waits for a DEPLOY_TARGET variable and a chosen host.';
 
 /** The rows, exported so a unit test can hold the seeded report to main's assembly of them. */
-export function demoCompletedTaskReportInput(): Parameters<typeof assembleTaskReport>[0] {
+export function demoCompletedTaskReportInput() {
   return {
     sessions: sessionRecords(),
     swimlanes: SWIMLANES,
@@ -285,13 +278,13 @@ export function demoCompletedTaskReportInput(): Parameters<typeof assembleTaskRe
     backgroundCalls: BACKGROUND_CALLS,
     ledger: LEDGER,
     knowledge: { summary: { text: SUMMARY_TEXT, writtenAt: timestampAt(DONE_MS + 24_200) }, commits: COMMITS, commitCount: COMMITS.length, changedFiles: CHANGED_FILES, changedFileCount: CHANGED_FILES.length },
-    summaryState: { kind: 'written', text: SUMMARY_TEXT },
+    summaryState: { kind: 'written' as const, text: SUMMARY_TEXT },
     nowMs: ANCHOR_MS + DONE_MS,
   };
 }
 
 /** The report the completed-task scenes seed, with no summary until the mock hands it the row's. */
-export const DEMO_COMPLETED_TASK_REPORT = completedTaskReport as unknown as TaskReport;
+export const DEMO_COMPLETED_TASK_REPORT = completedTaskReport;
 
 /**
  * What main's `git:taskChanges` answers for this task in the sample install. Its two commits are
@@ -299,14 +292,14 @@ export const DEMO_COMPLETED_TASK_REPORT = completedTaskReport as unknown as Task
  * finds none of them in the clone. Derived from the fixture rather than written down: a commit plan
  * that one day carries them fails here, and the seed then has to be their real range.
  */
-function completedTaskChanges(): Partial<GitTaskChangesResult> {
+function completedTaskChanges() {
   const historyHashes = new Set(contosoHistory.commits.map((commit) => commit.hash));
   const inClone = COMMITS.filter((commit) => historyHashes.has(commit.sha));
   if (inClone.length > 0) {
     throw new Error(`${DEMO_COMPLETED_TASK_ID}'s commits ${inClone.map((commit) => commit.sha.slice(0, 7)).join(', ')} are in the scaffold history now; seed their range from it instead of not-in-clone`);
   }
-  return { emptyReason: 'not-in-clone' };
+  return { emptyReason: 'not-in-clone' as const };
 }
 
 /** The `__mockTaskChanges` entry the completed-task scenes seed beside the report. */
-export const DEMO_COMPLETED_TASK_CHANGES: Partial<GitTaskChangesResult> = completedTaskChanges();
+export const DEMO_COMPLETED_TASK_CHANGES = completedTaskChanges();

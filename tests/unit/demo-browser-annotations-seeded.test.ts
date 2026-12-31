@@ -6,7 +6,7 @@
  * could. This holds the draft to main's own reader and to the guest page the pane opens.
  */
 import { describe, expect, it } from 'vitest';
-import { normalizeAnnotationDraft } from '../../src/main/browser/annotation-drafts';
+import { normalizeAnnotationDraft } from '../../demo/from-app/annotation-draft';
 import { DEMO_BROWSER_ANNOTATION_DRAFT } from '../captures/helpers/demo-browser-annotations';
 import { DEMO_PROJECTS } from '../captures/helpers/demo-dataset';
 
