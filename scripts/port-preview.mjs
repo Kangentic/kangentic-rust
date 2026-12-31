@@ -20,6 +20,8 @@
  * worktree, and has built behind the window what has changed (crates/app/src/preview/kept_program.rs). Cargo takes 5 s to
  * find that nothing has changed, and minutes in a new worktree. It is what this falls back to when no program was kept.
  *
+ * In a new worktree the window waits some 15 s, once: 12 s for `cargo tools` to be compiled, and the copy of the finished libraries.
+ *
  * It is a script because in a new worktree there is no program of ours yet that could do it.
  */
 import { spawn, spawnSync } from 'node:child_process';
@@ -113,7 +115,8 @@ async function runBuilt() {
 const built = path.join(checkout, 'target', 'debug', program);
 const kept = keptProgram();
 const asks = ['--status', '--restart', '--stop'].some((word) => process.argv.includes(word));
-// The program builds behind its window what has changed, and in a new worktree that would be every library.
+// The program builds behind its window what has changed, and in a new worktree that would be every library. So the copy comes
+// first: once that build runs, it has the lock.
 if (!asks) takeLibraries(checkout);
 // The kept program is in no checkout. It takes this one for its own by the name of the program that Cargo would write here.
 let code = kept ? await run(kept, { KANGENTIC_COPIED_FROM: built }) : null;

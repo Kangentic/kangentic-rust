@@ -70,15 +70,17 @@ the next ones seconds.
 
 ### The first build of a new worktree
 
-Most of it is libraries from outside, which another worktree has compiled already. A new worktree takes a copy of them, in about three seconds:
+Most of it is libraries from outside, which another worktree has compiled already. A new worktree takes a copy of them, in about
+three seconds for each kind. Before that `cargo tools` itself is compiled once, in some 12 s.
 
-- `cargo tools libraries take` copies them into `target/`. `port-preview`, `port-check` and `port-spec` do it before their first build. Type it
-  yourself before a first `cargo test` or `cargo build`. A worktree in which something was built already takes nothing.
+- `cargo tools libraries take` copies them into `target/`. There are two kinds, `program` and `page`, and a word at the end takes one alone.
+  `port-preview` takes both before its first build, `port-check` and `port-spec` the program's. Type `cargo tools libraries take program` yourself
+  before a first `cargo test` or `cargo build`. A kind of which something was built already is not taken.
 - `cargo tools libraries keep` puts those of this worktree on the shelf. A `port-check` that passed and a preview that is stopped do it when
-  the shelf has none for this compiler, these versions and these profiles, or clearly fewer. A worktree that began with other versions keeps none,
-  because it still has the libraries from before.
-- **A copy is taken only for the same compiler, versions and profiles.** After a change of one of them the first new worktree compiles all, and keeps a new
-  copy. Cargo checks each file once more: its name holds all these, and one that does not fit is compiled.
+  the shelf has none that fit, or clearly fewer. Only a worktree that asked for a copy before its first build, and has the same versions still, keeps
+  one. Any other can have libraries from before beside the new ones.
+- **A copy is taken only for the same compiler, versions, profiles, shared features and settings in `.cargo/config.toml`.** After a change of one of
+  them the first new worktree compiles all, and keeps a new copy. Cargo checks each file once more: its name holds all these, and one that does not fit is compiled.
 - Our own crates are not in it. Their names hold the path of the worktree, so each one compiles its own.
 - **The shelf** is the folder `ready/libraries` below the port's data folder. It has the last two copies for the program and the last two for the
   page, some 4.6 GB for one of each on Windows. A newer one takes the oldest away. Deleting the folder costs one long build. What a worktree
