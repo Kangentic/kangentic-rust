@@ -1125,8 +1125,11 @@ impl WorktreeManager {
         let start_commit = refs.peel(start_point).await;
         let mut args = long_paths_command_config(self.worktrees.platform());
         args.extend_from_slice(workers_config);
-        args.extend(["switch", "-c", branch_name, start_point].map(str::to_owned));
+        args.extend(["switch", branch_name].map(str::to_owned));
         let started_at = Instant::now();
+        // The branch first, as `git worktree add -b` does. `git switch -c` reads the start twice, for the files and
+        // then for the branch, so a fetch in between would leave the branch at a newer commit than the files.
+        git.raw(&["branch", branch_name, start_point]).await?;
         switch_to_new_branch(
             &git,
             spare_path,

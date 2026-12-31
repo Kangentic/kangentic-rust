@@ -96,6 +96,8 @@ In `crates/main/git/worktrees/src/worktree_manager_tests.rs`.
   `a_spare_that_git_does_not_move_stays_and_is_the_tasks`
 - `a_claim_takes_the_newest_that_nobody_has`, `a_claim_that_fails_leaves_nothing_of_the_spare`
 - `a_spare_takes_the_branch_while_origin_is_asked_and_moves_to_what_it_brings`
+- `a_fetch_that_lands_in_the_checkout_of_a_claim_is_not_undone_by_its_files`,
+  `a_fetch_that_lands_in_the_checkout_does_not_hide_what_is_in_the_way`
 - `a_sweep_discards_what_is_half_made_or_stale`, `makes_one_spare_for_every_request`
 - `a_script_that_fails_leaves_no_spare_and_is_tried_again_only_when_asked`
 - `stops_making_spares_for_a_script_that_takes_half_as_long_again`

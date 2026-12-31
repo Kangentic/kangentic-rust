@@ -1,4 +1,4 @@
-//! `worktree-add.ts`: `git worktree add`, `git switch -c` and `git checkout`, which run the repository's
+//! `worktree-add.ts`: `git worktree add`, `git switch` and `git checkout`, which run the repository's
 //! `post-checkout` hook last and fail when it does.
 //!
 //! By then the checkout is whole, so such a hook would fail every start in the project. Git's exit code does not
@@ -138,8 +138,8 @@ async fn is_on_new_branch(
         && commit_of(git, "HEAD").await? == start_commit)
 }
 
-/// `switchToNewBranch(worktreeGit, claim)`: `git switch -c`, by which a task takes a spare worktree. Only HEAD
-/// is looked at after a failure, because the spare's script may have changed files long before.
+/// `switchToNewBranch(worktreeGit, claim)`: `git switch` to a task's new branch, by which a task takes a spare
+/// worktree. Only HEAD is looked at after a failure, because the spare's script may have changed files long before.
 pub(crate) async fn switch_to_new_branch(
     git: &GitClient,
     worktree_path: &str,
@@ -534,14 +534,18 @@ mod tests {
         let git = fixture.git().await;
         let start = start_commit_of(&git, "main").await;
         let folder = repository.path();
+        for name in ["one", "two", "three"] {
+            repository.git(&["branch", name, "main"]);
+        }
         let switch = async |name: &str, start: Option<&str>| {
-            let args = ["switch", "-c", name, "main"].map(str::to_owned);
+            let args = ["switch", name].map(str::to_owned);
             switch_to_new_branch(&git, &folder, &args, name, start).await
         };
         switch("one", start.as_deref()).await.unwrap();
         switch("two", None).await.unwrap_err();
         switch("three", Some("another commit")).await.unwrap_err();
-        switch("one", start.as_deref()).await.unwrap_err();
+        // Git refuses a branch that is not there, and HEAD stays on another one.
+        switch("nowhere", start.as_deref()).await.unwrap_err();
     }
 
     #[test]
