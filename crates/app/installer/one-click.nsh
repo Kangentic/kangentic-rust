@@ -156,11 +156,12 @@ Var OldFolder
   ; The browser starts no page when it finds a right of a single store app on this folder and none for all of them. `Program Files`
   ; has that one, and a folder of the person has not. A new folder has lost it, so each update gives it again. It matters on few
   ; computers, so an installation goes on without it.
+  ; Without a plugin: the build signs only the ones it knows, and a package with an unsigned one goes nowhere.
   Function LetTheBrowserRead
-    nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$INSTDIR" /grant *S-1-15-2-1:(OI)(CI)(RX)'
-    Pop $0
-    ${If} $0 != "0"
-      DetailPrint "Could not grant ALL APPLICATION PACKAGES read access to $INSTDIR (icacls returned $0)"
+    ClearErrors
+    ExecShellWait "open" "$SYSDIR\icacls.exe" '"$INSTDIR" /grant *S-1-15-2-1:(OI)(CI)(RX)' SW_HIDE
+    ${If} ${Errors}
+      DetailPrint "Could not grant ALL APPLICATION PACKAGES read access to $INSTDIR"
     ${EndIf}
   FunctionEnd
 
