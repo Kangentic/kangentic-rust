@@ -368,7 +368,7 @@ pub fn clean_artifact_name(name: &str) -> Option<String> {
     let one_line = js::collapse(name, |character| {
         character.is_control() || is_space(character)
     });
-    let cut = js::first_units(js::trim(&one_line), MAX_ARTIFACT_NAME_LENGTH);
+    let cut = js::cut_to_string(js::trim(&one_line), MAX_ARTIFACT_NAME_LENGTH);
     js::filled(Some(js::trim(&cut))).map(str::to_owned)
 }
 

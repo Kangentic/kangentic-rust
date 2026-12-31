@@ -9,7 +9,7 @@ use kangentic_shared_domain::git::MINIMUM_GIT_VERSION;
 
 use crate::git::Git;
 use crate::git_version::{is_version_at_least, parse_git_version};
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 /// `GitInfo`
 #[derive(Debug, Clone, PartialEq, Eq)]

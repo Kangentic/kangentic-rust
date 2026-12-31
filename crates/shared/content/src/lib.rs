@@ -7,7 +7,6 @@
 //! No files, no threads and no clock: the screens use this crate too.
 
 mod js;
-mod text_enum;
 
 pub mod artifacts;
 pub mod automations;

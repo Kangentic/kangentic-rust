@@ -1,11 +1,10 @@
 use std::sync::LazyLock;
 
 use kangentic_i18n::{Message, msg};
-use kangentic_shared_types::StringEnum;
 use regex::Regex;
 
 use crate::js;
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 /// The prompt a column starts its agent with until the user writes another.
 pub const DEFAULT_SPAWN_PROMPT_TEMPLATE: &str = "{{task_xml}}{{workflow_xml}}{{attachments}}";

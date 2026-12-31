@@ -10,7 +10,7 @@ use kangentic_shared_types::{
 };
 
 use crate::js;
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 /// Every trigger, in the order the screens list them.
 pub const AUTOMATION_TRIGGERS: &[AutomationTrigger] = AutomationTrigger::ALL;

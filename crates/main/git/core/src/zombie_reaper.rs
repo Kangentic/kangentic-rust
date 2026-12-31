@@ -28,7 +28,7 @@ use serde_json::Value;
 use crate::error::Cause;
 use crate::git::Git;
 use crate::git_client::leading_number;
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 const DEFAULT_SCAN_TIMEOUT: Duration = Duration::from_millis(1500);
 const DEFAULT_WORKTREE_SCAN_TIMEOUT: Duration = Duration::from_millis(5000);

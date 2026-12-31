@@ -17,8 +17,8 @@ use crate::automations::first_message::FirstMessageGuard;
 use crate::automations::manifest::{
     automation_field_unavailable_reason, automation_manifest, automation_move_target_name,
 };
-use crate::js::{self, collapse_spaces};
-use crate::text_enum::text_enum;
+use crate::js::{self, join_spaces};
+use kangentic_shared_types::text_enum;
 
 /// The most UTF-16 units of a value a sentence shows.
 pub const AUTOMATION_VALUE_MAX: usize = 300;
@@ -391,7 +391,7 @@ enum ConditionLines {
 ///
 /// A condition of only stops comes out empty and not as `None`, as in the original.
 fn condition_text(condition: Option<&str>, lines: ConditionLines) -> Option<String> {
-    let one_line = |text: &str| js::trim(&collapse_spaces(text)).to_owned();
+    let one_line = |text: &str| js::trim(&join_spaces(text)).to_owned();
     let condition = condition.unwrap_or_default();
     let mut sentence = if lines == ConditionLines::Joined {
         one_line(condition)
@@ -415,7 +415,7 @@ fn condition_text(condition: Option<&str>, lines: ConditionLines) -> Option<Stri
 }
 
 fn quote_pattern(pattern: &str) -> String {
-    format!("\"{}\"", collapse_spaces(pattern))
+    format!("\"{}\"", join_spaces(pattern))
 }
 
 /// The patterns in quotes, as a list in this language.
@@ -518,12 +518,12 @@ pub fn describe_automation_guards(row: &AutomationMarksRow<'_>, locale: Locale) 
 /// The text on one line, cut to about `max` UTF-16 units. The original's default is 60.
 #[must_use]
 pub fn first_line(text: &str, max: usize) -> String {
-    let collapsed = collapse_spaces(text);
+    let collapsed = join_spaces(text);
     let collapsed = js::trim(&collapsed);
     if js::length(collapsed) <= max {
         return collapsed.to_owned();
     }
-    js::trim_end(&js::first_units(collapsed, max.saturating_sub(1))).to_owned() + "..."
+    js::trim_end(&js::cut_to_string(collapsed, max.saturating_sub(1))).to_owned() + "..."
 }
 
 /// The host and port of an address, which never shows the secret the rest of it may hold.

@@ -12,7 +12,7 @@ use kangentic_shared_types::{
 use serde::Serialize;
 
 use crate::js::{self, Pattern};
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 pub const TEXT_MATCH_PLACEHOLDER: &str = "Ready for review";
 pub const TEXT_MATCH_USER_PLACEHOLDER: &str = "Signed off";
@@ -429,7 +429,7 @@ fn user_no_match_reason(count: usize, carried: bool) -> String {
 #[must_use]
 pub fn shown_final_line(line: &str) -> String {
     if js::length(line) > REASON_LINE_MAX {
-        js::first_units(line, REASON_LINE_MAX) + "..."
+        js::cut_to_string(line, REASON_LINE_MAX) + "..."
     } else {
         line.to_owned()
     }

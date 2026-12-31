@@ -8,7 +8,7 @@ use kangentic_shared_types::{
 use serde::Serialize;
 
 use crate::js::filled;
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 text_enum! {
     /// What the Knowledge Graph's agent is asked to do.

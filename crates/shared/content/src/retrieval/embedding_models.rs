@@ -4,7 +4,7 @@ use kangentic_i18n::{Message, msg};
 use kangentic_shared_types::{EmbeddingTier, ModelLicenseId};
 use serde::Serialize;
 
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 text_enum! {
     /// How a model's outputs become one vector.

@@ -9,7 +9,7 @@ use kangentic_shared_types::{KnowledgeGraphNodeOutcome, Number};
 use serde::{Deserialize, Serialize};
 
 use crate::js::{self, filled};
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 #[must_use]
 pub const fn task_outcome_label(outcome: KnowledgeGraphNodeOutcome) -> Message {

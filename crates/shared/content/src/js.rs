@@ -1,35 +1,12 @@
-//! The places where JavaScript's text, numbers and regular expressions answer differently from Rust's.
-
-use std::sync::OnceLock;
+//! Where JavaScript's text and numbers answer differently from Rust's, beside what `kangentic_shared_domain::js` has.
 
 use kangentic_shared_types::Number;
-use regress::{Match, Regex};
 use serde_json::Value;
 
-/// A character `\s` matches and `trim()` removes.
-pub(crate) fn is_space(character: char) -> bool {
-    character == '\u{feff}' || (character.is_whitespace() && character != '\u{85}')
-}
-
-/// `text.trim()`.
-pub(crate) fn trim(text: &str) -> &str {
-    text.trim_matches(is_space)
-}
-
-/// `text.trimStart()`.
-pub(crate) fn trim_start(text: &str) -> &str {
-    text.trim_start_matches(is_space)
-}
-
-/// `text.trimEnd()`.
-pub(crate) fn trim_end(text: &str) -> &str {
-    text.trim_end_matches(is_space)
-}
-
-/// `text.replace(/\s+/g, ' ')`.
-pub(crate) fn collapse_spaces(text: &str) -> String {
-    collapse(text, is_space)
-}
+pub(crate) use kangentic_shared_domain::js::{
+    Pattern, cut_to_string, is_space, join_spaces, length, max, min, round, trim, trim_end,
+    trim_start,
+};
 
 /// Each run of the characters `joins` picks, as one space.
 pub(crate) fn collapse(text: &str, joins: impl Fn(char) -> bool) -> String {
@@ -50,56 +27,6 @@ pub(crate) fn collapse(text: &str, joins: impl Fn(char) -> bool) -> String {
 /// `text.replace(/\r\n?/g, '\n')`.
 pub(crate) fn unix_lines(text: &str) -> String {
     text.replace("\r\n", "\n").replace('\r', "\n")
-}
-
-/// `text.length`.
-pub(crate) fn length(text: &str) -> usize {
-    text.encode_utf16().count()
-}
-
-/// `text.slice(0, count)`. Half an emoji at the cut becomes U+FFFD, because Rust text cannot hold it.
-pub(crate) fn first_units(text: &str, count: usize) -> String {
-    let mut left = count;
-    let mut kept = String::new();
-    for character in text.chars() {
-        if left < character.len_utf16() {
-            if left > 0 {
-                kept.push('\u{fffd}');
-            }
-            break;
-        }
-        left -= character.len_utf16();
-        kept.push(character);
-    }
-    kept
-}
-
-/// `Math.min(left, right)`, which is NaN when either is.
-pub(crate) fn min(left: f64, right: f64) -> f64 {
-    if left.is_nan() || right.is_nan() {
-        f64::NAN
-    } else {
-        left.min(right)
-    }
-}
-
-/// `Math.max(left, right)`, which is NaN when either is.
-pub(crate) fn max(left: f64, right: f64) -> f64 {
-    if left.is_nan() || right.is_nan() {
-        f64::NAN
-    } else {
-        left.max(right)
-    }
-}
-
-/// `Math.round(value)`: half goes up, toward positive infinity.
-pub(crate) fn round(value: f64) -> f64 {
-    let below = value.floor();
-    if value - below >= 0.5 {
-        below + 1.0
-    } else {
-        below
-    }
 }
 
 /// `Math.hypot(x, y)`, rounded the way V8 does it.
@@ -276,86 +203,6 @@ fn without_lone_halves(text: &str) -> String {
     fixed
 }
 
-/// A regular expression of the original, as it was written there. It compiles on its first use.
-#[derive(Debug)]
-pub(crate) struct Pattern {
-    source: &'static str,
-    flags: &'static str,
-    compiled: OnceLock<Regex>,
-}
-
-impl Pattern {
-    /// `/source/`.
-    pub(crate) const fn new(source: &'static str) -> Self {
-        Self::with_flags(source, "")
-    }
-
-    /// `/source/flags`, without `g`: the call decides how many matches it wants.
-    pub(crate) const fn with_flags(source: &'static str, flags: &'static str) -> Self {
-        Self {
-            source,
-            flags,
-            compiled: OnceLock::new(),
-        }
-    }
-
-    #[expect(
-        clippy::expect_used,
-        reason = "every pattern is a constant, and the tests use each one"
-    )]
-    pub(crate) fn regex(&self) -> &Regex {
-        self.compiled.get_or_init(|| {
-            Regex::with_flags(self.source, self.flags).expect("a pattern of the original")
-        })
-    }
-
-    /// `pattern.test(text)`.
-    pub(crate) fn matches(&self, text: &str) -> bool {
-        self.regex().find(text).is_some()
-    }
-
-    /// `pattern.exec(text)?.[group]`.
-    pub(crate) fn capture<'text>(&self, text: &'text str, group: usize) -> Option<&'text str> {
-        let found = self.regex().find(text)?;
-        found.group(group).map(|range| &text[range])
-    }
-
-    /// `text.replace(pattern, ...)`, for a pattern with the `g` flag.
-    pub(crate) fn replace_all(
-        &self,
-        text: &str,
-        written: impl Fn(&str, &Match) -> String,
-    ) -> String {
-        let mut replaced = String::with_capacity(text.len());
-        let mut start = 0;
-        for found in self.regex().find_iter(text) {
-            replaced.push_str(&text[start..found.start()]);
-            replaced.push_str(&written(text, &found));
-            start = found.end();
-        }
-        replaced.push_str(&text[start..]);
-        replaced
-    }
-
-    /// `text.split(pattern)`, for a pattern with no groups that never matches nothing.
-    pub(crate) fn split<'text>(&self, text: &'text str) -> Vec<&'text str> {
-        let mut parts = Vec::new();
-        let mut start = 0;
-        for found in self.regex().find_iter(text) {
-            parts.push(&text[start..found.start()]);
-            start = found.end();
-        }
-        parts.push(&text[start..]);
-        parts
-    }
-
-    /// The expression as it was written.
-    #[cfg(test)]
-    pub(crate) fn source(&self) -> &'static str {
-        self.source
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -374,9 +221,9 @@ mod tests {
 
     #[test]
     fn cuts_by_utf16_units() {
-        assert_eq!(first_units("a😀b", 1), "a");
-        assert_eq!(first_units("a😀b", 2), "a\u{fffd}");
-        assert_eq!(first_units("a😀b", 3), "a😀");
+        assert_eq!(cut_to_string("a😀b", 1), "a");
+        assert_eq!(cut_to_string("a😀b", 2), "a\u{fffd}");
+        assert_eq!(cut_to_string("a😀b", 3), "a😀");
         assert_eq!(length("a😀b"), 4);
     }
 

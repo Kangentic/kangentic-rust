@@ -18,7 +18,7 @@ pub fn final_lines_of(final_output: &str, line_count: usize) -> Vec<String> {
     static LINE_END: Pattern = Pattern::new(r"\r?\n|\r");
     let readable =
         readable_terminal_text(&js::last_units(final_output, FINAL_OUTPUT_TAIL_CHARACTERS));
-    let lines = LINE_END.replace_all(&readable, |_| "\n".to_owned());
+    let lines = LINE_END.replace_all(&readable, |_, _| "\n".to_owned());
     lines
         .split('\n')
         .map(js::trim)

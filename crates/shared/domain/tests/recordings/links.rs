@@ -9,7 +9,7 @@ use kangentic_shared_domain::js;
 use kangentic_shared_domain::mobile_bridge::*;
 use kangentic_shared_types::{
     AppConfigMobileBridge, AppConfigMobileBridgeRelayMode, DictationConfig, DictationEngineTier,
-    OrUnknown, StringEnum,
+    OrUnknown,
 };
 use serde_json::{Value, json};
 use url::Url;

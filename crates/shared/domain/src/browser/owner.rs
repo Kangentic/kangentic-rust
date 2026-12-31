@@ -1,6 +1,6 @@
 //! Who a Browser pane belongs to. A task's pane has the task's id as its key, the others a prefix.
 
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 const COMMAND_TERMINAL_OWNER_PREFIX: &str = "command-terminal::";
 const DESIGN_AGENT_OWNER_PREFIX: &str = "design-agent::";

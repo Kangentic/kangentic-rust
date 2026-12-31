@@ -1,6 +1,6 @@
 use crate::js;
-use crate::text_enum::text_enum;
 use crate::utils::POWERSHELL_CURLY_DOUBLE_QUOTES;
+use kangentic_shared_types::text_enum;
 
 /// The value without any character a shell gives a meaning.
 #[must_use]

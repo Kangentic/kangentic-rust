@@ -3,7 +3,6 @@
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_domain::git::{GitNextStep, pushable_commit_count};
-use kangentic_shared_types::StringEnum;
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{

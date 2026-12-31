@@ -14,7 +14,7 @@ use crate::Platform;
 use crate::files::{Files, is_not_a_directory, is_not_found};
 use crate::js_regex::JsRegex;
 use crate::shared::child_env::{Environment, child_process_env};
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 mod batch_text;
 mod launch;

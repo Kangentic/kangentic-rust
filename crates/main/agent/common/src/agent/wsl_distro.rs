@@ -12,10 +12,10 @@ use serde::{Deserialize, Serialize};
 use super::lines_of;
 use crate::clock::Clock;
 use crate::js_regex::JsRegex;
-use crate::text_enum::text_enum;
 use crate::utility_process::off_main_exec::{ExecError, ExecOutput};
 use crate::{SharedAnswer, lock, share};
 use kangentic_shared_domain::js::trim;
+use kangentic_shared_types::text_enum;
 
 text_enum! {
     /// How a distro reaches the network.

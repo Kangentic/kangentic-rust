@@ -1,9 +1,8 @@
 //! Why a task that asked for a worktree could not have one.
 
 use kangentic_i18n::{Message, msg};
-use kangentic_shared_types::StringEnum;
 
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 text_enum! {
     /// A `WorktreeSkipReason` that is a refusal, which is every one but a missing worktree.

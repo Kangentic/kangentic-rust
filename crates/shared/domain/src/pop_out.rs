@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use crate::i18n::LocalizedText;
 use crate::js;
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 /// Tells a new window on its command line what to show.
 pub const POPOUT_ARG_PREFIX: &str = "--kangentic-popout=";

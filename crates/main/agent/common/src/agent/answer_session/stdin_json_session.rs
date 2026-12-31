@@ -15,9 +15,9 @@ use crate::agent::cli_print::{CliRuns, CliStart, after_colon, stderr_excerpt, st
 use crate::agent::cli_target::CliRunError;
 use crate::process::{ChildEvent, NodeError};
 use crate::text_decoder::Utf8Decoder;
-use crate::text_enum::text_enum;
 use crate::utility_process::off_main_cli::{ChildStopper, OffMainChild};
 use crate::{SharedAnswer, lock};
+use kangentic_shared_types::text_enum;
 
 const STDERR_TAIL_CHARS: usize = 8_192;
 

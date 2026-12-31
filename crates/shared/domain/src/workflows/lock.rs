@@ -7,7 +7,7 @@ use kangentic_shared_types::{
 };
 
 use super::refusals;
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 text_enum! {
     /// Who asks for a move.

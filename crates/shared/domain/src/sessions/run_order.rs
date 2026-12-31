@@ -3,7 +3,7 @@
 use kangentic_shared_types::{Number, Task};
 use serde::{Deserialize, Serialize};
 
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 text_enum! {
     /// Which part of the column a card is in, first to last.

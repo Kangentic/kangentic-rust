@@ -11,7 +11,7 @@ use kangentic_shared_content::error_reporting::user_configuration_error::is_user
 use crate::error::{Cause, GitDirectoryMissingError, as_a, chain, source_of};
 use crate::git_client::GitNotOnPathError;
 use crate::git_command_error::phrases;
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 /// `PROJECT_FOLDER_MISSING_MESSAGE`
 pub const PROJECT_FOLDER_MISSING_MESSAGE: &str =

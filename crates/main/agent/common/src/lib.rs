@@ -20,7 +20,6 @@ pub mod shared;
 pub mod telemetry;
 pub mod terminal_links;
 pub mod text_decoder;
-mod text_enum;
 pub mod utility_process;
 
 pub use platform::Platform;

@@ -25,7 +25,7 @@ fn collapse_to_preview_text(text: &str) -> String {
         kept.push(&line[markers.map_or(0, |found| found.end())..]);
     }
     let joined = kept.join(" ");
-    let named = LINK.replace_all(&joined, |found| {
+    let named = LINK.replace_all(&joined, |_, found| {
         found
             .group(1)
             .map_or_else(String::new, |name| joined[name].to_owned())

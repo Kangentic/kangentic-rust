@@ -3,8 +3,8 @@
 use serde::Serialize;
 use serde::de::IgnoredAny;
 
-use crate::text_enum::text_enum;
 use kangentic_shared_domain::js;
+use kangentic_shared_types::text_enum;
 
 text_enum! {
     /// Why a CLI's output is not the JSON it should be.

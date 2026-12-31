@@ -14,7 +14,7 @@ use kangentic_shared_types::{
 use serde::{Deserialize, Serialize};
 
 use crate::js;
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 text_enum! {
     pub enum ViewerTheme {

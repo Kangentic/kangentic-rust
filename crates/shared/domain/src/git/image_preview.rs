@@ -1,6 +1,6 @@
 //! Which changed files the app can show as a picture.
 
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 text_enum! {
     pub enum ImageKind {

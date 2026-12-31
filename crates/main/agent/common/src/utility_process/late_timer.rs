@@ -1,6 +1,6 @@
 //! `late-timer.ts`: how late a timer fired, which tells a busy main process from a silent worker.
 
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 /// A timer this late measured the process it ran in, not the one it waited for.
 pub const MAIN_TIMER_LATE_MS: f64 = 5_000.0;

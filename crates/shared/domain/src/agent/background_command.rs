@@ -5,7 +5,7 @@
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 /// A shell id an agent may report, as a pattern for JavaScript. `\w` is ASCII only there.
 pub const SHELL_ID_PATTERN_SOURCE: &str = r"^[\w-]{1,64}$";

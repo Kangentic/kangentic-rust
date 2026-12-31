@@ -9,8 +9,8 @@ use futures_util::future::BoxFuture;
 use crate::process::{Child, ChildEvent, ExitStatus, NodeError, Signal, SpawnOptions};
 use crate::shared::child_env::{Environment, process_environment, without_crashpad_pipe_name};
 use crate::text_decoder::Utf8Decoder;
-use crate::text_enum::text_enum;
 use crate::utility_process::off_main_cli::OffMain;
+use kangentic_shared_types::text_enum;
 
 /// Node's own `maxBuffer`.
 const DEFAULT_MAX_BUFFER: usize = 1024 * 1024;

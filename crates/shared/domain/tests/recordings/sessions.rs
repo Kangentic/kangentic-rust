@@ -1,5 +1,5 @@
 use kangentic_shared_domain::sessions::*;
-use kangentic_shared_types::{Number, QueueSnapshot, Session, ShellPaneOwner, StringEnum, Task};
+use kangentic_shared_types::{Number, QueueSnapshot, Session, ShellPaneOwner, Task};
 use proptest::prelude::*;
 use serde::Deserialize;
 use serde_json::{Value, json};

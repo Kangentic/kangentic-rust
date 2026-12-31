@@ -15,7 +15,7 @@ use super::mcp_relay_env::KANGENTIC_MCP_TOKEN_ENV;
 use super::wsl_distro::NetworkingMode;
 use crate::Platform;
 use crate::files::Files;
-use crate::text_enum::text_enum;
+use kangentic_shared_types::text_enum;
 
 pub const WSL_HOOK_DIRECTORY_NAME: &str = "wsl-hooks";
 /// The variable that tells a copy of the script which session's folder to use.
