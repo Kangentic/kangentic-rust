@@ -187,6 +187,16 @@ impl Port {
             .collect()
     }
 
+    /// Starts the program itself with these arguments, on the same data and with the same variables.
+    pub fn start_second(&self, arguments: &[&str]) -> Result<Started, String> {
+        let inner = &self.inner;
+        let mut command = Command::new(&inner.executable);
+        command
+            .args(arguments)
+            .envs(inner.environment.iter().cloned());
+        Started::new(inner.test_box, &mut command, drop)
+    }
+
     pub fn close(&self) {
         self.inner.close();
     }

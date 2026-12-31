@@ -34,8 +34,8 @@ mod terminal_text;
 #[path = "../counted.rs"]
 mod counted;
 
+mod echoes;
 mod files;
-#[expect(dead_code, reason = "the screen tests need more of it than those here")]
 #[path = "../runner.rs"]
 mod runner;
 
