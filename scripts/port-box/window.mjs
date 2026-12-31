@@ -12,6 +12,7 @@
 //   secrets window-secrets.mjs: saved sign-ins that Electron and the port read from each other. It opens no window of the port
 //   speed   window-speed.mjs: the start, a key, a drag and busy terminals, beside Electron 0.74.0
 //   look    window-look.mjs: a picture of each screen beside the one of Electron 0.74.0
+//   covered window-covered.mjs: what a window draws while others lie over it, beside Electron 0.74.0
 //
 // Pictures and logs go to /box/out/window, which port-box.mjs copies to dist/port-box/window.
 import { execFileSync, spawn } from 'node:child_process';
@@ -24,7 +25,7 @@ import { isTestBox } from '../port-spec/box.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = '/box/out/window';
 
-export const WINDOW_PARTS = ['drive', 'panes', 'starts', 'installed', 'agent', 'system', 'secrets', 'speed', 'look'];
+export const WINDOW_PARTS = ['drive', 'panes', 'starts', 'installed', 'agent', 'system', 'secrets', 'speed', 'look', 'covered'];
 /** These measure, so they take the compiler's work for speed. What people get, `ship`, is one piece on top of it. */
 export const OPTIMIZED_PARTS = ['speed'];
 
@@ -73,6 +74,7 @@ const parts = {
   secrets: () => run(process.execPath, ['scripts/port-box/window-secrets.mjs', path.join(ROOT, 'target', 'debug', 'examples', 'secret_round_trip')]),
   speed: () => run(process.execPath, ['scripts/port-box/window-speed.mjs', programIn('release'), path.join(OUT, 'speed'), ...rounds()]),
   look: () => run(process.execPath, ['scripts/port-box/window-look.mjs', programIn('debug'), path.join(OUT, 'look')]),
+  covered: () => run(process.execPath, ['scripts/port-box/window-covered.mjs', programIn('debug'), path.join(OUT, 'covered')]),
 };
 
 /** The keyring of a person who is signed in. Without one the first Chromium asks for a password, over everything. */

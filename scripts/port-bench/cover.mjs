@@ -17,6 +17,7 @@ const ONLY_IN_DEPTH = 0x0001 | 0x0002 | 0x0010;
 const KEEP_ITS_DEPTH = 0x0004 | 0x0010;
 /** A window whose program takes no messages counts as hung, and Windows draws another one in its place. */
 const PUMP_MS = 15;
+const HIDE = 0;
 
 let windowsApi = null;
 function api() {
@@ -50,13 +51,29 @@ export function openCover(window, { around = 12, leavesFree = 0 } = {}) {
   if (Number(handle) === 0) throw new Error('Windows made no cover');
   show(handle, SHOW_WITHOUT_FOCUS);
   bringUp({ handle });
+  let other = 0;
+  let busy = null;
+  const stir = () => {
+    const [left, top, width, height] = placeFor(0);
+    other ||= create(NEVER_ACTIVE, 'STATIC', 'The cover of a test, too', OVERLAPPED, left + 40, top + 40, 200, 100, 0, 0, 0, null);
+    let turn = 0;
+    busy = setInterval(() => {
+      turn += 1;
+      place(handle, 0, left - (turn % 2), top, width, height, KEEP_ITS_DEPTH);
+      show(other, turn % 2 ? SHOW_WITHOUT_FOCUS : HIDE);
+    }, PUMP_MS);
+  };
   const message = Buffer.alloc(48);
-  const pump = setInterval(() => { while (peek(message, handle, 0, 0, 1)) dispatch(message); }, PUMP_MS);
+  const pump = setInterval(() => { while (peek(message, 0, 0, 0, 1)) dispatch(message); }, PUMP_MS);
   return {
     handle,
     leaveFree: (free) => place(handle, 0, ...placeFor(free), KEEP_ITS_DEPTH),
+    /** From now on the cover moves by a pixel, and another window comes or goes, some 60 times a second. All stays covered. */
+    stir,
     close: () => {
       clearInterval(pump);
+      clearInterval(busy);
+      if (other) destroy(other);
       destroy(handle);
     },
   };
