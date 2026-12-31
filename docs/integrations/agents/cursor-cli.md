@@ -147,7 +147,7 @@ A Cursor on a remote host over SSH (#913) runs as `cursor-agent`, found by the h
 
 | Mode | Behavior | Cursor Mode |
 |------|----------|-------------|
-| `default` | (no special flag) | Interactive (Confirm Changes) |
+| `default` | no flag on the session screen, where Cursor asks whether it may trust the folder. `--trust` on the print path | Interactive (Confirm Changes) |
 | `acceptEdits` | `--trust --force`, session screen stays open | Interactive (Skip Approvals) |
 | `plan` | `--trust --mode plan`, session screen stays open | Plan (Read-Only) |
 | `bypassPermissions` | `--trust -p ... --output-format stream-json`, or `--trust` and the session screen with no prompt | Non-Interactive (Full Access) |

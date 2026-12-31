@@ -75,8 +75,8 @@ these run on every open, in this order (`repair` in `upkeep.rs`):
 
 1. When no row of `swimlane_transitions` is from any column (`*`), the explicit ones are made so. The
    lowest order of each target and action stays.
-2. A `spawn_agent` action loses its `permissionMode` key, and an old default prompt template becomes
-   `{{task_xml}}{{attachments}}`. A template that lacks `{{attachments}}` gets it. A config that cannot
+2. A `spawn_agent` action loses its `permissionMode` key, and an old default prompt template, or any that has
+   `Task: {{title}}` in it, becomes `{{task_xml}}{{attachments}}`. A template that lacks `{{attachments}}` gets it. A config that cannot
    be read stays as it is.
 3. Old permission modes get their current names, on columns and sessions: `manual` becomes `default`,
    and `bypass-permissions` becomes `bypassPermissions`. On columns, `project-settings` also becomes
