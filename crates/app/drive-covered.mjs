@@ -21,10 +21,10 @@ import { environmentOf, openWindow, RESTS_UNSEEN, stopAtTheEnd, until } from '..
 import { sleep } from '../../scripts/port-bench/cdp.mjs';
 import { bringUp, bringUpUnder, openCover } from '../../scripts/port-bench/cover.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
-import { BLOCK_COLORS } from '../../scripts/port-bench/page-probes.mjs';
+import { BLOCK_COLORS, turnMarks } from '../../scripts/port-bench/page-probes.mjs';
 import { playAgents } from '../../scripts/port-bench/played-agents.mjs';
 import { SCREEN } from '../../scripts/port-bench/programs.mjs';
-import { foregroundPid, minimizeWindows, pictureOf, windowStatesOf } from '../../scripts/port-bench/system.mjs';
+import { foregroundPid, minimizeWindows, pictureOf, placeOf, placeWindow, windowStatesOf } from '../../scripts/port-bench/system.mjs';
 
 const words = process.argv.slice(2);
 if (!words.includes('--in-front')) {
@@ -85,15 +85,12 @@ function colorsOf(window) {
   return `${width}x${height}: ${most.map(([color, count]) => `${color} (${count})`).join(', ')}`;
 }
 
-/** A field over a part of the board that shows the newest state as a color, and a mark that turns. */
+/** A field over a part of the board that shows the newest state as a color. */
 const addField = (color) => {
   const field = document.createElement('div');
   field.id = 'drive-field';
   field.style.cssText = `position:fixed;left:200px;top:200px;width:200px;height:100px;z-index:99999;pointer-events:none;background:rgb(${color})`;
-  const mark = document.createElement('div');
-  mark.style.cssText = 'position:fixed;left:8px;bottom:8px;width:24px;height:24px;border:4px solid red;border-top-color:transparent;border-radius:50%;z-index:99999;pointer-events:none';
-  document.body.append(field, mark);
-  mark.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 1400, iterations: Infinity });
+  document.body.append(field);
 };
 const colorField = (color) => app.page.evaluate((now) => { document.querySelector('#drive-field').style.background = `rgb(${now})`; }, color);
 
@@ -115,6 +112,7 @@ async function openWithPlayedAgents() {
   await app.page.evaluate(() => window.__played.start(2));
   await app.page.waitFor((tab) => document.querySelectorAll(tab).length >= 2, SCREEN.terminalTab, { what: 'two terminals' });
   await app.page.evaluate(addField, OLD_STATE);
+  await app.page.evaluate(turnMarks, 1);
   return projectId;
 }
 
@@ -194,29 +192,38 @@ async function theNewestStateIsThereAtOnce(window) {
   cover = null;
   const seenAt = performance.now();
   let oldFor = 0;
+  // `until` asks again after an error, so what it saw is judged when it is over.
+  const empty = [];
   await until('the newest state', () => {
     const [before, now] = [OLD_STATE, NEW_STATE].map((color) => pixelsOf(window, color));
     if (now > 10_000) return true;
-    assert.ok(before > 10_000, `the window is never empty: ${before} and ${now}`);
+    if (before <= 10_000) empty.push([before, now]);
     oldFor = performance.now() - seenAt;
     return false;
   });
+  assert.deepEqual(empty, [], 'the window is never empty');
   assert.ok(oldFor < LONGEST_OLD_PICTURE_MS, `the old picture stood for ${Math.round(oldFor)} ms`);
   await draws('when it is seen again');
   say(`the old picture stood for ${Math.round(oldFor)} ms`);
   say('uncovered it shows the newest state at once, and it was never empty');
 }
 
-/** Another program can put the window in front of its cover, and nobody types into it. Then no cover goes and no window takes the front. */
+/** Another program can put the window in front of its cover or move it, and nobody types into it. Then no cover goes and no window takes the front. */
 async function raisedItDrawsAgain(window) {
   bringUp(window);
   cover = openCover(window);
   await rests('under a cover that stays');
   bringUp(window);
   await draws('when it lies over its cover');
+  bringUpUnder(cover, window);
+  await rests('under the same cover again');
+  const place = placeOf(window);
+  placeWindow(window, { ...place, x: place.x + 200 });
+  await draws('when it was moved out from under its cover');
+  placeWindow(window, place);
   cover.close();
   cover = null;
-  say('put in front of its cover without the keyboard it draws again');
+  say('put in front of its cover without the keyboard, or moved out from under it, it draws again');
 }
 
 async function minimizedAndBackUnderTheCover(window) {

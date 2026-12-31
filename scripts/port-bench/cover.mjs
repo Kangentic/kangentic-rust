@@ -3,22 +3,16 @@
  * keyboard and has no place on the taskbar. Windows only.
  */
 import { createRequire } from 'node:module';
-import { placeOf } from './system.mjs';
+import { HWND_BOTTOM, KEEP_ITS_DEPTH, MOVE_ONLY_IN_DEPTH, placeOf, SHOW_WITHOUT_FOCUS } from './system.mjs';
 
 const OVERLAPPED = 0x00cf0000;
 /** Windows gives such a window no keyboard, whatever happens to it. */
 const NEVER_ACTIVE = 0x08000000;
-const SHOW_WITHOUT_FOCUS = 4;
 const TOPMOST = -1;
 const NOT_TOPMOST = -2;
-/** SWP_NOSIZE, SWP_NOMOVE and SWP_NOACTIVATE. */
-const ONLY_IN_DEPTH = 0x0001 | 0x0002 | 0x0010;
-/** SWP_NOZORDER and SWP_NOACTIVATE. */
-const KEEP_ITS_DEPTH = 0x0004 | 0x0010;
 /** A window whose program takes no messages counts as hung, and Windows draws another one in its place. */
 const PUMP_MS = 15;
 const HIDE = 0;
-const BOTTOM = 1;
 /** SWP_SHOWWINDOW. */
 const SHOW_WHERE_IT_IS = 0x0040;
 
@@ -39,19 +33,19 @@ function api() {
 
 /** Puts a window in front of all others, without the keyboard. It does not stay there when another one comes. */
 export function bringUp({ handle }) {
-  for (const depth of [TOPMOST, NOT_TOPMOST]) api().place(handle, depth, 0, 0, 0, 0, ONLY_IN_DEPTH);
+  for (const depth of [TOPMOST, NOT_TOPMOST]) api().place(handle, depth, 0, 0, 0, 0, MOVE_ONLY_IN_DEPTH);
 }
 
 /** Puts a cover in front of all others and its window right behind it, so that at no moment anything of the window is seen. */
 export function bringUpUnder(cover, { handle }) {
   bringUp(cover);
-  api().place(handle, cover.handle, 0, 0, 0, 0, ONLY_IN_DEPTH);
+  api().place(handle, cover.handle, 0, 0, 0, 0, MOVE_ONLY_IN_DEPTH);
 }
 
 /** Puts a cover behind all other windows and its window behind that one, so that nobody at the computer has either in the way. */
 export function sendUnder(cover, { handle }) {
-  api().place(cover.handle, BOTTOM, 0, 0, 0, 0, ONLY_IN_DEPTH);
-  api().place(handle, cover.handle, 0, 0, 0, 0, ONLY_IN_DEPTH);
+  api().place(cover.handle, HWND_BOTTOM, 0, 0, 0, 0, MOVE_ONLY_IN_DEPTH);
+  api().place(handle, cover.handle, 0, 0, 0, 0, MOVE_ONLY_IN_DEPTH);
 }
 
 /**
@@ -69,7 +63,7 @@ export function openCover(window, { around = 12, leavesFree = 0, isBehind = fals
   if (Number(handle) === 0) throw new Error('Windows made no cover');
   if (isBehind) {
     sendUnder({ handle }, window);
-    place(handle, 0, 0, 0, 0, 0, ONLY_IN_DEPTH | KEEP_ITS_DEPTH | SHOW_WHERE_IT_IS);
+    place(handle, 0, 0, 0, 0, 0, MOVE_ONLY_IN_DEPTH | KEEP_ITS_DEPTH | SHOW_WHERE_IT_IS);
   } else {
     show(handle, SHOW_WITHOUT_FOCUS);
     bringUp({ handle });
@@ -84,7 +78,7 @@ export function openCover(window, { around = 12, leavesFree = 0, isBehind = fals
       turn += 1;
       place(handle, 0, left - (turn % 2), top, width, height, KEEP_ITS_DEPTH);
       if (turn % 2 === 0) show(other, HIDE);
-      else place(other, isBehind ? BOTTOM : 0, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | SHOW_WHERE_IT_IS);
+      else place(other, isBehind ? HWND_BOTTOM : 0, 0, 0, 0, 0, MOVE_ONLY_IN_DEPTH | SHOW_WHERE_IT_IS);
     }, PUMP_MS);
   };
   const message = Buffer.alloc(48);

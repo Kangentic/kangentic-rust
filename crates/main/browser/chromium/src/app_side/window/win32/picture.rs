@@ -3,18 +3,21 @@
 
 use std::time::Duration;
 
+use kangentic_browser_pane::Rect;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetPixel,
-    HBITMAP, HDC, HGDIOBJ, ReleaseDC, SRCCOPY, SelectObject, UpdateWindow,
+    BITMAP, COLORONCOLOR, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject,
+    GetDC, GetObjectW, GetPixel, HBITMAP, HDC, HGDIOBJ, ReleaseDC, SRCCOPY, SelectObject,
+    SetStretchBltMode, StretchBlt, UpdateWindow,
 };
 use windows::Win32::Storage::Xps::{PRINT_WINDOW_FLAGS, PrintWindow};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, FindWindowExW, GA_ROOT, GWLP_USERDATA,
-    GetAncestor, GetClientRect, GetWindowLongPtrW, HWND_TOP, IsIconic, PW_RENDERFULLCONTENT,
-    RegisterClassW, SWP_NOACTIVATE, SWP_SHOWWINDOW, SetTimer, SetWindowLongPtrW, SetWindowPos,
-    WM_DESTROY, WM_ERASEBKGND, WM_TIMER, WNDCLASSW, WS_CHILD, WS_CLIPSIBLINGS, WS_EX_NOACTIVATE,
+    CS_HREDRAW, CS_VREDRAW, CreateWindowExW, DefWindowProcW, DestroyWindow, FindWindowExW, GA_ROOT,
+    GWLP_USERDATA, GetAncestor, GetClientRect, GetWindowLongPtrW, HWND_TOP, IsIconic,
+    PW_RENDERFULLCONTENT, RegisterClassW, SWP_NOACTIVATE, SWP_NOZORDER, SWP_SHOWWINDOW, SetTimer,
+    SetWindowLongPtrW, SetWindowPos, WM_DESTROY, WM_ERASEBKGND, WM_TIMER, WNDCLASSW, WS_CHILD,
+    WS_CLIPSIBLINGS, WS_DISABLED, WS_EX_NOACTIVATE,
 };
 use windows::core::{PCWSTR, w};
 
@@ -52,15 +55,17 @@ fn taken(host: HWND, area: RECT) -> Option<HBITMAP> {
         let context = CreateCompatibleDC(Some(screen));
         let bitmap = CreateCompatibleBitmap(screen, area.right, area.bottom);
         let before = SelectObject(context, bitmap.into());
-        let is_taken = PrintWindow(host, context, PRINT_WINDOW_FLAGS(PW_RENDERFULLCONTENT));
+        // Without a bitmap Windows would paint on one of its own, and say that all is well.
+        let is_taken = !bitmap.is_invalid()
+            && PrintWindow(host, context, PRINT_WINDOW_FLAGS(PW_RENDERFULLCONTENT)).as_bool();
         SelectObject(context, before);
         // The answers say only that the handles were good.
         let _ = DeleteDC(context);
         ReleaseDC(None, screen);
-        if is_taken.as_bool() {
+        if is_taken {
             return Some(bitmap);
         }
-        // Nobody else has it. There is none for a window without a size.
+        // Nobody else has it.
         let _ = DeleteObject(bitmap.into());
         None
     }
@@ -74,6 +79,8 @@ fn lay(host: HWND, area: RECT, bitmap: HBITMAP) {
     unsafe {
         let instance = GetModuleHandleW(None).unwrap_or_default().into();
         RegisterClassW(&WNDCLASSW {
+            // Another size shows all of the bitmap in it, and not only a new strip.
+            style: CS_HREDRAW | CS_VREDRAW,
             lpfnWndProc: Some(procedure),
             hInstance: instance,
             lpszClassName: CLASS,
@@ -83,7 +90,8 @@ fn lay(host: HWND, area: RECT, bitmap: HBITMAP) {
             WS_EX_NOACTIVATE,
             CLASS,
             PCWSTR::null(),
-            WS_CHILD | WS_CLIPSIBLINGS,
+            // A press goes past it, to the page.
+            WS_CHILD | WS_CLIPSIBLINGS | WS_DISABLED,
             0,
             0,
             width,
@@ -105,6 +113,15 @@ fn lay(host: HWND, area: RECT, bitmap: HBITMAP) {
         // Painted now, before the page is hidden. Else whoever shares the window sees it empty for a moment.
         let _ = UpdateWindow(window);
     }
+}
+
+/// Makes the picture as large as the page, when a window that rests takes another size.
+pub(super) fn fit(host: HWND, bounds: Rect) {
+    let Some(window) = of(host) else { return };
+    let flags = SWP_NOZORDER | SWP_NOACTIVATE;
+    // One that keeps its size leaves a strip empty, until the page draws again.
+    // SAFETY: the window belongs to this thread.
+    let _ = unsafe { SetWindowPos(window, None, 0, 0, bounds.width, bounds.height, flags) };
 }
 
 /// Takes the picture away after this time, whatever the page does until then.
@@ -148,14 +165,35 @@ extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LPARAM) -
 }
 
 fn show(window: HWND, to: HDC, bitmap: HGDIOBJ) {
-    let mut area = RECT::default();
-    // SAFETY: `to` is the one Windows gave with the message, for this window. The other is made and deleted here.
+    let (mut area, mut taken) = (RECT::default(), BITMAP::default());
+    // SAFETY: `to` is the one Windows gave with the message, for this window. The other is made and deleted here. `area` and `taken`
+    // outlive the calls, and Windows hears how large `taken` is.
     unsafe {
+        GetObjectW(
+            bitmap,
+            size_of::<BITMAP>() as i32,
+            Some((&raw mut taken).cast()),
+        );
         if GetClientRect(window, &raw mut area).is_ok() {
             let from = CreateCompatibleDC(Some(to));
             let before = SelectObject(from, bitmap);
+            SetStretchBltMode(to, COLORONCOLOR);
+            let (width, height) = (area.right, area.bottom);
+            let (whole_width, whole_height) = (taken.bmWidth, taken.bmHeight);
             // Without it the window is empty until the page draws again, half a second at most.
-            let _ = BitBlt(to, 0, 0, area.right, area.bottom, Some(from), 0, 0, SRCCOPY);
+            let _ = StretchBlt(
+                to,
+                0,
+                0,
+                width,
+                height,
+                Some(from),
+                0,
+                0,
+                whole_width,
+                whole_height,
+                SRCCOPY,
+            );
             // Windows puts the copy off, and who takes a picture of the window then gets it empty. Reading a pixel back waits for it.
             // A flush does not. `crates/app/drive-covered.mjs` sees the difference.
             GetPixel(to, 0, 0);
@@ -168,9 +206,9 @@ fn show(window: HWND, to: HDC, bitmap: HGDIOBJ) {
 
 #[cfg(test)]
 mod tests {
-    use kangentic_browser_pane::Rect;
     use windows::Win32::Foundation::COLORREF;
     use windows::Win32::Graphics::Gdi::SetPixel;
+    use windows::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled;
     use windows::Win32::UI::WindowsAndMessaging::{
         DispatchMessageW, GWL_STYLE, GetMessageW, MSG, SendMessageW, WS_MINIMIZE,
     };
@@ -192,6 +230,14 @@ mod tests {
         // SAFETY: `size` outlives the call.
         unsafe { GetClientRect(first, &raw mut size) }.unwrap();
         assert_eq!((size.right, size.bottom), (300, 200));
+        // SAFETY: the call only reads.
+        let takes_a_press = unsafe { IsWindowEnabled(first) };
+        assert!(!takes_a_press.as_bool());
+        // The window takes another size while its page rests.
+        Win32Windows.place(host, Rect::new(0, 0, 500, 100)).unwrap();
+        // SAFETY: `size` outlives the call.
+        unsafe { GetClientRect(first, &raw mut size) }.unwrap();
+        assert_eq!((size.right, size.bottom), (500, 100));
 
         Win32Windows.keep_picture(host);
         assert!(of(window).is_some());
@@ -223,7 +269,8 @@ mod tests {
         unsafe {
             let screen = GetDC(None);
             let context = CreateCompatibleDC(Some(screen));
-            let [given, shown] = [(); 2].map(|()| CreateCompatibleBitmap(screen, 40, 30));
+            let [given, shown] =
+                [1, 2].map(|times| CreateCompatibleBitmap(screen, 40 * times, 30 * times));
             let empty = SelectObject(context, given.into());
             SetPixel(context, 39, 29, orange);
             SelectObject(context, empty);
@@ -242,6 +289,12 @@ mod tests {
                 None,
             );
             assert_eq!((painted.0, GetPixel(context, 39, 29)), (1, orange));
+            // In a window that has become larger it is larger too, so its last corner is there.
+            let larger = Rect::new(0, 0, 80, 60);
+            Win32Windows.place(host, larger).unwrap();
+            let to = Some(WPARAM(context.0 as usize));
+            SendMessageW(window, WM_ERASEBKGND, to, None);
+            assert_eq!(GetPixel(context, 79, 59), orange);
             SelectObject(context, empty);
             DeleteObject(shown.into()).unwrap();
             DeleteDC(context).unwrap();

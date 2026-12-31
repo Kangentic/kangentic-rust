@@ -36,7 +36,7 @@ use tauri_runtime::{
 };
 use tauri_utils::Theme;
 
-use crate::page::{Page, Parts};
+use crate::page::{Page, Parts, draws_covered};
 use crate::shapes::{filter_of, monitor_at, monitor_from, theme_from, theme_of};
 use crate::system;
 use crate::window::{PageCalls, WindowCalls};
@@ -338,8 +338,8 @@ fn make<T: UserEvent, F: Fn(RawWindow<'_>)>(
             let covers = Arc::downgrade(&page);
             // The benches and the scripts that work in the app's window ask for it, because the person at the computer has other
             // windows over it.
-            let draws_covered = std::env::var_os("KANGENTIC_DRAWS_COVERED");
-            if draws_covered.is_none_or(|draws| draws != "1") {
+            let said = std::env::var_os("KANGENTIC_DRAWS_COVERED");
+            if !draws_covered(said.as_deref()) {
                 system::follow_cover(&window, move |is_covered| {
                     // A page that is gone draws nothing.
                     if let Some(page) = covers.upgrade() {

@@ -23,7 +23,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { sleep } from './cdp.mjs';
 import { bringUp, bringUpUnder, openCover, sendUnder } from './cover.mjs';
-import { BLOCK_COLORS, waitForBoard } from './page-probes.mjs';
+import { BLOCK_COLORS, framesInASecond, turnMarks, waitForBoard } from './page-probes.mjs';
 import { playAgents } from './played-agents.mjs';
 import { preparePlayed } from './played-window.mjs';
 import { describeProgram, DRAWS_COVERED, homeFolders, KEEP_DRAWING, startProgram } from './programs.mjs';
@@ -62,24 +62,6 @@ const port = options.program.find((name) => name.startsWith('port:'));
 if (!port || !options.template) throw new Error('Name the port with --program port:<exe>, and the seeded home with --template');
 const { seeded, freshHome, logFile, clear } = await preparePlayed({ program: [port], template: options.template });
 
-const setMarks = (count) => {
-  for (const mark of document.querySelectorAll('[data-bench-mark]')) mark.remove();
-  for (let at = 0; at < count; at += 1) {
-    const mark = document.createElement('div');
-    mark.dataset.benchMark = '';
-    mark.style.cssText = `position:fixed;left:${8 + (at % 10) * 34}px;bottom:${8 + Math.floor(at / 10) * 34}px;width:24px;height:24px;border:4px solid red;border-top-color:transparent;border-radius:50%;z-index:99999;pointer-events:none`;
-    document.body.append(mark);
-    mark.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 1400, iterations: Infinity });
-  }
-};
-/** Asking for each frame has the page draw them, so it is asked apart from the processor time. */
-const drawing = () => new Promise((resolve) => {
-  let frames = 0;
-  let next = 0;
-  const count = () => { frames += 1; next = requestAnimationFrame(count); };
-  next = requestAnimationFrame(count);
-  setTimeout(() => { cancelAnimationFrame(next); resolve({ state: document.visibilityState, frames }); }, 1000);
-});
 /** How often the page has heard until now that it is seen or not. */
 const changesOfSight = () => {
   if (window.benchSight === undefined) {
@@ -118,7 +100,8 @@ for (const { label, program, draws } of variants) {
     const window = windowStatesOf(running.root.pid).find((one) => one.isVisible && one.hasTitle);
     const measureOnce = async (state, marks) => {
       const before = await page.evaluate(changesOfSight);
-      const { state: visibility, frames } = await page.evaluate(drawing);
+      // Apart from the processor time, because it has the page draw.
+      const { visibility, frames } = await page.evaluate(framesInASecond);
       const end = startWindow(() => running.root, running.options);
       await sleep(Number(options.seconds) * 1000);
       const used = end();
@@ -146,7 +129,7 @@ for (const { label, program, draws } of variants) {
       console.log(JSON.stringify(row));
     };
     for (const marks of options.marks.split(',').map(Number)) {
-      await page.evaluate(setMarks, marks);
+      await page.evaluate(turnMarks, marks);
       if (options.played && isPort) await page.evaluate((count) => window.__played.start(count), marks);
       if (isInFront) {
         bringUp(window);

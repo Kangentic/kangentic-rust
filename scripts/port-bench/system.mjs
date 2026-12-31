@@ -18,7 +18,7 @@ const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
 const PROCESS_COMMAND_LINE_INFORMATION = 60;
 const LONGEST_PATH = 32_768;
 const TICKS_PER_MS = 10_000;
-const HWND_BOTTOM = 1;
+export const HWND_BOTTOM = 1;
 /** SW_SHOWMINNOACTIVE and SW_SHOWNOACTIVATE: neither gives a window the keyboard. */
 const MINIMIZE = 7;
 const RESTORE = 4;
@@ -28,12 +28,12 @@ const ERROR_INSUFFICIENT_BUFFER = 122;
 /** MIB_TCPROW_OWNER_PID: state, own address, own port, other address, other port, process. */
 const TCP_ROW_BYTES = 24;
 /** SWP_NOSIZE, SWP_NOMOVE and SWP_NOACTIVATE. */
-const MOVE_ONLY_IN_DEPTH = 0x0001 | 0x0002 | 0x0010;
+export const MOVE_ONLY_IN_DEPTH = 0x0001 | 0x0002 | 0x0010;
 /** SWP_NOZORDER and SWP_NOACTIVATE. */
-const KEEP_ITS_DEPTH = 0x0004 | 0x0010;
+export const KEEP_ITS_DEPTH = 0x0004 | 0x0010;
 
 const WM_CLOSE = 0x0010;
-const SHOW_WITHOUT_FOCUS = 4;
+export const SHOW_WITHOUT_FOCUS = 4;
 const WITH_ITS_WEB_PAGE = 2;
 const isLinux = process.platform === 'linux';
 let windowsApi = null;

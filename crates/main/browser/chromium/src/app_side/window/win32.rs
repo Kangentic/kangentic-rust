@@ -175,6 +175,7 @@ impl HostWindows for Win32Windows {
         }
         .map_err(|error| system_error(&error))?;
         tint::fit(handle(host));
+        picture::fit(handle(host), bounds);
         title_cover::fit(handle(host), bounds)
     }
 

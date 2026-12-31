@@ -10,6 +10,7 @@ sources:
   - resource: crates/app/src/window_crashes.rs
   - resource: crates/main/browser/app-window/src/
   - resource: crates/main/browser/chromium/src/lib.rs
+  - resource: crates/main/browser/chromium/src/app_side/window/win32/picture.rs
   - resource: crates/main/browser/chromium/src/helper.rs
   - resource: crates/main/browser/chromium/src/helper/own.rs
   - resource: crates/main/browser/chromium/src/helper/driven.rs
@@ -55,18 +56,20 @@ A window that others cover whole rests the same way, a second after it was cover
 say by itself that the page is covered: it looks at top windows alone, and the page's window lies inside the app's. So the app finds out. On Windows (`system/windows/covered.rs`):
 
 - **When it looks.** Windows says when a window comes, goes, moves, or comes before or behind another one, and nothing asks in between. That a window moved is only heard of
-  the programs whose windows cover ours, or lie in front of it while it is seen. While a program does such things all the time, the app looks every 150 ms at most and
+  the programs whose windows cover ours, or lie in front of it while it is seen, and of ours while it is covered. While a program does such things all the time, the app looks every 150 ms at most and
   hears nothing between two looks. What a person does, such as minimizing a window, is looked at at once.
 - **How far it looks.** From the first window down until it is known whether anything of ours is left. Under one large window that is the first step.
 - **What covers.** The same as in Chromium: a window that is solid, no menu, and not see-through. The one with the keyboard is never covered. In doubt a window is seen.
-- **Another desktop and the lock screen** count as covered.
+- **Another desktop, the lock screen and a screen that is off** count as covered.
 - **Its picture stays.** Chromium empties the window of a page that it hides. So a picture of the page is laid over it before (`win32/picture.rs` of `chromium`), for the taskbar's preview and for
-  whoever shares the window. It goes when the page has drawn again, or after half a second.
+  whoever shares the window. It takes the size of the window when that changes, and a press goes past it. It goes when the page has drawn again, or after half a second.
 
 On Linux X11 says when nothing of a window is left to see (`system/linux.rs`). It says that only on a desktop without a compositor. Most desktops have one, and there the page draws on under
 other windows. 0.74.0 hears the same and no more. A minimized window rests on each of them.
 
-On macOS nothing of this runs yet. A script of ours that works in a covered window sets `KANGENTIC_DRAWS_COVERED=1`, and the page draws on there.
+A script of ours that works in a covered window sets `KANGENTIC_DRAWS_COVERED=1` on Windows and Linux, and the page draws on. A minimized one rests all the same.
+
+On macOS nothing of this runs yet.
 
 ## The side buttons of the mouse
 

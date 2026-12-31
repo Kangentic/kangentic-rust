@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { _electron, chromium, webkit, type BrowserContext, type ElectronApplication, type Page } from 'playwright/test';
 import { attachToPage, freePort } from '../port-bench/cdp.mjs';
-import { buildEnvironment, DRIVEN_PORT, homeFolders, liveDataFolders, refuseLiveFolder } from '../port-bench/programs.mjs';
+import { buildEnvironment, DRAWS_COVERED, DRIVEN_PORT, homeFolders, liveDataFolders, refuseLiveFolder } from '../port-bench/programs.mjs';
 import { sendWindowsToBack } from '../port-bench/system.mjs';
 import { boxPageScript, pageAddress } from './box-page.mjs';
 import { boxEnvironment, isTestBox, startBoxWindow } from './box.mjs';
@@ -165,6 +165,8 @@ async function launchPort(home: Home, executable: string, isVm: boolean): Promis
   const environment = {
     ...home.environment,
     [DRIVEN_PORT]: String(port),
+    // As `KEEP_DRAWING` does for the original.
+    [DRAWS_COVERED]: '1',
   };
   const folder = path.dirname(executable);
   // The window opens without taking the keyboard, because its data folder is named.
