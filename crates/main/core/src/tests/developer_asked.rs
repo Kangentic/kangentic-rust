@@ -148,8 +148,8 @@ mod with_the_tools {
             .iter()
             .filter_map(|name| name.strip_prefix(TOOLS))
             .collect();
-        let original = repository_file("src/devtools/mcp/preview-tools.ts");
-        let mut expected: BTreeSet<&str> = names_after(&original, "'kangentic_devtools_").collect();
+        let names = &NAMES.developer_tools;
+        let mut expected: BTreeSet<&str> = names.iter().map(String::as_str).collect();
         // The port has no React Query to show the queries of.
         assert!(expected.remove("react_query"));
         assert_eq!(tools, expected);

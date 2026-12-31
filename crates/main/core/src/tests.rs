@@ -1,6 +1,7 @@
 //! The whole core inside this process, and what its desk answers.
 
 use std::path::Path;
+use std::sync::LazyLock;
 use std::time::Duration;
 
 use kangentic_artifact_viewer::bridge::messages::{
@@ -1136,50 +1137,31 @@ async fn groups_hold_projects() {
     );
 }
 
-/// A file of the original.
-fn repository_file(path: &str) -> String {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    std::fs::read_to_string(root.join(path)).unwrap()
-}
+/// What 0.74.0 calls its messages and its tools.
+static NAMES: LazyLock<Names> =
+    LazyLock::new(|| serde_json::from_str(include_str!("tests/names-of-0.74.0.json")).unwrap());
 
-/// The names after `before` in a source, up to the first character that is in no name.
-fn names_after<'a>(source: &'a str, before: &'a str) -> impl Iterator<Item = &'a str> {
-    source.split(before).skip(1).map(|rest| {
-        let end = rest.find(|letter: char| !letter.is_ascii_alphanumeric() && letter != '_');
-        &rest[..end.unwrap_or(rest.len())]
-    })
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Names {
+    /// What its page asks of its core.
+    messages: Vec<String>,
+    /// Its tools for developers, without the start that all of them have.
+    #[cfg(feature = "devtools")]
+    developer_tools: Vec<String>,
+    /// The tools in its settings.
+    settings_tools: Vec<String>,
 }
 
 /// The messages of the original that `desk` has no answer for, without those that have a reason.
 async fn unanswered(desk: &DeskThread) -> Vec<String> {
-    let preload = repository_file("src/preload/preload.ts");
-    let channels = repository_file("src/shared/ipc-channels.ts");
-    let channel_of = |name: &str| {
-        let line = channels
-            .lines()
-            .find_map(|line| line.trim().strip_prefix(&format!("{name}: '")));
-        line.and_then(|rest| rest.split_once('\''))
-            .unwrap_or_else(|| panic!("{name}"))
-            .0
-            .to_owned()
-    };
-    let calls = [
-        "ipcRenderer.invoke(IPC.",
-        "ipcRenderer.send(IPC.",
-        "ipcRenderer.sendSync(IPC.",
-    ];
-    let sent = calls
-        .iter()
-        .flat_map(|call| names_after(&preload, call))
-        .map(channel_of);
-    let sent: std::collections::BTreeSet<String> = sent.collect();
-    assert!(sent.len() > 400, "{}", sent.len());
     let answered = desk.answered().await;
     let is_missing = |name: &String| {
         !answered.contains(&name.as_str())
             && !WITH_A_REASON.iter().any(|with| name.starts_with(with))
     };
-    sent.into_iter().filter(is_missing).collect()
+    let sent = NAMES.messages.iter();
+    sent.filter(|name| is_missing(name)).cloned().collect()
 }
 
 /// The window has a line of its own to the terminals, so nobody asks the core for one.
