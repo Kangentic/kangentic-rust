@@ -1,6 +1,6 @@
 //! The functions that the start of the app runs, and the note in the page that has the browser compile them ahead.
 //!
-//! Chromium compiles a function of wasm when it is first called, on the thread that draws. A start calls some thousand, one after
+//! Chromium compiles a function of wasm when it is first called, on the thread that draws. A start calls thousands, one after
 //! the other. The note names them, and Chromium then compiles them on all its threads while the page still loads. A browser that
 //! does not know the note, or is not told to read it, skips it.
 //!
@@ -54,13 +54,13 @@ pub struct Noted {
 
 impl Noted {
     pub fn is_of_this_page(&self) -> bool {
-        self.found * 100 >= self.lines * LEAST_PERCENT
+        self.found > 0 && self.found * 100 >= self.lines * LEAST_PERCENT
     }
 }
 
-/// Puts the note into a page that has its names. None when it is no page.
+/// Puts the note into a page. None when it is no page, or has no names to find the functions by.
 pub fn note(page: &[u8], list: &str) -> Option<Noted> {
-    let functions = Functions::read(page).ok()?;
+    let functions = Functions::read(page).ok().filter(Functions::has_names)?;
     let wanted: BTreeSet<&str> = list.lines().filter(|line| !line.is_empty()).collect();
     let mut found = BTreeSet::new();
     let mut numbers = Vec::new();

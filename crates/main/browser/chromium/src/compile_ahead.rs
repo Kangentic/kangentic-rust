@@ -24,9 +24,14 @@ impl FirstRenderer {
         Self(AtomicU8::new(NO_PAGE))
     }
 
-    /// Chromium is about to make a page. The first one decides.
+    /// Chromium is about to make a page. The first one decides, and a page of somebody else ends it in any case: the app's
+    /// own may have failed before it had a process.
     pub(crate) fn page_begins(&self, is_own: bool) {
-        self.turn(NO_PAGE, if is_own { FOR_THE_APP } else { GONE });
+        if is_own {
+            self.turn(NO_PAGE, FOR_THE_APP);
+        } else {
+            self.0.store(GONE, Ordering::Relaxed);
+        }
     }
 
     /// The switch and its value for a new renderer. Only one ever gets it.
@@ -64,5 +69,10 @@ mod tests {
         first.page_begins(false);
         first.page_begins(true);
         assert_eq!(first.switch(), None);
+
+        let first = FirstRenderer::new();
+        first.page_begins(true);
+        first.page_begins(false);
+        assert_eq!(first.switch(), None, "the app's own was never made");
     }
 }

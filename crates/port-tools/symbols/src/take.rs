@@ -212,8 +212,8 @@ pub fn divide_page(
     let mut whole = fs::read(path).map_err(of_file(path))?;
     page::blank_folder(&mut whole, &home.to_string_lossy());
     let list = fs::read_to_string(first_functions).map_err(of_file(first_functions))?;
-    let noted =
-        first::note(&whole, &list).ok_or_else(|| unreadable(path, "it is no page of wasm"))?;
+    let no_page = || unreadable(path, "it is no page with names");
+    let noted = first::note(&whole, &list).ok_or_else(no_page)?;
     println!(
         "{} functions are compiled ahead. The page has {} of the {} names on the list.",
         noted.functions, noted.found, noted.lines
@@ -222,8 +222,7 @@ pub fn divide_page(
         let why = "it is of another page. Record it again: node scripts/port-first-functions.mjs";
         return Err(unreadable(first_functions, why));
     }
-    let page =
-        page::divide(&noted.page).ok_or_else(|| unreadable(path, "it is no page with names"))?;
+    let page = page::divide(&noted.page).ok_or_else(no_page)?;
     fs::create_dir_all(names).map_err(of_file(names))?;
     let kept = names.join(format!("{}.wasm", page.number));
     fs::write(&kept, &page.with_names).map_err(of_file(&kept))?;

@@ -194,8 +194,10 @@ wrap_browser_process_handler! {
             match owned(&line.switch_value(Some(&"type".into()))).as_str() {
                 "gpu-process" if cfg!(windows) => say(ToApp::GraphicsStarts),
                 "renderer" => {
-                    // One that a test gave this browser comes behind it and wins.
-                    if let Some((switch, value)) = FIRST_RENDERER.switch() {
+                    // One that a script gave this browser stays. `port-first-functions.mjs` turns the note off with it.
+                    if let Some((switch, value)) = FIRST_RENDERER.switch()
+                        && line.has_switch(Some(&switch.into())) == 0
+                    {
                         line.append_switch_with_value(Some(&switch.into()), Some(&value.into()));
                     }
                 }
@@ -244,6 +246,24 @@ const SWITCHES: &[&str] = &[
     "disable-renderer-backgrounding",
 ];
 
+/// What Chromium does by itself and must not, on every system.
+const FEATURES_OFF: &[&str] = &[
+    // With this one or `RenderDocument`, a page of the same site that waits to load holds back
+    // `Runtime.terminateExecution`, so a page that hangs could only leave for another site.
+    "BackForwardCache",
+    // A page under other windows still draws, so an agent gets pictures of it.
+    "CalculateNativeWinOcclusion",
+    "GlobalMediaControls",
+    "HardwareMediaKeyHandling",
+    "MediaRouter",
+    "OptimizationHints",
+    "RenderDocument",
+    // A process that waits for the next site. It starts before the one of the app's page and would take the switch of
+    // [`FirstRenderer`]. Without it the app needs less memory at rest. A change to another site in a pane takes some 25 ms longer.
+    "SpareRendererForSitePerProcess",
+    "Translate",
+];
+
 fn set_switches(command_line: &CommandLine) {
     for switch in SWITCHES {
         command_line.append_switch(Some(&(*switch).into()));
@@ -253,26 +273,9 @@ fn set_switches(command_line: &CommandLine) {
         Some(&"autoplay-policy".into()),
         Some(&"no-user-gesture-required".into()),
     );
-    let features = [
-        // With this one or `RenderDocument`, a page of the same site that waits to load holds back
-        // `Runtime.terminateExecution`, so a page that hangs could only leave for another site.
-        "BackForwardCache",
-        // A page under other windows still draws, so an agent gets pictures of it.
-        "CalculateNativeWinOcclusion",
-        "GlobalMediaControls",
-        "HardwareMediaKeyHandling",
-        "MediaRouter",
-        "OptimizationHints",
-        "RenderDocument",
-        // A process that waits for the next site. It starts before the one of the app's page and would take the switch of
-        // [`FirstRenderer`]. Without it the app needs less memory at rest. A change to another site in a pane takes some 25 ms longer.
-        "SpareRendererForSitePerProcess",
-        "Translate",
-    ]
-    .join(",");
     command_line.append_switch_with_value(
         Some(&"disable-features".into()),
-        Some(&features.as_str().into()),
+        Some(&FEATURES_OFF.join(",").as_str().into()),
     );
     #[cfg(target_os = "linux")]
     if driven::has_webgl() {
@@ -401,10 +404,15 @@ unsafe extern "C" fn RunWinMain(
 
 #[cfg(test)]
 mod tests {
-    use super::SWITCHES;
+    use super::{FEATURES_OFF, SWITCHES};
 
     #[test]
     fn motion_never_follows_the_system() {
         assert!(SWITCHES.contains(&"force-prefers-no-reduced-motion"));
+    }
+
+    #[test]
+    fn no_spare_process_takes_the_switch_of_the_first_page() {
+        assert!(FEATURES_OFF.contains(&"SpareRendererForSitePerProcess"));
     }
 }
