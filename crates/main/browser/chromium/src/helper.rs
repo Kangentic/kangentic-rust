@@ -32,6 +32,7 @@ use std::thread::{self, JoinHandle};
 use cef::*;
 
 use crate::WITHOUT_GRAPHICS_CARD;
+use crate::compile_ahead::FirstRenderer;
 use crate::link::ToApp;
 #[cfg(not(target_os = "macos"))]
 use crate::link::{self, ToHelper};
@@ -46,6 +47,8 @@ const _: () = assert!(
 
 type Work = Box<dyn FnOnce() + Send>;
 type Said = (ToApp, Vec<u8>);
+
+static FIRST_RENDERER: FirstRenderer = FirstRenderer::new();
 
 /// What the app hears, in its order. None when nobody listens.
 static TO_APP: Mutex<Option<Sender<Said>>> = Mutex::new(None);
@@ -187,9 +190,16 @@ wrap_browser_process_handler! {
 
         /// Chromium tells nobody of a process for the graphics that ended, so the app watches each one.
         fn on_before_child_process_launch(&self, command_line: Option<&mut CommandLine>) {
-            let kind = command_line.map(|line| owned(&line.switch_value(Some(&"type".into()))));
-            if cfg!(windows) && kind.as_deref() == Some("gpu-process") {
-                say(ToApp::GraphicsStarts);
+            let Some(line) = command_line else { return };
+            match owned(&line.switch_value(Some(&"type".into()))).as_str() {
+                "gpu-process" if cfg!(windows) => say(ToApp::GraphicsStarts),
+                "renderer" => {
+                    // One that a test gave this browser comes behind it and wins.
+                    if let Some((switch, value)) = FIRST_RENDERER.switch() {
+                        line.append_switch_with_value(Some(&switch.into()), Some(&value.into()));
+                    }
+                }
+                _ => {}
             }
         }
 
@@ -254,6 +264,9 @@ fn set_switches(command_line: &CommandLine) {
         "MediaRouter",
         "OptimizationHints",
         "RenderDocument",
+        // A process that waits for the next site. It would take the switch of [`FirstRenderer`], and no pane could use the
+        // one of the app's profile. Electron has none either.
+        "SpareRendererForSitePerProcess",
         "Translate",
     ]
     .join(",");

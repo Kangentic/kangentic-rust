@@ -31,6 +31,9 @@ whole app. Each change that joins something adds a little, and no single one loo
 - **One window waits for the next start** (Windows, `core/src/window/waiting_window.rs`), hidden, with its page loaded and not begun. Until
   it opens, its page reads no setting and asks the core nothing. What a page or a browser is made with, and a setting can change,
   belongs in `Look` there or is read again in `show` of `window/waiting.rs`. Else the next start shows the old one.
+- **What a start calls is compiled ahead.** `crates/app/first-functions.txt` names the functions. Every other one is compiled at its first
+  call, on the thread that draws. After a larger change of the first screen `node scripts/port-first-functions.mjs --check` says how many
+  are late, and without `--check` it records the list again.
 - **A large board draws the cards that fit first** (`first_cards.rs` of `ui-board`), at a start, when the project changes and after the Backlog.
   A count, an order or a drag list comes from the tasks, never from the cards in the page.
 - **Prove a change of the start** by the parts of one start, in turns with the program from before it, because the load of

@@ -8,10 +8,11 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::error::{SymbolsError, of_file, unreadable};
+use crate::first;
 use crate::linker_map::symbol_file;
 use crate::list::{Entry, PAGE, Symbols};
 use crate::number::{PAGE_START, number_of, pdb_of};
-use crate::page;
+use crate::page::{self, Functions};
 
 /// The file beside the screens that says the number of their page. The build of the program reads it.
 const NUMBER_FILE: &str = "page-number.txt";
@@ -195,7 +196,13 @@ fn run(program: &str, arguments: &[&OsStr]) -> Result<(), SymbolsError> {
 
 /// Takes the names out of the page in a folder of screens, and keeps the page with them in `names`, under its number.
 /// The two have one number, and their code is the same to the byte. Neither names `home`, the folder of whoever built it.
-pub fn divide_page(screens: &Path, names: &Path, home: &Path) -> Result<String, SymbolsError> {
+/// Both have the note of [`first`] for the functions on the list in the file `first_functions`.
+pub fn divide_page(
+    screens: &Path,
+    names: &Path,
+    home: &Path,
+    first_functions: &Path,
+) -> Result<String, SymbolsError> {
     let mut pages = Vec::new();
     find_pages(screens, &mut pages).map_err(of_file(screens))?;
     let [path] = &pages[..] else {
@@ -204,7 +211,19 @@ pub fn divide_page(screens: &Path, names: &Path, home: &Path) -> Result<String, 
     };
     let mut whole = fs::read(path).map_err(of_file(path))?;
     page::blank_folder(&mut whole, &home.to_string_lossy());
-    let page = page::divide(&whole).ok_or_else(|| unreadable(path, "it is no page with names"))?;
+    let list = fs::read_to_string(first_functions).map_err(of_file(first_functions))?;
+    let noted =
+        first::note(&whole, &list).ok_or_else(|| unreadable(path, "it is no page of wasm"))?;
+    println!(
+        "{} functions are compiled ahead. The page has {} of the {} names on the list.",
+        noted.functions, noted.found, noted.lines
+    );
+    if !noted.is_of_this_page() {
+        let why = "it is of another page. Record it again: node scripts/port-first-functions.mjs";
+        return Err(unreadable(first_functions, why));
+    }
+    let page =
+        page::divide(&noted.page).ok_or_else(|| unreadable(path, "it is no page with names"))?;
     fs::create_dir_all(names).map_err(of_file(names))?;
     let kept = names.join(format!("{}.wasm", page.number));
     fs::write(&kept, &page.with_names).map_err(of_file(&kept))?;
@@ -218,6 +237,28 @@ pub fn divide_page(screens: &Path, names: &Path, home: &Path) -> Result<String, 
         page.number
     );
     Ok(page.number)
+}
+
+/// Writes the list of the first functions. `numbers` is a file with a JSON list of their numbers in this page.
+pub fn list_first(page: &Path, numbers: &Path, list: &Path) -> Result<(), SymbolsError> {
+    let whole = fs::read(page).map_err(of_file(page))?;
+    let functions = Functions::read(&whole).map_err(|error| unreadable(page, error))?;
+    let text = fs::read_to_string(numbers).map_err(of_file(numbers))?;
+    let wanted: Vec<u32> =
+        serde_json::from_str(&text).map_err(|error| unreadable(numbers, error))?;
+    let lines = first::list(&functions, &wanted);
+    if lines.is_empty() {
+        return Err(unreadable(
+            page,
+            "it has a name for none of these functions",
+        ));
+    }
+    println!(
+        "{} functions with {} names",
+        wanted.len(),
+        lines.lines().count()
+    );
+    fs::write(list, lines).map_err(of_file(list))
 }
 
 fn find_pages(folder: &Path, found: &mut Vec<PathBuf>) -> io::Result<()> {

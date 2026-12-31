@@ -14,6 +14,8 @@
 //! Chromium takes 250 to 500 ms to start and some 170 MB. So panes alone start it with the first of them.
 
 mod app_side;
+#[cfg(any(feature = "engine", test))]
+mod compile_ahead;
 #[cfg(feature = "engine")]
 pub mod helper;
 #[cfg(any(all(target_os = "macos", feature = "engine"), test))]

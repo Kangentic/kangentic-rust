@@ -10,7 +10,9 @@ use kangentic_symbols::error::{SymbolsError, of_file};
 use kangentic_symbols::{list, report, take};
 
 const HELP: &str = "\
-kangentic-symbols page <screens> <names>             take the names out of the page, and keep it with them
+kangentic-symbols page <screens> <names> <list>      take the names out of the page, and keep it with them.
+                                                     The browser compiles the functions on the list ahead
+kangentic-symbols first <page> <numbers> <list>      write that list, from numbers of functions in a page with names
 kangentic-symbols begin <folder> <version> <commit>  empty the folder of a build. A commit of - is none
 kangentic-symbols take <program> <folder> [shipped]  keep the names of a program or a page
 kangentic-symbols check <folder> <program>...        fail unless each of them has its names there
@@ -36,9 +38,14 @@ fn main() -> ExitCode {
 /// False when the words are no command.
 fn run(words: &[&str]) -> Result<bool, SymbolsError> {
     match words {
-        ["page", screens, names] => {
+        ["page", screens, names, list] => {
             let home = env::home_dir().unwrap_or_default();
-            take::divide_page(Path::new(screens), Path::new(names), &home)?;
+            let [screens, names, list] = [screens, names, list].map(Path::new);
+            take::divide_page(screens, names, &home, list)?;
+        }
+        ["first", page, numbers, list] => {
+            let [page, numbers, list] = [page, numbers, list].map(Path::new);
+            take::list_first(page, numbers, list)?;
         }
         ["begin", folder, version, commit] => {
             let commit = Some(*commit).filter(|commit| *commit != "-");

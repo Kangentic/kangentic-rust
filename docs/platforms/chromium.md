@@ -11,13 +11,16 @@ sources:
   - resource: crates/main/browser/app-window/src/
   - resource: crates/main/browser/chromium/src/lib.rs
   - resource: crates/main/browser/chromium/src/app_side/window/win32/picture.rs
+  - resource: crates/main/browser/chromium/src/compile_ahead.rs
   - resource: crates/main/browser/chromium/src/helper.rs
   - resource: crates/main/browser/chromium/src/helper/own.rs
   - resource: crates/main/browser/chromium/src/helper/driven.rs
   - resource: crates/main/browser/chromium/src/helper/renderer.rs
   - resource: crates/main/browser/chromium/src/helper/system.rs
+  - resource: crates/port-tools/symbols/src/first.rs
   - resource: scripts/port-chromium.mjs
   - resource: scripts/port-chromium/ready.mjs
+  - resource: scripts/port-first-functions.mjs
 ---
 # The browser of the window
 
@@ -44,6 +47,19 @@ window, puts a page of Chromium into it, and answers what Tauri asks. The rest o
 - **The app's page has a profile of its own,** `kng-app`, in the folder `panes` of the data folder. Cleaning up the jars of a project leaves it alone. It keeps no
   cookies, except in a preview, whose server learns from one which build the page runs.
 - **The sandbox is on.** On Windows CEF gives it only to a program that its own `bootstrap.exe` started, which is why that file ships.
+
+## What is compiled before the page asks for it
+
+The app's page is one program of wasm with some 55,000 functions. Chromium compiles each at its first call, on the thread that draws, and a start calls about 6,300 of them. So the
+page names these in a note, the section `metadata.code.compilation_priority`, and Chromium compiles them on all its threads while the page loads.
+
+- **The list** is `crates/app/first-functions.txt`: a short hash of each function's name with its types. `screens --small` puts the note into the page and says how many of the names it still has.
+  Other builds of the page have no note.
+- **An old list does no harm.** A function that is not on it is compiled at its first call. Below half of the names the build stops. `node scripts/port-first-functions.mjs` records the list again,
+  and with `--check` it only counts what a start still compiles late.
+- **Who reads the note.** V8 calls it an experiment and needs the switch `--wasm-compilation-hints`. Only the first renderer gets it, and only when that one is for the app's own page
+  (`compile_ahead.rs`). A Browser pane, a canvas and a page that was loaded again after a crash run without it.
+- **No spare process.** Chromium likes to keep a renderer ready for the next site. That feature is off, as in Electron, because the spare one would take the switch.
 
 ## A window that nobody sees
 
