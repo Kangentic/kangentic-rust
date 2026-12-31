@@ -17,7 +17,8 @@ sources:
 ---
 # macOS
 
-The app has been built to run on macOS and not yet run on a Mac. What this page reports as seen on one was seen with
+The app has been built to run on macOS. So far a script has installed, updated and started it on GitHub's Macs, and nobody has
+used it on one. What this page reports as seen on one was seen with
 0.74.0 or an earlier version of it.
 
 ## macOS Title Bar

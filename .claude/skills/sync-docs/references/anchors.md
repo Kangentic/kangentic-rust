@@ -87,7 +87,7 @@ Files are in `crates/renderer/components/settings/panel/src/settings/`.
 | Anchor | File | Target doc |
 |--------|------|------------|
 | Automation types with fields, escaping, time limit and tries | `crates/shared/content/src/automations/manifest.rs` | architecture/automations/transition-engine.md (canonical), architecture/system-overview.md (the folders), settings/cascade.md and integrations/mcp-server/automation-tools.md (tables of the types) |
-| Board services | `crates/main/boards/registry/src/board_registry.rs` | integrations/boards.md (with stable or stub), user-guide/backlog.md (what can be imported) |
+| Board services | `crates/main/boards/registry/src/boards.rs` | integrations/boards.md (with stable or stub), user-guide/backlog.md (what can be imported) |
 | Pull request connectors | `crates/main/pr/src/registry.rs` | integrations/pull-requests/connector-model.md (planned ones stay marked as planned) |
 | Events, properties and closed lists of the usage counts | `crates/main/analytics/src/analytics/usage.rs`, `run_uptime.rs`, `event.rs` | telemetry/usage-analytics.md |
 | Settings a user's counts may hold | `crates/main/analytics/src/analytics/settings_snapshot.rs` | telemetry/usage-analytics.md, and the Privacy paragraphs of user-guide/settings.md and settings/settings-panel.md. Users read there what is collected, so a gap is worse than a stale line |
