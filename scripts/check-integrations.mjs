@@ -1,8 +1,8 @@
 /**
  * Checks that the browser sign-ins Kangentic ships still work: Trello, Jira,
- * Linear, GitLab and Bitbucket. .github/workflows/integrations.yml runs it every day and on
- * a pull request that changes a value it reads, and `npm run check:integrations`
- * runs it by hand. It holds no secret and needs no install. Every probe is a
+ * Linear, GitLab and Bitbucket. Here `npm run check:integrations` runs it by hand, and no
+ * workflow starts it. In the repo of the released app .github/workflows/integrations.yml runs it
+ * every day. It holds no secret and needs no install. Every probe is a
  * request a stranger could make, and none of them signs anyone in.
  *
  * It checks the values this checkout ships, read from the source text of the
