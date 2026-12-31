@@ -8,7 +8,7 @@ use kangentic_ui_kit::use_core;
 use super::app::use_app;
 use super::heard::TROUBLE;
 use crate::messages::AskBuild;
-use crate::nothing_to_see::nothing_to_see;
+use crate::page::nothing_to_see::nothing_to_see;
 
 /// Says why there is nothing to see: the core has no project to open, or there is no core.
 #[component]

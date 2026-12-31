@@ -55,7 +55,7 @@ sources:
   - resource: crates/shared/domain/src/browser/owner.rs
   - resource: crates/renderer/utils/text/src/window_closing.rs
     title: A closing window keeps its Browser panes
-  - resource: crates/app/src/last_word.rs
+  - resource: crates/app/src/window/last_word.rs
 ---
 # Command Terminal
 
@@ -1074,7 +1074,7 @@ because nothing cancels the close.
 
 The mark matters more here than in 0.74.0. There a page's last messages after its window went had nowhere to land. Here the
 window's program first tells the page that it is about to go, and closes the window once the core has read what the page
-said, after 1 s at the latest (`crates/app/src/last_word.rs`).
+said, after 1 s at the latest (`crates/app/src/window/last_word.rs`).
 
 ## Shell pane
 

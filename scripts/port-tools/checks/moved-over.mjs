@@ -227,7 +227,7 @@ async function resumeRenamed(program, home) {
   return { before, answer, after: whereItIs() };
 }
 
-/** A window saves its layout as it closes, and a box has only the page of the port. `crates/app/compare-columns.mjs` closes real ones and compares it. */
+/** A window saves its layout as it closes, and a box has only the page of the port. `crates/app/drive/compare-columns.mjs` closes real ones and compares it. */
 const withoutLayout = (what, value) => (what.endsWith('settings') && value ? { ...value, workspaceByProject: undefined } : value);
 
 /** A layout for each project, as a window that closed on it has saved. */

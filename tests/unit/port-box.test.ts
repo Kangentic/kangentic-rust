@@ -675,7 +675,7 @@ describe('a container that installs a package', () => {
   }
 
   it.each([
-    ['installs', DRIVEN_BY, ['crates/app/drive-installed.mjs']],
+    ['installs', DRIVEN_BY, ['crates/app/drive/drive-installed.mjs']],
     ['updates', MOVED_BY, ['scripts/port-box/move.mjs', 'scripts/port-box/update.mjs']],
   ])('has every file of the script that %s it', (_what, parts, scripts) => {
     const loaded = scripts.flatMap((script) => [...loadedBy(script)]);

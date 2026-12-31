@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use kangentic_agent_claude::claude::cheap_start::PROGRAM;
 
-use kangentic_program::place::plain_path;
+use kangentic_run_guard::plain_path;
 
 /// Only the supervisor sets it. Any other value means the mock agent.
 pub const WHICH: &str = "KANGENTIC_PREVIEW_AGENTS";

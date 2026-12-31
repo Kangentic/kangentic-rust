@@ -1826,7 +1826,7 @@ pub async fn crash(rig: &Rig) -> Outcome {
         );
     }
     if rig.is_shared() {
-        // As in the original. The app ends then (`window_crashes.rs` of `crates/app`), and its agents go on.
+        // As in the original. The app ends then (`window/crashes.rs` of `crates/app`), and its agents go on.
         let page = desktop::app_eval(&rig.window, "document.title");
         rig.check(
             "the app's own page is gone with it",

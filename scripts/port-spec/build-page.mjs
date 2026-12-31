@@ -2,7 +2,7 @@
  * Builds the pages the screen specs play against: `crates/port-tools/spec-page` for the port, and the original's own bundle.
  * `scripts/build-demo.js` builds the page of the web demo with it too.
  *
- * The tools are the ones of `crates/app/src/live.rs`, at the same place and in the same versions.
+ * The tools are the ones of `crates/app/src/tooling/live.rs`, at the same place and in the same versions.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -97,7 +97,7 @@ export function buildAppPage(root, targetFolder, folder) {
   fs.writeFileSync(path.join(folder, 'empty.html'), EMPTY_PAGE);
 }
 
-/** What `kangentic-app empty` shows, as in `crates/app/src/live.rs`. */
+/** What `kangentic-app empty` shows, as in `crates/app/src/tooling/live.rs`. */
 export const EMPTY_PAGE = '<!doctype html><title>Kangentic Port</title><p>Empty</p>\n';
 
 /** Builds the port's page when it is not up to date, and gives back its folder. */

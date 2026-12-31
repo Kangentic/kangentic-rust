@@ -303,7 +303,7 @@ function installCore(table, shapes, filled, note) {
       copied = text;
       return null;
     },
-    // Where a dropped file is: `window_files.rs` of `crates/app`. The original asks its preload.
+    // Where a dropped file is: `window/files.rs` of `crates/app`. The original asks its preload.
     file_path: ({ name, modified }) => window.electronAPI.webUtils.getPathForFile(new File([], name, { lastModified: modified })),
     // A plain browser shows no menu of the system, and has no title bar that moves the window.
     system_menu: () => null,

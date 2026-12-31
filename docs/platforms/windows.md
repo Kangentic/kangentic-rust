@@ -6,14 +6,14 @@ tags: [windows, aumid, conpty, msvc-runtime, long-paths]
 sources:
   - resource: crates/main/browser/app-window/src/system/windows/top_edge.rs
   - resource: crates/main/browser/chromium/src/app_side/window/win32.rs
-  - resource: crates/app/src/taskbar.rs
+  - resource: crates/app/src/window/taskbar.rs
   - resource: crates/main/startup/src/windows/app_window.rs
   - resource: crates/main/agent/common/src/shared/child_env.rs
   - resource: crates/app/src/terminal_host.rs
   - resource: crates/main/pty/host/src/system_terminals/console_library.rs
   - resource: crates/main/pty/output/src/buffer/spawn_handoff.rs
   - resource: crates/main/agent/launch/src/hooks/node.rs
-  - resource: crates/app/src/package/libraries.rs
+  - resource: crates/app/src/tooling/package/libraries.rs
   - resource: crates/main/transcription/src/library_file.rs
   - resource: crates/main/git/core/src/windows_path_budget.rs
 ---
@@ -33,7 +33,7 @@ The three buttons are the page's own, as in 0.74.0. So the large one shows no sn
 ## Windows Taskbar Identity (AUMID)
 
 Windows groups a window's taskbar button and names its notifications by the AppUserModelID (AUMID) of its process. The
-app sets it before the first window is made (`name_process` in `crates/app/src/taskbar.rs`): `com.kangentic.port` for
+app sets it before the first window is made (`name_process` in `crates/app/src/window/taskbar.rs`): `com.kangentic.port` for
 an installed app and `com.kangentic.port.dev` for one that runs from a checkout.
 
 The folder dialog keeps the system's own word on its button, and the number on the taskbar button has no text for a
@@ -101,7 +101,7 @@ semantic search fell back to keyword matches (Sentry DESKTOP-38). This app ships
 search worker and dictation both open their library so that Windows looks beside it first (`crates/main/transcription/src/library_file.rs`), before System32.
 The app's own program and `agent-hook` carry the runtime inside them.
 
-The package command (`crates/app/src/package/libraries.rs`) reads the import tables of the libraries in a folder and
+The package command (`crates/app/src/tooling/package/libraries.rs`) reads the import tables of the libraries in a folder and
 copies each runtime DLL they ask for beside them, from the newest redistributable folder of the build computer
 (`VCToolsRedistDir`, or an install that `vswhere` reports). It goes on until nothing is missing, because a runtime DLL
 can ask for another. It refuses a runtime older than the linker version the libraries record, and a computer with no

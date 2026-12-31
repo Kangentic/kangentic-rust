@@ -4,7 +4,7 @@
  * `scripts/port-trials/board-both.mjs` plays every other browser and artifact tool, and starts no agent.
  *
  * `node scripts/port-box.mjs specs session-page-tools --original` plays it in the original. The port's window of the
- * specs opens no page, so there `crates/app/drive-agent-page.mjs` plays the same steps in the real one. Each keeps
+ * specs opens no page, so there `crates/app/drive/drive-agent-page.mjs` plays the same steps in the real one. Each keeps
  * its answers, so the two can be compared. It starts an agent, so it plays in the test container only.
  */
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';

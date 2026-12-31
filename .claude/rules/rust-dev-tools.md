@@ -3,12 +3,12 @@ paths:
   - "crates/app/Cargo.toml"
   - "crates/app/build.rs"
   - "crates/shared/app-link/src/dev.rs"
-  - "crates/app/src/live.rs"
+  - "crates/app/src/tooling/live.rs"
   - "crates/main/core/src/developer.rs"
   - "crates/main/core/src/developer/**"
   - "crates/main/core/Cargo.toml"
-  - "crates/app/src/preview.rs"
-  - "crates/app/src/preview/**"
+  - "crates/app/src/tooling/preview.rs"
+  - "crates/app/src/tooling/preview/**"
   - "crates/app/src/screen/developer.rs"
   - "crates/devtools/main/**"
   - "crates/devtools/screens/**"
@@ -47,7 +47,7 @@ feature `devtools` does, and a preview is nothing without it.
 - **Test:** `crates/main/core/src/tests/developer_asked.rs` asks a build with and one without the feature for the tools and for
   each `dev:*` message. A pull request plays both.
 - **Build:** `crates/app/build.rs` stops a release program without the tools around a page that has them.
-- **Script:** `node crates/app/preview-check.mjs board` works in a minimized preview through the server, before and after a
+- **Script:** `node crates/app/drive/preview-check.mjs board` works in a minimized preview through the server, before and after a
   change of the core and after a restart. Windows only, and nobody runs it by itself.
 - **Gap:** nothing sees a tool that another crate offers without a feature. `/code-review` reads for that.
 

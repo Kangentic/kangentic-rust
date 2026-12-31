@@ -4,7 +4,7 @@ title: Release smoke checklist
 description: The manual smoke test run against a packaged build with a real authenticated OpenCode CLI (create, plan, finish, resume, conversation continuity), the macOS launch overlay check, and what to do when a step fails.
 tags: [release, smoke-test, opencode, manual]
 sources:
-  - resource: crates/app/src/package.rs
+  - resource: crates/app/src/tooling/package.rs
   - resource: scripts/verify-release-assets.js
 ---
 # Release smoke checklist

@@ -4,8 +4,8 @@ title: Deployment
 description: "How an installer is made, how the app finds, checks and installs an update on each platform and why a package from this repository never looks for one, and what a release has to get right: one draft with every file, one macOS feed for both arches, signing, the Homebrew and winget channels, the SSH host program and rollback."
 tags: [release, auto-update, ci, signing]
 sources:
-  - resource: crates/app/src/package.rs
-  - resource: crates/app/src/package/signing.rs
+  - resource: crates/app/src/tooling/package.rs
+  - resource: crates/app/src/tooling/package/signing.rs
   - resource: crates/main/program/src/shipped.rs
   - resource: crates/app/tauri.conf.json
   - resource: crates/main/updates/src/news.rs
@@ -56,7 +56,7 @@ CEF_PATH=<folder> cargo run -p kangentic-app -- package
 fetches Chromium and prints the folder for `CEF_PATH`. In PowerShell, run `$env:CEF_PATH = "<folder>"`, then the `cargo` command without the part before `cargo`. The installer is
 written below `target/ship/bundle/`, and the command prints its path.
 
-It builds the installer of the system it runs on (`crates/app/src/package.rs`): with Tauri's bundler an NSIS installer on
+It builds the installer of the system it runs on (`crates/app/src/tooling/package.rs`): with Tauri's bundler an NSIS installer on
 Windows and a dmg on macOS, and with `dpkg-deb` and `rpmbuild` a deb and an rpm on Linux. Then it opens the installer and compares every file in it with the list
 in `crates/main/program/src/shipped.rs`, and fails on one that is missing, changed or too many. Without `--signed` it signs with nobody's name. It installs nothing. With `--signed` a server of Microsoft or Apple is asked for the time
 ([Who signs](../platforms/packaging-and-security.md#who-signs)). On macOS that leaves a zip beside the dmg, which an installed app updates itself with.

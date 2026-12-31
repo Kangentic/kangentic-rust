@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import type { PlannedAsset } from './assets.mts';
 
-/** Where `dx` keeps the tools it fetches, by its own rule: `tools_of_dx` in `crates/app/src/live.rs` has the same one. */
+/** Where `dx` keeps the tools it fetches, by its own rule: `tools_of_dx` in `crates/app/src/tooling/live.rs` has the same one. */
 export function dxToolsFolder(environment: NodeJS.ProcessEnv, platform: NodeJS.Platform, home: string): string {
   if (environment.DX_HOME) return path.join(environment.DX_HOME, 'tools');
   const base = platform === 'win32' || platform === 'darwin' ? home : environment.XDG_DATA_HOME || path.join(home, '.local', 'share');

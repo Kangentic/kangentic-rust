@@ -32,7 +32,7 @@ sources:
   - resource: crates/main/startup/src/worktree_task.rs
   - resource: crates/main/startup/src/windows/app_window.rs
     title: The window title
-  - resource: crates/app/src/preview/window.rs
+  - resource: crates/app/src/tooling/preview/window.rs
   - resource: crates/main/ipc/task-handlers/src/directory_move.rs
   - resource: crates/renderer/utils/text/src/worktree_placement.rs
   - resource: crates/main/agent/adapters/claude/adapter/src/claude/hook_manager.rs
@@ -147,7 +147,7 @@ records the path has a title. `get_current_task` matches the path itself.
 
 Only the window of a `/preview` names a task in its title: `#<N> - <title>`, with no app name in front. A preview has a
 data folder of its own, which does not hold the task. So the window reads the label from a file that the skill writes into the
-worktree (`task_of_window` in `crates/app/src/preview/window.rs`, see
+worktree (`task_of_window` in `crates/app/src/tooling/preview/window.rs`, see
 [Previews](../../contributing/rust-app.md#previews)). Every other window is called "Kangentic Port", in a worktree too. The title that
 0.74.0 builds from the task row (`computed_window_title` in `crates/main/startup/src/windows/app_window.rs`) is worked out and
 not shown.

@@ -9,7 +9,7 @@
     "file": "e2e/local-font-list.spec.ts",
     "case": "*",
     "reason": "It asks Electron's preload for the fonts on a `file:` page. The port has no preload, and its page has another address.",
-    "proof": "crates/shared/window-api/src/local_fonts.rs has the list and its order, from a recording. The real window may read them: `node crates/app/compare-columns.mjs look settings night \"scene=fonts\"` opens the font picker of Settings in both programs, and the list is the same."
+    "proof": "crates/shared/window-api/src/local_fonts.rs has the list and its order, from a recording. The real window may read them: `node crates/app/drive/compare-columns.mjs look settings night \"scene=fonts\"` opens the font picker of Settings in both programs, and the list is the same."
   },
   {
     "file": "e2e/project_folder_ownership.rs",
@@ -267,13 +267,13 @@
     "file": "e2e/browser-evidence-retry.spec.ts",
     "case": "*",
     "reason": "It needs a real page in the Browser pane beside an agent that runs, and the window of the specs (`crates/port-tools/box-window`) has no such page.",
-    "proof": "`crates/app/drive-agent-page.mjs` plays its three cases in the port's real window, in the container: the three about Enter and Send."
+    "proof": "`crates/app/drive/drive-agent-page.mjs` plays its three cases in the port's real window, in the container: the three about Enter and Send."
   },
   {
     "file": "e2e/browser-page-self-close.spec.ts",
     "case": "*",
     "reason": "It needs a real page in the Browser pane beside an agent that runs, and the window of the specs (`crates/port-tools/box-window`) has no such page.",
-    "proof": "`crates/app/drive-agent-page.mjs` plays it in the port's real window, in the container: \"the tools of an agent that runs, about a real page\"."
+    "proof": "`crates/app/drive/drive-agent-page.mjs` plays it in the port's real window, in the container: \"the tools of an agent that runs, about a real page\"."
   },
   {
     "file": "e2e/browser-parked-capture.spec.ts",
@@ -285,7 +285,7 @@
     "file": "e2e/browser-parked-capture.spec.ts",
     "case": "Screenshot of a born-parked Browser pane > captures a pane whose window was born parked, and the same pane once the user shows it",
     "reason": "It needs a real page in the Browser pane beside an agent that runs, and the window of the specs (`crates/port-tools/box-window`) has no such page.",
-    "proof": "`crates/app/drive-agent-page.mjs` plays it in the port's real window, in the container: \"an agent takes a picture of a page nobody looks at, and of the same page once it shows\"."
+    "proof": "`crates/app/drive/drive-agent-page.mjs` plays it in the port's real window, in the container: \"an agent takes a picture of a page nobody looks at, and of the same page once it shows\"."
   },
   {
     "file": "e2e/browser-popup-window.spec.ts",
@@ -309,7 +309,7 @@
     "file": "e2e/browser-send-roundtrip.spec.ts",
     "case": "*",
     "reason": "It needs a real page in the Browser pane beside an agent that runs, and the window of the specs (`crates/port-tools/box-window`) has no such page.",
-    "proof": "`crates/app/drive-agent-page.mjs` plays it in the port's real window, in the container: \"Send gives the page and a drawing with its note to the agent\"."
+    "proof": "`crates/app/drive/drive-agent-page.mjs` plays it in the port's real window, in the container: \"Send gives the page and a drawing with its note to the agent\"."
   },
   {
     "file": "e2e/browser-strict-selector.spec.ts",
@@ -321,6 +321,6 @@
     "file": "e2e/local-artifacts-view.spec.ts",
     "case": "*",
     "reason": "It needs a real page in the Browser pane beside an agent that runs, and the window of the specs (`crates/port-tools/box-window`) has no such page.",
-    "proof": "`crates/app/drive-agent-page.mjs` plays it in the port's real window, in the container: \"a canvas that an agent saves shows in the open Artifacts view, and a note brings the next\"."
+    "proof": "`crates/app/drive/drive-agent-page.mjs` plays it in the port's real window, in the container: \"a canvas that an agent saves shows in the open Artifacts view, and a note brings the next\"."
   }
 ]

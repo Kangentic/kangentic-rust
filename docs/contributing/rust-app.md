@@ -7,19 +7,19 @@ sources:
   - resource: crates/app/src/command.rs
   - resource: crates/main/core/src/agent/may_start.rs
   - resource: crates/main/program/src/place.rs
-  - resource: crates/app/src/live.rs
-  - resource: crates/app/src/page_linker.rs
-  - resource: crates/app/src/preview.rs
-  - resource: crates/app/src/preview/updates.rs
-  - resource: crates/app/src/preview/markup.rs
-  - resource: crates/app/src/preview/stale.rs
-  - resource: crates/app/src/preview/follow.rs
-  - resource: crates/app/src/preview/window.rs
+  - resource: crates/app/src/tooling/live.rs
+  - resource: crates/app/src/tooling/page_linker.rs
+  - resource: crates/app/src/tooling/preview.rs
+  - resource: crates/app/src/tooling/preview/updates.rs
+  - resource: crates/app/src/tooling/preview/markup.rs
+  - resource: crates/app/src/tooling/preview/stale.rs
+  - resource: crates/app/src/tooling/preview/follow.rs
+  - resource: crates/app/src/tooling/preview/window.rs
   - resource: scripts/port-bench/test-project.mjs
   - resource: scripts/port-preview.mjs
   - resource: scripts/port-libraries.mjs
   - resource: crates/port-tools/repo-tools/src/libraries.rs
-  - resource: crates/app/src/clean.rs
+  - resource: crates/app/src/tooling/clean.rs
   - resource: crates/main/run-guard/src/lib.rs
   - resource: crates/libraries/browser-page/src/lib.rs
   - resource: crates/port-tools/screen-tests/tests/app.rs
@@ -147,7 +147,7 @@ What a merge into the checkout does:
 
 The builds take a quarter of the processors and run at a lower priority. The data is the checkout's own and stays from one start to the next. After a day of merged
 screens the next start opens with the page that was last built whole. The newer one is built behind it, and the notice says when it is there.
-A change of what holds the app together (`crates/app/src/preview/`) comes with the next start of the command, and not with a click. `--status` says so.
+A change of what holds the app together (`crates/app/src/tooling/preview/`) comes with the next start of the command, and not with a click. `--status` says so.
 This app has no job of Windows around it, so for now it starts no agent and no terminal: see "Agents and terminals in a preview".
 
 ## Previews
@@ -227,7 +227,7 @@ A folder that lies outside of the checkout, as with `CARGO_TARGET_DIR`, is anoth
 counts as logic. The preview skill has a table of what each kind of edit does and how long it takes.
 
 `dx` sends a change of markup to the page and compiles nothing. When it then builds a patch for another crate, the page drops that markup, and so
-does `dx`. A dialog that was not open yet does not get it at all. In the app you work in, `crates/app/src/preview/markup.rs` has the crate of the markup
+does `dx`. A dialog that was not open yet does not get it at all. In the app you work in, `crates/app/src/tooling/preview/markup.rs` has the crate of the markup
 compiled as soon as the page shows it, so a merged screen stays. A preview does not build that much. There an edit of logic in the same crate brings the markup back.
 
 One preview takes 2.4 GB of memory at rest. While it starts it needs some 12 GB for a minute or two, so
@@ -243,7 +243,7 @@ next save. `live` does not do this: it says that a restart brings the new core.
 What the window itself does (`window*.rs`, `pages.rs`) needs a restart: `--restart`, or `Ctrl+Shift+F5` inside the app. The preview says so in its
 status and its log. It builds first, and a program that does not build leaves the last one. After a change of a `Cargo.toml` a preview starts the
 server of the page again by itself, and the window loads the new page. A server that does not start is tried again every 15 seconds. The data
-stays. `crates/app/src/preview/parts.rs` says which part of the app each module belongs to, and a test fails on a module that is not in it.
+stays. `crates/app/src/tooling/preview/parts.rs` says which part of the app each module belongs to, and a test fails on a module that is not in it.
 
 ## Data, and what the app refuses
 

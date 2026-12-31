@@ -143,7 +143,7 @@ mod tests {
     }
 
     /// Windows gives the front away only while no window has it, and no test can make that so on a desk. So this looks at
-    /// what keeps Windows from it. `crates/app/drive-front.mjs` plays it with the app on a computer of GitHub.
+    /// what keeps Windows from it. `crates/app/drive/drive-front.mjs` plays it with the app on a computer of GitHub.
     // runs-here: a small window of its own, minimized at once and without a place in the taskbar
     #[test]
     fn windows_cannot_pick_a_window_while_it_is_shown_minimized() {

@@ -8,7 +8,7 @@
  *   node scripts/port-preview.mjs --stop [--port=<port>]
  *
  * The window is called after the task of the worktree, `#<number> - <title>`. `/preview` writes both into `.kangentic/task-of-preview.json`, and
- * the window reads them there (crates/app/src/preview/window.rs), so no title goes through a shell. Without the file it shows
+ * the window reads them there (crates/app/src/tooling/preview/window.rs), so no title goes through a shell. Without the file it shows
  * `#<number>`, or the folder's name when that is no number.
  *
  * With `--live` it starts the app that somebody works in, in any checkout, on that checkout's lasting data, and stays with it until
@@ -17,7 +17,7 @@
  *   node scripts/port-preview.mjs --live [--unfocused] [--env KEY=VALUE]...
  *
  * It starts a program that an earlier preview kept, of any worktree. That one finds the right program and page for this
- * worktree, and has built behind the window what has changed (crates/app/src/preview/kept_program.rs). Cargo takes 5 s to
+ * worktree, and has built behind the window what has changed (crates/app/src/tooling/preview/kept_program.rs). Cargo takes 5 s to
  * find that nothing has changed, and minutes in a new worktree. It is what this falls back to when no program was kept.
  *
  * In a new worktree the window waits some 15 s, once: 12 s for `cargo tools` to be compiled, and the copy of the finished libraries.
@@ -44,7 +44,7 @@ function dataHome() {
 
 /**
  * The program that was kept last. `shelf.rs` writes the list last, so one without it is not whole. One whose list has no code of its
- * sources is from before there was `--live`, and does not know that word (`knows_code` of crates/app/src/preview/kept_page.rs).
+ * sources is from before there was `--live`, and does not know that word (`knows_code` of crates/app/src/tooling/preview/kept_page.rs).
  */
 function keptProgram() {
   const home = dataHome();

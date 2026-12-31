@@ -135,14 +135,14 @@ describe('port-tests-rows', () => {
   });
 
   it('finds the sentence of a check of the real window in its program', () => {
-    const texts = new Map([['crates/app/drive.mjs', "// said('moved nothing');\nsaid('moved a card\\'s place');"], ['crates/main/pane/checks.rs', 'check("a page is drawn")']]);
+    const texts = new Map([['crates/app/drive/drive.mjs', "// said('moved nothing');\nsaid('moved a card\\'s place');"], ['crates/main/pane/checks.rs', 'check("a page is drawn")']]);
     const problems = (test: string) => problemsOfTests([row({ level: 'screen', tests: [test] })], tests, { textOf: (file: string) => texts.get(file) });
-    expect(problems("crates/app/drive.mjs#moved a card's place")).toEqual([]);
+    expect(problems("crates/app/drive/drive.mjs#moved a card's place")).toEqual([]);
     expect(problems('crates/main/pane/checks.rs#a page is drawn')).toEqual([]);
-    expect(problems('crates/app/drive.mjs#moved a column')).toEqual(['fetch-ends: no check says crates/app/drive.mjs#moved a column']);
+    expect(problems('crates/app/drive/drive.mjs#moved a column')).toEqual(['fetch-ends: no check says crates/app/drive/drive.mjs#moved a column']);
     expect(problems('crates/app/gone.mjs#moved a card')).toHaveLength(1);
     // A part of a word, and a sentence that only a comment has.
-    for (const sentence of ['a car', 'oved', 'moved nothing']) expect(problems(`crates/app/drive.mjs#${sentence}`)).toHaveLength(1);
+    for (const sentence of ['a car', 'oved', 'moved nothing']) expect(problems(`crates/app/drive/drive.mjs#${sentence}`)).toHaveLength(1);
     expect(problemsOfTests([row({ tests: ['crates/main/pane/checks.rs#a page is drawn'] })], tests, { textOf: (file: string) => texts.get(file) })).toHaveLength(1);
   });
 
@@ -157,7 +157,7 @@ describe('port-tests-rows', () => {
     expect(mended([row({ tests: [elsewhere] })], tests)).toEqual({ changed: [], open: [`fetch-ends: ${elsewhere}`] });
     expect(mended([row({ tests: ['crates/git/src/fetch.rs#plain'] })], tests).changed).toEqual([{ id: 'fetch-ends', tests: ['crates/main/git/src/fetch.rs#plain'] }]);
     // What a program says is no test in Rust.
-    expect(mended([row({ tests: ['crates/app/drive.mjs#moved a card', 'crates/main/pane/checks.rs#a page is drawn'] })], tests)).toEqual({ changed: [], open: [] });
+    expect(mended([row({ tests: ['crates/app/drive/drive.mjs#moved a card', 'crates/main/pane/checks.rs#a page is drawn'] })], tests)).toEqual({ changed: [], open: [] });
   });
 
   it('looks for a test in the crates that port the originals of a row', () => {

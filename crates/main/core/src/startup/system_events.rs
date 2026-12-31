@@ -51,7 +51,7 @@ mod on_windows {
 
     use super::SystemEvent;
 
-    /// `crates/app/compare-session-end.mjs` looks for it.
+    /// `crates/app/drive/compare-session-end.mjs` looks for it.
     const CLASS: PCWSTR = w!("KangenticPortSystemEvents");
 
     /// Ends the window. `WM_CLOSE` can come from any program that closes the app, and the core stays then.

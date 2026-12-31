@@ -36,7 +36,7 @@ sources:
   - resource: crates/main/browser/sessions/src/guest_page_script.rs
   - resource: crates/main/core/src/browser/browsers.rs
   - resource: crates/main/browser/shown-panes/src/
-  - resource: crates/app/src/window_panes.rs
+  - resource: crates/app/src/window/panes.rs
   - resource: crates/app/src/screen/page_panes.rs
   - resource: crates/main/startup/src/windows/guest.rs
   - resource: crates/main/startup/src/windows/open_policy.rs
@@ -297,7 +297,7 @@ Two things cost time when forgotten:
 - **The driver's protocol:** `crates/main/browser/cdp/tests/` has the mouse and key messages, focus, screenshots and that a watching call cannot act.
 - **The pane on the screen:** `crates/renderer/components/browser/tests/` has the annotation list, the addresses, the scripts, the canvas, the pictures and the markup. `crates/renderer/utils/board/tests/recorded/fields.rs` and `focus.rs` have the text targets, the chip's place and where dictation goes.
 - **The core's side of a pane:** `crates/main/core/src/tests/panes_asked.rs`.
-- **With a real browser,** started by hand: the examples `pane_check`, `session_check` and `page_check` in `crates/main/browser/app-window`, and `crates/app/drive-panes.mjs` and `crates/app/drive-agent-page.mjs`, which play the whole app.
+- **With a real browser,** started by hand: the examples `pane_check`, `session_check` and `page_check` in `crates/main/browser/app-window`, and `crates/app/drive/drive-panes.mjs` and `crates/app/drive/drive-agent-page.mjs`, which play the whole app.
 - **Not tested by a machine:** whether Google's refusal address still matches, a real passkey, and everything on a Mac.
 
 ## Files
@@ -334,7 +334,7 @@ crates/main/startup/src/windows/   what a page may open, ask for and do with key
 crates/main/ipc/handlers/src/browser.rs   the messages of the pane
 crates/main/core/src/browser/browsers.rs    connects all of it in the core
 crates/main/browser/shown-panes/src/   pages that show, and the windows of popups
-crates/app/src/window_panes.rs     the panes in the window program
+crates/app/src/window/panes.rs     the panes in the window program
 crates/app/src/screen/page_panes.rs   the panes as the app's page sees them
 
 crates/renderer/components/browser/src/

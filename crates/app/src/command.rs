@@ -7,7 +7,7 @@ pub use kangentic_program::words::WAITING_WINDOW;
 
 use crate::dev::IS_DEV;
 use crate::error::AppError;
-use crate::preview::{self, Kind, KindArguments, PreviewWindow, is_launch_argument};
+use crate::tooling::preview::{self, Kind, KindArguments, PreviewWindow, is_launch_argument};
 
 pub const LIKE_A_PERSON: &str = "--like-a-person";
 
@@ -260,7 +260,7 @@ fn supervisor(arguments: impl Iterator<Item = String>) -> Result<Command, AppErr
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::preview::PreviewAgents;
+    use crate::tooling::preview::PreviewAgents;
 
     fn parse(line: &str) -> Result<Command, AppError> {
         Command::parse(line.split_whitespace().map(str::to_owned))

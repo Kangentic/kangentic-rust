@@ -100,7 +100,7 @@ The lowest place that can fail for the reason the bug would.
 | container | a real terminal, a mock agent, the end of a process | `node scripts/port-box.mjs ignored <crate>` |
 | `crates/port-tools/screen-tests/`, and `tests/app/screens/` for old ones | what only a page shows: layout, focus, keys, clipping, dragging | `node scripts/port-spec.mjs <file>` |
 | `crates/port-tools/screen-tests/tests/end_to_end/`, and `tests/app/end-to-end/` for old ones | the whole program: a terminal, a restart, a worktree | commit, then `node scripts/port-box.mjs specs <file>` |
-| a script beside the app (`crates/app/*.mjs`) | the real window with its real core | `node crates/app/<script>` |
+| a script beside the app (`crates/app/drive/*.mjs`) | the real window with its real core | `node crates/app/drive/<script>` |
 
 The logic has all its cases in one place. A higher place has one test that the parts are connected.
 

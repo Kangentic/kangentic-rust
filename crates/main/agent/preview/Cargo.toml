@@ -20,16 +20,15 @@ doctest = false
 kangentic-agent-claude.workspace = true
 kangentic-agent-common.workspace = true
 kangentic-git-worktrees.workspace = true
-kangentic-program.workspace = true
 kangentic-pty-host.workspace = true
 kangentic-pty-lifecycle.workspace = true
 kangentic-pty-output.workspace = true
 kangentic-remote-link.workspace = true
+kangentic-run-guard.workspace = true
 kangentic-shared-domain.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
 kangentic-library-features = { workspace = true, features = ["tests"] }
-kangentic-run-guard.workspace = true
 tempfile.workspace = true

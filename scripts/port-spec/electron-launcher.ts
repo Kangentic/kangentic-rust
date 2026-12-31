@@ -274,7 +274,7 @@ function languageOf({ data }: Home): string[] {
 }
 
 /**
- * Lets each page save where its windows are, as the real window does before it closes (`crates/app/src/last_word.rs`). The
+ * Lets each page save where its windows are, as the real window does before it closes (`crates/app/src/window/last_word.rs`). The
  * core reads messages in their order, so its answer to a later one says that it has the save. A dead core does not answer.
  */
 async function hearLastWords(context: BrowserContext): Promise<void> {

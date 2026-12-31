@@ -4922,7 +4922,6 @@ dependencies = [
  "kangentic-agent-common",
  "kangentic-git-worktrees",
  "kangentic-library-features",
- "kangentic-program",
  "kangentic-pty-host",
  "kangentic-pty-lifecycle",
  "kangentic-pty-output",

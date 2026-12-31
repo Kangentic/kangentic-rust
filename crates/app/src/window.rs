@@ -27,48 +27,69 @@ use serde::Deserialize;
 use tauri::webview::PageLoadEvent;
 use tokio::sync::watch;
 
-use crate::bridge::{Bridge, Heard, TRIES};
 use crate::command::Named;
-use crate::displays::{as_displays, desks, place, put_at};
-#[cfg(windows)]
-use crate::displays::{corner_for, restore_at, work_area_of};
 use crate::error::AppError;
 use crate::failures;
-#[cfg(windows)]
-use crate::first_look::prefers_dark;
-use crate::last_word::{self, wait_for_last_word};
 use crate::marks::mark;
 use crate::messages::AskFirstBoard;
-use crate::only_window::{self, Start};
 use crate::opened_later::{OPEN_PAGE, WAITS_ARGUMENT};
-use crate::page_recovery::{self, PageRecovery};
-use crate::pages::{ALL_BESIDE, Behind, MAIN, Opening, Pages, color};
 #[cfg(webkit)]
 use crate::place::folder_in;
 use crate::place::{Place, named_data_dir, original_program};
-use crate::preview::{self, PreviewWindow};
-use crate::shell::ipc::{
+use crate::tooling::preview::{self, PreviewWindow};
+use crate::window::bridge::{Bridge, Heard, TRIES};
+use crate::window::calls::{KeptClipboard, answer_the_core, show_without_focus};
+#[cfg(webkit)]
+use crate::window::crashes::page_ended;
+use crate::window::displays::{as_displays, desks, place, put_at};
+#[cfg(windows)]
+use crate::window::displays::{corner_for, restore_at, work_area_of};
+use crate::window::files::{DroppedFiles, tell_paths};
+#[cfg(windows)]
+use crate::window::first_look::prefers_dark;
+use crate::window::last_word::wait_for_last_word;
+use crate::window::only_window::Start;
+use crate::window::page_recovery::PageRecovery;
+use crate::window::pages::{ALL_BESIDE, Behind, MAIN, Opening, Pages, color};
+use crate::window::panes::WindowPanes;
+use crate::window::shell::ipc::{
     CapabilityBuilder, Channel, Invoke, InvokeBody, InvokeError, InvokeResponseBody, Response,
 };
-use crate::shell::{
+use crate::window::shell::{
     App, Manager, State, Theme, Url, UserAttentionType, WebviewUrl, WebviewWindow, Window,
     WindowEvent, Wry,
 };
-use crate::unpacked::unpack_early;
-#[cfg(webkit)]
-use crate::webkit;
+use crate::window::unpacked::unpack_early;
 use crate::window_arguments::locale_argument;
-use crate::window_calls::{KeptClipboard, answer_the_core, show_without_focus};
-use crate::window_crashes;
-#[cfg(webkit)]
-use crate::window_crashes::page_ended;
-use crate::window_files::{self, DroppedFiles, tell_paths};
-use crate::window_menu;
 use crate::window_messages::{Happened, KeepOneReady, OpenKind, OpenWaiting};
-use crate::window_panes::{self, WindowPanes};
 
+pub mod bridge;
+pub mod calls;
+#[cfg(windows)]
+pub mod closes;
+pub mod crashes;
+pub mod displays;
+pub mod files;
+#[cfg(windows)]
+pub mod first_look;
+pub mod last_word;
+#[cfg(target_os = "macos")]
+pub mod mac_app;
+pub mod menu;
+pub mod only_window;
+#[cfg(own_browser)]
+pub mod own_browser;
+pub mod page_recovery;
+pub mod pages;
+pub mod panes;
+pub mod shell;
+#[cfg(windows)]
+pub mod taskbar;
+pub mod unpacked;
 #[cfg(windows)]
 mod waiting;
+#[cfg(webkit)]
+pub mod webkit;
 
 /// What the window shows.
 pub enum Shows {
@@ -557,26 +578,26 @@ fn open_and_stay(
         clipboard_write,
         #[cfg(webkit)]
         font_families,
-        window_files::file_path,
-        window_panes::pane_place,
-        window_menu::system_menu,
+        files::file_path,
+        panes::pane_place,
+        menu::system_menu,
         last_word::window_left,
         page_recovery::page_panicked
     ];
     #[cfg(target_os = "linux")]
-    crate::own_browser::before_windows()?;
+    crate::window::own_browser::before_windows()?;
     mark("tauri-asked");
     let builder = tauri::Builder::<Wry>::new();
     // The page reaches the browser through its own messages there, and nothing listens for them.
     #[cfg(own_browser)]
     let builder = builder
         .invoke_system(kangentic_app_window::CALLS)
-        .channel_interceptor(crate::own_browser::send_to_channel);
+        .channel_interceptor(crate::window::own_browser::send_to_channel);
     #[cfg(webkit)]
     let builder =
         builder.on_web_content_process_terminate(move |webview| page_ended(webview, &of_crashes));
     #[cfg(target_os = "macos")]
-    let builder = builder.menu(crate::mac_app::menu);
+    let builder = builder.menu(crate::window::mac_app::menu);
     let app = builder
         .manage(Arc::clone(&pages))
         .manage(KeptClipboard::default())
@@ -594,13 +615,13 @@ fn open_and_stay(
     show(&app, &pages, guard, shows, early, how, opens)?;
     mark("browser-ready");
     #[cfg(target_os = "macos")]
-    crate::mac_app::hear_the_system(&pages);
+    crate::window::mac_app::hear_the_system(&pages);
     #[cfg(target_os = "macos")]
     let code = {
         // The window a person opened, as `is_alone` of `open` says. A preview ends with its window.
         let has_core = matches!(shows, Shows::Inside | Shows::Server(_));
         let stays = has_core && preview.is_none() && !how.unfocused && !crate::command::is_test();
-        app.run_return(move |app, event| crate::mac_app::live_in_dock(app, &event, stays))
+        app.run_return(move |app, event| crate::window::mac_app::live_in_dock(app, &event, stays))
     };
     #[cfg(not(target_os = "macos"))]
     let code = app.run_return(|_, _| {});
@@ -631,8 +652,10 @@ impl Early {
         let folder = folder_in(guard, BROWSER_FOLDER)
             .map_err(AppError::io("cannot use the browser's folder"))?;
         #[cfg(own_browser)]
-        let panes =
-            crate::own_browser::start(guard, draws_without_graphics_card(settings.as_deref()))?;
+        let panes = crate::window::own_browser::start(
+            guard,
+            draws_without_graphics_card(settings.as_deref()),
+        )?;
         Ok(Self {
             settings,
             #[cfg(webkit)]
@@ -736,7 +759,7 @@ fn show(
         APP_ID
     };
     #[cfg(windows)]
-    if let Err(error) = crate::taskbar::name_process(app_id) {
+    if let Err(error) = crate::window::taskbar::name_process(app_id) {
         eprintln!("kangentic-app: the taskbar does not know the program by its name: {error}");
     }
     let has_core = matches!(shows, Shows::Inside | Shows::Server(_));
@@ -909,7 +932,7 @@ fn show(
     #[cfg(windows)]
     {
         let own = window.clone();
-        let passed_on = crate::window_closes::pass_on(move || {
+        let passed_on = crate::window::closes::pass_on(move || {
             // It fails only when the program ends.
             let _ = own.close();
         });
@@ -923,12 +946,12 @@ fn show(
         let _ = pages
             .panes
             .set(WindowPanes::new(app.handle(), pages, opening));
-        window_crashes::watch(&window, None, pages)?;
+        crashes::watch(&window, None, pages)?;
         tell_paths(&window)?;
     }
     #[cfg(windows)]
     if let Some(made) = early.made {
-        window_crashes::end_with_the_page(&window, opens.subscribe());
+        crashes::end_with_the_page(&window, opens.subscribe());
         // Last, because the window can open from here on. It fails only when the program ends.
         let _ = made.send(waiting::Ready {
             window,

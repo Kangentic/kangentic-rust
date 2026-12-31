@@ -11,10 +11,10 @@ This program was built without screens. Run <code>cargo run -p kangentic-app -- 
 <code>node scripts/port-preview.mjs --live</code> for live updates.</body></html>
 ";
 
-/// `src/live.rs` puts it among screens that have the tools for developers.
+/// `src/tooling/live.rs` puts it among screens that have the tools for developers.
 const DEVTOOLS_MARK: &str = "devtools.txt";
 
-/// `src/live.rs` leaves the number of a small page there, which ties it to its file with names.
+/// `src/tooling/live.rs` leaves the number of a small page there, which ties it to its file with names.
 const PAGE_NUMBER: &str = "page-number.txt";
 
 /// `src/package/names.rs` says here where the linker writes the functions of a program for users, and their addresses.

@@ -107,7 +107,7 @@ const AGENTS_OWN: [&str; 5] = [
 /// Where an agent's name is data that a user reads or that a file holds, and nothing branches on it.
 const NAMES_AN_AGENT: [(&str, &str); 13] = [
     (
-        "app/src/preview/data.rs",
+        "app/src/tooling/preview/data.rs",
         "the settings that a preview starts with",
     ),
     (
@@ -273,17 +273,17 @@ const ENDS_A_PROGRAM: [(&str, &str, &str); 22] = [
         "a job for its own children",
     ),
     (
-        "app/src/preview/children.rs",
+        "app/src/tooling/preview/children.rs",
         "KILL_ON_JOB_CLOSE",
         "a job for its own builders",
     ),
     (
-        "app/src/preview/children.rs",
+        "app/src/tooling/preview/children.rs",
         ".kill()",
         "the handle of its own builder",
     ),
     (
-        "app/src/preview/supervisor.rs",
+        "app/src/tooling/preview/supervisor.rs",
         ".kill()",
         "the handle of its own window",
     ),
@@ -347,8 +347,12 @@ const ENDS_MORE_THAN_ONCE: [(&str, &str, usize); 8] = [
         "KILL_ON_JOB_CLOSE",
         2,
     ),
-    ("app/src/preview/children.rs", "KILL_ON_JOB_CLOSE", 2),
-    ("app/src/preview/supervisor.rs", ".kill()", 2),
+    (
+        "app/src/tooling/preview/children.rs",
+        "KILL_ON_JOB_CLOSE",
+        2,
+    ),
+    ("app/src/tooling/preview/supervisor.rs", ".kill()", 2),
     ("main/git/core/src/zombie_reaper.rs", "\"taskkill", 3),
     (
         "main/remote/link/src/system_programs/job.rs",
@@ -820,11 +824,14 @@ const BUILT_TWICE: [&str; 4] = [
     "kangentic-program",
 ];
 
-/// Those that may: the program, its core, and the pages that show the app to a browser.
-const ON_TOP_OF_THEM: [&str; 5] = [
+/// Those that may: the program, its core, the two parts of the core that talk with the window, and the pages that show the app to a
+/// browser.
+const ON_TOP_OF_THEM: [&str; 7] = [
     "app",
+    "main/browser/shown-panes",
     "main/core",
     "main/program",
+    "main/window",
     "port-tools/demo-page",
     "port-tools/spec-page",
 ];
@@ -1214,8 +1221,11 @@ fn what_one_part_needs_of_another_is_handed_in_once() {
 
 /// Where a missing file is told from others by the kind of the error, and why it may be there.
 const TOLD_BY_KIND: [(&str, &str); 9] = [
-    ("app/src/clean/builds.rs", "a tool for developers"),
-    ("app/src/preview/kept_page.rs", "a tool for developers"),
+    ("app/src/tooling/clean/builds.rs", "a tool for developers"),
+    (
+        "app/src/tooling/preview/kept_page.rs",
+        "a tool for developers",
+    ),
     (
         "devtools/main/src/seed/git_changes.rs",
         "a tool for developers",

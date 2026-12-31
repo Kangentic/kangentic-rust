@@ -84,7 +84,7 @@ The whole contract is in `docs/platforms/shells-and-paths.md`.
 
 - **Ending a child does not end what it started.** `kill` of `crates/main/agent/common/src/process/` ends one process. Its job
   object on Windows ends the direct children together with the app, as Node's does, and nothing below them. A whole tree needs
-  a job of its own on Windows and a process group elsewhere: `crates/app/src/preview/children.rs` has both.
+  a job of its own on Windows and a process group elsewhere: `crates/app/src/tooling/preview/children.rs` has both.
 - A child inherits the environment. `child_process_env` and `build_spawn_env` take out what belongs to another agent.
   Never hand a child the app's environment as it is.
 - **A console program opens a window on Windows** unless it is started with `CREATE_NO_WINDOW`.

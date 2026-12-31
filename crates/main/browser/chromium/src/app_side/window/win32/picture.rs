@@ -195,7 +195,7 @@ fn show(window: HWND, to: HDC, bitmap: HGDIOBJ) {
                 SRCCOPY,
             );
             // Windows puts the copy off, and who takes a picture of the window then gets it empty. Reading a pixel back waits for it.
-            // A flush does not. `crates/app/drive-covered.mjs` sees the difference.
+            // A flush does not. `crates/app/drive/drive-covered.mjs` sees the difference.
             GetPixel(to, 0, 0);
             SelectObject(from, before);
             // It was made above and is held by nobody.

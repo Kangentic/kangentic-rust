@@ -1,5 +1,5 @@
 //! Hands the errors that the page got over to the core, which sends them with its own. What nobody caught goes another way
-//! (`page_log.rs`).
+//! (`page/log.rs`).
 
 use std::cell::{OnceCell, RefCell};
 use std::collections::HashSet;
@@ -18,7 +18,7 @@ use kangentic_ui_utils_board::page::Spawn as _;
 use kangentic_ui_utils_board::renderer_failure::RendererFailures;
 
 use crate::messages::PageFailed;
-use crate::page_log::say_window_kind;
+use crate::page::log::say_window_kind;
 
 /// What a part we wrote ourselves says when something in it went wrong. Each fault is logged and reported once in a
 /// run, because a part may tell the same one at every frame. So the window makes this once.

@@ -4,7 +4,7 @@ title: macOS
 description: "macOS-only behavior: the hidden title bar and traffic lights, the App Nap opt-out held while an agent works, the hardened runtime rights and who signs the package, the two helpers that start terminals and shells, and the 1024-byte limit on a line typed into a shell that is still starting."
 tags: [macos, app-nap, code-signing, spawn-helper, tty]
 sources:
-  - resource: crates/app/src/pages.rs
+  - resource: crates/app/src/window/pages.rs
   - resource: crates/main/config/src/platform/app_nap.rs
   - resource: crates/main/config/src/platform/macos.rs
   - resource: crates/main/core/src/startup/awake.rs
@@ -12,7 +12,7 @@ sources:
   - resource: crates/app/installer/entitlements.plist
   - resource: crates/main/pty/host/src/system_terminals/posix/spawned.rs
   - resource: crates/main/pty/lifecycle/src/spawn/shell_launch.rs
-  - resource: crates/app/src/package.rs
+  - resource: crates/app/src/tooling/package.rs
   - resource: crates/main/pty/lifecycle/src/spawn/typed_launch.rs
 ---
 # macOS
@@ -24,7 +24,7 @@ used it on one. What this page reports as seen on one was seen with
 ## macOS Title Bar
 
 The window has an overlay title bar with a hidden title, and the system keeps its three buttons over the page at
-(12, 12) (`crates/app/src/pages.rs`). The page's title bar adds `pl-20` (80px of left padding) on macOS so nothing
+(12, 12) (`crates/app/src/window/pages.rs`). The page's title bar adds `pl-20` (80px of left padding) on macOS so nothing
 renders under them. On Windows and Linux the window has no system frame, and the page draws its own minimize, maximize
 and close buttons.
 
@@ -104,7 +104,7 @@ The package is a DMG for macOS 13 or newer, with the hardened runtime and the fo
 | `com.apple.security.device.audio-input` | The microphone, for dictation |
 
 0.74.0 also asked for JIT, unsigned executable memory and dyld variables. The app's own program needs none of them. Chromium
-compiles scripts in its helper programs, so all three have the right to JIT (`crates/app/src/package/chromium.rs`).
+compiles scripts in its helper programs, so all three have the right to JIT (`crates/app/src/tooling/package/chromium.rs`).
 
 **A package from this repository is not notarized.** Without `--signed` it gets a signature that counts on the computer that built
 it, because an app with parts of Chromium does not start without one. How a release is signed is in
@@ -129,4 +129,4 @@ macOS:
   automations and the post-worktree script start as `[spawn-helper, '', file, ...args]`, and the helper clears the
   exception ports before it becomes the shell (`resolve_shell_launch` in
   `crates/main/pty/lifecycle/src/spawn/shell_launch.rs`). The package command compiles `spawn-helper` from 0.74.0's
-  source and checks that it does its work (`crates/app/src/package.rs`). Windows and Linux launch directly.
+  source and checks that it does its work (`crates/app/src/tooling/package.rs`). Windows and Linux launch directly.

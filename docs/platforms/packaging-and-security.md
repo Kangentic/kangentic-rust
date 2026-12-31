@@ -8,12 +8,12 @@ sources:
   - resource: crates/main/program/identity.json
     title: The names of the app, those of this repo and those of a release
   - resource: crates/main/program/src/identity.rs
-  - resource: crates/app/src/package.rs
-  - resource: crates/app/src/package/libraries.rs
-  - resource: crates/app/src/package/linux.rs
-  - resource: crates/app/src/package/chromium.rs
-  - resource: crates/app/src/package/windows.rs
-  - resource: crates/app/src/package/signing.rs
+  - resource: crates/app/src/tooling/package.rs
+  - resource: crates/app/src/tooling/package/libraries.rs
+  - resource: crates/app/src/tooling/package/linux.rs
+  - resource: crates/app/src/tooling/package/chromium.rs
+  - resource: crates/app/src/tooling/package/windows.rs
+  - resource: crates/app/src/tooling/package/signing.rs
   - resource: scripts/port-sign-windows.mjs
   - resource: scripts/port-sign-mac.mjs
   - resource: scripts/port-check-signed.mjs
@@ -61,14 +61,14 @@ installer at all: 0.38.0 and 0.39.0 shipped without two packages that the search
 
 ONNX Runtime asks for Microsoft's C++ runtime, which a computer may not have. A build machine always has it, so a try there proves nothing. The command
 puts the runtime beside each library that asks for it, reads out of every program and library what it asks for, and fails when something is neither there nor a
-part of Windows (`crates/app/src/package/libraries.rs`). Dictation and the search worker open their library so that Windows looks beside it first. So a copy
+part of Windows (`crates/app/src/tooling/package/libraries.rs`). Dictation and the search worker open their library so that Windows looks beside it first. So a copy
 that is older than the library's own tools is worse than none, and the command refuses it. The app's own program and `agent-hook` carry the runtime inside. More is in
 [Windows](windows.md#the-msvc-runtime-beside-onnxruntime).
 
 ## Packaging
 
 Tauri's bundler makes the installers of Windows and macOS from `crates/app/tauri.conf.json` and the file of each system beside it. The deb and the rpm are made by the command itself with
-`dpkg-deb` and `rpmbuild` (`crates/app/src/package/linux.rs`), because Tauri's bundler puts WebKitGTK among the dependencies of every package. The program is built with the profile `ship` of the root
+`dpkg-deb` and `rpmbuild` (`crates/app/src/tooling/package/linux.rs`), because Tauri's bundler puts WebKitGTK among the dependencies of every package. The program is built with the profile `ship` of the root
 `Cargo.toml`, whose first start is some 300 ms shorter than that of `release`.
 
 | Platform | Format | What its installer does |

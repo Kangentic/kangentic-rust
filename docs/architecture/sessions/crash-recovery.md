@@ -16,7 +16,7 @@ sources:
   - resource: crates/main/ipc/task-handlers/src/projects/recover.rs
     title: recover_after_host_loss, resume_after_program_update
   - resource: crates/app/src/terminal_host.rs
-  - resource: crates/app/src/window_crashes.rs
+  - resource: crates/app/src/window/crashes.rs
   - resource: crates/main/pty/host/src/host_transport.rs
   - resource: crates/main/pty/host/src/client.rs
   - resource: crates/main/pty/host/src/core.rs

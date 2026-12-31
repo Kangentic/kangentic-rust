@@ -14,7 +14,7 @@ sources:
   - resource: crates/renderer/components/board/src/activity_cell_content.rs
   - resource: crates/renderer/components/workflows/src/workflow_progress_pill.rs
   - resource: crates/renderer/utils/text/src/icon_registry.rs
-  - resource: crates/app/src/pages.rs
+  - resource: crates/app/src/window/pages.rs
     title: What the app starts its browser with on Windows
   - resource: crates/main/browser/chromium/src/helper.rs
   - resource: crates/app/src/screen/page_motion.rs
