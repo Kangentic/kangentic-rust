@@ -1,7 +1,7 @@
 // The first job of .github/workflows/rust-installers.yml. An installer for users is built only from a commit of main on which
 // everything passed: each level of the tests on each system, and the share of lines that they run. A trial needs none of it.
 //
-//   node scripts/port-ci/may-ship.mjs     reads WHOM (trial or users) and what GitHub says of the run
+//   node scripts/port-ci/may-ship.mjs     reads WHOM (trial or users), PACKAGES_OF and what GitHub says of the run
 //
 // It asks for whole runs of exactly this commit. The green check of a pull request is not enough, because that plays only what the pull
 // request could break. Whatever cannot be read, is not over or is not there is a no.
@@ -32,7 +32,11 @@ export async function whyNot({ commit, ref, ask }) {
 }
 
 /** Gives back the exit code. */
-export async function decide({ whom, commit, ref, ask, say = console.log }) {
+export async function decide({ whom, packagesOf = '', commit, ref, ask, say = console.log }) {
+  if (packagesOf && (whom !== 'trial' || !/^\d+$/.test(packagesOf))) {
+    say(`No installer: only a trial takes the packages of an earlier run, by its number. It got ${JSON.stringify(packagesOf)} for ${JSON.stringify(whom)}.`);
+    return 1;
+  }
   if (whom === 'trial') {
     say('A trial. Nobody asked whether the tests passed, so it is not for users.');
     return 0;
@@ -56,6 +60,6 @@ const asker = ({ GITHUB_REPOSITORY: repository, GITHUB_TOKEN: token }) => async 
 };
 
 if (isEntrypoint(import.meta.url)) {
-  const { WHOM: whom, GITHUB_SHA: commit, GITHUB_REF: ref } = process.env;
-  process.exitCode = await decide({ whom, commit, ref, ask: asker(process.env) });
+  const { WHOM: whom, PACKAGES_OF: packagesOf, GITHUB_SHA: commit, GITHUB_REF: ref } = process.env;
+  process.exitCode = await decide({ whom, packagesOf, commit, ref, ask: asker(process.env) });
 }
