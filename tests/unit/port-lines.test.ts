@@ -230,6 +230,29 @@ describe('what is left open', () => {
     expect(openAmongChanged({ joined, list: [entry], changed: changedLines(diff) })).toEqual([]);
   });
 
+  it('takes a line for old when only the way to its names changed', () => {
+    const changed = (gone: string[], come: string[]) => changedLines(`--- a/x\n+++ b/${file}\n@@ -3,${gone.length} +3,${come.length} @@ fn one() {\n${[...gone.map((line) => `-${line}`), ...come.map((line) => `+${line}`)].join('\n')}\n`).get(file);
+    expect(changed(['    crate::queue::push(row);'], ['    crate::git::queue::push(row);'])).toEqual(new Set());
+    expect(changed(['pub fn a(row: super::Row) {'], ['pub(crate) fn a(row: crate::tasks::Row) {'])).toEqual(new Set());
+    // The longer way broke the line.
+    expect(changed(['    crate::push(row, 1);'], ['    crate::git::push(', '        row,', '        1,', '    );'])).toEqual(new Set());
+    // Another type, another module of somebody else and another call are changes.
+    for (const [gone, come] of [['Row::new()', 'Task::new()'], ['fs::read(a)', 'net::read(a)'], ['crate::push(a)', 'crate::git::pull(a)']]) expect(changed([gone], [come]), come).toEqual(new Set([3]));
+  });
+
+  it('takes lines for old that came from another file, and not one that is there by chance', () => {
+    const block = ['let a = super::one();', '', 'let b = two();', 'if a > b {', '    return None;', '}'];
+    const diff = (come: string[]) => ['--- a/old.rs', '+++ /dev/null', '@@ -1,6 +0,0 @@', ...block.map((line) => `-${line}`), '--- a/x', `+++ b/${file}`, `@@ -0,0 +10,${come.length} @@`, ...come.map((line) => `+${line}`), ''].join('\n');
+    const moved = ['fn new() {', ...block.map((line) => `    ${line.replace('super', 'crate::rows')}`), '    more();'];
+    expect(changedLines(diff(moved)).get(file)).toEqual(new Set([10, 17]));
+    expect(changedLines(diff(['    return None;', '}'])).get(file)).toEqual(new Set([10, 11]));
+  });
+
+  it('reads a removed line that looks like the head of a file as a line', () => {
+    const diff = `--- a/x\n+++ b/${file}\n@@ -3,2 +3,2 @@\n--- a/y\n-old();\n+++ b/z\n+b();\n`;
+    expect([...changedLines(diff)]).toEqual([[file, new Set([3, 4])]]);
+  });
+
   it('names a changed function that no run compiled, and not an old one', () => {
     expect(notSeenAmongChanged({ joined, changed: new Map([[file, new Set([9])]]) })).toEqual([`${file}: three: 8-10`]);
     expect(notSeenAmongChanged({ joined, changed: new Map([[file, new Set([3])]]) })).toEqual([]);

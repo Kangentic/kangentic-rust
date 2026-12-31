@@ -260,18 +260,50 @@ export function withoutListed(joined, list) {
   return { left, problems };
 }
 
-/** The new or changed lines of each file in the output of `git diff --unified=0`. */
+/** So many lines in a row that stood elsewhere before are moved. Fewer, such as `return None;`, can be there by chance. */
+const MOVED_LINES = 5;
+/** A line without what a move changes in it: the way to a name, and who may see it. */
+const withoutPlace = (line) => line.replace(/\b(?:crate|super|self|kangentic_\w+)::(?:(?:super|[a-z_][a-z0-9_]*)::)*/g, '').replace(/\bpub(?:\([^)]*\))?\s+/g, '').replace(/\s+/g, '');
+/** Lines as one text, because a way that got longer breaks them anew. */
+const asOne = (lines) => lines.map(withoutPlace).join('').replace(/,(?=[)\]}])/g, '');
+const blocksOf = (lines) => {
+  const told = lines.map(withoutPlace).map((text, index) => ({ text, index })).filter(({ text }) => text !== '');
+  return Array.from({ length: Math.max(0, told.length - MOVED_LINES + 1) }, (_, first) => {
+    const block = told.slice(first, first + MOVED_LINES);
+    return { text: block.map(({ text }) => text).join('\n'), first: block[0].index, last: block.at(-1).index };
+  });
+};
+
+/** The new or changed lines of each file in the output of `git diff --unified=0`. One that only moved is neither. */
 export function changedLines(diff) {
   const files = new Map();
+  const parts = [];
   let lines;
+  let part;
   for (const row of diff.split('\n')) {
+    // Inside a part each row begins with its sign, so a removed line that begins with `-- ` is no head of a file.
+    if (part && part.left[row[0]] > 0) {
+      part.left[row[0]] -= 1;
+      part[row[0]].push(row.slice(1).replace(/\r$/, ''));
+      continue;
+    }
     const file = /^\+\+\+ (?:b\/)?(.+?)\t?\r?$/.exec(row)?.[1];
     if (file) {
       lines = new Set();
       if (file !== '/dev/null') files.set(file, lines);
     }
-    const [, first, count = '1'] = /^@@ -\S+ \+(\d+)(?:,(\d+))? @@/.exec(row) ?? [];
-    if (first) for (let line = Number(first); line < Number(first) + Number(count); line += 1) lines.add(line);
+    const [, gone = '1', first, count = '1'] = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(row) ?? [];
+    if (first) {
+      part = { lines, first: Number(first), left: { '-': Number(gone), '+': Number(count) }, '-': [], '+': [] };
+      parts.push(part);
+      for (let line = part.first; line < part.first + Number(count); line += 1) lines.add(line);
+    }
+  }
+  const gone = new Set(parts.flatMap((one) => blocksOf(one['-'])).map(({ text }) => text));
+  for (const one of parts) {
+    const isSame = one['-'].length > 0 && asOne(one['-']) === asOne(one['+']);
+    const old = isSame ? [{ first: 0, last: one['+'].length - 1 }] : blocksOf(one['+']).filter(({ text }) => gone.has(text));
+    for (const { first, last } of old) for (let index = first; index <= last; index += 1) one.lines.delete(one.first + index);
   }
   return files;
 }
