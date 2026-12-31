@@ -2,9 +2,9 @@
  * Checks what an install and an update depend on outside this repository, and
  * what lapses on a date: the release GitHub calls latest, the npm launcher, the
  * site's star count, and the end dates of the domain and its certificates.
- * .github/workflows/integrations.yml runs it every day beside
- * scripts/check-integrations.mjs, and `npm run check:distribution` runs it by
- * hand. It holds no secret and needs no install. Every probe is a request a
+ * Here `npm run check:distribution` runs it by hand, and no workflow starts it.
+ * In the repo of the released app .github/workflows/integrations.yml runs it every
+ * day beside scripts/check-integrations.mjs. It holds no secret and needs no install. Every probe is a request a
  * stranger could make.
  *
  * None of these can break in a pull request, and none had anyone watching:
