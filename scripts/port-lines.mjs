@@ -348,8 +348,8 @@ export function answerForChanged({ rows, uncounted, problems, notSeen }) {
 export function changedHere(base) {
   const git = (...args) => execFileSync('git', ['-C', ROOT, ...args], { encoding: 'utf8', maxBuffer: MOST_OUTPUT });
   const mergeBase = git('merge-base', base, 'HEAD').trim();
-  // A user can set other letters before the paths, or none.
-  const changed = changedLines(git('diff', '--unified=0', '--no-color', '--no-ext-diff', '--find-renames', '--src-prefix=a/', '--dst-prefix=b/', mergeBase, '--', 'crates'));
+  // A user can set other letters before the paths, or none. Without -l0 Git looks for no more than 1000 files that moved.
+  const changed = changedLines(git('diff', '--unified=0', '--no-color', '--no-ext-diff', '--find-renames', '-l0', '--src-prefix=a/', '--dst-prefix=b/', mergeBase, '--', 'crates'));
   for (const file of git('ls-files', '--others', '--exclude-standard', '-z', '--', 'crates').split('\0').filter((one) => one.endsWith('.rs'))) {
     const count = fs.readFileSync(path.join(ROOT, file), 'utf8').split('\n').length;
     changed.set(file, new Set(Array.from({ length: count }, (_, index) => index + 1)));
