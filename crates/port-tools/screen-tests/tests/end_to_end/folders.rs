@@ -36,6 +36,13 @@ impl Data {
         Self(folder.to_owned())
     }
 
+    /// A home folder for the user of the program. It lies beside the data, because the port refuses to start when its data is around the
+    /// place where the real app of that user would have its own.
+    pub fn home(name: &str) -> Self {
+        let folder = format!("{name}-home-{}", std::process::id());
+        Self::in_folder(&std::env::temp_dir().join(folder))
+    }
+
     pub fn path(&self) -> &Path {
         &self.0
     }

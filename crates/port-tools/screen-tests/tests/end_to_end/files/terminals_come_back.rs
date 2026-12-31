@@ -104,6 +104,8 @@ type Window = (String, Value, Value);
 struct Run {
     recorder: Recorder,
     project: Project,
+    /// The user's home, with what Claude keeps. The program looks for a conversation there, wherever Claude's own folder is.
+    home: Data,
     data: Data,
 }
 
@@ -117,6 +119,7 @@ impl Run {
         Self {
             recorder,
             project: Project::new(name),
+            home: Data::home(name),
             data,
         }
     }
@@ -124,7 +127,7 @@ impl Run {
     /// Takes away what Claude kept of a conversation.
     #[track_caller]
     fn forget(&self, conversation: &str) {
-        let folder = self.data.path().join("claude-home/projects");
+        let folder = self.home.path().join(".claude/projects");
         let file = folder
             .join(self.project.claude_folder())
             .join(format!("{conversation}.jsonl"));
@@ -134,8 +137,14 @@ impl Run {
     #[track_caller]
     fn start(&self) -> App {
         let folder = self.project.claude_folder();
+        let home = self.home.path().display().to_string();
+        let claude = self.home.path().join(".claude").display().to_string();
         let how = Start {
-            environment: &[("MOCK_CLAUDE_TRANSCRIPT_FOLDER", folder.as_str())],
+            environment: &[
+                ("HOME", home.as_str()),
+                ("CLAUDE_CONFIG_DIR", claude.as_str()),
+                ("MOCK_CLAUDE_TRANSCRIPT_FOLDER", folder.as_str()),
+            ],
             ..Start::default()
         };
         App::start_with(&self.data, &how)

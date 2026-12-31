@@ -51,8 +51,7 @@ fn leaves_nothing() {
     set_timeout(90_000);
     let name = "nothing-leaves";
     let data = Data::new(name);
-    let home =
-        Data::in_folder(&std::env::temp_dir().join(format!("{name}-home-{}", std::process::id())));
+    let home = Data::home(name);
     let project = Project::new(name);
     data.write_settings(&json!({
         "developer": { "previewInspectionServer": true, "previewEvalEnabled": true },
