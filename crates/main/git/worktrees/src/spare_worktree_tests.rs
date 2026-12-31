@@ -5,7 +5,7 @@
 use super::*;
 use crate::test_support::{
     FakeWorktrees, FaultyDisk, LONG_ENOUGH, Log, Programs, Repository, branch_of, fake_worktrees,
-    fake_worktrees_starting, git_in, origin_waits_until,
+    fake_worktrees_starting, git_in, origin_waits_until, waits_until,
 };
 use futures_util::FutureExt;
 use kangentic_agent_common::Platform;
@@ -798,12 +798,22 @@ async fn a_claim_that_fails_leaves_nothing_of_the_spare() {
     assert!(fixture.claim().await.is_none());
     assert!(fixture.spares().is_empty() && fixture.records().is_empty());
     assert_eq!(fixture.worktrees_git_knows(), 1);
+    // The branch was made before the switch.
+    assert_eq!(fixture.repository.git(&["branch", "--list", BRANCH]), "");
     assert!(
         !fixture
             .fake
             .worktrees
             .is_worktree_creation_in_flight(&fixture.path_of(&spare))
     );
+
+    // Git refuses the branch.
+    fixture.build(&inputs()).await;
+    let lock = format!(".git/refs/heads/{BRANCH}.lock");
+    fixture.repository.write(&lock, "");
+    assert!(fixture.claim().await.is_none());
+    assert!(fixture.spares().is_empty() && fixture.records().is_empty());
+    std::fs::remove_file(fixture.repository.at(&lock)).unwrap();
 
     // Called off after the spare was spent.
     let spare = fixture.build(&inputs()).await;
@@ -1256,6 +1266,94 @@ async fn a_spare_takes_the_branch_while_origin_is_asked_and_moves_to_what_it_bri
     assert_eq!(git_in(tree, &["rev-parse", "HEAD"]).trim(), newest);
     assert_eq!(git_in(tree, &["branch", "--show-current"]).trim(), BRANCH);
     assert_eq!(git_in(tree, &["status", "--porcelain"]), "");
+}
+
+/// Claims a spare while origin's branch moves in the middle of the checkout that takes it. The spare is a commit
+/// behind the start that is known, so that checkout writes a file, and the file's filter lets origin answer and waits
+/// for the fetch to land.
+async fn claim_while_origin_moves_in_the_checkout(
+    script: &str,
+) -> (Fixture, Option<ClaimedSpare>, String) {
+    let origin = Repository::new();
+    origin.write(".gitignore", ".kangentic/\n.env\nruns.txt\n");
+    origin.write(".gitattributes", "filtered.txt filter=held\n");
+    origin.commit_file("first");
+    let mut fixture = Fixture::new();
+    fixture.repository = origin.clone_here();
+    fixture.repository.write(".env", "secret");
+    let inputs = SpareInputs {
+        init_script: script.to_owned(),
+        ..inputs()
+    };
+    fixture.build(&inputs).await;
+
+    let commit = |file: &str, contents: &str| {
+        origin.write(file, contents);
+        origin.commit(contents);
+        origin.git(&["rev-parse", "HEAD"]).trim().to_owned()
+    };
+    let known = commit("filtered.txt", "filtered");
+    fixture.repository.git(&["fetch", "-q", "origin", "main"]);
+    let newest = commit("first.txt", "newer");
+
+    let has_moved = format!("[ \"$(git rev-parse refs/remotes/origin/main)\" != {known} ]");
+    // The spare's folder is three below the project's.
+    let smudge = format!("touch ../../../let-go; {}; cat", waits_until(&has_moved));
+    fixture
+        .repository
+        .git(&["config", "filter.held.smudge", &smudge]);
+    fixture
+        .repository
+        .git(&["config", "filter.held.clean", "cat"]);
+    origin_waits_until(&fixture.repository, "[ -e let-go ]");
+    fixture.fake.clock.advance(60_000);
+
+    let outcomes = Arc::new(Mutex::new(Vec::new()));
+    let told = Arc::clone(&outcomes);
+    let claim = SpareClaim {
+        inputs,
+        on_fetch_outcome: Some(Arc::new(move |outcome: &FetchIfStaleOutcome| {
+            told.lock().unwrap().push(outcome.clone());
+        })),
+        ..fixture.claim_of()
+    };
+    let claimed = tokio::time::timeout(LONG_ENOUGH, fixture.pool.claim(claim))
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(
+        fixture.repository.exists("let-go"),
+        "the filter did not run"
+    );
+    assert_eq!(*outcomes.lock().unwrap(), [FetchIfStaleOutcome::Fetched]);
+    (fixture, claimed, newest)
+}
+
+/// Git's `switch -c` reads the start twice, for the files and for the branch. A fetch in between left the branch at
+/// the new commit with the files of the old one, so that the task's next commit would have undone origin's.
+#[tokio::test]
+async fn a_fetch_that_lands_in_the_checkout_of_a_claim_is_not_undone_by_its_files() {
+    let (_fixture, claimed, newest) = claim_while_origin_moves_in_the_checkout(SCRIPT).await;
+    let claimed = claimed.unwrap().result;
+    let tree = &claimed.worktree_path;
+    assert_eq!(git_in(tree, &["status", "--porcelain"]), "");
+    assert_eq!(git_in(tree, &["rev-parse", "HEAD"]).trim(), newest);
+    assert_eq!(claimed.fork_point_sha, Some(newest));
+    let upstream = format!("{BRANCH}@{{upstream}}");
+    assert_eq!(
+        git_in(tree, &["rev-parse", "--abbrev-ref", &upstream]).trim(),
+        "origin/main"
+    );
+}
+
+/// The same, where the script changed a file that the newest commit changes too.
+#[tokio::test]
+async fn a_fetch_that_lands_in_the_checkout_does_not_hide_what_is_in_the_way() {
+    let changing = "echo changed> first.txt";
+    let (fixture, claimed, _) = claim_while_origin_moves_in_the_checkout(changing).await;
+    assert!(claimed.is_none());
+    assert_eq!((fixture.spares().len(), fixture.records().len()), (0, 0));
+    assert_eq!(fixture.repository.git(&["branch", "--list", BRANCH]), "");
 }
 
 /// The next open of the project discards the spare, so it is no failure.
