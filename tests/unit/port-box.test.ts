@@ -515,6 +515,7 @@ describe('port-box.mjs', () => {
     expect(() => readArguments(['ignored', '3/2'])).toThrow('outside 1 to 2');
     expect(readArguments(['ignored', 'kangentic-app', '--devtools']).inside).toEqual(['kangentic-app', '--devtools']);
     expect(readArguments(['specs', 'devtools-sessions', '--devtools']).inside).toEqual(['devtools-sessions', '--devtools']);
+    expect(readArguments(['proof', 'devtools-sessions', '--devtools'])).toEqual({ what: 'proof', inside: ['devtools-sessions', '--devtools'] });
     expect(readArguments(['test', '--devtools']).inside).toEqual(['--devtools']);
     expect(readArguments(['test', 'git-core', '--oldest-git']).inside).toEqual(['git-core', '--oldest-git']);
     expect(readArguments(['lines'])).toEqual({ what: 'lines', inside: [] });

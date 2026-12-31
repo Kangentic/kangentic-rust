@@ -22,6 +22,9 @@ mod config_changes;
 mod conversation_memory_search;
 mod copilot_activity_detection;
 mod cursor_activity_detection;
+mod devtools_inspection;
+mod devtools_page;
+mod devtools_sessions;
 mod done_worktree_lifecycle;
 mod finished_task_record;
 mod gemini_activity_detection;
@@ -105,6 +108,9 @@ pub const FILES: &[(&str, &File)] = &[
         "cursor_activity_detection",
         &cursor_activity_detection::FILE,
     ),
+    ("devtools_inspection", &devtools_inspection::FILE),
+    ("devtools_page", &devtools_page::FILE),
+    ("devtools_sessions", &devtools_sessions::FILE),
     ("done_worktree_lifecycle", &done_worktree_lifecycle::FILE),
     ("finished_task_record", &finished_task_record::FILE),
     (

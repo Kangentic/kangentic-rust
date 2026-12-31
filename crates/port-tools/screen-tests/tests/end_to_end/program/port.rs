@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
 use kangentic_browser_page::{Browser, Context, ContextOptions, Page};
@@ -15,8 +15,9 @@ use serde_json::{Value, json};
 use super::parts::parts;
 use super::started::Started;
 use super::{END, LOAD, Setup, dark};
+use crate::http::encoded;
 use crate::page::{Ears, browser, ears};
-use crate::steps::{from_script, left};
+use crate::steps::{from_script, has_tools, left};
 
 /// A page that nobody looks at goes on drawing.
 const KEEP_DRAWING: &[&str] = &[
@@ -77,18 +78,22 @@ fn port_of(asked: &Receiver<Asked>) -> Option<u64> {
     }
 }
 
+/// Where Chromium answers the tools for developers. All programs of a run have the same, because they share their browser.
+fn tools_port() -> Result<u16, String> {
+    static PORT: OnceLock<std::io::Result<u16>> = OnceLock::new();
+    let port = PORT.get_or_init(|| {
+        let free = std::net::TcpListener::bind("127.0.0.1:0")?;
+        Ok(free.local_addr()?.port())
+    });
+    port.as_ref()
+        .copied()
+        .map_err(|error| format!("no port for the tools: {error}"))
+}
+
 /// Where the page of a window is. `scripts/port-spec/box-page.mjs` reads it.
 fn address(page: u64, arguments: &Value) -> Result<String, String> {
     let server = parts().server.as_ref().ok_or("nobody serves the page")?;
-    // Each byte that is no letter and no digit, so that no name has to be known here.
-    let arguments: String = arguments
-        .to_string()
-        .bytes()
-        .map(|byte| match byte {
-            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' => char::from(byte).to_string(),
-            byte => format!("%{byte:02X}"),
-        })
-        .collect();
+    let arguments = encoded(&arguments.to_string());
     Ok(format!("{server}?page={page}&arguments={arguments}"))
 }
 
@@ -123,7 +128,18 @@ impl Port {
         let started = (|| {
             let port = port_of(&asked)
                 .ok_or_else(|| format!("its window never said its port:\n{}", window.said()))?;
-            let browser = browser(false, KEEP_DRAWING, &[]);
+            let tools = if has_tools() {
+                Some(tools_port()?)
+            } else {
+                None
+            };
+            let switch = tools.map(|port| format!("--remote-debugging-port={port}"));
+            let switches: Vec<&str> = KEEP_DRAWING
+                .iter()
+                .copied()
+                .chain(switch.as_deref())
+                .collect();
+            let browser = browser(false, &switches, &[]);
             let context = browser
                 .new_context(ContextOptions {
                     viewport: (1920, 1080),
@@ -131,9 +147,9 @@ impl Port {
                     ..ContextOptions::default()
                 })
                 .map_err(|error| error.to_string())?;
-            Ok::<_, String>((port, browser, context))
+            Ok::<_, String>((port, tools, browser, context))
         })();
-        let (port, browser, context) = match started {
+        let (port, tools, browser, context) = match started {
             Ok(started) => started,
             Err(error) => {
                 drop(window);
@@ -167,6 +183,10 @@ impl Port {
         if let Err(error) = inner.open(MAIN, &language(&inner.data)) {
             port.close();
             return Err(error);
+        }
+        if let (Some(tools), Some(main)) = (tools, port.pages().first()) {
+            let address = format!("ws://127.0.0.1:{tools}/devtools/page/{}", main.id());
+            held(&inner.window).tell(&json!({ "tools": address }).to_string());
         }
         std::thread::spawn(move || inner.answer(&asked));
         Ok(port)
@@ -239,13 +259,12 @@ impl Inner {
     fn answer(&self, asked: &Receiver<Asked>) {
         for asked in asked {
             match asked {
-                Asked::Close(MAIN) => self.close(),
-                Asked::Close(page) => self.close_page(page),
+                Asked::Close(page) => self.close_window(page),
                 Asked::Line(line) => {
                     // What else the program prints is for whoever reads a failure.
                     let told: Value = serde_json::from_str(&line).unwrap_or_default();
                     if let Some(page) = told["close"].as_u64() {
-                        self.close_page(page);
+                        self.close_window(page);
                     } else if let Some(page) = told["open"]["page"].as_u64()
                         && let Err(error) = self.open(page, &told["open"]["arguments"])
                     {
@@ -259,7 +278,10 @@ impl Inner {
         }
     }
 
-    fn close_page(&self, number: u64) {
+    fn close_window(&self, number: u64) {
+        if number == MAIN {
+            return self.close();
+        }
         let page = {
             let mut pages = held(&self.pages);
             let place = pages.iter().position(|(known, _)| *known == number);

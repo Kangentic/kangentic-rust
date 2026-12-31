@@ -205,6 +205,25 @@ async fn a_window_that_the_core_opens_has_a_way_of_its_own() {
     assert!(other.read().await["refused"].is_string());
 }
 
+#[tokio::test]
+async fn whoever_has_the_browser_hears_that_a_window_closes() {
+    let mut core = core().await;
+    let closes = [
+        (1, json!({ "page": 3, "act": "close" }), 3),
+        // The tools for developers end the app by its main window.
+        (2, json!({ "page": null, "act": "close" }), 0),
+    ];
+    for (id, with, page) in closes {
+        let ask = json!({ "id": id, "call": { "do": "onWindow", "with": with } });
+        core.asks.change(|state| {
+            state["waiting"].as_array_mut().unwrap().push(ask.clone());
+            (vec![ask], ())
+        });
+        let told = tokio::time::timeout(Duration::from_secs(10), core.told.recv());
+        assert_eq!(told.await.unwrap(), Some(json!({ "close": page })));
+    }
+}
+
 impl Core {
     fn ask_panes(&self, id: u32, ask: &Value) {
         let call = json!({ "do": "pane", "with": { "line": "one", "ask": ask } });

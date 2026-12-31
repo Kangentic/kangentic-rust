@@ -8,6 +8,7 @@ use serde_json::{Map, Value, json};
 use crate::board::{
     column_id, create_project, create_task, move_task, set_default_agent, task_id, wait_for_board,
 };
+use crate::expect::poll;
 use crate::folders::{Data, Project, mock};
 use crate::page::Page;
 use crate::program::{App, Start};
@@ -118,6 +119,20 @@ impl Desk {
         let task = task_id(&self.page, title);
         move_task(&self.page, &task, column);
         task
+    }
+
+    /// Says that the agent of a session has started, as Claude's hook does, and waits until the program has read it.
+    #[track_caller]
+    pub fn mark_agent_started(&self, session: &str) {
+        let file = self.session_folder(session).join("events.jsonl");
+        write_event(&file, json!({ "type": "session_start" }));
+        let has_read = || {
+            let events: Vec<Value> = self
+                .page
+                .read("(id) => window.electronAPI.sessions.getEvents(id)", session);
+            events.iter().any(|event| event["type"] == "session_start")
+        };
+        poll(has_read).timeout(10_000).to_be(true);
     }
 
     fn sessions(&self) -> PathBuf {

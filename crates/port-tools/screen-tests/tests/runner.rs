@@ -22,7 +22,8 @@ pub use proof::prove;
 use crate::counted::{take_counted, uncounted};
 use crate::page::{Said, are_browsers_well, close_browsers, picture_as, take_said};
 use crate::steps::{
-    Failure, apart, attempt, from_script, is_over, keep_failures, set_failing, start_limit,
+    Failure, apart, attempt, from_script, has_tools, is_over, keep_failures, set_failing,
+    start_limit,
 };
 
 // `CASE_TIME` is what a case may take, and what may be made for all cases of a file.
@@ -65,6 +66,7 @@ pub struct File {
     order: Order,
     /// What a case may take.
     time: Duration,
+    needs_tools: bool,
 }
 
 impl File {
@@ -73,6 +75,7 @@ impl File {
             cases,
             order,
             time: CASE_TIME,
+            needs_tools: false,
         }
     }
 
@@ -88,6 +91,14 @@ impl File {
     /// Another time for each case of the file.
     pub const fn lasting(self, time: Duration) -> Self {
         Self { time, ..self }
+    }
+
+    /// Its cases ask for the tools for developers, so they are skipped on a program without them.
+    pub const fn with_tools(self) -> Self {
+        Self {
+            needs_tools: true,
+            ..self
+        }
     }
 
     pub const fn sharing(cases: &'static [Case]) -> Self {
@@ -236,6 +247,7 @@ fn play_in(files: &[Chosen], output: PathBuf, workers: usize) -> bool {
     };
     // Those of the last run would be taken for those of this one.
     let _ = fs::remove_dir_all(run.output.join("failures"));
+    fs::create_dir_all(&run.output).expect("a folder for the results");
     let mut stretches = Vec::new();
     for (file, chosen) in files.iter().enumerate() {
         let size = chosen.stretch(workers);
@@ -266,7 +278,7 @@ fn play_in(files: &[Chosen], output: PathBuf, workers: usize) -> bool {
     outcomes
         .iter()
         .flatten()
-        .all(|outcome| outcome["status"] == "passed")
+        .all(|outcome| outcome["status"] == "passed" || outcome["status"] == "skipped")
 }
 
 impl Run<'_> {
@@ -277,6 +289,10 @@ impl Run<'_> {
             cases,
         } = &self.files[file];
         let MadeCase { name, test } = &cases[place];
+        if how.needs_tools && !has_tools() {
+            let outcome = json!({ "name": name, "status": "skipped", "ms": 0, "errors": [] });
+            return self.keep(file, place, outcome);
+        }
         let spec = name_of(&wanted.spec);
         let kept = self
             .output

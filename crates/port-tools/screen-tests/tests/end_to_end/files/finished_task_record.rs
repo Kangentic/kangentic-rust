@@ -2,11 +2,11 @@
 //! it was about. The core answers here, not a stand-in.
 use std::fs;
 
-use serde_json::{Value, json};
+use serde_json::json;
 
-use crate::agents::{Desk, write_event};
+use crate::agents::Desk;
 use crate::board::{column_id, done_column, move_task, wait_for_board};
-use crate::expect::{expect, poll};
+use crate::expect::expect;
 use crate::locator::{Find, Role};
 use crate::runner::File;
 use crate::sessions::wait_for_task_session;
@@ -17,19 +17,6 @@ pub const FILE: File = File::free(&[(
 )]);
 
 const TITLE: &str = "A task that is over";
-
-/// Says that the agent of a session has started, as Claude's hook does, and waits until the program has read it.
-fn mark_agent_started(desk: &Desk, session: &str) {
-    let file = desk.session_folder(session).join("events.jsonl");
-    write_event(&file, json!({ "type": "session_start" }));
-    let has_read = || {
-        let events: Vec<Value> = desk
-            .page
-            .read("(id) => window.electronAPI.sessions.getEvents(id)", session);
-        events.iter().any(|event| event["type"] == "session_start")
-    };
-    poll(has_read).timeout(10_000).to_be(true);
-}
 
 /// What Claude's status line reports. The window lists only a run that said what it used, and the mock says nothing.
 fn report_usage(desk: &Desk, session: &str) {
@@ -54,7 +41,7 @@ fn shows_its_record() {
     let planning = column_id(page, "Planning");
     let task = desk.task_in(TITLE, "What it was about", &planning);
     let session = wait_for_task_session(page, &task, 15_000);
-    mark_agent_started(&desk, &session);
+    desk.mark_agent_started(&session);
     report_usage(&desk, &session);
     let usage = page.locator(&format!(
         "[data-task-id=\"{task}\"] [data-testid=\"usage-bar\"]"

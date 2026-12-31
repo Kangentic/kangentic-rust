@@ -6,6 +6,7 @@
  *   node scripts/port-box.mjs proof <names>                 plays the proof in the test container. Each names an old file and its new one
  *
  *   --only <break>  plays only this broken app, to look at one that differs
+ *   --devtools      plays both programs with the tools for developers, which the `devtools-*` files need
  *   --write <file>  for a part of the run on GitHub: writes what it found there, and ends with 0 also when files differ
  *   --join <folder> for the end of that run: makes one list of what the parts wrote, and ends with 0 only when each file is proven
  *
@@ -155,10 +156,11 @@ export function move(pair) {
 }
 
 export function readArguments(given) {
-  const wishes = { words: [], only: null, write: null, join: null, move: null };
+  const wishes = { words: [], devtools: false, only: null, write: null, join: null, move: null };
   for (let place = 0; place < given.length; place += 1) {
     const word = given[place];
     if (!word.startsWith('--')) wishes.words.push(word);
+    else if (word === '--devtools') wishes.devtools = true;
     else if (['--only', '--write', '--join', '--move'].includes(word)) wishes[word.slice(2)] = given[place += 1] ?? '';
     else throw new Error(`There is no option ${word}`);
   }
@@ -249,7 +251,7 @@ export async function judge(pairs, found, { names, leftOut, playOnce, only = nul
 
 /** Plays the pairs, and gives back what it found of each: `{ old, new, problems, unnoticed, leftOut, tried, minutes }`. `tried` is on how many cases
  * the broken pages were tried. */
-async function prove(pairs, { only }) {
+async function prove(pairs, { only, devtools: withTools }) {
   const found = new Map(pairs.map((pair) => [pair.new, { ...pair, problems: [], unnoticed: [], leftOut: [], tried: 0, ms: 0 }]));
 
   for (const pair of pairs) {
@@ -265,8 +267,8 @@ async function prove(pairs, { only }) {
     if (!isTestBox()) throw new Error('This starts agents, so it plays in the test container only: node scripts/port-box.mjs proof');
     const targetFolder = () => cargoMetadata().target_directory;
     const programs = {
-      port: await programFor(ROOT, { isOriginal: false, targetFolder }),
-      original: await programFor(ROOT, { isOriginal: true, targetFolder }),
+      port: await programFor(ROOT, { isOriginal: false, targetFolder, withTools }),
+      original: await programFor(ROOT, { isOriginal: true, targetFolder, withTools }),
     };
     const output = path.join(ROOT, 'dist', 'port-spec', 'same-tests');
     const endTurn = takeTurn(path.join(ROOT, 'dist', 'port-spec'));

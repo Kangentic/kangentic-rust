@@ -59,6 +59,7 @@ describe('screen tests in Rust', () => {
     expect(casesIn('pub const FILE: File = File::free(&[(\n    "one [alone]",\n    alone,\n)]);\n')).toEqual(['one [alone]']);
     expect(casesIn('pub const FILE: File = File::free(&[("short", short)]);\n')).toEqual(['short']);
     expect(casesIn('pub const FILE: File = File::free(&[("in a part", part::inner::short)]);\n')).toEqual(['in a part']);
+    expect(casesIn('pub const FILE: File = File::free(&[(\n    "with more",\n    more,\n)])\n.with_tools();\n')).toEqual(['with more']);
     expect(casesIn('fn main() {}')).toEqual([]);
   });
 
@@ -71,7 +72,7 @@ describe('screen tests in Rust', () => {
     expect(files.length).toBeGreaterThan(0);
     for (const name of files) {
       const text = fs.readFileSync(path.join(ROOT, folder, name), 'utf8');
-      const rows = /^pub const FILE[\s\S]*?\]\);$/m.exec(text)?.[0].match(/(?:^ {4}\(".*|^ {4}\(|&\[\(.*)$/gm) ?? [];
+      const rows = /^pub const FILE[\s\S]*?\]\)(?:;|\r?\n\.\w+\(.*\);)$/m.exec(text)?.[0].match(/(?:^ {4}\(".*|^ {4}\(|&\[\(.*)$/gm) ?? [];
       expect(casesIn(text), name).toHaveLength(rows.length);
       expect(rows.length, name).toBeGreaterThan(0);
       expect(list).toContain(`("${name.slice(0, -3)}",&${name.slice(0, -3)}::FILE)`);
@@ -405,6 +406,7 @@ describe('screen tests in Rust', () => {
       }
       expect(() => readProofArguments(['toast', '--only', 'no push arrives', '--write', 'x.json'])).toThrow('nothing is proven');
       expect(() => readProofArguments(['toast', '--rounds', '1'])).toThrow('There is no option');
+      expect(readProofArguments(['devtools-page', '--devtools'])).toMatchObject({ words: ['devtools-page'], devtools: true });
       expect(() => readProofArguments([])).toThrow('Name a file');
     });
 

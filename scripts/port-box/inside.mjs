@@ -14,7 +14,7 @@
 //                    runs both each time
 //   specs [groups or files] [switches of port-spec.mjs]   plays end to end files of the original, or with --screens the
 //                    files of the screens, on a page that was built outside
-//   proof <files>    whether end to end files in Rust can take the place of the old ones (scripts/port-spec/same-tests.mjs)
+//   proof <files> [--devtools]   whether end to end files in Rust can take the place of the old ones (scripts/port-spec/same-tests.mjs)
 //   window [parts]    drives the real window. window.mjs has the parts
 //   package          builds the deb and the rpm, and compares what is in them with the list
 //   bench [steps] [--rounds=3] [--profile]   counts how many busy agents the original and the port carry (scripts/port-bench/ladder.mjs).
@@ -637,10 +637,10 @@ async function tools(...words) {
 }
 
 /** Whether end to end files in Rust can take the place of the old ones. */
-async function proof(...files) {
-  if (!await portForSpecs([])) return 2;
+async function proof(...words) {
+  if (!await portForSpecs(words)) return 2;
   const { status, text } = await shown('xvfb-run', [
-    '-a', process.execPath, path.join('scripts', 'port-spec', 'same-tests.mjs'), ...files, '--write', '/box/out/proof.json',
+    '-a', process.execPath, path.join('scripts', 'port-spec', 'same-tests.mjs'), ...words, '--write', '/box/out/proof.json',
   ], { CI: '1' });
   write([text]);
   return status ?? 2;

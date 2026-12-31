@@ -24,6 +24,7 @@ mod steps;
 mod agents;
 mod board;
 mod folders;
+mod http;
 mod processes;
 mod program;
 mod recorder;
@@ -35,6 +36,7 @@ mod terminal_text;
 #[path = "../counted.rs"]
 mod counted;
 
+mod devtools;
 mod echoes;
 mod files;
 #[path = "../runner.rs"]
@@ -58,7 +60,8 @@ fn main() -> ExitCode {
         );
         runner::prove();
         terminal_text::prove();
-        tools::prove();
+        http::prove();
+        devtools::prove();
         program::prove();
         return ExitCode::SUCCESS;
     }

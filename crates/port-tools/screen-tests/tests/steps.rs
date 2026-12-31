@@ -43,6 +43,11 @@ pub fn from_script(name: &str) -> String {
     })
 }
 
+/// Whether the program that is played has the tools for developers. `--devtools` of the script asks for them.
+pub fn has_tools() -> bool {
+    std::env::var("PORT_SPEC_TOOLS").is_ok_and(|tools| !tools.is_empty())
+}
+
 /// The folder of the repository. The program can come from another computer, so it is no path of the build.
 pub fn root() -> &'static Path {
     static ROOT: OnceLock<PathBuf> = OnceLock::new();

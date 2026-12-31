@@ -136,7 +136,25 @@ impl App {
     /// Whether the window of this page is still open.
     #[track_caller]
     pub fn has(&self, page: &Page) -> bool {
-        must("the open pages", self.browser().has(page.engine()))
+        let browser = self.browser();
+        match browser.has(page.engine()) {
+            // 0.74.0 takes its browser along when it ends.
+            Err(_) if !browser.is_connected() => false,
+            has => must("the open pages", has),
+        }
+    }
+
+    /// Waits until the program itself has closed the window of this page.
+    #[track_caller]
+    pub fn wait_until_closed(&self, page: &Page, limit: u64) {
+        let end = Instant::now() + Duration::from_millis(limit).min(left());
+        while self.has(page) {
+            assert!(
+                Instant::now() < end,
+                "after {limit} ms the window is still open"
+            );
+            std::thread::sleep(Duration::from_millis(50));
+        }
     }
 
     fn browser(&self) -> &kangentic_browser_page::Browser {

@@ -256,13 +256,14 @@ function keepLogs(spec: string, { data }: Home): void {
   fs.appendFileSync(path.join(output, 'logs.txt'), `== ${spec}\n${lines.sort().join('\n')}\n`);
 }
 
-/** A page for each window the core opens beside the main one, for as long as it wants it. */
-function openFurtherPages(context: BrowserContext, window: Awaited<ReturnType<typeof startBoxWindow>>, server: number): void {
+/** A page for each window the core opens beside the main one, for as long as it wants it. The main one has the number 0. */
+function openFurtherPages(context: BrowserContext, window: Awaited<ReturnType<typeof startBoxWindow>>, server: number, closeMain: () => void): void {
   const pages = new Map<number, Promise<Page>>();
   window.onAsk((told: { open?: { page: number; arguments: string[] }; close?: number }) => {
     const { open, close } = told;
+    if (close === 0) closeMain();
     // One that fails does so because the browser is closing.
-    if (close !== undefined) void pages.get(close)?.then((page) => page.close()).catch(() => undefined);
+    if (close) void pages.get(close)?.then((page) => page.close()).catch(() => undefined);
     if (!open) return;
     const opening = context.newPage();
     pages.set(open.page, opening);
@@ -350,7 +351,7 @@ async function launchPortInBox(options: LaunchOptions, home: Home, executable: s
     const page = await context.newPage();
     main = page;
     if (toolsPort) window.tools(await toolsAddress(context, page, toolsPort));
-    openFurtherPages(context, window, server.port);
+    openFurtherPages(context, window, server.port, () => { void one.close(); });
     const language = languageOf(home);
     await page.goto(language.length > 0 ? pageAddress(server.port, { page: 0, arguments: language }) : `http://localhost:${server.port}/`);
     return standIn({ page, context, child: window.child, isVm: true, close: () => one.close() });
