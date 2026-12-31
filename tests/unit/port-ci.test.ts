@@ -255,7 +255,7 @@ describe('the workflow file', () => {
     expect(cacheJobs.map(({ id }) => id)).toEqual(['compiled', 'compiled-pages', 'image', 'chromium']);
     expect(jobsIn(partWorkflow).map(({ id }) => id)).toEqual(['linux', 'window', 'windows', 'window-page', 'window-windows', 'proof-pages', 'proof-app', 'proof-program', 'proof-parts', 'proof']);
     expect(jobsIn(nightlyWorkflow).map(({ id }) => id)).toEqual(['unit-tests-macos', 'lines-linux', 'lines-windows', 'lines', 'breaks', 'own-parts', 'electron-unit-tests', 'electron-ui-tests', 'electron-e2e-tests', 'web-demo', 'window-page', 'window-windows', 'chromium-age']);
-    expect(jobsIn(installerWorkflow).map(({ id }) => id)).toEqual(['allowed', 'pages', 'linux', 'others', 'old-app', 'moves-linux', 'moves-windows']);
+    expect(jobsIn(installerWorkflow).map(({ id }) => id)).toEqual(['allowed', 'pages', 'linux', 'others', 'old-app', 'moves-linux', 'moves-windows', 'moves-macos']);
   });
 
   it('names each action of others by its full hash', () => {
@@ -912,12 +912,35 @@ describe('an installer for users', () => {
   it('waits for that answer in every job', () => {
     const [first, ...others] = jobsIn(installerWorkflow);
     expect(first.body).toContain('run: node scripts/port-ci/may-ship.mjs');
-    // A condition with a status function would let a job run after a no.
-    for (const { needs, condition } of [first, ...others]) expect([needs.includes('allowed'), condition]).toEqual([needs.length > 0, '']);
+    expect(first).toMatchObject({ needs: [], condition: '' });
+    // A condition with a status function would let a job run after a no. These ask only which system a trial is of.
+    const conditions = Object.fromEntries(others.map(({ id, condition }) => [id, condition]));
+    const [two, one] = ["inputs.system != 'linux'", (system: string) => `inputs.system == 'all' || inputs.system == '${system}'`] as const;
+    const either = (system: string) => `inputs.whom == 'users' || ${system}`;
+    expect(conditions).toEqual({
+      pages: either(two), linux: either(one('linux')), others: either(two), 'old-app': '',
+      'moves-linux': either(one('linux')), 'moves-windows': either(one('windows')), 'moves-macos': either(one('macos')),
+    });
     expect(others.every(({ needs }) => needs.includes('allowed'))).toBe(true);
     expect(installerWorkflow).not.toContain('continue-on-error');
     // Those of the night that hold the lines and the Mac have to be in the run it asks for.
     expect(jobsIn(nightlyWorkflow).every(({ condition }) => condition === '')).toBe(true);
+  });
+
+  it('leaves a system out only of a trial', () => {
+    const left = [...installerWorkflow.matchAll(/^ {10}- os: (.*)$/gm)].map(([, value]) => value);
+    expect(left).toHaveLength(5);
+    for (const value of left) expect(value).toMatch(/^\$\{\{ inputs\.whom != 'users' && .* && '[\w.-]+' \|\| 'none' \}\}$/);
+    const computers = jobsIn(installerWorkflow).map(({ body }) => {
+      const matrix = /^ {6}matrix:\n((?: {8}.*\n)+)/m.exec(body)?.[1] ?? '';
+      const lists = [...matrix.matchAll(/^ {8}\w+: \[(.*)\]$/gm)].map(([, values]) => values.split(', '));
+      const all = lists.reduce((total, values) => total * values.length, 1);
+      const macs = /runs-on: macos/.test(body) ? 1 : lists.flat().includes('macos-15') ? all / lists.find((values) => values.includes('macos-15'))!.length : 0;
+      return { all, macs };
+    });
+    const sum = (of: 'all' | 'macs') => computers.reduce((total, one) => total + one[of], 0);
+    expect([sum('all'), sum('macs')]).toEqual([15, 4]);
+    expect(installerWorkflow).toContain('# It costs fifteen computers, and four of them are Macs, three at once.');
   });
 });
 

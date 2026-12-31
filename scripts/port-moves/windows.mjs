@@ -25,9 +25,9 @@ import { FEED_PORT, namesOfThePort } from '../port-old-app.mjs';
 import { releaseFile } from '../port-release-files.mjs';
 import { powershell, quote, THROWAWAY } from '../port-sign-windows.mjs';
 import { loadProtocol, startRelay } from '../port-tools/relay.mjs';
-import { readDatabase } from '../port-tools/stored.mjs';
 import { makeFeed, startFeed, tellLogs } from './feed.mjs';
-import { fillOldApp, installUpdate, LONGEST_UPDATE_MS, loadUpdate, makeFolders, OLD_VERSION, openOldApp, PAUSED, phoneConnects, phoneFiles, startGitLab, WAITS } from './old-app.mjs';
+import { fillOldApp, installUpdate, LONGEST_UPDATE_MS, loadUpdate, makeFolders, OLD_VERSION, openOldApp, PAUSED, phoneConnects, startGitLab, WAITS } from './old-app.mjs';
+import { hasAll } from './what-stays.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PAGE_BY_NAMES = path.join(ROOT, 'scripts', 'port-ci', 'window-hand', 'page-by-names.ps1');
@@ -130,19 +130,6 @@ function isInstalled(version) {
   execFileSync('node', ['scripts/port-check-signed.mjs', '--as=throwaway', place], { cwd: ROOT, stdio: 'inherit' });
 }
 
-/** What the person had, as it lies on the disk. */
-function isAllThere(made) {
-  const file = path.join(data, 'projects', `${made.project}.db`);
-  const { tasks, sessions } = readDatabase(file, (database) => ({
-    tasks: database.prepare('SELECT title FROM tasks ORDER BY title').all().map(({ title }) => title),
-    sessions: database.prepare('SELECT id, task_id, status FROM sessions').all().map((row) => ({ ...row })),
-  }));
-  assert.deepEqual(tasks, [WAITS, PAUSED].sort());
-  assert.deepEqual(sessions, [{ id: made.session, task_id: made.task, status: 'suspended' }]);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(data, 'config.json'), 'utf8')).showTaskPriority, false, 'the setting');
-  assert.deepEqual(phoneFiles(data), made.phoneFiles, 'the files of the phone');
-}
-
 /** The gate lets nothing pass that Windows would warn of. It is tried on files that it has to refuse. */
 function gateRefuses() {
   const refused = (file) => {
@@ -210,7 +197,7 @@ try {
   await boardShows();
   isInstalled(versions.next);
   assert.deepEqual(shortcuts(), { Desktop: '', Programs: program }, 'the shortcut that the person took away');
-  isAllThere(made);
+  hasAll(data, made);
   await phoneConnects({ opener, product, data, relay, phone: made.phone, env });
   say(`${versions.next} took its place and opened by itself, with all that was there. The phone connected with no new pairing`);
   await stop();
@@ -232,7 +219,7 @@ try {
   isInstalled(versions.next);
   start();
   await boardShows();
-  isAllThere(made);
+  hasAll(data, made);
   say(`${versions.this} installed ${versions.next} once its window was closed, and opened nothing`);
   await stop();
 
@@ -252,7 +239,7 @@ try {
   await until('the old window to end', () => !running().some(({ pid }) => pid === before.pid), LONGEST_UPDATE_MS);
   await boardShows();
   isInstalled(versions.next);
-  isAllThere(made);
+  hasAll(data, made);
   say(`${versions.this} installed ${versions.next} when the person asked for it, and opened again`);
   await stop();
 
@@ -260,7 +247,7 @@ try {
   // It goes on from a copy of itself.
   await until('the app to be gone', () => !fs.existsSync(program) && registry(`${UNINSTALL}\\${product}`) === null, LONGEST_INSTALL_MS);
   assert.deepEqual(shortcuts(), { Desktop: '', Programs: '' });
-  isAllThere(made);
+  hasAll(data, made);
   makeFeed(feed, OLD_VERSION);
   runInstaller(installers.old);
   const port = await freePort();

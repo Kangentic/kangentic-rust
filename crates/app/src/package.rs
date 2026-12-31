@@ -1,7 +1,7 @@
 //! The package command: builds the installer of this system, opens it, and compares what is in it with the list in
 //! `shipped.rs`. Tauri's bundler makes the one of Windows and of macOS, and `linux.rs` the two of Linux.
 //!
-//! It signs with nobody's name, sends nothing and installs nothing.
+//! It signs when it is asked to (`signing.rs`), sends nothing and installs nothing.
 
 mod chromium;
 mod libraries;
@@ -152,6 +152,8 @@ pub fn run(
     }
     if cfg!(windows) {
         check_libraries(&files, without_runtime)?;
+    }
+    if cfg!(not(target_os = "linux")) {
         // Before anybody looks at what is in them, because a signature is a part of the file.
         signer.sign(checkout, &files)?;
     }
@@ -177,7 +179,7 @@ pub fn run(
         let shipped = made.join(shipped::CHROMIUM_PROGRAM);
         release.take(&release.built(shipped::CHROMIUM_PROGRAM), Some(&shipped))?;
         let mut parts = chromium.parts_of_mac(&made, &shipped, APP_ID)?;
-        // For this Mac alone. An app with parts of Chromium does not start unsigned.
+        // For this Mac alone. An app with parts of Chromium does not start unsigned. The signer puts a name in its place.
         parts["signingIdentity"] = json!("-");
         told["bundle"]["macOS"] = parts;
     }
@@ -210,6 +212,10 @@ pub fn run(
         let mut bundler = tools.bundler(checkout, &settings, signer)?;
         release.tell_bundler(&mut bundler);
         finish(bundler, "tauri")?;
+        if cfg!(target_os = "macos") {
+            let app = bundles.join("macos").join(format!("{PRODUCT}.app"));
+            signer.pack_mac(checkout, &app, &bundles)?;
+        }
     }
     let mut installers = Vec::new();
     find_installers(&bundles, &mut installers)
@@ -222,10 +228,20 @@ pub fn run(
     for installer in &installers {
         say_size("The installer", installer);
         let opened = target.join("package").join("opened");
-        check_installer(&tools, installer, &opened, &expected, without_runtime)?;
-        if cfg!(windows) {
-            signer.check(checkout, &[installer, &opened])?;
-        }
+        let is_signed = |opened: &Path| {
+            if cfg!(target_os = "linux") {
+                return Ok(());
+            }
+            signer.check(checkout, &[installer, opened])
+        };
+        check_installer(
+            &tools,
+            installer,
+            &opened,
+            &expected,
+            without_runtime,
+            is_signed,
+        )?;
     }
     release.finish()?;
     println!(
@@ -291,10 +307,11 @@ impl Tools {
             command.arg("--no-sign");
         }
         command.arg("--bundles");
-        command.arg(if cfg!(target_os = "macos") {
-            "dmg"
-        } else {
-            "nsis"
+        command.arg(match (cfg!(target_os = "macos"), signer.signs()) {
+            (false, _) => "nsis",
+            (true, false) => "dmg",
+            // The bundler takes the app away again when nobody asked for it.
+            (true, true) => "app,dmg",
         });
         command.arg("--config").arg(settings);
         command.args(["--", "--profile", PROFILE]);
@@ -564,15 +581,18 @@ fn check_installer(
     opened: &Path,
     expected: &Contents,
     without_runtime: bool,
+    is_signed: impl Fn(&Path) -> Result<(), AppError>,
 ) -> Result<(), AppError> {
     empty_folder(opened)?;
     tools.open(installer, opened)?;
     let found = contents(opened).map_err(AppError::io("cannot read the opened installer"));
+    let signed = is_signed(opened);
     Tools::close(opened)?;
     let faults = differences(&Layout::of(OS), expected, &found?);
     if !faults.is_empty() {
         return Err(AppError::NotWhole(faults.join(", ")));
     }
+    signed?;
     if cfg!(target_os = "linux") {
         linux::check_sandbox(installer)?;
     }

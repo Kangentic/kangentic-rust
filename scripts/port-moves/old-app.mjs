@@ -1,6 +1,7 @@
 /**
  * An installed 0.74.0 with what a person has in it, for the trials of an update to the Rust app: two tasks, one of them paused, a
- * changed setting, a board sign-in and a paired phone. `scripts/port-box/move.mjs` plays it on Linux and `windows.mjs` on Windows.
+ * changed setting, a board sign-in and a paired phone. `scripts/port-box/move.mjs` plays it on Linux, `windows.mjs` on Windows and
+ * `mac.mjs` on a Mac, without the last two.
  *
  * The phone keeps its keys in the script, as a real one keeps them to itself. So one script lives from the pairing to the end.
  */
@@ -89,8 +90,8 @@ const fill = async ([folder, waits, paused, site, token, relay]) => {
   await make(waits);
   const task = await make(paused);
   await api.tasks.move({ taskId: task.id, targetSwimlaneId: lane('Planning') }, project.id);
-  const connected = await api.backlog.gitlab.connectToken({ site, token });
-  await api.config.set({ showTaskPriority: false, mobileBridge: { enabled: true, relayMode: 'custom', relayUrl: relay } });
+  const connected = site ? await api.backlog.gitlab.connectToken({ site, token }) : null;
+  await api.config.set({ showTaskPriority: false, ...(relay ? { mobileBridge: { enabled: true, relayMode: 'custom', relayUrl: relay } } : {}) });
   const heard = { sas: [], confirmed: [] };
   window.moveHeard = heard;
   api.mobile.onPairingSas((payload) => heard.sas.push(payload));
@@ -119,16 +120,22 @@ async function pair(page, protocol) {
   return phone;
 }
 
-/** Fills it, and gives what has to be there after the update. */
-export async function fillOldApp(page, { data, gitLab, relay, protocol }) {
-  const made = await page.evaluate(fill, [projectIn(data), WAITS, PAUSED, gitLab.url, TOKEN, relay.url]);
-  assert.equal(made.connected.ok, true, `GitLab: ${JSON.stringify(made.connected)}`);
+/** Fills it with the tasks, the setting and, when there is a GitLab, the sign-in. Gives what has to be there after the update. */
+export async function fillTasks(page, { data, gitLab, relay }) {
+  const made = await page.evaluate(fill, [projectIn(data), WAITS, PAUSED, gitLab?.url ?? null, TOKEN, relay?.url ?? null]);
+  if (gitLab) assert.equal(made.connected.ok, true, `GitLab: ${JSON.stringify(made.connected)}`);
   await pause(page, made);
-  const phone = await pair(page, protocol);
   const session = await page.evaluate(() => window.electronAPI.sessions.list().then(([one]) => one.id));
+  return { ...made, session };
+}
+
+/** All of that, and a phone. */
+export async function fillOldApp(page, { data, gitLab, relay, protocol }) {
+  const made = await fillTasks(page, { data, gitLab, relay });
+  const phone = await pair(page, protocol);
   const account = await page.evaluate((site) => window.electronAPI.backlog.gitlab.authStatus(site), gitLab.url);
   assert.equal(account.connected, true);
-  return { ...made, phone, session, account, phoneFiles: phoneFiles(data) };
+  return { ...made, phone, account, phoneFiles: phoneFiles(data) };
 }
 
 /** Lets 0.74.0 find the packages in `from` as a newer version, and waits until it can install it. */

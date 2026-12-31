@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: macOS
-description: "macOS-only behavior: the hidden title bar and traffic lights, the App Nap opt-out held while an agent works, the hardened runtime rights and the unsigned package, the two helpers that start terminals and shells, and the 1024-byte limit on a line typed into a shell that is still starting."
+description: "macOS-only behavior: the hidden title bar and traffic lights, the App Nap opt-out held while an agent works, the hardened runtime rights and who signs the package, the two helpers that start terminals and shells, and the 1024-byte limit on a line typed into a shell that is still starting."
 tags: [macos, app-nap, code-signing, spawn-helper, tty]
 sources:
   - resource: crates/app/src/pages.rs
@@ -105,8 +105,9 @@ The package is a DMG for macOS 13 or newer, with the hardened runtime and the fo
 0.74.0 also asked for JIT, unsigned executable memory and dyld variables. The app's own program needs none of them. Chromium
 compiles scripts in its helper programs, so two of those three have the right to JIT (`crates/app/src/package/chromium.rs`).
 
-**Nobody signs the package yet, and nothing is notarized.** It gets a signature that counts on the computer that built
-it, because an app with parts of Chromium does not start without one.
+**A package from this repository is not notarized.** Without `--signed` it gets a signature that counts on the computer that built
+it, because an app with parts of Chromium does not start without one. How a release is signed is in
+[Who signs](packaging-and-security.md#who-signs).
 
 The Browser pane is Chromium inside the app. It encrypts its cookies with a key in the user's keychain, so macOS may ask
 once for an entry with a name of Chromium's own. Its memory stays until the app's window closes, and counts as the window

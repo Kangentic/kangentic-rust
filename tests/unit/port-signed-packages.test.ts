@@ -1,12 +1,13 @@
 /**
- * What lets a signed package of Windows go out and what stops it. The gate is held here on answers as Windows gives them. The trial on
- * GitHub holds it on real files.
+ * What lets a signed package of Windows or macOS go out and what stops it. The gate is held here on answers as the system gives them.
+ * The trial on GitHub holds it on real files.
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { faultsOf } from '../../scripts/port-check-signed.mjs';
+import { faultsOf, signatureOfMac } from '../../scripts/port-check-signed.mjs';
+import { identityIn, insideOut, missingOfAccount as missingOfApple, programsOfMac } from '../../scripts/port-sign-mac.mjs';
 import { findSignTool, missingOfAccount, programsIn, quote, THROWAWAY } from '../../scripts/port-sign-windows.mjs';
 
 const good = { file: 'app.exe', status: 'Valid', kind: 'Authenticode', signer: THROWAWAY, hasTimestamp: true };
@@ -78,5 +79,91 @@ describe('signing', () => {
 
   it('hands a name with a quote to PowerShell as one word', () => {
     expect(quote("C:\\it's here\\a.exe")).toBe("'C:\\it''s here\\a.exe'");
+  });
+});
+
+/** What `codesign --display --verbose=4` writes. */
+const toldOnMac = ({ flags = '0x10000(runtime)', time = 'Timestamp=30 Dec 2026 at 21:40:11', team = 'not set', signer = THROWAWAY } = {}) => [
+  'Executable=/Applications/App.app/Contents/MacOS/App', 'Identifier=com.example.app', 'Format=app bundle with Mach-O thin (arm64)',
+  `CodeDirectory v=20500 size=1234 flags=${flags} hashes=28+7 location=embedded`, 'Signature size=4500', `Authority=${signer}`,
+  ...(signer === THROWAWAY ? [] : ['Authority=Developer ID Certification Authority', 'Authority=Apple Root CA']), time, 'Info.plist entries=20', `TeamIdentifier=${team}`,
+].join('\n');
+const DEVELOPER = 'Developer ID Application: Example (TEAM123456)';
+
+describe('the gate on a Mac', () => {
+  const faultOf = (told: string, who = 'throwaway', team: string | null = null, error?: string) => faultsOf([signatureOfMac('App', told, error)], who, team);
+
+  it('lets a program pass that is signed, has a timestamp and runs hardened', () => {
+    expect(faultOf(toldOnMac())).toEqual([]);
+    expect(faultOf(toldOnMac({ signer: DEVELOPER, team: 'TEAM123456' }), 'released', 'TEAM123456')).toEqual([]);
+    expect(faultsOf([signatureOfMac('App.dmg', toldOnMac({ flags: '0x0(none)' }))], 'throwaway')).toEqual([]);
+  });
+
+  it.each([
+    ['one that is signed for that Mac alone', toldOnMac({ flags: '0x10002(adhoc,runtime)' }).replace(/^Authority=.*\n/m, '').replace(/^Timestamp=.*\n/m, ''), 'App has a signature without a timestamp'],
+    ['the time of the computer itself', toldOnMac({ time: 'Signed Time=30 Dec 2026 at 21:40:11' }), 'App has a signature without a timestamp'],
+    ['one without the hardened runtime', toldOnMac({ flags: '0x0(none)' }), 'App runs without the hardened runtime'],
+    ['another team', toldOnMac({ team: 'OTHER' }), 'App is signed by the team OTHER, and not by one without a team'],
+  ])('stops %s', (_what, told, said) => {
+    expect(faultOf(told)).toContain(said);
+  });
+
+  it('stops a changed file, and a release that a trial signed or another team', () => {
+    expect(faultOf(toldOnMac(), 'throwaway', null, 'a sealed resource is missing or invalid')).toEqual(['App has no valid signature: a sealed resource is missing or invalid']);
+    expect(faultOf(toldOnMac(), 'released', 'TEAM123456')).toEqual(['App is signed by the team of nobody, and not by TEAM123456', 'a release has the signature of a trial']);
+    expect(faultOf(toldOnMac({ signer: DEVELOPER, team: 'OTHER' }), 'released', 'TEAM123456')).toEqual(['App is signed by the team OTHER, and not by TEAM123456']);
+  });
+});
+
+describe('signing on a Mac', () => {
+  const PROGRAM = Buffer.from('cffaedfe0c000001', 'hex');
+  const info = (name: string) => `<plist><dict><key>CFBundleExecutable</key>\n  <string>${name}</string></dict></plist>`;
+  const app = 'App.app/Contents';
+  const helper = `${app}/Frameworks/App Helper.app/Contents`;
+  const framework = `${app}/Frameworks/Browser.framework`;
+  const files: Record<string, string | Buffer> = {
+    [`${app}/Info.plist`]: info('app'), [`${app}/MacOS/app`]: PROGRAM, [`${app}/MacOS/other`]: PROGRAM,
+    [`${app}/Resources/spawn-helper`]: PROGRAM, [`${app}/Resources/readme.txt`]: 'no program', [`${app}/Resources/empty`]: '',
+    [`${helper}/Info.plist`]: info('App Helper'), [`${helper}/MacOS/App Helper`]: PROGRAM,
+    [`${framework}/Browser`]: PROGRAM, [`${framework}/Libraries/gl.dylib`]: PROGRAM,
+  };
+  const withApp = (check: (folder: string) => void) => withFiles(Object.keys(files), (folder) => {
+    for (const [name, content] of Object.entries(files)) fs.writeFileSync(path.join(folder, name), content);
+    check(folder);
+  });
+
+  it('signs what lies in a bundle before the bundle, and its main program only with it', () => {
+    withApp((folder) => {
+      const order = insideOut([folder]).map((place) => path.relative(folder, place).replaceAll(path.sep, '/'));
+      expect(order).toEqual([
+        `${app}/Frameworks/App Helper.app`, `${framework}/Libraries/gl.dylib`, framework, `${app}/MacOS/other`, `${app}/Resources/spawn-helper`, 'App.app',
+      ]);
+    });
+  });
+
+  it('looks at every program afterwards, the main ones too', () => {
+    withApp((folder) => expect(programsOfMac([folder])).toHaveLength(6));
+  });
+
+  it('takes a framework with versions as one, too', () => {
+    withFiles(['B.framework/Versions/A/B', 'B.framework/Versions/A/Libraries/c.dylib'], (folder) => {
+      const [main, library] = ['B', 'Libraries/c.dylib'].map((name) => path.join(folder, 'B.framework/Versions/A', name));
+      for (const file of [main, library]) fs.writeFileSync(file, PROGRAM);
+      expect(insideOut([folder])).toEqual([library, path.join(folder, 'B.framework')]);
+    });
+  });
+
+  it('takes the one certificate of that name, and none when there are two', () => {
+    const line = (at: number, letter: string, name: string) => `  ${at}) ${letter.repeat(40)} "${name}"`;
+    // The keychain lists the valid ones a second time.
+    const lines = ['Matching identities', line(1, 'A', THROWAWAY), line(2, 'B', DEVELOPER), 'Valid identities only', line(1, 'B', DEVELOPER)].join('\n');
+    expect(identityIn(lines, THROWAWAY)).toBe('A'.repeat(40));
+    expect(identityIn(lines, /^Developer ID Application: .* \(TEAM123456\)$/)).toBe('B'.repeat(40));
+    expect(() => identityIn(lines, 'Nobody')).toThrow('have 0 certificates');
+    expect(() => identityIn(`${lines}\n${line(3, 'C', THROWAWAY)}`, THROWAWAY)).toThrow('have 2 certificates');
+  });
+
+  it('names what nobody set for the account of Apple', () => {
+    expect(missingOfApple({ APPLE_ID: 'a', APPLE_TEAM_ID: 'b' })).toEqual(['APPLE_APP_SPECIFIC_PASSWORD']);
   });
 });

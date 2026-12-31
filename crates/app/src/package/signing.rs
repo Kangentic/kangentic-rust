@@ -1,5 +1,6 @@
 //! Who signs a package. A build for a trial and one of a release go the same way, and differ only in whose name is on them.
 
+use std::env::consts::OS;
 use std::path::Path;
 use std::process::Command;
 
@@ -9,6 +10,7 @@ use crate::error::AppError;
 use crate::live::{finish, plain};
 
 const SIGNER: &str = "scripts/port-sign-windows.mjs";
+const SIGNER_OF_MAC: &str = "scripts/port-sign-mac.mjs";
 const GATE: &str = "scripts/port-check-signed.mjs";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,10 +57,17 @@ impl Signer {
             .map(|name| json!({ "cmd": "node", "args": [script, name, "%1"] }))
     }
 
-    /// Signs what lies in a folder and has no signature.
+    /// Signs what lies in a folder. On Windows what others signed keeps its signature, and on macOS nothing does.
     pub fn sign(self, checkout: &Path, folder: &Path) -> Result<(), AppError> {
-        self.script(checkout, SIGNER, &[folder])
-            .map_or(Ok(()), |command| finish(command, "port-sign-windows"))
+        let script = if OS == "macos" { SIGNER_OF_MAC } else { SIGNER };
+        self.script(checkout, script, &[folder])
+            .map_or(Ok(()), |command| finish(command, "the signer"))
+    }
+
+    /// Signs an app of macOS and makes the files of it that people get, in the folder of the bundler.
+    pub fn pack_mac(self, checkout: &Path, app: &Path, bundles: &Path) -> Result<(), AppError> {
+        self.script(checkout, SIGNER_OF_MAC, &[Path::new("pack"), app, bundles])
+            .map_or(Ok(()), |command| finish(command, "port-sign-mac"))
     }
 
     /// Stops the build at a file that has no signature or no timestamp.
@@ -100,7 +109,7 @@ mod tests {
             let words = command["args"].as_array().unwrap();
             assert!(Path::new(words[0].as_str().unwrap()).is_file(), "{words:?}");
             assert_eq!(words[1..], [json!(name), json!("%1")]);
-            for script in [SIGNER, GATE] {
+            for script in [SIGNER, SIGNER_OF_MAC, GATE] {
                 let command = signer.script(&checkout, script, &[Path::new("a")]).unwrap();
                 let words: Vec<_> = command.get_args().collect();
                 assert_eq!(words, [script, name, "a"]);

@@ -382,30 +382,31 @@ async function installer() {
   await fetchBundler(path.join(toolsFolder(), 'bin'));
   const chromium = process.env.CEF_PATH || path.join(toolsFolder(), 'cef');
   const certificate = path.join(CI_FOLDER, 'signer', 'throwaway.cer');
-  const isSigned = process.platform === 'win32';
-  const status = await play([
+  const isWindows = process.platform === 'win32';
+  const makesSigner = isWindows ? ['scripts/port-sign-windows.mjs', 'make-throwaway', certificate] : ['scripts/port-sign-mac.mjs', 'make-throwaway'];
+  const failures = await play([
     { label: 'the files of Chromium', command: 'node', args: ['scripts/port-chromium.mjs', 'get', '--to', chromium], stopsTheRest: true },
-    ...(isSigned ? [{ label: 'a certificate for this trial', command: 'node', args: ['scripts/port-sign-windows.mjs', 'make-throwaway', certificate], stopsTheRest: true }] : []),
-    { label: 'the installer', command: 'cargo', args: ['run', '-p', APP, '--', 'package', '--built-screens', ...(isSigned ? ['--signed'] : [])], environment: { ...IN_PARTS, CEF_PATH: chromium } },
+    { label: 'a certificate for this trial', command: 'node', args: makesSigner, stopsTheRest: true },
+    { label: 'the installer', command: 'cargo', args: ['run', '-p', APP, '--', 'package', '--built-screens', '--signed'], environment: { ...IN_PARTS, CEF_PATH: chromium } },
   ]);
-  if (status === 0 && isSigned) {
+  if (failures.length === 0 && isWindows) {
     // The build empties this folder. Whoever tries the installer has to believe its signer first.
     const beside = path.join(ROOT, 'target', 'ship', 'bundle', 'signer');
     fs.mkdirSync(beside, { recursive: true });
     fs.copyFileSync(certificate, path.join(beside, 'throwaway.cer'));
   }
-  return status;
+  return failures;
 }
 
 /** The program that lets a phone connect after an update, for the trials of one. */
 async function phone() {
   const name = 'phone_after_update';
-  const status = await play([{ label: name, command: 'cargo', args: ['build', '-p', 'kangentic-mobile-bridge', '--example', name] }]);
-  if (status !== 0) return status;
+  const failures = await play([{ label: name, command: 'cargo', args: ['build', '-p', 'kangentic-mobile-bridge', '--example', name] }]);
+  if (failures.length > 0) return failures;
   const file = `${name}${process.platform === 'win32' ? '.exe' : ''}`;
   fs.mkdirSync(path.join(CI_FOLDER, 'phone'), { recursive: true });
   fs.copyFileSync(path.join(ROOT, 'target', 'debug', 'examples', file), path.join(CI_FOLDER, 'phone', file));
-  return 0;
+  return failures;
 }
 
 function realWindow(words) {

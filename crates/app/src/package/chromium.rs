@@ -103,8 +103,8 @@ impl Chromium {
 
     /// Makes the helper apps of macOS in `made`, and gives what the bundler has to be told of them and the framework.
     ///
-    /// The bundler signs the framework and the app, and not the helpers. They are signed here for this Mac alone. A
-    /// release has to sign them with its own name before the bundler packs them.
+    /// The bundler signs the framework and the app, and not the helpers. They are signed here for this Mac alone, with the
+    /// rights each of them needs. `Signer::pack_mac` keeps the rights and puts a name in.
     pub fn parts_of_mac(
         &self,
         made: &Path,
