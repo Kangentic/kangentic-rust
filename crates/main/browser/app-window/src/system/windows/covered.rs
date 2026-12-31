@@ -689,7 +689,7 @@ mod tests {
     }
 
     /// A window that shows, outside of all screens and behind all others.
-    fn far_away(events: &EventLoop<()>) -> Window {
+    pub(super) fn far_away(events: &EventLoop<()>) -> Window {
         let window = Builder::new()
             .visible(false)
             .skip_taskbar(true)

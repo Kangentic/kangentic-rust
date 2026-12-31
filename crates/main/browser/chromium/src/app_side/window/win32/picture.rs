@@ -299,8 +299,12 @@ mod tests {
             DeleteObject(shown.into()).unwrap();
             DeleteDC(context).unwrap();
             ReleaseDC(None, screen);
+            Win32Windows.destroy(host);
+            // Each rest takes a bitmap as large as the page, so it goes with its window.
+            let (size, mut left) = (size_of::<BITMAP>() as i32, BITMAP::default());
+            let bytes = GetObjectW(given.into(), size, Some((&raw mut left).cast()));
+            assert_eq!(bytes, 0, "the bitmap is still there");
         }
-        Win32Windows.destroy(host);
     }
 
     // runs-here: its windows are never on the screen, and go with the test
