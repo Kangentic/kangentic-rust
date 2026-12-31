@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { attachToPage, freePort, sleep } from './cdp.mjs';
 import { openLinuxWindow } from './linux-window.mjs';
-import { DRIVEN_PORT } from './programs.mjs';
+import { DRIVEN_DRAWS, DRIVEN_PORT } from './programs.mjs';
 import { commandLineOf, endProcesses, executableOf, identify, programProcesses, readProcesses } from './system.mjs';
 import { firstProject } from './test-project.mjs';
 
@@ -28,8 +28,14 @@ export const environmentOf = (data) => ({
   ...process.env, ...firstProject(), KANGENTIC_DATA_DIR: data, KANGENTIC_TELEMETRY: '0', KANGENTIC_ERROR_REPORTING: '0', KANGENTIC_ANNOUNCEMENTS_URL: 'http://127.0.0.1:9/',
 });
 
-/** The environment of a program on Windows whose page answers on this port. */
-export const withDebugging = (env, port) => ({ ...env, [DRIVEN_PORT]: String(port) });
+/**
+ * The environment of a program on Windows whose page answers on this port. It draws under other windows too, unless `env` has
+ * something else for that.
+ */
+export const withDebugging = (env, port) => ({ [DRIVEN_DRAWS]: '1', ...env, [DRIVEN_PORT]: String(port) });
+
+/** For `withDebugging`: the page rests where nobody sees it, as in a build for users. */
+export const RESTS_UNSEEN = { [DRIVEN_DRAWS]: '0' };
 
 /** What the script has opened and not ended yet, by its data folder. */
 const opened = new Map();

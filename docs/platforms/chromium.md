@@ -44,14 +44,22 @@ window, puts a page of Chromium into it, and answers what Tauri asks. The rest o
   cookies, except in a preview, whose server learns from one which build the page runs.
 - **The sandbox is on.** On Windows CEF gives it only to a program that its own `bootstrap.exe` started, which is why that file ships.
 
-## A minimized window
+## A window that nobody sees
 
 On Windows a page of the app rests while its window is minimized, as in 0.74.0. The browser hides the page's own window (`rest` in `helper/system.rs`). The page then
 hears that it is hidden and draws nothing, and its scripts go on. Browser panes keep drawing, because an agent may work in them. So do the pages of a window that opens in the
 background, such as a preview (`keep_drawing` in `crates/main/browser/app-window/src/page.rs`).
 
-A window that is only covered by others draws on, and there 0.74.0 stopped. Hiding the page then would leave the window blank in the task switcher and for a moment each time it is uncovered.
-Chromium cannot say by itself that the page is covered: it looks at top windows alone, and the page's window lies inside the app's.
+A window that others cover whole rests the same way, a second after it was covered. One that has just opened first draws for ten seconds. Chromium cannot say by itself that the page is
+covered: it looks at top windows alone, and the page's window lies inside the app's. So the app finds out (`system/windows/covered.rs` of `app-window`):
+
+- **When it looks.** Windows says when a window comes, goes, moves or takes the front, and nothing asks in between. Where a window lies is only heard of programs that cover one of ours.
+- **What covers.** The same as in Chromium: a window that is solid, no menu, and not see-through. The one with the keyboard is never covered. In doubt a window is seen.
+- **Another desktop and the lock screen** count as covered.
+- **Its picture stays.** Chromium empties the window of a page that it hides. So a picture of the page is laid over it before (`win32/picture.rs` of `chromium`), for the taskbar's preview and for
+  whoever shares the window. It goes when the page has drawn again, or after half a second.
+
+On Linux nothing of this runs: X11 tells Chromium itself which window is covered. A script of ours that works in a covered window sets `KANGENTIC_DRIVEN_DRAWS=1`. Only a browser with the feature `driven` reads it.
 
 ## The side buttons of the mouse
 

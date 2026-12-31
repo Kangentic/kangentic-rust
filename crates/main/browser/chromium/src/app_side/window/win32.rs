@@ -5,6 +5,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::time::Duration;
 
 use kangentic_browser_pane::{PaneError, Rect, Tint, WindowHandle};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
@@ -24,6 +25,7 @@ use windows::core::{PCWSTR, w};
 
 use super::{Host, HostWindows};
 
+mod picture;
 mod tint;
 mod title_cover;
 
@@ -40,6 +42,8 @@ extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LPARAM) -
     if message == WM_DESTROY {
         let gone = GONE.with(|gone| gone.borrow_mut().remove(&(window.0 as isize)));
         title_cover::forget(window);
+        // Windows would keep its bitmap.
+        picture::let_go(window, Duration::ZERO);
         if let Some(gone) = gone {
             gone();
         }
@@ -202,6 +206,14 @@ impl HostWindows for Win32Windows {
 
     fn tint(&self, host: Host, tint: Tint) -> Result<(), PaneError> {
         tint::fade(handle(host), tint)
+    }
+
+    fn keep_picture(&self, host: Host) {
+        picture::keep(handle(host));
+    }
+
+    fn let_picture_go(&self, host: Host, after: Duration) {
+        picture::let_go(handle(host), after);
     }
 
     fn set_parent(&self, host: Host, parent: WindowHandle) -> Result<(), PaneError> {

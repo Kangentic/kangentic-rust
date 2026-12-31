@@ -173,6 +173,8 @@ mod windows_system {
     /// Hide the page's own window, or show it. Chromium tells a page that it is hidden for this one alone: it does not look at the
     /// windows around it, which are the app's.
     pub(crate) fn rest(window: sys::cef_window_handle_t, rests: bool) {
+        #[cfg(feature = "driven")]
+        let rests = rests && !super::super::draws_always();
         let how = if rests { SW_HIDE } else { SW_SHOWNOACTIVATE };
         // SAFETY: both windows are Chromium's own, on this thread.
         unsafe {

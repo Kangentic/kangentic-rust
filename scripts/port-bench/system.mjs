@@ -409,13 +409,18 @@ export function restoreWithoutFocus({ handle }) {
   api().showWindow(handle, SHOW_WITHOUT_FOCUS);
 }
 
-/** How many colors the middle of a window has, also behind others. One that painted nothing has one. */
-export function colorsInTheMiddle({ handle }) {
-  const { windowBox, paintWindow, screenContext, releaseContext, pictureContext, deleteContext, picture, select, deleteObject, pixelsOf } = api();
+/** Where a window lies on the screen, with the unseen border around it. */
+export function placeOf({ handle }) {
   const box = Buffer.alloc(16);
-  if (!windowBox(handle, box)) throw new Error('the window has no place');
-  const width = box.readInt32LE(8) - box.readInt32LE(0);
-  const height = box.readInt32LE(12) - box.readInt32LE(4);
+  if (!api().windowBox(handle, box)) throw new Error('the window has no place');
+  const [x, y] = [box.readInt32LE(0), box.readInt32LE(4)];
+  return { x, y, width: box.readInt32LE(8) - x, height: box.readInt32LE(12) - y };
+}
+
+/** What a window shows, also behind others: its pixels in rows from the top, each as blue, green, red and one that says nothing. */
+export function pictureOf({ handle }) {
+  const { paintWindow, screenContext, releaseContext, pictureContext, deleteContext, picture, select, deleteObject, pixelsOf } = api();
+  const { width, height } = placeOf({ handle });
   // From top to bottom, in 32 bits.
   const header = Buffer.alloc(40);
   header.writeUInt32LE(40, 0);
@@ -437,6 +442,12 @@ export function colorsInTheMiddle({ handle }) {
     deleteContext(context);
     releaseContext(0, screen);
   }
+  return { width, height, pixels };
+}
+
+/** How many colors the middle of a window has, also behind others. One that painted nothing has one. */
+export function colorsInTheMiddle(window) {
+  const { width, height, pixels } = pictureOf(window);
   const colors = new Set();
   for (let row = Math.floor(height / 4); row < (height * 3) / 4; row += 1) {
     for (let column = Math.floor(width / 4); column < (width * 3) / 4; column += 1) colors.add(pixels.readUInt32LE((row * width + column) * 4));

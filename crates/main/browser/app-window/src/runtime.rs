@@ -327,7 +327,15 @@ fn make<T: UserEvent, F: Fn(RawWindow<'_>)>(
             let size = window.inner_size();
             let size = (size.width, size.height);
             let handle = system::handle_of(&window)?;
-            Some(Page::open(&pending.label, handle, size, parts))
+            let page = Page::open(&pending.label, handle, size, parts);
+            let covers = Arc::downgrade(&page);
+            system::follow_cover(&window, move |is_covered| {
+                // A page that is gone draws nothing.
+                if let Some(page) = covers.upgrade() {
+                    page.covered(is_covered);
+                }
+            });
+            Some(page)
         }
         None => None,
     };
@@ -583,7 +591,7 @@ fn happened<T: UserEvent>(
             if !is_minimized {
                 page.fill(size.width, size.height);
             }
-            page.rest(is_minimized);
+            page.minimized(is_minimized);
         }
         (Happened::Focused(true), Some(page)) if has_no_keyboard() => {
             // A page that is gone needs no keyboard.

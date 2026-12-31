@@ -63,6 +63,9 @@ pub fn display() -> RawDisplayHandle {
     RawDisplayHandle::Xlib(XlibDisplayHandle::new(None, 0))
 }
 
+/// X11 tells Chromium itself which window is covered.
+pub fn follow_cover(_: &Window, _: impl Fn(bool) + 'static) {}
+
 /// What the pages of Chromium lie in.
 pub fn handle_of(window: &Window) -> Result<WindowHandle> {
     // It has no number before.

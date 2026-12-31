@@ -29,7 +29,9 @@ export function playAgents({ colors, projectId, taskIds, isHosted }) {
   let joins = FIRST_NUMBER;
   /** When each key was sent, came back and was taken in, for whoever follows them. */
   const ways = [];
-  const played = { agents, ways, told: 0, bytes: 0, isBusy: true, pieces: null };
+  /** What the page wanted to show on the desktop. It stays here, so that no notice comes up over the work of a person. */
+  const notices = [];
+  const played = { agents, ways, notices, told: 0, bytes: 0, isBusy: true, pieces: null };
   window.__played = played;
 
   const push = (channel, method, params) => {
@@ -38,6 +40,9 @@ export function playAgents({ colors, projectId, taskIds, isHosted }) {
     played.told += 1;
     pushes(JSON.stringify({ change: { revision, change: { channel, method, params } } }));
   };
+
+  /** For news of something that is no agent. */
+  played.push = push;
 
   /** To the core and back through the window's program and a channel, as output comes from the terminal host. */
   const comeAcross = async () => {
@@ -212,6 +217,10 @@ export function playAgents({ colors, projectId, taskIds, isHosted }) {
 
   // What Tauri puts there is frozen, so another one takes its place.
   const invoke = (command, members) => {
+    if (command === 'core_request' && ['notification:show', 'window:flashFrame'].includes(members.name)) {
+      notices.push({ name: members.name, ...JSON.parse(members.params) });
+      return Promise.resolve('null');
+    }
     if (command === 'core_request') {
       const given = answer(members.name, JSON.parse(members.params));
       if (given !== undefined) return comeAcross().then(() => JSON.stringify(given));

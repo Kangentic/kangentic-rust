@@ -19,7 +19,10 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, HMONITOR, MONITORINFO};
 use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, GetFocus, IsWindowEnabled};
 
+mod covered;
 mod top_edge;
+
+pub use covered::follow_cover;
 
 /// The class that Tauri's own runtime gives its windows.
 const CLASS: &str = "Tauri Window";

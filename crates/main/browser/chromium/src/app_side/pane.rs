@@ -93,7 +93,8 @@ impl Pane for ChromiumPane {
 
     fn rest(&self, rests: bool) -> Reply<()> {
         let pane = self.id;
-        self.page(ToHelper::Rest { pane, rests })
+        let has_drawn = self.next_id();
+        self.ask(move |desk, to| desk.rest(pane, rests, has_drawn, to))
     }
 
     fn raise(&self) -> Reply<()> {

@@ -50,6 +50,8 @@ export const BOX_BROWSER = ['--no-sandbox', '--enable-unsafe-swiftshader'];
 
 /** Where the pages of the port answer on Windows, when its browser was built with the feature `driven`, as in a checkout. */
 export const DRIVEN_PORT = 'KANGENTIC_DRIVEN_PORT';
+/** With `1` a page draws where nobody sees its window too, because the person at the computer has other windows over it. */
+export const DRIVEN_DRAWS = 'KANGENTIC_DRIVEN_DRAWS';
 /** What such a browser is started with besides, one switch in a line and without its two dashes. */
 export const DRIVEN_SWITCHES = 'KANGENTIC_DRIVEN_SWITCHES';
 
@@ -143,8 +145,7 @@ export function describeProgram(argument) {
       label: isEmpty ? 'Empty page' : 'Rust port',
       executable,
       argumentsFor: () => (isEmpty ? ['empty'] : []),
-      // Its browser draws a covered window by itself.
-      environmentFor: (home, port) => ({ [DRIVEN_PORT]: String(port) }),
+      environmentFor: (home, port) => ({ [DRIVEN_PORT]: String(port), [DRIVEN_DRAWS]: '1' }),
       shownVersion: appVersion,
       // Its core outlives the window, in a process of its own.
       coreExecutable: fs.realpathSync.native(executable),
