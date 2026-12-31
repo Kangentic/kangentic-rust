@@ -26,7 +26,8 @@ fn sends_no_picture() {
         "({ task, url }) => window.electronAPI.browser.setTaskUrl(task, url)",
         json!({ "task": task, "url": "data:text/html,<h1>ctrl-enter-pty</h1>" }),
     );
-    page.locator("[data-swimlane-name=\"Planning\"]")
+    // By its id, because nothing tells the page of a move it asked for by a message. The board still draws the card in To Do.
+    page.locator(&format!("[data-task-id=\"{task}\"]"))
         .locator(&format!("text={title}"))
         .first()
         .click();
