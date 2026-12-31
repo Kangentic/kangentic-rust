@@ -25,7 +25,9 @@ mod agents;
 mod board;
 mod folders;
 mod program;
+mod recorder;
 mod sessions;
+mod terminal_text;
 
 // The claims of what stands below count, as in the program of the screen tests.
 #[macro_use]
@@ -52,6 +54,7 @@ fn main() -> ExitCode {
             "{count} cases, which node scripts/port-box.mjs specs plays in the test container"
         );
         runner::prove();
+        terminal_text::prove();
         program::prove();
         return ExitCode::SUCCESS;
     }
