@@ -102,7 +102,7 @@ Each is `cargo run -p kangentic-app -- <command>`.
 | `live [--pages kangentic-<crate>]` | The app that keeps up with its checkout, or the example pages of one screen crate. Start the first with `node scripts/port-preview.mjs --live`. See below. |
 | `preview` | A window of this worktree with data of its own, in the background. Start it with `node scripts/port-preview.mjs`. See below. |
 | `clean [--dry-run] [--here]` | Gives back the disk that old builds take, in all worktrees or only in this one. |
-| `package` | Builds the installer of this system. It signs nothing and installs nothing. |
+| `package` | Builds the installer of this system. It installs nothing, and signs only with `--signed` ([Making an installer](../releases/deployment.md#making-an-installer)). |
 | `stop` | Asks the core of this checkout to end. |
 
 With `cargo run -p kangentic-app --features devtools -- <command>` the program and its page have the tools for developers: the
