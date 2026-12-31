@@ -474,4 +474,20 @@ mod tests {
         assert!(!local.is_host_path(inside));
         assert_eq!(local.local_of_agent(inside), inside);
     }
+
+    #[test]
+    fn a_failure_is_reported_with_its_step_and_the_progress_of_a_map_reaches_the_windows() {
+        let error = kangentic_analytics::analytics::caught::Caught::named("Error", "it broke");
+        let report = || report_step()(&error, &[("step", "answer")]);
+        let line = crate::log::tests::logged(report);
+        // The words of the error stay here, because they can name a file of the user.
+        let has = |words| line.contains(words);
+        assert!(has("\"step\": \"answer\"") && !has("it broke"), "{line}");
+
+        let pushes = Pushes::default();
+        let progress = json!({ "pass": 1, "stage": "placing", "percent": 40 });
+        let progress = serde_json::from_value(progress).unwrap();
+        GraphPushes(pushes.clone()).build_progress("p", &progress);
+        assert_eq!(pushes.count(), 1);
+    }
 }

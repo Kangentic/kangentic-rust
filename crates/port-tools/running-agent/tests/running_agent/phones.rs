@@ -136,10 +136,15 @@ impl Relay {
 
     /// Whether the desktop waits for this phone, or talks with it.
     fn has_desktop_for(&self, phone: &Phone) -> bool {
+        self.desktop_of(phone).is_some()
+    }
+
+    /// The number of the connection that the desktop has for this phone. A new one gets another.
+    fn desktop_of(&self, phone: &Phone) -> Option<usize> {
         let slot = derive_session_slot_id(&phone.desktop_key, &phone.keys.public_key);
         let slots = self.slots.lock().unwrap();
-        let ends = slots.ends.get(&slot);
-        ends.is_some_and(|ends| ends.iter().any(|end| end.is_desktop))
+        let mut ends = slots.ends.get(&slot)?.iter();
+        ends.find(|end| end.is_desktop).map(|end| end.number)
     }
 }
 
@@ -347,6 +352,7 @@ impl Phone {
             streams,
             events: Vec::new(),
             asked: 0,
+            greeted: 0,
         }
     }
 }
@@ -368,6 +374,8 @@ struct Link<'a> {
     /// What the desktop told without being asked.
     events: Vec<Value>,
     asked: u32,
+    /// How often the desktop looked whether the phone is there, since it connected.
+    greeted: u32,
 }
 
 impl Link<'_> {
@@ -379,6 +387,7 @@ impl Link<'_> {
             let (kind, payload) = unwrap_session_frame(&frame).unwrap();
             if matches!(kind, SessionFrameKind::Handshake) {
                 self.streams = self.phone.answer(&mut self.socket, payload).await;
+                self.greeted += 1;
                 continue;
             }
             let (tag, plain) = self.streams.receive.open(payload).unwrap();
@@ -1125,6 +1134,26 @@ async fn answers_what_goes_wrong(core: &AgentRun, relay: &Relay, pushes: &mut Fo
     assert_eq!(core.paired_phones().await, Vec::<Value>::new());
 }
 
+/// While the list of the phones is there and cannot be read, a change of it is dropped. The owner
+/// hears of that, because the page shows no error, and the list is whole afterwards.
+async fn keeps_the_list_that_it_cannot_read(
+    core: &AgentRun,
+    pushes: &mut Follower<Pushes>,
+    phone: &Phone,
+) {
+    let list = core.folder.path().join("data/mobile-bridge-roster.json");
+    let aside = list.with_extension("aside");
+    fs::rename(&list, &aside).unwrap();
+    fs::create_dir(&list).unwrap();
+    let name = json!({ "deviceId": phone.id(), "displayName": "Lost name" });
+    core.send::<mobile::RenameDevice>(name).await;
+    let told = heard(pushes, config::OnWriteFailed::METHOD).await;
+    let words = told["message"].as_str().unwrap();
+    assert!(words.contains("may be lost on restart"), "{told}");
+    fs::remove_dir(&list).unwrap();
+    fs::rename(&aside, &list).unwrap();
+}
+
 #[tokio::test]
 #[ignore = "needs the VM"]
 async fn the_switch_cuts_a_phone_off_and_a_paired_one_is_known_after_a_restart() {
@@ -1139,6 +1168,7 @@ async fn the_switch_cuts_a_phone_off_and_a_paired_one_is_known_after_a_restart()
     let phone = core.pair_a_phone(&mut pushes, "Phone of the test").await;
     let name = json!({ "deviceId": phone.id(), "displayName": "Kitchen phone" });
     core.send::<mobile::RenameDevice>(name).await;
+    keeps_the_list_that_it_cannot_read(&core, &mut pushes, &phone).await;
     let mut link = phone.connect(&relay).await;
     link.get("read-board", json!({})).await;
     core.sees_the_phone_as("connected").await;
@@ -1171,5 +1201,152 @@ async fn the_switch_cuts_a_phone_off_and_a_paired_one_is_known_after_a_restart()
     let listed = core.paired_phones().await;
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0]["displayName"], json!("Kitchen phone"));
+    core.finish_run().await;
+}
+
+/// A sleep can end every connection without a word. So a computer that wakes dials again for a
+/// phone that is away, and one that wakes or is unlocked looks at once whether a connected phone is
+/// still there. By itself it looks every two minutes.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_computer_that_wakes_or_is_unlocked_looks_for_its_phones_at_once() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let relay = Relay::start().await;
+    let mut pushes = core.window.follow::<Pushes>().await.unwrap();
+    core.turn_the_link(true, &relay).await;
+    let phone = core.pair_a_phone(&mut pushes, "Phone of the test").await;
+    let system_says = async |event: &str| {
+        core.ask("window.systemTold", json!({ "event": event }))
+            .await;
+    };
+
+    let waits = async || relay.desktop_of(&phone);
+    let before = found("the desktop waits for the phone", waits).await;
+    system_says("wakes").await;
+    found("the desktop dials again", async || {
+        relay.desktop_of(&phone).filter(|now| *now != before)
+    })
+    .await;
+
+    let mut link = phone.connect(&relay).await;
+    link.get("read-board", json!({})).await;
+    core.sees_the_phone_as("connected").await;
+    let line = relay.desktop_of(&phone);
+    for event in ["unlocked", "wakes"] {
+        let greeted = link.greeted;
+        system_says(event).await;
+        let looks = async {
+            while link.greeted == greeted {
+                link.get("read-board", json!({})).await;
+                sleep(Duration::from_millis(100)).await;
+            }
+        };
+        within(event, looks).await;
+        link.get("read-board", json!({})).await;
+    }
+    // A phone that answers keeps its connection.
+    assert_eq!(relay.desktop_of(&phone), line);
+    core.finish_run().await;
+}
+
+/// The rows and files that an earlier run of the app left: an upload that nobody used, more runs of
+/// automations than are kept, and a tool whose time was counted wrong.
+fn leave_old_things(
+    core: &AgentRun,
+    project: &kangentic_shared_types::Project,
+    (door, lid): (&str, &str),
+) {
+    let events = [
+        json!({ "ts": 1000, "type": "tool_start", "tool": "Bash", "toolId": "t" }),
+        json!({ "ts": 4000, "type": "tool_end", "tool": "Bash", "toolId": "t" }),
+    ];
+    let session = Path::new(&project.path).join(".kangentic/sessions/ended");
+    fs::create_dir_all(&session).unwrap();
+    let events = events.map(|event| format!("{event}\n")).concat();
+    fs::write(session.join("events.jsonl"), events).unwrap();
+
+    let databases = core.folder.path().join("data/projects");
+    let database = Connection::open(databases.join(format!("{}.db", project.id))).unwrap();
+    // The database of another project, whose workflow has the lid as a task.
+    let other = databases.join("house.db");
+    database
+        .execute("VACUUM INTO ?1", [other.to_str().unwrap()])
+        .unwrap();
+    let workflow = "INSERT INTO workflows (id, title, state, created_at)
+                    VALUES ('w', 'Mend the house', 'paused', '2026-01-01T00:00:00.000Z')";
+    let other = Connection::open(other).unwrap();
+    other.execute_batch(workflow).unwrap();
+
+    let run = "INSERT INTO automation_runs (id, automation_id, automation_name, type, task_id,
+                 swimlane_id, trigger, status, started_at)";
+    let counted = json!([{
+        "toolName": "Bash", "callCount": 1, "totalDurationMs": 9000, "interruptedCount": 0,
+    }]);
+    let rows = format!(
+        "UPDATE tasks SET workflow_id = 'w', workflow_project_id = 'house' WHERE id = '{lid}';
+         {run} VALUES
+           ('of-lid', 'a', 'Tell', 'notify', '{lid}', 'gone', 'turn_end', 'succeeded',
+            '2026-01-01T00:00:00.000Z'),
+           ('of-door', 'a', 'Tell', 'notify', '{door}', 'gone', 'turn_end', 'succeeded',
+            '2026-01-01T00:00:00.000Z');
+         WITH RECURSIVE counted(number) AS (
+           SELECT 1 UNION ALL SELECT number + 1 FROM counted WHERE number < 200
+         )
+         {run} SELECT 'new-' || number, 'a', 'Tell', 'notify', '{door}', 'gone', 'turn_end',
+           'succeeded', '2026-02-01T00:00:00.000Z' FROM counted;
+         INSERT INTO sessions (id, task_id, session_type, command, cwd, status, started_at,
+           tool_breakdown)
+         VALUES ('ended', '{door}', 'claude_agent', 'claude', '/', 'exited',
+           '2026-01-01T00:00:00.000Z', '{counted}');
+         DELETE FROM schema_meta WHERE key = 'tool_breakdown_duration_repair';"
+    );
+    database.execute_batch(&rows).unwrap();
+}
+
+/// What only a start does. A workflow can be in another project than its task, and as long as it is
+/// not done it reads the runs of that task.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_start_clears_old_uploads_and_runs_and_counts_the_times_of_tools_again() {
+    let test_box = TestBox::here().unwrap();
+    let mut core = AgentRun::begin(test_box).await;
+    let project = core.project().await;
+    let door = core.new_task("Fix the door").await;
+    let lid = core.new_task("Paint the lid").await;
+    core.finish_run().await;
+    leave_old_things(&core, &project, (door.as_str(), lid.as_str()));
+    // The names begin with a time in base 36. These are of 2020 and of 2059.
+    let [old, new] = ["kf12ot8g", "zzzzzzzz"].map(|time| {
+        let uploads = Path::new(&project.path).join(".kangentic/uploads");
+        let folder = uploads.join(format!("{time}-{}", "a".repeat(22)));
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("door.txt"), "green").unwrap();
+        folder
+    });
+
+    let folder = core.folder.path().to_owned();
+    (core.process, core.window) = AgentRun::start(test_box, &folder).await;
+    let file = folder.join(format!("data/projects/{}.db", project.id));
+    let read = |sql: &str| -> String {
+        let database = Connection::open_with_flags(&file, OpenFlags::SQLITE_OPEN_READ_ONLY);
+        let database = database.unwrap();
+        database.busy_timeout(LIMIT).unwrap();
+        database.query_row(sql, [], |row| row.get(0)).unwrap()
+    };
+    until("the time of the tool is right", LIMIT, || {
+        let counted = read("SELECT tool_breakdown FROM sessions WHERE id = 'ended'");
+        let counted: Value = serde_json::from_str(&counted).unwrap();
+        counted[0]["totalDurationMs"].as_f64() == Some(3000.0)
+    })
+    .await;
+    // Of the old ones only the run that the workflow reads.
+    let old_runs = "SELECT COALESCE(group_concat(id), '') FROM automation_runs
+                    WHERE id LIKE 'of-%'";
+    until("the old run of the door is gone", LIMIT, || {
+        read(old_runs) == "of-lid"
+    })
+    .await;
+    assert!(!old.exists(), "nobody used it for years");
+    assert!(new.exists(), "it is not a day old");
     core.finish_run().await;
 }

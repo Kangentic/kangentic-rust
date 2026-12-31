@@ -467,6 +467,20 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_core_that_refuses_to_stop_is_not_waited_for() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let claim = kangentic_core_link::claim(&guard, Role::Core).unwrap();
+        let services = kangentic_core_link::Services::new();
+        let core = tokio::spawn(claim.serve(services, std::future::pending()));
+        let window = Window::connect(&guard, Role::Core).await.unwrap();
+        let refused = ask_to_stop(&window).await.unwrap_err();
+        // That one is of a core that said yes and goes on.
+        assert!(!matches!(refused, ProgramError::Core(_)), "{refused}");
+        core.abort();
+    }
+
+    #[tokio::test]
     async fn there_is_nothing_to_stop_without_a_core() {
         let folder = tempfile::tempdir().unwrap();
         let guard = RunGuard::new(folder.path()).unwrap();

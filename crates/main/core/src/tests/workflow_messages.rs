@@ -231,6 +231,12 @@ async fn a_deleted_task_leaves_no_link_in_the_home_of_its_workflow() {
             ..task
         };
         desk.home_links.remove(&task).unwrap();
+        // A home that was deleted has no links any more, and the task goes all the same.
+        let task = Task {
+            workflow_project_id: Some("gone".to_owned()),
+            ..task
+        };
+        desk.home_links.remove(&task).unwrap();
         Ok(())
     };
     desktop.desk.ask(elsewhere).await.unwrap();

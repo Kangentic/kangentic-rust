@@ -634,14 +634,7 @@ impl HostSide {
                 platform,
             },
             rename_folder: Arc::new(|from, to| {
-                let (from, to) = (from.to_owned(), to.to_owned());
-                Box::pin(async move {
-                    let renames = FolderRenames {
-                        disk: Arc::new(SystemFiles),
-                    };
-                    let renamed = renames.rename_with_retry(&from, &to).await;
-                    renamed.map_err(|error| HostError::new(error.to_string()))
-                })
+                Box::pin(rename_folder(from.to_owned(), to.to_owned()))
             }),
             remove_folder: Arc::new(move |folder| {
                 let (worktrees, folder) = (removing.clone(), folder.to_owned());
@@ -776,6 +769,19 @@ impl HostSide {
             answer.map_err(Failure::from)
         })
     }
+}
+
+/// Moves the keys of a host. Whoever asks tells by the code whether there was a folder to move.
+async fn rename_folder(from: String, to: String) -> Result<()> {
+    let renames = FolderRenames {
+        disk: Arc::new(SystemFiles),
+    };
+    let renamed = renames.rename_with_retry(&from, &to).await;
+    renamed.map_err(|error| {
+        let mut failed = HostError::new(error.to_string());
+        failed.error.code = Some(error.code().to_owned());
+        failed
+    })
 }
 
 /// `devPortRepository.listAll`
@@ -937,6 +943,18 @@ mod tests {
                 piece => Ok(Some(piece.as_bytes().to_vec())),
             }
         }
+    }
+
+    /// A host without keys of the app has no folder, and gets its new sign-in all the same.
+    #[tokio::test]
+    async fn a_host_without_a_folder_of_keys_is_told_from_one_whose_folder_cannot_move() {
+        let folder = tempfile::tempdir().unwrap();
+        let at = |name: &str| folder.path().join(name).display().to_string();
+        let failed = rename_folder(at("keys"), at("aside")).await.unwrap_err();
+        assert_eq!(failed.code(), Some("ENOENT"));
+        std::fs::create_dir(at("keys")).unwrap();
+        rename_folder(at("keys"), at("aside")).await.unwrap();
+        assert!(folder.path().join("aside").is_dir());
     }
 
     /// The program of a host comes whole or not at all, and a server that says nothing holds nobody.

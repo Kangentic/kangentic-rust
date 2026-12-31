@@ -121,6 +121,10 @@ async fn a_program_that_crashes_is_reported_once_with_its_dump_and_nothing_of_th
     let address = server.address();
     let mut core = start_with_marker(&address, "1").await;
     let data = core.folder.path().join("data");
+    // The first start has to find the number that stands for this install.
+    let kept = data.join("analytics-client-id.json");
+    until("the start knows the install", LIMIT, || kept.exists()).await;
+    let kept: Value = serde_json::from_slice(&fs::read(kept).unwrap()).unwrap();
 
     let terminals = processes(&data, "terminals");
     assert_eq!(terminals.len(), 1);
@@ -156,6 +160,10 @@ async fn a_program_that_crashes_is_reported_once_with_its_dump_and_nothing_of_th
         assert_eq!(crashes.len(), 1, "{program}");
         assert_eq!(crashes[0].event["level"], "fatal");
         assert_eq!(crashes[0].event["tags"]["event.environment"], "native");
+        assert_eq!(
+            crashes[0].event["user"]["id"], kept["clientId"],
+            "{program}"
+        );
     }
     for report in reports(&server) {
         println!("{}", report.event);

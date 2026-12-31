@@ -265,3 +265,33 @@ impl UsageReader for UsageOfProject {
 fn iso(window: &UsageWindow) -> (Option<String>, Option<String>) {
     (window.since_iso.clone(), window.until_iso.clone())
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_retrieval_index::calls::WorkerFailure;
+
+    use super::*;
+    use crate::artifacts::design_app::gone::gone;
+
+    /// The page says of the first that the index restarts, and of the second which project is missing.
+    // runs-here: it makes the parts that know the agents, and starts none of them.
+    #[tokio::test]
+    async fn a_worker_that_is_gone_is_told_from_a_read_that_failed() {
+        let index = gone().await.index;
+        let calls: Arc<dyn RetrievalCalls> = index.clone();
+        let project_id = "project".to_owned();
+        let project = UsageOfProject { project_id, calls };
+        let answer = |error| *index.answer.lock().unwrap() = Err(error);
+
+        answer(CallError::Unavailable("It restarts.".to_owned()));
+        let gone = project.earliest_turn_ms().await.unwrap_err();
+        assert!(matches!(gone, UsageReadError::WorkerUnavailable(why) if why == "It restarts."));
+        answer(CallError::Failed(WorkerFailure {
+            message: "The file is locked.".to_owned(),
+            name: None,
+            code: None,
+        }));
+        let failed = project.earliest_turn_ms().await.unwrap_err();
+        assert!(matches!(&failed, UsageReadError::Failed(_)), "{failed}");
+    }
+}

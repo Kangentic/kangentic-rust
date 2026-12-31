@@ -3,7 +3,8 @@
 //! prompt, and one that the agent shows no sign of. Then what counts as the owner's word: a plan
 //! that may approve itself, and a yes to the reset of running work. Last, what decides when a turn
 //! is over and whose it is: a command in the background, an agent that left plan
-//! mode by itself, and a row that has used up its limit. Two tools for a project end the file.
+//! mode by itself, a row that has used up its limit, and one that waits for the owner's words.
+//! Tools for a project end the file.
 //!
 //! The expected words are those of `session-send.ts`, `paste-engine.ts`, `terminal-submit.ts`,
 //! `held-messages.ts`, `running-work-approval/`, `workflow-step.ts`,
@@ -13,6 +14,7 @@ use super::agents::{also_in_the_agent, conversation_file, found, type_in_termina
 use super::between_agents::tell_hooks;
 use super::by_itself::{Plan, plan};
 use super::columns::{TURN_OVER, heard, row};
+use super::designs::keep_conversations_by_project;
 use super::task_window::{git_in, say_in};
 use super::tools::Caller;
 use super::*;
@@ -1062,5 +1064,170 @@ async fn the_usage_of_a_project_counts_an_agent_once_while_it_runs_and_after_its
     for words in ["Cost: $0.2500 (", "Sessions: 1 - "] {
         assert!(told.contains(words), "{told}");
     }
+    core.finish_run().await;
+}
+
+/// `terminal-submit-scheduler.ts`: a card can move on before its agent has shown anything, and also
+/// while the agent waits for a place. The message of the new column is typed once the agent runs,
+/// and never before. It names the issue of the task and not the pull request linked beside it.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_columns_message_waits_for_an_agent_that_starts_and_for_one_that_waits_for_a_place() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    also_in_the_agent(&core, &WAITS_FOR_GO.replace('\n', " "));
+    let one_at_a_time = json!({ "maxConcurrentSessionsEnabled": true, "maxConcurrentSessions": 1 });
+    core.set(json!({ "agent": one_at_a_time })).await;
+    let say = json!({ "message": "Look at {{title}}. {{issueUrl}}" });
+    core.give_rows("Code Review", &[row("Say", "send_message", "enter", say)])
+        .await;
+    let folder = core.folder.path().to_owned();
+
+    let link = |kind: &str, number: &str| {
+        json!({
+            "url": format!("https://github.com/example/door/{kind}/{number}"),
+            "tracker": "github", "issue_id": number, "display_id": format!("#{number}"),
+            "repository": "example/door", "title": "The hinge",
+        })
+    };
+    let input = json!({
+        "title": "the hinge", "description": "", "swimlane_id": core.column("To Do").await,
+        "issueLinks": [link("pull", "7"), link("issues", "8")],
+    });
+    let asked = json!({ "input": input, "projectId": null });
+    let first = core.send::<tasks::Create>(asked).await.id;
+    core.move_to(&first, "Executing").await;
+    until("the agent is starting", LIMIT, || {
+        folder.join("waits").exists()
+    })
+    .await;
+    core.move_to(&first, "Code Review").await;
+    // Longer than it takes to type.
+    sleep(Duration::from_secs(2)).await;
+    let early = fs::read_to_string(folder.join("early.txt")).unwrap_or_default();
+    assert!(!early.contains("Look at"), "{early:?}");
+    fs::write(folder.join("go"), "").unwrap();
+    until("the first agent has the message", LIMIT, || {
+        core.has_read("Look at the hinge. https://github.com/example/door/issues/8")
+    })
+    .await;
+
+    let second = core.new_task("the lamp").await;
+    core.move_to(&second, "Executing").await;
+    found("the second task waits", async || {
+        let queue = core
+            .send::<sessions::GetQueueSnapshot>(json!({}))
+            .await
+            .global;
+        (queue.len() == 1 && queue[0].task_id == second).then_some(())
+    })
+    .await;
+    core.move_to(&second, "Code Review").await;
+    sleep(Duration::from_secs(2)).await;
+    assert_eq!(times(&core, "Look at the lamp."), 0);
+    core.move_to(&first, "To Do").await;
+    until("the second agent has the message", LIMIT, || {
+        core.has_read("Look at the lamp.")
+    })
+    .await;
+    // Longer than the turn after which one could come once more.
+    sleep(TURN_OVER).await;
+    for title in ["the hinge", "the lamp"] {
+        assert_eq!(times(&core, &format!("Look at {title}.")), 1, "{title}");
+    }
+    core.finish_run().await;
+}
+
+/// `final-line-match.ts`: a row can wait for words of the owner in the turn that has just ended.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_row_that_waits_for_the_owners_words_runs_after_the_turn_that_has_them() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let project = core.project().await;
+    keep_conversations_by_project(&core, &project);
+    let folder = Path::new(&project.path);
+    let agent = agent_at_rest(&core, "Fix the door").await;
+    let (_, conversation) = newest_session(&core, &project.id, &agent.task).unwrap();
+    let conversation = conversation_file(&core, &project.path, &conversation);
+    let notice = json!({ "title": "Here", "body": "" });
+    let mut waiting = row("Look", "notify", "turn_end", notice);
+    waiting["final_line"] = json!("Paint it green.");
+    waiting["text_match_source"] = json!("user");
+    core.give_rows("Executing", &[waiting]).await;
+
+    let turns = [
+        (
+            1,
+            "Sand it first.",
+            "Look: skipped, Your message matched no pattern.",
+        ),
+        (2, "Paint it green.", "Look: succeeded, Shown"),
+    ];
+    for (id, words, expected) in turns {
+        agent.begins_a_turn(&core, folder).await;
+        say_in(&conversation, id, "user", words);
+        agent.tells(folder, &json!({ "hook_event_name": "Stop" }));
+        core.ran(&agent.task, expected).await;
+        is_now(&core, &agent.session, "idle").await;
+        sleep(TURN_OVER).await;
+    }
+    assert_eq!(core.runs(&agent.task).await.len(), 2);
+    core.finish_run().await;
+}
+
+/// `changes-comment.ts`: many picked lines go into a file. The agent works in a folder of its own
+/// and is told the way to the file from there.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn an_agent_in_a_worktree_finds_the_file_with_the_lines_of_a_long_comment() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let project = core.project().await;
+    start_repository_beside(&project.path);
+    let own_folders = json!({ "overrides": { "git": { "worktreesEnabled": true } } });
+    core.send::<config::SetProjectOverrides>(own_folders).await;
+    let agent = agent_at_rest(&core, "Fix the door").await;
+    let tasks = core.ask("task:list", json!({ "swimlaneId": null })).await;
+    let mut tasks = tasks.as_array().unwrap().iter();
+    let ours = tasks.find(|one| one["id"] == json!(agent.task)).unwrap();
+    let works_in = ours["worktree_path"].as_str().unwrap();
+    assert_ne!(works_in, project.path);
+
+    let picked = "+a green door\n".repeat(200);
+    let input = json!({
+        "file": "a.txt", "lines": "1-200", "view": "working", "diff": picked,
+        "comment": "Not so green.",
+    });
+    let asked = json!({ "taskId": agent.task, "input": input, "projectId": null });
+    let told = core.send::<tasks::SendChangesComment>(asked).await.outcome;
+    assert_eq!(told, ChangesCommentResultOutcome::Sent);
+    let read = fs::read_to_string(&core.read).unwrap();
+    assert!(read.contains("Not so green."), "{read:?}");
+    assert!(!read.contains("+a green door"), "{read:?}");
+    let (_, named) = read.rsplit_once("\n@").unwrap();
+    let (named, _) = named.split_once("\x1b[201~").unwrap();
+    let kept = fs::read_to_string(Path::new(works_in).join(named));
+    assert_eq!(kept.unwrap(), picked, "{named}");
+    core.finish_run().await;
+}
+
+/// `prompts.ts`: a window that is open shows a prompt as soon as an agent has saved it.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_window_hears_of_a_prompt_that_a_tool_saves() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let project = core.project().await;
+    let mut pushes = core.window.follow::<Pushes>().await.unwrap();
+    let owner = Caller::of(Path::new(&project.path), None).await;
+    let prompt = json!({ "name": "Look twice", "message": "Look at it twice." });
+    let saved = owner.does("kangentic_create_prompt", prompt).await;
+    assert!(
+        saved.contains("Saved team prompt \"Look twice\""),
+        "{saved}"
+    );
+    let told = heard(&mut pushes, board_config::OnPromptsChanged::METHOD).await;
+    assert_eq!(told["projectPath"], json!(project.path), "{told}");
+    let asked = json!({ "projectPath": project.path });
+    let prompts = core.send::<board_config::GetPrompts>(asked).await;
+    let prompts = serde_json::to_value(prompts).unwrap().to_string();
+    assert!(prompts.contains("Look at it twice."), "{prompts}");
     core.finish_run().await;
 }

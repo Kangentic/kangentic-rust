@@ -75,13 +75,13 @@ const MISSED_START: Duration = Duration::from_secs(100);
 const NEXT_HANG_CHECK: Duration = Duration::from_secs(90);
 
 /// The conversations that Cursor made when the app asked it for one.
-const CHATS: &str = "chats.txt";
+pub(super) const CHATS: &str = "chats.txt";
 
 /// Cursor does not answer that question while this file is there.
-const NO_CHAT_YET: &str = "no-chat-yet";
+pub(super) const NO_CHAT_YET: &str = "no-chat-yet";
 
 /// The mock of Cursor, which also writes down each conversation it makes and can take its time.
-fn write_slow_cursor(folder: &Path, _: &Path) -> PathBuf {
+pub(super) fn write_slow_cursor(folder: &Path, _: &Path) -> PathBuf {
     let agent = write_mock(folder, "cursor");
     let text = fs::read_to_string(&agent).unwrap();
     let at_once = "console.log(require('node:crypto').randomUUID());";
@@ -199,7 +199,7 @@ async fn column_of(core: &AgentRun, task_id: &str) -> String {
     column.unwrap().name
 }
 
-async fn change_executing(core: &AgentRun, mut fields: Value) {
+pub(super) async fn change_executing(core: &AgentRun, mut fields: Value) {
     fields["id"] = json!(core.column("Executing").await);
     let asked = json!({ "input": fields, "projectId": null });
     core.ask("swimlane:update", asked).await;
@@ -776,5 +776,78 @@ async fn an_agent_that_names_its_conversation_plans_a_workflow_and_none_starts_f
         files.map(is_ours) == [false, false]
     })
     .await;
+    core.finish_run().await;
+}
+
+/// The branch that a task starts from is not there. The card stays where it was, the user reads
+/// why, and the workflow goes on with its other task.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_task_whose_worktree_cannot_be_made_is_told_and_the_workflow_goes_on_with_the_others() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let project = core.project().await;
+    start_repository(&project.path);
+    let settings = json!({ "git": { "worktreesEnabled": true } });
+    core.ask("config:setProject", json!({ "overrides": settings }))
+        .await;
+    let mut pushes = core.window.follow::<Pushes>().await.unwrap();
+    let plan = plan(&core).await;
+    let input = json!({ "title": "Paint the door", "base_branch": "no-such-branch" });
+    let key = plan
+        .ask("workflow:addTask", json!({ "input": input }))
+        .await;
+    let route = json!({ "key": key, "swimlaneIds": [core.column("Executing").await] });
+    plan.ask("workflow:setRoute", route).await;
+    plan.add("Hang the door").await;
+
+    plan.ask("workflow:start", json!({ "resetTaskIds": [] }))
+        .await;
+    let told = heard(&mut pushes, task_messages::OnSpawnBlocked::METHOD).await;
+    let task = plan.task("Paint the door").await.unwrap();
+    assert_eq!(told["taskId"], json!(task), "{told}");
+    assert_eq!(told["taskTitle"], "Paint the door", "{told}");
+    assert_eq!(told["projectId"], json!(project.id), "{told}");
+    let words = "Cannot create worktree: this task's base 'no-such-branch' is not a branch, tag \
+                 or commit";
+    let message = told["message"].as_str().unwrap();
+    assert!(message.starts_with(words), "{message}");
+
+    core.agent_with("Hang the door").await;
+    assert_eq!(column_of(&core, &task).await, "To Do");
+    assert_eq!(core.started_with("Paint the door"), 0);
+    assert_eq!(plan.state().await, "running");
+    core.finish_run().await;
+}
+
+/// One word of a command line takes no more than 128 KiB. A longer message is pasted once the agent
+/// is there. Its Enter comes about 18 seconds later, because of its length.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_first_message_too_long_for_the_command_is_typed_once_into_the_agent_of_a_workflow() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    // In the command each apostrophe would be four signs.
+    let line = format!("{}\n", "'".repeat(66));
+    let prompt = format!("Plan the doors.\n{}", line.repeat(500));
+    let agent = json!({ "agent": "claude", "model": "haiku", "agentPrompt": prompt });
+    core.set(json!({ "workflows": agent })).await;
+    let plan = plan(&core).await;
+    let size = json!({ "cols": 100, "rows": 30 });
+    let status = plan.ask("workflow:agentOpen", size).await;
+    assert_eq!(status["unavailable"], Value::Null, "{status}");
+
+    let read_file = core.read.clone();
+    let read = || fs::read_to_string(&read_file).unwrap_or_default();
+    until("the message is sent", NEXT_WRITE, || {
+        let read = read();
+        let message = read.split_once("Plan the doors.");
+        message.is_some_and(|(_, rest)| rest.contains('\r'))
+    })
+    .await;
+    sleep(TURN_OVER).await;
+    let read = read();
+    assert_eq!(read.matches("Plan the doors.").count(), 1);
+    assert_eq!(read.matches(line.trim_end()).count(), 500);
+    assert_eq!(core.started_with("--session-id"), 1);
+    assert_eq!(core.started_with("Plan the doors."), 0);
     core.finish_run().await;
 }

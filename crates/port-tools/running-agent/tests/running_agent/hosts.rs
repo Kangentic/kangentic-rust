@@ -72,6 +72,27 @@ if (process.stdin.isTTY && words.includes('--settings')) {
 require(MOCK);
 ";
 
+/// Another agent on the host, which reads the servers of its tools from `.factory/mcp.json` in its
+/// folder. It writes down which ones were there as it started.
+const DROID: &str = r"#!NODE
+const files = require('node:fs');
+const words = process.argv.slice(2);
+if (words.includes('--version')) console.log('droid 0.109.1');
+else if (process.stdin.isTTY) {
+  const folder = process.cwd();
+  const servers = JSON.parse(files.readFileSync('.factory/mcp.json', 'utf8')).mcpServers;
+  const started = { pid: process.pid, folder, words, servers };
+  files.appendFileSync(STARTS, JSON.stringify(started) + '\n');
+  process.stdin.setRawMode(true);
+  process.stdout.write('\x1b[?25l\x1b[?2004h');
+  process.stdin.on('data', (told) => {
+    files.appendFileSync(READ, told);
+    process.stdout.write('TOLD ' + String(told).replace(/[^ -~]/g, ' '));
+    if (/\x03|\/quit/.test(told)) process.exit(0);
+  });
+}
+";
+
 /// Runs a program to its end, and gives what it printed.
 fn output_of(command: &mut Command) -> String {
     let ran = command.output().unwrap();
@@ -180,8 +201,15 @@ struct Host {
     made: Vec<PathBuf>,
     /// The file in which Claude keeps the folders it trusts, when there was one.
     trusted: Option<Vec<u8>>,
+    /// The keys that may sign in there.
+    let_in: Vec<u8>,
     /// The counts of lines that lay there before.
     counts: Vec<PathBuf>,
+}
+
+/// The file with the keys that may sign in at the host.
+fn keys_let_in() -> PathBuf {
+    Path::new(HOST_HOME).join(".ssh/authorized_keys")
 }
 
 /// What a program that counts its lines leaves where it was started. The programs on the host do
@@ -210,6 +238,8 @@ impl Host {
             ".kangentic/host",
             ".local",
             ".local/bin/claude",
+            ".local/bin/droid",
+            ".factory",
             ".claude",
             ".claude.json",
         ];
@@ -224,6 +254,7 @@ impl Host {
             version: String::new(),
             made: made.filter(|file| !file.exists()).collect(),
             trusted: fs::read(home.join(".claude.json")).ok(),
+            let_in: fs::read(keys_let_in()).unwrap(),
             counts: counts_of_lines(),
         };
         host.version = host.pack_program();
@@ -244,14 +275,10 @@ impl Host {
             env!("CARGO_MANIFEST_DIR"),
             "/../../../tests/fixtures/mock-claude.js"
         );
-        // A shell of a sign-in has other folders for programs, so Node is named by its path.
-        let node = output_of(Command::new("node").args(["-p", "process.execPath"]));
-        let text = AGENT
-            .replace("NODE", node.trim())
-            .replace("STARTS", &json!(host.starts_file()).to_string())
-            .replace("READ", &json!(host.read_file()).to_string())
-            .replace("MOCK)", &format!("{})", json!(mock)));
-        write_program(&agent, &text);
+        host.write_agent(
+            "claude",
+            &AGENT.replace("MOCK)", &format!("{})", json!(mock))),
+        );
         // The app finds an agent on a host by its name alone, in the shell that the user has there.
         let there = output_of(
             Command::new("bash")
@@ -260,6 +287,18 @@ impl Host {
         );
         assert_eq!(Path::new(there.trim()), agent);
         host
+    }
+
+    /// Puts an agent where the app finds it on the host.
+    fn write_agent(&self, name: &str, text: &str) {
+        // A shell of a sign-in has other folders for programs, so Node is named by its path.
+        let node = output_of(Command::new("node").args(["-p", "process.execPath"]));
+        let text = text
+            .replace("NODE", node.trim())
+            .replace("STARTS", &json!(self.starts_file()).to_string())
+            .replace("READ", &json!(self.read_file()).to_string());
+        let programs = Path::new(HOST_HOME).join(".local/bin");
+        write_program(&programs.join(name), &text);
     }
 
     /// Packs the program for a host as a release has it, and gives its version.
@@ -455,6 +494,8 @@ impl Drop for Host {
             let _ = fs::remove_dir_all(&place);
             let _ = fs::remove_file(&place);
         }
+        // A key that a test added opens nothing any more, because its other half is gone.
+        let _ = fs::write(keys_let_in(), &self.let_in);
         if let Some(trusted) = &self.trusted {
             // The next test only finds one more folder there.
             let _ = fs::write(format!("{HOST_HOME}/.claude.json"), trusted);
@@ -840,13 +881,42 @@ fn left(core: &AgentRun, project_id: &str, conversation: &Value) -> (String, Opt
     database.query_row(sql, [conversation], read).unwrap()
 }
 
+/// Waits until the task keeps this conversation of its Design agent for the next start.
+async fn the_task_keeps(core: &AgentRun, afar: &Afar, conversation: &Value) {
+    let file = format!("data/projects/{}.db", afar.project_id);
+    let file = core.folder.path().join(file);
+    let kept = || {
+        let database = Connection::open_with_flags(&file, OpenFlags::SQLITE_OPEN_READ_ONLY);
+        let sql = "SELECT design_agent_conversation FROM tasks WHERE id = ?";
+        let read = |row: &rusqlite::Row<'_>| row.get::<_, Option<String>>(0);
+        let kept = database.unwrap().query_row(sql, [&afar.task_id], read);
+        serde_json::from_str::<Value>(&kept.unwrap()?).ok()
+    };
+    until("the task keeps the conversation", LIMIT, || {
+        kept().is_some_and(|kept| kept["agentSessionId"] == *conversation)
+    })
+    .await;
+}
+
+/// A Design agent that a quit left on the host has the conversation that the next message is for.
+/// It ends, and a new one goes on with it. Gives the process of that one.
+async fn the_design_agent_goes_on(host: &Host, afar: &Afar, before: &Value) -> u64 {
+    let next = a_design_agent_starts_there(host, Path::new(&afar.stands_for), afar).await;
+    assert_eq!(next["conversation"], before["conversation"]);
+    assert_eq!(host.resumes_of(&before["conversation"]).len(), 1);
+    until("the one of before has ended", LIMIT, || {
+        !runs(process_of(before))
+    })
+    .await;
+    process_of(&next)
+}
+
 /// An agent on a host outlives its connection and the app. The next start takes the same one back.
 #[tokio::test]
 #[ignore = "needs the VM"]
 async fn an_agent_on_a_host_goes_on_through_a_cut_and_a_restart_until_its_task_is_done() {
     let _alone = HOST.lock().await;
-    let test_box = TestBox::here().unwrap();
-    let host = Host::furnish(test_box);
+    let host = Host::furnish(TestBox::here().unwrap());
     let (mut core, host_id) = app_with(&host).await;
     let program = program_there(&core, &host_id).await;
     assert_eq!(program["version"], json!(host.version));
@@ -861,14 +931,15 @@ async fn an_agent_on_a_host_goes_on_through_a_cut_and_a_restart_until_its_task_i
     a_shell_opens_there(&core, &host, &afar).await;
     is_cut_and_comes_back(&core, &host, &afar).await;
     let designer = a_design_agent_starts_there(&host, &afar.here, &afar).await;
-    let designer = process_of(&designer);
+    the_task_keeps(&core, &afar, &designer["conversation"]).await;
     let daemon = daemons();
     assert_eq!(daemon.len(), 1, "{daemon:?}");
 
+    let project = core.project().await;
     core.finish_run().await;
-    assert!(runs(afar.agent) && runs(designer));
+    assert!(runs(afar.agent) && runs(process_of(&designer)));
     assert_eq!(core.left_as(&afar.project_id).0, "running");
-    (core.process, core.window) = AgentRun::start(test_box, core.folder.path()).await;
+    begin_again(&mut core, &project).await;
     is_connected(&core).await;
     let session = running_session(&core, &afar.task_id).await;
     assert_eq!(session["id"], json!(afar.session_id));
@@ -885,9 +956,13 @@ async fn an_agent_on_a_host_goes_on_through_a_cut_and_a_restart_until_its_task_i
     .await;
     assert!(runs(afar.agent));
     assert_eq!((host.starts().len(), daemons()), (2, daemon));
+    let designer = the_design_agent_goes_on(&host, &afar, &designer).await;
 
     move_to(&core, &afar.project_id, &afar.task_id, "Done").await;
-    until("the agent has ended", LIMIT, || !runs(afar.agent)).await;
+    until("both agents have ended", LIMIT, || {
+        !runs(afar.agent) && !runs(designer)
+    })
+    .await;
     until("its worktree is gone", LIMIT, || !afar.folder.exists()).await;
     assert!(host.project.path().join("door.txt").exists());
 
@@ -1120,6 +1195,14 @@ async fn the_page_of_hosts_is_answered(core: &AgentRun, host: &Host, host_id: &s
     assert_eq!(outside["insideHome"], json!(false), "{outside}");
     assert_eq!(outside["entries"], json!([]), "{outside}");
 
+    let asked = json!({ "hostId": host_id, "folderPath": host.folder() });
+    let project = answer::<ssh::ProbeRemoteFolder>(core, asked).await;
+    let expected = json!({ "exists": true, "path": host.folder(), "isGitRepo": true });
+    assert_eq!(project, expected);
+    let asked = json!({ "hostId": host_id, "folderPath": "/etc" });
+    let refused = refusal::<ssh::ProbeRemoteFolder>(core, asked).await;
+    assert!(refused.contains("outside the home folder"), "{refused}");
+
     // The key is still the one that was agreed to, and no other one is taken for it.
     let agreed = how_to_add(core, host).await["expectedFingerprint"].clone();
     let shown = answer::<ssh::ProbeChangedKey>(core, json!({ "hostId": host_id })).await;
@@ -1128,6 +1211,10 @@ async fn the_page_of_hosts_is_answered(core: &AgentRun, host: &Host, host_id: &s
     let another = json!({ "hostId": host_id, "shownFingerprint": another });
     let refused = refusal::<ssh::TrustNewKey>(core, another).await;
     assert!(refused.contains("nothing was changed"), "{refused}");
+
+    let again = answer::<ssh::ReconnectHost>(core, json!({ "hostId": host_id })).await;
+    assert_eq!(again["host"]["id"], json!(host_id));
+    assert_eq!(again["state"], json!("connected"), "{again}");
 }
 
 /// A host whose agents run gets another name, and no other way to sign in.
@@ -1329,5 +1416,227 @@ async fn a_host_that_is_removed_ends_its_agents_and_its_address_brings_the_task_
     assert!(!projects_of(&core).await.contains(&PROJECT_NAME.to_owned()));
     assert!(!Path::new(&afar.stands_for).exists());
     assert!(host.project.path().join("door.txt").exists());
+    core.finish_run().await;
+}
+
+/// Opens the server of the container for its user, and nothing outside of the container.
+/// `scripts/port-box/sshd.mjs` has it too.
+const PASSWORD: &str = "port-box";
+
+/// The files in a folder and what is in them.
+fn files_in(folder: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+    let files = fs::read_dir(folder).unwrap();
+    let files = files.map(|file| file.unwrap().path());
+    let mut files: Vec<_> = files
+        .map(|file| (file.clone(), fs::read(&file).unwrap()))
+        .collect();
+    files.sort();
+    files
+}
+
+/// The old key lies aside while the app tries the new way. It comes back when that one does not
+/// work, and goes from both computers when it does.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_new_way_to_sign_in_takes_the_place_of_the_old_one_only_when_it_works() {
+    let _alone = HOST.lock().await;
+    let host = Host::furnish(TestBox::here().unwrap());
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let mut input = how_to_add(&core, &host).await;
+    input["signIn"] = json!({ "method": "create-key", "password": PASSWORD });
+    let added = answer::<ssh::AddHost>(&core, json!({ "input": input })).await;
+    is_connected(&core).await;
+    let host_id = added["host"]["id"].as_str().unwrap();
+    let folder = core.folder.path().join("data/ssh").join(host_id);
+    let aside = folder.with_file_name(format!("{host_id}.previous"));
+    let keys = files_in(&folder);
+    let public_key = fs::read_to_string(folder.join("id_ed25519.pub")).unwrap();
+    let public_key = public_key.split(' ').nth(1).unwrap();
+    let is_let_in = || {
+        let keys = fs::read_to_string(keys_let_in()).unwrap();
+        keys.contains(public_key)
+    };
+    assert!(is_let_in());
+    let change = |sign_in: Value| {
+        let input = json!({
+            "name": HOST_NAME, "destination": host.address, "signIn": sign_in,
+        });
+        json!({ "hostId": host_id, "input": input })
+    };
+    let row = async || {
+        let hosts = answer::<ssh::ListHosts>(&core, json!({})).await;
+        hosts[0]["host"].clone()
+    };
+    let before = row().await;
+
+    let wrong = change(json!({ "method": "create-key", "password": "not this one" }));
+    let refused = refusal::<ssh::UpdateHost>(&core, wrong).await;
+    assert!(refused.contains("Permission denied"), "{refused}");
+    assert_eq!(files_in(&folder), keys);
+    assert!(!aside.exists() && is_let_in());
+    assert_eq!(row().await, before);
+
+    let own_setup = change(json!({ "method": "config" }));
+    let changed = answer::<ssh::UpdateHost>(&core, own_setup).await;
+    assert_eq!(changed["state"], json!("connected"), "{changed}");
+    assert_eq!(row().await["key_path"], Value::Null);
+    assert!(!folder.exists() && !aside.exists());
+    assert!(!is_let_in());
+    core.finish_run().await;
+}
+
+/// Where the repository on the host names the servers of the user's own tools.
+const SERVERS: &str = ".factory/mcp.json";
+
+/// A file that holds a comment. It would be lost if the app wrote the file.
+const WITH_COMMENT: &str = "// the ladder is mine\n{ \"mcpServers\": {} }\n";
+
+/// The repository on the host brings its board, and a server of its own for tools. Gives the file
+/// that names the server.
+fn a_board_and_a_server(host: &Host) -> Value {
+    let board = json!({
+        "version": 1,
+        "columns": [
+            { "id": "of-file-1", "name": "To Do", "role": "todo" },
+            { "id": "of-file-2", "name": "Sand", "autoSpawn": false },
+            { "id": "of-file-3", "name": "Executing" },
+            { "id": "of-file-4", "name": "Done", "role": "done" },
+        ],
+    });
+    let servers = json!({ "mcpServers": { "ladder": { "type": "stdio", "command": "ladder" } } });
+    let folder = host.project.path();
+    fs::create_dir_all(folder.join(".factory")).unwrap();
+    fs::write(folder.join("kangentic.json"), board.to_string()).unwrap();
+    fs::write(folder.join(SERVERS), servers.to_string()).unwrap();
+    let folder = host.folder();
+    git_in(&folder, &["add", "."]);
+    git_in(&folder, &["commit", "--quiet", "--message=board"]);
+    servers
+}
+
+/// A script that fills the backlog runs in the project's folder on the host.
+async fn a_script_runs_there(core: &AgentRun) {
+    let import = async |script: &str| {
+        let asked = json!({ "source": "script", "repository": script, "mode": "full" });
+        let asked = serde_json::value::to_raw_value(&json!({ "input": asked })).unwrap();
+        let answer = core.window.ask_by_name("backlog:importReconcile", asked);
+        let answer = answer.await.unwrap().await;
+        answer.map_err(|error| error.to_string())
+    };
+    let item = r#"[{"id":"a","title":"%s","body":"","labels":[]}]"#;
+    let script = format!("printf '{item}' \"$(cat door.txt)\"");
+    let listed = import(&script).await.unwrap();
+    let listed: Value = serde_json::from_str(listed.get()).unwrap();
+    assert_eq!(
+        listed["issues"][0]["title"],
+        json!("a red door"),
+        "{listed}"
+    );
+    let refused = import("exit 3").await.unwrap_err();
+    assert!(refused.contains("Script exited with code 3."), "{refused}");
+}
+
+/// The user's server and the app's were in the file when the agent read it.
+fn has_both_servers(start: &Value) {
+    let servers = &start["servers"];
+    assert_eq!(servers["ladder"]["command"], json!("ladder"), "{start}");
+    assert!(servers["kangentic"]["command"].is_string(), "{start}");
+}
+
+/// The agent that plans a workflow starts in the project's folder on the host, once the app can put
+/// its server beside the user's. When it has ended, the file is the user's again.
+async fn it_plans_a_workflow(core: &AgentRun, host: &Host, servers: &Value) {
+    core.set(json!({ "workflows": { "agent": "droid" } })).await;
+    let plan = plan(core).await;
+    let size = json!({ "cols": 100, "rows": 30 });
+    let mut asked = plan.place.clone();
+    asked["cols"] = size["cols"].clone();
+    asked["rows"] = size["rows"].clone();
+    let before = host.starts().len();
+    let file = host.project.path().join(SERVERS);
+    fs::write(&file, WITH_COMMENT).unwrap();
+    let refused = refusal::<workflows::AgentOpen>(core, asked).await;
+    assert!(refused.contains("is not plain JSON"), "{refused}");
+    assert_eq!(fs::read_to_string(&file).unwrap(), WITH_COMMENT);
+    assert_eq!(host.starts().len(), before);
+
+    fs::write(&file, servers.to_string()).unwrap();
+    plan.ask("workflow:agentOpen", size).await;
+    until("the planning agent runs on the host", NEXT_WRITE, || {
+        host.starts().len() > before
+    })
+    .await;
+    let start = host.starts().remove(before);
+    assert_eq!(start["folder"], json!(host.folder()));
+    has_both_servers(&start);
+    plan.ask("workflow:agentPause", json!({})).await;
+    until("the planning agent has ended", LIMIT, || {
+        !runs(process_of(&start))
+    })
+    .await;
+    until("only the user's server is left", LIMIT, || {
+        let left = fs::read_to_string(&file).unwrap_or_default();
+        serde_json::from_str::<Value>(&left).is_ok_and(|left| left == *servers)
+    })
+    .await;
+}
+
+/// The Design agent starts in the worktree on the host, and not before the app can put its server
+/// there. Gives its process.
+async fn it_designs(core: &AgentRun, host: &Host, afar: &Afar, servers: &Value) -> u64 {
+    core.set(json!({ "artifacts": { "designAgent": { "agent": "droid" } } }))
+        .await;
+    let before = host.starts().len();
+    let file = afar.folder.join(SERVERS);
+    fs::write(&file, WITH_COMMENT).unwrap();
+    let agent = Caller::of(&afar.here, Some(&afar.session_id)).await;
+    let message = json!({
+        "agent": "design", "message": "Draw the ladder.",
+        "taskId": afar.task_id, "project": PROJECT_NAME,
+    });
+    let sent = agent.does("kangentic_send_session_message", message).await;
+    assert!(sent.contains("Design agent is starting"), "{sent}");
+    until("the message did not go in", NEXT_WRITE, || {
+        let log = fs::read_to_string(&core.log).unwrap();
+        let mut lines = log.lines();
+        lines.any(|line| line.contains("did not go in") && line.contains("is not plain JSON"))
+    })
+    .await;
+    assert_eq!(fs::read_to_string(&file).unwrap(), WITH_COMMENT);
+    assert_eq!(host.starts().len(), before);
+
+    fs::write(&file, servers.to_string()).unwrap();
+    let start = a_design_agent_starts_there(host, &afar.here, afar).await;
+    assert_eq!(start["folder"], json!(afar.folder));
+    has_both_servers(&start);
+    process_of(&start)
+}
+
+/// A repository on the host brings its board, and a file that agents read when they start. The app
+/// adds its server to that file and leaves the user's part alone. A script for the backlog runs
+/// there too.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_project_on_a_host_has_the_board_of_its_file_and_agents_with_the_users_tools() {
+    let _alone = HOST.lock().await;
+    let host = Host::furnish(TestBox::here().unwrap());
+    host.write_agent("droid", DROID);
+    let servers = a_board_and_a_server(&host);
+    let (mut core, _) = app_with(&host).await;
+    let afar = works_afar(&core, &host).await;
+    let columns = core
+        .send::<swimlanes::List>(json!({ "projectId": null }))
+        .await;
+    let names: Vec<_> = columns.iter().map(|column| column.name.as_str()).collect();
+    assert_eq!(names, ["To Do", "Sand", "Executing", "Done"]);
+
+    a_script_runs_there(&core).await;
+    it_plans_a_workflow(&core, &host, &servers).await;
+    let designer = it_designs(&core, &host, &afar, &servers).await;
+    move_to(&core, &afar.project_id, &afar.task_id, "Done").await;
+    until("all agents have ended", LIMIT, || {
+        !runs(afar.agent) && !runs(designer)
+    })
+    .await;
     core.finish_run().await;
 }
