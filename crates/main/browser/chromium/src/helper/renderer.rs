@@ -35,11 +35,13 @@ const STAYS_ON_SIDE_BUTTONS: &str = "for (const name of ['pointerup', 'mouseup']
 
 /// Gets a function to call. Chromium tells nobody here that somebody zooms with the wheel. It divides the turn by the scale the
 /// page is drawn at, so this multiplies it again, and `page::zooms` counts. The page comes first, so one that takes the
-/// wheel for itself, as a map does, is left alone. `later` is kept from before the page's scripts, which can replace it.
+/// wheel for itself, as a map does, is left alone. `later` and `scale` are kept from before the page's scripts, which
+/// can replace both.
 const WHEN_WHEEL_ZOOMS: &str = "(zooms) => { const later = setTimeout; \
+    const scale = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio').get.bind(window); \
     addEventListener('wheel', (event) => { \
         if (!event.isTrusted || !event.ctrlKey) return; \
-        const turned = event.wheelDeltaY * devicePixelRatio / 120; \
+        const turned = event.wheelDeltaY * scale() / 120; \
         later(() => { if (!event.defaultPrevented) zooms(turned); }, 0); \
     }, { capture: true, passive: true }); }";
 

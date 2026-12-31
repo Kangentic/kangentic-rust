@@ -372,6 +372,10 @@ const ALL_STEPS: i32 = 32;
 /// more than `ALL_STEPS` changes nothing.
 #[cfg(not(target_os = "macos"))]
 fn whole_turns(rest: &mut f64, turned: f64) -> i32 {
+    // It would stay in the rest, and the wheel would never zoom this pane again.
+    if !turned.is_finite() {
+        return 0;
+    }
     *rest += turned;
     let whole = rest.round();
     *rest -= whole;
@@ -957,6 +961,16 @@ mod tests {
             assert_eq!(super::whole_turns(&mut rest, 1.0), 1, "and nothing is left");
         }
         assert_eq!(super::whole_turns(&mut 0.0, 1e300), super::ALL_STEPS);
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn a_turn_that_is_no_number_leaves_the_next_one_alone() {
+        for none in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let mut rest = 0.25;
+            assert_eq!(super::whole_turns(&mut rest, none), 0, "{none}");
+            assert_eq!(super::whole_turns(&mut rest, 1.0), 1, "{none}");
+        }
     }
 
     #[test]
