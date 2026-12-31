@@ -9,8 +9,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { heldMouseTokens } from '../../src/renderer/utils/keybindings';
-import { mouseComboToButton } from '../../src/shared/keybindings/keybindings';
+import { heldMouseTokens, mouseComboToButton } from '../../demo/from-app/mouse-buttons';
 
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const DEMO_BOOT_PATH = path.join(REPO_ROOT, 'demo/boot.js');

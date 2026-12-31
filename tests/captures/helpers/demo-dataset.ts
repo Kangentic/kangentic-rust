@@ -23,8 +23,8 @@ import SAMPLE_ANSWERS from '../../../demo/from-app/sample-answers.json';
 import { boardEnds, routeSteps, taskPlace, type StepColumn, type StepTrack } from '../../../demo/from-app/workflow-route';
 import type {
   KnowledgeGraphClustering, KnowledgeGraphCoverageSummary, KnowledgeGraphEdge, KnowledgeGraphGranularity,
-  KnowledgeGraphIndexSummary, KnowledgeGraphStatus,
-} from '../../../src/shared/types';
+  KnowledgeGraphIndexSummary,
+} from '../../../demo/from-app/types';
 import archivedRunsFixture from '../fixtures/demo/archived/runs.json';
 import historyFixture from '../fixtures/demo/archived/history.json';
 import knowledgeGraphFixture from '../fixtures/demo/graph/knowledge-graph.json';
@@ -1172,7 +1172,7 @@ export const DEMO_KNOWLEDGE_GRAPH_CONFIG = { ...DEFAULT_CONFIG.knowledgeGraph, e
  * read of the open project's repository, which this install has no copy of. The sums are kept in
  * demo/from-app/sample-answers.json (demo/from-app/record.mts).
  */
-export const DEMO_KNOWLEDGE_GRAPH_STATUS = SAMPLE_ANSWERS.knowledgeGraphStatus as KnowledgeGraphStatus;
+export const DEMO_KNOWLEDGE_GRAPH_STATUS = SAMPLE_ANSWERS.knowledgeGraphStatus;
 
 // ---------------------------------------------------------------- the applier
 /**

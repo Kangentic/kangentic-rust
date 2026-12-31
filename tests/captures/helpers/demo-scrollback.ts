@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { findDemoSession, type DemoCellWidthTable, type DemoChangesMap, type DemoDiff, type DemoHistory, type DemoScrollbackMap } from './demo-dataset';
-import type { TranscriptEntry } from '../../../src/shared/types';
+import type { TranscriptEntry } from '../../../demo/from-app/types';
 import { wcwidthV11 } from '../../../demo/from-app/wide-characters';
 
 interface DemoCaptureRecord {

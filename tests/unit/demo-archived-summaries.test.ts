@@ -18,15 +18,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { webcrypto } from 'node:crypto';
-import { humanizeClaudeModelId } from '../../src/main/agent/adapters/claude/model-display-name';
+import SAMPLE_ANSWERS from '../../demo/from-app/sample-answers.json';
+import { mergeToolBreakdowns } from '../../demo/from-app/tool-breakdown';
 import {
   DEMO_ARCHIVED_RUNS, DEMO_ARCHIVED_SUMMARIES, DEMO_ARCHIVED_TASKS, DEMO_COLUMN_MODELS, DEMO_HISTORY, DEMO_KNOWLEDGE_GRAPH_CONFIG, DEMO_PROJECTS, DEMO_ALL_SESSIONS, DEMO_SESSIONS, DEMO_TASKS,
   archivedRunPromptOf, archivedSessionIdOf, archivedToolBreakdown, buildDemoPreConfig,
 } from '../../tests/captures/helpers/demo-dataset';
 import { DEMO_COMPLETED_TASK_ID, DEMO_COMPLETED_TASK_REPORT, DEMO_COMPLETED_TASK_SUMMARY, demoCompletedTaskReportInput } from '../../tests/captures/helpers/demo-task-report';
-import { assembleTaskReport } from '../../src/main/ipc/helpers/task-report-assemble';
-import { mergeToolBreakdowns } from '../../src/main/usage-stats/tool-call-totals';
-import type { TaskReport } from '../../src/shared/types';
 
 const REPO_ROOT = path.resolve(__dirname, '../..');
 
@@ -248,8 +246,8 @@ describe('demo archived task reports', () => {
     const report = DEMO_COMPLETED_TASK_REPORT;
     const runs = report.conversations.flatMap((conversation) => conversation.runs);
 
-    it('is what main assembles from its rows, and survives the JSON a scene seed travels as', () => {
-      expect(report).toEqual(assembleTaskReport(demoCompletedTaskReportInput()));
+    // That it is what main assembles from its rows is held in port-demo-parts.test.ts.
+    it('survives the JSON a scene seed travels as, with no summary of its own', () => {
       expect(JSON.parse(JSON.stringify(report))).toEqual(report);
       // The mock hands it the row's own summary; a summary here would be a second copy.
       expect(report.summary).toBeNull();
@@ -332,7 +330,7 @@ describe('demo archived task reports', () => {
       state.summaryCache[DEMO_COMPLETED_TASK_ID] = rowSummary;
       windowObject.__mockTaskReports = JSON.parse(JSON.stringify({ [DEMO_COMPLETED_TASK_ID]: report }));
       const api = windowObject.electronAPI as {
-        sessions: { getTaskReport: (projectId: string, taskId: string) => Promise<TaskReport> };
+        sessions: { getTaskReport: (projectId: string, taskId: string) => Promise<typeof DEMO_COMPLETED_TASK_REPORT> };
         knowledgeGraph: { taskSummary: (projectId: string, taskId: string) => Promise<string | null> };
       };
       const served = await api.sessions.getTaskReport('proj-contoso-web', DEMO_COMPLETED_TASK_ID);
@@ -378,7 +376,7 @@ describe('demo archived task reports', () => {
       const state = stateOf(windowObject) as MockState & { archivedTasks: Array<Record<string, unknown>> };
       windowObject.__mockTaskReports = JSON.parse(JSON.stringify({ [DEMO_COMPLETED_TASK_ID]: report }));
       const api = windowObject.electronAPI as {
-        sessions: { getTaskReport: (projectId: string, taskId: string) => Promise<TaskReport> };
+        sessions: { getTaskReport: (projectId: string, taskId: string) => Promise<typeof DEMO_COMPLETED_TASK_REPORT> };
       };
       // No row to put the Done move on, so the seed is neither served nor pinned at its own anchor.
       expect((await api.sessions.getTaskReport('proj-contoso-web', DEMO_COMPLETED_TASK_ID)).route).toEqual([]);
@@ -473,6 +471,8 @@ describe('demo history task rows', () => {
 });
 
 describe('demo archived run model names', () => {
+  /** The name the app gives each model an archived run was made on. */
+  const appModelNames: Record<string, string> = SAMPLE_ANSWERS.archivedModelNames;
   const historyIds = new Set(DEMO_HISTORY.tasks.map((entry) => entry.id));
   const boardSummaries = DEMO_ARCHIVED_SUMMARIES.filter((summary) => !historyIds.has(summary.taskId));
   const historySummaries = DEMO_ARCHIVED_SUMMARIES.filter((summary) => historyIds.has(summary.taskId));
@@ -482,7 +482,8 @@ describe('demo archived run model names', () => {
   it('names a run on a model the recordings ran on as the dataset names it, not as the id humanizes', () => {
     expect(recordedOpusName, 'no recorded session runs on the Opus model').toMatch(/\S/);
     // The two spellings differ, so a summary that skipped the dataset's name and humanized the id would fail.
-    expect(humanizeClaudeModelId(DEMO_COLUMN_MODELS.opus)).not.toBe(recordedOpusName);
+    expect(appModelNames[DEMO_COLUMN_MODELS.opus], 'the app names no Opus run').toMatch(/\S/);
+    expect(appModelNames[DEMO_COLUMN_MODELS.opus]).not.toBe(recordedOpusName);
     const onOpus = boardSummaries.filter((summary) => DEMO_ARCHIVED_RUNS[summary.taskId].model === DEMO_COLUMN_MODELS.opus);
     expect(onOpus.length, 'no board run is on the Opus model').toBeGreaterThan(0);
     for (const summary of onOpus) expect(summary.modelDisplayName, summary.taskId).toBe(recordedOpusName);
@@ -501,8 +502,8 @@ describe('demo archived run model names', () => {
   });
 
   it('names a history run for the history\'s own model and effort, which no board run shares', () => {
-    const historyName = humanizeClaudeModelId(DEMO_HISTORY.model);
-    expect(historyName, DEMO_HISTORY.model).not.toBeNull();
+    const historyName = appModelNames[DEMO_HISTORY.model];
+    expect(historyName, DEMO_HISTORY.model).toMatch(/\S/);
     expect(historySummaries.length, 'no history run has a summary').toBeGreaterThan(0);
     for (const summary of historySummaries) {
       expect(summary.modelDisplayName, summary.taskId).toBe(historyName);

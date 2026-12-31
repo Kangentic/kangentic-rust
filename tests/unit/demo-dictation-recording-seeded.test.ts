@@ -14,10 +14,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEMO_ALL_SESSIONS, DEMO_DICTATION_MODELS, DEMO_DICTATION_RECORDING, buildDemoPreConfig } from '../captures/helpers/demo-dataset';
-import { computeSearchResults } from '../../src/renderer/components/settings/settings-search';
-import { SETTINGS_REGISTRY } from '../../src/renderer/components/settings/settings-registry';
 
 const FIXTURE = path.resolve(__dirname, '..', 'captures', 'fixtures', 'demo', 'dictation', 'settings-search.json');
+/** What the app's own settings search finds. The crate's test holds the app to it. */
+const SEARCHES = path.resolve(__dirname, '..', '..', 'crates', 'renderer', 'components', 'settings', 'panel', 'fixtures', 'setting-search.json');
 const DATASET = path.resolve(__dirname, '..', 'captures', 'helpers', 'demo-dataset.ts');
 const REGENERATE = 'regenerate it with "node scripts/record-dictation-demo.mjs"';
 
@@ -55,7 +55,10 @@ describe('the web demo replays a recorded dictation', () => {
     expect(final.decodeMs).toBeGreaterThanOrEqual(0);
     // The scene types it into the Settings search on the Dictation tab, which must narrow to the
     // row it names rather than to No results.
-    const matches = [...computeSearchResults(final.text, SETTINGS_REGISTRY).matchingIds];
+    const { cases } = JSON.parse(fs.readFileSync(SEARCHES, 'utf-8')) as { cases: Array<{ input: [string]; output: [string[], unknown] }> };
+    const search = cases.find((recorded) => recorded.input[0] === final.text);
+    expect(search, `setting-search.json records no search for "${final.text}"`).toBeDefined();
+    const matches = search?.output[0] ?? [];
     expect(matches.filter((id) => id.startsWith('dictation.')).length, `"${final.text}" matches no Dictation setting`).toBeGreaterThan(0);
   });
 

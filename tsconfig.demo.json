@@ -1,4 +1,5 @@
 {
   "extends": "./tsconfig.json",
-  "include": ["tests/demo/**/*.ts", "tests/captures/**/*.ts", "demo/**/*.ts", "src/types/devtools-flag.d.ts", "src/renderer/assets/assets.d.ts"]
+  "compilerOptions": { "allowImportingTsExtensions": true },
+  "include": ["tests/demo/**/*.ts", "tests/captures/**/*.ts", "demo/**/*.ts", "src/types/devtools-flag.d.ts", "src/renderer/assets/assets.d.ts", "tests/unit/port-demo-parts.test.ts"]
 }

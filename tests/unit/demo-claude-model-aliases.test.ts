@@ -7,13 +7,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import { DEMO_AGENT_OVERRIDES, DEMO_COLUMN_MODELS } from '../../tests/captures/helpers/demo-dataset';
-import { parseModelFamily, parseModelId } from '../../src/shared/agent/model-id';
-import type { AgentCapabilities } from '../../src/shared/types';
+import { parseModelFamily, parseModelId } from '../../demo/from-app/model-id';
+import type { AgentModelFields } from '../../demo/from-app/types';
 
-const claudeCapabilities = DEMO_AGENT_OVERRIDES.claude.capabilities as Pick<
-  AgentCapabilities,
-  'models' | 'modelAliases' | 'modelDisplayNames'
->;
+const claudeCapabilities = DEMO_AGENT_OVERRIDES.claude.capabilities as AgentModelFields;
 
 describe('demo dataset Claude model fields', () => {
   it('offers floating aliases, and every alias resolves to a model in the list', () => {

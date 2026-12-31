@@ -12,32 +12,56 @@ import { build } from 'esbuild';
 import { Terminal } from '@xterm/headless';
 import { describe, expect, it } from 'vitest';
 
+import * as draftCopy from '../../demo/from-app/annotation-draft';
+import * as ansiCopy from '../../demo/from-app/ansi-strip';
 import * as notesCopy from '../../demo/from-app/artifact-notes';
 import * as errorsCopy from '../../demo/from-app/benign-page-errors';
 import * as reporterCopy from '../../demo/from-app/board-height-reporter';
 import * as pickCopy from '../../demo/from-app/board-pick-script';
 import * as sessionCopy from '../../demo/from-app/format-session';
 import * as artifactsCopy from '../../demo/from-app/local-artifacts';
-import { MESSAGE_TRAIL_MAX_ENTRIES } from '../../demo/from-app/message-trail-limit';
+import { MESSAGE_TRAIL_ENTRY_MAX_CHARS, MESSAGE_TRAIL_MAX_ENTRIES } from '../../demo/from-app/message-trail-limit';
+import * as modelCopy from '../../demo/from-app/model-id';
+import * as mouseCopy from '../../demo/from-app/mouse-buttons';
 import { cropOnPage } from '../../demo/from-app/picture-crop';
 import * as railCopy from '../../demo/from-app/rail-widths';
 import { computedAnswers } from '../../demo/from-app/record.mts';
+import type { PerToolStat } from '../../demo/from-app/row-types';
+import { mergeToolBreakdowns } from '../../demo/from-app/tool-breakdown';
+import * as typesCopy from '../../demo/from-app/types';
 import * as widthCopy from '../../demo/from-app/wide-characters';
 import * as routeCopy from '../../demo/from-app/workflow-route';
+import { DEMO_COMPLETED_TASK_CHANGES, demoCompletedTaskReportInput } from '../captures/helpers/demo-task-report';
 
 import * as reporter from '../../src/artifact-viewer/board-height-reporter';
-import { MESSAGE_TRAIL_MAX_ENTRIES as APP_MESSAGE_TRAIL_MAX_ENTRIES } from '../../src/main/agent/message-trail-tracker';
+import {
+  MESSAGE_TRAIL_ENTRY_MAX_CHARS as APP_MESSAGE_TRAIL_ENTRY_MAX_CHARS,
+  MESSAGE_TRAIL_MAX_ENTRIES as APP_MESSAGE_TRAIL_MAX_ENTRIES,
+} from '../../src/main/agent/message-trail-tracker';
 import { formatNote } from '../../src/main/artifacts/local/artifact-messages';
 import { checkedNotes } from '../../src/main/artifacts/local/artifact-note-input';
 import * as pick from '../../src/main/artifacts/local/board-pick-script';
 import { cropOnPage as appCropOnPage } from '../../src/main/artifacts/local/picture-size';
+import { normalizeAnnotationDraft } from '../../src/main/browser/annotation-drafts';
+import type { assembleTaskReport } from '../../src/main/ipc/helpers/task-report-assemble';
+import { mergeToolBreakdowns as appMergeToolBreakdowns } from '../../src/main/usage-stats/tool-call-totals';
 import { APP_RAIL_WIDTH_PX } from '../../src/renderer/components/layout/app-chrome';
 import * as session from '../../src/renderer/utils/format-session';
+import { heldMouseTokens } from '../../src/renderer/utils/keybindings';
+import * as modelId from '../../src/shared/agent/model-id';
 import * as artifacts from '../../src/shared/artifacts/local-artifacts';
 import * as errors from '../../src/shared/error-reporting/benign-renderer-errors';
-import { COMMAND_RAIL_COLLAPSED_WIDTH_PX } from '../../src/shared/command-terminal/command-terminal-rail';
+import { COMMAND_RAIL_COLLAPSED_WIDTH_PX, savedRailWidth } from '../../src/shared/command-terminal/command-terminal-rail';
+import type { AppLocale } from '../../src/shared/i18n/locales';
+import { mouseComboToButton } from '../../src/shared/keybindings/keybindings';
+import { stripAnsiEscapes } from '../../src/shared/terminal/ansi-strip';
 import * as width from '../../src/shared/terminal/xterm-unicode11';
-import type { LocalArtifact } from '../../src/shared/types';
+import {
+  KNOWLEDGE_GRAPH_GRANULARITIES,
+  type AgentCapabilities, type ArtifactSendInput, type BrowserAnnotationDraft, type ElectronAPI, type GitTaskChangesResult,
+  type KnowledgeGraphClustering, type KnowledgeGraphCoverageSummary, type KnowledgeGraphEdge,
+  type KnowledgeGraphIndexSummary, type LocalArtifact, type TranscriptEntry,
+} from '../../src/shared/types';
 import * as route from '../../src/shared/workflows/workflow-route';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
@@ -54,6 +78,28 @@ function sameOver<Arguments extends unknown[]>(
     return answer;
   });
 }
+
+/** Compiles only where every `Given` can stand for a `Wanted`. `npm run typecheck:demo` checks the calls below. */
+function fits<Wanted, Given extends Wanted>(): void {}
+
+// What the demo builds and hands to the app's screens fits the app's shape.
+fits<AppLocale, typesCopy.AppLocale>();
+fits<KnowledgeGraphClustering, typesCopy.KnowledgeGraphClustering>();
+fits<KnowledgeGraphCoverageSummary, typesCopy.KnowledgeGraphCoverageSummary>();
+fits<KnowledgeGraphEdge, typesCopy.KnowledgeGraphEdge>();
+fits<KnowledgeGraphIndexSummary, typesCopy.KnowledgeGraphIndexSummary>();
+fits<BrowserAnnotationDraft, typesCopy.BrowserAnnotationDraft>();
+fits<Parameters<typeof assembleTaskReport>[0], ReturnType<typeof demoCompletedTaskReportInput>>();
+fits<Partial<GitTaskChangesResult>, typeof DEMO_COMPLETED_TASK_CHANGES>();
+// What the app hands to the demo fits the shape the demo reads.
+fits<typesCopy.AppLocale, AppLocale>();
+fits<typesCopy.BrowserAnnotationDraft, BrowserAnnotationDraft>();
+fits<typesCopy.TranscriptEntry, TranscriptEntry>();
+fits<typesCopy.ArtifactSendInput, ArtifactSendInput>();
+fits<typesCopy.AgentModelFields, AgentCapabilities>();
+// The two bridge methods the demo answers itself take and give the same, both ways.
+fits<typesCopy.LocalArtifactsBridge, Pick<ElectronAPI['localArtifacts'], keyof typesCopy.LocalArtifactsBridge>>();
+fits<Pick<ElectronAPI['localArtifacts'], keyof typesCopy.LocalArtifactsBridge>, typesCopy.LocalArtifactsBridge>();
 
 describe('the copies in demo/from-app answer as the app does', () => {
   it('cuts a picture', () => {
@@ -172,8 +218,80 @@ describe('the copies in demo/from-app answer as the app does', () => {
 
   it('has the same limits and widths', () => {
     expect(MESSAGE_TRAIL_MAX_ENTRIES).toBe(APP_MESSAGE_TRAIL_MAX_ENTRIES);
+    expect(MESSAGE_TRAIL_ENTRY_MAX_CHARS).toBe(APP_MESSAGE_TRAIL_ENTRY_MAX_CHARS);
+    expect(typesCopy.KNOWLEDGE_GRAPH_GRANULARITIES).toStrictEqual(KNOWLEDGE_GRAPH_GRANULARITIES);
     expect(railCopy.APP_RAIL_WIDTH_PX).toBe(APP_RAIL_WIDTH_PX);
     expect(railCopy.COMMAND_RAIL_COLLAPSED_WIDTH_PX).toBe(COMMAND_RAIL_COLLAPSED_WIDTH_PX);
+  });
+
+  it('takes a saved width of the rail', () => {
+    const answers = sameOver<[unknown]>(railCopy.savedRailWidth, savedRailWidth, [
+      [undefined], [null], ['300'], [Number.NaN], [Infinity], [-Infinity], [0], [199], [200], [250.5], [300], [400], [401], [9000],
+    ]);
+    expect(new Set(answers)).toEqual(new Set([300, 200, 251, 400]));
+  });
+
+  it('takes the escape sequences out of a terminal', () => {
+    const answers = sameOver(ansiCopy.stripAnsiEscapes, stripAnsiEscapes, [
+      [''], ['plain text'], ['\x1b[1;31mred\x1b[0m'], ['\x9b2Jcleared'], ['\x1b]0;title\x07after'], ['\x1b]8;;https://example.com\x1b\\link\x1b]8;;\x1b\\'],
+      ['\x1bPdata\x9cafter'], ['\x1b_app\x1b\\x\x1b^pm\x07y\x1bXsos\x07z'], ['\x1b7saved\x1b8'], ['bell\x07 and back\x08space\x7f\x85'],
+      ['one\r\ntwo\rthree'], ['a\n\n\n\n\nb'], ['trailing   \t\nnext \t'], ['\ttab kept\tinside'], ['\x1b[?25l\x1b[38;5;208m\u2705 done\x1b[K\r\n'],
+    ]);
+    expect(new Set(answers).size).toBeGreaterThan(10);
+  });
+
+  it('reads the parts of a model id', () => {
+    const ids: Array<[string]> = [
+      [''], ['opus'], ['claude-opus-4-8'], ['claude-opus-4-8[1m]'], ['claude-haiku-4-5-20251001'], ['claude-sonnet-4-20250514[1m]'],
+      ['claude-opus-4-20251301'], ['claude-opus-4-20250132'], ['claude-3-5-sonnet'], ['gpt-5'], ['4-8'],
+    ];
+    sameOver(modelCopy.parseModelId, modelId.parseModelId, ids);
+    sameOver(modelCopy.parseModelFamily, modelId.parseModelFamily, ids);
+  });
+
+  it('sums the calls of each tool', () => {
+    const row = (toolName: string, callCount: number, more: Partial<PerToolStat> = {}): PerToolStat => ({
+      toolName, callCount, interruptedCount: 1, totalDurationMs: 10, ...more,
+    });
+    const groups: PerToolStat[][] = [
+      [row('Read', 2, { costUsd: 0.5, inputTokens: 10 }), row('Bash', 3), row('Edit', 3, { waitedCount: 1 })],
+      [row('Read', 4, { outputTokens: 7, resultTokens: 2 }), row('Edit', 0, { waitedCount: 2 }), row('Agent', 6)],
+    ];
+    const answers = sameOver(mergeToolBreakdowns, appMergeToolBreakdowns, [[groups], [[]], [[[]]]]);
+    expect(answers[0]).toHaveLength(4);
+  });
+
+  it('names the mouse buttons of a hotkey', () => {
+    const held = sameOver(mouseCopy.heldMouseTokens, heldMouseTokens, Array.from({ length: 32 }, (_unused, buttons): [number] => [buttons]));
+    expect(new Set(held.map((tokens) => JSON.stringify(tokens))).size).toBe(8);
+    const buttons = sameOver(mouseCopy.mouseComboToButton, mouseComboToButton, [
+      ['Mouse:Middle'], ['Mouse:Back'], ['Mouse:Forward'], ['Mouse:Left'], ['Ctrl+Mouse:Back'], ['Ctrl+K'], [''],
+    ]);
+    expect(buttons).toEqual([1, 3, 4, null, null, null, null]);
+  });
+
+  it('reads a saved annotation draft', () => {
+    const element = {
+      selector: 'h1', tagName: 'h1', classes: [], ancestors: [], computedStyles: {}, outerHTML: '<h1></h1>',
+      rect: { x: 1, y: 2, width: 3, height: 4 },
+    };
+    const picked = { id: 'i1', kind: 'element', element };
+    const drawn = { id: 'i2', kind: 'drawing', strokes: [[{ x: 1, y: 2 }]] };
+    const annotation = { id: 'a', note: 'n', url: 'http://localhost/', items: [picked, drawn], captureId: null };
+    const draft = { version: 1, annotations: [annotation], activeId: 'a' };
+    const broken: unknown[] = [
+      { id: 1 }, { note: null }, { url: 2 }, { items: 'none' }, { captureId: 'xyz' }, { captureId: 7 },
+      { items: [{ ...picked, id: 3 }] }, { items: [{ ...picked, kind: 'other' }] }, { items: [{ ...drawn, strokes: [[{ x: 1 }]] }] },
+      ...['selector', 'tagName', 'classes', 'ancestors', 'computedStyles', 'outerHTML', 'rect'].map((field) => ({ items: [{ ...picked, element: { ...element, [field]: null } }] })),
+      ...['x', 'y', 'width', 'height'].map((field) => ({ items: [{ ...picked, element: { ...element, rect: { ...element.rect, [field]: Infinity } } }] })),
+    ];
+    const answers = sameOver<[unknown]>(draftCopy.normalizeAnnotationDraft, normalizeAnnotationDraft, [
+      [draft], [null], [[]], [{ ...draft, version: 2 }], [{ ...draft, annotations: 'none' }], [{ ...draft, annotations: [] }],
+      [{ ...draft, activeId: 'gone' }], [{ ...draft, activeId: 4 }],
+      [{ ...draft, annotations: [{ ...annotation, captureId: '0123456789abcdef' }] }],
+      ...broken.map((change): [unknown] => [{ ...draft, annotations: [{ ...annotation, ...(change as object) }] }]),
+    ]);
+    expect(answers.filter((answer) => answer === null)).toHaveLength(broken.length + 5);
   });
 
   it('names a version and lists an artifact', () => {
@@ -269,9 +387,12 @@ describe('the demo without src/', () => {
     const specs = fs.readdirSync(path.join(REPO_ROOT, 'tests', 'demo')).filter((name) => name.endsWith('.spec.ts')).map((name) => `tests/demo/${name}`);
     const scenes = fs.readdirSync(path.join(REPO_ROOT, 'tests', 'captures', 'features')).map((name) => `tests/captures/features/${name}`);
     const pageParts = ['artifacts-entry.ts', 'choreography-entry.ts', 'replay-emulator-entry.ts'].map((name) => `demo/${name}`);
+    const tests = fs.readdirSync(__dirname)
+      .filter((name) => /^demo-.*\.test\.ts$/.test(name))
+      .map((name) => `tests/unit/${name}`);
     const bundled = await build({
       absWorkingDir: REPO_ROOT,
-      entryPoints: ['tests/captures/helpers/marketing-fixture.ts', 'tests/captures/helpers/demo-artifacts.ts', 'tests/captures/helpers/demo-task-report.ts', 'demo/build.mts', 'demo/parts-entry.ts', ...pageParts, ...specs, ...scenes],
+      entryPoints: ['tests/captures/helpers/marketing-fixture.ts', 'tests/captures/helpers/demo-artifacts.ts', 'tests/captures/helpers/demo-task-report.ts', 'demo/build.mts', 'demo/parts-entry.ts', ...pageParts, ...specs, ...scenes, ...tests],
       bundle: true, write: false, metafile: true, outdir: 'never-written', platform: 'node', format: 'esm', packages: 'external', logLevel: 'silent',
       loader: { '.svg': 'text' },
     });

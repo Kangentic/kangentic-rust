@@ -11,9 +11,8 @@ import { describe, expect, it } from 'vitest';
 import { DEMO_SCENE_TASKS, DEMO_SUBSCRIPTIONS_ARTIFACT, artifactAsOfVersion } from '../captures/helpers/demo-dataset';
 import { DEMO_FRAME_CLOCK_MS, SCENES } from '../captures/scenes';
 import { bakeBoardHtml, loadDemoArtifacts, servedSegments } from '../captures/helpers/demo-artifacts';
-import { summarizeLocalArtifact } from '../../src/shared/artifacts/local-artifacts';
-import { beforeBodyEnd, boardHeightReporter } from '../../src/artifact-viewer/board-height-reporter';
-import type { LocalArtifact } from '../../src/shared/types';
+import { beforeBodyEnd, boardHeightReporter } from '../../demo/from-app/board-height-reporter';
+import { summarizeLocalArtifact, type LocalArtifact } from '../../demo/from-app/local-artifacts';
 
 const recorded = loadDemoArtifacts();
 
@@ -117,7 +116,7 @@ describe('recorded demo artifacts', () => {
 
   it('serves each board as the agent wrote it, with only the faces and the height reporter added', () => {
     const faceStyle = '<style data-demo-faces>/* faces */</style>';
-    const reporter = boardHeightReporter('*');
+    const reporter = boardHeightReporter();
     let checked = 0;
     for (const { folders } of Object.values(recorded)) {
       for (const files of Object.values(folders)) {

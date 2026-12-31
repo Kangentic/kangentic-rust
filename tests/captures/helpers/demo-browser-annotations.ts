@@ -16,7 +16,7 @@
  * Elements only, no drawing: an element is found again at any guest width, and a stroke is fixed
  * page pixels.
  */
-import type { BrowserAnnotationDraft, BrowserPickedElement } from '../../../src/shared/types';
+import type { BrowserAnnotationDraft, BrowserPickedElement } from '../../../demo/from-app/types';
 import { DEMO_PROJECTS, PROJECT_CONTOSO } from './demo-dataset';
 
 const contoso = DEMO_PROJECTS.find((project) => project.id === PROJECT_CONTOSO);
