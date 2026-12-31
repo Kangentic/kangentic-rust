@@ -34,7 +34,6 @@ use kangentic_workflows::ResumedSession;
 use kangentic_workflows::app::{Databases, Projects};
 use kangentic_workflows::turn_app::EndedTaskTurn;
 
-use super::no_agents::NO_SESSION;
 use super::spawns::LiveStarts;
 use crate::desk::Desk;
 use crate::outside::Log;
@@ -42,6 +41,7 @@ use crate::pty::live::LiveAgents;
 use crate::pty::live_typing::Later;
 use crate::shared::{AppProjects, MainPage, OnTheDesk, Shared};
 use crate::workflows::WorkflowSide;
+use kangentic_agent_absent::no_agents::NO_SESSION;
 
 /// Runs a row again, for the board's messages, which are made before what it needs.
 #[derive(Clone, Default)]
@@ -377,8 +377,8 @@ mod tests {
 
     use super::*;
     use crate::agent::agent_parts::AgentParts;
-    use crate::agent::no_agents::NoAgents;
     use crate::window::desktop::PageNumbers;
+    use kangentic_agent_absent::no_agents::NoAgents;
 
     /// A task whose plan is approved goes there. Without a column it stays.
     #[tokio::test]

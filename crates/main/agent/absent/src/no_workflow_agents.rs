@@ -33,7 +33,7 @@ use kangentic_workflows::turn_app::{
 };
 use tokio_util::sync::CancellationToken;
 
-use crate::agent::no_agents::{NO_SESSION, NoAgents};
+use crate::no_agents::{NO_SESSION, NoAgents};
 
 type Result<T> = std::result::Result<T, WorkflowError>;
 

@@ -50,7 +50,6 @@ use kangentic_pty_host::client::transport::HostTransport;
 
 use super::agent::agent_parts::AgentParts;
 use super::agent::agents::AgentSide;
-use super::agent::no_agents::NoAgents;
 use super::agent::starting::Starting;
 use super::agent::tools::ServerLater;
 use super::desk::{Desk, DeskError, Disks, Result};
@@ -85,6 +84,7 @@ use crate::messages::{FirstBoard, PageFailed, PageHears};
 use crate::page_logged::PageLogged;
 use crate::page_logged::{take_seen_by_core, take_window_kind};
 use crate::window_messages::{ClaimPage, Happened, SecondStart};
+use kangentic_agent_absent::no_agents::NoAgents;
 
 /// The settings, in the data folder.
 const SETTINGS_FILE: &str = "config.json";

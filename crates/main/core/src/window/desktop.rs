@@ -12,6 +12,7 @@ use base64::engine::general_purpose::STANDARD;
 use futures_util::future::LocalBoxFuture;
 use image::imageops::FilterType;
 use image::{DynamicImage, ImageFormat, ImageReader};
+use kangentic_ipc_handlers::accounts::KeyFilePicker;
 use kangentic_ipc_handlers::notifications::app_badge_display::BadgeWindow;
 use kangentic_ipc_handlers::notifications::badge_overlay_image::{DrawingPage, OverlayImage};
 use kangentic_ipc_helpers::app::Failure;
@@ -31,9 +32,9 @@ use serde_json::Value;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::window_link::{News, WindowError, WindowLink};
-use crate::messages::MAIN_PAGE;
 use crate::pushes::Pushes;
-use crate::window_messages::{
+use kangentic_app_link::messages::MAIN_PAGE;
+use kangentic_app_link::window_messages::{
     Happened, NoticeEnd, Overlay, PickPath, Place, ProcessGone, ShownNotice, Standing, SystemEvent,
     WindowAct, WindowCall, WindowHappened, WindowStands,
 };
@@ -168,7 +169,7 @@ impl Desktop {
         self.listeners.borrow_mut().opened.push(listener);
     }
 
-    pub(crate) fn happened(&self, page: Option<u32>, what: Happened) {
+    pub fn happened(&self, page: Option<u32>, what: Happened) {
         match what {
             Happened::Blurred if page.is_none() => {
                 self.send_to(MAIN_PAGE, ipc::TRANSCRIBE_WINDOW_BLUR, &[]);
@@ -646,6 +647,19 @@ impl ExternalLinks for Desktop {
     fn open(&self, url: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
         let opened = self.link.ask(WindowCall::OpenLink(url.to_owned()));
         Box::pin(async move { Ok(opened.await?) })
+    }
+}
+
+/// The library has no way to ask for hidden files (`showHiddenFiles`), which only macOS and Linux hide in a dialog.
+impl KeyFilePicker for Desktop {
+    fn pick(&self) -> LocalBoxFuture<'static, Result<Option<String>, Failure>> {
+        let chosen = self.link.ask::<Vec<String>>(WindowCall::PickPath(PickPath {
+            folder: false,
+            title: None,
+            start: None,
+            filter: None,
+        }));
+        Box::pin(async move { Ok(chosen.await?.into_iter().next()) })
     }
 }
 

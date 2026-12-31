@@ -24,7 +24,7 @@ use kangentic_agent_common::utility_process::off_main_pty::OffMainPtySpawner;
 use kangentic_database::SystemStamps;
 use kangentic_ipc_handlers::accounts::{
     AccountMessages, AccountOutside, AccountParts, AccountSessions, AgentMove, AgentRestarts,
-    KeyFilePicker, SavedAccounts, ThisComputer,
+    SavedAccounts, ThisComputer,
 };
 use kangentic_ipc_handlers::command_terminals::CommandTerminals;
 use kangentic_ipc_helpers::app::{Failure, SessionPathContext, Sessions};
@@ -39,7 +39,6 @@ use serde_json::Value;
 use tokio::runtime::Handle;
 
 use super::agent::agents::no_terminal;
-use super::agent::no_agents::NO_SESSION;
 use super::agent::starting::{SeenByAgents, Starting};
 use super::desk::Desk;
 use super::git::NoUsage;
@@ -49,8 +48,7 @@ use super::reports;
 use super::shared::{OnTheDesk, Shared};
 use super::transition_engine::board::NoPushLog;
 use super::transition_engine::parts::Sides;
-use super::window::desktop::Desktop;
-use crate::window_messages::{PickPath, WindowCall};
+use kangentic_agent_absent::no_agents::NO_SESSION;
 
 /// The rights of a file that only its owner may read.
 const OWNER_ONLY: u32 = 0o600;
@@ -330,19 +328,6 @@ impl AgentRestarts for NoAccountSessions {
         _to: AgentMove,
     ) -> LocalBoxFuture<'static, Result<RestartOutcome, Failure>> {
         Box::pin(async { Err(NO_SESSION.into()) })
-    }
-}
-
-/// The library has no way to ask for hidden files (`showHiddenFiles`), which only macOS and Linux hide in a dialog.
-impl KeyFilePicker for Desktop {
-    fn pick(&self) -> LocalBoxFuture<'static, Result<Option<String>, Failure>> {
-        let chosen = self.link.ask::<Vec<String>>(WindowCall::PickPath(PickPath {
-            folder: false,
-            title: None,
-            start: None,
-            filter: None,
-        }));
-        Box::pin(async move { Ok(chosen.await?.into_iter().next()) })
     }
 }
 

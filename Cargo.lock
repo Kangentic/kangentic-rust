@@ -4239,6 +4239,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-agent-absent"
+version = "0.74.0"
+dependencies = [
+ "async-trait",
+ "futures-util",
+ "indexmap",
+ "kangentic-activity-tracking",
+ "kangentic-agent-commands",
+ "kangentic-agent-common",
+ "kangentic-agent-core",
+ "kangentic-agent-launch",
+ "kangentic-analytics",
+ "kangentic-artifacts",
+ "kangentic-automations",
+ "kangentic-boards-shared",
+ "kangentic-config",
+ "kangentic-ipc-handlers",
+ "kangentic-ipc-helpers",
+ "kangentic-ipc-session-handlers",
+ "kangentic-ipc-task-handlers",
+ "kangentic-monitor",
+ "kangentic-pr",
+ "kangentic-pty-lifecycle",
+ "kangentic-pty-output",
+ "kangentic-pty-sessions",
+ "kangentic-retrieval-index",
+ "kangentic-shared-types",
+ "kangentic-transition-engine",
+ "kangentic-transition-engine-session-startup",
+ "kangentic-workflows",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
 name = "kangentic-agent-adapters-shared"
 version = "0.74.0"
 dependencies = [
@@ -5705,6 +5741,7 @@ dependencies = [
  "kangentic-accounts",
  "kangentic-activity-engine",
  "kangentic-activity-tracking",
+ "kangentic-agent-absent",
  "kangentic-agent-aider",
  "kangentic-agent-antigravity",
  "kangentic-agent-bridge",

@@ -1,10 +1,9 @@
 //! The linked tasks: their plans, their links and what the Workflows page asks about them.
 //!
 //! What a workflow asks of a running agent is in `workflow_agents.rs`. In a core without agents
-//! `no_workflow_agents.rs` answers instead. There a plan can be made and changed, and nothing starts it: the messages
+//! `kangentic-agent-absent` answers instead. There a plan can be made and changed, and nothing starts it: the messages
 //! that do, and the engine, come with the agents.
 
-pub mod no_workflow_agents;
 pub mod workflow_agents;
 
 use std::cell::RefCell;
@@ -75,10 +74,10 @@ use super::remote::phones::PhonesLater;
 use super::shared::{BoardBus, OnTheDesk, Shared};
 use super::transition_engine::board::BoardSide;
 use super::window::desktop_side::NotifierLater;
-use super::workflows::no_workflow_agents::{NoTurns, NoWorkflowAgents};
 use super::workflows::workflow_agents::{
     AfterWorkflows, WorkflowAgentsFrom, WorkflowParts, workflow_parts,
 };
+use kangentic_agent_absent::no_workflow_agents::{NoTurns, NoWorkflowAgents};
 
 type Result<T> = std::result::Result<T, WorkflowError>;
 
@@ -601,11 +600,11 @@ pub mod tests {
 
     use super::*;
     use crate::agent::agent_parts::AgentParts;
-    use crate::agent::no_agents::NoAgents;
     use crate::artifacts::design_app::gone::gone;
     use crate::pushes::tests::heard;
     use crate::shared::Facts;
     use crate::window::desktop::PageNumbers;
+    use kangentic_agent_absent::no_agents::NoAgents;
 
     #[derive(Default)]
     struct Marks(RefCell<Vec<(String, Option<TaskStop>)>>);

@@ -50,8 +50,10 @@ use std::rc::Rc;
 use async_trait::async_trait;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_commands::{MOVE_MESSAGE_MAX_CHARS, agent_can_run};
+use kangentic_agent_core::project_context::{AgentSlotSessions, Approvals};
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_agent_launch::prompt::TemplateVars;
+use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
 use kangentic_artifacts::artifacts::{ArtifactError, outside as artifacts};
 use kangentic_automations::AbortSignal;
 use kangentic_automations::app::{
@@ -62,8 +64,11 @@ use kangentic_automations::turn_app::{
     AgentMessage, AgentSessions, CommentHost, KeyScheduler, KeysIdle, MessageRules, OnReport,
     PasteOptions, PromptVariables, TerminalPaste, TurnCompletion, TurnWait, TurnWaits,
 };
+use kangentic_boards_shared::error::BoardError;
 use kangentic_config::outside::Later;
 use kangentic_ipc_handlers::browser::PaneSessions;
+use kangentic_ipc_task_handlers::leftover_processes::{OnLateOutcome, ReportedProcesses};
+use kangentic_monitor::{ManagedSession, MonitorSessions, SessionSignal};
 use kangentic_pr::git_actions::action_target::GitActionSessions;
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_pty_lifecycle::turn_settled::SessionTurns;
@@ -71,8 +76,10 @@ use kangentic_pty_sessions::typing::slash_command::is_slash_command;
 use kangentic_retrieval_index::retrieval_service::{
     IndexedSession, IndexedSessions, SessionListener,
 };
+use kangentic_shared_types::{ActivityReason, LeftoverStopOutcome, SessionEvent};
 use kangentic_shared_types::{ActivityState, Session, SessionRecord, SwimlaneRole, Task};
 use kangentic_transition_engine::spawn_intent::is_resume_eligible;
+use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
 /// What somebody reads who writes to an agent all the same.
 pub const NO_SESSION: &str = "The core runs no agents yet";
@@ -808,5 +815,92 @@ impl TaskBrowsers for NoPanes {
 
     fn forget_design_browser(&self, _task_id: &str) -> usize {
         0
+    }
+}
+
+#[async_trait]
+impl MonitorSessions for NoAgents {
+    fn list(&self) -> Vec<ManagedSession> {
+        Vec::new()
+    }
+
+    fn activity(&self, _session_id: &str) -> Option<ActivityState> {
+        None
+    }
+
+    fn activity_reason(&self, _session_id: &str) -> Option<ActivityReason> {
+        None
+    }
+
+    fn last_event(&self, _session_id: &str) -> Option<SessionEvent> {
+        None
+    }
+
+    fn usage(&self, _session_id: &str) -> Option<SessionUsage> {
+        None
+    }
+
+    async fn output_peek(&self, _session_id: &str) -> Result<Vec<String>, BoardError> {
+        Ok(Vec::new())
+    }
+
+    fn signals(&self) -> UnboundedReceiver<SessionSignal> {
+        unbounded_channel().1
+    }
+}
+
+/// The core ends no process and looks at none. So a Stop answers that it failed, and nothing is known of the others.
+impl ReportedProcesses for NoAgents {
+    fn stop(
+        &self,
+        _process: &ProcessIdentity,
+        _on_late: OnLateOutcome,
+    ) -> LocalBoxFuture<'static, LeftoverStopOutcome> {
+        Box::pin(async { LeftoverStopOutcome::Failed })
+    }
+
+    fn check(&self, processes: Vec<ProcessIdentity>) -> LocalBoxFuture<'static, Vec<Option<bool>>> {
+        Box::pin(async move { vec![None; processes.len()] })
+    }
+}
+
+impl AgentSlotSessions for NoAgents {
+    fn slots_in_use(&self) -> usize {
+        0
+    }
+
+    fn queued(&self) -> usize {
+        0
+    }
+
+    fn work_turn_started_at(&self, _session_id: &str) -> Option<i64> {
+        None
+    }
+
+    fn drain_queue(&self) {}
+}
+
+/// The owner's yes is read from a session, and there is none to read.
+impl Approvals for NoAgents {
+    fn resolve<'a>(
+        &'a self,
+        _caller_session_id: &'a str,
+        _tasks: &'a [ApprovalTask],
+    ) -> LocalBoxFuture<'a, OwnerApproval> {
+        Box::pin(async { OwnerApproval::Refused })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use tokio::sync::mpsc::error::TryRecvError;
+
+    use super::*;
+
+    /// Whoever waits for a sign of an agent hears that none will come.
+    #[test]
+    fn without_agents_the_signals_of_the_sessions_are_over() {
+        let mut signals = MonitorSessions::signals(&NoAgents);
+        assert_eq!(signals.try_recv(), Err(TryRecvError::Disconnected));
     }
 }

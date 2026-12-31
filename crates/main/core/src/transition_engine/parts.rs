@@ -797,8 +797,8 @@ pub mod for_tests {
 
     use super::*;
     use crate::agent::agent_parts::AgentParts;
-    use crate::agent::no_agents::NoAgents;
     use crate::window::desktop::PageNumbers;
+    use kangentic_agent_absent::no_agents::NoAgents;
 
     /// The restarts of a core without agents, and what it shares.
     pub fn restarts(desk: &Rc<Desk>, guard: &RunGuard) -> (Shared, SessionReconcile) {

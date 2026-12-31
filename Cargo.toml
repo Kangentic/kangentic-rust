@@ -10,6 +10,7 @@ members = [
     "crates/libraries/*",
     "crates/main/accounts",
     "crates/main/activity-engine/*",
+    "crates/main/agent/absent",
     "crates/main/agent/adapters/aider",
     "crates/main/agent/adapters/antigravity",
     "crates/main/agent/adapters/claude/*",
@@ -109,6 +110,7 @@ publish = false
 kangentic-accounts = { path = "crates/main/accounts" }
 kangentic-activity-engine = { path = "crates/main/activity-engine/engine" }
 kangentic-activity-tracking = { path = "crates/main/activity-engine/tracking" }
+kangentic-agent-absent = { path = "crates/main/agent/absent" }
 kangentic-agent-adapters-shared = { path = "crates/main/agent/adapters/shared" }
 kangentic-agent-aider = { path = "crates/main/agent/adapters/aider" }
 kangentic-agent-antigravity = { path = "crates/main/agent/adapters/antigravity" }

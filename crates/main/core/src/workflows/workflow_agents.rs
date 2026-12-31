@@ -1,5 +1,5 @@
 //! What a workflow asks of the agents of its tasks, and of the one that plans it. Only with [`LiveAgents`].
-//! Elsewhere `no_workflow_agents.rs` answers.
+//! Elsewhere `kangentic-agent-absent` answers.
 //!
 //! The rules are in `kangentic-workflows`. Here each of its questions goes to the part of the app that knows.
 
@@ -66,7 +66,6 @@ use kangentic_workflows::turn_app::{
 use tokio_util::sync::CancellationToken;
 
 use crate::agent::agents::AgentSide;
-use crate::agent::no_agents::NO_SESSION;
 use crate::agent::spawns::{LiveStarts, StartSide};
 use crate::desk::Desk;
 use crate::ipc::session_messages::{pauses, resumes, task_sessions};
@@ -75,6 +74,7 @@ use crate::pty::live_typing::Later;
 use crate::shared::Shared;
 use crate::transition_engine::board::BoardSide;
 use crate::transition_engine::moves::own_turns;
+use kangentic_agent_absent::no_agents::NO_SESSION;
 
 type Result<T> = std::result::Result<T, WorkflowError>;
 
