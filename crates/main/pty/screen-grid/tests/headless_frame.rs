@@ -95,7 +95,7 @@ fn writes_the_same_through_one_long_run() {
 }
 
 /// FNV-1a over the UTF-16 units, as `digest` in `fixtures/record/frame.ts`.
-fn digest(text: &str) -> String {
+pub fn digest(text: &str) -> String {
     let hash = text.encode_utf16().fold(0x811c_9dc5_u32, |hash, unit| {
         (hash ^ u32::from(unit)).wrapping_mul(0x0100_0193)
     });
