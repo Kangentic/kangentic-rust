@@ -86,6 +86,42 @@ pub fn done_column(page: &Page) -> String {
     id.expect("a column where tasks end")
 }
 
+/// The column a task is in.
+#[track_caller]
+pub fn column_of(page: &Page, task: &str) -> Option<String> {
+    page.read(
+        "async (id) => (await window.electronAPI.tasks.list()).find((task) => task.id === id)?.swimlane_id ?? null",
+        task,
+    )
+}
+
+/// The session that a task's card belongs to.
+#[track_caller]
+pub fn session_on_card(page: &Page, task: &str) -> Option<String> {
+    page.read(
+        "async (id) => (await window.electronAPI.tasks.list()).find((task) => task.id === id)?.session_id ?? null",
+        task,
+    )
+}
+
+/// Whether Done has put a task away.
+#[track_caller]
+pub fn is_archived(page: &Page, task: &str) -> bool {
+    page.read(
+        "async (id) => (await window.electronAPI.tasks.listArchived()).some((task) => task.id === id)",
+        task,
+    )
+}
+
+/// Brings a task back from Done to this column.
+#[track_caller]
+pub fn unarchive(page: &Page, task: &str, column: &str) {
+    page.evaluate_with(
+        "(move) => window.electronAPI.tasks.unarchive(move)",
+        json!({ "id": task, "targetSwimlaneId": column }),
+    );
+}
+
 /// Gives the tasks of the open project to this agent, and shows its board again.
 #[track_caller]
 pub fn set_default_agent(page: &Page, agent: &str) {

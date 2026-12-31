@@ -15,11 +15,11 @@ use crate::steps::set_timeout;
 pub const FILE: File = File::sharing(&[
     (
         "Agent activity detection - special TUI / output modes > Codex: settles to idle despite continuous TUI redraws",
-        || settles_while_it_draws("codex"),
+        codex_settles_while_it_draws,
     ),
     (
         "Agent activity detection - special TUI / output modes > Cursor: settles to idle despite continuous TUI redraws",
-        || settles_while_it_draws("cursor"),
+        cursor_settles_while_it_draws,
     ),
     (
         "Agent activity detection - special TUI / output modes > Copilot: PTY status bar containing GPT-5 mini appears in scrollback",
@@ -30,6 +30,14 @@ pub const FILE: File = File::sharing(&[
         settles_after_it_wrote,
     ),
 ]);
+
+fn codex_settles_while_it_draws() {
+    settles_while_it_draws("codex");
+}
+
+fn cursor_settles_while_it_draws() {
+    settles_while_it_draws("cursor");
+}
 
 /// Starts this agent for a task of its own, and gives back the task.
 fn start(agent: &str) -> (Rc<Desk>, String) {

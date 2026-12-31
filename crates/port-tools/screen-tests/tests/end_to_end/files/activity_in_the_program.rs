@@ -5,7 +5,7 @@ use crate::agents::Desk;
 use crate::board::project_id;
 use crate::expect::poll;
 use crate::runner::File;
-use crate::sessions::wait_for_task_session;
+use crate::sessions::{suspend, wait_for_task_session};
 use crate::steps::set_timeout;
 
 pub const FILE: File = File::free(&[(
@@ -47,9 +47,6 @@ fn writes_down_when_it_worked() {
     });
     assert_eq!(open(), 1);
 
-    desk.page.evaluate_with(
-        "(id) => window.electronAPI.sessions.suspend(id)",
-        task.as_str(),
-    );
+    suspend(&desk.page, &task);
     poll(open).timeout(30_000).to_be(0);
 }

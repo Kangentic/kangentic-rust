@@ -2,6 +2,7 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
+use serde::Deserialize;
 use serde_json::Value;
 
 use crate::page::Page;
@@ -103,6 +104,80 @@ pub fn wait_for_task_to_stop(page: &Page, task: &str, limit: u64) {
         );
         (runs == false).then_some(())
     });
+}
+
+/// What a session's terminal shows.
+#[track_caller]
+pub fn scrollback(page: &Page, session: &str) -> String {
+    page.read(
+        "async (id) => (await window.electronAPI.sessions.getScrollback(id)) ?? ''",
+        session,
+    )
+}
+
+/// What all terminals of a task show. A session that came back can stand behind the one that ended.
+#[track_caller]
+pub fn words_of_task(page: &Page, task: &str) -> String {
+    page.read(
+        "async (id) => {
+          const texts = [];
+          for (const session of await window.electronAPI.sessions.list()) {
+            if (session.taskId === id) texts.push(await window.electronAPI.sessions.getScrollback(session.id));
+          }
+          return texts.join('\\n');
+        }",
+        task,
+    )
+}
+
+/// One session in the list of the program.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Row {
+    pub id: String,
+    pub task_id: Option<String>,
+    pub status: String,
+    /// The agent's own name for its conversation.
+    pub agent_session_id: Option<String>,
+}
+
+#[track_caller]
+pub fn sessions(page: &Page) -> Vec<Row> {
+    page.read("() => window.electronAPI.sessions.list()", Value::Null)
+}
+
+#[track_caller]
+pub fn sessions_of(page: &Page, task: &str) -> Vec<Row> {
+    let mut rows = sessions(page);
+    rows.retain(|row| row.task_id.as_deref() == Some(task));
+    rows
+}
+
+/// The sessions that run, by their ids.
+#[track_caller]
+pub fn running(page: &Page) -> Vec<String> {
+    let rows = sessions(page).into_iter();
+    rows.filter(|row| row.status == "running")
+        .map(|row| row.id)
+        .collect()
+}
+
+/// Pauses the agent of a task, as its button does.
+#[track_caller]
+pub fn suspend(page: &Page, task: &str) {
+    page.evaluate_with("(id) => window.electronAPI.sessions.suspend(id)", task);
+}
+
+/// Lets the agent of a task go on, as its button does.
+#[track_caller]
+pub fn resume(page: &Page, task: &str) {
+    page.evaluate_with("(id) => window.electronAPI.sessions.resume(id)", task);
+}
+
+/// Ends a session.
+#[track_caller]
+pub fn kill(page: &Page, session: &str) {
+    page.evaluate_with("(id) => window.electronAPI.sessions.kill(id)", session);
 }
 
 /// What each session does: `thinking`, `idle` or `permission`.

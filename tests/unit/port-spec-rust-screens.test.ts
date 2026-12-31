@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { chosenSpecs, otherCases, readArguments } from '../../scripts/port-spec.mjs';
 import { allSpecs, fileOf, isRustOnly, specOf, specsForTexts, specsNamed, textOf } from '../../scripts/port-spec/files.mjs';
 import { listCases, openResults } from '../../scripts/port-spec/results.mjs';
-import { casesIn, chromiumProgram, isRust, partsOf, RUST_SCREENS, rustTextKey } from '../../scripts/port-spec/rust-screens.mjs';
+import { casesIn, chromiumProgram, isRust, partsOf, RUST_FOLDERS, RUST_SCREENS, rustTextKey } from '../../scripts/port-spec/rust-screens.mjs';
 import { joined, listLines, pairOf, runProblem, versionsOf, whyItStays, WORKFLOW } from '../../scripts/port-spec/proof.mjs';
 import {
   cannotProve, compareBroken, countProblems, COUNTS, differentNames, explained, judge, moveProven, namesInLists, NO_BREAK, readArguments as readProofArguments, renamed, roundProblems,
@@ -62,12 +62,15 @@ describe('screen tests in Rust', () => {
     expect(casesIn('fn main() {}')).toEqual([]);
   });
 
-  it('reads as many names in each file as its list has functions, and the program has a line for each file', () => {
-    const list = fs.readFileSync(path.join(ROOT, RUST_SCREENS, '..', 'screens.rs'), 'utf8').replace(/\s+|,(?=\s*\))/g, '');
-    const files = fs.readdirSync(path.join(ROOT, RUST_SCREENS)).filter((name) => name.endsWith('.rs'));
+  it.each([
+    [RUST_SCREENS, '../screens.rs'],
+    [RUST_FOLDERS.e2e, '../files.rs'],
+  ])('reads as many names in each file of %s as its list has functions, and the program has a line for each file', (folder, program) => {
+    const list = fs.readFileSync(path.join(ROOT, folder, program), 'utf8').replace(/\s+|,(?=\s*\))/g, '');
+    const files = fs.readdirSync(path.join(ROOT, folder)).filter((name) => name.endsWith('.rs'));
     expect(files.length).toBeGreaterThan(0);
     for (const name of files) {
-      const text = fs.readFileSync(path.join(ROOT, RUST_SCREENS, name), 'utf8');
+      const text = fs.readFileSync(path.join(ROOT, folder, name), 'utf8');
       const rows = /^pub const FILE[\s\S]*?\]\);$/m.exec(text)?.[0].match(/(?:^ {4}\(".*|^ {4}\(|&\[\(.*)$/gm) ?? [];
       expect(casesIn(text), name).toHaveLength(rows.length);
       expect(rows.length, name).toBeGreaterThan(0);

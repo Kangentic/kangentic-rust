@@ -14,6 +14,7 @@ use crate::program::App;
 use crate::runner::File;
 use crate::sessions::{wait_for_running_session, wait_for_scrollback, wait_for_task_session};
 use crate::steps::set_timeout;
+use crate::terminal_text::id_after;
 
 pub const FILE: File = File::free(&[(
     "Claude Agent -- OS-killed session recovery on startup > exited+abnormal-code session resumes via --resume, not a fresh session",
@@ -34,13 +35,6 @@ fn write_settings(data: &Data) {
     }));
 }
 
-/// The id behind this marker of the mock.
-fn id_after<'a>(text: &'a str, marker: &str) -> Option<&'a str> {
-    let rest = text.split_once(marker)?.1;
-    let end = rest.find(|letter: char| !letter.is_ascii_hexdigit() && letter != '-');
-    Some(&rest[..end.unwrap_or(rest.len())]).filter(|id| !id.is_empty())
-}
-
 fn goes_on_after_a_hard_end() {
     set_timeout(120_000);
     let data = Data::new("session-resume-os-killed");
@@ -59,7 +53,7 @@ fn goes_on_after_a_hard_end() {
     wait_for_running_session(&page);
     let text = wait_for_scrollback(&page, "MOCK_CLAUDE_SESSION:", 15_000);
     let conversation = present(id_after(&text, "MOCK_CLAUDE_SESSION:"), "conversation");
-    let file = present(Some(project_id(&page)), "project");
+    let file = project_id(&page);
     // Nobody else may have the database open while it is changed.
     drop(page);
     app.close_until_gone();
