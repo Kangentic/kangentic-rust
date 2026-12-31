@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
-use kangentic_accounts::accounts::{self, AccountsOfApp, SpawnAccounts};
+use kangentic_accounts::accounts::{self, AccountsOfApp, SpawnAccounts, StopOnAgent};
 use kangentic_agent_bridge::BridgedAgents;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_reply::{AgentReply, TurnUserMessages};
@@ -414,20 +414,24 @@ fn spawn_accounts(agents: &BridgedAgents, service: &AccountsOfApp) -> SpawnAccou
         let stopper = agents.get(&name)?.background_stopper()?;
         Some((name, stopper))
     });
-    let stoppers: HashMap<String, BackgroundStopper> = stoppers.collect();
     SpawnAccounts {
         service: Arc::clone(service),
-        stop: Arc::new(move |asked: accounts::BackgroundStop| {
-            let Some(stopper) = stoppers.get(&asked.agent) else {
-                return Box::pin(async { Ok(false) });
-            };
-            stopper(BackgroundStop {
-                agent_session_id: asked.agent_session_id,
-                cli_path: asked.cli_path,
-                env: asked.env,
-            })
-        }),
+        stop: stop_on_agent(stoppers.collect()),
     }
+}
+
+/// An agent that has no stopper has no session in the background either.
+fn stop_on_agent(stoppers: HashMap<String, BackgroundStopper>) -> Arc<StopOnAgent> {
+    Arc::new(move |asked: accounts::BackgroundStop| {
+        let Some(stopper) = stoppers.get(&asked.agent) else {
+            return Box::pin(async { Ok(false) });
+        };
+        stopper(BackgroundStop {
+            agent_session_id: asked.agent_session_id,
+            cli_path: asked.cli_path,
+            env: asked.env,
+        })
+    })
 }
 
 /// Why the session manager refused a start, if it did. An error that the engine passed on has lost its kind.
@@ -576,6 +580,7 @@ mod tests {
     use std::io;
     use std::sync::Mutex;
 
+    use kangentic_agent_common::shared::child_env::Environment;
     use kangentic_analytics::analytics::caught::Caught;
     use kangentic_analytics::analytics::handled_report::ReportDetails;
     use kangentic_git_core::worktree_errors::{ScriptEnd, WorktreeSetupScriptError};
@@ -597,6 +602,24 @@ mod tests {
 
         fn is_shutting_down(&self) -> bool {
             false
+        }
+    }
+
+    #[tokio::test]
+    async fn a_background_session_is_ended_by_its_own_agent_and_by_no_other() {
+        let stopper: BackgroundStopper = Arc::new(|stop: BackgroundStop| {
+            let is_ours = (&*stop.agent_session_id, &*stop.cli_path) == ("s-1", "/bin/one");
+            Box::pin(async move { Ok(is_ours && stop.env.is_some()) })
+        });
+        let stop = stop_on_agent(HashMap::from([("one".to_owned(), stopper)]));
+        for (agent, is_ended) in [("one", true), ("other", false)] {
+            let asked = accounts::BackgroundStop {
+                agent: agent.to_owned(),
+                agent_session_id: "s-1".to_owned(),
+                cli_path: "/bin/one".to_owned(),
+                env: Some(Environment::default()),
+            };
+            assert_eq!(stop(asked).await.unwrap(), is_ended, "{agent}");
         }
     }
 

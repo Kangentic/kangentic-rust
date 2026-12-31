@@ -9,6 +9,7 @@
 //!   `JSON.stringify`, `toFixed`. Use it in other crates too.
 //!   `localeCompare` is `kangentic_i18n::compare_text`.
 //! - **[`json_view`]** reads JSON that is dropped again, such as a line of a conversation, without copying it.
+//! - **[`file_call`]** puts the call and the path into an error of the disk, and keeps what the system said.
 //! - **[`missing_file`]** tells a file that is gone from a disk that does not answer.
 //! - **No files, threads, processes or clock.** The screens use this crate, so it has to build for
 //!   `wasm32-unknown-unknown`. A function that needs the time takes it.
@@ -22,6 +23,7 @@ pub mod command_terminal;
 pub mod config;
 pub mod conversation;
 pub mod dictation;
+pub mod file_call;
 pub mod git;
 pub mod i18n;
 pub mod issue_links;

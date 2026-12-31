@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 use kangentic_run_guard::{Fence, NotEnded};
 #[cfg(unix)]
 use kangentic_run_guard::{OwnChildren, ProcessSignal};
+use kangentic_shared_domain::file_call::{system_error, with_text};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::process::{ChildStdin, Command};
 use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
@@ -213,15 +214,30 @@ fn start_program(
 pub(crate) fn file_error(error: &io::Error, call: &str, path: &str) -> NodeError {
     let code = code_of(error);
     NodeError {
-        message: format!("{code}: {}, {call} '{path}'", describe(code)),
+        message: call_text(code, &format!("{call} '{path}'")),
         code: Some(code.to_owned()),
     }
+}
+
+/// The error of a failed call on files, in Node's words. `call` is the call with its paths.
+pub(crate) fn named_call(error: io::Error, call: &str) -> io::Error {
+    let text = call_text(code_of(&error), call);
+    with_text(error, text)
+}
+
+/// The words Node has for a code, before the call and its paths.
+pub(crate) fn call_text(code: &str, call: &str) -> String {
+    format!("{code}: {}, {call}", describe(code))
 }
 
 /// Node's words for an error on a file.
 fn describe(code: &str) -> &'static str {
     match code {
         "ENOENT" => "no such file or directory",
+        "EEXIST" => "file already exists",
+        "EXDEV" => "cross-device link not permitted",
+        "EIO" => "i/o error",
+        "EDQUOT" => "disk quota exceeded",
         "EACCES" => "permission denied",
         "EPERM" => "operation not permitted",
         "EISDIR" => "illegal operation on a directory",
@@ -547,10 +563,13 @@ fn ask_whether_it_runs(target: SignalTarget) -> Result<(), SignalError> {
 
 /// `uv_translate_sys_error` for what starting a program or writing to it can end in.
 #[cfg(windows)]
-fn code_of(error: &io::Error) -> &'static str {
-    match error.raw_os_error() {
+pub(crate) fn code_of(error: &io::Error) -> &'static str {
+    match system_error(error).raw_os_error() {
         Some(2 | 3 | 15 | 123 | 126 | 161 | 203 | 267) => "ENOENT",
+        Some(1) => "EISDIR",
         Some(4) => "EMFILE",
+        Some(17) => "EXDEV",
+        Some(80 | 183) => "EEXIST",
         Some(5 | 1314) => "EPERM",
         Some(740 | 998) => "EACCES",
         Some(8 | 14 | 1450) => "ENOMEM",
@@ -566,8 +585,8 @@ fn code_of(error: &io::Error) -> &'static str {
 }
 
 #[cfg(unix)]
-fn code_of(error: &io::Error) -> &'static str {
-    match error.raw_os_error() {
+pub(crate) fn code_of(error: &io::Error) -> &'static str {
+    match system_error(error).raw_os_error() {
         Some(libc::ENOENT) => "ENOENT",
         Some(libc::EACCES) => "EACCES",
         Some(libc::EAGAIN) => "EAGAIN",
@@ -578,6 +597,11 @@ fn code_of(error: &io::Error) -> &'static str {
         Some(libc::ENOEXEC) => "ENOEXEC",
         Some(libc::ENOTDIR) => "ENOTDIR",
         Some(libc::EISDIR) => "EISDIR",
+        Some(libc::EEXIST) => "EEXIST",
+        Some(libc::EBUSY) => "EBUSY",
+        Some(libc::EXDEV) => "EXDEV",
+        Some(libc::EIO) => "EIO",
+        Some(libc::EDQUOT) => "EDQUOT",
         Some(libc::ENOMEM) => "ENOMEM",
         Some(libc::EPIPE) => "EPIPE",
         Some(libc::EINVAL) => "EINVAL",

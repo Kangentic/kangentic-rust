@@ -24,6 +24,8 @@ use super::columns::row;
 use super::task_window::say_in;
 #[cfg(unix)]
 use super::task_window::{git_in, recorded, write_gh};
+#[cfg(unix)]
+use super::typed::start_repository_beside;
 use super::*;
 
 /// A look for agents that wait comes each minute.
@@ -699,7 +701,12 @@ async fn asked_of_the_window(asks: &mut Follower<WindowAsks>, what: &str) -> Val
 async fn a_column_shows_a_notice_on_the_desktop_and_a_task_that_is_done_runs_the_stop_script() {
     let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
     let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
-    let script = json!({ "projectId": project.id, "script": "printf stopped >> stopped.txt" });
+    start_repository_beside(&project.path);
+    let own_folders = json!({ "overrides": { "git": { "worktreesEnabled": true } } });
+    core.send::<config::SetProjectOverrides>(own_folders).await;
+    let stopped = core.folder.path().join("stopped.txt");
+    let script = format!("pwd >> '{}'", stopped.display());
+    let script = json!({ "projectId": project.id, "script": script });
     core.ask("boardConfig:setStopScript", script).await;
     let words = json!({ "title": "Look at {{title}}", "body": "It is ready." });
     core.give_rows("Testing", &[row("Notice", "notify", "enter", words)])
@@ -725,10 +732,16 @@ async fn a_column_shows_a_notice_on_the_desktop_and_a_task_that_is_done_runs_the
         ),
         "{notice}"
     );
-    let stopped = Path::new(&project.path).join("stopped.txt");
     assert!(!stopped.exists());
     core.move_to(&task.id, "Done").await;
-    until("the Stop script has run", LIMIT, || stopped.exists()).await;
+    let ran_in = || fs::read_to_string(&stopped).unwrap_or_default();
+    until("the Stop script has run", LIMIT, || {
+        ran_in().ends_with('\n')
+    })
+    .await;
+    // In the task's own folder, which goes only after it.
+    let own = Path::new(&project.path).join(".kangentic/worktrees");
+    assert!(Path::new(ran_in().trim()).starts_with(own), "{}", ran_in());
     core.finish_run().await;
 }
 

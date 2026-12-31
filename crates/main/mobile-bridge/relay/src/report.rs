@@ -3,6 +3,7 @@
 use std::error::Error;
 use std::io;
 
+use kangentic_shared_domain::file_call::system_error;
 use kangentic_shared_domain::missing_file::is_not_found;
 
 /// What a report reads from an error: `name`, `message`, `code` and `cause` of the original's `Error`.
@@ -41,7 +42,7 @@ impl Failure {
 #[must_use]
 pub fn system_code(error: &io::Error) -> Option<&'static str> {
     // The answers of the system that the kind does not tell apart, or has no name for.
-    let known = match error.raw_os_error() {
+    let known = match system_error(error).raw_os_error() {
         Some(code) if cfg!(windows) => match code {
             4 => Some("EMFILE"),
             5 | 1314 => Some("EPERM"),

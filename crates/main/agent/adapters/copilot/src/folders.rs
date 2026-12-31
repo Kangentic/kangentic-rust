@@ -7,6 +7,7 @@ use std::time::Duration;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::{EntryKind, Files};
 use kangentic_agent_launch::disk::Disk;
+use kangentic_shared_domain::file_call::system_error;
 
 /// The names of the folders in a folder, in the order Node lists them. None when it cannot be read.
 pub(crate) fn folder_names(disk: &dyn Disk, platform: Platform, folder: &str) -> Vec<String> {
@@ -54,7 +55,7 @@ fn is_held(error: &io::Error) -> bool {
         error.kind(),
         ErrorKind::PermissionDenied | ErrorKind::ResourceBusy
     ) || cfg!(windows)
-        && error
+        && system_error(error)
             .raw_os_error()
             .is_some_and(|code| IN_USE.contains(&code))
 }
