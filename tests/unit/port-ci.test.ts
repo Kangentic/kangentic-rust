@@ -255,7 +255,7 @@ describe('the workflow file', () => {
     expect(cacheJobs.map(({ id }) => id)).toEqual(['compiled', 'compiled-pages', 'image', 'chromium']);
     expect(jobsIn(partWorkflow).map(({ id }) => id)).toEqual(['linux', 'window', 'windows', 'window-page', 'window-windows', 'proof-pages', 'proof-app', 'proof-program', 'proof-parts', 'proof']);
     expect(jobsIn(nightlyWorkflow).map(({ id }) => id)).toEqual(['unit-tests-macos', 'lines-linux', 'lines-windows', 'lines', 'breaks', 'own-parts', 'electron-unit-tests', 'electron-ui-tests', 'electron-e2e-tests', 'web-demo', 'window-page', 'window-windows', 'chromium-age']);
-    expect(jobsIn(installerWorkflow).map(({ id }) => id)).toEqual(['allowed', 'pages', 'linux', 'others']);
+    expect(jobsIn(installerWorkflow).map(({ id }) => id)).toEqual(['allowed', 'pages', 'linux', 'others', 'old-app', 'moves-linux']);
   });
 
   it('names each action of others by its full hash', () => {

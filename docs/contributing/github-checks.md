@@ -148,6 +148,11 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
 the list. Nobody signs them, and they stay at the run for a week. A job on Linux builds the page for Windows and macOS.
 The program comes in parts there, because as one piece it needs 12 to 16 GB to build and the Macs of GitHub have 7. It starts a little later so.
 
+It also shows that people with 0.74.0 get the Rust app. `scripts/port-old-app.mjs` builds 0.74.0 with the name and the ID of the port, and the
+Linux packages are built once more with the next version. Then `node scripts/port-box.mjs moves` installs the old app in a container of each system,
+fills it with a paused task, a sign-in and a paired phone, and lets it update itself. The Rust app has to open by itself with all of that, and
+nothing of the old app may be left. No agent and no link to a phone starts there, so the files of the phone are only compared.
+
 It asks for whom they are:
 
 - **`trial`** builds from any commit.

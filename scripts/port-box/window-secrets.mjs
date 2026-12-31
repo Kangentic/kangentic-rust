@@ -11,7 +11,7 @@ import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { isTestBox } from '../port-spec/box.mjs';
-import { openKeyring } from './window.mjs';
+import { openKeyring } from './keyring.mjs';
 
 // It would write into the keyring of the person at this computer.
 if (!isTestBox()) throw new Error('This runs in the test container only: node scripts/port-box.mjs window secrets');

@@ -6,18 +6,23 @@
  */
 import http from 'node:http';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { build } from 'esbuild';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
 import { sleep } from '../port-bench/cdp.mjs';
-import { ROOT } from './program.mjs';
 
-/** The protocol package has no built form in a checkout, so this makes one. */
-export async function loadProtocol(work) {
-  const outfile = path.join(work, 'protocol.mjs');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+/** The protocol package has no built form in a checkout, so this makes one. Who only loads it needs no `esbuild`. */
+export async function buildProtocol(outfile) {
+  const { build } = await import('esbuild');
   await build({
     entryPoints: [path.join(ROOT, 'packages', 'protocol', 'src', 'index.ts')], outfile, bundle: true, platform: 'node', format: 'esm', logLevel: 'error',
   });
+}
+
+export async function loadProtocol(work) {
+  const outfile = path.join(work, 'protocol.mjs');
+  await buildProtocol(outfile);
   return import(pathToFileURL(outfile).href);
 }
 

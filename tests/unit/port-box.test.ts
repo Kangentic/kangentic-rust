@@ -217,6 +217,11 @@ describe('the container of port-box', () => {
     expect(asked.fetch.image).toMatch(/^fedora@sha256:[0-9a-f]{64}$/);
     // Both package managers are asked for by the kind of the package.
     expect(asked.fetch.command).toEqual(['bash', '/install.sh', 'fetch', 'rpm']);
+    // An update asks for a password, which the check of a package never does.
+    const moves = createArguments(installContainers({ system: 'fedora', image: IMAGE, files: { script: 'script', input: 'input' }, isMove: true }).play);
+    expect(moves.slice(-3)).toEqual(['/install.sh', 'move', 'rpm']);
+    expect(moves.filter((word) => !args.includes(word))).toEqual(['AUDIT_WRITE', 'IPC_LOCK', 'move']);
+    expect(moves[moves.indexOf('--network') + 1]).toBe('none');
     for (const { base } of Object.values(INSTALL_BASES)) expect(base).toMatch(/^[a-z]+@sha256:[0-9a-f]{64}$/);
   });
 
@@ -503,6 +508,7 @@ describe('port-box.mjs', () => {
     expect(readArguments(['install', 'deb']).inside).toEqual(['ubuntu-22.04', 'debian-12', 'ubuntu-24.04']);
     expect(readArguments(['install', 'rpm']).inside).toEqual(['fedora']);
     expect(readArguments(['install', 'debian-12']).inside).toEqual(['debian-12']);
+    expect(readArguments(['moves', 'rpm'])).toEqual({ what: 'moves', inside: ['fedora'] });
     expect(readArguments(['image', 'dist/image.tar'])).toEqual({ what: 'image', inside: [], file: 'dist/image.tar' });
     expect(readArguments(['ignored'])).toEqual({ what: 'ignored', inside: [] });
     expect(readArguments(['bench'])).toEqual({ what: 'bench', inside: [], profiles: false });
@@ -525,7 +531,7 @@ describe('port-box.mjs', () => {
     expect(() => readArguments(['ignored', 'pty-host', '--devtools'])).toThrow('only for the crates that have those tools');
     expect(readArguments(['window'])).toEqual({ what: 'window', inside: [] });
     expect(readArguments(['window', 'system', 'speed', '--rounds=5'])).toEqual({ what: 'window', inside: ['system', 'speed', '--rounds=5'] });
-    for (const wrong of [['mutants'], ['mutants', 'git-core', '--shard=20/20'], ['mutants', 'git-core', '--shard=1'], ['mutants', 'git-core', '--re='], ['mutants', '--shard=0/2'], ['test', '--re=a'], ['mutants', 'run-guard', '/etc/passwd'], ['lines', 'a', 'b'], ['specs', '--oldest-git'], ['install', 'dmg'], ['package', 'deb'], ['window', 'no-such-part'], ['window', '--oldest-git'], [], ['ignored', 'a', 'b'], ['ignored', '1/2', 'a'], ['test', '1/2'], ['ignored', '--original'], ['tests'], ['test', '--ignored'], ['test', 'a', '--include-ignored'], ['test', 'a', 'b'], ['test', '--original'], ['specs', '--vm'], ['bench', 'many'], ['bench', '8', '20'], ['bench', '--devtools'], ['bench', '--rounds=0'], ['specs', '--rounds=3'], ['tools', '--original'], ['specs', '--screens', '--small']]) {
+    for (const wrong of [['mutants'], ['mutants', 'git-core', '--shard=20/20'], ['mutants', 'git-core', '--shard=1'], ['mutants', 'git-core', '--re='], ['mutants', '--shard=0/2'], ['test', '--re=a'], ['mutants', 'run-guard', '/etc/passwd'], ['lines', 'a', 'b'], ['specs', '--oldest-git'], ['install', 'dmg'], ['moves', 'exe'], ['package', 'deb'], ['window', 'no-such-part'], ['window', '--oldest-git'], [], ['ignored', 'a', 'b'], ['ignored', '1/2', 'a'], ['test', '1/2'], ['ignored', '--original'], ['tests'], ['test', '--ignored'], ['test', 'a', '--include-ignored'], ['test', 'a', 'b'], ['test', '--original'], ['specs', '--vm'], ['bench', 'many'], ['bench', '8', '20'], ['bench', '--devtools'], ['bench', '--rounds=0'], ['specs', '--rounds=3'], ['tools', '--original'], ['specs', '--screens', '--small']]) {
       expect(() => readArguments(wrong)).toThrow('port-box: ');
     }
   });

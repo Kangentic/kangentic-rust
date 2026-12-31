@@ -18,9 +18,9 @@
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { isTestBox } from '../port-spec/box.mjs';
+import { openKeyring } from './keyring.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = '/box/out/window';
@@ -79,19 +79,6 @@ const parts = {
   look: () => run(process.execPath, ['scripts/port-box/window-look.mjs', programIn('debug'), path.join(OUT, 'look')]),
   covered: () => run(process.execPath, ['scripts/port-box/window-covered.mjs', programIn('debug'), path.join(OUT, 'covered')]),
 };
-
-/** The keyring of a person who is signed in. Without one the first Chromium asks for a password, over everything. */
-export async function openKeyring(log, env = process.env) {
-  const keyring = spawn('gnome-keyring-daemon', ['--foreground', '--unlock', '--components=secrets'], { env, stdio: ['pipe', log, log] });
-  keyring.stdin.end('test');
-  for (let turn = 0; turn < 100; turn += 1) {
-    await sleep(100);
-    const names = execFileSync('dbus-send', ['--session', '--print-reply', '--dest=org.freedesktop.DBus', '/', 'org.freedesktop.DBus.ListNames'], { env, encoding: 'utf8' });
-    if (names.includes('org.freedesktop.secrets')) return keyring;
-  }
-  keyring.kill();
-  throw new Error('the keyring does not open');
-}
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (!isTestBox()) throw new Error('This runs in the test container only: node scripts/port-box.mjs window');

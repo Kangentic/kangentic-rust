@@ -25,6 +25,9 @@
 //   node scripts/port-box.mjs install [deb|rpm|system]
 //                                             installs each of those on plain systems, starts it, takes it away. The systems are
 //                                             ubuntu-22.04, debian-12, ubuntu-24.04 and fedora
+//   node scripts/port-box.mjs moves [deb|rpm|system]
+//                                             updates an installed 0.74.0 to those packages, as the old app does it by itself. The
+//                                             old packages of scripts/port-old-app.mjs lie in dist/port-box/old
 //   node scripts/port-box.mjs bench [8,20,40]  counts how many busy agents the original and the port carry
 //       [--rounds=3]                          climbs of each, in turns: the middle and the spread
 //       [--profile]                           the port alone, and in which functions its page spends the time
@@ -78,7 +81,7 @@ import { parseShardArgument } from './ui-shard-plan.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GIGABYTE = 1024 ** 3;
 
-const USAGE = 'port-box: use test [crate], ignored [crate or part such as 1/2], lines [crate], mutants <crate> [files] [--shard=0/20] [--re=<expression>], specs [groups or files] [--original] [--without-name] [--quick] [--small] [--screens] [--webkit], proof <files>, window [parts] [--rounds=3], package, install [deb|rpm|ubuntu-22.04|debian-12|ubuntu-24.04|fedora], image <file>, bench [steps] [--rounds=3] [--profile], tools [checks] or shell. test, ignored, specs and proof take --devtools, and the first two --oldest-git or --newest-git';
+const USAGE = 'port-box: use test [crate], ignored [crate or part such as 1/2], lines [crate], mutants <crate> [files] [--shard=0/20] [--re=<expression>], specs [groups or files] [--original] [--without-name] [--quick] [--small] [--screens] [--webkit], proof <files>, window [parts] [--rounds=3], package, install [deb|rpm|ubuntu-22.04|debian-12|ubuntu-24.04|fedora], moves [the same], image <file>, bench [steps] [--rounds=3] [--profile], tools [checks] or shell. test, ignored, specs and proof take --devtools, and the first two --oldest-git or --newest-git';
 
 /** The tools for developers of the app, which any other build has none of. */
 const TOOLS = '--devtools';
@@ -126,7 +129,7 @@ export function readArguments([what, ...rest]) {
   if (what === 'bench' && words.length <= 1 && words.every((word) => /^\d+(,\d+)*$/.test(word))) return { what, inside: [...words, ...switches], profiles: switches.includes('--profile') };
   if ((what === 'shell' || what === 'package') && words.length === 0) return { what, inside: [] };
   if (what === 'image' && words.length === 1) return { what, inside: [], file: words[0] };
-  if (what === 'install' && words.length <= 1) {
+  if ((what === 'install' || what === 'moves') && words.length <= 1) {
     const systems = Object.keys(INSTALL_BASES).filter((system) => words.every((word) => word === system || word === INSTALL_BASES[system].kind));
     if (systems.length > 0) return { what, inside: systems };
   }
@@ -195,14 +198,14 @@ export function containers({ image, base = BASE, commit, wishes, files }) {
  * The two containers that try a package on one system. The first has a network, and its image is thrown away after a run
  * that passed. `files` are on this computer.
  */
-export function installContainers({ system, image, files }) {
+export function installContainers({ system, image, files, isMove = false }) {
   const { kind, base } = INSTALL_BASES[system];
   const takes = [[files.script, '/install.sh'], [files.input, '/box']];
   return {
     fetch: { image: base, isSetup: true, hasNetwork: true, command: ['bash', '/install.sh', 'fetch', kind], takes, saveAs: image },
     // An image stays after a run that failed, so the package and the scripts of now go over the ones it has.
     play: {
-      image, isInstall: true, command: ['bash', '/install.sh', 'play', kind], takes: [[files.script, '/install.sh'], [`${files.input}/in`, '/box']],
+      image, isInstall: true, isMove, command: ['bash', '/install.sh', isMove ? 'move' : 'play', kind], takes: [[files.script, '/install.sh'], [`${files.input}/in`, '/box']],
     },
   };
 }
@@ -297,7 +300,7 @@ async function main() {
   };
   const stopWatching = machine.watch();
   try {
-    if (wishes.what === 'install') return await install(docker, wishes.inside, { folder, output });
+    if (wishes.what === 'install' || wishes.what === 'moves') return await install(docker, wishes.inside, { folder, output, isMove: wishes.what === 'moves' });
     if (wishes.what === 'image') return await keptImage(docker, image, { file: path.resolve(wishes.file), make: () => makeImage(containers({ image, commit, wishes, files }).setup) });
     if (wishes.what === 'window') files.pictures = inFolder('window');
     if (wishes.what === 'package') files.packages = inFolder('packages');
@@ -391,41 +394,62 @@ export async function keptImage(docker, image, { file, make, exists = fs.existsS
   return 0;
 }
 
-/** Tries the packages that `package` left, each on its own system. */
-async function install(docker, systems, { folder, output }) {
+/** The one package of a kind in a folder. */
+function packageIn(folder, kind, maker) {
+  const found = fs.existsSync(folder) ? fs.readdirSync(folder).filter((name) => name.endsWith(`.${kind}`)) : [];
+  if (found.length !== 1) throw new Error(`port-box: there is not one ${kind} in ${path.relative(ROOT, folder)}. ${maker}`);
+  return path.join(folder, found[0]);
+}
+
+const DRIVEN_BY = ['scripts/port-bench', 'scripts/port-spec', 'crates/app/drive.mjs', 'crates/app/drive-panes.mjs', 'crates/app/drive-installed.mjs'];
+const MOVED_BY = [
+  ...DRIVEN_BY, 'scripts/port-box/move.mjs', 'scripts/port-box/keyring.mjs', 'scripts/port-tools/relay.mjs', 'scripts/port-old-app.mjs', 'scripts/port-release-files.mjs',
+  'crates/main/program/identity.json', 'tests/fixtures/mock-claude.js',
+];
+
+/** Tries the packages that `package` left, each on its own system. With `isMove` an installed 0.74.0 updates to them. */
+async function install(docker, systems, { folder, output, isMove }) {
   const packages = path.join(output, 'packages');
   const script = path.join(folder, 'install.sh');
   fs.writeFileSync(script, fs.readFileSync(path.join(ROOT, 'scripts', 'port-box', 'install.sh'), 'utf8').replaceAll('\r\n', '\n'));
   let failed = 0;
   for (const system of systems) {
     const { kind } = INSTALL_BASES[system];
-    const found = fs.existsSync(packages) ? fs.readdirSync(packages).filter((name) => name.endsWith(`.${kind}`)) : [];
-    if (found.length !== 1) throw new Error(`port-box: there is not one ${kind} in ${path.relative(ROOT, packages)}. Run package first`);
+    const one = packageIn(packages, kind, 'Run package first');
+    const old = isMove ? packageIn(path.join(output, 'old'), kind, 'scripts/port-old-app.mjs builds it') : undefined;
     // Becomes /box. The scripts that drive the window need one npm package.
     const input = path.join(folder, system);
     const checkout = path.join(input, 'in', 'checkout');
     fs.mkdirSync(checkout, { recursive: true });
-    fs.copyFileSync(path.join(packages, found[0]), path.join(input, 'in', found[0]));
-    for (const part of ['scripts/port-bench', 'scripts/port-spec', 'crates/app/drive.mjs', 'crates/app/drive-panes.mjs', 'crates/app/drive-installed.mjs']) {
+    fs.copyFileSync(one, path.join(input, 'in', path.basename(one)));
+    if (old) {
+      fs.mkdirSync(path.join(input, 'in', 'old'));
+      fs.copyFileSync(old, path.join(input, 'in', 'old', path.basename(old)));
+      // It needs npm packages, and all else here plays without them.
+      const { buildProtocol } = await import('./port-tools/relay.mjs');
+      await buildProtocol(path.join(checkout, 'protocol.mjs'));
+    }
+    for (const part of isMove ? MOVED_BY : DRIVEN_BY) {
       fs.cpSync(path.join(ROOT, part), path.join(checkout, part), { recursive: true });
     }
     fs.cpSync(webSocketPackage(), path.join(checkout, 'node_modules', 'ws'), { recursive: true });
-    const mark = createHash('sha256').update(fs.readFileSync(script)).update(fs.readFileSync(path.join(packages, found[0]))).digest('hex').slice(0, 12);
-    const image = `${NAME}:install-${system}-${mark}`;
+    const mark = createHash('sha256').update(fs.readFileSync(script))
+      .update(fs.readFileSync(one)).update(old ? fs.readFileSync(old) : '').digest('hex').slice(0, 12);
+    const image = `${NAME}:${isMove ? 'move' : 'install'}-${system}-${mark}`;
     // One of another package that failed is of no use any more. Its full name is in a file, so no list is gone through.
-    const kept = path.join(output, `install-${system}.txt`);
-    const old = fs.existsSync(kept) ? fs.readFileSync(kept, 'utf8') : image;
-    if (old !== image) docker.removeImage(old);
+    const kept = path.join(output, `${isMove ? 'move' : 'install'}-${system}.txt`);
+    const before = fs.existsSync(kept) ? fs.readFileSync(kept, 'utf8') : image;
+    if (before !== image) docker.removeImage(before);
     fs.writeFileSync(kept, image);
-    const asked = installContainers({ system, image, files: { script, input } });
-    console.log(`== trying ${found[0]} on ${system}`);
+    const asked = installContainers({ system, image, files: { script, input }, isMove });
+    console.log(`== ${isMove ? 'updating 0.74.0 to' : 'trying'} ${path.basename(one)} on ${system}`);
     const status = docker.hasImage(image) ? 0 : await docker.inContainer(asked.fetch);
     const ended = status === 0 ? await docker.inContainer(asked.play) : status;
     if (ended !== 0) failed += 1;
     // After a failure it stays, so the next try starts at the failure.
     else docker.removeImage(image);
   }
-  console.log(`Packages installed: ${failed > 0 ? 'failed' : 'passed'}`);
+  console.log(`${isMove ? 'Moves from 0.74.0' : 'Packages installed'}: ${failed > 0 ? 'failed' : 'passed'}`);
   return failed > 0 ? 1 : 0;
 }
 
