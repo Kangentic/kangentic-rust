@@ -162,6 +162,28 @@ jobs:
           CARGO_TARGET_DIR: target/packages
           KANGENTIC_SENTRY_UPLOAD: '1'
           KANGENTIC_SENTRY_TOKEN: ${{ secrets.KANGENTIC_SENTRY_TOKEN }}
+      # A name of a library can look right and be in no package of a system. Each system is a step, so that its
+      # name is on the one that failed. Nobody signs these packages, and Fedora refuses such an rpm without the word for it.
+      - name: Install the rpm on Fedora
+        run: |
+          set -e
+          file=$(ls dist/port-box/packages/*.rpm)
+          docker run --rm -v "$PWD/dist/port-box/packages:/packages:ro" fedora:latest dnf install -y --nogpgcheck "/packages/${file##*/}"
+      - name: Install the rpm on openSUSE
+        run: |
+          set -e
+          file=$(ls dist/port-box/packages/*.rpm)
+          docker run --rm -v "$PWD/dist/port-box/packages:/packages:ro" opensuse/tumbleweed:latest zypper --non-interactive --no-gpg-checks install "/packages/${file##*/}"
+      - name: Install the deb on Debian
+        run: |
+          set -e
+          file=$(ls dist/port-box/packages/*.deb)
+          docker run --rm -v "$PWD/dist/port-box/packages:/packages:ro" debian:stable sh -c 'apt-get update -qq && apt-get install -y "$0"' "/packages/${file##*/}"
+      - name: Install the deb on Ubuntu
+        run: |
+          set -e
+          file=$(ls dist/port-box/packages/*.deb)
+          docker run --rm -v "$PWD/dist/port-box/packages:/packages:ro" ubuntu:24.04 sh -c 'apt-get update -qq && apt-get install -y "$0"' "/packages/${file##*/}"
       - name: Hand them over
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

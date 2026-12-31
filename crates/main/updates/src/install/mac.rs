@@ -10,9 +10,11 @@ use super::{Ended, Prepared, Programs};
 use crate::download::CheckedFile;
 use crate::fault::Fault;
 
-/// Waits for the app to end, swaps the two and opens the new one. When the swap fails the old app is back in its place.
+/// Waits for the app to end, swaps the two and opens the new one. When the swap fails the old app is back in its place, and
+/// when the app does not end it is opened as it is.
 ///
-/// Its arguments are the new app, the old one, the user who opens it, or nothing, and whether it runs as root.
+/// Its arguments are the new app, the old one, the user who opens it, or nothing, whether it runs as root, and what the new
+/// app has to meet. It is asked once more after the new app has left the folder of the downloads.
 const SWAP: &str = include_str!("swap.sh");
 
 /// Tells the script's words from its arguments, and has the name of the script in the list of processes.
@@ -49,22 +51,27 @@ pub(super) fn prepare(
     Ok(Prepared(new))
 }
 
-/// The update has to meet what the running app says of itself: its ID, and who signed it.
-fn check_signer(programs: &dyn Programs, app: &Path, new: &Path) -> Result<(), Fault> {
-    let refused = |why: &str| {
-        let message = format!("Code signature of the update did not pass validation: {why}");
-        Fault::coded("ERR_UPDATER_INVALID_SIGNATURE", message)
-    };
+fn refused(why: &str) -> Fault {
+    let message = format!("Code signature of the update did not pass validation: {why}");
+    Fault::coded("ERR_UPDATER_INVALID_SIGNATURE", message)
+}
+
+/// What the running app says of itself: its ID, and who signed it.
+fn requirement_of(programs: &dyn Programs, app: &Path) -> Result<String, Fault> {
     let words = ["-d", "-r-"].map(str::to_owned).into_iter();
     let words: Vec<_> = words.chain([text(app)]).collect();
     let own = ended_by(programs, "/usr/bin/codesign", &words)?;
-    let own = own
-        .output
+    own.output
         .lines()
         .find_map(|line| line.trim_start_matches("# ").strip_prefix("designated => "))
         .map(str::to_owned)
         .filter(|_| own.code == Some(0))
-        .ok_or_else(|| refused("Could not get code signature for running application"))?;
+        .ok_or_else(|| refused("Could not get code signature for running application"))
+}
+
+/// The update has to meet what the running app says of itself.
+fn check_signer(programs: &dyn Programs, app: &Path, new: &Path) -> Result<(), Fault> {
+    let own = requirement_of(programs, app)?;
     let words = ["--verify", "--deep", "--strict"].map(str::to_owned);
     let words = words.into_iter().chain([format!("-R={own}"), text(new)]);
     let checked = ended_by(programs, "/usr/bin/codesign", &words.collect::<Vec<_>>())?;
@@ -88,22 +95,24 @@ pub(super) fn install(
     } else {
         String::new()
     };
+    if !is_ours && !starts_again {
+        // Nobody is there to give a password. The next start still has the download.
+        return Err(Fault::new(
+            "The operation couldn't be completed. (OSStatus error -60006.)",
+        ));
+    }
+    let own = requirement_of(programs, app)?;
     let words = |is_root: &str| -> Vec<String> {
         let fixed = ["-c", SWAP, SCRIPT_NAME].map(str::to_owned).into_iter();
+        let (opens_for, own) = (opens_for.clone(), format!("-R={own}"));
         fixed
-            .chain([text(new), text(app), opens_for.clone(), is_root.to_owned()])
+            .chain([text(new), text(app), opens_for, is_root.to_owned(), own])
             .collect()
     };
     if is_ours {
         return programs
             .start(Path::new("/bin/sh"), &words(""))
             .map_err(|error| Fault::of_system("Cannot start the install", &error));
-    }
-    if !starts_again {
-        // Nobody is there to give a password. The next start still has the download.
-        return Err(Fault::new(
-            "The operation couldn't be completed. (OSStatus error -60006.)",
-        ));
     }
     // The script goes on by itself, so this returns as soon as the password is there.
     let quoted: Vec<_> = words("root")
@@ -243,12 +252,15 @@ mod tests {
         );
 
         let own = "/x/App.app: code object is not signed at all";
-        let programs = FakePrograms {
-            ends: [("/usr/bin/codesign", ended(1, "", own))].into(),
-            ..unpacks(&["App.app"])
-        };
-        let refused = prepared(&programs).1.unwrap_err();
-        assert!(refused.message.ends_with("for running application"));
+        // A line that came before the program failed is no answer.
+        for output in ["", &designated] {
+            let programs = FakePrograms {
+                ends: [("/usr/bin/codesign", ended(1, output, own))].into(),
+                ..unpacks(&["App.app"])
+            };
+            let refused = prepared(&programs).1.unwrap_err();
+            assert!(refused.message.ends_with("for running application"));
+        }
     }
 
     /// The updater knows a wrong signer by these words, and the folder is the user's.
@@ -303,33 +315,63 @@ mod tests {
         installer.install(programs, &new, starts_again)
     }
 
+    fn says_who_signed_it() -> Ended {
+        ended(0, &format!("# designated => {OWN}\n"), "")
+    }
+
     #[test]
     fn the_swap_waits_beside_the_app_and_opens_it_only_when_asked() {
-        let programs = unpacks(&[]);
+        let programs = FakePrograms {
+            ends: [("/usr/bin/codesign", says_who_signed_it())].into(),
+            ..unpacks(&[])
+        };
         assert_eq!(installed(&programs, true), Ok(After::Ends));
         installed(&programs, false).unwrap();
         let asked = programs.asked();
         let start = format!("start /bin/sh|-c|{SWAP}|swap|/pending/unpacked/App.app|{APP}|");
-        assert_eq!(asked, [format!("{start}501|"), format!("{start}|")]);
+        assert_eq!(asked[1], format!("{start}501||-R={OWN}"));
+        assert_eq!(asked[3], format!("{start}||-R={OWN}"));
+        // The swap would have nothing to compare the new app with.
+        let refused = installed(&unpacks(&[]), true).unwrap_err();
+        assert!(refused.message.ends_with("for running application"));
     }
 
     #[test]
     fn an_app_of_another_user_needs_a_password() {
         let locked = |code, errors| FakePrograms {
             locked: true,
-            ends: [("/usr/bin/osascript", ended(code, "", errors))].into(),
+            ends: [
+                ("/usr/bin/osascript", ended(code, "", errors)),
+                ("/usr/bin/codesign", says_who_signed_it()),
+            ]
+            .into(),
             ..unpacks(&[])
         };
         let programs = locked(0, "");
         installed(&programs, true).unwrap();
-        let asked = programs.asked().remove(0);
+        let asked = programs.asked().remove(1);
         assert!(asked.starts_with("/usr/bin/osascript|"), "{asked}");
-        assert!(asked.ends_with(" 501 root > /dev/null 2>&1 &"), "{asked}");
+        let end = format!(
+            " 501 root {} > /dev/null 2>&1 &",
+            quote_shell_path(&format!("-R={OWN}"))
+        );
+        assert!(asked.ends_with(&end), "{asked}");
         let canceled = locked(1, "execution error: User canceled. (-128)");
         let canceled = installed(&canceled, true).unwrap_err();
         assert!(canceled.message.contains("OSStatus error -60006"));
         let refused = installed(&locked(1, "no"), true).unwrap_err();
         assert!(refused.message.contains("OSStatus error -60005"));
+        // Whoever owns only the app, or only the folder that it lies in, needs it too.
+        for place in [APP, "/Applications"] {
+            let programs = FakePrograms {
+                locked: false,
+                locked_place: Some(place.into()),
+                ..locked(0, "")
+            };
+            installed(&programs, true).unwrap();
+            let asked = programs.asked().remove(1);
+            assert!(asked.starts_with("/usr/bin/osascript|"), "{asked}");
+        }
         // At the end of the app nobody is asked.
         let programs = locked(0, "");
         assert!(installed(&programs, false).is_err());

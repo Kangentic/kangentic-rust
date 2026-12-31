@@ -145,7 +145,8 @@ async function lockedFile() {
   assert.equal(error, undefined);
   // Asked of Windows, because this script was held by the installer and has heard of no end.
   assert.ok(readProcesses().some(({ pid }) => pid === other.pid), 'the installer ended who had the file');
-  assert.notEqual(status, 0, 'the installer went on with a locked file');
+  // The code of an installer that stopped by itself. Any other one is another failure.
+  assert.equal(status, 2, 'the installer did not stop for the locked file');
   other.kill();
   await until('the file to be free', () => other.exitCode !== null || other.signalCode !== null);
   isInstalled(versions.this);

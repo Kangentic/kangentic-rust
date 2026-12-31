@@ -30,6 +30,7 @@ import { fileURLToPath } from 'node:url';
 import { THROWAWAY } from './port-sign-windows.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const RIGHTS = path.join(ROOT, 'crates', 'app', 'installer', 'entitlements.plist');
 const ACCOUNT = ['APPLE_ID', 'APPLE_APP_SPECIFIC_PASSWORD', 'APPLE_TEAM_ID'];
 /** The first four bytes of a program or library: for one processor, for several, and each in the other order. */
 const PROGRAM_STARTS = new Set(['cffaedfe', 'cafebabe', 'feedfacf', 'bebafeca']);
@@ -136,9 +137,19 @@ function sign(identity, places) {
   }
 }
 
+/** The rights that an app has to keep, and that `codesign` does not name. Without them its libraries do not open. */
+export function missingRights(wanted, told) {
+  const rights = (text) => [...text.matchAll(/<key>([^<]+)<\/key>\s*<true\s*\/>/g)].map(([, name]) => name);
+  if (rights(wanted).length === 0) throw new Error('port-sign-mac: the file with the rights of the app names none');
+  const kept = rights(told);
+  return rights(wanted).filter((name) => !kept.includes(name));
+}
+
 /** Signs an app and all in it, and looks at what came out. */
 export function signApp(identity, app) {
   sign(identity, [app]);
+  const missing = missingRights(fs.readFileSync(RIGHTS, 'utf8'), run('codesign', ['--display', '--entitlements', '-', '--xml', app]));
+  if (missing.length > 0) throw new Error(`port-sign-mac: the signed app has lost the rights ${missing.join(', ')}`);
   run('codesign', ['--verify', '--deep', '--strict', '--verbose=2', app]);
   // The hardened runtime is what signing adds, and this helper has to do its work with it.
   const { verifySpawnHelper } = createRequire(import.meta.url)('../build/install-spawn-helper.js');
@@ -193,8 +204,11 @@ export function zip(app, to) {
   }
 }
 
-/** The script that Tauri's bundler left beside the dmg makes it again, now with the signed app. */
-function makeDmg(app, dmg) {
+/**
+ * The script that Tauri's bundler left beside the dmg makes it again, now with the signed app. A trial goes on when the Finder does not arrange its
+ * window. A release does not, because each person who installs the app sees it.
+ */
+function makeDmg(who, app, dmg) {
   const product = path.basename(app, '.app');
   const folder = path.dirname(app);
   const name = path.basename(dmg);
@@ -204,15 +218,17 @@ function makeDmg(app, dmg) {
   ];
   const make = (more) => {
     fs.rmSync(path.join(folder, name), { force: true });
+    for (const left of fs.readdirSync(folder).filter((one) => one.startsWith('rw.'))) fs.rmSync(path.join(folder, left));
     run(path.join(path.dirname(dmg), 'bundle_dmg.sh'), [...words, ...more, name, `${product}.app`], { cwd: folder, timeout: LONGEST_PACKING_MS, stdio: ['ignore', 'inherit', 'inherit'] });
   };
   try {
-    make([]);
+    if (who === 'released') again('the dmg', () => make([]));
+    else make([]);
     console.log('port-sign-mac: the window of the dmg is arranged');
   } catch (error) {
+    if (who === 'released') throw error;
     // It asks the Finder, which may have nobody who allows that.
     console.log(`port-sign-mac: the window of the dmg is NOT arranged, because ${error.message.split('\n')[0]}`);
-    for (const left of fs.readdirSync(folder).filter((one) => one.startsWith('rw.'))) fs.rmSync(path.join(folder, left));
     make(['--skip-jenkins']);
   }
   fs.renameSync(path.join(folder, name), dmg);
@@ -233,7 +249,7 @@ function pack(who, identity, app, bundles) {
     fs.rmSync(packed);
     zip(app, packed);
   }
-  makeDmg(app, dmg);
+  makeDmg(who, app, dmg);
   again(dmg, () => run('codesign', ['--force', '--sign', identity, '--timestamp', dmg]));
   if (who === 'released') notarize(dmg, dmg, ['--type', 'open', '--context', 'context:primary-signature']);
   else console.log('port-sign-mac: a trial is not shown to Apple, so it has no ticket');

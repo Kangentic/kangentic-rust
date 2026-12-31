@@ -613,16 +613,20 @@ impl Updater {
         let _ = woken.await;
     }
 
+    /// The agents that a restart would cut off, with those that are being started.
+    #[must_use]
+    pub fn count_working(&self) -> usize {
+        let deps = self.deps.as_ref();
+        deps.map_or(0, |deps| deps.agents.count_working())
+    }
+
     /// `requestRestart()`: at once, or when the last agent is done.
     pub fn request_restart(&self) {
         if !self.is_downloaded.get() || self.phase() == UpdatePhase::Blocked {
             return;
         }
-        let Some(deps) = self
-            .deps
-            .as_ref()
-            .filter(|deps| deps.agents.count_working() > 0)
-        else {
+        let deps = self.deps.as_ref();
+        let Some(deps) = deps.filter(|_| self.count_working() > 0) else {
             self.install_and_quit();
             return;
         };

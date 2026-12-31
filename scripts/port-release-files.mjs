@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const IDENTITIES = path.join(ROOT, 'crates', 'main', 'program', 'identity.json');
 /** The number that the system itself gives for macOS 13, the oldest one the app runs on. 0.74.0 compares with that one. */
-const OLDEST_MACOS = '22.0.0';
+export const OLDEST_MACOS = '22.0.0';
 const VERSION = '(?<version>\\d+\\.\\d+\\.\\d+)';
 
 /** Each kind of package: how the build names it, how a release does, and the feed that lists it. */

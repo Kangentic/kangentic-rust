@@ -46,7 +46,8 @@ pub async fn latest(net: &dyn Net, place: &Place, feed: &str, mark: &str) -> Res
             let base = join(&releases, &format!("download/{tag}/"))?;
             let url = join(&base, feed)?;
             let text = text_at(net, &url, None).await;
-            let text = text.map_err(|fault| no_feed(fault, feed, &url))?;
+            let what = format!("Cannot find {feed} in the latest release artifacts ({url})");
+            let text = text.map_err(|fault| no_feed(fault, &what, &url))?;
             let release = Release::read(&text, feed, url.as_str())?;
             Ok(Latest { release, base })
         }
@@ -60,11 +61,12 @@ fn join(base: &Url, name: &str) -> Result<Url, Fault> {
 
 /// A server that has just been started may need a moment.
 async fn text_of_folder(net: &dyn Net, url: &Url, feed: &str) -> Result<String, Fault> {
+    let what = format!("Cannot find channel \"{feed}\" update info");
     let mut tries = 0;
     loop {
         let fault = match text_at(net, url, None).await {
             Ok(text) => return Ok(text),
-            Err(fault) => no_feed(fault, feed, url),
+            Err(fault) => no_feed(fault, &what, url),
         };
         if fault != Fault::from(REFUSED) || tries == TRIES_AGAIN {
             return Err(fault);
@@ -75,12 +77,12 @@ async fn text_of_folder(net: &dyn Net, url: &Url, feed: &str) -> Result<String, 
 }
 
 /// A release without the feed for this system is told apart from a server that is down.
-fn no_feed(fault: Fault, feed: &str, url: &Url) -> Fault {
+fn no_feed(fault: Fault, what: &str, url: &Url) -> Fault {
     if fault.code.as_deref() != Some("HTTP_ERROR_404") {
         return fault;
     }
     let message = format!(
-        "Cannot find channel \"{feed}\" update info: {}: {}",
+        "{what}: {}: {}",
         fault.name,
         without_query(&fault.message, url)
     );

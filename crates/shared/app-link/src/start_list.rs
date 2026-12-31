@@ -318,6 +318,11 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
         "in a build for developers that reports to a stand-in: the look for a file that says how to fail, and a thread that panics",
     ),
     (
+        "main/program/src/relauncher.rs",
+        2,
+        "the app itself, once the Electron app that this one replaced on Linux has ended. Such a start opens no window of its own",
+    ),
+    (
         "app/src/last_word.rs",
         3,
         "the wait for the last messages of a window that closes, and for the browser pages in it",
@@ -396,11 +401,6 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
         "app/src/preview/window.rs",
         1,
         "the wait for the word that closes the window of a preview",
-    ),
-    (
-        "app/src/relauncher.rs",
-        2,
-        "the app itself, once the Electron app that this one replaced on Linux has ended. Such a start opens no window of its own",
     ),
     (
         "app/src/unpacked.rs",

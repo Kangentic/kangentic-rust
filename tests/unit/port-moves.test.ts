@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { load } from 'js-yaml';
 import { describe, expect, it } from 'vitest';
-import { environmentOf, FEED_PORT, namesOfThePort, settingsOf } from '../../scripts/port-old-app.mjs';
+import { environmentOf, FEED_PORT, namesOfThePort, packagesIn, settingsOf } from '../../scripts/port-old-app.mjs';
 import { feedText, makeReleaseFiles, releaseFile } from '../../scripts/port-release-files.mjs';
 import { versionAfter, withVersion } from '../../scripts/port-version.mjs';
 
@@ -105,6 +105,11 @@ describe('0.74.0 under the names of the port', () => {
 
   it('is not built with the names of the released app', () => {
     expect(() => settingsOf(released, { product: 'Kangentic', app_id: 'com.kangentic.app', command: 'kangentic' })).toThrow('appId and productName');
+  });
+
+  it('is there only when an installer is, and not when a feed is alone', () => {
+    expect(packagesIn(['builder-debug.yml', 'latest.yml', 'Setup.exe', 'win-unpacked'])).toEqual(['latest.yml', 'Setup.exe']);
+    for (const names of [[], ['latest.yml', 'builder-debug.yml']]) expect(() => packagesIn(names)).toThrow('no installer');
   });
 
   it('is built without anything that signs, uploads or reports', () => {

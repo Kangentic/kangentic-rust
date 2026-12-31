@@ -164,12 +164,16 @@ pub(crate) mod fake {
         pub ends: HashMap<&'static str, Ended>,
         /// How any program ends that gets this word.
         pub ends_for: Option<(&'static str, Ended)>,
+        /// Whether the system finds none of the programs it is told to run.
+        pub misses: bool,
         /// Whether the system starts nothing that goes on by itself.
         pub starts_nothing: bool,
         pub has: HashSet<&'static str>,
         pub signers: HashMap<PathBuf, String>,
         pub read_only: bool,
         pub locked: bool,
+        /// One place that somebody else owns, when not all are.
+        pub locked_place: Option<PathBuf>,
         pub user: u32,
         pub variables: HashMap<&'static str, &'static str>,
         /// What a program that ran leaves behind.
@@ -191,6 +195,9 @@ pub(crate) mod fake {
     impl Programs for FakePrograms {
         fn run(&self, name: &str, arguments: &[String]) -> io::Result<Ended> {
             self.note(name, arguments);
+            if self.misses {
+                return Err(io::ErrorKind::NotFound.into());
+            }
             if let Some(leaves) = &self.leaves {
                 leaves(name, arguments);
             }
@@ -223,8 +230,8 @@ pub(crate) mod fake {
             signer.ok_or(NoSigner::Invalid(0x800B_0100))
         }
 
-        fn can_write(&self, _folder: &Path) -> bool {
-            !self.locked
+        fn can_write(&self, place: &Path) -> bool {
+            !self.locked && self.locked_place.as_deref() != Some(place)
         }
 
         fn is_read_only(&self, _place: &Path) -> bool {

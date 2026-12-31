@@ -1249,7 +1249,9 @@ impl CoreApp {
         let agents = self.agents.as_ref();
         let sessions = agents.map(|agents| agents.sessions.list_sessions());
         let states = sessions.into_iter().flatten().map(|session| session.status);
-        may_end_now(self.news.engine.waits_for_the_end(), states)
+        // An agent that is being started has no session yet, and is a working one for the updater.
+        self.news.updater.count_working() == 0
+            && may_end_now(self.news.engine.waits_for_the_end(), states)
     }
 
     /// The computer sleeps only once the time is on the disk.
@@ -1370,7 +1372,8 @@ impl AppProgram {
                 events.send(WindowEvent::Closed);
             }
             if this.app.may_end_for_an_update() {
-                this.app.stop.notify_one();
+                // On macOS the window's program is still there, and would start another core.
+                this.app.end_for_the_update(After::Ends);
             }
         }));
         let this = Rc::downgrade(self);

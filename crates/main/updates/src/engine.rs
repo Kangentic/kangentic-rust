@@ -14,7 +14,7 @@ use tokio::runtime::Handle;
 use tokio::task::JoinHandle;
 
 use crate::choice::{choose, is_update};
-use crate::download::Cache;
+use crate::download::{Cache, CheckedFile};
 use crate::fault::Fault;
 use crate::feed::{PLACE_FILE, Updates, feed_name};
 use crate::install::{After, Installer, LinuxPackage, Prepared, Programs};
@@ -22,7 +22,7 @@ use crate::look::{Latest, latest};
 use crate::net::Net;
 
 /// The file in a Linux package that says which kind it is.
-const KIND_FILE: &str = "package-type";
+pub const KIND_FILE: &str = "package-type";
 
 /// What does not change while the app runs.
 #[derive(Debug, Clone)]
@@ -67,7 +67,8 @@ struct Own {
 }
 
 struct Downloaded {
-    /// None while macOS unpacks it.
+    file: CheckedFile,
+    /// None on macOS as long as it is not unpacked.
     prepared: Option<Prepared>,
 }
 
@@ -83,6 +84,9 @@ pub struct Engine {
     download: RefCell<Option<Download>>,
     downloaded: RefCell<Option<Downloaded>>,
     installs_on_quit: Cell<bool>,
+    /// Whether a download arrived while the setting was on.
+    is_meant_for_the_end: Cell<bool>,
+    /// The package is in use, so no download may empty its folder.
     is_installing: Cell<bool>,
     /// Somebody asked for the restart before macOS had unpacked it.
     installs_when_unpacked: Cell<bool>,
@@ -106,6 +110,7 @@ impl Engine {
             download: RefCell::default(),
             downloaded: RefCell::default(),
             installs_on_quit: Cell::new(true),
+            is_meant_for_the_end: Cell::default(),
             is_installing: Cell::default(),
             installs_when_unpacked: Cell::default(),
             questions: Cell::default(),
@@ -142,7 +147,9 @@ impl Engine {
     }
 
     fn for_the_end(&self) -> Option<Prepared> {
-        if !self.installs_on_quit.get() || self.is_installing.get() {
+        // Kept from 0.74.0: an update that arrived while the setting was off waits for a click, also when it is on again.
+        let is_wanted = self.installs_on_quit.get() && self.is_meant_for_the_end.get();
+        if !is_wanted || self.is_installing.get() {
             return None;
         }
         self.downloaded.borrow().as_ref()?.prepared.clone()
@@ -198,13 +205,22 @@ impl Engine {
     }
 
     async fn download(self: Rc<Self>, found: Arc<Latest>) -> Result<(), String> {
+        // The folder is emptied for the new one, and nothing of an older one is left to install.
+        self.downloaded.take();
         let got = self.fetch(Arc::clone(&found));
         let (own, file, prepared) = match stopped(got.await) {
             Ok(got) => got,
             Err(fault) => return Err(self.failed(&fault)),
         };
         let path = file.path().to_string_lossy().into_owned();
-        self.downloaded.replace(Some(Downloaded { prepared }));
+        self.downloaded.replace(Some(Downloaded {
+            file: file.clone(),
+            prepared,
+        }));
+        let is_for_the_end = self.installs_on_quit.get();
+        if is_for_the_end {
+            self.is_meant_for_the_end.set(true);
+        }
         let release = &found.release;
         self.say(UpdateEvent::Downloaded {
             version: release.version.clone(),
@@ -212,7 +228,8 @@ impl Engine {
             release_notes: release.release_notes.clone().map(RawReleaseNotes::Text),
             release_date: release.release_date.clone(),
         });
-        if !own.installer.unpacks() {
+        // Without the setting it is unpacked at the click.
+        if !own.installer.unpacks() || !is_for_the_end {
             return Ok(());
         }
         let programs = Arc::clone(&self.parts.programs);
@@ -242,7 +259,7 @@ impl Engine {
     fn fetch(
         &self,
         found: Arc<Latest>,
-    ) -> JoinHandle<Result<(Own, crate::download::CheckedFile, Option<Prepared>), Fault>> {
+    ) -> JoinHandle<Result<(Own, CheckedFile, Option<Prepared>), Fault>> {
         let here = self.parts.here.clone();
         let (net, programs) = (
             Arc::clone(&self.parts.net),
@@ -303,6 +320,11 @@ impl UpdateEngine for Engine {
         if let Some(download) = &*self.download.borrow() {
             return Box::pin(download.clone());
         }
+        if self.is_installing.get() {
+            tracing::info!("[UPDATER] No download while an update is installed");
+            let text = "An update is being installed".to_owned();
+            return Box::pin(std::future::ready(Err(text)));
+        }
         let found = self.found.borrow().clone();
         let (Some(found), Some(this)) = (found, self.this.upgrade()) else {
             let text = self.failed(&Fault::new("Please check update first"));
@@ -327,25 +349,30 @@ impl UpdateEngine for Engine {
             tracing::warn!("[UPDATER] The install has begun already");
             return;
         }
-        let ready = match &*self.downloaded.borrow() {
-            Some(downloaded) => Ok(downloaded.prepared.clone()),
-            None => Err(Fault::new(
-                "No update filepath provided, can't quit and install",
-            )),
+        let ready = self.downloaded.borrow().as_ref().map(|downloaded| {
+            let Downloaded { file, prepared } = downloaded;
+            (file.clone(), prepared.clone())
+        });
+        let Some((file, prepared)) = ready else {
+            let fault = Fault::new("No update filepath provided, can't quit and install");
+            // Its text is for the updater, which sorts and counts it.
+            self.failed(&fault);
+            return;
         };
-        let prepared = match ready {
-            Ok(Some(prepared)) => prepared,
-            Ok(None) => return self.installs_when_unpacked.set(true),
-            Err(fault) => {
-                // Its text is for the updater, which sorts and counts it.
-                self.failed(&fault);
-                return;
-            }
-        };
+        let is_unpacking = self.download.borrow().is_some();
+        // Kept from 0.74.0: with the setting on, a click after a failed unpacking waits for the next download.
+        if prepared.is_none() && (is_unpacking || self.installs_on_quit.get()) {
+            self.installs_when_unpacked.set(true);
+            return;
+        }
         self.is_installing.set(true);
         let (here, programs) = (self.parts.here.clone(), Arc::clone(&self.parts.programs));
         let installing = self.parts.runtime.spawn_blocking(move || {
             let installer = read_own(&here)?.installer;
+            let prepared = match prepared {
+                Some(prepared) => prepared,
+                None => installer.prepare(&*programs, &file)?,
+            };
             installer.install(&*programs, &prepared, true)
         });
         let this = self.this.clone();

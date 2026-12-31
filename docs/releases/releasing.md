@@ -26,7 +26,7 @@ commands and a certificate that nobody trusts. The accounts themselves first wor
 
 ## Before the first one
 
-1. **Take out the limits of the port.** `crates/main/run-guard` keeps the app away from the data and the projects of its users, so a released app would
+1. **Take out both limits of the port.** `crates/main/run-guard` keeps the app away from the data and the projects of its users, so a released app would
    refuse to start. A maintainer decides that. The workflow refuses to build while the limits are in.
 2. **Take the tag out of the triggers of `release.yml`.** Publishing a draft makes its tag, and that workflow builds the Electron app for each new tag `v*`.
 3. **Set what is missing.** The secrets of the Electron app's release are used as they are: `APPLE_CERTIFICATE_BASE64`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_ID`,
@@ -53,9 +53,9 @@ An installed 0.74.0 finds it within 15 minutes and updates itself. The way back 
 | `right-repo` | Asks for the name of the repo | Any other than the desktop repo |
 | `ready` | Looks at the commit, the version and the accounts, in a minute | A test that did not pass, a version that is not higher, the limits of the port, no notes, a missing secret. It names all that is wrong at once |
 | `pages` | Builds the page once for all systems | |
-| `linux` | Builds the deb and the rpm for x64 and ARM, each on its own processor. Nobody signs them, as nobody signs those of 0.74.0 | A file that is not in the list, or is missing |
-| `windows` | Signs in at Azure, builds and signs the installer | A sign-in that gives no right to sign, and a file without a signature or a timestamp |
-| `macos` | Builds and signs the app for Apple silicon and Intel, and has Apple look at each | A file without a signature, a timestamp or the hardened runtime, another team, a no from Apple |
+| `linux` | Builds the deb and the rpm for x64 and ARM, each on its own processor, and installs them on Debian, Ubuntu, Fedora and openSUSE. Nobody signs them, as nobody signs those of 0.74.0 | A file that is not in the list, or is missing, and a system that does not install its package |
+| `windows` | Signs in at Azure, builds and signs the installer | A sign-in that gives no right to sign, and a file without a signature or a timestamp. The log names who signed each file |
+| `macos` | Builds and signs the app for Apple silicon and Intel, and has Apple look at each | A file without a signature, a timestamp or the hardened runtime, a right that the app lost, another team, a no from Apple, a dmg whose window is not arranged |
 | `draft` | Gives the files the names that 0.74.0 asks for, writes the four feeds and makes one draft | A file missing or too many, a release for this version that is there, a file that did not arrive whole |
 
 Each job that builds also uploads the names for error reports, and fails when one does not arrive. No later job starts after a no.
@@ -68,7 +68,8 @@ GitHub signs in at Azure for the workflow, so there is no password. A sign-in en
 
 ## When a job fails
 
-- **Before `draft`** nothing has left GitHub. Mend it and run the failed jobs again, or land the fix and start anew.
+- **Before `draft`** nobody can get anything. The names for error reports may be uploaded, and Apple may have seen the app, which does no harm. Mend it and run the
+  failed jobs again, or land the fix and start anew.
 - **In `draft`** a half draft can be there. Delete it on the page of the releases and run that job again. It never takes a draft that it did not make.
 - **After you have published** take a higher version. Never change a file of a published release, because the feeds name its hash.
 

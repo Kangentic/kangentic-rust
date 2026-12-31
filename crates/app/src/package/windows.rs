@@ -11,6 +11,8 @@ pub fn hooks() -> String {
 
 #[cfg(test)]
 mod tests {
+    use kangentic_program::shipped;
+
     use super::*;
 
     /// Without one of them the installer would look for a folder or an old app that is called `${...}`.
@@ -24,6 +26,49 @@ mod tests {
         }
         assert!(told.contains("one-click.nsh"), "{told}");
         assert!(!script.contains(COMMAND) && !script.contains(OLD_APP));
+    }
+
+    /// Without that right the browser starts nothing on some computers. An update makes the folder anew, so nothing may ask
+    /// whether this is one, and it comes before the app opens.
+    #[test]
+    fn the_browser_may_read_its_folder_after_each_installation() {
+        let script = include_str!("../../installer/one-click.nsh");
+        let original = include_str!("../../../../build/installer.nsh");
+        let grant = r#"nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$INSTDIR" /grant *S-1-15-2-1:(OI)(CI)(RX)'"#;
+        assert!(script.contains(grant) && original.contains(grant));
+        let after = script.split("!macro NSIS_HOOK_POSTINSTALL").nth(1).unwrap();
+        let first = after.lines().find(|line| !line.trim().is_empty()).unwrap();
+        assert_eq!(first.trim(), "Call LetTheBrowserRead");
+        let function = script.split("Function LetTheBrowserRead").nth(1).unwrap();
+        let function = function.split("FunctionEnd").next().unwrap();
+        assert!(!function.contains("Abort") && !function.contains("Quit"));
+    }
+
+    /// A silent installer leaves out a file that somebody keeps, and goes on.
+    #[test]
+    fn every_folder_with_a_program_is_looked_at_before_anything_changes() {
+        let script = include_str!("../../installer/one-click.nsh");
+        for file in shipped::list("windows", "x86_64") {
+            let folder = file.to.rsplit_once('/').map_or("", |(folder, _)| folder);
+            let is_program = [".exe", ".dll", ".pak", ".dat", ".bin"]
+                .iter()
+                .any(|ending| file.to.ends_with(ending));
+            if folder.is_empty() || !is_program {
+                continue;
+            }
+            let looks = format!(
+                "!insertmacro LookAtFilesIn \"\\{}\" \"*.*\"",
+                folder.replace('/', "\\")
+            );
+            assert!(script.contains(&looks), "{looks}");
+        }
+        let order = [
+            "Call LetOnlyOneInstall",
+            "Call WaitForTheFiles",
+            "Call RemoveOldApp",
+        ];
+        let places = order.map(|step| script.rfind(step).unwrap());
+        assert!(places.is_sorted());
     }
 
     /// The Restart Manager of Windows ends whoever has a file of the app open, and `taskkill` whoever has its name.

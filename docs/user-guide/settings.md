@@ -269,7 +269,7 @@ These are global-only settings that apply to the entire app.
 
 | Setting | Description |
 |---------|-------------|
-| Automatic updates | On by default. A quit installs a downloaded version on Windows and macOS, and the app restarts into it while you are away. Off, it is installed when you press Restart to update. An app built from this repository never looks for an update. |
+| Automatic updates | On by default. A quit installs a downloaded version on Windows and macOS, and the app restarts into it while you are away. It does not restart by itself on Linux, or where installing asks for your password. Off, a version is installed when you press Restart to update, also one that was downloaded before you turned it on again. An app built from this repository never looks for an update. |
 | Auto-focus idle sessions | Automatically switch the bottom panel to idle sessions. Idle tabs stay highlighted either way. |
 | Auto-resume agents on restart | Resume agent sessions that were running when the project last closed. Turn off if resuming many at once slows your machine. |
 | Stop leftover processes | Stop what an agent left running in its folder when its task is done, moved back to To Do, or deleted, or when its Command Terminal ends. Off, nothing is stopped and the toast still lists what kept running. |

@@ -65,17 +65,21 @@ pub fn choose(
     ending: &str,
     processor: &str,
 ) -> Result<Wanted, Fault> {
-    let has_ending = |file: &&FeedFile| {
+    let has_ending = |file: &FeedFile| {
         let path = file.url.split(['?', '#']).next().unwrap_or_default();
         path.to_lowercase().ends_with(&format!(".{ending}"))
     };
-    let fits: Vec<&FeedFile> = files.iter().filter(has_ending).collect();
-    // A package for the other processor of a Mac would not start, so one without the word is taken only when it is not
-    // the other's.
+    // A release that names the new processor of a Mac anywhere has a package for it, or is not whole. Without the word a
+    // package is for both, or for Intel, and runs on both.
+    let is_new = |file: &FeedFile| file.url.contains("arm64");
+    let wants_new = processor == "arm64" && files.iter().any(is_new);
+    let is_for_here = |file: &FeedFile| ending != "zip" || is_new(file) == wants_new;
+    let fits = files
+        .iter()
+        .filter(|file| is_for_here(file) && has_ending(file));
+    let fits: Vec<&FeedFile> = fits.collect();
     let named = fits.iter().find(|file| file.url.contains(processor));
-    let other = |file: &&&FeedFile| ending == "zip" && file.url.contains("arm64");
-    let file = named.or_else(|| fits.iter().find(|file| !other(file)));
-    let Some(file) = file else {
+    let Some(file) = named.or(fits.first()) else {
         let (code, message) = if ending == "zip" {
             ("ERR_UPDATER_ZIP_FILE_NOT_FOUND", "ZIP file not provided")
         } else {
@@ -162,6 +166,12 @@ mod tests {
             chosen(&["App-1-mac.zip"], "zip", "x64"),
             some("App-1-mac.zip")
         );
+        assert_eq!(
+            chosen(&["App-1-mac.zip"], "zip", "arm64"),
+            some("App-1-mac.zip")
+        );
+        // Its own zip is missing, and the one for Intel is no stand-in.
+        assert_eq!(chosen(&mac[1..], "zip", "arm64"), None);
     }
 
     #[test]

@@ -42,7 +42,7 @@ sources:
 # Deployment
 
 **Releases come from the [desktop repo](https://github.com/Kangentic/kangentic), and this repository publishes none.** The Rust app can make
-its own installer, which nobody signs, and that one never looks for an update. [Making a release](releasing.md) says how one of it is made there. `release.yml`
+its own installer. Nobody whom a system trusts signs that one, and it never looks for an update. [Making a release](releasing.md) says how one of it is made there. `release.yml`
 and `electron-builder.yml` belong to the releases of the Electron app. The second half of this page is about those.
 
 ## Making an installer
@@ -85,7 +85,7 @@ What follows is what an app with that file does:
 
 **Restart to update waits for agents.** With an agent working, the restart waits ("N agents are still working. Kangentic restarts when they finish.") and runs once every local agent is at a safe point and has stayed there for 3 seconds (`crates/main/startup/src/updater/restart_waiter.rs`). It counts again on each change of a session, on each task start's progress, and every 5 seconds, so a start that was given up cannot hold it. A session on an SSH host does not hold it, because a quit leaves those running. An update ends the core, and with it the local agents. The next start takes them back.
 
-**Automatic updates** (`autoUpdate`, on by default). On: a quit installs on Windows and macOS, and so does closing the window when no agent and no terminal runs, because the app would otherwise go on without a window for days. Once a minute the updater restarts into a ready update by itself when no agent is working and the computer has had no input for 15 minutes. It never does this where installing asks for a password: on Linux, or on a Mac whose app folder the user cannot write. Off: it still checks and downloads, and installs only on Restart to update.
+**Automatic updates** (`autoUpdate`, on by default). On: a quit installs on Windows and macOS, and so does closing the window when no agent runs or starts and no terminal runs, because the app would otherwise go on without a window for days. Once a minute the updater restarts into a ready update by itself when no agent is working and the computer has had no input for 15 minutes. It never does this where installing asks for a password: on Linux, or on a Mac whose app folder the user cannot write. Off: it still checks and downloads, and installs only on Restart to update. A version that was downloaded while it was off waits for that click also when it is on again.
 
 **After an update** the first start of a new version opens on the Updates page, however it was installed. The project, its windows and its agents come back underneath, and Escape, the rail's Projects, another page, the Command Terminal shortcut or opening a task leaves it. The version counts as seen when the user leaves the page (`lastWhatsNewShownVersion`, see [App config keys](../settings/app-config.md#top-level)), so a restart nobody watched opens on it again. A fresh install never does. Until the user leaves, or a check has answered, the header says Updated. Each earlier release newer than the version they came from is marked New to you, for the whole run. The board never shows ahead of the page. The running version's notes come from GitHub's list, or, when that cannot be read, from `RELEASE_NOTES.md`, which is compiled into the page (`crates/renderer/hooks/src/baked_release_notes.rs`).
 
@@ -101,14 +101,17 @@ hands an installer the arguments that the Electron app hands it.
    and the system is new enough for it. Of the files it takes the one for this processor, and on Linux the kind of package that is installed. The file
    `package-type` beside the app names that kind.
 2. **It downloads** into `<name>-updater/pending` in the user's folder for caches, which is where the Electron app downloads to. It goes through the
-   proxy of the system. A file whose SHA-512 is not the one in the feed is deleted. One that is there from before is used again after its hash was
+   proxy of the system. On Linux that is the one in the variables `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY` and `NO_PROXY`. The proxy in the settings of a desktop is not read, and neither is one
+   that a script names or that asks for a password. A file whose SHA-512 is not the one in the feed is deleted. One that is there from before is used again after its hash was
    computed again.
 3. **It checks who signed it.** On Windows the installer needs a valid signature by the name that signed the running app. Names are compared, because a
    certificate of ours lasts three days. On macOS the new app has to satisfy the signing requirement of the running one. An app that nobody signed
-   installs no update on either. On Linux no package is signed, and the hash is what is checked.
+   installs no update on either. On Linux no package is signed, and the hash is what is checked. macOS unpacks the package for that. With automatic
+   updates off it does so at the click on Restart to update.
 4. **It installs.** On Windows the installer starts with `--updated /S`, and with `--force-run` when the app comes back. On macOS a script
-   waits until the app has ended, swaps the two apps, puts the old one back when that fails, and opens the new one. On Linux the package manager
-   installs it while the app runs, and then the app restarts.
+   waits until the app has ended, looks at the signature once more, swaps the two apps, puts the old one back when that fails, and opens the new one.
+   Where a password was needed the new app belongs to the owner of the old one. An app that does not end within a minute is opened as it is. On Linux the package manager
+   installs it while the app runs, and then the app restarts. Nothing is downloaded while an update is installed.
 
 An update does not begin while the system shuts down or signs the user out, because that would end an installer halfway.
 
@@ -154,7 +157,7 @@ from Fedora 45 on `rpm` installs it only with `--nosignature`.
 Install the older version's installer over the newer one. From this app to 0.74.0 on Windows, uninstall this app first. On Linux `apt install`, `zypper install` and `rpm -U` refuse an older package, and
 `dnf install` takes it. Use `sudo dpkg -i <file>.deb`, `sudo zypper install --oldpackage <file>.rpm` or `sudo rpm -Uvh --oldpackage <file>.rpm`. On Windows an update leaves files that the newer version had and the older one has not,
 which does no harm. The databases need no step back, because the app changes no table ([Migrations](../database/migrations.md)). The
-`npx kangentic@X.Y.Z` launcher installs versions of the Electron app only. It does not know this app's installers.
+`npx kangentic@X.Y.Z` launcher takes the files of a release by their names, which a release of this app has too.
 
 ## What a release has to get right
 
