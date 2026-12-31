@@ -44,7 +44,7 @@ const PARTS = {
   ],
   hand: (pictures) => [{ label: 'the hand of a person', command: 'node', args: ['scripts/port-ci/window-hand.mjs', PROGRAM, path.join(pictures, 'hand')] }],
   soak: () => [checked('the browser, soak', 'chromium_pane_check', 'soak')],
-  front: (_, isOnGitHub) => [driven('minimized', 'drive-front', ...(isOnGitHub ? ['--rounds=10', '--alone=leaving'] : []))],
+  front: (_, isOnGitHub) => [driven('minimized', 'drive-front', ...(isOnGitHub ? ['--rounds=10', '--alone=nobody'] : []))],
 };
 /** Only this program can open minimized. It takes the place of the one before, so the part that needs it plays last. */
 const WITH_TOOLS = { label: 'the app with its tools for developers', command: 'cargo', args: ['build', '-p', 'kangentic-app', '--features', 'devtools'], stopsTheRest: true };
