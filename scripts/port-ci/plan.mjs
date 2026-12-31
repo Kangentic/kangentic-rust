@@ -119,9 +119,9 @@ export function planOf({ changed, crates, reads, read = () => '' }) {
 
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
 const list = (text) => text.split('\0').filter(Boolean);
-/** Our own crates stand in `Cargo.lock` too. A change of only those comes with a `Cargo.toml`, and that one says which crate it is. */
+/** Our own crates stand in `Cargo.lock` too. When only those changed, a `Cargo.toml` says which crate it is. Without one nobody does, so the list counts. */
 export function withoutOwnLock(changed, lockIn) {
-  if (!changed.includes('Cargo.lock')) return changed;
+  if (!changed.includes('Cargo.lock') || !changed.some((file) => file.endsWith('Cargo.toml'))) return changed;
   const [before, now] = [lockIn('before'), lockIn('now')];
   // Both ways, because a new library counts here too.
   return changesALibrary(before, now) || changesALibrary(now, before) ? changed : changed.filter((file) => file !== 'Cargo.lock');
@@ -171,12 +171,18 @@ async function planOfPull(environment, crates, reads, read) {
   return closest(plans);
 }
 
-/** What a run plays that is not of a pull request. */
-export const wholeRun = () => everything([], 'only a pull request leaves something out');
+/**
+ * What a run plays that is not of a pull request. On `main` itself no line is new, so that job would pass with nothing looked at. A run by hand
+ * can be of a branch.
+ */
+export function wholeRun(event) {
+  const all = everything([], 'only a pull request leaves out what it cannot break');
+  return event === 'workflow_dispatch' ? all : { ...all, jobs: JOBS.filter((job) => job !== 'new-lines') };
+}
 
 async function plan(environment) {
   if (environment.TESTED === 'true') return { answer: 'nothing', why: 'the pull request behind this push tested the same files', jobs: [], crates: [] };
-  if (environment.GITHUB_EVENT_NAME !== 'pull_request') return wholeRun();
+  if (environment.GITHUB_EVENT_NAME !== 'pull_request') return wholeRun(environment.GITHUB_EVENT_NAME);
   const metadata = execFileSync('cargo', ['metadata', '--no-deps', '--format-version', '1'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const crates = cratesOf(JSON.parse(metadata).packages, ROOT);
   const files = list(git('ls-files', '-z'));

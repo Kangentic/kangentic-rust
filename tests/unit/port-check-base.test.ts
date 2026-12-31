@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { affectedBy, changesALibrary, closest, cratesWith, owedAfter, toCountAgain } from '../../scripts/port-check-base.mjs';
 
@@ -107,5 +109,27 @@ describe('a change of the lock file', () => {
     expect(changesALibrary(lock, lock.replaceAll('\n', '\r\n'))).toBe(false);
     expect(changesALibrary(lock, library('serde', '1.0.1') + own('serde'))).toBe(true);
     expect(changesALibrary(lock, own())).toBe(true);
+    expect(changesALibrary(lock, lock.replace('source = "registry+index"\n', 'source = "registry+index"\ndependencies = [\n "url",\n]\n'))).toBe(true);
+  });
+});
+
+// A review rests on it, and the script runs as soon as it is loaded. So its text is read.
+describe('the short check of a review', () => {
+  const script = fs.readFileSync(path.resolve(__dirname, '../../scripts/port-check.mjs'), 'utf8').replaceAll('\r\n', '\n');
+  const END = "verdict(failures.length > 0 ? 'failed' : 'the short steps passed');";
+  const [before, after] = script.split(END);
+
+  it('plays the recordings, and ends before anything is remembered as a pass', () => {
+    expect(after).toContain('rememberPass(root');
+    expect(before).not.toContain('rememberPass(');
+    expect(before).toMatch(/if \(onlyShort\) \{\n {2}playRecordings\(\);\n {2}others\(\);\n {2}explain\(\);\n {2}$/);
+  });
+
+  it('compiles no crate of the app', () => {
+    const [open, guarded] = before.split('if (affected.size > 0 && !onlyShort) {\n');
+    const rest = guarded.slice(guarded.indexOf('\n}\n'));
+    const compiles = /'(?:clippy|build|test|check)', \.\.\./;
+    expect(guarded).toMatch(compiles);
+    expect(open + rest).not.toMatch(compiles);
   });
 });

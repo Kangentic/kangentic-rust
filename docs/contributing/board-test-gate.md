@@ -35,7 +35,7 @@ Each check plays once, in the cheapest place that catches it, and for nearly all
   `.claude/skills/port-module/SKILL.md` has the reasons and three examples. The body of its last commit says what it checked and what it left.
 - **Code Review** reads. It plays `node scripts/port-check.mjs main --short`, which compiles nothing of the app, and the tests of each place it
   mended. That is also the only place that asks the Electron code whether a changed recording still holds. When the pass compiled nothing, its summary says so.
-- **Testing** compiles nothing before the push, unless the rebase had a conflict in a Rust file.
+- **Testing** compiles before the push only for a test that it wrote itself, or when the rebase had a conflict in a Rust file.
 - **The night** plays every line of the parts that stand in for a library, because their pages need the answers of Windows. Executing plays a part it changed.
 
 Before each push both skills run `cargo tools public-scan` over the new commits, because everybody can read them from then on.

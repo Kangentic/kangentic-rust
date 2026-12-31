@@ -84,6 +84,7 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
   `node scripts/port-record.mjs <record.ts> --check` does it.
 - **`New Lines` fails when no test runs a line that the pull request brings.** It compiles the changed crates with counters in them, on Windows, and
   for a line that is still open the crates that use its crate. A change over fifty crates takes it up to 25 minutes, and it is the slowest job then.
+  A run of `main` leaves it out, because it would compare `main` with itself. So nothing asks for the new lines of a push straight to `main`.
 - **`Format, Licenses, Docs` also fails on any change of the Electron app's code,** because that is the frozen reference.
 - **`macOS Compile` compiles and builds no program.** A pull request plays it when a changed file has a condition that is true on a Mac, when a
   library changed, and when the job itself did. It takes the app as a package has it, with Chromium in it. The night compiles the one with WebKit, which only a preview has.
