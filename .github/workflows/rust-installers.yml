@@ -23,7 +23,7 @@ run-name: ${{ format('Installers for {0} ({1})', inputs.whom, inputs.whom == 'us
 # It costs seventeen computers, and five of them are Macs, four at once.
 #
 # With `starts` it updates nothing. It measures how long the installed app takes from its start to its board on Windows, beside 0.74.0: each
-# program on eight new computers, or on one for `pilot`. Only a computer that never ran the app shows its first start. Take it with
+# program on eight new computers, or for `pilot` on two, one of them without the virus scanner. Only a computer that never ran the app shows its first start. Take it with
 # `packages_of`. Nobody waits for it, so it is no part of a release.
 on:
   workflow_dispatch:
@@ -43,7 +43,7 @@ on:
         type: string
         default: ''
       starts:
-        description: 'Measures starts on Windows in place of the updates: on one computer for each program, or on eight.'
+        description: 'Measures starts on Windows in place of the updates: on two computers for each program, or on eight.'
         type: choice
         options: [none, pilot, all]
         default: none
@@ -451,7 +451,7 @@ jobs:
           overwrite: true
 
   starts-windows:
-    name: Starts of ${{ matrix.program }} (${{ matrix.computer }})
+    name: Starts of ${{ matrix.program }} (scanner ${{ matrix.scanner }}, ${{ matrix.computer }})
     needs: [allowed, starts-seed]
     if: ${{ !cancelled() && needs.allowed.result == 'success' && needs.starts-seed.result == 'success' }}
     permissions:
@@ -463,6 +463,8 @@ jobs:
       fail-fast: false
       matrix:
         program: [port, old]
+        # GitHub switches the scanner of Windows off, and people have it. The pilot also shows what it costs.
+        scanner: ${{ fromJSON(inputs.starts == 'all' && '["on"]' || '["on", "off"]') }}
         computer: ${{ fromJSON(inputs.starts == 'all' && '[1, 2, 3, 4, 5, 6, 7, 8]' || '[1]') }}
     steps:
       - name: Checkout
@@ -501,12 +503,12 @@ jobs:
           github-token: ${{ github.token }}
       - name: Measure
         timeout-minutes: 25
-        run: node scripts/port-moves/starts.mjs measure ${{ matrix.program }} dist/port-moves/board/board.tar ${{ matrix.program == 'port' && 'dist/port-moves/this dist/port-moves/next' || 'dist/port-moves/old' }}
+        run: node scripts/port-moves/starts.mjs measure ${{ matrix.program }} ${{ matrix.scanner }} dist/port-moves/board/board.tar ${{ matrix.program == 'port' && 'dist/port-moves/this dist/port-moves/next' || 'dist/port-moves/old' }}
       - name: Keep the numbers and the pictures
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: starts-${{ matrix.program }}-${{ matrix.computer }}
+          name: starts-${{ matrix.program }}-${{ matrix.scanner }}-${{ matrix.computer }}
           path: dist/port-moves/starts
           retention-days: 7
           if-no-files-found: warn

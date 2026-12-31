@@ -144,17 +144,30 @@ export async function stopWithCore(running, home) {
 }
 
 /**
- * The same program from a file nobody ran before, as after a build. It counts as another build, so the
- * core of the copy before it, which still runs, has to go.
+ * The same program from files nobody ran before, as after an install, with its browser. It counts as another build, so the
+ * core of the copy before it, which still runs, has to go. Electron is copied whole, because program and browser are one there.
  */
 function freshCopy(program, home, round) {
-  const folder = path.join(home, 'builds', String(round));
+  const builds = path.join(home, 'builds');
+  const folder = path.join(builds, String(round));
+  // Each has some 400 MB. The core of the last one still runs, so that one stays.
+  if (fs.existsSync(builds)) {
+    for (const name of fs.readdirSync(builds).filter((one) => Number(one) < round - 1)) fs.rmSync(path.join(builds, name), { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  }
   fs.mkdirSync(folder, { recursive: true });
   const executable = path.join(folder, path.basename(program.executable));
+  if (program.kind !== 'port') {
+    fs.cpSync(path.dirname(program.executable), folder, { recursive: true });
+    return { ...program, executable };
+  }
   fs.copyFileSync(program.executable, executable);
   // It says where the browser lies. Without it the copy ends before it shows a page.
   const pointer = path.join(path.dirname(program.executable), POINTER);
-  if (fs.existsSync(pointer)) fs.copyFileSync(pointer, path.join(folder, POINTER));
+  if (fs.existsSync(pointer)) {
+    const browser = path.join(folder, 'chromium');
+    fs.cpSync(fs.readFileSync(pointer, 'utf8').trim(), browser, { recursive: true });
+    fs.writeFileSync(path.join(folder, POINTER), browser);
+  }
   // Windows copies the time too, and the program tells builds apart by it.
   fs.utimesSync(executable, new Date(), new Date());
   return { ...program, executable, coreExecutable: executable };
@@ -208,7 +221,7 @@ export async function measureStart(entry, home, { count, round, warmUp, logFile,
   const isPort = program.kind === 'port';
   let starts = program;
   if (entry.case.id === 'first') {
-    if (isPort) starts = freshCopy(program, home, round);
+    starts = freshCopy(program, home, round);
     if (!warmUp) forgetCompiledCode(home);
   } else if (entry.case.id === 'later' && isPort && !isEmpty && !warmUp) {
     stopCore(program, home);
