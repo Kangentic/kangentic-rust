@@ -21,9 +21,9 @@ import { AppWindow, environmentOf, until } from '../port-bench/app-window.mjs';
 import { attachToPage, freePort, PORT_PAGE } from '../port-bench/cdp.mjs';
 import { processesOf } from '../port-bench/linux-window.mjs';
 import { isInstallBox } from '../port-spec/box.mjs';
-import { FEED_PORT } from '../port-old-app.mjs';
-import { feedText, makeReleaseFiles } from '../port-release-files.mjs';
+import { makeReleaseFiles } from '../port-release-files.mjs';
 import { makePhone, startRelay } from '../port-tools/relay.mjs';
+import { listen, makeFeed, startFeed, tellLogs } from './feed.mjs';
 import { openKeyring } from './keyring.mjs';
 
 const OLD_VERSION = '0.74.0';
@@ -46,27 +46,6 @@ const feed = path.join(home, 'feed');
 const log = path.join(home, 'old-app.txt');
 const say = (text) => console.log(text);
 
-const listen = (server, port) => new Promise((resolve, reject) => {
-  server.once('error', reject);
-  server.listen(port, '127.0.0.1', () => resolve(server.address().port));
-});
-
-/** The files of a release, as their server gives them out. `asked` has each path. */
-async function startFeed() {
-  const asked = [];
-  const server = http.createServer((request, response) => {
-    const name = path.basename(new URL(request.url, 'http://localhost').pathname);
-    const file = path.join(feed, name);
-    const isThere = name !== '' && fs.existsSync(file);
-    asked.push(`${isThere ? 200 : 404} ${name}`);
-    if (!isThere) return response.writeHead(404).end();
-    response.writeHead(200, { 'content-length': fs.statSync(file).size });
-    return fs.createReadStream(file).pipe(response);
-  });
-  await listen(server, FEED_PORT);
-  return { asked, close: () => server.close() };
-}
-
 /** A GitLab that knows one token. `tokens` has what each question came with. */
 async function startGitLab() {
   const tokens = [];
@@ -88,7 +67,6 @@ async function startGitLab() {
 
 function fillFolders() {
   fs.mkdirSync(project, { recursive: true });
-  fs.mkdirSync(feed);
   const git = (...words) => execFileSync('git', ['-C', project, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...words]);
   git('init', '--quiet', '--initial-branch=main');
   git('commit', '--quiet', '--allow-empty', '-m', 'start');
@@ -97,8 +75,7 @@ function fillFolders() {
     hasCompletedFirstRun: true, displayLanguage: 'en', hasAnsweredLanguageSuggestion: true, lastWhatsNewShownVersion: OLD_VERSION,
     autoUpdate: true, stayAwake: false, agent: { cliPaths: { claude: mock } }, git: { worktreesEnabled: false, autoFetch: false },
   }));
-  const nothing = { name: 'nothing', sha512: '', size: 0 };
-  fs.writeFileSync(path.join(feed, 'latest-linux.yml'), feedText({ version: OLD_VERSION, files: [nothing], date: '2026-01-02T03:04:05.000Z' }));
+  makeFeed(feed, OLD_VERSION);
 }
 
 /** What a person had in 0.74.0. */
@@ -159,17 +136,8 @@ async function loadUpdate(page) {
 
 const bytesOf = (name) => fs.readFileSync(path.join(data, name));
 
-/** The end of each log, for the reader of a failure. */
-function tellLogs() {
-  const logs = fs.readdirSync(home, { recursive: true }).filter((name) => /\.(?:log|txt)$/.test(name) || name.includes('/logs/'));
-  for (const name of logs) {
-    const file = path.join(home, name);
-    if (fs.statSync(file).isFile()) say(`--- ${name}\n${fs.readFileSync(file, 'utf8').split('\n').slice(-80).join('\n')}`);
-  }
-}
-
 fillFolders();
-const [updates, gitLab, relay] = [await startFeed(), await startGitLab(), await startRelay()];
+const [updates, gitLab, relay] = [await startFeed(feed), await startGitLab(), await startRelay()];
 const keyring = await openKeyring('inherit');
 const [oldPort, newPort] = [await freePort(), await freePort()];
 const env = { ...environmentOf(data), KANGENTIC_BOX_DEBUGGING_PORT: String(newPort) };
@@ -234,7 +202,7 @@ try {
 } catch (error) {
   await picture?.().catch(() => {});
   say(`the feed was asked for: ${updates.asked.join(', ')}`);
-  tellLogs();
+  tellLogs(home);
   throw error;
 } finally {
   if (old && old.exitCode === null && old.signalCode === null) old.kill('SIGKILL');

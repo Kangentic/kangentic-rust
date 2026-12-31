@@ -60,8 +60,6 @@ const RETRY_DELAY: Duration = Duration::from_secs(30);
 pub const CHECK_DEDUPE_MS: f64 = 60_000.0;
 const SUDO_PROBE_TIMEOUT: Duration = Duration::from_secs(5);
 const PACMAN_LOCAL_DATABASE: &str = "/var/lib/pacman/local";
-/// Who signs the app on macOS (`apple-team-id.json`).
-const APPLE_TEAM_ID: &str = "AF8KY83RAF";
 
 /// What the engine tells the updater.
 #[derive(Debug, Clone)]
@@ -151,6 +149,8 @@ pub struct UpdaterSettings {
     pub resources_path: String,
     /// The program that runs.
     pub executable: String,
+    /// Who signs the app on macOS (`apple-team-id.json`).
+    pub apple_team: &'static str,
 }
 
 /// The app, as the updater asks it.
@@ -937,13 +937,14 @@ impl Updater {
                 let UpdaterSettings {
                     platform,
                     executable,
+                    apple_team,
                     ..
                 } = self.parts.settings.clone();
                 let signing: LocalBoxFuture<'static, RunningAppSigning> = Box::pin(async move {
                     let run =
                         |file, arguments, options| outside.run_program(file, arguments, options);
                     let bundle = bundle_path_from_executable(&executable);
-                    read_running_app_signing(&bundle, APPLE_TEAM_ID, platform, run).await
+                    read_running_app_signing(&bundle, apple_team, platform, run).await
                 });
                 signing.shared()
             })

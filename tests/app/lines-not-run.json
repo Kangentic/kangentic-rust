@@ -6622,41 +6622,6 @@
     "reason": "The parent of a task item is always a list."
   },
   {
-    "file": "crates/main/startup/src/news.rs",
-    "function": "NoFeed::set_installs_on_quit",
-    "kind": "cannot-happen",
-    "most": 1,
-    "reason": "The trait asks for it. The port has no feed for updates, so the updater ends its start as not supported before it asks."
-  },
-  {
-    "file": "crates/main/startup/src/news.rs",
-    "function": "NoFeed::quit_and_install",
-    "kind": "cannot-happen",
-    "most": 1,
-    "reason": "The trait asks for it. The port has no feed for updates, so none is ever downloaded that a quit could install."
-  },
-  {
-    "file": "crates/main/startup/src/news.rs",
-    "function": "NobodyWorks::count_working",
-    "kind": "cannot-happen",
-    "most": 3,
-    "reason": "Only an update that was downloaded waits until nobody works. The port has no feed for updates, so there is none."
-  },
-  {
-    "file": "crates/main/startup/src/news.rs",
-    "function": "NobodyWorks::subscribe",
-    "kind": "cannot-happen",
-    "most": 3,
-    "reason": "Only an update that was downloaded waits until nobody works. The port has no feed for updates, so there is none."
-  },
-  {
-    "file": "crates/main/startup/src/news.rs",
-    "function": "Outside::idle_seconds",
-    "kind": "cannot-happen",
-    "most": 3,
-    "reason": "Only an update that was downloaded waits until nobody works. The port has no feed for updates, so there is none."
-  },
-  {
     "file": "crates/main/core/src/startup/quit.rs",
     "function": "NoSessions::agent_never_ran",
     "kind": "cannot-happen",

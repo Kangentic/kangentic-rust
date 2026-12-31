@@ -109,9 +109,10 @@ minimal install or a container may have none, and then that text shows as empty 
 
 ## Auto-Update Platform Guard
 
-The app does not update itself yet, because there is no feed to ask ([Deployment](../releases/deployment.md#updates)). The updater of 0.74.0 is ported
-(`crates/main/startup/src/updater.rs`), and names no platform in its guard. It stops in three cases: a development build, a package without the file that names its
-feed, and an install that pacman owns, whose updates come through pacman ([Linux auto-update](../releases/deployment.md#linux-auto-update)).
+The updater (`crates/main/startup/src/updater.rs`) names no platform in its guard. It stops in three cases: a development build, a package without the file that names its
+feed, and an install that pacman owns, whose updates come through pacman ([Linux auto-update](../releases/deployment.md#linux-auto-update)). A package
+from this repository has no such file ([Deployment](../releases/deployment.md#auto-update-behavior)). Each Linux package says in `package-type` whether it is a deb or an rpm,
+because an update has to be of the same kind.
 
 What differs by system is told by the error and not by the system. On Linux a password prompt that somebody dismissed is no fault, and an install without a package manager never
 updates. On macOS an app on a read-only volume never updates, and neither does a copy that somebody signed again after the download. See

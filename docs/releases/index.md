@@ -2,7 +2,7 @@
 
 ## Shipping a release
 
-* [Deployment](deployment.md) - How an installer is made, what the app does about updates on each platform and what it lacks for them (an update engine and a feed), and what a release has to get right: one draft with every file, one macOS feed for both arches, signing, the Homebrew and winget channels, the SSH host program and rollback.
+* [Deployment](deployment.md) - How an installer is made, how the app finds, checks and installs an update on each platform and why a package from this repository never looks for one, and what a release has to get right: one draft with every file, one macOS feed for both arches, signing, the Homebrew and winget channels, the SSH host program and rollback.
 * [Scheduled checks](scheduled-checks.md) - The workflows that run on a schedule to catch what breaks with no commit (a dead signing credential, an agent CLI release that changes what Kangentic reads, a published release that lost a file, a domain near its end date), what reads each one, what to do when one is red, and what is deliberately not checked.
 * [Release smoke checklist](release-checklist.md) - The manual smoke test run against a packaged build with a real authenticated OpenCode CLI (create, plan, finish, resume, conversation continuity), the macOS launch overlay check, and what to do when a step fails.
 

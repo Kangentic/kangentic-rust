@@ -64,6 +64,7 @@ members = [
     "crates/main/task-detail",
     "crates/main/transcription",
     "crates/main/transition-engine/*",
+    "crates/main/updates",
     "crates/main/usage-stats",
     "crates/main/workflows",
     "crates/port-tools/*",
@@ -249,6 +250,7 @@ kangentic-ui-utils-board = { path = "crates/renderer/utils/board" }
 kangentic-ui-utils-text = { path = "crates/renderer/utils/text" }
 kangentic-ui-window-manager = { path = "crates/renderer/window-manager" }
 kangentic-ui-workflows = { path = "crates/renderer/components/workflows" }
+kangentic-updates = { path = "crates/main/updates" }
 kangentic-usage-stats = { path = "crates/main/usage-stats" }
 kangentic-virtual-list = { path = "crates/libraries/virtual-list" }
 kangentic-workflows = { path = "crates/main/workflows" }
@@ -327,11 +329,13 @@ windows = { version = "0.101", features = [
     "System_UserProfile", "Wdk_System_Threading", "Win32_Foundation", "Win32_Graphics_Dxgi", "Win32_Graphics_Gdi",
     "Win32_NetworkManagement_IpHelper",
     "Win32_Networking_WinSock", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Cryptography",
+    "Win32_Security_Cryptography_Catalog", "Win32_Security_Cryptography_Sip", "Win32_Security_WinTrust",
     "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_Diagnostics_Debug",
     "Win32_System_Diagnostics_ToolHelp", "Win32_System_IO", "Win32_System_JobObjects",
     "Win32_System_LibraryLoader", "Win32_System_Pipes", "Win32_System_Power", "Win32_System_ProcessStatus",
     "Win32_System_RemoteDesktop", "Win32_System_SystemInformation", "Win32_System_SystemServices",
-    "Win32_System_Threading", "Win32_System_WindowsProgramming", "Win32_UI_WindowsAndMessaging",
+    "Win32_System_Threading", "Win32_System_WindowsProgramming", "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
 ] }
 zbus = { version = "6.8", default-features = false, features = ["proxy", "tokio"] }
 

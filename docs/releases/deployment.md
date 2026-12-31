@@ -1,14 +1,23 @@
 ---
 type: Reference
 title: Deployment
-description: "How an installer is made, what the app does about updates on each platform and what it lacks for them (an update engine and a feed), and what a release has to get right: one draft with every file, one macOS feed for both arches, signing, the Homebrew and winget channels, the SSH host program and rollback."
+description: "How an installer is made, how the app finds, checks and installs an update on each platform and why a package from this repository never looks for one, and what a release has to get right: one draft with every file, one macOS feed for both arches, signing, the Homebrew and winget channels, the SSH host program and rollback."
 tags: [release, auto-update, ci, signing]
 sources:
   - resource: crates/app/src/package.rs
   - resource: crates/main/program/src/shipped.rs
   - resource: crates/app/tauri.conf.json
+  - resource: crates/main/core/src/startup/news.rs
+    title: What connects the update engine to the app
   - resource: crates/main/startup/src/news.rs
-    title: What the app has in place of an update engine
+    title: What the updater asks of the network and of this computer
+  - resource: crates/main/updates/src/engine.rs
+  - resource: crates/main/updates/src/feed.rs
+  - resource: crates/main/updates/src/choice.rs
+  - resource: crates/main/updates/src/look.rs
+  - resource: crates/main/updates/src/net.rs
+  - resource: crates/main/updates/src/download.rs
+  - resource: crates/main/updates/src/install.rs
   - resource: crates/main/startup/src/updater/app_updater.rs
   - resource: crates/main/startup/src/updater/restart_waiter.rs
   - resource: crates/main/startup/src/updater/release_history.rs
@@ -32,7 +41,7 @@ sources:
 # Deployment
 
 **Releases come from the [desktop repo](https://github.com/Kangentic/kangentic), and this repository publishes none.** The Rust app can make
-its own installer, which nobody signs, and it cannot update itself. How a release of it will be made is not settled. `release.yml`
+its own installer, which nobody signs, and that one never looks for an update. How a release of it will be made is not settled. `release.yml`
 and `electron-builder.yml` belong to the releases of the Electron app. The second half of this page is about those.
 
 ## Making an installer
@@ -56,13 +65,15 @@ On GitHub `rust-installers.yml` builds those of all three systems by hand, and o
 
 ### Auto-Update Behavior
 
-The rules of updating are in `crates/main/startup/src/updater/app_updater.rs`, the same as those of 0.74.0. Two things are missing before any of it
-happens: an update engine, which finds, downloads and installs a version (`UpdateEngine`; `crates/main/startup/src/news.rs` has one that finds
-nothing), and the file in the package that names the feed. Without that file the updater never starts to look.
-**So today the app stays on the version that is installed, and a new version is installed by hand.** The release history of the
-Updates page works.
+The rules of updating are in `crates/main/startup/src/updater/app_updater.rs`, the same as those of 0.74.0. The engine below them, which finds,
+downloads and installs a version, is `crates/main/updates`. See [The update engine](#the-update-engine).
 
-None of what follows happens yet. It is what the user sees and what happens once there is an engine:
+**A package from this repository never looks for an update.** The file `app-update.yml` in a package says where the releases are, and without it
+the updater does not start. `package` writes it only for an app whose names have a repository (`updates` in `crates/main/program/identity.json`), and
+the names of the port have none. Else such an app would fetch the one that people have. So its new version is installed by hand. The release
+history of the Updates page works.
+
+What follows is what an app with that file does:
 
 **Finding a release.** The updater checks 5 seconds after the start, then every 15 minutes, and again when the computer wakes or unlocks and when the network comes back. A wake, an unlock or the network within a minute of the last check asks for none. Check for updates on the Updates page always checks. A found update downloads in the background. A later check that finds the version already downloaded changes nothing, so a blocked install stays blocked. The one exception is a full disk, which each check tries again. A download that fails twice puts the status back, so the next check tries again.
 
@@ -72,11 +83,32 @@ None of what follows happens yet. It is what the user sees and what happens once
 
 **Restart to update waits for agents.** With an agent working, the restart waits ("N agents are still working. Kangentic restarts when they finish.") and runs once every local agent is at a safe point and has stayed there for 3 seconds (`crates/main/startup/src/updater/restart_waiter.rs`). It counts again on each change of a session, on each task start's progress, and every 5 seconds, so a start that was given up cannot hold it. A session on an SSH host does not hold it, because a quit leaves those running. An update ends the core, and with it the local agents. The next start takes them back.
 
-**Automatic updates** (`autoUpdate`, on by default). On: a quit installs on Windows and macOS, and once a minute the updater restarts into a ready update by itself when no agent is working and the computer has had no input for 15 minutes. It never does this where installing asks for a password: on Linux, or on a Mac whose app folder the user cannot write. Off: it still checks and downloads, and installs only on Restart to update.
+**Automatic updates** (`autoUpdate`, on by default). On: a quit installs on Windows and macOS, and so does closing the window when no agent and no terminal runs, because the app would otherwise go on without a window for days. Once a minute the updater restarts into a ready update by itself when no agent is working and the computer has had no input for 15 minutes. It never does this where installing asks for a password: on Linux, or on a Mac whose app folder the user cannot write. Off: it still checks and downloads, and installs only on Restart to update.
 
 **After an update** the first start of a new version opens on the Updates page, however it was installed. The project, its windows and its agents come back underneath, and Escape, the rail's Projects, another page, the Command Terminal shortcut or opening a task leaves it. The version counts as seen when the user leaves the page (`lastWhatsNewShownVersion`, see [App config keys](../settings/app-config.md#top-level)), so a restart nobody watched opens on it again. A fresh install never does. Until the user leaves, or a check has answered, the header says Updated. Each earlier release newer than the version they came from is marked New to you, for the whole run. The board never shows ahead of the page. The running version's notes come from GitHub's list, or, when that cannot be read, from `RELEASE_NOTES.md`, which is compiled into the page (`crates/renderer/hooks/src/baked_release_notes.rs`).
 
-The sections that follow are failures that users of 0.74.0 met. The updater knows each of them. Whether they can happen here depends on the engine.
+The sections that follow are failures that users of 0.74.0 met. The updater knows each of them.
+
+### The update engine
+
+A release has one set of files for this app and for the Electron app before it. So the engine reads the feeds that `electron-builder` writes, and
+hands an installer the arguments that the Electron app hands it.
+
+1. **It looks.** `app-update.yml` names a repository on GitHub or a folder on a server. The feed there is `latest.yml` on Windows,
+   `latest-mac.yml` on macOS, and `latest-linux.yml` or `latest-linux-arm64.yml` on Linux. A version counts when it is higher than the running one
+   and the system is new enough for it. Of the files it takes the one for this processor, and on Linux the kind of package that is installed. The file
+   `package-type` beside the app names that kind.
+2. **It downloads** into `<name>-updater/pending` in the user's folder for caches, which is where the Electron app downloads to. It goes through the
+   proxy of the system. A file whose SHA-512 is not the one in the feed is deleted. One that is there from before is used again after its hash was
+   computed again.
+3. **It checks who signed it.** On Windows the installer needs a valid signature by the name that signed the running app. Names are compared, because a
+   certificate of ours lasts three days. On macOS the new app has to satisfy the signing requirement of the running one. An app that nobody signed
+   installs no update on either. On Linux no package is signed, and the hash is what is checked.
+4. **It installs.** On Windows the installer starts with `--updated /S`, and with `--force-run` when the app comes back. On macOS a script
+   waits until the app has ended, swaps the two apps, puts the old one back when that fails, and opens the new one. On Linux the package manager
+   installs it while the app runs, and then the app restarts.
+
+An update does not begin while the system shuts down or signs the user out, because that would end an installer halfway.
 
 ### macOS read-only volumes
 

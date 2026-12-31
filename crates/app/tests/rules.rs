@@ -1046,12 +1046,23 @@ fn sorted<T: Ord>(mut list: Vec<T>) -> Vec<T> {
     list
 }
 
-/// The original leaves the check of a package's signature to `electron-updater`. The port has nothing that fetches or installs a
-/// version, so nothing unchecked is installed. What comes in its place has to show here how it checks the signer.
+/// One place installs a new version. It gets no file but one that the download has compared with the sum of the release, and where a
+/// system knows who signed a program, it asks that before it hands the file over.
 #[test]
-fn nothing_installs_a_new_version() {
-    let engine = ("main/startup/src/news.rs".to_owned(), "NoFeed".to_owned());
-    assert_eq!(stand_for("UpdateEngine", &all_sources()), [engine]);
+fn one_engine_installs_a_new_version_and_asks_who_signed_it() {
+    let sources = all_sources();
+    let engine = ("main/updates/src/engine.rs".to_owned(), "Engine".to_owned());
+    assert_eq!(stand_for("UpdateEngine", &sources), [engine]);
+    for (file, asks) in [
+        // Nobody else can make one, because what is in it is private.
+        ("download.rs", "pub struct CheckedFile(PathBuf);"),
+        ("install/windows.rs", ".signer_of(file.path())"),
+        ("install/mac.rs", "check_signer(programs, app, &new)?;"),
+    ] {
+        let file = format!("main/updates/src/{file}");
+        let (_, code) = sources.iter().find(|(name, _)| *name == file).unwrap();
+        assert!(code.contains(asks), "{file} has no {asks}");
+    }
 }
 
 /// `contextIsolation` and the preload script of the original keep a web page from the core. Here Tauri answers only its own web

@@ -54,7 +54,7 @@ use kangentic_pty_sessions::events::{EventKind, Subscription};
 use kangentic_pty_sessions::manager::{PtyKillReport, SessionManager};
 use kangentic_pty_sessions::reports::abandoned::report_abandoned_launches;
 use kangentic_pty_sessions::reports::launch::LaunchReporter;
-use kangentic_shared_types::{CrashNotice, HostMemorySample, Number, Project};
+use kangentic_shared_types::{CrashNotice, HostMemorySample, Number, Project, SessionStatus};
 use kangentic_startup::program::{
     LaunchArguments, MainWindow, NewMainWindow, PopOutHooks, PowerEvent, Prepared, Program,
     ProgramApp, ProgramFacts, ProgramParts, SessionTotals, Step, ToolServerAddress, WindowEvent,
@@ -71,6 +71,7 @@ use kangentic_startup::start::{StartupGate, StartupTimer};
 use kangentic_startup::system_languages::system_languages;
 use kangentic_startup::updater::{AutoUpdateSetting, CheckReason};
 use kangentic_startup::windows::{MessageBox, MessageKind};
+use kangentic_updates::install::After;
 use kangentic_workflows::Workflows;
 use kangentic_workflows::agent_app::Background as _;
 use kangentic_workflows::app::Projects as _;
@@ -362,6 +363,19 @@ thread_local! {
 pub fn app_here() -> Option<Rc<dyn ProgramApp>> {
     let app = HERE.with_borrow(std::rc::Weak::upgrade)?;
     Some(app)
+}
+
+/// What an update does to the app of the desk whose thread asks.
+#[cfg(test)]
+pub fn end_here_for_the_update(after: After) {
+    if let Some(app) = HERE.with_borrow(std::rc::Weak::upgrade) {
+        app.end_for_the_update(after);
+    }
+}
+
+/// Whether the end of the app would cut a session off, or keep it from its start.
+fn runs(status: &SessionStatus) -> bool {
+    matches!(status, SessionStatus::Running | SessionStatus::Queued)
 }
 
 /// Work of the desk's thread, as the crates of the program ask for it.
@@ -1202,6 +1216,41 @@ impl CoreApp {
         }
     }
 
+    /// Ends the app for an update. The window goes first, because one that finds its core gone starts another, and an
+    /// installer waits for both.
+    fn end_for_the_update(&self, after: After) {
+        match after {
+            After::StartsAgain => {
+                let window = ByTheWindow(self);
+                window.relaunch();
+                window.quit();
+            }
+            After::Ends => {
+                let (page, act) = (None, WindowAct::Destroy);
+                let gone = self
+                    .desktop
+                    .link
+                    .ask::<()>(WindowCall::OnWindow { page, act });
+                let stop = Arc::clone(&self.stop);
+                OnTheDesk.spawn(Box::pin(async move {
+                    // A window that is gone at once gives no answer, and that is as good as one.
+                    let _ = tokio::time::timeout(WINDOW_WAIT, gone).await;
+                    stop.notify_one();
+                }));
+            }
+        }
+    }
+
+    /// The core goes on without its window, so an update that is installed at the end would wait for days. With no window
+    /// and nothing that runs, this is the end.
+    fn may_end_for_an_update(&self) -> bool {
+        self.news.engine.waits_for_the_end()
+            && !self.agents.as_ref().is_some_and(|agents| {
+                let sessions = agents.sessions.list_sessions();
+                sessions.iter().any(|session| runs(&session.status))
+            })
+    }
+
     /// The computer sleeps only once the time is on the disk.
     #[cfg(any(windows, target_os = "linux"))]
     async fn checkpoint_is_written(&self) {
@@ -1262,6 +1311,12 @@ impl AppProgram {
             ends_now: Arc::default(),
             checkpoint: RefCell::default(),
         });
+        let ending = Rc::downgrade(&app);
+        app.news.engine.ends_with(Rc::new(move |after| {
+            if let Some(app) = ending.upgrade() {
+                app.end_for_the_update(after);
+            }
+        }));
         #[cfg(test)]
         HERE.set(Rc::downgrade(&app));
         let is_dev = facts.is_dev;
@@ -1307,9 +1362,14 @@ impl AppProgram {
             if page.is_some() || what != Happened::Closed {
                 return;
             }
-            let events = this.upgrade().and_then(|this| this.app.window.take());
-            if let Some(events) = events {
+            let Some(this) = this.upgrade() else {
+                return;
+            };
+            if let Some(events) = this.app.window.take() {
                 events.send(WindowEvent::Closed);
+            }
+            if this.app.may_end_for_an_update() {
+                this.app.stop.notify_one();
             }
         }));
         let this = Rc::downgrade(self);
@@ -1530,8 +1590,13 @@ impl AppProgram {
     /// Ends what runs: the clean-up, and then the wait for the terminals.
     pub async fn end(&self) {
         self.app.is_ending.set(true);
+        // The system waits for nobody then, and would end the installer halfway.
+        let system_ends = self.app.quit.has_begun();
         if self.program.before_quit() == QuitAnswer::Hold {
             self.app.ends_now.notified().await;
+        }
+        if !system_ends {
+            self.app.news.engine.install_at_the_end();
         }
     }
 }
@@ -1592,6 +1657,14 @@ mod tests {
         assert!(ends_so(&["--dev-restart-file=/a"], true));
         assert!(!ends_so(&[], true));
         assert!(!ends_so(&["--dev-restart-file=/a"], false));
+    }
+
+    #[test]
+    fn an_app_without_a_window_goes_on_only_for_what_runs() {
+        assert!(runs(&SessionStatus::Running));
+        assert!(runs(&SessionStatus::Queued));
+        assert!(!runs(&SessionStatus::Suspended));
+        assert!(!runs(&SessionStatus::Exited));
     }
 
     #[test]

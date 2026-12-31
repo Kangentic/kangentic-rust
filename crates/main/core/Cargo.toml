@@ -121,6 +121,7 @@ kangentic-task-detail.workspace = true
 kangentic-transcription.workspace = true
 kangentic-transition-engine-session-startup.workspace = true
 kangentic-transition-engine.workspace = true
+kangentic-updates.workspace = true
 kangentic-usage-stats.workspace = true
 kangentic-workflows.workspace = true
 rusqlite.workspace = true

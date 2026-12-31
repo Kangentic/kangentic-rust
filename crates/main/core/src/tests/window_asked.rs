@@ -34,6 +34,7 @@ use kangentic_shared_types::{PopOutDescriptor, ipc};
 use kangentic_startup::relaunch::RelaunchContext;
 use kangentic_startup::system_languages::system_languages;
 use kangentic_startup::windows::{MessageBox, MessageKind};
+use kangentic_updates::install::After;
 
 use super::program_asked::served;
 use super::shared_asked::page_of;
@@ -41,7 +42,7 @@ use super::*;
 use crate::diagnostics::DetailWindows;
 use crate::log::tests::hears;
 use crate::messages::MAIN_PAGE;
-use crate::startup::app_program::{GPU_HEALTH_FILE, app_here};
+use crate::startup::app_program::{GPU_HEALTH_FILE, app_here, end_here_for_the_update};
 use crate::window::desktop::{Desktop as DesktopOfCore, PageNumbers};
 use crate::window::desktop_side::badge_display;
 use crate::window::pop_outs::{self, WindowsOfProgram};
@@ -1098,4 +1099,31 @@ async fn a_window_made_ahead_goes_when_its_page_has_crashed() {
     let (page, act) = (Some(page), WindowAct::Destroy);
     let destroyed = WindowCall::OnWindow { page, act };
     shown.asked(|call| (call == destroyed).then_some(())).await;
+}
+
+/// A window that finds its core gone starts another, and the installer would wait for that one.
+// runs-here: nothing is installed or starts again, because the window of this test only writes it down
+#[tokio::test(flavor = "multi_thread")]
+async fn the_window_goes_before_the_core_when_an_installer_waits() {
+    for (after, first) in [
+        (
+            After::Ends,
+            WindowCall::OnWindow {
+                page: None,
+                act: WindowAct::Destroy,
+            },
+        ),
+        (After::StartsAgain, WindowCall::StartAgain),
+    ] {
+        let mut shown = shown().await;
+        shown.starts().await;
+        let ends = move |_: &Desk| {
+            end_here_for_the_update(after);
+            Ok(())
+        };
+        shown.desk.ask(ends).await.unwrap();
+        shown.asked(|call| (call == first).then_some(())).await;
+        let ended = tokio::time::timeout(Duration::from_secs(10), shown.core).await;
+        ended.expect("the core ends by itself").unwrap();
+    }
 }

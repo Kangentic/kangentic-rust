@@ -6,7 +6,8 @@
     "publisher": "Kangentic Port",
     "command": "kangentic-port",
     "old_app": "8ff02009-0577-59a0-88cc-3308dbe11d20",
-    "apple_team": ""
+    "apple_team": "",
+    "updates": ""
   },
   "released": {
     "product": "Kangentic",
@@ -15,6 +16,7 @@
     "publisher": "Kangentic",
     "command": "kangentic",
     "old_app": "cf868213-c11a-509c-810e-2eec8c442eae",
-    "apple_team": "AF8KY83RAF"
+    "apple_team": "AF8KY83RAF",
+    "updates": "Kangentic/kangentic"
   }
 }

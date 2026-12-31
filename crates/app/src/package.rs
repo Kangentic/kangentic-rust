@@ -16,7 +16,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
 use kangentic_crash_reports::address_for_a_build;
-use kangentic_program::identity::{APP_ID, PRODUCT, PUBLISHER, TITLE, program_on};
+use kangentic_program::identity::{
+    APP_ID, COMMAND, PRODUCT, PUBLISHER, TITLE, UPDATES, program_on,
+};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -51,6 +53,9 @@ const CARRY_RUNTIME: [&str; 11] = [
     "/DEFAULTLIB:libvcruntime.lib",
     "/DEFAULTLIB:ucrt.lib",
 ];
+
+/// The file of a package that says where its updates are. Without it the app never looks for one.
+const PLACE_OF_UPDATES: &str = "app-update.yml";
 
 /// Every file of a folder, with `/` between its parts, and what is in it.
 type Contents = BTreeMap<String, [u8; 32]>;
@@ -134,6 +139,10 @@ pub fn run(
             let built = built.map_err(AppError::io(format!("cannot read {}", file.to)))?;
             release.take(&built, Some(&to))?;
         }
+    }
+    if let Some(place) = place_of_updates(UPDATES) {
+        fs::write(files.join(PLACE_OF_UPDATES), place)
+            .map_err(AppError::io("cannot say where the updates are"))?;
     }
     if cfg!(windows) {
         check_libraries(&files, without_runtime)?;
@@ -445,6 +454,14 @@ fn resources(files: &Path, contents: &Contents) -> Value {
     Value::Object(places.collect())
 }
 
+/// What the file for the updates holds, when the app of this build has any. The folder is the one the Electron app downloads to.
+fn place_of_updates(repository: &str) -> Option<String> {
+    let (owner, name) = repository.split_once('/')?;
+    Some(format!(
+        "provider: github\nowner: {owner}\nrepo: {name}\nupdaterCacheDirName: {COMMAND}-updater\n"
+    ))
+}
+
 /// The names of this build. `tauri.conf.json` has the port's, for a build that is no package.
 fn names_of_app() -> Value {
     json!({
@@ -600,6 +617,7 @@ impl Layout {
                     linux::program_place(),
                     linux::command_place(),
                     linux::old_place(),
+                    linux::kind_place(),
                 ],
                 // The entry of the menu and its icon.
                 adds: texts(&["usr/share/"]),
@@ -648,6 +666,8 @@ fn say_size(what: &str, file: &Path) {
 
 #[cfg(test)]
 mod tests {
+    use kangentic_updates::feed::{PLACE_FILE, Place, Updates};
+
     use super::*;
 
     fn files(names: &[(&str, u8)]) -> Contents {
@@ -690,6 +710,7 @@ mod tests {
             ("opt/KangenticPort/kangentic-port", 7),
             ("usr/lib/KangenticPort/kangentic-port", 8),
             ("usr/lib/KangenticPort/agent-hook", 1),
+            ("usr/lib/KangenticPort/package-type", 3),
             ("usr/share/applications/kangentic-port.desktop", 4),
         ]);
         let layout = Layout::of("linux");
@@ -701,6 +722,30 @@ mod tests {
             differences(&layout, &expected, &other),
             ["agent-hook is not in it", "agent-hook is not in the list"]
         );
+    }
+
+    /// With such a file a package of the port would fetch the app that people have.
+    #[test]
+    fn no_package_from_here_looks_for_updates() {
+        assert_eq!(place_of_updates(UPDATES), None);
+        let released = place_of_updates("owner/name").unwrap();
+        let read = Updates::read(&released).unwrap();
+        let (owner, repo) = ("owner".to_owned(), "name".to_owned());
+        assert_eq!(read.place, Place::GitHub { owner, repo });
+        assert_eq!(read.cache_folder, "kangentic-port-updater");
+        assert_eq!(PLACE_OF_UPDATES, PLACE_FILE);
+        // One that lies in an installer all the same stops the build.
+        for system in ["windows", "linux", "macos"] {
+            let layout = Layout::of(system);
+            let needs = layout.needs.iter();
+            let mut found: Contents = needs.map(|place| (place.clone(), [1; 32])).collect();
+            let place = format!("{}{PLACE_OF_UPDATES}", layout.files);
+            found.insert(place.clone(), [1; 32]);
+            assert_eq!(
+                differences(&layout, &Contents::new(), &found),
+                [format!("{place} is not in the list")]
+            );
+        }
     }
 
     #[test]

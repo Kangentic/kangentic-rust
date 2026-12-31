@@ -1,0 +1,409 @@
+//! What the app's updater drives. The updater decides when to look and when to install, and this does it.
+
+use std::cell::{Cell, OnceCell, RefCell};
+use std::path::PathBuf;
+use std::rc::{Rc, Weak};
+use std::sync::Arc;
+
+use futures_util::FutureExt as _;
+use futures_util::future::{LocalBoxFuture, Shared};
+use kangentic_agent_common::Platform;
+use kangentic_pty_lifecycle::main_thread::Tasks;
+use kangentic_startup::updater::{RawReleaseNotes, UpdateEngine, UpdateEvent};
+use tokio::runtime::Handle;
+use tokio::task::JoinHandle;
+
+use crate::choice::{choose, is_update};
+use crate::download::Cache;
+use crate::fault::Fault;
+use crate::feed::{PLACE_FILE, Updates, feed_name};
+use crate::install::{After, Installer, LinuxPackage, Prepared, Programs};
+use crate::look::{Latest, latest};
+use crate::net::Net;
+
+/// The file in a Linux package that says which kind it is.
+const KIND_FILE: &str = "package-type";
+
+/// What does not change while the app runs.
+#[derive(Debug, Clone)]
+pub struct Here {
+    pub version: String,
+    pub system: Platform,
+    /// As Rust calls it.
+    pub processor: &'static str,
+    pub kernel: String,
+    /// The program that runs.
+    pub program: PathBuf,
+    /// The folder with the app's own files.
+    pub resources: PathBuf,
+    /// The user's folder for caches.
+    pub caches: Option<PathBuf>,
+    /// The app, in a prompt for the password.
+    pub title: String,
+}
+
+/// What the engine works with.
+pub struct EngineParts {
+    pub here: Here,
+    pub net: Arc<dyn Net>,
+    pub programs: Arc<dyn Programs>,
+    /// Runs what waits for the network or the disk.
+    pub runtime: Handle,
+    pub tasks: Rc<dyn Tasks>,
+}
+
+/// Hears what happens.
+pub type Listener = Rc<dyn Fn(UpdateEvent)>;
+
+/// How the app ends for an update.
+pub type AppEnd = Rc<dyn Fn(After)>;
+
+/// What a package knows of itself. It is read when the first check needs it.
+#[derive(Debug, Clone)]
+struct Own {
+    updates: Updates,
+    installer: Installer,
+    cache: Cache,
+}
+
+struct Downloaded {
+    /// None while macOS unpacks it.
+    prepared: Option<Prepared>,
+}
+
+type Download = Shared<LocalBoxFuture<'static, Result<(), String>>>;
+
+/// See the module. It lives on the thread of the updater.
+pub struct Engine {
+    this: Weak<Self>,
+    parts: EngineParts,
+    listener: OnceCell<Listener>,
+    ends: OnceCell<AppEnd>,
+    found: RefCell<Option<Arc<Latest>>>,
+    download: RefCell<Option<Download>>,
+    downloaded: RefCell<Option<Downloaded>>,
+    installs_on_quit: Cell<bool>,
+    is_installing: Cell<bool>,
+    /// Somebody asked for the restart before macOS had unpacked it.
+    installs_when_unpacked: Cell<bool>,
+    questions: Cell<u64>,
+}
+
+fn stopped<T>(ended: Result<Result<T, Fault>, tokio::task::JoinError>) -> Result<T, Fault> {
+    ended.unwrap_or_else(|_| Err(Fault::new("The update stopped")))
+}
+
+impl Engine {
+    /// It does nothing before the updater asks.
+    #[must_use]
+    pub fn new(parts: EngineParts) -> Rc<Self> {
+        Rc::new_cyclic(|this| Self {
+            this: this.clone(),
+            parts,
+            listener: OnceCell::new(),
+            ends: OnceCell::new(),
+            found: RefCell::default(),
+            download: RefCell::default(),
+            downloaded: RefCell::default(),
+            installs_on_quit: Cell::new(true),
+            is_installing: Cell::default(),
+            installs_when_unpacked: Cell::default(),
+            questions: Cell::default(),
+        })
+    }
+
+    /// Who hears what happens.
+    pub fn tells(&self, listener: Listener) {
+        // There is one updater.
+        let _ = self.listener.set(listener);
+    }
+
+    /// What ends the app once an installer waits for that.
+    pub fn ends_with(&self, ends: AppEnd) {
+        // There is one app.
+        let _ = self.ends.set(ends);
+    }
+
+    fn say(&self, event: UpdateEvent) {
+        if let Some(listener) = self.listener.get() {
+            listener(event);
+        }
+    }
+
+    fn failed(&self, fault: &Fault) -> String {
+        self.say(UpdateEvent::Error(fault.caught()));
+        fault.message.clone()
+    }
+
+    /// Whether an update is there that is to be installed when the app ends.
+    #[must_use]
+    pub fn waits_for_the_end(&self) -> bool {
+        let is_ready = || {
+            let downloaded = self.downloaded.borrow();
+            let prepared = downloaded.as_ref().map(|one| one.prepared.is_some());
+            prepared.unwrap_or_default()
+        };
+        self.installs_on_quit.get() && !self.is_installing.get() && is_ready()
+    }
+
+    /// Installs what waits, without starting the app again. The app ends right after this.
+    pub fn install_at_the_end(&self) {
+        if !self.waits_for_the_end() {
+            return;
+        }
+        self.is_installing.set(true);
+        tracing::info!("[UPDATER] Installing the update as the app ends");
+        let installed = self.read_own().and_then(|own| {
+            let downloaded = self.downloaded.borrow();
+            let prepared = downloaded.as_ref().and_then(|one| one.prepared.as_ref());
+            match prepared {
+                Some(prepared) => {
+                    let programs = &*self.parts.programs;
+                    own.installer.install(programs, prepared, false).map(drop)
+                }
+                None => Ok(()),
+            }
+        });
+        if let Err(fault) = installed {
+            // Its text is for the updater, which sorts and counts it.
+            self.failed(&fault);
+        }
+    }
+
+    fn read_own(&self) -> Result<Own, Fault> {
+        read_own(&self.parts.here)
+    }
+
+    /// Another word for each question, so that no server between here and there answers with an old feed.
+    fn mark(&self) -> String {
+        let question = self.questions.get();
+        self.questions.set(question + 1);
+        let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+        format!("{:x}{question:x}", since.unwrap_or_default().as_millis())
+    }
+
+    fn look(&self) -> JoinHandle<Result<Option<Latest>, Fault>> {
+        let (here, net) = (self.parts.here.clone(), Arc::clone(&self.parts.net));
+        let mark = self.mark();
+        self.parts.runtime.spawn(async move {
+            let place = read_own(&here)?.updates.place;
+            let feed = feed_name(here.system, here.processor);
+            let found = latest(&*net, &place, feed, &mark).await?;
+            let needs = found.release.minimum_system_version.as_deref();
+            let is_new = is_update(&here.version, &found.release.version, needs, &here.kernel)?;
+            Ok(is_new.then_some(found))
+        })
+    }
+
+    async fn download(self: Rc<Self>, found: Arc<Latest>) -> Result<(), String> {
+        let got = self.fetch(Arc::clone(&found));
+        let (own, file, prepared) = match stopped(got.await) {
+            Ok(got) => got,
+            Err(fault) => return Err(self.failed(&fault)),
+        };
+        let path = file.path().to_string_lossy().into_owned();
+        self.downloaded.replace(Some(Downloaded { prepared }));
+        let release = &found.release;
+        self.say(UpdateEvent::Downloaded {
+            version: release.version.clone(),
+            file: Some(path),
+            release_notes: release.release_notes.clone().map(RawReleaseNotes::Text),
+            release_date: release.release_date.clone(),
+        });
+        if !own.installer.unpacks() {
+            return Ok(());
+        }
+        let programs = Arc::clone(&self.parts.programs);
+        let unpacking = move || own.installer.prepare(&*programs, &file);
+        let unpacked = self.parts.runtime.spawn_blocking(unpacking).await;
+        let wants_restart = self.installs_when_unpacked.take();
+        match stopped(unpacked) {
+            Ok(prepared) => {
+                if let Some(downloaded) = &mut *self.downloaded.borrow_mut() {
+                    downloaded.prepared = Some(prepared);
+                }
+                self.say(UpdateEvent::Unpacked);
+                if wants_restart {
+                    self.quit_and_install();
+                }
+                Ok(())
+            }
+            Err(fault) => Err(self.failed(&fault)),
+        }
+    }
+
+    /// The package, and on Windows and Linux what is installed.
+    #[expect(
+        clippy::type_complexity,
+        reason = "one caller takes the three apart at once"
+    )]
+    fn fetch(
+        &self,
+        found: Arc<Latest>,
+    ) -> JoinHandle<Result<(Own, crate::download::CheckedFile, Option<Prepared>), Fault>> {
+        let here = self.parts.here.clone();
+        let (net, programs) = (
+            Arc::clone(&self.parts.net),
+            Arc::clone(&self.parts.programs),
+        );
+        self.parts.runtime.spawn(async move {
+            let own = read_own(&here)?;
+            let processor = if here.processor == "aarch64" {
+                "arm64"
+            } else {
+                "x64"
+            };
+            let files = found.release.files()?;
+            let wanted = choose(&files, &found.base, own.installer.ending(), processor)?;
+            let file = own.cache.get(&*net, &wanted).await?;
+            if own.installer.unpacks() {
+                return Ok((own, file, None));
+            }
+            let (installer, checked) = (own.installer.clone(), file.clone());
+            let preparing =
+                tokio::task::spawn_blocking(move || installer.prepare(&*programs, &checked));
+            let prepared = stopped(preparing.await)?;
+            Ok((own, file, Some(prepared)))
+        })
+    }
+}
+
+impl UpdateEngine for Engine {
+    fn check_for_updates(&self) -> LocalBoxFuture<'static, Result<(), String>> {
+        self.say(UpdateEvent::Checking);
+        let (looking, this) = (self.look(), self.this.clone());
+        Box::pin(async move {
+            let found = stopped(looking.await);
+            let Some(this) = this.upgrade() else {
+                return Ok(());
+            };
+            match found {
+                Ok(None) => this.say(UpdateEvent::NotAvailable),
+                Ok(Some(found)) => {
+                    let (version, release_date) = (
+                        found.release.version.clone(),
+                        found.release.release_date.clone(),
+                    );
+                    this.found.replace(Some(Arc::new(found)));
+                    this.say(UpdateEvent::Available {
+                        version,
+                        release_date,
+                    });
+                }
+                Err(fault) => return Err(this.failed(&fault)),
+            }
+            Ok(())
+        })
+    }
+
+    /// A second question while the first one is still open gets the same answer.
+    fn download_update(&self) -> LocalBoxFuture<'static, Result<(), String>> {
+        if let Some(download) = &*self.download.borrow() {
+            return Box::pin(download.clone());
+        }
+        let found = self.found.borrow().clone();
+        let (Some(found), Some(this)) = (found, self.this.upgrade()) else {
+            let text = self.failed(&Fault::new("Please check update first"));
+            return Box::pin(std::future::ready(Err(text)));
+        };
+        let download: LocalBoxFuture<'static, _> = Box::pin(async move {
+            let ended = Rc::clone(&this).download(found).await;
+            this.download.take();
+            ended
+        });
+        let download = download.shared();
+        self.download.replace(Some(download.clone()));
+        Box::pin(download)
+    }
+
+    fn set_installs_on_quit(&self, installs: bool) {
+        self.installs_on_quit.set(installs);
+    }
+
+    fn quit_and_install(&self) {
+        if self.is_installing.get() {
+            tracing::warn!("[UPDATER] The install has begun already");
+            return;
+        }
+        let ready = match &*self.downloaded.borrow() {
+            Some(downloaded) => Ok(downloaded.prepared.clone()),
+            None => Err(Fault::new(
+                "No update filepath provided, can't quit and install",
+            )),
+        };
+        let prepared = match ready {
+            Ok(Some(prepared)) => prepared,
+            Ok(None) => return self.installs_when_unpacked.set(true),
+            Err(fault) => {
+                // Its text is for the updater, which sorts and counts it.
+                self.failed(&fault);
+                return;
+            }
+        };
+        self.is_installing.set(true);
+        let (here, programs) = (self.parts.here.clone(), Arc::clone(&self.parts.programs));
+        let installing = self.parts.runtime.spawn_blocking(move || {
+            let installer = read_own(&here)?.installer;
+            installer.install(&*programs, &prepared, true)
+        });
+        let this = self.this.clone();
+        self.parts.tasks.spawn(Box::pin(async move {
+            let installed = stopped(installing.await);
+            let Some(this) = this.upgrade() else {
+                return;
+            };
+            match installed {
+                Ok(after) => {
+                    if let Some(ends) = this.ends.get() {
+                        ends(after);
+                    }
+                }
+                Err(fault) => {
+                    this.is_installing.set(false);
+                    // Its text is for the updater, which sorts and counts it.
+                    this.failed(&fault);
+                }
+            }
+        }));
+    }
+}
+
+fn read_own(here: &Here) -> Result<Own, Fault> {
+    let read = |name: &str| {
+        std::fs::read_to_string(here.resources.join(name))
+            .map_err(|error| Fault::of_system(&format!("Cannot read {name}"), &error))
+    };
+    let updates = Updates::read(&read(PLACE_FILE)?)?;
+    let caches = here.caches.as_deref();
+    let caches = caches.ok_or_else(|| Fault::new("This user has no folder for caches"))?;
+    let cache = Cache::new(caches, &updates.cache_folder);
+    let installer = match here.system {
+        Platform::Windows => Installer::Windows {
+            program: here.program.clone(),
+        },
+        Platform::MacOs => Installer::Mac {
+            // The program lies in `Contents/MacOS` of the app.
+            app: here
+                .program
+                .ancestors()
+                .nth(3)
+                .ok_or_else(|| Fault::new("The program is in no app"))?
+                .to_owned(),
+            unpacks_in: cache.folder().join("unpacked"),
+        },
+        Platform::Linux => Installer::Linux {
+            package: LinuxPackage::read(&read(KIND_FILE)?)
+                .ok_or_else(|| Fault::new("No package manager installed this app"))?,
+            title: here.title.clone(),
+        },
+    };
+    Ok(Own {
+        updates,
+        installer,
+        cache,
+    })
+}
+
+#[cfg(test)]
+#[path = "engine_tests.rs"]
+mod tests;

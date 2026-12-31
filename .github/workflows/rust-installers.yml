@@ -6,7 +6,8 @@ run-name: ${{ format('Installers for {0}', inputs.whom) }}
 #
 # It also updates an installed 0.74.0 to the Linux packages, as the old app does it by itself, and looks for what the person had. Only
 # an installed app shows that: which command is left, whether the old app starts the new one, and whether its saved sign-in opens.
-# For that it builds the packages once more with the next version, and 0.74.0 under the names of the port. No release has either.
+# For that it builds the packages once more with the next version, and 0.74.0 under the names of the port. No release has either. The
+# same computers then update the packages of this version to the next one, as the Rust app does it.
 #
 # Nobody signs them, nothing is released, and they have the name and the ID of the port. They lie at the run as files for a week.
 #
@@ -200,7 +201,7 @@ jobs:
           overwrite: true
 
   moves-linux:
-    name: Update from 0.74.0 (${{ matrix.kind }})
+    name: Update from 0.74.0 and from this version (${{ matrix.kind }})
     needs: [allowed, linux, old-app]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -222,6 +223,11 @@ jobs:
         with:
           name: installers-linux-next-${{ inputs.whom }}
           path: dist/port-box/packages
+      - name: Get those of this version
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installers-linux-this-${{ inputs.whom }}
+          path: dist/port-box/before
       - name: Get 0.74.0
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

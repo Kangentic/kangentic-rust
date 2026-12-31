@@ -45,8 +45,8 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
     ),
     (
         "main/core/src/startup/app_program.rs",
-        14,
-        "what the program does after its start, which `SERVICES` starts: its own work, the memory it measures, how long it runs, the notice of a crash, a signal, what Windows or systemd tells every program, a wake, a shutdown, the languages of the system when a page asks, and a restart",
+        15,
+        "what the program does after its start, which `SERVICES` starts: its own work, the memory it measures, how long it runs, the notice of a crash, a signal, what Windows or systemd tells every program, a wake, a shutdown, the languages of the system when a page asks, a restart, and the end for an installer that waits",
     ),
     (
         "main/core/src/artifacts.rs",
@@ -396,6 +396,11 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
         "app/src/preview/window.rs",
         1,
         "the wait for the word that closes the window of a preview",
+    ),
+    (
+        "app/src/relauncher.rs",
+        2,
+        "the app itself, once the Electron app that this one replaced on Linux has ended. Such a start opens no window of its own",
     ),
     (
         "app/src/unpacked.rs",
