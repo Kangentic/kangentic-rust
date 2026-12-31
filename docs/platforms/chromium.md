@@ -65,6 +65,7 @@ names these in a note, the section `metadata.code.compilation_priority`, and Chr
   Other builds of the page have no note.
 - **An old list does no harm.** A function that is not on it is compiled at its first call. Below half of the names the build stops. `node scripts/port-first-functions.mjs` records the list again from
   two starts and those first openings, and with `--check` it only counts what they still compile late.
+- **It costs memory.** The functions of the first openings add some 10 MB at rest. A function belongs on the list when somebody waits for it often.
 - **Who reads the note.** V8 calls it an experiment and needs the switch `--wasm-compilation-hints`. Only the first renderer gets it, and only when that one is for the app's own page
   (`compile_ahead.rs`). A Browser pane, a canvas and a page that was loaded again after a crash run without it.
 - **Nothing compiled is kept for the next start.** Chromium keeps code only for a page whose answers carry the time they were made, and those from our own files have none. So the note helps each start.
