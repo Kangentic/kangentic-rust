@@ -217,8 +217,8 @@ commands are in [Working on the Rust app](rust-app.md#tests).
 | `crate` | A crate as others use it, with a real Git, database or folder | The crate's folder of tests | The same |
 | `markup` | What a screen draws, without a browser | The crate's folder of tests | The same |
 | `container` | A real terminal, a mock agent, the end of a process | Marked `#[ignore = "needs the VM"]` | `node scripts/port-box.mjs ignored <crate>`, never on this computer |
-| `screen` | What only a browser shows: focus, layout, dragging | `crates/port-tools/screen-tests/`, and `tests/app/screens/` for old ones | `npm run test:screens`, or `node scripts/port-spec.mjs <files>` for some |
-| `whole-program` | That the parts are connected | `crates/port-tools/screen-tests/tests/end_to_end/`, and `tests/app/end-to-end/` for old ones | `npm run test:end-to-end`, in the container |
+| `screen` | What only a browser shows: focus, layout, dragging | `crates/port-tools/screen-tests/`. The canvas's own page has one in `tests/app/screens/` | `npm run test:screens`, or `node scripts/port-spec.mjs <files>` for some |
+| `whole-program` | That the parts are connected | `crates/port-tools/screen-tests/tests/end_to_end/` | `npm run test:end-to-end`, in the container |
 
 - **Expected values come from the original.** `node scripts/port-record.mjs <record.ts>` runs its code and writes the answers down. Never edit a recording by hand.
 - **A crate's tests are one program,** `tests/main.rs`, with a `mod` line for each file. Only a test that sets something for the whole process is a program of its own.
@@ -229,8 +229,8 @@ How each card is tested on its way to `main` is in [Board test gate](board-test-
 
 ### The tests of the original
 
-`tests/ui/`, `tests/e2e/` and most of `tests/unit/` belong to the Electron app of 0.74.0 and are frozen with it. The specs that the Rust app plays moved to `tests/app/`, and
-`npm run test:screens -- --original` plays those on the Electron renderer. Nothing below runs for a card that changes only Rust.
+`tests/ui/`, `tests/e2e/` and most of `tests/unit/` belong to the Electron app of 0.74.0 and are frozen with it. The screen tests of the Rust app play on the
+Electron renderer too, with `npm run test:screens -- --original`. `tests/app/end-to-end/` has what plays on 0.74.0 alone. Nothing below runs for a card that changes only Rust.
 `/test electron` runs it by hand. No pull request runs them: `rust-ci.yml` plays the tests of the Rust app alone.
 
 #### Unit Tests (`tests/unit/`)

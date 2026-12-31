@@ -76,6 +76,13 @@ That opens the app and shows your edits in the open window. The first time it st
 first `dx` and then Tailwind, and prints how to get it. Do that, and run it again. The first build takes minutes and the
 next ones seconds.
 
+On Linux, build the program that draws the window once before that. The first command prints the folder for `CEF_PATH`:
+
+```bash
+node scripts/port-chromium.mjs get
+CEF_PATH=<folder> cargo build -p kangentic-chromium-pane --features engine --bin kangentic-chromium
+```
+
 Do not run `npm start` here. It starts the Electron reference on the data of the Kangentic you have installed.
 
 ### Starting the app needs a throwaway project

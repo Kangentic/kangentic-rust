@@ -153,8 +153,11 @@ Building from source needs Rust 1.93 or later, and Node.js 22.14 or later, or 24
 git clone https://github.com/Kangentic/kangentic-rust.git
 cd kangentic-rust
 npm install
-node scripts/port-preview.mjs --live
+node scripts/port-preview.mjs --live   # opens the app, and shows your edits in it
+cargo test -p kangentic-shared-domain  # the tests of one crate
 ```
+
+The app is in `crates/`: `app` is the program, `main` what runs behind the window, `renderer` the screens. `src/` is the Electron app it replaces, unchanged, to compare with. The [developer guide](docs/contributing/developer-guide.md) has the rest.
 
 ## Contributing
 
