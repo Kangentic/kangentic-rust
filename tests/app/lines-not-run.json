@@ -218,13 +218,6 @@
   },
   {
     "file": "crates/main/core/src/startup/app_program.rs",
-    "function": "CoreApp::take_census",
-    "kind": "cannot-happen",
-    "most": 12,
-    "reason": "Only a computer that runs low on memory gets here. When it is asked has a test: memory_is_low in crates/main/startup/src/program/tests.rs."
-  },
-  {
-    "file": "crates/main/core/src/startup/app_program.rs",
     "function": "AppProgram::hear_of_a_crash_notice",
     "kind": "cannot-happen",
     "most": 2,
@@ -389,7 +382,7 @@
     "function": "CoreApp::checkpoint_is_written",
     "kind": "other-system",
     "most": 6,
-    "reason": "Only the shutdown of the computer waits for it. Linux tells that by its login manager over the system bus, which the container does not have."
+    "reason": "A computer that is about to sleep, wakes or shuts down waits for it. Linux tells that by its login manager over the system bus, which the container does not have, and no test puts a Windows computer to sleep."
   },
   {
     "file": "crates/main/core/src/startup/awake.rs",
@@ -485,16 +478,16 @@
   {
     "file": "crates/main/core/src/diagnostics/memory_census.rs",
     "function": "census",
-    "kind": "cannot-happen",
+    "kind": "other-system",
     "most": 29,
-    "reason": "What the census asks for once it is taken, and only a computer that runs low on memory takes one. The census itself has its tests in crates/main/diagnostics."
+    "reason": "Only Windows counts who holds the memory, and it asks the process with the terminals. No test starts that process on Windows, and Linux ends before it asks. These are what it asks for on the way. The census itself has its tests in crates/main/diagnostics."
   },
   {
     "file": "crates/main/core/src/diagnostics/memory_census.rs",
     "function": "requester",
-    "kind": "cannot-happen",
+    "kind": "other-system",
     "most": 9,
-    "reason": "The census asks for it, and only a computer that runs low on memory has one. The census itself has its tests in crates/main/diagnostics."
+    "reason": "Only Windows counts who holds the memory, and it asks the process with the terminals. No test starts that process on Windows, and Linux ends before it asks."
   },
   {
     "file": "crates/main/core/src/transition_engine/moves.rs",
@@ -726,13 +719,6 @@
     "kind": "other-system",
     "most": 3,
     "reason": "Only macOS has App Nap, and the search worker tells of it only there. What it notes has a test: core/src/reports/own_process_tests.rs."
-  },
-  {
-    "file": "crates/main/core/src/retrieval/search.rs",
-    "function": "AroundTheWorker::record_write_hold",
-    "kind": "cannot-happen",
-    "most": 5,
-    "reason": "Only a search worker whose write holds the database for longer than its budget tells of it, and none in a test has that much to write. When it tells has tests in crates/main/retrieval/index."
   },
   {
     "file": "crates/main/core/src/retrieval/search.rs",
@@ -7019,6 +7005,13 @@
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The match has to answer every kind of event. The list above it asks for four kinds, and each has an arm of its own."
+  },
+  {
+    "file": "crates/main/core/src/agent/plan_approvals.rs",
+    "function": "PlanSide::start",
+    "kind": "cannot-happen",
+    "most": 4,
+    "reason": "It begins while the messages are registered, before any agent is started or taken back, so the list of sessions is empty. The log line is for a writer that panics, which its own tests do not make it do."
   },
   {
     "file": "crates/main/core/src/agent/plan_approvals.rs",
