@@ -20,8 +20,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { attachToPage, freePort, sleep } from '../../scripts/port-bench/cdp.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
+import { watchFront } from '../../scripts/port-bench/front-watch.mjs';
 import { DRIVEN_PORT } from '../../scripts/port-bench/programs.mjs';
-import { colorsInTheMiddle, foregroundPid, minimizeWindows, placeWindow, readProcesses, restoreWithoutFocus, sendToWindow, sendWindowsToBack, titleOf, windowStatesOf } from '../../scripts/port-bench/system.mjs';
+import { colorsInTheMiddle, minimizeWindows, placeWindow, readProcesses, restoreWithoutFocus, sendToWindow, sendWindowsToBack, titleOf, windowStatesOf } from '../../scripts/port-bench/system.mjs';
 import { testProjectName } from '../../scripts/port-bench/test-project.mjs';
 // The original's own, which the app of a task reads and writes.
 import exitRecords from '../../scripts/preview-exit-record.js';
@@ -38,7 +39,12 @@ const TITLE = 'This card outlives a restart';
 const parts = { board: checkBoard, edits: checkEdits, fresh: checkFresh, beside: checkBeside, ends: checkEnds, merges: checkMerges, electron: checkElectron };
 
 const started = performance.now();
-const say = (text) => console.log(`${((performance.now() - started) / 1000).toFixed(1).padStart(6)} s  ${text}`);
+/** From before the first window, so that it knows what was in front until then. */
+const front = await watchFront();
+const say = (text) => {
+  console.log(`${((performance.now() - started) / 1000).toFixed(1).padStart(6)} s  ${text}`);
+  front.step(text);
+};
 
 /** Runs the command to its end. */
 const run = (...words) => runIn(checkout, ...words);
@@ -105,6 +111,12 @@ async function attach(preview) {
   preview.window = Number([...fs.readFileSync(preview.log, 'utf8').matchAll(/The window is process (\d+)/g)].at(-1)[1]);
 }
 
+/** Not now and not at any moment since it was opened. A failure says which window came to the front, when, and which one was there before. */
+async function hasNoKeyboard(preview, what) {
+  const taken = await front.changesTo(({ pid }) => pid === preview.window);
+  if (taken.length > 0) assert.fail(`${what}. Who had the front:\n${await front.story(taken[0].at - 60_000)}`);
+}
+
 /** The page is there a moment before its window is shown. Once more later, because a window can come to the front after that. */
 async function isOutOfTheWay(preview, when) {
   await until('the window to be on the taskbar', () => windowStatesOf(preview.window).some((window) => window.isVisible && window.hasTitle));
@@ -112,7 +124,7 @@ async function isOutOfTheWay(preview, when) {
     const shown = windowStatesOf(preview.window).filter((window) => window.isVisible && window.hasTitle);
     assert.ok(shown.length > 0, `${when}: the window is on the taskbar`);
     assert.ok(shown.length > 0 && shown.every((window) => window.isMinimized), `${when}: the window is minimized`);
-    assert.notEqual(foregroundPid(), preview.window, `${when}: the window does not have the keyboard`);
+    await hasNoKeyboard(preview, `${when}: the window does not have the keyboard`);
     await sleep(500);
   }
   const width = await preview.page.evaluate(() => innerWidth);
@@ -265,7 +277,7 @@ async function checkTools(preview, when) {
   assert.deepEqual({ opened, kind, closed }, { opened: true, kind: 'edit', closed: true });
   const shown = windowStatesOf(preview.window).filter((window) => window.isVisible && window.hasTitle);
   assert.ok(shown.length > 0 && shown.every((window) => window.isMinimized), 'the window is still minimized');
-  assert.notEqual(foregroundPid(), preview.window, 'the tools took no keyboard');
+  await hasNoKeyboard(preview, 'the tools took no keyboard');
   say(`${when} the tools for developers saw the minimized window and made a card in it`);
   return pid;
 }
@@ -598,7 +610,7 @@ async function isPaintedWhenRestored(preview) {
   sendWindowsToBack([preview.window]);
   await until('the window to be restored', () => windowStatesOf(preview.window).some((one) => one.handle === window.handle && !one.isMinimized));
   await until('the window to paint its page', () => colorsInTheMiddle(window) > 20);
-  assert.notEqual(foregroundPid(), preview.window, 'the restored window does not have the keyboard');
+  await hasNoKeyboard(preview, 'the restored window does not have the keyboard');
   say(`restored from the taskbar it shows its page, with ${colorsInTheMiddle(window)} colors in the middle`);
 }
 

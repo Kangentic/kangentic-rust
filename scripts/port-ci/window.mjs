@@ -14,6 +14,8 @@
 //   hand     window-hand.mjs: the title bar, the edges, the menus, the keyboard, files, dark mode and scaling, with the mouse and the keys
 //            of the computer. So only a computer of GitHub plays it
 //   soak     ten minutes of eleven busy pages. Its row on memory is red, as it is in Electron
+//   front    crates/app/drive-front.mjs: a minimized window, opened again and again, never takes the keyboard. It plays last, with a program that
+//            has the tools for developers
 //
 // The page is built before: `kangentic-app screens`. None of the parts starts an agent, and none but `hand` takes the keyboard. Each opens its
 // windows one after the other. On a computer of GitHub all but `hand` play with a large screen and another program in front (`window-hand/at-a-desk.mjs`).
@@ -42,7 +44,10 @@ const PARTS = {
   ],
   hand: (pictures) => [{ label: 'the hand of a person', command: 'node', args: ['scripts/port-ci/window-hand.mjs', PROGRAM, path.join(pictures, 'hand')] }],
   soak: () => [checked('the browser, soak', 'chromium_pane_check', 'soak')],
+  front: (_, isOnGitHub) => [driven('minimized', 'drive-front', ...(isOnGitHub ? ['--rounds=25', '--alone'] : []))],
 };
+/** Only this program can open minimized. It takes the place of the one before, so the part that needs it plays last. */
+const WITH_TOOLS = { label: 'the app with its tools for developers', command: 'cargo', args: ['build', '-p', 'kangentic-app', '--features', 'devtools'], stopsTheRest: true };
 
 export const WINDOW_PARTS = Object.keys(PARTS);
 /** Without a name all that ends in a few minutes. */
@@ -53,13 +58,17 @@ const atADesk = ({ label, command, args }) => ({ label, command: 'node', args: [
 export function windowSteps(names, pictures, { isOnGitHub = process.env.GITHUB_ACTIONS === 'true' } = {}) {
   const unknown = names.find((name) => !Object.hasOwn(PARTS, name));
   if (unknown !== undefined) throw new Error(`${JSON.stringify(unknown)} is no part of the window. The parts: ${WINDOW_PARTS.join(', ')}`);
-  const parts = names.length > 0 ? names : usual(isOnGitHub);
+  const asked = names.length > 0 ? names : usual(isOnGitHub);
+  const parts = [...asked.filter((part) => part !== 'front'), ...asked.filter((part) => part === 'front')];
   const needsChecks = parts.some((part) => part === 'browser' || part === 'soak');
-  const needsApp = parts.some((part) => part !== 'browser' && part !== 'soak');
+  const needsApp = parts.some((part) => !['browser', 'soak', 'front'].includes(part));
   return [
     { label: 'the browser', command: 'node', args: ['scripts/port-chromium.mjs', 'ready'], stopsTheRest: true },
     ...(needsApp ? [{ label: 'the app', command: 'cargo', args: ['build', '-p', 'kangentic-app'], stopsTheRest: true }] : []),
     ...(needsChecks ? [{ label: 'the checks of the browser', command: 'cargo', args: ['build', '-p', 'kangentic-app-window', '--example', 'chromium_pane_check', '--example', 'chromium_session_check', '--example', 'chromium_page_check'], stopsTheRest: true }] : []),
-    ...parts.flatMap((part) => PARTS[part](pictures, isOnGitHub).map((step) => (isOnGitHub && part !== 'hand' ? atADesk(step) : step))),
+    ...parts.flatMap((part) => [
+      ...(part === 'front' ? [WITH_TOOLS] : []),
+      ...PARTS[part](pictures, isOnGitHub).map((step) => (isOnGitHub && part !== 'hand' ? atADesk(step) : step)),
+    ]),
   ];
 }

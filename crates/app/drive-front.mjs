@@ -1,0 +1,154 @@
+/**
+ * That a minimized window never takes the front of the screen, and with it the keyboard, from the program somebody works in. A preview
+ * opens like that. It starts the app and starts it again on the same data, over and over, and notes every change of the front.
+ *
+ *   node scripts/port-chromium.mjs ready     (its browser)
+ *   cargo run -p kangentic-app -- screens
+ *   cargo build -p kangentic-app --features devtools     (only such a program knows `--minimized`)
+ *   node crates/app/drive-front.mjs [the program] [--rounds=<how often>] [--alone]
+ *
+ * With `--alone` nobody sits at the computer. It then plays the rounds three times more, with the time set to 0 for which Windows keeps
+ * the front from other programs, so that one that asks gets it: beside a program that has the front, beside windows that come and go, and
+ * with no program in front. It clicks for that, so only a computer of GitHub plays it.
+ *
+ * It runs on new data folders of its own, and starts no agent. Windows only.
+ */
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { environmentOf, openWindow, stopAtTheEnd, until } from '../../scripts/port-bench/app-window.mjs';
+import { sleep } from '../../scripts/port-bench/cdp.mjs';
+import { removeFolder } from '../../scripts/port-bench/folders.mjs';
+import { wasLeft, watchFront } from '../../scripts/port-bench/front-watch.mjs';
+import { describeWindow, foregroundPid, frontHandle, windowStatesOf } from '../../scripts/port-bench/system.mjs';
+
+const words = process.argv.slice(2);
+const program = path.resolve(words.find((word) => !word.startsWith('--')) ?? fileURLToPath(new URL('../../target/debug/kangentic-app.exe', import.meta.url)));
+const rounds = Number(words.find((word) => word.startsWith('--rounds='))?.slice('--rounds='.length) ?? 3);
+assert.ok(Number.isInteger(rounds) && rounds > 0, 'the rounds are a number');
+const isAlone = words.includes('--alone');
+/** A page can ask for the keyboard some time after it is there. */
+const LINGER_MS = 700;
+
+const home = fs.mkdtempSync(path.join(os.tmpdir(), 'drive-front-'));
+const say = (text) => console.log(text);
+const front = await watchFront();
+/** Every process of a window that was opened here. */
+const opened = new Set();
+const isOurs = ({ pid, program: name }) => opened.has(pid) || name.toLowerCase() === 'kangentic-chromium.exe';
+const taken = [];
+
+/** One start: the board, and its page loaded again, as a preview does when a newer page is built. */
+async function open(env, what) {
+  const from = Date.now();
+  front.step(`${what}: the program starts`);
+  const app = await openWindow({ program, env, args: ['--minimized'] });
+  opened.add(app.pid);
+  front.step(`${what}: the board is there`);
+  try {
+    const shown = windowStatesOf(app.pid).filter((window) => window.isVisible && window.hasTitle);
+    assert.ok(shown.length > 0 && shown.every((window) => window.isMinimized), `${what}: the window is minimized`);
+    await sleep(LINGER_MS);
+    front.step(`${what}: the page loads again`);
+    await app.page.evaluate(() => { window.isOfBefore = true; setTimeout(() => location.reload(), 0); });
+    await app.page.waitFor(() => !window.isOfBefore && document.readyState === 'complete', undefined, { timeoutMs: 60_000, what: 'the page to load again' });
+    await app.boardIsThere();
+    front.step(`${what}: the board is there again`);
+    await sleep(LINGER_MS);
+    front.step(`${what}: the window closes`);
+    await app.close();
+  } catch (error) {
+    app.kill();
+    throw error;
+  }
+  const own = (await front.changesTo(isOurs)).filter(({ at }) => at >= from);
+  if (own.length === 0) return;
+  taken.push({ what, wasLeft: own.every(wasLeft) });
+  say(`${what}: the app had the front.\n${await front.story(from)}`);
+}
+
+/** The core ends in between, as it does at a restart that a preview is asked for from outside. */
+async function play(phase) {
+  const began = Date.now();
+  const before = taken.length;
+  for (let round = 1; round <= rounds; round += 1) {
+    const data = path.join(home, 'data');
+    fs.mkdirSync(data);
+    const env = environmentOf(data);
+    try {
+      await open(env, `${phase}, start ${round}`);
+      execFileSync(program, ['stop'], { env, encoding: 'utf8' });
+      await open(env, `${phase}, restart ${round}`);
+    } finally {
+      stopAtTheEnd(program, env);
+    }
+    removeFolder(data);
+  }
+  say(`${phase}: ${rounds} starts and ${rounds} restarts in ${Math.round((Date.now() - began) / 1000)} s, and the app had the front in ${taken.length - before}`);
+}
+
+const helper = (...given) => spawn('powershell', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', fileURLToPath(new URL('../../scripts/port-ci/window-hand/passing-program.ps1', import.meta.url)), ...given], { stdio: 'inherit' });
+const isShown = (pid) => windowStatesOf(pid).some((window) => window.isVisible && window.hasTitle);
+
+async function playAlone() {
+  const hand = await import('../../scripts/port-ci/window-hand/input.mjs');
+  const other = foregroundPid();
+  assert.notEqual(other, 0, 'a program is in front');
+
+  /** Sets the time through a window that has the front, because Windows takes it from no other. Gives that window's process. */
+  const setLockTime = async (milliseconds) => {
+    const passing = helper('-LockTime', String(milliseconds));
+    await until('the passing window', () => isShown(passing.pid));
+    await sleep(300);
+    front.step('a passing window is clicked, and closes');
+    await hand.click({ x: 1300, y: 900 });
+    await until('the passing window to go', () => passing.exitCode !== null);
+    assert.equal(hand.lockTime(), milliseconds, 'Windows took the time');
+    await hand.click({ x: 1700, y: 900 });
+    await until('the program in front to be the one from before', () => foregroundPid() === other);
+    return passing.pid;
+  };
+
+  const usual = hand.lockTime();
+  say(`Windows keeps the front from other programs for ${usual} ms after an input`);
+  const passed = await setLockTime(0);
+  try {
+    // The watch has to see that window come and go, or it would say nothing of the app either.
+    assert.ok((await front.changesTo(({ pid }) => pid === passed)).length > 0, 'the watch saw the passing window');
+    await play('without the lock of Windows');
+    const coming = helper('-ComesAndGoes');
+    try {
+      await until('the windows that come and go', () => isShown(coming.pid));
+      await play('beside windows that come and go');
+      assert.ok((await front.changesTo(({ pid }) => pid === coming.pid)).length > rounds, 'those windows had the front');
+    } finally {
+      coming.kill();
+    }
+    const [window] = windowStatesOf(other).filter((one) => one.isVisible && one.hasTitle);
+    hand.hide(window.handle);
+    try {
+      await sleep(500);
+      const left = frontHandle();
+      say(`with that program out of sight, in front: ${left === 0 ? 'no window' : JSON.stringify(describeWindow(left))}`);
+      await play('with no program in front');
+    } finally {
+      hand.showAgain(window.handle);
+    }
+  } finally {
+    await hand.click({ x: 1700, y: 900 });
+    await setLockTime(usual);
+  }
+}
+
+try {
+  await play('as usual');
+  if (isAlone) await playAlone();
+  assert.deepEqual(taken, [], 'the minimized window never had the front');
+  say('Front: passed');
+} finally {
+  await front.end();
+  try { removeFolder(home); } catch (error) { say(`a part of ${home} stays: ${error.message}`); }
+}

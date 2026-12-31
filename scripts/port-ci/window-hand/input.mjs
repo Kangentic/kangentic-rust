@@ -22,6 +22,7 @@ const call = {
   isVisible: user32.func('int IsWindowVisible(intptr_t)'),
   dpi: user32.func('uint32_t GetDpiForWindow(intptr_t)'),
   place: user32.func('int SetWindowPos(intptr_t, intptr_t, int, int, int, int, uint32_t)'),
+  show: user32.func('int ShowWindow(intptr_t, int)'),
   bringToFront: user32.func('int SetForegroundWindow(intptr_t)'),
   findClass: user32.func('intptr_t FindWindowW(str16, intptr_t)'),
   aboutThread: user32.func('int GetGUIThreadInfo(uint32_t, void *)'),
@@ -31,6 +32,7 @@ const call = {
   scanCode: user32.func('uint32_t MapVirtualKeyExW(uint32_t, uint32_t, intptr_t)'),
   changeScreen: user32.func('int ChangeDisplaySettingsW(void *, uint32_t)'),
   parameters: user32.func('int SystemParametersInfoW(uint32_t, uint32_t, intptr_t, uint32_t)'),
+  readParameter: user32.func('int SystemParametersInfoW(uint32_t, uint32_t, _Out_ uint32_t *, uint32_t)'),
 };
 
 /** All places are pixels of the screen, whatever the scaling is. */
@@ -156,6 +158,10 @@ export const isMinimized = (handle) => call.isMinimized(handle) !== 0;
 export const scaleOf = (handle) => call.dpi(handle) / 96;
 export const bringToFront = (handle) => call.bringToFront(handle) !== 0;
 
+/** Takes a window off the screen, or puts it back without giving it the keyboard. */
+export const hide = (handle) => { call.show(handle, 0); };
+export const showAgain = (handle) => { call.show(handle, 4); };
+
 /** Over all other windows, without giving it the keyboard. */
 export function lift(handle) {
   const inDepthOnly = 0x0001 | 0x0002 | 0x0010;
@@ -189,6 +195,13 @@ export function resizeScreen(width, height) {
 
 /** The scaling of the screen, in steps from the one Windows recommends. The settings of Windows change it with this too. */
 export const scaleScreen = (steps) => call.parameters(0x009f, steps, 0, 1) !== 0;
+
+/** For how many milliseconds after an input Windows keeps the front from a program that has not got it. */
+export function lockTime() {
+  const time = [0];
+  if (!call.readParameter(0x2000, 0, time, 0)) throw new Error('Windows does not say how long it keeps the front');
+  return time[0];
+}
 
 /** Tells every window that the colors of the system have changed. */
 export const tellOfColors = () => call.tellAll(0xffff, 0x001a, 0, 'ImmersiveColorSet', 0x0002, 1_000, [0]);
