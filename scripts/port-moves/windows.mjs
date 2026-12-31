@@ -169,11 +169,18 @@ function askTheFeed() {
   fs.writeFileSync(file, `provider: generic\nurl: http://127.0.0.1:${FEED_PORT}/\nupdaterCacheDirName: ${command}-updater\n`);
 }
 
+const loadedName = releaseFile(path.basename(installers.next), names).name;
+
 /** The app finds the next version by itself and loads it. */
 async function nextIsLoaded() {
-  const { name } = releaseFile(path.basename(installers.next), names);
-  await until('the next version to be loaded', () => ['update-info.json', name].every((file) => fs.existsSync(path.join(loaded, file))), LONGEST_LOAD_MS);
+  await until('the next version to be loaded', () => ['update-info.json', loadedName].every((file) => fs.existsSync(path.join(loaded, file))), LONGEST_LOAD_MS);
 }
+
+/**
+ * Whether the installer that the app loaded runs. It writes the program first and what Windows knows of the app last, so only its end
+ * says that it is done.
+ */
+const isInstalling = () => readProcesses().some(({ name }) => name === loadedName.toLowerCase());
 
 function pictureOfTheScreen(name) {
   fs.mkdirSync(pictures, { recursive: true });
@@ -230,7 +237,9 @@ try {
   await sleep(3_000);
   doing('waits for the update after the close');
   close(closed);
-  await until(`${versions.next} to be installed`, () => fs.existsSync(program) && running().length === 0 && versionOfProgram() === versions.next, LONGEST_UPDATE_MS);
+  await until('the installer to start', isInstalling, 60_000);
+  await until('the installer to end', () => !isInstalling(), LONGEST_UPDATE_MS);
+  say('the installer has ended');
   await sleep(QUIET_MS);
   assert.deepEqual(shown(), [], 'nobody asked for a window');
   isInstalled(versions.next);
