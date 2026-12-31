@@ -110,16 +110,19 @@ function restoreHome(program) {
   if (fs.existsSync(profileOf(program))) fs.cpSync(profileOf(program), profile, { recursive: true });
 }
 
+/** The window goes first and its core after it. A window that loses its core starts another, which would hold the home. */
 async function stop(running) {
-  // The port's core outlives its window. Asked first, it ends by itself and nobody waits for the timeout.
-  if (running.program.kind === 'port') {
-    try {
-      stopCore(running.program, home);
-    } catch (error) {
-      console.log(`  the core did not end when asked: ${error.message.split('\n')[0]}`);
-    }
+  if (running.program.kind !== 'port') {
+    await running.stop();
+    return;
   }
-  await running.stop();
+  await running.stop({ keepCore: true });
+  try {
+    stopCore(running.program, home);
+  } catch (error) {
+    console.log(`  the core did not end when asked: ${error.message.split('\n')[0]}`);
+    await running.stop({ closes: false });
+  }
 }
 
 /** One start of a program, with the actions of one kind of start in it. */
