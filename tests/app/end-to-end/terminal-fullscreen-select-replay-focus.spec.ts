@@ -166,6 +166,12 @@ async function hasFirstOutputForTask(page: Page, taskId: string): Promise<boolea
   }, taskId);
 }
 
+/** Runs in the page: whether keys go to the terminal of the open task window. The panel's
+ *  terminal has a textarea of the same class, so the class alone would not say it. */
+function windowTerminalHasFocus(): boolean {
+  return document.activeElement?.matches('[data-testid="task-detail-dialog"] .xterm-helper-textarea') ?? false;
+}
+
 async function openTaskWindow(page: Page, taskTitle: string): Promise<void> {
   const card = page.locator(`text=${taskTitle}`).first();
   await card.click();
@@ -277,11 +283,11 @@ test.describe('Fullscreen TUI select prompt - input/focus survives a scrollback 
     await dialog.locator('[data-testid="launch-overlay"]').waitFor({ state: 'hidden', timeout: 30000 });
     await dialog.locator('.xterm').first().click();
     await expect
-      .poll(() => page.evaluate(() => document.activeElement?.className ?? null), {
+      .poll(() => page.evaluate(windowTerminalHasFocus), {
         timeout: 5000,
-        message: 'Expected the click to focus the xterm textarea',
+        message: 'Expected the click to focus the xterm textarea of the window',
       })
-      .toContain('xterm-helper-textarea');
+      .toBe(true);
 
     // First arrow-down: highlight moves option 1 -> 2. A real, focused
     // keyboard event through xterm's own key handler - the exact path the
@@ -316,7 +322,9 @@ test.describe('Fullscreen TUI select prompt - input/focus survives a scrollback 
     // Second arrow-down WITHOUT an explicit click: proves focus landed
     // automatically after the replay (the primary defect - previously, keys
     // only reached the PTY again after a manual click to re-focus the
-    // terminal).
+    // terminal). The wait keeps the key from coming before the terminal, and
+    // runs out when the focus never lands.
+    await page.waitForFunction(windowTerminalHasFocus, undefined, { timeout: 10000 });
     await page.keyboard.press('ArrowDown');
     await expect
       .poll(() => scrollbackForTask(page, taskId), {

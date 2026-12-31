@@ -30,6 +30,7 @@ import {
   cleanupTestDataDir,
   closeApp,
   mockAgentPath,
+  getSwimlaneIds,
   getTaskIdByTitle,
   moveTaskIpc,
   waitForTaskSession,
@@ -112,12 +113,7 @@ test('a second Claude account signs in, takes the next session, and shares the d
     const title = `Account session ${Date.now()}`;
     await createTask(page, title, 'Runs on the second account');
     const taskId = await getTaskIdByTitle(page, title);
-    const planningId = await page.evaluate(async () => {
-      const swimlanes = await window.electronAPI.swimlanes.list();
-      return swimlanes.find((swimlane) => swimlane.name === 'Planning')?.id ?? null;
-    });
-    expect(planningId).toBeTruthy();
-    await moveTaskIpc(page, taskId, planningId!);
+    await moveTaskIpc(page, taskId, (await getSwimlaneIds(page)).planning);
     const { sessionId } = await waitForTaskSession(page, taskId);
 
     await expect.poll(

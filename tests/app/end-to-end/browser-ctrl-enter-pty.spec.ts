@@ -52,35 +52,12 @@ import {
   createTask,
   waitForRunningSession,
   waitForScrollback,
+  getSwimlaneIds,
   getTaskIdByTitle,
+  moveTaskIpc,
 } from './helpers';
-import type { Page } from '@playwright/test';
 
 const runId = Date.now();
-
-async function dragToCodeReview(page: Page, taskTitle: string): Promise<void> {
-  const card = page.locator('[data-testid="swimlane"]').locator(`text=${taskTitle}`).first();
-  await card.waitFor({ state: 'visible', timeout: 5000 });
-
-  const target = page.locator('[data-swimlane-name="Code Review"]');
-  await target.waitFor({ state: 'visible', timeout: 5000 });
-
-  const cardBox = await card.boundingBox();
-  const targetBox = await target.boundingBox();
-  if (!cardBox || !targetBox) throw new Error('Could not get bounding boxes for drag');
-
-  await page.mouse.move(cardBox.x + cardBox.width / 2, cardBox.y + cardBox.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(cardBox.x + 10, cardBox.y, { steps: 3 });
-  // Fixed wait: DnD activation distance requires a brief moment regardless
-  // of target visibility. Matches the pattern in browser-send-roundtrip.spec.ts.
-  await page.waitForTimeout(100);
-  await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + 80, { steps: 15 });
-  await page.waitForTimeout(200);
-  await page.mouse.up();
-  // Poll for the card landing in Code Review rather than a fixed post-drop sleep.
-  await expect(target.locator(`text=${taskTitle}`).first()).toBeVisible({ timeout: 5000 });
-}
 
 test.describe('BrowserPane + Terminal Ctrl+Enter regression guard', () => {
   test('document-level Ctrl+Enter does NOT trigger browser send when browser pane is open', async ({ freshProject }) => {
@@ -96,14 +73,13 @@ test.describe('BrowserPane + Terminal Ctrl+Enter regression guard', () => {
     const { page } = freshProject;
     const taskTitle = `CtrlEnter Doc ${runId}`;
     await createTask(page, taskTitle, 'ctrl-enter document-level regression');
-    await dragToCodeReview(page, taskTitle);
+    const taskId = await getTaskIdByTitle(page, taskTitle);
+    await moveTaskIpc(page, taskId, (await getSwimlaneIds(page)).planning);
     await waitForRunningSession(page);
 
     // Wait for mock-claude to print its session marker, which confirms the PTY
     // is live and the session is fully spawned before we open the dialog.
     await waitForScrollback(page, 'MOCK_CLAUDE_SESSION:', 15000);
-
-    const taskId = await getTaskIdByTitle(page, taskTitle);
 
     // Seed a task URL so the browser pane renders BrowserPaneActive (with the
     // document-level listener) instead of the empty-state placeholder.
@@ -118,7 +94,7 @@ test.describe('BrowserPane + Terminal Ctrl+Enter regression guard', () => {
     // Open the task detail dialog. Anti-pattern 8: use .filter({ hasText }) to
     // avoid matching multiple dialogs if other dialogs are somehow open.
     const card = page
-      .locator('[data-swimlane-name="Code Review"]')
+      .locator('[data-swimlane-name="Planning"]')
       .locator(`text=${taskTitle}`)
       .first();
     await card.click();

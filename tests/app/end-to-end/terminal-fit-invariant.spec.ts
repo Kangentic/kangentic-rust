@@ -381,13 +381,15 @@ test.describe('terminal fit invariant across rapid detail open/close', () => {
     await closeDetail();
     await page.waitForTimeout(300);
 
+    // The panel's width is measured before the open. The recorder sees only changes, and the
+    // panel may have none while the window opens, so its record can be empty.
     const panelWidths = new Set(
-      controlWidths.filter((entry) => entry.startsWith('bottom-panel:')).map((entry) => entry.split(':')[1]),
+      panelGeometry.filter((reading) => reading.surface === 'bottom-panel').map((reading) => String(reading.screenWidth)),
     );
     const windowWidths = new Set(
       controlWidths.filter((entry) => entry.startsWith('detail-window:')).map((entry) => entry.split(':')[1]),
     );
-    const surfacesDiffer = [...windowWidths].some((width) => !panelWidths.has(width));
+    const surfacesDiffer = panelWidths.size > 0 && [...windowWidths].some((width) => !panelWidths.has(width));
 
     expect(
       windowWidths.size > 0 && surfacesDiffer,
@@ -418,8 +420,10 @@ test.describe('terminal fit invariant across rapid detail open/close', () => {
       await openDetail(taskId);
       await page.waitForTimeout(DWELL_MS);
 
+      // A window with no terminal to measure is a violation too, or the claim would hold of nothing.
       const readings = await readFits(page);
-      if (readings.some((reading) => reading.overflowPx > 0)) {
+      const hasWindow = readings.some((reading) => reading.surface === 'detail-window');
+      if (!hasWindow || readings.some((reading) => reading.overflowPx > 0)) {
         violations.push({ cycle, readings });
       }
       // How many DISTINCT grid widths this ONE open produced in the detail window.

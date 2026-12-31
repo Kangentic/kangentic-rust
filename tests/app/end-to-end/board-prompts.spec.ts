@@ -94,6 +94,8 @@ test('a saved prompt opens in its board, and reattaching does not submit it agai
     await dismissOnboardingChecklist(page);
     await waitForBoard(page);
     await expect(pane).toHaveAttribute('data-session-id', firstSession);
+    // Long enough for a second start to have written its line.
+    await page.waitForTimeout(2_000);
     expect(readLaunches(fixtureRecord).filter((row) => row.prompt === boardOneBody)).toHaveLength(1);
 
     await page.evaluate((projectPath) => window.electronAPI.projects.openByPath(projectPath), boardTwo);

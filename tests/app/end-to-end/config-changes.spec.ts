@@ -2,10 +2,10 @@
  * E2E tests for config changes during active sessions.
  *
  * Verifies that:
- *  1. Two sessions can be spawned under maxConcurrentSessions=5
- *  2. Lowering maxConcurrentSessions to 1 via IPC does NOT kill existing sessions
+ *  1. Two sessions run under maxConcurrentSessions=5
+ *  2. Lowering maxConcurrentSessions to 1 via IPC does NOT kill either of them
  *  3. A new task moved to Planning queues (because 2 running > new limit of 1)
- *  4. Killing one running session promotes the queued session
+ *  4. It still waits when one of the two has ended, and starts when both have
  *
  * Uses the mock Claude CLI (tests/fixtures/mock-claude) which stays alive
  * for 30 seconds, giving tests time to inspect state before exit.
@@ -20,6 +20,10 @@ import {
   getTestDataDir,
   cleanupTestDataDir,
   closeApp,
+  getSwimlaneIds,
+  getTaskIdByTitle,
+  moveTaskIpc,
+  waitForTaskScrollback,
 } from './helpers';
 import type { ElectronApplication, Page } from '@playwright/test';
 import path from 'node:path';
@@ -27,6 +31,16 @@ import fs from 'node:fs';
 
 const TEST_NAME = 'config-changes';
 const runId = Date.now();
+
+/**
+ * How long nothing may happen to the sessions after the limit went down. A
+ * killed young session reads `running` for up to 1500 ms more, so a shorter
+ * look would not see a kill.
+ */
+const NO_KILL_OBSERVATION_MS = 2500;
+
+/** How long the waiting session is watched while one agent still fills the limit. A wrong start comes with the exit before it. */
+const NO_START_OBSERVATION_MS = 1000;
 
 /** Resolve the platform-appropriate mock Claude path */
 function mockClaudePath(): string {
@@ -56,110 +70,31 @@ function writeTestConfig(dataDir: string, maxConcurrent: number): void {
   );
 }
 
-/**
- * Wait for a specific number of running sessions via IPC.
- *
- * expect.poll, not page.waitForFunction: an async predicate handed to
- * waitForFunction resolves on its first evaluation whatever the promise
- * resolves to, so that version never waited.
- */
-async function waitForRunningCount(page: Page, count: number, timeoutMs = 15000): Promise<void> {
-  await expect
-    .poll(
-      async () => page.evaluate(async () => {
-        const sessions = await window.electronAPI.sessions.list();
-        return sessions.filter((session) => session.status === 'running').length;
-      }),
-      {
-        timeout: timeoutMs,
-        intervals: [100, 250, 500],
-        message: `Expected ${count} running sessions`,
-      },
-    )
-    .toBe(count);
-}
-
-/**
- * Wait for one session to leave `running` via IPC.
- *
- * A kill on a just-spawned session writes the agent's exit sequence and
- * force-kills the PTY 1500 ms later (SessionManager.kill's young-session
- * grace, .claude/rules/pty-teardown-grace.md). The mock CLI exits on the
- * sequence at once, but the shell hosting it lives until the force-kill, and
- * the row stays `running` until the PTY itself exits. So a caller that reads
- * the running set after a kill must wait for THIS, not a fixed sleep.
- *
- * expect.poll, not page.waitForFunction: waitForFunction resolves on the FIRST
- * evaluation of an async predicate whatever it resolves to (measured: it
- * returned in 3 ms with the session still running), while expect.poll awaits
- * the predicate and keeps polling until it is true.
- */
-async function waitForSessionExited(page: Page, sessionId: string, timeoutMs = 15000): Promise<void> {
-  await expect
-    .poll(
-      async () => {
-        const sessions = await page.evaluate(async () => {
-          return window.electronAPI.sessions.list();
-        });
-        const session = sessions.find((candidate) => candidate.id === sessionId);
-        return !session || session.status !== 'running';
-      },
-      { timeout: timeoutMs, intervals: [100, 250, 500] },
-    )
-    .toBe(true);
-}
-
-/**
- * Get session counts by status via IPC.
- */
-async function getSessionCounts(page: Page): Promise<{ running: number; queued: number; exited: number }> {
-  return page.evaluate(async () => {
+/** The ids of the sessions with this status, in the order of the alphabet. */
+async function sessionsWith(page: Page, status: string): Promise<string[]> {
+  return page.evaluate(async (wanted) => {
     const sessions = await window.electronAPI.sessions.list();
-    let running = 0;
-    let queued = 0;
-    let exited = 0;
-    for (const s of sessions) {
-      if (s.status === 'running') running++;
-      else if (s.status === 'queued') queued++;
-      else if (s.status === 'exited') exited++;
-    }
-    return { running, queued, exited };
-  });
+    return sessions.filter((session) => session.status === wanted).map((session) => session.id).sort();
+  }, status);
 }
 
-/**
- * Get the Planning swimlane ID via IPC.
- */
-async function getPlanningSwimlaneId(page: Page): Promise<string> {
-  const id = await page.evaluate(async () => {
-    const swimlanes = await window.electronAPI.swimlanes.list();
-    const planning = swimlanes.find((swimlane) => swimlane.name === 'Planning');
-    return planning?.id;
-  });
-  expect(id).toBeTruthy();
-  return id!;
+/** How many sessions run and how many wait, as one comparable value. */
+async function sessionCounts(page: Page): Promise<{ running: number; queued: number }> {
+  return {
+    running: (await sessionsWith(page, 'running')).length,
+    queued: (await sessionsWith(page, 'queued')).length,
+  };
 }
 
-/**
- * Move a task (by title) to a given swimlane via IPC.
- */
-async function moveTaskToSwimlane(page: Page, taskTitle: string, swimlaneId: string): Promise<string> {
-  const taskId = await page.evaluate(async (title) => {
-    const tasks = await window.electronAPI.tasks.list();
-    const task = tasks.find((candidateTask) => candidateTask.title === title);
-    return task?.id;
-  }, taskTitle);
-  expect(taskId).toBeTruthy();
+/** Whether a session has ended. Its row reads `running` until its PTY exits. */
+async function hasExited(page: Page, sessionId: string): Promise<boolean> {
+  return (await sessionsWith(page, 'exited')).includes(sessionId);
+}
 
-  await page.evaluate(async ({ taskId, swimlaneId }) => {
-    await window.electronAPI.tasks.move({
-      taskId,
-      targetSwimlaneId: swimlaneId,
-      targetPosition: 0,
-    });
-  }, { taskId: taskId!, swimlaneId });
-
-  return taskId!;
+async function killSession(page: Page, sessionId: string): Promise<void> {
+  await page.evaluate(async (id) => {
+    await window.electronAPI.sessions.kill(id);
+  }, sessionId);
 }
 
 // =========================================================================
@@ -189,130 +124,64 @@ test.describe('Claude Agent -- Config Changes During Active Sessions', () => {
   });
 
   test('lowering maxConcurrentSessions does not kill existing sessions but queues new ones', async () => {
-    const taskA = `CfgChg A ${runId}`;
-    const taskB = `CfgChg B ${runId}`;
-    const taskC = `CfgChg C ${runId}`;
+    const titles = [`CfgChg A ${runId}`, `CfgChg B ${runId}`, `CfgChg C ${runId}`];
+    for (const title of titles) await createTask(page, title, 'Config change test task');
+    const { planning } = await getSwimlaneIds(page);
+    const taskIds: string[] = [];
+    for (const title of titles) taskIds.push(await getTaskIdByTitle(page, title));
+    const [taskA, taskB, taskC] = taskIds;
 
-    // --- Step 1: Create 3 tasks in To Do ---
-    await createTask(page, taskA, 'Config change test task A');
-    await createTask(page, taskB, 'Config change test task B');
-    await createTask(page, taskC, 'Config change test task C');
+    // --- Step 1: Two sessions run under limit=5 ---
+    await moveTaskIpc(page, taskA, planning);
+    await moveTaskIpc(page, taskB, planning);
+    await expect
+      .poll(() => sessionCounts(page), { timeout: 15_000, intervals: [100, 250, 500] })
+      .toEqual({ running: 2, queued: 0 });
 
-    const planningSwimlaneId = await getPlanningSwimlaneId(page);
+    // A row reads `running` once its shell is up. This is about agents at work, so wait for both.
+    const { sessionId: sessionA } = await waitForTaskScrollback(page, taskA, 'MOCK_CLAUDE_SESSION:');
+    const { sessionId: sessionB } = await waitForTaskScrollback(page, taskB, 'MOCK_CLAUDE_SESSION:');
 
-    // --- Step 2: Move 2 tasks to Planning (spawns 2 sessions under limit=5) ---
-    await moveTaskToSwimlane(page, taskA, planningSwimlaneId);
-    await moveTaskToSwimlane(page, taskB, planningSwimlaneId);
-
-    // Wait for both sessions to be running
-    await waitForRunningCount(page, 2);
-
-    const countsAfterSpawn = await getSessionCounts(page);
-    expect(countsAfterSpawn.running).toBe(2);
-    expect(countsAfterSpawn.queued).toBe(0);
-
-    // --- Step 3: Lower maxConcurrentSessions to 1 via IPC ---
-    // config.set accepts Partial<AppConfig> and deep-merges, so we only
-    // need to provide the nested claude.maxConcurrentSessions key.
+    // --- Step 2: Lower maxConcurrentSessions to 1 via IPC ---
+    // config.set deep-merges, so only the nested key is needed. The key is agent.*: the app reads
+    // claude.* in a file from before that name, and nowhere else.
     await page.evaluate(async () => {
       // A partial patch, not a full AppConfig: the cast names the parameter
       // type instead of widening to any.
       await window.electronAPI.config.set({
-        claude: {
+        agent: {
           maxConcurrentSessions: 1,
         },
       } as unknown as Parameters<typeof window.electronAPI.config.set>[0]);
     });
 
-    // Give the main process a moment to apply the new limit
-    await page.waitForTimeout(500);
+    // Intentional fixed wait: see NO_KILL_OBSERVATION_MS.
+    await page.waitForTimeout(NO_KILL_OBSERVATION_MS);
+    expect(await sessionsWith(page, 'running')).toEqual([sessionA, sessionB].sort());
 
-    // --- Step 4: Verify existing sessions are STILL running (not killed) ---
-    const countsAfterConfigChange = await getSessionCounts(page);
-    expect(countsAfterConfigChange.running).toBe(2);
-    expect(countsAfterConfigChange.queued).toBe(0);
-
-    // --- Step 5: Move 3rd task to Planning -- should queue (2 running > limit of 1) ---
-    await moveTaskToSwimlane(page, taskC, planningSwimlaneId);
-
-    // Wait for the 3rd session to appear (queued or running)
+    // --- Step 3: A third task queues (2 running > limit of 1) ---
+    await moveTaskIpc(page, taskC, planning);
     await expect
-      .poll(
-        async () => page.evaluate(async () => (await window.electronAPI.sessions.list()).length),
-        { timeout: 10_000, intervals: [100, 250, 500] },
-      )
-      .toBeGreaterThanOrEqual(3);
+      .poll(() => sessionCounts(page), { timeout: 10_000, intervals: [100, 250, 500] })
+      .toEqual({ running: 2, queued: 1 });
+    const [waiting] = await sessionsWith(page, 'queued');
 
-    const countsAfterThird = await getSessionCounts(page);
-    // 3rd task should be queued OR already promoted (queue promotion can be near-instant)
-    expect(countsAfterThird.running + countsAfterThird.queued).toBe(3);
+    // --- Step 4: One of the two ends. The other still fills the limit of 1 ---
+    await killSession(page, sessionA);
+    await expect
+      .poll(() => hasExited(page, sessionA), { timeout: 15_000, intervals: [100, 250, 500] })
+      .toBe(true);
+    // Intentional fixed wait: see NO_START_OBSERVATION_MS.
+    await page.waitForTimeout(NO_START_OBSERVATION_MS);
+    expect(await sessionsWith(page, 'running')).toEqual([sessionB]);
+    expect(await sessionsWith(page, 'queued')).toEqual([waiting]);
 
-    // --- Step 6: Kill running sessions until only 1 remains ---
-    // With maxConcurrent=1, the queue should maintain at most 1 running session.
-    // Kill sessions one at a time, verifying the queue promotes correctly.
-    const runningSessions = await page.evaluate(async () => {
-      const sessions = await window.electronAPI.sessions.list();
-      return sessions
-        .filter((s: { status: string }) => s.status === 'running')
-        .map((s: { id: string }) => s.id);
-    });
-    expect(runningSessions.length).toBeGreaterThanOrEqual(2);
-
-    // Kill all running sessions except one. Wait for each kill to land
-    // (the row leaves `running` only when the PTY exits, up to 1500 ms after
-    // the kill for a young session) before the next read of the running set;
-    // a fixed sleep shorter than that re-listed the killed session as running,
-    // and Step 7 then re-killed it instead of the survivor.
-    for (let index = 0; index < runningSessions.length - 1; index++) {
-      const sessionId = runningSessions[index];
-      await page.evaluate(async (id) => {
-        await window.electronAPI.sessions.kill(id);
-      }, sessionId);
-      await waitForSessionExited(page, sessionId);
-    }
-
-    // After killing all but one, should have exactly 1 running (maxConcurrent=1)
-    const countsAfterKills = await getSessionCounts(page);
-    expect(countsAfterKills.running + countsAfterKills.queued).toBeGreaterThanOrEqual(1);
-
-    // --- Step 7: Kill the last running session -- queue should promote if anything queued ---
-    const remainingRunning = await page.evaluate(async () => {
-      const sessions = await window.electronAPI.sessions.list();
-      return sessions
-        .filter((s: { status: string }) => s.status === 'running')
-        .map((s: { id: string }) => s.id);
-    });
-
-    if (remainingRunning.length > 0) {
-      await page.evaluate(async (sessionId) => {
-        await window.electronAPI.sessions.kill(sessionId);
-      }, remainingRunning[0]);
-
-      // Wait for THIS kill to land (the row leaves `running` only when its PTY
-      // exits), then check what the queue made of the freed slot. Step 5 allows
-      // the third session to be queued or already promoted, and the two end
-      // differently. Promoted early, it was one of the sessions killed above and
-      // nothing is left. Still queued, this kill frees the one slot and the
-      // queue starts it, and the mock CLI stays alive for 30 s, so one session
-      // is running when the queue has drained. Asserting zero running failed
-      // that second ending, which CI reached when promotion was not instant.
-      // What holds either way: nothing is stuck in the queue, and the limit of
-      // 1 was never exceeded.
-      await waitForSessionExited(page, remainingRunning[0]);
-      await expect
-        .poll(
-          async () => {
-            const counts = await getSessionCounts(page);
-            return counts.queued === 0 && counts.running <= 1;
-          },
-          { timeout: 10_000, intervals: [200, 500] },
-        )
-        .toBe(true);
-    }
-
-    // Final state: all sessions should be exited (no queued left to promote)
-    const finalCounts = await getSessionCounts(page);
-    expect(finalCounts.queued).toBe(0);
-    expect(finalCounts.exited).toBeGreaterThanOrEqual(2);
+    // --- Step 5: The other ends, and the one that waited starts. A promotion keeps its id ---
+    await killSession(page, sessionB);
+    await expect
+      .poll(() => sessionsWith(page, 'running'), { timeout: 15_000, intervals: [100, 250, 500] })
+      .toEqual([waiting]);
+    expect(await hasExited(page, sessionB)).toBe(true);
+    expect(await sessionsWith(page, 'queued')).toEqual([]);
   });
 });
