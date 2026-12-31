@@ -100,6 +100,10 @@ impl Workspace {
     #[track_caller]
     fn start_again(&self) -> App {
         let app = self.start();
+        // A page that loads again before its windows are back saves that there are none, in both programs.
+        app.page()
+            .locator("[data-testid=\"task-detail-dialog\"]")
+            .wait_visible(20_000);
         create_project(&app, &self.project);
         app
     }

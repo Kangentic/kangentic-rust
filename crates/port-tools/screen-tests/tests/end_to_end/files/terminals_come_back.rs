@@ -606,7 +606,10 @@ fn keeps_the_task_windows() {
     drop(page);
     app.close_until_gone();
 
-    let app = run.start_again();
+    let app = run.start();
+    // A page that loads again before its windows are back saves that there are none, in both programs.
+    dialogs(&app.page()).nth(1).wait_visible(20_000);
+    create_project(&app, &run.project);
     let page = app.page();
     for task in &tasks {
         wait_for_task_session(&page, task, A_RESTART);
