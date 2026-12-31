@@ -19,7 +19,8 @@
 // scripts gets the few unit tests that read those. `cargo tools docs` reads the pages of docs/ on every branch, because a file, a
 // command, a setting or a message that a branch renames can be named in one.
 //
-// When the format, the test markers, a dropped error without its reason (port-dropped.mjs), the features of the libraries or clippy fail, it ends there. The fix changes a file, so the long steps would run
+// When the format, the test markers, crates that use each other in a circle, a dropped error without its reason (port-dropped.mjs), the size of a
+// crate that has to stay small, the features of the libraries or clippy fail, it ends there. The fix changes a file, so the long steps would run
 // again anyway. With --short it goes on, because no step after them is long.
 //
 // A step that passes prints one line. Why the others failed comes after the last step, each compiler error

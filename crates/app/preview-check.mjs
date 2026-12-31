@@ -344,7 +344,9 @@ async function restartFromOutside(preview) {
   const answer = await run('--restart');
   say(`a restart from outside: ${Math.round(performance.now() - asked)} ms`);
   if (answer.code === 0) assert.ok(!isAlive(window), 'the old window is gone');
-  await until('the old window to go', () => !isAlive(window), 600_000);
+  // The window stays when the program does not build. After any other answer it can still go.
+  assert.notEqual(answer.code, 2, answer.output);
+  await until(`the old window to go. The restart ended with ${answer.code}: ${answer.output}`, () => !isAlive(window), 600_000);
   await attach(preview);
   return answer;
 }
@@ -505,9 +507,9 @@ async function checkEdits() {
     // The core has this crate too, so a new one is built and takes over behind the page. Only the page asks for this number.
     const unread = () => page.evaluate(() => document.querySelector('[data-testid="announcements-unread-badge"]')?.innerText.trim() ?? '0');
     const wasUnread = Number(await unread());
-    edit(files.shared, 'entry.read_at.is_none())\n        .count()\n', 'entry.read_at.is_none())\n        .count()\n        + 7\n');
+    edit(files.shared, 'entry.read_at.is_none())\n        .count()\n', 'entry.read_at.is_none())\n        .count()\n        + 100\n');
     await waited('an edit of logic in shared-domain', 0);
-    assert.equal(await unread(), String(wasUnread + 7), 'the logic of the shared crate is on the screen');
+    assert.equal(await unread(), String(wasUnread + 100), 'the logic of the shared crate is on the screen');
     assert.ok(await has('.check-shared') && await has('.check-logic-1'), 'and all edits before it stay');
     await isTyped('the shared crate');
 
@@ -553,7 +555,7 @@ async function checkEdits() {
     // The page has loaded again, and draws its board a moment later.
     await toTheBoard(page);
     assert.ok(await has('.check-mended') && await has('.check-markup'), 'a page that was built again has all edits');
-    assert.ok(Number(await unread()) >= 7, 'the one of the shared crate too');
+    assert.ok(Number(await unread()) >= 100, 'the one of the shared crate too');
     say('and that page has all edits');
 
     fs.writeFileSync(files.window, `${before[files.window]}// left by preview-check.mjs\n`);
