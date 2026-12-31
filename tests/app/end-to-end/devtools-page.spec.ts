@@ -63,7 +63,8 @@ test('each question about the page has an answer', async () => {
     await asked.ask('/mutations');
     await asked.ask('/react-tree?maxDepth=4');
     await asked.ask('/react-recent-renders');
-    expect(await bodyOf('/console')).not.toEqual([]);
+    await asked.ask('/eval', { expression: "console.info('Logged for a tool')" });
+    await expect.poll(async () => (await bodyOf('/console') as { text: string }[]).map((line) => line.text)).toContain('Logged for a tool');
     await asked.ask('/renderer-state');
     await asked.ask('/store-state?store=board&path=tasks');
     await asked.ask('/terminal-state');

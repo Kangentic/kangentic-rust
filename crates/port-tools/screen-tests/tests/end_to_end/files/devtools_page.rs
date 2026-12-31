@@ -109,7 +109,16 @@ fn answers_about_the_page() {
     get("/mutations");
     get("/react-tree?maxDepth=4");
     get("/react-recent-renders");
-    assert_ne!(get("/console"), json!([]));
+    let logged = "Logged for a tool";
+    let script = format!("console.info('{logged}')");
+    post("/eval", json!({ "expression": script }));
+    // The line reaches the server on its own way, and can come after the answer.
+    poll(|| {
+        let lines = get("/console");
+        let lines = lines.as_array();
+        lines.is_some_and(|lines| lines.iter().any(|line| line["text"] == logged))
+    })
+    .to_be(true);
     get("/renderer-state");
     get("/store-state?store=board&path=tasks");
     get("/terminal-state");
