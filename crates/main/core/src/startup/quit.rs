@@ -35,10 +35,10 @@ use kangentic_startup::quit::exit_drain::drain_pty_exits;
 use kangentic_startup::running::ABANDONED_LAUNCHES_FILE;
 use kangentic_transition_engine::session_lifecycle::BrowserHolds;
 use kangentic_transition_engine::terminal_submit_scheduler::TerminalSubmitScheduler;
+use kangentic_updates::News;
 use rusqlite::Connection;
 
 use super::app_program::facts;
-use super::news::News;
 use crate::browser::browsers::BrowserUpkeep;
 use crate::desk::Desk;
 use crate::pty::live::LiveAgents;

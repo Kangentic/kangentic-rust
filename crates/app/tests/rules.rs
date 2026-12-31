@@ -637,10 +637,7 @@ const DEBUG_BUILDS_DIFFER: [(&str, &str); 15] = [
         "main/core/src/dictation.rs",
         "what its worker writes goes to the console, which an installed app has not",
     ),
-    (
-        "main/core/src/startup/news.rs",
-        "whether the app is packaged",
-    ),
+    ("main/updates/src/news.rs", "whether the app is packaged"),
     (
         "main/core/src/startup/passes.rs",
         "whether the app is packaged",

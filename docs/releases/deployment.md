@@ -8,7 +8,7 @@ sources:
   - resource: crates/app/src/package/signing.rs
   - resource: crates/main/program/src/shipped.rs
   - resource: crates/app/tauri.conf.json
-  - resource: crates/main/core/src/startup/news.rs
+  - resource: crates/main/updates/src/news.rs
     title: What connects the update engine to the app
   - resource: crates/main/startup/src/news.rs
     title: What the updater asks of the network and of this computer

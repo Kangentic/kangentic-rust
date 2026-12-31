@@ -103,7 +103,7 @@ The package is a DMG for macOS 13 or newer, with the hardened runtime and the fo
 | `com.apple.security.device.audio-input` | The microphone, for dictation |
 
 0.74.0 also asked for JIT, unsigned executable memory and dyld variables. The app's own program needs none of them. Chromium
-compiles scripts in its helper programs, so two of those three have the right to JIT (`crates/app/src/package/chromium.rs`).
+compiles scripts in its helper programs, so all three have the right to JIT (`crates/app/src/package/chromium.rs`).
 
 **A package from this repository is not notarized.** Without `--signed` it gets a signature that counts on the computer that built
 it, because an app with parts of Chromium does not start without one. How a release is signed is in

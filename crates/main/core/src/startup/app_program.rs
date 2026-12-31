@@ -71,6 +71,7 @@ use kangentic_startup::start::{StartupGate, StartupTimer};
 use kangentic_startup::system_languages::system_languages;
 use kangentic_startup::updater::{AutoUpdateSetting, CheckReason};
 use kangentic_startup::windows::{MessageBox, MessageKind};
+use kangentic_updates::News;
 use kangentic_updates::install::After;
 use kangentic_workflows::Workflows;
 use kangentic_workflows::agent_app::Background as _;
@@ -82,7 +83,6 @@ use tokio::task::JoinHandle;
 use uuid::Uuid;
 
 use super::awake::Awake;
-use super::news::News;
 use super::own_homes::OwnHomes;
 use super::quit::Quit;
 #[cfg(windows)]
