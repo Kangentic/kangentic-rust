@@ -23,7 +23,7 @@
  *   shape, etc.).
  *
  * NEVER-MIGRATE LIST:
- *   session-resume, session-reconciliation, session-resume-os-killed,
+ *   session-resume,
  *   session-queue, agent-session-id-capture, background-shell-idle,
  *   kimi-* - relaunches Electron or custom extraEnv
  *   config-changes, done-worktree-lifecycle, devtools-inspection - distinct

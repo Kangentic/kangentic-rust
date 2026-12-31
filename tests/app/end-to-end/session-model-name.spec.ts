@@ -98,7 +98,7 @@ test.describe('Agent model-name resolution on task card', () => {
       const task = tasks.find((t: { id: string }) => t.id === id);
       return task?.session_id ?? null;
     }, taskId);
-    expect(sessionId).toBeTruthy();
+    if (!sessionId) throw new Error('The task has no session');
 
     const statusDir = path.join(tmpDir, '.kangentic', 'sessions', sessionId!);
     fs.mkdirSync(statusDir, { recursive: true });

@@ -25,6 +25,8 @@ import {
   getTestDataDir,
   cleanupTestDataDir,
   closeApp,
+  getSwimlaneIds,
+  getTaskIdByTitle,
   waitForTaskSession,
   waitForTaskSessionNotRunning,
 } from './helpers';
@@ -199,31 +201,21 @@ test.describe('Claude Agent: a resume of a deleted conversation starts fresh fro
     const title = `Expired ${runId}`;
     await createTask(page, title, 'Fix the login redirect');
 
-    const swimlaneIds = await page.evaluate(async () => {
-      const swimlanes = await window.electronAPI.swimlanes.list();
-      return {
-        planning: swimlanes.find((swimlane) => swimlane.name === 'Planning')?.id,
-        done: swimlanes.find((swimlane) => swimlane.role === 'done')?.id,
-      };
-    });
-    const taskId = await page.evaluate(async (taskTitle) => {
-      const tasks = await window.electronAPI.tasks.list();
-      return tasks.find((candidate) => candidate.title === taskTitle)?.id;
-    }, title);
-    expect(swimlaneIds.planning && swimlaneIds.done && taskId).toBeTruthy();
+    const swimlaneIds = await getSwimlaneIds(page);
+    const taskId = await getTaskIdByTitle(page, title);
 
     // A first session, with a conversation id the recap will say expired.
     await page.evaluate(async ({ id, swimlaneId }) => {
       await window.electronAPI.tasks.move({ taskId: id, targetSwimlaneId: swimlaneId, targetPosition: 0 });
-    }, { id: taskId!, swimlaneId: swimlaneIds.planning! });
-    const { sessionId: firstSessionId } = await waitForTaskSession(page, taskId!);
-    const conversationId = await readConversationId(page, taskId!);
+    }, { id: taskId, swimlaneId: swimlaneIds.planning });
+    const { sessionId: firstSessionId } = await waitForTaskSession(page, taskId);
+    const conversationId = await readConversationId(page, taskId);
 
     // Suspend it (Done keeps the session folder and archives the task).
     await page.evaluate(async ({ id, swimlaneId }) => {
       await window.electronAPI.tasks.move({ taskId: id, targetSwimlaneId: swimlaneId, targetPosition: 0 });
-    }, { id: taskId!, swimlaneId: swimlaneIds.done! });
-    await waitForTaskSessionNotRunning(page, taskId!, 15000);
+    }, { id: taskId, swimlaneId: swimlaneIds.done });
+    await waitForTaskSessionNotRunning(page, taskId, 15000);
 
     // What Claude's status line would have written: turns, and a transcript
     // under a projects folder that exists and holds no copy of it.
@@ -247,14 +239,14 @@ test.describe('Claude Agent: a resume of a deleted conversation starts fresh fro
     // session opening on the recap.
     await page.evaluate(async ({ id, swimlaneId }) => {
       await window.electronAPI.tasks.unarchive({ id, targetSwimlaneId: swimlaneId });
-    }, { id: taskId!, swimlaneId: swimlaneIds.planning! });
+    }, { id: taskId, swimlaneId: swimlaneIds.planning });
 
     // A NEW session (never the suspended first one) whose own run received the
     // recap as its prompt. The new session's scrollback may open with the old
     // run's output (carried over on purpose), so what the new run did is read
     // from its own output only; the old run legitimately printed
     // MOCK_CLAUDE_SESSION:<old id>.
-    const second = await waitForRecapSession(page, taskId!, firstSessionId);
+    const second = await waitForRecapSession(page, taskId, firstSessionId);
     // Started fresh under its own conversation id, never a resume of the old one.
     const newConversationId = SESSION_ID_PATTERN.exec(second.ownRun)?.[1];
     expect(newConversationId).toBeTruthy();
@@ -273,24 +265,14 @@ test.describe('Claude Agent: a resume of a deleted conversation starts fresh fro
     const title = `Expired Row ${runId}`;
     await createTask(page, title, 'Fix the logout redirect');
 
-    const swimlaneIds = await page.evaluate(async () => {
-      const swimlanes = await window.electronAPI.swimlanes.list();
-      return {
-        planning: swimlanes.find((swimlane) => swimlane.name === 'Planning')?.id,
-        done: swimlanes.find((swimlane) => swimlane.role === 'done')?.id,
-      };
-    });
-    const taskId = await page.evaluate(async (taskTitle) => {
-      const tasks = await window.electronAPI.tasks.list();
-      return tasks.find((candidate) => candidate.title === taskTitle)?.id;
-    }, title);
-    expect(swimlaneIds.planning && swimlaneIds.done && taskId).toBeTruthy();
+    const swimlaneIds = await getSwimlaneIds(page);
+    const taskId = await getTaskIdByTitle(page, title);
 
     await page.evaluate(async ({ id, swimlaneId }) => {
       await window.electronAPI.tasks.move({ taskId: id, targetSwimlaneId: swimlaneId, targetPosition: 0 });
-    }, { id: taskId!, swimlaneId: swimlaneIds.planning! });
-    const { sessionId: firstSessionId } = await waitForTaskSession(page, taskId!);
-    const conversationId = await readConversationId(page, taskId!);
+    }, { id: taskId, swimlaneId: swimlaneIds.planning });
+    const { sessionId: firstSessionId } = await waitForTaskSession(page, taskId);
+    const conversationId = await readConversationId(page, taskId);
 
     // The status line Claude would write while the session runs.
     const projectsRoot = path.join(tmpDir, 'claude-projects-row');
@@ -319,8 +301,8 @@ test.describe('Claude Agent: a resume of a deleted conversation starts fresh fro
 
     await page.evaluate(async ({ id, swimlaneId }) => {
       await window.electronAPI.tasks.move({ taskId: id, targetSwimlaneId: swimlaneId, targetPosition: 0 });
-    }, { id: taskId!, swimlaneId: swimlaneIds.done! });
-    await waitForTaskSessionNotRunning(page, taskId!, 15000);
+    }, { id: taskId, swimlaneId: swimlaneIds.done });
+    await waitForTaskSessionNotRunning(page, taskId, 15000);
 
     // What a quit does to the session's folder. Retried: on Windows a watcher
     // can still hold it for a moment after the suspend.
@@ -328,9 +310,9 @@ test.describe('Claude Agent: a resume of a deleted conversation starts fresh fro
 
     await page.evaluate(async ({ id, swimlaneId }) => {
       await window.electronAPI.tasks.unarchive({ id, targetSwimlaneId: swimlaneId });
-    }, { id: taskId!, swimlaneId: swimlaneIds.planning! });
+    }, { id: taskId, swimlaneId: swimlaneIds.planning });
 
-    const second = await waitForRecapSession(page, taskId!, firstSessionId);
+    const second = await waitForRecapSession(page, taskId, firstSessionId);
     const newConversationId = SESSION_ID_PATTERN.exec(second.ownRun)?.[1];
     expect(newConversationId).toBeTruthy();
     expect(newConversationId).not.toBe(conversationId);

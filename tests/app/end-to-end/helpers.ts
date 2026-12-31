@@ -720,8 +720,7 @@ export async function createProject(page: Page, _name: string, projectPath: stri
  * on per-project membership), so only the first project in a worker's shared dataDir raises
  * it. Every later call here is a not-coming path that pays the wait below for nothing. The UI
  * tier avoids that by asking the config store first (`tests/ui/helpers.ts`); porting that here
- * needs care, because `__zustandStores` is not reliably present in the E2E context - see the
- * defensive skip in `session-rapid-moves.spec.ts`.
+ * needs care, because `__zustandStores` is not reliably present in the E2E context.
  */
 export async function dismissOnboardingChecklist(page: Page): Promise<void> {
   const checklist = page.locator('[data-testid="onboarding-checklist"]');

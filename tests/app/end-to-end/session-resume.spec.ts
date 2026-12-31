@@ -1,626 +1,164 @@
 /**
- * E2E tests for session suspend and resume.
+ * A restart brings each agent back to its conversation, and nobody loses one when the setting says that agents stay paused.
  *
- * Verifies that:
- *  1. Moving a task out of an agent column suspends the session DB record
- *  2. Moving it back resumes with --resume (not --session-id)
- *  3. The original agent_session_id is preserved across the cycle
- *  4. Closing the app marks sessions as 'suspended' in the DB
- *  5. Relaunching resumes sessions with --resume (not fresh --session-id)
- *
- * Uses the mock Claude CLI (tests/fixtures/mock-claude) which outputs
- * distinct markers:
- *   MOCK_CLAUDE_SESSION:<id>   → new session via --session-id
- *   MOCK_CLAUDE_RESUMED:<id>   → resumed session via --resume
+ * The mock says `MOCK_CLAUDE_SESSION:<id>` for a new conversation and `MOCK_CLAUDE_RESUMED:<id>` for one that goes on. Moving to Done and
+ * back within one run of the program is in `session-move-lifecycle.spec.ts`.
  */
 import { test, expect } from '@playwright/test';
 import {
-  launchApp,
-  waitForBoard,
+  cleanupTempProject,
+  cleanupTestDataDir,
+  closeApp,
+  closeAppAndWaitForExit,
   createProject,
   createTask,
   createTempProject,
-  cleanupTempProject,
+  getSwimlaneIds,
+  getTaskIdByTitle,
   getTestDataDir,
-  cleanupTestDataDir,
+  launchApp,
   mockAgentPath,
-  closeApp,
-  closeAppAndWaitForExit,
   moveTaskIpc,
-  waitForScrollback,
-  waitForRunningSession,
-  waitForNoRunningSession,
+  waitForBoard,
+  waitForTaskScrollback,
   waitForTaskSession,
 } from './helpers';
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import path from 'node:path';
 import fs from 'node:fs';
 
 const TEST_NAME = 'session-resume';
-const runId = Date.now();
-const PROJECT_NAME = `Resume Test ${runId}`;
 
-/** Resolve the platform-appropriate mock Claude path */
-function mockClaudePath(): string {
-  const fixturesDir = path.join(__dirname, '..', '..', 'fixtures');
-  if (process.platform === 'win32') {
-    return path.join(fixturesDir, 'mock-claude.cmd');
-  }
-  const jsPath = path.join(fixturesDir, 'mock-claude.js');
-  fs.chmodSync(jsPath, 0o755);
-  return jsPath;
+function writeTestConfig(dataDir: string, more: Record<string, unknown> = {}): void {
+  fs.writeFileSync(path.join(dataDir, 'config.json'), JSON.stringify({
+    agent: { cliPaths: { claude: mockAgentPath('claude') }, permissionMode: 'default', maxConcurrentSessions: 5, ...more },
+    git: { worktreesEnabled: false },
+  }));
 }
 
-/** Pre-write config.json with mock Claude CLI and worktrees disabled */
-function writeTestConfig(dataDir: string): void {
-  fs.writeFileSync(
-    path.join(dataDir, 'config.json'),
-    JSON.stringify({
-      claude: {
-        cliPath: mockClaudePath(),
-        permissionMode: 'default',
-        maxConcurrentSessions: 5,
-      },
-      git: {
-        worktreesEnabled: false,
-      },
-    }),
-  );
+/** The conversation behind a marker of the mock. */
+function idAfter(text: string, marker: string): string | null {
+  return new RegExp(`${marker}([a-f0-9-]+)`).exec(text)?.[1] ?? null;
 }
 
-/**
- * Extract the session ID from a MOCK_CLAUDE_SESSION:<id> or
- * MOCK_CLAUDE_RESUMED:<id> marker in the scrollback text.
- */
-function extractSessionId(scrollback: string, marker: 'SESSION' | 'RESUMED'): string | null {
-  const pattern = new RegExp(`MOCK_CLAUDE_${marker}:([a-f0-9-]+)`);
-  const match = scrollback.match(pattern);
-  return match ? match[1] : null;
+/** What all terminals of a task show. A session that came back can stand behind the one that ended. */
+async function taskText(page: Page, taskId: string): Promise<string> {
+  return page.evaluate(async (id) => {
+    const texts: string[] = [];
+    for (const session of await window.electronAPI.sessions.list()) {
+      if (session.taskId === id) texts.push(await window.electronAPI.sessions.getScrollback(session.id));
+    }
+    return texts.join('\n');
+  }, taskId);
 }
 
-// =========================================================================
-// Test: Column-move suspend & resume (Planning → To Do → Planning)
-// =========================================================================
-test.describe('Claude Agent -- Session Resume via Column Move', () => {
-  let app: ElectronApplication;
-  let page: Page;
-  let tmpDir: string;
-  let dataDir: string;
+async function cardSession(page: Page, taskId: string): Promise<string | null> {
+  return page.evaluate(async (id) => (await window.electronAPI.tasks.list()).find((task) => task.id === id)?.session_id ?? null, taskId);
+}
 
-  test.beforeAll(async () => {
-    tmpDir = createTempProject(`${TEST_NAME}-move`);
-    dataDir = getTestDataDir(`${TEST_NAME}-move`);
-    writeTestConfig(dataDir);
+async function isArchived(page: Page, taskId: string): Promise<boolean> {
+  return page.evaluate(async (id) => (await window.electronAPI.tasks.listArchived()).some((task) => task.id === id), taskId);
+}
 
-    // The mock writes a transcript, as Claude does. A launch paused with no sign of its
-    // agent and no transcript resumes fresh.
-    const result = await launchApp({ dataDir, extraEnv: { MOCK_CLAUDE_TRANSCRIPT_FOLDER: `${TEST_NAME}-move` } });
-    app = result.app;
-    page = result.page;
-    await createProject(page, PROJECT_NAME, tmpDir);
-  });
+async function unarchive(page: Page, taskId: string, targetSwimlaneId: string): Promise<void> {
+  await page.evaluate((move) => window.electronAPI.tasks.unarchive(move), { id: taskId, targetSwimlaneId });
+}
 
-  test.afterAll(async () => {
-    await closeApp(app);
-    cleanupTempProject(`${TEST_NAME}-move`);
-    cleanupTestDataDir(`${TEST_NAME}-move`);
-  });
+/** Opens the project in a program that has been started anew, and waits until its Planning column has these cards. */
+async function openAgain(page: Page, project: string, titles: string[]): Promise<void> {
+  await page.evaluate((folder) => window.electronAPI.projects.openByPath(folder), project);
+  await page.reload();
+  await waitForBoard(page);
+  await page.waitForFunction((wanted) => {
+    const text = document.querySelector('[data-swimlane-name="Planning"]')?.textContent ?? '';
+    return wanted.every((title) => text.includes(title));
+  }, titles, { timeout: 20_000 });
+}
 
-  test('moving Planning → Done → Unarchive to Planning resumes with --resume and same session ID', async () => {
-    // Three sequential 15s scrollback waits exceed the 30s electron default.
-    test.slow();
-    const title = `Move Resume ${runId}`;
-    await createTask(page, title, 'Test suspend and resume via Done/unarchive');
+/** Makes a task whose agent runs, and gives back its id and its conversation. */
+async function working(page: Page, title: string): Promise<{ taskId: string; conversation: string }> {
+  await createTask(page, title, 'Test resume across app restart');
+  const taskId = await getTaskIdByTitle(page, title);
+  await moveTaskIpc(page, taskId, (await getSwimlaneIds(page)).planning);
+  await waitForTaskSession(page, taskId, 30_000);
+  const conversation = idAfter((await waitForTaskScrollback(page, taskId, 'MOCK_CLAUDE_SESSION:', 20_000)).scrollback, 'MOCK_CLAUDE_SESSION:');
+  expect(conversation).not.toBeNull();
+  return { taskId, conversation: conversation! };
+}
 
-    // --- Step 1: Move to Planning via IPC → spawns a NEW session ---
-    const swimlaneIds = await page.evaluate(async () => {
-      const swimlanes = await window.electronAPI.swimlanes.list();
-      const planning = swimlanes.find((swimlane) => swimlane.name === 'Planning');
-      const done = swimlanes.find((swimlane) => swimlane.role === 'done');
-      return { planning: planning?.id, done: done?.id };
-    });
-    expect(swimlaneIds.planning).toBeTruthy();
-    expect(swimlaneIds.done).toBeTruthy();
-
-    const taskId = await page.evaluate(async (t) => {
-      const tasks = await window.electronAPI.tasks.list();
-      const task = tasks.find((candidateTask) => candidateTask.title === t);
-      return task?.id;
-    }, title);
-    expect(taskId).toBeTruthy();
-
-    await page.evaluate(async ({ taskId, swimlaneId }) => {
-      await window.electronAPI.tasks.move({
-        taskId,
-        targetSwimlaneId: swimlaneId,
-        targetPosition: 0,
-      });
-    }, { taskId: taskId!, swimlaneId: swimlaneIds.planning! });
-
-    // Wait for a running session to appear
-    await waitForRunningSession(page, 15000);
-
-    // Wait for mock Claude to output its SESSION marker (task-specific)
-    const scrollback1 = await waitForScrollback(page, 'MOCK_CLAUDE_SESSION:');
-    const originalSessionId = extractSessionId(scrollback1, 'SESSION');
-    expect(originalSessionId).toBeTruthy();
-
-    // --- Step 2: Move to Done via IPC → suspends session + archives task ---
-    await page.evaluate(async ({ taskId, swimlaneId }) => {
-      await window.electronAPI.tasks.move({
-        taskId,
-        targetSwimlaneId: swimlaneId,
-        targetPosition: 0,
-      });
-    }, { taskId: taskId!, swimlaneId: swimlaneIds.done! });
-
-    // Wait for no running sessions (session was suspended + PTY killed)
-    await waitForNoRunningSession(page, 15000);
-
-    // Verify task is now archived. Poll for it: the archive write lands with
-    // the DB update + onExit handler, which a fixed pause used to wait out.
-    await expect
-      .poll(
-        async () => page.evaluate(async (tid) => {
-          const tasks = await window.electronAPI.tasks.listArchived();
-          return tasks.some((archivedTask) => archivedTask.id === tid);
-        }, taskId!),
-        { timeout: 10_000, intervals: [100, 250, 500] },
-      )
-      .toBe(true);
-
-    // --- Step 3: Unarchive back to Planning → should RESUME ---
-    await page.evaluate(async ({ taskId, swimlaneId }) => {
-      await window.electronAPI.tasks.unarchive({ id: taskId, targetSwimlaneId: swimlaneId });
-    }, { taskId: taskId!, swimlaneId: swimlaneIds.planning! });
-
-    // Wait for a running session to appear via IPC
-    await waitForRunningSession(page, 15000);
-
-    // Wait for mock Claude to output its RESUMED marker
-    const scrollback2 = await waitForScrollback(page, 'MOCK_CLAUDE_RESUMED:');
-    const resumedSessionId = extractSessionId(scrollback2, 'RESUMED');
-    expect(resumedSessionId).toBeTruthy();
-
-    // The resumed session ID must match the original
-    expect(resumedSessionId).toBe(originalSessionId);
-  });
-});
-
-// =========================================================================
-// Test: Suspend & resume across app restart
-// =========================================================================
 test.describe('Claude Agent -- Session Resume across App Restart', () => {
-  let tmpDir: string;
-  const dataDir = getTestDataDir(`${TEST_NAME}-restart`);
-
-  test.beforeAll(() => {
-    tmpDir = createTempProject(`${TEST_NAME}-restart`);
-    writeTestConfig(dataDir);
-  });
-
-  test.afterAll(() => {
-    cleanupTempProject(`${TEST_NAME}-restart`);
-    cleanupTestDataDir(`${TEST_NAME}-restart`);
-  });
-
   test('closing and relaunching the app resumes sessions with --resume', async () => {
-    // App restart + dual 30s waits well exceed the 30s electron default.
-    test.slow();
-    const title = `Restart Resume ${runId}`;
-
-    // === Phase 1: Launch, create task, drag to Planning, verify session ===
-    let result = await launchApp({ dataDir });
-    let app: ElectronApplication = result.app;
-    let page: Page = result.page;
-
-    await createProject(page, `${PROJECT_NAME} Restart`, tmpDir);
-    await createTask(page, title, 'Test resume across app restart');
-
-    // Move to Planning via IPC
-    const swimlaneIds = await page.evaluate(async () => {
-      const swimlanes = await window.electronAPI.swimlanes.list();
-      const planning = swimlanes.find((swimlane) => swimlane.name === 'Planning');
-      return { planning: planning?.id };
-    });
-    expect(swimlaneIds.planning).toBeTruthy();
-
-    const taskId = await page.evaluate(async (t) => {
-      const tasks = await window.electronAPI.tasks.list();
-      const task = tasks.find((candidateTask) => candidateTask.title === t);
-      return task?.id;
-    }, title);
-    expect(taskId).toBeTruthy();
-
-    await moveTaskIpc(page, taskId!, swimlaneIds.planning!);
-    // Reload to sync renderer with DB after IPC-only move
-    await page.reload();
-    await waitForBoard(page);
-    await waitForRunningSession(page);
-
-    // Wait for mock Claude to output its SESSION marker
-    const scrollback1 = await waitForScrollback(page, 'MOCK_CLAUDE_SESSION:');
-    const originalSessionId = extractSessionId(scrollback1, 'SESSION');
-    expect(originalSessionId).toBeTruthy();
-
-    // === Phase 2: Close the app (triggers shutdownSessions) ===
-    // Wait for the old process to be gone, not a guessed pause: the relaunch
-    // below reuses this data dir.
-    await closeAppAndWaitForExit(app);
-
-    // Re-write config in case shutdown cleared it
+    test.setTimeout(180_000);
+    const suite = `${TEST_NAME}-restart`;
+    const project = createTempProject(suite);
+    const dataDir = getTestDataDir(suite);
     writeTestConfig(dataDir);
-
-    // === Phase 3: Relaunch and verify session is RESUMED ===
-    result = await launchApp({ dataDir });
-    app = result.app;
-    page = result.page;
-
-    // Re-open the project via IPC (same mechanism as createProject)
-    await page.evaluate((p) => window.electronAPI.projects.openByPath(p), tmpDir);
-    await page.reload();
-    await waitForBoard(page);
-
-    // Wait for the task to be loaded into the renderer (IPC → store → DOM)
-    await page.waitForFunction(
-      (name: string) => {
-        const el = document.querySelector('[data-swimlane-name="Planning"]');
-        return el?.textContent?.includes(name) ?? false;
-      },
-      title,
-      { timeout: 20000 },
-    );
-
-    // Wait for session recovery to spawn a running session for our task via IPC
-    await waitForTaskSession(page, taskId!, 30000);
-
-    // Wait for the mock Claude to output a marker. Use a long timeout
-    // because PowerShell cold-start on Windows can delay command execution.
-    let scrollback2: string | null = null;
+    let { app, page } = await launchApp({ dataDir });
     try {
-      scrollback2 = await waitForScrollback(page, 'MOCK_CLAUDE_RESUMED:', 30000);
-    } catch {
-      // RESUMED not found - try SESSION marker (reconciliation path)
-      try {
-        scrollback2 = await waitForScrollback(page, 'MOCK_CLAUDE_SESSION:', 5000);
-      } catch {
-        // No markers found - likely a PTY command write timing issue on Windows.
-        // Verify recovery still succeeded by checking session state.
-      }
+      await createProject(page, suite, project);
+      const { taskId, conversation } = await working(page, 'Comes back');
+      await page.reload();
+      await waitForBoard(page);
+      await expect(page.locator('[data-swimlane-name="Planning"]').locator('text=Comes back').first()).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('text=/[1-9]\\d* agents?/')).toBeVisible({ timeout: 15_000 });
+      // The panel below the board has a tab for the session.
+      await expect(page.locator('.resize-handle ~ div button').first()).toBeVisible({ timeout: 5_000 });
+
+      await closeAppAndWaitForExit(app);
+      writeTestConfig(dataDir);
+      ({ app, page } = await launchApp({ dataDir }));
+      await openAgain(page, project, ['Comes back']);
+      await waitForTaskSession(page, taskId, 30_000);
+      await expect.poll(() => taskText(page, taskId), { timeout: 30_000 }).toContain(`MOCK_CLAUDE_RESUMED:${conversation}`);
+      expect(await cardSession(page, taskId)).not.toBeNull();
+    } finally {
+      await closeApp(app);
+      cleanupTempProject(suite);
+      cleanupTestDataDir(suite);
     }
-
-    if (scrollback2) {
-      // Verify the session used --resume if the marker was found
-      const resumedSessionId = extractSessionId(scrollback2, 'RESUMED');
-      if (resumedSessionId) {
-        expect(resumedSessionId).toBe(originalSessionId);
-      } else {
-        const freshSessionId = extractSessionId(scrollback2, 'SESSION');
-        expect(freshSessionId).toBeTruthy();
-      }
-    }
-
-    // Regardless of scrollback markers, verify the task has a running session
-    const recoveredSessionId = await page.evaluate(async (tid) => {
-      const tasks = await window.electronAPI.tasks.list();
-      const task = tasks.find((t: { id: string }) => t.id === tid);
-      return task?.session_id ?? null;
-    }, taskId);
-    expect(recoveredSessionId).not.toBeNull();
-
-    // Cleanup
-    await closeApp(app);
   });
 });
-
-// =========================================================================
-// Test: Shutdown with autoResumeSessionsOnRestart=false
-//
-// Verifies the two regressions fixed in this branch:
-//  Bug #1: Resume button after restart threw "Task already has active session"
-//          because shutdown.ts left task.session_id pointing at a dead PTY ID.
-//          Fix: shutdown.ts always clears task.session_id + marks 'system'.
-//  Bug #2: Drag Done → Executing after restart silently dropped the session
-//          because shutdown.ts was marking suspended_by='user', which the
-//          spawnAgent guard treats as "user explicitly paused, don't auto-spawn".
-//          Fix: shutdown.ts always uses 'system'; autoResume config is checked
-//          in resume-suspended.ts instead.
-// =========================================================================
-
-/** Write global config with mock Claude CLI + autoResumeSessionsOnRestart=false */
-function writeTestConfigNoAutoResume(dataDir: string): void {
-  fs.writeFileSync(
-    path.join(dataDir, 'config.json'),
-    JSON.stringify({
-      agent: {
-        cliPaths: { claude: mockAgentPath('claude') },
-        permissionMode: 'acceptEdits',
-        maxConcurrentSessions: 5,
-        autoResumeSessionsOnRestart: false,
-      },
-      git: { worktreesEnabled: false },
-    }),
-  );
-}
 
 test.describe('Claude Agent -- Session Recovery with autoResumeSessionsOnRestart=false', () => {
-  const noAutoResumeDataDir = getTestDataDir(`${TEST_NAME}-no-auto-resume`);
-  let noAutoResumeTmpDir: string;
+  test('a restart leaves the sessions paused, and Resume or Done and back brings each to its conversation', async () => {
+    test.setTimeout(240_000);
+    const suite = `${TEST_NAME}-no-auto-resume`;
+    const project = createTempProject(suite);
+    const dataDir = getTestDataDir(suite);
+    const stayPaused = { permissionMode: 'acceptEdits', autoResumeSessionsOnRestart: false };
+    writeTestConfig(dataDir, stayPaused);
+    let { app, page } = await launchApp({ dataDir });
+    try {
+      await createProject(page, suite, project);
+      const resumed = await working(page, 'Resumed by its button');
+      const moved = await working(page, 'Moved to Done and back');
+      await closeAppAndWaitForExit(app);
+      writeTestConfig(dataDir, stayPaused);
+      ({ app, page } = await launchApp({ dataDir }));
+      await openAgain(page, project, ['Resumed by its button', 'Moved to Done and back']);
+      const states = () => page.evaluate(async (ids) => {
+        const sessions = await window.electronAPI.sessions.list();
+        return ids.map((id) => sessions.filter((session) => session.taskId === id).map((session) => session.status));
+      }, [resumed.taskId, moved.taskId]);
+      await expect.poll(states, { timeout: 15_000 }).toEqual([['suspended'], ['suspended']]);
 
-  // Shared state populated in beforeAll and read by each test.
-  let app2: ElectronApplication;
-  let page2: Page;
-  let taskAId: string;
-  let taskBId: string;
-  let taskAOriginalSessionId: string;
-  let taskBOriginalSessionId: string;
-  let planningId: string;
-  let doneId: string;
+      // The button asks for this. The card once still named the terminal of the run before, and then it was refused.
+      await page.evaluate((id) => window.electronAPI.sessions.resume(id), resumed.taskId);
+      await waitForTaskSession(page, resumed.taskId, 20_000);
+      await expect.poll(() => taskText(page, resumed.taskId), { timeout: 30_000 }).toContain(`MOCK_CLAUDE_RESUMED:${resumed.conversation}`);
+      await expect.poll(() => cardSession(page, resumed.taskId), { timeout: 5_000 }).not.toBeNull();
 
-  test.beforeAll(async () => {
-    // Two-phase setup (launch, spawn 2 sessions, restart app, recover) needs
-    // more than the 30s electron default.
-    test.setTimeout(120_000);
-    noAutoResumeTmpDir = createTempProject(`${TEST_NAME}-no-auto-resume`);
-    writeTestConfigNoAutoResume(noAutoResumeDataDir);
-
-    // ── Phase 1: first launch ──────────────────────────────────────────────
-    // Launch, create both tasks, move them to Planning so sessions spawn,
-    // capture their agent_session_ids, then close the app.
-    const phase1 = await launchApp({ dataDir: noAutoResumeDataDir });
-    const phase1App = phase1.app;
-    const phase1Page = phase1.page;
-
-    await createProject(phase1Page, `${PROJECT_NAME} NoAutoResume`, noAutoResumeTmpDir);
-    await createTask(phase1Page, `NoAutoResume-A-${runId}`, 'Test resume button after restart');
-    await createTask(phase1Page, `NoAutoResume-B-${runId}`, 'Test drag-resume after restart');
-
-    // Resolve swimlane IDs once from phase 1
-    const swimlaneIds = await phase1Page.evaluate(async () => {
-      const swimlanes = await window.electronAPI.swimlanes.list();
-      const planning = swimlanes.find((swimlane) => swimlane.name === 'Planning');
-      const done = swimlanes.find((swimlane) => swimlane.role === 'done');
-      return { planning: planning?.id ?? null, done: done?.id ?? null };
-    });
-    expect(swimlaneIds.planning).toBeTruthy();
-    expect(swimlaneIds.done).toBeTruthy();
-    planningId = swimlaneIds.planning!;
-    doneId = swimlaneIds.done!;
-
-    // Look up both task IDs
-    const taskIds = await phase1Page.evaluate(async (titles: string[]) => {
-      const tasks = await window.electronAPI.tasks.list();
-      const result: Record<string, string> = {};
-      for (const title of titles) {
-        const task = tasks.find((candidateTask) => candidateTask.title === title);
-        if (task) result[title] = task.id;
-      }
-      return result;
-    }, [`NoAutoResume-A-${runId}`, `NoAutoResume-B-${runId}`]);
-
-    taskAId = taskIds[`NoAutoResume-A-${runId}`];
-    taskBId = taskIds[`NoAutoResume-B-${runId}`];
-    expect(taskAId).toBeTruthy();
-    expect(taskBId).toBeTruthy();
-
-    // Move both tasks to Planning to spawn sessions
-    await moveTaskIpc(phase1Page, taskAId, planningId);
-    await moveTaskIpc(phase1Page, taskBId, planningId);
-
-    // Reload renderer to sync with DB after IPC-only moves
-    await phase1Page.reload();
-    await waitForBoard(phase1Page);
-
-    // Wait for both tasks to have running sessions via IPC. One shared 30s
-    // budget for the pair, and the observed state is returned so a timeout
-    // reports which task never started.
-    await expect
-      .poll(
-        async () => phase1Page.evaluate(
-          async (ids: { taskAId: string; taskBId: string }) => {
-            const sessions = await window.electronAPI.sessions.list();
-            return {
-              taskARunning: sessions.some(
-                (session) => session.taskId === ids.taskAId && session.status === 'running',
-              ),
-              taskBRunning: sessions.some(
-                (session) => session.taskId === ids.taskBId && session.status === 'running',
-              ),
-            };
-          },
-          { taskAId, taskBId },
-        ),
-        { timeout: 30000, intervals: [200, 500] },
-      )
-      .toEqual({ taskARunning: true, taskBRunning: true });
-
-    // Wait for task-specific SESSION markers. Poll per-task scrollback so we
-    // get the correct agent_session_id for each task without cross-task
-    // contamination (anti-pattern 3: combined scrollback matches the first
-    // task's marker and returns before the second task outputs anything).
-    async function waitForTaskSessionMarker(taskId: string): Promise<string> {
-      const startTime = Date.now();
-      while (Date.now() - startTime < 20000) {
-        const scrollback = await phase1Page.evaluate(async (id: string) => {
-          const sessions = await window.electronAPI.sessions.list();
-          const taskSession = sessions.find(
-            (session) => session.taskId === id && session.status === 'running',
-          );
-          if (!taskSession) return '';
-          return window.electronAPI.sessions.getScrollback(taskSession.id);
-        }, taskId);
-        const match = scrollback.match(/MOCK_CLAUDE_SESSION:([a-f0-9-]+)/);
-        if (match) return match[1];
-        await phase1Page.waitForTimeout(300);
-      }
-      throw new Error(`Timed out waiting for MOCK_CLAUDE_SESSION in scrollback for task ${taskId}`);
+      // Nobody paused this one, so a move starts it. A quit once counted as a pause by the user.
+      const { planning, done } = await getSwimlaneIds(page);
+      await moveTaskIpc(page, moved.taskId, done);
+      await expect.poll(() => isArchived(page, moved.taskId), { timeout: 10_000 }).toBe(true);
+      await unarchive(page, moved.taskId, planning);
+      await waitForTaskSession(page, moved.taskId, 20_000);
+      await expect.poll(() => taskText(page, moved.taskId), { timeout: 30_000 }).toContain(`MOCK_CLAUDE_RESUMED:${moved.conversation}`);
+    } finally {
+      await closeApp(app);
+      cleanupTempProject(suite);
+      cleanupTestDataDir(suite);
     }
-
-    taskAOriginalSessionId = await waitForTaskSessionMarker(taskAId);
-    expect(taskAOriginalSessionId).toBeTruthy();
-
-    taskBOriginalSessionId = await waitForTaskSessionMarker(taskBId);
-    expect(taskBOriginalSessionId).toBeTruthy();
-
-    // Close the app - triggers syncShutdownCleanup which marks sessions
-    // 'suspended' + 'system' and clears task.session_id
-    //
-    // The shutdown is synchronous but process teardown can trail it on Windows,
-    // so wait for the old process to be gone, not a guessed pause: phase 2
-    // reuses this data dir.
-    await closeAppAndWaitForExit(phase1App);
-
-    // Re-write config so launchApp's merge doesn't strip autoResumeSessionsOnRestart
-    writeTestConfigNoAutoResume(noAutoResumeDataDir);
-
-    // ── Phase 2: second launch ─────────────────────────────────────────────
-    // With autoResumeSessionsOnRestart=false, resume-suspended.ts should NOT
-    // spawn sessions automatically. It registers suspended placeholders instead.
-    const phase2 = await launchApp({ dataDir: noAutoResumeDataDir });
-    app2 = phase2.app;
-    page2 = phase2.page;
-
-    // Re-open the project (same mechanism as createProject)
-    await page2.evaluate((projectPath) => window.electronAPI.projects.openByPath(projectPath), noAutoResumeTmpDir);
-    await page2.reload();
-    await waitForBoard(page2);
-
-    // Wait for the project board to show both task titles
-    await page2.waitForFunction(
-      (titles: string[]) => {
-        const text = document.querySelector('[data-swimlane-name="Planning"]')?.textContent ?? '';
-        return titles.every((title) => text.includes(title));
-      },
-      [`NoAutoResume-A-${runId}`, `NoAutoResume-B-${runId}`],
-      { timeout: 20000 },
-    );
-
-    // Verify both tasks have a SUSPENDED (not running) session after restart.
-    // resume-suspended.ts should have registered placeholders, not live PTYs.
-    await expect
-      .poll(
-        async () => page2.evaluate(
-          async (ids: { taskAId: string; taskBId: string }) => {
-            const sessions = await window.electronAPI.sessions.list();
-            return {
-              taskASuspended: sessions.some(
-                (session) => session.taskId === ids.taskAId && session.status === 'suspended',
-              ),
-              taskBSuspended: sessions.some(
-                (session) => session.taskId === ids.taskBId && session.status === 'suspended',
-              ),
-            };
-          },
-          { taskAId, taskBId },
-        ),
-        { timeout: 15000, intervals: [200, 500] },
-      )
-      .toEqual({ taskASuspended: true, taskBSuspended: true });
-
-    // Both tasks now have suspended placeholders registered by resume-suspended.ts.
-    // The test cases verify the user-visible behavior: resume-button click succeeds
-    // and drag Done → Executing auto-spawns correctly.
-    //
-    // NOTE: autoSpawnTasks runs after resumeSuspendedSessions (chained .then()
-    // in projects.ts). For the tests to pass, autoSpawnTasks must NOT re-spawn
-    // system-suspended tasks. The fix requires autoSpawnTasks to check
-    // sessionManager.hasSessionForTask(task.id) before spawning, so that
-    // suspended placeholders registered by resumeSuspendedSessions are respected.
-  });
-
-  test.afterAll(async () => {
-    await closeApp(app2);
-    cleanupTempProject(`${TEST_NAME}-no-auto-resume`);
-    cleanupTestDataDir(`${TEST_NAME}-no-auto-resume`);
-  });
-
-  test('Resume button click after restart resumes session with --resume and matching agent_session_id', async () => {
-    // Resume + scrollback waits cumulative >30s.
-    test.slow();
-    // Precondition: task A has a suspended session (verified in beforeAll).
-    // Call SESSION_RESUME via IPC - this is what the "Resume session" button calls.
-    // Before the fix, this threw "Task <id> already has an active session" because
-    // task.session_id was still pointing at the dead PTY from the previous launch.
-    await page2.evaluate(async (id: string) => {
-      await window.electronAPI.sessions.resume(id);
-    }, taskAId);
-
-    // Wait for a running session for task A specifically
-    await waitForTaskSession(page2, taskAId, 20000);
-
-    // Wait for mock Claude to output RESUMED marker with the correct session ID.
-    // This proves --resume <agentSessionId> was passed (not --session-id).
-    const scrollback = await waitForScrollback(page2, 'MOCK_CLAUDE_RESUMED:', 30000);
-    const resumedSessionId = extractSessionId(scrollback, 'RESUMED');
-    expect(resumedSessionId).toBeTruthy();
-    expect(resumedSessionId).toBe(taskAOriginalSessionId);
-
-    // Verify task.session_id is now populated (session is live)
-    await expect.poll(
-      async () => {
-        return page2.evaluate(async (id: string) => {
-          const tasks = await window.electronAPI.tasks.list();
-          const task = tasks.find((candidateTask) => candidateTask.id === id);
-          return task?.session_id ?? null;
-        }, taskAId);
-      },
-      { timeout: 5000 },
-    ).not.toBeNull();
-  });
-
-  test('Drag Done → Executing after restart auto-spawns with --resume (suspended_by=system does not block)', async () => {
-    // 30s expect.poll + scrollback waits exceed the 30s default.
-    test.slow();
-    // Precondition: task B has a suspended session with suspended_by='system'
-    // (set by the new shutdown.ts path). Before the fix, shutdown.ts was writing
-    // suspended_by='user', which caused spawnAgent to skip auto-spawn on column move.
-
-    // Move task B to Done (should suspend/kill the placeholder, task stays archived)
-    await moveTaskIpc(page2, taskBId, doneId);
-
-    // Wait for task B to be archived (moved to Done archives it)
-    await expect.poll(
-      async () => {
-        return page2.evaluate(async (id: string) => {
-          const archivedTasks = await window.electronAPI.tasks.listArchived();
-          return archivedTasks.some((archivedTask) => archivedTask.id === id);
-        }, taskBId);
-      },
-      { timeout: 10000 },
-    ).toBe(true);
-
-    // Unarchive back to Planning - this should auto-spawn the session because
-    // the record's suspended_by is 'system' (not 'user'), so spawnAgent's
-    // user-pause guard does NOT block it.
-    await page2.evaluate(
-      async (ids: { taskBId: string; planningId: string }) => {
-        await window.electronAPI.tasks.unarchive({ id: ids.taskBId, targetSwimlaneId: ids.planningId });
-      },
-      { taskBId, planningId },
-    );
-
-    // Wait for task B to have a running session after unarchive
-    await waitForTaskSession(page2, taskBId, 20000);
-
-    // Wait for the RESUMED marker specific to task B's original agent_session_id.
-    // We poll task B's session scrollback directly rather than all sessions to
-    // avoid anti-pattern 3: task A (resumed in the previous test) already has
-    // MOCK_CLAUDE_RESUMED: in its scrollback, which would cause the combined
-    // scrollback poll to return immediately with the wrong session ID.
-    const expectedMarker = `MOCK_CLAUDE_RESUMED:${taskBOriginalSessionId}`;
-    await expect.poll(
-      async () => {
-        return page2.evaluate(async (ids: { taskBId: string; expectedMarker: string }) => {
-          const sessions = await window.electronAPI.sessions.list();
-          const taskBSessions = sessions.filter((session) => session.taskId === ids.taskBId);
-          for (const session of taskBSessions) {
-            const scrollback = await window.electronAPI.sessions.getScrollback(session.id);
-            if (scrollback.includes(ids.expectedMarker)) return true;
-          }
-          return false;
-        }, { taskBId, expectedMarker });
-      },
-      { timeout: 30000, intervals: [500, 500, 500, 1000, 1000] },
-    ).toBe(true);
   });
 });
