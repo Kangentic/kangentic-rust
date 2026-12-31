@@ -1,5 +1,5 @@
-<!-- readme-translation source-blob=261a3f50a461ba8a89aa7bdc36b0d99f1783e7c3 -->
-> 이 문서는 `261a3f5` 시점의 [README.md](../README.md)를 기계 번역한 것입니다. 영어 버전이 정본입니다.
+<!-- readme-translation source-blob=4a7f30c3b9c0e8121675feffb0dfc734fe2d3d05 -->
+> 이 문서는 `4a7f30c` 시점의 [README.md](../README.md)를 기계 번역한 것입니다. 영어 버전이 정본입니다.
 
 <p align="center">
   <a href="https://www.kangentic.com"><img src="https://raw.githubusercontent.com/Kangentic/branding/main/resources/web/logo.png" alt="Kangentic 로고" width="96" /></a>
@@ -146,18 +146,23 @@ Kangentic의 인터페이스는 이 페이지 상단에 나열된 각 언어로 
 
 ## 설명서
 
-[빠른 시작](https://www.kangentic.com/getting-started/)부터 시작한 다음, 열, 자동화, 워크플로, MCP 서버 및 구성에 대한 내용은 [설명서](https://www.kangentic.com/overview/)를 참조하세요.
+[빠른 시작](https://www.kangentic.com/getting-started/)부터 시작한 다음, 열, 자동화, 워크플로, MCP 서버 및 구성에 대한 내용은 [설명서](https://www.kangentic.com/overview/)를 참조하세요. 앱의 내부 동작 방식은 [`docs/`](../docs/index.md)에 있습니다.
 
 ## 개발
 
-소스에서 빌드하려면 Node.js 22.14 이상 또는 24 이상이 필요합니다.
+소스에서 빌드하려면 Rust 1.93 이상과 Node.js 22.14 이상 또는 24 이상이 필요합니다. 그 밖에 필요한 것과 앱이 임시 프로젝트만 여는 이유는 [CONTRIBUTING.md](../CONTRIBUTING.md#getting-started)에 나와 있습니다.
 
 ```bash
-git clone https://github.com/Kangentic/kangentic.git
-cd kangentic
-npm install
-npm start
+git clone https://github.com/Kangentic/kangentic-rust.git
+cd kangentic-rust
+npm ci
+node scripts/port-preview.mjs --live   # opens the app, and shows your edits in it
+cargo test -p kangentic-shared-domain  # the tests of one crate
 ```
+
+처음 시작할 때는 `dx`와 Tailwind 때문에 두 번 멈추며, 각각을 구하는 방법을 출력합니다. 소스에서 빌드한 앱은 사용 이벤트와 오류 보고서를 보내지 않습니다.
+
+앱은 [`crates/`](../crates/README.md)에 있습니다. `app`은 프로그램, `main`은 창 뒤에서 실행되는 부분, `renderer`는 화면입니다. `src/`는 이 앱이 대체하는 Electron 앱이며, 비교를 위해 그대로 두었습니다. 나머지는 [개발자 가이드](../docs/contributing/developer-guide.md)에 있습니다.
 
 ## 기여
 
@@ -174,3 +179,5 @@ npm start
 ## 라이선스
 
 [AGPL-3.0](../LICENSE). 상용 라이선스가 필요하면 licensing@kangentic.com으로 이메일을 보내세요.
+
+다른 저작자의 코드, 글꼴 및 아이콘에는 각각의 라이선스가 적용되며, 목록은 [THIRD_PARTY_NOTICES](../THIRD_PARTY_NOTICES)에 있습니다. 다른 회사의 이름과 로고는 해당 소유자의 자산이며 제품을 지칭하기 위해서만 표시됩니다.

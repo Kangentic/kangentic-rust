@@ -1,5 +1,5 @@
-<!-- readme-translation source-blob=261a3f50a461ba8a89aa7bdc36b0d99f1783e7c3 -->
-> Ez a(z) [README.md](../README.md) gépi fordítása a(z) `261a3f5` változat alapján. Az angol nyelvű változat az irányadó.
+<!-- readme-translation source-blob=4a7f30c3b9c0e8121675feffb0dfc734fe2d3d05 -->
+> Ez a(z) [README.md](../README.md) gépi fordítása a(z) `4a7f30c` változat alapján. Az angol nyelvű változat az irányadó.
 
 <p align="center">
   <a href="https://www.kangentic.com"><img src="https://raw.githubusercontent.com/Kangentic/branding/main/resources/web/logo.png" alt="Kangentic logó" width="96" /></a>
@@ -146,18 +146,23 @@ A kiadott buildek alapértelmezés szerint névtelen használati eseményeket (U
 
 ## Dokumentáció
 
-Kezdje a [gyors kezdéssel](https://www.kangentic.com/getting-started/), majd folytassa a [dokumentációval](https://www.kangentic.com/overview/), amely az oszlopokat, az automatizálásokat, a munkafolyamatokat, az MCP-kiszolgálót és a konfigurációt ismerteti.
+Kezdje a [gyors kezdéssel](https://www.kangentic.com/getting-started/), majd folytassa a [dokumentációval](https://www.kangentic.com/overview/), amely az oszlopokat, az automatizálásokat, a munkafolyamatokat, az MCP-kiszolgálót és a konfigurációt ismerteti. Az alkalmazás belső működését a [`docs/`](../docs/index.md) írja le.
 
 ## Fejlesztés
 
-A forráskódból való buildeléshez Node.js 22.14 vagy újabb, illetve 24 vagy újabb szükséges.
+A forráskódból való buildeléshez Rust 1.93 vagy újabb, valamint Node.js 22.14 vagy újabb, illetve 24 vagy újabb szükséges. A [CONTRIBUTING.md](../CONTRIBUTING.md#getting-started) leírja, mi kell még, és miért csak eldobható projekteket nyit meg az alkalmazás.
 
 ```bash
-git clone https://github.com/Kangentic/kangentic.git
-cd kangentic
-npm install
-npm start
+git clone https://github.com/Kangentic/kangentic-rust.git
+cd kangentic-rust
+npm ci
+node scripts/port-preview.mjs --live   # opens the app, and shows your edits in it
+cargo test -p kangentic-shared-domain  # the tests of one crate
 ```
+
+Az első indítás kétszer megáll, a `dx` és a Tailwind miatt, és kiírja, hogyan szerezhetők be. A forráskódból buildelt alkalmazás nem küld használati eseményeket és hibajelentéseket.
+
+Az alkalmazás a [`crates/`](../crates/README.md) mappában van: az `app` a program, a `main` az, ami az ablak mögött fut, a `renderer` a képernyők. Az `src/` az Electron-alkalmazás, amelyet felvált, változatlanul, összehasonlításhoz. A többit a [fejlesztői útmutató](../docs/contributing/developer-guide.md) tartalmazza.
 
 ## Közreműködés
 
@@ -174,3 +179,5 @@ Biztonsági probléma bejelentéséhez lásd: [SECURITY.md](../SECURITY.md).
 ## Licenc
 
 [AGPL-3.0](../LICENSE). Kereskedelmi licencért írjon a licensing@kangentic.com címre.
+
+Mások kódja, betűtípusai és ikonjai megtartják saját licencüket, ezeket a [THIRD_PARTY_NOTICES](../THIRD_PARTY_NOTICES) sorolja fel. Más cégek neve és logója a tulajdonosukat illeti, és csak a termékeik megnevezésére szerepel.

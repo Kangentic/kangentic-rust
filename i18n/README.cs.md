@@ -1,5 +1,5 @@
-<!-- readme-translation source-blob=261a3f50a461ba8a89aa7bdc36b0d99f1783e7c3 -->
-> Toto je strojový překlad souboru [README.md](../README.md) v revizi `261a3f5`. Rozhodující je anglická verze.
+<!-- readme-translation source-blob=4a7f30c3b9c0e8121675feffb0dfc734fe2d3d05 -->
+> Toto je strojový překlad souboru [README.md](../README.md) v revizi `4a7f30c`. Rozhodující je anglická verze.
 
 <p align="center">
   <a href="https://www.kangentic.com"><img src="https://raw.githubusercontent.com/Kangentic/branding/main/resources/web/logo.png" alt="Logo Kangentic" width="96" /></a>
@@ -146,18 +146,23 @@ Vydaná sestavení ve výchozím nastavení odesílají anonymní události o po
 
 ## Dokumentace
 
-Začněte [rychlým startem](https://www.kangentic.com/getting-started/) a pokračujte [dokumentací](https://www.kangentic.com/overview/) ke sloupcům, automatizacím, pracovním postupům, serveru MCP a konfiguraci.
+Začněte [rychlým startem](https://www.kangentic.com/getting-started/) a pokračujte [dokumentací](https://www.kangentic.com/overview/) ke sloupcům, automatizacím, pracovním postupům, serveru MCP a konfiguraci. Jak aplikace funguje uvnitř, popisuje [`docs/`](../docs/index.md).
 
 ## Vývoj
 
-Sestavení ze zdrojového kódu vyžaduje Node.js 22.14 nebo novější, případně 24 nebo novější.
+Sestavení ze zdrojového kódu vyžaduje Rust 1.93 nebo novější a Node.js 22.14 nebo novější, případně 24 nebo novější. [CONTRIBUTING.md](../CONTRIBUTING.md#getting-started) uvádí, co dalšího je potřeba a proč aplikace otevírá jen projekty na zahození.
 
 ```bash
-git clone https://github.com/Kangentic/kangentic.git
-cd kangentic
-npm install
-npm start
+git clone https://github.com/Kangentic/kangentic-rust.git
+cd kangentic-rust
+npm ci
+node scripts/port-preview.mjs --live   # opens the app, and shows your edits in it
+cargo test -p kangentic-shared-domain  # the tests of one crate
 ```
+
+První spuštění se dvakrát zastaví, kvůli `dx` a kvůli Tailwind, a vypíše, jak každý z nich získat. Aplikace sestavená ze zdrojového kódu neodesílá žádné události o používání ani hlášení o chybách.
+
+Aplikace je v [`crates/`](../crates/README.md): `app` je program, `main` to, co běží za oknem, a `renderer` obrazovky. `src/` je aplikace v Electronu, kterou nahrazuje, beze změny, pro porovnání. Zbytek najdete v [příručce pro vývojáře](../docs/contributing/developer-guide.md).
 
 ## Přispívání
 
@@ -174,3 +179,5 @@ Pokud chcete nahlásit problém se zabezpečením, postupujte podle [SECURITY.md
 ## Licence
 
 [AGPL-3.0](../LICENSE). O komerční licenci napište na licensing@kangentic.com.
+
+Kód, písma a ikony jiných autorů si ponechávají vlastní licence, uvedené v [THIRD_PARTY_NOTICES](../THIRD_PARTY_NOTICES). Názvy a loga jiných společností patří jejich vlastníkům a jsou zobrazeny jen k označení jejich produktů.

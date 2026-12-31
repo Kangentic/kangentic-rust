@@ -1,5 +1,5 @@
-<!-- readme-translation source-blob=261a3f50a461ba8a89aa7bdc36b0d99f1783e7c3 -->
-> Dies ist eine maschinelle Übersetzung von [README.md](../README.md) mit Stand `261a3f5`. Maßgeblich ist die englische Version.
+<!-- readme-translation source-blob=4a7f30c3b9c0e8121675feffb0dfc734fe2d3d05 -->
+> Dies ist eine maschinelle Übersetzung von [README.md](../README.md) mit Stand `4a7f30c`. Maßgeblich ist die englische Version.
 
 <p align="center">
   <a href="https://www.kangentic.com"><img src="https://raw.githubusercontent.com/Kangentic/branding/main/resources/web/logo.png" alt="Kangentic-Logo" width="96" /></a>
@@ -146,18 +146,23 @@ Release-Builds senden standardmäßig anonyme Nutzungsereignisse (Umami) und Feh
 
 ## Dokumentation
 
-Beginnen Sie mit dem [Schnellstart](https://www.kangentic.com/getting-started/) und lesen Sie dann die [Dokumentation](https://www.kangentic.com/overview/) zu Spalten, Automatisierungen, Workflows, dem MCP-Server und der Konfiguration.
+Beginnen Sie mit dem [Schnellstart](https://www.kangentic.com/getting-started/) und lesen Sie dann die [Dokumentation](https://www.kangentic.com/overview/) zu Spalten, Automatisierungen, Workflows, dem MCP-Server und der Konfiguration. Wie die App innen funktioniert, steht in [`docs/`](../docs/index.md).
 
 ## Entwicklung
 
-Zum Erstellen aus dem Quellcode ist Node.js 22.14 oder höher bzw. 24 oder höher erforderlich.
+Zum Erstellen aus dem Quellcode sind Rust 1.93 oder höher und Node.js 22.14 oder höher bzw. 24 oder höher erforderlich. [CONTRIBUTING.md](../CONTRIBUTING.md#getting-started) nennt, was sonst noch nötig ist und warum die App nur Wegwerfprojekte öffnet.
 
 ```bash
-git clone https://github.com/Kangentic/kangentic.git
-cd kangentic
-npm install
-npm start
+git clone https://github.com/Kangentic/kangentic-rust.git
+cd kangentic-rust
+npm ci
+node scripts/port-preview.mjs --live   # opens the app, and shows your edits in it
+cargo test -p kangentic-shared-domain  # the tests of one crate
 ```
+
+Der erste Start hält zweimal an, für `dx` und für Tailwind, und gibt aus, wie Sie beides bekommen. Eine aus dem Quellcode erstellte App sendet keine Nutzungsereignisse und keine Fehlerberichte.
+
+Die App liegt in [`crates/`](../crates/README.md): `app` ist das Programm, `main` das, was hinter dem Fenster läuft, `renderer` die Oberfläche. `src/` ist die Electron-App, die sie ersetzt, unverändert und zum Vergleich. Alles Weitere steht im [Entwicklerhandbuch](../docs/contributing/developer-guide.md).
 
 ## Mitwirken
 
@@ -174,3 +179,5 @@ Informationen zum Melden eines Sicherheitsproblems finden Sie in [SECURITY.md](.
 ## Lizenz
 
 [AGPL-3.0](../LICENSE). Für eine kommerzielle Lizenz senden Sie eine E-Mail an licensing@kangentic.com.
+
+Code, Schriften und Symbole anderer behalten ihre eigenen Lizenzen, die in [THIRD_PARTY_NOTICES](../THIRD_PARTY_NOTICES) aufgeführt sind. Die Namen und Logos anderer Unternehmen gehören ihren Inhabern und werden nur gezeigt, um deren Produkte zu benennen.

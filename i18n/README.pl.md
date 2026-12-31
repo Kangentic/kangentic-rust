@@ -1,5 +1,5 @@
-<!-- readme-translation source-blob=261a3f50a461ba8a89aa7bdc36b0d99f1783e7c3 -->
-> To jest tłumaczenie maszynowe pliku [README.md](../README.md) w wersji `261a3f5`. Wersją kanoniczną jest wersja angielska.
+<!-- readme-translation source-blob=4a7f30c3b9c0e8121675feffb0dfc734fe2d3d05 -->
+> To jest tłumaczenie maszynowe pliku [README.md](../README.md) w wersji `4a7f30c`. Wersją kanoniczną jest wersja angielska.
 
 <p align="center">
   <a href="https://www.kangentic.com"><img src="https://raw.githubusercontent.com/Kangentic/branding/main/resources/web/logo.png" alt="Logo Kangentic" width="96" /></a>
@@ -146,18 +146,23 @@ Kompilacje wydań domyślnie wysyłają anonimowe zdarzenia użycia (Umami) i ra
 
 ## Dokumentacja
 
-Zacznij od [szybkiego startu](https://www.kangentic.com/getting-started/), a potem przejdź do [dokumentacji](https://www.kangentic.com/overview/), która opisuje kolumny, automatyzacje, przepływy pracy, serwer MCP i konfigurację.
+Zacznij od [szybkiego startu](https://www.kangentic.com/getting-started/), a potem przejdź do [dokumentacji](https://www.kangentic.com/overview/), która opisuje kolumny, automatyzacje, przepływy pracy, serwer MCP i konfigurację. Jak aplikacja działa od środka, opisuje [`docs/`](../docs/index.md).
 
 ## Programowanie
 
-Kompilacja ze źródeł wymaga Node.js 22.14 lub nowszego albo 24 lub nowszego.
+Kompilacja ze źródeł wymaga Rust 1.93 lub nowszego oraz Node.js 22.14 lub nowszego albo 24 lub nowszego. [CONTRIBUTING.md](../CONTRIBUTING.md#getting-started) podaje, co jeszcze jest potrzebne i dlaczego aplikacja otwiera tylko projekty tymczasowe.
 
 ```bash
-git clone https://github.com/Kangentic/kangentic.git
-cd kangentic
-npm install
-npm start
+git clone https://github.com/Kangentic/kangentic-rust.git
+cd kangentic-rust
+npm ci
+node scripts/port-preview.mjs --live   # opens the app, and shows your edits in it
+cargo test -p kangentic-shared-domain  # the tests of one crate
 ```
+
+Pierwsze uruchomienie zatrzymuje się dwa razy, z powodu `dx` i Tailwind, i wyświetla, jak zdobyć każde z nich. Aplikacja skompilowana ze źródeł nie wysyła zdarzeń użycia ani raportów o błędach.
+
+Aplikacja znajduje się w [`crates/`](../crates/README.md): `app` to program, `main` to, co działa za oknem, a `renderer` to ekrany. `src/` to aplikacja Electron, którą zastępuje, niezmieniona, do porównania. Resztę zawiera [przewodnik dla programistów](../docs/contributing/developer-guide.md).
 
 ## Współtworzenie
 
@@ -174,3 +179,5 @@ Aby zgłosić problem z bezpieczeństwem, zobacz [SECURITY.md](../SECURITY.md).
 ## Licencja
 
 [AGPL-3.0](../LICENSE). W sprawie licencji komercyjnej napisz na adres licensing@kangentic.com.
+
+Kod, czcionki i ikony innych autorów zachowują własne licencje, wymienione w [THIRD_PARTY_NOTICES](../THIRD_PARTY_NOTICES). Nazwy i logo innych firm należą do ich właścicieli i są pokazywane tylko po to, by wskazać ich produkty.
