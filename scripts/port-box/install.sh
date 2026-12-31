@@ -5,6 +5,8 @@
 #   install.sh fetch deb|rpm   with a network: installs the package with all that it asks for, looks for libraries that are
 #                              still missing, takes it away, and only then installs what the check itself needs
 #   install.sh play deb|rpm    without a network: installs it again, drives its window and its panes, and takes it away
+#   install.sh move deb|rpm    without a network, for `port-box.mjs moves`: installs the 0.74.0 of /box/in/old, which then updates
+#                              itself to the package as it does at a person, and takes that away
 set -euo pipefail
 
 what=$1 kind=$2
@@ -22,6 +24,9 @@ if [ "$kind" = deb ]; then
 else
   name=$(rpm --query --package --queryformat '%{NAME}' "$package")
 fi
+
+# An installed 0.74.0 under the names of the port, for `move`.
+old=$(find /box/in/old -name "*.$kind" 2>/dev/null || true)
 
 # What a person types is a link to the program, which lies with the files of the app.
 program=/usr/bin/$name
@@ -103,6 +108,16 @@ if [ "$what" = fetch ]; then
       ca-certificates curl git xz tar procps-ng util-linux xorg-x11-server-Xvfb xorg-x11-xauth dbus-daemon openbox \
       xwininfo xdotool > /dev/null
   fi
+  if [ -n "$old" ]; then
+    # Only for what it asks for, which stays.
+    if [ "$kind" = deb ]; then
+      apt-get install -y -qq "$old" sudo gnome-keyring > /tmp/install.txt 2>&1 || { tail -40 /tmp/install.txt; fail "apt does not install 0.74.0"; }
+      apt-get remove -y -qq "$name" > /dev/null
+    else
+      dnf install -y -q --nogpgcheck "$old" sudo gnome-keyring > /tmp/install.txt 2>&1 || { tail -40 /tmp/install.txt; fail "dnf does not install 0.74.0"; }
+      dnf remove -y -q --setopt=clean_requirements_on_remove=False "$name" > /dev/null
+    fi
+  fi
   curl -fsSL --retry 3 "https://nodejs.org/dist/v$NODE/node-v$NODE-linux-x64.tar.xz" -o /tmp/node.tar.xz
   echo "$NODE_SHA256  /tmp/node.tar.xz" | sha256sum --check --quiet
   tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 --no-same-owner
@@ -111,6 +126,72 @@ if [ "$what" = fetch ]; then
   # scripts/port-spec/box.mjs looks for it, before it lets a script drive a window, and so does the browser of the app.
   echo 'The container of `port-box.mjs install`.' > /etc/kangentic-port-box-install
   rm -rf /tmp/*
+  exit 0
+fi
+
+version_of_installed() {
+  if [ "$kind" = deb ]; then dpkg-query --show --showformat '${Version}' "$name"; else rpm --query --queryformat '%{VERSION}' "$name"; fi
+}
+
+if [ "$what" = move ]; then
+  [ -f "$old" ] || fail "there is not one package of 0.74.0: $old"
+  if [ "$kind" = deb ]; then
+    version=$(dpkg-deb --field "$package" Version)
+    dpkg --install "$old" > /dev/null
+  else
+    version=$(rpm --query --package --queryformat '%{VERSION}' "$package")
+    rpm --install --nosignature "$old"
+    # An update asks every source of packages for news, and there is no network.
+    sed -i 's/^enabled=1/enabled=0/' /etc/yum.repos.d/*.repo
+  fi
+  before=$(version_of_installed)
+  [ "$before" != "$version" ] || fail "both packages have the version $version, and nobody updates to the one that is there"
+  mapfile -t places < <(files | grep -E '^/opt/[^/]+$')
+  [ "${#places[@]}" = 1 ] || fail "0.74.0 is not in one folder of /opt: ${places[*]}"
+  place=${places[0]}
+  say "installed $before in $place"
+  # A plain Ubuntu lets the app shut its pages in through a profile of AppArmor, which no container has.
+  chmod 4755 "$place/chrome-sandbox"
+
+  # The dialog that asks for a password, answered.
+  echo 'dev ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/dev
+  chmod 440 /etc/sudoers.d/dev
+  install -m 666 /dev/null /box/work/asked.txt
+  cat > /usr/local/bin/pkexec <<'PKEXEC'
+#!/bin/bash
+[ "$1" != --disable-internal-agent ] || shift
+echo "$*" >> /box/work/asked.txt
+exec sudo --non-interactive "$@"
+PKEXEC
+  chmod 755 /usr/local/bin/pkexec
+
+  cat > /tmp/move.sh <<'MOVE'
+set -eu
+cd /box/in/checkout
+openbox > /dev/null 2>&1 &
+exec node scripts/port-box/move.mjs "$@"
+MOVE
+  status=0
+  runuser -u dev -- env HOME=/home/dev XDG_CURRENT_DESKTOP=GNOME xvfb-run -a -s '-screen 0 1920x1200x24' dbus-run-session -- \
+    bash /tmp/move.sh "$place/$name" "$version" || status=$?
+  say "what asked for a password: $(cat /box/work/asked.txt)"
+  [ "$status" = 0 ] || fail "the update ended with $status"
+
+  [ "$(version_of_installed)" = "$version" ] || fail "the system has $(version_of_installed), and not $version"
+  find_folder
+  check_sandbox
+  [ "$(readlink --canonicalize-existing "$place/$name")" = "$folder/$name" ] || fail "$place/$name does not lead to the new program"
+  if [ "$kind" = deb ] && update-alternatives --query "$name" > /dev/null 2>&1; then fail "the command of 0.74.0 is still an alternative"; fi
+  [ ! -e "/etc/apparmor.d/$name" ] || fail "the AppArmor profile of 0.74.0 is still there"
+  [ "$(find "$place" -mindepth 1)" = "$place/$name" ] || fail "files of 0.74.0 are left: $(find "$place" -mindepth 1 | head)"
+  say "0.74.0 is gone, and both its command and its program lead to $folder"
+
+  files > /tmp/files.txt
+  if [ "$kind" = deb ]; then dpkg --remove "$name" > /dev/null; else rpm --erase "$name"; fi
+  check_gone
+  [ ! -e "$program" ] && [ ! -L "$program" ] || fail "$program is left"
+  [ ! -e "$place" ] || fail "$place is left"
+  echo "== $kind: passed"
   exit 0
 fi
 

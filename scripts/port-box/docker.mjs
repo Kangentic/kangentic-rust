@@ -34,6 +34,8 @@ export const INSTALL_BASES = {
  * folder, volume, network or process of anything else.
  */
 const INSTALL_RIGHTS = ['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'FSETID', 'KILL', 'SETGID', 'SETUID', 'SYS_ADMIN', 'SYS_CHROOT'];
+/** What an update of an installed app takes beside them: `sudo` writes down who asked, and the place of the passwords locks its memory. */
+const MOVE_RIGHTS = ['AUDIT_WRITE', 'IPC_LOCK'];
 /** Holds the number of the script that made the container. */
 const SCRIPT = `${NAME}.script`;
 /** On a run that measures, so no other one starts beside it. */
@@ -73,8 +75,8 @@ function workMount(place, { PORT_BOX_WORK: folder, GITHUB_ACTIONS: isOnGitHub } 
 const HANDED_ON = ['RUSTC_WRAPPER', 'PORT_CI_SCCACHE', 'SCCACHE_DIR', 'SCCACHE_IDLE_TIMEOUT', 'PORT_BOX_JOBS'];
 const handedOn = (environment = process.env) => (environment.PORT_BOX_WORK ? HANDED_ON.filter((name) => environment[name]).flatMap((name) => ['--env', `${name}=${environment[name]}`]) : []);
 
-/** The arguments of `docker create`. `isSetup` makes an image, which only root can. `isInstall` installs a package. */
-export function createArguments({ image, command, hasNetwork = false, isSetup = false, isInstall = false, isAlone = false, place = NAME, script = process.pid, environment }) {
+/** The arguments of `docker create`. `isSetup` makes an image, which only root can. `isInstall` installs a package, and `isMove` updates one too. */
+export function createArguments({ image, command, hasNetwork = false, isSetup = false, isInstall = false, isMove = false, isAlone = false, place = NAME, script = process.pid, environment }) {
   const { memory, processors } = limits(environment);
   return [
     'create',
@@ -93,7 +95,7 @@ export function createArguments({ image, command, hasNetwork = false, isSetup = 
     // Chromium and Electron crash with the usual 64 MB.
     '--shm-size', '1g',
     '--network', hasNetwork ? 'bridge' : 'none',
-    ...(isInstall ? ['--pull', 'never', '--user', 'root', '--cap-drop', 'ALL', ...INSTALL_RIGHTS.flatMap((right) => ['--cap-add', right])] : []),
+    ...(isInstall ? ['--pull', 'never', '--user', 'root', '--cap-drop', 'ALL', ...[...INSTALL_RIGHTS, ...(isMove ? MOVE_RIGHTS : [])].flatMap((right) => ['--cap-add', right])] : []),
     ...(isSetup || isInstall ? [] : [
       '--pull', 'never',
       '--user', 'dev',

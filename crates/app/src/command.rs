@@ -184,6 +184,10 @@ impl Command {
                         return Err(AppError::UnknownArgument { argument });
                     }
                 }
+                // A shortcut, or the Electron app that starts itself again after an update to this one, can bring along a
+                // switch of its browser. That app passes over what it does not know. A word may be a command of
+                // another version, so one is refused.
+                (one, None) if !IS_DEV && one.starts_with("--") => {}
                 _ => return Err(AppError::UnknownArgument { argument }),
             }
         }
@@ -269,10 +273,9 @@ mod tests {
         };
         assert_eq!(parse("").unwrap(), window(false, false));
         assert_eq!(parse("--unfocused").unwrap(), window(true, false));
-        assert_eq!(
-            parse("--minimized").ok(),
-            IS_DEV.then(|| window(true, true))
-        );
+        // For users it is one of the switches that nobody knows.
+        let minimized = parse("--minimized").unwrap();
+        assert_eq!(minimized, window(IS_DEV, IS_DEV));
         let like_a_person = Command::Open {
             unfocused: true,
             minimized: false,
@@ -307,7 +310,7 @@ mod tests {
         let asked = |dry_run, only_here| Command::Clean { dry_run, only_here };
         assert_eq!(parse("clean").unwrap(), asked(false, false));
         assert_eq!(parse("clean --here --dry-run").unwrap(), asked(true, true));
-        assert!(parse("--dry-run").is_err());
+        assert_eq!(parse("--dry-run").is_err(), IS_DEV);
         assert_eq!(parse("preview-sweep").unwrap(), Command::PreviewSweep);
         assert_eq!(parse("terminals").unwrap(), Command::Terminals);
         assert_eq!(parse("search-worker").unwrap(), Command::SearchWorker);
@@ -386,6 +389,29 @@ mod tests {
         assert_eq!(both, (some("/b"), some("/repo")));
         assert_eq!(named(&["--cwd=/a=b", "--cwd=/c"]).1, some("/a=b"));
         assert_eq!(named(&["--cwd="]).1, None);
+    }
+
+    #[test]
+    fn a_window_of_a_user_opens_with_the_switches_of_the_electron_app() {
+        let line = "--user-data-dir=/a --disable-gpu --unfocused --cwd=/repo";
+        let named = Named {
+            data_dir: None,
+            project: Some("/repo".to_owned()),
+        };
+        let window = Command::Open {
+            unfocused: true,
+            minimized: false,
+            like_a_person: false,
+            named,
+        };
+        assert_eq!(parse(line).ok(), (!IS_DEV).then_some(window));
+        for line in [
+            "--disable-gpu lives",
+            "stop --disable-gpu",
+            "core 1f-2e --disable-gpu",
+        ] {
+            assert!(parse(line).is_err(), "{line}");
+        }
     }
 
     #[test]
