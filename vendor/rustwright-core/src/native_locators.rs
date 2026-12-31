@@ -82,6 +82,16 @@ pub struct RustwrightListener {
 /// Whether this build can report its use to the makers of the engine.
 pub const RUSTWRIGHT_SENDS_TELEMETRY: bool = cfg!(feature = "telemetry");
 
+/// Attaches to a browser that runs already, and hides from none of its pages that a program drives it. Closing it leaves the
+/// browser running.
+pub fn rustwright_connect_as_it_is(
+    endpoint: &str,
+    timeout: Duration,
+) -> RwResult<RustwrightBrowser> {
+    connect_browser_over_cdp_sanitized(endpoint.to_string(), Vec::new(), timeout, None, false)
+        .map(RustwrightBrowser::from_inner)
+}
+
 impl RustwrightBrowserContext {
     /// The id for commands to the browser, or `None` for the default context.
     pub fn context_id(&self) -> Option<&str> {

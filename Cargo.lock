@@ -6568,7 +6568,6 @@ dependencies = [
  "toml",
  "toml_datetime",
  "toml_parser",
- "tracing",
  "tracing-subscriber",
  "typenum",
  "url",
@@ -7323,10 +7322,15 @@ name = "kangentic-screen-tests"
 version = "0.74.0"
 dependencies = [
  "base64 0.23.1",
+ "futures-util",
  "kangentic-browser-page",
  "kangentic-library-features",
+ "kangentic-run-guard",
+ "rusqlite",
  "serde",
  "serde_json",
+ "tokio",
+ "tokio-tungstenite 0.30.0",
 ]
 
 [[package]]

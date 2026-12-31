@@ -14,6 +14,12 @@ import { fileURLToPath } from 'node:url';
 
 export const RUST_PROGRAM = 'crates/port-tools/screen-tests/tests';
 export const RUST_SCREENS = `${RUST_PROGRAM}/screens`;
+const WHOLE_PROGRAM = `${RUST_PROGRAM}/end_to_end`;
+/** Where the files of each tier are. Each tier has a program of its own, and `TARGETS` has its name. */
+export const RUST_FOLDERS = { ui: RUST_SCREENS, e2e: `${WHOLE_PROGRAM}/files` };
+const TARGETS = { ui: 'screens', e2e: 'end-to-end' };
+
+export const tierOf = (spec) => spec.split('/')[0];
 
 export const isRust = (spec) => spec.endsWith('.rs');
 
@@ -29,20 +35,20 @@ export function casesIn(text) {
 }
 
 /**
- * The files that a file of tests is made of, by its name: itself, its parts in the folder of that name, and all of each other file that one
+ * The files that a file of tests in `folder` is made of, by its name: itself, its parts in the folder of that name, and all of each other file that one
  * of them takes something from. Whoever keeps an answer for a file keeps it for these.
  */
-export function partsOf(root, name, seen = new Set()) {
-  const own = `${RUST_SCREENS}/${name}.rs`;
+export function partsOf(root, name, tests = RUST_SCREENS, seen = new Set()) {
+  const own = `${tests}/${name}.rs`;
   if (seen.has(own) || !fs.existsSync(path.join(root, own))) return [...seen];
   seen.add(own);
-  const folder = path.join(root, RUST_SCREENS, name);
+  const folder = path.join(root, tests, name);
   const inside = fs.existsSync(folder) ? fs.readdirSync(folder, { recursive: true }).filter((one) => one.endsWith('.rs')).sort() : [];
-  for (const one of inside) seen.add(`${RUST_SCREENS}/${name}/${one.replaceAll('\\', '/')}`);
-  for (const one of [own, ...inside.map((part) => `${RUST_SCREENS}/${name}/${part}`)]) {
+  for (const one of inside) seen.add(`${tests}/${name}/${one.replaceAll('\\', '/')}`);
+  for (const one of [own, ...inside.map((part) => `${tests}/${name}/${part}`)]) {
     // One `use` can name several of them in braces, and a name in there that is no file is left out.
     for (const [, other, several = ''] of fs.readFileSync(path.join(root, one), 'utf8').matchAll(/\bsuper::(?!super\b)(?:(\w+)|\{([^;]*)\};)/g)) {
-      for (const each of other ? [other] : several.match(/\w+/g) ?? []) partsOf(root, each, seen);
+      for (const each of other ? [other] : several.match(/\w+/g) ?? []) partsOf(root, each, tests, seen);
     }
   }
   return [...seen];
@@ -58,21 +64,25 @@ function takenIn(file) {
 /** What a file is played with beside the page: itself, its seeds, what lies around it in the program, and what drives the browser. */
 export function rustTextKey(root, file) {
   if (!fs.existsSync(file)) return null;
-  const parts = partsOf(root, path.basename(file, '.rs'));
-  const own = parts.filter((one) => path.posix.dirname(one) === RUST_SCREENS).map((one) => path.basename(one, '.rs'));
+  const tests = path.relative(root, path.dirname(file)).replaceAll('\\', '/');
+  const parts = partsOf(root, path.basename(file, '.rs'), tests);
+  const own = parts.filter((one) => path.posix.dirname(one) === tests).map((one) => path.basename(one, '.rs'));
   const inFolder = (folder, isWanted, options = {}) => fs.readdirSync(path.join(root, folder), { withFileTypes: true, ...options })
     .filter((entry) => entry.isFile() && isWanted(entry.name))
     .map((entry) => path.join(entry.parentPath, entry.name));
-  const seeds = `${RUST_SCREENS}/seeds`;
+  const seeds = `${tests}/seeds`;
   // The parts of what lies around the files, such as the scripts of `layout_change`. The demo is a program of its own.
   const around = fs.readdirSync(path.join(root, RUST_PROGRAM), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && !['screens', 'demo'].includes(entry.name))
+    .filter((entry) => entry.isDirectory() && !['screens', 'demo', 'end_to_end'].includes(entry.name))
     .map((entry) => `${RUST_PROGRAM}/${entry.name}`);
   const programs = [
     ...parts.map((one) => path.join(root, one)),
     // The list of all files changes with each new one, and no case with it.
     ...inFolder(RUST_PROGRAM, (name) => name !== 'screens.rs'),
     ...around.flatMap((folder) => inFolder(folder, () => true, { recursive: true })),
+    // What starts the programs, and the helpers. Not the files and their list.
+    ...(tests === RUST_FOLDERS.e2e ? inFolder(WHOLE_PROGRAM, (name) => name !== 'files.rs', { recursive: true }) : [])
+      .filter((one) => !path.relative(root, one).replaceAll('\\', '/').startsWith(`${tests}/`)),
   ];
   const files = [...new Set([
     ...programs,
@@ -85,10 +95,17 @@ export function rustTextKey(root, file) {
   return hash.digest('hex').slice(0, 16);
 }
 
-/** Builds one of the programs and gives back where it is. `PORT_SPEC_TESTS` names one of the screens that another computer has built. */
+/** Names a program that another computer has built. */
+const BUILT_ELSEWHERE = { screens: 'PORT_SPEC_TESTS', 'end-to-end': 'PORT_SPEC_END_TO_END_TESTS' };
+
+/** The program that plays the files of a tier. */
+export const programOfTier = (root, tier) => rustProgram(root, TARGETS[tier]);
+
+/** Builds one of the programs and gives back where it is. */
 export function rustProgram(root, target = 'screens') {
-  if (process.env.PORT_SPEC_TESTS && target === 'screens') {
-    const given = path.resolve(process.env.PORT_SPEC_TESTS);
+  const elsewhere = process.env[BUILT_ELSEWHERE[target]];
+  if (elsewhere) {
+    const given = path.resolve(elsewhere);
     // An artifact of GitHub keeps no permissions.
     if (process.platform !== 'win32') fs.chmodSync(given, 0o755);
     return given;
@@ -130,7 +147,8 @@ export async function playRust({ root, program, specs, fileOf, output, workers, 
       PORT_SPEC_FILES: list,
       PORT_SPEC_OUTPUT: output,
       PORT_SPEC_WORKERS: String(workers),
-      PORT_SPEC_DATE_SHIFT: String(new Date(environment.PORT_SPEC_DATE).getTime() - Date.now()),
+      // A whole program lives on the date of the computer.
+      PORT_SPEC_DATE_SHIFT: environment.PORT_SPEC_DATE ? String(new Date(environment.PORT_SPEC_DATE).getTime() - Date.now()) : 'none',
       PORT_SPEC_CHROMIUM: chromiumProgram(root),
       // Our build of the engine has no code that reports its use. These two ask for the same.
       DO_NOT_TRACK: '1',

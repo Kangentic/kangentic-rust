@@ -9,9 +9,15 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { FROM_A_COPY } from '../port-run-copy.mjs';
+import { installWindow } from './box-page.mjs';
 import { isTestBox } from './box.mjs';
 import { VM_MARK } from './end-to-end.mjs';
-import { helpersOf } from './files.mjs';
+import { fileOf, helpersOf } from './files.mjs';
+import { bridgeScript } from './page-bridge.mjs';
+import { isRust, playRust, programOfTier } from './rust-screens.mjs';
+import { startServer } from './serve.mjs';
+import { readShapes } from './shapes.mjs';
+import { readTable } from './table.mjs';
 
 const NAME = process.platform === 'win32' ? 'kangentic-app.exe' : 'kangentic-app';
 /** The rig's own scripts a program is played with. */
@@ -62,7 +68,41 @@ function keyOf(root, program) {
   return hash.digest('hex').slice(0, 16);
 }
 
-/** Builds a program when it has to, and says in the environment what `electron-launcher.ts` starts. */
+/** What the Rust side of the end to end files cannot work out: the scripts of a page of the port, where it is served, and the versions. */
+function partsOfAPage(root, server) {
+  const table = readTable(root);
+  const versionIn = (...parts) => JSON.parse(fs.readFileSync(path.join(root, ...parts, 'package.json'), 'utf8')).version;
+  return {
+    window: installWindow.toString(),
+    bridge: bridgeScript({ ...table, platform: process.platform }, readShapes(root, table)),
+    server: server ? `http://localhost:${server.port}/` : null,
+    versions: { original: versionIn('node_modules', 'electron'), port: versionIn() },
+  };
+}
+
+/**
+ * Plays end to end files of both kinds, the ones in Rust first. `environment` is what `programFor` gave, and `play` plays those in TypeScript.
+ */
+export async function playPrograms({ root, files, output, environment, play }) {
+  const inRust = files.filter(isRust);
+  const others = files.filter((file) => !isRust(file));
+  if (inRust.length > 0) {
+    const program = programOfTier(root, 'e2e');
+    const isPort = environment.PORT_SPEC_PROGRAM === 'port';
+    const server = isPort ? await startServer({ folder: path.join(root, 'crates', 'app', 'screens') }) : null;
+    const parts = path.join(output, 'page-parts.json');
+    try {
+      fs.mkdirSync(output, { recursive: true });
+      fs.writeFileSync(parts, JSON.stringify(partsOfAPage(root, server)));
+      await playRust({ root, program, specs: inRust, fileOf, output, workers: 1, environment: { ...environment, PORT_SPEC_PAGE_PARTS: parts } });
+    } finally {
+      await server?.close();
+    }
+  }
+  if (others.length > 0) await play({ files: others, output, workers: 1, environment });
+}
+
+/** Builds a program when it has to, and says in the environment what is to be started. */
 export async function programFor(root, { isOriginal, targetFolder, withTools = false }) {
   const entry = buildOriginalProgram(root, { withTools });
   const tools = withTools ? { PORT_SPEC_TOOLS: '1' } : {};

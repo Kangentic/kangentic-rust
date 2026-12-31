@@ -149,10 +149,19 @@ pub fn are_browsers_well() -> bool {
     are_well
 }
 
+/// Where the words of a page are kept. It can go to another thread that opens pages, so that they are heard from their first word on.
+#[derive(Clone)]
+pub struct Ears(Arc<Mutex<Said>>);
+
+/// Those of the case that runs on this thread.
+pub fn ears() -> Ears {
+    Ears(SAID.with(Arc::clone))
+}
+
 /// The browser of this worker with these switches, and without the others. All cases of a worker share it: each page has a context of
 /// its own, so nothing goes from one case to the next but the clipboard.
 #[track_caller]
-fn browser(whole: bool, switches: &[&str], without: &[&str]) -> Browser {
+pub fn browser(whole: bool, switches: &[&str], without: &[&str]) -> Browser {
     let program = if whole {
         "PORT_SPEC_WHOLE_CHROMIUM"
     } else {
@@ -190,12 +199,17 @@ pub fn close_browsers() {
 
 struct Tab {
     inner: kangentic_browser_page::Page,
-    context: Rc<Context>,
+    /// Without one the page belongs to a program, which closes it.
+    context: Option<Rc<Context>>,
+    is_drawn_late: bool,
 }
 
 impl Tab {
     fn hear_out(&self) {
-        if let Err(error) = self.inner.hear_out(PATIENCE) {
+        // A program can have closed its page, and then nobody can ask it.
+        if let Err(error) = self.inner.hear_out(PATIENCE)
+            && self.context.is_some()
+        {
             let words = format!("nobody knows all that the page said: {error}");
             SAID.with(|said| {
                 let mut said = said.lock().unwrap_or_else(PoisonError::into_inner);
@@ -226,9 +240,10 @@ impl Drop for Tab {
                 let _ = std::fs::write(file, picture);
             }
             // The last page of a context takes it along.
-            let _ = match Rc::strong_count(&self.context) {
-                1 => self.context.close(),
-                _ => self.inner.close(),
+            let _ = match &self.context {
+                Some(context) if Rc::strong_count(context) == 1 => context.close(),
+                Some(_) => self.inner.close(),
+                None => Ok(()),
             };
         });
         // The case that owned it can have used up its time.
@@ -280,13 +295,31 @@ impl Page {
     #[track_caller]
     fn new_in(context: Rc<Context>) -> Self {
         let inner = must("a new page", context.new_page());
-        must("the ears of a page", hear(&inner));
+        must("the ears of a page", ears().hear(&inner));
         // First of all scripts, so that the page and what a test puts into it have one date. The web demo has a date of its own.
         if let Some(shift) = date_shift() {
             let date = format!("({})({shift})", MOVE_DATE.trim_end());
             must("the date of a page", inner.add_init_script(&date));
         }
-        let tab = Rc::new(Tab { inner, context });
+        Self::over(Tab {
+            inner,
+            context: Some(context),
+            is_drawn_late: false,
+        })
+    }
+
+    /// The page of a program, which opens and closes it. `Ears` have to hear it already. The program of the port draws nothing yet when
+    /// its page has loaded, and a page that is `drawn_late` counts as loaded only after that.
+    pub fn of_program(inner: kangentic_browser_page::Page, is_drawn_late: bool) -> Self {
+        Self::over(Tab {
+            inner,
+            context: None,
+            is_drawn_late,
+        })
+    }
+
+    fn over(tab: Tab) -> Self {
+        let tab = Rc::new(tab);
         OPEN.with_borrow_mut(|open| open.push(Rc::downgrade(&tab)));
         Self(tab)
     }
@@ -315,6 +348,10 @@ impl Page {
     #[track_caller]
     pub fn reload(&self) {
         must("reload", self.engine().reload(step_limit(None)));
+        if self.0.is_drawn_late {
+            let drawn = self.try_wait_for_selector("#root > *", "attached", 30_000);
+            must("the first thing on a page that loaded again", drawn);
+        }
     }
 
     #[track_caller]
@@ -552,32 +589,34 @@ impl Find for Page {
     }
 }
 
-/// Keeps what a page says with the case that runs.
-fn hear(page: &kangentic_browser_page::Page) -> Result<(), Error> {
-    let said = SAID.with(Arc::clone);
-    let for_errors = Arc::clone(&said);
-    page.on_console(move |kind, text| {
-        let mut said = said.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(ids) = text.strip_prefix(DRAWN) {
-            let ids: Vec<String> = serde_json::from_str(ids).unwrap_or_default();
-            said.drawn.extend(ids);
-        } else if let Some(note) = text.strip_prefix(NOTE) {
-            keep(&mut said.notes, note);
-        } else {
-            said.all_console_lines
-                .push((kind.to_owned(), text.to_owned()));
-        }
-        if kind == "error" {
-            keep(&mut said.console, text);
-            said.all_console_errors.push(text.to_owned());
-            if text.starts_with(EDITOR_ERROR) {
-                said.all_errors.push(text.to_owned());
+impl Ears {
+    /// Keeps what a page says with the case that runs.
+    pub fn hear(&self, page: &kangentic_browser_page::Page) -> Result<(), Error> {
+        let said = Arc::clone(&self.0);
+        let for_errors = Arc::clone(&said);
+        page.on_console(move |kind, text| {
+            let mut said = said.lock().unwrap_or_else(PoisonError::into_inner);
+            if let Some(ids) = text.strip_prefix(DRAWN) {
+                let ids: Vec<String> = serde_json::from_str(ids).unwrap_or_default();
+                said.drawn.extend(ids);
+            } else if let Some(note) = text.strip_prefix(NOTE) {
+                keep(&mut said.notes, note);
+            } else {
+                said.all_console_lines
+                    .push((kind.to_owned(), text.to_owned()));
             }
-        }
-    })?;
-    page.on_page_error(move |error| {
-        let mut said = for_errors.lock().unwrap_or_else(PoisonError::into_inner);
-        keep(&mut said.page_errors, error);
-        said.all_errors.push(error.to_owned());
-    })
+            if kind == "error" {
+                keep(&mut said.console, text);
+                said.all_console_errors.push(text.to_owned());
+                if text.starts_with(EDITOR_ERROR) {
+                    said.all_errors.push(text.to_owned());
+                }
+            }
+        })?;
+        page.on_page_error(move |error| {
+            let mut said = for_errors.lock().unwrap_or_else(PoisonError::into_inner);
+            keep(&mut said.page_errors, error);
+            said.all_errors.push(error.to_owned());
+        })
+    }
 }

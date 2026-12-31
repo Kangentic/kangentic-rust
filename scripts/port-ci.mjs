@@ -478,6 +478,9 @@ function sayWhatWasKept() {
   if (process.env.RUSTC_WRAPPER) spawnSync(process.env.RUSTC_WRAPPER, ['--show-stats'], { stdio: 'inherit' });
 }
 
+/** Among the names of end to end files it asks for 0.74.0 as well as the port. */
+const ON_BOTH = 'original';
+
 /** One command of a run by hand. The names come from outside, so each has to look like a crate or a file, and never like an option. */
 export function chosenCommands({ RUN: what, NAMES: names = '', PART: part = '1/1' }) {
   const words = names.split(/\s+/).filter(Boolean);
@@ -487,7 +490,11 @@ export function chosenCommands({ RUN: what, NAMES: names = '', PART: part = '1/1
   if (what === 'screens') return [['scripts/port-ci.mjs', 'specs', ...words]];
   if (what === 'proof') return [['scripts/port-ci.mjs', 'proof', part, ...words]];
   if (what === 'container') return words.length === 0 ? [['scripts/port-box.mjs', 'ignored']] : words.map((word) => ['scripts/port-box.mjs', 'ignored', word]);
-  if (what === 'end-to-end') return [['scripts/port-box.mjs', 'specs', ...(words.length === 0 ? ['end-to-end'] : words)]];
+  if (what === 'end-to-end') {
+    const files = words.filter((word) => word !== ON_BOTH);
+    const play = ['scripts/port-box.mjs', 'specs', ...(files.length === 0 ? ['end-to-end'] : files)];
+    return words.includes(ON_BOTH) ? [play, [...play, '--original']] : [play];
+  }
   throw new Error(`Nobody can run ${JSON.stringify(what)}`);
 }
 

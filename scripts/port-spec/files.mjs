@@ -3,11 +3,11 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDevelopmentPage } from './build-page.mjs';
-import { casesIn, isRust, partsOf, RUST_PROGRAM, RUST_SCREENS } from './rust-screens.mjs';
+import { casesIn, isRust, partsOf, RUST_FOLDERS, RUST_PROGRAM, tierOf } from './rust-screens.mjs';
 
 /**
  * Where the files of each kind are. In the rig, its lists and its results a file is `ui/<name>` or `e2e/<name>`, and
- * only these functions know its folder. A file of the screens in Rust is `ui/<name>.rs`, in `crates/port-tools/screen-tests/`.
+ * only these functions know its folder. One in Rust ends on `.rs`, and lies in `crates/port-tools/screen-tests/`.
  */
 export const FOLDERS = { ui: 'tests/app/screens', e2e: 'tests/app/end-to-end' };
 const TIERS = Object.keys(FOLDERS);
@@ -15,15 +15,15 @@ const TIERS = Object.keys(FOLDERS);
 /** The file of a spec, from the root of the repository. */
 export function fileOf(spec) {
   const [tier, name] = spec.split('/');
-  if (isRust(spec)) return `${RUST_SCREENS}/${name}`;
+  if (isRust(spec)) return `${RUST_FOLDERS[tier]}/${name}`;
   return `${FOLDERS[tier]}/${name}`;
 }
 
 /** The spec a file on the disk is. */
 export function specOf(file) {
   const folder = path.basename(path.dirname(file));
-  if (isRust(file)) return `ui/${path.basename(file)}`;
-  const tier = TIERS.find((one) => path.posix.basename(FOLDERS[one]) === folder);
+  const folders = isRust(file) ? RUST_FOLDERS : FOLDERS;
+  const tier = TIERS.find((one) => path.posix.basename(folders[one]) === folder);
   if (!tier) throw new Error(`${file} is in no folder of the tests of the app`);
   return `${tier}/${path.basename(file)}`;
 }
@@ -34,7 +34,10 @@ export function allSpecs(root) {
     .filter((name) => name.endsWith(ending))
     .sort()
     .map((name) => `${tier}/${name}`);
-  return [...inFolder('ui', RUST_SCREENS, '.rs'), ...TIERS.flatMap((tier) => inFolder(tier, FOLDERS[tier], '.spec.ts'))];
+  return [
+    ...TIERS.flatMap((tier) => inFolder(tier, RUST_FOLDERS[tier], '.rs')),
+    ...TIERS.flatMap((tier) => inFolder(tier, FOLDERS[tier], '.spec.ts')),
+  ];
 }
 
 /** A file for what 0.74.0 does not have, such as the window that waits for the core. Its name ends on `.rust.spec.ts` or `_rust_only.rs`, and `--original` passes over it. */
@@ -71,7 +74,7 @@ export function specsNamed(word, { specs, groups }) {
   const plain = (name) => name.replace(/(\.spec)?(\.ts)?$|\.rs$/, '').replace(/\.rust$/, '_rust_only').replaceAll('-', '_');
   const file = word.replaceAll('\\', '/');
   const wanted = plain(file.includes(`${RUST_PROGRAM}/`)
-    ? `ui/${path.posix.basename(file)}`
+    ? specOf(file)
     : file.replace(/^(.*\/)?tests\//, '').replace(/^app\/screens\//, 'ui/').replace(/^app\/end-to-end\//, 'e2e/'));
   const found = specs.filter((spec) => {
     const name = plain(spec);
@@ -103,7 +106,7 @@ export function specsForTexts(texts, { specs, read }) {
 
 /** The text of a spec, and for one in Rust that of its parts too. */
 export function textOf(root, spec) {
-  const files = isRust(spec) ? partsOf(root, path.posix.basename(spec, '.rs')) : [fileOf(spec)];
+  const files = isRust(spec) ? partsOf(root, path.posix.basename(spec, '.rs'), RUST_FOLDERS[tierOf(spec)]) : [fileOf(spec)];
   return files.map((file) => fs.readFileSync(path.join(root, file), 'utf8')).join('\n');
 }
 

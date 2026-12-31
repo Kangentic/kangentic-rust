@@ -18,7 +18,7 @@ check of a pull request.
 | Clippy and tests of some crates | `crates` | at least one crate, such as `git-core database` |
 | Some screen files | `screens` | at least one file, such as `spawn-stall-toast` |
 | Tests that start agents | `container` | none for all, or crates |
-| End to end files | `end-to-end` | none for all, or files |
+| End to end files | `end-to-end` | none for all, or files. The word `original` among them plays them on 0.74.0 too |
 | The app's real window on Linux, with the ready-made Chromium | `window`, with `-f system=linux` | none for `drive`, or parts such as `panes system secrets`. `package` builds the deb and the rpm, installs them on four systems and opens one |
 | The app's real window on Windows | `window`, with `-f system=windows` | none for all that ends in a few minutes, or parts such as `drive panes browser`. `hand` plays the title bar, the menus and files with a real mouse. `soak` plays only when it is named |
 | The proof that new screen files in Rust can take the place of the old ones | `proof` | about ten files that are there in both kinds, such as `toast-behavior board-search` |

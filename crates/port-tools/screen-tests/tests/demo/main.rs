@@ -37,12 +37,17 @@ mod server;
 mod terminals;
 
 use std::process::ExitCode;
+use std::time::Duration;
+
+use screens::FILES;
+
+const CASE_TIME: Duration = Duration::from_secs(15);
 
 fn main() -> ExitCode {
     let has = |name| std::env::var_os(name).is_some();
     if has("PORT_SPEC_LIST") {
         runner::check_lists();
-        for (file, cases) in screens::FILES {
+        for (file, cases) in FILES {
             for name in cases.names() {
                 println!("{}", serde_json::json!({ "spec": file, "name": name }));
             }

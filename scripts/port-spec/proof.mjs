@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileOf, specsNamed } from './files.mjs';
-import { casesIn, isRust, partsOf } from './rust-screens.mjs';
+import { casesIn, isRust, partsOf, RUST_FOLDERS, tierOf } from './rust-screens.mjs';
 
 const REPOSITORY = 'Kangentic/kangentic-rust';
 /** The name of `.github/workflows/rust-part.yml`, and of the artifact that its last job keeps. */
@@ -32,7 +32,7 @@ const asGit = (root, args) => execFileSync('git', ['-C', root, ...args], { encod
  * a file the same name on Windows, where its lines can end in another way.
  */
 export function versionsOf(root, pair) {
-  const parts = partsOf(root, path.posix.basename(pair.new, '.rs'));
+  const parts = partsOf(root, path.posix.basename(pair.new, '.rs'), RUST_FOLDERS[tierOf(pair.new)]);
   const seeds = parts.flatMap((part) => [...fs.readFileSync(path.join(root, part), 'utf8').matchAll(/include_str!\(\s*"([^"]+)"/g)]
     .map((match) => path.posix.join(path.posix.dirname(part), match[1])));
   const files = [fileOf(pair.old), ...parts, ...new Set(seeds)];
