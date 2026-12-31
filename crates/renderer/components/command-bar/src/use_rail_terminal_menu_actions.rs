@@ -1,7 +1,6 @@
 //! What the menu of a row in the rail does. Most of it happens in the terminal's own window.
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::shell::OpenPath;
 use kangentic_shared_domain::browser::command_terminal_browser_owner;
 use kangentic_shared_domain::git::resolve_project_root;
 use kangentic_shared_types::{BoardConfigGetShortcutsResultItem, SessionStatus, ShellPaneOwner};
@@ -10,6 +9,7 @@ use kangentic_ui_stores_board::sessions::{
     CommandTerminalWindowAction, command_terminal_changes_entity_id, select_shell_pane_open,
     transient_key,
 };
+use kangentic_window_api::messages::shell::OpenPath;
 
 use crate::command_terminal_browser::use_command_terminal_browser_alive;
 use crate::command_terminal_menu_items::CommandTerminalMenuActions;

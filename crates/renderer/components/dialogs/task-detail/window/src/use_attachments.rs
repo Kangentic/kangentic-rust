@@ -7,7 +7,6 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use futures_util::future::{LocalBoxFuture, join_all};
 use js_sys::Uint8Array;
-use kangentic_artifact_viewer::bridge::messages::attachments;
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{AttachmentsAddInput, TaskAttachment};
@@ -25,6 +24,7 @@ use kangentic_ui_stores::Running;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
+use kangentic_window_api::messages::attachments;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::JsFuture;
 

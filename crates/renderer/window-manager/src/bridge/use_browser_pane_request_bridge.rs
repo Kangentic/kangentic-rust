@@ -8,7 +8,6 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use dioxus::prelude::use_hook;
-use kangentic_artifact_viewer::bridge::messages::browser::{OnPaneCloseRequest, OnPaneOpenRequest};
 use kangentic_shared_domain::browser::is_command_terminal_browser_owner;
 use kangentic_shared_types::{
     BROWSER_PANE_OPEN_TIMEOUT_MS, PopOutDescriptor, PopOutTaskParams, Task,
@@ -17,6 +16,7 @@ use kangentic_ui_hooks::reactive::use_effect_with;
 use kangentic_ui_stores_board::sessions::BrowserOpenOptions;
 use kangentic_ui_stores_board::{BoardField, Subscription};
 use kangentic_ui_utils_board::agent_pane_open::{BrowserPanes, apply_agent_pane_open};
+use kangentic_window_api::messages::browser::{OnPaneCloseRequest, OnPaneOpenRequest};
 
 use super::pane_open_action::{PaneOpenAction, PaneOpenFacts, resolve_pane_open_action};
 use super::use_task_detail_window_bridge::find_task_window;

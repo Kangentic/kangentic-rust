@@ -1,0 +1,51 @@
+[package]
+name = "kangentic-artifact-page"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "The page that shows an artifact"
+
+[package.metadata.port]
+sources = [
+    "src/artifact-viewer/board-reuse.ts",
+    "src/artifact-viewer/mark-math.ts",
+    "src/artifact-viewer/view-math.ts",
+    "src/artifact-viewer/viewer.ts",
+]
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "artifact-viewer-page"
+path = "src/main.rs"
+
+[dependencies]
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
+
+# `fma`, so a glide is the number V8 gives on every system, WebAssembly included.
+# By the Rust project, with 235 million downloads in 90 days as of December 2026.
+libm.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+# The browser, for the page itself. All three are the wasm-bindgen project's, with 165 million downloads
+# of web-sys in 90 days as of December 2026. The versions are exact because `dx`, which builds the app's
+# screens, reads only what wasm-bindgen 0.2.120 writes, and one build has one wasm-bindgen.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+web-sys.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+
+# Writes the script a browser starts WebAssembly with, in examples/build-page.rs. It has to be the version
+# of wasm-bindgen above.
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+base64.workspace = true
+wasm-bindgen-cli-support = "=0.2.120"

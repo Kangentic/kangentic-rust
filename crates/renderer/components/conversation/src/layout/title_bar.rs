@@ -1,7 +1,6 @@
 //! The bar at the top of the window, which moves it: `TitleBar.tsx`.
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::window::{Close, Maximize, Minimize};
 use kangentic_i18n::t;
 use kangentic_shared_domain::git::is_worktree_path;
 use kangentic_ui_common::Tooltip;
@@ -10,6 +9,7 @@ use kangentic_ui_common::messages::send;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::icon::{MINUS, SQUARE, X};
 use kangentic_ui_kit::{Icon, IconData, use_core};
+use kangentic_window_api::messages::window::{Close, Maximize, Minimize};
 
 use crate::app::use_layout_app;
 

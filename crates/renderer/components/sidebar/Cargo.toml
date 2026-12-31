@@ -37,7 +37,6 @@ workspace = true
 [dependencies]
 dioxus.workspace = true
 indexmap.workspace = true
-kangentic-artifact-viewer.workspace = true
 kangentic-i18n.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
@@ -49,6 +48,7 @@ kangentic-ui-stores.workspace = true
 kangentic-ui-stores-board.workspace = true
 kangentic-ui-utils-board.workspace = true
 kangentic-ui-utils-text.workspace = true
+kangentic-window-api.workspace = true
 serde.workspace = true
 wasm-bindgen.workspace = true
 web-sys.workspace = true

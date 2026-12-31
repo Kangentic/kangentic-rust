@@ -1,0 +1,47 @@
+[package]
+name = "kangentic-window-api"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "What a window can ask the app for, and what the app tells a window"
+
+[package.metadata.port]
+sources = [
+    "src/preload/buffered-push.ts",
+    "src/preload/diagnostics/renderer-crash-capture.ts",
+    "src/preload/local-fonts.ts",
+    "src/preload/preload.ts",
+    "src/preload/pty-port-client.ts",
+    "src/preload/push-callback-guard.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+kangentic-core-link.workspace = true
+kangentic-i18n.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
+
+base64.workspace = true
+# One ask for the fonts, shared by all who ask at once.
+# By the Rust project, with 405 million downloads in 90 days as of December 2026.
+futures-util.workspace = true
+indexmap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+# The browser. All three are the wasm-bindgen project's, with 165 million downloads of web-sys in 90 days as of
+# December 2026. The versions are exact because `dx`, which builds the app's screens, reads only what
+# wasm-bindgen 0.2.120 writes, and one build has one wasm-bindgen.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+web-sys.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true

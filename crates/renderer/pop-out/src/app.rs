@@ -6,7 +6,6 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
-use kangentic_artifact_viewer::bridge::messages::{Push, window};
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
@@ -21,6 +20,7 @@ use kangentic_ui_kit::link::Core;
 use kangentic_ui_utils_board::focused_terminals::FocusedTerminals;
 use kangentic_ui_utils_text::terminal_webgl::WebglAttachments;
 use kangentic_ui_utils_text::window_closing::WindowClosing;
+use kangentic_window_api::messages::{Push, window};
 use serde_json::Value;
 
 use super::page::PopOutPage;

@@ -10,10 +10,6 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
-use kangentic_artifact_viewer::bridge::messages::Push;
-use kangentic_artifact_viewer::bridge::messages::browser::NavigatePopOut;
-use kangentic_artifact_viewer::bridge::messages::own::ReadyTransient;
-use kangentic_artifact_viewer::bridge::messages::pop_out::Focus;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::{
     CaughtError, HandledErrorContexts,
@@ -41,6 +37,10 @@ use kangentic_ui_utils_board::renderer_failure::RendererFailures;
 use kangentic_ui_utils_text::pop_out_link_browser::PopOutBrowsers;
 use kangentic_ui_utils_text::terminal_find_registry::TerminalFindRegistry;
 use kangentic_ui_window_manager::WindowsApp;
+use kangentic_window_api::messages::Push;
+use kangentic_window_api::messages::browser::NavigatePopOut;
+use kangentic_window_api::messages::own::ReadyTransient;
+use kangentic_window_api::messages::pop_out::Focus;
 
 use crate::elsewhere::CommandTerminalOthers;
 

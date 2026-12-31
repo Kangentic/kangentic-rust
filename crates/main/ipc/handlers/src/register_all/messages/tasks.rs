@@ -4,7 +4,6 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use jiff::Timestamp;
-use kangentic_artifact_viewer::bridge::messages;
 use kangentic_artifacts::artifacts::design_guide_store::DesignGuideStore;
 use kangentic_artifacts::board_pick::PickInput;
 use kangentic_artifacts::picture_size::PictureCrop;
@@ -22,6 +21,7 @@ use kangentic_ipc_task_handlers::search::{AnswerQuestion, SearchMessages};
 use kangentic_ipc_task_handlers::task_move::TaskMover;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{ArtifactPublishing, Number};
+use kangentic_window_api::messages;
 use serde_json::json;
 
 use super::{Answers, Has, later, now, retyped};

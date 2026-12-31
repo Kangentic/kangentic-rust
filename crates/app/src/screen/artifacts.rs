@@ -2,9 +2,6 @@
 
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
-use kangentic_artifact_viewer::bridge::messages::local_artifacts::{
-    OnImportProgress, OnLiveLinkEscape, OnSettingsRequested,
-};
 use kangentic_shared_types::{Number, Swimlane};
 use kangentic_ui_app::hooks::use_onboarding_progress::{
     build_swimlane_signature, resolve_auto_spawn_lane, use_onboarding_progress,
@@ -18,6 +15,9 @@ use kangentic_ui_stores::{Shared, Subscription};
 use kangentic_ui_stores_board::screen::ask;
 use kangentic_ui_terminal::context_bar_pill::PILL;
 use kangentic_ui_terminal::elapsed_time::ElapsedTime;
+use kangentic_window_api::messages::local_artifacts::{
+    OnImportProgress, OnLiveLinkEscape, OnSettingsRequested,
+};
 use wasm_bindgen_futures::spawn_local;
 use web_sys::HtmlTextAreaElement;
 

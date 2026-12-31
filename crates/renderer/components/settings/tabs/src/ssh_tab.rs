@@ -1,7 +1,6 @@
 //! The computers reached over SSH: `SshTab.tsx`.
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::dialog::SelectFile;
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
@@ -37,6 +36,7 @@ use kangentic_ui_stores::ssh::SshHosts;
 use kangentic_ui_stores::{Running, Shared};
 use kangentic_ui_stores_board::screen::{Life, use_effect_after_children, use_effect_on};
 use kangentic_ui_utils_text::project_folder_toast::toast_project_folder_left;
+use kangentic_window_api::messages::dialog::SelectFile;
 
 use crate::app::use_settings_tabs_app;
 use crate::tile::{choice, glyph};

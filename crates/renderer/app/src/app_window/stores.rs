@@ -5,7 +5,6 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_artifact_viewer::bridge::messages::monitor::RevealTask;
 use kangentic_shared_types::WorkflowSummary;
 use kangentic_ui_pop_out::read_descriptor::is_pop_out_window;
 use kangentic_ui_stores::accounts::Accounts;
@@ -39,6 +38,7 @@ use kangentic_ui_utils_text::open_task_from_notification::{
     TaskWindows, open_task_from_notification,
 };
 use kangentic_ui_utils_text::workflow_refusal::{TaskSessionNow, WorkflowStores};
+use kangentic_window_api::messages::monitor::RevealTask;
 
 use super::{AppWindow, AppWindowParts};
 use crate::helper_toasts::{persistent_toast, timed_toast};

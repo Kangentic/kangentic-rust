@@ -14,7 +14,6 @@ use kangentic_agent_common::clock::{Clock as _, SystemClock};
 use kangentic_agent_core::adapter::Feature;
 use kangentic_agent_core::project_context::AppAgents;
 use kangentic_agent_core::registry::AgentRegistry;
-use kangentic_artifact_viewer::bridge::messages::sessions;
 use kangentic_ipc_handlers::register_all::messages::Answers;
 use kangentic_ipc_session_handlers::sessions::{summaries_of_project, summary_of_task};
 use kangentic_ipc_session_handlers::transcripts::TranscriptMessages;
@@ -27,6 +26,7 @@ use kangentic_usage_stats::{
     UsageCostGroupRow, UsageProject, UsageReadError, UsageReader, UsageRollupRow, UsageStatsHost,
     UsageStatsService, UsageWindow, UsageWindowTotals,
 };
+use kangentic_window_api::messages::sessions;
 use kangentic_workflows::app::Projects as _;
 use serde::de::DeserializeOwned;
 

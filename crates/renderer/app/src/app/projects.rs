@@ -1,8 +1,8 @@
 //! What the main process tells about the settings of the open board.
 
-use kangentic_artifact_viewer::bridge::messages::board_config;
 use kangentic_ui_hooks::session_update_coalescer::ReloadKey;
 use kangentic_ui_stores_board::Subscription;
+use kangentic_window_api::messages::board_config;
 
 use crate::main_window::MainWindow;
 

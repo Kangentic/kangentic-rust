@@ -18,7 +18,7 @@ compares the table with recordings of it, so a message of your own fails.
 |---|-------|------|-------------|
 | 1 | Name | `crates/shared/types/src/ipc.rs` | `TASK_MOVE = "task:move";` in the `channels!` list |
 | 2 | Types | `crates/shared/types/src/` | the types of its fields and its answer |
-| 3 | Message | `crates/artifact-viewer/src/bridge/messages/table.rs` | one line under its module |
+| 3 | Message | `crates/shared/window-api/src/messages/table.rs` | one line under its module |
 | 4 | Handler | `crates/main/ipc/handlers/src/register_all/messages/` | `now(..)` or `later(..)` in the function of its part |
 | 5 | Work | the part's own crate, such as `crates/main/ipc/task-handlers` | what the message does |
 | 6 | Core | `crates/main/core/` | the part, when it is new. An existing part needs nothing |
@@ -110,7 +110,7 @@ screen compares that name, never the text. A new error type that a screen has to
 ## Check
 
 ```
-cargo test -p kangentic-artifact-viewer messages
+cargo test -p kangentic-window-api messages
 cargo test -p kangentic-ipc-handlers names
 cargo test -p kangentic-core every_message
 ```

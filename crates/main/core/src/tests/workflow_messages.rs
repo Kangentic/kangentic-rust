@@ -1,7 +1,7 @@
 //! What the Workflows page asks, against the database of a test project. Nothing here starts a workflow.
 
-use kangentic_artifact_viewer::bridge::messages::workflows;
 use kangentic_shared_types::{Workflow, WorkflowDetail};
+use kangentic_window_api::messages::workflows;
 
 use super::board_messages::cell;
 use super::*;

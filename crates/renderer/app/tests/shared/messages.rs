@@ -44,7 +44,7 @@ fn parameters(fields: &str) -> Vec<String> {
 
 /// Every message, by its channel, read from the list the app has.
 pub static MESSAGES: LazyLock<HashMap<&str, Message>> = LazyLock::new(|| {
-    let table = include_str!("../../../../artifact-viewer/src/bridge/messages/table.rs");
+    let table = include_str!("../../../../shared/window-api/src/messages/table.rs");
     let is_code =
         |line: &&str| !line.trim_start().starts_with("//") && !line.trim_start().starts_with('#');
     let table = table.lines().filter(is_code).collect::<Vec<_>>().join(" ");

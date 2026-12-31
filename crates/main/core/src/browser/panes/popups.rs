@@ -12,12 +12,12 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_analytics::analytics::renderer_classification::{
     BROWSER_GUEST_RENDERER_NAME, RendererClassification,
 };
-use kangentic_artifact_viewer::bridge::guest::guest_page_script;
 use kangentic_browser_pane::{
     DownloadRequest, KeyPress, NavigationRequest, Pane, PaneClient, PaneEvent, PaneSetup,
     PermissionKind, PermissionRequest, Place as PanePlace, PopupRequest, Rect,
 };
 use kangentic_browser_pane_link::window_of_page;
+use kangentic_browser_sessions::guest_page_script::guest_page_script;
 use kangentic_browser_sessions::guest_policy::GuestPolicy;
 use kangentic_browser_sessions::guest_stores::GuestId;
 use kangentic_ipc_handlers::app::Background as _;

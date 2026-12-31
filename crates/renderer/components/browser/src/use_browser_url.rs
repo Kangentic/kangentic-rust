@@ -7,14 +7,12 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::browser::{ClearTaskUrl, GetUrls, SetTaskUrl};
-use kangentic_artifact_viewer::bridge::messages::config::{
-    GetProjectOverrides, SetProjectOverrides,
-};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_hooks::reactive::{Live, use_live};
 use kangentic_ui_stores_board::Running;
 use kangentic_ui_stores_board::screen::{EndOfLife, Life, use_effect_after_children};
+use kangentic_window_api::messages::browser::{ClearTaskUrl, GetUrls, SetTaskUrl};
+use kangentic_window_api::messages::config::{GetProjectOverrides, SetProjectOverrides};
 use serde_json::{Map, Value};
 
 use crate::app::BrowserApp;

@@ -49,6 +49,8 @@ sources = [
     "src/main/browser/viewport-override.ts",
     "src/main/browser/wake-clock.ts",
     "src/main/browser/webview-download-policy.ts",
+    "src/preload/guest-preload.ts",
+    "src/preload/passkey-conditional-shim.ts",
 ]
 open = []
 
@@ -59,7 +61,6 @@ workspace = true
 futures-util.workspace = true
 jiff.workspace = true
 kangentic-analytics.workspace = true
-kangentic-artifact-viewer.workspace = true
 kangentic-browser-cdp.workspace = true
 kangentic-browser-pane.workspace = true
 kangentic-shared-content.workspace = true

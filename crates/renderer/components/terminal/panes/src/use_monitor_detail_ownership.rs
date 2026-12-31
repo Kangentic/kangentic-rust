@@ -1,9 +1,6 @@
 //! Opens and closes the monitor's task windows when the main process says so, and tells it which are open. A task is
 //! open in one place only, and the main process decides where.
 
-use kangentic_artifact_viewer::bridge::messages::task_detail_ownership::{
-    OnCloseHere, OnOpenHere, RequestOpen,
-};
 use kangentic_i18n::t;
 use kangentic_shared_types::{
     TaskDetailDestination, TaskDetailHost, TaskDetailOwnershipSyncOwnedEntry as OwnedDetail,
@@ -17,6 +14,7 @@ use kangentic_ui_window_manager::store::monitor_anchor::{
 };
 use kangentic_ui_window_manager::store::window_store::OpenWindow;
 use kangentic_ui_window_manager::{WindowContentKind, WindowManager, use_windows_app};
+use kangentic_window_api::messages::task_detail_ownership::{OnCloseHere, OnOpenHere, RequestOpen};
 
 use crate::terminals_page::{TerminalsPage, use_terminals_page};
 

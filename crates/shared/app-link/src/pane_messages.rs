@@ -1,8 +1,8 @@
 //! What the page and the core say about the page of a Browser pane. The original has no such messages: its pane is an
 //! element of the app's own page, and the element does this by itself.
 
-use kangentic_artifact_viewer::bridge::messages::Push;
 use kangentic_core_link::Request;
+use kangentic_window_api::messages::Push;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

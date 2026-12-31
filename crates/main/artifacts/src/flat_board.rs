@@ -5,6 +5,7 @@ use std::collections::{HashMap, VecDeque};
 use std::pin::Pin;
 use std::sync::{Arc, LazyLock, Mutex};
 
+use crate::board_script::board_height_reporter;
 use async_trait::async_trait;
 use futures_util::future::try_join_all;
 use indexmap::IndexMap;
@@ -13,7 +14,6 @@ use kangentic_agent_common::agent::artifact_publishing::{FlatBoard, HtmlAttribut
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_common::shared::escape_html::escape_html;
 use kangentic_agent_launch::css::{CssPiece, closed_css_text, css_pieces, css_text};
-use kangentic_artifact_viewer::board_script::board_height_reporter;
 use kangentic_protocol::crypto::primitives::bytes_to_hex;
 use kangentic_shared_domain::js::{decode_uri_component, encode_uri_component, trim};
 use sha2::{Digest, Sha256};

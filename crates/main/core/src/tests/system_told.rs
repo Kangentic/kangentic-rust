@@ -1,8 +1,8 @@
 //! What the core does with a window that refuses what it is asked or says nothing, and with one that comes back.
 
 use jiff::Timestamp;
-use kangentic_artifact_viewer::bridge::messages::crash_notice;
 use kangentic_startup::relaunch::RelaunchContext;
+use kangentic_window_api::messages::crash_notice;
 use tokio::sync::mpsc::unbounded_channel;
 
 use super::program_asked::Core;

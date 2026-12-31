@@ -3,7 +3,6 @@
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::monitor::RevealTask;
 use kangentic_shared_content::automations::manifest::AutomationColumnFacts;
 use kangentic_shared_content::board::prompts::BoardPrompt;
 use kangentic_shared_types::{
@@ -42,6 +41,7 @@ use kangentic_ui_workflows::workflow_origin::current_workflow_origin;
 use kangentic_ui_workflows::workflow_strip::{
     CurrentStepStyle, WorkflowCardStrip as StripOfCard, WorkflowGlyph, WorkflowStripLabel,
 };
+use kangentic_window_api::messages::monitor::RevealTask;
 
 use super::app::Links;
 

@@ -1,7 +1,6 @@
 //! What a finished task's window reads from the core: `useTaskReport.ts`.
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::{git, sessions};
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{GitTaskChangesInput, TaskLastMessage, TaskReport};
@@ -10,6 +9,7 @@ use kangentic_ui_hooks::reactive::{Live, use_live};
 use kangentic_ui_pop_out::app::TaskChanges;
 use kangentic_ui_stores::{Running, Shared};
 use kangentic_ui_stores_board::screen::{Life, use_effect_after_children, use_effect_on};
+use kangentic_window_api::messages::{git, sessions};
 
 use crate::app::{TaskDetailApp, use_task_detail_app};
 

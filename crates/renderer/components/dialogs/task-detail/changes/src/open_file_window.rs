@@ -1,6 +1,5 @@
 //! Opens a file's diff in a window of its own: `open-file-window.ts`.
 
-use kangentic_artifact_viewer::bridge::messages::pop_out;
 use kangentic_i18n::t;
 use kangentic_shared_domain::pop_out::{PopOutChangesFileSeed, pop_out_surface};
 use kangentic_shared_types::{PopOutChangesFileParams, PopOutDescriptor, PopOutKind};
@@ -9,6 +8,7 @@ use kangentic_ui_kit::link::Core;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::screen::caught;
+use kangentic_window_api::messages::pop_out;
 
 /// Asks for the window, and tells of a refusal through `add_toast`.
 pub async fn open_changes_file_window(

@@ -6,7 +6,6 @@ resolver = "3"
 exclude = ["vendor"]
 members = [
     "crates/app",
-    "crates/artifact-viewer",
     "crates/devtools/*",
     "crates/libraries/*",
     "crates/main/accounts",
@@ -44,10 +43,10 @@ members = [
     "crates/main/config",
     "crates/main/core",
     "crates/main/crash-reports",
-    "crates/main/error-sender",
     "crates/main/db/*",
     "crates/main/design-serve",
     "crates/main/diagnostics",
+    "crates/main/error-sender",
     "crates/main/git/*",
     "crates/main/ipc/*",
     "crates/main/mobile-bridge/*",
@@ -70,6 +69,7 @@ members = [
     "crates/port-tools/*",
     "crates/protocol",
     "crates/renderer/app",
+    "crates/renderer/artifact-page",
     "crates/renderer/components/artifacts",
     "crates/renderer/components/backlog",
     "crates/renderer/components/board",
@@ -137,7 +137,7 @@ kangentic-analytics = { path = "crates/main/analytics" }
 kangentic-app = { path = "crates/app" }
 kangentic-app-link = { path = "crates/shared/app-link" }
 kangentic-app-window = { path = "crates/main/browser/app-window" }
-kangentic-artifact-viewer = { path = "crates/artifact-viewer" }
+kangentic-artifact-page = { path = "crates/renderer/artifact-page" }
 kangentic-artifacts = { path = "crates/main/artifacts" }
 kangentic-automations = { path = "crates/main/automations" }
 kangentic-boards-asana = { path = "crates/main/boards/adapters/asana" }
@@ -253,6 +253,7 @@ kangentic-ui-workflows = { path = "crates/renderer/components/workflows" }
 kangentic-updates = { path = "crates/main/updates" }
 kangentic-usage-stats = { path = "crates/main/usage-stats" }
 kangentic-virtual-list = { path = "crates/libraries/virtual-list" }
+kangentic-window-api = { path = "crates/shared/window-api" }
 kangentic-workflows = { path = "crates/main/workflows" }
 
 aes-gcm = "0.11"

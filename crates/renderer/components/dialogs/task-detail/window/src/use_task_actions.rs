@@ -4,7 +4,6 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::tasks;
 use kangentic_i18n::t;
 use kangentic_shared_content::artifacts::task_artifacts::has_artifact_changes;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
@@ -38,6 +37,7 @@ use kangentic_ui_utils_text::session_toggle::{
     SessionToggleDirection, session_failure_body, session_toggle_failure_toast,
     toast_if_reconnected_resume,
 };
+use kangentic_window_api::messages::tasks;
 use serde_json::{Map, json};
 
 use crate::app::{TaskDetailApp, use_task_detail_app};

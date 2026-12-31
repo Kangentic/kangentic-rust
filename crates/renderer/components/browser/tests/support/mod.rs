@@ -281,8 +281,8 @@ struct MainProcess(Rc<Scene>);
 
 impl CoreLink for MainProcess {
     fn request(&self, name: &'static str, params: Value) -> link::Answer {
-        use kangentic_artifact_viewer::bridge::messages::{browser, config};
         use kangentic_core_link::Request as _;
+        use kangentic_window_api::messages::{browser, config};
         let method = match name {
             browser::LoadAnnotations::NAME => "browser.loadAnnotations",
             browser::SaveAnnotations::NAME => "browser.saveAnnotations",

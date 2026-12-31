@@ -4,10 +4,10 @@ use std::cell::RefCell;
 use std::fmt::Debug;
 use std::rc::Rc;
 
-use kangentic_artifact_viewer::bridge::window_start::WindowStart;
 use kangentic_shared_types::PopOutAdoption;
 use kangentic_ui_pop_out::page::{HearKey, PopOutPage};
 use kangentic_ui_stores_board::Subscription;
+use kangentic_window_api::window_start::WindowStart;
 use serde_json::{Value, json};
 use tracing::field::{Field, Visit};
 use tracing::{Event, Subscriber};

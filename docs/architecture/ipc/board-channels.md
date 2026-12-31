@@ -6,7 +6,7 @@ tags: [ipc, channels, board, tasks]
 sources:
   - resource: crates/shared/types/src/ipc.rs
     title: IPC channel constants
-  - resource: crates/artifact-viewer/src/bridge/messages/table.rs
+  - resource: crates/shared/window-api/src/messages/table.rs
     title: Every message with its kind, parameters and answer
   - resource: crates/main/ipc/helpers/src/task_delete.rs
     title: The task delete TASK_DELETE and a workflow delete share

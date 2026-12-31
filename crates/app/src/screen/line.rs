@@ -3,13 +3,13 @@
 use std::cell::OnceCell;
 use std::rc::Rc;
 
-use kangentic_artifact_viewer::bridge::messages::sessions::SetFocused;
 use kangentic_core_link::{JoinFrom, Request as _, TerminalId};
 use kangentic_ui_app::session_line::HostLine;
 use kangentic_ui_kit::link::{
     Answer, CoreLink, Following, Joined, RawAnswer, RawUpdate, TerminalUpdate,
 };
 use kangentic_ui_stores_board::screen::Screens;
+use kangentic_window_api::messages::sessions::SetFocused;
 use serde_json::Value;
 
 /// The line, for the way to the core. That is made first.

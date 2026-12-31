@@ -17,6 +17,7 @@ pub mod drive_failures;
 pub mod drive_log;
 pub mod drive_queue;
 pub mod engine;
+pub mod guest_page_script;
 pub mod guest_policy;
 pub mod guest_stores;
 pub mod guests;

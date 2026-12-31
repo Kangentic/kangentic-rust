@@ -8,10 +8,6 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
-use kangentic_artifact_viewer::bridge::messages::Push;
-use kangentic_artifact_viewer::bridge::messages::task_detail_ownership::{
-    OnOpenHere, RequestOpen, SyncOwned,
-};
 use kangentic_core_link::{Failure, Request};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
@@ -47,6 +43,8 @@ use kangentic_ui_window_manager::terminal::resize_coalescer::WindowTerminalResiz
 use kangentic_ui_window_manager::{
     WindowsApp, WindowsHost, WindowsParts, use_windows_app_provider, window_managers,
 };
+use kangentic_window_api::messages::Push;
+use kangentic_window_api::messages::task_detail_ownership::{OnOpenHere, RequestOpen, SyncOwned};
 use serde::Deserialize;
 use serde_json::{Value, json};
 

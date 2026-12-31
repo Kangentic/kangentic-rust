@@ -6,7 +6,7 @@ tags: [ipc, channels, sessions, monitor, transcript]
 sources:
   - resource: crates/shared/types/src/ipc.rs
     title: IPC channel constants
-  - resource: crates/artifact-viewer/src/bridge/messages/table.rs
+  - resource: crates/shared/window-api/src/messages/table.rs
     title: Every message with its kind, parameters and answer
 ---
 # Session IPC channels

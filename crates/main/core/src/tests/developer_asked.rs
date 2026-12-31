@@ -53,7 +53,7 @@ mod with_the_tools {
         SeedUsageData, SimulateLowMemory,
     };
 
-    use kangentic_artifact_viewer::bridge::messages::knowledge_graph;
+    use kangentic_window_api::messages::knowledge_graph;
     use tokio::net::TcpStream;
 
     use super::super::git_messages::fill_repository;

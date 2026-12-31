@@ -1,8 +1,8 @@
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::window::{Maximize, Minimize};
 use kangentic_i18n::t;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{MINUS, SQUARE, X};
+use kangentic_window_api::messages::window::{Maximize, Minimize};
 
 use super::app::use_pop_out_app;
 

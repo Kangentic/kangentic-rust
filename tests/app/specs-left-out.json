@@ -9,7 +9,7 @@
     "file": "e2e/local-font-list.spec.ts",
     "case": "*",
     "reason": "It asks Electron's preload for the fonts on a `file:` page. The port has no preload, and its page has another address.",
-    "proof": "crates/artifact-viewer/src/bridge/local_fonts.rs has the list and its order, from a recording. The real window may read them: `node crates/app/compare-columns.mjs look settings night \"scene=fonts\"` opens the font picker of Settings in both programs, and the list is the same."
+    "proof": "crates/shared/window-api/src/local_fonts.rs has the list and its order, from a recording. The real window may read them: `node crates/app/compare-columns.mjs look settings night \"scene=fonts\"` opens the font picker of Settings in both programs, and the list is the same."
   },
   {
     "file": "e2e/project_folder_ownership.rs",
@@ -27,7 +27,7 @@
     "file": "e2e/push-callback-guard.spec.ts",
     "case": "*",
     "reason": "It throws inside a listener that Electron's context bridge carries to another JavaScript world. The port has one world and no such listener.",
-    "proof": "The recording `preload-crash-records` in crates/artifact-viewer/src/bridge/crash.rs has the crash record of such a listener."
+    "proof": "The recording `preload-crash-records` in crates/shared/window-api/src/crash.rs has the crash record of such a listener."
   },
   {
     "file": "ui/app.rs",

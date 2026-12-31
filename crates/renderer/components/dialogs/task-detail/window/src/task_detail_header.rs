@@ -2,7 +2,6 @@
 
 use dioxus::core::current_scope_id;
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::{tasks, transcripts};
 use kangentic_core_link::Request;
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
@@ -50,6 +49,7 @@ use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores::{Running, Shared, Subscription};
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
+use kangentic_window_api::messages::{tasks, transcripts};
 
 use crate::app::{TaskDetailApp, use_task_detail_app};
 use crate::artifacts_header_button::ArtifactsHeaderButton;
@@ -248,7 +248,7 @@ fn dashed(label: &str) -> String {
 fn open_folder(app: &TaskDetailApp, folder: Option<&str>) {
     if let Some(folder) = folder {
         let dir_path = folder.to_owned();
-        drop(app.ask(kangentic_artifact_viewer::bridge::messages::shell::OpenPath { dir_path }));
+        drop(app.ask(kangentic_window_api::messages::shell::OpenPath { dir_path }));
     }
 }
 

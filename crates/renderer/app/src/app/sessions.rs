@@ -3,7 +3,6 @@
 use std::cell::Cell;
 
 use indexmap::IndexSet;
-use kangentic_artifact_viewer::bridge::messages::{monitor, sessions};
 use kangentic_i18n::t;
 use kangentic_shared_domain::js::first_units;
 use kangentic_shared_domain::pty::{PTY_HOST_LOST_EXIT_CODE, PTY_HOST_LOST_NOTICE_WINDOW_MS};
@@ -20,6 +19,7 @@ use kangentic_ui_utils_board::auto_focus::{AutoFocusInput, resolve_auto_focus_ta
 use kangentic_ui_utils_text::idle_toast::{IdleToastInput, ends_own_call_turn, resolve_idle_toast};
 use kangentic_ui_utils_text::panel_sessions::{PanelSessionsInput, derive_panel_sessions};
 use kangentic_ui_utils_text::workflow_refusal::board_workflow_now;
+use kangentic_window_api::messages::{monitor, sessions};
 
 use super::toasts::opening;
 use crate::helper_toasts::variant;

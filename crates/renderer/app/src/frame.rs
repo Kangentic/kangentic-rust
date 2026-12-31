@@ -6,7 +6,6 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
-use kangentic_artifact_viewer::bridge::messages::Push;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
@@ -25,6 +24,7 @@ use kangentic_ui_stores_board::screen::ask;
 use kangentic_ui_stores_board::{BoardState, Running, SessionState, Store, Subscription};
 use kangentic_ui_utils_text::page::{Frames, Timers};
 use kangentic_ui_utils_text::spinner_wait::SpinnerWaits;
+use kangentic_window_api::messages::Push;
 use serde_json::Value;
 
 use crate::hooks::use_pr_checks::PrChecksReads;

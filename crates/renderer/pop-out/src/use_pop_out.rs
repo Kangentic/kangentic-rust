@@ -1,6 +1,6 @@
-use kangentic_artifact_viewer::bridge::messages::pop_out;
 use kangentic_shared_domain::pop_out::pop_out_instance_key;
 use kangentic_shared_types::PopOutDescriptor;
+use kangentic_window_api::messages::pop_out;
 
 use super::app::{PopOutApp, use_pop_out_app};
 use kangentic_ui_stores_board::screen::use_picked;

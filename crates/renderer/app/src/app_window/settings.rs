@@ -4,10 +4,6 @@
 
 use super::AppWindow;
 use indexmap::IndexMap;
-use kangentic_artifact_viewer::bridge::messages::{
-    accounts, agents, analytics, announcements, app, config, git, leftover_processes,
-    local_artifacts, mobile, pop_out, project_groups, projects, ssh, updater,
-};
 use kangentic_shared_types::{
     AgentAccountLoginRequest, AgentAccountLoginStart, AgentAccountPlanCheckResult,
     AgentAccountSwitchResult, AgentAccountsList, AgentDetectionInfo, AnnouncementArchiveEntry,
@@ -36,6 +32,10 @@ use kangentic_ui_stores::projects::ProjectWindow;
 use kangentic_ui_stores::ssh::SshWindow;
 use kangentic_ui_stores::updater::UpdaterWindow;
 use kangentic_ui_stores_board::window::{Answer, Toast, ToastVariant};
+use kangentic_window_api::messages::{
+    accounts, agents, analytics, announcements, app, config, git, leftover_processes,
+    local_artifacts, mobile, pop_out, project_groups, projects, ssh, updater,
+};
 
 impl AccountsWindow for AppWindow {
     fn accounts(&self) -> Answer<AgentAccountsList> {

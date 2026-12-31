@@ -5,9 +5,9 @@ use std::future::poll_fn;
 use std::rc::Rc;
 use std::task::{Poll, Waker};
 
-use kangentic_artifact_viewer::bridge::messages::sessions::WaitForCommandTerminalRestore;
 use kangentic_ui_stores_board::Running;
 use kangentic_ui_stores_board::sessions::select_live_command_terminal_slots;
+use kangentic_window_api::messages::sessions::WaitForCommandTerminalRestore;
 
 use crate::command_terminal_page::CommandTerminalPage;
 

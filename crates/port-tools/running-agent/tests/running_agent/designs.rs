@@ -5,8 +5,8 @@
 //! one that takes no note, and one whose program has ended. After those a page that is published,
 //! an agent that names its conversation itself, and what waits for an agent that is not there yet.
 
-use kangentic_artifact_viewer::bridge::messages::{local_artifacts, sessions};
 use kangentic_shared_types::{LocalArtifact, Project};
+use kangentic_window_api::messages::{local_artifacts, sessions};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpStream;
 

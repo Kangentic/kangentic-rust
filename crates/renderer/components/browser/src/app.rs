@@ -6,7 +6,6 @@ use std::ops::Deref;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::Push;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_kit::link::Core;
@@ -20,6 +19,7 @@ use kangentic_ui_utils_board::browser_navigation_registry::BrowserNavigationTarg
 use kangentic_ui_utils_board::dictation_target::LastFocusedTerminal;
 use kangentic_ui_utils_text::page::Timers;
 use kangentic_ui_utils_text::window_closing::WindowClosing;
+use kangentic_window_api::messages::Push;
 use serde_json::Value;
 
 use crate::capture_composite::CompositeCanvas;

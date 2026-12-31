@@ -7,7 +7,6 @@ use std::sync::Arc;
 
 use dioxus::core::schedule_update;
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::board_config::SetShortcuts;
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
@@ -38,6 +37,7 @@ use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::toasts::Toasts;
 use kangentic_ui_utils_board::dnd_accessibility::DRAG_START_DISTANCE_PX;
 use kangentic_ui_utils_text::template_vars::SHORTCUT_TEMPLATE_VARS;
+use kangentic_window_api::messages::board_config::SetShortcuts;
 
 use crate::app::{SettingsTabsApp, use_settings_tabs_app};
 use crate::kept_focus::use_kept_focus;

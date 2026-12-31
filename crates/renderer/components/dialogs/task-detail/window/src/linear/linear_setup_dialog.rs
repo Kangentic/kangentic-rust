@@ -1,7 +1,6 @@
 //! Connecting Linear: `LinearSetupDialog.tsx`.
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::backlog_linear::{AuthStatus, SetApiKey, SignIn};
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::reported_failure_marker::rejection_message;
 use kangentic_shared_domain::js;
@@ -24,6 +23,7 @@ use kangentic_ui_kit::icon::{
 use kangentic_ui_kit::link::use_core;
 use kangentic_ui_kit::{Icon, IconData};
 use kangentic_ui_stores_board::screen::use_effect_on;
+use kangentic_window_api::messages::backlog_linear::{AuthStatus, SetApiKey, SignIn};
 
 const LINEAR_SECURITY_SETTINGS_URL: &str = "https://linear.app/settings/account/security";
 

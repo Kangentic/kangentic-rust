@@ -1,7 +1,6 @@
 //! The sound of an event, as a menu: `NotificationSoundPicker.tsx`.
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::notifications::PickSound;
 use kangentic_i18n::t;
 use kangentic_shared_domain::notifications::BUILT_IN_SOUNDS;
 use kangentic_shared_types::{
@@ -17,6 +16,7 @@ use kangentic_ui_kit::icon::{CHEVRON_DOWN, PLAY};
 use kangentic_ui_kit::{Icon, use_core};
 use kangentic_ui_settings_panel::settings::setting_scope::{SettingScope, use_scoped_update};
 use kangentic_ui_stores_board::screen::use_effect_on;
+use kangentic_window_api::messages::notifications::PickSound;
 use serde_json::json;
 
 use crate::app::use_settings_tabs_app;

@@ -1,8 +1,6 @@
 //! The menu of a file and the list of its commits.
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::git::FileHistory;
-use kangentic_artifact_viewer::bridge::messages::shell::{OpenPath, ShowItemInFolder};
 use kangentic_i18n::t;
 use kangentic_shared_types::{
     ChangesFileGroup, GitDiffStatus, GitFileHistoryCommit, GitFileHistoryInput,
@@ -22,6 +20,8 @@ use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::screen::{Life, Screens, use_effect_on};
 use kangentic_ui_task_detail::app::use_task_detail_app;
 use kangentic_ui_task_detail::git::use_staging_actions::DiscardRestoresTo;
+use kangentic_window_api::messages::git::FileHistory;
+use kangentic_window_api::messages::shell::{OpenPath, ShowItemInFolder};
 use wasm_bindgen::JsCast;
 use web_sys::HtmlElement;
 

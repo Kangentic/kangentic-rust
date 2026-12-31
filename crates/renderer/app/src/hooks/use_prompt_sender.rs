@@ -1,6 +1,5 @@
 //! Sends a prompt of the board to an agent.
 
-use kangentic_artifact_viewer::bridge::messages::{sessions, tasks};
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::BoardPromptSendResultOutcome;
@@ -8,6 +7,7 @@ use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::start;
+use kangentic_window_api::messages::{sessions, tasks};
 
 use crate::frame::{Frame, use_frame};
 

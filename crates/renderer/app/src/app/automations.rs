@@ -3,7 +3,6 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use kangentic_artifact_viewer::bridge::messages::automations;
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
@@ -13,6 +12,7 @@ use kangentic_ui_hooks::ipc_error::{as_sentence, ipc_failure_toast_fields_or};
 use kangentic_ui_stores::toasts::{Callback, NewToast, ToastAction, ToastActionIcon, ToastStay};
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::Subscription;
+use kangentic_window_api::messages::automations;
 
 use super::tasks::is_elsewhere;
 use super::toasts::{lasting, opening, with_reason};

@@ -1,5 +1,5 @@
 //! What every browser page gets before its first load: what it may ask the user's computer for, and where its
-//! downloads go. The script that runs ahead of the page's own is `artifact-viewer`'s.
+//! downloads go. The script that runs ahead of the page's own is in `guest_page_script`.
 //!
 //! The original sets this on a cookie jar's session, once for each. Here a page asks the app itself, so each
 //! page gets it when it is made.

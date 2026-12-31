@@ -7,8 +7,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use dioxus::prelude::use_hook;
-use kangentic_artifact_viewer::bridge::messages::analytics::TrackFeatureUsed;
 use kangentic_ui_hooks::reactive::{use_effect_with, use_store};
+use kangentic_window_api::messages::analytics::TrackFeatureUsed;
 
 use crate::app::WindowsApp;
 use crate::store::types::WindowContentKind;

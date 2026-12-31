@@ -16,7 +16,6 @@ use std::rc::Rc;
 use dioxus::core::queue_effect;
 use dioxus::prelude::*;
 use futures_util::FutureExt;
-use kangentic_artifact_viewer::bridge::messages::{shell, window as system_window};
 use kangentic_i18n::t;
 use kangentic_shared_types::{
     BoardConfigGetShortcutsResultItem, BrowserCrashKind, PopOutDescriptor, PopOutTaskDetailParams,
@@ -57,6 +56,7 @@ use kangentic_ui_utils_board::task_progress::{
 };
 use kangentic_ui_utils_board::terminal_arrival_focus::focus_is_in_typing_surface;
 use kangentic_ui_utils_text::template_vars::{ShortcutContext, resolve_shortcut_command};
+use kangentic_window_api::messages::{shell, window as system_window};
 use wasm_bindgen::JsCast;
 
 use self::body_view::{BodyView, ClosingView};

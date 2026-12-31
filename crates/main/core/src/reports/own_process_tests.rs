@@ -16,7 +16,6 @@ use std::rc::Rc;
 use kangentic_activity_tracking::{SystemClock, Timers};
 use kangentic_agent_common::telemetry::{HandledError, Telemetry as _};
 use kangentic_analytics::analytics::handled_report::{self, ReportLevel};
-use kangentic_artifact_viewer::bridge::messages::{mcp_server, swimlanes, tasks};
 use kangentic_artifacts::artifacts::domain_report::MessageReports as _;
 use kangentic_browser_pane::{ProcessFailure, ProcessFailureReason, ProcessKind, UnavailablePanes};
 use kangentic_config::databases::SoftlyOptions;
@@ -27,6 +26,7 @@ use kangentic_ipc_helpers::app::OpenProject as _;
 use kangentic_ipc_helpers::task_write_announce::SenderPage;
 use kangentic_retrieval_index::retrieval_client::RetrievalApp as _;
 use kangentic_shared_types::{McpConnectionCheck, SeenByCore};
+use kangentic_window_api::messages::{mcp_server, swimlanes, tasks};
 use tokio::task::LocalSet;
 
 use super::super::desk::Desk;

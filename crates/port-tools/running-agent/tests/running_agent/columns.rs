@@ -9,8 +9,8 @@
     reason = "a test that waits for nothing says what there was"
 )]
 
-use kangentic_artifact_viewer::bridge::messages::automations;
 use kangentic_core_link::Follower;
+use kangentic_window_api::messages::automations;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpListener;
 

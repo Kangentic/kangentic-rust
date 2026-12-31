@@ -1,7 +1,6 @@
 //! The language of the app: `LanguageTab.tsx`.
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::language::GetInfo;
 use kangentic_i18n::{Locale, t};
 use kangentic_shared_domain::i18n::{locale_display_code, locale_native_name};
 use kangentic_ui_artifacts::language::language_restart_dialog::LanguageRestartDialog;
@@ -11,6 +10,7 @@ use kangentic_ui_dialogs::combobox::{Combobox, ComboboxOption};
 use kangentic_ui_kit::icon::LANGUAGES;
 use kangentic_ui_kit::use_core;
 use kangentic_ui_settings_panel::settings::settings_card::{CardRow, SettingsCard};
+use kangentic_window_api::messages::language::GetInfo;
 
 use crate::tile::{glyph, ids, tile};
 

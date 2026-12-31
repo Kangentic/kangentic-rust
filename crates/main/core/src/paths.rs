@@ -142,10 +142,10 @@ fn has_drive(path: &Path) -> bool {
 #[cfg(test)]
 pub mod tests {
     use super::*;
-    use kangentic_artifact_viewer::bridge::messages::{git, projects, ssh};
     use kangentic_core_link::Request;
     use kangentic_run_guard::RunGuard;
     use kangentic_shared_types::{GitDiffFilesInput, GitFileContentInput, ProjectCreateInput};
+    use kangentic_window_api::messages::{git, projects, ssh};
     use serde_json::json;
 
     use crate::desk::app_paths;

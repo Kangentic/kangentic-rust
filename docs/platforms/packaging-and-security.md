@@ -160,7 +160,7 @@ On macOS an app on a read-only volume never updates, and neither does a copy tha
 0.74.0 set nine fuses in the Electron program, so that nobody could use it as a Node program or swap the code in its archive. The Rust app has no Node, no such archive
 and no fuses. What is left to keep apart is a page and the system:
 
-- **The app's own page has no way to the system but the core's messages.** They are the table in `crates/artifact-viewer/src/bridge/messages/table.rs`, and the
+- **The app's own page has no way to the system but the core's messages.** They are the table in `crates/shared/window-api/src/messages/table.rs`, and the
   core checks what each one asks.
 - **A page in the Browser pane gets none of them.** It is another view with a cookie jar for each task ([Browser pane](../architecture/embedded-browser/browser-pane.md)).
 - **The tools for developers are a feature of the build.** A build for users has no inspection server in it (`.claude/rules/rust-dev-tools.md`).

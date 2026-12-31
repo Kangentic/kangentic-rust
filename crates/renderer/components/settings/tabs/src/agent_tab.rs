@@ -1,7 +1,6 @@
 //! Which agent a project starts, and how its command-line tool is found and run: `AgentTab.tsx`.
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::agents::List;
 use kangentic_i18n::t;
 use kangentic_shared_types::{
     AgentDetectionInfo, AgentDetectionInfoHostStatus, AppConfig, DEFAULT_AGENT, Project,
@@ -30,6 +29,7 @@ use kangentic_ui_settings_panel::settings::use_settings_project::use_settings_pr
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use kangentic_ui_utils_board::agent_display_name::{agent_display_name, agent_login_command};
+use kangentic_window_api::messages::agents::List;
 use wasm_bindgen_futures::JsFuture;
 
 use crate::agent_execution_fields::AgentExecutionFields;

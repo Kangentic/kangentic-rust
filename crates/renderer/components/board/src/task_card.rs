@@ -3,7 +3,6 @@
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::tasks;
 use kangentic_i18n::t;
 use kangentic_shared_types::{
     BacklogDemoteInput, ConfigPatch, SwimlaneRole, Task, TaskMoveInput, TaskUnarchiveInput,
@@ -28,6 +27,7 @@ use kangentic_ui_utils_text::task_automations::{
 use kangentic_ui_utils_text::workflow_refusal::{
     board_workflow_now, refused_board_move, task_stopped_now,
 };
+use kangentic_window_api::messages::tasks;
 use serde_json::{Map, json};
 
 use crate::archived_task_context_menu::ArchivedTaskContextMenu;

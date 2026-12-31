@@ -431,9 +431,8 @@ impl Storage for FakeStorage {
 pub struct FakePopOut(pub Cell<bool>);
 
 impl PopOutPage for FakePopOut {
-    fn window_start(&self) -> kangentic_artifact_viewer::bridge::window_start::WindowStart {
-        let mut start =
-            kangentic_artifact_viewer::bridge::window_start::WindowStart::read::<&str>(&[]);
+    fn window_start(&self) -> kangentic_window_api::window_start::WindowStart {
+        let mut start = kangentic_window_api::window_start::WindowStart::read::<&str>(&[]);
         if self.0.get() {
             let descriptor = json!({ "kind": "task-detail", "params": { "projectId": "p1", "taskId": "t1", "taskDisplayId": 1, "taskTitle": "" } });
             start.pop_out = Some(serde_json::from_value(descriptor).unwrap());

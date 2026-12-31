@@ -1,13 +1,13 @@
 //! Says that a download in a Browser pane is over. The file goes to the Downloads folder without a word, and an
 //! agent can have started it.
 
-use kangentic_artifact_viewer::bridge::messages::browser::OnDownloadDone;
-use kangentic_artifact_viewer::bridge::messages::shell::ShowItemInFolder;
 use kangentic_i18n::t;
 use kangentic_shared_types::{BrowserDownloadDone, BrowserDownloadDoneState};
 use kangentic_ui_hooks::reactive::use_effect_with;
 use kangentic_ui_stores::toasts::{Callback, NewToast};
 use kangentic_ui_stores_board::window::ToastVariant;
+use kangentic_window_api::messages::browser::OnDownloadDone;
+use kangentic_window_api::messages::shell::ShowItemInFolder;
 
 use crate::app::WindowsApp;
 

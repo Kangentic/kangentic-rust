@@ -33,7 +33,7 @@ sources:
   - resource: crates/main/browser/sessions/src/state_files.rs
   - resource: crates/main/browser/sessions/src/throttle.rs
   - resource: crates/main/browser/sessions/src/viewport.rs
-  - resource: crates/artifact-viewer/src/bridge/guest.rs
+  - resource: crates/main/browser/sessions/src/guest_page_script.rs
   - resource: crates/main/core/src/browser/browsers.rs
   - resource: crates/main/core/src/browser/panes/
   - resource: crates/app/src/window_panes.rs
@@ -100,7 +100,7 @@ Both answer to `PaneSystem` and `Pane` (`crates/main/browser/pane/src/pane.rs`).
 What a page may do is decided in the core and not in the app's page:
 
 - **It runs apart.** A page has processes of its own and cannot reach the app's page or core. The app reads something in a page only by running a script there, which Mark, the badges and dictation do, or through the driver.
-- **One script runs in every page before its own** (`guest_page_script` in `crates/artifact-viewer/src/bridge/guest.rs`). It gives the page nothing. It hides passkey autofill (`mediation: 'conditional'`) and holds such a request open, so that a sign-in page does not open the "Choose a passkey" dialog of Windows as it loads (decision 51).
+- **One script runs in every page before its own** (`guest_page_script` in `crates/main/browser/sessions/src/guest_page_script.rs`). It gives the page nothing. It hides passkey autofill (`mediation: 'conditional'`) and holds such a request open, so that a sign-in page does not open the "Choose a passkey" dialog of Windows as it loads (decision 51).
 - **Addresses.** A pane opens and follows only http and https (`GuestRules::may_navigate` in `crates/main/startup/src/windows/guest.rs`). Any other start address becomes `about:blank`.
 - **Popups.** `window.open` and `target=_blank` to http and https open a framed window in the pane's own jar, and every other scheme is refused (decisions 10 to 12). A middle click by an agent opens nothing (decision 53).
 - **Permissions and downloads.** All permission requests are refused but one (decision 14), and a download goes to the Downloads folder (decision 13). `GuestPolicy` answers for a pane, its popups and a hidden page alike.

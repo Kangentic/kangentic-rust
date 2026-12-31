@@ -1,0 +1,9 @@
+{
+  "sources": ["src/preload/buffered-push.ts","src/preload/local-fonts.ts","src/preload/pty-port-client.ts","src/preload/push-callback-guard.ts"],
+  "cases": [
+    {"input":["returns"],"output":{"returned":42,"failures":[]}},
+    {"input":["throws"],"output":{"returned":null,"failures":["config.onChanged: boom"]}},
+    {"input":["resolves"],"output":{"returned":42,"failures":[]}},
+    {"input":["rejects"],"output":{"returned":null,"failures":["config.onChanged: boom"]}}
+  ]
+}

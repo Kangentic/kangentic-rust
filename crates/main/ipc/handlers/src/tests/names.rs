@@ -11,7 +11,6 @@ use kangentic_agent_common::agent::agent_cli_not_found::AgentCliNotFoundError;
 use kangentic_agent_mcp_http::error::ToolError;
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::AnalyticsFeature;
-use kangentic_artifact_viewer::bridge::messages::analytics;
 use kangentic_artifacts::error::ArtifactError;
 use kangentic_boards_shared::error::BoardError;
 use kangentic_config::config::BoardFileError;
@@ -30,6 +29,7 @@ use kangentic_shared_content::error_reporting::refusal::{RefusalError, SignInRef
 use kangentic_shared_content::error_reporting::user_configuration_error::UserConfigurationError;
 use kangentic_shared_types::ipc::SESSION_READY_TRANSIENT;
 use kangentic_transition_engine::transition_engine::{GroupError, StartError};
+use kangentic_window_api::messages::analytics;
 use kangentic_workflows::WorkflowError;
 use serde_json::{Value, json};
 

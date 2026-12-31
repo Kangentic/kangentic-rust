@@ -4,10 +4,8 @@
 //!
 //! The agent answers a check as `mock-claude-workflow.js` does. The expected words are those of 0.74.0.
 
-use kangentic_artifact_viewer::bridge::messages::{
-    config, sessions, tasks as task_messages, workflows,
-};
 use kangentic_core_link::Follower;
+use kangentic_window_api::messages::{config, sessions, tasks as task_messages, workflows};
 
 use super::columns::{TURN_OVER, heard, row};
 use super::*;

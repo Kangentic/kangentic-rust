@@ -4,8 +4,6 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::pop_out;
-use kangentic_artifact_viewer::bridge::messages::search::Everything;
 use kangentic_i18n::{Piece, pieces, t};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::error_reporting::reported_failure_marker::rejection_message;
@@ -35,6 +33,8 @@ use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::board::BoardView;
 use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
 use kangentic_ui_stores_board::window::ToastVariant;
+use kangentic_window_api::messages::pop_out;
+use kangentic_window_api::messages::search::Everything;
 
 use crate::app::{WorkflowsApp, use_workflows_app};
 use crate::workflow_text::count;

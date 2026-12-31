@@ -10,6 +10,7 @@ autotests = false
 
 [package.metadata.port]
 sources = [
+    "src/artifact-viewer/board-height-reporter.ts",
     "src/main/artifacts/artifact-detection.ts",
     "src/main/artifacts/artifact-domain-report.ts",
     "src/main/artifacts/artifact-linking.ts",
@@ -117,7 +118,6 @@ jiff.workspace = true
 kangentic-agent-common.workspace = true
 kangentic-agent-launch.workspace = true
 kangentic-analytics.workspace = true
-kangentic-artifact-viewer.workspace = true
 kangentic-browser-cdp.workspace = true
 kangentic-browser-sessions.workspace = true
 kangentic-database.workspace = true

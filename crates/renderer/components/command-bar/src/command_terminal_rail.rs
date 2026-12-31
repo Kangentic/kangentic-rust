@@ -3,9 +3,6 @@
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::sessions::{
-    RemoveCommandTerminalHistory, RenameCommandTerminalHistory,
-};
 use kangentic_i18n::{language, t};
 use kangentic_shared_domain::activity_engine::{is_active, requires_user_interaction};
 use kangentic_shared_domain::command_terminal::{
@@ -37,6 +34,9 @@ use kangentic_ui_stores_board::window::ToastVariant;
 use kangentic_ui_stores_board::{Rows, Shared, Subscription};
 use kangentic_ui_utils_text::page::TimerId;
 use kangentic_ui_utils_text::tooltip::tip_label;
+use kangentic_window_api::messages::sessions::{
+    RemoveCommandTerminalHistory, RenameCommandTerminalHistory,
+};
 use web_sys::HtmlElement;
 
 use crate::command_terminal_browser::use_command_terminal_browser_crash;

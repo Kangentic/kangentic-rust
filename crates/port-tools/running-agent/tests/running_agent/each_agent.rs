@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 use std::io::Write as _;
 
-use kangentic_artifact_viewer::bridge::messages::sessions;
+use kangentic_window_api::messages::sessions;
 
 use super::*;
 

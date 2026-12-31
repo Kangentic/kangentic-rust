@@ -353,7 +353,7 @@ impl TaskAutomationWrites for BoardPage {
         disabled: bool,
         project_id: &str,
     ) -> LocalBoxFuture<'static, Result<(), CaughtError>> {
-        let updated = self.ask(kangentic_artifact_viewer::bridge::messages::tasks::Update {
+        let updated = self.ask(kangentic_window_api::messages::tasks::Update {
             input: automations_edit(task_id, disabled),
             project_id: Some(project_id.to_owned()),
         });

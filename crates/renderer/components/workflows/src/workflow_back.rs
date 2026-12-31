@@ -1,7 +1,7 @@
 //! The way back out of a workflow, and what holds it.
 
-use kangentic_artifact_viewer::bridge::messages::pop_out;
 use kangentic_shared_types::PopOutDescriptor;
+use kangentic_window_api::messages::pop_out;
 
 use crate::app::WorkflowsApp;
 use crate::show_project_board::show_project_board;

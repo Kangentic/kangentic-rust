@@ -5,7 +5,6 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_artifact_viewer::bridge::messages::{config, knowledge_graph};
 use kangentic_shared_content::error_reporting::handled_error_copy::{
     CaughtError, HandledErrorContexts,
 };
@@ -65,6 +64,7 @@ use kangentic_ui_window_manager::{
 use kangentic_ui_workflows::use_workflows_detail_ownership::use_workflows_detail_ownership;
 use kangentic_ui_workflows::workflows_detail_layer::WorkflowsDetailLayer;
 use kangentic_ui_workflows::workflows_page_body::WorkflowsPageBody;
+use kangentic_window_api::messages::{config, knowledge_graph};
 use serde_json::{Map, Value, json};
 
 use super::app::{App, Links, use_app};

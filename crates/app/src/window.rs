@@ -7,8 +7,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Once, PoisonError};
 use std::{fs, io};
 
-use kangentic_artifact_viewer::bridge::messages::window::FlashFrame;
-use kangentic_artifact_viewer::bridge::window_start::ERROR_REPORTING_ARGUMENT;
 #[cfg(own_browser)]
 use kangentic_browser_pane::PaneSystem;
 #[cfg(webkit)]
@@ -23,6 +21,8 @@ use kangentic_startup::program::resolve_graphics_mode;
 use kangentic_startup::windows::{
     DEV_PROCESS_APP_ID, saved_window_bounds, window_background_color,
 };
+use kangentic_window_api::messages::window::FlashFrame;
+use kangentic_window_api::window_start::ERROR_REPORTING_ARGUMENT;
 use serde::Deserialize;
 use tauri::webview::PageLoadEvent;
 use tokio::sync::watch;

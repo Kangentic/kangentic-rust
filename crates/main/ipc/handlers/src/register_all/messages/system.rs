@@ -3,7 +3,6 @@
 //! The original registers all of the system at once. Some of it belongs to the window's own program here, such as the
 //! dialogs and the clipboard, so each part can start by itself.
 
-use kangentic_artifact_viewer::bridge::messages;
 use kangentic_config::config::{Values, app_config};
 use kangentic_ipc_helpers::task_write_announce::SenderPage;
 use kangentic_ipc_session_handlers::system::agent_commands::AgentCommandMessages;
@@ -21,6 +20,7 @@ use kangentic_ipc_session_handlers::transcripts::TranscriptMessages;
 use kangentic_ipc_session_handlers::usage_stats::UsageStatsMessages;
 use kangentic_shared_types::{Bytes, ConfigPatch, Number};
 use kangentic_transcription::owners::DictationWindow;
+use kangentic_window_api::messages;
 use serde::de::DeserializeOwned;
 use serde_json::{from_str, json};
 

@@ -8,20 +8,20 @@ use std::task::{Context, Poll, Wake, Waker};
 use dioxus::core::NoOpMutations;
 use dioxus::prelude::VirtualDom;
 use futures_util::future::LocalBoxFuture;
-use kangentic_artifact_viewer::bridge::messages::Push;
-use kangentic_artifact_viewer::bridge::messages::analytics::TrackFeatureUsed;
-use kangentic_artifact_viewer::bridge::messages::browser::{
-    OnDownloadDone, OnPaneCloseRequest, OnPaneOpenRequest,
-};
-use kangentic_artifact_viewer::bridge::messages::shell::ShowItemInFolder;
-use kangentic_artifact_viewer::bridge::messages::task_detail_ownership::{
-    OnCloseHere, OnOpenHere, RequestOpen, SyncOwned,
-};
 use kangentic_core_link::{Failure, Request};
 use kangentic_ui_kit::link::{Answer, CoreLink, Following, RawUpdate};
 use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_utils_text::page::{TimerId, Timers};
+use kangentic_window_api::messages::Push;
+use kangentic_window_api::messages::analytics::TrackFeatureUsed;
+use kangentic_window_api::messages::browser::{
+    OnDownloadDone, OnPaneCloseRequest, OnPaneOpenRequest,
+};
+use kangentic_window_api::messages::shell::ShowItemInFolder;
+use kangentic_window_api::messages::task_detail_ownership::{
+    OnCloseHere, OnOpenHere, RequestOpen, SyncOwned,
+};
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 

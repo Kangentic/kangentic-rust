@@ -75,7 +75,7 @@ export function cratesOf(packages, root) {
  * many parts it cuts each of them.
  */
 export const GROUPS = {
-  screens: ['crates/app', 'crates/renderer', 'crates/libraries', 'crates/artifact-viewer', 'crates/devtools/screens', 'crates/port-tools'],
+  screens: ['crates/app', 'crates/renderer', 'crates/libraries', 'crates/devtools/screens', 'crates/port-tools'],
   core: [],
 };
 

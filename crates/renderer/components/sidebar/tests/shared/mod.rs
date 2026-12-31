@@ -5,8 +5,6 @@
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::sessions::ListSummaries;
-use kangentic_artifact_viewer::bridge::messages::shell::{OpenPath, ShowItemInFolder};
 use kangentic_core_link::Failure;
 use kangentic_ui_common::activity_mark::{ActivityMark, ActivityMarkName};
 use kangentic_ui_hooks::input::BrowserInput;
@@ -18,6 +16,8 @@ use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
 use kangentic_ui_settings_panel::settings::settings_card::InfoTip;
 use kangentic_ui_stores_board::sessions::CommandTerminalTone;
 use kangentic_ui_utils_text::rebind_state::RebindCapture;
+use kangentic_window_api::messages::sessions::ListSummaries;
+use kangentic_window_api::messages::shell::{OpenPath, ShowItemInFolder};
 use serde_json::{Value, json};
 
 mod board;

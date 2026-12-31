@@ -3,13 +3,13 @@
 
 use std::rc::Rc;
 
-use kangentic_artifact_viewer::bridge::messages::{
-    announcements, app, crash_notice, gpu_health, language, updater,
-};
 use kangentic_ipc_handlers::register_all::messages::{Answering, Answers};
 use kangentic_ipc_helpers::app::Failure;
 use kangentic_startup::updater::CheckReason;
 use kangentic_updates::News;
+use kangentic_window_api::messages::{
+    announcements, app, crash_notice, gpu_health, language, updater,
+};
 use serde_json::json;
 
 use crate::dev::IS_DEV;

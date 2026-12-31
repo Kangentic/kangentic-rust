@@ -6,13 +6,13 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use kangentic_artifact_viewer::bridge::messages::sessions::Resize;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{Number, SessionResizeResult};
 use kangentic_ui_stores_board::Running;
 use kangentic_ui_utils_text::fit_addon::{
     CONFORM_FONT_STEP_PX, CONFORM_MIN_FONT_PX, CellSize, FitBailReason, TerminalDimensions,
 };
+use kangentic_window_api::messages::sessions::Resize;
 use serde_json::{Value, json};
 
 use super::TerminalPane;

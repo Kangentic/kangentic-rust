@@ -9,13 +9,13 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use kangentic_artifact_viewer::bridge::messages::own::CrashReport;
 use kangentic_core_link::Request;
 use kangentic_i18n::set_language;
 use kangentic_run_guard::RunGuard;
 use kangentic_shared_domain::i18n::read_locale_argument;
 use kangentic_startup::program::renderer_gone_message;
 use kangentic_startup::windows::MessageKind;
+use kangentic_window_api::messages::own::CrashReport;
 
 use crate::pages::Pages;
 use crate::shell::{Manager as _, State, WebviewWindow};

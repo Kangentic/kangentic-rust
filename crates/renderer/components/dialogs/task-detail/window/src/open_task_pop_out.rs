@@ -1,9 +1,9 @@
 //! Moves a task to a window of its own: `open-task-pop-out.ts`.
 
-use kangentic_artifact_viewer::bridge::messages::pop_out;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{PopOutDescriptor, PopOutTaskDetailParams, Task};
 use kangentic_ui_stores::Running;
+use kangentic_window_api::messages::pop_out;
 
 use crate::app::TaskDetailApp;
 

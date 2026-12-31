@@ -5,7 +5,7 @@
 //! The expected answers are those of `account-session-move.ts`, `command-terminal-restore.ts` and
 //! `command-terminal-history.ts` of 0.74.0.
 
-use kangentic_artifact_viewer::bridge::messages::accounts;
+use kangentic_window_api::messages::accounts;
 
 use super::agents::{also_in_the_agent, conversation_file, found, type_in_terminal};
 use super::columns::heard;

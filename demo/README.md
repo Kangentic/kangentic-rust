@@ -101,7 +101,7 @@ page on Vite's dev server. The `playwright.config.ts` at the top of the repo sta
 - **The late parts.** `demo/parts-entry.ts` bundles what a frame fetches only when it needs it: the
   choreography player, and the copy, send and pick of a recorded canvas.
 - **The other files.** `demo/assets.mts` plans the recordings, the transcripts, the maps, the guest
-  pages, the fonts, the recorded canvas with its viewer page (`crates/artifact-viewer`), and the
+  pages, the fonts, the recorded canvas with its viewer page (`crates/renderer/artifact-page`), and the
   scripts that run before the app.
 
 The build needs Rust, and `dx` and Tailwind in the port's tools folder. Without them it stops, and
@@ -289,7 +289,7 @@ frame after a time of its own has to allow for the download too.
 A page must not hide the frame with `opacity: 0` while it waits, and must not put a fully opaque
 element over it either. kangentic.com keeps a booting frame at `opacity: 0.01` and shows it on the
 ready message. An Artifacts scene is ready once the viewer page has heard every board report its
-height (`laid-out`, `crates/artifact-viewer`). Each board is a sandboxed frame with an opaque
+height (`laid-out`, `crates/renderer/artifact-page`). Each board is a sandboxed frame with an opaque
 origin, and Chromium does not render such a frame under an `opacity: 0` ancestor or an opaque cover.
 Its height reporter never fires, so `artifacts-canvas` and `artifacts-timeline` never report ready.
 Measured in the full Chromium build on 2026-12-17, with a host on another site: the same host at
@@ -2560,7 +2560,7 @@ scene-rows/<task>-<hash>.js      a scene-only row's recorded sessions, written i
 send-frames/<session>-<hash>.js  the frame a recorded Send's session rests on, written in by demo-boot only on a frame that shows it finished
 guest/<name>-<hash>.html         the page a project's dev URL shows in the Browser pane
 fonts/<face>-<hash>.woff2        the faces the frame draws in
-viewer-<hash>/                   the canvas viewer's page (crates/artifact-viewer): index.html, viewer.css, viewer.js
+viewer-<hash>/                   the canvas viewer's page (crates/renderer/artifact-page): index.html, viewer.css, viewer.js
 a/<token>/<version>/             the files of a recorded canvas, as the viewer asks for them
 artifact-stills/<canvas>-v<N>-<hash>.jpg  a version's still, for the Artifacts Timeline
 artifact-pictures/<canvas>-<board>-<hash>.png  a board's picture, fetched when a visitor first copies one

@@ -4,7 +4,6 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use indexmap::IndexMap;
-use kangentic_artifact_viewer::bridge::messages::{monitor, tasks};
 use kangentic_i18n::t;
 use kangentic_shared_types::{
     Number, Swimlane, SwimlaneRole, Task, TaskMoveInput, WorkflowSummary, WorkflowViewTask,
@@ -34,6 +33,7 @@ use kangentic_ui_utils_text::task_automations::{
     TaskAutomationsContext, offers_automations_switch, toggle_task_automations,
 };
 use kangentic_ui_utils_text::workflow_refusal::task_stopped_now;
+use kangentic_window_api::messages::{monitor, tasks};
 
 use crate::app::use_workflows_app;
 use crate::use_workflows_detail_ownership::request_workflows_detail;

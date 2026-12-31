@@ -13,9 +13,6 @@ use std::rc::Rc;
 use futures_util::FutureExt;
 use futures_util::future::Either;
 use indexmap::IndexSet;
-use kangentic_artifact_viewer::bridge::messages::browser::{
-    DiscardAnnotations, LoadAnnotations, SaveAnnotationCapture, SaveAnnotations,
-};
 use kangentic_shared_domain::js::round;
 use kangentic_shared_types::{
     BrowserAnnotation, BrowserAnnotationItem, BrowserAnnotationPoint, BrowserAnnotationSendInput,
@@ -24,6 +21,9 @@ use kangentic_shared_types::{
 use kangentic_ui_hooks::reactive::{Live, use_live};
 use kangentic_ui_stores_board::screen::{EndOfLife, Life, use_effect_on};
 use kangentic_ui_stores_board::{Shared, Subscription};
+use kangentic_window_api::messages::browser::{
+    DiscardAnnotations, LoadAnnotations, SaveAnnotationCapture, SaveAnnotations,
+};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 

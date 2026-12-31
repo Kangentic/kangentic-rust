@@ -69,11 +69,11 @@ web-sys.workspace = true
 dioxus-ssr.workspace = true
 futures-util.workspace = true
 js-sys.workspace = true
-# What the header of a page asks for a window of its own.
-kangentic-artifact-viewer.workspace = true
 kangentic-port-fixtures.workspace = true
 # What the window of a conversation shows.
 kangentic-ui-conversation.workspace = true
 kangentic-ui-utils-board.workspace = true
+# What the header of a page asks for a window of its own.
+kangentic-window-api.workspace = true
 serde_json.workspace = true
 wasm-bindgen.workspace = true

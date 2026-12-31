@@ -1,10 +1,6 @@
 //! Branches, worktrees, the Stop script and pull requests: `GitTab.tsx`.
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::board_config::{
-    SetDefaultBaseBranch, SetStopScript,
-};
-use kangentic_artifact_viewer::bridge::messages::config::Get;
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
@@ -24,6 +20,8 @@ use kangentic_ui_settings_panel::settings::split_path_list::split_path_list;
 use kangentic_ui_settings_panel::settings::use_settings_project::use_settings_project;
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
+use kangentic_window_api::messages::board_config::{SetDefaultBaseBranch, SetStopScript};
+use kangentic_window_api::messages::config::Get;
 
 use crate::tile::{change, glyph, ids, saves, tile};
 use crate::toast::failure_toast;

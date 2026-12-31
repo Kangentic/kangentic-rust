@@ -1,9 +1,9 @@
 //! The project's shortcuts, as a Command Terminal runs them.
 
-use kangentic_artifact_viewer::bridge::messages::shell::Exec;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::BoardConfigGetShortcutsResultItem;
 use kangentic_ui_utils_text::template_vars::{ShortcutContext, resolve_shortcut_command};
+use kangentic_window_api::messages::shell::Exec;
 
 use crate::command_terminal_page::CommandTerminalPage;
 

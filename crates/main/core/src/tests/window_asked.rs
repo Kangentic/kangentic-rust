@@ -10,11 +10,6 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use image::{DynamicImage, ImageFormat};
 use jiff::Timestamp;
-use kangentic_artifact_viewer::bridge::messages::{
-    backlog, backlog_attachments, backlog_bitbucket, backlog_gitlab, backlog_jira, backlog_linear,
-    backlog_trello, clipboard, crash_notice, dialog, gpu_health, keybindings, language,
-    notifications, pop_out, shell, window as page_window,
-};
 use kangentic_ipc_handlers::ipc_context::AppWindow as _;
 use kangentic_ipc_handlers::task_detail_ownership::DetailPages as _;
 use kangentic_ipc_helpers::clipboard_image::{
@@ -35,6 +30,11 @@ use kangentic_startup::relaunch::RelaunchContext;
 use kangentic_startup::system_languages::system_languages;
 use kangentic_startup::windows::{MessageBox, MessageKind};
 use kangentic_updates::install::After;
+use kangentic_window_api::messages::{
+    backlog, backlog_attachments, backlog_bitbucket, backlog_gitlab, backlog_jira, backlog_linear,
+    backlog_trello, clipboard, crash_notice, dialog, gpu_health, keybindings, language,
+    notifications, pop_out, shell, window as page_window,
+};
 
 use super::program_asked::served;
 use super::shared_asked::page_of;

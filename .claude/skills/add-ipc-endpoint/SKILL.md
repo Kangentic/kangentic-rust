@@ -21,7 +21,7 @@ invented message fails a test, and it should. Find it in `src/shared/ipc-channel
 `Needs owner: <what the message is for>`.
 
 After parity, a new message is allowed. Then the recorded comparison needs a list of messages that are new on
-purpose, beside the test in `crates/artifact-viewer`. Add that list with the first one.
+purpose, beside the test in `crates/shared/window-api`. Add that list with the first one.
 
 ## Steps
 
@@ -29,7 +29,7 @@ purpose, beside the test in `crates/artifact-viewer`. Add that list with the fir
    group. Most of the original's are there already.
 2. **Types.** The fields and the answer, in the file of their subject in `crates/shared/types/src/`. An enum for a set of
    names, `Option` for what may be missing. Compare the JSON with a recording.
-3. **Message.** One line in `crates/artifact-viewer/src/bridge/messages/table.rs`, in the module of its domain:
+3. **Message.** One line in `crates/shared/window-api/src/messages/table.rs`, in the module of its domain:
    - waits for an answer: `Invoke Duplicate "duplicate" = TASK_DUPLICATE { id: String } -> Task;`
    - no answer: `Send`
    - from the core to every window: a line under `pushes`
@@ -46,7 +46,7 @@ purpose, beside the test in `crates/artifact-viewer`. Add that list with the fir
 ## Check
 
 ```
-cargo test -p kangentic-artifact-viewer messages
+cargo test -p kangentic-window-api messages
 cargo test -p kangentic-ipc-handlers names
 cargo test -p kangentic-core every_message
 ```

@@ -1,0 +1,11 @@
+{
+  "sources": ["src/preload/buffered-push.ts","src/preload/local-fonts.ts","src/preload/pty-port-client.ts","src/preload/push-callback-guard.ts"],
+  "cases": [
+    {"input":[[["deliver","a"],["deliver","b"],["subscribe","one"],["deliver","c"],["subscribe","two"],["deliver","d"]],{}],"output":["one:a","one:b","one:c","one:d","two:d"]},
+    {"input":[[["subscribe","one"],["stop","one"],["deliver","a"],["stop","one"],["subscribe","two"]],{}],"output":["two:a"]},
+    {"input":[[["subscribe","one"],["subscribe","two"],["deliver","a"],["deliver","b"]],{"one:a":[["stop","two"]]}],"output":["one:a","two:a","one:b"]},
+    {"input":[[["subscribe","one"],["deliver","a"],["deliver","b"]],{"one:a":[["subscribe","two"]]}],"output":["one:a","one:b","two:b"]},
+    {"input":[[["deliver","a"],["deliver","b"],["subscribe","one"]],{"one:a":[["deliver","c"]]}],"output":["one:a","one:c","one:b"]},
+    {"input":[[["deliver","a"],["deliver","b"],["subscribe","one"]],{"one:a":[["subscribe","two"],["deliver","c"]]}],"output":["one:a","one:c","two:c","one:b"]}
+  ]
+}

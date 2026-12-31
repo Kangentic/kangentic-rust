@@ -8,7 +8,7 @@ sources:
   - resource: crates/main/artifacts/src/server/site.rs
   - resource: crates/main/artifacts/src/server/request.rs
   - resource: crates/shared/content/src/artifacts/viewer_protocol.rs
-  - resource: crates/artifact-viewer/src/viewer.rs
+  - resource: crates/renderer/artifact-page/src/viewer.rs
   - resource: crates/renderer/components/artifacts/src/artifacts/view/artifact_viewer_frame.rs
   - resource: crates/main/startup/src/windows/guest.rs
 ---
@@ -75,7 +75,7 @@ A PDF gets `artifact_pdf_csp` instead, with no `sandbox` directive, because a br
 viewer does not run in a sandbox. It is still sent as `application/pdf` under `nosniff`, so it never
 runs as HTML, and only the viewer may frame it.
 
-The viewer page itself is the app's (`crates/artifact-viewer`) and gets `VIEWER_CSP`: everything from
+The viewer page itself is the app's (`crates/renderer/artifact-page`) and gets `VIEWER_CSP`: everything from
 its own origin, `wasm-unsafe-eval` for scripts because the viewer is WebAssembly, and
 `frame-ancestors 'none'`.
 

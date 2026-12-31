@@ -2,14 +2,14 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::git::{
-    DiffFiles, OnDiffChanged, SubscribeDiff, UnsubscribeDiff,
-};
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     GitDiffFileEntry, GitDiffFilesInput, GitDiffRange, GitFileContentInput, Number, OrUnknown,
     PopOutChangesFileParams,
+};
+use kangentic_window_api::messages::git::{
+    DiffFiles, OnDiffChanged, SubscribeDiff, UnsubscribeDiff,
 };
 use serde_json::Value;
 

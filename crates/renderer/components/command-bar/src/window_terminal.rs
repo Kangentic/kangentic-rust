@@ -7,7 +7,6 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use dioxus::prelude::use_hook;
-use kangentic_artifact_viewer::bridge::messages::sessions::OnExit;
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
@@ -28,6 +27,7 @@ use kangentic_ui_utils_board::board_prompt_start::{
     start_board_prompt_in_background, toast_board_prompt_failed, toast_board_prompt_start_warnings,
 };
 use kangentic_ui_utils_text::page::TimerId;
+use kangentic_window_api::messages::sessions::OnExit;
 
 use crate::command_terminal_browser::{
     drop_browser_of_failed_start, hydrate_command_terminal_browser,

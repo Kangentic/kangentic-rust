@@ -5,7 +5,6 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use indexmap::{IndexMap, IndexSet};
-use kangentic_artifact_viewer::bridge::messages::sessions::SearchCommandTerminalHistory;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
@@ -15,6 +14,7 @@ use kangentic_ui_hooks::reactive::{Live, Whole, use_live, use_memo_with};
 use kangentic_ui_hooks::search_as_typed::SearchAsTyped;
 use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_stores_board::{Rows, Shared};
+use kangentic_window_api::messages::sessions::SearchCommandTerminalHistory;
 use serde::Serialize;
 
 use crate::command_terminal_page::{CommandTerminalPage, use_command_terminal_page};

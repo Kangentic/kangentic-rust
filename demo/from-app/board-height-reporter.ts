@@ -1,7 +1,7 @@
 /**
  * The script each recorded Artifacts board carries: it tells the viewer page how high the board is and
  * which color fills it. Its text is the one the app's own server puts into a board, from
- * `crates/artifact-viewer/src/scripts/`, put together as `board_script.rs` there does.
+ * `crates/main/artifacts/src/scripts/`, put together as `board_script.rs` there does.
  * `tests/unit/port-demo-parts.test.ts` holds it equal to the original.
  *
  * It reads files, so only what runs in Node may import it.
@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const SCRIPTS_FOLDER = path.resolve(__dirname, '..', '..', 'crates', 'artifact-viewer', 'src', 'scripts');
+const SCRIPTS_FOLDER = path.resolve(__dirname, '..', '..', 'crates', 'main', 'artifacts', 'src', 'scripts');
 
 /** A script file has a line break after each statement, and the page gets them as one line. */
 function scriptText(file: string): string {

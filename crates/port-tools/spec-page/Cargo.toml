@@ -37,7 +37,6 @@ dioxus.workspace = true
 indexmap.workspace = true
 js-sys.workspace = true
 kangentic-app = { workspace = true, features = ["element-panes", "spec-page"] }
-kangentic-artifact-viewer.workspace = true
 kangentic-diff-editor.workspace = true
 kangentic-ui-app.workspace = true
 kangentic-ui-changes = { workspace = true, features = ["spec-page"] }
@@ -45,6 +44,7 @@ kangentic-ui-common.workspace = true
 kangentic-ui-kit.workspace = true
 kangentic-ui-utils-board.workspace = true
 kangentic-ui-utils-text.workspace = true
+kangentic-window-api.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 web-sys.workspace = true

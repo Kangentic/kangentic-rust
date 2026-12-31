@@ -2,8 +2,8 @@
 //!
 //! A test's program is not the app, so no worker starts here.
 
-use kangentic_artifact_viewer::bridge::messages::dictation;
 use kangentic_shared_types::DictationMicPermission;
+use kangentic_window_api::messages::dictation;
 
 use super::*;
 

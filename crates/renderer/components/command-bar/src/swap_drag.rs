@@ -7,13 +7,13 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use indexmap::IndexMap;
-use kangentic_artifact_viewer::bridge::messages::window::CaptureRegion;
 use kangentic_shared_types::WindowCaptureRegionRect;
 use kangentic_ui_common::page::{self, Listener, is_key};
 use kangentic_ui_utils_text::page::TimerId;
 use kangentic_ui_utils_text::terminal_layout_transition::terminal_layout_scope_of;
 use kangentic_ui_window_manager::dnd::gesture_page::Pointer;
 use kangentic_ui_window_manager::terminal::browser::PageElement;
+use kangentic_window_api::messages::window::CaptureRegion;
 use wasm_bindgen::JsCast;
 use web_sys::{HtmlElement, HtmlImageElement};
 

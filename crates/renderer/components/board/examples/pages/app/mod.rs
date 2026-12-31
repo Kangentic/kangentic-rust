@@ -17,9 +17,6 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::git::CheckPendingChanges;
-use kangentic_artifact_viewer::bridge::messages::sessions::GetActivityStats;
-use kangentic_artifact_viewer::bridge::messages::tasks;
 use kangentic_core_link::Failure;
 use kangentic_shared_content::board::prompts::{
     BoardPrompt, BoardPromptTag, resolve_board_prompts,
@@ -59,6 +56,9 @@ use kangentic_ui_utils_board::dnd_accessibility::{
     drag_started_text, sortable_role_description,
 };
 use kangentic_ui_utils_text::rebind_state::RebindCapture;
+use kangentic_window_api::messages::git::CheckPendingChanges;
+use kangentic_window_api::messages::sessions::GetActivityStats;
+use kangentic_window_api::messages::tasks;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 

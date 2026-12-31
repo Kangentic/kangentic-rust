@@ -20,11 +20,11 @@ devtools = []
 
 [dependencies]
 indexmap.workspace = true
-kangentic-artifact-viewer.workspace = true
 kangentic-core-link.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
+kangentic-window-api.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

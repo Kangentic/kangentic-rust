@@ -5,7 +5,7 @@
 
 use std::time::SystemTime;
 
-use kangentic_artifact_viewer::bridge::messages::{tasks as task_messages, workflows};
+use kangentic_window_api::messages::{tasks as task_messages, workflows};
 
 use super::agents::{also_in_the_agent, conversation_file, found, runs};
 use super::between_agents::tell_hooks;

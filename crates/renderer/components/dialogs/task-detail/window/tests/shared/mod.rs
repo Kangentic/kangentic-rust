@@ -11,7 +11,6 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_artifact_viewer::bridge::messages::{self, Call};
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
@@ -45,6 +44,7 @@ use kangentic_ui_utils_board::terminal_capture_registry::TerminalCaptures;
 use kangentic_ui_utils_text::page::{TimerId, Timers};
 use kangentic_ui_utils_text::project_probe::ProjectPaths;
 use kangentic_ui_utils_text::terminal_find_registry::TerminalFindRegistry;
+use kangentic_window_api::messages::{self, Call};
 use serde_json::Value;
 
 pub use elsewhere::FakeElsewhere;

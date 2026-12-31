@@ -4,7 +4,7 @@ use std::rc::Rc;
 use std::task::{Poll, Waker};
 
 use futures_util::future::join;
-use kangentic_artifact_viewer::bridge::messages::sessions;
+use kangentic_window_api::messages::sessions;
 
 use crate::app::PopOutApp;
 use kangentic_ui_stores_board::Subscription;

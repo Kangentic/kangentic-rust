@@ -4,7 +4,6 @@ use std::collections::HashSet;
 
 use dioxus::prelude::*;
 use indexmap::{IndexMap, IndexSet};
-use kangentic_artifact_viewer::bridge::messages::keybindings::ProbeGlobal;
 use kangentic_i18n::t;
 use kangentic_shared_content::keybindings::registry::{
     ConflictSeverity, DetectConflictsOptions, KEYBINDINGS, KeyConflict, KeyGroup,
@@ -29,6 +28,7 @@ use kangentic_ui_settings_panel::settings::settings_card::SettingsCard;
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use kangentic_ui_utils_board::keybindings::is_mac_platform;
+use kangentic_window_api::messages::keybindings::ProbeGlobal;
 
 use crate::app::use_settings_tabs_app;
 use crate::tile::{change, glyph, ids};

@@ -5,8 +5,6 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
-use kangentic_artifact_viewer::bridge::messages::pop_out;
-use kangentic_artifact_viewer::bridge::window_start::WindowStart;
 use kangentic_shared_types::*;
 use kangentic_ui_kit::link::{Core, FakeCore};
 use kangentic_ui_pop_out::app::{
@@ -21,6 +19,8 @@ use kangentic_ui_stores_board::window::Answer;
 use kangentic_ui_stores_board::{Board, Ids, Sessions, Shared, Subscription};
 use kangentic_ui_utils_board::focused_terminals::FocusedTerminals;
 use kangentic_ui_utils_text::terminal_webgl::WebglAttachments;
+use kangentic_window_api::messages::pop_out;
+use kangentic_window_api::window_start::WindowStart;
 use serde_json::{Value, json};
 
 use super::dialogs::FakeWindow;

@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use kangentic_artifact_viewer::bridge::messages::local_artifacts as asked;
+use kangentic_window_api::messages::local_artifacts as asked;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 

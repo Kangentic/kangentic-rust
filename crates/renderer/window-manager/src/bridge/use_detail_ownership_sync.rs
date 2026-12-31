@@ -8,10 +8,10 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use dioxus::prelude::use_hook;
-use kangentic_artifact_viewer::bridge::messages::task_detail_ownership::SyncOwned;
 use kangentic_shared_types::{TaskDetailHost, TaskDetailOwnershipSyncOwnedEntry as OwnedDetail};
 use kangentic_ui_hooks::reactive::use_effect_with;
 use kangentic_ui_stores_board::Subscription;
+use kangentic_window_api::messages::task_detail_ownership::SyncOwned;
 
 use crate::app::WindowsApp;
 use crate::store::types::{ManagedWindow, WindowContentKind};

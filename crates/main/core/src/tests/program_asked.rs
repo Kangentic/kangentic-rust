@@ -1,14 +1,12 @@
 //! What a page asks of the program. What is expected is what `index.ts` and `updater.ts` do in a test, where a restart is
 //! skipped and nothing looks for news.
 
-use kangentic_artifact_viewer::bridge::messages::own::CrashReport;
-use kangentic_artifact_viewer::bridge::messages::{
-    announcements, crash_notice, gpu_health, language, updater,
-};
 use kangentic_core_link::Follower;
 use kangentic_diagnostics::host_memory::{HostMemoryOptions, LowMemorySpells};
 use kangentic_diagnostics::process_list::ProcessesOfTheApp;
 use kangentic_shared_types::{CrashNoticeKind, CrashRecordKind, UpdatePhase, ipc};
+use kangentic_window_api::messages::own::CrashReport;
+use kangentic_window_api::messages::{announcements, crash_notice, gpu_health, language, updater};
 
 use super::*;
 use crate::messages::PageFailed;

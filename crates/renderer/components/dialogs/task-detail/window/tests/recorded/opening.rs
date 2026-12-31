@@ -3,7 +3,6 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use kangentic_artifact_viewer::bridge::messages::{pop_out, tasks, transcripts};
 use kangentic_core_link::Failure;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_types::{
@@ -17,6 +16,7 @@ use kangentic_ui_task_detail::open_completed_task::open_completed_task;
 use kangentic_ui_task_detail::open_task_conversation::open_task_conversation;
 use kangentic_ui_task_detail::open_task_pop_out::open_task_pop_out;
 use kangentic_ui_utils_board::terminal_capture_registry::TerminalScrollbackCapture;
+use kangentic_window_api::messages::{pop_out, tasks, transcripts};
 use serde::Deserialize;
 use serde_json::{Value, json};
 

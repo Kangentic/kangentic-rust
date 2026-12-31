@@ -1,8 +1,6 @@
-use kangentic_artifact_viewer::bridge::messages::task_detail_ownership::{
-    OnCloseHere, OnOpenHere, RequestOpen,
-};
 use kangentic_i18n::t;
 use kangentic_shared_types::TaskDetailHost;
+use kangentic_window_api::messages::task_detail_ownership::{OnCloseHere, OnOpenHere, RequestOpen};
 
 use super::app::{PopOutApp, use_pop_out_app};
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};

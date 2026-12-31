@@ -5,7 +5,6 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use indexmap::IndexSet;
-use kangentic_artifact_viewer::bridge::messages::git::FileHistory;
 use kangentic_shared_types::{
     AppConfig, AppConfigDiffFileSort, ChangesFileGroup, GitBranchSummaryResult, GitDiffFileEntry,
     GitDiffStatus, GitFileHistoryResult, GitResolveRefResultOkKind, Number,
@@ -25,6 +24,7 @@ use kangentic_ui_changes_list::file_tree_panel::tree::{
 use kangentic_ui_changes_list::{FileTreePanel, FileTreeStaging, PickedFiles};
 use kangentic_ui_stores::Shared;
 use kangentic_ui_task_detail::app::{TaskDetailApp, use_task_detail_app_provider};
+use kangentic_window_api::messages::git::FileHistory;
 use serde::Deserialize;
 use serde_json::{Value, json};
 

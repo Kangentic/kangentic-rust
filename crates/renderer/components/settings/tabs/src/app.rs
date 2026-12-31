@@ -5,7 +5,6 @@ use std::ops::Deref;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::Push;
 use kangentic_shared_types::{
     AppConfig, BoardPromptFiles, GitDiffScope, NotificationEventKey, NotificationSound, OrUnknown,
     Project,
@@ -19,6 +18,7 @@ use kangentic_ui_stores::ssh::SshHosts;
 use kangentic_ui_stores::{Shared, Store};
 use kangentic_ui_stores_board::board::Board;
 use kangentic_ui_stores_board::screen::{Life, Screens};
+use kangentic_window_api::messages::Push;
 use serde_json::Value;
 
 use crate::terminal_tab::TerminalColorKey;

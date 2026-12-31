@@ -7,7 +7,6 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use futures_util::future::try_join;
-use kangentic_artifact_viewer::bridge::messages::git;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     ChangesFileGroup, GitBranchSummaryInput, GitBranchSummaryResult, GitCommitGraphCommit,
@@ -20,6 +19,7 @@ use kangentic_ui_pop_out::app::DiffContentScope;
 use kangentic_ui_stores_board::open::DiffContent;
 use kangentic_ui_stores_board::screen::Life;
 use kangentic_ui_stores_board::{Sessions, Shared};
+use kangentic_window_api::messages::git;
 
 use crate::app::ChangesApp;
 use crate::diff_content::{

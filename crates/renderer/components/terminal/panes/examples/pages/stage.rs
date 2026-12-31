@@ -5,7 +5,6 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use js_sys::{Object, Reflect};
-use kangentic_artifact_viewer::bridge::messages::{Push, monitor, task_detail_ownership};
 use kangentic_shared_domain::config::deep_merge_config;
 use kangentic_shared_types::{ActivityState, AppConfig};
 use kangentic_ui_common::page;
@@ -20,6 +19,7 @@ use kangentic_ui_terminal::terminals_page::TerminalsPage;
 use kangentic_ui_terminal::use_monitor_detail_ownership::use_monitor_detail_ownership;
 use kangentic_ui_window_manager::store::window_store::WindowStoreState;
 use kangentic_ui_window_manager::window_managers;
+use kangentic_window_api::messages::{Push, monitor, task_detail_ownership};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use wasm_bindgen::closure::Closure;

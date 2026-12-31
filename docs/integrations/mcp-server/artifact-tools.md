@@ -57,11 +57,11 @@ sources:
   - resource: crates/main/artifacts/src/server.rs
   - resource: crates/main/artifacts/src/service.rs
   - resource: crates/shared/content/src/artifacts/canvas_manifest.rs
-  - resource: crates/artifact-viewer/src/viewer.rs
-  - resource: crates/artifact-viewer/src/board_script.rs
-  - resource: crates/artifact-viewer/src/board_reuse.rs
-  - resource: crates/artifact-viewer/src/view_math.rs
-  - resource: crates/artifact-viewer/src/mark_math.rs
+  - resource: crates/renderer/artifact-page/src/viewer.rs
+  - resource: crates/main/artifacts/src/board_script.rs
+  - resource: crates/renderer/artifact-page/src/board_reuse.rs
+  - resource: crates/renderer/artifact-page/src/view_math.rs
+  - resource: crates/renderer/artifact-page/src/mark_math.rs
   - resource: crates/shared/content/src/artifacts/viewer_protocol.rs
   - resource: crates/shared/content/src/artifacts/marks.rs
   - resource: crates/main/artifacts/src/board_pick.rs
@@ -195,7 +195,7 @@ form post to another origin and opens no window. So styles, scripts and images a
 in the folder. A board's own policy does not stop a link from taking its frame to another page
 ([Artifact viewer security](../artifact-viewer-security.md#the-policy-on-every-file)).
 
-The view is a page of the app's own (`crates/artifact-viewer`), compiled to WebAssembly, put beside
+The view is a page of the app's own (`crates/renderer/artifact-page`), compiled to WebAssembly, put beside
 the app and served at `/viewer/`. Each board is a frame with `sandbox="allow-scripts"` and no `allow-same-origin`, so the
 viewer cannot read its height. Instead the server adds a short script to every HTML file it serves
 from an artifact, which posts the bottom of its content to the server's origin, and the viewer takes
@@ -243,7 +243,7 @@ the marks moved it. A resize under a fit still refits.
 A version change keeps the boards it did not change (#1527). Beside `canvas.json` the viewer reads
 the version's digest, a SHA-256 of every file in it (`/d/<token>/<version>`,
 [Artifact viewer security](../artifact-viewer-security.md)), and `boards_to_keep`
-(`crates/artifact-viewer/src/board_reuse.rs`) keeps a mounted frame when the board's `canvas.json` entry is
+(`crates/renderer/artifact-page/src/board_reuse.rs`) keeps a mounted frame when the board's `canvas.json` entry is
 the same, its page hashes the same, and every file that is not a board page or `canvas.json` hashes
 the same in both versions. A changed stylesheet or image therefore reloads every board, since any
 board may link it. A board that was made live since it loaded reloads too, so a page the user

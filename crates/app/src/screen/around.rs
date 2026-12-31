@@ -6,12 +6,6 @@ use std::rc::Rc;
 use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_artifact_viewer::bridge::local_fonts::LocalFontList;
-use kangentic_artifact_viewer::bridge::messages::{
-    accounts, analytics, board_config, config, dialog, git, keybindings, mobile, pop_out, projects,
-    sessions, shell,
-};
-use kangentic_artifact_viewer::bridge::web_fonts::WebFonts;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::{
     CaughtError, HandledErrorContexts,
@@ -62,6 +56,12 @@ use kangentic_ui_utils_text::project_probe::ProjectPaths;
 use kangentic_ui_utils_text::terminal_clipboard::Clipboard;
 use kangentic_ui_window_manager::terminal::browser::PageElement;
 use kangentic_ui_window_manager::{ManagedWindow, WindowManager, WindowsApp};
+use kangentic_window_api::local_fonts::LocalFontList;
+use kangentic_window_api::messages::{
+    accounts, analytics, board_config, config, dialog, git, keybindings, mobile, pop_out, projects,
+    sessions, shell,
+};
+use kangentic_window_api::web_fonts::WebFonts;
 use web_sys::HtmlElement;
 
 /// See the head of this file. There is one for the whole page.

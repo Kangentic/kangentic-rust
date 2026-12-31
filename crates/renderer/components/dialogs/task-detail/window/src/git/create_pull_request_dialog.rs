@@ -4,7 +4,6 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::git;
 use kangentic_i18n::{Piece, pieces, t};
 use kangentic_shared_domain::git::task_git_base;
 use kangentic_shared_domain::js;
@@ -22,6 +21,7 @@ use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::GIT_PULL_REQUEST;
 use kangentic_ui_stores::Running;
 use kangentic_ui_stores_board::screen::use_effect_on;
+use kangentic_window_api::messages::git;
 
 use super::commit_dialog::{FooterSwitch, keep_setting};
 use super::draft_text_field::DraftTextField;

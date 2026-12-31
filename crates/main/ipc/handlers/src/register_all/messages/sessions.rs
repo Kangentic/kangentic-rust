@@ -3,8 +3,6 @@
 use std::fmt;
 use std::rc::Rc;
 
-use kangentic_artifact_viewer::bridge::messages;
-use kangentic_artifact_viewer::bridge::pty_port::ScrollbackReply;
 use kangentic_ipc_helpers::session_file_delivery::SessionFiles;
 use kangentic_ipc_helpers::task_report::{TaskReportReadOptions, TaskReports};
 use kangentic_ipc_session_handlers::sessions::AppSessions;
@@ -19,6 +17,8 @@ use kangentic_shared_types::{
     LaunchStartPath, PtyResizeOrigin, SessionsSpawnInput, SpawnSessionInput, Task,
     WorkflowDraftLink,
 };
+use kangentic_window_api::messages;
+use kangentic_window_api::pty_port::ScrollbackReply;
 use kangentic_workflows::TaskOnBoard;
 use serde_json::json;
 

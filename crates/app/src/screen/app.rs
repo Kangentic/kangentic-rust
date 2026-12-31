@@ -14,10 +14,6 @@ use std::rc::Rc;
 use dioxus::core::Runtime;
 use dioxus::prelude::*;
 use futures_util::FutureExt as _;
-use kangentic_artifact_viewer::bridge::local_fonts::LocalFontList;
-use kangentic_artifact_viewer::bridge::messages::sessions::SetMounted;
-use kangentic_artifact_viewer::bridge::web_fonts::WebFonts;
-use kangentic_artifact_viewer::bridge::window_start::WindowStart;
 use kangentic_devtools_screens::app::DevtoolsApp;
 use kangentic_devtools_screens::renderer::install::PageTerminals;
 use kangentic_devtools_screens::renderer::state_mirror::PreviewStores;
@@ -130,6 +126,10 @@ use kangentic_ui_window_manager::{
 };
 use kangentic_ui_workflows::app::{WorkflowsApp, WorkflowsParts, use_workflows_app_provider};
 use kangentic_ui_workflows::workflow_origin::current_workflow_origin;
+use kangentic_window_api::local_fonts::LocalFontList;
+use kangentic_window_api::messages::sessions::SetMounted;
+use kangentic_window_api::web_fonts::WebFonts;
+use kangentic_window_api::window_start::WindowStart;
 use wasm_bindgen::JsCast as _;
 
 use super::around::PageAround;

@@ -7,16 +7,14 @@
 
 use std::io::Write as _;
 
-use kangentic_artifact_viewer::bridge::messages::{
-    config, mcp_server, sessions, task_detail_ownership,
-};
-#[cfg(unix)]
-use kangentic_artifact_viewer::bridge::messages::{leftover_processes, own};
 use kangentic_core_link::{Follower, JoinFrom, SnapshotOf};
 #[cfg(unix)]
 use kangentic_shared_types::{
     LeftoverProcessOutcome, LeftoverProcessReport, LeftoverStopOutcome, PrChecksSendResultOutcome,
 };
+use kangentic_window_api::messages::{config, mcp_server, sessions, task_detail_ownership};
+#[cfg(unix)]
+use kangentic_window_api::messages::{leftover_processes, own};
 
 use super::columns::heard;
 #[cfg(unix)]

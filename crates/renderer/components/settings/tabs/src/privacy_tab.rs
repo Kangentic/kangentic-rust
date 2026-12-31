@@ -1,7 +1,6 @@
 //! What is collected, and how to turn it off: `PrivacyTab.tsx`.
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::analytics::GetClientId;
 use kangentic_i18n::{Message, msg, t};
 use kangentic_ui_backlog::asking::{Show as _, ask};
 use kangentic_ui_common::messages::open_external;
@@ -10,6 +9,7 @@ use kangentic_ui_common::setting_text::SETTING_LABEL_CLASS;
 use kangentic_ui_kit::icon::{CHART_COLUMN, CHECK, COPY, HARD_DRIVE, MAIL, TOGGLE_LEFT};
 use kangentic_ui_kit::{Icon, use_core};
 use kangentic_ui_settings_panel::settings::settings_card::{CardTile, SettingsCard};
+use kangentic_window_api::messages::analytics::GetClientId;
 use wasm_bindgen_futures::JsFuture;
 
 use crate::rich::with_parts;

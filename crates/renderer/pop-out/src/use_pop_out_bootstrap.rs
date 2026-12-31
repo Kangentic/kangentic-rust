@@ -1,8 +1,8 @@
 //! What every window does as it starts. The original also loads its stores again after a live update of the
 //! code. Here a live update keeps them.
 
-use kangentic_artifact_viewer::bridge::messages::{config, gpu_health};
 use kangentic_shared_types::PopOutDescriptor;
+use kangentic_window_api::messages::{config, gpu_health};
 
 use super::app::{PopOutApp, use_pop_out_app};
 use super::surface_registry;

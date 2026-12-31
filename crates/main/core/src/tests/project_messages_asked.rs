@@ -3,11 +3,11 @@
 
 use std::path::PathBuf;
 
-use kangentic_artifact_viewer::bridge::messages::board_config;
-use kangentic_artifact_viewer::bridge::messages::projects::{SetDefaultEffort, SetDefaultModel};
 use kangentic_config::config::BoardConfigManager;
 use kangentic_ipc_task_handlers::projects::ProjectRows;
 use kangentic_shared_types::{Project, ProjectEnsureGitResult, ProjectPathProbe};
+use kangentic_window_api::messages::board_config;
+use kangentic_window_api::messages::projects::{SetDefaultEffort, SetDefaultModel};
 
 use super::git_messages::{fill_repository, git};
 use super::original::until_written;

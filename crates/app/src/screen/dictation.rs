@@ -3,7 +3,6 @@
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::{browser, dictation as messages};
 use kangentic_shared_types::*;
 use kangentic_ui_app::Frame;
 use kangentic_ui_app::browser_page::BrowserPage;
@@ -18,6 +17,7 @@ use kangentic_ui_stores_board::window::Answer;
 use kangentic_ui_utils_board::dictation_sink::DictationTerminal;
 use kangentic_ui_utils_board::dictation_target::resolve_dictation_target;
 use kangentic_ui_window_manager::terminal::browser::BrowserWindow;
+use kangentic_window_api::messages::{browser, dictation as messages};
 
 use super::app::App;
 

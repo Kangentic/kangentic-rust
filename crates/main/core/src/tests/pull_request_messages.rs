@@ -1,11 +1,11 @@
 //! The messages about a task's pull request, and what a person sends to its agent. What is expected is what the handlers of
 //! `sessions.ts` do for a task that no agent works on. The project's remote is a folder, which no platform answers for.
 
-use kangentic_artifact_viewer::bridge::messages::board_config;
 use kangentic_shared_types::{
     BoardPromptSendResultOutcome, ChangesCommentResultOutcome, PRLinkStatus,
     PrChecksSendResultOutcome,
 };
+use kangentic_window_api::messages::board_config;
 
 use super::board_messages::cell;
 use super::git_messages::{fill_repository, git};

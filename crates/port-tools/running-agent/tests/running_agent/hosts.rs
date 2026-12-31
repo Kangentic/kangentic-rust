@@ -9,7 +9,7 @@
 //!
 //! The expected answers are those that `scripts/port-tools/checks/hosts.mjs` compares with 0.74.0.
 
-use kangentic_artifact_viewer::bridge::messages::{git, ssh, workflows};
+use kangentic_window_api::messages::{git, ssh, workflows};
 use serde::Serialize;
 
 use super::agents::{found, runs, type_in_terminal};

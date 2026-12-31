@@ -9,7 +9,7 @@ description: |
 
   Use this agent proactively after changes to any IPC layer file:
   - crates/shared/types/src/ipc.rs
-  - crates/artifact-viewer/src/bridge/messages/table.rs
+  - crates/shared/window-api/src/messages/table.rs
   - crates/main/ipc/handlers/src/register_all/messages/
   - crates/main/ipc/handlers/src/nothing_yet.rs
   - crates/main/core/src/pushes.rs or tests.rs
@@ -42,7 +42,7 @@ in the table and answered. Do not repeat those. Look for what they cannot see.
 1. Take the messages your prompt names. Without a list, take every line of `table.rs` that the change touched.
 2. For each one, find:
    - its name in `channels!` of `crates/shared/types/src/ipc.rs`, and its method in `src/preload/preload.ts`
-   - its line in `crates/artifact-viewer/src/bridge/messages/table.rs`
+   - its line in `crates/shared/window-api/src/messages/table.rs`
    - its handler in `crates/main/ipc/handlers/src/register_all/messages/`, or its reason in `nothing_yet.rs` of
      `crates/main/ipc/handlers/`
    - who sends it, or who follows it when it is a push

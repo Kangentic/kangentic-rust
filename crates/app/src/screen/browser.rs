@@ -3,7 +3,6 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use kangentic_artifact_viewer::bridge::messages::browser::EnsureJar;
 use kangentic_shared_domain::browser::browser_partition_for_owner;
 use kangentic_shared_types::SessionStatus;
 use kangentic_ui_app::browser_page::{BrowserElement, BrowserPage};
@@ -26,6 +25,7 @@ use kangentic_ui_stores_board::screen::ask;
 use kangentic_ui_utils_board::browser_navigation_registry::BrowserNavigationTargets;
 use kangentic_ui_utils_text::task_link_browser::{TaskBrowserStores, TaskLinkBrowsers};
 use kangentic_ui_window_manager::WindowsApp;
+use kangentic_window_api::messages::browser::EnsureJar;
 use wasm_bindgen_futures::spawn_local;
 
 use crate::pane_messages::{ExpectPane, PaneTells};

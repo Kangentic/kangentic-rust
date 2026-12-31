@@ -1,7 +1,6 @@
 //! The dialog that commits: `CommitDialog.tsx`.
 
 use dioxus::prelude::*;
-use kangentic_artifact_viewer::bridge::messages::git;
 use kangentic_i18n::t;
 use kangentic_shared_domain::git::commit_file_count;
 use kangentic_shared_domain::js;
@@ -16,6 +15,7 @@ use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::GIT_COMMIT_HORIZONTAL;
 use kangentic_ui_stores::Running;
 use kangentic_ui_stores_board::screen::use_effect_on;
+use kangentic_window_api::messages::git;
 
 use super::draft_text_field::DraftTextField;
 use crate::app::{TaskDetailApp, use_task_detail_app};

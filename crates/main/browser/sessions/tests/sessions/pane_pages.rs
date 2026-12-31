@@ -5,7 +5,6 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use kangentic_artifact_viewer::bridge::guest::guest_page_script;
 use kangentic_browser_cdp::{
     CommandError, DevTools, DialogResponse, FrameOptions, Page, PageEvent, Subscription, Surface,
     WindowState,
@@ -16,6 +15,7 @@ use kangentic_browser_pane::{
     ProcessFailureReason, ProcessKind, ProfileName, Rect, WindowHandle,
 };
 use kangentic_browser_sessions::downloads::DownloadWindow;
+use kangentic_browser_sessions::guest_page_script::guest_page_script;
 use kangentic_browser_sessions::guest_stores::ViewportSize;
 use kangentic_browser_sessions::guests::{Guest, GuestKind, GuestPage};
 use kangentic_browser_sessions::hidden_pages::{

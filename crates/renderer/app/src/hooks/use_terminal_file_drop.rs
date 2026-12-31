@@ -6,7 +6,6 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
-use kangentic_artifact_viewer::bridge::messages::clipboard::SaveImage;
 use kangentic_i18n::t;
 use kangentic_shared_domain::terminal::{
     needs_image_normalization, quote_for_shell, resolve_image_paste_text,
@@ -20,6 +19,7 @@ use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_utils_text::terminal_clipboard::paste_dropped_items;
 use kangentic_ui_utils_text::terminal_file_place::terminal_file_place;
+use kangentic_window_api::messages::clipboard::SaveImage;
 use wasm_bindgen::JsCast as _;
 
 use crate::frame::{Frame, use_frame};
