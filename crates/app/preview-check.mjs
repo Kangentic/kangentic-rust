@@ -4,8 +4,8 @@
  *
  *   node crates/app/preview-check.mjs [the part to check: board, edits, fresh, beside, ends, merges or electron]
  *
- * After a change of what holds a preview together the first run stops with `A restart is needed`. It has built the new program by
- * then, and the next run starts from that.
+ * A preview can open with the program from before a change. Then it is restarted once, which builds the new one. After a change of what
+ * holds a preview together that is not enough, and the first run stops with `A restart is needed`. The next run starts with the new program.
  *
  * It needs a worktree in which no preview runs. The first run builds the page, which takes minutes. Later ones take
  * about a minute a part. `merges` builds a clone of its own, which takes half an hour or more. It is a script because the window's page is reached with the browser's debugging protocol, for which
@@ -205,12 +205,19 @@ async function toTheBoard(page) {
 }
 
 /** The board of a new preview, once its page is the one of these sources. The welcome of a first project lies over it until then. */
-async function toTheFirstBoard(page) {
-  await toTheBoard(page);
+async function toTheFirstBoard(preview) {
+  await toTheBoard(preview.page);
   say('the board is there');
-  const answer = await run('--status', '--wait', '--within=2400');
+  const status = () => run('--status', '--wait', '--within=2400');
+  let answer = await status();
+  if (answer.code === 3) {
+    say('it opened with an earlier program');
+    await restartFromOutside(preview);
+    answer = await status();
+  }
   assert.equal(answer.code, 0, answer.output);
   say('its page is the one of these sources');
+  const { page } = preview;
   await toTheBoard(page);
   // The welcome comes only when the page read the projects before the first one was made, as in the original. So either is fine.
   const isWelcome = () => page.evaluate(() => !!document.querySelector('[data-testid="onboarding-skip"]'));
@@ -274,9 +281,9 @@ function checkBoard() {
 
 async function playBoard() {
   const preview = await open();
-  const { page } = preview;
   await isOutOfTheWay(preview, 'after the start');
-  await toTheFirstBoard(page);
+  await toTheFirstBoard(preview);
+  const { page } = preview;
   await isNamed(preview, ITS_NAME, 'after the start');
   await page.waitFor(() => /Project 1[^]*Project 2|project-1[^]*project-2/.test(document.body.innerText), undefined, { what: 'the two projects' });
   say('the board of the first of two projects is there');
@@ -327,6 +334,19 @@ async function playBoard() {
   const { ask } = await toolsOf(preview);
   await stop(preview, async () => assert.deepEqual(await ask('/quit', {}), { ok: true }));
   assert.ok(!fs.existsSync(path.join(ownOf(checkout), 'preview.lock')), 'nothing leads the tools to it any more');
+}
+
+/** As an agent does it. It builds first, and the answer can come while that still runs. */
+async function restartFromOutside(preview) {
+  const window = preview.window;
+  const asked = performance.now();
+  preview.page.close();
+  const answer = await run('--restart');
+  say(`a restart from outside: ${Math.round(performance.now() - asked)} ms`);
+  if (answer.code === 0) assert.ok(!isAlive(window), 'the old window is gone');
+  await until('the old window to go', () => !isAlive(window), 600_000);
+  await attach(preview);
+  return answer;
 }
 
 /** The keys that ask for it, and the same board once the next window is there. */
@@ -417,8 +437,8 @@ async function checkNewCore({ page, log }) {
 /** Each kind of edit, by the loop that the skill tells an agent: save, wait with `--status --wait`, look. */
 async function checkEdits() {
   const preview = await open();
+  await toTheFirstBoard(preview);
   const { page } = preview;
-  await toTheFirstBoard(page);
   const inCrates = (name) => path.join(checkout, 'crates', ...name.split('/'));
   const files = {
     board: inCrates('renderer/components/board/src/kanban_board.rs'),
@@ -538,14 +558,8 @@ async function checkEdits() {
 
     fs.writeFileSync(files.window, `${before[files.window]}// left by preview-check.mjs\n`);
     assert.match(await waited('an edit of the window', 3), /window_files\.rs/, 'it names the file');
-    const window = preview.window;
-    const asked = performance.now();
-    preview.page.close();
-    const restarted = await run('--restart');
+    const restarted = await restartFromOutside(preview);
     assert.equal(restarted.code, 0, restarted.output);
-    say(`a restart from outside: ${Math.round(performance.now() - asked)} ms`);
-    assert.ok(!isAlive(window), 'the old window is gone');
-    await attach(preview);
     await isOutOfTheWay(preview, 'after a restart from outside');
     await toTheBoard(preview.page);
   } finally {
