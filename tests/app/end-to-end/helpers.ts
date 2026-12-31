@@ -1,7 +1,6 @@
 import { _electron as electron, expect, type ElectronApplication, type Page } from '@playwright/test';
 import path from 'node:path';
 import fs from 'node:fs';
-import os from 'node:os';
 import { execSync, spawn } from 'node:child_process';
 import type { Session, Swimlane, Task } from '../../../src/shared/types';
 
@@ -655,42 +654,6 @@ export function readLinuxProcessStat(pid: number): { state: string; parentPid: n
   }
 }
 
-/**
- * closeApp, then wait until the Electron main process is actually gone.
- *
- * For a spec that closes an app and then relaunches against the SAME data dir,
- * or opens that dir's project database directly. It replaces the fixed 1 to 2 s
- * sleep those specs used to leave after closeApp, which stood in for exactly
- * this: the old process, and with it every handle it held on config.json and
- * the SQLite files, being gone before the next phase starts. A sleep guessed
- * that duration; the pid says it.
- *
- * The pid is read BEFORE the close, because `app.process()` throws once
- * Playwright has torn its handle down.
- */
-export async function closeAppAndWaitForExit(
-  app: ElectronApplication | undefined,
-  timeoutMs = 10_000,
-): Promise<void> {
-  if (!app) return;
-  let pid: number | undefined;
-  try {
-    pid = app.process()?.pid;
-  } catch {
-    pid = undefined;
-  }
-  await closeApp(app);
-  if (!pid) return;
-  const closedPid = pid;
-  await expect
-    .poll(() => isProcessAlive(closedPid), {
-      timeout: timeoutMs,
-      intervals: [100, 250, 500],
-      message: `Electron main process ${closedPid} was still alive after closeApp`,
-    })
-    .toBe(false);
-}
-
 // Wait for the board to load (swimlanes visible)
 export async function waitForBoard(page: Page): Promise<void> {
   await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
@@ -770,23 +733,6 @@ export async function createTask(
  * Used by E2E specs that need to point an agent's cliPath at a mock binary
  * (e.g. mock-claude, mock-codex, mock-gemini).
  */
-/**
- * Remove the grok session store for a test cwd. mock-grok.js writes real
- * session files under `$GROK_HOME/sessions/<encodeURIComponent(cwd)>/`
- * (defaulting to `~/.grok`, the same resolution the real CLI uses), keyed
- * by the test's temp project dir, so wiping that one encoded directory
- * never touches user sessions. Honors GROK_HOME so a test that redirects
- * the store cleans up the same root the mock wrote to.
- */
-export function cleanupGrokSessionsForCwd(cwd: string): void {
-  const grokHomeOverride = process.env.GROK_HOME;
-  const grokHome = grokHomeOverride && grokHomeOverride.trim().length > 0
-    ? grokHomeOverride
-    : path.join(os.homedir(), '.grok');
-  const target = path.join(grokHome, 'sessions', encodeURIComponent(path.resolve(cwd)));
-  try { fs.rmSync(target, { recursive: true, force: true }); } catch { /* ignore */ }
-}
-
 export function mockAgentPath(agent: AgentName): string {
   const fixturesDir = path.join(__dirname, '..', '..', 'fixtures');
   if (process.platform === 'win32') {
@@ -1000,62 +946,6 @@ export async function waitForNoRunningSession(page: Page, timeoutMs = 15000): Pr
   await pollSessions(page, 'none-running', timeoutMs);
 }
 
-/**
- * Wait until this task's session is no longer running (suspended/exited).
- * Scoped to one task so a shared-Electron suite is not coupled to other
- * tasks' still-alive mocks (e.g. a previous case's resumed keep-alive PTY).
- * Treats "no session for the task" as not-running.
- */
-export async function waitForTaskSessionNotRunning(page: Page, taskId: string, timeoutMs = 15000): Promise<void> {
-  // Manual poll via page.evaluate (which reliably awaits its async body),
-  // mirroring waitForScrollback. page.waitForFunction with an async predicate
-  // can treat the returned Promise as truthy and resolve on the first tick.
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    // Any of the task's rows, not the first: an exited row listed ahead of a
-    // resumed one read as "not running" while the new session still ran.
-    const running = await page.evaluate(async (taskId) => {
-      const sessions: Session[] = await window.electronAPI.sessions.list();
-      return sessions.some((candidate) => candidate.taskId === taskId && candidate.status === 'running');
-    }, taskId);
-    if (!running) return;
-    await page.waitForTimeout(200);
-  }
-  throw new Error(`Timed out waiting for task ${taskId} session to stop running`);
-}
-
-/**
- * Poll until this task's session reports the expected captured agent session
- * ID. This is the conditional wait that replaces fixed post-plant sleeps: it
- * asserts the capture pipeline actually round-tripped the ID onto the live
- * session before the test suspends and resumes.
- *
- * Implemented as a manual poll via page.evaluate (which reliably awaits its
- * async body). page.waitForFunction with an async predicate can treat the
- * returned Promise as a truthy value and resolve on the first tick without
- * ever observing a false condition - which silently no-ops this wait.
- */
-export async function waitForAgentSessionId(
-  page: Page,
-  taskId: string,
-  expectedId: string,
-  timeoutMs = 15000,
-): Promise<void> {
-  const start = Date.now();
-  let lastSeen: string | null = null;
-  while (Date.now() - start < timeoutMs) {
-    lastSeen = await page.evaluate(async (taskId) => {
-      const sessions: Session[] = await window.electronAPI.sessions.list();
-      return sessions.find((candidate) => candidate.taskId === taskId)?.agentSessionId ?? null;
-    }, taskId);
-    if (lastSeen === expectedId) return;
-    await page.waitForTimeout(200);
-  }
-  throw new Error(
-    `Timed out waiting for agentSessionId=${expectedId} on task ${taskId} (last seen: ${lastSeen})`,
-  );
-}
-
 /** Look up the task ID for a given title via IPC. */
 export async function getTaskIdByTitle(page: Page, title: string): Promise<string> {
   const taskId = await page.evaluate(async (taskTitle) => {
@@ -1071,42 +961,6 @@ export async function currentProjectId(page: Page): Promise<string> {
   const id = await page.evaluate(async () => (await window.electronAPI.projects.getCurrent())?.id ?? null);
   if (!id) throw new Error('No project is open');
   return id;
-}
-
-/** One start of an agent that `writeRecordingAgent` wrote. */
-export interface RecordedLaunch {
-  pid: number;
-  args: string[];
-}
-
-/**
- * The agent's mock, but it records each start in `recordFile`. `stays` keeps it up for ten minutes where the mock ends
- * after 30 seconds. Gives back the path for `agent.cliPaths`.
- */
-export function writeRecordingAgent(dataDir: string, agent: string, recordFile: string, stays = true): string {
-  const mock = path.join(__dirname, '..', '..', 'fixtures', `mock-${agent}.js`);
-  const script = path.join(dataDir, `recording-${agent}.js`);
-  fs.writeFileSync(script, [
-    '#!/usr/bin/env node',
-    "const fs = require('node:fs');",
-    `fs.appendFileSync(${JSON.stringify(recordFile)}, JSON.stringify({ pid: process.pid, args: process.argv.slice(2) }) + '\\n');`,
-    ...(stays ? [
-      'const later = global.setTimeout;',
-      'global.setTimeout = (run, delay, ...rest) => later(run, delay === 30000 ? 600000 : delay, ...rest);',
-    ] : []),
-    `require(${JSON.stringify(mock)});`,
-    '',
-  ].join('\n'));
-  fs.chmodSync(script, 0o755);
-  if (process.platform !== 'win32') return script;
-  const command = path.join(dataDir, `recording-${agent}.cmd`);
-  fs.writeFileSync(command, `@echo off\r\nnode "${script}" %*\r\n`);
-  return command;
-}
-
-/** Each start in that file, in order. */
-export function recordedLaunches(recordFile: string): RecordedLaunch[] {
-  return fs.readFileSync(recordFile, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line) as RecordedLaunch);
 }
 
 /** Look up swimlane IDs by name and role. */
@@ -1132,72 +986,4 @@ export async function moveTaskIpc(page: Page, taskId: string, targetSwimlaneId: 
       targetPosition: 0,
     });
   }, { taskId, targetSwimlaneId });
-}
-
-/** One SESSION_PTY_RESIZED echo recorded by armPtyEchoRecorder. */
-export interface PtyEchoEntry {
-  cols: number;
-  rows: number;
-  origin: string;
-}
-
-/**
- * Subscribe an append-only recorder to the SESSION_PTY_RESIZED broadcast for
- * one session, via the real preload bridge (production-safe: the bridge is not
- * tree-shaken, unlike the devtools globals). Re-arming replaces any previous
- * recorder. Read with readPtyEchoes / settledPtyEchoes.
- */
-export async function armPtyEchoRecorder(page: Page, sessionId: string): Promise<void> {
-  await page.evaluate((echoSessionIdFilter) => {
-    const globalScope = window as unknown as {
-      __ptyEchoes?: Array<{ cols: number; rows: number; origin: string }>;
-      __ptyEchoUnsubscribe?: () => void;
-    };
-    globalScope.__ptyEchoes = [];
-    globalScope.__ptyEchoUnsubscribe?.();
-    globalScope.__ptyEchoUnsubscribe = window.electronAPI.sessions.onPtyResized(
-      (echoSessionId, cols, rows, origin) => {
-        if (echoSessionId !== echoSessionIdFilter) return;
-        globalScope.__ptyEchoes!.push({ cols, rows, origin });
-      },
-    );
-  }, sessionId);
-}
-
-/** Every echo the recorder has seen so far, in arrival order. */
-export async function readPtyEchoes(page: Page): Promise<PtyEchoEntry[]> {
-  return page.evaluate(() => {
-    const echoes = (window as unknown as { __ptyEchoes?: Array<{ cols: number; rows: number; origin: string }> })
-      .__ptyEchoes ?? [];
-    return echoes.slice();
-  });
-}
-
-/** Poll until the echo log stops growing (two consecutive 500ms reads agree)
- *  and is non-empty, then return it. */
-export async function settledPtyEchoes(page: Page, timeoutMs: number, message?: string): Promise<PtyEchoEntry[]> {
-  let lastLength = -1;
-  await expect
-    .poll(async () => {
-      const echoes = await readPtyEchoes(page);
-      if (echoes.length === 0) return 'empty';
-      if (echoes.length === lastLength) return 'stable';
-      lastLength = echoes.length;
-      return 'changing';
-    }, {
-      message:
-        message
-        ?? 'The PTY-dims echo log never settled non-empty - either no real grid change '
-        + 'occurred here, or the SESSION_PTY_RESIZED broadcast is broken.',
-      timeout: timeoutMs,
-      intervals: [500],
-    })
-    .toBe('stable');
-  return readPtyEchoes(page);
-}
-
-/** Every width the TUI fixture has drawn a frame at (its RULER-<cols>- marker),
- *  in scrollback order. */
-export function rulerWidths(scrollback: string): number[] {
-  return Array.from(scrollback.matchAll(/RULER-(\d+)-/g)).map((match) => parseInt(match[1], 10));
 }
