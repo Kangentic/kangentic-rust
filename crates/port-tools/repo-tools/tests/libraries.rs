@@ -204,7 +204,8 @@ fn nothing_is_copied_while_a_build_runs() {
     drop(lock);
     let lock = hold(&built);
     assert_eq!(port.keep("b", &built), running);
-    drop(lock);
+    // Closing it is not enough: a process that another test starts just then can have a copy of it.
+    lock.unlock().unwrap();
     assert!(matches!(port.keep("b", &built), Done::Copied { .. }));
 }
 
