@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sleep } from '../port-bench/cdp.mjs';
 import { readProcesses } from '../port-bench/system-linux.mjs';
-import { buildEnvironment } from '../port-bench/programs.mjs';
+import { buildEnvironment, DRAWS_COVERED } from '../port-bench/programs.mjs';
 import { boardOf, openPrograms, x } from './three-programs.mjs';
 
 const output = path.resolve(process.argv[3]);
@@ -35,7 +35,7 @@ const drawing = () => new Promise((resolve) => {
   let next = 0;
   const count = () => { frames += 1; next = requestAnimationFrame(count); };
   next = requestAnimationFrame(count);
-  setTimeout(() => { cancelAnimationFrame(next); resolve({ visibility: document.visibilityState, frames }); }, 1000);
+  setTimeout(() => { cancelAnimationFrame(next); resolve({ visibility: document.visibilityState, frames, hasKeyboard: document.hasFocus() }); }, 1000);
 });
 
 /** The processor time of all that began after `known`, but for this script's own helpers. */
@@ -56,7 +56,7 @@ const { programs, freshHome, seeded } = await openPrograms({ root: process.cwd()
 for (const name of ['electron', 'port']) {
   const home = freshHome(name, 0);
   const known = new Set(readProcesses().map(({ pid }) => pid));
-  const running = await programs[name](home, buildEnvironment(home), fs.openSync(path.join(output, `${name}.log`), 'a'));
+  const running = await programs[name](home, buildEnvironment(home, { [DRAWS_COVERED]: '0' }), fs.openSync(path.join(output, `${name}.log`), 'a'));
   let cover = null;
   try {
     const { page } = running;
@@ -65,10 +65,10 @@ for (const name of ['electron', 'port']) {
     const window = x('getactivewindow');
     const measure = async (state) => {
       await sleep(SETTLE_MS);
-      const { visibility, frames } = await page.evaluate(drawing);
+      const { visibility, frames, hasKeyboard } = await page.evaluate(drawing);
       const before = usedSince(known);
       await sleep(MEASURE_MS);
-      const row = { program: NAME[name], state, visibility, frames, corePercent: Math.round((usedSince(known) - before) / MEASURE_MS * 1000) / 10 };
+      const row = { program: NAME[name], state, visibility, frames, hasKeyboard, corePercent: Math.round((usedSince(known) - before) / MEASURE_MS * 1000) / 10 };
       rows.push(row);
       console.log(JSON.stringify(row));
     };
@@ -95,6 +95,6 @@ fs.writeFileSync(path.join(output, 'rows.json'), JSON.stringify(rows, null, 1));
 const draws = (program, state) => rows.find((row) => row.program === program && row.state === state).frames > 5;
 const differs = [...new Set(rows.map(({ state }) => state))].filter((state) => draws(NAME.port, state) && !draws(NAME.electron, state));
 for (const state of differs) console.log(`FAILED: ${state}, the port draws on and 0.74.0 does not`);
-const isBack = rows.filter(({ state }) => state === 'seen again').every(({ frames }) => frames > 5);
-if (!isBack) console.log('FAILED: a window that came back does not draw');
+const isBack = rows.filter(({ state }) => state === 'seen again').every(({ frames, hasKeyboard }) => frames > 5 && hasKeyboard);
+if (!isBack) console.log('FAILED: a window that came back does not draw, or its page has no keyboard');
 process.exitCode = differs.length > 0 || !isBack ? 1 : 0;

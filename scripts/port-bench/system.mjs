@@ -275,6 +275,8 @@ export function startWindow(getRoot, options) {
       /** Of one processor core, so 200 is two busy cores. */
       programCorePercent: (cpuSince(processesBefore, program, 'exactCpuMs') / elapsedMs) * 100,
       agentCorePercent: (cpuSince(processesBefore, agents, 'exactCpuMs') / elapsedMs) * 100,
+      /** Of the program's first process alone, which has its window. */
+      rootCorePercent: (cpuSince(processesBefore, program.filter((entry) => entry.pid === root?.pid), 'exactCpuMs') / elapsedMs) * 100,
       /** Of the whole computer. */
       outsidePercent: Math.max(0, ((busyMs - ownTicksMs) / wholeComputerMs) * 100),
     };

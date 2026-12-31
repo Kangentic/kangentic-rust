@@ -70,9 +70,9 @@ struct Unseen {
 }
 
 impl Unseen {
-    /// Only Windows says that a window was minimized, and that it is back.
     fn may_rest(self, keeps_drawing: bool) -> bool {
-        cfg!(windows) && (self.is_minimized || self.is_covered) && !keeps_drawing
+        // Nobody has tried it on macOS.
+        cfg!(not(target_os = "macos")) && (self.is_minimized || self.is_covered) && !keeps_drawing
     }
 }
 

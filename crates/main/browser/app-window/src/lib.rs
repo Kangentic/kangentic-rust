@@ -8,7 +8,7 @@
 //! What the app does before the first window:
 //!
 //! - [`draw_with`] says which browser draws the pages. That one gets [`window_thread`].
-//! - [`keep_drawing`] says that somebody works in the pages while their windows are minimized. Else they rest then, on Windows.
+//! - [`keep_drawing`] says that somebody works in the pages while nobody sees their windows. Else they rest then, on Windows and Linux.
 //! - Tauri's builder gets [`CALLS`] as `invoke_system`, and [`send_to_channel`] as `channel_interceptor`.
 //!
 //! On Linux a window needs X11, because Chromium lays a page only into a window of X11. On a desktop with Wayland it goes
@@ -17,6 +17,8 @@
 mod calls;
 
 mod builder;
+#[cfg(not(target_os = "macos"))]
+mod cover;
 mod page;
 mod runtime;
 mod shapes;

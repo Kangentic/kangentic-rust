@@ -1,5 +1,11 @@
 //! Linux, where a window is one of GTK with a number of X11.
 
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+use std::time::Instant;
+
+use gtk::gdk::{EventMask, EventVisibility, EventWindowState, VisibilityState, WindowState};
+use gtk::glib::{self, Propagation};
 use gtk::prelude::{GtkWindowExt as _, MonitorExt as _, WidgetExt as _};
 use kangentic_browser_pane::WindowHandle;
 use raw_window_handle::{
@@ -13,6 +19,8 @@ use tao::platform::unix::{
 use tao::window::{Window, WindowBuilder};
 use tauri_runtime::dpi::{LogicalPosition, LogicalSize, PhysicalRect, Position};
 use tauri_runtime::{Error, Result, RuntimeInitArgs};
+
+use crate::cover::{Sight, Watched};
 
 pub fn events<E: 'static>(arguments: RuntimeInitArgs, any_thread: bool) -> EventLoop<E> {
     let mut builder = EventLoopBuilder::<E>::with_user_event();
@@ -63,8 +71,78 @@ pub fn display() -> RawDisplayHandle {
     RawDisplayHandle::Xlib(XlibDisplayHandle::new(None, 0))
 }
 
-/// X11 tells Chromium itself which window is covered.
-pub fn follow_cover(_: &Window, _: impl Fn(bool) + 'static) {}
+/// Tells `hears` each time that the window is covered whole, or is not any more.
+///
+/// X11 says it, and it does not count the windows inside of this one. Most desktops of today keep a picture of each window, and then X11
+/// calls none covered.
+pub fn follow_cover(window: &Window, hears: impl Fn(bool) + 'static) {
+    let followed = Rc::new(Followed {
+        watched: RefCell::new(Watched::new(hears)),
+        sight: Cell::new(Sight::Away),
+    });
+    let window = window.gtk_window();
+    window.add_events(EventMask::VISIBILITY_NOTIFY_MASK);
+    window.connect_event(move |_, event| {
+        if let Some(event) = event.downcast_ref::<EventVisibility>() {
+            let is_covered = event.state() == VisibilityState::FullyObscured;
+            followed.see(if is_covered {
+                Sight::Covered
+            } else {
+                Sight::Seen
+            });
+        } else if minimized(event.downcast_ref()) == Some(true) {
+            // X11 says nothing of a window that is not there.
+            followed.see(Sight::Away);
+        }
+        Propagation::Proceed
+    });
+}
+
+struct Followed {
+    watched: RefCell<Watched>,
+    sight: Cell<Sight>,
+}
+
+impl Followed {
+    fn see(self: &Rc<Self>, sight: Sight) {
+        self.sight.set(sight);
+        self.look();
+    }
+
+    fn look(self: &Rc<Self>) {
+        let (news, again) = {
+            let mut watched = self.watched.borrow_mut();
+            let (news, again) = watched.now(self.sight.get(), Instant::now());
+            (news.map(|news| (Rc::clone(&watched.hears), news)), again)
+        };
+        if let Some((hears, is_covered)) = news {
+            hears(is_covered);
+        }
+        if let Some(wait) = again {
+            let followed = Rc::clone(self);
+            // It rings once, and looks at what holds by then.
+            glib::timeout_add_local_once(wait, move || followed.look());
+        }
+    }
+}
+
+/// Whether this event says that the window was minimized, or that it is back.
+fn minimized(event: Option<&EventWindowState>) -> Option<bool> {
+    let event = event.filter(|event| event.changed_mask().contains(WindowState::ICONIFIED))?;
+    Some(event.new_window_state().contains(WindowState::ICONIFIED))
+}
+
+/// Tells `hears` each time that the window is minimized, or is back. Its size says nothing of that here.
+pub fn follow_minimized(window: &Window, hears: impl Fn(bool) + 'static) {
+    window
+        .gtk_window()
+        .connect_window_state_event(move |_, event| {
+            if let Some(is_minimized) = minimized(Some(event)) {
+                hears(is_minimized);
+            }
+            Propagation::Proceed
+        });
+}
 
 /// What the pages of Chromium lie in.
 pub fn handle_of(window: &Window) -> Result<WindowHandle> {

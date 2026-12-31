@@ -363,10 +363,11 @@ mod linux_system {
     use x11rb::protocol::Event;
     use x11rb::protocol::xinput::{self, ConnectionExt as _, Device, XIEventMask};
     use x11rb::protocol::xproto::{
-        ChangeWindowAttributesAux, ConfigureWindowAux, ConnectionExt, EventMask, InputFocus,
-        KeyButMask, MapState, Window,
+        AtomEnum, ChangeWindowAttributesAux, ConfigureWindowAux, ConnectionExt, EventMask,
+        InputFocus, KeyButMask, MapState, PropMode, Window,
     };
     use x11rb::rust_connection::RustConnection;
+    use x11rb::wrapper::ConnectionExt as _;
 
     use super::super::{on_ui, page};
     use crate::link::PaneId;
@@ -432,8 +433,22 @@ mod linux_system {
         }
     }
 
-    /// Nobody asks for it here.
-    pub(crate) const fn rest(_: sys::cef_window_handle_t, _: bool) {}
+    /// Say of a page's window that it is minimized, or that it is not. CEF hands that on to Chromium's own window inside, whose page then
+    /// draws nothing. An empty list wakes it, and none at all would not be handed on.
+    pub(crate) fn rest(window: sys::cef_window_handle_t, rests: bool) {
+        let Some(display) = display() else { return };
+        let atom = |name: &[u8]| Some(display.intern_atom(false, name).ok()?.reply().ok()?.atom);
+        let atoms = (atom(b"_NET_WM_STATE"), atom(b"_NET_WM_STATE_HIDDEN"));
+        let (Some(state), Some(hidden)) = atoms else {
+            return;
+        };
+        let says: &[u32] = if rests { &[hidden] } else { &[] };
+        let window = native(window);
+        // One that is gone is an error that needs nothing.
+        let _ = display
+            .change_property32(PropMode::REPLACE, window, state, AtomEnum::ATOM, says)
+            .map(|changed| changed.check());
+    }
 
     /// Whether somebody holds Ctrl on the keyboard now.
     pub(crate) fn holds_control() -> bool {

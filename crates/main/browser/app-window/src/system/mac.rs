@@ -80,6 +80,9 @@ pub fn display() -> RawDisplayHandle {
 /// Nobody has seen yet what Chromium does in a covered window here.
 pub fn follow_cover(_: &Window, _: impl Fn(bool) + 'static) {}
 
+/// The same for a minimized one.
+pub fn follow_minimized(_: &Window, _: impl Fn(bool) + 'static) {}
+
 /// What the pages of Chromium lie in.
 #[expect(clippy::unnecessary_wraps, reason = "it can fail on Linux")]
 pub fn handle_of(window: &Window) -> Result<WindowHandle> {
