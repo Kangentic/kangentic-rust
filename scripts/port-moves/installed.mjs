@@ -7,11 +7,13 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { fileURLToPath } from 'node:url';
 import { until } from '../port-bench/app-window.mjs';
 import { executableOf, hasShownWindow, readProcesses, sendToWindow, windowStatesOf } from '../port-bench/system.mjs';
 import { namesOfThePort } from '../port-old-app.mjs';
 import { releaseFile } from '../port-release-files.mjs';
 
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const WM_CLOSE = 0x0010;
 export const LONGEST_INSTALL_MS = 180_000;
 
@@ -40,12 +42,12 @@ export function installedApp({ doing = () => {} } = {}) {
   const handleOf = (pid) => windowStatesOf(pid).find((one) => one.isVisible && one.hasTitle)?.handle;
   const close = ({ handle }) => sendToWindow(handle, WM_CLOSE, 0);
 
-  /** The windows first, because one whose core has gone starts another. 0.74.0 has no core, and ends with its window. */
-  async function stop({ hasCore = true } = {}) {
+  /** The windows first, because one whose core has gone starts another. 0.74.0 has no core, and ends with its window. `env` names the data. */
+  async function stop({ hasCore = true, env = process.env } = {}) {
     doing('stops the app');
     for (const { pid } of shown()) close({ handle: handleOf(pid) });
     await until('the window to close', () => shown().length === 0, 60_000);
-    if (hasCore) execFileSync(program, ['stop'], { encoding: 'utf8', timeout: 60_000 });
+    if (hasCore) execFileSync(program, ['stop'], { env, encoding: 'utf8', timeout: 60_000 });
     await until('the app to end', () => running().length === 0, 60_000);
   }
 
@@ -55,6 +57,11 @@ export function installedApp({ doing = () => {} } = {}) {
     assert.equal(status, 0, `${path.basename(file)} ended with ${error?.message ?? status}`);
   }
 
+  /** Chromium starts no file whose signer this computer does not trust, and nobody trusts the certificate of a trial. */
+  function trust(...folders) {
+    execFileSync('node', ['scripts/port-sign-windows.mjs', 'trust', ...folders.map((folder) => only(folder, '.cer'))], { cwd: ROOT, stdio: 'inherit', timeout: LONGEST_INSTALL_MS });
+  }
+
   const versionIn = (file) => releaseFile(path.basename(file), names).version;
-  return { names, place, program, running, shown, handleOf, close, stop, runInstaller, versionIn };
+  return { names, place, program, running, shown, handleOf, close, stop, runInstaller, trust, versionIn };
 }

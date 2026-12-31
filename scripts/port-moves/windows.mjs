@@ -53,7 +53,7 @@ const say = (text) => fs.writeSync(1, `== ${time()} ${text}\n`);
 /** For who watches from outside: what comes next, in case it does not come back. */
 const doing = (what) => fs.writeFileSync(path.join(home, 'doing'), `${what}, since ${time()}`);
 
-const { names, place, program, running, shown, handleOf, close, stop, runInstaller, versionIn } = installedApp({ doing });
+const { names, place, program, running, shown, handleOf, close, stop, runInstaller, trust, versionIn } = installedApp({ doing });
 const { product, command, old_app: oldApp } = names;
 const loaded = path.join(process.env.LOCALAPPDATA, `${command}-updater`, 'pending');
 const installers = { old: only(oldFolder, '.exe'), this: only(thisFolder, '.exe'), next: only(nextFolder, '.exe') };
@@ -244,7 +244,7 @@ for (const [name, value] of Object.entries(env)) {
   if (name.startsWith('KANGENTIC_')) powershell(`[Environment]::SetEnvironmentVariable(${quote(name)}, ${quote(value)}, 'User')`);
 }
 Object.assign(process.env, env);
-execFileSync('node', ['scripts/port-sign-windows.mjs', 'trust', only(thisFolder, '.cer'), only(nextFolder, '.cer')], { cwd: ROOT, stdio: 'inherit', timeout: LONGEST_INSTALL_MS });
+trust(thisFolder, nextFolder);
 makeFolders({ data, feed });
 const [updates, gitLab, relay] = [await startFeed(feed), await startGitLab(), await startRelay()];
 const protocol = await loadProtocol(home);
