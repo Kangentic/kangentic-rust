@@ -21,6 +21,7 @@ mod page;
 #[path = "../steps.rs"]
 mod steps;
 
+mod agents;
 mod board;
 mod folders;
 mod program;
