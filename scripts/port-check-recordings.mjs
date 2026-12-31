@@ -1,11 +1,13 @@
 // Which recordings scripts/port-check.mjs plays again.
 //
 // A recording runs the original, and `src/` never changes. So its answers can only change with the recorder of its crate,
-// with what that borrows from another crate or from a folder of tests/, and with the scripts that play it. A change of the Rust code
+// with what that borrows from another crate or from a folder of tests/, and with the scripts that play it. The package of the phone app is
+// not frozen, and the recorder of crates/protocol plays it. A change of the Rust code
 // reaches none of them: the crate's own tests compare that with the recordings.
 
 /** What a recorder can read of a file: the crate whose recorder or examples it is in, a folder as 'tests/fixtures', or nothing. */
 function sourceOf(file) {
+  if (file.startsWith('packages/protocol/')) return 'protocol';
   return (/^crates\/((?:[^/]+\/)*?[^/]+)\/(?:fixtures|examples)\//.exec(file) ?? /^(tests\/[\w-]+)\//.exec(file))?.[1];
 }
 

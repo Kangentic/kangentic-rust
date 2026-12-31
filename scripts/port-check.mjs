@@ -52,7 +52,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { affectedBy, changesALibrary, closest, cratesWith, owedAfter, toCountAgain } from './port-check-base.mjs';
 import { isOfPage } from './port-check-features.mjs';
-import { APP, docTestArguments, examplesToBuild, hasDocTests, WITH_TOOLS, withTools } from './port-ci/steps.mjs';
+import { APP, docTestArguments, examplesToBuild, hasDocTests, protocolSteps, WITH_TOOLS, withTools } from './port-ci/steps.mjs';
 import { testCount, whyItFailed } from './port-check-output.mjs';
 import { recordingsToPlay } from './port-check-recordings.mjs';
 import { REPO_TESTS, reachesEveryCrate } from './port-check-scope.mjs';
@@ -216,6 +216,13 @@ const PLAN_ROWS = 'each row of the plan has its test';
 // A row can name a test, a spec or a program in any folder, so every change can take one away. It takes two seconds.
 if (isOwed(PLAN_ROWS) || changed.length > 0) {
   step(PLAN_ROWS, process.execPath, ['scripts/port-tests-plan.mjs', 'check', mergeBase], { runsAgain: true });
+}
+// A change of the crate alone too, because its list of types can be older than the package. With Rust in the branch its recordings have a
+// step further on.
+const isOfProtocol = (file) => /^(?:packages|crates|tests\/unit)\/protocol\/|port-protocol-types/.test(file);
+for (const { label, args } of protocolSteps()) {
+  if (hasRust && args[0] === 'scripts/port-record.mjs') continue;
+  if (isOwed(label) || changed.some(isOfProtocol)) step(label, process.execPath, args, { runsAgain: true });
 }
 const LINES = 'scripts/port-lines.mjs';
 const LINES_LIST = 'tests/app/lines-not-run.json is in order';

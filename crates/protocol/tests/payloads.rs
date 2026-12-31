@@ -37,25 +37,44 @@ use kangentic_protocol::wire::payloads::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
+use crate::shape::{Shape, shape_of};
+
+/// What the port wrote for a payload, as JSON and with the members it left out.
+pub struct Written {
+    pub value: Value,
+    pub shape: Shape,
+}
+
 type Parsed = Result<Value, String>;
 
 fn cases(name: &str) -> Vec<Case> {
     load(env!("CARGO_MANIFEST_DIR"), name)
 }
 
-fn checked<T: Serialize>(result: Result<T, PayloadError>) -> Parsed {
+fn written(value: &impl Serialize) -> Written {
+    Written {
+        value: serde_json::to_value(value).unwrap(),
+        shape: shape_of(value),
+    }
+}
+
+fn checked<T: Serialize>(result: Result<T, PayloadError>) -> Result<Written, String> {
     match result {
-        Ok(value) => Ok(serde_json::to_value(value).unwrap()),
+        Ok(value) => Ok(written(&value)),
         Err(error) => Err(error.to_string()),
     }
 }
 
-fn always<T: Serialize>(result: T) -> Parsed {
-    Ok(serde_json::to_value(result).unwrap())
+fn always<T: Serialize>(result: T) -> Result<Written, String> {
+    Ok(written(&result))
+}
+
+fn parse(name: &str, value: &Value) -> Parsed {
+    read(name, value).map(|written| written.value)
 }
 
 /// The port's parser for a name in the recording: the original function's, or a request's verb.
-fn parse(name: &str, value: &Value) -> Parsed {
+pub fn read(name: &str, value: &Value) -> Result<Written, String> {
     if let Some(verb) = CapabilityVerb::from_wire(name) {
         return checked(parse_capability_request_payload(verb, value));
     }
@@ -325,25 +344,69 @@ fn a_missing_refusal_payload_reads_as_a_bad_one() {
     );
 }
 
-/// The desktop's answers the phone reads with no parser. The members are those of the original's types.
+/// The desktop's answers that the phone reads with no parser, by their verb.
+pub fn answers_without_a_reader() -> Vec<(&'static str, Written)> {
+    vec![
+        (
+            "send-user-message",
+            written(&SendUserMessageResponse { delivered: true }),
+        ),
+        ("move-task", written(&MoveTaskResponse { ok: true })),
+        (
+            "answer-permission-prompt",
+            written(&AnswerPermissionPromptResponse { answered: true }),
+        ),
+        (
+            "interactive-terminal",
+            written(&InteractiveTerminalResponse::Write { written: true }),
+        ),
+        (
+            "interactive-terminal",
+            written(&InteractiveTerminalResponse::Resize {
+                resized: true,
+                cols_changed: false,
+            }),
+        ),
+        (
+            "interactive-terminal",
+            written(&InteractiveTerminalResponse::ReleaseSize { released: true }),
+        ),
+        (
+            "board-tool-read",
+            written(&BoardToolResponse { result: json!([1]) }),
+        ),
+        (
+            "register-push",
+            written(&RegisterPushResponse { registered: false }),
+        ),
+        (
+            "command-terminal",
+            written(&CommandTerminalResponse::Stop(
+                CommandTerminalStopResponse { ok: AlwaysTrue },
+            )),
+        ),
+        (
+            "upload-attachment",
+            written(&UploadAttachmentResponse::Discard(UploadDiscardResponse {
+                discarded: true,
+            })),
+        ),
+        (
+            "upload-attachment",
+            written(&UploadAttachmentResponse::Paste(UploadPasteResponse {
+                pasted: true,
+            })),
+        ),
+    ]
+}
+
+/// The members are those of the original's types.
 #[test]
 fn answers_without_a_parser() {
-    let written = json!([
-        SendUserMessageResponse { delivered: true },
-        MoveTaskResponse { ok: true },
-        AnswerPermissionPromptResponse { answered: true },
-        InteractiveTerminalResponse::Write { written: true },
-        InteractiveTerminalResponse::Resize {
-            resized: true,
-            cols_changed: false
-        },
-        InteractiveTerminalResponse::ReleaseSize { released: true },
-        BoardToolResponse { result: json!([1]) },
-        RegisterPushResponse { registered: false },
-        CommandTerminalResponse::Stop(CommandTerminalStopResponse { ok: AlwaysTrue }),
-        UploadAttachmentResponse::Discard(UploadDiscardResponse { discarded: true }),
-        UploadAttachmentResponse::Paste(UploadPasteResponse { pasted: true }),
-    ]);
+    let written: Vec<Value> = answers_without_a_reader()
+        .into_iter()
+        .map(|(_, written)| written.value)
+        .collect();
     let original = json!([
         { "delivered": true },
         { "ok": true },
@@ -357,7 +420,7 @@ fn answers_without_a_parser() {
         { "discarded": true },
         { "pasted": true },
     ]);
-    assert_eq!(written.to_string(), original.to_string());
+    assert_eq!(json!(written).to_string(), original.to_string());
 }
 
 #[test]

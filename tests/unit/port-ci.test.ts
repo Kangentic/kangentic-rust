@@ -593,6 +593,14 @@ describe('the commands of a job', () => {
     expect(tests).toEqual(['tests/unit/port-ci.test.ts', 'tests/unit/ci-workflow-hygiene.test.ts']);
   });
 
+  it('hold the package of the phone app against the crate, on the computer that plays the checks', () => {
+    const steps = checkSteps(CRATES, ['port-ci.test.ts']).map(words).join('\n');
+    expect(steps).toContain('crates/protocol/fixtures/record.ts --check');
+    expect(steps).toContain('port-protocol-types.mjs --check');
+    expect(steps).toContain('packages/protocol/tsconfig.build.json');
+    expect(steps).toContain('tests/unit/protocol/');
+  });
+
   it('build without what only a quick rebuild needs, and let a caller change that', () => {
     expect(buildEnvironment({})).toMatchObject({ CARGO_INCREMENTAL: '0', CARGO_PROFILE_DEV_DEBUG: '0' });
     expect(buildEnvironment({ CARGO_BUILD_JOBS: '2' }).CARGO_BUILD_JOBS).toBe('2');

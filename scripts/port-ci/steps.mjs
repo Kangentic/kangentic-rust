@@ -208,6 +208,21 @@ export const clippyOf = (those) => [cargo('clippy', ['clippy', ...chosen(those),
 /** Some tests write commits in a folder of their own. A fresh computer has no name for them, and Git refuses to make one up. */
 const COMMITTER = { GIT_AUTHOR_NAME: 'Dev', GIT_AUTHOR_EMAIL: 'dev@example.com', GIT_COMMITTER_NAME: 'Dev', GIT_COMMITTER_EMAIL: 'dev@example.com' };
 
+/**
+ * The npm package of the phone app says what crates/protocol says. The crate's own tests hold it against the recordings and the list of
+ * types, and these hold the package against both. So a change of one side alone fails, in the tests of the crate or here.
+ *
+ * Its recordings come out the same on every system, so they are played beside the other checks.
+ */
+export function protocolSteps() {
+  return [
+    node('the package of the phone answers as recorded', ['scripts/port-record.mjs', 'crates/protocol/fixtures/record.ts', '--check'], { environment: { HOME: NOBODY, USERPROFILE: NOBODY } }),
+    node('the package of the phone has the types of the crate', ['scripts/port-protocol-types.mjs', '--check']),
+    node('type check of the package of the phone', ['node_modules/typescript/bin/tsc', '--noEmit', '-p', 'packages/protocol/tsconfig.build.json']),
+    node('unit tests of the package of the phone', ['node_modules/vitest/vitest.mjs', 'run', 'tests/unit/protocol/', '--testTimeout=60000', '--reporter=dot']),
+  ];
+}
+
 /** What needs no build of the crates. `unitTests` are the names of the files in tests/unit. */
 export function checkSteps(crates, unitTests) {
   const tests = unitTests.filter((file) => file.endsWith('.test.ts') && REPO_TESTS.some((name) => file.startsWith(name)));
@@ -221,6 +236,7 @@ export function checkSteps(crates, unitTests) {
     cargo('licenses', ['tools', 'licenses']),
     node('coverage claims', ['scripts/port-coverage.mjs', '--check']),
     cargo('the pages of docs/ name what is there', ['tools', 'docs']),
+    ...protocolSteps(),
     // A checkout on GitHub has no branch called main, only the one of the server.
     node('each row of the plan has its test', ['scripts/port-tests-plan.mjs', 'check', 'origin/main']),
     node('unit tests of the scripts, rules, docs and workflows', [

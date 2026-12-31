@@ -30,6 +30,14 @@ pub const ELECTRON_FILES: &[(&str, &str)] = &[
     ),
     ("demo/README.md", "the web demo has a page of its own"),
     (
+        "packages/protocol/",
+        "the phone app's package, which is not frozen and follows crates/protocol",
+    ),
+    (
+        "tests/unit/protocol/",
+        "the tests of that package, which each pull request plays",
+    ),
+    (
         "tests/unit/cursor-rules.test.ts",
         "it tests a script that has nothing to do with the app",
     ),

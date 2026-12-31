@@ -59,12 +59,13 @@ The core builds the link in `crates/main/core/src/remote/phones.rs` and attaches
 
 The wire format, the Noise handshakes and the verb list are in one crate, `crates/protocol`, apart from the bridge that uses them.
 
-The phone app and the relay use the npm package `@kangentic/protocol`. The app does not build or publish that package. What the app and the package send has to stay the same, byte for byte.
+The crate is the source of the protocol. The phone app uses the npm package `@kangentic/protocol`, which follows the crate, and the relay uses that package in its tests only. The app does not build or publish it. What the app and the package send has to stay the same, byte for byte, and a check of each pull request fails when only one of them changes. [Changing the phone protocol](changing-the-protocol.md) has the steps.
 
 **Wire compatibility.** An additive change keeps `PROTOCOL_VERSION`, so mixed versions work together. A breaking change raises it. The version is bound into the Noise prologue, so all peers must then upgrade together. A new capability verb is additive. A desktop with the unsupported-verb refusal (see [Capability Verbs](capability-verbs.md#capability-verbs-1)) answers an unknown verb with the code `unsupported-verb`, so a newer phone can tell that the desktop is old. An older desktop drops the frame silently.
 
 ## See Also
 
+- [Changing the phone protocol](changing-the-protocol.md) - How a message is added or changed, and what an older phone or desktop does with it.
 - [Mobile Companion App Research](../../research/mobile-companion-app.md) - Full product rationale, transport decision (relay-first), security architecture, notification design, and phasing this doc summarizes.
 - [Mobile Bridge](../../architecture/ipc/app-channels.md#mobile-bridge-14-channels) - Message table.
 - [Settings](../../settings/index.md) - `mobileBridge` (`enabled`, `relayMode`, `relayUrl`). `crates/shared/domain/src/mobile_bridge.rs` resolves and validates the relay address.

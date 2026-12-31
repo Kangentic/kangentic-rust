@@ -21,7 +21,8 @@ workspace = true
 # above it again. `port-fixtures` turns it on for tests, and the app's `devtools` for a preview. Nothing we ship has it.
 tests = ["rusqlite/hooks", "tokio/test-util"]
 
-[target.'cfg(not(target_family = "wasm"))'.dependencies]
+# Not for a phone either. The protocol's crate has to build there, and it needs neither of the two.
+[target.'cfg(not(any(target_family = "wasm", target_os = "ios", target_os = "android")))'.dependencies]
 rusqlite.workspace = true
 tokio.workspace = true
 
