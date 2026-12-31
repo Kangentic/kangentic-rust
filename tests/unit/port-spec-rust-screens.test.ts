@@ -5,8 +5,10 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { chosenSpecs, otherCases, readArguments } from '../../scripts/port-spec.mjs';
+import { breakOf } from '../../scripts/port-spec/page-bridge.mjs';
 import { allSpecs, fileOf, isRustOnly, specOf, specsForTexts, specsNamed, textOf } from '../../scripts/port-spec/files.mjs';
 import { listCases, openResults } from '../../scripts/port-spec/results.mjs';
 import { casesIn, chromiumProgram, isRust, partsOf, RUST_FOLDERS, RUST_PROGRAM, RUST_SCREENS, rustTextKey } from '../../scripts/port-spec/rust-screens.mjs';
@@ -93,6 +95,8 @@ describe('screen tests in Rust', () => {
     for (const word of ['toast-behavior', 'toast_behavior']) expect(specsNamed(word, { specs, groups: new Map() })).toEqual(specs.slice(0, 2));
     for (const word of ['toast_behavior.rs', `${RUST_SCREENS}/toast_behavior.rs`]) expect(specsNamed(word, { specs, groups: new Map() })).toEqual([specs[1]]);
     for (const word of ['toast-behavior', specs[1]]) expect(pairOf(word, { specs, groups: new Map() })).toEqual({ old: specs[0], new: specs[1] });
+    const whole = 'e2e/toast_behavior.rs';
+    expect(specsNamed(`${RUST_FOLDERS.e2e}/toast_behavior.rs`, { specs: [...specs, whole], groups: new Map() })).toEqual([whole]);
     const own = ['ui/parts-tell-faults.rust.spec.ts', 'ui/parts_tell_faults_rust_only.rs'];
     for (const word of ['parts-tell-faults.rust', 'parts_tell_faults_rust_only', own[1]]) expect(pairOf(word, { specs: own, groups: new Map() })).toEqual({ old: own[0], new: own[1] });
     expect(() => pairOf('board-search', { specs, groups: new Map() })).toThrow('not one old and one new file');
@@ -169,6 +173,28 @@ describe('screen tests in Rust', () => {
     expect(rustTextKey(folder, own)).toBe(before);
   });
 
+  it('plays an end to end file again when a helper of its program has changed, and a screen file not', () => {
+    const files = RUST_FOLDERS.e2e;
+    const program = path.posix.dirname(files);
+    const own = write(`${files}/toast.rs`, 'use super::board::open;\n');
+    const screen = write(`${RUST_SCREENS}/toast.rs`, FILE);
+    write(`${files}/board.rs`, FILE);
+    write(`${files}/other.rs`, FILE);
+    write(`${program}/files.rs`, 'mod toast;');
+    const helpers = [`${program}/sessions.rs`, `${program}/program/port.rs`];
+    for (const name of helpers) write(name, 'one');
+    for (const name of [...helpers, `${files}/board.rs`]) {
+      const [before, ofScreen] = [rustTextKey(folder, own), rustTextKey(folder, screen)];
+      write(name, `${fs.readFileSync(path.join(folder, name), 'utf8')}// more\n`);
+      expect(rustTextKey(folder, own), name).not.toBe(before);
+      expect(rustTextKey(folder, screen), name).toBe(ofScreen);
+    }
+    const before = rustTextKey(folder, own);
+    write(`${program}/files.rs`, 'mod toast; mod other;');
+    write(`${files}/other.rs`, 'other');
+    expect(rustTextKey(folder, own)).toBe(before);
+  });
+
   it('counts a file as played only while its seed is the one it was played with', () => {
     const own = write(`${RUST_SCREENS}/toast.rs`, FILE);
     write(`${RUST_SCREENS}/seeds/toast.js`, '1');
@@ -236,6 +262,112 @@ describe('screen tests in Rust', () => {
       }
       expect(explained({ spec: one.spec, broken: NO_BREAK, text: 'opens' }, known)).toBe('it reads a color');
       expect(explained({ spec: one.spec, broken: NO_BREAK, text: 'closes' }, known)).toBeNull();
+    });
+
+    // A script that does not run takes the app's whole page with it. Then both files fail each case, and look as if they had noticed.
+    describe('the broken pages', () => {
+      type Members = { name?: string; topic?: string; updates?: Channel };
+      type Channel = { onmessage: ((message: string) => void) | null };
+      const breaks = BREAKS as Record<string, { page?: string; environment?: Record<string, string> }>;
+      const onPages = Object.keys(breaks).filter((name) => breaks[name].page);
+
+      /** A page of the port with the script of one break, as a run hands it over. `reached` has what came through to the core. */
+      const brokenPage = (name: string, answers: Record<string, string> = {}, more = {}) => {
+        const reached: string[] = [];
+        const core = {
+          invoke: (command: string, members: Members = {}): Promise<unknown> => {
+            reached.push(members.name ?? command);
+            return Promise.resolve(answers[members.name ?? command] ?? 'answered');
+          },
+        };
+        const window = { __TAURI__: { core }, ...more };
+        class Canvas {}
+        class OffscreenCanvas {}
+        const file = write('break.js', breaks[name].page!);
+        vm.runInNewContext(breakOf({ PORT_SPEC_BREAK: file }), { window, CanvasRenderingContext2D: Canvas, OffscreenCanvasRenderingContext2D: OffscreenCanvas });
+        const ask = (message: string) => core.invoke('core_request', { name: message });
+        return { core, ask, reached, window, canvases: [new Canvas(), new OffscreenCanvas()] as { font?: string }[] };
+      };
+
+      /** A channel of the page, and what its listener has heard after these messages. */
+      const listener = () => {
+        const heard: string[] = [];
+        const channel: Channel = { onmessage: (message) => heard.push(message) };
+        return { channel, heard, send: (...messages: string[]) => messages.forEach((message) => channel.onmessage?.(message)) };
+      };
+
+      it.each(onPages)('lets all else through to the core: %s', async (name) => {
+        const { ask, reached } = brokenPage(name);
+        await expect(ask('board:get')).resolves.toBe('answered');
+        expect(reached).toEqual(['board:get']);
+      });
+
+      it('leaves a page as it is when no break is asked for', () => {
+        expect(breakOf({})).toBe('');
+      });
+
+      it('lets the page hear the state of the core, and no push after it', () => {
+        const { core, reached } = brokenPage('no push arrives');
+        const [pushes, others] = [listener(), listener()];
+        void core.invoke('core_follow', { topic: 'app.push', updates: pushes.channel });
+        void core.invoke('core_follow', { topic: 'another', updates: others.channel });
+        pushes.send('state', 'push');
+        others.send('one', 'two');
+        expect(pushes.heard).toEqual(['state']);
+        expect(others.heard).toEqual(['one', 'two']);
+        expect(reached).toEqual(['core_follow', 'core_follow']);
+      });
+
+      it('shows nothing in a terminal, neither as it prints nor when somebody asks, and draws no font', async () => {
+        const { core, ask, reached, canvases } = brokenPage('no terminal shows anything');
+        const { channel, heard, send } = listener();
+        await core.invoke('terminal_join', { updates: channel });
+        send('output');
+        expect(heard).toEqual([]);
+        await expect(ask('session:getScrollback')).resolves.toBe('""');
+        expect(reached).toEqual(['terminal_join']);
+        for (const canvas of canvases) {
+          canvas.font = '14px monospace';
+          expect(canvas.font).toBe('10px sans-serif');
+        }
+      });
+
+      it('loses what is typed, and keeps a task where it is', async () => {
+        const typed = brokenPage('typed text is lost');
+        await expect(typed.core.invoke('terminal_type')).resolves.toBeNull();
+        expect(typed.reached).toEqual([]);
+        const moved = brokenPage('a task stays where it is');
+        await expect(moved.ask('task:move')).resolves.toBe('null');
+        expect(moved.reached).toEqual([]);
+      });
+
+      it('forgets what a user sets, attaches or deletes, the language too', async () => {
+        const settings = '{"displayLanguage":"de","theme":"dark"}';
+        const given = { __kangenticWindowArguments: ['--kangentic-locale=de', '--other'] };
+        const { ask, reached, window } = brokenPage('what a user sets, attaches or deletes is forgotten', { 'config:get': settings, 'config:getGlobal': settings }, given);
+        for (const message of ['config:set', 'attachment:add', 'project:delete']) await expect(ask(message), message).resolves.toBe('null');
+        expect(reached).toEqual([]);
+        for (const message of ['config:get', 'config:getGlobal']) await expect(ask(message), message).resolves.toBe('{"displayLanguage":"en","theme":"dark"}');
+        expect((window as typeof given).__kangenticWindowArguments).toEqual(['--other']);
+      });
+
+      it('ends a mock agent as it starts, and not one that is asked for its version, nor another program', () => {
+        const { NODE_OPTIONS } = breaks['an agent ends at once'].environment!;
+        const script = fs.readFileSync(NODE_OPTIONS.replace('--require=', ''), 'utf8');
+        const exits = (...words: string[]) => {
+          const codes: number[] = [];
+          vm.runInNewContext(script, { process: { argv: ['node', ...words], exit: (code: number) => codes.push(code) } });
+          return codes;
+        };
+        // The mocks of the repository, and what `recorder.rs` of the end to end tests writes around one.
+        for (const agent of ['/work/tests/fixtures/mock-claude.js', 'C:\\Users\\dev\\tests\\fixtures\\mock-codex.js', '/work/data/recording-claude.js']) {
+          expect(exits(agent, '--session-id', 'one'), agent).toEqual([1]);
+          expect(exits(agent, '--version'), agent).toEqual([]);
+        }
+        expect(exits('/work/scripts/port-spec.mjs')).toEqual([]);
+        expect(exits('/work/data/event-bridge.js')).toEqual([]);
+        expect(exits()).toEqual([]);
+      });
     });
 
     it('takes a round for good only when each case was played, passed, and had a page that still ran', () => {
