@@ -93,7 +93,7 @@ refused without `--signed`. Nobody signs a package of Linux, as nobody signs one
   Apple look at the app and at the dmg, and puts Apple's ticket on both.
 
 At the end `scripts/port-check-signed.mjs` reads the signature of the installer and of every file in it. It fails on a file without a valid one, on one
-without a timestamp and on a signer that is neither we nor, on Windows, Microsoft. A timestamp keeps a signature good after its certificate has ended, which for ours on Windows is
+without a timestamp and on a signer that is neither we nor, on Windows, Microsoft. The signature has to lie in the file: one from the catalog of the Windows it runs on says nothing of another computer. A timestamp keeps a signature good after its certificate has ended, which for ours on Windows is
 after three days. On macOS it also fails on a program without the hardened runtime and on another team than ours.
 
 0.74.0 was one archive (`app.asar`) with an unpacked half for native modules, and its installer gave all Windows app containers the right to read the folder, which

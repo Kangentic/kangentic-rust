@@ -8,7 +8,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { faultsOf, signatureOfMac } from '../../scripts/port-check-signed.mjs';
 import { identityIn, insideOut, missingOfAccount as missingOfApple, programsOfMac } from '../../scripts/port-sign-mac.mjs';
-import { findSignTool, missingOfAccount, programsIn, quote, THROWAWAY } from '../../scripts/port-sign-windows.mjs';
+import { findSignTool, missingOfAccount, programsIn, quote, signatureInside, THROWAWAY } from '../../scripts/port-sign-windows.mjs';
 
 const good = { file: 'app.exe', status: 'Valid', kind: 'Authenticode', signer: THROWAWAY, hasTimestamp: true };
 const library = { ...good, file: 'DirectML.dll', signer: 'Microsoft Corporation' };
@@ -40,6 +40,15 @@ describe('the gate of a signed package', () => {
     ['a file that only this computer knows', { kind: 'Catalog' }, 'has its signature not in itself: Catalog'],
   ])('stops %s', (_what, wrong, said) => {
     expect(faultsOf([good, { ...good, file: 'wrong.dll', ...wrong }], 'throwaway')).toEqual([`wrong.dll ${said}`]);
+  });
+
+  it('looks into a file that is part of this Windows too, because another one has another catalog', () => {
+    const inside = (signer: string | null, code: number | null) => signatureInside({ file: 'DirectML.dll', signer }, code);
+    expect(inside('Microsoft Corporation', 0)).toEqual(library);
+    expect(faultsOf([good, inside('Microsoft Corporation', 2)], 'throwaway')).toEqual(['DirectML.dll has a signature without a timestamp']);
+    expect(faultsOf([good, inside('Microsoft Corporation', 1)], 'throwaway')).toEqual(['DirectML.dll has no valid signature: signtool ended with 1']);
+    // So a build signs it, and does not take it for signed.
+    expect(inside(null, null)).toMatchObject({ status: 'NotSigned', signer: null });
   });
 
   it('stops a package with nothing in it, or with nothing of ours', () => {

@@ -17,7 +17,7 @@
  * of a release gives it what that takes: GitHub says to Azure which workflow this is, and there is no password. `sign-in` does only
  * that, before the build begins.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
@@ -51,15 +51,34 @@ export function programsIn(places) {
   });
 }
 
-/** What Windows says about the signature of each file. */
+/**
+ * What lies in a file itself. `signer` is who signed it there, and `code` what `signtool verify` ended with: 0 is good, 2 is good
+ * without a timestamp. It asks no catalog.
+ */
+export function signatureInside({ file, signer }, code) {
+  if (!signer) return { file, status: 'NotSigned', kind: 'None', signer: null, hasTimestamp: false };
+  return { file, status: code === 0 || code === 2 ? 'Valid' : `signtool ended with ${code}`, kind: 'Authenticode', signer, hasTimestamp: code === 0 };
+}
+
+/**
+ * What Windows says about the signature of each file. When a file is part of the Windows of this computer, Windows answers from the
+ * catalog of that, and says nothing of what the file has in itself. Another computer has another catalog. So those are looked into.
+ */
 export function signaturesOf(files) {
   if (files.length === 0) return [];
   const answer = powershell(`ConvertTo-Json -Compress -InputObject @(foreach ($file in @(${files.map(quote).join(', ')})) {
     $signature = Get-AuthenticodeSignature -LiteralPath $file
     $signer = if ($signature.SignerCertificate) { $signature.SignerCertificate.GetNameInfo('SimpleName', $false) } else { $null }
+    $isInCatalog = [string]$signature.SignatureType -eq 'Catalog'
+    if ($isInCatalog) {
+      $signer = try { [Security.Cryptography.X509Certificates.X509Certificate2]::new([Security.Cryptography.X509Certificates.X509Certificate]::CreateFromSignedFile($file)).GetNameInfo('SimpleName', $false) } catch { $null }
+    }
     [ordered]@{ file = $file; status = [string]$signature.Status; kind = [string]$signature.SignatureType; signer = $signer; hasTimestamp = $null -ne $signature.TimeStamperCertificate }
   })`);
-  return JSON.parse(answer);
+  return JSON.parse(answer).map((said) => {
+    if (said.kind !== 'Catalog') return said;
+    return signatureInside(said, said.signer ? spawnSync(findSignTool(), ['verify', '/pa', '/tw', '/q', said.file], { stdio: 'ignore' }).status : null);
+  });
 }
 
 /** The newest `signtool.exe` of the Windows SDK. */

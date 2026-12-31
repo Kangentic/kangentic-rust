@@ -45,7 +45,9 @@ export async function startGitLab() {
     response.writeHead(!isKnown ? 401 : answer ? 200 : 404, { 'content-type': 'application/json' });
     response.end(JSON.stringify(isKnown ? answer ?? { message: '404 Not Found' } : { message: '401 Unauthorized' }));
   });
-  return { url: `http://127.0.0.1:${await listen(server, 0)}`, close: () => server.close() };
+  const url = `http://127.0.0.1:${await listen(server, 0)}`;
+  // The app asks for the sign-in that a link of a project needs.
+  return { url, project: `${url}/dev/web-shop`, close: () => server.close() };
 }
 
 /** Makes the project, the settings, and a feed that has nothing newer. The agent is the mock of the specs. */
@@ -133,8 +135,8 @@ export async function fillTasks(page, { data, gitLab, relay }) {
 export async function fillOldApp(page, { data, gitLab, relay, protocol }) {
   const made = await fillTasks(page, { data, gitLab, relay });
   const phone = await pair(page, protocol);
-  const account = await page.evaluate((site) => window.electronAPI.backlog.gitlab.authStatus(site), gitLab.url);
-  assert.equal(account.connected, true);
+  const account = await page.evaluate((link) => window.electronAPI.backlog.gitlab.authStatus(link), gitLab.project);
+  assert.equal(account.connected, true, JSON.stringify(account));
   return { ...made, phone, account, phoneFiles: phoneFiles(data) };
 }
 

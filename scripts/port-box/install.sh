@@ -213,7 +213,8 @@ if [ "$what" = move ]; then
   forget_sources
   before=$(version_of_installed)
   [ "$before" != "$version" ] || fail "both packages have the version $version, and nobody updates to the one that is there"
-  mapfile -t places < <(files | grep -E '^/opt/[^/]+$')
+  # An rpm of 0.74.0 lists its files, and none of their folders.
+  mapfile -t places < <(files | sed -nE 's|^(/opt/[^/]+)/.+$|\1|p' | sort -u)
   [ "${#places[@]}" = 1 ] || fail "0.74.0 is not in one folder of /opt: ${places[*]}"
   place=${places[0]}
   say "installed $before in $place"
@@ -232,14 +233,17 @@ if [ "$what" = move ]; then
   [ "$(readlink --canonicalize-existing "$place/$name")" = "$folder/$name" ] || fail "$place/$name does not lead to the new program"
   if [ "$kind" = deb ] && update-alternatives --query "$name" > /dev/null 2>&1; then fail "the command of 0.74.0 is still an alternative"; fi
   [ ! -e "/etc/apparmor.d/$name" ] || fail "the AppArmor profile of 0.74.0 is still there"
-  [ "$(find "$place" -mindepth 1)" = "$place/$name" ] || fail "files of 0.74.0 are left: $(find "$place" -mindepth 1 | head)"
+  # So that one leaves its empty folders behind, as it does when a person takes it away.
+  left_of_old() { if [ "$kind" = deb ]; then find "$place" -mindepth 1; else find "$place" -not -type d; fi; }
+  [ "$(left_of_old)" = "$place/$name" ] || fail "files of 0.74.0 are left: $(left_of_old | head)"
   say "0.74.0 is gone, and both its command and its program lead to $folder"
 
   files > /tmp/files.txt
   if [ "$kind" = deb ]; then dpkg --remove "$name" > /dev/null; else rpm --erase "$name"; fi
   check_gone
   [ ! -e "$program" ] && [ ! -L "$program" ] || fail "$program is left"
-  [ ! -e "$place" ] || fail "$place is left"
+  if [ "$kind" = deb ]; then [ ! -e "$place" ] || fail "$place is left"; fi
+  [ ! -e "$place" ] || [ -z "$(left_of_old)" ] || fail "files are left in $place: $(left_of_old | head)"
   echo "== $kind: passed"
   exit 0
 fi

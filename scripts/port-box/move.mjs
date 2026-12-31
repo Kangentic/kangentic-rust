@@ -78,7 +78,7 @@ try {
   const sessions = await app.ask('session:list');
   assert.deepEqual(sessions.map(({ id, taskId, status }) => ({ id, taskId, status })), [{ id: made.session, taskId: made.task, status: 'suspended' }]);
   assert.equal((await app.ask('config:getGlobal')).showTaskPriority, false, 'the setting');
-  assert.deepEqual(await app.ask('boards:gitlab:authStatus', { target: gitLab.url }), made.account, 'the sign-in');
+  assert.deepEqual(await app.ask('boards:gitlab:authStatus', { target: gitLab.project }), made.account, 'the sign-in');
   assert.deepEqual(phoneFiles(data), made.phoneFiles, 'the files of the phone');
   say('the Rust app opened by itself, and has the project, both tasks, the pause, the setting, the sign-in and the files of the phone');
   const cLibrary = Number(process.report.getReport().header.glibcVersionRuntime);

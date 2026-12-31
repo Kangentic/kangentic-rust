@@ -174,6 +174,9 @@ are, so the script writes that file into the installed app, with an address of t
 A trial can be of one system: `-f system=linux`, `windows` or `macos`. That takes a third of the computers, so take it while you mend one of them. For users it
 is always all three.
 
+A trial with `-f packages_of=<number of a run>` builds nothing. It takes the packages of that run, which GitHub keeps for a week, and updates to them. So take it while you
+mend a script that updates: it answers in about ten minutes, and a build takes one to two hours. An installer for users never comes from another run.
+
 It asks for whom they are:
 
 - **`trial`** builds from any commit.
