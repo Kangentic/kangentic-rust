@@ -1,43 +1,43 @@
 {
  "files": {
   "e2e/activity-in-the-program.spec.ts": {
-   "seconds": 9.5,
+   "seconds": 9.7,
    "tests": 1
   },
   "e2e/agent-accounts.spec.ts": {
-   "seconds": 7.3,
+   "seconds": 7.5,
    "tests": 1
   },
   "e2e/agent-activity-special-modes.spec.ts": {
-   "seconds": 41.2,
+   "seconds": 41,
    "tests": 4
   },
   "e2e/agent-session-id-capture.spec.ts": {
-   "seconds": 43.7,
+   "seconds": 43.5,
    "tests": 6
   },
   "e2e/agent-session-resume.spec.ts": {
-   "seconds": 25.4,
+   "seconds": 25.1,
    "tests": 6
   },
   "e2e/agents-resume-whole.spec.ts": {
-   "seconds": 52,
+   "seconds": 53.4,
    "tests": 7
   },
   "e2e/background-shell-idle.spec.ts": {
-   "seconds": 10.8,
+   "seconds": 11,
    "tests": 3
   },
   "e2e/board-prompt-runs-once.spec.ts": {
-   "seconds": 7.9,
+   "seconds": 13,
    "tests": 1
   },
   "e2e/board-prompts.spec.ts": {
-   "seconds": 7.8,
+   "seconds": 7.4,
    "tests": 1
   },
   "e2e/browser-ctrl-enter-pty.spec.ts": {
-   "seconds": 3.6,
+   "seconds": 3.5,
    "tests": 1
   },
   "e2e/bulk-delete-worktrees.spec.ts": {
@@ -45,7 +45,7 @@
    "tests": 1
   },
   "e2e/claude-activity-detection.spec.ts": {
-   "seconds": 10.6,
+   "seconds": 10.8,
    "tests": 7
   },
   "e2e/claude-hook-path.spec.ts": {
@@ -57,7 +57,7 @@
    "tests": 2
   },
   "e2e/column-agent-limit.spec.ts": {
-   "seconds": 3.4,
+   "seconds": 2.5,
    "tests": 4
   },
   "e2e/command-terminal-reload-recovery.spec.ts": {
@@ -65,11 +65,11 @@
    "tests": 1
   },
   "e2e/command-terminal-restart.spec.ts": {
-   "seconds": 22.3,
+   "seconds": 26.1,
    "tests": 2
   },
   "e2e/config-changes.spec.ts": {
-   "seconds": 2.2,
+   "seconds": 2.3,
    "tests": 1
   },
   "e2e/conversation-memory-search.spec.ts": {
@@ -77,7 +77,7 @@
    "tests": 1
   },
   "e2e/copilot-activity-detection.spec.ts": {
-   "seconds": 6.2,
+   "seconds": 6.7,
    "tests": 3
   },
   "e2e/cursor-activity-detection.spec.ts": {
@@ -97,11 +97,11 @@
    "tests": 1
   },
   "e2e/done-worktree-lifecycle.spec.ts": {
-   "seconds": 2.7,
+   "seconds": 2.9,
    "tests": 2
   },
   "e2e/finished-task-record.spec.ts": {
-   "seconds": 4.3,
+   "seconds": 4.8,
    "tests": 1
   },
   "e2e/gemini-activity-detection.spec.ts": {
@@ -109,15 +109,15 @@
    "tests": 1
   },
   "e2e/grok-activity-detection.spec.ts": {
-   "seconds": 7,
+   "seconds": 7.1,
    "tests": 2
   },
   "e2e/kimi-activity-detection.spec.ts": {
-   "seconds": 18,
+   "seconds": 17.9,
    "tests": 3
   },
   "e2e/moves-by-tool-and-drag.spec.ts": {
-   "seconds": 51.7,
+   "seconds": 53.6,
    "tests": 3
   },
   "e2e/nothing-leaves.spec.ts": {
@@ -129,35 +129,35 @@
    "tests": 3
   },
   "e2e/other-project.spec.ts": {
-   "seconds": 32.8,
+   "seconds": 32.5,
    "tests": 4
   },
   "e2e/outside-changes.spec.ts": {
-   "seconds": 26.5,
+   "seconds": 25.6,
    "tests": 3
   },
   "e2e/phone-link.spec.ts": {
-   "seconds": 2,
+   "seconds": 1.9,
    "tests": 1
   },
   "e2e/project-delete.spec.ts": {
-   "seconds": 8.3,
+   "seconds": 7.7,
    "tests": 3
   },
   "e2e/project-folder-ownership.spec.ts": {
-   "seconds": 8.5,
+   "seconds": 9.3,
    "tests": 2
   },
   "e2e/resume-miss-heal.spec.ts": {
-   "seconds": 4.6,
+   "seconds": 4.4,
    "tests": 1
   },
   "e2e/session-exit.spec.ts": {
-   "seconds": 1.7,
+   "seconds": 1.6,
    "tests": 2
   },
   "e2e/session-model-name.spec.ts": {
-   "seconds": 9.7,
+   "seconds": 9.8,
    "tests": 3
   },
   "e2e/session-move-lifecycle.spec.ts": {
@@ -165,27 +165,27 @@
    "tests": 6
   },
   "e2e/session-no-false-resume.spec.ts": {
-   "seconds": 6.3,
+   "seconds": 6.1,
    "tests": 2
   },
   "e2e/session-queue.spec.ts": {
-   "seconds": 2.8,
+   "seconds": 2.6,
    "tests": 2
   },
   "e2e/session-rapid-moves.spec.ts": {
-   "seconds": 1.3,
+   "seconds": 1.7,
    "tests": 2
   },
   "e2e/session-reconciliation.spec.ts": {
-   "seconds": 7.5,
+   "seconds": 6.1,
    "tests": 1
   },
   "e2e/session-resume-expired.spec.ts": {
-   "seconds": 2.8,
+   "seconds": 2.7,
    "tests": 2
   },
   "e2e/session-resume-os-killed.spec.ts": {
-   "seconds": 6.9,
+   "seconds": 8.1,
    "tests": 1
   },
   "e2e/session-resume.spec.ts": {
@@ -193,19 +193,19 @@
    "tests": 4
   },
   "e2e/settings-after-restart.spec.ts": {
-   "seconds": 30.1,
+   "seconds": 31,
    "tests": 5
   },
   "e2e/shell-pane.spec.ts": {
-   "seconds": 1.9,
+   "seconds": 2,
    "tests": 1
   },
   "e2e/sign-in-terminal.rust.spec.ts": {
-   "seconds": 3.6,
+   "seconds": 4.1,
    "tests": 1
   },
   "e2e/task-delete.spec.ts": {
-   "seconds": 4.9,
+   "seconds": 5.1,
    "tests": 4
   },
   "e2e/task-process-reap.spec.ts": {
@@ -217,19 +217,19 @@
    "tests": 3
   },
   "e2e/terminal-fit-invariant.spec.ts": {
-   "seconds": 7.7,
+   "seconds": 8.3,
    "tests": 1
   },
   "e2e/terminal-fullscreen-select-replay-focus.spec.ts": {
-   "seconds": 1.8,
-   "tests": 1
-  },
-  "e2e/terminal-input-second-renderer.spec.ts": {
    "seconds": 1.9,
    "tests": 1
   },
-  "e2e/terminal-rendering.spec.ts": {
+  "e2e/terminal-input-second-renderer.spec.ts": {
    "seconds": 1.8,
+   "tests": 1
+  },
+  "e2e/terminal-rendering.spec.ts": {
+   "seconds": 1.9,
    "tests": 1
   },
   "e2e/terminal-width-drift-selfheal.spec.ts": {
@@ -237,23 +237,23 @@
    "tests": 1
   },
   "e2e/terminals-come-back.spec.ts": {
-   "seconds": 45.7,
+   "seconds": 51.3,
    "tests": 5
   },
   "e2e/turn-end-automation.spec.ts": {
-   "seconds": 13.4,
+   "seconds": 13.5,
    "tests": 2
   },
   "e2e/two-programs.rust.spec.ts": {
-   "seconds": 5.4,
+   "seconds": 5.2,
    "tests": 1
   },
   "e2e/usage-history-survives-delete.spec.ts": {
-   "seconds": 1.5,
+   "seconds": 1.4,
    "tests": 1
   },
   "e2e/warp-activity-detection.spec.ts": {
-   "seconds": 4.8,
+   "seconds": 4.9,
    "tests": 2
   },
   "e2e/webgl-atlas-font.spec.ts": {
@@ -261,415 +261,431 @@
    "tests": 2
   },
   "e2e/window-light-dismiss-pty-survival.spec.ts": {
-   "seconds": 1.7,
+   "seconds": 1.9,
    "tests": 1
   },
   "e2e/workflow-engine.spec.ts": {
    "seconds": 47.9,
    "tests": 4
   },
+  "ui/activity_debug_overlay.rs": {
+   "seconds": 14.5,
+   "tests": 6
+  },
   "ui/activity_log_first_frame.rs": {
-   "seconds": 0.1,
+   "seconds": 2.3,
    "tests": 1
   },
-  "ui/activity_marks_gaps.rs": {
-   "seconds": 5.7,
-   "tests": 3
-  },
   "ui/activity_marks.rs": {
-   "seconds": 21.6,
+   "seconds": 21.7,
    "tests": 14
   },
+  "ui/activity_marks_gaps.rs": {
+   "seconds": 5.9,
+   "tests": 3
+  },
   "ui/add_project_flow.rs": {
-   "seconds": 10.6,
+   "seconds": 15.3,
    "tests": 8
   },
   "ui/add_remote_project.rs": {
-   "seconds": 26.8,
-   "tests": 23
+   "seconds": 31.2,
+   "tests": 26
   },
   "ui/agent_auth_warning.rs": {
-   "seconds": 13.2,
+   "seconds": 12.1,
    "tests": 10
   },
   "ui/agent_driven_invalidation.rs": {
-   "seconds": 31.6,
-   "tests": 16
+   "seconds": 26.1,
+   "tests": 17
   },
   "ui/agent_monitor.rs": {
-   "seconds": 92.5,
-   "tests": 55
+   "seconds": 100,
+   "tests": 57
   },
   "ui/agent_open_pane_focus.rs": {
-   "seconds": 4.6,
+   "seconds": 7.9,
    "tests": 5
   },
   "ui/agent_open_pane_hosting.rs": {
-   "seconds": 12.5,
-   "tests": 5
+   "seconds": 9.3,
+   "tests": 4
   },
   "ui/agent_tab_auth_warning.rs": {
-   "seconds": 21.3,
+   "seconds": 21.6,
    "tests": 8
   },
   "ui/agent_tab_force_refresh.rs": {
-   "seconds": 6.4,
+   "seconds": 6.2,
    "tests": 3
   },
   "ui/agent_tab_remote_execution.rs": {
-   "seconds": 33.2,
+   "seconds": 25.1,
    "tests": 10
   },
   "ui/agent_tab_wsl_status.rs": {
-   "seconds": 7.3,
+   "seconds": 8.1,
    "tests": 4
   },
   "ui/announcements.rs": {
-   "seconds": 3.7,
+   "seconds": 9.6,
    "tests": 12
   },
+  "ui/app.rs": {
+   "seconds": 67.6,
+   "tests": 32
+  },
   "ui/app_rail.rs": {
-   "seconds": 15.5,
+   "seconds": 10.9,
    "tests": 3
   },
-  "ui/app.rs": {
-   "seconds": 12.3,
-   "tests": 36
-  },
   "ui/archived_context_menu.rs": {
-   "seconds": 18.1,
+   "seconds": 16.4,
    "tests": 12
   },
   "ui/archived_lazy_load.rs": {
-   "seconds": 11.2,
-   "tests": 5
+   "seconds": 10,
+   "tests": 6
   },
   "ui/artifact-viewer-page.spec.ts": {
-   "seconds": 60,
+   "seconds": 56.3,
    "tests": 58
   },
   "ui/artifacts_image_message_outcomes.rs": {
-   "seconds": 4.2,
+   "seconds": 2.9,
    "tests": 1
   },
   "ui/artifacts_pop_out_saved_view.rs": {
-   "seconds": 8.1,
+   "seconds": 5.5,
    "tests": 4
   },
   "ui/artifacts_view.rs": {
-   "seconds": 189.1,
-   "tests": 55
+   "seconds": 175.5,
+   "tests": 56
   },
   "ui/asana_auth.rs": {
-   "seconds": 23.7,
+   "seconds": 13.5,
    "tests": 7
   },
   "ui/attachment_add_failure.rs": {
-   "seconds": 1.8,
+   "seconds": 8.1,
    "tests": 2
   },
   "ui/attachment_open_failure.rs": {
-   "seconds": 3.4,
+   "seconds": 6.7,
    "tests": 5
   },
   "ui/auto_name_from_prompt.rs": {
-   "seconds": 4.3,
-   "tests": 6
+   "seconds": 13.5,
+   "tests": 7
   },
   "ui/automation_run_again_toast.rs": {
-   "seconds": 16.7,
+   "seconds": 20.1,
    "tests": 11
   },
   "ui/automation_user_message_unsupported.rs": {
-   "seconds": 1.6,
-   "tests": 1
-  },
-  "ui/backlog_dialog_ux.rs": {
-   "seconds": 19.5,
-   "tests": 23
-  },
-  "ui/backlog_list_columns.rs": {
-   "seconds": 5.6,
-   "tests": 1
-  },
-  "ui/backlog_mcp_push.rs": {
-   "seconds": 4.1,
+   "seconds": 6.4,
    "tests": 2
   },
   "ui/backlog.rs": {
-   "seconds": 40.3,
+   "seconds": 49.7,
+   "tests": 27
+  },
+  "ui/backlog_dialog_ux.rs": {
+   "seconds": 22.2,
    "tests": 23
   },
+  "ui/backlog_list_columns.rs": {
+   "seconds": 5.1,
+   "tests": 1
+  },
+  "ui/backlog_mcp_push.rs": {
+   "seconds": 3.7,
+   "tests": 2
+  },
   "ui/base_ref_picker.rs": {
-   "seconds": 19.8,
+   "seconds": 23.6,
    "tests": 15
   },
   "ui/bitbucket_connect.rs": {
-   "seconds": 2.2,
+   "seconds": 2.6,
    "tests": 1
   },
   "ui/board_collapse.rs": {
-   "seconds": 16.9,
+   "seconds": 18.9,
    "tests": 15
   },
-  "ui/board_config_save_refusals.rs": {
-   "seconds": 10.7,
-   "tests": 4
-  },
   "ui/board_config.rs": {
-   "seconds": 3.6,
+   "seconds": 4.3,
    "tests": 2
   },
+  "ui/board_config_save_refusals.rs": {
+   "seconds": 9.7,
+   "tests": 4
+  },
   "ui/board_cross_column_drop_gap.rs": {
-   "seconds": 27.8,
+   "seconds": 28.3,
    "tests": 16
   },
   "ui/board_drag_skips_card_content.rs": {
-   "seconds": 4.1,
+   "seconds": 5.8,
    "tests": 2
   },
+  "ui/board_draws_what_shows_rust_only.rs": {
+   "seconds": 13,
+   "tests": 8
+  },
   "ui/board_filter.rs": {
-   "seconds": 3.3,
+   "seconds": 12.2,
    "tests": 12
   },
   "ui/board_gaps_cards.rs": {
-   "seconds": 17.9,
+   "seconds": 15.1,
    "tests": 12
   },
   "ui/board_gaps_columns.rs": {
-   "seconds": 21.1,
+   "seconds": 24.5,
    "tests": 12
   },
   "ui/board_gaps_projects.rs": {
-   "seconds": 16.4,
+   "seconds": 15.7,
    "tests": 8
   },
   "ui/board_keyboard_drag_intent.rs": {
-   "seconds": 24.9,
+   "seconds": 23.5,
    "tests": 14
   },
   "ui/board_manager_agent_gate.rs": {
-   "seconds": 5.5,
+   "seconds": 3.5,
    "tests": 2
   },
   "ui/board_manager_automations.rs": {
-   "seconds": 45.8,
-   "tests": 38
-  },
-  "ui/board_manager_dialog_ext.rs": {
-   "seconds": 19.7,
-   "tests": 27
+   "seconds": 128.7,
+   "tests": 43
   },
   "ui/board_manager_dialog.rs": {
-   "seconds": 18.7,
+   "seconds": 19.8,
    "tests": 19
   },
+  "ui/board_manager_dialog_ext.rs": {
+   "seconds": 22.8,
+   "tests": 28
+  },
   "ui/board_manager_legacy_role.rs": {
-   "seconds": 3.6,
+   "seconds": 2.1,
    "tests": 2
   },
   "ui/board_manager_profiles.rs": {
-   "seconds": 19.5,
+   "seconds": 20.4,
    "tests": 12
   },
   "ui/board_pick_box.rs": {
-   "seconds": 0.1,
+   "seconds": 0.2,
    "tests": 1
   },
+  "ui/board_prompts.rs": {
+   "seconds": 52,
+   "tests": 33
+  },
   "ui/board_prompts_settings.rs": {
-   "seconds": 25,
+   "seconds": 27.6,
    "tests": 9
   },
-  "ui/board_prompts.rs": {
-   "seconds": 58.5,
-   "tests": 30
-  },
   "ui/browser_annotations.rs": {
-   "seconds": 25.4,
-   "tests": 17
+   "seconds": 24.8,
+   "tests": 18
   },
   "ui/browser_crashed_marks.rs": {
-   "seconds": 3.1,
+   "seconds": 2.8,
    "tests": 2
   },
   "ui/browser_download_toast.rs": {
-   "seconds": 0.4,
+   "seconds": 4.2,
    "tests": 3
   },
   "ui/browser_empty_state.rs": {
-   "seconds": 3.6,
+   "seconds": 8.1,
    "tests": 6
   },
   "ui/browser_offscreen_surface.rs": {
-   "seconds": 14.3,
+   "seconds": 19.4,
    "tests": 8
   },
+  "ui/browser_page_rust_only.rs": {
+   "seconds": 28,
+   "tests": 27
+  },
   "ui/browser_pane_active.rs": {
-   "seconds": 8.3,
-   "tests": 10
+   "seconds": 19,
+   "tests": 7
   },
   "ui/browser_pane_agent_input_focus.rs": {
-   "seconds": 73.5,
+   "seconds": 73.6,
    "tests": 19
   },
   "ui/browser_pane_close.rs": {
-   "seconds": 13.4,
+   "seconds": 12.1,
    "tests": 5
   },
   "ui/browser_pane_crashed.rs": {
-   "seconds": 0.7,
+   "seconds": 2.1,
    "tests": 1
   },
   "ui/browser_pane_hold_on_hide.rs": {
-   "seconds": 9.3,
+   "seconds": 9.6,
    "tests": 9
   },
   "ui/browser_pane_jar_sync_gate.rs": {
-   "seconds": 12.6,
+   "seconds": 10.5,
    "tests": 5
   },
   "ui/browser_pane_park_on_close.rs": {
-   "seconds": 19.2,
+   "seconds": 20.5,
    "tests": 12
   },
   "ui/browser_pane_refetch_guard.rs": {
-   "seconds": 1.9,
-   "tests": 1
-  },
-  "ui/browser_pane_registration.rs": {
-   "seconds": 9,
-   "tests": 10
-  },
-  "ui/browser_pane_request_bridge.rs": {
-   "seconds": 6,
-   "tests": 7
-  },
-  "ui/browser_pane_shortcuts.rs": {
-   "seconds": 18.9,
-   "tests": 14
-  },
-  "ui/browser_pane_viewport_chip.rs": {
-   "seconds": 10.2,
-   "tests": 7
-  },
-  "ui/browser_pill_gate.rs": {
-   "seconds": 6,
-   "tests": 3
-  },
-  "ui/browser_pop_out_pane.rs": {
-   "seconds": 8.1,
-   "tests": 12
-  },
-  "ui/bulk_delete_failures.rs": {
-   "seconds": 9.6,
-   "tests": 5
-  },
-  "ui/bulk_delete_progress.rs": {
    "seconds": 1.6,
    "tests": 1
   },
+  "ui/browser_pane_registration.rs": {
+   "seconds": 14.1,
+   "tests": 10
+  },
+  "ui/browser_pane_request_bridge.rs": {
+   "seconds": 12.9,
+   "tests": 7
+  },
+  "ui/browser_pane_shortcuts.rs": {
+   "seconds": 32.7,
+   "tests": 14
+  },
+  "ui/browser_pane_viewport_chip.rs": {
+   "seconds": 18.6,
+   "tests": 8
+  },
+  "ui/browser_pill_gate.rs": {
+   "seconds": 3.2,
+   "tests": 2
+  },
+  "ui/browser_pop_out_pane.rs": {
+   "seconds": 14.2,
+   "tests": 12
+  },
+  "ui/bulk_delete_failures.rs": {
+   "seconds": 9,
+   "tests": 5
+  },
+  "ui/bulk_delete_progress.rs": {
+   "seconds": 1.8,
+   "tests": 1
+  },
   "ui/card_link_row_fit.rs": {
-   "seconds": 2.6,
+   "seconds": 3.4,
    "tests": 2
   },
   "ui/card_pill_settings.rs": {
    "seconds": 6.4,
-   "tests": 2
+   "tests": 3
   },
   "ui/card_start_blocked.rs": {
-   "seconds": 3.9,
+   "seconds": 3.4,
    "tests": 2
   },
   "ui/changes_blame_gutter.rs": {
-   "seconds": 8.1,
-   "tests": 4
+   "seconds": 17.4,
+   "tests": 5
   },
   "ui/changes_commit_selection_bar.rs": {
-   "seconds": 13.6,
+   "seconds": 13.5,
    "tests": 5
   },
   "ui/changes_diff_scroll_memory.rs": {
-   "seconds": 28.1,
+   "seconds": 40.7,
    "tests": 8
   },
   "ui/changes_file_history.rs": {
-   "seconds": 1.5,
+   "seconds": 2,
    "tests": 1
   },
   "ui/changes_file_popout.rs": {
-   "seconds": 9.7,
+   "seconds": 11.9,
    "tests": 11
   },
   "ui/changes_gaps.rs": {
-   "seconds": 15.9,
+   "seconds": 21.6,
    "tests": 8
   },
   "ui/changes_history_section.rs": {
-   "seconds": 4,
+   "seconds": 9,
    "tests": 3
   },
   "ui/changes_line_comment.rs": {
-   "seconds": 7,
-   "tests": 7
+   "seconds": 14.5,
+   "tests": 8
+  },
+  "ui/changes_menus_escape.rs": {
+   "seconds": 8.4,
+   "tests": 3
   },
   "ui/changes_missing_folder_message.rs": {
-   "seconds": 0.4,
+   "seconds": 1.9,
    "tests": 1
   },
   "ui/changes_panel_base_label.rs": {
-   "seconds": 3.7,
+   "seconds": 3.4,
    "tests": 4
   },
   "ui/changes_panel_branch_header.rs": {
-   "seconds": 2.1,
+   "seconds": 4.3,
    "tests": 2
   },
   "ui/changes_panel_collapse_unchanged.rs": {
-   "seconds": 2.1,
+   "seconds": 3.1,
    "tests": 1
   },
   "ui/changes_panel_diffviewer_copy.rs": {
-   "seconds": 4.4,
+   "seconds": 9.6,
    "tests": 6
   },
   "ui/changes_panel_fetch_guard.rs": {
-   "seconds": 0.7,
+   "seconds": 1.6,
    "tests": 1
   },
   "ui/changes_panel_file_actions.rs": {
-   "seconds": 1.3,
+   "seconds": 2,
    "tests": 1
   },
   "ui/changes_panel_file_list.rs": {
-   "seconds": 4.6,
+   "seconds": 8.5,
    "tests": 3
   },
   "ui/changes_panel_keyboard_nav.rs": {
-   "seconds": 2,
+   "seconds": 5.6,
    "tests": 2
   },
   "ui/changes_panel_remote_refresh.rs": {
-   "seconds": 1.1,
+   "seconds": 2.2,
    "tests": 1
   },
   "ui/changes_panel_scope.rs": {
-   "seconds": 3.1,
+   "seconds": 9.4,
    "tests": 3
   },
   "ui/changes_panel_viewed.rs": {
-   "seconds": 1.1,
+   "seconds": 2.8,
    "tests": 1
   },
   "ui/changes_pull_request_section.rs": {
-   "seconds": 11.1,
-   "tests": 11
+   "seconds": 16.3,
+   "tests": 12
   },
   "ui/changes_staging_groups.rs": {
-   "seconds": 12.8,
-   "tests": 6
+   "seconds": 15.8,
+   "tests": 7
   },
   "ui/changes_stale_selection.rs": {
-   "seconds": 3.8,
+   "seconds": 7.2,
    "tests": 3
   },
   "ui/collect_page_errors.rs": {
@@ -677,167 +693,167 @@
    "tests": 3
   },
   "ui/column_agent_limit.rs": {
-   "seconds": 58.9,
-   "tests": 30
+   "seconds": 47.8,
+   "tests": 32
   },
   "ui/column_icon_catalog.rs": {
-   "seconds": 42.7,
-   "tests": 10
+   "seconds": 18.8,
+   "tests": 6
   },
   "ui/column_run_order.rs": {
-   "seconds": 15,
+   "seconds": 14.1,
    "tests": 4
   },
   "ui/combobox_current_row_check.rs": {
-   "seconds": 16.4,
+   "seconds": 11,
    "tests": 5
   },
   "ui/combobox_escape_layering.rs": {
-   "seconds": 10.7,
+   "seconds": 9.9,
    "tests": 4
   },
   "ui/combobox_portal_clipping.rs": {
-   "seconds": 10.4,
+   "seconds": 14.2,
    "tests": 6
   },
+  "ui/command_terminal.rs": {
+   "seconds": 339.7,
+   "tests": 160
+  },
   "ui/command_terminal_branch.rs": {
-   "seconds": 6.3,
-   "tests": 3
+   "seconds": 4.9,
+   "tests": 4
   },
   "ui/command_terminal_browser.rs": {
-   "seconds": 49,
+   "seconds": 45.2,
    "tests": 24
   },
   "ui/command_terminal_earlier.rs": {
-   "seconds": 19.4,
+   "seconds": 17.7,
    "tests": 8
   },
   "ui/command_terminal_gaps.rs": {
-   "seconds": 11.8,
+   "seconds": 18,
    "tests": 8
   },
   "ui/command_terminal_launch_overlay.rs": {
-   "seconds": 4.3,
+   "seconds": 6,
    "tests": 3
   },
   "ui/command_terminal_rail.rs": {
-   "seconds": 47.4,
+   "seconds": 32.4,
    "tests": 16
   },
   "ui/command_terminal_rename.rs": {
-   "seconds": 26.3,
+   "seconds": 26.2,
    "tests": 12
   },
   "ui/command_terminal_shell.rs": {
-   "seconds": 2.8,
+   "seconds": 2.7,
    "tests": 1
   },
-  "ui/command_terminal.rs": {
-   "seconds": 290.9,
-   "tests": 158
-  },
   "ui/commit_detail_selection.rs": {
-   "seconds": 4.2,
-   "tests": 4
+   "seconds": 16.8,
+   "tests": 6
   },
   "ui/commit_graph_hash_link.rs": {
-   "seconds": 2.9,
+   "seconds": 3.6,
    "tests": 2
   },
   "ui/commit_graph_panel.rs": {
-   "seconds": 4.1,
+   "seconds": 16.7,
    "tests": 6
   },
   "ui/completed_task_changes.rs": {
-   "seconds": 28,
+   "seconds": 31.8,
    "tests": 15
   },
   "ui/completed_task_tabs_scroll.rs": {
-   "seconds": 3.8,
+   "seconds": 3.9,
    "tests": 2
   },
   "ui/completed_task_view.rs": {
-   "seconds": 111.9,
+   "seconds": 114.2,
    "tests": 62
   },
   "ui/config_write_failed_toast.rs": {
-   "seconds": 3.7,
+   "seconds": 3.1,
    "tests": 2
   },
   "ui/context_bar_effort.rs": {
-   "seconds": 9,
+   "seconds": 8,
    "tests": 6
   },
   "ui/context_bar_fold.rs": {
-   "seconds": 5,
+   "seconds": 6.1,
    "tests": 3
   },
   "ui/context_bar_popover.rs": {
-   "seconds": 9.3,
+   "seconds": 19.6,
    "tests": 13
   },
   "ui/context_bar_shell_pill.rs": {
-   "seconds": 3.8,
-   "tests": 2
-  },
-  "ui/context_bar_tool_breakdown.rs": {
-   "seconds": 9.7,
-   "tests": 19
-  },
-  "ui/context_bar_version_pill.rs": {
-   "seconds": 1.2,
-   "tests": 1
-  },
-  "ui/controls_have_names.rs": {
-   "seconds": 14.2,
-   "tests": 4
-  },
-  "ui/conversation_auto_follow.rs": {
-   "seconds": 3,
-   "tests": 1
-  },
-  "ui/conversation_expired_toast.rs": {
-   "seconds": 1.5,
-   "tests": 1
-  },
-  "ui/conversation_open_position.rs": {
    "seconds": 2.4,
    "tests": 2
   },
+  "ui/context_bar_tool_breakdown.rs": {
+   "seconds": 39.3,
+   "tests": 19
+  },
+  "ui/context_bar_version_pill.rs": {
+   "seconds": 1.6,
+   "tests": 1
+  },
+  "ui/controls_have_names.rs": {
+   "seconds": 11.7,
+   "tests": 4
+  },
+  "ui/conversation_auto_follow.rs": {
+   "seconds": 6.1,
+   "tests": 2
+  },
+  "ui/conversation_expired_toast.rs": {
+   "seconds": 1.6,
+   "tests": 1
+  },
+  "ui/conversation_open_position.rs": {
+   "seconds": 3,
+   "tests": 2
+  },
   "ui/conversation_paging.rs": {
-   "seconds": 45.2,
+   "seconds": 39.7,
    "tests": 19
   },
   "ui/conversation_pill_disabled_state.rs": {
-   "seconds": 5.1,
+   "seconds": 9.3,
    "tests": 5
   },
   "ui/conversation_pill_session_flips.rs": {
-   "seconds": 3.2,
+   "seconds": 2,
    "tests": 2
   },
   "ui/conversation_route_tabs.rs": {
-   "seconds": 42.4,
+   "seconds": 33,
    "tests": 23
   },
   "ui/conversation_scrollbar.rs": {
-   "seconds": 1.8,
+   "seconds": 2.2,
    "tests": 2
   },
   "ui/conversation_search.rs": {
-   "seconds": 11.5,
+   "seconds": 7.5,
    "tests": 6
   },
   "ui/conversation_viewer.rs": {
-   "seconds": 31.9,
-   "tests": 22
+   "seconds": 32.3,
+   "tests": 23
   },
   "ui/conversation_window_workspace_restore.rs": {
-   "seconds": 3.3,
+   "seconds": 5.3,
    "tests": 3
   },
   "ui/cross_project_pages_command_terminal.rs": {
-   "seconds": 8,
+   "seconds": 5.6,
    "tests": 1
   },
   "ui/cursor_context_bar.rs": {
@@ -849,343 +865,355 @@
    "tests": 17
   },
   "ui/delete_task_optimistic.rs": {
-   "seconds": 11.7,
+   "seconds": 12.1,
    "tests": 7
   },
   "ui/description_editor_file_mentions.rs": {
-   "seconds": 17,
+   "seconds": 51.4,
    "tests": 20
   },
   "ui/design_agent_work_on_task.rs": {
-   "seconds": 1.3,
-   "tests": 1
-  },
-  "ui/design_guide_settings.rs": {
-   "seconds": 3.7,
-   "tests": 1
-  },
-  "ui/dev_restart_rust_only.rs": {
-   "seconds": 2,
-   "tests": 1
-  },
-  "ui/dialog_save_hotkey.rs": {
-   "seconds": 54.5,
-   "tests": 21
-  },
-  "ui/dictation_live_chip.rs": {
-   "seconds": 7,
-   "tests": 9
-  },
-  "ui/dictation_mouse_hold.rs": {
-   "seconds": 20.8,
-   "tests": 11
-  },
-  "ui/dictation_note_input.rs": {
-   "seconds": 96.6,
-   "tests": 47
-  },
-  "ui/dictation_pop_out.rs": {
-   "seconds": 21.7,
-   "tests": 12
-  },
-  "ui/dictation_settings_models.rs": {
-   "seconds": 34.9,
-   "tests": 18
-  },
-  "ui/dictation_settings_search.rs": {
-   "seconds": 9,
-   "tests": 4
-  },
-  "ui/dictation_stop_failure.rs": {
-   "seconds": 2,
-   "tests": 1
-  },
-  "ui/dictation_tap_window.rs": {
-   "seconds": 7.5,
-   "tests": 4
-  },
-  "ui/dictation_worker_unavailable.rs": {
-   "seconds": 3.5,
-   "tests": 5
-  },
-  "ui/diff_file_switch_no_flash.rs": {
-   "seconds": 15.4,
-   "tests": 3
-  },
-  "ui/diff_laid_out_state.rs": {
-   "seconds": 11,
-   "tests": 2
-  },
-  "ui/diff_swap_stale_view_model.rs": {
-   "seconds": 11.7,
-   "tests": 4
-  },
-  "ui/diff_view_mode_preference.rs": {
-   "seconds": 3.4,
-   "tests": 2
-  },
-  "ui/diff_viewer_theme_preview.rs": {
-   "seconds": 1.3,
-   "tests": 2
-  },
-  "ui/display_language.rs": {
-   "seconds": 23.3,
-   "tests": 17
-  },
-  "ui/done_card_labels.rs": {
-   "seconds": 7.5,
-   "tests": 2
-  },
-  "ui/drag_and_drop.rs": {
-   "seconds": 12.4,
-   "tests": 6
-  },
-  "ui/drag_coalesce.rs": {
-   "seconds": 0.4,
-   "tests": 1
-  },
-  "ui/drag_prefetch_remotes.rs": {
-   "seconds": 1.6,
-   "tests": 2
-  },
-  "ui/edit_automation_condition_list.rs": {
-   "seconds": 27,
-   "tests": 9
-  },
-  "ui/edit_automation_guards.rs": {
-   "seconds": 58.6,
-   "tests": 42
-  },
-  "ui/embedding_model_picker.rs": {
-   "seconds": 43.6,
-   "tests": 24
-  },
-  "ui/feature_usage_telemetry.rs": {
-   "seconds": 11.7,
-   "tests": 7
-  },
-  "ui/git_actions_dialogs.rs": {
-   "seconds": 64.9,
-   "tests": 17
-  },
-  "ui/git_hold_prompt_setting.rs": {
-   "seconds": 11.5,
-   "tests": 5
-  },
-  "ui/git_pull_pull_request.rs": {
-   "seconds": 2.6,
-   "tests": 2
-  },
-  "ui/git_state_and_actions.rs": {
-   "seconds": 75.5,
-   "tests": 26
-  },
-  "ui/gitlab_import.rs": {
-   "seconds": 29,
-   "tests": 14
-  },
-  "ui/graphics_recovery.rs": {
-   "seconds": 19.3,
-   "tests": 13
-  },
-  "ui/handoff_suspend_preserves_spawn_label.rs": {
-   "seconds": 2.7,
-   "tests": 2
-  },
-  "ui/hotkeys_settings.rs": {
-   "seconds": 12.4,
-   "tests": 12
-  },
-  "ui/idle_hint_activity_log.rs": {
-   "seconds": 0.1,
-   "tests": 4
-  },
-  "ui/idle_timeout_toast.rs": {
-   "seconds": 2.9,
-   "tests": 2
-  },
-  "ui/idle_toast.rs": {
-   "seconds": 16.7,
-   "tests": 11
-  },
-  "ui/image_compression.rs": {
-   "seconds": 4.3,
-   "tests": 3
-  },
-  "ui/import_connect_dialog.rs": {
-   "seconds": 21.5,
-   "tests": 9
-  },
-  "ui/import_filter.rs": {
-   "seconds": 70.6,
-   "tests": 24
-  },
-  "ui/import_sources.rs": {
-   "seconds": 25.4,
-   "tests": 9
-  },
-  "ui/jira_import.rs": {
-   "seconds": 90.4,
-   "tests": 36
-  },
-  "ui/kebab_menu_escape_guard.rs": {
-   "seconds": 2.1,
-   "tests": 1
-  },
-  "ui/kimi_subagent_activity_log.rs": {
-   "seconds": 0.2,
-   "tests": 4
-  },
-  "ui/knowledge_graph.rs": {
-   "seconds": 203.5,
-   "tests": 101
-  },
-  "ui/label_input.rs": {
-   "seconds": 5.5,
-   "tests": 3
-  },
-  "ui/languages_gaps.rs": {
-   "seconds": 2.5,
-   "tests": 1
-  },
-  "ui/launch_overlay_terminal_surface.rs": {
-   "seconds": 4.2,
-   "tests": 5
-  },
-  "ui/leftover_processes.rs": {
-   "seconds": 34.7,
-   "tests": 19
-  },
-  "ui/linear_import.rs": {
-   "seconds": 39.2,
-   "tests": 19
-  },
-  "ui/mcp_connection_row.rs": {
-   "seconds": 9,
-   "tests": 6
-  },
-  "ui/mobile_devices_settings.rs": {
-   "seconds": 54,
-   "tests": 59
-  },
-  "ui/model_picker_aliases.rs": {
-   "seconds": 56.8,
-   "tests": 35
-  },
-  "ui/monitor_card_priority.rs": {
-   "seconds": 2.5,
-   "tests": 4
-  },
-  "ui/monitor_confirm_and_detail_writes.rs": {
-   "seconds": 20.1,
-   "tests": 12
-  },
-  "ui/monitor_writes_reach_board.rs": {
-   "seconds": 22.6,
-   "tests": 11
-  },
-  "ui/move_stale_reload_no_lane_flash.rs": {
-   "seconds": 1.6,
-   "tests": 1
-  },
-  "ui/move_to_done_archives.rs": {
-   "seconds": 4.8,
-   "tests": 2
-  },
-  "ui/move_to_done_completion_store.rs": {
-   "seconds": 3.8,
-   "tests": 2
-  },
-  "ui/move_to_done_confirm_animation.rs": {
-   "seconds": 2.6,
-   "tests": 1
-  },
-  "ui/move_to_done_confirm.rs": {
-   "seconds": 20.8,
-   "tests": 12
-  },
-  "ui/move_to_done_continuous_visibility.rs": {
    "seconds": 2.4,
    "tests": 1
   },
-  "ui/move_to_done_cross_project.rs": {
-   "seconds": 1.5,
+  "ui/design_guide_settings.rs": {
+   "seconds": 3.5,
    "tests": 1
   },
-  "ui/move_to_done_no_snapback.rs": {
-   "seconds": 9.3,
-   "tests": 3
-  },
-  "ui/move_to_done_reload_no_source_flash.rs": {
-   "seconds": 4.1,
-   "tests": 2
-  },
-  "ui/move_to_done_worktree_await_no_source_flash.rs": {
-   "seconds": 2.6,
-   "tests": 1
-  },
-  "ui/move_to_done_worktree_rect_fallback.rs": {
-   "seconds": 2.9,
-   "tests": 1
-  },
-  "ui/move_to_todo_confirm.rs": {
-   "seconds": 15.3,
-   "tests": 6
-  },
-  "ui/new_task_dialog.rs": {
-   "seconds": 19.8,
-   "tests": 28
-  },
-  "ui/no_motion_tailwind_variant.rs": {
-   "seconds": 1.4,
-   "tests": 3
-  },
-  "ui/non_done_drop_settle.rs": {
+  "ui/dev_restart_rust_only.rs": {
    "seconds": 1.3,
    "tests": 1
   },
+  "ui/dialog_save_hotkey.rs": {
+   "seconds": 48.8,
+   "tests": 22
+  },
+  "ui/dictation_live_chip.rs": {
+   "seconds": 12.2,
+   "tests": 9
+  },
+  "ui/dictation_mouse_hold.rs": {
+   "seconds": 26.4,
+   "tests": 11
+  },
+  "ui/dictation_note_input.rs": {
+   "seconds": 102.1,
+   "tests": 47
+  },
+  "ui/dictation_pop_out.rs": {
+   "seconds": 21.8,
+   "tests": 12
+  },
+  "ui/dictation_settings_models.rs": {
+   "seconds": 46.4,
+   "tests": 18
+  },
+  "ui/dictation_settings_search.rs": {
+   "seconds": 8.4,
+   "tests": 4
+  },
+  "ui/dictation_stop_failure.rs": {
+   "seconds": 1.8,
+   "tests": 1
+  },
+  "ui/dictation_tap_window.rs": {
+   "seconds": 8.4,
+   "tests": 4
+  },
+  "ui/dictation_worker_unavailable.rs": {
+   "seconds": 13.4,
+   "tests": 5
+  },
+  "ui/diff_file_switch_no_flash.rs": {
+   "seconds": 5.8,
+   "tests": 3
+  },
+  "ui/diff_laid_out_state.rs": {
+   "seconds": 5.4,
+   "tests": 2
+  },
+  "ui/diff_swap_stale_view_model.rs": {
+   "seconds": 14.9,
+   "tests": 5
+  },
+  "ui/diff_view_mode_preference.rs": {
+   "seconds": 5.1,
+   "tests": 2
+  },
+  "ui/diff_viewer_theme_preview.rs": {
+   "seconds": 5.9,
+   "tests": 2
+  },
+  "ui/display_language.rs": {
+   "seconds": 27.8,
+   "tests": 20
+  },
+  "ui/done_card_labels.rs": {
+   "seconds": 8,
+   "tests": 2
+  },
+  "ui/drag_and_drop.rs": {
+   "seconds": 18.1,
+   "tests": 5
+  },
+  "ui/drag_coalesce.rs": {
+   "seconds": 2.8,
+   "tests": 1
+  },
+  "ui/drag_prefetch_remotes.rs": {
+   "seconds": 10.1,
+   "tests": 3
+  },
+  "ui/edit_automation_condition_list.rs": {
+   "seconds": 32.5,
+   "tests": 9
+  },
+  "ui/edit_automation_guards.rs": {
+   "seconds": 121,
+   "tests": 42
+  },
+  "ui/embedding_model_picker.rs": {
+   "seconds": 49.2,
+   "tests": 24
+  },
+  "ui/feature_usage_telemetry.rs": {
+   "seconds": 12.9,
+   "tests": 7
+  },
+  "ui/git_actions_dialogs.rs": {
+   "seconds": 62,
+   "tests": 17
+  },
+  "ui/git_hold_prompt_setting.rs": {
+   "seconds": 11.9,
+   "tests": 5
+  },
+  "ui/git_pull_pull_request.rs": {
+   "seconds": 4,
+   "tests": 2
+  },
+  "ui/git_state_and_actions.rs": {
+   "seconds": 56.9,
+   "tests": 27
+  },
+  "ui/gitlab_import.rs": {
+   "seconds": 29.3,
+   "tests": 14
+  },
+  "ui/graphics_recovery.rs": {
+   "seconds": 23.5,
+   "tests": 13
+  },
+  "ui/handoff_suspend_preserves_spawn_label.rs": {
+   "seconds": 2.2,
+   "tests": 2
+  },
+  "ui/hotkeys_settings.rs": {
+   "seconds": 29.8,
+   "tests": 12
+  },
+  "ui/idle_hint_activity_log.rs": {
+   "seconds": 6.3,
+   "tests": 4
+  },
+  "ui/idle_timeout_toast.rs": {
+   "seconds": 3.6,
+   "tests": 2
+  },
+  "ui/idle_toast.rs": {
+   "seconds": 21.6,
+   "tests": 11
+  },
+  "ui/image_compression.rs": {
+   "seconds": 10.4,
+   "tests": 3
+  },
+  "ui/import_connect_dialog.rs": {
+   "seconds": 19,
+   "tests": 9
+  },
+  "ui/import_filter.rs": {
+   "seconds": 54.3,
+   "tests": 25
+  },
+  "ui/import_sources.rs": {
+   "seconds": 22.5,
+   "tests": 10
+  },
+  "ui/jira_import.rs": {
+   "seconds": 96.7,
+   "tests": 36
+  },
+  "ui/kebab_menu_escape_guard.rs": {
+   "seconds": 1.9,
+   "tests": 1
+  },
+  "ui/kimi_subagent_activity_log.rs": {
+   "seconds": 6.8,
+   "tests": 4
+  },
+  "ui/knowledge_graph.rs": {
+   "seconds": 185,
+   "tests": 98
+  },
+  "ui/knowledge_graph_context.rs": {
+   "seconds": 5.9,
+   "tests": 3
+  },
+  "ui/label_input.rs": {
+   "seconds": 6.2,
+   "tests": 3
+  },
+  "ui/languages_gaps.rs": {
+   "seconds": 2.4,
+   "tests": 1
+  },
+  "ui/launch_overlay_terminal_surface.rs": {
+   "seconds": 9.3,
+   "tests": 5
+  },
+  "ui/leftover_processes.rs": {
+   "seconds": 33,
+   "tests": 17
+  },
+  "ui/linear_import.rs": {
+   "seconds": 27.7,
+   "tests": 14
+  },
+  "ui/mcp_connection_row.rs": {
+   "seconds": 10.2,
+   "tests": 6
+  },
+  "ui/mobile_devices_settings.rs": {
+   "seconds": 93,
+   "tests": 29
+  },
+  "ui/model_picker_aliases.rs": {
+   "seconds": 90.5,
+   "tests": 36
+  },
+  "ui/monitor_card_priority.rs": {
+   "seconds": 3.2,
+   "tests": 3
+  },
+  "ui/monitor_confirm_and_detail_writes.rs": {
+   "seconds": 32,
+   "tests": 14
+  },
+  "ui/monitor_writes_reach_board.rs": {
+   "seconds": 18,
+   "tests": 10
+  },
+  "ui/move_stale_reload_no_lane_flash.rs": {
+   "seconds": 1.8,
+   "tests": 1
+  },
+  "ui/move_to_done_archives.rs": {
+   "seconds": 5.2,
+   "tests": 2
+  },
+  "ui/move_to_done_completion_store.rs": {
+   "seconds": 4.4,
+   "tests": 2
+  },
+  "ui/move_to_done_confirm.rs": {
+   "seconds": 14.1,
+   "tests": 8
+  },
+  "ui/move_to_done_confirm_animation.rs": {
+   "seconds": 2.4,
+   "tests": 1
+  },
+  "ui/move_to_done_continuous_visibility.rs": {
+   "seconds": 2.6,
+   "tests": 1
+  },
+  "ui/move_to_done_cross_project.rs": {
+   "seconds": 1,
+   "tests": 1
+  },
+  "ui/move_to_done_no_snapback.rs": {
+   "seconds": 9.1,
+   "tests": 3
+  },
+  "ui/move_to_done_reload_no_source_flash.rs": {
+   "seconds": 4.8,
+   "tests": 2
+  },
+  "ui/move_to_done_worktree_await_no_source_flash.rs": {
+   "seconds": 2.9,
+   "tests": 1
+  },
+  "ui/move_to_done_worktree_rect_fallback.rs": {
+   "seconds": 2.7,
+   "tests": 1
+  },
+  "ui/move_to_todo_confirm.rs": {
+   "seconds": 11.8,
+   "tests": 5
+  },
+  "ui/new_task_dialog.rs": {
+   "seconds": 55.7,
+   "tests": 23
+  },
+  "ui/no_motion_tailwind_variant.rs": {
+   "seconds": 4.5,
+   "tests": 3
+  },
+  "ui/non_done_drop_settle.rs": {
+   "seconds": 1.7,
+   "tests": 1
+  },
   "ui/notification_events.rs": {
-   "seconds": 4.3,
+   "seconds": 4.2,
    "tests": 3
   },
   "ui/notifications_tab.rs": {
-   "seconds": 18.9,
-   "tests": 8
+   "seconds": 21.9,
+   "tests": 9
   },
   "ui/obsidian_import.rs": {
-   "seconds": 28,
-   "tests": 12
+   "seconds": 18.4,
+   "tests": 8
   },
   "ui/onboarding_walkthrough.rs": {
-   "seconds": 72.2,
-   "tests": 28
+   "seconds": 69.7,
+   "tests": 29
   },
   "ui/onboarding_welcome_screen.rs": {
-   "seconds": 19.1,
-   "tests": 14
+   "seconds": 13.4,
+   "tests": 13
   },
   "ui/overlay_exit_fallback.rs": {
-   "seconds": 2.8,
-   "tests": 3
+   "seconds": 12.9,
+   "tests": 5
+  },
+  "ui/parts_tell_faults_rust_only.rs": {
+   "seconds": 15.3,
+   "tests": 9
   },
   "ui/pattern_lines_field.rs": {
-   "seconds": 16.7,
+   "seconds": 34.5,
    "tests": 9
   },
   "ui/plan_approval_controls.rs": {
-   "seconds": 16.2,
-   "tests": 7
+   "seconds": 17.2,
+   "tests": 8
+  },
+  "ui/playwright_answers_rust_only.rs": {
+   "seconds": 83.6,
+   "tests": 14
   },
   "ui/popout_loading_states.rs": {
-   "seconds": 4.8,
+   "seconds": 7.1,
    "tests": 5
   },
   "ui/popout_terminal_webgl_unavailable.rs": {
-   "seconds": 1.1,
+   "seconds": 0.9,
    "tests": 1
   },
   "ui/popout_window_frame_escape.rs": {
-   "seconds": 0.3,
+   "seconds": 7.4,
    "tests": 7
   },
   "ui/popover_clipping_promote_restore_shortcuts.rs": {
@@ -1193,291 +1221,291 @@
    "tests": 10
   },
   "ui/popover_first_open_alignment.rs": {
-   "seconds": 32.8,
+   "seconds": 28.9,
    "tests": 12
   },
   "ui/popover_viewport_flip.rs": {
-   "seconds": 2.3,
+   "seconds": 2.4,
    "tests": 1
   },
   "ui/pr_link_badge.rs": {
-   "seconds": 5.3,
-   "tests": 14
+   "seconds": 21.3,
+   "tests": 9
   },
   "ui/pr_link_resolve_toast.rs": {
-   "seconds": 6.3,
+   "seconds": 18.6,
    "tests": 8
   },
   "ui/pr_url.rs": {
-   "seconds": 7.1,
+   "seconds": 6.6,
    "tests": 4
   },
   "ui/project_groups.rs": {
-   "seconds": 74.9,
+   "seconds": 60.6,
    "tests": 27
   },
   "ui/project_move.rs": {
-   "seconds": 2.9,
-   "tests": 7
+   "seconds": 10.1,
+   "tests": 6
   },
   "ui/project_open_not_found.rs": {
-   "seconds": 1.9,
+   "seconds": 3.1,
    "tests": 2
   },
   "ui/project_session_scope.rs": {
-   "seconds": 24.5,
-   "tests": 14
+   "seconds": 16.1,
+   "tests": 11
   },
   "ui/project_sidebar_actions.rs": {
-   "seconds": 39,
-   "tests": 16
+   "seconds": 31,
+   "tests": 14
   },
   "ui/project_sidebar_search.rs": {
-   "seconds": 11.7,
+   "seconds": 10.7,
    "tests": 6
   },
   "ui/project_switch_warm_cache.rs": {
-   "seconds": 19.8,
+   "seconds": 18.1,
    "tests": 6
   },
   "ui/rate_limits_pill_tick.rs": {
-   "seconds": 6.2,
+   "seconds": 6.5,
    "tests": 3
   },
   "ui/rate_limits_sync.rs": {
-   "seconds": 12.6,
-   "tests": 9
+   "seconds": 13.9,
+   "tests": 6
   },
   "ui/reduced_motion_animate_pulse.rs": {
-   "seconds": 1.8,
+   "seconds": 2.6,
    "tests": 2
   },
   "ui/remember_active_task.rs": {
-   "seconds": 6.6,
-   "tests": 5
+   "seconds": 7.3,
+   "tests": 4
   },
   "ui/renderer_failure_reports.rs": {
-   "seconds": 24.5,
-   "tests": 18
+   "seconds": 30.1,
+   "tests": 15
   },
   "ui/restore_from_done_shows_progress.rs": {
    "seconds": 2.9,
    "tests": 2
   },
   "ui/search_palette.rs": {
-   "seconds": 31.3,
-   "tests": 18
+   "seconds": 29.8,
+   "tests": 21
   },
   "ui/segmented_control.rs": {
-   "seconds": 9.5,
+   "seconds": 12.2,
    "tests": 10
   },
   "ui/session_fork_toast.rs": {
-   "seconds": 0.6,
+   "seconds": 7.7,
    "tests": 5
   },
   "ui/session_pause_move.rs": {
-   "seconds": 2.4,
-   "tests": 3
+   "seconds": 4.9,
+   "tests": 2
   },
   "ui/session_resume_self_heal_toast.rs": {
-   "seconds": 1.6,
+   "seconds": 3.3,
    "tests": 2
   },
   "ui/setting_text_input_commit.rs": {
-   "seconds": 23.1,
-   "tests": 8
-  },
-  "ui/settings_accounts_flows.rs": {
-   "seconds": 38.6,
-   "tests": 11
-  },
-  "ui/settings_accounts_own_login.rs": {
-   "seconds": 3.8,
-   "tests": 1
+   "seconds": 16.3,
+   "tests": 6
   },
   "ui/settings_accounts.rs": {
-   "seconds": 77,
-   "tests": 23
+   "seconds": 47.6,
+   "tests": 22
+  },
+  "ui/settings_accounts_flows.rs": {
+   "seconds": 23.1,
+   "tests": 9
+  },
+  "ui/settings_accounts_own_login.rs": {
+   "seconds": 4.1,
+   "tests": 1
   },
   "ui/settings_artifacts.rs": {
-   "seconds": 3.1,
+   "seconds": 3.8,
    "tests": 2
   },
   "ui/settings_drawer_chrome.rs": {
-   "seconds": 6.8,
+   "seconds": 8,
    "tests": 2
   },
+  "ui/settings_panel.rs": {
+   "seconds": 72.5,
+   "tests": 25
+  },
   "ui/settings_panel_scroll.rs": {
-   "seconds": 2.4,
+   "seconds": 3.6,
    "tests": 1
   },
-  "ui/settings_panel.rs": {
-   "seconds": 54.4,
-   "tests": 63
-  },
   "ui/settings_pausing_agents.rs": {
-   "seconds": 15.7,
+   "seconds": 13.1,
    "tests": 6
   },
   "ui/settings_project_target.rs": {
-   "seconds": 14.1,
+   "seconds": 15.6,
    "tests": 8
   },
   "ui/settings_shortcuts.rs": {
-   "seconds": 16.3,
+   "seconds": 21.1,
    "tests": 7
   },
   "ui/settings_shown_before_saved_rust_only.rs": {
-   "seconds": 3,
+   "seconds": 7.1,
    "tests": 3
   },
   "ui/settings_stay_awake.rs": {
-   "seconds": 3.6,
+   "seconds": 3.8,
    "tests": 2
   },
   "ui/settings_tab_rail.rs": {
-   "seconds": 7.5,
+   "seconds": 7.4,
    "tests": 3
   },
   "ui/sidebar_command_terminals.rs": {
-   "seconds": 24.3,
-   "tests": 20
+   "seconds": 22.1,
+   "tests": 14
   },
   "ui/sidebar_divider.rs": {
-   "seconds": 6.2,
+   "seconds": 6.7,
    "tests": 6
   },
   "ui/sidebar_paused_count.rs": {
-   "seconds": 6.8,
-   "tests": 4
+   "seconds": 8.8,
+   "tests": 5
   },
   "ui/spawn_blocked_toast.rs": {
-   "seconds": 4.9,
-   "tests": 4
+   "seconds": 3.5,
+   "tests": 3
   },
   "ui/spawn_stall_toast.rs": {
    "seconds": 9.1,
-   "tests": 7
+   "tests": 6
   },
   "ui/ssh_host_removal_next_project.rs": {
-   "seconds": 9.4,
+   "seconds": 9.1,
    "tests": 2
   },
   "ui/ssh_settings.rs": {
-   "seconds": 25.1,
-   "tests": 35
+   "seconds": 61.9,
+   "tests": 24
   },
   "ui/status_bar_agent_not_found.rs": {
-   "seconds": 3.7,
+   "seconds": 3.4,
    "tests": 3
   },
   "ui/stop_script_setting.rs": {
-   "seconds": 24.5,
-   "tests": 13
+   "seconds": 18.5,
+   "tests": 10
   },
   "ui/task_activity_indicators.rs": {
-   "seconds": 43.4,
-   "tests": 37
+   "seconds": 65.6,
+   "tests": 32
   },
   "ui/task_artifacts.rs": {
-   "seconds": 56.4,
-   "tests": 27
+   "seconds": 53.8,
+   "tests": 25
   },
   "ui/task_attachments.rs": {
-   "seconds": 8.9,
-   "tests": 17
+   "seconds": 22.7,
+   "tests": 11
   },
   "ui/task_automations_disabled.rs": {
-   "seconds": 38.1,
-   "tests": 21
+   "seconds": 31.5,
+   "tests": 17
   },
   "ui/task_card_agent_trail.rs": {
-   "seconds": 0.3,
-   "tests": 9
+   "seconds": 10.5,
+   "tests": 6
   },
   "ui/task_card_context_window.rs": {
-   "seconds": 4.5,
+   "seconds": 6.4,
    "tests": 4
   },
   "ui/task_card_display_id.rs": {
-   "seconds": 0.1,
-   "tests": 3
+   "seconds": 3.3,
+   "tests": 2
   },
   "ui/task_card_priority.rs": {
-   "seconds": 3.9,
-   "tests": 12
+   "seconds": 13.3,
+   "tests": 7
   },
   "ui/task_create_hotkey.rs": {
-   "seconds": 1.1,
+   "seconds": 5.6,
    "tests": 3
   },
   "ui/task_detail_archived_no_resume.rs": {
-   "seconds": 2.5,
+   "seconds": 3.7,
    "tests": 2
   },
   "ui/task_detail_attachments.rs": {
-   "seconds": 1.9,
-   "tests": 2
+   "seconds": 2.9,
+   "tests": 1
   },
   "ui/task_detail_changes_diffviewer_toolbar.rs": {
-   "seconds": 15.7,
+   "seconds": 38.8,
    "tests": 13
   },
   "ui/task_detail_changes_image_diff.rs": {
-   "seconds": 39.3,
-   "tests": 29
+   "seconds": 61.5,
+   "tests": 26
   },
   "ui/task_detail_changes_markdown_document.rs": {
-   "seconds": 6.6,
-   "tests": 6
+   "seconds": 13.2,
+   "tests": 5
   },
   "ui/task_detail_changes_markdown_links.rs": {
-   "seconds": 9.9,
-   "tests": 8
+   "seconds": 18.4,
+   "tests": 7
   },
   "ui/task_detail_changes_panel.rs": {
-   "seconds": 1.1,
+   "seconds": 2.1,
    "tests": 1
   },
   "ui/task_detail_changes_popout_close.rs": {
-   "seconds": 3.9,
+   "seconds": 5.2,
    "tests": 2
   },
   "ui/task_detail_close_on_pause.rs": {
-   "seconds": 16.6,
+   "seconds": 22,
    "tests": 10
   },
   "ui/task_detail_description_limit.rs": {
-   "seconds": 2.1,
+   "seconds": 8,
    "tests": 5
   },
   "ui/task_detail_description_peek.rs": {
-   "seconds": 7.7,
+   "seconds": 21.2,
    "tests": 11
   },
   "ui/task_detail_header_overflow.rs": {
-   "seconds": 11.9,
+   "seconds": 10.9,
    "tests": 5
   },
   "ui/task_detail_launch_overlay.rs": {
-   "seconds": 3.9,
+   "seconds": 5.4,
    "tests": 3
   },
   "ui/task_detail_maximize.rs": {
-   "seconds": 81.1,
-   "tests": 28
+   "seconds": 80.6,
+   "tests": 27
   },
   "ui/task_detail_move_column_hotkeys.rs": {
-   "seconds": 8.7,
+   "seconds": 23.7,
    "tests": 12
   },
   "ui/task_detail_prespawn_layout.rs": {
-   "seconds": 0.4,
+   "seconds": 2,
    "tests": 1
   },
   "ui/task_detail_save_hotkey.rs": {
-   "seconds": 13.5,
+   "seconds": 39.1,
    "tests": 18
   },
   "ui/task_detail_shell_pane.rs": {
@@ -1485,215 +1513,219 @@
    "tests": 1
   },
   "ui/task_detail_split_divider.rs": {
-   "seconds": 11.2,
+   "seconds": 26.6,
    "tests": 15
   },
   "ui/task_detail_suspended_self_heal.rs": {
-   "seconds": 1.6,
+   "seconds": 8,
    "tests": 4
   },
   "ui/task_detail_update_from_base.rs": {
-   "seconds": 7.2,
+   "seconds": 14.9,
    "tests": 6
   },
   "ui/task_detail_view_state_persistence.rs": {
-   "seconds": 4.1,
+   "seconds": 3.5,
    "tests": 2
   },
   "ui/task_issue_links.rs": {
-   "seconds": 20.7,
-   "tests": 11
+   "seconds": 23.9,
+   "tests": 12
   },
   "ui/task_level_overrides.rs": {
-   "seconds": 54.1,
+   "seconds": 154.9,
    "tests": 55
   },
-  "ui/task_menu_session_toggle_hosts.rs": {
-   "seconds": 33.2,
-   "tests": 18
-  },
   "ui/task_menu_session_toggle.rs": {
-   "seconds": 11.1,
-   "tests": 9
-  },
-  "ui/task_move_revert_on_spawn_failure.rs": {
-   "seconds": 2.1,
-   "tests": 2
-  },
-  "ui/task_priority_field.rs": {
-   "seconds": 1.6,
-   "tests": 1
-  },
-  "ui/task_resume_on_open.rs": {
-   "seconds": 13.3,
-   "tests": 9
-  },
-  "ui/task_window_gaps.rs": {
    "seconds": 14.6,
    "tests": 9
   },
+  "ui/task_menu_session_toggle_hosts.rs": {
+   "seconds": 34,
+   "tests": 18
+  },
+  "ui/task_move_revert_on_spawn_failure.rs": {
+   "seconds": 3.6,
+   "tests": 2
+  },
+  "ui/task_priority_field.rs": {
+   "seconds": 2.9,
+   "tests": 1
+  },
+  "ui/task_resume_on_open.rs": {
+   "seconds": 16.7,
+   "tests": 9
+  },
+  "ui/task_window_gaps.rs": {
+   "seconds": 20.2,
+   "tests": 9
+  },
   "ui/task_window_write_then_close.rs": {
-   "seconds": 8.9,
+   "seconds": 9.7,
    "tests": 5
   },
   "ui/task_worktree_refusal_toast.rs": {
-   "seconds": 6.7,
+   "seconds": 4.3,
    "tests": 3
   },
   "ui/template_text_field.rs": {
-   "seconds": 14.7,
+   "seconds": 47.3,
    "tests": 17
   },
-  "ui/terminal_arrival_focus_hidden.rs": {
-   "seconds": 2.6,
-   "tests": 2
-  },
   "ui/terminal_arrival_focus.rs": {
-   "seconds": 12.8,
+   "seconds": 15.3,
    "tests": 4
   },
+  "ui/terminal_arrival_focus_hidden.rs": {
+   "seconds": 3,
+   "tests": 2
+  },
+  "ui/terminal_canvas_font.rs": {
+   "seconds": 1.5,
+   "tests": 1
+  },
   "ui/terminal_ctrl_c_interrupt.rs": {
-   "seconds": 2.7,
+   "seconds": 4.6,
    "tests": 2
   },
   "ui/terminal_dispose_mouse_tracking.rs": {
-   "seconds": 3.8,
+   "seconds": 2.9,
    "tests": 2
   },
   "ui/terminal_find_bar.rs": {
-   "seconds": 84.4,
-   "tests": 33
+   "seconds": 52.7,
+   "tests": 34
   },
   "ui/terminal_gaps.rs": {
-   "seconds": 6.8,
+   "seconds": 10.6,
    "tests": 6
   },
   "ui/terminal_held_grid_conform.rs": {
-   "seconds": 13.8,
+   "seconds": 15.5,
    "tests": 7
   },
   "ui/terminal_host_file_place.rs": {
-   "seconds": 1.9,
-   "tests": 1
-  },
-  "ui/terminal_image_paste_reference.rs": {
-   "seconds": 25,
-   "tests": 12
-  },
-  "ui/terminal_init_timing_trace.rs": {
-   "seconds": 1.7,
-   "tests": 1
-  },
-  "ui/terminal_link_click.rs": {
-   "seconds": 38,
-   "tests": 23
-  },
-  "ui/terminal_link_task_window.rs": {
-   "seconds": 13.8,
-   "tests": 6
-  },
-  "ui/terminal_no_flash_on_switch.rs": {
-   "seconds": 12.4,
-   "tests": 7
-  },
-  "ui/terminal_osc52_copy.rs": {
-   "seconds": 5.4,
-   "tests": 3
-  },
-  "ui/terminal_panel_collapsed_focus.rs": {
-   "seconds": 1.8,
-   "tests": 1
-  },
-  "ui/terminal_panel_gaps.rs": {
-   "seconds": 26.1,
-   "tests": 11
-  },
-  "ui/terminal_panel_hidden_webgl.rs": {
-   "seconds": 2.6,
-   "tests": 2
-  },
-  "ui/terminal_panel_reveal.rs": {
-   "seconds": 28.4,
-   "tests": 14
-  },
-  "ui/terminal_query_replies.rs": {
    "seconds": 1.4,
    "tests": 1
   },
-  "ui/terminal_replay_veil.rs": {
-   "seconds": 3.2,
+  "ui/terminal_image_paste_reference.rs": {
+   "seconds": 26.8,
+   "tests": 12
+  },
+  "ui/terminal_init_timing_trace.rs": {
+   "seconds": 1.2,
+   "tests": 1
+  },
+  "ui/terminal_link_click.rs": {
+   "seconds": 45,
+   "tests": 24
+  },
+  "ui/terminal_link_task_window.rs": {
+   "seconds": 11.2,
+   "tests": 6
+  },
+  "ui/terminal_no_flash_on_switch.rs": {
+   "seconds": 14.6,
+   "tests": 10
+  },
+  "ui/terminal_osc52_copy.rs": {
+   "seconds": 4.5,
+   "tests": 3
+  },
+  "ui/terminal_panel_collapsed_focus.rs": {
+   "seconds": 1.6,
+   "tests": 1
+  },
+  "ui/terminal_panel_gaps.rs": {
+   "seconds": 19.4,
+   "tests": 11
+  },
+  "ui/terminal_panel_hidden_webgl.rs": {
+   "seconds": 3.1,
    "tests": 2
   },
+  "ui/terminal_panel_reveal.rs": {
+   "seconds": 35.4,
+   "tests": 15
+  },
+  "ui/terminal_query_replies.rs": {
+   "seconds": 1.6,
+   "tests": 1
+  },
+  "ui/terminal_replay_veil.rs": {
+   "seconds": 5.2,
+   "tests": 3
+  },
   "ui/terminal_reset.rs": {
-   "seconds": 9.5,
+   "seconds": 9,
    "tests": 5
   },
   "ui/terminal_resize_echo_reassert.rs": {
-   "seconds": 19.3,
+   "seconds": 19.8,
    "tests": 7
   },
   "ui/terminal_tab_marks.rs": {
-   "seconds": 1.3,
+   "seconds": 6.3,
    "tests": 3
   },
   "ui/terminal_webgl_retry.rs": {
-   "seconds": 4.8,
+   "seconds": 4.7,
    "tests": 1
   },
   "ui/terminal_webgl_subpixel_font.rs": {
-   "seconds": 4.2,
+   "seconds": 3.7,
    "tests": 2
   },
   "ui/terminal_webgl_unavailable.rs": {
-   "seconds": 1,
+   "seconds": 1.1,
    "tests": 1
   },
   "ui/theme_swatch_grid.rs": {
-   "seconds": 20.2,
-   "tests": 16
+   "seconds": 32.4,
+   "tests": 15
   },
   "ui/toast_behavior.rs": {
-   "seconds": 26,
-   "tests": 14
+   "seconds": 32.2,
+   "tests": 15
   },
   "ui/toast_click_through.rs": {
-   "seconds": 20.7,
+   "seconds": 14.5,
    "tests": 10
   },
   "ui/todo_reset_no_ghost_session.rs": {
-   "seconds": 2.3,
+   "seconds": 1.9,
    "tests": 1
   },
   "ui/todo_stale_exited_row_opens_edit.rs": {
-   "seconds": 6.3,
+   "seconds": 7.3,
    "tests": 4
   },
   "ui/toggle_card.rs": {
-   "seconds": 15.2,
+   "seconds": 52.1,
    "tests": 23
   },
   "ui/toolbar_collapse_remeasure.rs": {
-   "seconds": 3.5,
+   "seconds": 3.1,
    "tests": 1
   },
   "ui/toolbar_narrow_window.rs": {
-   "seconds": 46,
-   "tests": 20
-  },
-  "ui/tooltip_behaviour.rs": {
-   "seconds": 64.5,
+   "seconds": 49.7,
    "tests": 20
   },
   "ui/tooltip.rs": {
-   "seconds": 28.5,
+   "seconds": 27.9,
    "tests": 11
   },
+  "ui/tooltip_behaviour.rs": {
+   "seconds": 55.6,
+   "tests": 20
+  },
   "ui/trello_import.rs": {
-   "seconds": 52.2,
+   "seconds": 52.1,
    "tests": 24
   },
   "ui/turn_retrying_activity_log.rs": {
-   "seconds": 0.1,
+   "seconds": 3.9,
    "tests": 4
   },
   "ui/unarchive_task_optimistic.rs": {
@@ -1701,278 +1733,279 @@
    "tests": 5
   },
   "ui/updates_page.rs": {
-   "seconds": 23.1,
-   "tests": 12
+   "seconds": 33.8,
+   "tests": 14
   },
   "ui/usage_dashboard.rs": {
-   "seconds": 52,
-   "tests": 32
+   "seconds": 56.3,
+   "tests": 33
   },
   "ui/use_value_pulse_reset_key.rs": {
-   "seconds": 7.2,
-   "tests": 3
-  },
-  "ui/view_toggle_no_cross_fade.rs": {
    "seconds": 5.4,
    "tests": 3
   },
+  "ui/view_toggle_no_cross_fade.rs": {
+   "seconds": 6.4,
+   "tests": 3
+  },
   "ui/views_gaps.rs": {
-   "seconds": 19.8,
+   "seconds": 25.4,
    "tests": 11
   },
   "ui/window_auto_close_on_done.rs": {
-   "seconds": 0.5,
+   "seconds": 0.9,
    "tests": 1
   },
   "ui/window_click_outside_close.rs": {
-   "seconds": 21.4,
+   "seconds": 49.7,
    "tests": 21
   },
   "ui/window_drag_free_move.rs": {
-   "seconds": 14.8,
+   "seconds": 14.4,
    "tests": 8
   },
   "ui/window_geometry_gaps.rs": {
-   "seconds": 31.4,
+   "seconds": 38.4,
    "tests": 15
   },
   "ui/window_hidden_on_backlog.rs": {
-   "seconds": 1.5,
+   "seconds": 2,
    "tests": 1
   },
   "ui/window_light_dismiss_terminal_panel.rs": {
-   "seconds": 7,
+   "seconds": 9.7,
    "tests": 4
   },
   "ui/window_no_entrance_animation_on_restore.rs": {
-   "seconds": 3.3,
-   "tests": 2
-  },
-  "ui/window_park_reveal.rs": {
-   "seconds": 4.7,
-   "tests": 2
-  },
-  "ui/window_reveal_grid_width.rs": {
-   "seconds": 2.4,
-   "tests": 1
-  },
-  "ui/workflow_agent_pane.rs": {
-   "seconds": 55.4,
-   "tests": 33
-  },
-  "ui/workflow_agent_prompt_setting.rs": {
-   "seconds": 11.4,
-   "tests": 4
-  },
-  "ui/workflow_back_guards.rs": {
-   "seconds": 12.6,
-   "tests": 5
-  },
-  "ui/workflow_complete_toast.rs": {
-   "seconds": 3.5,
-   "tests": 3
-  },
-  "ui/workflow_planned_task_form.rs": {
-   "seconds": 17.7,
-   "tests": 7
-  },
-  "ui/workflow_stalled_toast.rs": {
-   "seconds": 3.5,
-   "tests": 2
-  },
-  "ui/workflows_board.rs": {
-   "seconds": 103.8,
-   "tests": 51
-  },
-  "ui/workflows_canvas_card_fit.rs": {
-   "seconds": 11,
-   "tests": 6
-  },
-  "ui/workflows_canvas_gestures.rs": {
-   "seconds": 60.8,
-   "tests": 28
-  },
-  "ui/workflows_canvas.rs": {
-   "seconds": 12.7,
-   "tests": 10
-  },
-  "ui/workflows_detail_layer.rs": {
    "seconds": 3.7,
    "tests": 2
   },
-  "ui/workflows_page_reconcile.rs": {
-   "seconds": 4.6,
+  "ui/window_park_reveal.rs": {
+   "seconds": 8.8,
+   "tests": 4
+  },
+  "ui/window_reveal_grid_width.rs": {
+   "seconds": 1.6,
+   "tests": 1
+  },
+  "ui/workflow_agent_pane.rs": {
+   "seconds": 54.6,
+   "tests": 33
+  },
+  "ui/workflow_agent_prompt_setting.rs": {
+   "seconds": 11.5,
+   "tests": 4
+  },
+  "ui/workflow_back_guards.rs": {
+   "seconds": 10,
+   "tests": 5
+  },
+  "ui/workflow_complete_toast.rs": {
+   "seconds": 4.4,
    "tests": 3
   },
+  "ui/workflow_planned_task_form.rs": {
+   "seconds": 16.1,
+   "tests": 7
+  },
+  "ui/workflow_stalled_toast.rs": {
+   "seconds": 2.9,
+   "tests": 2
+  },
+  "ui/workflows_board.rs": {
+   "seconds": 99,
+   "tests": 55
+  },
+  "ui/workflows_canvas.rs": {
+   "seconds": 16.6,
+   "tests": 10
+  },
+  "ui/workflows_canvas_card_fit.rs": {
+   "seconds": 11.1,
+   "tests": 6
+  },
+  "ui/workflows_canvas_gestures.rs": {
+   "seconds": 61.1,
+   "tests": 28
+  },
+  "ui/workflows_detail_layer.rs": {
+   "seconds": 5.5,
+   "tests": 2
+  },
   "ui/workflows_page.rs": {
-   "seconds": 16.9,
+   "seconds": 16.8,
    "tests": 9
   },
+  "ui/workflows_page_reconcile.rs": {
+   "seconds": 4.1,
+   "tests": 3
+  },
   "ui/workflows_view.rs": {
-   "seconds": 115.5,
-   "tests": 59
+   "seconds": 167.7,
+   "tests": 63
   },
   "ui/write_batcher_integration.rs": {
-   "seconds": 10.6,
+   "seconds": 7.4,
    "tests": 5
   }
  },
  "crates": {
-  "agent-hook": 10.4,
+  "agent-hook": 9.4,
   "artifact-viewer-page": 0,
-  "kangentic-accounts": 9,
-  "kangentic-activity-engine": 3.6,
-  "kangentic-activity-tracking": 5.6,
-  "kangentic-agent-adapters-shared": 0,
-  "kangentic-agent-aider": 0.2,
-  "kangentic-agent-antigravity": 0.4,
+  "kangentic-accounts": 8.1,
+  "kangentic-activity-engine": 3,
+  "kangentic-activity-tracking": 3.5,
+  "kangentic-agent-adapters-shared": 0.9,
+  "kangentic-agent-aider": 0.1,
+  "kangentic-agent-antigravity": 0.3,
   "kangentic-agent-bridge": 0.5,
   "kangentic-agent-claude": 0.4,
-  "kangentic-agent-claude-sessions": 3.6,
-  "kangentic-agent-codex": 1,
-  "kangentic-agent-commands": 19.9,
-  "kangentic-agent-common": 2.6,
-  "kangentic-agent-copilot": 0.3,
+  "kangentic-agent-claude-sessions": 4.1,
+  "kangentic-agent-codex": 1.1,
+  "kangentic-agent-commands": 17.2,
+  "kangentic-agent-common": 2.3,
+  "kangentic-agent-copilot": 1.1,
   "kangentic-agent-core": 0.2,
   "kangentic-agent-cursor": 0.6,
   "kangentic-agent-droid": 1,
-  "kangentic-agent-gemini": 2.1,
+  "kangentic-agent-gemini": 1.7,
   "kangentic-agent-goose": 6.3,
   "kangentic-agent-grok": 0.6,
-  "kangentic-agent-kilo": 0.4,
-  "kangentic-agent-kimi": 0.3,
-  "kangentic-agent-launch": 1.8,
-  "kangentic-agent-mcp-http": 55.2,
-  "kangentic-agent-ollama": 0.1,
-  "kangentic-agent-opencode": 12.2,
-  "kangentic-agent-qwen-code": 0.4,
+  "kangentic-agent-kilo": 0.2,
+  "kangentic-agent-kimi": 0.2,
+  "kangentic-agent-launch": 7,
+  "kangentic-agent-mcp-http": 29,
+  "kangentic-agent-ollama": 0,
+  "kangentic-agent-opencode": 14.2,
+  "kangentic-agent-qwen-code": 0.3,
   "kangentic-agent-warp": 0,
   "kangentic-analytics": 0.3,
-  "kangentic-app": 39.1,
+  "kangentic-app": 32.3,
   "kangentic-app-link": 0,
-  "kangentic-app-window": 0,
-  "kangentic-artifact-viewer": 0.6,
-  "kangentic-artifacts": 16.7,
-  "kangentic-automations": 5.6,
+  "kangentic-app-window": 0.1,
+  "kangentic-artifact-viewer": 0.5,
+  "kangentic-artifacts": 17.2,
+  "kangentic-automations": 6.7,
   "kangentic-boards-asana": 0,
   "kangentic-boards-azure-devops": 0.5,
   "kangentic-boards-bitbucket": 0.2,
-  "kangentic-boards-github-issues": 3.9,
+  "kangentic-boards-github-issues": 3.8,
   "kangentic-boards-gitlab": 0.1,
-  "kangentic-boards-import-script": 0.1,
-  "kangentic-boards-jira": 0.3,
+  "kangentic-boards-import-script": 0,
+  "kangentic-boards-jira": 0.2,
   "kangentic-boards-linear": 0.1,
-  "kangentic-boards-obsidian": 0.2,
+  "kangentic-boards-obsidian": 0.1,
   "kangentic-boards-registry": 0,
   "kangentic-boards-shared": 2.2,
   "kangentic-boards-trello": 0.1,
-  "kangentic-box-window": 0.1,
-  "kangentic-browser-cdp": 2.2,
+  "kangentic-box-window": 0.2,
+  "kangentic-browser-cdp": 2.1,
   "kangentic-browser-page": 0,
-  "kangentic-browser-pane": 11.2,
+  "kangentic-browser-pane": 0.1,
   "kangentic-browser-pane-link": 0.1,
-  "kangentic-browser-sessions": 0.7,
-  "kangentic-charts": 1.1,
-  "kangentic-chromium-pane": 2,
+  "kangentic-browser-sessions": 0.6,
+  "kangentic-charts": 1.6,
+  "kangentic-chromium-pane": 2.1,
   "kangentic-color-picker": 0,
-  "kangentic-config": 35.8,
-  "kangentic-core": 89.4,
-  "kangentic-core-link": 9.2,
-  "kangentic-crash-reports": 0.3,
-  "kangentic-database": 39,
-  "kangentic-db-repositories": 3.1,
-  "kangentic-demo-page": 7.9,
+  "kangentic-config": 38.8,
+  "kangentic-core": 70,
+  "kangentic-core-link": 8.8,
+  "kangentic-crash-reports": 0.5,
+  "kangentic-database": 14.3,
+  "kangentic-db-repositories": 4,
+  "kangentic-demo-page": 11.1,
   "kangentic-design-serve": 3,
-  "kangentic-devtools": 31.4,
-  "kangentic-devtools-screens": 2.4,
-  "kangentic-diagnostics": 1,
-  "kangentic-diff-editor": 22.3,
-  "kangentic-drag": 0.4,
+  "kangentic-devtools": 16.1,
+  "kangentic-devtools-screens": 3.2,
+  "kangentic-diagnostics": 0.6,
+  "kangentic-diff-editor": 32.2,
+  "kangentic-drag": 0.8,
   "kangentic-error-sender": 2.4,
-  "kangentic-flow-canvas": 1.5,
-  "kangentic-git-core": 23.5,
-  "kangentic-git-worktrees": 117.4,
-  "kangentic-glob": 2.7,
-  "kangentic-graph-view": 0.6,
+  "kangentic-flow-canvas": 2.3,
+  "kangentic-git-core": 24.5,
+  "kangentic-git-worktrees": 133.1,
+  "kangentic-glob": 2.2,
+  "kangentic-graph-view": 1.2,
   "kangentic-host": 0,
-  "kangentic-i18n": 3.5,
-  "kangentic-ipc-handlers": 10,
-  "kangentic-ipc-helpers": 25.3,
-  "kangentic-ipc-session-handlers": 4,
-  "kangentic-ipc-task-handlers": 9.9,
+  "kangentic-i18n": 2.3,
+  "kangentic-ipc-handlers": 11.5,
+  "kangentic-ipc-helpers": 31,
+  "kangentic-ipc-session-handlers": 3.4,
+  "kangentic-ipc-task-handlers": 12.4,
   "kangentic-library-features": 0,
-  "kangentic-markdown": 5.4,
-  "kangentic-mcp-server": 2.5,
-  "kangentic-mobile-bridge": 16,
-  "kangentic-mobile-bridge-relay": 4,
+  "kangentic-markdown": 7.7,
+  "kangentic-mcp-server": 2.4,
+  "kangentic-mobile-bridge": 15.5,
+  "kangentic-mobile-bridge-relay": 3.8,
   "kangentic-monitor": 0.1,
   "kangentic-notifications": 0,
   "kangentic-page": 0,
   "kangentic-page-counters": 0,
   "kangentic-page-patch": 0,
-  "kangentic-pixelmatch": 0,
-  "kangentic-pop-out": 0.3,
+  "kangentic-pixelmatch": 0.1,
+  "kangentic-pop-out": 0.2,
   "kangentic-port-fixtures": 0,
   "kangentic-pr": 13.1,
   "kangentic-program": 0,
-  "kangentic-protocol": 2.4,
-  "kangentic-pty-host": 13.4,
-  "kangentic-pty-lifecycle": 5.9,
-  "kangentic-pty-output": 28.1,
+  "kangentic-protocol": 2.6,
+  "kangentic-pty-host": 23.6,
+  "kangentic-pty-lifecycle": 3.5,
+  "kangentic-pty-output": 28.8,
   "kangentic-pty-screen-grid": 2.9,
-  "kangentic-pty-sessions": 11.7,
-  "kangentic-remote-hosts": 24,
+  "kangentic-pty-sessions": 10.7,
+  "kangentic-quiet-sessions": 0,
+  "kangentic-remote-hosts": 20.6,
   "kangentic-remote-link": 3.6,
-  "kangentic-repo-tools": 26.7,
-  "kangentic-retrieval-embedder": 2.8,
-  "kangentic-retrieval-index": 5.5,
-  "kangentic-retrieval-worker": 6.5,
+  "kangentic-repo-tools": 31.7,
+  "kangentic-retrieval-embedder": 2,
+  "kangentic-retrieval-index": 5.1,
+  "kangentic-retrieval-worker": 27.8,
   "kangentic-run-guard": 0.2,
   "kangentic-running-agent": 0,
-  "kangentic-shared-content": 11.6,
-  "kangentic-shared-domain": 3.4,
-  "kangentic-shared-types": 0.2,
+  "kangentic-shared-content": 5.6,
+  "kangentic-shared-domain": 1.8,
+  "kangentic-shared-types": 0.1,
   "kangentic-spec-page": 0,
   "kangentic-speed-kit": 0,
   "kangentic-speed-pages": 0,
-  "kangentic-startup": 1.5,
-  "kangentic-symbols": 5.5,
+  "kangentic-startup": 1.4,
+  "kangentic-symbols": 5.3,
   "kangentic-task-detail": 0,
-  "kangentic-terminal-view": 14.8,
-  "kangentic-transcription": 2.4,
-  "kangentic-transition-engine": 5.6,
-  "kangentic-transition-engine-session-startup": 6.7,
-  "kangentic-ui-app": 4.8,
-  "kangentic-ui-artifacts": 2.1,
-  "kangentic-ui-backlog": 6.3,
-  "kangentic-ui-board": 1.4,
-  "kangentic-ui-board-manager": 0.2,
+  "kangentic-terminal-view": 12.5,
+  "kangentic-transcription": 2.5,
+  "kangentic-transition-engine": 5.5,
+  "kangentic-transition-engine-session-startup": 17.4,
+  "kangentic-ui-app": 6.5,
+  "kangentic-ui-artifacts": 3.1,
+  "kangentic-ui-backlog": 8.2,
+  "kangentic-ui-board": 2.8,
+  "kangentic-ui-board-manager": 0.3,
   "kangentic-ui-browser": 0.2,
   "kangentic-ui-changes": 0.2,
-  "kangentic-ui-changes-list": 0.3,
-  "kangentic-ui-command-bar": 0.1,
-  "kangentic-ui-common": 0.2,
+  "kangentic-ui-changes-list": 0.2,
+  "kangentic-ui-command-bar": 0.2,
+  "kangentic-ui-common": 0.4,
   "kangentic-ui-completed-tasks": 0,
-  "kangentic-ui-conversation": 3.2,
-  "kangentic-ui-dialogs": 0.9,
-  "kangentic-ui-hooks": 1.2,
+  "kangentic-ui-conversation": 6.5,
+  "kangentic-ui-dialogs": 1.2,
+  "kangentic-ui-hooks": 1,
   "kangentic-ui-kit": 0,
-  "kangentic-ui-knowledge-graph": 2.1,
-  "kangentic-ui-pop-out": 1.3,
-  "kangentic-ui-settings-panel": 0.5,
-  "kangentic-ui-settings-tabs": 4.6,
-  "kangentic-ui-sidebar": 1.5,
-  "kangentic-ui-stats": 1,
-  "kangentic-ui-stores": 0.9,
-  "kangentic-ui-stores-board": 5.4,
-  "kangentic-ui-task-detail": 3,
-  "kangentic-ui-terminal": 1.8,
-  "kangentic-ui-utils-board": 1,
-  "kangentic-ui-utils-text": 1.9,
-  "kangentic-ui-window-manager": 1.8,
-  "kangentic-ui-workflows": 0.1,
-  "kangentic-usage-stats": 1.4,
-  "kangentic-virtual-list": 1.5,
-  "kangentic-workflows": 15.1
+  "kangentic-ui-knowledge-graph": 2,
+  "kangentic-ui-pop-out": 1.4,
+  "kangentic-ui-settings-panel": 0.6,
+  "kangentic-ui-settings-tabs": 5.6,
+  "kangentic-ui-sidebar": 2.3,
+  "kangentic-ui-stats": 1.7,
+  "kangentic-ui-stores": 0.8,
+  "kangentic-ui-stores-board": 5.2,
+  "kangentic-ui-task-detail": 3.1,
+  "kangentic-ui-terminal": 2.3,
+  "kangentic-ui-utils-board": 0.8,
+  "kangentic-ui-utils-text": 2.1,
+  "kangentic-ui-window-manager": 1.4,
+  "kangentic-ui-workflows": 1,
+  "kangentic-usage-stats": 1.1,
+  "kangentic-virtual-list": 1,
+  "kangentic-workflows": 16.9
  }
 }
