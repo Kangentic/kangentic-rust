@@ -18,7 +18,7 @@ import { sendWindowsToBack } from '../port-bench/system.mjs';
 import { boxPageScript, pageAddress } from './box-page.mjs';
 import { boxEnvironment, isTestBox, startBoxWindow } from './box.mjs';
 import { mayStartAgents, refuseOutsideVm } from './end-to-end.mjs';
-import { bridgeScript } from './page-bridge.mjs';
+import { breakOf, bridgeScript } from './page-bridge.mjs';
 import { rewriteOlderSettings } from './older-settings.mjs';
 import { startServer } from './serve.mjs';
 import { readShapes } from './shapes.mjs';
@@ -235,7 +235,7 @@ async function specScripts(context: BrowserContext, { data }: Home): Promise<str
   await context.exposeBinding('__portSpecProject', (_source, folder: string) => putInsideTestProjects(folder, data));
   const table = readTable(root);
   return [
-    bridgeScript({ ...table, platform: process.platform }, readShapes(root, table)),
+    breakOf(process.env) + bridgeScript({ ...table, platform: process.platform }, readShapes(root, table)),
     `(${moveProjectsFirst.toString()})();`,
   ];
 }

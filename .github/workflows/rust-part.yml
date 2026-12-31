@@ -214,11 +214,11 @@ jobs:
           retention-days: 3
           overwrite: true
 
-  # The proof that files of the screen tests in Rust can take the place of those in TypeScript. scripts/port-spec/same-tests.mjs says what it
-  # is. Three jobs build what it plays, two of them as the same jobs of rust-ci.yml do. Four parts share the files, and the last job makes one list.
+  # The proof that end to end files in Rust can take the place of those in TypeScript. scripts/port-spec/same-tests.mjs says what it
+  # is. Three jobs build what it plays, as the same jobs of rust-ci.yml do. Four parts share the files, and the last job makes one list.
   # So it takes four computers at most. All this goes with the last file in TypeScript.
-  proof-page:
-    name: Proof, page
+  proof-pages:
+    name: Proof, pages
     if: inputs.run == 'proof'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -229,28 +229,50 @@ jobs:
           rust: 'true'
           ours: pages
           page-tools: 'true'
-      - run: node scripts/port-ci.mjs page
+      - run: node scripts/port-ci.mjs app-pages
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: page
-          path: dist/port-ci/page
+          name: app-page
+          path: dist/port-ci/app-page/screens
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: canvas-page
+          path: dist/port-ci/app-page/viewer
           retention-days: 1
           if-no-files-found: error
           overwrite: true
 
-  proof-original-page:
-    name: Proof, page of the original
+  proof-app:
+    name: Proof, both apps
     if: inputs.run == 'proof'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/rust-setup
-      - run: node scripts/port-ci.mjs original-page
+        with:
+          rust: 'true'
+          packages: 'true'
+          libraries: ubuntu-24.04
+          ours: ubuntu-24.04
+      - run: node scripts/port-ci.mjs programs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: original-page
-          path: dist/ui-bundle
+          name: programs
+          path: dist/port-ci/programs
+          compression-level: 1
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
+      - run: node scripts/port-ci.mjs original
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: original
+          path: .vite/build
+          include-hidden-files: true
           retention-days: 1
           if-no-files-found: error
           overwrite: true
@@ -279,7 +301,7 @@ jobs:
 
   proof-parts:
     name: Proof (${{ matrix.part }}/4)
-    needs: [proof-page, proof-original-page, proof-program]
+    needs: [proof-pages, proof-app, proof-program]
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:
@@ -290,22 +312,36 @@ jobs:
       PART: ${{ matrix.part }}/4
       RUN: ${{ inputs.run }}
       NAMES: ${{ inputs.names }}
-      # What drives the browser is compiled without the part that reports its use. These two would stop that part as well.
-      DO_NOT_TRACK: '1'
-      DISABLE_TELEMETRY: '1'
+      PORT_BOX_PROCESSORS: 4
+      PORT_BOX_MEMORY: 12g
+      PORT_BOX_FREE: 0
+      PORT_BOX_PAGES: dist/port-ci/app-page
+      PORT_BOX_PROGRAMS: dist/port-ci/programs
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The container sees this folder.
+          persist-credentials: false
       - uses: ./.github/actions/rust-setup
         with:
-          browser: 'true'
+          image: 'true'
+          npm: played
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: page
-          path: dist/port-ci/page
+          name: app-page
+          path: dist/port-ci/app-page/screens
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: original-page
-          path: dist/ui-bundle
+          name: canvas-page
+          path: dist/port-ci/app-page/viewer
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: programs
+          path: dist/port-ci/programs
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: original
+          path: .vite/build
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: screen-program

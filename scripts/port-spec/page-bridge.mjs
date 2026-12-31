@@ -4,7 +4,11 @@
  *
  * It adds nothing the port does not answer. A method that is no message of `preload.ts` is not there.
  */
+import fs from 'node:fs';
 import { makeFill } from './page-fill.mjs';
+
+/** What breaks a page of the port before `window.electronAPI` comes, for `same-tests.mjs`. It names a file. */
+export const breakOf = ({ PORT_SPEC_BREAK: file }) => (file ? `${fs.readFileSync(file, 'utf8')}\n` : '');
 
 /** The text of the script the page runs. */
 export function bridgeScript(table, shapes) {

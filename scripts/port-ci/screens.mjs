@@ -42,7 +42,7 @@ export function programSpecs(root) {
 export const screenShards = (root, total) => shardsOf(root, screenSpecs(root), 'ui/', total);
 export const programShards = (root, total) => shardsOf(root, programSpecs(root), 'e2e/', total);
 /** The old files of a proof. Each is weighed with the time it took so far, and its new one takes about as long. */
-export const proofShards = (root, specs, total) => shardsOf(root, [...new Set(specs)], 'ui/', total);
+export const proofShards = (root, specs, total) => shardsOf(root, [...new Set(specs)], 'e2e/', total);
 
 /** What is known, by kind: `files` and `crates`. */
 export function readSeconds(root) {

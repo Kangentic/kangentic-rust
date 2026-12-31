@@ -17,6 +17,8 @@
 //       [--devtools]                         with the tools for developers. `test` and `ignored` take it too
 //       [--screens] [--webkit]                the files of the screens and not the end to end ones; in Playwright's WebKit
 //       [--small]                             with the page of a package, which is another build than the quick one
+//   node scripts/port-box.mjs proof <files>    whether end to end files in Rust can take the place of the old ones:
+//                                             scripts/port-spec/same-tests.mjs. It leaves dist/port-box/proof.json
 //   node scripts/port-box.mjs window [parts] [--rounds=3]
 //                                             the real window. scripts/port-box/window.mjs has the parts
 //   node scripts/port-box.mjs package          builds the deb and the rpm on Ubuntu 22.04, and puts them in dist/port-box/packages
@@ -75,7 +77,7 @@ import { parseShardArgument } from './ui-shard-plan.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GIGABYTE = 1024 ** 3;
 
-const USAGE = 'port-box: use test [crate], ignored [crate or part such as 1/2], lines [crate], mutants <crate> [files] [--shard=0/20] [--re=<expression>], specs [groups or files] [--original] [--without-name] [--quick] [--small] [--screens] [--webkit], window [parts] [--rounds=3], package, install [deb|rpm|ubuntu-22.04|debian-12|ubuntu-24.04|fedora], image <file>, bench [steps] [--rounds=3] [--profile], tools [checks] or shell. test, ignored and specs take --devtools, and the first two --oldest-git or --newest-git';
+const USAGE = 'port-box: use test [crate], ignored [crate or part such as 1/2], lines [crate], mutants <crate> [files] [--shard=0/20] [--re=<expression>], specs [groups or files] [--original] [--without-name] [--quick] [--small] [--screens] [--webkit], proof <files>, window [parts] [--rounds=3], package, install [deb|rpm|ubuntu-22.04|debian-12|ubuntu-24.04|fedora], image <file>, bench [steps] [--rounds=3] [--profile], tools [checks] or shell. test, ignored and specs take --devtools, and the first two --oldest-git or --newest-git';
 
 /** The tools for developers of the app, which any other build has none of. */
 const TOOLS = '--devtools';
@@ -115,6 +117,7 @@ export function readArguments([what, ...rest]) {
     if (hasScreens && isSmall) throw new Error(`port-box: ${SCREENS} has a page of its own, and --small is for the other one`);
     return { what, inside: [...words, ...passedOn], isOriginal, hasScreens, isSmall };
   }
+  if (what === 'proof' && words.length > 0) return { what, inside: words };
   if (what === 'window' && words.every((word) => WINDOW_PARTS.includes(word))) {
     return { what, inside: [...words, ...switches] };
   }
@@ -180,7 +183,7 @@ export function containers({ image, base = BASE, commit, wishes, files }) {
       image,
       command: insideCommand([wishes.what, ...wishes.inside], `${checkout}\ncp /box/in/results.txt /box/out/results.txt`),
       takes: [[files.head, '/box/in/results.txt'], ...sources, ...(files.programs ? [[files.programs, '/box/in/programs']] : []), ...(files.screens ? [[files.screens, '/box/in/screens'], [files.viewer, '/box/in/viewer']] : []), ...(files.pageNames ? [[files.pageNames, '/box/in/page-names.wasm']] : []), ...(files.chromium ? [[files.chromium, `/box/in/${path.basename(files.chromium)}`]] : []), ...(files.specPage ? [[files.specPage, '/box/in/spec-page']] : [])],
-      gives: [['/box/out/results.txt', files.found], ...(files.pictures ? [['/box/out/window', files.pictures]] : []), ...(files.packages ? [['/box/out/packages', files.packages]] : []), ...(files.lines ? [['/box/out/lines.json', files.lines]] : [])],
+      gives: [['/box/out/results.txt', files.found], ...(files.pictures ? [['/box/out/window', files.pictures]] : []), ...(files.packages ? [['/box/out/packages', files.packages]] : []), ...(files.lines ? [['/box/out/lines.json', files.lines]] : []), ...(files.proof ? [['/box/out/proof.json', files.proof]] : [])],
     },
     // It waits while a person is in it.
     shell: { image, command: ['bash', '-lc', `${checkout}\ntouch ${READY}\nexec sleep infinity`], takes: sources },
@@ -235,7 +238,7 @@ const NOT_WITH_BUILT_PROGRAMS = ['--original', TOOLS, SCREENS, '--webkit'];
 /** The folder of programs that another computer built, and nothing when the container has to compile them. */
 export function builtPrograms({ what, inside, isSmall }, environment = process.env, exists = fs.existsSync) {
   const { PORT_BOX_PROGRAMS: folder, PORT_BOX_PAGES: pages } = environment;
-  if (!folder || what !== 'specs' || isSmall || inside.some((word) => NOT_WITH_BUILT_PROGRAMS.includes(word))) return undefined;
+  if (!folder || !['specs', 'proof'].includes(what) || isSmall || inside.some((word) => NOT_WITH_BUILT_PROGRAMS.includes(word))) return undefined;
   if (!pages) throw new Error('port-box: PORT_BOX_PROGRAMS needs PORT_BOX_PAGES, the pages that belong to these programs');
   if (!exists(path.resolve(folder, 'kangentic-app'))) throw new Error('port-box: PORT_BOX_PROGRAMS has no kangentic-app');
   return path.resolve(folder);
@@ -250,8 +253,9 @@ async function main() {
   const wishes = readArguments(process.argv.slice(2));
   const output = path.join(ROOT, 'dist', 'port-box');
   const results = path.join(output, 'results.txt');
+  const proof = path.join(output, 'proof.json');
   // Now, so a run that finds nothing leaves no older one that looks like its own.
-  fs.rmSync(results, { force: true });
+  for (const old of [results, proof]) fs.rmSync(old, { force: true });
   const pause = (milliseconds) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
   // Never gives up, unlike the one of port-check.mjs: this much more on a full computer would end programs of the user.
   const waitForMemory = memoryGate({ needed: freeNeeded() * GIGABYTE, longest: Infinity });
@@ -297,11 +301,12 @@ async function main() {
     if (wishes.what === 'window') files.pictures = inFolder('window');
     if (wishes.what === 'package') files.packages = inFolder('packages');
     if (wishes.what === 'lines') files.lines = inFolder('lines.json');
+    if (wishes.what === 'proof') files.proof = inFolder('proof.json');
     if (wishes.hasScreens) {
       waitForMemory();
       files.specPage = pageFor(wishes.isOriginal, wishes.inside.includes(TOOLS));
       if (!isClean() || git('rev-parse', 'HEAD') !== commit) throw new Error('port-box: the files changed while the page was built. Start again');
-    } else if (['window', 'package', 'bench', 'tools'].includes(wishes.what) || (wishes.what === 'specs' && !wishes.isOriginal)) {
+    } else if (['window', 'package', 'bench', 'tools', 'proof'].includes(wishes.what) || (wishes.what === 'specs' && !wishes.isOriginal)) {
       const isSmall = ['package', 'bench'].includes(wishes.what) || wishes.isSmall || wishes.inside.some((part) => OPTIMIZED_PARTS.includes(part));
       const kind = wishes.profiles ? ['--names'] : isSmall ? ['--small'] : [];
       // Those are the ones without the tools and not small, so any other wish is built here.
@@ -351,6 +356,7 @@ async function main() {
       fs.cpSync(files.packages, packages, { recursive: true });
       console.log(`Packages: ${path.relative(ROOT, packages)}`);
     }
+    if (files.proof && fs.existsSync(files.proof)) fs.copyFileSync(files.proof, proof);
     if (files.lines && fs.existsSync(files.lines)) {
       const lines = path.join(ROOT, 'dist', 'port-lines', 'linux.json');
       fs.mkdirSync(path.dirname(lines), { recursive: true });

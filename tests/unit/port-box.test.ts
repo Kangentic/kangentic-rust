@@ -157,6 +157,7 @@ describe('the container of port-box', () => {
     const there = { PORT_BOX_PROGRAMS: 'made', PORT_BOX_PAGES: 'pages' };
     const taken = (words: string[], environment: Record<string, string> = there, exists = () => true) => builtPrograms(readArguments(words), environment, exists);
     expect(taken(['specs', 'check-board', '--quick'])).toBe(path.resolve('made'));
+    expect(taken(['proof', 'check-board'])).toBe(path.resolve('made'));
     expect(taken(['specs'], {})).toBeUndefined();
     for (const other of ['--original', '--devtools', '--screens', '--webkit', '--small']) expect(taken(['specs', other]), other).toBeUndefined();
     for (const other of ['ignored', 'window', 'tools', 'package']) expect(taken([other]), other).toBeUndefined();

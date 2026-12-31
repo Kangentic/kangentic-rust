@@ -1,6 +1,6 @@
 ---
 name: run-on-github
-description: Run the whole check of the Rust app, only some crates, screen files, container tests, end to end files or the app's real window, or the proof of screen files moved to Rust, on the computers of GitHub from the current branch, without a pull request. Use for "run this on GitHub", "does it pass on Linux", "try it on a Windows runner". Not for a pull request (use /pull-request) and not for tests on this computer (use /test).
+description: Run the whole check of the Rust app, only some crates, screen files, container tests, end to end files or the app's real window, or the proof of end to end files moved to Rust, on the computers of GitHub from the current branch, without a pull request. Use for "run this on GitHub", "does it pass on Linux", "try it on a Windows runner". Not for a pull request (use /pull-request) and not for tests on this computer (use /test).
 allowed-tools: Read, Glob, Grep, Write, Bash(git:*), Bash(node:*), Bash(gh run:*), Bash(gh workflow run:*), Bash(gh workflow view:*), Bash(gh auth status)
 ---
 
@@ -21,7 +21,7 @@ check of a pull request.
 | End to end files | `end-to-end` | none for all, or files. The word `original` among them plays them on 0.74.0 too |
 | The app's real window on Linux, with the ready-made Chromium | `window`, with `-f system=linux` | none for `drive`, or parts such as `panes system secrets`. `package` builds the deb and the rpm, installs them on four systems and opens one |
 | The app's real window on Windows | `window`, with `-f system=windows` | none for all that ends in a few minutes, or parts such as `drive panes browser`. `hand` plays the title bar, the menus and files with a real mouse. `soak` plays only when it is named |
-| The proof that new screen files in Rust can take the place of the old ones | `proof` | about ten files that are there in both kinds, such as `toast-behavior board-search` |
+| The proof that new end to end files in Rust can take the place of the old ones | `proof` | about ten files that are there in both kinds, such as `webgl-atlas-font shell-pane` |
 
 One end to end file takes 17 minutes, because its one computer first builds the app and both pages. The whole check takes 9 to 15, with 48
 computers, and up to 25 when over fifty crates changed. So take the part for a file when others need the computers, and the whole check when they do not.
@@ -54,7 +54,7 @@ The whole check: `gh workflow run rust-ci.yml --repo Kangentic/kangentic-rust --
 
 A part: `gh workflow run rust-part.yml --repo Kangentic/kangentic-rust --ref trial/<word> -f run=crates -f names="git-core database" -f id=<word>`
 
-A proof: the same with `-f run=proof -f names="toast-behavior board-search"`. A second start with the same `id` would end it.
+A proof: the same with `-f run=proof -f names="webgl-atlas-font shell-pane"`. A second start with the same `id` would end it.
 
 Leave out `-f names=` when the table says none. Runs of one branch with another word in `id` go side by side. The same word again ends the
 older run.

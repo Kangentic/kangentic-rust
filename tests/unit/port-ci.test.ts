@@ -253,7 +253,7 @@ describe('the workflow file', () => {
     expect([copiesOf(jobOf('unit-tests-linux')), copiesOf(jobOf('unit-tests-windows'))]).toEqual([5, 10]);
     expect(copiesOf(jobOf('lint'))).toBe(2);
     expect(cacheJobs.map(({ id }) => id)).toEqual(['compiled', 'compiled-pages', 'image', 'chromium']);
-    expect(jobsIn(partWorkflow).map(({ id }) => id)).toEqual(['linux', 'window', 'windows', 'window-page', 'window-windows', 'proof-page', 'proof-original-page', 'proof-program', 'proof-parts', 'proof']);
+    expect(jobsIn(partWorkflow).map(({ id }) => id)).toEqual(['linux', 'window', 'windows', 'window-page', 'window-windows', 'proof-pages', 'proof-app', 'proof-program', 'proof-parts', 'proof']);
     expect(jobsIn(nightlyWorkflow).map(({ id }) => id)).toEqual(['unit-tests-macos', 'lines-linux', 'lines-windows', 'lines', 'breaks', 'own-parts', 'electron-unit-tests', 'electron-ui-tests', 'electron-e2e-tests', 'web-demo', 'window-page', 'window-windows', 'chromium-age']);
     expect(jobsIn(installerWorkflow).map(({ id }) => id)).toEqual(['allowed', 'pages', 'linux', 'others']);
   });
@@ -780,7 +780,7 @@ describe('the proof that files in Rust can take the place of others', () => {
   const isProof = "inputs.run == 'proof'";
 
   it('has jobs of its own, and no other one plays with it', () => {
-    for (const id of ['proof-page', 'proof-original-page', 'proof-program', 'proof']) expect(partJob(id).condition, id).toContain(isProof);
+    for (const id of ['proof-pages', 'proof-app', 'proof-program', 'proof']) expect(partJob(id).condition, id).toContain(isProof);
     expect(partJob('linux').condition).toMatch(/^inputs\.run != 'proof' && inputs\.run != 'window' && \(.*\)$/);
     expect(partJob('windows').condition).toContain("inputs.run == 'crates'");
   });
@@ -788,9 +788,9 @@ describe('the proof that files in Rust can take the place of others', () => {
   it('takes four computers at most, and each file is in one part', () => {
     expect(copiesOf(partJob('proof-parts'))).toBe(4);
     expect(partJob('proof-parts').body).toContain('PART: ${{ matrix.part }}/4\n');
-    expect(partJob('proof-parts').needs).toEqual(['proof-page', 'proof-original-page', 'proof-program']);
-    // Any files do. The old ones have all moved but one.
-    const some = screenSpecs(ROOT).slice(0, 11);
+    expect(partJob('proof-parts').needs).toEqual(['proof-pages', 'proof-app', 'proof-program']);
+    // Any files do.
+    const some = programSpecs(ROOT).slice(0, 11);
     const shards = proofShards(ROOT, [...some, some[0]], 4);
     expect(shards.flatMap(({ files }) => files).sort()).toEqual([...some].sort());
     expect(shards.every(({ files }) => files.length > 0)).toBe(true);
@@ -806,8 +806,12 @@ describe('the proof that files in Rust can take the place of others', () => {
 
   it('finds each page and the program where their jobs left them', () => {
     const placesOf = (body: string, action: string) => Object.fromEntries([...body.matchAll(new RegExp(`${action}-artifact@.*\\n(?: {8}if: .*\\n)? {8}with:\\n {10}name: (\\S+)\\n {10}path: (\\S+)`, 'g'))].map((match) => [match[1], match[2]]));
-    const uploaded = Object.assign({}, ...['proof-page', 'proof-original-page', 'proof-program'].map((id) => placesOf(partJob(id).body, 'upload')));
-    expect(Object.keys(uploaded).sort()).toEqual(['original-page', 'page', 'screen-program']);
+    const uploaded = Object.assign({}, ...['proof-pages', 'proof-app', 'proof-program'].map((id) => placesOf(partJob(id).body, 'upload')));
+    expect(Object.keys(uploaded).sort()).toEqual(['app-page', 'canvas-page', 'original', 'programs', 'screen-program']);
+    const { body } = partJob('proof-parts');
+    expect(body).toContain(`PORT_BOX_PROGRAMS: ${uploaded.programs}\n`);
+    expect(uploaded['app-page']).toBe(`${/PORT_BOX_PAGES: (.*)/.exec(body)![1]}/screens`);
+    expect(uploaded['canvas-page']).toBe(`${/PORT_BOX_PAGES: (.*)/.exec(body)![1]}/viewer`);
     expect(placesOf(partJob('proof-parts').body, 'download')).toEqual(uploaded);
     expect(placesOf(partJob('proof').body, 'upload')).toEqual({ [ARTIFACT]: `dist/port-ci/proof/${LIST}` });
   });
@@ -1134,12 +1138,12 @@ describe('the parts of the screen tests', () => {
   });
 
   it('find the page for canvases and the tests in Rust where their own jobs build them', () => {
-    const { body } = jobOf('ui-tests');
-    for (const [name, job] of [['canvas-page', 'build-app-pages'], ['screen-program', 'build-ui-tests']]) {
+    for (const [name, job, taker] of [['canvas-page', 'build-app-pages', 'ui-tests'], ['screen-program', 'build-ui-tests', 'ui-tests'], ['screen-program', 'build-ui-tests', 'e2e-tests']]) {
+      const { body } = jobOf(taker);
       const place = new RegExp(`name: ${name}\\n {10}path: (\\S+)`);
       expect(place.exec(body)![1], name).toBe(place.exec(jobOf(job).body)![1]);
     }
-    expect(read('scripts/port-ci.mjs')).toContain("path.join(ROOT, 'dist', 'port-ci', 'screen-program', 'screens')");
+    expect(read('scripts/port-ci.mjs')).toContain("const TEST_PROGRAMS = path.join(ROOT, 'dist', 'port-ci', 'screen-program');");
   });
 
   it('are as many as the job says', () => {
