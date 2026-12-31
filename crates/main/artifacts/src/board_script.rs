@@ -5,8 +5,8 @@
 //! passes on what the frame would swallow: Escape, the mouse's back button, a zoom and a pan.
 
 /// The text of the original, with a line break after each statement. `__TARGET__` stands for the origin.
-const REPORTER: &str = include_str!("./scripts/board-height-reporter.js");
-const GESTURES: &str = include_str!("./scripts/board-gestures.js");
+const REPORTER: &str = include_str!("scripts/board-height-reporter.js");
+const GESTURES: &str = include_str!("scripts/board-gestures.js");
 
 /// The origin as a string in a script, with nothing in it that could end the script.
 fn script_string(text: &str) -> String {

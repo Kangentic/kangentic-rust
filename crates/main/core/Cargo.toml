@@ -38,6 +38,7 @@ jiff.workspace = true
 kangentic-accounts.workspace = true
 kangentic-activity-engine.workspace = true
 kangentic-activity-tracking.workspace = true
+kangentic-agent-absent.workspace = true
 kangentic-agent-aider.workspace = true
 kangentic-agent-antigravity.workspace = true
 kangentic-agent-bridge.workspace = true

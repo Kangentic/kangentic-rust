@@ -41,8 +41,8 @@ use kangentic_transition_engine::session_lifecycle::BrowserHolds;
 use kangentic_transition_engine::turn_completion::TurnSessions;
 use kangentic_workflows::app as workflows;
 
-use super::no_agents::{NoAgents, NoPanes};
 use crate::projects::NothingRuns;
+use kangentic_agent_absent::no_agents::{NoAgents, NoPanes};
 
 /// See the module. A copy is the same one.
 #[derive(Clone)]

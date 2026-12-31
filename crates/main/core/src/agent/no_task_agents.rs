@@ -8,20 +8,16 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use futures_util::future::{BoxFuture, LocalBoxFuture};
+use futures_util::future::LocalBoxFuture;
 use kangentic_agent_commands::CommandError;
 use kangentic_agent_commands::app::{
     DesignGuide, GuideEdit, MovedSettings, RunGroupOf, TaskReportOptions, TaskRunningWork,
 };
 use kangentic_agent_core::project_context::{
-    AgentMessages, AgentMove, AgentSlotSessions, Approvals, ContextError, RunningAgents,
-    TaskServices, TaskWork,
+    AgentMessages, AgentMove, ContextError, RunningAgents, TaskServices, TaskWork,
 };
-use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
 use kangentic_artifacts::artifacts::design_guide_source::DesignGuideSource;
 use kangentic_artifacts::artifacts::design_guide_store::DesignGuideStore;
-use kangentic_artifacts::error::Result as StoreResult;
-use kangentic_artifacts::notes_relay::RelayDesigner;
 use kangentic_automations::held_messages::{HeldMessages, HoldOutcome, HoldTaskMessage};
 use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_config::config::Values;
@@ -52,54 +48,8 @@ use kangentic_shared_types::{
 };
 use kangentic_transition_engine::column_strategy::apply_profile_to_lane;
 
-use super::no_agents::{NO_SESSION, NoAgents};
-use crate::artifacts::no_design_agent::NoDesignAgent;
 use crate::outside::Log;
-
-impl AgentSlotSessions for NoAgents {
-    fn slots_in_use(&self) -> usize {
-        0
-    }
-
-    fn queued(&self) -> usize {
-        0
-    }
-
-    fn work_turn_started_at(&self, _session_id: &str) -> Option<i64> {
-        None
-    }
-
-    fn drain_queue(&self) {}
-}
-
-/// The owner's yes is read from a session, and there is none to read.
-impl Approvals for NoAgents {
-    fn resolve<'a>(
-        &'a self,
-        _caller_session_id: &'a str,
-        _tasks: &'a [ApprovalTask],
-    ) -> LocalBoxFuture<'a, OwnerApproval> {
-        Box::pin(async { OwnerApproval::Refused })
-    }
-}
-
-impl RelayDesigner for NoDesignAgent {
-    fn refusal(&self, _project_id: &str, _task_id: &str) -> StoreResult<Option<String>> {
-        Ok(Some(NO_SESSION.to_owned()))
-    }
-
-    fn is_up(&self, _task_id: &str) -> bool {
-        false
-    }
-
-    fn session(
-        &self,
-        _project_id: &str,
-        _task_id: &str,
-    ) -> BoxFuture<'static, StoreResult<Option<String>>> {
-        Box::pin(async { Ok(None) })
-    }
-}
+use kangentic_agent_absent::no_agents::{NO_SESSION, NoAgents};
 
 /// What agents are told waits for them.
 pub struct WaitingMessages(pub Rc<HeldMessages>);

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use kangentic_agent_claude::claude::cheap_start::PROGRAM;
 
-use crate::paths::plain;
+use kangentic_program::place::plain_path;
 
 /// Only the supervisor sets it. Any other value means the mock agent.
 pub const WHICH: &str = "KANGENTIC_PREVIEW_AGENTS";
@@ -30,7 +30,7 @@ impl PreviewAgents {
 /// The program of the mock agent, in the data of a preview.
 pub fn mock_agent(data: &Path) -> PathBuf {
     let ending = if cfg!(windows) { ".cmd" } else { "" };
-    plain(data)
+    plain_path(data)
         .join("mock-agent")
         .join(format!("{PROGRAM}{ending}"))
 }

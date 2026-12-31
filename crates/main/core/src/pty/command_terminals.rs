@@ -702,8 +702,8 @@ mod tests {
 
     use super::*;
     use crate::agent::agent_parts::AgentParts;
-    use crate::agent::no_agents::NoAgents;
     use crate::window::desktop::PageNumbers;
+    use kangentic_agent_absent::no_agents::NoAgents;
 
     /// One Command Terminal, and what the state of its agent is.
     struct OneTerminal {

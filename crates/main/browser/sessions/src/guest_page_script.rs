@@ -6,7 +6,7 @@
 //! made anyway stays open until the page gives it up, and one a person clicks passes through.
 
 /// The original's `suppressConditionalMediation`, as its bundler writes it.
-const PASSKEY_SHIM: &str = include_str!("./scripts/passkey-shim.js");
+const PASSKEY_SHIM: &str = include_str!("scripts/passkey-shim.js");
 
 /// The script for the page's own world: every frame of a pane, of its window, of a hidden page and of a
 /// sign-in window.

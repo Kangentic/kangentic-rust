@@ -701,13 +701,13 @@ pub mod gone {
     use super::*;
     use crate::agent::agent_parts::AgentParts;
     use crate::agent::agents::{AgentSide, NothingStarts};
-    use crate::agent::no_agents::NoAgents;
     use crate::agent::starting::Starting;
     use crate::artifacts::local_artifacts;
     use crate::desk::Desk;
     use crate::git::GitSide;
     use crate::shared::Shared;
     use crate::window::desktop::PageNumbers;
+    use kangentic_agent_absent::no_agents::NoAgents;
 
     /// Stands in for the search worker: what it was asked, and what it answers.
     pub struct Index {

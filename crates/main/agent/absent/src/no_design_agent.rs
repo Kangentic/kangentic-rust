@@ -4,9 +4,11 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use futures_util::future::BoxFuture;
 use kangentic_agent_common::agent::artifact_publishing::ArtifactPublishing;
 use kangentic_agent_launch::board_prompts::{PasteFailure, TaskSendTarget};
 use kangentic_artifacts::error::{ArtifactError, Result};
+use kangentic_artifacts::notes_relay::RelayDesigner;
 use kangentic_artifacts::outside::{
     AgentPaste, AgentTerminals, DeliveredFile, SessionFile, SessionFileTarget, SessionFiles,
     TaskAgents,
@@ -14,7 +16,7 @@ use kangentic_artifacts::outside::{
 use kangentic_ipc_task_handlers::local_artifacts::TaskDesigner;
 use kangentic_shared_types::BoardPromptSendResultOutcome;
 
-use crate::agent::no_agents::NO_SESSION;
+use crate::no_agents::NO_SESSION;
 
 fn no_session() -> ArtifactError {
     ArtifactError::Refused(NO_SESSION.to_owned())
@@ -96,5 +98,23 @@ impl SessionFiles for NoDesignAgent {
         _files: Vec<SessionFile>,
     ) -> Result<Vec<Option<DeliveredFile>>> {
         Err(no_session())
+    }
+}
+
+impl RelayDesigner for NoDesignAgent {
+    fn refusal(&self, _project_id: &str, _task_id: &str) -> Result<Option<String>> {
+        Ok(Some(NO_SESSION.to_owned()))
+    }
+
+    fn is_up(&self, _task_id: &str) -> bool {
+        false
+    }
+
+    fn session(
+        &self,
+        _project_id: &str,
+        _task_id: &str,
+    ) -> BoxFuture<'static, Result<Option<String>>> {
+        Box::pin(async { Ok(None) })
     }
 }

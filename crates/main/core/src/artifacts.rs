@@ -5,7 +5,6 @@ pub mod design_agents;
 pub mod design_app;
 pub mod design_serves;
 pub mod design_store;
-pub mod no_design_agent;
 
 use std::collections::HashSet;
 use std::io;
@@ -74,7 +73,6 @@ use kangentic_startup::files::OwnFiles;
 use serde_json::{Value, json};
 
 use super::artifacts::design_agents::DesignAgentSide;
-use super::artifacts::no_design_agent::NoDesignAgent;
 use super::browser::browsers::BrowserSide;
 use super::git::GitSide;
 use super::outside::Log;
@@ -85,6 +83,7 @@ use super::transition_engine::board::BoardSide;
 use super::window::desktop::PageNumbers;
 use super::window::window_link::WindowLink;
 use crate::shipped::{VIEWER_FOLDER, beside_this_program};
+use kangentic_agent_absent::no_design_agent::NoDesignAgent;
 
 /// The artifacts, once for the whole app.
 pub struct ArtifactSide {

@@ -8,8 +8,6 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use async_trait::async_trait;
-use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::AnalyticsFeature;
@@ -28,28 +26,22 @@ use kangentic_ipc_helpers::app::Failure;
 use kangentic_ipc_session_handlers::system::windows::AppWindow as _;
 use kangentic_ipc_task_handlers::app::PageEvent;
 use kangentic_ipc_task_handlers::leftover_processes::{
-    LeftoverProcessMessages, LeftoverProcessParts, OnLateOutcome, ReportedProcesses,
+    LeftoverProcessMessages, LeftoverProcessParts,
 };
 use kangentic_ipc_task_handlers::monitor::{
     AppMonitorReads, MonitorMessages, MonitorParts, MonitorPushes, track_peeks,
 };
-use kangentic_monitor::{
-    ManagedSession, MonitorProjects, MonitorSessions, ProjectSettings, SessionSignal, shortcuts_of,
-};
+use kangentic_monitor::{MonitorProjects, ProjectSettings, shortcuts_of};
 use kangentic_pop_out::MessageTarget as _;
-use kangentic_pty_output::process_tag::scan::ProcessIdentity;
 use kangentic_shared_types::{
-    ActivityReason, ActivityState, AppConfig, LeftoverStopOutcome, MonitorSnapshot, Number,
-    Project, SessionEvent, SessionRecord, SessionUsage, Swimlane, Task, TaskDetailBundleShortcut,
-    Workflow, ipc,
+    AppConfig, MonitorSnapshot, Number, Project, SessionRecord, Swimlane, Task,
+    TaskDetailBundleShortcut, Workflow, ipc,
 };
 use kangentic_workflows::WorkflowError;
 use kangentic_workflows::app::{Databases, Projects};
 use rusqlite::Connection;
 use serde_json::{Value, json};
-use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
-use super::agent::no_agents::NoAgents;
 use super::browser::browsers::BrowserSide;
 use super::desk::Desk;
 use super::git::NoUsage;
@@ -212,37 +204,6 @@ impl ProjectSettings for AppSettings {
     }
 }
 
-#[async_trait]
-impl MonitorSessions for NoAgents {
-    fn list(&self) -> Vec<ManagedSession> {
-        Vec::new()
-    }
-
-    fn activity(&self, _session_id: &str) -> Option<ActivityState> {
-        None
-    }
-
-    fn activity_reason(&self, _session_id: &str) -> Option<ActivityReason> {
-        None
-    }
-
-    fn last_event(&self, _session_id: &str) -> Option<SessionEvent> {
-        None
-    }
-
-    fn usage(&self, _session_id: &str) -> Option<SessionUsage> {
-        None
-    }
-
-    async fn output_peek(&self, _session_id: &str) -> Result<Vec<String>, BoardError> {
-        Ok(Vec::new())
-    }
-
-    fn signals(&self) -> UnboundedReceiver<SessionSignal> {
-        unbounded_channel().1
-    }
-}
-
 impl MonitorPushes for MainPage {
     fn changed(&self, snapshot: &MonitorSnapshot) -> Result<(), Failure> {
         self.pushes
@@ -259,21 +220,6 @@ impl MonitorPushes for MainPage {
             ipc::NOTIFICATION_CLICKED,
             &[json!(project_id), json!(task_id)],
         );
-    }
-}
-
-/// The core ends no process and looks at none. So a Stop answers that it failed, and nothing is known of the others.
-impl ReportedProcesses for NoAgents {
-    fn stop(
-        &self,
-        _process: &ProcessIdentity,
-        _on_late: OnLateOutcome,
-    ) -> LocalBoxFuture<'static, LeftoverStopOutcome> {
-        Box::pin(async { LeftoverStopOutcome::Failed })
-    }
-
-    fn check(&self, processes: Vec<ProcessIdentity>) -> LocalBoxFuture<'static, Vec<Option<bool>>> {
-        Box::pin(async move { vec![None; processes.len()] })
     }
 }
 
@@ -350,8 +296,6 @@ impl DetailPages for DetailWindows {
 
 #[cfg(test)]
 mod tests {
-    use tokio::sync::mpsc::error::TryRecvError;
-
     use super::*;
     use crate::artifacts::design_app::gone::{Gone, gone};
 
@@ -382,12 +326,5 @@ mod tests {
         let refused = MonitorProjects::project(projects, id).unwrap_err();
         let why = Projects::get(projects, id).unwrap_err();
         assert_eq!(refused.to_string(), why.to_string());
-    }
-
-    /// Whoever waits for a sign of an agent hears that none will come.
-    #[test]
-    fn without_agents_the_signals_of_the_sessions_are_over() {
-        let mut signals = MonitorSessions::signals(&NoAgents);
-        assert_eq!(signals.try_recv(), Err(TryRecvError::Disconnected));
     }
 }
