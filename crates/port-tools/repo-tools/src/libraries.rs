@@ -132,19 +132,30 @@ impl Libraries {
     }
 }
 
+/// Where the profiles and the features of the libraries stand.
+const SAY_HOW: [&str; 3] = [
+    "Cargo.toml",
+    ".cargo/config.toml",
+    "crates/port-tools/library-features/Cargo.toml",
+];
+
 /// The same for two checkouts whose libraries come out the same: the compiler, the versions, their features and the profiles.
 fn key_of(checkout: &Path, libraries: &Libraries) -> Result<String, ToolError> {
     let compiler = checkout::output(checkout, "rustc", &["-vV"])?;
-    let manifest = read(&checkout.join("Cargo.toml"))?;
-    let settings = read(&checkout.join(".cargo").join("config.toml"))?;
-    Ok(key_from(&compiler, libraries, &manifest, &settings))
+    let mut said = String::new();
+    for file in SAY_HOW {
+        said.push_str(&read(&checkout.join(file))?);
+        said.push('\n');
+    }
+    Ok(key_from(&compiler, libraries, &said))
 }
 
-fn key_from(compiler: &[u8], libraries: &Libraries, manifest: &str, settings: &str) -> String {
+/// `said` is all that stands in the files of `SAY_HOW`.
+fn key_from(compiler: &[u8], libraries: &Libraries, said: &str) -> String {
     let mut hash = DefaultHasher::new();
     compiler.hash(&mut hash);
     libraries.versions.hash(&mut hash);
-    for line in manifest.lines().chain(settings.lines()) {
+    for line in said.lines() {
         // A new crate of ours changes no library.
         if !line.contains("crates/") && !line.trim_start().starts_with('#') {
             line.trim_end().hash(&mut hash);
@@ -501,20 +512,38 @@ mod tests {
             Libraries::of("[[package]]\nname = \"one\"\nversion = \"1.0.0\"\nsource = \"r\"\n");
         let newer =
             Libraries::of("[[package]]\nname = \"one\"\nversion = \"1.0.1\"\nsource = \"r\"\n");
-        let key = |compiler: &str, libraries: &Libraries, manifest: &str, settings: &str| {
-            key_from(compiler.as_bytes(), libraries, manifest, settings)
+        let key = |compiler: &str, libraries: &Libraries, said: &str| {
+            key_from(compiler.as_bytes(), libraries, said)
         };
         let manifest = "one = \"1\"\n[profile.dev]\ndebug = false\n";
-        let same = key("rustc 1", &libraries, manifest, "jobs = 8");
+        let same = key("rustc 1", &libraries, manifest);
         let with_ours = format!("# a remark\nours = {{ path = \"crates/ours\" }}\r\n{manifest}");
-        assert_eq!(key("rustc 1", &libraries, &with_ours, "jobs = 8"), same);
+        assert_eq!(key("rustc 1", &libraries, &with_ours), same);
         for other in [
-            key("rustc 2", &libraries, manifest, "jobs = 8"),
-            key("rustc 1", &newer, manifest, "jobs = 8"),
-            key("rustc 1", &libraries, "[profile.dev]\n", "jobs = 8"),
-            key("rustc 1", &libraries, manifest, "jobs = 9"),
+            key("rustc 2", &libraries, manifest),
+            key("rustc 1", &newer, manifest),
+            key("rustc 1", &libraries, "[profile.dev]\n"),
         ] {
             assert_ne!(other, same);
+        }
+    }
+
+    /// A library with another feature is another build of it, and the versions stay the same.
+    #[test]
+    fn the_features_the_profiles_and_the_settings_of_cargo_are_in_the_key() {
+        let folder = tempfile::tempdir().unwrap();
+        let write = |file: &str, text: &str| {
+            let file = folder.path().join(file);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, text).unwrap();
+        };
+        SAY_HOW.iter().for_each(|file| write(file, ""));
+        let key = || key_of(folder.path(), &Libraries::of("")).unwrap();
+        let mut seen = vec![key()];
+        for file in SAY_HOW {
+            write(file, "features = [\"serde\"]");
+            assert!(!seen.contains(&key()), "{file}");
+            seen.push(key());
         }
     }
 
