@@ -13,7 +13,7 @@
  * needs by its name, and looks into the files that the app leaves.
  */
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -109,6 +109,27 @@ const start = () => {
 };
 const close = ({ handle }) => sendToWindow(handle, WM_CLOSE, 0);
 const versionOfProgram = () => powershell(`(Get-Item -LiteralPath ${quote(program)}).VersionInfo.ProductVersion`);
+
+/**
+ * Somebody else's program, which only looks at the app's: it has the file open, and as a rule the same name. A scanner or a backup does the same.
+ * It has a console of its own, because Windows ends such a program with an event that all on its console get.
+ */
+async function lookedAt(what, act, name = path.basename(program)) {
+  const folder = fs.mkdtempSync(path.join(home, 'somebody-else-'));
+  const [copy, ready] = [path.join(folder, name), path.join(folder, 'ready')];
+  fs.copyFileSync(process.execPath, copy);
+  const words = `const fs = require('node:fs'); fs.openSync(${JSON.stringify(program)}, 'r'); fs.writeFileSync(${JSON.stringify(ready)}, ''); setInterval(() => {}, 1000);`;
+  const other = spawn(copy, ['-e', words], { detached: true, windowsHide: true, stdio: 'ignore' });
+  let ended;
+  other.once('exit', (code, signal) => { ended = `with ${code ?? signal}`; });
+  other.once('error', (error) => { ended = error.message; });
+  await until('somebody else to look at the program', () => fs.existsSync(ready), 30_000);
+  await act();
+  // Its end is heard of a moment later.
+  await sleep(1_000);
+  assert.equal(ended, undefined, `${what} ended a program of somebody else`);
+  other.kill();
+}
 
 /** The windows first, because one whose core has gone starts another. */
 async function stop() {
@@ -215,8 +236,11 @@ try {
   say('0.74.0 is installed, and has two tasks, one of them paused, a sign-in and a phone');
 
   await loadUpdate(old.page, { from: path.dirname(installers.next), feed, version: versions.next });
-  say(`0.74.0 loaded ${versions.next}, and ended with ${await installUpdate(old)}`);
-  await boardShows();
+  await lookedAt('the update of 0.74.0', async () => {
+    say(`0.74.0 loaded ${versions.next}, and ended with ${await installUpdate(old)}`);
+    await boardShows();
+    // The uninstaller of 0.74.0 can look for the app by the name of its program alone.
+  }, 'looks-on.exe');
   isInstalled(versions.next);
   assert.deepEqual(shortcuts(), { Desktop: '', Programs: program }, 'the shortcut that the person took away');
   hasAll(data, made);
@@ -235,10 +259,12 @@ try {
   await nextIsLoaded();
   // It is ready a moment after its file is there.
   await sleep(3_000);
-  doing('waits for the update after the close');
-  close(closed);
-  await until('the installer to start', isInstalling, 60_000);
-  await until('the installer to end', () => !isInstalling(), LONGEST_UPDATE_MS);
+  await lookedAt('the update after the close', async () => {
+    doing('waits for the update after the close');
+    close(closed);
+    await until('the installer to start', isInstalling, 60_000);
+    await until('the installer to end', () => !isInstalling(), LONGEST_UPDATE_MS);
+  });
   say('the installer has ended');
   await sleep(QUIET_MS);
   assert.deepEqual(shown(), [], 'nobody asked for a window');
@@ -261,17 +287,22 @@ try {
   await until('the button of the update', () => namesIn(asked.handle).includes('Updates'), 60_000);
   byNames(asked.handle, '-Press', 'Updates');
   await until('the button of the restart', () => namesIn(asked.handle).includes('Restart to update'), 60_000);
-  byNames(asked.handle, '-Press', 'Restart to update');
-  await until('the old window to end', () => !running().some(({ pid }) => pid === asked.pid), LONGEST_UPDATE_MS);
-  await boardShows();
+  await lookedAt('the update that the person asked for', async () => {
+    byNames(asked.handle, '-Press', 'Restart to update');
+    await until('the old window to end', () => !running().some(({ pid }) => pid === asked.pid), LONGEST_UPDATE_MS);
+    await boardShows();
+  });
   isInstalled(versions.next);
   hasAll(data, made);
   say(`${versions.this} installed ${versions.next} when the person asked for it, and opened again`);
-  await stop();
 
-  runInstaller(path.join(place, 'uninstall.exe'));
-  // It goes on from a copy of itself.
-  await until('the app to be gone', () => !fs.existsSync(program) && registry(`${UNINSTALL}\\${product}`) === null, LONGEST_INSTALL_MS);
+  // The app still runs, so it is ended here.
+  await lookedAt('the uninstaller', async () => {
+    runInstaller(path.join(place, 'uninstall.exe'));
+    // It goes on from a copy of itself.
+    await until('the app to be gone', () => !fs.existsSync(program) && registry(`${UNINSTALL}\\${product}`) === null, LONGEST_INSTALL_MS);
+  });
+  assert.deepEqual(running(), [], 'the uninstaller left a program of the app running');
   assert.deepEqual(shortcuts(), { Desktop: '', Programs: '' });
   hasAll(data, made);
   makeFeed(feed, OLD_VERSION);
@@ -294,8 +325,7 @@ try {
 } finally {
   doing('ends');
   old?.kill();
-  // What is left open has the output of this script too, and keeps the step of the workflow from ending. The helpers of an app
-  // can outlive it.
+  // The helpers of an app can outlive it.
   say(`new since the start: ${readProcesses().filter(({ pid }) => !before.has(pid)).map(({ name, pid }) => `${name} ${pid}`).join(', ')}`);
   for (const { name, pid } of running()) {
     say(`still there, and ended now: ${name} ${pid}`);

@@ -164,6 +164,7 @@ built on Ubuntu 24.04.
 
 `node scripts/port-moves/watched.mjs` does the same on GitHub's computer with Windows, and nowhere else, because it installs programs. It reads the window as a
 screen reader does. It also looks at the signature of each installed file, and at the end takes the Rust app away and installs 0.74.0 again.
+During each update and the removal a program of somebody else has the app's file open, and it has to live on.
 The steps are in `windows.mjs`. When they stand still, `watched.mjs` says which programs run and keeps pictures of the screen at the run.
 
 `node scripts/port-moves/mac.mjs` does it on GitHub's Mac. A Mac takes an update only from who signed the installed app, so the script looks at the packages and then signs all
