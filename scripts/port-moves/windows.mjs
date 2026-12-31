@@ -172,6 +172,7 @@ function pictureOfTheScreen(name) {
     $picture = New-Object System.Drawing.Bitmap $size.Width, $size.Height; [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size); $picture.Save(${quote(path.join(pictures, `${name}.png`))})`);
 }
 
+const before = new Set(readProcesses().map(({ pid }) => pid));
 const env = environmentOf(data);
 // What an installer opens has the variables of the user, and none of this script.
 for (const [name, value] of Object.entries(env)) {
@@ -239,14 +240,14 @@ try {
   askTheFeed();
   fs.rmSync(loaded, { recursive: true, force: true });
   start();
-  const before = await boardShows();
+  const asked = await boardShows();
   await nextIsLoaded();
   // It is ready a moment after its file is there.
-  await until('the button of the update', () => namesIn(before.handle).includes('Updates'), 60_000);
-  byNames(before.handle, '-Press', 'Updates');
-  await until('the button of the restart', () => namesIn(before.handle).includes('Restart to update'), 60_000);
-  byNames(before.handle, '-Press', 'Restart to update');
-  await until('the old window to end', () => !running().some(({ pid }) => pid === before.pid), LONGEST_UPDATE_MS);
+  await until('the button of the update', () => namesIn(asked.handle).includes('Updates'), 60_000);
+  byNames(asked.handle, '-Press', 'Updates');
+  await until('the button of the restart', () => namesIn(asked.handle).includes('Restart to update'), 60_000);
+  byNames(asked.handle, '-Press', 'Restart to update');
+  await until('the old window to end', () => !running().some(({ pid }) => pid === asked.pid), LONGEST_UPDATE_MS);
   await boardShows();
   isInstalled(versions.next);
   hasAll(data, made);
@@ -274,13 +275,16 @@ try {
   say(`what runs: ${running().map(({ name, pid }) => `${name} ${pid}`).join(', ')}`);
   say(`what lies in ${place}: ${fs.existsSync(place) ? fs.readdirSync(place).join(', ') : 'nothing'}`);
   tellLogs(home);
-  // An app that is left open keeps the step of the workflow from ending.
-  for (const { pid } of running()) {
-    try { process.kill(pid); } catch { /* It has ended with another one. */ }
-  }
   throw error;
 } finally {
   old?.kill();
+  // What is left open has the output of this script too, and keeps the step of the workflow from ending. The helpers of an app
+  // can outlive it.
+  say(`new since the start: ${readProcesses().filter(({ pid }) => !before.has(pid)).map(({ name, pid }) => `${name} ${pid}`).join(', ')}`);
+  for (const { name, pid } of running()) {
+    say(`still there, and ended now: ${name} ${pid}`);
+    try { process.kill(pid); } catch { /* It has ended with another one. */ }
+  }
   for (const server of [updates, gitLab]) server.close();
   await relay.close();
 }
