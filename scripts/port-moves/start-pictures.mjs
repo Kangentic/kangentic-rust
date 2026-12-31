@@ -16,6 +16,8 @@ export const NEARLY = 0.01;
 const MOST = 0.5;
 /** The course of a start names a step from this much on. */
 const STEP = 0.005;
+/** The screen went back when so much more than before was still to come. */
+const BACK = 0.05;
 
 /** The share of the pixels in `area` that two pictures do not have in common. The pictures are `width` pixels wide. */
 export function shareOfChange(one, other, width, { left, top, right, bottom }) {
@@ -41,7 +43,8 @@ export function areaOf({ x, y, width, height }, screen, border = 8) {
 
 /**
  * Reads one start. `frames` are its pictures in their order, `{ at, pixels }` with the time since the start. The first one is from
- * before the start, and the last one is the board with nothing more to come. `board` and `window` are places in the list.
+ * before the start, and the last one is the board with nothing more to come. `board` and `window` are places in the list, and so is `back`: the first
+ * picture between them that is further from the board than the one before it, or -1. A person sees that as a flash.
  */
 export function readStart(frames, width, area) {
   const [before, settled] = [frames[0], frames.at(-1)];
@@ -49,11 +52,12 @@ export function readStart(frames, width, area) {
   if (left[0] <= NEARLY) throw new Error('the screen looked the same before the start');
   const window = frames.findIndex(({ pixels }) => shareOfChange(pixels, before.pixels, width, area) >= MOST);
   const board = left.findIndex((share) => share <= NEARLY);
+  const back = left.findIndex((share, index) => window >= 0 && index > window && index < board && share - left[index - 1] >= BACK);
   const course = [];
   for (const [index, share] of left.entries()) {
     if (course.length === 0 || Math.abs(course.at(-1).left - share) >= STEP) course.push({ at: frames[index].at, left: share });
   }
-  return { window, board, course };
+  return { window, board, back, course };
 }
 
 function chunk(kind, bytes) {
@@ -88,6 +92,7 @@ export const KINDS = [
   { id: 'later', name: 'Later start' },
   { id: 'cold', name: 'Start with nothing of it in memory' },
   { id: 'updated', name: 'First start after an install over it' },
+  { id: 'new-folder', name: 'Start with a new data folder of its browser' },
 ];
 export const PROGRAMS = [{ id: 'port', name: 'Rust app' }, { id: 'old', name: '0.74.0' }];
 
