@@ -1,6 +1,7 @@
 //! Branches, worktrees, pull request links and what a checkout has to commit, push or open.
 
 mod image_preview;
+mod readiness_note;
 mod work_state;
 mod worktree_refusals;
 
@@ -8,6 +9,7 @@ use std::sync::LazyLock;
 
 pub use image_preview::*;
 use kangentic_shared_types::Number;
+pub use readiness_note::*;
 use regex::Regex;
 pub use work_state::*;
 pub use worktree_refusals::*;

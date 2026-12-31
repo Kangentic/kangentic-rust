@@ -5,9 +5,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_commands::CommandError;
 use kangentic_agent_commands::app::{ProjectSettings, PullRequestLookup, PullRequests};
-use kangentic_pr::linking::{OnLinked, PrLinkRequest, PrLinkResult};
+use kangentic_pr::linking::{OnLinked, PrLinkRequest};
 use kangentic_pr::shared::connector::{PrLookupCaller, PrResolveOptions};
-use kangentic_shared_types::Task;
+use kangentic_shared_types::{PrLinkResult, Task};
 
 use super::ProjectContext;
 use super::tasks::tell_link_changed;

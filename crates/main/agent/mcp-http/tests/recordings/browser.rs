@@ -21,7 +21,6 @@ use kangentic_agent_mcp_http::caller_task::CallerSessions;
 use kangentic_agent_mcp_http::reports::ToolCaller;
 use kangentic_agent_mcp_http::{ToolReports, Toolbox};
 use kangentic_browser_cdp::{FileReason, ImageFormat, Screenshot, ScreenshotImage, ShotFiles};
-use kangentic_browser_sessions::automation_config::ResolvedBrowserAutomationConfig;
 use kangentic_browser_sessions::engine::browser_engine;
 use kangentic_browser_sessions::guest_stores::GuestId;
 use kangentic_browser_sessions::guests::{Guest, GuestKind};
@@ -35,6 +34,7 @@ use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::{
     HostCommandRequest, HostCommandResult, PathPresence, RemoveFilesResult,
 };
+use kangentic_shared_domain::browser::ResolvedBrowserAutomationConfig;
 use kangentic_shared_domain::browser::{
     command_terminal_browser_owner, design_agent_browser_owner,
 };

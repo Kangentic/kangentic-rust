@@ -12,7 +12,7 @@ sources:
   - resource: crates/shared/domain/src/notifications.rs
   - resource: crates/shared/domain/src/terminal.rs
   - resource: crates/shared/domain/src/git.rs
-  - resource: crates/main/pty/host/src/dev_ports.rs
+  - resource: crates/main/dev-ports/src/lib.rs
   - resource: crates/main/agent/launch/src/launch/execution_target.rs
   - resource: crates/renderer/components/settings/panel/src/settings/settings_registry.rs
 ---
@@ -213,7 +213,7 @@ does, in its own config - so nothing is reserved until an agent asks. See
 Neither key is exposed in Settings UI - edit `config.json` directly. Note that
 neither has a default in `AppConfig::default` either: the defaults below come from
 `DEFAULT_DEV_PORT_RANGE_START` / `DEFAULT_DEV_PORT_RANGE_END` in
-`crates/main/pty/host/src/dev_ports.rs`, applied when the key is unset.
+`crates/main/dev-ports/src/lib.rs`, applied when the key is unset.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|

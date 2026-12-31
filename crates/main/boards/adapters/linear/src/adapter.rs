@@ -15,14 +15,14 @@ use crate::answer::text;
 use crate::error::{BoardError, ServiceError};
 use crate::js::{pattern, trim};
 use crate::shared::adapter::{
-    BoardAdapter, Downloads, FindImported, IssueLookupResult, PrerequisiteResult, SourceProject,
-    Supported, look_up_imported,
+    BoardAdapter, Downloads, FindImported, PrerequisiteResult, SourceProject, Supported,
+    look_up_imported,
 };
 use crate::shared::connect_messages::not_connected_message;
 use crate::shared::in_order::lock;
 use crate::shared::network_error::{is_no_answer_status, network_code};
 use crate::shared::source_store::SourceUrlParser;
-use kangentic_shared_domain::issue_links::ParsedIssueLink;
+use kangentic_shared_domain::issue_links::{IssueLookupResult, ParsedIssueLink};
 
 /// Reads a link to a team.
 pub const URL_PARSER: SourceUrlParser = SourceUrlParser {

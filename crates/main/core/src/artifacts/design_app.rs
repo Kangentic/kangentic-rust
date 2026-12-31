@@ -27,7 +27,6 @@ use kangentic_artifacts::service::LocalArtifacts;
 use kangentic_automations::app::PasteErrors;
 use kangentic_automations::turn_app::{AgentSessions, TerminalPaste};
 use kangentic_automations::turn_end::{OwnerTurns, TypedMessages};
-use kangentic_browser_sessions::automation_config::resolve_browser_automation_config;
 use kangentic_browser_sessions::design_browser::DesignBrowser;
 use kangentic_browser_sessions::registry::PaneUnregisterReason;
 use kangentic_git_worktrees::worktrees::Worktrees;
@@ -45,6 +44,7 @@ use kangentic_retrieval_index::remote_targets::collect_remote_targets;
 use kangentic_retrieval_worker::agents::WorkerAgents;
 use kangentic_retrieval_worker::conversation::indexer::OffTaskRun;
 use kangentic_retrieval_worker::worker::requests::RecordOffTaskAgentTurns;
+use kangentic_shared_domain::browser::resolve_browser_automation_config;
 use kangentic_shared_types::{
     ActivityState, AppConfigBrowserAutomation, LaunchStartPath, Number, OrUnknown, Session,
     SessionUsage, SpawnSessionInput, StoredCliTarget, Task,

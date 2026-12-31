@@ -9,11 +9,11 @@ use kangentic_agent_commands::app::{
     AgentSlots, AgentSlotsReading, BacklogDisplay, ProjectSettings, RemoteProject,
 };
 use kangentic_config::config::{PriorityLevel, PrunedReferences, Values, board_priority_levels};
+use kangentic_dev_ports::DevPortRange;
 use kangentic_pr::linking::{
     pr_repoll_in_flight_from_git_config, pr_resolve_options_from_git_config,
 };
 use kangentic_pr::shared::connector::PrResolveOptions;
-use kangentic_pty_host::dev_ports::DevPortRange;
 use kangentic_remote_hosts::host_transfer::HostAccess;
 use kangentic_remote_hosts::port_forward_plan::PortForwardPlan;
 use kangentic_shared_domain::agent::agent_session_cap;

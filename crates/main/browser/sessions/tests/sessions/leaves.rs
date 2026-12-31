@@ -1,7 +1,6 @@
 //! The small rules, against recordings of the original.
 
 use kangentic_browser_cdp::DriveTier;
-use kangentic_browser_sessions::automation_config::resolve_browser_automation_config;
 use kangentic_browser_sessions::dev_server_error::{
     DevServerError, describe_dev_server_error, detect_dev_server_error,
 };
@@ -16,6 +15,7 @@ use kangentic_browser_sessions::surface_reach::{
 };
 use kangentic_browser_sessions::terminal_keys::{TerminalKey, encode_terminal_key};
 use kangentic_browser_sessions::user_agent::strip_electron_token;
+use kangentic_shared_domain::browser::resolve_browser_automation_config;
 use kangentic_shared_types::AppConfigBrowserAutomation;
 use serde::Deserialize;
 use serde_json::json;

@@ -4,7 +4,7 @@
 //!   [`domain_report`] tells which sites the app does not know yet.
 //! - [`view_state`] opens and closes a task's Artifacts view.
 //! - [`design_roles`] says who draws a design, and holds what each agent is told about it.
-//! - [`design_guide_block`] puts the design guide into a message. [`design_guide_delivery`] sees that a
+//! - [`design_guide_delivery`] sees that a
 //!   conversation gets it once, [`design_guide_store`] saves the owner's changes to it, and
 //!   [`design_guide_source`] says whether the owner asked for one.
 //! - [`design_agent`] starts and ends the Design agent of a task.
@@ -21,7 +21,6 @@ pub mod design_agent_prompt;
 pub mod design_agent_record;
 pub mod design_agent_resume_report;
 pub mod design_agent_usage;
-pub mod design_guide_block;
 pub mod design_guide_delivery;
 pub mod design_guide_source;
 pub mod design_guide_store;

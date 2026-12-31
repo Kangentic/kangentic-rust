@@ -4,7 +4,6 @@
 use std::sync::Arc;
 
 use kangentic_browser_cdp::CommandError;
-use kangentic_browser_sessions::automation_config::ResolvedBrowserAutomationConfig;
 use kangentic_browser_sessions::guests::GuestKind;
 use kangentic_browser_sessions::lanes::OpenLane;
 use kangentic_browser_sessions::pane_opener::{
@@ -16,6 +15,7 @@ use kangentic_browser_sessions::registry::{
     BrowserSurfaceKind, PaneUnregisterReason, RegisterSurface,
 };
 use kangentic_browser_sessions::targets::TargetSelector;
+use kangentic_shared_domain::browser::ResolvedBrowserAutomationConfig;
 use kangentic_shared_domain::browser::{
     browser_partition_for_owner, command_terminal_browser_owner, design_agent_browser_owner,
 };

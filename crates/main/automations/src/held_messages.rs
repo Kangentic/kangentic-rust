@@ -11,13 +11,13 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::rc::Rc;
 
-use kangentic_artifacts::artifacts::design_guide_block::with_one_guide;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{
     HeldMessageCaller, HeldSessionMessage, SentSessionMessageRepository, SwimlaneRepository,
     TaskRepository,
 };
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
+use kangentic_shared_content::artifacts::design_guide_block::with_one_guide;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{Number, SwimlaneRole};
 use kangentic_workflows::app::Databases;

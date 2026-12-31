@@ -7,13 +7,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_util::future::BoxFuture;
-use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::wsl_distro::WslDistros;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::{EntryKind, SystemFiles};
-use kangentic_agent_common::process::{
-    Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
-};
 use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecOutput};
 use kangentic_config::config::{
     AppPaths, ConfigManager, LaunchEnvironment, SettingsOutside, WriteFailureNotices,
@@ -24,7 +20,6 @@ use kangentic_config::outside::{
     ErrorReports, HandledReport, Later, OpenReads, ReportLevel, ReportTags, SafeWrite,
 };
 use kangentic_db_repositories::{TaskLinkInput, WorkflowCreateInput};
-use kangentic_devtools::preview::stop::{PreviewStopBounds, PreviewStops};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use serde_json::{Value, from_value, json};
 use tokio::runtime::Handle;
@@ -32,7 +27,7 @@ use tokio::runtime::Handle;
 use super::bench::Bench;
 use super::world::FakeApp;
 use crate::project_entry_search::{DiskFolders, WorkspaceFolders};
-use crate::task_cleanup::outside::{Distros, WorktreePreviews};
+use crate::task_cleanup::outside::Distros;
 use crate::task_delete::{AskedTaskIds, drain_auto_name_asked_ids};
 
 /// A workflow and its links are read back from the database of the project they were written to.
@@ -207,45 +202,4 @@ async fn a_distro_is_running_when_wsl_lists_it_and_its_facts_are_read_from_it() 
             .any(|args| args.starts_with(&["-d".to_owned(), "Ubuntu".to_owned()])),
         "{asked:?}"
     );
-}
-
-/// Every process is there, and none can be started.
-struct AllAlive;
-
-impl Processes for AllAlive {
-    fn spawn(&self, command: &str, _: &[String], _: &SpawnOptions) -> Child {
-        unreachable!("{command}")
-    }
-
-    fn signal(&self, _: SignalTarget, signal: Option<Signal>) -> Result<(), SignalError> {
-        assert!(signal.is_none(), "a preview is asked to stop, never ended");
-        Ok(())
-    }
-}
-
-/// The preview that runs in a worktree that is about to go is told to stop, by the file its launcher waits for.
-#[tokio::test]
-async fn a_preview_in_a_worktree_is_asked_to_stop_by_its_file() {
-    let folder = tempfile::tempdir().unwrap();
-    let kept = folder.path().join(".kangentic");
-    fs::create_dir(&kept).unwrap();
-    fs::write(kept.join("preview-5200.pid"), "4242").unwrap();
-    let stops = PreviewStops {
-        files: Arc::new(SystemFiles),
-        processes: Arc::new(AllAlive),
-        clock: Arc::new(FixedClock),
-        platform: Platform::current(),
-        own_pid: 1,
-        parent_pid: None,
-        listing: None,
-        bounds: PreviewStopBounds {
-            acknowledge_ms: 0,
-            stop_ms: 0,
-            tree_ms: 0,
-        },
-    };
-    let worktrees = [folder.path().to_str().unwrap().to_owned()];
-    <PreviewStops as WorktreePreviews>::stop(&stops, &worktrees).await;
-    let said = fs::read_to_string(kept.join("preview-5200.stop")).unwrap();
-    assert_eq!(said, "worktree-removal");
 }

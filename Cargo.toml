@@ -47,6 +47,7 @@ members = [
     "crates/main/crash-reports",
     "crates/main/db/*",
     "crates/main/design-serve",
+    "crates/main/dev-ports",
     "crates/main/diagnostics",
     "crates/main/error-sender",
     "crates/main/git/*",
@@ -173,6 +174,7 @@ kangentic-crash-reports = { path = "crates/main/crash-reports" }
 kangentic-database = { path = "crates/main/db/database" }
 kangentic-db-repositories = { path = "crates/main/db/repositories" }
 kangentic-design-serve = { path = "crates/main/design-serve" }
+kangentic-dev-ports = { path = "crates/main/dev-ports" }
 kangentic-devtools = { path = "crates/devtools/main" }
 kangentic-devtools-screens = { path = "crates/devtools/screens" }
 kangentic-diagnostics = { path = "crates/main/diagnostics" }

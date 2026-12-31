@@ -10,9 +10,9 @@ use kangentic_agent_common::agent::cli_target::{
     CliPlace, CliTarget, serialize_cli_target, shell_for_target, to_stored_cli_target,
 };
 use kangentic_agent_launch::launch::{ShimLaunchStrategy, can_be_workflow_agent};
-use kangentic_browser_sessions::automation_config::resolve_browser_automation_config;
 use kangentic_db_repositories::{RepositoryError, WorkflowAgentConversation};
 use kangentic_i18n::t;
+use kangentic_shared_domain::browser::resolve_browser_automation_config;
 use kangentic_shared_domain::git::resolve_project_root;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::{

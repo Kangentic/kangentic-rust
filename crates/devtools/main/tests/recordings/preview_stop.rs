@@ -2,12 +2,13 @@
 //! process there. No process is started or asked for.
 
 use std::collections::BTreeMap;
+use std::fs;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::files::Files;
+use kangentic_agent_common::files::{Files, SystemFiles};
 use kangentic_agent_common::process::{
     Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
 };
@@ -580,4 +581,45 @@ async fn says_in_the_log_how_each_stop_went() {
     let (told, elapsed) = said(left).await;
     let tree = "still listed 400 ms later: cmd 200";
     assert_eq!(told, format!("stopped after {elapsed} ms; {tree}"));
+}
+
+/// Every process is there, and none can be started.
+struct AllAlive;
+
+impl Processes for AllAlive {
+    fn spawn(&self, command: &str, _: &[String], _: &SpawnOptions) -> Child {
+        unreachable!("{command}")
+    }
+
+    fn signal(&self, _: SignalTarget, signal: Option<Signal>) -> Result<(), SignalError> {
+        assert!(signal.is_none(), "a preview is asked to stop, never ended");
+        Ok(())
+    }
+}
+
+/// The preview that runs in a worktree that is about to go is told to stop, by the file its launcher waits for.
+#[tokio::test]
+async fn a_preview_in_a_worktree_is_asked_to_stop_by_its_file() {
+    let folder = tempfile::tempdir().unwrap();
+    let kept = folder.path().join(".kangentic");
+    fs::create_dir(&kept).unwrap();
+    fs::write(kept.join("preview-5200.pid"), "4242").unwrap();
+    let stops = PreviewStops {
+        files: Arc::new(SystemFiles),
+        processes: Arc::new(AllAlive),
+        clock: Arc::new(Virtual::new()),
+        platform: Platform::current(),
+        own_pid: 1,
+        parent_pid: None,
+        listing: None,
+        bounds: PreviewStopBounds {
+            acknowledge_ms: 0,
+            stop_ms: 0,
+            tree_ms: 0,
+        },
+    };
+    let worktrees = [folder.path().to_str().unwrap().to_owned()];
+    stops.stop(&worktrees).await;
+    let said = fs::read_to_string(kept.join("preview-5200.stop")).unwrap();
+    assert_eq!(said, "worktree-removal");
 }

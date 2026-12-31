@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeSet, HashSet};
 
-use kangentic_pty_host::dev_ports::{
+use kangentic_dev_ports::{
     DevPortRequest, DevPortReservation, DevPortStatus, describe_dev_ports, get_dev_ports_for_task,
     reserve_dev_ports,
 };

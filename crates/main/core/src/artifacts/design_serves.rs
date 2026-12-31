@@ -13,8 +13,8 @@ use kangentic_design_serve::app_deps::{
     DataTapListener, DesignServeApp, DevPortRequest, ExitListener, HostPorts, ServedTask,
 };
 use kangentic_design_serve::{Answer, DesignServes, ReleaseOutput};
+use kangentic_dev_ports::{DevPortRange, LoopbackProbe};
 use kangentic_git_core::error::Cause;
-use kangentic_pty_host::dev_ports::{self, DevPortRange, LoopbackProbe};
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent};
 use kangentic_remote_hosts::host_transfer::{HostAccess as _, ServiceAccess};
 use kangentic_shared_types::{
@@ -100,12 +100,12 @@ impl DesignServeApp for DesignApp {
     }
 
     fn dev_ports_for_task(&self, ledger_key: &str) -> Vec<u16> {
-        dev_ports::get_dev_ports_for_task(&self.0.ports, ledger_key)
+        kangentic_dev_ports::get_dev_ports_for_task(&self.0.ports, ledger_key)
     }
 
     fn reserve_dev_ports(&self, request: DevPortRequest) -> Answer<'_, Vec<u16>> {
         Box::pin(async move {
-            let wanted = dev_ports::DevPortRequest {
+            let wanted = kangentic_dev_ports::DevPortRequest {
                 project_id: &request.project_id,
                 task_id: &request.ledger_key,
                 count: request.count,
@@ -115,13 +115,14 @@ impl DesignServeApp for DesignApp {
                 },
                 taken_on_host: request.taken_on_host.as_ref(),
             };
-            let reserving = dev_ports::reserve_dev_ports(&self.0.ports, &LoopbackProbe, wanted);
+            let reserving =
+                kangentic_dev_ports::reserve_dev_ports(&self.0.ports, &LoopbackProbe, wanted);
             reserving.await.map_err(cause)
         })
     }
 
     fn release_dev_port_for_task(&self, ledger_key: &str) {
-        dev_ports::release_dev_port_for_task(&self.0.ports, ledger_key);
+        kangentic_dev_ports::release_dev_port_for_task(&self.0.ports, ledger_key);
     }
 
     fn host_of_project(&self, project_id: &str) -> Result<Option<String>, Cause> {

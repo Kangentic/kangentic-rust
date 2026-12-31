@@ -11,7 +11,6 @@ use kangentic_agent_launch::running_work::{
 };
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_artifacts::artifacts::ArtifactError;
-use kangentic_artifacts::artifacts::design_guide_block::design_guide_block;
 use kangentic_artifacts::artifacts::design_guide_delivery::{
     DesignGuideDeliveries, GuideConversation, configured_design_guide,
 };
@@ -21,6 +20,7 @@ use kangentic_artifacts::artifacts::design_guide_source::{
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::DesignGuideDeliveryRepository;
 use kangentic_shared_content::artifacts::design_guide::DEFAULT_DESIGN_GUIDE_RULES;
+use kangentic_shared_content::artifacts::design_guide_block::design_guide_block;
 use kangentic_shared_content::artifacts::design_guide_changes::{
     design_guide_in_effect, guide_changes_from_text,
 };

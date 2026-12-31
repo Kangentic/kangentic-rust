@@ -37,7 +37,7 @@ sources:
   - resource: crates/main/browser/sessions/src/viewport.rs
   - resource: crates/main/agent/common/src/agent/browser_policy_hook.rs
   - resource: crates/main/agent/mcp-http/src/browser_tools.rs
-  - resource: crates/main/pty/host/src/dev_ports.rs
+  - resource: crates/main/dev-ports/src/lib.rs
   - resource: crates/main/browser/sessions/src/guest_page_script.rs
   - resource: crates/shared/domain/src/browser/owner.rs
   - resource: crates/shared/domain/src/browser/zoom.rs
@@ -302,7 +302,7 @@ An earlier version leased a port for each task when its worktree was made, and o
 
 The ledger does the one thing a project's own config cannot: it sees across all tasks and projects at once, so two agents that start a server in the same moment do not pick the same number. The table is in the global database for that reason, so it is one ledger for each data folder and not for the computer. It is keyed by the task and not by the worktree's path, which a move to Done removes, and one task can hold several ports, such as an API and a frontend.
 
-A lease is only advice. The word of a probe that opens the port is what counts, and that is what stops a port another program holds from being handed out. Ports come from 7300 to 7499 unless the settings say otherwise, which misses the default of every common framework. A lease ends when its task or project is deleted, and nothing takes one back before that (`crates/main/pty/host/src/dev_ports.rs`).
+A lease is only advice. The word of a probe that opens the port is what counts, and that is what stops a port another program holds from being handed out. Ports come from 7300 to 7499 unless the settings say otherwise, which misses the default of every common framework. A lease ends when its task or project is deleted, and nothing takes one back before that (`crates/main/dev-ports/src/lib.rs`).
 
 ## 31. A build-error overlay is reported as an ERROR, not screenshotted
 

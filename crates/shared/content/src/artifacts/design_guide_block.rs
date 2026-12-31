@@ -1,6 +1,6 @@
 //! The design guide inside a message to an agent, between tags of its own.
 
-use kangentic_shared_domain::js;
+use crate::js;
 
 const GUIDE_OPEN: &str = "<design_guide>";
 const GUIDE_CLOSE: &str = "</design_guide>";

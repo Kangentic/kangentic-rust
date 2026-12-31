@@ -4487,14 +4487,14 @@
     "reason": "A message of the host always turns into an object."
   },
   {
-    "file": "crates/main/pty/host/src/dev_ports/probe.rs",
+    "file": "crates/main/dev-ports/src/probe.rs",
     "function": "connects",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "A socket is refused only by a system that has none left to give."
   },
   {
-    "file": "crates/main/pty/host/src/dev_ports/probe.rs",
+    "file": "crates/main/dev-ports/src/probe.rs",
     "function": "set",
     "kind": "cannot-happen",
     "most": 1,

@@ -10,6 +10,7 @@ mod repolls;
 #[cfg(test)]
 mod tests;
 
+use kangentic_shared_domain::git::pr_readiness_note;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -28,7 +29,8 @@ use kangentic_git_core::Git;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::terminal::expose_hyperlink_targets;
 use kangentic_shared_types::{
-    Number, OrUnknown, PRHead, PRLinkStatus, PRMergeReadiness, PRState, Task, TaskUpdateInput,
+    Number, OrUnknown, PRHead, PRLinkStatus, PRMergeReadiness, PRState, PrLinkResult, Task,
+    TaskUpdateInput,
 };
 use rusqlite::Connection;
 
@@ -36,7 +38,6 @@ pub use entry::{
     LinkPrOptions, pr_repoll_in_flight_from_git_config, pr_resolve_options_from_git_config,
 };
 
-use crate::readiness_note::pr_readiness_note;
 use crate::registry::PullRequestRegistry;
 use crate::report::{PrReporter, caught};
 use crate::shared::connector::{PrResolveOptions, ResolvedPr};
@@ -157,24 +158,12 @@ impl PrLinkRequest {
     }
 }
 
-/// `PRLinkResult`
-#[derive(Debug, Clone, PartialEq)]
-pub struct PrLinkResult {
-    /// What came of it.
-    pub status: PRLinkStatus,
-    /// The task as it is now.
-    pub task: Option<Task>,
-    /// Why no platform could be asked.
-    pub message: Option<String>,
-}
-
-impl PrLinkResult {
-    const fn of(status: PRLinkStatus, task: Option<Task>) -> Self {
-        Self {
-            status,
-            task,
-            message: None,
-        }
+/// A look that ended without a word to add.
+const fn result_of(status: PRLinkStatus, task: Option<Task>) -> PrLinkResult {
+    PrLinkResult {
+        status,
+        task,
+        message: None,
     }
 }
 
@@ -350,10 +339,10 @@ impl PrLinks {
         };
         let Some(task) = self.on_board(&request.project_id, read)? else {
             self.cancel_verdict_repolls_for_task(task_id);
-            return Ok(PrLinkResult::of(PRLinkStatus::NoAnchor, None));
+            return Ok(result_of(PRLinkStatus::NoAnchor, None));
         };
         if !request.force && self.is_not_due(&task, request) {
-            return Ok(PrLinkResult::of(PRLinkStatus::Unchanged, Some(task)));
+            return Ok(result_of(PRLinkStatus::Unchanged, Some(task)));
         }
         self.stamp(task_id);
 
@@ -389,7 +378,7 @@ impl PrLinks {
                 }
                 None => task,
             };
-            return Ok(PrLinkResult::of(PRLinkStatus::NoAnchor, Some(task)));
+            return Ok(result_of(PRLinkStatus::NoAnchor, Some(task)));
         };
 
         let remote_urls = self.parts().remotes.read_remote_urls(cwd).await;

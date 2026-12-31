@@ -80,6 +80,7 @@ kangentic-crash-reports.workspace = true
 kangentic-database.workspace = true
 kangentic-db-repositories.workspace = true
 kangentic-design-serve.workspace = true
+kangentic-dev-ports.workspace = true
 kangentic-devtools-screens.workspace = true
 kangentic-devtools.workspace = true
 kangentic-diagnostics.workspace = true

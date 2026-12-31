@@ -24,6 +24,7 @@ use kangentic_config::config::Values;
 use kangentic_config::databases::Databases;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{DevPortListeners, DevPortRepository};
+use kangentic_dev_ports::DevPortLedger;
 use kangentic_git_core::Git;
 use kangentic_ipc_handlers::board::{BoardMessages, typed_profiles};
 use kangentic_ipc_handlers::task_lifecycle_lock::TaskLifecycleLocks;
@@ -39,7 +40,6 @@ use kangentic_ipc_helpers::task_running_work::read_task_running_work;
 use kangentic_ipc_session_handlers::task_parts::{AppTaskStarts, TaskStarts};
 use kangentic_ipc_task_handlers::git_diff::GitDiffMessages;
 use kangentic_ipc_task_handlers::task_move::{MoveOptions, MoveRequest, TaskMover};
-use kangentic_pty_host::dev_ports::DevPortLedger;
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{
     AutomationRunAgainResult, DesignGuideChange, DevPortLease, GitTaskChangesInput,

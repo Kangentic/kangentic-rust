@@ -7,12 +7,11 @@ use base64::engine::general_purpose::STANDARD;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_db_repositories::{TaskRepository, attachment_from_bytes};
-use kangentic_pr::linking::PrLinkResult;
 use kangentic_remote_hosts::error::{HostError, Result as HostResult};
 use kangentic_remote_link::protocol::messages::{HostCommandRequest, HostCommandResult};
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{
-    PlanApproval, ResolveIssueLinkResult, Swimlane, Task, TaskMoveInput, Workflow,
+    PlanApproval, PrLinkResult, ResolveIssueLinkResult, Swimlane, Task, TaskMoveInput, Workflow,
 };
 use kangentic_workflows::TaskOnBoard;
 use serde_json::{Value, json};

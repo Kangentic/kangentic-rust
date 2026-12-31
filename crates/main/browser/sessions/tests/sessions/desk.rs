@@ -5,9 +5,6 @@ use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use kangentic_browser_sessions::automation_config::{
-    ResolvedBrowserAutomationConfig, resolve_browser_automation_config,
-};
 use kangentic_browser_sessions::design_browser::DesignBrowser;
 use kangentic_browser_sessions::guests::{Guest, GuestKind, Guests};
 use kangentic_browser_sessions::lanes::OpenLane;
@@ -25,6 +22,9 @@ use kangentic_browser_sessions::registry::{
 };
 use kangentic_browser_sessions::state_files::BrowserUrlStore;
 use kangentic_shared_domain::browser::browser_partition_for_owner;
+use kangentic_shared_domain::browser::{
+    ResolvedBrowserAutomationConfig, resolve_browser_automation_config,
+};
 use kangentic_shared_types::{BrowserPaneOpenPurpose, BrowserPaneVisibility};
 
 use crate::fakes::{Answer, FakePage, World};

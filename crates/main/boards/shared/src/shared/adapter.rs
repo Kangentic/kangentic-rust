@@ -12,7 +12,7 @@ use kangentic_shared_types::{
 
 use super::in_order::blocking;
 use crate::error::BoardError;
-use kangentic_shared_domain::issue_links::ParsedIssueLink;
+use kangentic_shared_domain::issue_links::{IssueLookupResult, ParsedIssueLink};
 
 /// A file that was downloaded for a task.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -89,21 +89,6 @@ impl From<PrerequisiteResult> for ImportCheckCliResult {
             error: result.message,
         }
     }
-}
-
-/// What a lookup of one linked issue found.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-#[serde(tag = "status", rename_all = "kebab-case")]
-pub enum IssueLookupResult {
-    /// The issue, with its title.
-    Found {
-        /// The title.
-        title: String,
-    },
-    /// The service says there is no such issue, or not for this user.
-    NotFound,
-    /// The service could not be asked.
-    Unavailable,
 }
 
 /// Which of these ids of a source are on the board or in the backlog already. It reads the database, so a

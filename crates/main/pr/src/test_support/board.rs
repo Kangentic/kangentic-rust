@@ -44,8 +44,8 @@ use kangentic_pty_lifecycle::turn_settled::SessionTurns;
 use kangentic_shared_domain::sessions::is_shell_pane_session;
 use kangentic_shared_domain::terminal::strip_ansi_control_codes;
 use kangentic_shared_types::{
-    ActivityState, AppConfig, ArtifactsConfig, Number, PRCheck, PRChecks, PRCreateBlock, Project,
-    Session, SessionStatus, Task,
+    ActivityState, AppConfig, ArtifactsConfig, Number, PRCheck, PRChecks, PRCreateBlock,
+    PrLinkResult, Project, Session, SessionStatus, Task,
 };
 use parking_lot::ReentrantMutex;
 use rusqlite::types::{Value as Cell, ValueRef};
@@ -68,8 +68,8 @@ use crate::git_actions::action_target::{
 use crate::git_actions::actions::GitActionsReporter;
 use crate::git_actions::draft_text::DraftWriter;
 use crate::linking::{
-    LinkPrOptions, OnLinked, PrLinkRequest, PrLinkResult, PrLinks, PrLinksParts, ProjectContext,
-    TaskLock, TaskLocks,
+    LinkPrOptions, OnLinked, PrLinkRequest, PrLinks, PrLinksParts, ProjectContext, TaskLock,
+    TaskLocks,
 };
 use crate::refresh_scheduler::PrRefreshScheduler;
 use crate::registry::{PullRequestRegistry, WorktreePullRequests};

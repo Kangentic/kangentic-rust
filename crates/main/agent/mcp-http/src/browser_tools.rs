@@ -21,7 +21,6 @@ use kangentic_browser_cdp::{
     ElementScreenshot, ImageFormat, KeyPress, Screenshot, ScreenshotImage, ScreenshotOptions,
     SelectChoice, SelectOutcome, start,
 };
-use kangentic_browser_sessions::automation_config::ResolvedBrowserAutomationConfig;
 use kangentic_browser_sessions::dev_server_error::{
     describe_dev_server_error, detect_dev_server_error,
 };
@@ -47,6 +46,7 @@ use kangentic_browser_sessions::viewport::{
     MAX_VIEWPORT_DIMENSION, MIN_VIEWPORT_DIMENSION, ViewportRequest, Viewports, WindowAnchor,
 };
 use kangentic_mcp_server::{ToolCall, ToolResult};
+use kangentic_shared_domain::browser::ResolvedBrowserAutomationConfig;
 use kangentic_shared_domain::js::{compare_units, to_iso_string};
 use kangentic_shared_types::{BrowserPaneOpenPurpose, Number, ValueLocation};
 use serde::{Deserialize, Serialize};

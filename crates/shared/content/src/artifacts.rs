@@ -3,6 +3,7 @@
 pub mod canvas_manifest;
 pub mod design_agent_choice;
 pub mod design_guide;
+pub mod design_guide_block;
 pub mod design_guide_changes;
 pub mod harness_marker;
 pub mod local_artifacts;

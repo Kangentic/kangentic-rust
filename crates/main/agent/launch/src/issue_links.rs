@@ -6,8 +6,7 @@ mod resolve;
 use std::fmt::Display;
 use std::future::Future;
 
-use kangentic_boards_shared::shared::adapter::IssueLookupResult;
-use kangentic_shared_domain::issue_links::{IssueLinkServers, ParsedIssueLink};
+use kangentic_shared_domain::issue_links::{IssueLinkServers, IssueLookupResult, ParsedIssueLink};
 use kangentic_shared_types::{ExternalSource, IssueTracker};
 
 pub use refresh::{ISSUE_TITLE_REFRESH_LIMIT, IssueLinkTitles, IssueTitleRefresher};

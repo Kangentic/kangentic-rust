@@ -31,7 +31,6 @@ sources = [
     "src/main/pr/pr-identity.ts",
     "src/main/pr/pr-link-reset.ts",
     "src/main/pr/pr-linking.ts",
-    "src/main/pr/pr-readiness-note.ts",
     "src/main/pr/pr-refresh-scheduler.ts",
     "src/main/pr/pr-refresh.ts",
     "src/main/pr/pr-registry.ts",

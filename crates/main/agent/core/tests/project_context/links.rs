@@ -8,9 +8,9 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_agent_commands::app::{PullRequestLookup, PullRequests};
 use kangentic_agent_core::project_context::{ContextApp, ProjectContext, PullRequestLinks};
 use kangentic_artifacts::error::ArtifactError;
-use kangentic_pr::linking::{PrLinkRequest, PrLinkResult};
+use kangentic_pr::linking::PrLinkRequest;
 use kangentic_pr::shared::connector::PrLookupCaller;
-use kangentic_shared_types::{PRLinkStatus, Task};
+use kangentic_shared_types::{PRLinkStatus, PrLinkResult, Task};
 use serde_json::{Value, json};
 
 use super::bench::Log;

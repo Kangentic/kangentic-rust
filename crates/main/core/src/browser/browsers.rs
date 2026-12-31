@@ -18,7 +18,6 @@ use kangentic_browser_pane::PaneSystem;
 use kangentic_browser_sessions::agent_input::AgentInputSignal;
 use kangentic_browser_sessions::annotation_drafts::{AnnotationDrafts, LocalDisk};
 use kangentic_browser_sessions::app_reports::{AppReports, AppReportsParts};
-use kangentic_browser_sessions::automation_config::resolve_browser_automation_config;
 use kangentic_browser_sessions::design_browser::DesignBrowser;
 use kangentic_browser_sessions::display_server::DisplayServer;
 use kangentic_browser_sessions::drive_failures::FailureSources;
@@ -54,6 +53,7 @@ use kangentic_ipc_handlers::main_thread::MainThread;
 use kangentic_ipc_handlers::register_all::messages::browser;
 use kangentic_ipc_handlers::task_detail_ownership::TaskDetails;
 use kangentic_ipc_helpers::task_windows::SessionBrowsers;
+use kangentic_shared_domain::browser::resolve_browser_automation_config;
 use kangentic_startup::windows::{
     agent_input_sender, is_embedded_browser_permission_allowed, viewport_override_sender,
 };

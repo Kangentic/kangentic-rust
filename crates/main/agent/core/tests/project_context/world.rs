@@ -23,7 +23,7 @@ use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_config::config::{BoardFileError, PrunedReferences, Values};
 use kangentic_config::outside::Later;
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
-use kangentic_pr::linking::{PrLinkRequest, PrLinkResult};
+use kangentic_pr::linking::PrLinkRequest;
 use kangentic_remote_hosts::host_transfer::{HostAccess, HostCommandAccess};
 use kangentic_remote_link::protocol::messages::{
     HostCommandRequest, HostCommandResult, PathPresence, RemoveFilesResult,
@@ -33,7 +33,8 @@ use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{
     AppConfig, ArtifactsConfig, BoardPromptChange, BoardPromptChangeResult, BoardPromptFiles,
-    GitTaskChangesResult, Project, Swimlane, SwimlaneRole, Task, TaskSetRuntimeOverrideResult,
+    GitTaskChangesResult, PrLinkResult, Project, Swimlane, SwimlaneRole, Task,
+    TaskSetRuntimeOverrideResult,
 };
 use kangentic_workflows::agent_app::Background;
 use serde_json::{Map, Value, json};

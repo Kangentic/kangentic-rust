@@ -13,7 +13,6 @@ use kangentic_analytics::analytics::handled_report::{
 use kangentic_boards_gitlab::GitLabAccounts;
 use kangentic_boards_registry::board_registry::BoardRegistry;
 use kangentic_boards_shared::error::BoardError;
-use kangentic_boards_shared::shared::adapter::IssueLookupResult;
 use kangentic_config::databases::Databases;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{IssueLinkRepository, RepositoryError};
@@ -21,7 +20,7 @@ use kangentic_git_worktrees::Worktrees;
 use kangentic_ipc_task_handlers::projects::IssueTitles;
 use kangentic_pr::adapters::azure_devops::remote::AzureRemote;
 use kangentic_pr::adapters::github::remote::GitHubRemote;
-use kangentic_shared_domain::issue_links::ParsedIssueLink;
+use kangentic_shared_domain::issue_links::{IssueLookupResult, ParsedIssueLink};
 use kangentic_shared_types::ExternalSource;
 
 use crate::register_all::messages::caught;

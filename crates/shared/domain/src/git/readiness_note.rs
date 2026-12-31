@@ -1,4 +1,4 @@
-//! `pr-readiness-note.ts`: the end of a sentence about a pull request.
+//! The end of a sentence about a pull request.
 
 use kangentic_shared_types::{OrUnknown, PRMergeReadiness, PRState};
 
@@ -15,18 +15,4 @@ pub fn pr_readiness_note(
         .filter(|readiness| !readiness.is_empty())
         .map(|readiness| format!(", merge {readiness}"))
         .unwrap_or_default()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn matches_the_original() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "pr-readiness-note") {
-            let state: Option<OrUnknown<PRState>> = case.argument(0);
-            let readiness: Option<OrUnknown<PRMergeReadiness>> = case.argument(1);
-            case.assert_returns(&pr_readiness_note(state.as_ref(), readiness.as_ref()));
-        }
-    }
 }

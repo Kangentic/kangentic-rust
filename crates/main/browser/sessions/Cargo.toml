@@ -11,7 +11,6 @@ description = "Who owns a browser pane, what an agent may do in it, and its cook
 sources = [
     "src/main/browser/agent-input-signal.ts",
     "src/main/browser/annotation-drafts.ts",
-    "src/main/browser/browser-automation-config.ts",
     "src/main/browser/browser-engine.ts",
     "src/main/browser/browser-lane-handoff.ts",
     "src/main/browser/browser-lane-manager.ts",

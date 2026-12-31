@@ -22,9 +22,6 @@ use kangentic_browser_cdp::{
     Host, HostGapMark, Machine, Page, Reply, ShotFolder, Subscription, Surface, WindowState,
 };
 use kangentic_browser_sessions::agent_input::AgentInputSignal;
-use kangentic_browser_sessions::automation_config::{
-    ResolvedBrowserAutomationConfig, resolve_browser_automation_config,
-};
 use kangentic_browser_sessions::cookies::{Cookie, CookieDetails, CookieJar, JarReply};
 use kangentic_browser_sessions::design_browser::DesignBrowser;
 use kangentic_browser_sessions::display_server::DisplayServer;
@@ -52,6 +49,9 @@ use kangentic_browser_sessions::pop_out::{PopOutOwner, PopOutWindow, PopOutWindo
 use kangentic_browser_sessions::registry::{PaneRegistry, RegisterSurface};
 use kangentic_browser_sessions::state_files::{BrowserUrlStore, StateFiles};
 use kangentic_shared_domain::browser::design_agent_browser_owner;
+use kangentic_shared_domain::browser::{
+    ResolvedBrowserAutomationConfig, resolve_browser_automation_config,
+};
 use kangentic_shared_types::BrowserPaneOpenPurpose;
 use serde_json::{Value, json};
 use tokio::runtime::Handle;

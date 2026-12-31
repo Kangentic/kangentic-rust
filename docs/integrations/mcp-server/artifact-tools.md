@@ -42,7 +42,7 @@ sources:
   - resource: crates/main/artifacts/src/artifacts/drawing_folder.rs
   - resource: crates/shared/content/src/artifacts/design_guide.rs
   - resource: crates/shared/content/src/artifacts/design_guide_changes.rs
-  - resource: crates/main/artifacts/src/artifacts/design_guide_block.rs
+  - resource: crates/shared/content/src/artifacts/design_guide_block.rs
   - resource: crates/main/artifacts/src/artifacts/design_guide_store.rs
   - resource: crates/main/artifacts/src/artifacts/design_guide_source.rs
   - resource: crates/main/artifacts/src/artifacts/design_note_id.rs
@@ -798,7 +798,7 @@ How an agent lays out a canvas is the design guide: the built-in `DEFAULT_DESIGN
 (`crates/shared/content/src/artifacts/design_guide.rs`), one paragraph per rule, with the owner's changes on top. It
 reaches an agent
 inside a `<design_guide>` block that opens by saying it replaces any earlier guide
-(`design_guide_block`, `crates/main/artifacts/src/artifacts/design_guide_block.rs`), three ways:
+(`design_guide_block`, `crates/shared/content/src/artifacts/design_guide_block.rs`), three ways:
 
 - **With the first notes or Edit** an agent conversation gets from the Artifacts view.
 - **With the first brief the task's own agent sends its Design agent**

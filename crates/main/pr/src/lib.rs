@@ -18,7 +18,6 @@ mod js_text;
 pub mod link_reset;
 pub mod linking;
 pub mod promoted;
-pub mod readiness_note;
 pub mod refresh;
 pub mod refresh_scheduler;
 pub mod registry;
