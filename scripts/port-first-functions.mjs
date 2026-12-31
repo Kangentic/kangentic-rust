@@ -24,7 +24,7 @@ import { sleep } from './port-bench/cdp.mjs';
 import { waitForBoard } from './port-bench/page-probes.mjs';
 import { describeProgram, DRIVEN_SWITCHES, liveDataFolders, refuseLiveFolder, repositoryRoot, startProgram, stopRunningProgram } from './port-bench/programs.mjs';
 import { copyHome, seedHome } from './port-bench/seed.mjs';
-import { stopCore } from './port-bench/start.mjs';
+import { stopWithCore } from './port-bench/start.mjs';
 
 /** `tracedSeconds` counts from the start of the browser on, with room for a computer that is busy. */
 const STARTS = [{ count: 100, opens: true, tracedSeconds: 30 }, { count: 500, opens: false, tracedSeconds: 20 }];
@@ -47,8 +47,6 @@ const pageWithNames = options.check ? null : pageOf(executable);
 const work = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'port-first-functions-')));
 refuseLiveFolder(work, liveDataFolders());
 const logFile = path.join(work, 'programs.log');
-/** Ends the core of the start that is being traced. It outlives its window. */
-let endCore = null;
 
 /** The page in this program, with its names. The numbers of another page would get the names of functions that no start calls. */
 function pageOf(program) {
@@ -66,7 +64,7 @@ function removeWork() {
 // Without this, Ctrl+C would leave the app and its core running.
 process.once('SIGINT', () => {
   console.error('Stopping: closing the program first');
-  stopRunningProgram().then(() => endCore?.()).then(removeWork).catch((error) => console.error(error.message)).finally(() => process.exit(130));
+  stopRunningProgram().then(removeWork).catch((error) => console.error(error.message)).finally(() => process.exit(130));
 });
 
 /** The numbers of the functions that one start compiles at their first call, and the time that takes on the page's thread. */
@@ -88,10 +86,6 @@ async function firstCalls({ count, opens, tracedSeconds }) {
     ...described,
     environmentFor: (folder, port) => ({ ...described.environmentFor(folder, port), [DRIVEN_SWITCHES]: switches.join('\n') }),
   };
-  endCore = () => {
-    endCore = null;
-    stopCore(program, home);
-  };
   const running = await startProgram(program, home, { logFile });
   try {
     const { page } = running;
@@ -107,8 +101,7 @@ async function firstCalls({ count, opens, tracedSeconds }) {
     }
     await sleep(1000);
   } finally {
-    // The window first. One that loses its core starts another.
-    await running.stop({ keepCore: true, closes: true }).finally(() => endCore?.());
+    await stopWithCore(running, home);
   }
   const { traceEvents } = JSON.parse(fs.readFileSync(traceFile, 'utf8'));
   if (!traceEvents.some((event) => event.cat?.includes(OF_WASM))) throw new Error('the trace says nothing of wasm. Chromium may name it another way now');

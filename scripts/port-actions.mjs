@@ -35,7 +35,7 @@ import { sleep } from './port-bench/cdp.mjs';
 import { format, runOrder } from './port-bench/numbers.mjs';
 import { BLOCK_COLORS, installProbes, waitForBoard } from './port-bench/page-probes.mjs';
 import { describeProgram, homeFolders, liveDataFolders, refuseLiveFolder, repositoryRoot, startProgram, stopRunningProgram } from './port-bench/programs.mjs';
-import { stopCore } from './port-bench/start.mjs';
+import { stopWithCore } from './port-bench/start.mjs';
 import { displayRefreshRate, startWindow } from './port-bench/system.mjs';
 
 /** After the board shows, the first-run work and the search index still have to finish. */
@@ -110,21 +110,6 @@ function restoreHome(program) {
   if (fs.existsSync(profileOf(program))) fs.cpSync(profileOf(program), profile, { recursive: true });
 }
 
-/** The window goes first and its core after it. A window that loses its core starts another, which would hold the home. */
-async function stop(running) {
-  if (running.program.kind !== 'port') {
-    await running.stop();
-    return;
-  }
-  await running.stop({ keepCore: true });
-  try {
-    stopCore(running.program, home);
-  } catch (error) {
-    console.log(`  the core did not end when asked: ${error.message.split('\n')[0]}`);
-    await running.stop({ closes: false });
-  }
-}
-
 /** One start of a program, with the actions of one kind of start in it. */
 async function measure(program, seeded, startKind, startActions, { hold, isWarmUp = false, run }) {
   restoreHome(program);
@@ -183,7 +168,7 @@ async function measure(program, seeded, startKind, startActions, { hold, isWarmU
     }
     return result;
   } finally {
-    await stop(running);
+    await stopWithCore(running, home);
   }
 }
 

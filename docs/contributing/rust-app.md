@@ -98,7 +98,7 @@ Each is `cargo run -p kangentic-app -- <command>`.
 | Command | What it does |
 |---|---|
 | (none) | The window with the screens that are built into the program. |
-| `screens [--small]` | Builds those screens. Run it before a program without live updates. With `--small` they are those of a package: smaller, and with a note of [what a start calls](../platforms/chromium.md#what-is-compiled-before-the-page-asks-for-it). |
+| `screens [--small]` | Builds those screens. Run it before a program without live updates. With `--small` they are those of a package: smaller, and with a note of [what a start and the first openings after it call](../platforms/chromium.md#what-is-compiled-before-the-page-asks-for-it). |
 | `live [--pages kangentic-<crate>]` | The app that keeps up with its checkout, or the example pages of one screen crate. Start the first with `node scripts/port-preview.mjs --live`. See below. |
 | `preview` | A window of this worktree with data of its own, in the background. Start it with `node scripts/port-preview.mjs`. See below. |
 | `clean [--dry-run] [--here]` | Gives back the disk that old builds take, in all worktrees or only in this one. |

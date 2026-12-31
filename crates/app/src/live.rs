@@ -110,7 +110,8 @@ pub const PAGE_NUMBER: &str = "page-number.txt";
 /// Where a small page is kept with its names, below Cargo's folder.
 pub const PAGE_NAMES: &str = "page-names";
 
-/// The functions of the page that a start runs, below the folder of this crate. The browser compiles them ahead.
+/// The functions of the page that a start and the first openings after it run, below the folder of this crate. The browser
+/// compiles them ahead.
 /// `scripts/port-first-functions.mjs` records it.
 const FIRST_FUNCTIONS: &str = "first-functions.txt";
 
