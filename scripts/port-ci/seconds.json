@@ -184,7 +184,7 @@
    "seconds": 2.7,
    "tests": 2
   },
-  "e2e/session-resume-os-killed.spec.ts": {
+  "e2e/session_resume_os_killed.rs": {
    "seconds": 8.1,
    "tests": 1
   },
