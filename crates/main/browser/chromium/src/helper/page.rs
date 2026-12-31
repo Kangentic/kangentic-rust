@@ -961,6 +961,7 @@ mod tests {
             assert_eq!(super::whole_turns(&mut rest, 1.0), 1, "and nothing is left");
         }
         assert_eq!(super::whole_turns(&mut 0.0, 1e300), super::ALL_STEPS);
+        assert_eq!(super::whole_turns(&mut 0.0, -1e300), -super::ALL_STEPS);
     }
 
     #[cfg(not(target_os = "macos"))]
