@@ -23,35 +23,6 @@ const TEST_DATA_ROOT = path.join(__dirname, '..', '..', '.test-data', `worker-${
  * Keyed on process.pid so concurrent workers never share a path.
  * Removes stale data from previous runs, then recreates the directory.
  */
-/**
- * Resolve a mock agent CLI path for the CURRENT platform.
- *
- * Always use this instead of joining a fixture path by hand. On Windows a bare
- * `.js` file is not executable: when node-pty spawns it, the shell has no
- * association for `.js` and Windows pops the "Select an app to open this .js file"
- * dialog instead of running anything. The agent then never starts, so the session
- * has no PTY and produces no output - and a spec asserting on "no output" can pass
- * for entirely the wrong reason while the developer's screen fills with modal
- * dialogs, one per run.
- *
- * Every mock in `tests/fixtures` ships a `.cmd` sibling that shells out to node for
- * exactly this reason. `tests/unit/e2e-mock-cli-platform.test.ts` fails any spec
- * that hand-rolls the path without the win32 branch.
- *
- * @param mockName Fixture basename with no extension, e.g. `mock-claude`.
- */
-export function resolveMockAgentPath(mockName: string): string {
-  const fixturesDir = path.join(__dirname, '..', '..', 'fixtures');
-  if (process.platform === 'win32') {
-    return path.join(fixturesDir, `${mockName}.cmd`);
-  }
-  const jsPath = path.join(fixturesDir, `${mockName}.js`);
-  // POSIX needs the executable bit for the shebang to be honoured; harmless to
-  // re-apply on every run.
-  fs.chmodSync(jsPath, 0o755);
-  return jsPath;
-}
-
 export function getTestDataDir(suiteName: string): string {
   const dir = path.join(TEST_DATA_ROOT, suiteName);
   // Remove stale data (global DB, configs) from previous runs
@@ -612,48 +583,6 @@ async function killAppProcess(app: ElectronApplication): Promise<void> {
   }
 }
 
-/**
- * Whether a pid names a live process. Signal 0 is the standard probe on POSIX and
- * Node supports it on Windows (libuv checks STILL_ACTIVE). EPERM means the process
- * exists but belongs to someone else, which is still alive.
- *
- * On Linux a process that has exited but whose parent has not reaped it still
- * answers signal 0. A process re-parented to an init that never reaps (a
- * container's PID 1 can be such a process) would read as alive forever, so a
- * zombie counts as dead.
- */
-export function isProcessAlive(pid: number): boolean {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM';
-  }
-  if (process.platform === 'linux') {
-    const stat = readLinuxProcessStat(pid);
-    // Gone between the signal and the read, or exited and awaiting its reaper.
-    if (!stat || stat.state === 'Z' || stat.state === 'X') return false;
-  }
-  return true;
-}
-
-/**
- * State, parent pid and start time from /proc/<pid>/stat (fields 3, 4 and 22),
- * or null when unreadable. The start time, in clock ticks since boot, tells a
- * process apart from a later one that reused its pid.
- */
-export function readLinuxProcessStat(pid: number): { state: string; parentPid: number; startTicks: string } | null {
-  try {
-    const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf-8');
-    // The command name is parenthesised and may itself contain spaces or parens,
-    // so split after the LAST closing paren. Field 3 is then index 0.
-    const afterCommand = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
-    return { state: afterCommand[0], parentPid: parseInt(afterCommand[1], 10), startTicks: afterCommand[19] };
-  } catch {
-    return null;
-  }
-}
-
 // Wait for the board to load (swimlanes visible)
 export async function waitForBoard(page: Page): Promise<void> {
   await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
@@ -732,6 +661,11 @@ export async function createTask(
  * Resolve the platform-appropriate mock CLI fixture path for an agent.
  * Used by E2E specs that need to point an agent's cliPath at a mock binary
  * (e.g. mock-claude, mock-codex, mock-gemini).
+ *
+ * Always use this instead of joining a fixture path by hand. On Windows a bare
+ * `.js` file is not executable: Windows opens a dialog that asks which app to
+ * use, the agent never starts, and a spec that expects no output passes for the
+ * wrong reason. `tests/unit/e2e-mock-cli-platform.test.ts` fails such a spec.
  */
 export function mockAgentPath(agent: AgentName): string {
   const fixturesDir = path.join(__dirname, '..', '..', 'fixtures');
@@ -758,27 +692,6 @@ export async function setProjectDefaultAgent(page: Page, agent: AgentName): Prom
   await waitForBoard(page);
 }
 
-/**
- * Poll all live session scrollback for a marker substring. Returns the
- * combined scrollback text once the marker appears, or throws on timeout.
- */
-export async function waitForScrollback(page: Page, marker: string, timeoutMs = 15000): Promise<string> {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    const scrollback = await page.evaluate(async () => {
-      const sessions: Session[] = await window.electronAPI.sessions.list();
-      const texts: string[] = [];
-      for (const session of sessions) {
-        texts.push(await window.electronAPI.sessions.getScrollback(session.id));
-      }
-      return texts.join('\n---SESSION_BOUNDARY---\n');
-    });
-    if (scrollback.includes(marker)) return scrollback;
-    await page.waitForTimeout(500);
-  }
-  throw new Error(`Timed out waiting for scrollback containing: ${marker}`);
-}
-
 /** Result of {@link waitForTaskScrollback}: the session that produced the
  *  marker, and the scrollback text that satisfied it. */
 export interface TaskScrollbackResult {
@@ -788,7 +701,7 @@ export interface TaskScrollbackResult {
 
 /**
  * Poll ONE task's own session for scrollback containing marker, rather than
- * joining every live session the way {@link waitForScrollback} does.
+ * looking at every live session.
  *
  * Scoping to the specific task's session is required whenever a spec's
  * Electron app (and therefore its set of live PTY sessions) is shared across
@@ -949,13 +862,6 @@ export async function getTaskIdByTitle(page: Page, title: string): Promise<strin
   }, title);
   if (!taskId) throw new Error(`No task found with title: ${title}`);
   return taskId;
-}
-
-/** The id of the project that is open. */
-export async function currentProjectId(page: Page): Promise<string> {
-  const id = await page.evaluate(async () => (await window.electronAPI.projects.getCurrent())?.id ?? null);
-  if (!id) throw new Error('No project is open');
-  return id;
 }
 
 /** Look up swimlane IDs by name and role. */

@@ -6,8 +6,8 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileOf, specsNamed } from './files.mjs';
-import { casesIn, isRust, partsOf, RUST_FOLDERS, tierOf } from './rust-screens.mjs';
+import { fileOf, helpersOf, specsNamed } from './files.mjs';
+import { aroundEndToEnd, casesIn, isRust, partsOf, RUST_FOLDERS, tierOf } from './rust-screens.mjs';
 
 const REPOSITORY = 'Kangentic/kangentic-rust';
 /** The name of `.github/workflows/rust-part.yml`, and of the artifact that its last job keeps. */
@@ -28,14 +28,16 @@ export function pairOf(word, { specs, groups }) {
 const asGit = (root, args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim();
 
 /**
- * Which text the files of a pair have, as Git names it: the old one, the new one with its parts, and the seeds that these take in. Git gives
- * a file the same name on Windows, where its lines can end in another way.
+ * Which text the files of a pair have, as Git names it: the old one, the new one with its parts, the seeds that these take in, and for an end
+ * to end file the helpers of both kinds, which hold most of what it waits for. Git gives a file the same name on Windows, where its lines can
+ * end in another way.
  */
 export function versionsOf(root, pair) {
   const parts = partsOf(root, path.posix.basename(pair.new, '.rs'), RUST_FOLDERS[tierOf(pair.new)]);
   const seeds = parts.flatMap((part) => [...fs.readFileSync(path.join(root, part), 'utf8').matchAll(/include_str!\(\s*"([^"]+)"/g)]
     .map((match) => path.posix.join(path.posix.dirname(part), match[1])));
-  const files = [fileOf(pair.old), ...parts, ...new Set(seeds)];
+  const helpers = tierOf(pair.new) === 'e2e' ? [...helpersOf(root, 'e2e'), ...aroundEndToEnd(root)] : [];
+  const files = [fileOf(pair.old), ...parts, ...new Set(seeds), ...helpers.map((file) => path.relative(root, file).replaceAll('\\', '/')).sort()];
   const names = asGit(root, ['hash-object', '--', ...files]).split('\n');
   return Object.fromEntries(files.map((file, place) => [file, names[place].trim()]));
 }

@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 
 use crate::agents::settings;
 use crate::board::{
-    column_id, create_project, create_task, dismiss_onboarding, move_task, project_id, task_id,
-    wait_for_board,
+    column_id, create_project, create_task, dismiss_onboarding, move_task, pick_prompt, project_id,
+    task_id, wait_for_board,
 };
 use crate::expect::{expect, poll};
 use crate::folders::{Data, Project, git};
@@ -16,7 +16,7 @@ use crate::locator::{Find, Locator};
 use crate::page::Page;
 use crate::processes::{all, command_of, end, is_running, variables_of};
 use crate::program::{App, Start, is_port};
-use crate::recorder::{Launch, Recorder};
+use crate::recorder::{Launch, Recorder, value_after};
 use crate::runner::File;
 use crate::sessions::wait_for_task_session;
 use crate::steps::set_timeout;
@@ -150,17 +150,10 @@ impl Run {
         App::start_with(&self.data, &how)
     }
 
-    /// Starts the program for the first time, and opens the project.
+    /// Starts the program and opens the project. After the first time it finds the settings as the last one left them, because they hold which
+    /// windows were open.
     #[track_caller]
-    fn first_start(&self) -> App {
-        let app = self.start();
-        create_project(&app, &self.project);
-        app
-    }
-
-    /// Starts it on what the last one kept. The settings stay as they are, because they hold which windows were open.
-    #[track_caller]
-    fn start_again(&self) -> App {
+    fn start_in_project(&self) -> App {
         let app = self.start();
         create_project(&app, &self.project);
         app
@@ -280,16 +273,10 @@ impl Run {
     }
 }
 
-/// What stands behind this flag.
-fn value_after<'a>(arguments: &'a [String], flag: &str) -> Option<&'a str> {
-    let place = arguments.iter().position(|argument| argument == flag)?;
-    arguments.get(place + 1).map(String::as_str)
-}
-
 fn comes_back_after_a_hard_end() {
     set_timeout(240_000);
     let run = Run::new("terminals-killed");
-    let app = run.first_start();
+    let app = run.start_in_project();
     let page = app.page();
     let project = project_id(&page);
     start_first_terminal(&page);
@@ -328,7 +315,7 @@ fn comes_back_after_a_hard_end() {
     run.forget(conversation_of(gone));
     let before = run.launches().len();
 
-    let app = run.start_again();
+    let app = run.start_in_project();
     let page = app.page();
     let restored = wait_for_terminal(&page, A_RESTART);
     assert_eq!(
@@ -346,11 +333,11 @@ fn comes_back_after_a_hard_end() {
     assert_eq!(started.len(), 1);
     let arguments = &started[0].args;
     assert_eq!(
-        value_after(arguments, "--resume"),
+        value_after(arguments, &["--resume"]),
         Some(conversation_of(kept))
     );
-    assert_eq!(value_after(arguments, "--model"), Some("sonnet"));
-    assert_eq!(value_after(arguments, "--effort"), Some("high"));
+    assert_eq!(value_after(arguments, &["--model"]), Some("sonnet"));
+    assert_eq!(value_after(arguments, &["--effort"]), Some("high"));
     // Earlier drops a conversation that Claude has no more, and never lists one that runs.
     let earlier = earlier(&page, &project);
     assert!(earlier.is_empty(), "{earlier:?}");
@@ -359,7 +346,7 @@ fn comes_back_after_a_hard_end() {
 fn opens_the_panel_only_when_it_was_open() {
     set_timeout(330_000);
     let run = Run::new("terminals-panel-reopen");
-    let app = run.first_start();
+    let app = run.start_in_project();
     let page = app.page();
     let project = project_id(&page);
     start_first_terminal(&page);
@@ -373,7 +360,7 @@ fn opens_the_panel_only_when_it_was_open() {
     comes_back_behind_a_closed_panel(&run, &project, &terminal);
 
     // The panel was open, so it opens over the terminal.
-    let app = run.start_again();
+    let app = run.start_in_project();
     let page = app.page();
     wait_for_terminal(&page, A_RESTART);
     expect(&windows(&page)).timeout(20_000).to_have_count(1);
@@ -388,7 +375,7 @@ fn opens_the_panel_only_when_it_was_open() {
 /// The panel was closed, so the terminal comes back and nobody sees it until the panel opens. It is left open.
 #[track_caller]
 fn comes_back_behind_a_closed_panel(run: &Run, project: &str, terminal: &Terminal) {
-    let app = run.start_again();
+    let app = run.start_in_project();
     let page = app.page();
     let restored = wait_for_terminal(&page, A_RESTART);
     wait_for_the_restore(&page, project);
@@ -407,7 +394,7 @@ fn comes_back_behind_a_closed_panel(run: &Run, project: &str, terminal: &Termina
 #[track_caller]
 fn stays_closed_over_nothing(run: &Run, project: &str) {
     let before = run.launches().len();
-    let app = run.start_again();
+    let app = run.start_in_project();
     let page = app.page();
     wait_for_the_restore(&page, project);
     let rows = terminals(&page);
@@ -441,7 +428,7 @@ fn save_prompt(run: &Run, page: &Page, name: &str, body: &str) -> String {
 fn sends_a_prompt_once() {
     set_timeout(150_000);
     let run = Run::new("terminals-prompt-once");
-    let app = run.first_start();
+    let app = run.start_in_project();
     let page = app.page();
     let body = "Read the changes.\nThen say what is left.";
     let prompt = save_prompt(&run, &page, "What is left", body);
@@ -450,19 +437,14 @@ fn sends_a_prompt_once() {
         let with_it = launches.filter(|launch| launch.args.iter().any(|argument| argument == body));
         with_it.count()
     };
-    let pick = || {
-        page.get_by_test_id("board-prompts-picker").click();
-        page.get_by_test_id(&format!("board-prompt-option-{prompt}"))
-            .click();
-    };
 
-    pick();
+    pick_prompt(&page, &prompt);
     let first = wait_for_terminal(&page, A_START);
     poll(sent).timeout(30_000).to_be(1);
     press_panel_keys(&page);
     expect(&windows(&page)).to_have_count(0);
 
-    pick();
+    pick_prompt(&page, &prompt);
     let both = wait_for_terminals(&page, 2, A_START);
     expect(&windows(&page)).timeout(15_000).to_have_count(2);
     poll(sent).timeout(30_000).to_be(2);
@@ -480,7 +462,7 @@ fn starts_anew_on_another_branch() {
     set_timeout(150_000);
     let run = Run::new("terminals-branch-pick");
     git(run.project.path(), &["branch", "develop"]);
-    let app = run.first_start();
+    let app = run.start_in_project();
     let page = app.page();
     let project = project_id(&page);
     start_first_terminal(&page);
@@ -589,7 +571,7 @@ fn keeps_the_task_windows() {
     set_timeout(240_000);
     let run = Run::new("terminals-workspace");
     let other = Project::new("terminals-workspace-other");
-    let app = run.first_start();
+    let app = run.start_in_project();
     let page = app.page();
     let project = project_id(&page);
     let tasks = open_task_windows(&page);

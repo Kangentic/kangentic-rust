@@ -19,7 +19,7 @@
  *   --devtools      plays both with the tools for developers, which the `devtools-*` and the terminal files need
  *   --date <date>   the day the screen tests live on, such as 2027-01-02T10:30. Without it they all live on SCREEN_DATE
  *   --quick         ends a step after 5 seconds that has no time of its own, for screens that have not all joined
- *   --vm <folder>   writes a folder with all a clean Windows needs to play every file
+ *   --vm <folder>   writes a folder with all a clean Windows needs to play the end to end files in TypeScript
  *
  * It prints one line per case: `passed`, `failed`, `needs the VM` or `left out`. A run saves each file as it ends,
  * and the next one goes on from there. Everything is under `dist/port-spec/`.

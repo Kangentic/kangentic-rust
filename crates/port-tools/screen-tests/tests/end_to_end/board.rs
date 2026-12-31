@@ -182,6 +182,14 @@ pub fn drag_task(page: &Page, title: &str, column: &str) {
     pause(500);
 }
 
+/// Runs a saved prompt, as a user picks it in the menu of the board.
+#[track_caller]
+pub fn pick_prompt(page: &Page, prompt: &str) {
+    page.get_by_test_id("board-prompts-picker").click();
+    page.get_by_test_id(&format!("board-prompt-option-{prompt}"))
+        .click();
+}
+
 /// The id of the project that is open.
 #[track_caller]
 pub fn project_id(page: &Page) -> String {

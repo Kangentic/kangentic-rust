@@ -7,16 +7,16 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::agents::settings;
-use crate::board::{create_project, dismiss_onboarding, wait_for_board};
+use crate::board::{create_project, dismiss_onboarding, pick_prompt, wait_for_board};
 use crate::expect::{expect, poll};
 use crate::folders::{Data, Project};
 use crate::locator::{Find, pattern};
 use crate::page::Page;
 use crate::program::{App, Start};
+use crate::recorder::{Prompted, starts_with};
 use crate::runner::File;
 use crate::steps::pause;
 
@@ -29,33 +29,14 @@ const PROMPT: &str = "e2e-board-prompt";
 const TEXT_ONE: &str = "Keep \"quoted words\" and a $42 budget.\nCheck the résumé and café.";
 const TEXT_TWO: &str = "Use the second board.\nKeep this second line.";
 
-/// What the mock writes down about each of its starts.
-#[derive(Debug, Deserialize)]
-struct Launch {
-    cwd: PathBuf,
-    prompt: Option<String>,
-    resumed: bool,
-}
-
-/// The starts with this prompt.
-fn launches(file: &Path, text: &str) -> Vec<Launch> {
-    let lines = fs::read_to_string(file).expect("the starts of the agent");
-    // The agent may be in the middle of a line.
-    lines
-        .lines()
-        .filter_map(|line| serde_json::from_str::<Launch>(line).ok())
-        .filter(|launch| launch.prompt.as_deref() == Some(text))
-        .collect()
-}
-
 /// The folder behind all links. The port keeps a link where a test made its project.
 fn real(folder: &Path) -> PathBuf {
     fs::canonicalize(folder).expect("a folder that is there")
 }
 
 /// Whether there was one start, a new one, in this project.
-fn is_one_in(launches: &[Launch], project: &Project) -> bool {
-    matches!(launches, [only] if !only.resumed && real(&only.cwd) == real(project.path()))
+fn is_one_in(starts: &[Prompted], project: &Project) -> bool {
+    matches!(starts, [only] if !only.resumed && real(&only.cwd) == real(project.path()))
 }
 
 /// Saves the prompt with this text for the project that is open, and gives back what the program says of it.
@@ -73,12 +54,6 @@ fn save_prompt(page: &Page, project: &Project, text: &str) -> Value {
         }",
         json!({ "folder": project.path(), "id": PROMPT, "text": text }),
     )
-}
-
-fn pick_prompt(page: &Page) {
-    page.get_by_test_id("board-prompts-picker").click();
-    page.get_by_test_id(&format!("board-prompt-option-{PROMPT}"))
-        .click();
 }
 
 fn runs_in_its_own_project() {
@@ -103,10 +78,10 @@ fn runs_in_its_own_project() {
         assert_eq!(saved["persisted"], true);
     }
 
-    pick_prompt(&page);
+    pick_prompt(&page, PROMPT);
     let terminal = page.get_by_test_id("command-terminal-window");
     expect(&terminal).to_have_count(1);
-    poll(|| launches(&file, TEXT_ONE)).until(|launches| is_one_in(launches, &one));
+    poll(|| starts_with(&file, TEXT_ONE)).until(|starts| is_one_in(starts, &one));
     let pane = terminal.get_by_test_id("command-bar-terminal-pane");
     expect(&pane).to_have_attribute("data-session-id", pattern(r"\S", ""));
     let first = pane.get_attribute("data-session-id").unwrap_or_default();
@@ -117,13 +92,13 @@ fn runs_in_its_own_project() {
     expect(&pane).to_have_attribute("data-session-id", &first);
     // Long enough for a second start to have written its line.
     pause(2_000);
-    assert_eq!(launches(&file, TEXT_ONE).len(), 1);
+    assert_eq!(starts_with(&file, TEXT_ONE).len(), 1);
 
     app.open_by_path(two.path());
     page.reload();
     wait_for_board(&page);
-    pick_prompt(&page);
-    poll(|| launches(&file, TEXT_TWO)).until(|launches| is_one_in(launches, &two));
+    pick_prompt(&page, PROMPT);
+    poll(|| starts_with(&file, TEXT_TWO)).until(|starts| is_one_in(starts, &two));
     expect(&terminal).to_have_count(1);
     expect(&pane)
         .not()

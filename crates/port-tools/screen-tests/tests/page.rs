@@ -206,9 +206,13 @@ struct Tab {
 
 impl Tab {
     fn hear_out(&self) {
-        // A program can have closed its page, and then nobody can ask it.
+        // A program can have closed its page, and then nobody can ask it. One that still answers has something to say.
         if let Err(error) = self.inner.hear_out(PATIENCE)
-            && self.context.is_some()
+            && (self.context.is_some()
+                || self
+                    .inner
+                    .evaluate("() => true", &Value::Null, PATIENCE)
+                    .is_ok())
         {
             let words = format!("nobody knows all that the page said: {error}");
             SAID.with(|said| {

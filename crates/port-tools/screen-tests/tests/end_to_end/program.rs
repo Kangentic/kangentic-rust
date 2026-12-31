@@ -168,10 +168,15 @@ impl App {
     #[track_caller]
     fn wait_for_page(&self) -> Page {
         let end = Instant::now() + LOAD.min(left());
+        let mut why = String::new();
         loop {
             let open = match &self.program {
                 Program::Port(port) => port.pages(),
-                Program::Original(original) => must("the open pages", original.pages()),
+                // A busy one can be too slow for one question, so it is asked again.
+                Program::Original(original) => original.pages().unwrap_or_else(|error| {
+                    why = error;
+                    Vec::new()
+                }),
             };
             let known: Vec<String> = self
                 .pages
@@ -187,8 +192,20 @@ impl App {
                 }
                 return Page::of_program(new, is_port());
             }
-            assert!(Instant::now() < end, "no window opened");
+            assert!(
+                Instant::now() < end,
+                "no window opened. {why}\nThe program said:\n{}",
+                self.said()
+            );
             std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    /// The last of what the program printed.
+    fn said(&self) -> String {
+        match &self.program {
+            Program::Port(port) => port.said(),
+            Program::Original(original) => original.said(),
         }
     }
 
@@ -207,11 +224,12 @@ impl App {
     /// Ends the program as its user does, and waits until it is gone.
     pub fn close(self) {}
 
-    /// Ends the program, and claims that its process is gone. For a test that then opens its database, or starts the next on its data.
+    /// Ends the program, and claims that its process is gone, and the core of the port too, which outlives its window. For a test that then
+    /// opens its database, or starts the next on its data.
     #[track_caller]
-    pub fn close_until_gone(self) {
+    pub fn close_until_gone(mut self) {
         let process = self.process();
-        self.close();
+        must("the end of the program", apart(OUTSIDE, || self.end()));
         poll(|| is_running(process)).timeout(10_000).to_be(false);
     }
 
@@ -232,12 +250,16 @@ impl App {
         }
     }
 
-    fn end(&mut self) {
+    /// Ends it, or says why its core may still run. Only the first call does something.
+    fn end(&mut self) -> Result<(), String> {
         // A page of a failed case takes its picture as it goes, so the pages go first.
         self.pages.borrow_mut().clear();
         match &self.program {
             Program::Port(port) => port.close(),
-            Program::Original(original) => original.close(),
+            Program::Original(original) => {
+                original.close();
+                Ok(())
+            }
         }
     }
 }
@@ -245,7 +267,9 @@ impl App {
 impl Drop for App {
     fn drop(&mut self) {
         // The case that owned it can have used up its time. Nothing in it panics.
-        apart(OUTSIDE, || self.end());
+        if let Err(error) = apart(OUTSIDE, || self.end()) {
+            eprintln!("{error}");
+        }
     }
 }
 
@@ -300,9 +324,13 @@ pub fn prove() {
             &std::env::temp_dir().join(format!("end-to-end-proof-{}", std::process::id())),
         );
         let refused = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| App::start(&data)));
+        // Without the look at the container it would fail too, but for another reason.
+        let words = refused
+            .err()
+            .and_then(|panic| panic.downcast::<String>().ok());
         assert!(
-            refused.is_err(),
-            "a program started outside of the test container"
+            words.is_some_and(|words| words.contains("port-box.mjs")),
+            "nothing refused a program outside of the test container"
         );
         assert!(!data.path().join("config.json").exists());
     }

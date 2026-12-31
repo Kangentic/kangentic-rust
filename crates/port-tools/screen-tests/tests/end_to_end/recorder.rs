@@ -1,6 +1,6 @@
 //! An agent that writes down each of its starts, and is its mock otherwise.
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 use serde_json::json;
@@ -12,6 +12,32 @@ use crate::folders::{Data, mock};
 pub struct Launch {
     pub pid: u32,
     pub args: Vec<String>,
+}
+
+/// What stands behind the first of these flags.
+pub fn value_after<'a>(arguments: &'a [String], flags: &[&str]) -> Option<&'a str> {
+    let place = arguments
+        .iter()
+        .position(|argument| flags.contains(&argument.as_str()))?;
+    arguments.get(place + 1).map(String::as_str)
+}
+
+/// What the mock of Claude itself writes about a start, into the file that `MOCK_CLAUDE_LAUNCH_RECORD` names.
+#[derive(Debug, Deserialize)]
+pub struct Prompted {
+    pub cwd: PathBuf,
+    prompt: Option<String>,
+    pub resumed: bool,
+}
+
+/// The starts with this prompt.
+pub fn starts_with(file: &Path, prompt: &str) -> Vec<Prompted> {
+    let text = fs::read_to_string(file).expect("the starts of the agent");
+    // The agent may be in the middle of a line.
+    text.lines()
+        .filter_map(|line| serde_json::from_str::<Prompted>(line).ok())
+        .filter(|start| start.prompt.as_deref() == Some(prompt))
+        .collect()
 }
 
 pub struct Recorder {

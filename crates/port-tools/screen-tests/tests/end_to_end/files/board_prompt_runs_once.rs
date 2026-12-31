@@ -5,17 +5,15 @@
 //!
 //! The prompt lies in the file that the board shares, `kangentic.json`. `board_prompts.rs` has the same for a prompt in the older form.
 use std::fs;
-use std::path::Path;
 
-use serde::Deserialize;
 use serde_json::json;
 
 use crate::agents::{Desk, settings};
-use crate::board::{dismiss_onboarding, wait_for_board};
+use crate::board::{dismiss_onboarding, pick_prompt, wait_for_board};
 use crate::expect::{expect, poll};
 use crate::folders::Data;
 use crate::locator::{Find, pattern};
-use crate::page::Page;
+use crate::recorder::starts_with;
 use crate::runner::File;
 use crate::steps::pause;
 
@@ -26,23 +24,6 @@ pub const FILE: File = File::free(&[(
 
 const NAME: &str = "Review this board";
 const TEXT: &str = "Keep \"quoted words\" and a $42 budget.\nCheck the second line.";
-
-/// What the mock writes down about each of its starts.
-#[derive(Debug, Deserialize)]
-struct Start {
-    prompt: Option<String>,
-    resumed: bool,
-}
-
-/// The starts with this prompt.
-fn starts(file: &Path) -> Vec<Start> {
-    let text = fs::read_to_string(file).expect("the starts of the agent");
-    // The agent may be in the middle of a line.
-    text.lines()
-        .filter_map(|line| serde_json::from_str::<Start>(line).ok())
-        .filter(|start| start.prompt.as_deref() == Some(TEXT))
-        .collect()
-}
 
 /// Saves the prompt for the whole team, and gives back its id.
 fn save_prompt(desk: &Desk) -> String {
@@ -59,12 +40,6 @@ fn save_prompt(desk: &Desk) -> String {
         }",
         json!({ "folder": desk.project.path(), "name": NAME, "text": TEXT }),
     )
-}
-
-fn pick_prompt(page: &Page, id: &str) {
-    page.get_by_test_id("board-prompts-picker").click();
-    page.get_by_test_id(&format!("board-prompt-option-{id}"))
-        .click();
 }
 
 fn runs_once() {
@@ -88,7 +63,8 @@ fn runs_once() {
     pick_prompt(page, &id);
     let terminal = page.get_by_test_id("command-terminal-window");
     expect(&terminal).to_have_count(1);
-    poll(|| starts(&file)).until(|starts| matches!(starts.as_slice(), [only] if !only.resumed));
+    poll(|| starts_with(&file, TEXT))
+        .until(|starts| matches!(starts.as_slice(), [only] if !only.resumed));
     let pane = terminal.get_by_test_id("command-bar-terminal-pane");
     expect(&pane).to_have_attribute("data-session-id", pattern(r"\S", ""));
     let session = pane.get_attribute("data-session-id").unwrap_or_default();
@@ -99,5 +75,5 @@ fn runs_once() {
     expect(&pane).to_have_attribute("data-session-id", session);
     // Long enough for a second start to have written its line.
     pause(2_000);
-    assert_eq!(starts(&file).len(), 1);
+    assert_eq!(starts_with(&file, TEXT).len(), 1);
 }

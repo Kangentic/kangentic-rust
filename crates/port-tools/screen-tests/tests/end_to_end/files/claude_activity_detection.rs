@@ -49,6 +49,11 @@ fn has_our_hooks() {
     create_task(&desk.page, title, "Check hooks in merged settings");
     drag_task(&desk.page, title, "Code Review");
     wait_for_scrollback(&desk.page, "MOCK_CLAUDE_SESSION:", 15_000);
+    // It works at once in this column too, though nobody calls it one for agents.
+    let session = wait_for_session_of(&desk.page, title, 10_000);
+    poll(|| activity(&desk.page).remove(&session))
+        .timeout(10_000)
+        .to_be(Some("thinking".to_owned()));
 
     let file = present(
         desk.newest_of_sessions("settings.json"),

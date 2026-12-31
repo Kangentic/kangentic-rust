@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { chosenSpecs, otherCases, readArguments } from '../../scripts/port-spec.mjs';
 import { allSpecs, fileOf, isRustOnly, specOf, specsForTexts, specsNamed, textOf } from '../../scripts/port-spec/files.mjs';
 import { listCases, openResults } from '../../scripts/port-spec/results.mjs';
-import { casesIn, chromiumProgram, isRust, partsOf, RUST_FOLDERS, RUST_SCREENS, rustTextKey } from '../../scripts/port-spec/rust-screens.mjs';
+import { casesIn, chromiumProgram, isRust, partsOf, RUST_FOLDERS, RUST_PROGRAM, RUST_SCREENS, rustTextKey } from '../../scripts/port-spec/rust-screens.mjs';
 import { joined, listLines, pairOf, runProblem, versionsOf, whyItStays, WORKFLOW } from '../../scripts/port-spec/proof.mjs';
 import {
   cannotProve, compareBroken, countProblems, COUNTS, differentNames, explained, judge, moveProven, namesInLists, NO_BREAK, readArguments as readProofArguments, renamed, roundProblems,
@@ -103,7 +103,8 @@ describe('screen tests in Rust', () => {
     const specs = allSpecs(ROOT).filter(isRust);
     expect(specs).toContain('ui/segmented_control.rs');
     expect(listCases(ROOT, ['ui/segmented_control.rs']).get('ui/segmented_control.rs')).toHaveLength(10);
-    expect(COPIED).toContain(RUST_SCREENS);
+    // The folder for a virtual machine lists the files of both tiers too.
+    expect(COPIED).toEqual(expect.arrayContaining(Object.values(RUST_FOLDERS)));
   });
 
   it('plays a file again when it, its seed, the base or the engine has changed, and not for another file', () => {
@@ -401,10 +402,9 @@ describe('screen tests in Rust', () => {
 
     it('moves what a run has proven, and takes no file by its name', () => {
       expect(readProofArguments(['--move', '123'])).toMatchObject({ move: '123' });
-      for (const words of [['--move'], ['--move', 'toast'], ['--move', '123', 'toast'], ['toast', '--move', '123'], ['--move', '123', '--only', 'no push arrives']]) {
+      for (const words of [['--move'], ['--move', 'toast'], ['--move', '123', 'toast'], ['toast', '--move', '123'], ['--move', '123', '--write', 'x.json']]) {
         expect(() => readProofArguments(words), words.join(' ')).toThrow('--move takes');
       }
-      expect(() => readProofArguments(['toast', '--only', 'no push arrives', '--write', 'x.json'])).toThrow('nothing is proven');
       expect(() => readProofArguments(['toast', '--rounds', '1'])).toThrow('There is no option');
       expect(readProofArguments(['devtools-page', '--devtools'])).toMatchObject({ words: ['devtools-page'], devtools: true });
       expect(() => readProofArguments([])).toThrow('Name a file');
@@ -465,6 +465,27 @@ describe('screen tests in Rust', () => {
           const text = fs.readFileSync(path.join(folder, name), 'utf8');
           write(name, `${text}// more\n`);
           expect(whyItStays({ versions: before }, versionsOf(folder, pair)), name).toBe(`not the version that was proven: ${name}`);
+          write(name, text);
+        }
+      });
+
+      it('knows an end to end file by the helpers of both kinds too', () => {
+        const whole = { old: 'e2e/toast-behavior.spec.ts', new: 'e2e/toast_behavior.rs' };
+        write('tests/app/end-to-end/toast-behavior.spec.ts', 'old');
+        write('tests/app/end-to-end/helpers.ts', 'old');
+        write(`${RUST_FOLDERS.e2e}/toast_behavior.rs`, FILE);
+        write(`${RUST_FOLDERS.e2e}/other.rs`, FILE);
+        write(`${RUST_FOLDERS.e2e}/../sessions.rs`, 'one');
+        write(`${RUST_FOLDERS.e2e}/../program/port.rs`, 'one');
+        write(`${RUST_FOLDERS.e2e}/../files.rs`, 'mod toast_behavior;');
+        const before = versionsOf(folder, whole);
+        write(`${RUST_FOLDERS.e2e}/other.rs`, 'other');
+        write(`${RUST_FOLDERS.e2e}/../files.rs`, 'mod toast_behavior; mod other;');
+        expect(whyItStays({ versions: before }, versionsOf(folder, whole))).toBeNull();
+        for (const name of ['tests/app/end-to-end/helpers.ts', `${RUST_PROGRAM}/end_to_end/sessions.rs`, `${RUST_PROGRAM}/end_to_end/program/port.rs`]) {
+          const text = fs.readFileSync(path.join(folder, name), 'utf8');
+          write(name, `${text}// weaker\n`);
+          expect(whyItStays({ versions: before }, versionsOf(folder, whole)), name).toBe(`not the version that was proven: ${name}`);
           write(name, text);
         }
       });

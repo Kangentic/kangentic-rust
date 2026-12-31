@@ -3,6 +3,8 @@
 //! An app has no part in them.
 #[path = "../../../../libraries/browser-page/tests/page.rs"]
 mod page;
+#[path = "../../../../libraries/browser-page/tests/running_browser.rs"]
+mod running_browser;
 
 use crate::counted::take_counted;
 use crate::expect::expect;
@@ -70,6 +72,10 @@ pub const FILE: File = File::free(&[
         closed_under_a_command,
     ),
     ("a browser that has ended answers no more", ended_browser),
+    (
+        "a browser that runs already keeps what it has",
+        taken_browser,
+    ),
     ("an assertion that does not hold fails the case", unmet),
     ("nobody waits until a toast is gone by itself", no_toast),
 ]);
@@ -231,4 +237,8 @@ fn closed_under_a_command() {
 
 fn ended_browser() {
     page::a_browser_that_has_ended_answers_no_more(from_script("PORT_SPEC_CHROMIUM").into());
+}
+
+fn taken_browser() {
+    running_browser::keeps_what_it_has(from_script("PORT_SPEC_CHROMIUM").into());
 }

@@ -83,7 +83,7 @@ Use for: anything that touches a real PTY, real IPC, real session lifecycle, rea
 - One worker on Windows and locally (opens a real Electron window); CI runs it on `ubuntu-24.04` under xvfb, sharded
 - Build required first: `npm run build`
 - Always uses mock CLI fixtures (mock-claude / mock-codex / mock-gemini)
-- Examples: `session-resume.spec.ts`, `terminal-rendering.spec.ts`
+- Examples: `browser-send-roundtrip.spec.ts`, `local-artifacts-view.spec.ts`
 
 ### `crates/port-tools/screen-tests/tests/demo/` and `tests/demo/` (the built web demo in a browser)
 
@@ -164,7 +164,7 @@ The key insight: **PTY scrollback markers can appear before the session is regis
 
 ### Anti-pattern 3: `waitForTerminalOutput` matching previous test's session
 
-`waitForScrollback` / `waitForTerminalOutput` iterates ALL sessions and matches the marker substring. With multiple tests in one file, an EARLIER test's session still has `MOCK_CLAUDE_SESSION:` in its scrollback, so the function returns immediately. Use task-specific scrollback polling instead:
+A wait such as `waitForTerminalOutput` iterates ALL sessions and matches the marker substring. With multiple tests in one file, an EARLIER test's session still has `MOCK_CLAUDE_SESSION:` in its scrollback, so the function returns immediately. Use task-specific scrollback polling instead:
 
 ```ts
 // In helpers.ts: waitForTaskScrollback(page, taskId, marker, timeoutMs)
@@ -382,7 +382,7 @@ import {
   cleanupTestDataDir,
   mockAgentPath,
   setProjectDefaultAgent,
-  waitForScrollback,
+  waitForTaskScrollback,
   waitForRunningSession,
   waitForNoRunningSession,
   getTaskIdByTitle,
@@ -463,7 +463,7 @@ When asked to write or fix a test:
 
 1. **Understand the scenario.** Ask the user clarifying questions if the goal is ambiguous - what behavior are we proving, what's the failure mode you're guarding against?
 2. **Pick the tier.** Apply the decision rule above. Default to the FASTEST tier that can prove the behavior.
-3. **Find the closest existing spec.** Pattern-match. If you're testing PTY lifecycle, look at `session-move-lifecycle.spec.ts`. If you're testing a dialog flow, look at `crates/port-tools/screen-tests/tests/screens/app.rs`. Don't reinvent - inherit structure and helper usage.
+3. **Find the closest existing spec.** Pattern-match. If you're testing PTY lifecycle, look at `crates/port-tools/screen-tests/tests/end_to_end/files/session_move_lifecycle.rs`. If you're testing a dialog flow, look at `crates/port-tools/screen-tests/tests/screens/app.rs`. Don't reinvent - inherit structure and helper usage.
 4. **Use the canonical scaffold** above. Use existing helpers from `helpers.ts` instead of writing new ones.
 5. **Write the test.** Apply the anti-flake patterns. Every wait should be a poll on an observable condition. Document any fixed wait with a comment explaining why. Anchor every assertion to the **intended** behavior (task/PR intent, spec, contract, type) - not to what the current implementation happens to return (see "Deriving Expected Behavior").
 6. **Red-green the test** (self-review-bias guard, distinct from the flake check below). Confirm the test actually catches the failure it claims to: it must **fail when the behavior is wrong** and pass when it is right. Make the wrongness concrete - temporarily mutate the code under test (or assert against the deliberately-wrong value first), observe the red, then restore and observe the green. If the test stays green against a broken implementation, the assertion is wrong (usually it was derived from the implementation, not the intent) - fix the assertion, do not keep a test that cannot fail. For a test that guards a specific reported bug, red = "reproduces the bug on the pre-fix code."
@@ -497,7 +497,7 @@ Before keeping a >10s E2E test, answer these 4 questions:
 
 - `codex-session-id-capture.spec.ts` (kept at 12.2s): Exercises the filesystem scanner → `notifyAgentSessionId` → DB → `--resume <uuid>` pipeline for Codex 0.118, which lacks PTY session headers and hook firing. Answer to #1 is "yes" - the scanner observes real disk state via a timer. Answer to #2 is "yes" - the bug this protects against was a wiring regression where `StatusFileReader` gated the watcher on Claude-only hook state. Kept, but the fixed `waitForTimeout(3000)` + `waitForTimeout(2000)` were replaced with polls on `sessions.list()[i].agent_session_id`.
 
-- `session-resume.spec.ts` "Session Resume across App Restart" (kept at ~9s): Two `_electron.launch()` calls are inherent to the scenario. No unit test can prove "session is resumable after the app is killed and restarted". Answer to #1 is "yes"; answer to #2 is "yes"; cost is justified.
+- `session-resume.spec.ts` (today `session_resume.rs`) "Session Resume across App Restart" (kept at ~9s): Two `_electron.launch()` calls are inherent to the scenario. No unit test can prove "session is resumable after the app is killed and restarted". Answer to #1 is "yes"; answer to #2 is "yes"; cost is justified.
 
 ## When to Delete vs Fix
 
@@ -535,7 +535,7 @@ All unit and UI tests must pass on Linux, even though most developers run Kangen
 
 ## Historical Reference: 2026-04-11 Audit
 
-During the E2E speedup audit, three tests in `terminal-rendering.spec.ts` were deleted after multiple failed fix attempts. Their deletion comments remain in that file as a permanent reference for what NOT to do. Read those comments before writing any new PTY/terminal/dialog test.
+During the E2E speedup audit, three tests in `terminal-rendering.spec.ts` were deleted after multiple failed fix attempts. The file is Rust now. The case above under "Historical example" says what NOT to do.
 
 ## Historical Reference: 2026-05-12 Suite Speed + Consistency Pass
 
