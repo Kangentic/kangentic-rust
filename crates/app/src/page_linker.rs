@@ -16,6 +16,7 @@ use std::process::ExitCode;
 use std::thread;
 
 use kangentic_page_patch::{EMPTY_MODULE, Files, FirstBuild, PatchError, needed};
+use kangentic_shared_domain::missing_file::is_not_found;
 
 use crate::compiler::{live_folder, pass_on};
 use crate::page_step::{exit_code, say};
@@ -180,7 +181,7 @@ fn forget_archives(folder: &Path, libraries: &Path) -> io::Result<()> {
         let is_whole = match fs::read_to_string(folder.join(format!("rlibs-{number}.txt"))) {
             Ok(list) => named_as_cargo(&list, libraries).is_none(),
             // `dx` writes the list once the page is linked, so that build was cut off. Nobody knows what its archive lacks.
-            Err(error) if error.kind() == io::ErrorKind::NotFound => false,
+            Err(error) if is_not_found(&error) => false,
             Err(error) => return Err(error),
         };
         if !is_whole {
