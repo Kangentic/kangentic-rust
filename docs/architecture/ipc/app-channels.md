@@ -291,7 +291,7 @@ The app sends no usage analytics, which 0.74.0 did. It sends error reports only 
 | `updater:releaseHistory` | invoke | Published releases for the Updates page's Earlier releases, newest first, from GitHub's releases list, fetched once per run and again only when a newer version appears. A failure answers `{ ok: false }` and is not cached, so a later call fetches again |
 | `updater:status` | push | Every `UpdateStatus` change, to the main window. |
 
-The app does not update itself yet: a check finds no update, so there is none to install. 0.74.0 installed updates. The release history still loads.
+An app built from this repository has no such file, so a check finds no update and there is none to install. The release history still loads. See [Updates](../../releases/deployment.md#updates).
 
 ## Leftover processes (4 channels)
 | Channel | Pattern | Purpose |

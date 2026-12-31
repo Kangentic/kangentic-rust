@@ -147,7 +147,8 @@ async function quit() {
 /** The window first, because one whose core has gone starts another. */
 async function stop() {
   await quit();
-  run(programOf(installed), ['stop']);
+  // With the variables of the trial. Without them it looks for the core of another data folder, and finds none.
+  execFileSync(programOf(installed), ['stop'], { env, stdio: 'inherit', timeout: LONGEST_CALL_MS });
   await until('the app to end', () => running().length === 0, 60_000);
 }
 

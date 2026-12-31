@@ -141,7 +141,7 @@ The app rail runs down the left edge of the window, beside the sidebar. Each ite
 | **Graph** | Opens the [Knowledge Graph](knowledge-graph.md#knowledge-graph). |
 | **Usage** | Opens [Usage Stats](agent-monitor.md#usage-stats-dashboard). |
 | **Workflows** | Opens the [Workflows page](workflows.md). Its icon moves while a workflow works. |
-| **Update** | Opens the Updates page: the update status and the release notes. The app does not update itself yet, so no update is found. |
+| **Update** | Opens the Updates page: the update status and the release notes. An app built from this repository never finds an update. |
 | **News** | Opens [Announcements](#announcements). Its badge counts the ones you have not read. |
 | **Settings** | Opens [Settings](settings.md) as a drawer beside the rail. The rail stays live while it is open: any other item closes Settings and goes there. |
 
