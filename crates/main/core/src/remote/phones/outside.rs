@@ -400,6 +400,18 @@ mod tests {
             failed.as_deref(),
             Some("this project's host is not available")
         );
+
+        let hides_projects = desk.ask(|desk| {
+            let database = desk.databases.global().unwrap();
+            let hides = database.execute_batch("ALTER TABLE projects RENAME TO gone");
+            hides.unwrap();
+            Ok(())
+        });
+        hides_projects.await.unwrap();
+        // Nobody knows where it is, so the phone may not hear that the agent has the file.
+        assert!(hosts.path_on_host(&project, &upload).is_some());
+        let copied = hosts.copy_to_host(&project, &upload).await;
+        assert!(!matches!(copied, Ok(None)));
         desk.finish().await;
     }
 

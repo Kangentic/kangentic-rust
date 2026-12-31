@@ -284,9 +284,18 @@ async fn an_agent_whose_session_is_not_there_has_no_yes_of_the_owner() {
     std::fs::write(checkout.join("lid.txt"), "round\n").unwrap();
     git(&checkout, &["add", "lid.txt"]);
     let back = json!({ "taskId": task.id, "column": "To Do" });
+    let (told, _) = agent.call("kangentic_move_task", back.clone()).await;
+    assert!(told.contains("work: 1 uncommitted file."), "{told}");
+    // A task that does not know where its branch began is compared with the project's branch.
+    cell(&desktop, "UPDATE tasks SET resolved_base_branch = NULL").await;
+    git(&checkout, &["commit", "-q", "-m", "lid"]);
     let (told, _) = agent.call("kangentic_move_task", back).await;
-    let words = "has running work: 1 uncommitted file.";
-    assert!(told.contains(words), "{told}");
+    assert!(told.contains("1 commit on work not on main."), "{told}");
+    let page = folder.join("lid.html").display().to_string();
+    std::fs::write(&page, "<p>round</p>").unwrap();
+    let page = json!({ "taskId": task.id, "path": page, "name": "Lid" });
+    let told = agent.does("kangentic_artifact_save", page).await;
+    assert!(told.contains("to save the next version."), "{told}");
     let rule = json!({ "action": "add", "rule": "Use one accent color", "summary": "One color" });
     let (told, _) = agent.call("kangentic_design_guide", rule).await;
     assert!(told.contains("This session has neither."), "{told}");

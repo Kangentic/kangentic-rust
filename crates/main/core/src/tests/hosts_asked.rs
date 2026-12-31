@@ -102,6 +102,24 @@ async fn nothing_of_a_project_on_a_host_starts_on_this_computer() {
     is_refused(hosts.prepare(&input).await);
 }
 
+/// Nobody can tell where a project is then, so nothing of it may run here.
+// runs-here: no host is asked, and the only process is git, in a temp folder
+#[tokio::test]
+async fn projects_that_cannot_be_read_are_not_taken_for_those_of_this_computer() {
+    let desktop = start();
+    let project = desktop.project_path().await;
+    let lost = |desk: &Desk| {
+        let sql = "ALTER TABLE projects RENAME TO elsewhere";
+        desk.databases.global()?.execute_batch(sql).unwrap();
+        Ok(desk.hosts.clone())
+    };
+    let hosts = desktop.desk.ask(lost).await.unwrap();
+    let nowhere = hosts.host_of(&project).unwrap().host_id;
+    assert!(kangentic_boards_import_script::ScriptHosts::access(&hosts, &nowhere).is_none());
+    let there = hosts.worktrees()(&project).unwrap();
+    assert!(there.pending_changes(&project, None).await.is_err());
+}
+
 /// To take a file that nobody could read for one that is not there would write an empty board over the team's.
 // runs-here: no host is asked, and the only process is git, in a temp folder
 #[tokio::test]

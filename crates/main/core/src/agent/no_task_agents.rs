@@ -457,3 +457,23 @@ impl DevPortLedger for PortsOfTasks {
         self.ask(|ports| ports.release_by_task_id(task_id));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::artifacts::design_app::gone::gone;
+
+    // runs-here: it makes the parts that know the agents, and starts none of them.
+    #[tokio::test]
+    async fn what_does_not_reach_an_agent_is_in_the_log() {
+        let gone = gone().await;
+        let waiting = WaitingMessages(Rc::clone(&gone.shared.messaging.held));
+        let lines = crate::log::tests::logged(|| {
+            waiting.deliver_after_move(&gone.project.id, "t", "Done", "Hi");
+            logged("the column stays", Err("no room".into()));
+        });
+        for words in ["was not kept: No task found", "the column stays: no room"] {
+            assert!(lines.contains(words), "{lines}");
+        }
+    }
+}

@@ -73,3 +73,34 @@ pub fn census(
         clock: Arc::new(SystemMeasuringClock::default()),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::artifacts::design_app::gone::gone;
+    use kangentic_database::SystemStamps;
+    use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
+
+    // runs-here: it makes the parts that know the agents, and starts none of them.
+    #[tokio::test]
+    async fn a_task_is_at_work_only_in_a_working_column_of_an_open_board() {
+        let gone = gone().await;
+        let (databases, project) = (&gone.desk.databases, &gone.project.id);
+        let [to_do, planning] = [0, 1].map(|place| {
+            let open = databases.project(project).unwrap();
+            let columns = SwimlaneRepository::new(&open, &SystemStamps)
+                .list()
+                .unwrap();
+            let id = &columns[place].id;
+            let task = serde_json::json!({ "title": "t", "description": "", "swimlane_id": id });
+            let task = serde_json::from_value(task).unwrap();
+            let made = TaskRepository::new(&open, &SystemStamps).create(task);
+            made.unwrap().id
+        });
+        let stands = |id: &str| standing(databases, id).unwrap();
+        assert_eq!(stands(&to_do), CensusTaskStanding::Terminal);
+        assert_eq!(stands(&planning), CensusTaskStanding::MidBoard);
+        databases.close_project(project);
+        assert_eq!(stands(&planning), CensusTaskStanding::Unknown);
+    }
+}

@@ -39,3 +39,16 @@ impl UsersShell for SessionsAfar {
             .map_err(|error| BoardError::Other(error.to_string()))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_sign_in_page_that_no_window_can_open_is_an_error() {
+        let panes = std::sync::Arc::new(kangentic_browser_pane::UnavailablePanes);
+        let browser = UsersBrowser(WindowLink::new(panes).0);
+        let refused = browser.open("https://example.com/").await.unwrap_err();
+        assert_eq!(refused.to_string(), "no window is open");
+    }
+}

@@ -122,9 +122,12 @@ mod tests {
     struct Played {
         tells: Vec<ChildEvent>,
         started: Mutex<Vec<SpawnOptions>>,
+        handle: Arc<Handle>,
     }
 
-    struct Handle;
+    /// A program of the terminal host, which ends it there.
+    #[derive(Default)]
+    struct Handle(Mutex<Vec<CliStopMode>>);
 
     impl ChildHandle for Handle {
         fn pid(&self) -> Option<u32> {
@@ -142,6 +145,14 @@ mod tests {
         fn kill(&self, _signal: Signal) -> bool {
             false
         }
+
+        fn is_hosted(&self) -> bool {
+            true
+        }
+
+        fn stop_tree(&self, mode: CliStopMode) {
+            self.0.lock().unwrap().push(mode);
+        }
     }
 
     impl Processes for Played {
@@ -152,7 +163,7 @@ mod tests {
                 tell.send(event.clone()).unwrap();
             }
             Child {
-                handle: Arc::new(Handle),
+                handle: self.handle.clone(),
                 events,
             }
         }
@@ -187,7 +198,7 @@ mod tests {
                 ChildEvent::Exit(status.clone()),
                 ChildEvent::Close(status),
             ],
-            started: Mutex::default(),
+            ..Played::default()
         });
         let scripts = scripts(&processes);
         let invocation = scripts.invocation("/bin/sh", "echo []");
@@ -202,6 +213,16 @@ mod tests {
             by_signal: false,
         };
         assert_eq!(script.next().await, ended);
+    }
+
+    /// A script that hangs may have started other programs, so all of them end.
+    #[test]
+    fn a_script_is_stopped_with_all_it_started() {
+        let processes = Arc::<Played>::default();
+        let scripts = scripts(&processes);
+        let invocation = scripts.invocation("/bin/sh", "sleep 600");
+        scripts.start(invocation, "/projects/one").stop_tree();
+        assert_eq!(*processes.handle.0.lock().unwrap(), [CliStopMode::TreeNow]);
     }
 
     #[tokio::test]

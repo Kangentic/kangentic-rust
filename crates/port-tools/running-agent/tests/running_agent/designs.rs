@@ -2,7 +2,8 @@
 //! guide, a restart of the core between two notes, its ports, the build of the project that it
 //! looks at, and what is left of all that when the task is done and when it is deleted. Then the
 //! same notes where no Design agent is set, and last what goes wrong: an agent that does not start,
-//! one that takes no note, and one whose program has ended.
+//! one that takes no note, and one whose program has ended. After those a page that is published,
+//! an agent that names its conversation itself, and what waits for an agent that is not there yet.
 //!
 //! The expected words are those of `artifact-commands.ts`, `design-roles.ts`,
 //! `design-guide-commands.ts`, `artifact-messages.ts`, `design-serve.ts` and `dev-port-commands.ts`
@@ -17,7 +18,10 @@ use super::agents::{also_in_the_agent, found, type_in_terminal};
 use super::between_agents::tell_hooks;
 use super::columns::{TURN_OVER, heard};
 use super::tools::{Caller, session_of};
-use super::workflows::{PROCESS_BY_CONVERSATION, is_running, process_of};
+use super::workflows::{
+    CHATS, NO_CHAT_YET, PROCESS_BY_CONVERSATION, change_executing, is_running, process_of,
+    write_slow_cursor,
+};
 use super::*;
 
 /// Writes down what each conversation reads in a file of its own. The one file of the other tests
@@ -924,5 +928,195 @@ async fn a_note_never_goes_into_the_shell_that_the_tasks_agent_left() {
         left.as_ref().is_none_or(|one| one["status"] != "running"),
         "{left:?}"
     );
+    core.finish_run().await;
+}
+
+/// The link that Claude's tool answers belongs to the page that was published. It is not one more
+/// link of the task.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_published_page_keeps_the_link_that_the_design_agents_tool_answers() {
+    let mut studio = Studio::open(&[BRIEF]).await;
+    studio.reads(BRIEF).await;
+    first_message_is_sent(&studio.core, &studio.conversation).await;
+    let page = studio.draw("A door");
+    let first = json!({ "path": page, "name": "The door" });
+    let id = id_in(&studio.design.does("kangentic_artifact_save", first).await);
+    let (core, project, task) = (&studio.core, &studio.project, &studio.task);
+    assert_eq!(studio.listed().await[0].published, None);
+
+    let asked = json!({
+        "taskId": task.id, "artifactId": id, "version": 1, "projectId": project.id,
+    });
+    core.send::<local_artifacts::Publish>(asked).await;
+    studio
+        .reads("Make this one call to the Artifact tool:")
+        .await;
+    let mut pushes = core.window.follow::<Pushes>().await.unwrap();
+    let folder = Path::new(&project.path);
+    let settings = folder.join(".kangentic/sessions").join(&studio.session);
+    let settings = fs::read_to_string(settings.join("settings.json")).unwrap();
+    let settings: Value = serde_json::from_str(&settings).unwrap();
+    let link = "https://claude.ai/artifact/0c2d4f5a-1b2c-4d3e-8f90-a1b2c3d4e5f6";
+    let result = json!({
+        "hook_event_name": "PostToolUse", "tool_name": "Artifact",
+        "tool_input": { "action": "publish", "title": "The door" },
+        "tool_response": format!("Published at {link}"),
+    });
+    tell_hooks(folder, &settings, &result);
+
+    // The board reads its cards again.
+    let told = heard(&mut pushes, tasks::OnPrLinkChanged::METHOD).await;
+    assert_eq!(told["projectId"], json!(project.id), "{told}");
+    let ended = heard(&mut pushes, local_artifacts::OnPublishEnded::METHOD).await;
+    let ended = &ended["event"];
+    assert_eq!(ended["outcome"], "published", "{ended}");
+    assert_eq!(ended["url"], link, "{ended}");
+    assert_eq!(ended["artifactId"], json!(id), "{ended}");
+    assert_eq!(ended["taskTitle"], "Fix the door", "{ended}");
+    let published = studio.listed().await.remove(0).published.unwrap();
+    assert_eq!(published.url, link);
+    let cards = core.ask("task:list", json!({ "swimlaneId": null })).await;
+    let mut cards = cards.as_array().unwrap().iter();
+    let card = cards.find(|card| card["id"] == json!(task.id)).unwrap();
+    let of_the_page = &card["local_artifacts"][0]["published"]["url"];
+    assert_eq!(*of_the_page, link, "{card}");
+    assert_eq!(card["artifacts"], json!([]), "{card}");
+    studio.core.finish_run().await;
+}
+
+/// Cursor makes the id of a conversation, and the app writes its hooks and tools into the project's
+/// own files. A task that is done while its Design agent starts gets no agent, and the files are as
+/// before.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_design_agent_that_names_its_conversation_does_not_start_for_a_task_that_is_done() {
+    let test_box = TestBox::here().unwrap();
+    let mut core = AgentRun::begin_as(test_box, "cursor", write_slow_cursor).await;
+    core.set(json!({ "artifacts": { "designAgent": { "agent": "cursor" } } }))
+        .await;
+    // So that the Design agent is the only one.
+    change_executing(&core, json!({ "auto_spawn": false })).await;
+    let project = core.project().await;
+    // What only the app writes into each: the variable of its hooks, and its server's name.
+    let is_ours = |(name, sign): (&str, &str)| {
+        let file = Path::new(&project.path).join(".cursor").join(name);
+        fs::read_to_string(file).is_ok_and(|text| text.contains(sign))
+    };
+    let files = [
+        ("hooks.json", "KANGENTIC_EVENTS_PATH_INTERACTIVE"),
+        ("mcp.json", "\"kangentic\""),
+    ];
+    let chats = || -> Vec<String> {
+        let chats = fs::read_to_string(core.folder.path().join(CHATS)).unwrap_or_default();
+        chats.lines().map(str::to_owned).collect()
+    };
+    let not_yet = core.folder.path().join(NO_CHAT_YET);
+
+    let task = core.working_task().await;
+    let of_the_task = json!({ "taskId": task.id, "projectId": project.id });
+    let canvas = core
+        .send::<local_artifacts::NewCanvas>(of_the_task.clone())
+        .await;
+    fs::write(&not_yet, "").unwrap();
+    core.send::<local_artifacts::WarmAgent>(of_the_task).await;
+    until("a conversation is asked for", LIMIT, || chats().len() == 1).await;
+    let calling_off = async {
+        found("the card is on its way to Done", async || {
+            (!core.is_in(&task.id, "Executing").await).then_some(())
+        })
+        .await;
+        // It is refused as soon as the start is called off. One that comes before that waits for
+        // the start, which then is called off long before this wait is over.
+        let note = try_notes(&core, &project, &task, &canvas.id, "Make it blue.");
+        if let Ok(answer) = timeout(Duration::from_secs(5), note).await {
+            let moved_on = "The task moved on before its Design agent started.";
+            assert_eq!(answer.unwrap_err(), moved_on);
+        }
+        fs::remove_file(&not_yet).unwrap();
+    };
+    tokio::join!(core.move_to(&task.id, "Done"), calling_off);
+    until("the project's files are as before", LIMIT, || {
+        files.map(is_ours) == [false, false]
+    })
+    .await;
+
+    let task = core.working_task().await;
+    let of_the_task = json!({ "taskId": task.id, "projectId": project.id });
+    core.send::<local_artifacts::WarmAgent>(of_the_task).await;
+    until("the next Design agent has started", LIMIT, || {
+        core.started_with("--resume=") > 0
+    })
+    .await;
+    assert_eq!(chats().len(), 2);
+    let its_own = format!("--resume={}", chats()[1]);
+    assert_eq!(core.started_with(&its_own), 1);
+    // Nothing was started for the task that is done.
+    assert_eq!(core.started_with("--resume="), 1);
+    assert_eq!(files.map(is_ours), [true, true]);
+    core.finish_run().await;
+}
+
+/// A second press of Edit asks for the same thing again, and the next agent gets one copy. A note
+/// that comes while that agent starts is typed when the agent is there. In Done nothing is held.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn an_edit_pressed_twice_waits_once_and_a_note_to_an_agent_that_starts_comes_after_it() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    also_in_the_agent(&core, STARTS_BADLY);
+    let project = core.project().await;
+    let (task, own) = task_with_agent(&core, &project).await;
+    core.agent_with("Fix the door").await;
+    let picture = Path::new(&project.path).join("door.png");
+    fs::write(&picture, b"picture").unwrap();
+    let asked = json!({ "path": picture, "name": "The door" });
+    let id = id_in(&own.does("kangentic_artifact_original", asked).await);
+    core.send::<sessions::Suspend>(json!({ "taskId": task.id, "projectId": null }))
+        .await;
+
+    let input = json!({ "kind": "edit", "artifactId": id, "version": "original", "notes": [] });
+    for press in ["first", "second"] {
+        let asked = json!({ "taskId": task.id, "input": input, "projectId": project.id });
+        let held = core.send::<local_artifacts::Send>(asked).await;
+        let held = serde_json::to_value(held).unwrap();
+        assert_eq!(held["outcome"], "held", "{press}: {held}");
+    }
+    let asks_first = core.folder.path().join("asks-first");
+    fs::write(&asks_first, "").unwrap();
+    let owner = Caller::of(Path::new(&project.path), None).await;
+    owner
+        .does("kangentic_resume_task", json!({ "taskId": task.id }))
+        .await;
+    found("the terminal is there", async || {
+        let live = core.send::<sessions::List>(json!({})).await;
+        let live = serde_json::to_value(live).unwrap();
+        let mut live = live.as_array().unwrap().iter();
+        live.any(|one| one["taskId"] == json!(task.id) && one["status"] == "running")
+            .then_some(())
+    })
+    .await;
+    let sent = owner_notes(&core, &project, &task, &id, "Make it blue.").await;
+    assert_eq!(sent["outcome"], "sent", "{sent}");
+    let read_file = core.read.clone();
+    let read = || fs::read_to_string(&read_file).unwrap_or_default();
+    let build = "Build v1 of the local artifact";
+    assert!(!read().contains(build) && !read().contains("Make it blue."));
+    fs::remove_file(&asks_first).unwrap();
+    until("the agent has both", NEXT_WRITE, || {
+        read().contains(build) && read().contains("Make it blue.")
+    })
+    .await;
+    sleep(TURN_OVER).await;
+    for text in [build, "Make it blue."] {
+        assert_eq!(read().matches(text).count(), 1, "{text}: {}", read());
+        assert_eq!(core.started_with(text), 0, "{text}");
+    }
+
+    core.move_to(&task.id, "Done").await;
+    let refused = try_notes(&core, &project, &task, &id, "Make it red.").await;
+    let refused = refused.unwrap_err();
+    let words = "is in Done, where no agent runs, so nothing is held for it. Move it out of Done \
+                 first.";
+    assert!(refused.ends_with(words), "{refused}");
     core.finish_run().await;
 }
