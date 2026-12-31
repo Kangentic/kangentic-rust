@@ -24,6 +24,7 @@ mod started;
 use original::Original;
 use parts::parts;
 use port::Port;
+use started::Started;
 
 /// What a start may take until the program shows its name.
 const START: Duration = Duration::from_secs(35);
@@ -202,6 +203,15 @@ impl App {
         match &self.program {
             Program::Port(port) => port.process(),
             Program::Original(original) => original.process(),
+        }
+    }
+
+    /// Starts the port's program once more on the same data, without a window. It ends with what this gives back.
+    #[track_caller]
+    pub fn start_second(&self, arguments: &[&str]) -> Started {
+        match &self.program {
+            Program::Port(port) => must("a second program", port.start_second(arguments)),
+            Program::Original(_) => panic!("only the port is started twice"),
         }
     }
 

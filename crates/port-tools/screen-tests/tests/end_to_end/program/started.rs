@@ -82,6 +82,11 @@ impl Started {
             .clone()
     }
 
+    /// The code it ended with. Nothing while it runs, or when a signal ended it.
+    pub fn code(&mut self) -> Option<i32> {
+        self.child.try_wait().ok().flatten()?.code()
+    }
+
     pub fn has_ended(&mut self) -> bool {
         !matches!(self.child.try_wait(), Ok(None))
     }

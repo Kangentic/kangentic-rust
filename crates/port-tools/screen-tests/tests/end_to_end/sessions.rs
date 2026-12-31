@@ -162,6 +162,17 @@ pub fn running(page: &Page) -> Vec<String> {
         .collect()
 }
 
+/// Waits until the program knows this name of the conversation that a task's agent has.
+#[track_caller]
+pub fn wait_for_conversation(page: &Page, task: &str, conversation: &str, limit: u64) {
+    let what = format!("conversation {conversation} at the task's session");
+    wait_for(&what, limit, 100, || {
+        let mut rows = sessions_of(page, task).into_iter();
+        rows.any(|row| row.agent_session_id.as_deref() == Some(conversation))
+            .then_some(())
+    });
+}
+
 /// Pauses the agent of a task, as its button does.
 #[track_caller]
 pub fn suspend(page: &Page, task: &str) {
