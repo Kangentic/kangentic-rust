@@ -62,6 +62,7 @@ function api() {
     sendMessage: user32.func('intptr_t SendMessageTimeoutW(intptr_t, uint32_t, uintptr_t, intptr_t, uint32_t, uint32_t, _Out_ uintptr_t *)'),
     isVisible: user32.func('int IsWindowVisible(intptr_t)'),
     isMinimized: user32.func('int IsIconic(intptr_t)'),
+    isEnabled: user32.func('int IsWindowEnabled(intptr_t)'),
     titleLength: user32.func('int GetWindowTextLengthW(intptr_t)'),
     title: user32.func('int GetWindowTextW(intptr_t, _Out_ void *, int)'),
     setWindowPosition: user32.func('int SetWindowPos(intptr_t, intptr_t, int, int, int, int, uint32_t)'),
@@ -363,15 +364,18 @@ export function hasShownWindow(pid) {
   });
 }
 
-/** The windows of a process that stand by themselves. One without a title is a helper that nobody sees. */
+/**
+ * The windows of a process that stand by themselves. One without a title is a helper that nobody sees, and one that is not enabled
+ * waits for the answer to a question of its own.
+ */
 export function windowStatesOf(pid) {
-  const { nextWindow, windowProcess, isVisible, isMinimized, titleLength } = api();
+  const { nextWindow, windowProcess, isVisible, isMinimized, isEnabled, titleLength } = api();
   const owner = [0];
   const found = [];
   for (let handle = nextWindow(0, 0, 0, 0); Number(handle) !== 0; handle = nextWindow(0, handle, 0, 0)) {
     windowProcess(handle, owner);
     if (owner[0] !== pid) continue;
-    found.push({ handle, isVisible: isVisible(handle) !== 0, isMinimized: isMinimized(handle) !== 0, hasTitle: titleLength(handle) > 0 });
+    found.push({ handle, isVisible: isVisible(handle) !== 0, isMinimized: isMinimized(handle) !== 0, isEnabled: isEnabled(handle) !== 0, hasTitle: titleLength(handle) > 0 });
   }
   return found;
 }
