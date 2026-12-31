@@ -6,15 +6,15 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { RELEASE_WORKFLOW_PATH } from './helpers/release-workflow';
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const RELEASE = '.github/workflows/rust-release.yml';
 /** What reads the switch, what tells of it, and this file. */
 const MAY_NAME_IT = [
-  RELEASE,
+  RELEASE_WORKFLOW_PATH,
   'crates/main/program/build.rs',
   'crates/main/program/src/identity/choice.rs',
-  'docs/contributing/rust-release.md',
+  'docs/releases/releasing.md',
   'tests/unit/port-identity.test.ts',
 ];
 

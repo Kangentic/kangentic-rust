@@ -10,10 +10,11 @@ import { ACCOUNTS, filesOf, isHigher, missingAccounts, whyNotDrafted, whyNotRead
 import { releaseFile } from '../../scripts/port-release-files.mjs';
 import { staySignedIn } from '../../scripts/port-sign-windows.mjs';
 import { readWorkflow } from './helpers/read-workflow';
+import { RELEASE_WORKFLOW } from './helpers/release-workflow';
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const read = (file: string): string => fs.readFileSync(path.join(ROOT, file), 'utf8');
-const workflow = readWorkflow('rust-release.yml');
+const workflow = readWorkflow(RELEASE_WORKFLOW);
 const jobs = Object.fromEntries(workflow.slice(workflow.indexOf('\njobs:\n') + 7).replace(/^ *#.*\n/gm, '').split(/\n(?= {2}[a-z][\w-]*:\n)/)
   .map((body) => [/^\s*([\w-]+):/.exec(body)![1], body]));
 

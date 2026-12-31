@@ -1,8 +1,8 @@
-name: Release of the Rust app
+name: Release
 run-name: Release ${{ inputs.version }}
 
-# Builds the Rust app under the name that people know, signs it with the accounts of the desktop repo, and leaves one draft with all its
-# files. By hand only, from `main`, and a person publishes the draft. The way there: docs/contributing/rust-release.md
+# Builds the app under the name that people know, signs it with the accounts of the desktop repo, and leaves one draft with all its
+# files. By hand only, from `main`, and a person publishes the draft. The way there: docs/releases/releasing.md
 #
 # It runs in Kangentic/kangentic only, where the certificates are. Everywhere else its first job says so and fails, and every other job is
 # left out. No other workflow and no command builds with these names: crates/main/program/build.rs refuses it.
@@ -25,7 +25,7 @@ permissions:
 
 # A second release never begins beside the first, and none is ended halfway.
 concurrency:
-  group: rust-release
+  group: make-a-release
   cancel-in-progress: false
 
 env:

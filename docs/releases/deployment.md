@@ -42,7 +42,7 @@ sources:
 # Deployment
 
 **Releases come from the [desktop repo](https://github.com/Kangentic/kangentic), and this repository publishes none.** The Rust app can make
-its own installer, which nobody signs, and that one never looks for an update. [Releasing the Rust app](../contributing/rust-release.md) says how a release of it is made there. `release.yml`
+its own installer, which nobody signs, and that one never looks for an update. [Making a release](releasing.md) says how one of it is made there. `release.yml`
 and `electron-builder.yml` belong to the releases of the Electron app. The second half of this page is about those.
 
 ## Making an installer
@@ -159,7 +159,7 @@ which does no harm. The databases need no step back, because the app changes no 
 ## What a release has to get right
 
 The steps are those of `release.yml`, which releases the Electron app from the desktop repo, each with the reason it is there. None runs in this repository. Points 1 to 5 hold for the
-[workflow of the Rust app](../contributing/rust-release.md) too, but it makes its one draft after the builds, when all files are there.
+[workflow of this app](releasing.md) too, but it makes its one draft after the builds, when all files are there.
 
 1. **Notes come first.** `RELEASE_NOTES.md` is the one source for the update feed, the release's page on GitHub and the copy in the program, so all three read alike. Its headings are fixed (Breaking changes, Features, Fixes, Other), because the Updates page draws a section for each.
 2. **Secrets are checked before anything builds.** A missing one that is found after the tag leaves a draft behind, or ships a Mac build that nobody notarized. v0.37.0 and v0.38.0 shipped with unreadable crash stacks that way, while every job said success.

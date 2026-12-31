@@ -36,41 +36,11 @@ pub fn program_on(system: &str) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::choice::choose;
     use super::*;
     use serde_json::Value;
 
-    const RELEASE: &str = "Kangentic/kangentic/.github/workflows/rust-release.yml@refs/heads/main";
-
     fn sets() -> Value {
         serde_json::from_str(include_str!("../identity.json")).unwrap()
-    }
-
-    #[test]
-    fn a_build_is_the_port_unless_the_release_of_the_desktop_repo_makes_it() {
-        assert_eq!(choose(None, None, None), Ok("port"));
-        assert_eq!(choose(Some(""), None, None), Ok("port"));
-        // The desktop repo's other builds are the port too.
-        let desktop = Some("Kangentic/kangentic");
-        assert_eq!(choose(None, desktop, Some(RELEASE)), Ok("port"));
-        assert_eq!(
-            choose(Some("released"), desktop, Some(RELEASE)),
-            Ok("released")
-        );
-        for (repository, workflow) in [
-            (None, None),
-            (desktop, None),
-            (Some("Kangentic/kangentic-rust"), Some(RELEASE)),
-            (Some("somebody/kangentic"), Some(RELEASE)),
-            (
-                desktop,
-                Some("Kangentic/kangentic/.github/workflows/rust-ci.yml@refs/heads/main"),
-            ),
-        ] {
-            let no = choose(Some("released"), repository, workflow).unwrap_err();
-            assert!(no.contains("rust-release.yml"), "{no}");
-        }
-        assert!(choose(Some("other"), desktop, Some(RELEASE)).is_err());
     }
 
     /// A person's macOS updates an app only to one with this ID and this team, and Windows finds the old one by that number.

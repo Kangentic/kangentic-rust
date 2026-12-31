@@ -7,7 +7,7 @@
  *   node scripts/port-release.mjs draft <version> <folder> makes one draft of these files, and looks at what GitHub has of them
  *
  * Each fails when it cannot do its work, and says all that is wrong at once. No one of them publishes: a person does, on the page of
- * the draft. docs/contributing/rust-release.md has the way there.
+ * the draft. docs/releases/releasing.md has the way there.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -34,7 +34,7 @@ export const ACCOUNTS = {
   AZURE_CLIENT_ID: 'the app that signs on Windows',
   KANGENTIC_SENTRY_TOKEN: 'what may upload the names for error reports',
   KANGENTIC_SENTRY_ORG: 'the organization of the error reports',
-  KANGENTIC_SENTRY_PROJECT: 'the project for the error reports of the Rust app',
+  KANGENTIC_SENTRY_PROJECT: 'the project for the error reports of the app',
   KANGENTIC_ERROR_REPORT_ADDRESS: 'the address that the app sends its error reports to',
 };
 

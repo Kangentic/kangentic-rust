@@ -20,7 +20,7 @@ import { buildEnvironment, checkSteps, clippySteps, cratesIn, cratesInPart, crat
 import { addedLines, callsBrowser, chooseFiles, judge as judgeBreaks, shareOfNight } from '../../scripts/port-ci/mutants.mjs';
 import { decide, WHOLE_RUNS } from '../../scripts/port-ci/may-ship.mjs';
 import { WINDOW_PARTS, windowSteps } from '../../scripts/port-ci/window.mjs';
-import { BINARYEN, BINDGEN, BINDGEN_VERSION, BUNDLER, BUNDLER_VERSION, ChangedFile, DX_VERSION, fetched, fetchTools, LLVM_COV, LLVM_COV_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
+import { BINARYEN, BINDGEN, BINDGEN_VERSION, BUNDLER, BUNDLER_VERSION, ChangedFile, DX_VERSION, fetchBundler, fetched, fetchTools, LLVM_COV, LLVM_COV_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
 import { readArguments as readBoxArguments } from '../../scripts/port-box.mjs';
 import { hasIgnored, LEFT_OUT, programArguments, testsOfPart } from '../../scripts/port-box/inside.mjs';
 import { EMPTY_PAGE } from '../../scripts/port-spec/build-page.mjs';
@@ -1266,6 +1266,15 @@ describe('what the computers of GitHub get', () => {
     } finally {
       fs.rmSync(home, { recursive: true, force: true });
     }
+  });
+});
+
+describe('the bundler', () => {
+  it('is the one of the processor, and a computer without one is told so', async () => {
+    expect(Object.entries(BUNDLER).map(([computer, { url }]) => [computer, /cargo-tauri-(.*)\.zip$/.exec(url)?.[1]])).toEqual([
+      ['win32-x64', 'x86_64-pc-windows-msvc'], ['darwin-arm64', 'aarch64-apple-darwin'], ['darwin-x64', 'x86_64-apple-darwin'],
+    ]);
+    await expect(fetchBundler('nowhere', 'win32', 'arm64')).rejects.toThrow('no bundler for win32 on arm64');
   });
 });
 
