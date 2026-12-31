@@ -51,7 +51,7 @@ CEF_PATH=<folder> cargo build -p kangentic-chromium-pane --features engine --bin
 
 ## Project structure
 
-`crates/` has the folders that `src/` had in 0.74.0: what was in `src/main/git` is in `crates/main/git/`. Each crate names the files it was ported from under
+`crates/` has the folders that `src/` had in 0.74.0: what was in `src/main/git` is in `crates/main/git/`. Each folder that holds a group of crates has a `README.md` that says where to begin. Each crate names the files it was ported from under
 `[package.metadata.port]` in its `Cargo.toml`.
 
 | Folder | What is in it |
@@ -59,7 +59,7 @@ CEF_PATH=<folder> cargo build -p kangentic-chromium-pane --features engine --bin
 | `crates/app` | The program: the window (`src/window.rs`), the page that holds all screens (`src/screen/`), the terminal host (`src/terminal_host.rs`), and the commands such as `preview` and `package` |
 | `crates/main/core` | The core process, which connects all of `crates/main` and answers the page |
 | `crates/main/program` | What every process of the program knows of itself: its data folder, its kind of build, how it writes a failure down |
-| `crates/main/agent` | `common` (what every agent shares), `core`, `launch` (starting an agent), one crate for each agent in `adapters/`, `bridge` (the hook program `agent-hook`), `commands` (what the MCP tools do) and `mcp-http` (the MCP server) |
+| `crates/main/agent` | `common` (what every agent shares), `core` (the list of agents, and the hook program `agent-hook`), `launch` (starting an agent), one crate for each agent in `adapters/`, `bridge` (one adapter in the form each other part asks for), `commands` (what the MCP tools do) and `mcp-http` (the MCP server) |
 | `crates/main/pty` | `host` (the terminals and their processes), `output` (the output pipeline), `screen-grid`, `sessions` (the registry) and `lifecycle` (start, suspend, end) |
 | `crates/main/activity-engine` | `engine` (the state of an agent) and `tracking` (what feeds it) |
 | `crates/main/transition-engine` | `engine` (what a move does) and `session-startup` (what comes back after a start) |

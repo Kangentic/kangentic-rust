@@ -157,7 +157,7 @@ node scripts/port-preview.mjs --live   # opens the app, and shows your edits in 
 cargo test -p kangentic-shared-domain  # the tests of one crate
 ```
 
-The app is in `crates/`: `app` is the program, `main` what runs behind the window, `renderer` the screens. `src/` is the Electron app it replaces, unchanged, to compare with. The [developer guide](docs/contributing/developer-guide.md) has the rest.
+The app is in [`crates/`](crates/README.md): `app` is the program, `main` what runs behind the window, `renderer` the screens. `src/` is the Electron app it replaces, unchanged, to compare with. The [developer guide](docs/contributing/developer-guide.md) has the rest.
 
 ## Contributing
 
