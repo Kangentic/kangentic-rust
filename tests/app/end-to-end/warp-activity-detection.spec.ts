@@ -69,25 +69,7 @@ test.describe('Warp Agent - Activity Detection', () => {
     cleanupTestDataDir(TEST_NAME);
   });
 
-  test('spawned Warp session reports activity and settles to idle', async () => {
-    const title = `Warp Activity ${runId}`;
-    await createTask(page, title, 'Verify pty-only activity detection');
-
-    const swimlaneIds = await getSwimlaneIds(page);
-    const taskId = await getTaskIdByTitle(page, title);
-
-    await moveTaskIpc(page, taskId, swimlaneIds.planning);
-    await waitForScrollback(page, 'MOCK_WARP_SESSION:');
-
-    // PTY-only strategy: with no further mock output after the idle prompt,
-    // the silence-based detector should land us on 'idle' within a few seconds.
-    await expect.poll(async () => {
-      const activity = await page.evaluate(() => window.electronAPI.sessions.getActivity());
-      return Object.values(activity as Record<string, ActivityState>);
-    }, { timeout: 15000 }).toContain('idle');
-  });
-
-  test('mock receives correct command shape with --prompt and -C', async () => {
+  test('a Warp session gets its prompt and folder, and settles to idle', async () => {
     const title = `Warp Command Shape ${runId}`;
     const description = 'Verify oz agent run flags';
     await createTask(page, title, description);
@@ -116,6 +98,14 @@ test.describe('Warp Agent - Activity Detection', () => {
     // physical line.
     expect(scrollback).toContain('MOCK_WARP_PROMPT:');
     expect(scrollback).toContain(`<title>${title}</title>`);
+    expect(scrollback).toContain('MOCK_WARP_SESSION:');
+
+    // PTY-only strategy: with no further mock output after the idle prompt,
+    // the silence-based detector should land us on 'idle' within a few seconds.
+    await expect.poll(async () => {
+      const activity = await page.evaluate(() => window.electronAPI.sessions.getActivity());
+      return Object.values(activity as Record<string, ActivityState>);
+    }, { timeout: 15000 }).toContain('idle');
   });
 });
 

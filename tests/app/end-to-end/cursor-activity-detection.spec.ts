@@ -80,44 +80,8 @@ test.describe('Cursor Agent - Activity Detection', () => {
     cleanupTestDataDir(TEST_NAME);
   });
 
-  test('spawned Cursor session reports activity and settles to idle', async () => {
-    const title = `Cursor Activity ${runId}`;
-    await createTask(page, title, 'Verify pty-only activity detection');
-
-    const swimlaneIds = await getSwimlaneIds(page);
-    const taskId = await getTaskIdByTitle(page, title);
-
-    // Move to Planning - triggers agent spawn
-    await moveTaskIpc(page, taskId, swimlaneIds.planning);
-
-    // Wait for mock CLI to start and emit session marker
-    await waitForScrollback(page, 'MOCK_CURSOR_SESSION:');
-
-    // PTY-only strategy: with no further mock output, the silence-based
-    // detector should land us on 'idle' within a few seconds.
-    await expect.poll(async () => {
-      const activity = await page.evaluate(() => window.electronAPI.sessions.getActivity());
-      return Object.values(activity as Record<string, ActivityState>);
-    }, { timeout: 15000 }).toContain('idle');
-  });
-
-  test('prompt is delivered to the mock CLI', async () => {
-    const title = `Cursor Prompt ${runId}`;
-    const description = 'Verify prompt delivery via PTY';
-    await createTask(page, title, description);
-
-    const swimlaneIds = await getSwimlaneIds(page);
-    const taskId = await getTaskIdByTitle(page, title);
-
-    await moveTaskIpc(page, taskId, swimlaneIds.planning);
-
-    // The mock CLI outputs MOCK_CURSOR_PROMPT:<text> when it receives a prompt.
-    // The default prompt template includes the task title.
-    const scrollback = await waitForScrollback(page, 'MOCK_CURSOR_PROMPT:', 15000);
-    expect(scrollback).toContain('MOCK_CURSOR_PROMPT:');
-  });
-
-  test('plan permission mode opens the session screen in plan mode (interactive)', async () => {
+  test('a Cursor session starts in Planning in plan mode with its prompt, settles to idle, and stops in Done', async () => {
+    test.slow();
     // The default Planning swimlane ships with permission_mode='plan'
     // (see src/main/db/migrations/project-schema.ts). Cursor has `--mode plan`
     // (https://cursor.com/docs/cli/reference/parameters), so the adapter keeps
@@ -125,21 +89,32 @@ test.describe('Cursor Agent - Activity Detection', () => {
     // one-turn print run. mock-cursor.js writes MOCK_CURSOR_MODE: first and
     // MOCK_CURSOR_STARTUP_MODE: after it, in separate console.log calls that
     // can land in separate PTY chunks, so wait on the later marker.
-    //
-    // Scoped to this task's session: the shared app also holds the sessions
-    // earlier tests started, which are in plan mode too.
-    const title = `Cursor Plan ${runId} retry ${test.info().retry}`;
+    const title = `Cursor Plan ${runId}`;
     await createTask(page, title, 'Verify plan mode opens the session screen');
 
     const swimlaneIds = await getSwimlaneIds(page);
     const taskId = await getTaskIdByTitle(page, title);
 
     await moveTaskIpc(page, taskId, swimlaneIds.planning);
+    await waitForRunningSession(page);
+    await waitForScrollback(page, 'MOCK_CURSOR_SESSION:');
 
     const { scrollback } = await waitForTaskScrollback(page, taskId, 'MOCK_CURSOR_STARTUP_MODE:plan', 15000);
     expect(scrollback).toContain('MOCK_CURSOR_MODE:interactive');
     // No print run: no stream-json init event.
     expect(scrollback).not.toContain('"subtype":"init"');
+    const withPrompt = await waitForScrollback(page, 'MOCK_CURSOR_PROMPT:', 15000);
+    expect(withPrompt).toContain('MOCK_CURSOR_PROMPT:');
+
+    // PTY-only strategy: with no further mock output, the silence-based
+    // detector should land us on 'idle' within a few seconds.
+    await expect.poll(async () => {
+      const activity = await page.evaluate(() => window.electronAPI.sessions.getActivity());
+      return Object.values(activity as Record<string, ActivityState>);
+    }, { timeout: 15000 }).toContain('idle');
+
+    await moveTaskIpc(page, taskId, swimlaneIds.done);
+    await waitForTaskSessionNotRunning(page, taskId);
   });
 
   test('bypassPermissions emits stream-json (non-interactive)', async () => {
@@ -179,65 +154,5 @@ test.describe('Cursor Agent - Activity Detection', () => {
         swimlaneIds.planning,
       );
     }
-  });
-});
-
-// "Idle Detection with TUI Redraws" coverage moved to
-// agent-activity-special-modes.spec.ts so it can share an Electron launch
-// with the codex/cursor/copilot/warp special-mode regression guards.
-
-test.describe('Cursor Agent - Session Lifecycle', () => {
-  const TEST_NAME = 'cursor-session-lifecycle';
-  const PROJECT_NAME = `Cursor Lifecycle Test ${runId}`;
-
-  let app: ElectronApplication;
-  let page: Page;
-  let tmpDir: string;
-  let dataDir: string;
-
-  test.beforeAll(async () => {
-    tmpDir = createTempProject(TEST_NAME);
-    dataDir = getTestDataDir(TEST_NAME);
-    fs.writeFileSync(
-      path.join(dataDir, 'config.json'),
-      JSON.stringify({
-        agent: {
-          cliPaths: { cursor: mockAgentPath('cursor') },
-          permissionMode: 'default',
-          maxConcurrentSessions: 5,
-        },
-        git: { worktreesEnabled: false },
-      }),
-    );
-
-    const result = await launchApp({ dataDir });
-    app = result.app;
-    page = result.page;
-    await createProject(page, PROJECT_NAME, tmpDir);
-    await setProjectDefaultAgent(page, 'cursor');
-  });
-
-  test.afterAll(async () => {
-    await closeApp(app);
-    cleanupTempProject(TEST_NAME);
-    cleanupTestDataDir(TEST_NAME);
-  });
-
-  test('moving to Done suspends the session', async () => {
-    const title = `Cursor Suspend ${runId}`;
-    await createTask(page, title, 'Verify session suspend on move to Done');
-
-    const swimlaneIds = await getSwimlaneIds(page);
-    const taskId = await getTaskIdByTitle(page, title);
-
-    // Spawn session by moving to Planning
-    await moveTaskIpc(page, taskId, swimlaneIds.planning);
-    await waitForRunningSession(page);
-    await waitForScrollback(page, 'MOCK_CURSOR_SESSION:');
-
-    // Move to Done - should suspend the session. Scoped to this task: earlier
-    // tests in this file leave their sessions running in the same app.
-    await moveTaskIpc(page, taskId, swimlaneIds.done);
-    await waitForTaskSessionNotRunning(page, taskId);
   });
 });

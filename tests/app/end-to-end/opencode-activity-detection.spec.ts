@@ -71,7 +71,7 @@ test.describe('OpenCode Agent - Activity Detection', () => {
     cleanupTestDataDir(TEST_NAME);
   });
 
-  test('spawned OpenCode session reports activity and settles to idle', async () => {
+  test('an OpenCode session starts in Planning, settles to idle, and stops in Done', async () => {
     // 15s scrollback wait + 20s idle poll exceed the 30s electron default.
     test.slow();
     const title = `OpenCode Activity ${runId}`;
@@ -81,7 +81,11 @@ test.describe('OpenCode Agent - Activity Detection', () => {
     const taskId = await getTaskIdByTitle(page, title);
 
     await moveTaskIpc(page, taskId, swimlaneIds.planning);
-    await waitForScrollback(page, 'MOCK_OPENCODE_SESSION:');
+    await waitForRunningSession(page);
+    const scrollback = await waitForScrollback(page, 'MOCK_OPENCODE_SESSION:');
+    expect(scrollback).toContain('MOCK_OPENCODE_SESSION:');
+    // The line that fromOutput takes the session's id from.
+    expect(scrollback).toContain('session id: ses_2349b5c91ffeKd6qajuUTR4clq');
 
     // PTY-only strategy: with no further mock output after the startup
     // banner, the silence-based detector should land on 'idle' within
@@ -91,51 +95,14 @@ test.describe('OpenCode Agent - Activity Detection', () => {
       const activity = await page.evaluate(() => window.electronAPI.sessions.getActivity());
       return Object.values(activity as Record<string, ActivityState>);
     }, { timeout: 20000, message: 'Expected session to reach idle' }).toContain('idle');
-  });
 
-  test('Planning swimlane spawns successfully and emits a session marker', async () => {
-    const title = `OpenCode Planning ${runId}`;
-    await createTask(page, title, 'Verify Planning swimlane spawn');
-
-    const swimlaneIds = await getSwimlaneIds(page);
-    const taskId = await getTaskIdByTitle(page, title);
-
-    await moveTaskIpc(page, taskId, swimlaneIds.planning);
-
-    // The mock prints MOCK_OPENCODE_SESSION:<id> on startup. Waiting for
-    // it confirms the PTY spawned and that fromOutput captured the session ID.
-    const scrollback = await waitForScrollback(page, 'MOCK_OPENCODE_SESSION:');
-    expect(scrollback).toContain('MOCK_OPENCODE_SESSION:');
-    // Also verify the session ID header line that fromOutput uses for capture
-    expect(scrollback).toContain('session id: ses_2349b5c91ffeKd6qajuUTR4clq');
-  });
-
-  test('moving to Done suspends the session', async () => {
-    const title = `OpenCode Suspend ${runId}`;
-    await createTask(page, title, 'Verify Done lane suspends the PTY');
-
-    const swimlaneIds = await getSwimlaneIds(page);
-    const taskId = await getTaskIdByTitle(page, title);
-
-    // Spawn by moving to Planning
-    await moveTaskIpc(page, taskId, swimlaneIds.planning);
-    await waitForRunningSession(page);
-    await waitForScrollback(page, 'MOCK_OPENCODE_SESSION:');
-
-    // Confirm a session for this specific task is running before suspending
     const sessionForTask = await page.evaluate(async (id) => {
       const sessions = await window.electronAPI.sessions.list();
       return sessions.find((session) => session.taskId === id && session.status === 'running') ?? null;
     }, taskId);
     expect(sessionForTask).not.toBeNull();
 
-    // Suspend by moving to Done. waitForNoRunningSession polls until the
-    // PTY is gone - no need for a redundant check after it returns.
     await moveTaskIpc(page, taskId, swimlaneIds.done);
-
-    // Poll specifically for this task's session reaching a non-running state
-    // to avoid depending on the global session count (other tests may still
-    // have their sessions alive in idle state).
     await expect.poll(async () => {
       const sessions = await page.evaluate(async () => window.electronAPI.sessions.list());
       const taskSession = (sessions as Array<{ taskId: string; status: string }>)

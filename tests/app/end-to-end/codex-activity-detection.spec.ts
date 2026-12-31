@@ -71,9 +71,11 @@ test.describe('Codex Agent - Activity Detection', () => {
     cleanupTestDataDir(TEST_NAME);
   });
 
-  test('spawned Codex session reports activity and settles to idle', async () => {
-    const title = `Codex Activity ${runId}`;
-    await createTask(page, title, 'Verify pty-only activity detection');
+  test('a Codex session settles to idle, and its rollout gives the usage', async () => {
+    // Internal 30s `expect.poll` for usage propagation plus setup exceeds 30s default.
+    test.slow();
+    const title = `Codex Usage ${runId}`;
+    await createTask(page, title, 'Verify session history pipeline delivers usage');
 
     const swimlaneIds = await getSwimlaneIds(page);
     const taskId = await getTaskIdByTitle(page, title);
@@ -87,19 +89,6 @@ test.describe('Codex Agent - Activity Detection', () => {
       const activity = await page.evaluate(() => window.electronAPI.sessions.getActivity());
       return Object.values(activity as Record<string, ActivityState>);
     }, { timeout: 15000 }).toContain('idle');
-  });
-
-  test('session history reader delivers usage data from rollout JSONL', async () => {
-    // Internal 30s `expect.poll` for usage propagation plus setup exceeds 30s default.
-    test.slow();
-    const title = `Codex Usage ${runId}`;
-    await createTask(page, title, 'Verify session history pipeline delivers usage');
-
-    const swimlaneIds = await getSwimlaneIds(page);
-    const taskId = await getTaskIdByTitle(page, title);
-
-    await moveTaskIpc(page, taskId, swimlaneIds.planning);
-    await waitForScrollback(page, 'MOCK_CODEX_SESSION:');
 
     // The mock-codex.js writes a rollout JSONL file containing task_started
     // (context window), turn_context (model), token_count (tokens), and
