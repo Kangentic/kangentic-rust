@@ -7,9 +7,9 @@
  * the wrong quantity. It counts rule files with no `paths:` frontmatter, which
  * today total under 12k characters. What actually lands in a session is those
  * four PLUS every path-scoped rule whose glob matches a file in context, and a
- * rule scoped to `src/renderer/**` matches essentially any renderer edit. On a
- * board-card edit that union measured 103,940 characters against the 11,820 the
- * ceiling was counting, so the ceiling could stay green while the real cost
+ * rule scoped to all screens matches any edit of one. On an edit of a board card
+ * in the Electron app that union measured 103,940 characters against the 11,820
+ * the ceiling was counting, so the ceiling could stay green while the real cost
  * grew without limit.
  *
  * This prints the real number, per representative edit, so the ceiling can be
@@ -41,14 +41,16 @@ const INSTRUCTION_FILES = [path.join(REPO_ROOT, 'AGENTS.md'), path.join(REPO_ROO
  * rather than a silently wrong measurement.
  */
 const PROBE_PATHS = [
-  'src/renderer/components/board/TaskCard.tsx',
-  'src/renderer/components/command-bar/CommandTerminalWindow.tsx',
-  'src/renderer/stores/session-store/transient-session-slice.ts',
-  'src/main/pty/session-manager.ts',
-  'src/main/ipc/handlers/task-move.ts',
-  'src/main/agent/adapters/claude/command-builder.ts',
-  'src/main/db/migrations.ts',
-  'package.json',
+  'crates/renderer/components/board/src/task_card.rs',
+  'crates/renderer/components/command-bar/src/command_terminal_window.rs',
+  'crates/renderer/stores/app/src/sessions.rs',
+  'crates/main/pty/sessions/src/manager.rs',
+  'crates/main/browser/sessions/src/pane_driver.rs',
+  'crates/main/ipc/task-handlers/src/task_move.rs',
+  'crates/main/agent/adapters/claude/adapter/src/claude.rs',
+  'crates/main/db/database/src/upkeep.rs',
+  'crates/app/src/window.rs',
+  'docs/index.md',
 ];
 
 function measureRuleFiles(directory) {

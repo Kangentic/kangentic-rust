@@ -69,8 +69,8 @@ when its part is gone or its text moved. Both ways, update the folder's `index.m
 
 ## Anchors
 
-An anchor is a list in the code that a doc has to hold completely, such as the columns of a table. The tables, their
-place in Rust and the reason for each are in [references/anchors.md](references/anchors.md). How to read each kind is
+An anchor is a list in the code that a doc has to hold completely, such as the columns of a table. The lists,
+their files and their pages are in [references/anchors.md](references/anchors.md). How to read each kind is
 in [references/verification-procedures.md](references/verification-procedures.md).
 
 A list that changed in the code changes in the doc. As long as the app has to do what 0.74.0 does, a Rust list that differs from
@@ -92,7 +92,7 @@ shells are tried in. That needs reading.
 
 ### 2. Lists
 
-When a file of `references/anchors.md` changed, in either column, give the changed files to one `doc-auditor` agent. It
+When a file of `references/anchors.md` changed, give the changed files to one `doc-auditor` agent. It
 answers with what is missing and what is extra. Check each against the code before you believe it.
 
 ### 3. Text
