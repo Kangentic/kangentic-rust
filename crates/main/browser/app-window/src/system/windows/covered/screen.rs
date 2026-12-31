@@ -67,13 +67,20 @@ extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LPARAM) -
 
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
+    use std::rc::Rc;
     use std::time::{Duration, Instant};
 
+    use tao::platform::windows::WindowExtWindows as _;
+    use tauri_runtime::RuntimeInitArgs;
     use windows::Win32::System::SystemServices::GUID_SESSION_USER_PRESENCE;
     use windows::Win32::UI::WindowsAndMessaging::{DispatchMessageW, MSG, PM_REMOVE, PeekMessageW};
     use windows::core::GUID;
 
+    use super::super::tests::far_away;
+    use super::super::{TIMER, WATCHED, follow_cover, rings};
     use super::*;
+    use crate::cover::Sight;
 
     fn says(what: GUID, status: u8) {
         let setting = POWERBROADCAST_SETTING {
@@ -101,10 +108,8 @@ mod tests {
         assert!(!is_off(), "it is not about the screen");
     }
 
-    // runs-here: its window is never on the screen, and goes with the test
-    #[test]
-    fn windows_says_at_once_whether_the_screen_is_on() {
-        follow();
+    /// Takes messages until Windows has said how the screen is.
+    fn wait_for_windows() {
         let until = Instant::now() + Duration::from_secs(10);
         while IS_ON.get().is_none() && Instant::now() < until {
             let mut message = MSG::default();
@@ -117,5 +122,40 @@ mod tests {
             std::thread::sleep(Duration::from_millis(1));
         }
         assert!(IS_ON.get().is_some());
+    }
+
+    // runs-here: its window is never on the screen, and goes with the test
+    #[test]
+    fn windows_says_at_once_whether_the_screen_is_on() {
+        follow();
+        wait_for_windows();
+    }
+
+    // runs-here: its window lies outside of all screens, takes no keyboard and goes with the test
+    #[test]
+    fn a_window_that_would_be_seen_rests_while_the_screen_is_off() {
+        let events = super::super::super::events::<()>(RuntimeInitArgs::default(), true);
+        let window = far_away(&events);
+        let heard = Rc::new(RefCell::new(Vec::new()));
+        let hears = Rc::clone(&heard);
+        follow_cover(&window, move |is_covered| {
+            hears.borrow_mut().push(is_covered);
+        });
+        // Whoever follows a window hears of the screen too.
+        wait_for_windows();
+        // It is there for a while.
+        let earlier = Instant::now().checked_sub(Duration::from_secs(20)).unwrap();
+        WATCHED.with(|all| {
+            let mut all = all.borrow_mut();
+            let watched = all.get_mut(&window.hwnd()).unwrap();
+            watched.now(Sight::Away, earlier);
+            watched.now(Sight::Covered, earlier);
+        });
+        // No message is taken from here on, so that only this test says how the screen is.
+        for (status, told) in [(0, &[true][..]), (1, &[true, false][..])] {
+            says(GUID_SESSION_DISPLAY_STATUS, status);
+            rings(HWND::default(), 0, TIMER.get(), 0);
+            assert_eq!(*heard.borrow(), told, "{status}");
+        }
     }
 }
