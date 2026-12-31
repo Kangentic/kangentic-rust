@@ -48,6 +48,7 @@ use super::outside::{DeskWatcher, FoldersOfReports, Log, LogUntilQuit, WatchedFi
 use super::paths::plain;
 use super::pushes::Pushes;
 use super::remote::hosts::HostsLater;
+use super::reports;
 use super::shared::{AppProjects, OpenNow};
 use super::startup::app_program::facts;
 use super::window::window_link::{News, WindowLink};
@@ -206,7 +207,7 @@ impl Desk {
             ProjectAccess::Owner,
         ));
         let database_reports = DatabaseReports::listen(&databases);
-        let pushes = Pushes::default();
+        let pushes = Pushes::new(reports::page_of_others_gone);
         let (window, window_news) = WindowLink::new(panes_without_windows(guard));
         let notices = Arc::new(WriteFailureNotices::new(Arc::new(Log)));
         let telling = pushes.clone();

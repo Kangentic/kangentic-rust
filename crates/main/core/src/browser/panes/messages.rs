@@ -15,11 +15,11 @@ use serde_json::{Value, json};
 use tokio::time::timeout;
 
 use super::shown::{ShownPane, ShownPanes};
-use crate::pane_messages::{
+use crate::window::desktop::Desktop;
+use kangentic_app_link::pane_messages::{
     ActOnPane, CapturePane, ExpectPane, LoadInPane, OpenPane, PageAct, PaneImage, PaneStill,
     RunInPane, Wheel,
 };
-use crate::window::desktop::Desktop;
 
 /// A page that hangs answers nothing. The pages of the app wait less for what they need sooner.
 const PAGE_LIMIT: Duration = Duration::from_secs(30);

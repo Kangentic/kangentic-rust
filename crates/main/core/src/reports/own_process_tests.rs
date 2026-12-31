@@ -300,7 +300,7 @@ async fn a_page_or_a_program_that_is_gone_is_reported_and_one_that_closed_is_not
         reason,
         exit_code: Some(5),
     };
-    let pushes = Pushes::default();
+    let pushes = Pushes::new(page_of_others_gone);
     for failure in [
         failed(ProcessKind::Page, ProcessFailureReason::Crashed),
         failed(ProcessKind::Browser, ProcessFailureReason::Unresponsive),

@@ -73,8 +73,6 @@ use kangentic_remote_link::Later;
 use kangentic_remote_link::connection::system_clock;
 use kangentic_remote_link::link::remote_link::RemoteLinkState;
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
-use kangentic_shared_content::error_reporting::user_configuration_error::UserConfigurationError;
 use kangentic_shared_types::{Project, ProjectRemote, ipc};
 use kangentic_transition_engine::spawn_progress::SpawnProgress;
 use kangentic_window_api::messages::ssh;
@@ -96,7 +94,9 @@ use crate::remote::hosts::absent::NoHost;
 use crate::remote::hosts::relay::{SessionRelay, SettleRefusals};
 use crate::remote::hosts::rows::{HostTable, unreadable};
 pub use crate::remote::hosts::takes_back::TakesBack;
-use crate::remote::hosts::updates::{Restarts, UpdatesAfar, UpdatesOnDesk, live_remote_ptys};
+use crate::remote::hosts::updates::{
+    Restarts, UpdatesAfar, UpdatesOnDesk, app_is_gone, live_remote_ptys,
+};
 use crate::shared::{AppProjects, OnTheDesk, Shared};
 use crate::shipped::beside_this_program;
 use kangentic_agent_core::transcripts::on_hosts::HostTranscripts;
@@ -104,22 +104,6 @@ use kangentic_agent_core::transcripts::on_hosts::HostTranscripts;
 /// A question about a project on a host, in a core that reaches none.
 fn no_hosting() -> HostError {
     HostError::refusal("this project's host is not available")
-}
-
-fn app_is_gone() -> HostError {
-    HostError::refusal("The app is closing.")
-}
-
-/// The error of a host, which a report tells from a refusal by its kind.
-fn host_error(error: Failure) -> HostError {
-    match error.downcast::<HostError>() {
-        Ok(error) => *error,
-        Err(error) if error.is::<RefusalError>() => HostError::refusal(error.to_string()),
-        Err(error) if error.is::<UserConfigurationError>() => {
-            HostError::user_configuration(error.to_string())
-        }
-        Err(error) => HostError::new(error.to_string()),
-    }
 }
 
 /// What a report says of a host's error.
@@ -879,18 +863,6 @@ mod tests {
     use kangentic_boards_shared::outside::{HttpBody, HttpResponse};
 
     use super::*;
-
-    #[test]
-    fn an_error_of_the_app_keeps_its_kind_on_the_way_to_a_host() {
-        let own = HostError::named("HelperGoneError", "it is gone");
-        assert_eq!(host_error(own.clone().into()), own);
-        let refusal = host_error(RefusalError::new("not now").into());
-        assert_eq!(refusal, HostError::refusal("not now"));
-        let setup = host_error(UserConfigurationError::new("no key").into());
-        assert_eq!(setup, HostError::user_configuration("no key"));
-        let other = host_error("it broke".into());
-        assert_eq!(other, HostError::new("it broke"));
-    }
 
     #[test]
     fn a_report_says_which_error_of_a_host_it_was() {

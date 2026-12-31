@@ -29,7 +29,7 @@ pub fn chromium_panes(
     without_graphics_card: bool,
 ) -> Arc<dyn PaneSystem> {
     let folder = guard.data_dir().join(PANES_FOLDER);
-    let program = crate::shipped::chromium_program();
+    let program = kangentic_program::shipped::chromium_program();
     kangentic_chromium_pane::chromium_panes_with(thread, folder, program, without_graphics_card)
 }
 

@@ -12,6 +12,7 @@ use kangentic_browser_sessions::app_windows::{
 use kangentic_browser_sessions::guest_stores::ViewportSize;
 use kangentic_browser_sessions::guests::Guest;
 use kangentic_browser_sessions::pop_out::{PopOutOwner, PopOutWindow, PopOutWindows};
+use kangentic_ipc_handlers::app::Background;
 use kangentic_ipc_handlers::main_thread::MainThread;
 use kangentic_pop_out::{BoundsSaveHold, OpenOptions, PopOutWindowManager, display_matching};
 use kangentic_program::displays::{as_displays, rect};
@@ -22,12 +23,13 @@ use kangentic_shared_types::{
 use serde_json::json;
 
 use super::shown::ShownPanes;
-use crate::pane_messages::PaneOwner;
 use crate::pushes::Pushes;
-use crate::shared::OnTheDesk;
 use crate::window::desktop::Desktop;
 use crate::window::window_link::WindowLink;
-use crate::window_messages::{Desks, Happened, Place, Standing, WindowAct, WindowCall};
+use kangentic_app_link::pane_messages::PaneOwner;
+use kangentic_app_link::window_messages::{
+    Desks, Happened, Place, Standing, WindowAct, WindowCall,
+};
 
 fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
     // Nothing under these locks can be left half written.
@@ -259,13 +261,18 @@ pub struct WindowsOfBrowser {
 
 impl WindowsOfBrowser {
     /// Must be called on the desk's thread. What it keeps there is kept by `desktop`'s listener.
-    pub fn new(desktop: &Desktop, pushes: &Pushes, manager: &Rc<PopOutWindowManager>) -> Self {
+    pub fn new(
+        desktop: &Desktop,
+        pushes: &Pushes,
+        manager: &Rc<PopOutWindowManager>,
+        background: &dyn Background,
+    ) -> Self {
         let beside = Rc::new(Beside {
             manager: Rc::clone(manager),
             holds: RefCell::default(),
             last_hold: Cell::default(),
         });
-        let desk = MainThread::of(&beside, &OnTheDesk);
+        let desk = MainThread::of(&beside, background);
         let loading = Arc::<Loading>::default();
         let heard = Arc::clone(&loading);
         desktop.on_happened(Rc::new(move |page, what| {
@@ -463,7 +470,7 @@ mod tests {
 
     use super::*;
     use crate::window::window_link::News;
-    use crate::window_messages::{
+    use kangentic_app_link::window_messages::{
         DisplayPlace, OpenedWindow, WindowAnswer, WindowAsks, WindowStands,
     };
 

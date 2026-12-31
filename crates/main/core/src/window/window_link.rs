@@ -17,7 +17,7 @@ use tokio::runtime::{Handle, RuntimeFlavor};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::sync::oneshot;
 
-use crate::window_messages::{
+use kangentic_app_link::window_messages::{
     Happened, OpenAsks, OpenedWindow, PanesSaid, Place, ProcessGone, Standing, SystemEvent,
     SystemTold, WindowAnswer, WindowAsk, WindowAsks, WindowCall, WindowHappened, WindowStands,
 };
@@ -504,7 +504,7 @@ mod tests {
     use kangentic_core_link::{Role, Update, Window, claim};
     use kangentic_run_guard::RunGuard;
 
-    use crate::window_messages::PickPath;
+    use kangentic_app_link::window_messages::PickPath;
 
     fn new_link() -> (WindowLink, UnboundedReceiver<News>) {
         WindowLink::new(Arc::new(kangentic_browser_pane::UnavailablePanes))
