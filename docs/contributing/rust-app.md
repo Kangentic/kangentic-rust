@@ -71,8 +71,9 @@ because Cargo then compiles the whole crate twice at the same time. So the tests
 Never use a `dx` that is on the path: that one can report its use to its makers. The first build takes minutes and
 the next ones seconds.
 
-`npm ci` is needed for the scripts that compare with the original and for `package`, not to run the app. In a fresh clone `npm install` can
-take the digests of some packages out of `package-lock.json`.
+The packages of npm are needed for the scripts that compare with the original and for `package`, not to run the app. Get them with `npm ci` in a
+clone of its own, where `npm install` can take the digests of some packages out of `package-lock.json`. In a worktree take `npm install`:
+when its `node_modules` is a link, `npm ci` empties the folder behind it.
 
 ### The first build of a new worktree
 

@@ -24,8 +24,8 @@ database. An open compares the file with its script, then makes it, repairs it o
 2. The file is compared with the script inside a read transaction. This writes nothing, and it comes
    before the switch to a write-ahead log, which would.
 3. The connection gets its settings (see [Storage model](storage-model.md#configuration)).
-4. A new file gets its tables. In another one, missing indexes and triggers are made again and rows are
-   repaired. Both happen in one write transaction. When another process
+4. A new file gets its tables. In another one, missing indexes and triggers are made again, and in a
+   project's database rows are repaired too. All of it is one write transaction. When another process
    changed the tables since step 2, the file is compared again. A global database that lacks nothing
    takes no write lock, so another program's long write does not hold up the start. A project's repairs
    take the lock on every open.
