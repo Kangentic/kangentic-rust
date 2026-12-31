@@ -369,17 +369,19 @@ await check('the wheel zooms a Browser pane while Ctrl is held, unless its page 
   hand.turnWheel(-1);
   await until('the page to scroll', async () => Number(await run('scrollY')) > 0);
   assert.equal(await scale(), first, 'the wheel alone zooms nothing');
-  // The size says what went wrong: 1.1 times the first is a turn back that was lost, 1.21 a turn that counted twice.
   const near = (wanted) => async () => {
     const has = await scale();
     if (Math.abs(has - wanted) < 0.01) return true;
     throw new Error(`the page is drawn at ${has}, not at ${wanted}, and was at ${first} before`);
   };
   await hand.whileHeld(KEY.Control, async () => {
-    hand.turnWheel(1);
-    await until('a larger page', near(first * 1.1));
-    hand.turnWheel(-1);
-    await until('the size from before', near(first));
+    for (const [turn, times] of [[1, 1.1], [1, 1.21], [-1, 1.1], [-1, 1]]) {
+      hand.turnWheel(turn);
+      await until(`${times} times the first size`, near(first * times));
+      // Chromium zooms by itself before the app does, and a turn that counts twice only shows after the first zoom.
+      await sleep(500);
+      await near(first * times)();
+    }
     await run("window.turns = []; addEventListener('wheel', (event) => { event.preventDefault(); window.turns.push(event.cancelable); }, { passive: false }); 1");
     // Of turns that follow each other closely Chromium lets a page take only the first, and this one is a new turn.
     await sleep(1_500);

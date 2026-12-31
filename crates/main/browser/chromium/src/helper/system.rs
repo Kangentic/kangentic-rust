@@ -84,6 +84,7 @@ mod windows_system {
     use cef::sys;
     use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, LRESULT, RECT, WPARAM};
     use windows::Win32::System::Threading::{CreateEventW, GetCurrentThreadId, SetEvent};
+    use windows::Win32::UI::HiDpi::GetDpiForWindow;
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL};
     use windows::Win32::UI::WindowsAndMessaging::{
         CWPRETSTRUCT, CallNextHookEx, DestroyWindow, GW_CHILD, GWL_STYLE, GetClientRect, GetWindow,
@@ -180,6 +181,17 @@ mod windows_system {
                 // It answers whether the window was shown before.
                 let _ = ShowWindow(page, how);
             }
+        }
+    }
+
+    /// How large the screen of this window draws, and 1 for a window that is gone.
+    pub(crate) fn scale_of(window: sys::cef_window_handle_t) -> f64 {
+        // SAFETY: the call only reads, and takes any handle.
+        let dots = unsafe { GetDpiForWindow(native(window)) };
+        if dots == 0 {
+            1.0
+        } else {
+            f64::from(dots) / 96.0
         }
     }
 
@@ -448,6 +460,11 @@ mod linux_system {
         let _ = display
             .change_property32(PropMode::REPLACE, window, state, AtomEnum::ATOM, says)
             .map(|changed| changed.check());
+    }
+
+    /// How large the screen draws. X11 has one scale for all of them.
+    pub(crate) fn scale_of(_: sys::cef_window_handle_t) -> f64 {
+        cef::display_get_primary().map_or(1.0, |screen| screen.device_scale_factor().into())
     }
 
     /// Whether somebody holds Ctrl on the keyboard now.
