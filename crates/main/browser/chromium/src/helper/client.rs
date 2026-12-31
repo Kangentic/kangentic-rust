@@ -71,8 +71,10 @@ wrap_client! {
                 // Fingers that pinch a touchpad come to a page as a wheel with Ctrl too, and nobody holds the key then.
                 #[cfg(not(target_os = "macos"))]
                 super::renderer::WHEEL_ZOOMED => {
-                    let is_in = message.argument_list().is_some_and(|list| list.bool(0) != 0);
-                    if super::system::holds_control() {
+                    let turned = message.argument_list().map_or(0.0, |list| list.double(0));
+                    if super::system::holds_control()
+                        && let Some(is_in) = page::zooms(self.pane, turned)
+                    {
                         tell(self.pane, PaneEvent::WheelZoomed { is_in });
                     }
                     return 1;

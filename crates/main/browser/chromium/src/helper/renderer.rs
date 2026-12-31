@@ -10,7 +10,7 @@ use super::{own, owned};
 use crate::own_page::origin_of;
 
 pub(super) const DOM_READY: &str = "dom-ready";
-/// With whether it zooms in.
+/// With how far the wheel turned, in turns times the scale of the screen. Above 0 is in.
 pub(super) const WHEEL_ZOOMED: &str = "wheel-zoomed";
 
 /// Gets a function to call, and leaves nothing behind that a page can see.
@@ -33,19 +33,14 @@ const STAYS_ON_SIDE_BUTTONS: &str = "for (const name of ['pointerup', 'mouseup']
     if (event.isTrusted && (event.button === 3 || event.button === 4)) event.preventDefault(); \
     }, true)";
 
-/// Gets a function to call. Chromium tells nobody here that somebody zooms with the wheel, so this counts the steps as
-/// Chromium does where it tells: parts of a step add up, and one turn is one zoom. The page comes first, so one that takes the
+/// Gets a function to call. Chromium tells nobody here that somebody zooms with the wheel. It divides the turn by the scale the
+/// page is drawn at, so this multiplies it again, and `page::zooms` counts. The page comes first, so one that takes the
 /// wheel for itself, as a map does, is left alone. `later` is kept from before the page's scripts, which can replace it.
-const WHEN_WHEEL_ZOOMS: &str = "(zooms) => { const later = setTimeout; let rest = 0; \
+const WHEN_WHEEL_ZOOMS: &str = "(zooms) => { const later = setTimeout; \
     addEventListener('wheel', (event) => { \
         if (!event.isTrusted || !event.ctrlKey) return; \
-        later(() => { \
-            if (event.defaultPrevented) return; \
-            rest += event.wheelDeltaY / 120; \
-            const steps = Math.trunc(rest); \
-            rest -= steps; \
-            if (steps !== 0) zooms(steps > 0); \
-        }, 0); \
+        const turned = event.wheelDeltaY * devicePixelRatio / 120; \
+        later(() => { if (!event.defaultPrevented) zooms(turned); }, 0); \
     }, { capture: true, passive: true }); }";
 
 thread_local! {
@@ -101,11 +96,11 @@ wrap_v8_handler! {
             _retval: Option<&mut Option<V8Value>>,
             _exception: Option<&mut CefString>,
         ) -> i32 {
-            let is_in = arguments.and_then(|all| all.first()?.as_ref());
+            let turned = arguments.and_then(|all| all.first()?.as_ref());
             let mut message = process_message_create(Some(&WHEEL_ZOOMED.into()));
             let list = message.as_ref().and_then(|message| message.argument_list());
-            if let (Some(is_in), Some(list)) = (is_in, list) {
-                list.set_bool(0, is_in.bool_value());
+            if let (Some(turned), Some(list)) = (turned, list) {
+                list.set_double(0, turned.double_value());
                 self.frame.send_process_message(ProcessId::BROWSER, message.as_mut());
             }
             1
@@ -174,8 +169,10 @@ wrap_render_process_handler! {
             let is_main = frame.is_main() != 0;
             // The app's scripts hold what a call of the app needs, so a frame in its page or another address gets none.
             let home = bridge(browser, |bridge| bridge.origin.clone());
-            // On macOS the wheel only scrolls with Ctrl too.
-            if home.is_none() && !cfg!(target_os = "macos") {
+            // On macOS the wheel only scrolls with Ctrl too. A script of DevTools can have a world of its own in the page, which
+            // hears the same wheel, and one turn would count once for each world.
+            let is_of_page = frame.v8_context().is_some_and(|own| own.is_same(Some(&mut *context)) != 0);
+            if home.is_none() && is_of_page && !cfg!(target_os = "macos") {
                 hand(context, WHEN_WHEEL_ZOOMS, "zooms", &mut WheelZooms::new(frame.clone()));
             }
             let gets_scripts = match home {

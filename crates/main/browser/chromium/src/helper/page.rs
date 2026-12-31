@@ -61,6 +61,9 @@ pub(super) struct Page {
     /// Whether the app heard that the page has the keyboard.
     has_focus: bool,
     zoom: f64,
+    /// The part of a turn of the wheel that has not zoomed yet.
+    #[cfg(not(target_os = "macos"))]
+    turned: f64,
     /// Kept as long as the page, because dropping it ends the DevTools messages.
     observer: Option<Registration>,
     listens: HashSet<String>,
@@ -349,6 +352,22 @@ pub(super) fn apply_zoom(pane: PaneId) {
     {
         host.set_zoom_level(level);
     }
+}
+
+/// Whether the page zooms in or out now that the wheel turned with Ctrl held. `turned` is in turns times the scale of the screen.
+#[cfg(not(target_os = "macos"))]
+pub(super) fn zooms(pane: PaneId, turned: f64) -> Option<bool> {
+    let scale = super::system::scale_of(host(pane)?.window_handle());
+    with(pane, |page| whole_turn(&mut page.turned, turned / scale)).flatten()
+}
+
+/// Chromium counts so too: parts add up, the nearest whole number counts, and that is one zoom however large it is.
+#[cfg(not(target_os = "macos"))]
+fn whole_turn(rest: &mut f64, turned: f64) -> Option<bool> {
+    *rest += turned;
+    let whole = rest.round();
+    *rest -= whole;
+    (whole != 0.0).then_some(whole > 0.0)
 }
 
 /// The app answered for a permission. Chromium writes that in the profile and would never ask again, but Electron
@@ -890,6 +909,41 @@ pub(super) fn clearing_crashed(pane: PaneId) {
 #[cfg(test)]
 mod tests {
     use super::{ComingBack, OWN_ORIGIN, Own, ToHelper, loads, needs_cookies, origin_of};
+
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn a_turn_of_the_wheel_zooms_once_at_every_size_of_the_page() {
+        // What a page hears of one turn, at the size it is drawn at. Chromium cuts the number to a whole one.
+        for (hears, size) in [
+            (120, 1.0),
+            (109, 1.1),
+            (99, 1.21),
+            (133, 0.9),
+            (24, 5.0),
+            (480, 0.25),
+        ] {
+            let mut rest = 0.0;
+            for sign in [1.0, -1.0, -1.0, 1.0, 1.0, 1.0] {
+                let turned = sign * f64::from(hears) * size / 120.0;
+                let zooms = super::whole_turn(&mut rest, turned);
+                assert_eq!(zooms, Some(sign > 0.0), "{hears} at {size}");
+            }
+        }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn parts_of_a_turn_zoom_once_they_are_most_of_one() {
+        let mut rest = 0.0;
+        let zooms = [0.25; 8].map(|part| super::whole_turn(&mut rest, part));
+        let (none, one) = (None, Some(true));
+        assert_eq!(zooms, [none, one, none, none, none, one, none, none]);
+        assert_eq!(
+            super::whole_turn(&mut rest, 3.0),
+            Some(true),
+            "a fast turn is one zoom"
+        );
+    }
 
     #[test]
     fn the_front_is_held_until_the_last_page_that_crashed_is_back_or_late() {
