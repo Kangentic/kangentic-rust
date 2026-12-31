@@ -8,8 +8,8 @@
 //! Name.app/Contents/Frameworks/name Helper (Renderer).app/Contents/MacOS/name Helper (Renderer)
 //! ```
 //!
-//! Chromium works out the last two from the first helper's path. `name` is the one of the app's program file, and not
-//! of the bundle.
+//! It is told of the first helper, and starts all its processes there, those of the pages and of the graphics card too. `name` is
+//! the one of the app's program file, and not of the bundle.
 
 use std::path::{Path, PathBuf};
 
@@ -51,7 +51,7 @@ impl Bundle {
         sandbox_beside(&self.library())
     }
 
-    /// The programs Chromium starts: for pages, for the graphics card, and for everything else.
+    /// The programs that a bundle of Chromium has. It starts the first.
     pub(crate) fn helpers(&self) -> Vec<PathBuf> {
         let Some(name) = self.helper.file_name().and_then(|name| name.to_str()) else {
             return Vec::new();
