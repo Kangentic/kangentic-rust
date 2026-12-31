@@ -393,6 +393,21 @@ await check('the wheel zooms a Browser pane while Ctrl is held, unless its page 
   assert.equal(await scale(), first);
 }));
 
+await check('Ctrl+V puts a text of another program into a password field of a Browser pane', () => withPane(async ({ middle, run }) => {
+  await run(`document.body.innerHTML = '<input type="password" autocomplete="current-password" style="position:fixed;inset:0;width:100%">';
+    window.heard = []; for (const kind of ['paste', 'input']) document.querySelector('input').addEventListener(kind, () => window.heard.push(kind)); 1`);
+  powershell('-Command', "Set-Clipboard -Value 'a made-up one'");
+  await hand.click(middle);
+  await until('the keyboard in the field', async () => await run('document.activeElement.type') === 'password');
+  await hand.type(KEY.Control, hand.letter('v'));
+  await until('the text', async () => {
+    const value = await run("document.querySelector('input').value");
+    if (value !== 'a made-up one') throw new Error(`the field has ${JSON.stringify(value)}`);
+    return true;
+  });
+  assert.equal(await run('window.heard.join()'), 'paste,input', 'the page hears of it as of any paste');
+}));
+
 const dropped = path.join(home, 'dropped file \u00e9.txt');
 fs.writeFileSync(dropped, 'twelve bytes');
 const GIVEN = { name: path.basename(dropped), type: 'text/plain', text: 'twelve bytes', where: dropped };
