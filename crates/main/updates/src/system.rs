@@ -41,7 +41,12 @@ pub fn idle_seconds() -> f64 {
 #[must_use]
 pub fn kernel_version() -> String {
     let version = sysinfo::System::kernel_version().unwrap_or_default();
-    if cfg!(windows) {
+    in_three_parts(version, cfg!(windows))
+}
+
+/// Windows gives the number of its build alone.
+fn in_three_parts(version: String, is_build: bool) -> String {
+    if is_build {
         format!("10.0.{version}")
     } else {
         version
@@ -215,6 +220,7 @@ mod tests {
         panic!("it wrote nothing");
     }
 
+    // runs-here: it asks the system about a file and a variable, and starts nothing.
     #[test]
     fn the_computer_says_who_uses_it_and_who_signed_a_program() {
         let folder = tempfile::tempdir().unwrap();
@@ -232,6 +238,8 @@ mod tests {
     fn the_kernel_has_a_version_that_can_be_compared() {
         let version = kernel_version();
         assert!(version.split('.').count() >= 3, "{version}");
+        assert_eq!(in_three_parts("26100".to_owned(), true), "10.0.26100");
+        assert_eq!(in_three_parts("6.8.0-1".to_owned(), false), "6.8.0-1");
         assert!(idle_seconds() >= 0.0);
         assert!(["x86_64", "aarch64"].contains(&processor()));
     }

@@ -31,6 +31,12 @@ describe('the identity of the released app', () => {
     expect(found.filter((file) => !MAY_NAME_IT.includes(file))).toEqual([]);
   });
 
+  it('is what the workflow of a release builds, in each of its jobs', () => {
+    const workflow = fs.readFileSync(path.join(ROOT, RELEASE_WORKFLOW_PATH), 'utf8');
+    const given = workflow.match(/^ *KANGENTIC_IDENTITY:.*$/gm);
+    expect(given).toEqual(['  KANGENTIC_IDENTITY: released']);
+  });
+
   it('is in no settings of the bundler, which a build outside of a package reads', () => {
     const app = path.join(ROOT, 'crates', 'app');
     const settings = fs.readdirSync(app).filter((name) => /^tauri.*\.json$/.test(name));
