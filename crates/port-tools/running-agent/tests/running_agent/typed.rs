@@ -1158,7 +1158,7 @@ async fn a_row_that_waits_for_the_owners_words_runs_after_the_turn_that_has_them
         (
             1,
             "Sand it first.",
-            "Look: skipped, Your message matched no pattern.",
+            "Look: skipped, Text match not met: Your message matched no pattern.",
         ),
         (2, "Paint it green.", "Look: succeeded, Shown"),
     ];

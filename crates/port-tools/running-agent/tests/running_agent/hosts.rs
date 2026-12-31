@@ -1214,7 +1214,7 @@ async fn the_page_of_hosts_is_answered(core: &AgentRun, host: &Host, host_id: &s
 
     let again = answer::<ssh::ReconnectHost>(core, json!({ "hostId": host_id })).await;
     assert_eq!(again["host"]["id"], json!(host_id));
-    assert_eq!(again["state"], json!("connected"), "{again}");
+    is_connected(core).await;
 }
 
 /// A host whose agents run gets another name, and no other way to sign in.
@@ -1477,11 +1477,18 @@ async fn a_new_way_to_sign_in_takes_the_place_of_the_old_one_only_when_it_works(
     assert_eq!(row().await, before);
 
     let own_setup = change(json!({ "method": "config" }));
-    let changed = answer::<ssh::UpdateHost>(&core, own_setup).await;
-    assert_eq!(changed["state"], json!("connected"), "{changed}");
+    answer::<ssh::UpdateHost>(&core, own_setup).await;
+    is_connected(&core).await;
     assert_eq!(row().await["key_path"], Value::Null);
     assert!(!folder.exists() && !aside.exists());
     assert!(!is_let_in());
+
+    // Now the app has no key for the host, so there is none to lay aside.
+    let own_key = change(json!({ "method": "create-key", "password": PASSWORD }));
+    answer::<ssh::UpdateHost>(&core, own_key).await;
+    is_connected(&core).await;
+    assert_eq!(row().await["key_created"], json!(true));
+    assert!(folder.exists() && !aside.exists());
     core.finish_run().await;
 }
 
