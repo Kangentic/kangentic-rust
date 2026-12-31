@@ -88,20 +88,7 @@ export function countProblems(old, now) {
  * of assertions it is `COUNTS`, and `text` has both numbers, so an entry ends when one of them changes. Any other difference keeps the
  * old file. An entry goes with the old file.
  */
-const EXPLAINED = [
-  {
-    spec: 'e2e/outside_changes.rs',
-    broken: NO_BREAK,
-    text: 'a team file changed while closed is applied at start, and a folder that is gone costs no cards',
-    why: 'It looks at files that change while the program is closed. With a program that applies no team file when a project opens, both files failed at the column that was pulled meanwhile.',
-  },
-  {
-    spec: 'e2e/terminals_come_back.rs',
-    broken: NO_BREAK,
-    text: 'a picked prompt is sent once to a terminal of its own, with the panel hidden before the next pick too',
-    why: 'It looks at how often an agent was started with the prompt. With a program that starts the terminal without the prompt, both files failed at the first count.',
-  },
-];
+const EXPLAINED = [];
 
 /** Why a difference is none between the cases, or nothing. */
 export function explained({ spec, broken, text }, known = EXPLAINED) {

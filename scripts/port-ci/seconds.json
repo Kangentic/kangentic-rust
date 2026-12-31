@@ -132,7 +132,7 @@
    "seconds": 32.5,
    "tests": 4
   },
-  "e2e/outside-changes.spec.ts": {
+  "e2e/outside_changes.rs": {
    "seconds": 25.6,
    "tests": 3
   },
@@ -232,7 +232,7 @@
    "seconds": 2.3,
    "tests": 1
   },
-  "e2e/terminals-come-back.spec.ts": {
+  "e2e/terminals_come_back.rs": {
    "seconds": 51.3,
    "tests": 5
   },
