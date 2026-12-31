@@ -33,6 +33,9 @@ pages and the [Browser panes](../architecture/embedded-browser/browser-pane.md),
 | Linux | `kangentic-chromium` |
 | macOS | None. In a package Chromium runs inside the app. A checkout on a Mac has WebKit for the app's pages, and no pane. |
 
+The browser starts before the app has a window. On macOS it needs the window's thread for that, so what it asks of that thread
+too early waits until the thread is there (`Post` in `crates/main/browser/app-window/src/runtime.rs`).
+
 What only one system does is in [Windows](windows.md), [Linux](linux.md) and [macOS](macos.md).
 
 ## How Tauri draws with it

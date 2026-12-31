@@ -363,17 +363,55 @@ fn make<T: UserEvent, F: Fn(RawWindow<'_>)>(
     Ok(())
 }
 
-/// Runs the panes' work on the thread of the windows. It can be handed out before the windows are there, and nobody
-/// asks for one before that.
+type SendWork = Box<dyn Fn(Work) + Send + Sync>;
+
+/// The way to a thread that may not be there yet. What comes early waits for it, in its order.
+struct Post {
+    send: OnceLock<SendWork>,
+    early: Mutex<Vec<Work>>,
+}
+
+impl Post {
+    const fn new() -> Self {
+        Self {
+            send: OnceLock::new(),
+            early: Mutex::new(Vec::new()),
+        }
+    }
+
+    fn run(&self, work: Work) {
+        if let Some(send) = self.send.get() {
+            return send(work);
+        }
+        // Nothing under this lock can be left half written.
+        let mut early = self.early.lock().unwrap_or_else(PoisonError::into_inner);
+        // It may have opened while this one waited for the lock.
+        match self.send.get() {
+            Some(send) => send(work),
+            None => early.push(work),
+        }
+    }
+
+    /// The thread is there. Only the first call counts.
+    fn open(&self, send: SendWork) {
+        let mut early = self.early.lock().unwrap_or_else(PoisonError::into_inner);
+        for work in early.drain(..) {
+            send(work);
+        }
+        // Fails only for a second one in the same program, and there is none.
+        let _ = self.send.set(send);
+    }
+}
+
+/// Runs the panes' work on the thread of the windows. It is handed out before the windows are there. On macOS the browser
+/// has its first work for that thread at once, because it lives in this program.
 struct ThreadOfWindows;
 
-static POST: OnceLock<Box<dyn Fn(Work) + Send + Sync>> = OnceLock::new();
+static POST: Post = Post::new();
 
 impl WindowThread for ThreadOfWindows {
     fn run(&self, work: Box<dyn FnOnce() + Send>) {
-        if let Some(post) = POST.get() {
-            post(work);
-        }
+        POST.run(work);
     }
 }
 
@@ -405,8 +443,7 @@ impl<T: UserEvent> Windows<T> {
             next: Arc::default(),
         };
         let post = way.clone();
-        // Fails only for a second one in the same program, and there is none.
-        let _ = POST.set(Box::new(move |work| {
+        POST.open(Box::new(move |work| {
             // Whoever waits for this work hears that it was dropped.
             let _ = post.send(Message::Work(Once::new(work)));
         }));
@@ -962,6 +999,22 @@ mod tests {
         work.run();
         copy.run();
         assert_eq!(done.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn work_from_before_the_windows_is_done_once_they_are_there() {
+        let post = Post::new();
+        let (tell, told) = channel();
+        let note = |number: u32| {
+            let tell = tell.clone();
+            Box::new(move || tell.send(number).unwrap())
+        };
+        post.run(note(1));
+        post.run(note(2));
+        assert_eq!(told.try_iter().count(), 0, "no thread is there for it");
+        post.open(Box::new(|work| work()));
+        post.run(note(3));
+        assert_eq!(told.try_iter().collect::<Vec<_>>(), [1, 2, 3]);
     }
 
     #[test]
