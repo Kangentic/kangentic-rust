@@ -12,7 +12,7 @@
  *
  *   asks     beside a program that has the front
  *   passing  beside windows that come and go
- *   leaving  the window in front closes at the moment in which the app's is shown, so that Windows looks for the next one
+ *   leaving  the window in front closes just before the app's is shown, a little earlier each time. Such a start loads its page once
  *   nobody   with no window in front, as in the moment after one has closed. Such a start loads its page once
  *
  * It runs on new data folders of its own, and starts no agent. Windows only.
@@ -114,11 +114,11 @@ const helper = (...given) => spawn('powershell', ['-NoProfile', '-STA', '-Execut
 const isShown = (pid) => windowStatesOf(pid).some((window) => window.isVisible && window.hasTitle);
 
 /** The windows of that program have to be seen in front once for each window of the app, or the phase shows nothing. */
-async function playBeside(phase, ...given) {
+async function playBeside(phase, given, how) {
   const beside = helper(...given);
   try {
     await until('the windows of the other program', () => isShown(beside.pid));
-    await play(phase);
+    await play(phase, how);
     const seen = (await front.changesTo(({ pid }) => pid === beside.pid)).length;
     say(`${phase}: the other program had the front ${seen} times`);
     assert.ok(seen >= rounds * 2, 'its windows had the front for each window of the app');
@@ -152,16 +152,21 @@ async function playAlone() {
   try {
     // The watch has to see that window come and go, or it would say nothing of the app either.
     assert.ok((await front.changesTo(({ pid }) => pid === passed)).length > 0, 'the watch saw the passing window');
-    if (phases.includes('leaving')) await playBeside('as the window in front closes', '-LeavesFor', WINDOW_CLASS);
+    if (phases.includes('leaving')) await playBeside('as the window in front closes', ['-LeavesFor', WINDOW_CLASS], { loadsAgain: false });
     if (phases.includes('asks')) await play('without the lock of Windows');
-    if (phases.includes('passing')) await playBeside('beside windows that come and go', '-ComesAndGoes');
+    if (phases.includes('passing')) await playBeside('beside windows that come and go', ['-ComesAndGoes']);
     if (phases.includes('nobody')) {
-      const [window] = windowStatesOf(other).filter((one) => one.isVisible && one.hasTitle);
-      hand.hide(window.handle);
+      const hidden = [];
       try {
         // Windows leaves the front to a hidden window. Only when one in front closes and no other can be seen, nobody has it.
         const before = async () => {
-          if (frontHandle() !== 0) {
+          for (let tries = 0; tries < 10 && frontHandle() !== 0; tries += 1) {
+            const inFront = describeWindow(frontHandle());
+            if (inFront.isVisible) {
+              hand.hide(inFront.handle);
+              hidden.push(inFront);
+              say(`out of sight: "${inFront.title}" (class ${inFront.className}) of ${inFront.program}`);
+            }
             const passing = helper('-LockTime', '0');
             await until('the passing window', () => isShown(passing.pid));
             await sleep(300);
@@ -174,7 +179,7 @@ async function playAlone() {
         };
         await play('with no window in front', { before, loadsAgain: false });
       } finally {
-        hand.showAgain(window.handle);
+        for (const { handle } of hidden) hand.showAgain(handle);
       }
     }
   } finally {
