@@ -536,7 +536,18 @@ export async function checkPhone({ work, count }) {
   for (const what of Object.keys(original.said)) count(report(`phone: ${what}`, calm(original.said[what]), calm(port.said[what])));
   for (const part of Object.keys(original.stored)) count(report(`phone, stored: ${part}`, calm(original.stored[part]), calm(port.stored[part])));
   // Equal in both, so a comparison of the two programs says nothing about it.
-  for (const [kind, { said }] of Object.entries(results)) count(report(`phone: a terminal opened anew shows what was there (${kind})`, said['terminal, at the size of the phone'], said['terminal, opened anew']));
+  for (const [kind, { said }] of Object.entries(results)) {
+    count(report(`phone: a terminal opened anew shows what was there (${kind})`, said['terminal, at the size of the phone'], said['terminal, opened anew']));
+    const held = {
+      'one that may only look cannot type': said['connected, may only look: typing'].ok === false,
+      'one that may only look cannot make a task': said['connected, may only look: a board tool'].ok === false,
+      'one that may read the board only gets nothing more of a terminal': said['connected, may read the board only: what still comes of the terminal'] === 0,
+      'one that may read the board only cannot open a terminal': said['connected, may read the board only: the terminal'].ok === false,
+      'one that may do all again opens a terminal': said['connected, may do all again: the terminal'],
+      'a link that is switched off is no goodbye': said['the link off, while connected'].isRevoked === false,
+    };
+    for (const [what, isSo] of Object.entries(held)) count(report(`phone: ${what} (${kind})`, true, isSo));
+  }
 
   const homes = {};
   for (const kind of ['original', 'port']) {
