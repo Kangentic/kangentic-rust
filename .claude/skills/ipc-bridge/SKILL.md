@@ -58,7 +58,7 @@ the order in which a page asked. Do not put a `spawn` in front of it.
 OnAutoOpened "onAutoOpened" = PROJECT_AUTO_OPENED { project: Project };
 ```
 
-The core sends it with `Pushes::send` (`crates/main/core/src/pushes.rs`). `send_push_to` reaches one page. A push
+The core sends it with `Pushes::send` (`crates/main/window/src/pushes.rs`). `send_push_to` reaches one page. A push
 nobody follows is dropped, so nothing has to ask whether a window is there.
 
 Output and keystrokes of a terminal are none of these. They have a connection of their own to the process that

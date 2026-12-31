@@ -5,8 +5,8 @@ use async_trait::async_trait;
 use kangentic_boards_shared::error::BoardError;
 use kangentic_boards_shared::outside::Browser;
 
-use crate::window::window_link::WindowLink;
 use crate::window_messages::WindowCall;
+use kangentic_window::link::WindowLink;
 
 /// The browser the user has, opened by the window's program.
 pub struct UsersBrowser(pub WindowLink);

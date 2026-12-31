@@ -44,11 +44,11 @@ use crate::git::GitHandlers;
 use crate::ipc::session_messages::{pauses, resumes, task_sessions};
 use crate::pty::command_terminals::CommandTerminalSide;
 use crate::pty::live::LiveAgents;
-use crate::pushes::Pushes;
 use crate::remote::phones::answers::AnsweredLater;
 use crate::remote::phones::outside::{PhonesOutside, uploads};
 use crate::shared::{Facts, OnTheDesk, Shared};
 use crate::transition_engine::parts::Sides;
+use kangentic_window::pushes::Pushes;
 
 mod answers;
 mod outside;

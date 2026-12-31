@@ -20,10 +20,10 @@ use kangentic_workflows::app::{Databases, Projects};
 use kangentic_workflows::{WORKFLOW_NEEDS_OWNER_LINE, WORKFLOW_NO_CHANGES_LINE};
 
 use crate::outside::Log;
-use crate::pty::live_typing::Later;
 use crate::remote::hosts::HostsLater;
 use crate::shared::{AppProjects, AppSettings};
 use crate::workflows::WorkflowsLater;
+use kangentic_pty_live::typing::Later;
 
 /// See the module.
 #[derive(Clone)]

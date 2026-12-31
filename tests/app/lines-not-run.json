@@ -609,28 +609,28 @@
     "reason": "It says whether the owner started the turn of a running agent. Without an owner's list it is no, and only a core that may start agents has the list. The open line is a core without agents, which has no list and no session to ask for."
   },
   {
-    "file": "crates/main/core/src/browser/panes/outside.rs",
+    "file": "crates/main/browser/shown-panes/src/outside.rs",
     "function": "HiddenInMain::page_failed",
     "kind": "library",
     "most": 4,
     "reason": "Only a real browser calls it, when a page of it has crashed. What it hands on is Pushes::page_failed, which has a test."
   },
   {
-    "file": "crates/main/core/src/browser/panes/popups.rs",
+    "file": "crates/main/browser/shown-panes/src/popups.rs",
     "function": "Popups::event",
     "kind": "library",
     "most": 13,
     "reason": "Only a window with a real browser hears these. What a crash of its page tells is Pushes::page_failed, which has a test."
   },
   {
-    "file": "crates/main/core/src/browser/panes/shown.rs",
+    "file": "crates/main/browser/shown-panes/src/shown.rs",
     "function": "ShownApp::close_by_itself",
     "kind": "container",
     "most": 12,
     "reason": "A page lives on only when the lane of a live session is handed over. The rule is tested in crates/main/browser/sessions/tests/sessions/lane_life.rs."
   },
   {
-    "file": "crates/main/core/src/browser/panes/shown.rs",
+    "file": "crates/main/browser/shown-panes/src/shown.rs",
     "function": "ShownPanes::keep_page",
     "kind": "container",
     "most": 31,
@@ -980,7 +980,7 @@
     "reason": "Only a core that runs agents and may reach other computers makes it, and that one runs in the container. The open lines are for Windows, which refuses to rename onto a file that is open and has its own ssh, and for programs of a host that cannot be read."
   },
   {
-    "file": "crates/main/core/src/agent/preview_agents.rs",
+    "file": "crates/main/agent/preview/src/agents.rs",
     "function": "PreviewAgents::here",
     "kind": "cannot-happen",
     "most": 1,
@@ -6678,14 +6678,14 @@
     "reason": "The end of a loop that ends with the desk, and its thread with it."
   },
   {
-    "file": "crates/main/core/src/window/waiting_window.rs",
+    "file": "crates/main/window/src/waiting_window.rs",
     "function": "WaitingWindow::new",
     "kind": "other-system",
     "most": 8,
     "reason": "It starts the program of the app again for a window that waits. Only Windows has such windows, and that needs a real window on a screen. What it decides is tested with a stand-in for Outside."
   },
   {
-    "file": "crates/main/core/src/window/waiting_window.rs",
+    "file": "crates/main/window/src/waiting_window.rs",
     "function": "ThisProgram::start",
     "kind": "other-system",
     "most": 22,
@@ -6713,21 +6713,21 @@
     "reason": "The trait asks for it, and the core never calls it: the program of the window shows the menu of a text itself."
   },
   {
-    "file": "crates/main/core/src/window/desktop.rs",
+    "file": "crates/main/window/src/desktop.rs",
     "function": "Desktop::hear",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The end of a loop that ends with the desk, and its thread with it."
   },
   {
-    "file": "crates/main/core/src/window/desktop.rs",
+    "file": "crates/main/window/src/desktop.rs",
     "function": "Desktop::is_registered",
     "kind": "cannot-happen",
     "most": 3,
     "reason": "The trait asks for it. Only its try_each calls it, and the core has one of its own that asks the window once for all keys."
   },
   {
-    "file": "crates/main/core/src/window/desktop.rs",
+    "file": "crates/main/window/src/desktop.rs",
     "function": "Desktop::unregister",
     "kind": "cannot-happen",
     "most": 1,
@@ -6797,14 +6797,14 @@
     "reason": "It stands in for the tools for developers in a build without them, and only a preview asks for it."
   },
   {
-    "file": "crates/main/core/src/pushes.rs",
+    "file": "crates/main/window/src/pushes.rs",
     "function": "Pushes::send",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "Only a push that cannot be written as JSON gets here, and each is a struct of texts, numbers and lists."
   },
   {
-    "file": "crates/main/core/src/pushes.rs",
+    "file": "crates/main/window/src/pushes.rs",
     "function": "Pushes::send_push_to",
     "kind": "cannot-happen",
     "most": 1,
@@ -7007,77 +7007,77 @@
     "reason": "The match has to answer every kind of event. The list above it asks for three kinds, and each has an arm of its own."
   },
   {
-    "file": "crates/main/core/src/pty/live_sessions.rs",
+    "file": "crates/main/pty/live/src/sessions.rs",
     "function": "SessionsAfar::shell",
     "kind": "container",
     "most": 9,
     "reason": "It asks the terminals which shell the user has, and only a core that has them gets here. running_agent/by_itself.rs runs a script of the project with it. The one line open there is for a desk that ended while it was asked, and whoever asks ends with it."
   },
   {
-    "file": "crates/main/core/src/pty/live_sessions.rs",
+    "file": "crates/main/pty/live/src/sessions.rs",
     "function": "SessionsAfar::listen",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The match has to answer every kind of event. The list above it asks for three kinds, and each has an arm of its own."
   },
   {
-    "file": "crates/main/core/src/pty/live_sessions.rs",
+    "file": "crates/main/pty/live/src/sessions.rs",
     "function": "LiveSessions::agent_name",
     "kind": "cannot-happen",
     "most": 3,
     "reason": "The trait asks for it. LiveSessions is given as Sessions only to the end of a task and to the update of a host program, and neither asks this. All others get AppSessionManager."
   },
   {
-    "file": "crates/main/core/src/pty/live_sessions.rs",
+    "file": "crates/main/pty/live/src/sessions.rs",
     "function": "LiveSessions::cli_target",
     "kind": "cannot-happen",
     "most": 3,
     "reason": "The trait asks for it. LiveSessions is given as Sessions only to the end of a task and to the update of a host program, and neither asks this. All others get AppSessionManager."
   },
   {
-    "file": "crates/main/core/src/pty/live_sessions.rs",
+    "file": "crates/main/pty/live/src/sessions.rs",
     "function": "LiveSessions::home_account_id",
     "kind": "cannot-happen",
     "most": 3,
     "reason": "The trait asks for it. LiveSessions is given as Sessions only to the end of a task and to the update of a host program, and neither asks this. All others get AppSessionManager."
   },
   {
-    "file": "crates/main/core/src/pty/live_sessions.rs",
+    "file": "crates/main/pty/live/src/sessions.rs",
     "function": "LiveSessions::path_context",
     "kind": "cannot-happen",
     "most": 3,
     "reason": "The trait asks for it. LiveSessions is given as Sessions only to the end of a task and to the update of a host program, and neither asks this. All others get AppSessionManager."
   },
   {
-    "file": "crates/main/core/src/pty/live_sessions.rs",
+    "file": "crates/main/pty/live/src/sessions.rs",
     "function": "LiveSessions::reported_plan_mode",
     "kind": "cannot-happen",
     "most": 3,
     "reason": "The trait asks for it. LiveSessions is given as Sessions only to the end of a task and to the update of a host program, and neither asks this. All others get AppSessionManager."
   },
   {
-    "file": "crates/main/core/src/pty/live_sessions.rs",
+    "file": "crates/main/pty/live/src/sessions.rs",
     "function": "HeldReport::settle",
     "kind": "container",
     "most": 3,
     "reason": "Only the end of a removal that waited for a program calls it. What it makes of each end has a test here."
   },
   {
-    "file": "crates/main/core/src/pty/live_typing.rs",
+    "file": "crates/main/pty/live/src/typing.rs",
     "function": "LiveTyping::write",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "Only a preview with real agents looks at what is typed, and no test may start a real agent. What the check refuses has a test in the same file."
   },
   {
-    "file": "crates/main/core/src/pty/live_typing.rs",
+    "file": "crates/main/pty/live/src/typing.rs",
     "function": "TypingParts::paste_for_all",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "Only a preview with real agents gets the paste that refuses costly settings, and no test may start a real agent. What it refuses has a test in the same file."
   },
   {
-    "file": "crates/main/core/src/pty/live_typing.rs",
+    "file": "crates/main/pty/live/src/typing.rs",
     "function": "LivePasteErrors::sender_message",
     "kind": "container",
     "most": 1,
@@ -7252,14 +7252,14 @@
     "reason": "The end of the case without a link. There is none only when the TLS library could not be set up, or when the core ends before its services begin."
   },
   {
-    "file": "crates/main/core/src/remote/hosts/updates.rs",
+    "file": "crates/main/remote/live/src/updates.rs",
     "function": "Restarts::pause_task",
     "kind": "container",
     "most": 21,
     "reason": "It pauses the agent of a host whose program is updated, and running_agent/hosts.rs does that in the container. Three lines are open there too: the question whether an agent may be paused fails only when the desk is gone, and this runs on the desk. What becomes of such a failure is outcome_for_update, which has a test here."
   },
   {
-    "file": "crates/main/core/src/remote/hosts/updates.rs",
+    "file": "crates/main/remote/live/src/updates.rs",
     "function": "UpdatesAfar::on_session_change",
     "kind": "container",
     "most": 9,

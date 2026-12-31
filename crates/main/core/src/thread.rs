@@ -64,7 +64,6 @@ use super::outside::Log;
 use super::paths::{Allowed, check_paths};
 use super::projects::{NothingRuns, tools_file};
 use super::pty::live::LiveAgents;
-use super::pushes::{Pushes, values_of};
 use super::reports;
 use super::shared::{AppProjects, OnTheDesk, Shared};
 use super::startup::app_program::{
@@ -76,15 +75,16 @@ use super::startup::own_homes::OwnHomes;
 use super::startup::quit::{EndingRuns, LastNumbers, Quit};
 use super::startup::services::{AGENT_AHEAD, OPEN_PROJECT, PROGRAM, TOOL_SERVER};
 use super::transition_engine::parts::{PartsOfCore, Started};
-use super::window::desktop::PageNumbers;
-#[cfg(windows)]
-use super::window::waiting_window::WaitingWindow;
-use super::window::window_link::WindowLink;
 use crate::messages::{FirstBoard, PageFailed, PageHears};
 use crate::page_logged::PageLogged;
 use crate::page_logged::{take_seen_by_core, take_window_kind};
 use crate::window_messages::{ClaimPage, Happened, SecondStart};
 use kangentic_agent_absent::no_agents::NoAgents;
+use kangentic_window::desktop::PageNumbers;
+use kangentic_window::link::WindowLink;
+use kangentic_window::pushes::{Pushes, values_of};
+#[cfg(windows)]
+use kangentic_window::waiting_window::WaitingWindow;
 
 /// The settings, in the data folder.
 const SETTINGS_FILE: &str = "config.json";

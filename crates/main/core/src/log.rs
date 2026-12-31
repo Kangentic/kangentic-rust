@@ -206,36 +206,9 @@ impl Records {
 }
 
 #[cfg(test)]
-pub mod tests {
-    use std::fmt::{Debug, Write as _};
-    use std::sync::Mutex;
-
-    use tracing::field::Field;
-
+mod tests {
     use super::*;
-
-    struct Heard(Arc<Mutex<String>>);
-
-    impl<S: Subscriber> Layer<S> for Heard {
-        fn on_event(&self, event: &Event<'_>, _: Context<'_, S>) {
-            let mut lines = self.0.lock().unwrap();
-            event.record(&mut |_: &Field, value: &dyn Debug| writeln!(lines, "{value:?}").unwrap());
-        }
-    }
-
-    /// Writes down what is logged where it is the subscriber.
-    pub fn hears() -> (impl Subscriber + Send + Sync, Arc<Mutex<String>>) {
-        let lines = Arc::<Mutex<String>>::default();
-        let heard = tracing_subscriber::registry().with(Heard(Arc::clone(&lines)));
-        (heard, lines)
-    }
-
-    /// What this thread logs while `work` runs.
-    pub fn logged(work: impl FnOnce()) -> String {
-        let (heard, lines) = hears();
-        tracing::subscriber::with_default(heard, work);
-        std::mem::take(&mut *lines.lock().unwrap())
-    }
+    use crate::testing::logged;
 
     /// Whoever hears that it was sent does not report it again.
     #[test]

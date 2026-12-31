@@ -1,4 +1,4 @@
-//! The Browser panes in the windows of this program. The core opens and drives them (`core/src/browser/panes/`), over the line of
+//! The Browser panes in the windows of this program. The core opens and drives them (`crates/main/browser/shown-panes`), over the line of
 //! `kangentic-browser-pane-link`. The page that shows one says where it goes, and says it here, because a pane that waited for
 //! the core would come behind the page as it moves.
 

@@ -70,11 +70,11 @@ use crate::agent::spawns::{LiveStarts, StartSide};
 use crate::desk::Desk;
 use crate::ipc::session_messages::{pauses, resumes, task_sessions};
 use crate::pty::live::LiveAgents;
-use crate::pty::live_typing::Later;
 use crate::shared::Shared;
 use crate::transition_engine::board::BoardSide;
 use crate::transition_engine::moves::own_turns;
 use kangentic_agent_absent::no_agents::NO_SESSION;
+use kangentic_pty_live::typing::Later;
 
 type Result<T> = std::result::Result<T, WorkflowError>;
 

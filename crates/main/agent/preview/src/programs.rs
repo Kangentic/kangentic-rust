@@ -31,7 +31,7 @@ use kangentic_pty_output::process_tag::tag::parse_wsl_shell_spec;
 use kangentic_remote_link::error::RemoteError;
 use kangentic_shared_domain::utils::quote_cmd_executable;
 
-use super::preview_agents::PreviewAgents;
+use super::agents::PreviewAgents;
 use kangentic_git_worktrees::only_git::{OnlyGit, never_started, not_permitted};
 
 /// So many real agents run at once.

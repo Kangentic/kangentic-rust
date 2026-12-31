@@ -1,5 +1,5 @@
 //! Which programs the core may start, decided once. In the test container it may start any, and sees the home folder and
-//! the variables there. In a preview it is what `preview_programs.rs` lets through. Everywhere else it is Git alone
+//! the variables there. In a preview it is what `kangentic-agent-preview` lets through. Everywhere else it is Git alone
 //! (`OnlyGit`), and the agents see an empty computer.
 
 use std::io;
@@ -19,11 +19,11 @@ use kangentic_run_guard::RunGuard;
 
 use super::agents::home_folder;
 use super::may_start::MayStart;
-use super::preview_agents::{PreviewAgents, mock_agent};
-use super::preview_programs::PreviewPrograms;
 use crate::developer::Developer;
 use crate::paths::plain;
 use crate::startup::app_program::previewed_worktree;
+use kangentic_agent_preview::agents::{PreviewAgents, mock_agent};
+use kangentic_agent_preview::programs::PreviewPrograms;
 use kangentic_git_worktrees::only_git::OnlyGit;
 
 /// See the module. A copy is the same one.

@@ -1,5 +1,5 @@
 //! The desktop, as the parts of the app ask for it: its dialogs, the clipboard, the notices, links and files that open
-//! in other programs, and the main window. All of it is done by the window's program (`window_link.rs`).
+//! in other programs, and the main window. All of it is done by the window's program (`link.rs`).
 
 use std::cell::RefCell;
 use std::io::Cursor;
@@ -31,7 +31,7 @@ use kangentic_shared_types::{WindowCaptureRegionRect, ipc};
 use serde_json::Value;
 use tokio::sync::mpsc::UnboundedReceiver;
 
-use super::window_link::{News, WindowError, WindowLink};
+use super::link::{News, WindowError, WindowLink};
 use crate::pushes::Pushes;
 use kangentic_app_link::messages::MAIN_PAGE;
 use kangentic_app_link::window_messages::{

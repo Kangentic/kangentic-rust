@@ -18,8 +18,8 @@ use kangentic_startup::files::{JsonFiles, WriteOptions};
 use serde_json::Value;
 
 use super::popups::Popups;
-use crate::pushes::Pushes;
-use crate::window::window_link::WindowLink;
+use kangentic_window::link::WindowLink;
+use kangentic_window::pushes::Pushes;
 
 /// The small files of the browser in a project's folder.
 pub struct BrowserFiles(pub Arc<JsonFiles>);

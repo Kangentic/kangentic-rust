@@ -475,7 +475,7 @@ fn every_real_processes_ends_a_tree_by_itself() {
         "main/agent/common/src/process/system.rs",
         "main/core/src/developer/here.rs",
         "main/agent/common/src/elsewhere.rs",
-        "main/core/src/agent/preview_programs.rs",
+        "main/agent/preview/src/programs.rs",
         "main/git/worktrees/src/only_git.rs",
         "devtools/main/src/spawn_tracer.rs",
     ] {

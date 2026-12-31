@@ -14,10 +14,10 @@ use super::original::until_written;
 use super::*;
 use kangentic_workflows::app::Projects;
 
-use crate::log::tests::hears;
 use crate::messages::AppStarted;
 use crate::shared::AppProjects;
 use crate::startup::app_program::is_played;
+use crate::testing::hears;
 
 impl Desktop {
     async fn current(&self) -> Project {

@@ -62,12 +62,12 @@ use tokio::task::JoinHandle;
 use super::popups::Popups;
 use super::seat::Seat;
 use super::windows::WindowsOfBrowser;
-use crate::pushes::{Pushes, gone_word};
-use crate::window::desktop::PageNumbers;
-use crate::window::window_link::WindowLink;
 use kangentic_app_link::messages::MAIN_PAGE;
 use kangentic_app_link::pane_messages::{OnPane, OpenPane, OpenedPane, PaneOwner, PaneTells};
 use kangentic_app_link::window_messages::{WindowAct, WindowCall};
+use kangentic_window::desktop::PageNumbers;
+use kangentic_window::link::WindowLink;
+use kangentic_window::pushes::{Pushes, gone_word};
 
 fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
     // Nothing under these locks can be left half written.

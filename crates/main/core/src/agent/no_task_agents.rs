@@ -418,7 +418,7 @@ mod tests {
     async fn what_does_not_reach_an_agent_is_in_the_log() {
         let gone = gone().await;
         let waiting = WaitingMessages(Rc::clone(&gone.shared.messaging.held));
-        let lines = crate::log::tests::logged(|| {
+        let lines = crate::testing::logged(|| {
             waiting.deliver_after_move(&gone.project.id, "t", "Done", "Hi");
             logged("the column stays", Err("no room".into()));
         });

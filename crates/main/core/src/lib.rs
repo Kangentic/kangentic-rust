@@ -18,12 +18,14 @@ mod outside;
 mod paths;
 mod projects;
 mod pty;
-mod pushes;
 mod remote;
 mod reports;
 mod retrieval;
 mod shared;
 mod startup;
+#[cfg(test)]
+#[path = "../../window/src/testing.rs"]
+mod testing;
 #[cfg(test)]
 mod tests;
 mod thread;
@@ -48,12 +50,7 @@ use tokio::runtime::Handle;
 
 pub use crate::agent::agents::home_folder;
 pub use crate::agent::may_start::{MayNotStart, MayStart};
-pub use crate::agent::preview_agents::{PreviewAgents, REAL, WHICH, mock_agent};
-pub use crate::agent::preview_programs::PreviewTerminals;
 pub use crate::agent::starting::{programs_of_host, user_home};
-#[cfg(not(windows))]
-pub use crate::browser::panes::chromium_panes;
-pub use crate::browser::panes::{BROWSER_FOLDER, PANES_FOLDER};
 pub use crate::desk::app_paths;
 pub use crate::dictation::become_dictation_worker;
 pub use crate::paths::plain as plain_path;
@@ -65,8 +62,13 @@ pub use crate::startup::start::{
     COPY, CoreProgram, answers_as, build_of, copy_of, copy_with_time, find_core, open_project,
     stop_core, write_failure,
 };
+pub use kangentic_agent_preview::agents::{PreviewAgents, REAL, WHICH, mock_agent};
+pub use kangentic_agent_preview::programs::PreviewTerminals;
+#[cfg(not(windows))]
+pub use kangentic_browser_shown_panes::without_windows::chromium_panes;
+pub use kangentic_browser_shown_panes::without_windows::{BROWSER_FOLDER, PANES_FOLDER};
 #[cfg(windows)]
-pub use crate::window::waiting_window::{
+pub use kangentic_window::waiting_window::{
     ENDS_WITHIN, LOCK_IS_FREE_WITHIN, OPEN, SHOWN, SHOWS_WITHIN,
 };
 
@@ -76,7 +78,7 @@ use crate::messages::{AskBuild, AskFirstBoard, BoardCanBeUsed, StopCore};
 use crate::startup::services::{AfterTheBoard, SERVICES};
 use crate::thread::DeskThread;
 #[cfg(windows)]
-use crate::window::waiting_window::WaitingWindow;
+use kangentic_window::waiting_window::WaitingWindow;
 
 /// Runs until somebody asks it to stop. `build` is what it says when a window asks which build it is.
 pub fn run(

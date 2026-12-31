@@ -37,7 +37,7 @@ use uuid::Uuid;
 
 use crate::artifacts::design_app::{DesignApp, Result, closing, failed};
 use crate::outside::Log;
-use crate::pty::live_typing::milliseconds;
+use kangentic_pty_live::typing::milliseconds;
 
 /// See the module.
 pub struct OwnerWords {
@@ -219,7 +219,7 @@ mod tests {
 
     use super::*;
     use crate::artifacts::design_app::gone::{Gone, gone};
-    use crate::log::tests::logged;
+    use crate::testing::logged;
 
     fn session(project_id: &str) -> Session {
         serde_json::from_value(json!({

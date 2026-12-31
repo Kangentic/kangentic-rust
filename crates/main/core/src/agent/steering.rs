@@ -40,9 +40,9 @@ use crate::artifacts::design_app::DesignApp;
 use crate::desk::Desk;
 use crate::ipc::session_messages::{resumes, task_sessions};
 use crate::pty::live::LiveAgents;
-use crate::pty::live_sessions::SessionsAfar;
 use crate::shared::{OnTheDesk, Shared};
 use crate::transition_engine::parts::Sides;
+use kangentic_pty_live::sessions::SessionsAfar;
 
 /// How many events a wait may be behind. One that is further behind looks at the session itself.
 const CHANGES_KEPT: usize = 1024;

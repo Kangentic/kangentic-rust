@@ -203,9 +203,9 @@ On Windows a preview opens terminals and starts agents, and it can end only what
 - **`MayStart` in `crates/main/core/src/agent/may_start.rs` is the guard.** It asks for that job, or for the test container. A build for
   users, `live`, the tests and the benches have neither, so they start nothing. `node scripts/port-preview.mjs --as-live` opens a preview that takes changes as
   `live` does, to see what a restart does to agents.
-- **`core/src/agent/preview_programs.rs` is the list of what starts:** Git, shells, and the mock agent or the real one. Each command line of a real one is
+- **`crates/main/agent/preview/src/programs.rs` is the list of what starts:** Git, shells, and the mock agent or the real one. Each command line of a real one is
   checked before its terminal opens: model, effort, and a permission mode that asks no larger model (`cheap_start.rs` of `agent-claude`). What the app types or pastes into it
-  later is checked too (`core/src/pty/live_typing.rs`). WSL and SSH stay off, because what they start is outside the job.
+  later is checked too (`crates/main/pty/live/src/typing.rs`). WSL and SSH stay off, because what they start is outside the job.
 - **The mock agent has a home folder in the preview's data.** A real one uses the user's own, where the app then changes only what
   `.claude.json` says of the preview's own folders.
 - **No program of the Microsoft Store starts by its name.** Windows puts each of them in a job of its own, outside of the preview's. So

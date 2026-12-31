@@ -6,10 +6,8 @@
 
 mod absent;
 mod answers;
-mod relay;
 pub mod rows;
 mod takes_back;
-mod updates;
 mod worktrees;
 
 use std::cell::{Cell, OnceCell};
@@ -88,18 +86,18 @@ use crate::place::checkout_around;
 use crate::projects::ProjectSide;
 use crate::pty::command_terminals::CommandTerminalSide;
 use crate::pty::live::LiveAgents;
-use crate::pty::live_sessions::SessionsAfar;
-use crate::pushes::Pushes;
 use crate::remote::hosts::absent::NoHost;
-use crate::remote::hosts::relay::{SessionRelay, SettleRefusals};
 use crate::remote::hosts::rows::{HostTable, unreadable};
 pub use crate::remote::hosts::takes_back::TakesBack;
-use crate::remote::hosts::updates::{
-    Restarts, UpdatesAfar, UpdatesOnDesk, app_is_gone, live_remote_ptys,
-};
 use crate::shared::{AppProjects, OnTheDesk, Shared};
 use crate::shipped::beside_this_program;
 use kangentic_agent_core::transcripts::on_hosts::HostTranscripts;
+use kangentic_pty_live::sessions::SessionsAfar;
+use kangentic_remote_live::relay::{SessionRelay, SettleRefusals};
+use kangentic_remote_live::updates::{
+    Restarts, UpdatesAfar, UpdatesOnDesk, app_is_gone, live_remote_ptys,
+};
+use kangentic_window::pushes::Pushes;
 
 /// A question about a project on a host, in a core that reaches none.
 fn no_hosting() -> HostError {

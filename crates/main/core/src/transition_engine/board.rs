@@ -48,12 +48,12 @@ use crate::agent::starting::Starting;
 use crate::artifacts::local_artifacts;
 use crate::boards::import_scripts::UsersBrowser;
 use crate::boards::imports::Imports;
-use crate::browser::panes::outside::DraftsOfPanes;
 use crate::desk::Desk;
 use crate::git::GitSide;
-use crate::pty::live_sessions::SessionsAfar;
 use crate::pty::spawn_helper::spawn_helper;
 use crate::shared::{OnTheDesk, Shared};
+use kangentic_browser_shown_panes::outside::DraftsOfPanes;
+use kangentic_pty_live::sessions::SessionsAfar;
 
 /// The board and what a task leaves behind, made once for the whole app.
 pub struct BoardSide {

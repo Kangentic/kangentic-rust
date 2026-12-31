@@ -1,5 +1,5 @@
 //! What the core asks a WSL distro on this computer, through `wsl.exe`. Outside the test container
-//! `programs.rs` refuses that program, in a preview `preview_programs.rs` does, and an agent in a distro counts as not found.
+//! `programs.rs` refuses that program, in a preview `kangentic-agent-preview` does, and an agent in a distro counts as not found.
 
 use std::cell::RefCell;
 use std::collections::HashMap;

@@ -44,6 +44,7 @@ mod program_asked;
 mod project_messages_asked;
 mod promoted_asked;
 mod pull_request_messages;
+pub mod pushes_heard;
 mod search_messages;
 mod shared_asked;
 mod system_messages_asked;

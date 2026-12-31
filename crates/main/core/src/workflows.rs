@@ -69,7 +69,6 @@ use super::agent::agents::AgentSide;
 use super::desk::Desk;
 use super::git::GitSide;
 use super::outside::Log;
-use super::pushes::Pushes;
 use super::remote::phones::PhonesLater;
 use super::shared::{BoardBus, OnTheDesk, Shared};
 use super::transition_engine::board::BoardSide;
@@ -78,6 +77,7 @@ use super::workflows::workflow_agents::{
     AfterWorkflows, WorkflowAgentsFrom, WorkflowParts, workflow_parts,
 };
 use kangentic_agent_absent::no_workflow_agents::{NoTurns, NoWorkflowAgents};
+use kangentic_window::pushes::Pushes;
 
 type Result<T> = std::result::Result<T, WorkflowError>;
 
@@ -601,10 +601,10 @@ pub mod tests {
     use super::*;
     use crate::agent::agent_parts::AgentParts;
     use crate::artifacts::design_app::gone::gone;
-    use crate::pushes::tests::heard;
     use crate::shared::Facts;
-    use crate::window::desktop::PageNumbers;
+    use crate::tests::pushes_heard::heard;
     use kangentic_agent_absent::no_agents::NoAgents;
+    use kangentic_window::desktop::PageNumbers;
 
     #[derive(Default)]
     struct Marks(RefCell<Vec<(String, Option<TaskStop>)>>);

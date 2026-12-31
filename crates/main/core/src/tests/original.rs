@@ -7,8 +7,8 @@ use super::*;
 use kangentic_config::config::BoardWindow as _;
 use kangentic_workflows::agent_app::Background as _;
 
-use crate::pushes::Pushes;
 use crate::shared::OnTheDesk;
+use kangentic_window::pushes::Pushes;
 
 /// The least the page sends for one automation.
 fn automation(name: &str, filter: Value) -> Value {

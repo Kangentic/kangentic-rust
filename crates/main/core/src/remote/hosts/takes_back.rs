@@ -18,8 +18,8 @@ use kangentic_transition_engine::session_paths::session_output_paths;
 use kangentic_transition_engine::transition_engine::LaunchAgent as _;
 use tokio::sync::oneshot;
 
-use super::updates::app_is_gone;
-use crate::pty::live_sessions::LiveSessions;
+use kangentic_pty_live::sessions::LiveSessions;
+use kangentic_remote_live::updates::app_is_gone;
 
 pub struct TakesBack {
     registry: Arc<AgentRegistry>,

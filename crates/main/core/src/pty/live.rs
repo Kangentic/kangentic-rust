@@ -26,8 +26,6 @@ use kangentic_retrieval_index::shell_pane_service::ShellPaneService;
 use kangentic_run_guard::RunGuard;
 use kangentic_shared_types::Number;
 
-use super::live_sessions::{LiveSessions, SessionsAfar, stop_by_identity};
-use super::live_typing::{Later, LiveKeys, LivePasteErrors, LiveTyping, TypingParts};
 use super::session_side::{SessionOutside, SessionSide};
 use super::shells::shell_panes;
 use crate::agent::agent_parts::AgentParts;
@@ -41,6 +39,8 @@ use crate::git::GitSide;
 use crate::log::Records;
 use crate::projects::NothingRuns;
 use crate::shared::{AppProjects, AppSettings};
+use kangentic_pty_live::sessions::{LiveSessions, SessionsAfar, stop_by_identity};
+use kangentic_pty_live::typing::{Later, LiveKeys, LivePasteErrors, LiveTyping, TypingParts};
 
 /// See the module.
 pub struct LiveAgents {

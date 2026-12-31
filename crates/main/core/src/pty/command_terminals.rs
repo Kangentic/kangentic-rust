@@ -71,7 +71,6 @@ use kangentic_transition_engine::transition_engine::{StartCli, StartHosts};
 use kangentic_workflows::agent_app::Background as _;
 
 use super::live::LiveAgents;
-use super::live_sessions::HeldReport;
 use crate::agent::agents::AgentSide;
 use crate::agent::naming::TerminalNames;
 use crate::agent::spawns::LiveStarts;
@@ -82,6 +81,7 @@ use crate::git::{GitSide, Writers};
 use crate::remote::hosts::HostsLater;
 use crate::shared::{AppProjects, OnTheDesk, Shared};
 use crate::transition_engine::board::BoardSide;
+use kangentic_pty_live::sessions::HeldReport;
 
 /// What [`CommandTerminalSide::new`] is made of.
 pub struct TerminalsFrom<'a> {
@@ -702,8 +702,8 @@ mod tests {
 
     use super::*;
     use crate::agent::agent_parts::AgentParts;
-    use crate::window::desktop::PageNumbers;
     use kangentic_agent_absent::no_agents::NoAgents;
+    use kangentic_window::desktop::PageNumbers;
 
     /// One Command Terminal, and what the state of its agent is.
     struct OneTerminal {

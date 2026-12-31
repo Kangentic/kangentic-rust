@@ -6,8 +6,8 @@
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use super::shown::HostWindow;
-use crate::pushes::Pushes;
-use crate::window::window_link::WindowLink;
+use kangentic_window::link::WindowLink;
+use kangentic_window::pushes::Pushes;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Held {

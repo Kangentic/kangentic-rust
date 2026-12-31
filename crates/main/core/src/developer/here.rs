@@ -62,7 +62,6 @@ use super::seeds::{self, AppForSeeds, ArtifactsForSeeds, IndexForSeeds, PreviewF
 use super::sessions::SessionsForTools;
 use super::{DeveloperFrom, StartsPrograms, TracesOfSessions, traces};
 use crate::agent::agents::home_folder;
-use crate::agent::preview_agents::PreviewAgents;
 use crate::desk::Desk;
 use crate::diagnostics::memory_census::census;
 use crate::log::Records;
@@ -71,6 +70,7 @@ use crate::shared::OpenNow;
 use crate::startup::app_program::{carries_on, facts, previewed_worktree, started_for};
 use crate::startup::from_app::from_app;
 use crate::thread::Registry;
+use kangentic_agent_preview::agents::PreviewAgents;
 
 /// Times the starts of programs on the desk's thread. A start elsewhere holds up no window, and the original does not see
 /// those of its other processes either.

@@ -6,8 +6,8 @@ use kangentic_devtools::server::app::{NativeMenu, NativeMenuKind};
 use kangentic_ipc_handlers::register_all::messages::Answers as _;
 
 use crate::thread::Registry;
-use crate::window::window_link::WindowLink;
 use crate::window_messages::{SystemMenuTold, WindowCall};
+use kangentic_window::link::WindowLink;
 
 #[derive(Default)]
 pub struct OpenMenus(Mutex<Option<NativeMenu>>);

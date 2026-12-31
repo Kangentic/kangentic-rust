@@ -1,0 +1,58 @@
+[package]
+name = "kangentic-pty-live"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "The sessions that run, as each part of the app asks for them, and what types into them"
+
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+async-trait.workspace = true
+futures-util.workspace = true
+kangentic-activity-tracking.workspace = true
+kangentic-agent-bridge.workspace = true
+kangentic-agent-claude.workspace = true
+kangentic-agent-common.workspace = true
+kangentic-agent-core.workspace = true
+kangentic-agent-launch.workspace = true
+kangentic-analytics.workspace = true
+kangentic-artifacts.workspace = true
+kangentic-automations.workspace = true
+kangentic-boards-import-script.workspace = true
+kangentic-boards-shared.workspace = true
+kangentic-config.workspace = true
+kangentic-database.workspace = true
+kangentic-git-core.workspace = true
+kangentic-ipc-handlers.workspace = true
+kangentic-ipc-helpers.workspace = true
+kangentic-ipc-session-handlers.workspace = true
+kangentic-ipc-task-handlers.workspace = true
+kangentic-monitor.workspace = true
+kangentic-pr.workspace = true
+kangentic-pty-host.workspace = true
+kangentic-pty-lifecycle.workspace = true
+kangentic-pty-output.workspace = true
+kangentic-pty-sessions.workspace = true
+kangentic-retrieval-index.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-types.workspace = true
+kangentic-transition-engine.workspace = true
+kangentic-transition-engine-session-startup.workspace = true
+kangentic-workflows.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+kangentic-library-features = { workspace = true, features = ["tests"] }
+serde_json.workspace = true
