@@ -1,0 +1,8 @@
+#!/bin/sh
+# Git for one of the breaks in breaks.mjs. It first leaves a start with the system in the home folder that a test gave the app, as an app
+# would that adds itself there. Only the test that looks for one names its settings folder.
+if [ -n "$XDG_CONFIG_HOME" ]; then
+  mkdir -p "$XDG_CONFIG_HOME/autostart"
+  : > "$XDG_CONFIG_HOME/autostart/left-behind.desktop"
+fi
+PATH="${PATH#*/port-spec/broken:}" exec git "$@"
