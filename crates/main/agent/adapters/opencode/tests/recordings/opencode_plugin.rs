@@ -26,15 +26,11 @@ const USERS_OWN: &str = "// the user's own plugin\nexport const Mine = async () 
 const PLUGINS: [(&str, &str); 2] = [
     (
         OPENCODE_1_PLUGIN,
-        include_str!(
-            "../../../../../../../src/main/agent/adapters/opencode/plugin/kangentic-activity.mjs"
-        ),
+        include_str!("../../plugin/kangentic-activity.mjs"),
     ),
     (
         OPENCODE_2_PLUGIN,
-        include_str!(
-            "../../../../../../../src/main/agent/adapters/opencode/plugin/kangentic-activity-v2.mjs"
-        ),
+        include_str!("../../plugin/kangentic-activity-v2.mjs"),
     ),
 ];
 

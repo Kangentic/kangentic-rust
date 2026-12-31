@@ -216,7 +216,7 @@ const CONVERSATION: &str = "00000000-0000-4000-8000-000000000000";
 /// Puts the app's plugins where the core looks from the folder it runs in. What it finds beside its program depends on
 /// where that was built.
 fn put_plugins(folder: &Path) {
-    const PLUGINS: &str = "src/main/agent/adapters/opencode/plugin";
+    const PLUGINS: &str = "crates/main/agent/adapters/opencode/plugin";
     let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let place = folder.join("data").join(PLUGINS);
     fs::create_dir_all(&place).unwrap();

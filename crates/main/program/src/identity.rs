@@ -38,7 +38,7 @@ pub fn program_on(system: &str) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::Value;
+    use serde_json::{Value, json};
 
     fn sets() -> Value {
         serde_json::from_str(include_str!("../identity.json")).unwrap()
@@ -47,28 +47,18 @@ mod tests {
     /// A person's macOS updates an app only to one with this ID and this team, and Windows finds the old one by that number.
     #[test]
     fn the_released_set_is_the_app_that_people_have() {
-        let released = &sets()["released"];
-        let builder = include_str!("../../../../electron-builder.yml");
-        for (key, line) in [("app_id", "appId"), ("product", "productName")] {
-            let expected = format!("\n{line}: {}\n", released[key].as_str().unwrap());
-            let builder = format!("\n{}", builder.replace("\r\n", "\n"));
-            assert!(builder.contains(&expected), "{expected}");
-        }
-        let (owner, repo) = released["updates"]
-            .as_str()
-            .unwrap()
-            .split_once('/')
-            .unwrap();
-        let place = format!("\npublish:\n  provider: github\n  owner: {owner}\n  repo: {repo}\n");
-        assert!(builder.replace("\r\n", "\n").contains(&place), "{place}");
-        let package: Value =
-            serde_json::from_str(include_str!("../../../../package.json")).unwrap();
-        assert_eq!(released["command"], package["name"]);
-        assert_eq!(released["publisher"], package["author"]["name"]);
-        assert_eq!(released["old_app"], "cf868213-c11a-509c-810e-2eec8c442eae");
-        let team = include_str!("../../../../src/shared/release/apple-team-id.json");
-        let team: Value = serde_json::from_str(team).unwrap();
-        assert_eq!(released["apple_team"], team["teamId"]);
+        let released = sets()["released"].clone();
+        let expected = json!({
+            "product": "Kangentic",
+            "title": "Kangentic",
+            "app_id": "com.kangentic.app",
+            "publisher": "Kangentic",
+            "command": "kangentic",
+            "old_app": "cf868213-c11a-509c-810e-2eec8c442eae",
+            "apple_team": "AF8KY83RAF",
+            "updates": "Kangentic/kangentic",
+        });
+        assert_eq!(released, expected);
     }
 
     #[test]

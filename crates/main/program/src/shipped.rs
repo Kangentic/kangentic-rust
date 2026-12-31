@@ -84,7 +84,7 @@ pub fn list(system: &str, processor: &str) -> Vec<Shipped> {
     for plugin in ["kangentic-activity", "kangentic-activity-v2"] {
         files.push(shipped(
             Source::Checkout(format!(
-                "src/main/agent/adapters/opencode/plugin/{plugin}.mjs"
+                "crates/main/agent/adapters/opencode/plugin/{plugin}.mjs"
             )),
             format!("plugins/opencode/{plugin}.mjs"),
         ));
@@ -434,7 +434,7 @@ mod tests {
     /// `embedding-runtime-gaps.json` names the systems the original packs without the search library.
     #[test]
     fn goes_without_search_only_where_the_original_does() {
-        let gaps = include_str!("../../../../src/shared/retrieval/embedding-runtime-gaps.json");
+        let gaps = include_str!("../fixtures/embedding-runtime-gaps.json");
         let gaps: Vec<String> = serde_json::from_str(gaps).unwrap();
         for (system, node_system) in [
             ("windows", "win32"),

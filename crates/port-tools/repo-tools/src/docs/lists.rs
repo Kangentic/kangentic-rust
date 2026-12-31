@@ -24,10 +24,6 @@ pub const ELECTRON_FILES: &[(&str, &str)] = &[
         "src/locales/",
         "the texts of 0.74.0, which the copy the app is built from is compared with",
     ),
-    (
-        "src/main/agent/adapters/opencode/plugin/",
-        "OpenCode loads these plugins as JavaScript, so the Rust app ships them as they are",
-    ),
     ("demo/README.md", "the web demo has a page of its own"),
     (
         "packages/protocol/",
