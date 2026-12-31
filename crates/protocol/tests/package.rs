@@ -52,7 +52,7 @@ use kangentic_protocol::wire::session_frame::SessionFrameKind;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::payloads::{answers_without_a_reader, read};
+use crate::payloads::{answers_without_a_reader, read, samples_without_a_member};
 use crate::shape::{Object, Shape, shape_of};
 use crate::support::cases;
 
@@ -72,6 +72,7 @@ struct Package {
 enum Kind {
     Null,
     Flag,
+    True,
     Number,
     Text,
     Bytes,
@@ -83,8 +84,23 @@ enum Kind {
     Either(Vec<Kind>),
 }
 
-/// A member of a type of the package that a value of the crate has, or can have.
-type Seen = Vec<(String, String)>;
+/// How a value of the crate has a member of a type of the package.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Way {
+    Written,
+    /// The type has it, and this value does not.
+    LeftOut,
+    /// It is not there, and the type does not say what it left out.
+    Absent,
+}
+
+type IsKind = fn(&Kind) -> bool;
+
+/// What one side does alone, done to what the package says.
+type Change = fn(&mut Package);
+
+/// The types with their members, as the values of the crate have them.
+type Seen = Vec<(String, String, Way)>;
 
 impl Package {
     fn load() -> Self {
@@ -97,7 +113,8 @@ impl Package {
         match (kind, shape) {
             (Kind::Anything, _)
             | (Kind::Null, Shape::Null)
-            | (Kind::Flag, Shape::Flag)
+            | (Kind::Flag, Shape::Flag(_))
+            | (Kind::True, Shape::Flag(true))
             | (Kind::Number, Shape::Number)
             | (Kind::Text, Shape::Text(_)) => Ok(Vec::new()),
             (Kind::Texts(texts), Shape::Text(text)) if texts.contains(text) => Ok(Vec::new()),
@@ -114,7 +131,7 @@ impl Package {
                 .map(|seen| seen.concat()),
             (Kind::Type(name), Shape::Object(object)) => self.fit_type(name, object),
             (Kind::Either(kinds), _) => {
-                // What is wrong with an object says more than that it is no text.
+                // For an object or a list, report why its type does not fit, not that it is no text.
                 let holds_more = matches!(shape, Shape::Object(_) | Shape::List(_));
                 let mut wrong = Vec::new();
                 for kind in kinds {
@@ -133,22 +150,33 @@ impl Package {
     }
 
     fn fit_type(&self, name: &str, object: &Object) -> Result<Seen, String> {
-        let members = &self.types[name];
-        let written = object.members.iter().map(|(member, _)| member);
-        let here: BTreeSet<&String> = written.chain(&object.left_out).collect();
+        let Some(members) = self.types.get(name) else {
+            return Err(format!("the package has no type {name}"));
+        };
         let mut seen = Vec::new();
-        for member in &here {
+        let written = object.members.iter().map(|(name, _)| (name, Way::Written));
+        let left_out = object.left_out.iter().map(|name| (name, Way::LeftOut));
+        for (member, way) in written.chain(left_out) {
             if member_of(members, member).is_none() {
                 return Err(format!("{name} has no {member} in the package"));
             }
-            seen.push((name.to_owned(), (*member).clone()));
+            if way == Way::LeftOut && members.contains_key(member) {
+                return Err(format!(
+                    "{name}.{member} is always there in the package, and can be missing here"
+                ));
+            }
+            seen.push((name.to_owned(), member.clone(), way));
         }
         for member in members.keys() {
             let (member, is_optional) = named(member);
+            if seen.iter().any(|(_, there, _)| there == member) {
+                continue;
+            }
             // A type that does not say what it left out can miss an optional member. Another value has it.
-            if !here.contains(&member.to_owned()) && (object.is_whole || !is_optional) {
+            if object.is_whole || !is_optional {
                 return Err(format!("{name} has {member} in the package, and not here"));
             }
+            seen.push((name.to_owned(), member.to_owned(), Way::Absent));
         }
         for (member, shape) in &object.members {
             if let Some(kind) = member_of(members, member) {
@@ -156,6 +184,37 @@ impl Package {
             }
         }
         Ok(seen)
+    }
+
+    /// The members that take this kind, by their types.
+    fn places_of(&self, is_it: IsKind) -> BTreeSet<String> {
+        let members = self.types.iter().flat_map(|(name, members)| {
+            members
+                .iter()
+                .filter(move |(_, kind)| kind.holds(is_it))
+                .map(move |(member, _)| format!("{name}.{}", named(member).0))
+        });
+        members.collect()
+    }
+}
+
+impl Kind {
+    fn holds(&self, is_it: IsKind) -> bool {
+        is_it(self)
+            || match self {
+                Self::List(kind) | Self::Map(kind) => kind.holds(is_it),
+                Self::Either(kinds) => kinds.iter().any(|kind| kind.holds(is_it)),
+                _ => false,
+            }
+    }
+
+    /// The names of the types it can be.
+    fn type_names(&self) -> BTreeSet<&str> {
+        match self {
+            Self::Type(name) => BTreeSet::from([name.as_str()]),
+            Self::Either(kinds) => kinds.iter().flat_map(Self::type_names).collect(),
+            _ => BTreeSet::new(),
+        }
     }
 }
 
@@ -191,68 +250,257 @@ macro_rules! members_beside_unknown {
     }};
 }
 
-/// Names every form of an enum. The samples show the members of a form, and nothing shows a form that has
-/// no sample, so a new one does not compile here until it is named. It needs a sample in
-/// `fixtures/record-payloads.ts` then, and its type in the package.
+/// Names every form of an enum with its type in the package. The samples show the members of a form, and
+/// nothing shows a form that has no sample, so a new one does not compile here until it has a name. The
+/// package has to have a type of that name then, and that type needs a sample in
+/// `fixtures/record-payloads.ts`.
 macro_rules! every_form {
-    ($($type:ident: $form:pat,)+) => {
-        $(const _: fn(&$type) = |$form| {};)+
-    };
+    ($($type:ident { $($form:pat => $name:literal,)+ })+) => {{
+        $(const _: fn(&$type) = |form| match form { $($form => {})+ };)+
+        [$((stringify!($type), vec![$($name),+])),+]
+    }};
 }
 
-every_form! {
-    BridgeMessage: BridgeMessage::Heartbeat | BridgeMessage::CapabilityRequest { .. }
-        | BridgeMessage::CapabilityResponse { .. } | BridgeMessage::Event { .. },
-    BridgeEvent: BridgeEvent::Transcript { .. } | BridgeEvent::Activity { .. }
-        | BridgeEvent::Terminal { .. } | BridgeEvent::TerminalResize { .. }
-        | BridgeEvent::Board { .. } | BridgeEvent::Diff { subject: _, payload: () },
-    DiffSubject: DiffSubject::Task { .. } | DiffSubject::Project { .. },
-    ActivityEventPayload: ActivityEventPayload::Activity { .. } | ActivityEventPayload::Usage { .. }
-        | ActivityEventPayload::Event { .. } | ActivityEventPayload::Permission { .. }
-        | ActivityEventPayload::SessionEnded { .. } | ActivityEventPayload::Status { .. }
-        | ActivityEventPayload::MessagePreview { .. },
-    TranscriptEventPayload: TranscriptEventPayload::Delta { .. }
-        | TranscriptEventPayload::Reset { .. },
-    TranscriptBlock: TranscriptBlock::Text { .. } | TranscriptBlock::Thinking { .. }
-        | TranscriptBlock::ToolUse { .. },
-    TranscriptEntry: TranscriptEntry::User { .. } | TranscriptEntry::Assistant { .. }
-        | TranscriptEntry::ToolResult { .. } | TranscriptEntry::System { .. },
-    ActivityReason: ActivityReason::Idle { .. } | ActivityReason::Permission { .. }
-        | ActivityReason::Tool { .. } | ActivityReason::Subagent { .. }
-        | ActivityReason::BackgroundShell { .. } | ActivityReason::TurnActive { .. },
-    TaskReportSummaryState: TaskReportSummaryState::Written { .. } | TaskReportSummaryState::Pending
-        | TaskReportSummaryState::Off | TaskReportSummaryState::IndexingOff,
-    ReadBoardResponse: ReadBoardResponse::Projects(_) | ReadBoardResponse::Snapshot(_)
-        | ReadBoardResponse::Archived(_),
-    ReadDiffResponse: ReadDiffResponse::Files(_) | ReadDiffResponse::Content(_),
-    SendUserMessageRequest: SendUserMessageRequest::Message(_)
-        | SendUserMessageRequest::PullRequestProblems(_),
-    InteractiveTerminalAction: InteractiveTerminalAction::Write { .. }
-        | InteractiveTerminalAction::Resize { .. } | InteractiveTerminalAction::ReleaseSize,
-    InteractiveTerminalResponse: InteractiveTerminalResponse::Write { .. }
-        | InteractiveTerminalResponse::Resize { .. }
-        | InteractiveTerminalResponse::ReleaseSize { .. },
-    CommandTerminalRequest: CommandTerminalRequest::Start { .. }
-        | CommandTerminalRequest::Resume { .. } | CommandTerminalRequest::ListEarlier { .. }
-        | CommandTerminalRequest::Stop { .. },
-    CommandTerminalResponse: CommandTerminalResponse::Start(_) | CommandTerminalResponse::Stop(_)
-        | CommandTerminalResponse::Earlier(_),
-    UploadAttachmentRequest: UploadAttachmentRequest::Begin { .. }
-        | UploadAttachmentRequest::Piece { .. } | UploadAttachmentRequest::Status { .. }
-        | UploadAttachmentRequest::Finish { .. } | UploadAttachmentRequest::Discard { .. }
-        | UploadAttachmentRequest::Paste { .. },
-    UploadAttachmentResponse: UploadAttachmentResponse::Begin(_)
-        | UploadAttachmentResponse::Piece(_) | UploadAttachmentResponse::Status(_)
-        | UploadAttachmentResponse::Finish(_) | UploadAttachmentResponse::Discard(_)
-        | UploadAttachmentResponse::Paste(_),
+fn forms() -> [(&'static str, Vec<&'static str>); 17] {
+    every_form! {
+        BridgeMessage {
+            BridgeMessage::Heartbeat => "HeartbeatMessage",
+            BridgeMessage::CapabilityRequest { .. } => "CapabilityRequestMessage",
+            BridgeMessage::CapabilityResponse { .. } => "CapabilityResponseMessage",
+            BridgeMessage::Event { .. } => "EventMessage",
+        }
+        BridgeEvent {
+            BridgeEvent::Transcript { .. } => "TranscriptEvent",
+            BridgeEvent::Activity { .. } => "ActivityEvent",
+            BridgeEvent::Terminal { .. } => "TerminalEvent",
+            BridgeEvent::TerminalResize { .. } => "TerminalResizeEvent",
+            BridgeEvent::Board { .. } => "BoardEvent",
+            BridgeEvent::Diff { .. } => "DiffEvent",
+        }
+        ActivityEventPayload {
+            ActivityEventPayload::Activity { .. } => "ActivityEventPayload(activity)",
+            ActivityEventPayload::Usage { .. } => "ActivityEventPayload(usage)",
+            ActivityEventPayload::Event { .. } => "ActivityEventPayload(event)",
+            ActivityEventPayload::Permission { .. } => "ActivityEventPayload(permission)",
+            ActivityEventPayload::SessionEnded { .. } => "ActivityEventPayload(session-ended)",
+            ActivityEventPayload::Status { .. } => "ActivityEventPayload(status)",
+            ActivityEventPayload::MessagePreview { .. } => "ActivityEventPayload(message-preview)",
+        }
+        TranscriptEventPayload {
+            TranscriptEventPayload::Delta { .. } => "TranscriptEventPayload(delta)",
+            TranscriptEventPayload::Reset { .. } => "TranscriptEventPayload(reset)",
+        }
+        TranscriptBlock {
+            TranscriptBlock::Text { .. } => "TranscriptBlockWire(text)",
+            TranscriptBlock::Thinking { .. } => "TranscriptBlockWire(thinking)",
+            TranscriptBlock::ToolUse { .. } => "TranscriptBlockWire(tool_use)",
+        }
+        TranscriptEntry {
+            TranscriptEntry::User { .. } => "TranscriptEntryWire(user)",
+            TranscriptEntry::Assistant { .. } => "TranscriptEntryWire(assistant)",
+            TranscriptEntry::ToolResult { .. } => "TranscriptEntryWire(tool_result)",
+            TranscriptEntry::System { .. } => "TranscriptEntryWire(system)",
+        }
+        ActivityReason {
+            ActivityReason::Idle { .. } => "ActivityReasonWire(idle)",
+            ActivityReason::Permission { .. } => "ActivityReasonWire(permission)",
+            ActivityReason::Tool { .. } => "ActivityReasonWire(tool)",
+            ActivityReason::Subagent { .. } => "ActivityReasonWire(subagent)",
+            ActivityReason::BackgroundShell { .. } => "ActivityReasonWire(background-shell)",
+            ActivityReason::TurnActive { .. } => "ActivityReasonWire(turn-active)",
+        }
+        TaskReportSummaryState {
+            TaskReportSummaryState::Written { .. } => "TaskReportSummaryStateWire(written)",
+            TaskReportSummaryState::Pending => "TaskReportSummaryStateWire(pending)",
+            TaskReportSummaryState::Off => "TaskReportSummaryStateWire(off)",
+            TaskReportSummaryState::IndexingOff => "TaskReportSummaryStateWire(indexing-off)",
+        }
+        ReadBoardResponse {
+            ReadBoardResponse::Projects(_) => "ReadBoardProjectListResponsePayload",
+            ReadBoardResponse::Snapshot(_) => "ReadBoardSnapshotResponsePayload",
+            ReadBoardResponse::Archived(_) => "ReadBoardArchivedResponsePayload",
+        }
+        ReadDiffResponse {
+            ReadDiffResponse::Files(_) => "DiffFileListWire",
+            ReadDiffResponse::Content(_) => "DiffFileContentWire",
+        }
+        SendUserMessageRequest {
+            SendUserMessageRequest::Message(_) => "SendUserMessageRequestPayload",
+            SendUserMessageRequest::PullRequestProblems(_) =>
+                "SendPullRequestProblemsRequestPayload",
+        }
+        InteractiveTerminalAction {
+            InteractiveTerminalAction::Write { .. } => "InteractiveTerminalRequestPayload(write)",
+            InteractiveTerminalAction::Resize { .. } => "InteractiveTerminalRequestPayload(resize)",
+            InteractiveTerminalAction::ReleaseSize =>
+                "InteractiveTerminalRequestPayload(release-size)",
+        }
+        InteractiveTerminalResponse {
+            InteractiveTerminalResponse::Write { .. } =>
+                "InteractiveTerminalResponsePayload(written)",
+            InteractiveTerminalResponse::Resize { .. } =>
+                "InteractiveTerminalResponsePayload(resized)",
+            InteractiveTerminalResponse::ReleaseSize { .. } =>
+                "InteractiveTerminalResponsePayload(released)",
+        }
+        CommandTerminalRequest {
+            CommandTerminalRequest::Start { .. } => "CommandTerminalRequestPayload(start)",
+            CommandTerminalRequest::Resume { .. } => "CommandTerminalRequestPayload(resume)",
+            CommandTerminalRequest::ListEarlier { .. } =>
+                "CommandTerminalRequestPayload(list-earlier)",
+            CommandTerminalRequest::Stop { .. } => "CommandTerminalRequestPayload(stop)",
+        }
+        CommandTerminalResponse {
+            CommandTerminalResponse::Start(_) => "CommandTerminalStartResponsePayload",
+            CommandTerminalResponse::Stop(_) => "CommandTerminalStopResponsePayload",
+            CommandTerminalResponse::Earlier(_) => "CommandTerminalEarlierResponsePayload",
+        }
+        UploadAttachmentRequest {
+            UploadAttachmentRequest::Begin { .. } => "UploadAttachmentRequestPayload(begin)",
+            UploadAttachmentRequest::Piece { .. } => "UploadAttachmentRequestPayload(piece)",
+            UploadAttachmentRequest::Status { .. } => "UploadAttachmentRequestPayload(status)",
+            UploadAttachmentRequest::Finish { .. } => "UploadAttachmentRequestPayload(finish)",
+            UploadAttachmentRequest::Discard { .. } => "UploadAttachmentRequestPayload(discard)",
+            UploadAttachmentRequest::Paste { .. } => "UploadAttachmentRequestPayload(paste)",
+        }
+        UploadAttachmentResponse {
+            UploadAttachmentResponse::Begin(_) => "UploadAttachmentBeginResponsePayload",
+            UploadAttachmentResponse::Piece(_) => "UploadAttachmentPieceResponsePayload",
+            UploadAttachmentResponse::Status(_) => "UploadAttachmentStatusResponsePayload",
+            UploadAttachmentResponse::Finish(_) => "UploadAttachmentFinishResponsePayload",
+            UploadAttachmentResponse::Discard(_) => "UploadAttachmentDiscardResponsePayload",
+            UploadAttachmentResponse::Paste(_) => "UploadAttachmentPasteResponsePayload",
+        }
+    }
 }
+
+/// What the desktop answers to each verb, by the names of the package.
+const ANSWERS: [(CapabilityVerb, &[&str]); 14] = [
+    (
+        CapabilityVerb::ReadStream,
+        &[
+            "ReadStreamResponsePayload",
+            "TranscriptWindowResponsePayload",
+        ],
+    ),
+    (
+        CapabilityVerb::ReadBoard,
+        &[
+            "ReadBoardProjectListResponsePayload",
+            "ReadBoardSnapshotResponsePayload",
+            "ReadBoardArchivedResponsePayload",
+        ],
+    ),
+    (
+        CapabilityVerb::ReadDiff,
+        &[
+            "DiffFileListWire",
+            "DiffFileContentWire",
+            "PullRequestChecksResponsePayload",
+        ],
+    ),
+    (
+        CapabilityVerb::SendUserMessage,
+        &[
+            "SendUserMessageResponsePayload",
+            "SendPullRequestProblemsResponsePayload",
+        ],
+    ),
+    (CapabilityVerb::MoveTask, &["MoveTaskResponsePayload"]),
+    (
+        CapabilityVerb::AnswerPermissionPrompt,
+        &["AnswerPermissionPromptResponsePayload"],
+    ),
+    (
+        CapabilityVerb::InteractiveTerminal,
+        &[
+            "InteractiveTerminalResponsePayload(written)",
+            "InteractiveTerminalResponsePayload(resized)",
+            "InteractiveTerminalResponsePayload(released)",
+        ],
+    ),
+    (CapabilityVerb::BoardToolRead, &["BoardToolResponsePayload"]),
+    (
+        CapabilityVerb::BoardToolWrite,
+        &["BoardToolResponsePayload"],
+    ),
+    (
+        CapabilityVerb::RegisterPush,
+        &["RegisterPushResponsePayload"],
+    ),
+    (
+        CapabilityVerb::StartSession,
+        &["StartSessionResponsePayload"],
+    ),
+    (
+        CapabilityVerb::PauseSession,
+        &["PauseSessionResponsePayload"],
+    ),
+    (
+        CapabilityVerb::CommandTerminal,
+        &[
+            "CommandTerminalStartResponsePayload",
+            "CommandTerminalStopResponsePayload",
+            "CommandTerminalEarlierResponsePayload",
+        ],
+    ),
+    (
+        CapabilityVerb::UploadAttachment,
+        &[
+            "UploadAttachmentBeginResponsePayload",
+            "UploadAttachmentPieceResponsePayload",
+            "UploadAttachmentStatusResponsePayload",
+            "UploadAttachmentFinishResponsePayload",
+            "UploadAttachmentDiscardResponsePayload",
+            "UploadAttachmentPasteResponsePayload",
+        ],
+    ),
+];
+
+/// The members that hold any JSON. A value of the crate does not show that its member takes all others too.
+const HOLD_ANYTHING: [&str; 5] = [
+    "BoardToolRequestPayload.params",
+    "BoardToolResponsePayload.result",
+    "CapabilityRequestMessage.payload",
+    "CapabilityResponseMessage.payload",
+    "TranscriptBlockWire(tool_use).input",
+];
+
+/// The members that are `AlwaysTrue` in the crate, and one that it writes only when it is true.
+const ALWAYS_TRUE: [&str; 4] = [
+    "ActivityReasonWire(idle).stopped",
+    "CommandTerminalEarlierResponsePayload.ok",
+    "CommandTerminalStartResponsePayload.ok",
+    "CommandTerminalStopResponsePayload.ok",
+];
+
+/// Members that the package lets a value miss, and that the crate always writes: as `null` when an older
+/// desktop did not send them, and the action by its name.
+const ALWAYS_WRITTEN: [&str; 16] = [
+    "BoardColumnWire.spawns_session",
+    "BoardTaskWire.artifacts",
+    "BoardTaskWire.automations_disabled",
+    "BoardTaskWire.issue_links",
+    "BoardTaskWire.pausable",
+    "BoardTaskWire.paused",
+    "BoardTaskWire.paused_by",
+    "BoardTaskWire.paused_session_id",
+    "BoardTaskWire.pr_merge_readiness",
+    "BoardTaskWire.queue_place",
+    "BoardTaskWire.resumable",
+    "BoardTaskWire.spawn_progress",
+    "BoardTaskWire.start_blocked_reason",
+    "BoardTaskWire.workflow",
+    "BoardTaskWorkflowWire.automations_pausable",
+    "InteractiveTerminalRequestPayload(write).action",
+];
 
 /// A type the package has for what a value was read as.
 fn type_kind(name: &str) -> Kind {
     Kind::Type(name.to_owned())
 }
 
-fn messages() -> [(&'static str, BridgeMessage); 4] {
+fn messages() -> [(&'static str, BridgeMessage); 5] {
     let event = json!({ "kind": "diff", "taskId": "t-1", "payload": null });
     [
         ("HeartbeatMessage", BridgeMessage::Heartbeat),
@@ -272,6 +520,16 @@ fn messages() -> [(&'static str, BridgeMessage); 4] {
                 payload: Some(json!({})),
                 error: Some("refused".to_owned()),
                 code: Some(CapabilityErrorCode::NotGranted.into()),
+            },
+        ),
+        (
+            "CapabilityResponseMessage",
+            BridgeMessage::CapabilityResponse {
+                request_id: "r-1".to_owned(),
+                ok: true,
+                payload: None,
+                error: None,
+                code: None,
             },
         ),
         (
@@ -319,6 +577,22 @@ fn members_beside_unknown() -> Vec<(&'static str, Vec<&'static str>)> {
     ]
 }
 
+/// The subject of a diff event is flattened into it, so the event does not say what it left out.
+fn diff_event() -> Vec<&'static str> {
+    const _: fn(&BridgeEvent) = |event| {
+        if let BridgeEvent::Diff {
+            subject,
+            payload: (),
+        } = event
+        {
+            match subject {
+                DiffSubject::Task { task_id: _ } | DiffSubject::Project { project_id: _ } => {}
+            }
+        }
+    };
+    vec!["kind", "payload", "task_id", "project_id"]
+}
+
 /// What is not sent as JSON: the code to scan, and the list of phones. Their bytes have recordings of their own.
 fn sent_as_bytes() -> Vec<(&'static str, Vec<&'static str>)> {
     let entry = members!(RosterDeviceEntry { device, signature });
@@ -358,11 +632,42 @@ fn sent_as_bytes() -> Vec<(&'static str, Vec<&'static str>)> {
     ]
 }
 
-#[test]
-fn every_message_has_the_members_of_the_package_and_no_other() {
-    let package = Package::load();
+/// Every value of the crate that is held against the package, by what read it.
+struct Values {
+    read: Vec<(String, Shape)>,
+    /// The functions of the package that a sample was given to.
+    played: BTreeSet<String>,
+}
+
+impl Values {
+    fn load() -> Self {
+        let recorded = cases("payload-changes")
+            .into_iter()
+            .chain(cases("payload-singles"))
+            .map(|case| (case.argument(0), case.argument(1)));
+        let mut values = Self {
+            read: Vec::new(),
+            played: BTreeSet::new(),
+        };
+        for (name, value) in recorded.chain(samples_without_a_member()) {
+            let (name, value): (String, Value) = (name, value);
+            let shape = match name.as_str() {
+                "isBridgeEvent" => parse_bridge_event(&value).map(|event| shape_of(&event)),
+                // It only says yes or no. `parseActivityReasonWire` reads the same.
+                "isActivityReasonWire" => None,
+                _ => read(&name, &value).ok().map(|written| written.shape),
+            };
+            values.played.insert(name.clone());
+            values.read.extend(shape.map(|shape| (name, shape)));
+        }
+        values
+    }
+}
+
+/// All that only one side has, or has in another way.
+fn differences(package: &Package, values: &Values) -> BTreeSet<String> {
     let mut wrong = BTreeSet::new();
-    let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut seen: BTreeSet<(String, String, Way)> = BTreeSet::new();
     let mut compare = |name: &str, kind: &Kind, shape: &Shape| match package.fit(kind, shape, name)
     {
         Ok(members) => seen.extend(members),
@@ -370,24 +675,9 @@ fn every_message_has_the_members_of_the_package_and_no_other() {
             wrong.insert(format!("{name}: {error}"));
         }
     };
-
-    for case in cases("payload-changes")
-        .iter()
-        .chain(&cases("payload-singles"))
-    {
-        let name: String = case.argument(0);
-        let value: Value = case.argument(1);
-        if name == "isBridgeEvent" {
-            if let Some(event) = parse_bridge_event(&value) {
-                compare(&name, &package.readers[&name], &shape_of(&event));
-            }
-        } else if name != "isActivityReasonWire"
-            && let Ok(written) = read(&name, &value)
-        {
-            let kind = package.requests.get(&name);
-            let kind = kind.unwrap_or_else(|| &package.readers[&name]);
-            compare(&name, kind, &written.shape);
-        }
+    for (name, shape) in &values.read {
+        let kind = package.requests.get(name);
+        compare(name, kind.unwrap_or_else(|| &package.readers[name]), shape);
     }
     for (verb, written) in answers_without_a_reader() {
         compare(verb, &package.responses[verb], &written.shape);
@@ -395,36 +685,249 @@ fn every_message_has_the_members_of_the_package_and_no_other() {
     for (name, message) in messages() {
         compare(name, &type_kind(name), &shape_of(&message));
     }
-    for (name, members) in sent_as_bytes().into_iter().chain(members_beside_unknown()) {
+    wrong.extend(differences_by_name(package));
+    wrong.extend(differences_of_what_is_there(package, &seen));
+    let unplayed = package
+        .readers
+        .keys()
+        .filter(|name| !values.played.contains(*name));
+    wrong.extend(unplayed.map(|name| format!("{name}: no sample is given to it")));
+    wrong
+}
+
+/// What no value of the crate shows: its forms, its answers, and the types that do not say what they left out.
+fn differences_by_name(package: &Package) -> BTreeSet<String> {
+    let mut wrong = BTreeSet::new();
+    for (of, names) in forms() {
+        let missing = names
+            .iter()
+            .filter(|name| !package.types.contains_key(**name));
+        wrong.extend(missing.map(|name| format!("{of}: the package has no type {name}")));
+        if names.iter().collect::<BTreeSet<_>>().len() < names.len() {
+            wrong.insert(format!("{of}: two of its forms have one name"));
+        }
+    }
+    for (verb, answers) in ANSWERS {
+        let there = package.responses[verb.as_str()].type_names();
+        let here = answers.iter().copied().collect();
+        if there != here {
+            wrong.insert(format!(
+                "{verb} is answered with {there:?} in the package, and here with {here:?}"
+            ));
+        }
+    }
+    let kinds: [(&str, IsKind, &[&str]); 2] = [
+        (
+            "hold any value",
+            |kind| matches!(kind, Kind::Anything),
+            &HOLD_ANYTHING,
+        ),
+        (
+            "are always true",
+            |kind| matches!(kind, Kind::True),
+            &ALWAYS_TRUE,
+        ),
+    ];
+    for (what, is_it, here) in kinds {
+        let there = package.places_of(is_it);
+        let here: BTreeSet<String> = here.iter().map(|&place| place.to_owned()).collect();
+        if there != here {
+            wrong.insert(format!(
+                "{there:?} {what} in the package, and here {here:?}"
+            ));
+        }
+    }
+
+    let mut same_members = |name: &str, members: Vec<&str>, there: BTreeSet<String>| {
         let here: BTreeSet<String> = members.into_iter().map(in_package_style).collect();
-        let there: BTreeSet<String> = package.types[name]
-            .keys()
-            .map(|member| named(member).0.to_owned())
-            .collect();
         if here != there {
             wrong.insert(format!(
                 "{name}: {there:?} in the package, and here {here:?}"
             ));
         }
+    };
+    let there = |name: &str| package.types.get(name).into_iter().flat_map(BTreeMap::keys);
+    for (name, members) in sent_as_bytes() {
+        // None of them can be missing, so the mark of an optional one is a difference too.
+        same_members(name, members, there(name).cloned().collect());
     }
+    for (name, members) in members_beside_unknown()
+        .into_iter()
+        .chain([("DiffEvent", diff_event())])
+    {
+        let there = there(name).map(|member| named(member).0.to_owned());
+        same_members(name, members, there.collect());
+    }
+    wrong
+}
 
+/// What the types of the package say and no value of the crate has shown.
+fn differences_of_what_is_there(
+    package: &Package,
+    seen: &BTreeSet<(String, String, Way)>,
+) -> BTreeSet<String> {
     let bytes: BTreeSet<&str> = sent_as_bytes().iter().map(|(name, _)| *name).collect();
-    let written = |name: &&String| !bytes.contains(name.as_str());
-    for name in package.types.keys().filter(written) {
-        let members = &package.types[name];
+    let has = |name: &str, member: &str, ways: [Way; 2]| {
+        ways.iter()
+            .any(|way| seen.contains(&(name.to_owned(), member.to_owned(), *way)))
+    };
+    let mut wrong = BTreeSet::new();
+    let mut always_written = BTreeSet::new();
+    for (name, members) in &package.types {
+        if bytes.contains(name.as_str()) {
+            continue;
+        }
         for member in members.keys() {
-            let member = named(member).0.to_owned();
-            if !seen.contains(&(name.clone(), member.clone())) {
-                wrong.insert(format!("{name}.{member}: only the package has it"));
+            let (member, is_optional) = named(member);
+            let place = format!("{name}.{member}");
+            if !has(name, member, [Way::Written, Way::LeftOut]) {
+                wrong.insert(format!("{place}: only the package has it"));
+            } else if is_optional && !has(name, member, [Way::LeftOut, Way::Absent]) {
+                always_written.insert(place);
             }
         }
     }
-    let wrong: Vec<String> = wrong.into_iter().collect();
+    let here: BTreeSet<String> = ALWAYS_WRITTEN
+        .iter()
+        .map(|&place| place.to_owned())
+        .collect();
+    for place in always_written.symmetric_difference(&here) {
+        wrong.insert(format!(
+            "{place}: it can be missing on one side only, or no sample is without it"
+        ));
+    }
+    wrong
+}
+
+#[test]
+fn every_message_has_the_members_of_the_package_and_no_other() {
+    let wrong: Vec<String> = differences(&Package::load(), &Values::load())
+        .into_iter()
+        .collect();
     assert!(
         wrong.is_empty(),
         "the crate and the package differ:\n{}",
         wrong.join("\n")
     );
+}
+
+/// Each change is one that the package can make alone, or that leaves the crate alone with what it has.
+#[test]
+fn a_change_of_one_side_alone_is_a_difference() {
+    fn rename(package: &mut Package, name: &str, from: &str, to: &str) {
+        let members = package.types.get_mut(name).unwrap();
+        let kind = members.remove(from).unwrap();
+        members.insert(to.to_owned(), kind);
+    }
+    fn set(package: &mut Package, name: &str, member: &str, kind: Kind) {
+        let members = package.types.get_mut(name).unwrap();
+        members.insert(member.to_owned(), kind);
+    }
+    let changes: [(&str, Change); 15] = [
+        ("a form of the crate alone", |package| {
+            package.types.remove("TerminalResizeEvent").unwrap();
+        }),
+        (
+            "a form of the crate alone that no reader takes",
+            |package| {
+                package
+                    .types
+                    .remove("InteractiveTerminalResponsePayload(released)")
+                    .unwrap();
+            },
+        ),
+        ("a type of the package alone", |package| {
+            package.types.insert(
+                "LaterEvent".to_owned(),
+                BTreeMap::from([("kind".to_owned(), Kind::Text)]),
+            );
+        }),
+        ("a member of the crate alone", |package| {
+            package
+                .types
+                .get_mut("BoardTaskWire")
+                .unwrap()
+                .remove("title")
+                .unwrap();
+        }),
+        ("a member of the package alone", |package| {
+            set(package, "BoardTaskArtifactWire", "addedOn?", Kind::Text);
+        }),
+        ("a member that only the package can miss", |package| {
+            rename(
+                package,
+                "SendUserMessageResponsePayload",
+                "delivered",
+                "delivered?",
+            );
+        }),
+        ("a member that only the crate can miss", |package| {
+            rename(
+                package,
+                "SendUserMessageRequestPayload",
+                "uploadIds?",
+                "uploadIds",
+            );
+        }),
+        ("a member of a diff event in the crate alone", |package| {
+            package
+                .types
+                .get_mut("DiffEvent")
+                .unwrap()
+                .remove("projectId?")
+                .unwrap();
+        }),
+        (
+            "a member of the pairing code that can be missing",
+            |package| {
+                rename(package, "PairingQrPayload", "expiresAt", "expiresAt?");
+            },
+        ),
+        ("another answer to a verb", |package| {
+            let other = package.responses["pause-session"].clone();
+            package.responses.insert("start-session".to_owned(), other);
+        }),
+        ("one answer to a verb less", |package| {
+            let one = type_kind("ReadStreamResponsePayload");
+            package.responses.insert("read-stream".to_owned(), one);
+        }),
+        ("a reader without a sample", |package| {
+            let one = type_kind("PriorityLevelWire");
+            package
+                .readers
+                .insert("parsePriorityLevelWire".to_owned(), one);
+        }),
+        ("a member that takes any value", |package| {
+            set(package, "TerminalEvent.payload", "data", Kind::Anything);
+        }),
+        ("a member that was always true", |package| {
+            set(
+                package,
+                "CommandTerminalStopResponsePayload",
+                "ok",
+                Kind::Flag,
+            );
+        }),
+        ("a member of another kind", |package| {
+            set(
+                package,
+                "MoveTaskRequestPayload",
+                "targetPosition",
+                Kind::Text,
+            );
+        }),
+    ];
+    let values = Values::load();
+    let before = differences(&Package::load(), &values);
+    for (what, change) in changes {
+        let mut package = Package::load();
+        change(&mut package);
+        assert_ne!(
+            differences(&package, &values),
+            before,
+            "nobody notices {what}"
+        );
+    }
 }
 
 /// The verbs each side answers. A verb without a type for its request or its answer is one that a side forgot.

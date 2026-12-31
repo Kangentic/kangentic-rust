@@ -59,7 +59,7 @@ The core builds the link in `crates/main/core/src/remote/phones.rs` and attaches
 
 The wire format, the Noise handshakes and the verb list are in one crate, `crates/protocol`, apart from the bridge that uses them.
 
-The crate is the source of the protocol. The phone app uses the npm package `@kangentic/protocol`, which follows the crate, and the relay uses that package in its tests only. The app does not build or publish it. What the app and the package send has to stay the same, byte for byte, and a check of each pull request fails when only one of them changes. [Changing the phone protocol](changing-the-protocol.md) has the steps.
+The crate is the source of the protocol. The phone app uses the npm package `@kangentic/protocol`, which follows the crate, and the relay uses that package in its tests only. The app does not build or publish it. What the app and the package send has to stay the same, byte for byte, and a check of each pull request compares the two. [Changing the phone protocol](changing-the-protocol.md) has the steps.
 
 **Wire compatibility.** An additive change keeps `PROTOCOL_VERSION`, so mixed versions work together. A breaking change raises it. The version is bound into the Noise prologue, so all peers must then upgrade together. A new capability verb is additive. A desktop with the unsupported-verb refusal (see [Capability Verbs](capability-verbs.md#capability-verbs-1)) answers an unknown verb with the code `unsupported-verb`, so a newer phone can tell that the desktop is old. An older desktop drops the frame silently.
 

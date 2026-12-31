@@ -70,7 +70,7 @@ const turnLink = (program, enabled, relay) => program.page.evaluate(
 
 const registration = (protocol, key) => ({ action: 'register', expoPushToken: PUSH_TOKEN, pushKeyBase64: protocol.base64UrlEncode(key), platform: 'ios', acceptsClears: true });
 
-/** Each notice that went out, opened with the key of the phone. The one that takes notices back is none. */
+/** Each notice that went out, opened with the key of the phone. A message that only takes notices back is left out. */
 function opened(pushes, protocol, phone, key) {
   return pushes.messages.flatMap(({ body: { data, ...visible } }) => {
     const sealed = data?.[protocol.PUSH_ENVELOPE_DATA_KEY];
@@ -115,13 +115,13 @@ async function openDrawn(phone, session, what, fits = () => true) {
 }
 
 const isPhoneSize = ({ cols, rows }) => cols === PHONE_SIZE.cols && rows === PHONE_SIZE.rows;
-const askSize = (phone, sessionId) => phone.ask('interactive-terminal', { sessionId, action: 'resize', dimensions: PHONE_SIZE });
+const resizeOf = (sessionId) => ({ sessionId, action: 'resize', dimensions: PHONE_SIZE });
 
 /** The text of a terminal: at the desktop's size, at the phone's with what is typed there, and with the size given back. */
 async function readTerminal(phone, session, said, ask) {
   const first = await openDrawn(phone, session, 'The first screen');
   said['terminal, the first screen'] = frameOfAnySize(first.terminal, first.lines);
-  await ask('another size', 'interactive-terminal', { sessionId: session, action: 'resize', dimensions: PHONE_SIZE });
+  await ask('another size', 'interactive-terminal', resizeOf(session));
   const { terminal } = await openDrawn(phone, session, 'The size of the phone', isPhoneSize);
   await ask('typed', 'interactive-terminal', { sessionId: session, data: 'typed on the phone' });
   const shown = await until('what the phone typed on its screen', async () => {
@@ -138,7 +138,7 @@ async function readTerminal(phone, session, said, ask) {
 }
 
 /** What the desktop changes about a phone while it is connected and looks at a terminal it holds. */
-async function changeConnected({ program, mobile, devices, phone, protocol, project, said, relay }) {
+async function changeConnected({ program, mobile, devices, phone, protocol, said, relay }) {
   const session = await until('the running agent of the task', async () => {
     const task = (await getPage(program, 'tasks', 'list')).find(({ title }) => title === 'From the phone');
     const sessions = await getPage(program, 'sessions', 'list');
@@ -146,7 +146,7 @@ async function changeConnected({ program, mobile, devices, phone, protocol, proj
   });
   // Opened first, as a phone does. A low strip on the desktop takes the size back from a phone that does not look.
   await openDrawn(phone, session, 'The terminal, before the rights change');
-  const sized = await askSize(phone, session);
+  const sized = await phone.ask('interactive-terminal', resizeOf(session));
   said['connected, the size of the phone'] = sized;
   await openDrawn(phone, session, `The size of the phone, answered with ${JSON.stringify(sized)}`, isPhoneSize);
   const boardChanges = () => phone.events.filter(({ kind, payload }) => kind === 'board' && payload?.change === 'grant-changed').length;
@@ -264,7 +264,7 @@ async function play(kind, { home, folder, protocol, work }) {
     said['device, renamed'] = [await mobile('renameDevice', phone.id, 'Another name'), await devices()];
     said['device, only looks'] = [await mobile('setDeviceCapabilities', phone.id, protocol.MOBILE_VIEW_VERBS), await phone.ask('start-session', { taskId: NOBODY, projectId: project.id })];
     await mobile('setDeviceCapabilities', phone.id, protocol.CAPABILITY_VERBS);
-    await changeConnected({ program, mobile, devices, phone, protocol, project, said, relay });
+    await changeConnected({ program, mobile, devices, phone, protocol, said, relay });
     said['device, a stranger'] = await mobile('renameDevice', 'ab'.repeat(32), 'Nobody');
 
     // A push goes out only to a phone that is away.
@@ -291,9 +291,12 @@ async function play(kind, { home, folder, protocol, work }) {
     said['after a cut'] = (await phone.ask('read-board', {})).ok;
     // Who asked to be told is told on a phone that is connected too.
     const shelved = () => opened(pushes, protocol, phone, key).filter(({ notice }) => notice.title?.includes('on the shelf')).length;
+    // Counted first. A notice that went out twice would else stand for the second one.
+    const before = shelved();
+    said['push, a Notify me automation: how often'] = before;
     await moveTask(program, project.id, task, todo);
     await moveTask(program, project.id, task, shelf);
-    said['push, a Notify me automation while connected'] = await until('the second notice of the automation', () => shelved() === 2, 30_000).catch((error) => error.message);
+    said['push, a Notify me automation while connected'] = await until('the second notice of the automation', () => shelved() > before, 30_000).catch((error) => error.message);
     phone.leave();
     said['heard by the page'] = await heard().then(({ changed, streams, ...rest }) => ({ ...rest, changed: changed > 0, streams: streams.length > 0, sas: rest.sas.length, confirmed: rest.confirmed.length }));
     await program.close();
@@ -301,6 +304,7 @@ async function play(kind, { home, folder, protocol, work }) {
     await until('the phone after a restart', async () => (await mobile('listDevices')).value?.length === 1);
     await phone.connect(relay.url);
     await until('the phone as connected again', async () => (await devices())[0].connectionState === 'connected');
+    said['push, a Notify me automation: how often in the end'] = shelved();
     said['after a restart'] = [await devices(), (await phone.ask('read-board', {})).ok];
     said['device, revoked'] = await mobile('revokeDevice', phone.id);
     await until('the goodbye', () => phone.isRevoked || !phone.isConnected());
@@ -494,6 +498,8 @@ async function playSideBySide({ homes, protocol }) {
       const ofThis = () => opened(pushes, protocol, phone, key).filter(({ notice }) => notice.projectId === project.id);
       said[kind]['push, what goes out'] = await until('the notice of this desktop', () => ofThis().length > 0 && ofThis());
     }
+    // Time for a second one.
+    await sleep(2000);
     apart['each desktop sends its own notice, and nobody a second one'] = opened(pushes, protocol, original.phone, key).length === 2;
 
     for (const [, end] of both) await end.phone.connect(relay.url);
@@ -518,9 +524,7 @@ export async function checkPhone({ work, count }) {
   const home = path.join(work, 'phone-home');
   makeHome(home);
   const folder = makeProject(home, 'Harbor');
-  const maker = await startProgram('original', home);
-  await openProject(maker, folder);
-  await maker.close();
+  await openOnce(home, folder);
   fs.cpSync(home, base, { recursive: true, verbatimSymlinks: true });
   const protocol = await loadProtocol(work);
   const results = {};
@@ -544,6 +548,7 @@ export async function checkPhone({ work, count }) {
       'one that may read the board only gets nothing more of a terminal': said['connected, may read the board only: what still comes of the terminal'] === 0,
       'one that may read the board only cannot open a terminal': said['connected, may read the board only: the terminal'].ok === false,
       'one that may do all again opens a terminal': said['connected, may do all again: the terminal'],
+      'a move sends one notice, and one more for the next move': said['push, a Notify me automation: how often'] === 1 && said['push, a Notify me automation: how often in the end'] === 2,
       'a link that is switched off is no goodbye': said['the link off, while connected'].isRevoked === false,
     };
     for (const [what, isSo] of Object.entries(held)) count(report(`phone: ${what} (${kind})`, true, isSo));

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { reachesEveryCrate } from '../../scripts/port-check-scope.mjs';
+import { reachesEveryCrate, reachesProtocol } from '../../scripts/port-check-scope.mjs';
 
 const real = fs.readFileSync(path.resolve(__dirname, '../../Cargo.toml'), 'utf8').replaceAll('\r\n', '\n');
 
@@ -9,6 +9,21 @@ function changed(from: string, to: string): string {
   expect(real).toContain(from);
   return real.replace(from, to);
 }
+
+describe('the steps for the package of the phone app', () => {
+  it.each([
+    'packages/protocol/src/index.ts', 'crates/protocol/src/version.rs', 'crates/protocol/fixtures/package-types.json', 'tests/unit/protocol/board-column-role-parity.test.ts',
+    'scripts/port-protocol-types.mjs', 'scripts/port-record.mjs', 'scripts/port-record-standins.mjs', 'scripts/port-originals.mjs', 'scripts/port-ci/steps.mjs',
+    'crates/shared/types/src/swimlanes.rs', 'package-lock.json',
+  ])('run after a change of %s, which has to be there', (file) => {
+    expect(fs.existsSync(path.resolve(__dirname, '../..', file))).toBe(true);
+    expect(reachesProtocol(file)).toBe(true);
+  });
+
+  it.each(['packages/launcher/package.json', 'crates/shared/types/src/tasks.rs', 'crates/main/mobile-bridge/bridge/src/lib.rs', 'scripts/port-check.mjs'])('do not after one of %s', (file) => {
+    expect(reachesProtocol(file)).toBe(false);
+  });
+});
 
 describe('a change of the root Cargo.toml', () => {
   it.each([

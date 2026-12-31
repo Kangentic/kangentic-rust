@@ -21,8 +21,8 @@ The protocol is written twice. The desktop uses the Rust crate `crates/protocol`
 
 1. **Change the crate.** The messages are in `crates/protocol/src/wire/`, `events/` and `capabilities/`.
 2. **Make the same change in the package.** Same member name, same limits, same answer to a value that is wrong.
-3. **Give it samples.** Add the message, and a wrong one, to `crates/protocol/fixtures/record-payloads.ts`. A new form of a message always
-   needs a sample, or the crate's test says that only the package has it.
+3. **Give it samples.** Add the message, and a wrong one, to `crates/protocol/fixtures/record-payloads.ts`. A new form of a message
+   always needs a sample, or the crate's test says that only the package has it. The same test asks for the name of the form's type in the package.
 4. **Write the answers of the package down:** `node scripts/port-record.mjs crates/protocol/fixtures/record.ts` and
    `node scripts/port-protocol-types.mjs`. Never edit these files by hand.
 5. **Compare:** `cargo test -p kangentic-protocol`. The crate has to give the same answers, and have the same members.
@@ -35,14 +35,22 @@ Both sides land in one pull request.
 | What | Where | What it notices |
 |---|---|---|
 | Recordings | `crates/protocol/fixtures/*.json` | the package or the crate answers something else: a parser, a limit, a key, an encrypted frame |
-| List of types | `crates/protocol/fixtures/package-types.json` | a member, a verb, a text of a list, an exported number that only one side has, also when it can be missing |
+| List of types | `crates/protocol/fixtures/package-types.json` | a member, a form of a message, a verb, an answer to a verb or a text of a list that only one side has, a member that only one side can leave out, an exported number that the crate lacks or has in another size |
 | Unit tests of the package | `tests/unit/protocol/` | the package breaks a rule of its own, or a column role differs from the desktop's |
 
 The tests of the crate compare it with the first two files. The job `Format, Licenses, Docs` of each pull request asks the package whether both
 files are still what it says. So a change of the package alone fails in that job, and a change of the crate alone fails in the job that
 plays the crate's tests. None of this reads the frozen code of the Electron app.
 
-One thing stays open: a new enum in the crate that no message uses yet is not compared until a message has it.
+What the list of types does not notice:
+
+- A new enum in the crate that no message uses yet, until a message has it.
+- A new public number in the crate alone. The crate has some that the package keeps to itself.
+- A member whose type in the package takes more than before, such as a fixed text that becomes any text, as long as the package's parser answers as before.
+- A new function of the package that reads no message. The recorder has to play it.
+
+No check builds the crate for a phone. After a new dependency of the crate, try `cargo check -p kangentic-protocol` with
+`--target aarch64-apple-ios` and with `--target aarch64-linux-android`.
 
 ## The version
 

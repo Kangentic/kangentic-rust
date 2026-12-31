@@ -16,6 +16,14 @@ export const REPO_TESTS = [
 /** Whether a file is one of those tests. */
 export const runsInPortCheck = (file) => file.startsWith('tests/unit/') && REPO_TESTS.some((name) => file.startsWith(`tests/unit/${name}`));
 
+/**
+ * Whether a file can change what the steps for the package of the phone app say (`protocolSteps` in scripts/port-ci/steps.mjs): the
+ * package, the crate, their tests, the enum of the column roles, the scripts that play them, and the versions of their libraries.
+ */
+export const reachesProtocol = (file) => /^(?:packages|crates|tests\/unit)\/protocol\//.test(file)
+  || /^scripts\/port-(?:protocol-types|record|originals|ci\/steps)/.test(file)
+  || file === 'crates/shared/types/src/swimlanes.rs' || file === 'package-lock.json';
+
 /** Each section's lines, without comments and blank lines. */
 function sections(text) {
   const found = new Map();

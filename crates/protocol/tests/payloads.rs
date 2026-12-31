@@ -170,6 +170,27 @@ fn set(sample: &Value, path: &[Step], new: Option<Value>) -> Value {
     changed
 }
 
+/// Every recorded sample with one of its members taken out, by the name of what reads it.
+pub fn samples_without_a_member() -> Vec<(String, Value)> {
+    let mut samples = Vec::new();
+    for case in cases("payload-changes") {
+        let name: String = case.argument(0);
+        let sample: Value = case.argument(1);
+        for change in case.argument::<Vec<Change>>(2) {
+            let Change::TakeOut((path,)) = change else {
+                continue;
+            };
+            // A turn's usage that lacks a number is handed on as it came, among what the reader does not know.
+            let holder = path.iter().rev().nth(1);
+            let in_usage = matches!(holder, Some(Step::Member(name)) if name == "usage");
+            if name != "parseTranscriptEntriesWire" || !in_usage {
+                samples.push((name.clone(), set(&sample, &path, None)));
+            }
+        }
+    }
+    samples
+}
+
 /// Equal, with 1 and 1.0 the same number, as in JavaScript.
 fn same(left: &Value, right: &Value) -> bool {
     match (left, right) {
@@ -376,6 +397,10 @@ pub fn answers_without_a_reader() -> Vec<(&'static str, Written)> {
             written(&BoardToolResponse { result: json!([1]) }),
         ),
         (
+            "board-tool-write",
+            written(&BoardToolResponse { result: json!([1]) }),
+        ),
+        (
             "register-push",
             written(&RegisterPushResponse { registered: false }),
         ),
@@ -414,6 +439,7 @@ fn answers_without_a_parser() {
         { "written": true },
         { "resized": true, "colsChanged": false },
         { "released": true },
+        { "result": [1] },
         { "result": [1] },
         { "registered": false },
         { "ok": true },

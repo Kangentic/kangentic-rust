@@ -48,9 +48,9 @@ a defect after one. The tag, not the version field, is the line.
 
 ## Enforcement (self-maintaining)
 
-- **Test (crate against package):** `crates/protocol/tests/package.rs` and the recordings fail when the crate has a member, a text, a number or an
-  answer that the package lacks. The job `Format, Licenses, Docs` of each pull request fails when the package has changed and its recordings or
-  `package-types.json` have not (`protocolSteps` in `scripts/port-ci/steps.mjs`).
+- **Test (crate against package):** `crates/protocol/tests/package.rs` and the recordings fail when the crate has a member, a text or an answer
+  that the package lacks, or a number of another size. The job `Format, Licenses, Docs` of each pull request fails when the recordings or `package-types.json` are
+  not what the package says now (`protocolSteps` in `scripts/port-ci/steps.mjs`).
 - **Skill (pre-flight):** `/release-protocol` verifies tag-to-entry parity across the whole
   `protocol-v*` sequence before it releases, and backfills any gap it finds. This is what turns a
   single missed release into a self-healing one instead of a permanent hole.
