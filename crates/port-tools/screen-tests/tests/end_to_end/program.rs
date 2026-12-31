@@ -136,19 +136,19 @@ impl App {
     /// Whether the window of this page is still open.
     #[track_caller]
     pub fn has(&self, page: &Page) -> bool {
-        let browser = self.browser();
-        match browser.has(page.engine()) {
-            // 0.74.0 takes its browser along when it ends.
-            Err(_) if !browser.is_connected() => false,
-            has => must("the open pages", has),
-        }
+        must("the open pages", self.browser().has(page.engine()))
     }
 
-    /// Waits until the program itself has closed the window of this page.
+    /// Waits until the program, which was told to quit, has closed its main window.
     #[track_caller]
-    pub fn wait_until_closed(&self, page: &Page, limit: u64) {
+    pub fn wait_until_closed(&self, limit: u64) {
+        let is_open = || match &self.program {
+            Program::Port(_) => self.has(&self.page()),
+            // Its browser goes with the process, and answers nobody while that ends.
+            Program::Original(original) => !original.has_ended(),
+        };
         let end = Instant::now() + Duration::from_millis(limit).min(left());
-        while self.has(page) {
+        while is_open() {
             assert!(
                 Instant::now() < end,
                 "after {limit} ms the window is still open"
