@@ -5,7 +5,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BASE, INSTALL_BASES, NAME, PACKAGE_BASE, PLACES, WAITING, createArguments, isAlive, limits, openDocker, ownName, volumeOf } from '../../scripts/port-box/docker.mjs';
 import { memoryOf, openMachine } from '../../scripts/port-box/machine.mjs';
-import { builtPages, builtPrograms, containers, freeNeeded, imageOf, insideCommand, installContainers, isMeasurement, keptImage, pageNamesOf, readArguments, shell, takeSources } from '../../scripts/port-box.mjs';
+import { builtPages, builtPrograms, containers, DRIVEN_BY, freeNeeded, imageOf, insideCommand, installContainers, isMeasurement, keptImage, MOVED_BY, pageNamesOf, readArguments, shell, takeSources } from '../../scripts/port-box.mjs';
 import {
   EVERY_TEST, failedTests, featuresOfStep, gitOf, groupNumbers, hasIgnored, ignoredSteps, lastOfEach, LEFT_OUT, listedTests, mutantArguments, mutantsStatus, noticedBy, notPlayed, passedTests, programArguments, specsStatus, takePrograms, testSteps, testsOfPart, whatBroke, whatFailed,
 } from '../../scripts/port-box/inside.mjs';
@@ -660,6 +660,27 @@ describe('port-box.mjs', () => {
     await expect(gone(async () => { throw new Error('refused'); })).rejects.toThrow('refused');
     expect(await gone(async () => 0)).toBe(2);
     expect(await gone(async () => 128)).toBe(128);
+  });
+});
+
+describe('a container that installs a package', () => {
+  const ROOT = path.resolve(__dirname, '..', '..');
+  /** Every file that a script loads as it starts. */
+  function loadedBy(script: string, found = new Set<string>()): Set<string> {
+    if (found.has(script)) return found;
+    found.add(script);
+    const text = fs.readFileSync(path.join(ROOT, script), 'utf8');
+    for (const [, name] of text.matchAll(/^(?:import|export) (?:[^;]*? from )?'(\.[^']+)';/gm)) loadedBy(path.posix.join(path.posix.dirname(script), name), found);
+    return found;
+  }
+
+  it.each([
+    ['installs', DRIVEN_BY, ['crates/app/drive-installed.mjs']],
+    ['updates', MOVED_BY, ['scripts/port-box/move.mjs', 'scripts/port-box/update.mjs']],
+  ])('has every file of the script that %s it', (_what, parts, scripts) => {
+    const loaded = scripts.flatMap((script) => [...loadedBy(script)]);
+    expect(loaded.length).toBeGreaterThan(4);
+    expect(loaded.filter((file) => !parts.some((part) => file === part || file.startsWith(`${part}/`)))).toEqual([]);
   });
 });
 
