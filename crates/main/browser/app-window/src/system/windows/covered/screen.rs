@@ -69,13 +69,15 @@ extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LPARAM) -
 mod tests {
     use std::time::{Duration, Instant};
 
+    use windows::Win32::System::SystemServices::GUID_SESSION_USER_PRESENCE;
     use windows::Win32::UI::WindowsAndMessaging::{DispatchMessageW, MSG, PM_REMOVE, PeekMessageW};
+    use windows::core::GUID;
 
     use super::*;
 
-    fn says(status: u8) {
+    fn says(what: GUID, status: u8) {
         let setting = POWERBROADCAST_SETTING {
-            PowerSetting: GUID_SESSION_DISPLAY_STATUS,
+            PowerSetting: what,
             DataLength: 1,
             Data: [status],
         };
@@ -89,12 +91,14 @@ mod tests {
     fn a_screen_is_off_once_windows_says_so_and_dimmed_it_is_on() {
         assert!(!is_off(), "nobody has said anything");
         for (status, expected) in [(0, true), (2, false), (0, true), (1, false)] {
-            says(status);
+            says(GUID_SESSION_DISPLAY_STATUS, status);
             assert_eq!(is_off(), expected, "{status}");
             assert_ne!(super::super::TIMER.replace(0), 0, "somebody looks again");
         }
-        says(1);
+        says(GUID_SESSION_DISPLAY_STATUS, 1);
         assert_eq!(super::super::TIMER.get(), 0, "no news");
+        says(GUID_SESSION_USER_PRESENCE, 0);
+        assert!(!is_off(), "it is not about the screen");
     }
 
     // runs-here: its window is never on the screen, and goes with the test
