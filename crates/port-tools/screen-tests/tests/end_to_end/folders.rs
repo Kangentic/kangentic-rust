@@ -2,6 +2,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::{Duration, SystemTime};
 
 use serde_json::{Map, Value, json};
 
@@ -108,8 +109,24 @@ impl Project {
         Self(folder)
     }
 
+    /// One that lies where the port opens it, with no link to it. For a folder that is moved, or that an agent names.
+    pub fn inside(name: &str, data: &Data) -> Self {
+        let Self(ref made) = Self::new(name);
+        let place = data.path().join("test-projects");
+        fs::create_dir_all(&place).expect("the place of the projects");
+        let folder = place.join(name);
+        fs::rename(made, &folder).expect("a project that moves");
+        Self(folder)
+    }
+
     pub fn path(&self) -> &Path {
         &self.0
+    }
+
+    /// The name of the folder where Claude keeps the conversations of this project: its path, where each other sign is a dash.
+    pub fn claude_folder(&self) -> String {
+        let path = self.0.display().to_string();
+        path.replace(|sign: char| !sign.is_ascii_alphanumeric(), "-")
     }
 }
 
@@ -117,6 +134,17 @@ impl Drop for Project {
     fn drop(&mut self) {
         clear(&self.0);
     }
+}
+
+/// Makes a folder with one file that is a day old. The program leaves a young one alone.
+pub fn old_folder(folder: PathBuf, file: &str) -> PathBuf {
+    fs::create_dir_all(&folder).expect("a folder");
+    fs::write(folder.join(file), "real data").expect("a file in it");
+    let yesterday = SystemTime::now() - Duration::from_secs(24 * 60 * 60);
+    fs::File::open(&folder)
+        .and_then(|folder| folder.set_modified(yesterday))
+        .expect("an old folder");
+    folder
 }
 
 /// Runs git in a folder, and gives back what it printed.

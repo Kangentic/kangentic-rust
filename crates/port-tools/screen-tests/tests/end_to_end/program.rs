@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use crate::expect::poll;
 use crate::folders::Data;
 use crate::page::{Page, ears};
+use crate::processes::is_running;
 use crate::steps::{OUTSIDE, apart, from_script, left, must};
 
 mod inspector;
@@ -193,9 +194,7 @@ impl App {
     pub fn close_until_gone(self) {
         let process = self.process();
         self.close();
-        poll(|| started::is_running(process))
-            .timeout(10_000)
-            .to_be(false);
+        poll(|| is_running(process)).timeout(10_000).to_be(false);
     }
 
     /// The process of the port's window, or the main one of 0.74.0.
