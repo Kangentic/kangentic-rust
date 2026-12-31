@@ -23,7 +23,7 @@ import { environmentOf, openWindow, stopAtTheEnd, until } from '../../scripts/po
 import { sleep } from '../../scripts/port-bench/cdp.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
 import { wasLeft, watchFront } from '../../scripts/port-bench/front-watch.mjs';
-import { allWindows, describeWindow, foregroundPid, frontHandle, windowStatesOf } from '../../scripts/port-bench/system.mjs';
+import { describeWindow, foregroundPid, frontHandle, windowStatesOf } from '../../scripts/port-bench/system.mjs';
 
 const words = process.argv.slice(2);
 const program = path.resolve(words.find((word) => !word.startsWith('--')) ?? fileURLToPath(new URL('../../target/debug/kangentic-app.exe', import.meta.url)));
@@ -40,22 +40,17 @@ const front = await watchFront();
 const opened = new Set();
 const isOurs = ({ pid, program: name }) => opened.has(pid) || name.toLowerCase() === 'kangentic-chromium.exe';
 const taken = [];
-/** The changes to a window that Windows names and nobody can describe. They are only said, because it may be anybody's. */
+/**
+ * The changes to a window that Windows names and that is no longer there. While nobody has the front it names one and the same at
+ * each start, and the windows of each start have other numbers. So it is none of ours, and these are only said.
+ */
 let nameless = 0;
 /** The rounds that did not get to their end, with the reason. */
 const broken = [];
 const MOST_BROKEN = 4;
 
-/** The low half of a handle is its place in Windows' table, so a window that took the place of one that is gone shows too. */
-function sayWhose(what, handle) {
-  const all = allWindows();
-  const near = all.filter((window) => window.handle === handle || (window.handle & 0xffff) === (handle & 0xffff));
-  const ours = all.filter(isOurs).map((window) => `${window.handle.toString(16)} ${window.className}${window.isVisible ? '' : ' (hidden)'}`);
-  say(`${what}: window ${handle.toString(16)} has the front, and nobody can describe it. At its place: ${JSON.stringify(near)}. Ours: ${ours.join(', ')}`);
-}
-
 /** One start: the board, and its page loaded again, as a preview does when a newer page is built. `before` prepares the front. */
-async function open(env, what, { before = async () => {}, loadsAgain = true } = {}) {
+async function open(env, what, { before = async () => {}, loadsAgain = true, typeKey = null } = {}) {
   await before();
   const from = Date.now();
   front.step(`${what}: the program starts`);
@@ -74,8 +69,13 @@ async function open(env, what, { before = async () => {}, loadsAgain = true } = 
       front.step(`${what}: the board is there again`);
       await sleep(LINGER_MS);
     }
-    const inFront = frontHandle();
-    if (inFront !== 0 && describeWindow(inFront).pid === 0) sayWhose(what, inFront);
+    if (typeKey) {
+      front.step(`${what}: a key is typed`);
+      await app.page.evaluate(() => { window.keysHeard = []; window.addEventListener('keydown', ({ code }) => window.keysHeard.push(code), true); });
+      await typeKey();
+      await sleep(300);
+      assert.deepEqual(await app.page.evaluate(() => window.keysHeard), [], `${what}: the page hears no key`);
+    }
     front.step(`${what}: the window closes`);
     await app.close();
   } catch (error) {
@@ -83,9 +83,7 @@ async function open(env, what, { before = async () => {}, loadsAgain = true } = 
     throw error;
   }
   const own = (await front.changesTo(isOurs)).filter(({ at }) => at >= from);
-  const unknown = (await front.changesTo(({ pid }) => pid === 0)).filter(({ at }) => at >= from).length;
-  nameless += unknown;
-  if (unknown > 0) say(`${what}: a window that nobody can describe had the front.\n${await front.story(from)}`);
+  nameless += (await front.changesTo(({ pid }) => pid === 0)).filter(({ at }) => at >= from).length;
   if (own.length === 0) return;
   taken.push({ what, wasLeft: own.every(wasLeft) });
   say(`${what}: the app had the front.\n${await front.story(from)}`);
@@ -165,18 +163,8 @@ async function playAlone() {
       const left = frontHandle();
       assert.equal(left, 0, `no window is in front, and not ${left === 0 ? '' : JSON.stringify(describeWindow(left))}`);
     };
-    // The same start with a program that opens no window, to see what comes from Windows alone.
-    for (let time = 1; time <= 3; time += 1) {
-      await before();
-      const from = Date.now();
-      front.step(`control ${time}: a program without a window starts`);
-      const plain = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 3000)'], { stdio: 'inherit' });
-      await new Promise((resolve) => { plain.once('exit', resolve); });
-      await sleep(300);
-      say(`control ${time}, process ${plain.pid}:\n${await front.story(from)}`);
-    }
     try {
-      await play('with no window in front', { before, loadsAgain: false });
+      await play('with no window in front', { before, loadsAgain: false, typeKey: () => hand.type(hand.letter('a')) });
     } finally {
       for (const { handle } of hidden) hand.showAgain(handle);
     }
