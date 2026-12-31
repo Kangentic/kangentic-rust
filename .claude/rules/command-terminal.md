@@ -559,7 +559,7 @@ alternatives live in [docs/architecture/renderer/command-terminal.md](../../docs
   crash's exit code, `command-terminal-leftovers.test.ts` the reaper's skip,
   `session-spawn-flow.test.ts` the name through a promotion, and `command_terminal.rs`
   ("Restart restore") the panel opened during the restore, a queued terminal, the reopen and no
-  reopen. `tests/app/end-to-end/command-terminal-restart.spec.ts` quits and relaunches the real app, stops a
+  reopen. `crates/port-tools/screen-tests/tests/end_to_end/files/command_terminal_restart.rs` quits and relaunches the real app, stops a
   restored terminal and checks that what it started before the quit dies, and kills a real pty host.
   `command-terminal-reopen-panel.test.ts` pins when the panel reopens, the Updates page wait
   included.

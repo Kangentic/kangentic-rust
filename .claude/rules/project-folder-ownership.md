@@ -112,7 +112,7 @@ can do all of this, so the check lives in the app, not in a warning to whoever r
   `tests/unit/session-resume-worktree-gone.test.ts` pins the runtime demotion on real git, and
   `task-git-remote-worktree-skip.test.ts` that a row the caller's copy disagrees with, or a project
   folder that is gone, demotes nothing.
-  `tests/app/end-to-end/project-folder-ownership.spec.ts` replays the incident across real launches: a second
+  `crates/port-tools/screen-tests/tests/end_to_end/files/project_folder_ownership.rs` replays the incident across real launches: a second
   instance on a copied `index.db` sweeps nothing, the owner then does, and a card whose worktree went
   while the app was closed reads Worktree missing and comes back through Resume.
   `crates/port-tools/screen-tests/tests/screens/card_start_blocked.rs` pins each footer and tip, and
