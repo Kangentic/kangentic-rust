@@ -95,7 +95,7 @@ longer announcement.
 
 **The ephemeral preview seeds the archive read.** A preview starts with an empty data folder, and so with no
 archive. The first poll would then light the badge on every start. So the preview writes the archive before the app starts, with every entry as
-read (`crates/app/src/preview/data.rs`). `--fresh` leaves that out, so what a first start shows can still be seen.
+read (`crates/app/src/tooling/preview/data.rs`). `--fresh` leaves that out, so what a first start shows can still be seen.
 
 Two limits are deliberate. The seed reads the repo's committed `announcements.json`, so an
 announcement published to `main` after this worktree branched is absent from it and still arrives

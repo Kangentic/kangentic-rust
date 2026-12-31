@@ -1022,7 +1022,7 @@ impl ProgramApp for CoreApp {
     }
 
     /// The browser shows a menu of its own.
-    /// The window's program shows it by itself (`window_menu.rs`), so no click comes here.
+    /// The window's program shows it by itself (`window/menu.rs` of the app), so no click comes here.
     fn show_context_menu(
         &self,
         _window: &Rc<dyn MainWindow>,

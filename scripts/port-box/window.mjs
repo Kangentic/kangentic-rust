@@ -1,13 +1,13 @@
 // The parts of `node scripts/port-box.mjs window`. Each drives the port's real window, on a screen that is not there, with a
 // window manager and a message bus of its own.
 //
-//   drive   crates/app/drive.mjs: the board, the backlog, seven pages of the rail, and two restarts
-//   panes   crates/app/drive-panes.mjs: a Browser pane and the viewer of saved pages, which are Chromium's. Then once more with
+//   drive   crates/app/drive/drive.mjs: the board, the backlog, seven pages of the rail, and two restarts
+//   panes   crates/app/drive/drive-panes.mjs: a Browser pane and the viewer of saved pages, which are Chromium's. Then once more with
 //           "graphics acceleration" off in the settings
-//   starts  crates/app/drive-starts.mjs: a second start, a core that is killed under an open window, what the page keeps by itself, a
+//   starts  crates/app/drive/drive-starts.mjs: a second start, a core that is killed under an open window, what the page keeps by itself, a
 //           broken database and a data folder that cannot be used
-//   installed  crates/app/drive-installed.mjs: the program of the deb that `port-box.mjs package` made of this commit, with an agent
-//   agent   crates/app/drive-agent-page.mjs: a mock agent that runs beside a real page, and what is sent to it from there
+//   installed  crates/app/drive/drive-installed.mjs: the program of the deb that `port-box.mjs package` made of this commit, with an agent
+//   agent   crates/app/drive/drive-agent-page.mjs: a mock agent that runs beside a real page, and what is sent to it from there
 //   system  window-system.mjs: the title bar, the edges, the menu, files, the microphone, a picture of the page, and movement
 //   secrets window-secrets.mjs: saved sign-ins that Electron and the port read from each other. It opens no window of the port
 //   speed   window-speed.mjs: the start, a key, a drag and busy terminals, beside Electron 0.74.0
@@ -65,14 +65,14 @@ function run(program, args) {
 }
 
 const parts = {
-  drive: () => run(process.execPath, ['crates/app/drive.mjs', programIn('debug'), path.join(OUT, 'drive')]),
+  drive: () => run(process.execPath, ['crates/app/drive/drive.mjs', programIn('debug'), path.join(OUT, 'drive')]),
   panes: async () => {
-    const play = (...words) => run(process.execPath, ['crates/app/drive-panes.mjs', programIn('debug'), ...words]);
+    const play = (...words) => run(process.execPath, ['crates/app/drive/drive-panes.mjs', programIn('debug'), ...words]);
     return await play() || play('--without-graphics-card');
   },
-  starts: () => run(process.execPath, ['crates/app/drive-starts.mjs', programIn('debug'), path.join(OUT, 'starts')]),
-  installed: () => run(process.execPath, ['crates/app/drive-installed.mjs', unpackedProgram(), path.join(OUT, 'installed'), '--with-agent']),
-  agent: () => run(process.execPath, ['crates/app/drive-agent-page.mjs', programIn('debug'), path.join(OUT, 'agent')]),
+  starts: () => run(process.execPath, ['crates/app/drive/drive-starts.mjs', programIn('debug'), path.join(OUT, 'starts')]),
+  installed: () => run(process.execPath, ['crates/app/drive/drive-installed.mjs', unpackedProgram(), path.join(OUT, 'installed'), '--with-agent']),
+  agent: () => run(process.execPath, ['crates/app/drive/drive-agent-page.mjs', programIn('debug'), path.join(OUT, 'agent')]),
   system: () => run(process.execPath, ['scripts/port-box/window-system.mjs', programIn('debug'), path.join(OUT, 'system')]),
   secrets: () => run(process.execPath, ['scripts/port-box/window-secrets.mjs', path.join(ROOT, 'target', 'debug', 'examples', 'secret_round_trip')]),
   speed: () => run(process.execPath, ['scripts/port-box/window-speed.mjs', programIn('release'), path.join(OUT, 'speed'), ...rounds()]),

@@ -1,20 +1,20 @@
 // The app's real window on Windows, for `node scripts/port-ci.mjs window [parts]`. Linux has it in the test container
 // (`node scripts/port-box.mjs window`).
 //
-//   drive    crates/app/drive.mjs: the board, the backlog, seven pages of the rail, and two restarts
-//   panes    crates/app/drive-panes.mjs: a Browser pane and the viewer of saved pages. Then once more with "graphics acceleration"
+//   drive    crates/app/drive/drive.mjs: the board, the backlog, seven pages of the rail, and two restarts
+//   panes    crates/app/drive/drive-panes.mjs: a Browser pane and the viewer of saved pages. Then once more with "graphics acceleration"
 //            off in the settings
-//   starts   crates/app/drive-starts.mjs: the window that waits for the next start, and what the page keeps by itself
-//   windows  crates/app/drive-windows.mjs: the windows beside the main one
-//   places   crates/app/drive-places.mjs: the place, the language and the theme after a new start
-//   covered  crates/app/drive-covered.mjs: what goes on while other windows lie over the app. Its windows come in front of all others, so only
+//   starts   crates/app/drive/drive-starts.mjs: the window that waits for the next start, and what the page keeps by itself
+//   windows  crates/app/drive/drive-windows.mjs: the windows beside the main one
+//   places   crates/app/drive/drive-places.mjs: the place, the language and the theme after a new start
+//   covered  crates/app/drive/drive-covered.mjs: what goes on while other windows lie over the app. Its windows come in front of all others, so only
 //            a computer of GitHub plays it
 //   browser  the checks of the browser alone: each mode of `chromium_pane_check` that takes a minute, 
 //            `chromium_session_check` and `chromium_page_check`
 //   hand     window-hand.mjs: the title bar, the edges, the menus, the keyboard, files, dark mode and scaling, with the mouse and the keys
 //            of the computer. So only a computer of GitHub plays it
 //   soak     ten minutes of eleven busy pages. Its row on memory is red, as it is in Electron
-//   front    crates/app/drive-front.mjs: a minimized window, opened again and again, never takes the keyboard. It plays only when it is named,
+//   front    crates/app/drive/drive-front.mjs: a minimized window, opened again and again, never takes the keyboard. It plays only when it is named,
 //            because its program with the tools for developers takes minutes to build, and last of all
 //
 // The pages are built before, by `cargo run -p kangentic-app -- screens`. The workflows build them on Linux without the program, with
@@ -28,7 +28,7 @@ const CHECKS = path.join('target', 'debug', 'examples');
 /** Of `chromium_pane_check`, in the order they are played. The last ones end a browser. */
 const BROWSER_MODES = ['basics', 'edges', 'profiles', 'overlaps', 'covered', 'own', 'numbers', 'speed', 'restart', 'quiet', 'hang', 'crash'];
 
-const driven = (label, script, ...words) => ({ label, command: 'node', args: [`crates/app/${script}.mjs`, PROGRAM, ...words] });
+const driven = (label, script, ...words) => ({ label, command: 'node', args: [`crates/app/drive/${script}.mjs`, PROGRAM, ...words] });
 const checked = (label, program, ...words) => ({ label, command: path.join(CHECKS, `${program}.exe`), args: words });
 
 /** `pictures` is the folder for what a check leaves behind. */

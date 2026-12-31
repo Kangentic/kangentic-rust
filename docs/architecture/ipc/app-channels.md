@@ -21,7 +21,7 @@ sources:
   - resource: crates/renderer/pop-out/src/pop_out_changed.rs
   - resource: crates/renderer/pop-out/src/read_descriptor.rs
     title: Reading a pop-out window's identity
-  - resource: crates/app/src/page_log.rs
+  - resource: crates/app/src/page/log.rs
     title: The lines a page sends for the log
   - resource: crates/main/agent/core/src/server/connection_check.rs
     title: The MCP connection check
@@ -357,7 +357,7 @@ Machine-global (like Config), never project-scoped. Backs Settings > Accounts an
 
 ## Diagnostics (1 channel)
 
-Console output has no channel of this list. Each page sends its own console lines to the core as `window.logged` (`crates/app/src/page_log.rs`), even before the board is there. The core keeps `error` and `warn` lines always, and `info` and `debug` lines when `developer.persistConsoleLogs` is on (`write_renderer` in `crates/main/diagnostics/src/log_mirror.rs`), as NDJSON in `<projectRoot>/.kangentic/logs/<YYYY-MM-DD>.log`, falling back to `<configDir>/logs/` while no project is open. 0.74.0 read the console from the browser.
+Console output has no channel of this list. Each page sends its own console lines to the core as `window.logged` (`crates/app/src/page/log.rs`), even before the board is there. The core keeps `error` and `warn` lines always, and `info` and `debug` lines when `developer.persistConsoleLogs` is on (`write_renderer` in `crates/main/diagnostics/src/log_mirror.rs`), as NDJSON in `<projectRoot>/.kangentic/logs/<YYYY-MM-DD>.log`, falling back to `<configDir>/logs/` while no project is open. 0.74.0 read the console from the browser.
 
 | Channel | Pattern | Purpose |
 |---------|---------|---------|

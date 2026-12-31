@@ -1,5 +1,5 @@
 /**
- * What a program left in a home, read without it, and the comparison of two such. `crates/app/compare-columns.mjs` has
+ * What a program left in a home, read without it, and the comparison of two such. `crates/app/drive/compare-columns.mjs` has
  * the same idea for a computer with one window at a time.
  */
 import { createHash } from 'node:crypto';
@@ -173,7 +173,7 @@ const KNOWN_LEFT = [
   [/files.*analytics-(usage|client-id)\.json/, 'the port keeps no marks for the usage reports, because it sends none'],
   [/files.*questions\/--safe-mode$/, 'the list of models is read from the screen once the other way has had its 15 seconds, and not every run lasts that long'],
   [/files.*\/(data\/temp|tmp)\/kangentic-model-probe/, 'the port has its temporary files in its own data folder'],
-  [/files.*config\.json\/(workspaceByProject|windowBounds)/, 'the window saves this as it closes, and a box has only its page: crates/app/compare-columns.mjs compares it after a real window closed'],
+  [/files.*config\.json\/(workspaceByProject|windowBounds)/, 'the window saves this as it closes, and a box has only its page: crates/app/drive/compare-columns.mjs compares it after a real window closed'],
 ];
 
 /** Compares what two programs left in a home, part by part. The ids of all parts are counted together. */

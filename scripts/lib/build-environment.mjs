@@ -5,7 +5,7 @@
 
 const SECRET = /TOKEN|KEY|SECRET|PASSWORD|CREDENTIAL/i;
 
-/** `environment` without what is a secret by its name. `crates/app/src/live.rs` goes by the same words. */
+/** `environment` without what is a secret by its name. `crates/app/src/tooling/live.rs` goes by the same words. */
 export function withoutSecrets(environment = process.env) {
   return Object.fromEntries(Object.entries(environment).filter(([name]) => !SECRET.test(name)));
 }

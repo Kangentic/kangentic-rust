@@ -179,7 +179,7 @@
     "function": "CoreApp::quit",
     "kind": "container",
     "most": 18,
-    "reason": "It ends a whole program with its core and its window. crates/app/preview-check.mjs restarts and stops a daily run in its part `merges`, and a preview in its part `edits`. Which core closes its window first is ends_with_its_window, which has a test here. Nobody counts those programs."
+    "reason": "It ends a whole program with its core and its window. crates/app/drive/preview-check.mjs restarts and stops a daily run in its part `merges`, and a preview in its part `edits`. Which core closes its window first is ends_with_its_window, which has a test here. Nobody counts those programs."
   },
   {
     "file": "crates/main/core/src/startup/app_program.rs",
@@ -781,7 +781,7 @@
     "function": "CoreProgram::start",
     "kind": "container",
     "most": 3,
-    "reason": "The window's program starts the core with it, and that program is not counted. Each end to end test and crates/app/drive.mjs begins with it."
+    "reason": "The window's program starts the core with it, and that program is not counted. Each end to end test and crates/app/drive/drive.mjs begins with it."
   },
   {
     "file": "crates/main/core/src/thread.rs",
@@ -6836,35 +6836,35 @@
     "function": "MayStart::here",
     "kind": "cannot-happen",
     "most": 2,
-    "reason": "It needs a PreviewJob, which only a program in the job of a preview's launcher gets, and the tests start none. crates/app/preview-check.mjs does."
+    "reason": "It needs a PreviewJob, which only a program in the job of a preview's launcher gets, and the tests start none. crates/app/drive/preview-check.mjs does."
   },
   {
     "file": "crates/main/core/src/agent/may_start.rs",
     "function": "MayStart::gate",
     "kind": "cannot-happen",
     "most": 4,
-    "reason": "It needs a PreviewJob, which only a program in the job of a preview's launcher gets, and the tests start none. crates/app/preview-check.mjs does."
+    "reason": "It needs a PreviewJob, which only a program in the job of a preview's launcher gets, and the tests start none. crates/app/drive/preview-check.mjs does."
   },
   {
     "file": "crates/main/core/src/agent/may_start.rs",
     "function": "MayStart::in_test_box",
     "kind": "cannot-happen",
     "most": 1,
-    "reason": "It needs a PreviewJob, which only a program in the job of a preview's launcher gets, and the tests start none. crates/app/preview-check.mjs does."
+    "reason": "It needs a PreviewJob, which only a program in the job of a preview's launcher gets, and the tests start none. crates/app/drive/preview-check.mjs does."
   },
   {
     "file": "crates/main/core/src/agent/starting.rs",
     "function": "SeenByAgents::in_preview",
     "kind": "cannot-happen",
     "most": 1,
-    "reason": "It needs a PreviewJob, which only a program in the job of a preview's launcher gets, and the tests start none. crates/app/preview-check.mjs does."
+    "reason": "It needs a PreviewJob, which only a program in the job of a preview's launcher gets, and the tests start none. crates/app/drive/preview-check.mjs does."
   },
   {
     "file": "crates/main/core/src/agent/starting.rs",
     "function": "Starting::new",
     "kind": "cannot-happen",
     "most": 3,
-    "reason": "It needs a PreviewJob, which only a program in the job of a preview's launcher gets, and the tests start none. crates/app/preview-check.mjs does."
+    "reason": "It needs a PreviewJob, which only a program in the job of a preview's launcher gets, and the tests start none. crates/app/drive/preview-check.mjs does."
   },
   {
     "file": "crates/main/core/src/transition_engine/task_side.rs",

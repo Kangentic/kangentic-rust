@@ -265,10 +265,10 @@ cat > /tmp/drive.sh <<'DRIVE'
 set -eu
 cd /box/in/checkout
 openbox > /dev/null 2>&1 &
-node crates/app/drive-panes.mjs "$1"
-node crates/app/drive.mjs "$1"
+node crates/app/drive/drive-panes.mjs "$1"
+node crates/app/drive/drive.mjs "$1"
 # It leaves the terminal out: no agent starts here. `port-box.mjs window installed` has it.
-node crates/app/drive-installed.mjs "$1"
+node crates/app/drive/drive-installed.mjs "$1"
 DRIVE
 status=0
 runuser -u dev -- env HOME=/home/dev xvfb-run -a -s '-screen 0 1920x1200x24' dbus-run-session -- bash /tmp/drive.sh "$program" || status=$?

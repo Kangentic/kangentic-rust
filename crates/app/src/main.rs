@@ -38,111 +38,50 @@ use kangentic_app_link::{dev, messages, pane_messages, window_arguments};
 use kangentic_program::{failures, marks, place, shipped};
 
 #[cfg(any(target_family = "wasm", test))]
-mod first_link;
-#[cfg(any(target_family = "wasm", test))]
-mod nothing_to_see;
-
-#[cfg(target_family = "wasm")]
-mod first_board;
-#[cfg(target_family = "wasm")]
-mod page_log;
-#[cfg(target_family = "wasm")]
-mod root;
+mod page;
 #[cfg(target_family = "wasm")]
 mod screen;
 
 #[cfg(target_family = "wasm")]
 fn main() {
-    page_log::install();
-    first_board::mark("program");
+    page::log::install();
+    page::first_board::mark("program");
     kangentic_ui_kit::make_room_for_patches();
     opened_later::when_open(&window_arguments::window_arguments(), || {
-        first_board::mark("opens");
-        root::launch(root::Root);
+        page::first_board::mark("opens");
+        page::root::launch(page::root::Root);
     });
 }
 
 #[cfg(not(target_family = "wasm"))]
-mod bridge;
-#[cfg(not(target_family = "wasm"))]
-mod clean;
-#[cfg(not(target_family = "wasm"))]
 mod command;
 #[cfg(not(target_family = "wasm"))]
-mod compiler;
-#[cfg(not(target_family = "wasm"))]
-mod displays;
-#[cfg(not(target_family = "wasm"))]
 mod error;
-#[cfg(windows)]
-mod first_look;
 #[cfg(not(target_family = "wasm"))]
 mod held_file;
-#[cfg(not(target_family = "wasm"))]
-mod last_word;
-#[cfg(not(target_family = "wasm"))]
-mod left_out;
-#[cfg(not(target_family = "wasm"))]
-mod live;
-#[cfg(target_os = "macos")]
-mod mac_app;
-#[cfg(not(target_family = "wasm"))]
-mod only_window;
-#[cfg(own_browser)]
-mod own_browser;
-#[cfg(not(target_family = "wasm"))]
-mod package;
-#[cfg(not(target_family = "wasm"))]
-mod page_linker;
-#[cfg(not(target_family = "wasm"))]
-mod page_recovery;
-#[cfg(not(target_family = "wasm"))]
-mod page_step;
-#[cfg(not(target_family = "wasm"))]
-mod pages;
-#[cfg(not(target_family = "wasm"))]
-mod preview;
 #[cfg(test)]
 #[path = "../tests/rules.rs"]
 mod rules;
 #[cfg(not(target_family = "wasm"))]
-mod shell;
-#[cfg(windows)]
-mod taskbar;
-#[cfg(not(target_family = "wasm"))]
 mod terminal_host;
 #[cfg(not(target_family = "wasm"))]
-mod unpacked;
-#[cfg(webkit)]
-mod webkit;
+mod tooling;
 #[cfg(not(target_family = "wasm"))]
 mod window;
-#[cfg(not(target_family = "wasm"))]
-mod window_calls;
-#[cfg(windows)]
-mod window_closes;
-#[cfg(not(target_family = "wasm"))]
-mod window_crashes;
-#[cfg(not(target_family = "wasm"))]
-mod window_files;
-#[cfg(not(target_family = "wasm"))]
-mod window_menu;
-#[cfg(not(target_family = "wasm"))]
-mod window_panes;
 
 #[cfg(not(target_family = "wasm"))]
 fn main() -> std::process::ExitCode {
     use std::process::ExitCode;
 
     // Under the name of a tool it opens nothing of the app, so there is nothing to guard.
-    if compiler::is_called_as_compiler() {
-        return compiler::run();
+    if tooling::compiler::is_called_as_compiler() {
+        return tooling::compiler::run();
     }
-    if page_linker::is_called_as_linker() {
-        return page_linker::link_page();
+    if tooling::page_linker::is_called_as_linker() {
+        return tooling::page_linker::link_page();
     }
-    if page_step::is_called() {
-        return page_step::run();
+    if tooling::page_step::is_called() {
+        return tooling::page_step::run();
     }
     if let Some(code) = failures::helped() {
         return code;
@@ -191,7 +130,7 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
 fn for_the_core() -> kangentic_core::FromApp {
     #[cfg(feature = "devtools")]
     let page_behind: Option<kangentic_core::AsksThePreview> =
-        Some(|restart_file| Box::new(preview::page_behind(restart_file)));
+        Some(|restart_file| Box::new(tooling::preview::page_behind(restart_file)));
     #[cfg(not(feature = "devtools"))]
     let page_behind = None;
     #[cfg(windows)]
@@ -236,9 +175,9 @@ fn carry_out(
             let named = command::Named::default();
             window::open(guard, &window::Shows::Nothing, (true, false), false, named)
         }
-        Command::Preview(asked) => preview::run(asked),
-        Command::PreviewServer { port, kind } => preview::supervise(port, kind),
-        Command::PreviewSweep => preview::sweep(),
+        Command::Preview(asked) => tooling::preview::run(asked),
+        Command::PreviewServer { port, kind } => tooling::preview::supervise(port, kind),
+        Command::PreviewSweep => tooling::preview::sweep(),
         Command::PreviewWindow(preview) => window::open_preview(guard, &preview),
         Command::Core { build } => {
             marks::mark("core-runs");
@@ -269,23 +208,23 @@ fn carry_out(
         Command::Live {
             pages: Some(pages),
             unfocused,
-        } => live::run(place, guard, &pages, unfocused),
+        } => tooling::live::run(place, guard, &pages, unfocused),
         // The app itself, which the preview's parts hold together.
         Command::Live {
             pages: None,
             unfocused,
-        } => preview::run(preview::Asked::Open(preview::Open {
-            kind: preview::Kind::Live {
+        } => tooling::preview::run(tooling::preview::Asked::Open(tooling::preview::Open {
+            kind: tooling::preview::Kind::Live {
                 in_background: unfocused,
             },
-            ..preview::Open::default()
+            ..tooling::preview::Open::default()
         })),
-        Command::Screens(how) => live::build_pages(place, how),
+        Command::Screens(how) => tooling::live::build_pages(place, how),
         Command::Package {
             without_runtime,
             built_screens,
             signed,
-        } => package::run(place, without_runtime, built_screens, signed),
-        Command::Clean { dry_run, only_here } => clean::run(dry_run, only_here),
+        } => tooling::package::run(place, without_runtime, built_screens, signed),
+        Command::Clean { dry_run, only_here } => tooling::clean::run(dry_run, only_here),
     }
 }

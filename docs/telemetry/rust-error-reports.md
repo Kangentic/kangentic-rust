@@ -21,14 +21,14 @@ sources:
   - resource: crates/shared/content/src/error_reporting/switch.rs
   - resource: crates/main/program/src/failures.rs
   - resource: crates/main/program/src/failures/on_purpose.rs
-  - resource: crates/app/src/page_recovery.rs
-  - resource: crates/app/src/window_crashes.rs
+  - resource: crates/app/src/window/page_recovery.rs
+  - resource: crates/app/src/window/crashes.rs
   - resource: crates/main/core/src/reports.rs
   - resource: crates/main/ipc/handlers/src/message_failures.rs
   - resource: crates/main/ipc/handlers/src/reported_starts.rs
   - resource: crates/app/src/screen/reports.rs
   - resource: crates/libraries/page/src/faults.rs
-  - resource: crates/app/src/package/names.rs
+  - resource: crates/app/src/tooling/package/names.rs
   - resource: crates/port-tools/symbols/src/main.rs
   - resource: scripts/port-symbols.mjs
   - resource: scripts/port-dropped.mjs

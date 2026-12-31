@@ -1,5 +1,5 @@
 //! A right click that nothing in the page took opens the system's own menu, as `context-menu` does in the original. The
-//! window's program shows it (`window_menu.rs`).
+//! window's program shows it (`window/menu.rs`).
 
 use js_sys::Reflect;
 use kangentic_i18n::language;

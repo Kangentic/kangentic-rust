@@ -4,10 +4,10 @@ title: The browser of the window
 description: "The ready-made Chromium that draws the app and its Browser panes on Windows, Linux and in a package for macOS: which program holds it, how a page gets its files and speaks with the app without a port, the profile of the app's own pages, its sandbox, how it ends and starts again, where a checkout has it, and what it cannot play."
 tags: [chromium, cef, window, sandbox, profiles]
 sources:
-  - resource: crates/app/src/own_browser.rs
+  - resource: crates/app/src/window/own_browser.rs
   - resource: crates/main/program/src/shipped.rs
-  - resource: crates/app/src/live/browser.rs
-  - resource: crates/app/src/window_crashes.rs
+  - resource: crates/app/src/tooling/live/browser.rs
+  - resource: crates/app/src/window/crashes.rs
   - resource: crates/main/browser/app-window/src/
   - resource: crates/main/browser/chromium/src/lib.rs
   - resource: crates/main/browser/chromium/src/app_side/ahead.rs

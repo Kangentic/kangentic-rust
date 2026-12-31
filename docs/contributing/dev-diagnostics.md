@@ -58,7 +58,7 @@ Ten minutes with a window open and every tool played, on 2026-12-26, while build
 Two lessons of 0.74.0 are built in:
 
 - **A payload is counted only as far as the cap.** Recording once serialized every answer whole to learn whether it was over its 32 KB cap, which cost up to 5 ms for a task list of 2.2 MB. It counts to the cap and stops, which costs about 0.02 ms.
-- **The page sends its lines to the core itself** (`crates/app/src/page_log.rs`), the errors nobody caught included. What a Browser pane's page and its popups print is not kept, because their console is the user's own app's.
+- **The page sends its lines to the core itself** (`crates/app/src/page/log.rs`), the errors nobody caught included. What a Browser pane's page and its popups print is not kept, because their console is the user's own app's.
 
 ## The stall profiler
 

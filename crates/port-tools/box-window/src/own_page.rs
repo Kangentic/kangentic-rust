@@ -1,6 +1,6 @@
 //! The page of the main window for the tools for developers, which run in the core.
 //!
-//! The app's window gives them its own page (`window_panes/own_page.rs` of `crates/app`). Here that page is in the
+//! The app's window gives them its own page (`window/panes/own_page.rs` of `crates/app`). Here that page is in the
 //! Chromium of the end to end specs, so this takes it over by the address of its DevTools. Everything between is the
 //! app's own: the line of `kangentic-browser-pane-link`, the driver and the server.
 //!

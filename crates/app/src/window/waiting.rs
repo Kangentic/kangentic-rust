@@ -14,13 +14,13 @@ use kangentic_startup::windows::{saved_window_bounds, window_background_color};
 use tokio::sync::watch;
 
 use super::{AnswersTheCore, settings_of};
-use crate::displays::{as_displays, desks, place, put_at};
 use crate::marks::mark;
-use crate::only_window;
 use crate::opened_later::OPEN_PAGE;
-use crate::pages::color;
-use crate::shell::{Manager as _, Theme, WebviewWindow};
-use crate::window_calls::show_without_focus;
+use crate::window::calls::show_without_focus;
+use crate::window::displays::{as_displays, desks, place, put_at};
+use crate::window::only_window;
+use crate::window::pages::color;
+use crate::window::shell::{Manager as _, Theme, WebviewWindow};
 
 /// The window, once it is made.
 pub struct Ready {

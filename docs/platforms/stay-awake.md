@@ -53,7 +53,7 @@ The hold stops idle sleep only. A closed lid, the Sleep command from the Start o
 critical battery still sleep the computer, and the screen still turns off. The switch's own line
 does not say so; the settings search text and this page do.
 
-On macOS the computer does not wait for the app before it sleeps or shuts down (`crates/app/src/mac_app.rs`). 0.74.0 had
+On macOS the computer does not wait for the app before it sleeps or shuts down (`crates/app/src/window/mac_app.rs`). 0.74.0 had
 written down the time by then.
 
 ## Per platform

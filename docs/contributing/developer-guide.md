@@ -6,7 +6,7 @@ tags: [development, build, testing, worktrees]
 sources:
   - resource: Cargo.toml
   - resource: crates/app/build.rs
-  - resource: crates/app/src/live.rs
+  - resource: crates/app/src/tooling/live.rs
   - resource: crates/main/program/src/place.rs
   - resource: crates/main/program/src/shipped.rs
   - resource: crates/shared/types/src/ipc.rs

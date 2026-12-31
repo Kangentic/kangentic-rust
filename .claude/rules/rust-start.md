@@ -19,7 +19,7 @@ whole app. Each change that joins something adds a little, and no single one loo
   the page says that its board can be used, or after 5 s without a window that says so.
 - **Making a service does no work.** `new` reads no file, starts no program and waits for nothing. An answer that
   needs a service which has not started yet waits for it, and does not start it early.
-- **A message of the page** needs nothing. `first_link.rs` holds it until the board is on the screen, until a
+- **A message of the page** needs nothing. `page/first_link.rs` holds it until the board is on the screen, until a
   person clicks or types, or for 3 s, and then sends all of them in their order. A store asks as it always does.
 - **A message the first drawing cannot do without** goes in `FIRST_BOARD`, and its answer in `core/src/ipc/first_board.rs`. Its
   parameters are the same on every start. It only reads the databases. Measure before and after.

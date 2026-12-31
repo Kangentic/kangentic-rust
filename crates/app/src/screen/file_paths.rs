@@ -1,4 +1,4 @@
-//! Where a dropped file is on this computer. `window_files.rs` of the window answers, and the original asks
+//! Where a dropped file is on this computer. `window/files.rs` answers, and the original asks
 //! `webUtils.getPathForFile`, which answers at once.
 
 use futures_channel::oneshot;

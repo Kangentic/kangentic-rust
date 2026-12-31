@@ -4,7 +4,7 @@ title: Installation
 description: Installing the app from an installer you build yourself (NSIS, DMG, deb, rpm), since it has no release yet, with the prerequisites, the Intel Mac Knowledge Graph gap, SmartScreen, macOS Gatekeeper, running from source, uninstalling, and KANGENTIC_DATA_DIR.
 tags: [install, packaging, uninstall]
 sources:
-  - resource: crates/app/src/package.rs
+  - resource: crates/app/src/tooling/package.rs
   - resource: crates/app/tauri.conf.json
   - resource: crates/app/tauri.linux.conf.json
   - resource: crates/app/tauri.macos.conf.json

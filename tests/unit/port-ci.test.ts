@@ -1319,7 +1319,7 @@ describe('what the computers of GitHub get', () => {
   });
 
   it('are the page tools that the app asks for', () => {
-    const live = read('crates/app/src/live.rs');
+    const live = read('crates/app/src/tooling/live.rs');
     expect(live).toContain(`const DX_VERSION: &str = "${DX_VERSION}";`);
     expect(live).toContain(`const TAILWIND_VERSION: &str = "${TAILWIND_VERSION}";`);
     // The page of the app is built here without the app, so what that adds to it is in both.
@@ -1327,7 +1327,7 @@ describe('what the computers of GitHub get', () => {
     expect(read('scripts/port-box/setup.sh')).toContain(`\nLLVM_COV=${LLVM_COV_VERSION}\n`);
     // Another version refuses the page. So whoever takes a new one of the library changes it, with its hash.
     expect(read('Cargo.lock')).toContain(`name = "wasm-bindgen"\nversion = "${BINDGEN_VERSION}"`);
-    expect(read('crates/app/src/package.rs')).toContain(`TAURI_VERSION: &str = "${BUNDLER_VERSION}"`);
+    expect(read('crates/app/src/tooling/package.rs')).toContain(`TAURI_VERSION: &str = "${BUNDLER_VERSION}"`);
     for (const { sha256 } of [...Object.values(SCCACHE), ...Object.values(BUNDLER), LLVM_COV, BINARYEN, BINDGEN]) expect(sha256).toMatch(/^[0-9a-f]{64}$/);
   });
 

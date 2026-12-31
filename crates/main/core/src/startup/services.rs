@@ -233,9 +233,9 @@ mod tests {
     const OF_THE_PAGE: [&str; 5] = [
         "app/src/screen",
         "app/src/screen.rs",
-        "app/src/root.rs",
-        "app/src/first_board.rs",
-        "app/src/first_link.rs",
+        "app/src/page/root.rs",
+        "app/src/page/first_board.rs",
+        "app/src/page/first_link.rs",
     ];
 
     /// Work of the core that lies in the crate of its subject.

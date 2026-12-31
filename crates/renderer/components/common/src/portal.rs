@@ -6,7 +6,7 @@
 //! their context. All of that is as in React.
 //!
 //! It goes to the end of Dioxus' own root, because Dioxus listens there. The app draws in `body` itself (`launch` in
-//! `crates/app/src/root.rs`), so there that is the end of `body`, as in the original.
+//! `crates/app/src/page/root.rs`), so there that is the end of `body`, as in the original.
 
 use std::cell::RefCell;
 use std::rc::Rc;

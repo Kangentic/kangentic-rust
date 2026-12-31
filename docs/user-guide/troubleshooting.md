@@ -6,7 +6,7 @@ tags: [troubleshooting, gpu]
 sources:
   - resource: crates/main/diagnostics/src/gpu_health.rs
   - resource: crates/main/startup/src/program/graphics.rs
-  - resource: crates/app/src/window_crashes.rs
+  - resource: crates/app/src/window/crashes.rs
   - resource: crates/renderer/components/settings/tabs/src/performance_tab.rs
 ---
 # Troubleshooting

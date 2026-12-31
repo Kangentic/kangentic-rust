@@ -1,6 +1,6 @@
 /**
  * What an agent that runs asks about a real page, for the two programs that play it: `session-page-tools.spec.ts` in
- * the original, and `crates/app/drive-agent-page.mjs` in the port's real window. One list, so the answers compare.
+ * the original, and `crates/app/drive/drive-agent-page.mjs` in the port's real window. One list, so the answers compare.
  */
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';

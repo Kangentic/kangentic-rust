@@ -8,8 +8,8 @@ sources:
   - resource: crates/main/diagnostics/src/webgl_availability.rs
   - resource: crates/main/startup/src/program/graphics.rs
   - resource: crates/app/src/window.rs
-  - resource: crates/app/src/window_crashes.rs
-  - resource: crates/app/src/own_browser.rs
+  - resource: crates/app/src/window/crashes.rs
+  - resource: crates/app/src/window/own_browser.rs
   - resource: crates/main/browser/chromium/src/lib.rs
   - resource: crates/main/browser/chromium/src/app_side/graphics.rs
   - resource: crates/renderer/utils/text/src/terminal_webgl.rs

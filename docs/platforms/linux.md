@@ -4,8 +4,8 @@ title: Linux
 description: "Linux-only behavior of the window: why it is one of X11 on Wayland too and what lies over the title bar, which page has the keyboard, how files dragged from another program reach a page, message boxes, what the browser asks of the keyring, and what its processes are called."
 tags: [linux, chromium, x11, wayland, window]
 sources:
-  - resource: crates/app/src/own_browser.rs
-  - resource: crates/app/src/window_calls/gtk_message_box.rs
+  - resource: crates/app/src/window/own_browser.rs
+  - resource: crates/app/src/window/calls/gtk_message_box.rs
   - resource: crates/main/browser/app-window/src/
   - resource: crates/main/browser/chromium/src/app_side/window/frame.rs
   - resource: crates/main/browser/chromium/src/app_side/window/x11/frames.rs
@@ -26,7 +26,7 @@ app's own profile reads no cookies, so the board shows meanwhile. A pane waits.
 ## The window is one of X11
 
 Chromium lays its pages into a window of X11. On a desktop with Wayland the app goes through XWayland, and it does not start on one without it. The choice is made in
-the program (`before_windows` in `crates/app/src/own_browser.rs`) and not with `GDK_BACKEND`, which every shell and agent would inherit.
+the program (`before_windows` in `crates/app/src/window/own_browser.rs`) and not with `GDK_BACKEND`, which every shell and agent would inherit.
 
 The page fills the window, so GTK never sees the mouse. The title bar and the edges are a window without a picture that lies over the page
 where the page says so, and the window manager moves and resizes from there.
@@ -47,7 +47,7 @@ same way.
 
 ## Message boxes
 
-A question of the app is a box of GTK over the window, as in Electron (`window_calls/gtk_message_box.rs`), and needs no other program. The window, its page and its panes take no input
+A question of the app is a box of GTK over the window, as in Electron (`crates/app/src/window/calls/gtk_message_box.rs`), and needs no other program. The window, its page and its panes take no input
 until it is answered. The choice of a file or folder goes through the desktop's portal, or through `zenity` on a desktop that has none.
 
 ## What its processes are called

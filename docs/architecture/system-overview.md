@@ -8,7 +8,7 @@ sources:
     title: Command, every process the program can be
   - resource: crates/shared/app-link/src/start_list.rs
   - resource: crates/main/core/src/startup/services.rs
-  - resource: crates/app/src/window_crashes.rs
+  - resource: crates/app/src/window/crashes.rs
   - resource: crates/shared/core-link/src/lib.rs
   - resource: crates/main/pty/host/src/entry.rs
   - resource: crates/main/pty/host/src/host_transport.rs
@@ -39,7 +39,7 @@ The app is one program, `crates/app`. It starts itself again with another word f
 - **The window** (no word) holds a page of [the Chromium that the app brings along](../platforms/chromium.md) on Windows, on Linux and
   in a package for macOS. On the first two that browser is a program beside the window's. A program built on a Mac without a package has WKWebView. The page in it has all screens. They are Rust too, drawn with Dioxus and compiled to WebAssembly
   (`crates/renderer/`). The page opens no file, starts no program and knows no database. It asks the core through the
-  window (`crates/app/src/bridge.rs`).
+  window (`crates/app/src/window/bridge.rs`).
 - **The core** (`core`) has the databases, the settings, git, the session registry, the activity engine, the
   automations and the tool server that agents ask. Its code is `crates/main/core/` and the crates below
   `crates/main/`. **It goes on when the window closes,** and so do the agents. A window that opens later connects to it
@@ -102,7 +102,7 @@ On Windows the window shows before its browser is there, in the color and at the
 once its page is ready, as in 0.74.0. A window's place is saved in whole pixels, rounded to the nearest, so a place that 0.74.0 saved can move
 by one pixel, once.
 
-A second start of the app shows the window that is open and ends (`crates/app/src/only_window.rs`). A start with
+A second start of the app shows the window that is open and ends (`crates/app/src/window/only_window.rs`). A start with
 `KANGENTIC_DATA_DIR` takes no part in that and always opens its own.
 
 ### Renderer crash recovery

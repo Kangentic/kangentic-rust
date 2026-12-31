@@ -9,7 +9,7 @@
 ; It takes the place of the Electron app too: into the same folder, with the shortcuts of that app, which then lead to
 ; this one. Both apps start it for an update with `--updated /S`, and with `--force-run` when the app has to open again.
 ;
-; `/P` and `/S` stay what Tauri made them. `crates/app/src/package/windows.rs` defines COMMAND and OLDAPP.
+; `/P` and `/S` stay what Tauri made them. `crates/app/src/tooling/package/windows.rs` defines COMMAND and OLDAPP.
 
 Var OneClick
 Var InstalledBefore

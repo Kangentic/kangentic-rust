@@ -26,7 +26,7 @@ sources:
   - resource: crates/main/pty/sessions/src/manager/spawning.rs
   - resource: crates/shared/core-link/src/output.rs
     title: TerminalOutput and OutputLimits
-  - resource: crates/app/src/bridge.rs
+  - resource: crates/app/src/window/bridge.rs
   - resource: crates/renderer/app/src/session_line.rs
   - resource: crates/renderer/app/src/hooks/use_terminal.rs
   - resource: crates/renderer/app/src/hooks/use_terminal/replay.rs
@@ -77,7 +77,7 @@ Neither a key nor its echo goes through the core. In an early version of the Ele
 - **Output goes to a window at once.** The host reads a chunk into the session's screen, and in the same call adds it to what the windows read. There is no timer between them. The 16 ms flush below is for phones and for the program on an SSH host.
 - **Only for what is shown.** The page takes output for the sessions in its focused set. A session that leaves the set leaves its line. When it comes back, it waits up to 500 ms for its terminal to load again, and else the line draws it anew.
 - **A gap.** A window that fell too far behind is told so, clears its terminal and starts from a new snapshot. A terminal whose host was lost is asked for again after 50 ms, then in doubling steps up to 1 s.
-- **Typed text goes first.** The window sends what is typed before it asks for more output (`crates/app/src/bridge.rs`). Text typed before the terminal is known waits in order.
+- **Typed text goes first.** The window sends what is typed before it asks for more output (`crates/app/src/window/bridge.rs`). Text typed before the terminal is known waits in order.
 - **One write queue, in the host.** A window's keys and the core's writes (an injected command, a paste, dictation) share the terminal's queue (`crates/main/pty/lifecycle/src/write_queue.rs`), so a key never lands inside a large paste.
 - **The draft.** The host records each write in the order of the queue and tells the core of changes, which `pending_draft()` answers from. When the prompt empties, the report says whether Enter did it, and that starts the clock of a Design agent's turn. Whoever types into an agent asks the host itself, so a key that arrived just before counts.
 - **The user was here.** The host reports a write that has a person's key in it, the first one at once and then at most every 10 s. `last_user_input_at()` can therefore trail the last key by 10 s. Writes of the app never move it. Workflow recovery takes input in the last 5 minutes as the user being there.

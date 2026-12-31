@@ -29,7 +29,7 @@ const crates = cratesOf([
 
 const sources: Record<string, string> = {
   'crates/app/tests/rules.rs': 'fn crates() -> PathBuf {\n    Path::new(env!("CARGO_MANIFEST_DIR"))\n        .join("..")\n}',
-  'crates/app/src/live.rs': 'let workspace = include_str!("../../../Cargo.toml");',
+  'crates/app/src/tooling/live.rs': 'let workspace = include_str!("../../../../Cargo.toml");',
   'crates/main/gitlab/src/lib.rs': '#[path = "../../jira/tests/client.rs"]\nmod client;',
   'crates/main/git/src/lib.rs': 'assert!(climbs(".."));\nlet other = "../../jira";\nlet none = include_str!("../gone.txt");',
   'crates/renderer/board/src/notes.rs': 'const NOTES: &str = include_str!("../../../../NOTES.md");',

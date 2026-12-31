@@ -82,7 +82,7 @@ core.request(&tasks::Move { input, project_id }).await?;
 
 ## At the start
 
-A message that a page sends by itself waits until the board can be used (`first_link.rs`). Only the first
+A message that a page sends by itself waits until the board can be used (`page/first_link.rs` of the app). Only the first
 drawing's own questions go earlier, and those are a list. Read `.claude/rules/rust-start.md` before you add to it.
 
 ## Failures
