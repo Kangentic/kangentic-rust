@@ -168,7 +168,7 @@ export async function installUpdate({ page, ended }) {
  * link in a trial, so `opener` does it, the example `phone_after_update` of `kangentic-mobile-bridge`.
  */
 export async function phoneConnects({ opener, product, data, relay, phone, env }) {
-  const opening = promisify(execFile)(opener, [product, data, relay.url, SIGN_IN], { env, encoding: 'utf8' });
+  const opening = promisify(execFile)(opener, [product, data, relay.url, SIGN_IN], { env, encoding: 'utf8', timeout: LONGEST_UPDATE_MS });
   const [{ stdout }] = await Promise.all([opening, phone.connect(relay.url)]);
   phone.leave();
   assert.match(stdout, new RegExp(`^established ${phone.id}$`, 'm'), 'the phone');
