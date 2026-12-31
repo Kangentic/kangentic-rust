@@ -757,6 +757,9 @@ describe('the real window by hand', () => {
     // It takes the mouse and the keyboard of the computer.
     const usual = (isOnGitHub: boolean) => windowSteps([], 'there', { isOnGitHub }).map(({ label }) => label);
     expect([usual(true), usual(false)].map((all) => all.includes('the hand of a person'))).toEqual([true, false]);
+    // Its windows come in front of all others, so on a person's computer it plays only when that person says so.
+    expect([usual(true), usual(false)].map((all) => all.includes('under other windows'))).toEqual([true, false]);
+    expect([true, false].map((isOnGitHub) => windowSteps(['covered'], 'there', { isOnGitHub }).at(-1)!.args.includes('--in-front'))).toEqual([true, false]);
     expect(() => windowSteps(['agent'], 'there')).toThrow('no part of the window');
     // Only there does a check get another screen and another program in front, and the hand brings its own.
     const ofADesk = (isOnGitHub: boolean) => windowSteps(['places', 'hand'], 'there', { isOnGitHub }).slice(-2).map(({ args }) => args[0].includes('at-a-desk'));

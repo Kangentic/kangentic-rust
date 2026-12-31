@@ -18,6 +18,9 @@ const KEEP_ITS_DEPTH = 0x0004 | 0x0010;
 /** A window whose program takes no messages counts as hung, and Windows draws another one in its place. */
 const PUMP_MS = 15;
 const HIDE = 0;
+const BOTTOM = 1;
+/** SWP_SHOWWINDOW. */
+const SHOW_WHERE_IT_IS = 0x0040;
 
 let windowsApi = null;
 function api() {
@@ -39,8 +42,23 @@ export function bringUp({ handle }) {
   for (const depth of [TOPMOST, NOT_TOPMOST]) api().place(handle, depth, 0, 0, 0, 0, ONLY_IN_DEPTH);
 }
 
-/** Opens a cover over a window, this many pixels larger at each side. `leavesFree` pixels of the window stay to be seen at its left. */
-export function openCover(window, { around = 12, leavesFree = 0 } = {}) {
+/** Puts a cover in front of all others and its window right behind it, so that at no moment anything of the window is seen. */
+export function bringUpUnder(cover, { handle }) {
+  bringUp(cover);
+  api().place(handle, cover.handle, 0, 0, 0, 0, ONLY_IN_DEPTH);
+}
+
+/** Puts a cover behind all other windows and its window behind that one, so that nobody at the computer has either in the way. */
+export function sendUnder(cover, { handle }) {
+  api().place(cover.handle, BOTTOM, 0, 0, 0, 0, ONLY_IN_DEPTH);
+  api().place(handle, cover.handle, 0, 0, 0, 0, ONLY_IN_DEPTH);
+}
+
+/**
+ * Opens a cover over a window, this many pixels larger at each side. `leavesFree` pixels of the window stay to be seen at its left. With
+ * `isBehind` both lie behind all other windows, from the first moment.
+ */
+export function openCover(window, { around = 12, leavesFree = 0, isBehind = false } = {}) {
   const { create, destroy, show, place, peek, dispatch } = api();
   const placeFor = (free) => {
     const { x, y, width, height } = placeOf(window);
@@ -49,8 +67,13 @@ export function openCover(window, { around = 12, leavesFree = 0 } = {}) {
   };
   const handle = create(NEVER_ACTIVE, 'STATIC', 'The cover of a test', OVERLAPPED, ...placeFor(leavesFree), 0, 0, 0, null);
   if (Number(handle) === 0) throw new Error('Windows made no cover');
-  show(handle, SHOW_WITHOUT_FOCUS);
-  bringUp({ handle });
+  if (isBehind) {
+    sendUnder({ handle }, window);
+    place(handle, 0, 0, 0, 0, 0, ONLY_IN_DEPTH | KEEP_ITS_DEPTH | SHOW_WHERE_IT_IS);
+  } else {
+    show(handle, SHOW_WITHOUT_FOCUS);
+    bringUp({ handle });
+  }
   let other = 0;
   let busy = null;
   const stir = () => {
@@ -60,7 +83,8 @@ export function openCover(window, { around = 12, leavesFree = 0 } = {}) {
     busy = setInterval(() => {
       turn += 1;
       place(handle, 0, left - (turn % 2), top, width, height, KEEP_ITS_DEPTH);
-      show(other, turn % 2 ? SHOW_WITHOUT_FOCUS : HIDE);
+      if (turn % 2 === 0) show(other, HIDE);
+      else place(other, isBehind ? BOTTOM : 0, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | SHOW_WHERE_IT_IS);
     }, PUMP_MS);
   };
   const message = Buffer.alloc(48);

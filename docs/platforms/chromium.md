@@ -46,21 +46,27 @@ window, puts a page of Chromium into it, and answers what Tauri asks. The rest o
 
 ## A window that nobody sees
 
-On Windows a page of the app rests while its window is minimized, as in 0.74.0. The browser hides the page's own window (`rest` in `helper/system.rs`). The page then
+On Windows and Linux a page of the app rests while its window is minimized, as in 0.74.0. The browser hides the page's own window on Windows, and on Linux says of it that it
+is minimized (`rest` in `helper/system.rs`). The page then
 hears that it is hidden and draws nothing, and its scripts go on. Browser panes keep drawing, because an agent may work in them. So do the pages of a window that opens in the
 background, such as a preview (`keep_drawing` in `crates/main/browser/app-window/src/page.rs`).
 
-A window that others cover whole rests the same way, a second after it was covered. One that has just opened first draws for ten seconds. Chromium cannot say by itself that the page is
-covered: it looks at top windows alone, and the page's window lies inside the app's. So the app finds out (`system/windows/covered.rs` of `app-window`):
+A window that others cover whole rests the same way, a second after it was covered. One that has just opened first draws for ten seconds (`cover.rs` of `app-window`). Chromium cannot
+say by itself that the page is covered: it looks at top windows alone, and the page's window lies inside the app's. So the app finds out. On Windows (`system/windows/covered.rs`):
 
 - **When it looks.** Windows says when a window comes, goes, moves or takes the front, and nothing asks in between. That a window moved is only heard of
-  programs with a window in front of ours. While such a program moves its windows all the time, the app looks every 150 ms at most.
+  the programs whose windows cover ours, or lie in front of it while it is seen. While a program does such things all the time, the app looks every 150 ms at most and
+  hears nothing between two looks. What a person does, such as minimizing a window, is looked at at once.
+- **How far it looks.** From the first window down until it is known whether anything of ours is left. Under one large window that is the first step.
 - **What covers.** The same as in Chromium: a window that is solid, no menu, and not see-through. The one with the keyboard is never covered. In doubt a window is seen.
 - **Another desktop and the lock screen** count as covered.
 - **Its picture stays.** Chromium empties the window of a page that it hides. So a picture of the page is laid over it before (`win32/picture.rs` of `chromium`), for the taskbar's preview and for
   whoever shares the window. It goes when the page has drawn again, or after half a second.
 
-On Linux nothing of this runs. A script of ours that works in a covered window sets `KANGENTIC_DRAWS_COVERED=1`, and the page draws on there.
+On Linux X11 says when nothing of a window is left to see (`system/linux.rs`). It says that only on a desktop without a compositor. Most desktops have one, and there the page draws on under
+other windows. 0.74.0 hears the same and no more. A minimized window rests on each of them.
+
+On macOS nothing of this runs yet. A script of ours that works in a covered window sets `KANGENTIC_DRAWS_COVERED=1`, and the page draws on there.
 
 ## The side buttons of the mouse
 

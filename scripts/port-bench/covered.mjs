@@ -8,6 +8,8 @@
 //   --marks <list>     how many marks of 24 pixels turn in the page, as those of busy agents do (default 0,4,20)
 //   --played           agents are played in the port's page too, as many as marks (`played-agents.mjs`). Electron has the marks alone
 //   --seconds <n>      how long each state is measured (default 4)
+//   --in-front         also the states in which the window is seen. It comes in front of all others then, some twenty times, so only where
+//                      nobody works. Without it the window and its cover lie behind all others
 //   --out <file>       the rows as JSON
 //
 // The processor time is that of the program's own processes, and `ownPercent` that of the one with the window alone, which also looks
@@ -19,7 +21,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { sleep } from './cdp.mjs';
-import { bringUp, openCover } from './cover.mjs';
+import { bringUp, bringUpUnder, openCover, sendUnder } from './cover.mjs';
 import { BLOCK_COLORS, waitForBoard } from './page-probes.mjs';
 import { playAgents } from './played-agents.mjs';
 import { preparePlayed } from './played-window.mjs';
@@ -35,9 +37,11 @@ const { values: options } = parseArgs({
     marks: { type: 'string', default: '0,4,20' },
     played: { type: 'boolean', default: false },
     seconds: { type: 'string', default: '4' },
+    'in-front': { type: 'boolean', default: false },
     out: { type: 'string' },
   },
 });
+const isInFront = options['in-front'];
 const PLACE = { x: 60, y: 40, width: 1000, height: 700 };
 /** A page of the port that has just come draws for ten seconds under a cover. */
 const UNTIL_REST_MS = 13_000;
@@ -141,18 +145,22 @@ for (const { label, program, draws } of variants) {
     for (const marks of options.marks.split(',').map(Number)) {
       await page.evaluate(setMarks, marks);
       if (options.played && isPort) await page.evaluate((count) => window.__played.start(count), marks);
-      bringUp(window);
-      await sleep(SETTLE_MS);
-      await measure('seen', marks, () => bringUp(window));
-      bringUp(window);
-      cover = openCover(window);
-      const bothUp = () => { bringUp(window); bringUp(cover); };
+      if (isInFront) {
+        bringUp(window);
+        await sleep(SETTLE_MS);
+        await measure('seen', marks, () => bringUp(window));
+        bringUp(window);
+      }
+      cover = openCover(window, { isBehind: !isInFront });
+      const bothUp = () => (isInFront ? bringUpUnder : sendUnder)(cover, window);
       await sleep(UNTIL_REST_MS);
       await measure('covered', marks, bothUp);
       if (marks === 4) {
         cover.stir();
         await sleep(SETTLE_MS);
         await measure('covered, with a busy program over it', marks);
+      }
+      if (marks === 4 && isInFront) {
         cover.close();
         bringUp(window);
         cover = openCover(window, { leavesFree: 60 });
@@ -167,8 +175,9 @@ for (const { label, program, draws } of variants) {
     await measure('minimized', Number(options.marks.split(',').at(-1)));
   } finally {
     cover?.close();
-    if (isPort) stopCore(program, home);
     await running.stop({ closes: false });
+    // After its window, which would start another one.
+    if (isPort) stopCore(program, home);
   }
 }
 clear();

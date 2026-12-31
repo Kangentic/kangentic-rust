@@ -7,7 +7,8 @@
 //   starts   crates/app/drive-starts.mjs: the window that waits for the next start
 //   windows  crates/app/drive-windows.mjs: the windows beside the main one
 //   places   crates/app/drive-places.mjs: the place, the language and the theme after a new start
-//   covered  crates/app/drive-covered.mjs: what goes on while other windows lie over the app
+//   covered  crates/app/drive-covered.mjs: what goes on while other windows lie over the app. Its windows come in front of all others, so only
+//            a computer of GitHub plays it
 //   browser  the checks of the browser alone: each mode of `chromium_pane_check` that takes a minute, 
 //            `chromium_session_check` and `chromium_page_check`
 //   hand     window-hand.mjs: the title bar, the edges, the menus, the keyboard, files, dark mode and scaling, with the mouse and the keys
@@ -33,7 +34,7 @@ const PARTS = {
   starts: (pictures) => [driven('starts', 'drive-starts', path.join(pictures, 'starts'))],
   windows: () => [driven('windows beside the main one', 'drive-windows')],
   places: () => [driven('places', 'drive-places')],
-  covered: () => [driven('under other windows', 'drive-covered')],
+  covered: (_, isOnGitHub) => [driven('under other windows', 'drive-covered', ...(isOnGitHub ? ['--in-front'] : []))],
   browser: () => [
     ...BROWSER_MODES.map((mode) => checked(`the browser, ${mode}`, 'chromium_pane_check', mode)),
     checked('the browser, sessions', 'chromium_session_check'),
@@ -45,7 +46,7 @@ const PARTS = {
 
 export const WINDOW_PARTS = Object.keys(PARTS);
 /** Without a name all that ends in a few minutes. */
-const usual = (isOnGitHub) => WINDOW_PARTS.filter((part) => part !== 'soak' && (part !== 'hand' || isOnGitHub));
+const usual = (isOnGitHub) => WINDOW_PARTS.filter((part) => part !== 'soak' && (!['hand', 'covered'].includes(part) || isOnGitHub));
 
 const atADesk = ({ label, command, args }) => ({ label, command: 'node', args: ['scripts/port-ci/window-hand/at-a-desk.mjs', command, ...args] });
 
@@ -59,6 +60,6 @@ export function windowSteps(names, pictures, { isOnGitHub = process.env.GITHUB_A
     { label: 'the browser', command: 'node', args: ['scripts/port-chromium.mjs', 'ready'], stopsTheRest: true },
     ...(needsApp ? [{ label: 'the app', command: 'cargo', args: ['build', '-p', 'kangentic-app'], stopsTheRest: true }] : []),
     ...(needsChecks ? [{ label: 'the checks of the browser', command: 'cargo', args: ['build', '-p', 'kangentic-chromium-pane', '--example', 'chromium_pane_check', '--example', 'chromium_session_check', '--example', 'chromium_page_check'], stopsTheRest: true }] : []),
-    ...parts.flatMap((part) => PARTS[part](pictures).map((step) => (isOnGitHub && part !== 'hand' ? atADesk(step) : step))),
+    ...parts.flatMap((part) => PARTS[part](pictures, isOnGitHub).map((step) => (isOnGitHub && part !== 'hand' ? atADesk(step) : step))),
   ];
 }
