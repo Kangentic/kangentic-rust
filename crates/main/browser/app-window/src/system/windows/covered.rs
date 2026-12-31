@@ -38,6 +38,8 @@ const COVERED_FOR: Duration = Duration::from_secs(1);
 const FIRST_COVERED_FOR: Duration = Duration::from_secs(10);
 /// What Windows says at one moment is looked at once.
 const TOGETHER: Duration = Duration::from_millis(16);
+/// How far apart two looks are while some program shows, hides or moves its windows all the time. A look takes a fifth of a millisecond.
+const APART: Duration = Duration::from_millis(150);
 /// What all programs tell. Where a window lies is only asked of those that cover one.
 const TOLD: [(u32, u32); 6] = [
     (EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND),
@@ -96,8 +98,9 @@ thread_local! {
     /// The programs whose windows cover one of ours, with what tells of their places.
     static COVERING: RefCell<HashMap<u32, HWINEVENTHOOK>> = RefCell::default();
     static TIMER: Cell<usize> = const { Cell::new(0) };
-    /// The timer rings for what Windows has just said.
-    static IS_TOLD: Cell<bool> = const { Cell::new(false) };
+    /// When the timer rings for what Windows has said.
+    static RINGS_AT: Cell<Option<Instant>> = const { Cell::new(None) };
+    static LOOKED_AT: Cell<Option<Instant>> = const { Cell::new(None) };
     /// Whether this program may ask what a person sees. It may not while the screen is locked.
     static MAY_ASK: Cell<Option<bool>> = const { Cell::new(None) };
 }
@@ -149,8 +152,22 @@ extern "system" fn told(
         // SAFETY: the call only reads, and takes any handle.
         object == OBJID_WINDOW.0 && unsafe { GetAncestor(window, GA_ROOT) } == window
     };
-    if (event == EVENT_SYSTEM_DESKTOPSWITCH || is_of_a_window()) && !IS_TOLD.replace(true) {
-        look_in(TOGETHER);
+    let now = Instant::now();
+    let looked = LOOKED_AT.get().map(|at| now.duration_since(at));
+    let wait = wait_after(event, looked);
+    let is_sooner = RINGS_AT.get().is_none_or(|at| now + wait < at);
+    if is_sooner && (event == EVENT_SYSTEM_DESKTOPSWITCH || is_of_a_window()) {
+        RINGS_AT.set(Some(now + wait));
+        look_in(wait);
+    }
+}
+
+/// How soon to look after an event, when the last look was so long ago. What a person does to a window waits for nothing.
+fn wait_after(event: u32, looked: Option<Duration>) -> Duration {
+    let is_of_a_person = event < EVENT_OBJECT_SHOW;
+    match looked {
+        Some(looked) if !is_of_a_person => APART.saturating_sub(looked).max(TOGETHER),
+        _ => TOGETHER,
     }
 }
 
@@ -164,8 +181,9 @@ extern "system" fn rings(_: HWND, _: u32, timer: usize, _: u32) {
     // SAFETY: the timer is of this thread. One that has gone needs nothing more.
     let _ = unsafe { KillTimer(None, timer) };
     TIMER.set(0);
-    IS_TOLD.set(false);
+    RINGS_AT.set(None);
     look();
+    LOOKED_AT.set(Some(Instant::now()));
 }
 
 fn look() {
@@ -588,6 +606,29 @@ mod tests {
         assert_eq!(window.now(Sight::Covered, at(100)), left(10));
         assert_eq!(window.now(Sight::Covered, at(104)), left(6));
         assert_eq!(window.now(Sight::Covered, at(110)), (Some(true), None));
+    }
+
+    #[test]
+    fn a_busy_program_is_looked_at_now_and_then_and_a_person_at_once() {
+        let ago = |milliseconds| Some(Duration::from_millis(milliseconds));
+        for event in [
+            EVENT_OBJECT_SHOW,
+            EVENT_OBJECT_LOCATIONCHANGE,
+            EVENT_OBJECT_CLOAKED,
+        ] {
+            assert_eq!(wait_after(event, None), TOGETHER);
+            assert_eq!(wait_after(event, ago(1000)), TOGETHER);
+            assert_eq!(wait_after(event, ago(0)), APART);
+            assert_eq!(wait_after(event, ago(50)), Duration::from_millis(100));
+        }
+        for event in [
+            EVENT_SYSTEM_FOREGROUND,
+            EVENT_SYSTEM_MOVESIZEEND,
+            EVENT_SYSTEM_MINIMIZEEND,
+            EVENT_SYSTEM_DESKTOPSWITCH,
+        ] {
+            assert_eq!(wait_after(event, ago(0)), TOGETHER);
+        }
     }
 
     // runs-here: its window is never on the screen, and goes with the test

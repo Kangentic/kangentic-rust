@@ -123,6 +123,11 @@ for (const { label, program, draws } of variants) {
       await sleep(UNTIL_REST_MS);
       await measure('covered', marks);
       if (marks === 4) {
+        cover.stir();
+        await sleep(SETTLE_MS);
+        await measure('covered, with a busy program over it', marks);
+        cover.close();
+        cover = openCover(window);
         cover.leaveFree(60);
         await sleep(SETTLE_MS);
         await measure('covered in part', marks);
