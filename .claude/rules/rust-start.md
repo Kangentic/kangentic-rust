@@ -28,7 +28,7 @@ whole app. Each change that joins something adds a little, and no single one loo
   before the window. A second one would take 250 to 500 ms and cannot use the same folder. A switch of the browser is one of the start too.
 - **The window shows before its browser is there** (Windows). So its place, size and color are right when it is made
   (`first_look.rs`, `at_once` in `window.rs`), because a change afterwards would be seen.
-- **One window waits for the next start** (Windows, `core/src/window/waiting_window.rs`), hidden, with its page loaded and not begun. Until
+- **One window waits for the next start** (Windows, `crates/main/window/src/waiting_window.rs`), hidden, with its page loaded and not begun. Until
   it opens, its page reads no setting and asks the core nothing. What a page or a browser is made with, and a setting can change,
   belongs in `Look` there or is read again in `show` of `window/waiting.rs`. Else the next start shows the old one.
 - **What a start and the first openings call is compiled ahead.** `crates/app/first-functions.txt` names the functions. Every other one is compiled at its first

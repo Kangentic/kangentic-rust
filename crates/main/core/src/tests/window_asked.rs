@@ -40,16 +40,16 @@ use super::program_asked::served;
 use super::shared_asked::page_of;
 use super::*;
 use crate::diagnostics::DetailWindows;
-use crate::log::tests::hears;
 use crate::messages::MAIN_PAGE;
 use crate::startup::app_program::{GPU_HEALTH_FILE, app_here, end_here_for_the_update};
-use crate::window::desktop::{Desktop as DesktopOfCore, PageNumbers};
+use crate::testing::hears;
 use crate::window::desktop_side::badge_display;
 use crate::window::pop_outs::{self, WindowsOfProgram};
 use crate::window_messages::{
     BrowserProcess, ClaimPage, DisplayPlace, Happened, Overlay, Place, ProcessGone, ShownMessage,
     Standing, WindowAct, WindowAnswer, WindowAsks, WindowCall, WindowHappened, WindowStands,
 };
+use kangentic_window::desktop::{Desktop as DesktopOfCore, PageNumbers};
 
 /// The next question of a form, and what the test takes from it.
 macro_rules! asked {

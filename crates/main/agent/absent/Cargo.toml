@@ -47,3 +47,6 @@ kangentic-workflows.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+kangentic-library-features = { workspace = true, features = ["tests"] }

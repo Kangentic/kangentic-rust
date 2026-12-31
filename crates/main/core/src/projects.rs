@@ -79,11 +79,11 @@ use super::desk::Desk;
 use super::developer::Developer;
 use super::git::NoUsage;
 use super::outside::Log;
-use super::pushes::Pushes;
 use super::shared::{AppProjects, Found, OnTheDesk, OpenNow, Shared, ShownEverywhere};
 use kangentic_ipc_handlers::issue_links::issue_titles;
 use kangentic_ipc_task_handlers::session_pause::{PauseOptions, SessionPauses};
 use kangentic_shared_types::SuspendedBy;
+use kangentic_window::pushes::Pushes;
 
 use super::agent::agents::AgentSide;
 use super::boards::issue_links::issue_host;

@@ -22,11 +22,11 @@ use tokio::time::Instant;
 
 use super::database_reports::DatabaseReports;
 use crate::desk::Desk;
-use crate::pushes::Pushes;
 use crate::shared::AppProjects;
 use crate::startup::app_program::is_played;
-use crate::window::window_link::{WindowError, WindowLink};
 use crate::window_messages::{ShownMessage, WindowAct, WindowCall};
+use kangentic_window::link::{WindowError, WindowLink};
+use kangentic_window::pushes::Pushes;
 
 /// How long the core waits for the window to close before it ends without it.
 const CLOSES_WITHIN: Duration = Duration::from_secs(5);

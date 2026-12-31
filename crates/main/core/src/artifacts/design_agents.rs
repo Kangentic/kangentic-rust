@@ -48,8 +48,8 @@ use crate::desk::Desk;
 use crate::git::GitSide;
 use crate::outside::Log;
 use crate::pty::live::LiveAgents;
-use crate::pty::live_typing::{Later, milliseconds};
 use crate::shared::Shared;
+use kangentic_pty_live::typing::{Later, milliseconds};
 
 /// What [`DesignAgentSide::new`] is made of.
 pub struct DesignAgentsFrom<'a> {

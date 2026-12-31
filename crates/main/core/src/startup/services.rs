@@ -332,8 +332,14 @@ mod tests {
         let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         for folder in [
             "app/src/",
+            "main/agent/absent/src/",
+            "main/agent/preview/src/",
+            "main/browser/shown-panes/src/",
             "main/core/src/",
             "main/program/src/",
+            "main/pty/live/src/",
+            "main/remote/live/src/",
+            "main/window/src/",
             "shared/app-link/src/",
         ] {
             count_starts(&crates.join(folder), folder, &mut found);

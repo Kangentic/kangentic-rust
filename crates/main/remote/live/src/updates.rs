@@ -30,7 +30,7 @@ use kangentic_shared_types::SuspendedBy;
 use kangentic_workflows::service_app::PauseOutcome;
 use tokio::sync::oneshot;
 
-use crate::pty::live_sessions::SessionsAfar;
+use kangentic_pty_live::sessions::SessionsAfar;
 
 /// The desk's end.
 pub struct UpdatesOnDesk {

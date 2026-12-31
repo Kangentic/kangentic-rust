@@ -35,7 +35,7 @@ sources:
   - resource: crates/main/browser/sessions/src/viewport.rs
   - resource: crates/main/browser/sessions/src/guest_page_script.rs
   - resource: crates/main/core/src/browser/browsers.rs
-  - resource: crates/main/core/src/browser/panes/
+  - resource: crates/main/browser/shown-panes/src/
   - resource: crates/app/src/window_panes.rs
   - resource: crates/app/src/screen/page_panes.rs
   - resource: crates/main/startup/src/windows/guest.rs
@@ -333,7 +333,7 @@ crates/main/browser/
 crates/main/startup/src/windows/   what a page may open, ask for and do with keys; popups
 crates/main/ipc/handlers/src/browser.rs   the messages of the pane
 crates/main/core/src/browser/browsers.rs    connects all of it in the core
-crates/main/core/src/browser/panes/   pages that show, and the windows of popups
+crates/main/browser/shown-panes/src/   pages that show, and the windows of popups
 crates/app/src/window_panes.rs     the panes in the window program
 crates/app/src/screen/page_panes.rs   the panes as the app's page sees them
 

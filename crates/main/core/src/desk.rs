@@ -41,18 +41,18 @@ use kangentic_startup::updater::AutoUpdateSetting;
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::UnboundedReceiver;
 
-use super::browser::panes::panes_without_windows;
 use super::db::database_reports::DatabaseReports;
 use super::developer::Developer;
 use super::outside::{DeskWatcher, FoldersOfReports, Log, LogUntilQuit, WatchedFiles};
 use super::paths::plain;
-use super::pushes::Pushes;
 use super::remote::hosts::HostsLater;
 use super::reports;
 use super::shared::{AppProjects, OpenNow};
 use super::startup::app_program::facts;
-use super::window::window_link::{News, WindowLink};
 use super::workflows::WorkflowsLater;
+use kangentic_browser_shown_panes::without_windows::panes_without_windows;
+use kangentic_window::link::{News, WindowLink};
+use kangentic_window::pushes::Pushes;
 
 /// The folder and the name of the project the first start makes.
 const TEST_PROJECT: (&str, &str) = ("test-project", "Test project");

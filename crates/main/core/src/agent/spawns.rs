@@ -77,10 +77,10 @@ use crate::desk::{Desk, DeskError, Result};
 use crate::git::{GitSide, NoUsage, Writers};
 use crate::outside::LogUntilQuit;
 use crate::pty::live::LiveAgents;
-use crate::pty::live_typing::{TokenOf, milliseconds};
 use crate::pty::spawn_helper::spawn_helper;
 use crate::shared::{OnTheDesk, Shared};
 use crate::transition_engine::task_side::task_git;
+use kangentic_pty_live::typing::{TokenOf, milliseconds};
 
 /// Where a task's agent works, and what starts it there. Made once for the whole app.
 pub struct StartSide {

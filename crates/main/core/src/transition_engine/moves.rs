@@ -63,10 +63,10 @@ use crate::agent::prompt_host::PromptHost;
 use crate::agent::spawns::StartSide;
 use crate::desk::Desk;
 use crate::git::{GitSide, NoUsage};
-use crate::pty::live_typing::{Later, TokenOf};
 use crate::shared::{MainPage, OnTheDesk, Shared};
 use crate::workflows::WorkflowSide;
 use kangentic_agent_absent::no_agents::NO_SESSION;
+use kangentic_pty_live::typing::{Later, TokenOf};
 
 /// Makes the mover. The app has one, because it knows which moves are under way.
 pub fn mover(

@@ -40,8 +40,8 @@ use super::page::{FolderOfTheApp, PageOfTheWindow};
 use super::sessions::{SessionsForTools, as_the_other};
 use crate::agent::tools_here::CoreItself;
 use crate::shared::OpenNow;
-use crate::window::window_link::WindowLink;
 use crate::window_messages::{WindowAct, WindowCall};
+use kangentic_window::link::WindowLink;
 
 /// A page that closes may still save something first.
 const LAST_WORD: Duration = Duration::from_secs(10);

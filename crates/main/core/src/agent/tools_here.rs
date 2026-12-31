@@ -40,9 +40,9 @@ use rusqlite::Connection;
 use tokio::sync::oneshot;
 use tokio::time::Instant;
 
-use crate::pushes::Pushes;
 use crate::remote::hosts::HostsLater;
 use crate::shared::AppProjects;
+use kangentic_window::pushes::Pushes;
 
 /// What adds a project, on the desk's thread.
 pub struct NewProjectsHere {

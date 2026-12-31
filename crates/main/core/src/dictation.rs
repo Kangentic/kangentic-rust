@@ -61,12 +61,12 @@ use super::agent::starting::Starting;
 use super::desk::Desk;
 use super::outside::{LogUntilQuit, SilentTelemetry};
 use super::pty::live::LiveAgents;
-use super::pushes::Pushes;
 use super::shared::{OnTheDesk, Shared};
-use super::window::desktop::Desktop;
 use crate::messages::MAIN_PAGE;
 use crate::shipped::{SPEECH_FOLDER, libraries};
 use crate::window_messages::{BrowserProcess, Happened};
+use kangentic_window::desktop::Desktop;
+use kangentic_window::pushes::Pushes;
 
 const SERVICE_NAME: &str = "kangentic-dictation";
 
@@ -529,9 +529,9 @@ mod tests {
     use kangentic_shared_types::{DictationEngineId, DictationStartResult};
     use kangentic_transcription::owners::{DictationSessions, SessionOwners};
 
-    use super::super::window::desktop::PageNumbers;
-    use super::super::window::window_link::WindowLink;
     use super::*;
+    use kangentic_window::desktop::PageNumbers;
+    use kangentic_window::link::WindowLink;
 
     #[derive(Default)]
     struct Sessions(Mutex<Vec<String>>);

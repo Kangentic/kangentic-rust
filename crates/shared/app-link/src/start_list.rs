@@ -90,7 +90,7 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
         "a build that a design is looked at in, after a question",
     ),
     (
-        "main/core/src/window/desktop.rs",
+        "main/window/src/desktop.rs",
         1,
         "the wait for a click on a notice",
     ),
@@ -145,7 +145,7 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
         "the connections to the hosts, which `SERVICES` starts, and what a host or a page asks of the desk",
     ),
     (
-        "main/core/src/remote/hosts/relay.rs",
+        "main/remote/live/src/relay.rs",
         1,
         "what a host says of its sessions, which waits for a host",
     ),
@@ -155,14 +155,9 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
         "an agent that a host still runs, once the host is connected",
     ),
     (
-        "main/core/src/remote/hosts/updates.rs",
+        "main/remote/live/src/updates.rs",
         2,
         "what an update of a host's program asks of the sessions, once a host is connected",
-    ),
-    (
-        "main/core/src/boards/import_scripts.rs",
-        1,
-        "the wait for the shell that an import runs the script of a project in, after a question",
     ),
     (
         "main/ipc/handlers/src/issue_links.rs",
@@ -175,17 +170,18 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
         "what other threads ask of the sessions, which waits for a question",
     ),
     (
-        "main/core/src/pty/live_monitor.rs",
+        "main/pty/live/src/monitor.rs",
         2,
         "the end of a terminal's output for the Agent Monitor, and what the sessions print while a page shows it",
     ),
     (
-        "main/core/src/pty/live_sessions.rs",
-        5,
-        "two starts of a session, and two reads of one, each after a question, and the end of a program that kept a worktree from being removed",
+        "main/pty/live/src/sessions.rs",
+        7,
+        "two starts of a session, two reads of one and the wait for the shell of an import, each after a question. The end of a program \
+         that kept a worktree from being removed. And a start of a session that the open project had, after the board",
     ),
     (
-        "main/core/src/pty/live_typing.rs",
+        "main/pty/live/src/typing.rs",
         1,
         "what the engine does after a move or a turn",
     ),
@@ -200,12 +196,12 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
         "the wait for what the namer asks, and the name of a terminal after its first prompt",
     ),
     (
-        "main/core/src/browser/panes/popups.rs",
+        "main/browser/shown-panes/src/popups.rs",
         4,
         "a window that a page opens, and what is left to do once it is there or gone",
     ),
     (
-        "main/core/src/browser/panes/shown.rs",
+        "main/browser/shown-panes/src/shown.rs",
         9,
         "a page held ready for the window in front, and its end, once the app's page asks for it after the board. And of a page \
          that a view opened: its keys and buttons, the frames of a live link, what is left to do when it \
@@ -217,17 +213,12 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
         "the wait for what the windows say of themselves",
     ),
     (
-        "main/core/src/startup/passes.rs",
-        1,
-        "a start of a session that the open project had, after the board",
-    ),
-    (
         "main/core/src/agent/plan_approvals.rs",
         3,
         "what the approval of a plan is read from, for a session that runs, and each look at one",
     ),
     (
-        "main/core/src/agent/preview_programs.rs",
+        "main/agent/preview/src/programs.rs",
         2,
         "passes on the start of git or the agent that somebody else asked for",
     ),
@@ -303,7 +294,7 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
         "a project that an agent adds, and its ignore entries",
     ),
     (
-        "main/core/src/window/waiting_window.rs",
+        "main/window/src/waiting_window.rs",
         5,
         "the window for the next start and the wait for it, 3 s after the last window was closed, and a look at the settings when a start asks for it",
     ),

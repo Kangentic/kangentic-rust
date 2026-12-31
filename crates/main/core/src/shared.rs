@@ -64,16 +64,16 @@ use super::agent::tools::StartTried;
 use super::desk::Desk;
 use super::git::folder_check;
 use super::outside::{FoldersOfReports, Log, LogUntilQuit};
-use super::pushes::Pushes;
 use super::remote::phones::PhonesLater;
 use super::thread::named;
-use super::window::desktop::{Desktop, PageNumbers};
 use super::window::desktop_side::{BadgeLater, NoticesLater, NotifierLater};
 use super::window::pop_outs;
-use super::window::window_link::WindowLink;
 use super::window::window_place::keep_the_place;
 use super::workflows::WorkflowsLater;
 use crate::window_messages::{WindowAct, WindowCall};
+use kangentic_window::desktop::{Desktop, PageNumbers};
+use kangentic_window::link::WindowLink;
+use kangentic_window::pushes::Pushes;
 
 /// The project the main window shows: `currentProjectId` and `currentProjectPath`. A copy is the same one.
 #[derive(Clone, Default)]

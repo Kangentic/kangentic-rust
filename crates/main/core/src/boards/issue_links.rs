@@ -28,7 +28,7 @@ mod tests {
     use super::*;
     use crate::agent::starting::Starting;
     use crate::artifacts::design_app::gone::gone;
-    use crate::log::tests::logged;
+    use crate::testing::logged;
     use crate::tests::git_messages::git;
 
     /// Only the first remote says where the links of a project go.

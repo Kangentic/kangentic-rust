@@ -76,14 +76,14 @@ use super::artifacts::design_agents::DesignAgentSide;
 use super::browser::browsers::BrowserSide;
 use super::git::GitSide;
 use super::outside::Log;
-use super::pushes::Pushes;
 use super::reports;
 use super::shared::{MainPage, OnTheDesk, Shared};
 use super::transition_engine::board::BoardSide;
-use super::window::desktop::PageNumbers;
-use super::window::window_link::WindowLink;
 use crate::shipped::{VIEWER_FOLDER, beside_this_program};
 use kangentic_agent_absent::no_design_agent::NoDesignAgent;
+use kangentic_window::desktop::PageNumbers;
+use kangentic_window::link::WindowLink;
+use kangentic_window::pushes::Pushes;
 
 /// The artifacts, once for the whole app.
 pub struct ArtifactSide {
@@ -647,9 +647,9 @@ mod tests {
 
     use super::*;
     use crate::artifacts::design_app::gone::{Gone, gone};
-    use crate::pushes::tests::heard;
-    use crate::window::window_link::News;
+    use crate::tests::pushes_heard::heard;
     use crate::window_messages::{Happened, Standing, WindowAsks, WindowHappened, WindowStands};
+    use kangentic_window::link::News;
 
     /// The end of a publish is told in a notice when no window on the screen shows its button.
     // runs-here: the window's program is a connection of this test

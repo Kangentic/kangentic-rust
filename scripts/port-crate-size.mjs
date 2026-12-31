@@ -19,7 +19,7 @@ import { isEntrypoint } from './lib/is-entrypoint.mjs';
 /** The crates with a limit, by folder. Raise none to get a change through: move code to its subject's crate. */
 export const LIMITS = {
   'crates/app': 40_000,
-  'crates/main/core': 59_000,
+  'crates/main/core': 51_900,
 };
 
 /** The lines of all Rust files below a folder, and none when it is not there. */

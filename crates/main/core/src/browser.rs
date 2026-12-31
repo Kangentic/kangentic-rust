@@ -1,4 +1,3 @@
-//! The browsers of the tasks, and the panes that show them.
+//! The browsers of the tasks. The panes that show them are in `kangentic-browser-shown-panes`.
 
 pub mod browsers;
-pub mod panes;

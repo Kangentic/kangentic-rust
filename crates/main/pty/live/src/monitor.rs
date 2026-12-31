@@ -18,7 +18,7 @@ use kangentic_shared_types::{
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use tokio::sync::oneshot;
 
-use super::live_sessions::{LiveSessions, SessionsAfar};
+use super::sessions::{LiveSessions, SessionsAfar};
 
 /// When a row of the monitor may be another one: `schedulePush` of `monitor.ts`, for the events of the sessions.
 pub fn hear_for_the_monitor(

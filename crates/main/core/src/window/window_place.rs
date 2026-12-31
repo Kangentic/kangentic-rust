@@ -9,9 +9,9 @@ use kangentic_config::config::Values;
 use kangentic_shared_types::Number;
 use serde_json::json;
 
-use super::desktop::Desktop;
 use crate::desk::Desk;
 use crate::window_messages::{Happened, Standing};
+use kangentic_window::desktop::Desktop;
 
 /// How long a window has to stand still before its place is saved.
 const SAVE_DELAY: Duration = Duration::from_millis(500);

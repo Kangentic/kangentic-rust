@@ -70,11 +70,11 @@ use crate::desk::Desk;
 use crate::git::GitSide;
 use crate::ipc::background_answers::AnswersOfSearch;
 use crate::outside::{Log, SilentTelemetry};
-use crate::pushes::Pushes;
 use crate::reports;
 use crate::shared::{OnTheDesk, Shared};
 use crate::shipped::{SEARCH_FOLDER, libraries, node_processor};
-use crate::window::window_link::WindowLink;
+use kangentic_window::link::WindowLink;
+use kangentic_window::pushes::Pushes;
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -424,13 +424,13 @@ impl GraphWindows for GraphPushes {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pushes::tests::heard;
+    use crate::tests::pushes_heard::heard;
 
     #[test]
     fn a_failure_is_reported_with_its_step_and_without_its_words() {
         let error = kangentic_analytics::analytics::caught::Caught::named("Error", "it broke");
         let report = || report_step()(&error, &[("step", "answer")]);
-        let line = crate::log::tests::logged(report);
+        let line = crate::testing::logged(report);
         // The words of the error stay here, because they can name a file of the user.
         let has = |words| line.contains(words);
         assert!(has("\"step\": \"answer\"") && !has("it broke"), "{line}");

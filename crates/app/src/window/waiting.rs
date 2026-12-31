@@ -1,4 +1,4 @@
-//! A window that is there and shows nothing, until the core lets it (`core/src/window/waiting_window.rs`).
+//! A window that is there and shows nothing, until the core lets it (`crates/main/window/src/waiting_window.rs`).
 //!
 //! The thread that hears the core ends the program itself, and asks nobody. So nothing that is stuck keeps one behind.
 

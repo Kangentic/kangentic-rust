@@ -59,11 +59,11 @@ use tokio_util::sync::CancellationToken;
 
 use crate::agent::no_task_agents::PortsOfTasks;
 use crate::agent::tools::StartTried;
-use crate::pty::live_sessions::SessionsAfar;
-use crate::pty::live_typing::Later;
 use crate::remote::hosts::HostsLater;
 use crate::shared::{AppProjects, AppSettings};
 use crate::workflows::workflow_agents::secret;
+use kangentic_pty_live::sessions::SessionsAfar;
+use kangentic_pty_live::typing::Later;
 
 pub type Result<T> = std::result::Result<T, ArtifactError>;
 
@@ -706,8 +706,8 @@ pub mod gone {
     use crate::desk::Desk;
     use crate::git::GitSide;
     use crate::shared::Shared;
-    use crate::window::desktop::PageNumbers;
     use kangentic_agent_absent::no_agents::NoAgents;
+    use kangentic_window::desktop::PageNumbers;
 
     /// Stands in for the search worker: what it was asked, and what it answers.
     pub struct Index {

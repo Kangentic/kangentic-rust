@@ -98,11 +98,11 @@ use crate::outside::Log;
 use crate::remote::phones::PhonesLater;
 use crate::reports::{self, Reports, home_of_the_user};
 use crate::shared::{AppProjects, OnTheDesk, Shared};
-use crate::window::desktop::Desktop;
-use crate::window::window_link::WindowError;
 use crate::window_messages::{
     BrowserProcess, Happened, ProcessGone, ShownMessage, SystemEvent, WindowAct, WindowCall,
 };
+use kangentic_window::desktop::Desktop;
+use kangentic_window::link::WindowError;
 
 /// `WEBGL_AVAILABILITY_WAIT_MS`
 const WEBGL_WAIT: Duration = Duration::from_millis(3_000);

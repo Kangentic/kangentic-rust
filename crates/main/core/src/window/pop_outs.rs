@@ -24,7 +24,6 @@ use kangentic_startup::windows::{
 };
 use serde_json::{Value, json};
 
-use super::desktop::Desktop;
 use crate::desk::Desk;
 use crate::dev::IS_DEV;
 use crate::messages::MAIN_PAGE;
@@ -36,6 +35,7 @@ use crate::window_arguments::PAGE_ARGUMENT_PREFIX;
 use crate::window_messages::{
     BrowserProcess, Desks, Happened, OpenedWindow, Place, WindowAct, WindowCall,
 };
+use kangentic_window::desktop::Desktop;
 
 /// `popOutWindowManager`, before the main window told it anything.
 pub fn manager(desk: &Desk, desktop: &Desktop) -> Rc<PopOutWindowManager> {

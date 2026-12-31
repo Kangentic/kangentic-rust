@@ -34,6 +34,7 @@ members = [
     "crates/main/agent/core",
     "crates/main/agent/launch",
     "crates/main/agent/mcp-http",
+    "crates/main/agent/preview",
     "crates/main/analytics",
     "crates/main/artifacts",
     "crates/main/automations",
@@ -66,6 +67,7 @@ members = [
     "crates/main/transition-engine/*",
     "crates/main/updates",
     "crates/main/usage-stats",
+    "crates/main/window",
     "crates/main/workflows",
     "crates/port-tools/*",
     "crates/protocol",
@@ -133,6 +135,7 @@ kangentic-agent-launch = { path = "crates/main/agent/launch" }
 kangentic-agent-mcp-http = { path = "crates/main/agent/mcp-http" }
 kangentic-agent-ollama = { path = "crates/main/agent/adapters/ollama" }
 kangentic-agent-opencode = { path = "crates/main/agent/adapters/opencode" }
+kangentic-agent-preview = { path = "crates/main/agent/preview" }
 kangentic-agent-qwen-code = { path = "crates/main/agent/adapters/qwen-code" }
 kangentic-agent-warp = { path = "crates/main/agent/adapters/warp" }
 kangentic-analytics = { path = "crates/main/analytics" }
@@ -159,6 +162,7 @@ kangentic-browser-page = { path = "crates/libraries/browser-page" }
 kangentic-browser-pane = { path = "crates/main/browser/pane" }
 kangentic-browser-pane-link = { path = "crates/main/browser/pane-link" }
 kangentic-browser-sessions = { path = "crates/main/browser/sessions" }
+kangentic-browser-shown-panes = { path = "crates/main/browser/shown-panes" }
 kangentic-charts = { path = "crates/libraries/charts" }
 kangentic-chromium-pane = { path = "crates/main/browser/chromium" }
 kangentic-color-picker = { path = "crates/libraries/color-picker" }
@@ -203,12 +207,14 @@ kangentic-program = { path = "crates/main/program" }
 kangentic-protocol = { path = "crates/protocol" }
 kangentic-pty-host = { path = "crates/main/pty/host" }
 kangentic-pty-lifecycle = { path = "crates/main/pty/lifecycle" }
+kangentic-pty-live = { path = "crates/main/pty/live" }
 kangentic-pty-output = { path = "crates/main/pty/output" }
 kangentic-pty-screen-grid = { path = "crates/main/pty/screen-grid" }
 kangentic-pty-sessions = { path = "crates/main/pty/sessions" }
 kangentic-quiet-sessions = { path = "crates/port-tools/quiet-sessions" }
 kangentic-remote-hosts = { path = "crates/main/remote/hosts" }
 kangentic-remote-link = { path = "crates/main/remote/link" }
+kangentic-remote-live = { path = "crates/main/remote/live" }
 kangentic-retrieval-embedder = { path = "crates/main/retrieval/embedder" }
 kangentic-retrieval-index = { path = "crates/main/retrieval/index" }
 kangentic-retrieval-worker = { path = "crates/main/retrieval/worker" }
@@ -255,6 +261,7 @@ kangentic-ui-workflows = { path = "crates/renderer/components/workflows" }
 kangentic-updates = { path = "crates/main/updates" }
 kangentic-usage-stats = { path = "crates/main/usage-stats" }
 kangentic-virtual-list = { path = "crates/libraries/virtual-list" }
+kangentic-window = { path = "crates/main/window" }
 kangentic-window-api = { path = "crates/shared/window-api" }
 kangentic-workflows = { path = "crates/main/workflows" }
 

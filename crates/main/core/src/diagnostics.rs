@@ -48,7 +48,7 @@ use super::git::NoUsage;
 use super::outside::Log;
 use super::shared::{AppProjects, AppSettings, MainPage, OnTheDesk, Shared};
 use super::transition_engine::parts::Sides;
-use super::window::desktop::{Desktop, OneWindow};
+use kangentic_window::desktop::{Desktop, OneWindow};
 
 /// Made once for the whole app.
 pub struct DiagnosticSide {

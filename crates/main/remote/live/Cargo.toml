@@ -1,0 +1,45 @@
+[package]
+name = "kangentic-remote-live"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "What an SSH host asks of the sessions that run here"
+
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+futures-util.workspace = true
+kangentic-agent-core.workspace = true
+kangentic-artifacts.workspace = true
+kangentic-ipc-handlers.workspace = true
+kangentic-ipc-helpers.workspace = true
+kangentic-ipc-session-handlers.workspace = true
+kangentic-ipc-task-handlers.workspace = true
+kangentic-pty-host.workspace = true
+kangentic-pty-lifecycle.workspace = true
+kangentic-pty-live.workspace = true
+kangentic-pty-sessions.workspace = true
+kangentic-remote-hosts.workspace = true
+kangentic-remote-link.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-types.workspace = true
+kangentic-workflows.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+base64.workspace = true
+indexmap.workspace = true
+kangentic-agent-common.workspace = true
+kangentic-analytics.workspace = true
+kangentic-library-features = { workspace = true, features = ["tests"] }
+serde_json.workspace = true
+tempfile.workspace = true

@@ -61,7 +61,6 @@ use crate::agent::turn_ends::TurnEndSide;
 use crate::artifacts::ArtifactSide;
 use crate::artifacts::design_agents::{DesignAgentSide, DesignAgentsFrom};
 use crate::browser::browsers::{BrowserMessagesSide, BrowserSide, BrowserUpkeep};
-use crate::browser::panes::outside::DraftsOfPanes;
 use crate::desk::{Desk, Result};
 use crate::developer::DeveloperFrom;
 use crate::diagnostics::DiagnosticSide;
@@ -88,6 +87,7 @@ use crate::window::desktop_side::DesktopSide;
 use crate::window::pop_outs::messages;
 use crate::workflows::workflow_agents::WorkflowAgentsFrom;
 use crate::workflows::{WorkflowSide, WorkflowsFrom};
+use kangentic_browser_shown_panes::outside::DraftsOfPanes;
 
 /// The parts that others are made of.
 pub struct Sides<'a> {
@@ -797,8 +797,8 @@ pub mod for_tests {
 
     use super::*;
     use crate::agent::agent_parts::AgentParts;
-    use crate::window::desktop::PageNumbers;
     use kangentic_agent_absent::no_agents::NoAgents;
+    use kangentic_window::desktop::PageNumbers;
 
     /// The restarts of a core without agents, and what it shares.
     pub fn restarts(desk: &Rc<Desk>, guard: &RunGuard) -> (Shared, SessionReconcile) {

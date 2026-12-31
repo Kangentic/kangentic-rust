@@ -13,7 +13,7 @@ sources:
   - resource: crates/main/pty/sessions/src/reports/task_reap.rs
   - resource: crates/main/pty/host/src/processes/exited_root_wait.rs
   - resource: crates/main/git/core/src/zombie_reaper.rs
-  - resource: crates/main/core/src/pty/live_sessions.rs
+  - resource: crates/main/pty/live/src/sessions.rs
     title: stop_by_identity
   - resource: crates/main/ipc/helpers/src/task_cleanup.rs
   - resource: crates/main/ipc/helpers/src/task_cleanup/leftovers.rs
@@ -132,7 +132,7 @@ None of this arises on Linux or macOS: an orphan is handed to init, a subreaper 
 What still names a bare pid, and why it stays:
 
 - After a terminal host crash, the core stops each lost PTY's tree, and each run the host was running, by pid (`stop_lost_pty_tree`), and at quit it stops every CLI run's tree by pid (`stop_all_cli_runs`). The host that held their handles is gone or going. A run that outlives the app is left out of both: a quit stops no script, run-script row or shortcut command, and after a host crash the caller that was waiting on a script or a run-script row ends what it left by pid itself (`spawn_with_abort.rs`, the run-script adapter), while a shortcut command is never stopped.
-- The removal-failure reap names one pid from a scan up to 5 s old. Linux and macOS hand out pids in order. On Windows the terminal host compares the creation time with the scan's before the end (`stop_by_identity`, `crates/main/core/src/pty/live_sessions.rs`), and a pid that names another process by then is left alone.
+- The removal-failure reap names one pid from a scan up to 5 s old. Linux and macOS hand out pids in order. On Windows the terminal host compares the creation time with the scan's before the end (`stop_by_identity`, `crates/main/pty/live/src/sessions.rs`), and a pid that names another process by then is left alone.
 - DCP's `stop-process-tree`, which Aspire runs for a stack's resource trees once its AppHost stops. The reap starts it by killing the AppHost, and no creation-time check reaches the pids it follows (see "A .NET Aspire stack").
 
 ## What the user is told, and the setting

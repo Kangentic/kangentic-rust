@@ -93,7 +93,7 @@ pub mod seen {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::log::tests::logged;
+    use crate::testing::logged;
 
     #[test]
     fn a_turn_that_is_too_long_is_logged_with_its_longest_part() {

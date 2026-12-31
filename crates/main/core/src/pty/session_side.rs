@@ -68,7 +68,6 @@ use kangentic_startup::quit::ShutdownFlag;
 use kangentic_startup::quit::sessions::SessionShutdown;
 use tokio::runtime::Handle;
 
-use super::live_typing::Later;
 use crate::agent::may_start::MayStart;
 use crate::agent::tools::ServerLater;
 use crate::dev::IS_DEV;
@@ -77,6 +76,7 @@ use crate::git::NoUsage;
 use crate::outside::{LogUntilQuit, SilentTelemetry};
 use crate::place::DATA_DIR;
 use crate::reports;
+use kangentic_pty_live::typing::Later;
 
 /// What the sessions take of the rest of the core.
 pub struct SessionOutside {

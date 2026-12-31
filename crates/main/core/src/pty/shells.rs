@@ -19,10 +19,10 @@ use kangentic_workflows::app::{Databases, Projects};
 use tokio::runtime::Handle;
 use tokio::sync::oneshot;
 
-use super::live_sessions::SessionsAfar;
 use crate::remote::hosts::HostsLater;
 use crate::shared::AppProjects;
 use crate::startup::own_homes::OwnHomes;
+use kangentic_pty_live::sessions::SessionsAfar;
 
 /// The service of the core. It works on threads of its own.
 pub fn shell_panes(
