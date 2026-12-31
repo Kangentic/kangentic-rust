@@ -217,7 +217,10 @@ mod tests {
 
     /// Writes down what is to start, and starts nothing.
     #[derive(Default)]
-    struct NoPrograms(Mutex<Vec<(String, Vec<String>, Option<String>)>>);
+    struct NoPrograms(Mutex<Vec<Started>>);
+
+    /// The program, its arguments and its folder.
+    type Started = (String, Vec<String>, Option<String>);
 
     impl Processes for NoPrograms {
         fn spawn(&self, command: &str, args: &[String], options: &SpawnOptions) -> Child {

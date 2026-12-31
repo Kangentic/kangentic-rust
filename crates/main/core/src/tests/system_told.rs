@@ -53,6 +53,8 @@ async fn a_core_ends_too_when_its_window_refuses_or_says_nothing() {
         let (desk, core, window) = starts(&guard).await;
         let teller = Window::connect(&guard, Role::Core).await.unwrap();
         let mut asks = window.follow::<WindowAsks>().await.unwrap();
+        // The event comes on another connection. Before this answer the core knows of no window that listens.
+        asks.next().await.unwrap();
         let (tell, mut asked) = unbounded_channel();
         tokio::spawn(async move {
             while let Ok(update) = asks.next().await {
