@@ -178,7 +178,7 @@ fn answers_about_the_page() {
     // `ok` is said before it ends, so what counts is that nobody answers afterwards and that no other app came up instead.
     post("/quit", json!({}));
     asked.keep(SUITE);
-    app.wait_until_closed(&page, 15_000);
+    app.wait_until_closed(15_000);
     poll(|| lockfile(&project).is_none())
         .timeout(15_000)
         .to_be(true);

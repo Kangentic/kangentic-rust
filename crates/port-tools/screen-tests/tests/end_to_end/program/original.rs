@@ -125,6 +125,12 @@ impl Original {
         )
     }
 
+    /// Whether it has ended by itself. From the first question on its main process answers no more.
+    pub fn has_ended(&self) -> bool {
+        self.inspector.take();
+        self.started.borrow_mut().has_ended()
+    }
+
     pub fn close(&self) {
         // One that has ended already does not answer, and neither does one that ends at once.
         let _ = self.evaluate("({ app }) => app.quit()", &Value::Null);
