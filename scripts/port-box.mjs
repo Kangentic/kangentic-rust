@@ -409,8 +409,9 @@ function packageIn(folder, kind, maker) {
   return path.join(folder, found[0]);
 }
 
-const DRIVEN_BY = ['scripts/port-bench', 'scripts/port-spec', 'crates/app/drive.mjs', 'crates/app/drive-panes.mjs', 'crates/app/drive-installed.mjs'];
-const MOVED_BY = [
+/** What a container that installs a package gets of this checkout. */
+export const DRIVEN_BY = ['scripts/port-bench', 'scripts/port-spec', 'crates/app/drive.mjs', 'crates/app/drive-panes.mjs', 'crates/app/drive-installed.mjs'];
+export const MOVED_BY = [
   ...DRIVEN_BY, 'scripts/port-box/move.mjs', 'scripts/port-box/update.mjs', 'scripts/port-moves', 'scripts/port-box/keyring.mjs', 'scripts/port-tools/relay.mjs', 'scripts/port-old-app.mjs', 'scripts/port-release-files.mjs',
   'crates/main/program/identity.json', 'tests/fixtures/mock-claude.js',
 ];
