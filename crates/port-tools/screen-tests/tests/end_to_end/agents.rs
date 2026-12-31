@@ -64,7 +64,9 @@ impl Desk {
     /// The same with these settings, in a data folder that can hold something already.
     #[track_caller]
     pub fn open(data: Data, name: &str, settings: &Value, environment: &[(&str, &str)]) -> Self {
-        let project = Project::new(name);
+        // The core of the port works in the data folder, and the mock of Gemini begins a chat there for each question it is asked. Chats are
+        // found by the name of their folder, so the project never has the one of the data folder.
+        let project = Project::new(&format!("{name}-project"));
         data.write_settings(settings);
         let how = Start {
             environment,
