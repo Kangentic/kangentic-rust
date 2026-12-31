@@ -27,8 +27,12 @@ use kangentic_ipc_session_handlers::system::settings::GlobalShortcuts as _;
 use kangentic_ipc_task_handlers::pop_out::Desk as _;
 use kangentic_pop_out::{OpenOptions, WindowSystem as _};
 use kangentic_program::displays::rect;
+use kangentic_shared_domain::i18n::{
+    LanguageSuggestionInput, SHIPPED_LOCALES, app_locale, compute_language_suggestion,
+};
 use kangentic_shared_types::{PopOutDescriptor, ipc};
 use kangentic_startup::relaunch::RelaunchContext;
+use kangentic_startup::system_languages::system_languages;
 use kangentic_startup::windows::{MessageBox, MessageKind};
 
 use super::program_asked::served;
@@ -803,34 +807,44 @@ async fn a_window_that_leaves_the_keyboard_opens_a_step_beside_the_one_of_its_ki
 // runs-here: the core is a task of this test, and the script is only written down
 #[tokio::test(flavor = "multi_thread")]
 async fn a_page_that_cannot_draw_with_webgl_is_asked_once_and_says_so() {
-    let answers = |call: &WindowCall| match call {
-        WindowCall::RunScript { script, .. } if script.contains("languages") => {
-            Some(json!(["xx", "de-CH", "fr"]))
-        }
-        _ => asks_for_webgl(call).then(|| json!("disabled_off")),
-    };
+    let answers = |call: &WindowCall| asks_for_webgl(call).then(|| json!("disabled_off"));
     let mut shown = shown_with(answers).await;
     shown.starts().await;
     for _ in 0..2 {
-        let info = shown.send::<language::GetInfo>(json!({})).await;
-        assert_eq!(
-            json!(info.suggestion),
-            "de",
-            "the first one that the app has"
-        );
         let status = shown.send::<gpu_health::ReadStatus>(json!({})).await;
         assert!(!status.webgl_available);
         assert_eq!(status.webgl_feature_status, "disabled_off");
         assert!(!status.software_rendering && !status.notice_pending);
     }
-    let (mut asked, mut asked_languages) = (0, 0);
+    let mut asked = 0;
     while let Ok(call) = shown.asks.try_recv() {
         asked += usize::from(asks_for_webgl(&call));
-        let asks_languages =
-            matches!(call, WindowCall::RunScript { script, .. } if script.contains("languages"));
-        asked_languages += usize::from(asks_languages);
     }
-    assert_eq!((asked, asked_languages), (1, 1));
+    assert_eq!(asked, 1);
+}
+
+/// The page cannot say them: its browser has only English texts, and names English on every computer.
+// runs-here: the core is a task of this test, and it only reads the list of languages of this user
+#[tokio::test(flavor = "multi_thread")]
+async fn the_language_that_is_offered_comes_from_the_system_and_not_from_the_page() {
+    let answers = |call: &WindowCall| {
+        matches!(call, WindowCall::RunScript { .. }).then(|| json!(["tr", "pl"]))
+    };
+    let mut shown = shown_with(answers).await;
+    shown.starts().await;
+    let expected = compute_language_suggestion(LanguageSuggestionInput {
+        system_languages: &system_languages(),
+        has_display_language: false,
+        has_answered_language_suggestion: false,
+        shipped_locales: &SHIPPED_LOCALES,
+    });
+    let info = shown.send::<language::GetInfo>(json!({})).await;
+    assert_eq!(json!(info.suggestion), json!(expected.map(app_locale)));
+    while let Ok(call) = shown.asks.try_recv() {
+        let asks_the_page =
+            matches!(&call, WindowCall::RunScript { script, .. } if script.contains("languages"));
+        assert!(!asks_the_page, "{call:?}");
+    }
 }
 
 /// The file is what `noteGpuCrash` leaves behind, and the run before it ended with no word.

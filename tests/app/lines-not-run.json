@@ -352,9 +352,9 @@
   {
     "file": "crates/main/core/src/startup/app_program.rs",
     "function": "AppProgram::hear_the_window",
-    "kind": "cannot-happen",
-    "most": 4,
-    "reason": "The desk ends the program and these listeners together, so none finds a program that is gone, and run_with_window has no step that fails. The last line is the end of a block, passed when a window opens whose news have begun, and nothing is left to do then."
+    "kind": "container",
+    "most": 10,
+    "reason": "A window that comes late gets its news in the container, in running_agent/news.rs, because only a whole core waits five seconds without one. Four lines are open there too: the desk ends the program and these listeners together, so none finds a program that is gone, run_with_window has no step that fails, and the last line is the end of a block."
   },
   {
     "file": "crates/main/core/src/startup/app_program.rs",
@@ -775,6 +775,13 @@
     "kind": "container",
     "most": 16,
     "reason": "Only a core that runs agents gets here, and that one runs in the container. The open line is a core whose parts could not be made."
+  },
+  {
+    "file": "crates/main/core/src/agent/spawns.rs",
+    "function": "spawn_accounts",
+    "kind": "container",
+    "most": 10,
+    "reason": "Only a core that starts agents makes it, and each test of running_agent has one. Whom it asks to end a session in the background is stop_on_agent, which has a test here."
   },
   {
     "file": "crates/main/core/src/startup/start.rs",
@@ -6960,9 +6967,9 @@
   {
     "file": "crates/main/core/src/boards/import_scripts.rs",
     "function": "SessionsAfar::shell",
-    "kind": "cannot-happen",
-    "most": 1,
-    "reason": "Only a desk that ended while it was asked for the shell gets here, and whoever asks ends with it."
+    "kind": "container",
+    "most": 9,
+    "reason": "It asks the terminals which shell the user has, and only a core that has them gets here. running_agent/by_itself.rs runs a script of the project with it. The one line open there is for a desk that ended while it was asked, and whoever asks ends with it."
   },
   {
     "file": "crates/main/core/src/pty/spawn_helper.rs",
@@ -7289,9 +7296,9 @@
   {
     "file": "crates/main/core/src/remote/hosts/updates.rs",
     "function": "Restarts::pause_task",
-    "kind": "cannot-happen",
-    "most": 3,
-    "reason": "The question whether an agent may be paused fails only when the desk is gone, and this runs on the desk. What becomes of such a failure is outcome_for_update, which has a test here."
+    "kind": "container",
+    "most": 21,
+    "reason": "It pauses the agent of a host whose program is updated, and running_agent/hosts.rs does that in the container. Three lines are open there too: the question whether an agent may be paused fails only when the desk is gone, and this runs on the desk. What becomes of such a failure is outcome_for_update, which has a test here."
   },
   {
     "file": "crates/main/core/src/remote/hosts/updates.rs",
@@ -7299,5 +7306,12 @@
     "kind": "container",
     "most": 9,
     "reason": "Only a connected host asks for it. What it starts is tell_of_changes, which has a test here."
+  },
+  {
+    "file": "crates/main/remote/link/src/node_error.rs",
+    "function": "with_number",
+    "kind": "other-system",
+    "most": 4,
+    "reason": "Only Linux and macOS give the number of an error. On Windows the numbers are those of libuv, so none is given."
   }
 ]

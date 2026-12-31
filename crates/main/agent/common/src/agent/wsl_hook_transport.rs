@@ -371,6 +371,19 @@ mod tests {
         assert!(!wsl_reaches_loopback(&host));
     }
 
+    /// Settings shows these words when it checks the connection.
+    #[test]
+    fn a_file_that_is_refused_is_named() {
+        let files = MemoryFiles::default();
+        files.refuse_next_write("/s/wsl-hooks/wsl-hook.sh");
+        let refused = prepare_hook_folder(&files, "/s", Platform::Linux).unwrap_err();
+        assert_eq!(
+            (refused.call, refused.path.as_str()),
+            ("open", "/s/wsl-hooks/wsl-hook.sh")
+        );
+        assert!(files.exists("/s/wsl-hooks/signal"));
+    }
+
     #[test]
     fn puts_the_script_down_as_the_original() {
         for case in cases("wsl-hook-prepare") {
