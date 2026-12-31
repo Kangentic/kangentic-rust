@@ -42,9 +42,10 @@ read-modify-write of it (the Settings panel, the import sources, a new project's
 The exception is a save that is not on disk yet, which it returns instead of the older file.
 
 A value of the wrong type, which only a hand edit leaves, reads as its default. `git` is the exception, because its
-switches decide where an agent writes: when `git` is there and is no object, or one of its switches is missing, such a
-switch counts as off. So a task gets no worktree from broken git settings, and a finished one keeps its branch. A
-`git` of `null` reads as the defaults.
+switches decide where an agent writes. When the `git` of the global file is no object, each switch that the project's
+`git` does not name counts as off, so a task gets no worktree from it, and a finished one keeps its branch. A switch
+that is there with another value than `true` or `false` counts as off too, except that `worktreesEnabled` and
+`autoCleanup` count as on for a text with letters, a number other than 0, a list or an object. A `git` of `null` reads as the defaults.
 
 No thread of the core that others wait for writes a settings file. The functions that end in `_later`
 change the settings in memory, where they count at once, and write them on another thread, one write

@@ -46,7 +46,7 @@ impl AgentRun {
         self.ask("automation:replaceForColumn", asked).await;
     }
 
-    async fn change_column(&self, column: &str, mut fields: Value) {
+    pub(super) async fn change_column(&self, column: &str, mut fields: Value) {
         fields["id"] = json!(self.column(column).await);
         self.ask(
             "swimlane:update",

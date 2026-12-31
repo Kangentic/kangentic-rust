@@ -1,5 +1,5 @@
 //! How the core ends while an agent works: when the system tells it to, by force in the middle of a
-//! move, and right after a move that starts one.
+//! move, and right after a move that starts one. And a second core on the same folder, which ends at once.
 
 use super::agents::{also_in_the_agent, hosts_of, runs};
 use super::*;
@@ -39,6 +39,32 @@ async fn begin_move(core: &AgentRun, task: &Task, column: &str) {
     let asked = serde_json::value::to_raw_value(&asked).unwrap();
     let answer = core.window.ask_by_name(tasks::Move::NAME, asked).await;
     drop(answer.unwrap());
+}
+
+/// Two windows that open at once can each start a core. Only the first may write.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_second_core_on_one_folder_ends_without_a_word_and_the_first_goes_on() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let project = core.project().await;
+    let data = core.folder.path().join("data");
+    let second = Command::new(the_app())
+        .args(["core", "running-agent"])
+        .current_dir(&data)
+        .env("KANGENTIC_DATA_DIR", &data)
+        .env("HOME", core.folder.path().join("home"))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+    let mut second = second.unwrap();
+    until("the second core has ended", LIMIT, || {
+        second.try_wait().unwrap().is_some()
+    })
+    .await;
+    assert!(second.wait().unwrap().success());
+    assert_eq!(core.project().await.id, project.id);
+    core.finish_run().await;
 }
 
 /// As when the computer shuts down. What an agent has let go of on purpose, such as a script of the

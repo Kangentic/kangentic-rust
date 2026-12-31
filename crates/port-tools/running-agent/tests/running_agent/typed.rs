@@ -5,25 +5,23 @@
 //! is over and whose it is: a command in the background, an agent that left plan
 //! mode by itself, a row that has used up its limit, and one that waits for the owner's words.
 //! Tools for a project end the file.
-//!
-//! The expected words are those of `session-send.ts`, `paste-engine.ts`, `terminal-submit.ts`,
-//! `held-messages.ts`, `running-work-approval/`, `workflow-step.ts`,
-//! `column-stop.ts`, `register-project.ts` and `usage-commands.ts` of 0.74.0.
 
 use super::agents::{also_in_the_agent, conversation_file, found, type_in_terminal};
 use super::between_agents::tell_hooks;
 use super::by_itself::{Plan, plan};
 use super::columns::{TURN_OVER, heard, row};
 use super::designs::keep_conversations_by_project;
+use super::open_paths::is_now;
 use super::task_window::{git_in, say_in};
 use super::tools::Caller;
+use super::workflows::number_of;
 use super::*;
 
 const SEND: &str = "kangentic_send_session_message";
 
 /// Keeps an agent from showing that it has started until the file `go` is there. What it gets until
 /// then is in `early.txt`.
-const WAITS_FOR_GO: &str = "if (process.stdin.isTTY) {
+pub(super) const WAITS_FOR_GO: &str = "if (process.stdin.isTTY) {
   const { existsSync, appendFileSync, writeFileSync } = require('node:fs');
   const at = (name) => require('node:path').join(__dirname, name);
   if (!existsSync(at('go'))) {
@@ -63,19 +61,9 @@ fn change_agent(core: &AgentRun, old: &str, new: &str) {
     fs::write(&agent, text.replace(old, new)).unwrap();
 }
 
-fn database_of(core: &AgentRun, project_id: &str) -> PathBuf {
-    let file = format!("data/projects/{project_id}.db");
-    core.folder.path().join(file)
-}
-
-fn open_to_read(core: &AgentRun, project_id: &str) -> Connection {
-    let file = database_of(core, project_id);
-    Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap()
-}
-
 /// What is written down of each message with these words, the oldest first.
 fn states_of(core: &AgentRun, project_id: &str, words: &str) -> Vec<String> {
-    let database = open_to_read(core, project_id);
+    let database = core.database(project_id);
     let sql = "SELECT status FROM session_messages_sent WHERE instr(message, ?) > 0 ORDER BY rowid";
     let mut statement = database.prepare(sql).unwrap();
     let rows = statement.query_map([words], |row| row.get(0)).unwrap();
@@ -84,7 +72,7 @@ fn states_of(core: &AgentRun, project_id: &str, words: &str) -> Vec<String> {
 
 /// The newest session of a task, and the id of its conversation.
 fn newest_session(core: &AgentRun, project_id: &str, task: &str) -> Option<(String, String)> {
-    let database = open_to_read(core, project_id);
+    let database = core.database(project_id);
     let sql = "SELECT id, agent_session_id FROM sessions
         WHERE task_id = ? AND agent_session_id IS NOT NULL ORDER BY rowid DESC LIMIT 1";
     let read = |row: &rusqlite::Row<'_>| Ok((row.get(0)?, row.get(1)?));
@@ -114,26 +102,6 @@ async fn comment(core: &AgentRun, task: &str, words: &str) -> ChangesCommentResu
     });
     let asked = json!({ "taskId": task, "input": input, "projectId": null });
     core.send::<tasks::SendChangesComment>(asked).await.outcome
-}
-
-async fn change_column(core: &AgentRun, name: &str, mut change: Value) {
-    change["id"] = json!(core.column(name).await);
-    core.ask(
-        "swimlane:update",
-        json!({ "input": change, "projectId": null }),
-    )
-    .await;
-}
-
-/// The state of an agent, once it is this one.
-async fn is_now(core: &AgentRun, session: &str, state: &str) {
-    found(state, async || {
-        let asked = json!({ "projectId": null });
-        let activity = core.send::<sessions::GetActivity>(asked).await;
-        let activity = serde_json::to_value(activity).unwrap();
-        (activity[session] == json!(state)).then_some(())
-    })
-    .await;
 }
 
 /// A task in Executing whose agent has ended its first turn.
@@ -354,7 +322,7 @@ async fn nothing_is_typed_at_a_permission_prompt_or_to_an_agent_that_has_ended()
     })
     .await;
     until("it is written down", LIMIT, || {
-        !states_of(&core, &project.id, later).is_empty()
+        states_of(&core, &project.id, later) == ["queued"]
     })
     .await;
     assert_eq!(states_of(&core, &project.id, at_once), ["refused"]);
@@ -420,22 +388,6 @@ async fn a_paste_without_a_sign_gets_a_second_enter_but_not_when_a_dialog_has_op
     core.finish_run().await;
 }
 
-/// A Command Terminal whose conversation the app knows: its session and the file of the
-/// conversation.
-async fn command_terminal(core: &AgentRun, project_id: &str, path: &str) -> (String, PathBuf) {
-    let asked = json!({ "input": { "projectId": project_id } });
-    let opened = core.send::<sessions::SpawnTransient>(asked).await;
-    let session = opened.session.id;
-    let conversation = found("the terminal has a conversation", async || {
-        let live = core.send::<sessions::List>(json!({})).await;
-        let ours = live.into_iter().find(|one| one.id == session);
-        ours?.agent_session_id
-    })
-    .await;
-    let file = conversation_file(core, path, &conversation);
-    (session, file)
-}
-
 /// Adds the call of a tool and its answer to a conversation. The answer has the mark by which the
 /// app finds its question.
 fn add_answer_of_a_tool(conversation: &Path, answer: &str) {
@@ -458,16 +410,7 @@ fn add_answer_of_a_tool(conversation: &Path, answer: &str) {
     fs::write(conversation, format!("{before}{call}\n{result}\n")).unwrap();
 }
 
-/// The number of a task on its card.
-async fn number_of(core: &AgentRun, task: &str) -> String {
-    let tasks = core.ask("task:list", json!({ "swimlaneId": null })).await;
-    let mut tasks = tasks.as_array().unwrap().iter();
-    let ours = tasks.find(|one| one["id"] == json!(task)).unwrap();
-    ours["display_id"].to_string()
-}
-
-/// `running-work-approval/`: an agent that sends "Yes" to another one has not said it for the
-/// owner.
+/// An agent that sends "Yes" to another one has not said it for the owner.
 #[tokio::test]
 #[ignore = "needs the VM"]
 async fn a_yes_that_another_agent_sends_resets_nothing_and_the_owners_does() {
@@ -476,8 +419,8 @@ async fn a_yes_that_another_agent_sends_resets_nothing_and_the_owners_does() {
     start_repository_beside(&project.path);
     let folder = Path::new(&project.path);
     let working = agent_at_rest(&core, "Fix the door").await;
-    let number = number_of(&core, &working.task).await;
-    let (terminal, conversation) = command_terminal(&core, &project.id, &project.path).await;
+    let number = number_of(&core, &working.task).await.to_string();
+    let (terminal, conversation) = core.command_terminal(&project.id, &project.path).await;
     let in_terminal = Caller::of(folder, Some(&terminal)).await;
     let asks = async || {
         let back = json!({ "taskId": number, "column": "To Do" });
@@ -528,7 +471,7 @@ pub(super) fn start_repository_beside(path: &str) {
     git_in(path, &["commit", "--quiet", "--allow-empty", "-m", "First"]);
 }
 
-/// `turnStartedByOwner`: the agent of a task may ask for a reset only in a turn that its owner
+/// The agent of a task may ask for a reset only in a turn that its owner
 /// began.
 #[tokio::test]
 #[ignore = "needs the VM"]
@@ -537,15 +480,13 @@ async fn a_tasks_agent_may_ask_for_a_reset_only_when_its_owner_wrote_to_it() {
     let project = core.project().await;
     let folder = Path::new(&project.path);
     // The mock keeps its conversation where Claude does, so the app reads one file from the start.
-    let kept_in = conversation_file(&core, &project.path, "any");
-    let kept_in = kept_in.parent().unwrap().file_name().unwrap();
-    let kept_in = format!("TRANSCRIPT_FOLDER = {}", json!(kept_in.to_str().unwrap()));
-    change_agent(&core, "TRANSCRIPT_FOLDER = 'w'", &kept_in);
+    keep_conversations_by_project(&core, &project);
     let asking = agent_at_rest(&core, "Fix the door").await;
     let working = agent_at_rest(&core, "Hang the door").await;
     let (_, conversation) = newest_session(&core, &project.id, &asking.task).unwrap();
     let conversation = conversation_file(&core, &project.path, &conversation);
-    let back = json!({ "taskId": number_of(&core, &working.task).await, "column": "To Do" });
+    let number = number_of(&core, &working.task).await.to_string();
+    let back = json!({ "taskId": number, "column": "To Do" });
     let agent = Caller::of(folder, Some(&asking.session)).await;
     let asks = async || {
         let answer = agent.call("kangentic_move_task", back.clone()).await;
@@ -643,7 +584,7 @@ impl<'a> Planning<'a> {
     }
 }
 
-/// `adoptLegacyPlanApproval`: an earlier version kept one setting for a whole workflow. Its tasks
+/// An earlier version kept one setting for a whole workflow. Its tasks
 /// take it over, and from then on each has its own, which counts for more than the column's.
 #[tokio::test]
 #[ignore = "needs the VM"]
@@ -681,7 +622,8 @@ async fn a_task_takes_over_the_plan_approval_of_an_older_workflow_and_then_has_i
 
     let folder = core.folder.path().to_owned();
     core.finish_run().await;
-    let database = Connection::open(database_of(&core, &project.id)).unwrap();
+    let database =
+        Connection::open(folder.join(format!("data/projects/{}.db", project.id))).unwrap();
     let sql = "UPDATE workflows SET plan_approval = 'automatic'";
     assert_eq!(database.execute(sql, []).unwrap(), 1);
     drop(database);
@@ -693,7 +635,7 @@ async fn a_task_takes_over_the_plan_approval_of_an_older_workflow_and_then_has_i
         "the task has the setting, and the workflow none",
         LIMIT,
         || {
-            let database = open_to_read(&core, &project.id);
+            let database = core.database(&project.id);
             let sql = "SELECT t.plan_approval, w.plan_approval
             FROM tasks t, workflows w WHERE t.id = ?";
             let read = |row: &rusqlite::Row<'_>| Ok((row.get(0)?, row.get(1)?));
@@ -704,7 +646,8 @@ async fn a_task_takes_over_the_plan_approval_of_an_older_workflow_and_then_has_i
     )
     .await;
 
-    change_column(&core, "Planning", json!({ "plan_approval": "automatic" })).await;
+    core.change_column("Planning", json!({ "plan_approval": "automatic" }))
+        .await;
     let detail = core.ask("workflow:get", of_workflow(json!({}))).await;
     let own = json!({ "key": detail["tasks"][0]["key"], "planApproval": "manual" });
     core.ask("workflow:setTaskPlanApproval", of_workflow(own))
@@ -717,9 +660,11 @@ async fn a_task_takes_over_the_plan_approval_of_an_older_workflow_and_then_has_i
 #[ignore = "needs the VM"]
 async fn a_plan_no_longer_approves_itself_once_its_task_has_left_the_column() {
     let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
-    change_column(&core, "Planning", json!({ "plan_approval": "automatic" })).await;
+    core.change_column("Planning", json!({ "plan_approval": "automatic" }))
+        .await;
     // Between two columns that plan, the agent stays the same one.
-    change_column(&core, "Code Review", json!({ "permission_mode": "plan" })).await;
+    core.change_column("Code Review", json!({ "permission_mode": "plan" }))
+        .await;
     let task = core.new_task("Fix the door").await;
     core.move_to(&task, "Planning").await;
     let planning = Planning::of(&core, &task).await;
@@ -856,7 +801,7 @@ async fn the_turn_in_which_an_agent_left_plan_mode_counts_for_the_column_its_pla
     let project = core.project().await;
     let folder = Path::new(&project.path);
     let target = json!({ "plan_exit_target_id": core.column("Code Review").await });
-    change_column(&core, "Planning", target).await;
+    core.change_column("Planning", target).await;
     let notice = json!({ "title": "Here", "body": "" });
     core.give_rows("Code Review", &[row("Look", "notify", "turn_end", notice)])
         .await;
@@ -896,7 +841,7 @@ async fn the_turn_in_which_an_agent_left_plan_mode_counts_for_the_column_its_pla
 }
 
 /// What the app says of an agent that waits: since when, and whether its card is stopped.
-async fn reason_at_rest(core: &AgentRun, session: &str) -> Option<Value> {
+pub(super) async fn reason_at_rest(core: &AgentRun, session: &str) -> Option<Value> {
     let asked = json!({ "projectId": null });
     let activity = core.send::<sessions::GetActivity>(asked).await;
     let activity = serde_json::to_value(activity).unwrap();
@@ -967,7 +912,7 @@ async fn a_card_whose_way_on_is_used_up_stays_stopped_until_the_owner_runs_the_r
     core.finish_run().await;
 }
 
-/// `register-project.ts`: a project that brings its board gets that one, and the board that is open
+/// A project that brings its board gets that one, and the board that is open
 /// stays as it is.
 #[tokio::test]
 #[ignore = "needs the VM"]
@@ -1067,7 +1012,7 @@ async fn the_usage_of_a_project_counts_an_agent_once_while_it_runs_and_after_its
     core.finish_run().await;
 }
 
-/// `terminal-submit-scheduler.ts`: a card can move on before its agent has shown anything, and also
+/// A card can move on before its agent has shown anything, and also
 /// while the agent waits for a place. The message of the new column is typed once the agent runs,
 /// and never before. It names the issue of the task and not the pull request linked beside it.
 #[tokio::test]
@@ -1137,7 +1082,7 @@ async fn a_columns_message_waits_for_an_agent_that_starts_and_for_one_that_waits
     core.finish_run().await;
 }
 
-/// `final-line-match.ts`: a row can wait for words of the owner in the turn that has just ended.
+/// A row can wait for words of the owner in the turn that has just ended.
 #[tokio::test]
 #[ignore = "needs the VM"]
 async fn a_row_that_waits_for_the_owners_words_runs_after_the_turn_that_has_them() {
@@ -1174,7 +1119,7 @@ async fn a_row_that_waits_for_the_owners_words_runs_after_the_turn_that_has_them
     core.finish_run().await;
 }
 
-/// `changes-comment.ts`: many picked lines go into a file. The agent works in a folder of its own
+/// Many picked lines go into a file. The agent works in a folder of its own
 /// and is told the way to the file from there.
 #[tokio::test]
 #[ignore = "needs the VM"]
@@ -1209,7 +1154,7 @@ async fn an_agent_in_a_worktree_finds_the_file_with_the_lines_of_a_long_comment(
     core.finish_run().await;
 }
 
-/// `prompts.ts`: a window that is open shows a prompt as soon as an agent has saved it.
+/// A window that is open shows a prompt as soon as an agent has saved it.
 #[tokio::test]
 #[ignore = "needs the VM"]
 async fn a_window_hears_of_a_prompt_that_a_tool_saves() {

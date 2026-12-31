@@ -5,6 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::sync::Mutex;
 
+use kangentic_shared_domain::file_call::with_text;
+
 use super::{EntryKind, FileIdentity, FileStat, Files};
 use crate::lock;
 
@@ -243,7 +245,8 @@ impl Files for MemoryFiles {
         let mut entries = lock(&self.entries);
         if entries.refused_writes.remove(&key(path)) {
             entries.put(key(path), Vec::new())?;
-            return Err(io::ErrorKind::StorageFull.into());
+            let text = "ENOSPC: no space left on device, write".to_owned();
+            return Err(with_text(io::ErrorKind::StorageFull.into(), text));
         }
         entries.put(key(path), contents.to_vec())
     }

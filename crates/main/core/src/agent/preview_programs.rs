@@ -1,6 +1,6 @@
 //! What a preview starts, when its launcher has put it in a job.
 //!
-//! - **Programs** ([`PreviewPrograms`]): Git as `only_git.rs` lets it, the question which scripts PowerShell runs, and the
+//! - **Programs** ([`PreviewPrograms`]): Git as `OnlyGit` lets it, the question which scripts PowerShell runs, and the
 //!   agent. That is the mock agent, or with `--real-agents` the real one for a question that no model answers. So no title and
 //!   no summary is ever asked of a real one. Everything else counts as a program that could not start: `gh`, a user's script
 //!   and WSL, whose programs would run outside the job.

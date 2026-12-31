@@ -21,6 +21,7 @@ use kangentic_agent_core::adapter::{
 use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageReadRequest};
 use kangentic_agent_launch::disk::{Disk, OpenFile};
 use kangentic_analytics::analytics::caught::Caught;
+use kangentic_shared_domain::file_call::with_text;
 use kangentic_shared_types::{AgentCapabilities, Number, TranscriptPageUnavailableReason};
 use serde_json::{Value, json};
 
@@ -29,7 +30,7 @@ use super::super::stand_in::{held, plain_facts};
 /// The time the recorder gives every file.
 const FILES_CHANGED_NS: i128 = 1_767_225_600_000_000_000;
 
-/// Files in memory, the conversations among them.
+/// Files in memory, the conversations among them. What it refuses has the words of the real disk.
 #[derive(Default)]
 pub struct Conversations {
     files: Mutex<BTreeMap<String, Vec<u8>>>,
@@ -126,7 +127,8 @@ impl Files for Conversations {
 
     fn write(&self, path: &str, contents: &[u8]) -> io::Result<()> {
         if self.refuses_files.load(Ordering::SeqCst) {
-            return Err(ErrorKind::PermissionDenied.into());
+            let text = format!("EPERM: operation not permitted, open '{path}'");
+            return Err(with_text(ErrorKind::PermissionDenied.into(), text));
         }
         held(&self.files).insert(key(path), contents.to_vec());
         Ok(())
@@ -134,7 +136,8 @@ impl Files for Conversations {
 
     fn create_directories(&self, path: &str) -> io::Result<()> {
         if held(&self.files).contains_key(&key(path)) {
-            return Err(ErrorKind::AlreadyExists.into());
+            let text = format!("EEXIST: file already exists, mkdir '{path}'");
+            return Err(with_text(ErrorKind::AlreadyExists.into(), text));
         }
         Ok(())
     }
@@ -155,7 +158,8 @@ impl Files for Conversations {
         if is_there {
             Ok(format!("{prefix}000001"))
         } else {
-            Err(ErrorKind::NotFound.into())
+            let text = format!("ENOENT: no such file or directory, mkdtemp '{prefix}XXXXXX'");
+            Err(with_text(ErrorKind::NotFound.into(), text))
         }
     }
 

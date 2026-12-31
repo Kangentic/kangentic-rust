@@ -3,32 +3,22 @@
 //! terminal, a start that waits while its model is changed, an agent that asks for its owner, a
 //! terminal that gets another size, a task whose agent is unknown after a restart, an agent that
 //! has lost its conversation, and the last lines of an agent in the Agent Monitor.
-//!
-//! The expected answers are those of `command-terminal-restart.ts`, `own-call-turn-wait.ts`,
-//! `shell-pane-service.ts`, `task-runtime-override.ts`, `column-stop.ts`, `session-manager.ts`,
-//! `resume-suspended.ts`, `resume-miss.ts` and `monitor-peek-tracker.ts` of 0.74.0.
 
 use kangentic_artifact_viewer::bridge::messages::accounts;
 use kangentic_core_link::Follower;
 
-#[cfg(unix)]
-use super::agents::runs;
-use super::agents::{also_in_the_agent, found, type_in_terminal};
+use super::agents::{also_in_the_agent, found, runs, type_in_terminal};
 use super::between_agents::tell_hooks;
 use super::columns::{TURN_OVER, heard, row};
 use super::designs::keep_conversations_by_project;
 use super::rest::{sessions_that, terminals, two_accounts, used_terminal};
 use super::tools::{Caller, session_of};
+use super::typed::reason_at_rest;
+use super::workflows::MISSED_START;
 use super::*;
 
 /// Much shorter than the half minute after which the app waits no longer for the end of a turn.
 const SOON: Duration = Duration::from_secs(12);
-
-/// `/proc` is only in the container, where these tests run.
-#[cfg(not(unix))]
-const fn runs(_: u64) -> bool {
-    false
-}
 
 /// What the agent that was started last has in its settings.
 pub(super) fn settings_of_last_start(core: &AgentRun) -> Value {
@@ -386,18 +376,7 @@ async fn an_agent_that_asks_for_its_owner_is_marked_as_stopped_until_it_works_ag
     let task = core.working_task().await;
     core.agent_with("--session-id").await;
     let session = session_of(&core, &project.id, &task);
-    let rests = async || {
-        let asked = json!({ "projectId": null });
-        let activity = core.send::<sessions::GetActivity>(asked).await;
-        let activity = serde_json::to_value(activity).unwrap();
-        if activity[&session] != json!("idle") {
-            return None;
-        }
-        let asked = json!({ "sessionId": session });
-        let reason = core.send::<sessions::GetActivityReason>(asked).await;
-        let reason = serde_json::to_value(reason).unwrap();
-        reason["since"].is_number().then_some(reason)
-    };
+    let rests = async || reason_at_rest(&core, &session).await;
     let first = found("the task is marked as stopped", async || {
         let reason = rests().await?;
         (reason["stopped"] == json!(true)).then_some(reason)
@@ -518,10 +497,6 @@ async fn a_task_whose_agent_is_unknown_at_the_start_is_paused_and_keeps_its_conv
     .await;
     core.finish_run().await;
 }
-
-/// An agent that ends at once leaves its shell open. So the app gives a start 30 seconds, and then
-/// looks at the processes twice.
-const MISSED_START: Duration = Duration::from_secs(100);
 
 /// The agent never had a turn, and says at its next start that it knows no such conversation. A
 /// second try with the same one would get the same answer.

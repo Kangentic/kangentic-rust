@@ -258,7 +258,7 @@ async fn a_script_that_cannot_be_written_is_the_error_and_nothing_runs() {
     files.refuses_files.store(true, Ordering::SeqCst);
     let asked = Asked::default();
     let check = check_of(&scenario, files, &asked);
-    let error = r"From Ubuntu: EACCES: permission denied, open 'C:\temp\kangentic-mcp-check-000001\wsl-hooks\signal'";
+    let error = r"From Ubuntu: EPERM: operation not permitted, open 'C:\temp\kangentic-mcp-check-000001\wsl-hooks\signal'";
     let expected = json!({ "connected": false, "error": error });
     assert_eq!(answer_to(&scenario, &check).await, expected);
     assert_eq!(held(&asked).last(), Some(&json!(["facts", "Ubuntu"])));

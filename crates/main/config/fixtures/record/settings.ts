@@ -155,7 +155,7 @@ export default {
     inputs: projectSettings.map((project) => [dictionaries, project]),
   },
 
-  // Git settings that somebody broke by hand: what each switch counts as.
+  // Git settings that somebody broke by hand: what each switch counts as. The last three are on for `true` alone.
   'broken-git-settings': {
     platform: 'linux' as const,
     call: (_global: string, _project: string | null) => {
@@ -163,9 +163,9 @@ export default {
       return {
         worktreesEnabled: Boolean(git.worktreesEnabled),
         autoCleanup: Boolean(git.autoCleanup),
-        autoFetch: Boolean(git.autoFetch),
-        prAutoRefresh: Boolean(git.prAutoRefresh),
-        prBypassCountsAsReady: Boolean(git.prBypassCountsAsReady),
+        autoFetch: git.autoFetch === true,
+        prAutoRefresh: git.prAutoRefresh === true,
+        prBypassCountsAsReady: git.prBypassCountsAsReady === true,
         defaultBaseBranch: git.defaultBaseBranch || 'main',
         copyFiles: git.copyFiles ?? [],
       };
@@ -180,6 +180,10 @@ export default {
       [text(marks), text({ git: 5 })],
       [text({ ...marks, git: 5 }), text({ git: { autoFetch: true, copyFiles: ['.env'] } })],
       [text({ ...marks, git: 5 }), text({ git: { worktreesEnabled: true, defaultBaseBranch: 'next' } })],
+      // A switch that is there, and is no switch.
+      [text({ ...marks, git: { worktreesEnabled: 0, autoCleanup: '' } }), null],
+      [text({ ...marks, git: { worktreesEnabled: 'no', autoCleanup: 1, autoFetch: 1, prAutoRefresh: 'yes', prBypassCountsAsReady: {} } }), null],
+      [text(marks), text({ git: { worktreesEnabled: null, autoCleanup: null, prAutoRefresh: true } })],
     ],
   },
 

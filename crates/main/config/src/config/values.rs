@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use kangentic_protocol::wire::json_value::parse_json;
+use kangentic_shared_domain::js::is_truthy;
 use kangentic_shared_domain::terminal::native_terminal_defaults;
 use kangentic_shared_types::AppConfig;
 use serde::Deserialize;
@@ -58,8 +59,8 @@ pub(super) fn platform_defaults(platform: &str) -> Values {
 }
 
 /// The settings by their types. A value of the wrong type, which only a hand edit leaves, reads as its
-/// default. The original hands it on as it is. So a git switch that broken git settings do not name is off, as it is
-/// there: no task gets a worktree from settings nobody can read.
+/// default. The original hands it on as it is. So a git switch in broken git settings is what the original takes it
+/// for, and one that is missing there is off: no task gets a worktree from settings nobody can read.
 #[must_use]
 pub fn app_config(values: &Values) -> AppConfig {
     if let Some(config) = typed(values) {
@@ -67,8 +68,12 @@ pub fn app_config(values: &Values) -> AppConfig {
     }
     let mut readable = platform_defaults(platform_name());
     if let Some(git) = values.get("git").filter(|git| !git.is_null()) {
-        for switch in GIT_SWITCHES.iter().filter(|key| git.get(**key).is_none()) {
-            take(&mut readable, &["git", switch], &json!(false));
+        for (switch, takes) in GIT_SWITCHES {
+            let is_on = git.get(switch).is_some_and(|value| match takes {
+                Takes::OnlyTrue => value == &json!(true),
+                Takes::AnyTruth => is_truthy(value),
+            });
+            take(&mut readable, &["git", switch], &json!(is_on));
         }
     }
     for (key, value) in values {
@@ -101,13 +106,20 @@ fn take(readable: &mut Values, path: &[&str], value: &Value) {
     }
 }
 
+/// What turns a git switch on: `true` alone, or whatever is true in JavaScript.
+#[derive(Clone, Copy)]
+enum Takes {
+    OnlyTrue,
+    AnyTruth,
+}
+
 /// The git settings that count as off when they are not there.
-const GIT_SWITCHES: [&str; 5] = [
-    "worktreesEnabled",
-    "autoCleanup",
-    "autoFetch",
-    "prAutoRefresh",
-    "prBypassCountsAsReady",
+const GIT_SWITCHES: [(&str, Takes); 5] = [
+    ("worktreesEnabled", Takes::AnyTruth),
+    ("autoCleanup", Takes::AnyTruth),
+    ("autoFetch", Takes::OnlyTrue),
+    ("prAutoRefresh", Takes::OnlyTrue),
+    ("prBypassCountsAsReady", Takes::OnlyTrue),
 ];
 
 /// The git settings a project can have for itself. The scripts besides the first are not among them.

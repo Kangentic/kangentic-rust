@@ -22,7 +22,7 @@ use super::cli_target::{CliRunError, CliTarget, CliTargets, RunVariables, cli_pa
 use super::lines_of;
 use crate::files::Files;
 use crate::process::{
-    Child, ChildEvent, CliStopMode, ExitStatus, NodeError, SpawnOptions, file_error,
+    Child, ChildEvent, CliStopMode, ExitStatus, NodeError, SpawnOptions, code_of,
 };
 use crate::shared::child_env::child_process_env_over;
 use crate::shared::child_tree_stop::child_has_exited;
@@ -386,7 +386,11 @@ impl CliRuns {
         let (files, written) = (Arc::clone(&self.files), path.clone());
         let written = blocking(move || {
             let result = files.write(&written, prompt.as_bytes());
-            result.map_err(|error| file_error(&error, "open", &written))
+            // The disk names the call and the path.
+            result.map_err(|error| NodeError {
+                message: error.to_string(),
+                code: Some(code_of(&error).to_owned()),
+            })
         });
         let runs = Arc::clone(self);
         let work = async move {
