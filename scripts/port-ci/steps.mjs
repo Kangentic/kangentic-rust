@@ -213,6 +213,7 @@ export function checkSteps(crates, unitTests) {
   const tests = unitTests.filter((file) => file.endsWith('.test.ts') && REPO_TESTS.some((name) => file.startsWith(name)));
   return [
     cargo('no test that runs here starts or ends a process', ['tools', 'safety']),
+    cargo('no crates use each other in a circle', ['tools', 'circles']),
     node('no result is thrown away without a reason', ['scripts/port-dropped.mjs']),
     node('the crates that have to stay small are small', ['scripts/port-crate-size.mjs']),
     ...formatCommands(crates.map(({ name }) => name), { check: true }).map(({ label, args }) => cargo(label, args)),

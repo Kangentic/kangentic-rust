@@ -4,6 +4,7 @@ pub mod api;
 mod at_once;
 pub mod bash_guard;
 mod checkout;
+pub mod circles;
 pub mod docs;
 pub mod error;
 mod git;

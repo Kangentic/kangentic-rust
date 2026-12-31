@@ -424,6 +424,7 @@ async function checkEdits() {
     board: inCrates('renderer/components/board/src/kanban_board.rs'),
     lane: inCrates('renderer/components/board/src/swimlane.rs'),
     badge: inCrates('renderer/components/common/src/count_badge.rs'),
+    shared: inCrates('shared/domain/src/release/announcements.rs'),
     manifest: inCrates('renderer/components/board/Cargo.toml'),
     core: inCrates('main/core/src/startup/quit.rs'),
     window: inCrates('app/src/window_files.rs'),
@@ -481,6 +482,15 @@ async function checkEdits() {
     await waited('an edit of logic in ui-common', 0);
     assert.ok(await has('.check-shared') && await has('.check-logic-1') && await has('.check-markup'), 'and all edits before it stay');
 
+    // The core has this crate too, so a new one is built and takes over behind the page. Only the page asks for this number.
+    const unread = () => page.evaluate(() => document.querySelector('[data-testid="announcements-unread-badge"]')?.innerText.trim() ?? '0');
+    const wasUnread = Number(await unread());
+    edit(files.shared, 'entry.read_at.is_none())\n        .count()\n', 'entry.read_at.is_none())\n        .count()\n        + 7\n');
+    await waited('an edit of logic in shared-domain', 0);
+    assert.equal(await unread(), String(wasUnread + 7), 'the logic of the shared crate is on the screen');
+    assert.ok(await has('.check-shared') && await has('.check-logic-1'), 'and all edits before it stay');
+    await isTyped('the shared crate');
+
     edit(files.lane, ground(' check-logic-1'), ground(' check-logic-2'));
     await sleep(100);
     edit(files.lane, ground(' check-logic-2'), ground(' check-logic-3'));
@@ -523,6 +533,7 @@ async function checkEdits() {
     // The page has loaded again, and draws its board a moment later.
     await toTheBoard(page);
     assert.ok(await has('.check-mended') && await has('.check-markup'), 'a page that was built again has all edits');
+    assert.ok(Number(await unread()) >= 7, 'the one of the shared crate too');
     say('and that page has all edits');
 
     fs.writeFileSync(files.window, `${before[files.window]}// left by preview-check.mjs\n`);

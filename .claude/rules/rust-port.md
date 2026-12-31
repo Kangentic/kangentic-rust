@@ -43,6 +43,8 @@ test proves. Porting one piece, step by step, is `.claude/skills/port-module/SKI
   connects it, and `node scripts/port-coverage.mjs --open` lists them all.
 - Only a task whose card says so changes another crate or a shared file, the root `Cargo.toml` included,
   and only the ones it names. The lines of a new crate, a feature and what `--write` writes are the exceptions above.
+- **No two crates use each other,** not through a dev-dependency either. Cargo allows that one, but then no logic edit of a crate below them
+  reaches an open preview. A test or example that needs both lies in the crate that uses the other.
 - A crate a screen uses compiles for `wasm32-unknown-unknown`: no threads, files, processes or C library
   in it.
 - No JavaScript. A script that has to stay JavaScript, because another program loads it as JavaScript,
@@ -133,6 +135,7 @@ The error, unsafe and trait rules follow Microsoft's
 - **Script:** `cargo tools safety` also fails on an `assert!` or an `.assert_..()` that stands in a component, in a `use_..` function, in the
   start of a `use_hook` or in a closure given to `VirtualDom::new`. It reads text, so a claim in a helper that a component calls gets past it,
   and one in a handler that stands in a component is refused too.
+- **Script:** `cargo tools circles`, a step of it too, fails on crates that use each other in a circle, and names each link of it.
 - **Script:** `node scripts/port-own-parts.mjs <part>` names each line of a part that none of its own tests runs, in a page too. It is a step
   of `port-check` without `--short` for a part the branch changed: all lines of the parts in its list `HELD`, and the changed lines of the others.
   Its list `ELSEWHERE` has the parts outside of `crates/libraries/`: git, the start of a terminal and the texts.

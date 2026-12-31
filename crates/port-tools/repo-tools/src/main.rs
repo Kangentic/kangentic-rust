@@ -5,12 +5,13 @@ use std::process::ExitCode;
 
 use kangentic_repo_tools::error::ToolError;
 use kangentic_repo_tools::{
-    api, bash_guard, docs, libraries, licenses, notices, public_scan, review_pack, safety,
+    api, bash_guard, circles, docs, libraries, licenses, notices, public_scan, review_pack, safety,
 };
 
 const HELP: &str = "\
 cargo tools api <crate> [<Name>...]    what a crate offers: its public names, or these definitions
 cargo tools bash-guard                 stops a chained shell command of an agent, once .claude/settings.json starts it as the hook
+cargo tools circles [folder]           fails when crates use each other in a circle, which stops the live updates of a page
 cargo tools docs [folder or page]      fails when a page of docs/ names something that is not there
 cargo tools libraries take|keep [program|page]
                                        the outside libraries another worktree compiled, for a new one, or those of this one for others
@@ -38,6 +39,9 @@ fn main() -> ExitCode {
     let code = match words.split_first() {
         Some((name, rest)) if name == "api" => ended(name, api::run(rest)),
         Some((name, _)) if name == "bash-guard" => bash_guard::run(),
+        Some((name, rest)) if name == "circles" && rest.len() < 2 => {
+            code_of(name, circles::run(rest.first().map(String::as_str)))
+        }
         Some((name, rest)) if name == "docs" => code_of(name, docs::run(rest)),
         Some((name, rest)) if name == "libraries" => ended(name, libraries::run(rest)),
         Some((name, rest)) if name == "licenses" && rest.len() < 2 => {
