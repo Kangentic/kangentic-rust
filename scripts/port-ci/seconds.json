@@ -1,26 +1,26 @@
 {
  "files": {
-  "e2e/activity-in-the-program.spec.ts": {
+  "e2e/activity_in_the_program.rs": {
    "seconds": 9.7,
    "tests": 1
   },
-  "e2e/agent-accounts.spec.ts": {
+  "e2e/agent_accounts.rs": {
    "seconds": 7.5,
    "tests": 1
   },
-  "e2e/agent-activity-special-modes.spec.ts": {
+  "e2e/agent_activity_special_modes.rs": {
    "seconds": 41,
    "tests": 4
   },
-  "e2e/agent-session-id-capture.spec.ts": {
+  "e2e/agent_session_id_capture.rs": {
    "seconds": 43.5,
    "tests": 6
   },
-  "e2e/agent-session-resume.spec.ts": {
+  "e2e/agent_session_resume.rs": {
    "seconds": 25.1,
    "tests": 6
   },
-  "e2e/agents-resume-whole.spec.ts": {
+  "e2e/agents_resume_whole.rs": {
    "seconds": 53.4,
    "tests": 7
   },
@@ -28,11 +28,11 @@
    "seconds": 11,
    "tests": 3
   },
-  "e2e/board-prompt-runs-once.spec.ts": {
+  "e2e/board_prompt_runs_once.rs": {
    "seconds": 13,
    "tests": 1
   },
-  "e2e/board-prompts.spec.ts": {
+  "e2e/board_prompts.rs": {
    "seconds": 7.4,
    "tests": 1
   },
@@ -56,7 +56,7 @@
    "seconds": 8,
    "tests": 2
   },
-  "e2e/column-agent-limit.spec.ts": {
+  "e2e/column_agent_limit.rs": {
    "seconds": 2.5,
    "tests": 4
   },
@@ -68,7 +68,7 @@
    "seconds": 26.1,
    "tests": 2
   },
-  "e2e/config-changes.spec.ts": {
+  "e2e/config_changes.rs": {
    "seconds": 2.3,
    "tests": 1
   },
@@ -80,7 +80,7 @@
    "seconds": 6.7,
    "tests": 3
   },
-  "e2e/cursor-activity-detection.spec.ts": {
+  "e2e/cursor_activity_detection.rs": {
    "seconds": 89.3,
    "tests": 5
   },
@@ -148,35 +148,35 @@
    "seconds": 9.3,
    "tests": 2
   },
-  "e2e/resume-miss-heal.spec.ts": {
+  "e2e/resume_miss_heal.rs": {
    "seconds": 4.4,
    "tests": 1
   },
-  "e2e/session-exit.spec.ts": {
+  "e2e/session_exit.rs": {
    "seconds": 1.6,
    "tests": 2
   },
-  "e2e/session-model-name.spec.ts": {
+  "e2e/session_model_name.rs": {
    "seconds": 9.8,
    "tests": 3
   },
-  "e2e/session-move-lifecycle.spec.ts": {
+  "e2e/session_move_lifecycle.rs": {
    "seconds": 8.2,
    "tests": 6
   },
-  "e2e/session-no-false-resume.spec.ts": {
+  "e2e/session_no_false_resume.rs": {
    "seconds": 6.1,
    "tests": 2
   },
-  "e2e/session-queue.spec.ts": {
+  "e2e/session_queue.rs": {
    "seconds": 2.6,
    "tests": 2
   },
-  "e2e/session-rapid-moves.spec.ts": {
+  "e2e/session_rapid_moves.rs": {
    "seconds": 1.7,
    "tests": 2
   },
-  "e2e/session-resume-expired.spec.ts": {
+  "e2e/session_resume_expired.rs": {
    "seconds": 2.7,
    "tests": 2
   },
@@ -184,7 +184,7 @@
    "seconds": 8.1,
    "tests": 1
   },
-  "e2e/session-resume.spec.ts": {
+  "e2e/session_resume.rs": {
    "seconds": 9.9,
    "tests": 4
   },
@@ -192,11 +192,11 @@
    "seconds": 31,
    "tests": 5
   },
-  "e2e/shell-pane.spec.ts": {
+  "e2e/shell_pane.rs": {
    "seconds": 2,
    "tests": 1
   },
-  "e2e/sign-in-terminal.rust.spec.ts": {
+  "e2e/sign_in_terminal_rust_only.rs": {
    "seconds": 4.1,
    "tests": 1
   },
@@ -208,15 +208,15 @@
    "seconds": 8.9,
    "tests": 1
   },
-  "e2e/task-prompt.spec.ts": {
+  "e2e/task_prompt.rs": {
    "seconds": 5.7,
    "tests": 3
   },
-  "e2e/terminal-fit-invariant.spec.ts": {
+  "e2e/terminal_fit_invariant.rs": {
    "seconds": 8.3,
    "tests": 1
   },
-  "e2e/terminal-fullscreen-select-replay-focus.spec.ts": {
+  "e2e/terminal_fullscreen_select_replay_focus.rs": {
    "seconds": 1.9,
    "tests": 1
   },
@@ -224,11 +224,11 @@
    "seconds": 1.8,
    "tests": 1
   },
-  "e2e/terminal-rendering.spec.ts": {
+  "e2e/terminal_rendering.rs": {
    "seconds": 1.9,
    "tests": 1
   },
-  "e2e/terminal-width-drift-selfheal.spec.ts": {
+  "e2e/terminal_width_drift_selfheal.rs": {
    "seconds": 2.3,
    "tests": 1
   },
@@ -236,7 +236,7 @@
    "seconds": 51.3,
    "tests": 5
   },
-  "e2e/turn-end-automation.spec.ts": {
+  "e2e/turn_end_automation.rs": {
    "seconds": 13.5,
    "tests": 2
   },
@@ -244,7 +244,7 @@
    "seconds": 5.2,
    "tests": 1
   },
-  "e2e/usage-history-survives-delete.spec.ts": {
+  "e2e/usage_history_survives_delete.rs": {
    "seconds": 1.4,
    "tests": 1
   },
@@ -256,11 +256,11 @@
    "seconds": 0,
    "tests": 2
   },
-  "e2e/window-light-dismiss-pty-survival.spec.ts": {
+  "e2e/window_light_dismiss_pty_survival.rs": {
    "seconds": 1.9,
    "tests": 1
   },
-  "e2e/workflow-engine.spec.ts": {
+  "e2e/workflow_engine.rs": {
    "seconds": 47.9,
    "tests": 4
   },
