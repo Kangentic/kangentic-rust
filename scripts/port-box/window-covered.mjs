@@ -97,4 +97,8 @@ const differs = [...new Set(rows.map(({ state }) => state))].filter((state) => d
 for (const state of differs) console.log(`FAILED: ${state}, the port draws on and 0.74.0 does not`);
 const isBack = rows.filter(({ state }) => state === 'seen again').every(({ frames, hasKeyboard }) => frames > 5 && hasKeyboard);
 if (!isBack) console.log('FAILED: a window that came back does not draw, or its page has no keyboard');
-process.exitCode = differs.length > 0 || !isBack ? 1 : 0;
+const partlySeen = rows.find(({ program, state }) => program === NAME.port && state === 'covered in part');
+if (partlySeen.frames <= 5) console.log('FAILED: a page rests while a part of its window can be seen');
+if (differs.length === 0 && partlySeen.frames > 5) console.log('what 0.74.0 does not draw, the port does not draw either');
+if (isBack) console.log('a window that came back draws and has the keyboard');
+process.exitCode = differs.length > 0 || !isBack || partlySeen.frames <= 5 ? 1 : 0;

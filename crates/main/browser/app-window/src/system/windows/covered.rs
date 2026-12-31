@@ -26,9 +26,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
     EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND, EnumWindows,
     GA_ROOT, GWL_EXSTYLE, GWL_STYLE, GetAncestor, GetClassNameW, GetForegroundWindow,
     GetLayeredWindowAttributes, GetSystemMetrics, GetWindowLongPtrW, GetWindowThreadProcessId,
-    IsIconic, IsWindowVisible, KillTimer, LAYERED_WINDOW_ATTRIBUTES_FLAGS, LWA_ALPHA, LWA_COLORKEY,
-    OBJID_WINDOW, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
-    SetTimer, WINEVENT_OUTOFCONTEXT, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_POPUP,
+    IsIconic, IsWindow, IsWindowVisible, KillTimer, LAYERED_WINDOW_ATTRIBUTES_FLAGS, LWA_ALPHA,
+    LWA_COLORKEY, OBJID_WINDOW, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
+    SM_YVIRTUALSCREEN, SetTimer, WINEVENT_OUTOFCONTEXT, WS_EX_LAYERED, WS_EX_TOOLWINDOW,
+    WS_EX_TRANSPARENT, WS_POPUP,
 };
 use windows::core::BOOL;
 
@@ -38,21 +39,26 @@ use crate::cover::{Sight, Watched};
 const TOGETHER: Duration = Duration::from_millis(16);
 /// How far apart two looks are while some program shows, hides or moves its windows all the time. A look takes a fifth of a millisecond.
 const APART: Duration = Duration::from_millis(150);
-/// What all programs tell. Where a window lies is only asked of those with one in front of ours.
-const TOLD: [(u32, u32); 6] = [
+/// What a person does to a window. It is always heard.
+const DONE: [(u32, u32); 4] = [
     (EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND),
     (EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZEEND),
     (EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND),
     (EVENT_SYSTEM_DESKTOPSWITCH, EVENT_SYSTEM_DESKTOPSWITCH),
+];
+/// What a program can do all the time. Where a window lies is only asked of those with one in front of ours.
+const BUSY: [(u32, u32); 2] = [
     (EVENT_OBJECT_SHOW, EVENT_OBJECT_HIDE),
     (EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED),
 ];
+/// The first and the last event, and the program that they are heard of. 0 is all programs.
+type Heard = (u32, u32, u32);
 
 thread_local! {
     static WATCHED: RefCell<HashMap<isize, Watched>> = RefCell::default();
-    /// The programs with a window in front of one of ours, and what tells of their places. A window that grows until it covers ours
-    /// tells nothing else.
-    static IN_FRONT: RefCell<HashMap<u32, HWINEVENTHOOK>> = RefCell::default();
+    /// What a busy program can ring all the time: `BUSY`, and the places of the programs with a window in front of one of ours. A window
+    /// that grows until it covers ours tells nothing else. None hears between an event and the look that it asked for.
+    static RINGING: RefCell<HashMap<Heard, Option<HWINEVENTHOOK>>> = RefCell::default();
     static TIMER: Cell<usize> = const { Cell::new(0) };
     /// When the timer rings for what Windows has said.
     static RINGS_AT: Cell<Option<Instant>> = const { Cell::new(None) };
@@ -65,17 +71,18 @@ thread_local! {
 pub fn follow_cover(window: &Window, hears: impl Fn(bool) + 'static) {
     if MAY_ASK.get().is_none() {
         MAY_ASK.set(Some(shows_our_desktop()));
-        for (first, last) in TOLD {
+        for (first, last) in DONE {
             // The app has windows until it ends, and Windows takes the hook back then.
-            hook(first, last, 0);
+            hook((first, last, 0));
         }
+        listen_to(&[]);
     }
     let watched = Watched::new(hears);
     WATCHED.with(|all| all.borrow_mut().insert(window.hwnd(), watched));
     look_in(TOGETHER);
 }
 
-fn hook(first: u32, last: u32, process: u32) -> HWINEVENTHOOK {
+fn hook((first, last, process): Heard) -> HWINEVENTHOOK {
     // SAFETY: `told` lives as long as the program, and is called on this thread, which takes messages.
     unsafe {
         SetWinEventHook(
@@ -110,6 +117,10 @@ extern "system" fn told(
     if is_sooner && (event == EVENT_SYSTEM_DESKTOPSWITCH || is_of_a_window()) {
         RINGS_AT.set(Some(now + wait));
         look_in(wait);
+        // What comes until then changes nothing, and each event would cost.
+        if event >= EVENT_OBJECT_SHOW && TIMER.get() != 0 {
+            hear_less();
+        }
     }
 }
 
@@ -133,28 +144,29 @@ extern "system" fn rings(_: HWND, _: u32, timer: usize, _: u32) {
     let _ = unsafe { KillTimer(None, timer) };
     TIMER.set(0);
     RINGS_AT.set(None);
+    // Before the look, so that what happens during it is not missed.
+    hear_again();
     look();
     LOOKED_AT.set(Some(Instant::now()));
 }
 
 fn look() {
     let is_locked = MAY_ASK.get() == Some(true) && !shows_our_desktop();
-    let mut seen = Looked {
-        left: WATCHED.with(|all| all.borrow().keys().copied().collect()),
-        above: Vec::new(),
-        sights: Vec::new(),
-        in_front: Vec::new(),
-    };
-    // It ends with an error when `next` has seen enough.
-    // SAFETY: `seen` outlives the call, and `next` takes it for what it is.
-    let _ = unsafe { EnumWindows(Some(next), LPARAM(&raw mut seen as isize)) };
+    let mut seen = Looked::default();
+    WATCHED.with(|all| {
+        // SAFETY: the call takes any handle.
+        all.borrow_mut()
+            .retain(|window, _| unsafe { IsWindow(Some(HWND(*window as *mut _))) }.as_bool());
+        for window in all.borrow().keys() {
+            seen.ask(*window);
+        }
+    });
+    seen.walk();
     let now = Instant::now();
     let mut news = Vec::new();
     let mut again: Option<Duration> = None;
     WATCHED.with(|all| {
         let mut all = all.borrow_mut();
-        // What is not among the windows has been closed.
-        all.retain(|window, _| !seen.left.contains(window));
         for (window, sight) in &seen.sights {
             let Some(watched) = all.get_mut(window) else {
                 continue;
@@ -181,107 +193,137 @@ fn look() {
 
 /// Hears of each place that the windows of these programs take, and of no other.
 fn listen_to(programs: &[u32]) {
-    IN_FRONT.with(|in_front| {
-        let mut in_front = in_front.borrow_mut();
-        in_front.retain(|program, hook| {
-            let stays = programs.contains(program);
+    let place = EVENT_OBJECT_LOCATIONCHANGE;
+    let of_all = BUSY.map(|(first, last)| (first, last, 0));
+    let places = programs.iter().map(|program| (place, place, *program));
+    let wanted: Vec<Heard> = of_all.into_iter().chain(places).collect();
+    RINGING.with(|ringing| {
+        let mut ringing = ringing.borrow_mut();
+        ringing.retain(|heard, hook| {
+            let stays = wanted.contains(heard);
             if !stays {
-                // One of a program that has ended is gone already.
-                // SAFETY: the hook was made on this thread.
-                let _ = unsafe { UnhookWinEvent(*hook) };
+                unhook(hook);
             }
             stays
         });
-        for program in programs {
-            let place = EVENT_OBJECT_LOCATIONCHANGE;
-            in_front
-                .entry(*program)
-                .or_insert_with(|| hook(place, place, *program));
+        for heard in wanted {
+            ringing.entry(heard).or_insert_with(|| Some(hook(heard)));
         }
     });
 }
 
-/// What one walk through the windows finds, from the first to the last.
+fn unhook(hook: &mut Option<HWINEVENTHOOK>) {
+    if let Some(hook) = hook.take() {
+        // One of a program that has ended is gone already.
+        // SAFETY: the hook was made on this thread.
+        let _ = unsafe { UnhookWinEvent(hook) };
+    }
+}
+
+fn hear_less() {
+    RINGING.with(|ringing| ringing.borrow_mut().values_mut().for_each(unhook));
+}
+
+fn hear_again() {
+    RINGING.with(|ringing| {
+        for (heard, there) in ringing.borrow_mut().iter_mut() {
+            there.get_or_insert_with(|| hook(*heard));
+        }
+    });
+}
+
+/// What one walk through the windows finds, from the first until nothing is left to ask.
+#[derive(Default)]
 struct Looked {
-    /// The windows of ours that were not met yet.
-    left: Vec<isize>,
-    /// Where the windows lie that cover what is behind them, and whose they are.
-    above: Vec<(RECT, u32)>,
+    /// The windows of ours whose answer the walk has to find, and what is not covered of each until here.
+    left: Vec<(isize, Vec<RECT>)>,
+    /// Whose windows were met that cover what is behind them.
+    met: Vec<u32>,
     sights: Vec<(isize, Sight)>,
+    /// The programs whose windows made an answer. What another one does changes none.
     in_front: Vec<u32>,
 }
 
-extern "system" fn next(window: HWND, looked: LPARAM) -> BOOL {
-    // SAFETY: `look` hands this in, and waits until the walk is over.
-    let looked = unsafe { &mut *(looked.0 as *mut Looked) };
-    let number = window.0 as isize;
-    if let Some(at) = looked.left.iter().position(|left| *left == number) {
-        looked.left.swap_remove(at);
-        let sight = sight_of(window, &looked.above);
-        if sight != Sight::Away {
-            let programs = looked.above.iter().map(|(_, program)| *program);
-            looked.in_front.extend(programs);
+impl Looked {
+    /// Says at once what a window of ours is, or leaves it to the walk.
+    fn ask(&mut self, number: isize) {
+        let window = HWND(number as *mut _);
+        // SAFETY: the calls only read, and take any handle.
+        let (is_there, is_in_front) = unsafe {
+            let is_there = IsWindowVisible(window).as_bool() && !IsIconic(window).as_bool();
+            (is_there, GetForegroundWindow() == window)
+        };
+        let sight = if !is_there {
+            Sight::Away
+        } else if is_in_front {
+            // Somebody types into it, whatever lies over it.
+            Sight::Seen
+        } else if is_cloaked(window) {
+            // On another desktop.
+            Sight::Covered
+        } else {
+            let place = place_of(window).map(|place| cut_to(place, all_screens()));
+            if let Some(place) = place.filter(|place| !is_empty(*place)) {
+                self.left.push((number, vec![place]));
+                return;
+            }
+            Sight::Seen
+        };
+        self.sights.push((number, sight));
+    }
+
+    fn walk(&mut self) {
+        if !self.left.is_empty() {
+            // It ends with an error when `next` has seen enough.
+            // SAFETY: `self` outlives the call, and `next` takes it for what it is.
+            let _ = unsafe { EnumWindows(Some(next), LPARAM(&raw mut *self as isize)) };
         }
-        looked.sights.push((number, sight));
     }
-    if looked.left.is_empty() {
-        return false.into();
+
+    /// Takes a window that the walk has met. `cover` is its place when nothing shows through it, and whose it is.
+    fn meet(&mut self, number: isize, cover: impl FnOnce() -> Option<(RECT, u32)>) {
+        if let Some(at) = self.left.iter().position(|(left, _)| *left == number) {
+            self.left.swap_remove(at);
+            self.answer(number, Sight::Seen);
+        }
+        if self.left.is_empty() {
+            return;
+        }
+        let Some((place, program)) = cover() else {
+            return;
+        };
+        self.met.push(program);
+        for (_, left) in &mut self.left {
+            cut_out(left, place);
+        }
+        let covered = self.left.extract_if(.., |(_, left)| left.is_empty());
+        for (number, _) in covered.collect::<Vec<_>>() {
+            self.answer(number, Sight::Covered);
+        }
     }
-    if let Some(place) = covers(window) {
+
+    fn answer(&mut self, number: isize, sight: Sight) {
+        self.sights.push((number, sight));
+        self.in_front.extend(&self.met);
+    }
+}
+
+extern "system" fn next(window: HWND, looked: LPARAM) -> BOOL {
+    // SAFETY: `walk` hands this in, and waits until the walk is over.
+    let looked = unsafe { &mut *(looked.0 as *mut Looked) };
+    looked.meet(window.0 as isize, || {
+        let place = covers(window)?;
         let mut program = 0;
         // SAFETY: `program` outlives the call, which takes any handle.
         unsafe { GetWindowThreadProcessId(window, Some(&raw mut program)) };
-        looked.above.push((place, program));
-    }
-    true.into()
-}
-
-fn sight_of(window: HWND, above: &[(RECT, u32)]) -> Sight {
-    // SAFETY: the calls only read, and take any handle.
-    let (is_there, is_in_front) = unsafe {
-        let is_there = IsWindowVisible(window).as_bool() && !IsIconic(window).as_bool();
-        (is_there, GetForegroundWindow() == window)
-    };
-    if !is_there {
-        return Sight::Away;
-    }
-    // Somebody types into the one in front, whatever lies over it.
-    if is_in_front {
-        return Sight::Seen;
-    }
-    // On another desktop.
-    if is_cloaked(window) {
-        return Sight::Covered;
-    }
-    let is_covered = place_of(window).is_some_and(|place| {
-        is_nothing_left(
-            cut_to(place, all_screens()),
-            above.iter().map(|(place, _)| *place),
-        )
+        Some((place, program))
     });
-    if is_covered {
-        Sight::Covered
-    } else {
-        Sight::Seen
-    }
+    (!looked.left.is_empty()).into()
 }
 
-/// Whether these places take all of an area. One without a size is no area.
-fn is_nothing_left(area: RECT, places: impl Iterator<Item = RECT>) -> bool {
-    if is_empty(area) {
-        return false;
-    }
-    let mut left = vec![area];
-    for place in places {
-        left = left
-            .into_iter()
-            .flat_map(|part| without(part, place))
-            .collect();
-        if left.is_empty() {
-            return true;
-        }
-    }
-    false
+/// Takes a place out of what is left of an area.
+fn cut_out(left: &mut Vec<RECT>, place: RECT) {
+    *left = left.iter().flat_map(|part| without(*part, place)).collect();
 }
 
 const fn is_empty(area: RECT) -> bool {
@@ -451,10 +493,67 @@ mod tests {
         }
     }
 
+    fn is_nothing_left(area: RECT, places: &[RECT]) -> bool {
+        let mut left = vec![area];
+        for place in places {
+            cut_out(&mut left, *place);
+        }
+        left.is_empty()
+    }
+
+    #[test]
+    fn a_walk_ends_when_all_is_known_and_only_who_made_the_answer_is_listened_to() {
+        let (first, second, all) = (place(0, 0, 100, 100), place(200, 0, 300, 100), 0..5);
+        // The windows from the first to the last: two of others, ours, one of others, and our second.
+        let walk = |others: [(RECT, u32); 3]| {
+            let mut looked = Looked {
+                left: vec![(3, vec![first]), (5, vec![second])],
+                ..Looked::default()
+            };
+            let covers = [
+                Some(others[0]),
+                Some(others[1]),
+                Some((first, 9)),
+                Some(others[2]),
+                None,
+            ];
+            let mut met = 0;
+            for (at, cover) in all.clone().zip(covers) {
+                if looked.left.is_empty() {
+                    break;
+                }
+                met += 1;
+                looked.meet(at + 1, || cover);
+            }
+            looked.sights.sort_by_key(|(number, _)| *number);
+            (met, looked.sights, looked.in_front)
+        };
+        let beside = place(500, 500, 600, 600);
+        // The first covers both, and nobody asks further.
+        let over_both = (place(0, 0, 900, 900), 1);
+        let (met, sights, in_front) = walk([over_both, (beside, 2), (beside, 3)]);
+        assert_eq!(met, 1);
+        assert_eq!(sights, [(3, Sight::Covered), (5, Sight::Covered)]);
+        assert!(in_front.iter().all(|program| *program == 1));
+        // Ours is seen, and the second is covered by one that lies behind ours.
+        let (met, sights, in_front) = walk([(beside, 1), (beside, 2), (second, 3)]);
+        assert_eq!(met, 4);
+        assert_eq!(sights, [(3, Sight::Seen), (5, Sight::Covered)]);
+        assert!(
+            [1, 2, 3, 9]
+                .iter()
+                .all(|program| in_front.contains(program))
+        );
+        // Nothing covers either.
+        let (met, sights, _) = walk([(beside, 1), (beside, 2), (beside, 3)]);
+        assert_eq!(met, 5);
+        assert_eq!(sights, [(3, Sight::Seen), (5, Sight::Seen)]);
+    }
+
     #[test]
     fn a_window_is_covered_when_nothing_of_it_is_left() {
         let ours = place(100, 100, 500, 400);
-        let covered = |places: &[RECT]| is_nothing_left(ours, places.iter().copied());
+        let covered = |places: &[RECT]| is_nothing_left(ours, places);
         assert!(!covered(&[]));
         assert!(covered(&[ours]));
         assert!(covered(&[place(0, 0, 900, 900)]));
@@ -491,12 +590,9 @@ mod tests {
     fn only_what_is_on_a_screen_has_to_be_covered_and_nothing_is_no_window() {
         let screens = place(0, 0, 1000, 800);
         let half_out = cut_to(place(800, 0, 1200, 800), screens);
-        assert!(is_nothing_left(
-            half_out,
-            [place(800, 0, 1000, 800)].into_iter()
-        ));
+        assert!(is_nothing_left(half_out, &[place(800, 0, 1000, 800)]));
         let outside = cut_to(place(1100, 0, 1200, 800), screens);
-        assert!(!is_nothing_left(outside, [screens].into_iter()));
+        assert!(is_empty(outside) && !is_empty(half_out));
     }
 
     #[test]
@@ -557,16 +653,53 @@ mod tests {
         assert_eq!((heard.get(), count()), (0, 0));
     }
 
+    // runs-here: its window is never on the screen, and goes with the test
+    #[test]
+    fn a_busy_program_is_not_heard_until_the_look_that_it_asked_for() {
+        let events = super::super::events::<()>(RuntimeInitArgs::default(), true);
+        let window = Builder::new().visible(false).build(&events).unwrap();
+        follow_cover(&window, |_| {});
+        let heard = || {
+            RINGING.with(|all| {
+                let all = all.borrow();
+                (all.len(), all.values().flatten().count())
+            })
+        };
+        let tells = |event| {
+            let (handle, whole) = (HWND(window.hwnd() as *mut _), OBJID_WINDOW.0);
+            told(HWINEVENTHOOK::default(), event, handle, whole, 0, 0, 0);
+        };
+        look();
+        let (all, hears) = heard();
+        assert!(all >= BUSY.len());
+        assert_eq!(hears, all);
+        // What a person does takes nothing off, and the look is on its way.
+        tells(EVENT_SYSTEM_FOREGROUND);
+        assert_eq!(heard(), (all, all));
+        rings(HWND::default(), 0, TIMER.get(), 0);
+        tells(EVENT_OBJECT_SHOW);
+        assert_eq!(heard().1, 0);
+        assert!(RINGS_AT.get().is_some() && TIMER.get() != 0);
+        rings(HWND::default(), 0, TIMER.get(), 0);
+        let (all, hears) = heard();
+        assert_eq!(hears, all);
+        assert!(all >= BUSY.len());
+    }
+
     /// What a look costs on this computer, with the windows that are open on it.
     // runs-here: it only asks Windows which windows there are
     #[test]
     fn a_look_takes_a_moment() {
-        let events = super::super::events::<()>(RuntimeInitArgs::default(), true);
-        let window = Builder::new().visible(false).build(&events).unwrap();
-        follow_cover(&window, |_| {});
+        // A window that no other one is, so the walk goes past all windows that there are.
+        let far = place(-90_000, 0, -89_000, 1000);
         let begins = Instant::now();
         for _ in 0..100 {
-            look();
+            let mut looked = Looked {
+                left: vec![(0, vec![far])],
+                ..Looked::default()
+            };
+            looked.walk();
+            assert!(looked.sights.is_empty());
         }
         let one = begins.elapsed() / 100;
         println!("one look: {one:?}");

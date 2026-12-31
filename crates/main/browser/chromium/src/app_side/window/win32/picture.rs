@@ -149,17 +149,18 @@ extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LPARAM) -
 
 fn show(window: HWND, to: HDC, bitmap: HGDIOBJ) {
     let mut area = RECT::default();
-    // SAFETY: `to` is the one Windows gave with the message, for this window. The other is made and deleted here. What fails leaves the
-    // window empty.
+    // SAFETY: `to` is the one Windows gave with the message, for this window. The other is made and deleted here.
     unsafe {
         if GetClientRect(window, &raw mut area).is_ok() {
             let from = CreateCompatibleDC(Some(to));
             let before = SelectObject(from, bitmap);
+            // Without it the window is empty until the page draws again, half a second at most.
             let _ = BitBlt(to, 0, 0, area.right, area.bottom, Some(from), 0, 0, SRCCOPY);
             // Windows puts the copy off, and who takes a picture of the window then gets it empty. Reading a pixel back waits for it.
             // A flush does not. `crates/app/drive-covered.mjs` sees the difference.
             GetPixel(to, 0, 0);
             SelectObject(from, before);
+            // It was made above and is held by nobody.
             let _ = DeleteDC(from);
         }
     }

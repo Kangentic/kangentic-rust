@@ -5,10 +5,11 @@
  *   node scripts/port-chromium.mjs ready     (its browser)
  *   cargo run -p kangentic-app -- screens
  *   cargo build -p kangentic-app
- *   node crates/app/drive-covered.mjs [the program]
+ *   node crates/app/drive-covered.mjs --in-front [the program]
  *
  * It runs on a new data folder of its own. The agents are played in the page (`scripts/port-bench/played-agents.mjs`), and none starts.
- * No window of it takes the keyboard. Windows only.
+ * No window of it takes the keyboard, but they come in front of all others, and somebody who types could click one. So it plays only when it
+ * is told so with `--in-front`: `node scripts/port-ci.mjs window covered` does that on a computer of GitHub. Windows only.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -18,20 +19,26 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { environmentOf, openWindow, RESTS_UNSEEN, stopAtTheEnd, until } from '../../scripts/port-bench/app-window.mjs';
 import { sleep } from '../../scripts/port-bench/cdp.mjs';
-import { bringUp, openCover } from '../../scripts/port-bench/cover.mjs';
+import { bringUp, bringUpUnder, openCover } from '../../scripts/port-bench/cover.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
 import { BLOCK_COLORS } from '../../scripts/port-bench/page-probes.mjs';
 import { playAgents } from '../../scripts/port-bench/played-agents.mjs';
 import { SCREEN } from '../../scripts/port-bench/programs.mjs';
 import { foregroundPid, minimizeWindows, pictureOf, windowStatesOf } from '../../scripts/port-bench/system.mjs';
 
-const program = path.resolve(process.argv[2] ?? fileURLToPath(new URL('../../target/debug/kangentic-app.exe', import.meta.url)));
+const words = process.argv.slice(2);
+if (!words.includes('--in-front')) {
+  console.error('Its windows come in front of all others. Play it where nobody works, on GitHub, or say --in-front.');
+  process.exit(2);
+}
+const program = path.resolve(words.find((word) => word !== '--in-front') ?? fileURLToPath(new URL('../../target/debug/kangentic-app.exe', import.meta.url)));
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'drive-covered-'));
 const data = path.join(home, 'data');
 fs.mkdirSync(data);
 fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({ windowBounds: { x: 60, y: 40, width: 1000, height: 700 }, windowMaximized: false }));
 const env = { ...environmentOf(data), ...RESTS_UNSEEN };
-const say = (text) => console.log(text);
+let lastSaid = 'the start';
+const say = (text) => { lastSaid = text; console.log(text); };
 /** A page that has just come draws for ten seconds, and one that was seen rests after one. */
 const LONGEST_UNTIL_REST_MS = 20_000;
 /** The picture of a page that rested goes after half a second at the latest. */
@@ -42,7 +49,8 @@ const NEW_STATE = [0, 120, 255];
 let app = null;
 let cover = null;
 let passed = false;
-let tookKeyboard = false;
+/** What was said last when a window of the app had the keyboard. Nobody else's program is named. */
+let tookKeyboard = null;
 
 /** What the page hears of its window, how often it draws in half a second, and how often a clock of 50 ms rings. */
 const drawing = () => app.page.evaluate(() => new Promise((resolve) => {
@@ -180,6 +188,8 @@ async function aPaneWorksForItsAgent() {
 async function theNewestStateIsThereAtOnce(window) {
   await colorField(NEW_STATE);
   assert.ok(pixelsOf(window, OLD_STATE) > 10_000, 'it is not drawn yet');
+  // Somebody at the computer may have put a window of their own over both.
+  bringUpUnder(cover, window);
   cover.close();
   cover = null;
   const seenAt = performance.now();
@@ -195,6 +205,18 @@ async function theNewestStateIsThereAtOnce(window) {
   await draws('when it is seen again');
   say(`the old picture stood for ${Math.round(oldFor)} ms`);
   say('uncovered it shows the newest state at once, and it was never empty');
+}
+
+/** Another program can put the window in front of its cover, and nobody types into it. Then no cover goes and no window takes the front. */
+async function raisedItDrawsAgain(window) {
+  bringUp(window);
+  cover = openCover(window);
+  await rests('under a cover that stays');
+  bringUp(window);
+  await draws('when it lies over its cover');
+  cover.close();
+  cover = null;
+  say('put in front of its cover without the keyboard it draws again');
 }
 
 async function minimizedAndBackUnderTheCover(window) {
@@ -214,7 +236,7 @@ async function minimizedAndBackUnderTheCover(window) {
   say('minimized under a cover it rests on, and it is back when it is restored');
 }
 
-const watching = setInterval(() => { tookKeyboard ||= app !== null && foregroundPid() === app.pid; }, 20);
+const watching = setInterval(() => { if (app !== null && foregroundPid() === app.pid) tookKeyboard ??= lastSaid; }, 20);
 try {
   const projectId = await openWithPlayedAgents();
   const window = windowStatesOf(app.pid).find((one) => one.isVisible && one.hasTitle);
@@ -223,10 +245,11 @@ try {
   await allElseGoesOn(projectId);
   await aPaneWorksForItsAgent();
   await theNewestStateIsThereAtOnce(window);
+  await raisedItDrawsAgain(window);
   await minimizedAndBackUnderTheCover(window);
   await app.close();
   app = null;
-  assert.ok(!tookKeyboard, 'no window of it took the keyboard');
+  assert.equal(tookKeyboard, null, 'a window of it had the keyboard after this was said');
   passed = true;
 } catch (error) {
   if (app) await app.picture(path.join(home, 'failed.png')).catch(() => {});
