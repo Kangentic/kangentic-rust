@@ -369,13 +369,15 @@ pub fn app_here() -> Option<Rc<dyn ProgramApp>> {
 #[cfg(test)]
 pub fn end_here_for_the_update(after: After) {
     if let Some(app) = HERE.with_borrow(std::rc::Weak::upgrade) {
-        app.end_for_the_update(after);
+        app.news.engine.end_the_app(after);
     }
 }
 
-/// Whether the end of the app would cut a session off, or keep it from its start.
-fn runs(status: &SessionStatus) -> bool {
-    matches!(status, SessionStatus::Running | SessionStatus::Queued)
+/// Whether the core ends with its window: an update waits for that, and the end cuts no session off and keeps none from
+/// its start.
+fn may_end_now(update_waits: bool, mut sessions: impl Iterator<Item = SessionStatus>) -> bool {
+    let runs = |status| matches!(status, SessionStatus::Running | SessionStatus::Queued);
+    update_waits && !sessions.any(runs)
 }
 
 /// Work of the desk's thread, as the crates of the program ask for it.
@@ -1244,11 +1246,10 @@ impl CoreApp {
     /// The core goes on without its window, so an update that is installed at the end would wait for days. With no window
     /// and nothing that runs, this is the end.
     fn may_end_for_an_update(&self) -> bool {
-        self.news.engine.waits_for_the_end()
-            && !self.agents.as_ref().is_some_and(|agents| {
-                let sessions = agents.sessions.list_sessions();
-                sessions.iter().any(|session| runs(&session.status))
-            })
+        let agents = self.agents.as_ref();
+        let sessions = agents.map(|agents| agents.sessions.list_sessions());
+        let states = sessions.into_iter().flatten().map(|session| session.status);
+        may_end_now(self.news.engine.waits_for_the_end(), states)
     }
 
     /// The computer sleeps only once the time is on the disk.
@@ -1661,10 +1662,12 @@ mod tests {
 
     #[test]
     fn an_app_without_a_window_goes_on_only_for_what_runs() {
-        assert!(runs(&SessionStatus::Running));
-        assert!(runs(&SessionStatus::Queued));
-        assert!(!runs(&SessionStatus::Suspended));
-        assert!(!runs(&SessionStatus::Exited));
+        use SessionStatus::{Exited, Queued, Running, Suspended};
+        assert!(may_end_now(true, [].into_iter()));
+        assert!(may_end_now(true, [Suspended, Exited].into_iter()));
+        assert!(!may_end_now(true, [Exited, Running].into_iter()));
+        assert!(!may_end_now(true, [Queued].into_iter()));
+        assert!(!may_end_now(false, [].into_iter()));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 //! A whole update with a server in memory, real files and programs that only note what they were asked.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -41,12 +41,12 @@ impl Server {
     }
 }
 
-struct Pieces(Vec<Vec<u8>>);
+struct Pieces(VecDeque<Vec<u8>>);
 
 #[async_trait]
 impl Body for Pieces {
     async fn piece(&mut self) -> Result<Option<Vec<u8>>, Lost> {
-        Ok((!self.0.is_empty()).then(|| self.0.remove(0)))
+        Ok(self.0.pop_front())
     }
 }
 
@@ -92,6 +92,7 @@ struct World {
     server: Arc<Server>,
     programs: Arc<FakePrograms>,
     system: Platform,
+    processor: &'static str,
     events: Rc<RefCell<Vec<String>>>,
     ends: Rc<RefCell<Vec<After>>>,
 }
@@ -107,6 +108,7 @@ impl World {
             server: Arc::default(),
             programs: Arc::new(programs),
             system,
+            processor: "x86_64",
             events: Rc::default(),
             ends: Rc::default(),
         }
@@ -143,7 +145,7 @@ impl World {
             here: Here {
                 version: "1.0.0".to_owned(),
                 system: self.system,
-                processor: "x86_64",
+                processor: self.processor,
                 kernel: "22.0.0".to_owned(),
                 program: self.program(),
                 resources: self.folder.path().to_owned(),
@@ -274,6 +276,92 @@ async fn a_package_with_another_hash_is_thrown_away() {
         .await;
 }
 
+#[tokio::test]
+async fn a_newer_release_takes_the_place_of_a_kept_package() {
+    LocalSet::new()
+        .run_until(async {
+            let world = World::with_update();
+            updated(&world.engine()).await.unwrap();
+            let text = feed("3.0.0", "app_3_amd64.deb", b"newer");
+            world.server.has(&format!("{PLACE}latest-linux.yml"), text);
+            world
+                .server
+                .has(&format!("{PLACE}app_3_amd64.deb"), "newer");
+            updated(&world.engine()).await.unwrap();
+            assert!(!world.pending().join("app_2_amd64.deb").exists());
+            let kept = std::fs::read(world.pending().join("app_3_amd64.deb"));
+            assert_eq!(kept.unwrap(), b"newer");
+        })
+        .await;
+}
+
+#[tokio::test]
+async fn an_rpm_for_arm_is_taken_on_such_a_computer_and_a_lost_one_is_told() {
+    LocalSet::new()
+        .run_until(async {
+            let world = World {
+                processor: "aarch64",
+                ..World::with_update()
+            };
+            std::fs::write(world.folder.path().join(KIND_FILE), "rpm").unwrap();
+            let name = "app-2.arm64.rpm";
+            let text = feed("2.0.0", name, PACKAGE);
+            let url = format!("{PLACE}latest-linux-arm64.yml");
+            world.server.has(&url, text);
+            let engine = world.engine();
+            let lost = updated(&engine).await.unwrap_err();
+            let known = format!("Cannot download \"{PLACE}{name}\", status 404: ");
+            assert_eq!(lost, known);
+            world.server.has(&format!("{PLACE}{name}"), PACKAGE);
+            updated(&engine).await.unwrap();
+            assert!(world.pending().join(name).is_file());
+        })
+        .await;
+}
+
+#[tokio::test]
+async fn a_feed_without_an_end_is_given_up() {
+    let net = Server::default();
+    let endless = vec![b' '; 10 * 1024 * 1024 + 1];
+    net.has(&format!("{PLACE}latest.yml"), endless);
+    let place = crate::feed::Place::Folder(Url::parse(PLACE).unwrap());
+    let refused = latest(&net, &place, "latest.yml", "1").await.unwrap_err();
+    assert!(
+        refused.message.contains("The update info does not end"),
+        "{refused}"
+    );
+}
+
+/// The app can end while the server or the installer is at work.
+#[tokio::test]
+async fn an_app_that_is_gone_hears_nothing_more() {
+    LocalSet::new()
+        .run_until(async {
+            let world = World::with_update();
+            let engine = world.engine();
+            let check = engine.check_for_updates();
+            drop(engine);
+            check.await.unwrap();
+            assert_eq!(world.events(), ["checking"]);
+
+            let engine = world.engine();
+            updated(&engine).await.unwrap();
+            world.events();
+            engine.quit_and_install();
+            drop(engine);
+            for _ in 0..200 {
+                if !world.programs.asked.lock().unwrap().is_empty() {
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            assert_eq!(*world.ends.borrow(), []);
+            assert_eq!(world.events(), [""; 0]);
+        })
+        .await;
+}
+
 /// Another program of the user can write into that folder.
 #[tokio::test]
 async fn a_kept_package_that_was_changed_is_downloaded_again() {
@@ -380,6 +468,54 @@ async fn the_end_of_the_app_installs_what_waits_when_the_setting_says_so() {
             // As paths, because a test may write the parts of one another way.
             let expected = world.pending().join("App-Setup-2.exe");
             assert_eq!(Path::new(installer), expected);
+        })
+        .await;
+}
+
+#[tokio::test]
+async fn an_installer_that_does_not_start_at_the_end_is_told() {
+    LocalSet::new()
+        .run_until(async {
+            let world = on_windows("One");
+            let programs = FakePrograms {
+                signers: signed(&world, "One"),
+                starts_nothing: true,
+                ..FakePrograms::default()
+            };
+            let world = World {
+                programs: Arc::new(programs),
+                ..world
+            };
+            let engine = world.engine();
+            updated(&engine).await.unwrap();
+            world.events();
+            engine.install_at_the_end();
+            let events = world.events();
+            assert_eq!(events.len(), 1, "{events:?}");
+            assert!(events[0].starts_with("error "), "{events:?}");
+        })
+        .await;
+}
+
+#[tokio::test]
+async fn an_update_that_macos_cannot_unpack_is_never_installed() {
+    LocalSet::new()
+        .run_until(async {
+            let full = Ended {
+                code: Some(1),
+                errors: "ditto: No space left on device".to_owned(),
+                ..Ended::default()
+            };
+            let programs = FakePrograms {
+                ends: [("/usr/bin/ditto", full)].into(),
+                ..FakePrograms::default()
+            };
+            let world = World::new(Platform::MacOs, programs);
+            world.release("latest-mac.yml", "App-2-x64-mac.zip");
+            let engine = world.engine();
+            let refused = updated(&engine).await.unwrap_err();
+            assert!(refused.starts_with("Cannot unpack the update"), "{refused}");
+            assert!(!engine.waits_for_the_end());
         })
         .await;
 }

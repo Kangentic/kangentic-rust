@@ -85,13 +85,7 @@ impl Body for Arriving {
 
 fn client() -> Result<Client, reqwest::Error> {
     let settings = Arc::new(Matcher::from_system());
-    let proxy = Proxy::custom(move |url| {
-        if url.host_str().is_some_and(is_this_computer) {
-            return None;
-        }
-        let asked: http::Uri = url.as_str().parse().ok()?;
-        Some(settings.intercept(&asked)?.uri().to_string())
-    });
+    let proxy = Proxy::custom(move |url| proxy_for(&settings, url));
     Client::builder()
         .user_agent("electron-builder")
         .proxy(proxy)
@@ -99,6 +93,14 @@ fn client() -> Result<Client, reqwest::Error> {
         .read_timeout(SILENCE)
         .redirect(redirect::Policy::limited(REDIRECTS))
         .build()
+}
+
+fn proxy_for(settings: &Matcher, url: &Url) -> Option<String> {
+    if url.host_str().is_some_and(is_this_computer) {
+        return None;
+    }
+    let asked: http::Uri = url.as_str().parse().ok()?;
+    Some(settings.intercept(&asked)?.uri().to_string())
 }
 
 /// A browser asks no proxy for these, whatever the settings say.
@@ -117,7 +119,17 @@ fn lost(error: &reqwest::Error) -> Lost {
         .iter()
         .filter_map(|cause| cause.downcast_ref::<std::io::Error>())
         .find_map(|cause| name_of(cause.kind()));
-    Lost(if error.is_redirect() {
+    let (is_circle, is_late) = (error.is_redirect(), error.is_timeout());
+    Lost(name_by(is_circle, is_late, &texts, system))
+}
+
+fn name_by(
+    is_circle: bool,
+    is_late: bool,
+    texts: &str,
+    system: Option<&'static str>,
+) -> &'static str {
+    if is_circle {
         "ERR_TOO_MANY_REDIRECTS"
     } else if texts.contains("dns error") {
         "ERR_NAME_NOT_RESOLVED"
@@ -125,11 +137,11 @@ fn lost(error: &reqwest::Error) -> Lost {
         "ERR_CERT_INVALID"
     } else if let Some(system) = system {
         system
-    } else if error.is_timeout() {
+    } else if is_late {
         "ERR_TIMED_OUT"
     } else {
         "ERR_FAILED"
-    })
+    }
 }
 
 fn name_of(kind: ErrorKind) -> Option<&'static str> {
@@ -226,6 +238,46 @@ mod tests {
         ] {
             assert_eq!(name_of(kind), name);
         }
+    }
+
+    #[test]
+    fn what_no_system_error_explains_is_told_by_its_text() {
+        let reset = Some("ERR_CONNECTION_RESET");
+        for (circle, late, texts, system, name) in [
+            (true, false, "", None, "ERR_TOO_MANY_REDIRECTS"),
+            (
+                false,
+                false,
+                "dns error\nno such host",
+                reset,
+                "ERR_NAME_NOT_RESOLVED",
+            ),
+            (
+                false,
+                false,
+                "invalid peer certificate: Expired",
+                None,
+                "ERR_CERT_INVALID",
+            ),
+            (false, true, "", reset, "ERR_CONNECTION_RESET"),
+            (false, true, "", None, "ERR_TIMED_OUT"),
+            (false, false, "", None, "ERR_FAILED"),
+        ] {
+            assert_eq!(name_by(circle, late, texts, system), name, "{texts}");
+        }
+    }
+
+    #[test]
+    fn another_computer_is_reached_by_the_proxy_of_the_settings() {
+        let settings = Matcher::builder()
+            .all("http://proxy.example.com:3128")
+            .no("intern.example.com")
+            .build();
+        let proxy = |url: &str| proxy_for(&settings, &Url::parse(url).unwrap());
+        let own = Some("http://proxy.example.com:3128/".to_owned());
+        assert_eq!(proxy("https://github.com/a?b=c"), own);
+        assert_eq!(proxy("https://intern.example.com/a"), None);
+        assert_eq!(proxy("http://localhost:1/a"), None);
     }
 
     #[test]

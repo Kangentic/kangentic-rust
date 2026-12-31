@@ -210,11 +210,10 @@ mod tests {
 
     #[test]
     fn an_update_that_somebody_else_signed_is_refused() {
-        // The same program answers both questions, so the second one is refused here.
         let designated = format!("# designated => {OWN}\n");
         let own = ended(0, &designated, "Executable=/Applications/App.app/a");
         let programs = FakePrograms {
-            ends: [("/usr/bin/codesign", own)].into(),
+            ends: [("/usr/bin/codesign", own.clone())].into(),
             ..unpacks(&["App.app"])
         };
         let (folder, ready) = prepared(&programs);
@@ -227,6 +226,21 @@ mod tests {
             new.display()
         );
         assert_eq!(asked[2..], [check]);
+
+        let words = "code failed to satisfy specified code requirement(s)";
+        let another = ended(3, "", &format!("test-requirement: {words}\n"));
+        let programs = FakePrograms {
+            ends: [("/usr/bin/codesign", own)].into(),
+            ends_for: Some(("--verify", another)),
+            ..unpacks(&["App.app"])
+        };
+        let refused = prepared(&programs).1.unwrap_err();
+        let known = "Code signature of the update did not pass validation";
+        assert_eq!(refused.message, format!("{known}: {words}"));
+        assert_eq!(
+            refused.code.as_deref(),
+            Some("ERR_UPDATER_INVALID_SIGNATURE")
+        );
 
         let own = "/x/App.app: code object is not signed at all";
         let programs = FakePrograms {

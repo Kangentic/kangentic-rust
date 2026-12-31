@@ -169,6 +169,65 @@ mod tests {
         assert!(!InstallPrograms.is_read_only(folder.path()));
     }
 
+    /// A program of the system that only prints, and the words it needs for that.
+    fn prints(text: &str) -> (&'static str, Vec<String>) {
+        if cfg!(windows) {
+            ("cmd.exe", vec!["/c".to_owned(), format!("echo {text}")])
+        } else {
+            ("sh", vec!["-c".to_owned(), format!("echo '{text}'")])
+        }
+    }
+
+    // runs-here: a shell of the system prints one word, and ends by itself.
+    #[test]
+    fn a_program_of_the_system_runs_to_its_end_and_a_missing_one_is_told() {
+        let (shell, words) = prints("hello");
+        assert!(InstallPrograms.has(shell));
+        let ended = InstallPrograms.run(shell, &words).unwrap();
+        assert_eq!((ended.code, ended.output.trim()), (Some(0), "hello"));
+        assert_eq!(ended.errors, "");
+        assert!(!InstallPrograms.has("no-program-has-this-name"));
+        let missing = InstallPrograms.run("no-program-has-this-name", &[]);
+        assert_eq!(missing.unwrap_err().kind(), io::ErrorKind::NotFound);
+    }
+
+    // runs-here: a shell of the system writes one file, and ends by itself.
+    #[test]
+    fn an_installer_goes_on_by_itself() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("done");
+        let (shell, mut words) = prints("done");
+        let last = words.last_mut().unwrap();
+        *last = if cfg!(windows) {
+            // Without quotes, which this shell and Rust write in two ways. The folder has no space in its name.
+            format!("{last}>{}", file.display())
+        } else {
+            format!("{last} > '{}'", file.display())
+        };
+        let shell = found(shell, &search_path()).unwrap();
+        InstallPrograms.start(&shell, &words).unwrap();
+        for _ in 0..1000 {
+            if std::fs::read_to_string(&file).is_ok_and(|text| text.trim() == "done") {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("it wrote nothing");
+    }
+
+    #[test]
+    fn the_computer_says_who_uses_it_and_who_signed_a_program() {
+        let folder = tempfile::tempdir().unwrap();
+        assert!(InstallPrograms.can_write(folder.path()));
+        let nobodys = folder.path().join("program");
+        std::fs::write(&nobodys, "text").unwrap();
+        assert!(InstallPrograms.signer_of(&nobodys).is_err());
+        let path = InstallPrograms.variable("PATH").unwrap();
+        assert!(!path.is_empty());
+        assert_eq!(InstallPrograms.variable("NO_VARIABLE_HAS_THIS_NAME"), None);
+        assert_eq!(InstallPrograms.user(), platform::user());
+    }
+
     #[test]
     fn the_kernel_has_a_version_that_can_be_compared() {
         let version = kernel_version();
