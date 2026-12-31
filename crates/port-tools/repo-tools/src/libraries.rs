@@ -424,8 +424,20 @@ fn forget(folder: &Path) {
     let _ = fs::remove_dir_all(folder);
 }
 
+/// A file that this process has locked.
+struct Held(File);
+
+impl Drop for Held {
+    /// Closing the file is not enough on Linux and macOS. A process that this one starts just now has a copy of it until it
+    /// runs its program, and the next who asks would find it still locked.
+    fn drop(&mut self) {
+        // Closing the file lets go of it too, a moment later.
+        let _ = self.0.unlock();
+    }
+}
+
 /// The locks that Cargo takes for a build in each of these folders. `None` when a build has one.
-fn locked(folders: &[PathBuf]) -> Result<Option<Vec<File>>, ToolError> {
+fn locked(folders: &[PathBuf]) -> Result<Option<Vec<Held>>, ToolError> {
     let mut locks = Vec::new();
     for folder in folders {
         let path = folder.join(".cargo-lock");
@@ -433,7 +445,7 @@ fn locked(folders: &[PathBuf]) -> Result<Option<Vec<File>>, ToolError> {
         let file = how.write(true).create(true).truncate(false).open(&path);
         let file = file.map_err(of_file(&path))?;
         match file.try_lock() {
-            Ok(()) => locks.push(file),
+            Ok(()) => locks.push(Held(file)),
             Err(TryLockError::WouldBlock) => return Ok(None),
             Err(TryLockError::Error(error)) => return Err(of_file(&path)(error)),
         }
@@ -630,6 +642,18 @@ mod tests {
         // What the first one left is no hindrance.
         assert!(fill_from(written).is_ok());
         assert!(target.join(NOTES).join("one/lib").exists());
+    }
+
+    /// A process that starts just then has a copy of the file for a moment, and nobody could keep or take meanwhile.
+    #[test]
+    fn a_copy_of_the_file_does_not_keep_the_lock() {
+        let folder = tempfile::tempdir().unwrap();
+        let folders = [folder.path().to_owned()];
+        let first = locked(&folders).unwrap().unwrap();
+        let _copy = first[0].0.try_clone().unwrap();
+        assert!(locked(&folders).unwrap().is_none());
+        drop(first);
+        assert!(locked(&folders).unwrap().is_some());
     }
 
     #[test]
