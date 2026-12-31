@@ -301,7 +301,7 @@ the whole check is called `Result` then, and a part has no such job. So neither 
 `window` opens the app's real window, with the ready-made Chromium that draws it, and plays the parts that `names` has. `system=linux` does it in the test container, and
 `system=windows` on the desktop of the computer itself, with the parts in the head of `scripts/port-ci/window.mjs`. Linux builds the page for Windows with the
 script of the pull request, without the program. The part `front` starts and restarts the app minimized while no window is in front, and fails when the app gets the
-front or hears a key. It plays only when it is named. On Linux it plays `drive` without a name. The head of `scripts/port-box/window.mjs` says what each part does. `package` as the only name builds the deb and the rpm in place of that, installs them on four systems and opens one.
+front or hears a key. It plays only when it is named. Without a name `window` plays `drive` on Linux. The head of `scripts/port-box/window.mjs` says what each part does. `package` as the only name builds the deb and the rpm in place of that, installs them on four systems and opens one.
 The pictures stay at the run for three days. No pull request starts either, because one part takes longer than the whole check may.
 
 `proof` shows that end to end files in Rust can take the place of those in TypeScript. [The Rust app](rust-app.md) says what it plays. Three jobs

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { storyOf, wasLeft } from '../../scripts/port-bench/front-watch.mjs';
+import { inFrontNow, storyOf, wasLeft } from '../../scripts/port-bench/front-watch.mjs';
 
 const windowOf = (title: string, isMinimized = false) => ({ handle: 1, pid: 40, program: 'one.exe', title, className: 'Form', isThere: true, isVisible: true, isMinimized });
 const there = { isThere: true, isVisible: true, isMinimized: false };
@@ -14,6 +14,19 @@ describe('who had the front of the screen', () => {
     expect(wasLeft(change({ ...there, isMinimized: true }, 0, true))).toBe(false);
     expect(wasLeft(change(null))).toBe(true);
     for (const gone of [{ isThere: false }, { isVisible: false }, { isMinimized: true }]) expect(wasLeft(change({ ...there, ...gone })), JSON.stringify(gone)).toBe(true);
+  });
+
+  it('is said once for each window, and once more when a window without an owner gets one', () => {
+    const nameless = { ...windowOf(''), pid: 0 };
+    const app = windowOf('the app');
+    const never = () => { throw new Error('it is known already'); };
+    expect(inFrontNow(undefined, 0, never)).toBeNull();
+    expect(inFrontNow(null, 0, never)).toBeNull();
+    expect(inFrontNow(null, 1, () => nameless)).toBe(nameless);
+    expect(inFrontNow(nameless, 1, () => ({ ...nameless }))).toBe(nameless);
+    expect(inFrontNow(nameless, 1, () => app)).toBe(app);
+    expect(inFrontNow(app, 1, never)).toBe(app);
+    expect(inFrontNow(app, 0, never)).toBeNull();
   });
 
   it('is told in order, with both windows and the steps of the script', () => {

@@ -17,7 +17,8 @@
 //   front    crates/app/drive-front.mjs: a minimized window, opened again and again, never takes the keyboard. It plays only when it is named,
 //            because its program with the tools for developers takes minutes to build, and last of all
 //
-// The page is built before: `node scripts/port-ci/page.mjs app crates/app/screens`. None of the parts starts an agent. Only `hand` and `front`
+// The pages are built before, by `cargo run -p kangentic-app -- screens`. The workflows build them on Linux without the program, with
+// `page.mjs app` and the example `build-page` of the viewer. None of the parts starts an agent. Only `hand` and `front`
 // take the mouse and the keyboard, and `front` hides the windows of others, on a computer of GitHub alone. Each opens its
 // windows one after the other. On a computer of GitHub all but `hand` play with a large screen and another program in front (`window-hand/at-a-desk.mjs`).
 import path from 'node:path';

@@ -93,6 +93,22 @@ async fn one_that_never_answers_ends_the_wait_in_time() {
     assert!(started.elapsed() < Duration::from_secs(8));
 }
 
+/// It began to run and ended before it had its role, so nobody answers and nobody starts it again.
+// runs-here: no program starts
+#[tokio::test]
+async fn one_that_never_comes_ends_the_wait_in_time() {
+    let folder = DataFolder::new();
+    let guard = folder.guard();
+    let wait = Duration::from_millis(300);
+    let missing = soon(find_or_start(&guard, Role::Core, wait, || Ok(())))
+        .await
+        .err();
+    assert!(
+        matches!(missing, Some(LinkError::NotRunning { role: Role::Core })),
+        "{missing:?}"
+    );
+}
+
 /// Windows looks for viruses in a new program before it lets it run, and that can take longer than the wait.
 // runs-here: the core is a task of this test, and no program starts
 #[tokio::test]
