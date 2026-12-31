@@ -8,7 +8,7 @@
  *   node crates/app/drive-covered.mjs [the program]
  *
  * It runs on a new data folder of its own. The agents are played in the page (`scripts/port-bench/played-agents.mjs`), and none starts.
- * No window of it takes the keyboard. Windows only: X11 tells Chromium itself what is covered.
+ * No window of it takes the keyboard. Windows only.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -65,6 +65,18 @@ function pixelsOf(window, [red, green, blue]) {
   return count;
 }
 
+/** The colors that most of the window's picture has, for a check that failed. */
+function colorsOf(window) {
+  const { pixels, width, height } = pictureOf(window);
+  const counts = new Map();
+  for (let at = 0; at < pixels.length; at += 4) {
+    const color = `${pixels[at + 2]},${pixels[at + 1]},${pixels[at]}`;
+    counts.set(color, (counts.get(color) ?? 0) + 1);
+  }
+  const most = [...counts].sort((one, other) => other[1] - one[1]).slice(0, 8);
+  return `${width}x${height}: ${most.map(([color, count]) => `${color} (${count})`).join(', ')}`;
+}
+
 /** A field over a part of the board that shows the newest state as a color, and a mark that turns. */
 const addField = (color) => {
   const field = document.createElement('div');
@@ -105,6 +117,7 @@ async function aPartOfItIsEnough(window) {
   const inPart = await drawing();
   assert.equal(inPart.state, 'visible');
   assert.ok(inPart.frames > 5, JSON.stringify(inPart));
+  assert.ok(pixelsOf(window, OLD_STATE) > 10_000, `the field is in the picture of a window that draws: ${colorsOf(window)}`);
   say('a window that is covered in part draws on');
 }
 
@@ -114,7 +127,7 @@ async function itRestsBehindItsPicture(window) {
   const resting = await drawing();
   assert.equal(resting.frames, 0);
   assert.ok(resting.rings >= 9, `a clock goes on: ${resting.rings} of 10`);
-  assert.ok(pixelsOf(window, OLD_STATE) > 10_000, 'the window keeps its picture, for the taskbar and for whoever shares it');
+  assert.ok(pixelsOf(window, OLD_STATE) > 10_000, `the window keeps its picture, for the taskbar and for whoever shares it: ${colorsOf(window)}`);
   say('covered whole it draws nothing, keeps its picture, and its clocks go on');
 }
 

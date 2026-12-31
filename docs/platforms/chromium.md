@@ -53,13 +53,14 @@ background, such as a preview (`keep_drawing` in `crates/main/browser/app-window
 A window that others cover whole rests the same way, a second after it was covered. One that has just opened first draws for ten seconds. Chromium cannot say by itself that the page is
 covered: it looks at top windows alone, and the page's window lies inside the app's. So the app finds out (`system/windows/covered.rs` of `app-window`):
 
-- **When it looks.** Windows says when a window comes, goes, moves or takes the front, and nothing asks in between. Where a window lies is only heard of programs that cover one of ours.
+- **When it looks.** Windows says when a window comes, goes, moves or takes the front, and nothing asks in between. That a window moved is only heard of
+  programs with a window in front of ours. While such a program moves its windows all the time, the app looks every 150 ms at most.
 - **What covers.** The same as in Chromium: a window that is solid, no menu, and not see-through. The one with the keyboard is never covered. In doubt a window is seen.
 - **Another desktop and the lock screen** count as covered.
 - **Its picture stays.** Chromium empties the window of a page that it hides. So a picture of the page is laid over it before (`win32/picture.rs` of `chromium`), for the taskbar's preview and for
   whoever shares the window. It goes when the page has drawn again, or after half a second.
 
-On Linux nothing of this runs: X11 tells Chromium itself which window is covered. A script of ours that works in a covered window sets `KANGENTIC_DRIVEN_DRAWS=1`. Only a browser with the feature `driven` reads it.
+On Linux nothing of this runs. A script of ours that works in a covered window sets `KANGENTIC_DRAWS_COVERED=1`, and the page draws on there.
 
 ## The side buttons of the mouse
 

@@ -40,7 +40,7 @@ const FIRST_COVERED_FOR: Duration = Duration::from_secs(10);
 const TOGETHER: Duration = Duration::from_millis(16);
 /// How far apart two looks are while some program shows, hides or moves its windows all the time. A look takes a fifth of a millisecond.
 const APART: Duration = Duration::from_millis(150);
-/// What all programs tell. Where a window lies is only asked of those that cover one.
+/// What all programs tell. Where a window lies is only asked of those with one in front of ours.
 const TOLD: [(u32, u32); 6] = [
     (EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND),
     (EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZEEND),
@@ -95,8 +95,9 @@ impl Watched {
 
 thread_local! {
     static WATCHED: RefCell<HashMap<isize, Watched>> = RefCell::default();
-    /// The programs whose windows cover one of ours, with what tells of their places.
-    static COVERING: RefCell<HashMap<u32, HWINEVENTHOOK>> = RefCell::default();
+    /// The programs with a window in front of one of ours, and what tells of their places. A window that grows until it covers ours
+    /// tells nothing else.
+    static IN_FRONT: RefCell<HashMap<u32, HWINEVENTHOOK>> = RefCell::default();
     static TIMER: Cell<usize> = const { Cell::new(0) };
     /// When the timer rings for what Windows has said.
     static RINGS_AT: Cell<Option<Instant>> = const { Cell::new(None) };
@@ -192,7 +193,7 @@ fn look() {
         left: WATCHED.with(|all| all.borrow().keys().copied().collect()),
         above: Vec::new(),
         sights: Vec::new(),
-        covering: Vec::new(),
+        in_front: Vec::new(),
     };
     // It ends with an error when `next` has seen enough.
     // SAFETY: `seen` outlives the call, and `next` takes it for what it is.
@@ -218,7 +219,7 @@ fn look() {
             again = again.into_iter().chain(wait).min();
         }
     });
-    listen_to(&seen.covering);
+    listen_to(&seen.in_front);
     if let Some(wait) = again {
         look_in(wait.max(TOGETHER));
     }
@@ -230,9 +231,9 @@ fn look() {
 
 /// Hears of each place that the windows of these programs take, and of no other.
 fn listen_to(programs: &[u32]) {
-    COVERING.with(|covering| {
-        let mut covering = covering.borrow_mut();
-        covering.retain(|program, hook| {
+    IN_FRONT.with(|in_front| {
+        let mut in_front = in_front.borrow_mut();
+        in_front.retain(|program, hook| {
             let stays = programs.contains(program);
             if !stays {
                 // One of a program that has ended is gone already.
@@ -243,7 +244,7 @@ fn listen_to(programs: &[u32]) {
         });
         for program in programs {
             let place = EVENT_OBJECT_LOCATIONCHANGE;
-            covering
+            in_front
                 .entry(*program)
                 .or_insert_with(|| hook(place, place, *program));
         }
@@ -257,7 +258,7 @@ struct Looked {
     /// Where the windows lie that cover what is behind them, and whose they are.
     above: Vec<(RECT, u32)>,
     sights: Vec<(isize, Sight)>,
-    covering: Vec<u32>,
+    in_front: Vec<u32>,
 }
 
 extern "system" fn next(window: HWND, looked: LPARAM) -> BOOL {
@@ -267,15 +268,9 @@ extern "system" fn next(window: HWND, looked: LPARAM) -> BOOL {
     if let Some(at) = looked.left.iter().position(|left| *left == number) {
         looked.left.swap_remove(at);
         let sight = sight_of(window, &looked.above);
-        if sight == Sight::Covered {
-            let ours = place_of(window).unwrap_or_default();
-            let lie_over_it = looked
-                .above
-                .iter()
-                .filter(|(place, _)| !is_empty(cut_to(ours, *place)));
-            looked
-                .covering
-                .extend(lie_over_it.map(|(_, program)| *program));
+        if sight != Sight::Away {
+            let programs = looked.above.iter().map(|(_, program)| *program);
+            looked.in_front.extend(programs);
         }
         looked.sights.push((number, sight));
     }

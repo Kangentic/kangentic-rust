@@ -194,6 +194,7 @@ A store is a `GlobalSignal` with a plain struct in it, and its logic is methods 
 | `KANGENTIC_BG_SHELL_WATCHER` | The app | Turns the watcher of background shells off. See [Background shells](../architecture/activity/background-shells.md) |
 | `KANGENTIC_PORT_NEWER_CONSOLE` | The app, Windows | `0` takes the console that is built into Windows in place of the one the app ships |
 | `KANGENTIC_DRIVEN_PORT` | The browser of a checkout, Windows | Opens a port for the debugging protocol. The scripts that drive a window set it. A browser for users does not know it |
+| `KANGENTIC_DRAWS_COVERED` | The app, Windows | `1` has its page draw on where other windows cover it. The scripts that drive or measure a window set it |
 | `KANGENTIC_DRIVEN_SWITCHES` | The browser of a checkout, Windows | More switches for Chromium, one in a line and without the two dashes |
 | `CEF_PATH` | `package`, and a build of the browser | The folder with Chromium |
 | `HEADED` | Tests of the original | `1` shows the Electron windows of its end to end tests |
