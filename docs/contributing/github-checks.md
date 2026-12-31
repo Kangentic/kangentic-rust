@@ -9,6 +9,8 @@ sources:
   - resource: .github/workflows/rust-part.yml
   - resource: .github/workflows/rust-nightly.yml
   - resource: .github/workflows/rust-installers.yml
+  - resource: scripts/port-moves/windows.mjs
+  - resource: scripts/port-moves/old-app.mjs
   - resource: .github/actions/rust-setup/action.yml
   - resource: scripts/port-ci.mjs
   - resource: scripts/port-ci/steps.mjs
@@ -145,16 +147,22 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
 ## The installers
 
 `rust-installers.yml` runs by hand only. It builds the installers of Windows, macOS and Linux, opens each and compares its files with
-the list. Nobody signs them, and they stay at the run for a week. A job on Linux builds the page for Windows and macOS.
+the list. They stay at the run for a week. Those of Windows are signed by a certificate that the computer makes for itself and nobody else trusts, and the build fails on a
+file without a signature or a timestamp. A job on Linux builds the page for Windows and macOS.
 The program comes in parts there, because as one piece it needs 12 to 16 GB to build and the Macs of GitHub have 7. It starts a little later so.
 
 It also shows that people with 0.74.0 get the Rust app. `scripts/port-old-app.mjs` builds 0.74.0 with the name and the ID of the port, and the
-Linux packages are built once more with the next version. Then `node scripts/port-box.mjs moves` installs the old app in a container of each system,
+packages of Linux and Windows are built once more with the next version. Then `node scripts/port-box.mjs moves` installs the old app in a container of each system,
 fills it with a paused task, a sign-in and a paired phone, and lets it update itself. The Rust app has to open by itself with all of that, and
-nothing of the old app may be left. No agent and no link to a phone starts there, so the files of the phone are only compared.
+nothing of the old app may be left. No agent and no link to a phone starts in the installed app. So a small program of its own, `phone_after_update`, opens the keys
+that the update left, and the same phone connects to it with no new pairing. On Ubuntu 22.04 and Debian 12 that program does not start, because it is
+built on Ubuntu 24.04.
 
-The same run installs the packages of this version and lets them update themselves to the next one. No package of the port says where its updates
-are, so the script writes that file beside the installed app, with an address of the container itself.
+`node scripts/port-moves/windows.mjs` does the same on GitHub's computer with Windows, and nowhere else, because it installs programs. It reads the window as a
+screen reader does. It also looks at the signature of each installed file, and at the end takes the Rust app away and installs 0.74.0 again.
+
+Both also install this version and let it update itself to the next one. No package of the port says where its updates
+are, so the script writes that file beside the installed app, with an address of the computer itself.
 
 It asks for whom they are:
 

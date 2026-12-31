@@ -7,6 +7,8 @@ mod chromium;
 mod libraries;
 mod linux;
 pub mod names;
+mod signing;
+mod windows;
 
 use std::collections::BTreeMap;
 use std::env::consts::{ARCH, EXE_SUFFIX, OS};
@@ -17,7 +19,7 @@ use std::process::{Command, ExitCode, Stdio};
 
 use kangentic_crash_reports::address_for_a_build;
 use kangentic_program::identity::{
-    APP_ID, COMMAND, PRODUCT, PUBLISHER, TITLE, UPDATES, program_on,
+    APP_ID, APPLE_TEAM, COMMAND, PRODUCT, PUBLISHER, TITLE, UPDATES, program_on,
 };
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -32,6 +34,7 @@ use crate::shipped::{self, HOOK_PROGRAM, NOTICES, SPAWN_HELPER, Shipped, Source,
 use self::chromium::Chromium;
 use self::linux::Package;
 use self::names::{Release, check_reports};
+use self::signing::Signer;
 
 const TAURI_VERSION: &str = "2.13.1";
 
@@ -62,11 +65,14 @@ type Contents = BTreeMap<String, [u8; 32]>;
 
 /// `without_runtime`: build it although this computer has no C++ runtime that is new enough to ship.
 /// `built_screens`: take the screens and the viewer's page that `screens` made.
+/// `signed`: sign every program in it, and stop at one that has no signature in the end.
 pub fn run(
     place: &Place,
     without_runtime: bool,
     built_screens: bool,
+    signed: bool,
 ) -> Result<ExitCode, AppError> {
+    let signer = Signer::of(signed, APPLE_TEAM)?;
     let checkout = place.checkout()?;
     let tools = Tools::find(place)?;
     let target = left_out::workspace(cargo(checkout))?.target;
@@ -146,6 +152,8 @@ pub fn run(
     }
     if cfg!(windows) {
         check_libraries(&files, without_runtime)?;
+        // Before anybody looks at what is in them, because a signature is a part of the file.
+        signer.sign(checkout, &files)?;
     }
     if cfg!(target_os = "linux") {
         Chromium::take_symbols_out(&files.join(shipped::CHROMIUM_FOLDER))?;
@@ -156,6 +164,15 @@ pub fn run(
     let settings = target.join("package").join("tauri.json");
     let mut told = names_of_app();
     told["bundle"]["resources"] = resources(&files, &expected);
+    if cfg!(windows) {
+        let hooks = target.join("package").join("installer.nsh");
+        fs::write(&hooks, windows::hooks())
+            .map_err(AppError::io("cannot write the script of the installer"))?;
+        told["bundle"]["windows"] = json!({ "nsis": { "installerHooks": hooks } });
+        if let Some(command) = signer.command_of_bundler(checkout) {
+            told["bundle"]["windows"]["signCommand"] = command;
+        }
+    }
     if cfg!(target_os = "macos") {
         let shipped = made.join(shipped::CHROMIUM_PROGRAM);
         release.take(&release.built(shipped::CHROMIUM_PROGRAM), Some(&shipped))?;
@@ -190,7 +207,7 @@ pub fn run(
         release.take(&built, Some(&program))?;
         package.make(&tree, &bundles, ARCH)?;
     } else {
-        let mut bundler = tools.bundler(checkout, &settings)?;
+        let mut bundler = tools.bundler(checkout, &settings, signer)?;
         release.tell_bundler(&mut bundler);
         finish(bundler, "tauri")?;
     }
@@ -206,6 +223,9 @@ pub fn run(
         say_size("The installer", installer);
         let opened = target.join("package").join("opened");
         check_installer(&tools, installer, &opened, &expected, without_runtime)?;
+        if cfg!(windows) {
+            signer.check(checkout, &[installer, &opened])?;
+        }
     }
     release.finish()?;
     println!(
@@ -253,7 +273,12 @@ impl Tools {
         Ok(Self { tauri, opener })
     }
 
-    fn bundler(&self, checkout: &Path, settings: &Path) -> Result<Command, AppError> {
+    fn bundler(
+        &self,
+        checkout: &Path,
+        settings: &Path,
+        signer: Signer,
+    ) -> Result<Command, AppError> {
         let tauri = self
             .tauri
             .as_ref()
@@ -262,7 +287,7 @@ impl Tools {
         command.args(["build", "--ci"]);
         if cfg!(target_os = "macos") {
             command.args(["--features", "chromium-in-app"]);
-        } else {
+        } else if !signer.signs() {
             command.arg("--no-sign");
         }
         command.arg("--bundles");

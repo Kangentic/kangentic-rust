@@ -46,10 +46,11 @@ pub enum Command {
     /// Builds the screens a program holds.
     Screens(Screens),
     /// Builds the installer of this system. It can go without Microsoft's C++ runtime, for this computer only, and
-    /// with the screens that were built before, on a computer that has no `dx`.
+    /// with the screens that were built before, on a computer that has no `dx`. Signed it can be on a computer of GitHub.
     Package {
         without_runtime: bool,
         built_screens: bool,
+        signed: bool,
     },
     /// Gives back the disk that builds take, in all worktrees, or only says how much that is.
     Clean { dry_run: bool, only_here: bool },
@@ -150,7 +151,7 @@ impl Command {
             _ => {}
         }
         let (mut pages, mut unfocused, mut minimized) = (None, false, false);
-        let (mut without_runtime, mut built_screens) = (false, false);
+        let (mut without_runtime, mut built_screens, mut signed) = (false, false, false);
         let (mut dry_run, mut only_here) = (false, false);
         let (mut screens, mut like_a_person) = (Screens::Quick, false);
         // The first one counts, also when it is empty.
@@ -176,6 +177,7 @@ impl Command {
                 ("--names", Some("screens")) => screens = Screens::WithNames,
                 ("--without-runtime", Some("package")) => without_runtime = true,
                 ("--built-screens", Some("package")) => built_screens = true,
+                ("--signed", Some("package")) => signed = true,
                 ("--dry-run", Some("clean")) => dry_run = true,
                 ("--here", Some("clean")) => only_here = true,
                 ("--pages", Some("live")) => {
@@ -196,6 +198,7 @@ impl Command {
             Some("package") => Self::Package {
                 without_runtime,
                 built_screens,
+                signed,
             },
             Some("clean") => Self::Clean { dry_run, only_here },
             Some("stop") => Self::Stop,
@@ -292,18 +295,19 @@ mod tests {
             parse("screens --names").unwrap(),
             Command::Screens(Screens::WithNames)
         );
-        let package = |without_runtime, built_screens| Command::Package {
+        let package = |without_runtime, built_screens, signed| Command::Package {
             without_runtime,
             built_screens,
+            signed,
         };
-        assert_eq!(parse("package").unwrap(), package(false, false));
+        assert_eq!(parse("package").unwrap(), package(false, false, false));
         assert_eq!(
             parse("package --without-runtime").unwrap(),
-            package(true, false)
+            package(true, false, false)
         );
         assert_eq!(
-            parse("package --built-screens").unwrap(),
-            package(false, true)
+            parse("package --built-screens --signed").unwrap(),
+            package(false, true, true)
         );
         assert_eq!(parse("stop").unwrap(), Command::Stop);
         assert_eq!(parse("empty").unwrap(), Command::Empty);

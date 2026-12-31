@@ -6,12 +6,17 @@
 ; version is the same, which ends a running app and asks nobody. As in the original, an update makes no shortcut
 ; that the person took away.
 ;
-; `/P` and `/S` stay what Tauri made them.
+; It takes the place of the Electron app too: into the same folder, with the shortcuts of that app, which then lead to
+; this one. Both apps start it for an update with `--updated /S`, and with `--force-run` when the app has to open again.
+;
+; `/P` and `/S` stay what Tauri made them. `crates/app/src/package/windows.rs` defines COMMAND and OLDAPP.
 
 Var OneClick
 Var InstalledBefore
+Var OldFolder
 
 !macro NSIS_HOOK_PREFINISHPAGE
+  !define OLDAPPKEY "Software\${OLDAPP}"
   !define MUI_CUSTOMFUNCTION_GUIINIT StartOneClick
   Function StartOneClick
     ${If} $PassiveMode <> 1
@@ -23,18 +28,137 @@ Var InstalledBefore
       ${EndIf}
     ${EndIf}
   FunctionEnd
+
+  ; Where the app is already, or else where the Electron app is or would be.
+  Function ChooseFolder
+    ; Windows removes no folder that somebody stands in, and Tauri's part went into the one it chose.
+    SetOutPath $TEMP
+    ReadRegStr $OldFolder SHCTX "${OLDAPPKEY}" "InstallLocation"
+    ${If} $CmdLineInstallDir != ""
+      Return
+    ${EndIf}
+    Call GetPreviousInstallLocation
+    ${If} $PreviousInstallDir != ""
+      Return
+    ${EndIf}
+    ; Only when it is empty.
+    RMDir $INSTDIR
+    ${If} $OldFolder != ""
+      StrCpy $INSTDIR $OldFolder
+    ${Else}
+      StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${COMMAND}"
+    ${EndIf}
+  FunctionEnd
+
+  ; Looks at the programs in the folder $R1. With 1 in $R2 it ends those that run, and else it puts 1 into $R3 for one.
+  Function LookIntoFolder
+    FindFirst $R4 $R5 "$R1\*.exe"
+    ${DoWhile} $R5 != ""
+      ${If} $R2 = 1
+        !insertmacro CheckIfAppIsRunning "$R1\$R5" "${PRODUCTNAME}"
+      ${Else}
+        ; Windows opens the file of a program that runs for no writing.
+        ClearErrors
+        FileOpen $R6 "$R1\$R5" a
+        ${If} ${Errors}
+          StrCpy $R3 1
+        ${Else}
+          FileClose $R6
+        ${EndIf}
+      ${EndIf}
+      FindNext $R4 $R5
+    ${Loop}
+    FindClose $R4
+  FunctionEnd
+
+  Function LookAtPrograms
+    StrCpy $R3 0
+    StrCpy $R1 $INSTDIR
+    Call LookIntoFolder
+    StrCpy $R1 "$INSTDIR\chromium"
+    Call LookIntoFolder
+    StrCpy $R1 "$INSTDIR\conpty"
+    Call LookIntoFolder
+  FunctionEnd
+
+  ; An app that starts its own update ends by itself. After half a minute nobody waits any longer.
+  Function WaitForTheApp
+    StrCpy $R2 0
+    ${For} $R7 1 120
+      Call LookAtPrograms
+      ${If} $R3 = 0
+        ${Break}
+      ${EndIf}
+      Sleep 250
+    ${Next}
+  FunctionEnd
+
+  Function EndPrograms
+    StrCpy $R2 1
+    Call LookAtPrograms
+  FunctionEnd
+
+  ; Its own uninstaller does it, called as its next installer would. It leaves the data of the person alone.
+  Function RemoveOldApp
+    ${If} $OldFolder == ""
+      Return
+    ${EndIf}
+    ${If} ${FileExists} "$OldFolder\Uninstall ${PRODUCTNAME}.exe"
+      InitPluginsDir
+      ; Not from the folder that it removes.
+      CopyFiles /SILENT "$OldFolder\Uninstall ${PRODUCTNAME}.exe" "$PLUGINSDIR\old-uninstaller.exe"
+      StrCpy $R8 "/S /KEEP_APP_DATA /currentuser --updated"
+      ReadRegStr $R9 SHCTX "${OLDAPPKEY}" "KeepShortcuts"
+      ${If} $R9 == "true"
+      ${AndIf} $OldFolder == $INSTDIR
+        ; They lead to a program of the same name, and so does one that the person put on the taskbar.
+        StrCpy $R8 "$R8 --keep-shortcuts"
+        StrCpy $UpdateMode 1
+      ${Else}
+        StrCpy $UpdateMode 0
+      ${EndIf}
+      ${For} $R7 1 5
+        ClearErrors
+        ExecWait '"$PLUGINSDIR\old-uninstaller.exe" $R8 _?=$OldFolder' $R9
+        ${IfNot} ${Errors}
+        ${AndIf} $R9 = 0
+          ${Break}
+        ${EndIf}
+        StrCpy $R9 1
+        Sleep 1000
+      ${Next}
+      ${If} $R9 <> 0
+        ; It has put everything back.
+        Abort "$(unableToUninstall)"
+      ${EndIf}
+    ${EndIf}
+    ; Without its uninstaller they would stay for ever.
+    DeleteRegKey SHCTX "${OLDAPPKEY}"
+    DeleteRegKey SHCTX "${WINDOWSUNINSTKEY}\${OLDAPP}"
+  FunctionEnd
 !macroend
 
 !macro NSIS_HOOK_PREINSTALL
-  ${If} $OneClick = 1
+  Call ChooseFolder
+  ${GetOptions} $InstallerArgs "--updated" $0
+  ${IfNot} ${Errors}
+    StrCpy $UpdateMode 1
+    Call WaitForTheApp
+  ${ElseIf} $OneClick = 1
     StrCpy $PassiveMode 0
     !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
     StrCpy $PassiveMode 1
   ${EndIf}
+  Call EndPrograms
+  Call RemoveOldApp
+  SetOutPath $INSTDIR
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
-  ${If} $OneClick = 1
+  ${GetOptions} $InstallerArgs "--force-run" $0
+  ${IfNot} ${Errors}
+    Call RunMainBinary
+  ${ElseIf} $OneClick = 1
     ; With `/R` Tauri's own part starts the app after this.
     ${GetOptions} $InstallerArgs "/R" $0
     ${If} ${Errors}

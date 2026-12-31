@@ -1,0 +1,286 @@
+/**
+ * The installers of Windows, as a person meets them: an installed 0.74.0 updates itself to the Rust app, an earlier version of that
+ * one to a newer, and in the end the person goes back to 0.74.0. This version has the number of 0.74.0 too, so what both update to is
+ * the next one.
+ *
+ *   node scripts/port-moves/windows.mjs <folder of 0.74.0> <folder of this version> <folder of the next one> <phone_after_update.exe>
+ *
+ * Each folder has one installer, and the last two the certificate it was signed with. It installs programs, sets variables of the
+ * user and changes whom the computer trusts, so it runs on a computer of GitHub only.
+ *
+ * An installed app cannot be driven from outside. So the script reads its window as a screen reader does, presses the one button it
+ * needs by its name, and looks into the files that the app leaves.
+ */
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import process from 'node:process';
+import { fileURLToPath } from 'node:url';
+import { environmentOf, until } from '../port-bench/app-window.mjs';
+import { attachToPage, freePort, sleep } from '../port-bench/cdp.mjs';
+import { executableOf, hasShownWindow, readProcesses, sendToWindow, windowStatesOf } from '../port-bench/system.mjs';
+import { FEED_PORT, namesOfThePort } from '../port-old-app.mjs';
+import { releaseFile } from '../port-release-files.mjs';
+import { powershell, quote, THROWAWAY } from '../port-sign-windows.mjs';
+import { loadProtocol, startRelay } from '../port-tools/relay.mjs';
+import { readDatabase } from '../port-tools/stored.mjs';
+import { makeFeed, startFeed, tellLogs } from './feed.mjs';
+import { fillOldApp, installUpdate, LONGEST_UPDATE_MS, loadUpdate, makeFolders, OLD_VERSION, openOldApp, PAUSED, phoneConnects, phoneFiles, startGitLab, WAITS } from './old-app.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const PAGE_BY_NAMES = path.join(ROOT, 'scripts', 'port-ci', 'window-hand', 'page-by-names.ps1');
+const WM_CLOSE = 0x0010;
+const LONGEST_INSTALL_MS = 180_000;
+/** The app looks for an update five seconds after its start. */
+const LONGEST_LOAD_MS = 120_000;
+/** How long nothing may open after an app that was closed for good. */
+const QUIET_MS = 15_000;
+
+if (process.env.GITHUB_ACTIONS !== 'true' || process.platform !== 'win32') throw new Error('port-moves: this installs programs, so it runs on a Windows computer of GitHub only');
+const [oldFolder, thisFolder, nextFolder, opener] = process.argv.slice(2).map((word) => path.resolve(word));
+if (!opener) throw new Error('port-moves: use <folder of 0.74.0> <folder of this version> <folder of the next one> <phone_after_update.exe>');
+
+const names = namesOfThePort();
+const { product, command, old_app: oldApp } = names;
+const local = process.env.LOCALAPPDATA;
+const place = path.join(local, 'Programs', command);
+const program = path.join(place, `${product}.exe`);
+const loaded = path.join(local, `${command}-updater`, 'pending');
+const home = fs.mkdtempSync(path.join(os.tmpdir(), 'moves-'));
+const [data, feed] = [path.join(home, 'data'), path.join(home, 'feed')];
+const pictures = path.join(ROOT, 'dist', 'port-moves', 'pictures');
+const UNINSTALL = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall';
+const say = (text) => console.log(`== ${text}`);
+
+const only = (folder, ending) => {
+  const found = fs.readdirSync(folder, { recursive: true }).filter((name) => name.endsWith(ending));
+  assert.equal(found.length, 1, `one ${ending} in ${folder}: ${found.join(', ')}`);
+  return path.join(folder, found[0]);
+};
+const installers = { old: only(oldFolder, '.exe'), this: only(thisFolder, '.exe'), next: only(nextFolder, '.exe') };
+const versionIn = (file) => releaseFile(path.basename(file), names).version;
+const versions = { this: versionIn(installers.this), next: versionIn(installers.next) };
+
+/** Every process that runs a file of the installed app. */
+const running = () => readProcesses().filter(({ pid }) => pid !== 0 && executableOf(pid)?.toLowerCase().startsWith(place.toLowerCase() + path.sep));
+/** The app keeps a window ready for its next start, which nobody sees. */
+const shown = () => running().filter(({ pid, name }) => name === path.basename(program).toLowerCase() && hasShownWindow(pid));
+const handleOf = (pid) => windowStatesOf(pid).find((one) => one.isVisible && one.hasTitle)?.handle;
+
+const byNames = (handle, ...words) => execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', PAGE_BY_NAMES, String(handle), ...words], { encoding: 'utf8' }).trim();
+const namesIn = (handle) => JSON.parse(byNames(handle) || '[]');
+
+/** Waits for the one window of the app, with these words on its page. */
+async function windowShows(words, timeoutMs = LONGEST_INSTALL_MS) {
+  const [{ pid }, ...others] = await until('a window of the app', () => shown().length > 0 && shown(), timeoutMs);
+  assert.deepEqual(others, [], 'one window');
+  const handle = await until('its title', () => handleOf(pid));
+  let last = [];
+  try {
+    await until(`the page with ${words.join(', ')}`, () => {
+      last = namesIn(handle);
+      return words.every((word) => last.some((name) => name.includes(word)));
+    }, 60_000);
+  } catch (error) {
+    throw new Error(`${error.message}. It has: ${JSON.stringify(last)}`);
+  }
+  return { pid, handle };
+}
+
+/** The first start of a version shows what is new over the board. */
+async function boardShows() {
+  const window = await windowShows(['Projects']);
+  byNames(window.handle, '-Press', 'Projects');
+  return windowShows(['To Do', 'Planning', WAITS, PAUSED]);
+}
+
+const start = () => {
+  // As the start menu does it, and with the variables of the user.
+  powershell(`Start-Process -FilePath ${quote(program)}`);
+};
+const close = ({ handle }) => sendToWindow(handle, WM_CLOSE, 0);
+const versionOfProgram = () => powershell(`(Get-Item -LiteralPath ${quote(program)}).VersionInfo.ProductVersion`);
+
+async function stop() {
+  execFileSync(program, ['stop'], { encoding: 'utf8', timeout: 60_000 });
+  await until('the app to end', () => running().length === 0, 60_000);
+}
+
+function runInstaller(file, ...words) {
+  const { status, error } = spawnSync(file, ['/S', ...words], { timeout: LONGEST_INSTALL_MS });
+  assert.equal(status, 0, `${path.basename(file)} ended with ${error?.message ?? status}`);
+}
+
+const registry = (key) => JSON.parse(powershell(`if (Test-Path ${quote(key)}) { Get-ItemProperty ${quote(key)} | Select-Object * -Exclude PS* | ConvertTo-Json -Compress } else { 'null' }`));
+const shortcuts = () => Object.fromEntries(['Desktop', 'Programs'].map((folder) => {
+  const target = powershell(`$file = Join-Path ([Environment]::GetFolderPath('${folder}')) ${quote(`${product}.lnk`)}; if (Test-Path $file) { (New-Object -ComObject WScript.Shell).CreateShortcut($file).TargetPath }`);
+  return [folder, target];
+}));
+
+/** What Windows knows of the app, and what lies in its folder. Nothing of 0.74.0 is among it. */
+function isInstalled(version) {
+  assert.equal(versionOfProgram(), version);
+  const entry = registry(`${UNINSTALL}\\${product}`);
+  assert.equal(entry?.DisplayVersion, version);
+  assert.equal(entry.InstallLocation.replaceAll('"', '').toLowerCase(), place.toLowerCase());
+  for (const key of [`HKCU:\\Software\\${oldApp}`, `${UNINSTALL}\\${oldApp}`]) assert.equal(registry(key), null, key);
+  for (const name of [`Uninstall ${product}.exe`, 'resources', 'locales', 'ffmpeg.dll']) assert.equal(fs.existsSync(path.join(place, name)), false, `${name} of 0.74.0`);
+  execFileSync('node', ['scripts/port-check-signed.mjs', '--as=throwaway', place], { cwd: ROOT, stdio: 'inherit' });
+}
+
+/** What the person had, as it lies on the disk. */
+function isAllThere(made) {
+  const file = path.join(data, 'projects', `${made.project}.db`);
+  const { tasks, sessions } = readDatabase(file, (database) => ({
+    tasks: database.prepare('SELECT title FROM tasks ORDER BY title').all().map(({ title }) => title),
+    sessions: database.prepare('SELECT id, task_id, status FROM sessions').all().map((row) => ({ ...row })),
+  }));
+  assert.deepEqual(tasks, [WAITS, PAUSED].sort());
+  assert.deepEqual(sessions, [{ id: made.session, task_id: made.task, status: 'suspended' }]);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(data, 'config.json'), 'utf8')).showTaskPriority, false, 'the setting');
+  assert.deepEqual(phoneFiles(data), made.phoneFiles, 'the files of the phone');
+}
+
+/** The gate lets nothing pass that Windows would warn of. It is tried on files that it has to refuse. */
+function gateRefuses() {
+  const refused = (file) => {
+    const { status, stdout } = spawnSync('node', ['scripts/port-check-signed.mjs', '--as=throwaway', file], { cwd: ROOT, encoding: 'utf8' });
+    assert.notEqual(status, 0, `the gate let ${file} pass`);
+    return stdout;
+  };
+  assert.match(refused(installers.old), /has no valid signature: NotSigned/);
+  const own = path.join(home, 'own.exe');
+  fs.copyFileSync(installers.old, own);
+  execFileSync('node', ['scripts/port-sign-windows.mjs', 'make-throwaway', path.join(home, 'own.cer')], { cwd: ROOT, stdio: 'inherit' });
+  powershell(`$signer = Get-ChildItem Cert:\\CurrentUser\\My -CodeSigningCert | Where-Object Subject -eq ${quote(`CN=${THROWAWAY}`)} | Select-Object -First 1
+    Set-AuthenticodeSignature -LiteralPath ${quote(own)} -Certificate $signer -HashAlgorithm SHA256 | Out-Null`);
+  assert.match(refused(own), /has a signature without a timestamp/);
+  fs.rmSync(own);
+  say('the gate refuses a program without a signature, and one without a timestamp');
+}
+
+/** Tells the installed app where the updates are. No package of the port says it. */
+function askTheFeed() {
+  const file = path.join(place, 'app-update.yml');
+  assert.equal(fs.existsSync(file), false, 'a package of the port says where its updates are');
+  fs.writeFileSync(file, `provider: generic\nurl: http://127.0.0.1:${FEED_PORT}/\nupdaterCacheDirName: ${command}-updater\n`);
+}
+
+/** The app finds the next version by itself and loads it. */
+async function nextIsLoaded() {
+  const { name } = releaseFile(path.basename(installers.next), names);
+  await until('the next version to be loaded', () => ['update-info.json', name].every((file) => fs.existsSync(path.join(loaded, file))), LONGEST_LOAD_MS);
+}
+
+function pictureOfTheScreen(name) {
+  fs.mkdirSync(pictures, { recursive: true });
+  powershell(`Add-Type -AssemblyName System.Drawing, System.Windows.Forms; $size = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $picture = New-Object System.Drawing.Bitmap $size.Width, $size.Height; [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size); $picture.Save(${quote(path.join(pictures, `${name}.png`))})`);
+}
+
+const env = environmentOf(data);
+// What an installer opens has the variables of the user, and none of this script.
+for (const [name, value] of Object.entries(env)) {
+  if (name.startsWith('KANGENTIC_')) powershell(`[Environment]::SetEnvironmentVariable(${quote(name)}, ${quote(value)}, 'User')`);
+}
+Object.assign(process.env, env);
+execFileSync('node', ['scripts/port-sign-windows.mjs', 'trust', only(thisFolder, '.cer'), only(nextFolder, '.cer')], { cwd: ROOT, stdio: 'inherit' });
+makeFolders({ data, feed });
+const [updates, gitLab, relay] = [await startFeed(feed), await startGitLab(), await startRelay()];
+const protocol = await loadProtocol(home);
+let old;
+let passed = false;
+try {
+  gateRefuses();
+
+  runInstaller(installers.old);
+  assert.ok(fs.existsSync(path.join(place, `Uninstall ${product}.exe`)), `0.74.0 is not in ${place}`);
+  assert.deepEqual(shortcuts(), { Desktop: program, Programs: program });
+  // The person wants none there.
+  powershell(`Remove-Item (Join-Path ([Environment]::GetFolderPath('Desktop')) ${quote(`${product}.lnk`)})`);
+  const log = path.join(home, 'old-app.txt');
+  old = await openOldApp({ program, data, env, log, port: await freePort() });
+  const made = await fillOldApp(old.page, { data, gitLab, relay, protocol });
+  say('0.74.0 is installed, and has two tasks, one of them paused, a sign-in and a phone');
+
+  await loadUpdate(old.page, { from: path.dirname(installers.next), feed, version: versions.next });
+  say(`0.74.0 loaded ${versions.next}, and ended with ${await installUpdate(old)}`);
+  await boardShows();
+  isInstalled(versions.next);
+  assert.deepEqual(shortcuts(), { Desktop: '', Programs: program }, 'the shortcut that the person took away');
+  isAllThere(made);
+  await phoneConnects({ opener, product, data, relay, phone: made.phone, env });
+  say(`${versions.next} took its place and opened by itself, with all that was there. The phone connected with no new pairing`);
+  await stop();
+
+  runInstaller(installers.this);
+  isInstalled(versions.this);
+  askTheFeed();
+  // The old app has loaded the same file into the same folder.
+  fs.rmSync(loaded, { recursive: true });
+  start();
+  const closed = await boardShows();
+  await nextIsLoaded();
+  // It is ready a moment after its file is there.
+  await sleep(3_000);
+  close(closed);
+  await until(`${versions.next} to be installed`, () => fs.existsSync(program) && running().length === 0 && versionOfProgram() === versions.next, LONGEST_UPDATE_MS);
+  await sleep(QUIET_MS);
+  assert.deepEqual(shown(), [], 'nobody asked for a window');
+  isInstalled(versions.next);
+  start();
+  await boardShows();
+  isAllThere(made);
+  say(`${versions.this} installed ${versions.next} once its window was closed, and opened nothing`);
+  await stop();
+
+  runInstaller(installers.this);
+  isInstalled(versions.this);
+  fs.rmSync(path.join(place, 'app-update.yml'), { force: true });
+  askTheFeed();
+  fs.rmSync(loaded, { recursive: true, force: true });
+  start();
+  const before = await boardShows();
+  await nextIsLoaded();
+  // It is ready a moment after its file is there.
+  await until('the button of the update', () => namesIn(before.handle).includes('Updates'), 60_000);
+  byNames(before.handle, '-Press', 'Updates');
+  await until('the button of the restart', () => namesIn(before.handle).includes('Restart to update'), 60_000);
+  byNames(before.handle, '-Press', 'Restart to update');
+  await until('the old window to end', () => !running().some(({ pid }) => pid === before.pid), LONGEST_UPDATE_MS);
+  await boardShows();
+  isInstalled(versions.next);
+  isAllThere(made);
+  say(`${versions.this} installed ${versions.next} when the person asked for it, and opened again`);
+  await stop();
+
+  runInstaller(path.join(place, 'uninstall.exe'));
+  // It goes on from a copy of itself.
+  await until('the app to be gone', () => !fs.existsSync(program) && registry(`${UNINSTALL}\\${product}`) === null, LONGEST_INSTALL_MS);
+  assert.deepEqual(shortcuts(), { Desktop: '', Programs: '' });
+  isAllThere(made);
+  makeFeed(feed, OLD_VERSION);
+  runInstaller(installers.old);
+  const port = await freePort();
+  old = await openOldApp({ program, data, env, log, port });
+  const titles = await old.page.evaluate((id) => window.electronAPI.projects.open(id).then(() => window.electronAPI.tasks.list()).then((all) => all.map(({ title }) => title)), made.project);
+  assert.deepEqual(titles.sort(), [WAITS, PAUSED].sort());
+  say('the person took the Rust app away and installed 0.74.0 again, and it has both tasks');
+  passed = true;
+} catch (error) {
+  try { pictureOfTheScreen('failed'); } catch (failed) { say(`no picture: ${failed.message}`); }
+  say(`the feed was asked for: ${updates.asked.join(', ')}`);
+  say(`what runs: ${running().map(({ name, pid }) => `${name} ${pid}`).join(', ')}`);
+  say(`what lies in ${place}: ${fs.existsSync(place) ? fs.readdirSync(place).join(', ') : 'nothing'}`);
+  tellLogs(home);
+  throw error;
+} finally {
+  old?.kill();
+  for (const server of [updates, gitLab]) server.close();
+  await relay.close();
+}
+say(passed ? 'passed' : 'failed');
+// What a failed step left behind keeps nobody here.
+process.exit();

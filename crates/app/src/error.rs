@@ -15,7 +15,7 @@ pub enum AppError {
     #[error(transparent)]
     MayNotStart(#[from] kangentic_core::MayNotStart),
     #[error(
-        "unknown argument {argument}. Use nothing, `--cwd=<folder>`, `--data-dir=<folder>`, `live [--pages <crate>]`, `preview [--fresh] [--real-agents] [--env KEY=VALUE] [--no-watch]`, `preview --stop [--port=N]`, `preview --wait --port=N`, `screens [--small | --names]`, `package [--without-runtime] [--built-screens]`, `clean [--dry-run] [--here]` or `stop`, and `--unfocused`"
+        "unknown argument {argument}. Use nothing, `--cwd=<folder>`, `--data-dir=<folder>`, `live [--pages <crate>]`, `preview [--fresh] [--real-agents] [--env KEY=VALUE] [--no-watch]`, `preview --stop [--port=N]`, `preview --wait --port=N`, `screens [--small | --names]`, `package [--without-runtime] [--built-screens] [--signed]`, `clean [--dry-run] [--here]` or `stop`, and `--unfocused`"
     )]
     UnknownArgument { argument: String },
     /// Why there is no preview.

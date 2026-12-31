@@ -286,7 +286,8 @@ fn carry_out(
         Command::Package {
             without_runtime,
             built_screens,
-        } => package::run(place, without_runtime, built_screens),
+            signed,
+        } => package::run(place, without_runtime, built_screens, signed),
         Command::Clean { dry_run, only_here } => clean::run(dry_run, only_here),
     }
 }

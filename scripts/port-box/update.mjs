@@ -18,7 +18,7 @@ import { attachToPage, PORT_PAGE } from '../port-bench/cdp.mjs';
 import { processesOf } from '../port-bench/linux-window.mjs';
 import { isInstallBox } from '../port-spec/box.mjs';
 import { makeReleaseFiles } from '../port-release-files.mjs';
-import { makeFeed, startFeed, tellLogs } from './feed.mjs';
+import { makeFeed, startFeed, tellLogs } from '../port-moves/feed.mjs';
 
 const TITLE = 'Add a search box';
 const LONGEST_UPDATE_MS = 300_000;
