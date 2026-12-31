@@ -55,6 +55,8 @@ struct Board {
 struct Workspace {
     board: RefCell<Option<Board>>,
     project: Project,
+    /// The user's home, with what Claude keeps. The program looks for a conversation there, wherever Claude's own folder is.
+    home: Data,
     data: Data,
     /// Where the mock writes what it left behind.
     left: PathBuf,
@@ -67,6 +69,7 @@ impl Workspace {
         Self {
             board: RefCell::default(),
             project: Project::new("command-terminal-restart"),
+            home: Data::home("command-terminal-restart"),
             left: data.path().join("survivor.json"),
             data,
         }
@@ -77,7 +80,11 @@ impl Workspace {
     fn start(&self) -> App {
         let folder = self.project.claude_folder();
         let left = self.left.display().to_string();
+        let home = self.home.path().display().to_string();
+        let claude = self.home.path().join(".claude").display().to_string();
         let environment = [
+            ("HOME", home.as_str()),
+            ("CLAUDE_CONFIG_DIR", claude.as_str()),
             ("MOCK_CLAUDE_TRANSCRIPT_FOLDER", folder.as_str()),
             ("MOCK_CLAUDE_FAST_DETACH_RESULT_FILE", left.as_str()),
             ("MOCK_CLAUDE_FAST_DETACH_COMMAND_TERMINAL", "1"),

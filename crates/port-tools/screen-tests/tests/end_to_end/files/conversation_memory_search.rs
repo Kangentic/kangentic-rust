@@ -77,10 +77,8 @@ fn finds_what_was_said() {
     set_timeout(90_000);
     let name = "conversation-memory-search";
     let data = Data::new(name);
-    // The program looks for the transcripts in the home folder of its user. Beside the data folder, because the port refuses to start
-    // when its data is around the place where the real app of that user would have its own.
-    let home =
-        Data::in_folder(&std::env::temp_dir().join(format!("{name}-home-{}", std::process::id())));
+    // The program looks for the transcripts in the home folder of its user.
+    let home = Data::home(name);
     let place = home.path().display().to_string();
     let desk = Desk::open(
         data,
