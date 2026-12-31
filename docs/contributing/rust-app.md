@@ -80,7 +80,7 @@ Most of it is libraries from outside, which another worktree has compiled alread
   what fits. After a change of `Cargo.lock` it compiles the libraries that changed and what is built on them, and with another compiler all of them.
 - Our own crates are not in it. Their names hold the path of the worktree, so each one compiles its own.
 - **The shelf** is the folder `ready/libraries` below the port's data folder. It has the last two copies for the program and the last two for the
-  page, 4.2 GB for one of each on Windows. A newer one takes the oldest away. Deleting the folder costs one long build. What a worktree
+  page, some 4.6 GB for one of each on Windows. A newer one takes the oldest away. Deleting the folder costs one long build. What a worktree
   took lies in its `target/` and goes with it.
 
 ## The commands
