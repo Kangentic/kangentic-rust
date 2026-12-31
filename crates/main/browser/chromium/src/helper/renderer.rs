@@ -166,13 +166,16 @@ wrap_render_process_handler! {
             context: Option<&mut V8Context>,
         ) {
             let (Some(browser), Some(frame), Some(context)) = (browser, frame, context) else { return };
+            // A script of DevTools can have a world of its own in the page, as the app's for the side buttons has. That world hears
+            // the same page, so each of these would run, and tell the app, once more for it.
+            if frame.v8_context().is_none_or(|own| own.is_same(Some(&mut *context)) == 0) {
+                return;
+            }
             let is_main = frame.is_main() != 0;
             // The app's scripts hold what a call of the app needs, so a frame in its page or another address gets none.
             let home = bridge(browser, |bridge| bridge.origin.clone());
-            // On macOS the wheel only scrolls with Ctrl too. A script of DevTools can have a world of its own in the page, which
-            // hears the same wheel, and one turn would count once for each world.
-            let is_of_page = frame.v8_context().is_some_and(|own| own.is_same(Some(&mut *context)) != 0);
-            if home.is_none() && is_of_page && !cfg!(target_os = "macos") {
+            // On macOS the wheel only scrolls with Ctrl too.
+            if home.is_none() && !cfg!(target_os = "macos") {
                 hand(context, WHEN_WHEEL_ZOOMS, "zooms", &mut WheelZooms::new(frame.clone()));
             }
             let gets_scripts = match home {
