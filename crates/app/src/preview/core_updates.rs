@@ -352,7 +352,11 @@ mod tests {
         for other in beside(&program) {
             list(&other, &hook);
         }
+        // So has the browser, which is built apart from the app.
+        let browser = source.with_file_name("browser.rs");
+        list(&program.with_file_name("kangentic_chromium_pane"), &browser);
         assert_eq!(updates.built(true), Found::Same);
+        assert!(updates.saved(&browser, "crates/one/src/browser.rs"));
         assert!(updates.saved(&hook, "crates/one/src/hook.rs"));
         fs::write(&program, "of its own build, again").unwrap();
         assert_eq!(updates.built(true), Found::Nothing, "one more is to come");
