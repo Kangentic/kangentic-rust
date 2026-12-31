@@ -1,7 +1,7 @@
 // Plays the checks of the browser pane in the test container, with the Chromium that crates/main/browser/chromium/chromium.json names.
 //
 //   node scripts/port-box/chromium.mjs [checks]    all of them when none is named: lint, basics, edges, profiles, overlaps,
-//                                                  own, certificate, session, page, media, hang, crash, soak
+//                                                  own, quiet, certificate, session, page, media, hang, crash, soak
 //   node scripts/port-box/chromium.mjs electron    the files of `media` in the Electron of 0.74.0, to compare
 //
 // It plays the last commit, and waits for its turn as port-box.mjs does. The archive comes from scripts/port-chromium.mjs,
@@ -21,7 +21,7 @@ import { openMachine } from './machine.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SYSTEM = 'linux_x86_64';
-const CHECKS = ['lint', 'basics', 'edges', 'profiles', 'overlaps', 'own', 'certificate', 'session', 'page', 'media', 'hang', 'crash', 'soak'];
+const CHECKS = ['lint', 'basics', 'edges', 'profiles', 'overlaps', 'own', 'quiet', 'certificate', 'session', 'page', 'media', 'hang', 'crash', 'soak'];
 
 export function readChecks(words) {
   if (words.length === 1 && words[0] === 'electron') return words;

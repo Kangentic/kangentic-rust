@@ -223,7 +223,7 @@ const SWITCHES: &[&str] = &[
     "allow-pre-commit-input",
     // Chromium would load a page that failed again and again. Electron does not.
     "disable-auto-reload",
-    // Nothing is sent but what a page asks for.
+    // Nothing is sent but what a page asks for. The check `quiet` of `chromium_pane_check` holds it.
     "disable-background-networking",
     "disable-breakpad",
     // Chrome's own box for a name and a password. The app shows none.
@@ -240,6 +240,9 @@ const SWITCHES: &[&str] = &[
     "no-default-browser-check",
     "no-first-run",
     "no-pings",
+    // Without a file behind it, Chromium has no list of models for this computer and asks nobody for one. It asks at each
+    // start, whatever `disable-component-update` says. A page hears "unavailable" either way.
+    "optimization-guide-manifest-override",
     // A pane the user does not see still runs, so an agent can drive it.
     "disable-background-timer-throttling",
     "disable-backgrounding-occluded-windows",
@@ -248,20 +251,32 @@ const SWITCHES: &[&str] = &[
 
 /// What Chromium does by itself and must not, on every system.
 const FEATURES_OFF: &[&str] = &[
+    // Asks Google at each start whether the address bar may offer its AI mode. There is no address bar.
+    "AimEnabled",
+    // Asks Google what the fields of a form are for, and tells it which forms were sent.
+    "AutofillServerCommunication",
     // With this one or `RenderDocument`, a page of the same site that waits to load holds back
     // `Runtime.terminateExecution`, so a page that hangs could only leave for another site.
     "BackForwardCache",
     // A page under other windows still draws, so an agent gets pictures of it.
     "CalculateNativeWinOcclusion",
+    // Asks the computer's name servers, when it knows them, whether they answer over HTTPS too. Electron does not, so a
+    // name is looked up as it was there.
+    "DnsOverHttpsUpgrade",
     "GlobalMediaControls",
     "HardwareMediaKeyHandling",
     "MediaRouter",
+    // Asks Google for the time.
+    "NetworkTimeServiceQuerying",
     "OptimizationHints",
     "RenderDocument",
     // A process that waits for the next site. It starts before the one of the app's page and would take the switch of
     // [`FirstRenderer`]. Without it the app needs less memory at rest. A change to another site in a pane takes some 25 ms longer.
     "SpareRendererForSitePerProcess",
     "Translate",
+    // Either of the two loads a model from Google for the offer to translate, with `Translate` off too.
+    "TranslateRankerEnforcement",
+    "TranslateRankerQuery",
 ];
 
 fn set_switches(command_line: &CommandLine) {
@@ -281,17 +296,23 @@ fn set_switches(command_line: &CommandLine) {
     if driven::has_webgl() {
         command_line.append_switch(Some(&"enable-unsafe-swiftshader".into()));
     }
-    #[cfg(all(windows, feature = "driven"))]
-    for switch in std::env::var("KANGENTIC_DRIVEN_SWITCHES")
-        .unwrap_or_default()
-        .lines()
-    {
+    for switch in more_switches().lines() {
         let (name, value) = switch.split_once('=').unwrap_or((switch, ""));
         command_line.append_switch_with_value(Some(&name.into()), Some(&value.into()));
     }
     for (switch, value) in system::SWITCHES {
         command_line.append_switch_with_value(Some(&switch.into()), Some(&value.into()));
     }
+}
+
+/// What a test asks for beyond our own, one in a line. A browser for users does not listen.
+fn more_switches() -> String {
+    #[cfg(target_os = "linux")]
+    return driven::switches();
+    #[cfg(all(windows, feature = "driven"))]
+    return std::env::var("KANGENTIC_DRIVEN_SWITCHES").unwrap_or_default();
+    #[cfg(not(any(target_os = "linux", all(windows, feature = "driven"))))]
+    String::new()
 }
 
 /// Where the tests drive the pages from.

@@ -46,7 +46,12 @@ fn answer(mut stream: TcpStream) -> io::Result<()> {
         }
         request.extend_from_slice(&part[..length]);
     }
-    let request = String::from_utf8_lossy(&request);
+    let head = request
+        .windows(4)
+        .position(|end| end == b"\r\n\r\n")
+        .map_or(request.len(), |end| end + 4);
+    let had = request.len() - head;
+    let request = String::from_utf8_lossy(&request[..head]);
     let path = request.split(' ').nth(1).unwrap_or("/");
     let header = |name: &str| {
         let line = request.lines().find_map(|line| {
@@ -60,6 +65,12 @@ fn answer(mut stream: TcpStream) -> io::Result<()> {
         .next()
         .unwrap_or_default()
         .to_owned();
+    // A form's fields. A connection that closes before they are read takes the answer with it.
+    let fields = header("content-length").parse().unwrap_or(0_u64);
+    io::copy(
+        &mut (&stream).take(fields.saturating_sub(had as u64)),
+        &mut io::sink(),
+    )?;
     if path == "/slow" {
         thread::sleep(Duration::from_secs(5));
     }
@@ -77,6 +88,8 @@ fn answer(mut stream: TcpStream) -> io::Result<()> {
             ),
         ),
         "/busy" => ("200 OK", "", busy()),
+        "/form" => ("200 OK", "", form()),
+        "/signed-in" => ("200 OK", "", page("signed in", "#808080")),
         "/sign-in" => (
             "200 OK",
             "Set-Cookie: login=secret; HttpOnly; Path=/; Max-Age=864000\r\n",
@@ -152,6 +165,16 @@ fn page(name: &str, color: &str) -> String {
          <input id='field' style='position:absolute;left:120px;top:20px;width:100px'>\
          <script>window.ticks=0;(function tick(){{ticks++;requestAnimationFrame(tick)}})()</script>"
     )
+}
+
+/// A sign-in as real sites have it, so that a browser takes it for one.
+fn form() -> String {
+    "<!doctype html><title>sign in</title><body style='margin:0;background:#fff'>\
+     <form method='post' action='/signed-in'>\
+     <input id='name' name='email' type='email' autocomplete='username'>\
+     <input id='password' name='password' type='password' autocomplete='current-password'>\
+     <button>Sign in</button></form>"
+        .to_owned()
 }
 
 /// The page lets its frame ask for a place. Else the browser refuses by itself, and nobody is asked.

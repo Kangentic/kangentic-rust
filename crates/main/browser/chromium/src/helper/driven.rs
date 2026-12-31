@@ -14,11 +14,16 @@ const MARKS: [&str; 2] = ["/etc/kangentic-port-box", "/etc/kangentic-port-box-in
 /// The port that the pages answer on.
 pub(super) fn debugging_port() -> Option<i32> {
     port_of(
-        &|place| {
-            // Not through a link: somebody else could own what it points to.
-            fs::symlink_metadata(place).is_ok_and(|about| about.is_file() && about.uid() == 0)
-        },
+        &is_of_root,
         std::env::var("KANGENTIC_BOX_DEBUGGING_PORT").ok()?.as_str(),
+    )
+}
+
+/// More switches for Chromium there, one in a line.
+pub(super) fn switches() -> String {
+    switches_of(
+        &is_of_root,
+        std::env::var("KANGENTIC_DRIVEN_SWITCHES").unwrap_or_default(),
     )
 }
 
@@ -27,10 +32,29 @@ pub(super) fn has_webgl() -> bool {
     debugging_port().is_some() && std::env::var_os("KANGENTIC_BOX_WEBGL").is_some()
 }
 
+fn is_of_root(place: &Path) -> bool {
+    // Not through a link: somebody else could own what it points to.
+    fs::symlink_metadata(place).is_ok_and(|about| about.is_file() && about.uid() == 0)
+}
+
+fn is_box(is_of_root: &dyn Fn(&Path) -> bool) -> bool {
+    is_of_root(Path::new("/.dockerenv")) && MARKS.iter().any(|mark| is_of_root(Path::new(mark)))
+}
+
 fn port_of(is_of_root: &dyn Fn(&Path) -> bool, asked: &str) -> Option<i32> {
-    let is_box = is_of_root(Path::new("/.dockerenv"))
-        && MARKS.iter().any(|mark| is_of_root(Path::new(mark)));
-    if is_box { asked.parse().ok() } else { None }
+    if is_box(is_of_root) {
+        asked.parse().ok()
+    } else {
+        None
+    }
+}
+
+fn switches_of(is_of_root: &dyn Fn(&Path) -> bool, asked: String) -> String {
+    if is_box(is_of_root) {
+        asked
+    } else {
+        String::new()
+    }
 }
 
 #[cfg(test)]
@@ -49,6 +73,17 @@ mod tests {
         for mark in MARKS {
             assert_eq!(with(&["/.dockerenv", mark]), Some(9222));
         }
+    }
+
+    #[test]
+    fn nobody_adds_a_switch_outside_of_the_two_containers() {
+        let with = |there: &[&str]| {
+            let there: Vec<_> = there.iter().map(Path::new).collect();
+            switches_of(&|place| there.contains(&place), "a\nb=c".to_owned())
+        };
+        assert_eq!(with(&["/.dockerenv"]), "");
+        assert_eq!(with(&[MARKS[0]]), "");
+        assert_eq!(with(&["/.dockerenv", MARKS[0]]), "a\nb=c");
     }
 
     #[test]

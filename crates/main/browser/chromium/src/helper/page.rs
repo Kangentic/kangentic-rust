@@ -465,13 +465,36 @@ fn profile(folder: &str, has_cookies: bool) -> Option<RequestContext> {
         cookieable_schemes_exclude_defaults: i32::from(!has_cookies),
         ..Default::default()
     };
-    let profile = request_context_create_context(Some(&settings), None)?;
+    let mut quiet = QuietProfile::new();
+    let profile = request_context_create_context(Some(&settings), Some(&mut quiet))?;
     PROFILES.with(|profiles| {
         profiles
             .borrow_mut()
             .insert(folder.to_owned(), profile.clone())
     });
     Some(profile)
+}
+
+/// Chromium asks Google about each name and password that a page sends, unless the profile says no.
+const ASKS_ABOUT_PASSWORDS: &str = "profile.password_manager_leak_detection";
+
+wrap_request_context_handler! {
+    struct QuietProfile;
+
+    impl RequestContextHandler {
+        /// Before that a profile takes no setting. Its first page waits for it too.
+        fn on_request_context_initialized(&self, profile: Option<&mut RequestContext>) {
+            let (Some(profile), Some(mut off)) = (profile, value_create()) else {
+                return;
+            };
+            off.set_bool(0);
+            // CEF does nothing without a place for its error, and `CefString::default()` is none. An error comes only where
+            // Chromium no longer has the setting, and then the check `quiet` sees whom it asks.
+            let mut error = CefString::from("");
+            let name = ASKS_ABOUT_PASSWORDS.into();
+            profile.set_preference(Some(&name), Some(&mut off), Some(&mut error));
+        }
+    }
 }
 
 thread_local! {
