@@ -131,10 +131,9 @@ async function waitForTaskScrollback(page: Page, taskId: string, marker: string,
   throw new Error(`Timed out waiting for task ${taskId.slice(0, 8)} scrollback containing: ${marker}`);
 }
 
-function extractSessionId(scrollback: string, marker: 'SESSION' | 'RESUMED'): string | null {
-  const pattern = new RegExp(`MOCK_CLAUDE_${marker}:([a-f0-9-]+)`);
-  const match = scrollback.match(pattern);
-  return match ? match[1] : null;
+/** The whole id, so that a part of one never counts. */
+function extractSessionId(scrollback: string): string | null {
+  return /MOCK_CLAUDE_SESSION:([a-f0-9-]{36})/.exec(scrollback)?.[1] ?? null;
 }
 
 test.describe('Done worktree lifecycle (worktrees enabled)', () => {
@@ -176,7 +175,7 @@ test.describe('Done worktree lifecycle (worktrees enabled)', () => {
     await waitForTaskSession(page, taskId);
 
     const initialScrollback = await waitForTaskScrollback(page, taskId, 'MOCK_CLAUDE_SESSION:');
-    const originalSessionId = extractSessionId(initialScrollback, 'SESSION');
+    const originalSessionId = extractSessionId(initialScrollback);
     expect(originalSessionId, 'mock CLI should emit a session id').toBeTruthy();
 
     const taskBeforeDone = await getTaskFromAny(page, taskId);
@@ -237,11 +236,18 @@ test.describe('Done worktree lifecycle (worktrees enabled)', () => {
     });
 
     // Session should resume with the same agent session id (mock prints
-    // MOCK_CLAUDE_RESUMED:<id> when --resume is used).
+    // MOCK_CLAUDE_RESUMED:<id> when --resume is used). The whole id is waited for,
+    // because a look can come while only a part of it is there.
     await waitForTaskSession(page, taskId);
-    const resumedScrollback = await waitForTaskScrollback(page, taskId, 'MOCK_CLAUDE_RESUMED:');
-    const resumedSessionId = extractSessionId(resumedScrollback, 'RESUMED');
-    expect(resumedSessionId).toBe(originalSessionId);
+    await expect
+      .poll(() => page.evaluate(async (id) => {
+        const texts: string[] = [];
+        for (const session of await window.electronAPI.sessions.list()) {
+          if (session.taskId === id) texts.push(await window.electronAPI.sessions.getScrollback(session.id));
+        }
+        return texts.join('\n');
+      }, taskId), { timeout: 15000 })
+      .toContain(`MOCK_CLAUDE_RESUMED:${originalSessionId}`);
   });
 
   test('Move-to-Done is a clean no-op when the task never had a worktree', async () => {

@@ -32,6 +32,7 @@ import {
   cleanupTempProject,
   getTestDataDir,
   cleanupTestDataDir,
+  currentProjectId,
   dismissOnboardingChecklist,
   isProcessAlive,
   mockAgentPath,
@@ -196,8 +197,7 @@ test.describe('Command Terminal restart', () => {
     await page.evaluate((id) => window.electronAPI.sessions.killTransient(id), stoppedTerminal.id);
     await waitForTerminalCount(page, 2);
 
-    projectId = await page.evaluate(async () => (await window.electronAPI.projects.getCurrent())?.id ?? null);
-    expect(projectId).toBeTruthy();
+    projectId = await currentProjectId(page);
 
     await closeAppAndWaitForExit(app);
 

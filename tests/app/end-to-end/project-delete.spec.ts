@@ -7,6 +7,7 @@
  *  - Removes Kangentic's block from `.git/info/exclude`, and writes no `.gitignore`
  *  - Fully purges sessions from SessionManager (no cross-project bleed)
  *  - Leaves the rest of the project directory intact
+ *  - Leaves nothing behind for the next project
  *
  * Note: For non-worktree sessions, hooks are passed via --settings flag
  * pointing to `.kangentic/sessions/<id>/settings.json`. No `.claude/`
@@ -70,20 +71,19 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await closeApp(app);
   cleanupTempProject(`${TEST_NAME}-clean`);
-  cleanupTempProject(`${TEST_NAME}-preserve`);
   cleanupTempProject(`${TEST_NAME}-bleed`);
 });
 
-/** Wait for a running session to appear for the given task title */
-async function waitForSession(taskTitle: string, timeoutMs = 15000): Promise<void> {
+/** Wait for the task with this title to have a session, and give back its id. */
+async function waitForSession(taskTitle: string, timeoutMs = 15000): Promise<string> {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
-    const hasSession = await page.evaluate(async (title) => {
+    const sessionId = await page.evaluate(async (title) => {
       const tasks = await window.electronAPI.tasks.list();
       const task = tasks.find((candidate: { title: string }) => candidate.title === title);
-      return task?.session_id != null;
+      return task?.session_id ?? null;
     }, taskTitle);
-    if (hasSession) return;
+    if (sessionId) return sessionId;
     await page.waitForTimeout(300);
   }
   throw new Error(`Timed out waiting for session on task: ${taskTitle}`);
@@ -122,16 +122,25 @@ async function dragTaskToColumn(taskTitle: string, targetColumn: string) {
 }
 
 test.describe('Project Delete Cleanup', () => {
-  test('removes .kangentic/ on delete and purges sessions', async () => {
+  test('a deleted project takes its own files and sessions with it and nothing of the user, and the next one starts empty', async () => {
+    test.slow();
     const tmpDir = createTempProject(`${TEST_NAME}-clean`);
     const projectName = `CleanDel ${runId}`;
     await createProject(page, projectName, tmpDir);
+
+    // A user's .claude/ directory with their own config files
+    const userFiles = {
+      [path.join(tmpDir, '.claude', 'CLAUDE.md')]: '# My project instructions\n',
+      [path.join(tmpDir, '.claude', 'settings.json')]: '{"permissions":{"allow":["Read"]}}\n',
+    };
+    fs.mkdirSync(path.join(tmpDir, '.claude'), { recursive: true });
+    for (const [file, text] of Object.entries(userFiles)) fs.writeFileSync(file, text);
 
     // Create a task and move to Code Review to spawn a session
     const taskTitle = `Cleanup Task ${runId}`;
     await createTask(page, taskTitle, 'Will be cleaned up');
     await dragTaskToColumn(taskTitle, 'Code Review');
-    await waitForSession(taskTitle);
+    const sessionId = await waitForSession(taskTitle);
 
     // Verify .kangentic/ was created (session data lives here)
     expect(fs.existsSync(path.join(tmpDir, '.kangentic'))).toBe(true);
@@ -147,14 +156,6 @@ test.describe('Project Delete Cleanup', () => {
     await expect.poll(readExcludeLines).toContain('.kangentic/');
     expect(fs.existsSync(path.join(tmpDir, '.kangentic', '.gitignore'))).toBe(true);
     expect(fs.existsSync(path.join(tmpDir, '.gitignore'))).toBe(false);
-
-    // Capture session ID before delete
-    const sessionId = await page.evaluate(async (title) => {
-      const tasks = await window.electronAPI.tasks.list();
-      const task = tasks.find((candidate: { title: string }) => candidate.title === title);
-      return task?.session_id ?? null;
-    }, taskTitle);
-    expect(sessionId).not.toBeNull();
 
     // Delete the project via IPC
     const projectId = await page.evaluate(async () => {
@@ -180,54 +181,12 @@ test.describe('Project Delete Cleanup', () => {
     }, sessionId);
     expect(sessionStillExists).toBe(false);
 
-    // Rest of project directory is untouched
+    // Rest of project directory is untouched, the user's files with their text
     expect(fs.existsSync(path.join(tmpDir, '.git'))).toBe(true);
-  });
+    for (const [file, text] of Object.entries(userFiles)) expect(fs.readFileSync(file, 'utf-8')).toBe(text);
 
-  test('preserves .claude/ when user has their own files', async () => {
-    const tmpDir = createTempProject(`${TEST_NAME}-preserve`);
-    const projectName = `PreserveDel ${runId}`;
-    await createProject(page, projectName, tmpDir);
-
-    // Simulate a user's .claude/ directory with their own config files
-    const claudeDir = path.join(tmpDir, '.claude');
-    fs.mkdirSync(claudeDir, { recursive: true });
-    fs.writeFileSync(path.join(claudeDir, 'CLAUDE.md'), '# My project instructions\n');
-    fs.writeFileSync(path.join(claudeDir, 'settings.json'), '{"permissions":{"allow":["Read"]}}\n');
-
-    // Create a task and move to Code Review to spawn a session
-    const taskTitle = `Preserve Task ${runId}`;
-    await createTask(page, taskTitle, 'Claude dir has user files');
-    await dragTaskToColumn(taskTitle, 'Code Review');
-    await waitForSession(taskTitle);
-
-    // Verify .kangentic/ was created
-    expect(fs.existsSync(path.join(tmpDir, '.kangentic'))).toBe(true);
-
-    // Delete the project
-    const projectId = await page.evaluate(async () => {
-      const project = await window.electronAPI.projects.getCurrent();
-      return project?.id;
-    });
-    await page.evaluate(async (id) => {
-      await window.electronAPI.projects.delete(id);
-    }, projectId);
-    // PROJECT_DELETE awaits cleanupProject before it returns, so the removal has run.
-    // .kangentic/ should be gone
-    await expect.poll(() => fs.existsSync(path.join(tmpDir, '.kangentic'))).toBe(false);
-
-    // .claude/ should still exist (user's files are in there)
-    expect(fs.existsSync(claudeDir)).toBe(true);
-
-    // User's files should be preserved
-    expect(fs.existsSync(path.join(claudeDir, 'CLAUDE.md'))).toBe(true);
-    expect(fs.existsSync(path.join(claudeDir, 'settings.json'))).toBe(true);
-  });
-
-  test('new project after delete has no stale sessions', async () => {
-    const tmpDir = createTempProject(`${TEST_NAME}-bleed`);
-    const projectName = `NoBleeed ${runId}`;
-    await createProject(page, projectName, tmpDir);
+    // The next project
+    await createProject(page, `NoBleed ${runId}`, createTempProject(`${TEST_NAME}-bleed`));
 
     // Sessions from previous project should not appear
     const sessions = await page.evaluate(async () => {

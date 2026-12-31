@@ -228,18 +228,28 @@ const BG_SHELL_LIFETIME_MS = 60_000;
  *  single read at the end of the window would miss a transient flip to idle. */
 const THINKING_SAMPLE_INTERVAL_MS = 250;
 
-/** Sample the session's activity across the whole window and fail on the first
- *  sample that is not 'thinking'. */
-async function expectActivityStaysThinking(page: Page, sessionId: string): Promise<void> {
+/** Sample the session's activity across the whole window, and give back the first
+ *  sample that is not 'thinking'. Without one it gives back 'thinking'. */
+async function activityOverTheWindow(page: Page, sessionId: string): Promise<string | undefined> {
   const windowEndsAt = Date.now() + THINKING_OBSERVATION_WINDOW_MS;
   while (Date.now() < windowEndsAt) {
-    expect(
-      await readSessionActivity(page, sessionId),
-      'Session left thinking while the detached bg shell was alive',
-    ).toBe('thinking');
+    const activity = await readSessionActivity(page, sessionId);
+    if (activity !== 'thinking') return activity;
     // Intentional fixed wait: the sampling cadence of the negative window above.
     await page.waitForTimeout(THINKING_SAMPLE_INTERVAL_MS);
   }
+  return 'thinking';
+}
+
+/** The events the mock or the test wrote have to be in the file, or the test looked at nothing. */
+function requireEvents(eventsPath: string, types: string[]): void {
+  const written = fs
+    .readFileSync(eventsPath, 'utf-8')
+    .split('\n')
+    .filter((line) => line.trim().length > 0)
+    .map((line) => (JSON.parse(line) as { type: string }).type);
+  const missing = types.filter((type) => !written.includes(type));
+  if (missing.length > 0) throw new Error(`No ${missing.join(', ')} in ${eventsPath}`);
 }
 
 /**
@@ -387,7 +397,10 @@ test.describe('Background-shell idle bug -- positive control (bg Bash + live det
     // Stay on thinking for an observation window so any latent
     // stale-thinking / watchdog path that might re-flip to idle has
     // time to do so (see THINKING_OBSERVATION_WINDOW_MS).
-    await expectActivityStaysThinking(page, sessionId);
+    expect(
+      await activityOverTheWindow(page, sessionId),
+      'Session left thinking while the detached bg shell was alive',
+    ).toBe('thinking');
 
     // Prove the child is ACTUALLY alive at the moment we observe the
     // activity state. Without this, a green test could be a false
@@ -406,16 +419,7 @@ test.describe('Background-shell idle bug -- positive control (bg Bash + live det
       contentType: 'application/jsonl',
     });
 
-    const lines = fs
-      .readFileSync(eventsPath, 'utf-8')
-      .split('\n')
-      .filter((line) => line.trim().length > 0)
-      .map((line) => JSON.parse(line) as { type: string });
-    expect(
-      lines.filter((entry) => entry.type === 'background_shell_start').length,
-    ).toBeGreaterThanOrEqual(1);
-    expect(lines.filter((entry) => entry.type === 'tool_end').length).toBeGreaterThanOrEqual(1);
-    expect(lines.filter((entry) => entry.type === 'idle').length).toBeGreaterThanOrEqual(1);
+    requireEvents(eventsPath, ['background_shell_start', 'tool_end', 'idle']);
   });
 
   test('deferred idle emits after a background_shell_end drops the counter to zero', async () => {
@@ -520,13 +524,6 @@ test.describe('Background-shell idle bug -- negative control (no detached child)
       contentType: 'application/jsonl',
     });
 
-    const lines = fs
-      .readFileSync(eventsPath, 'utf-8')
-      .split('\n')
-      .filter((line) => line.trim().length > 0)
-      .map((line) => JSON.parse(line) as { type: string });
-    expect(lines.filter((entry) => entry.type === 'tool_start').length).toBeGreaterThanOrEqual(1);
-    expect(lines.filter((entry) => entry.type === 'tool_end').length).toBeGreaterThanOrEqual(1);
-    expect(lines.filter((entry) => entry.type === 'idle').length).toBeGreaterThanOrEqual(1);
+    requireEvents(eventsPath, ['tool_start', 'tool_end', 'idle']);
   });
 });

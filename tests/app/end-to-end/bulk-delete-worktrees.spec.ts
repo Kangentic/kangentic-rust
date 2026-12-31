@@ -80,7 +80,6 @@ test.afterAll(async () => {
 test('TASK_BULK_DELETE removes every worktree directory from disk', async () => {
   // Internal 45s poll for worktree creation exceeds the 30s electron default.
   test.slow();
-  const worktreesDir = path.join(tmpDir, '.kangentic', 'worktrees');
 
   const titles = Array.from({ length: TASK_COUNT }, (_, index) => `BulkDelWT ${runId}-${index}`);
 
@@ -138,7 +137,8 @@ test('TASK_BULK_DELETE removes every worktree directory from disk', async () => 
       .filter((value): value is string => typeof value === 'string');
   }, taskIds);
 
-  expect(worktreePaths.length).toBe(TASK_COUNT);
+  // Each task has a folder of its own.
+  expect(new Set(worktreePaths).size).toBe(TASK_COUNT);
   for (const worktreePath of worktreePaths) {
     expect(fs.existsSync(worktreePath)).toBe(true);
   }
@@ -184,15 +184,4 @@ test('TASK_BULK_DELETE removes every worktree directory from disk', async () => 
 
   // Main process didn't freeze - board is still responsive
   await waitForBoard(page);
-
-  // Final sanity: the worktrees directory either doesn't exist or has no
-  // residual folders from this test's tasks. (Other tests / prior runs may
-  // leave unrelated entries - we only assert our specific paths are gone.)
-  if (fs.existsSync(worktreesDir)) {
-    const remaining = fs.readdirSync(worktreesDir);
-    for (const worktreePath of worktreePaths) {
-      const basename = path.basename(worktreePath);
-      expect(remaining).not.toContain(basename);
-    }
-  }
 });
