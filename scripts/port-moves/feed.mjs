@@ -1,4 +1,4 @@
-/** The server of a release, for the trials of an update: `scripts/port-box/move.mjs`, `scripts/port-box/update.mjs` and `windows.mjs`. */
+/** The server of a release, for the trials of an update: `scripts/port-box/move.mjs`, `scripts/port-box/update.mjs`, `windows.mjs` and `mac.mjs`. */
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -12,12 +12,13 @@ export const listen = (server, port) => new Promise((resolve, reject) => {
   server.listen(port, '127.0.0.1', () => resolve(server.address().port));
 });
 
+const FEEDS = { win32: 'latest.yml', darwin: 'latest-mac.yml', linux: 'latest-linux.yml' };
+
 /** Makes the folder of a release that has nothing newer than `version`. */
 export function makeFeed(folder, version) {
   fs.mkdirSync(folder, { recursive: true });
   const files = [{ name: 'nothing', sha512: '', size: 0 }];
-  const name = process.platform === 'win32' ? 'latest.yml' : 'latest-linux.yml';
-  fs.writeFileSync(path.join(folder, name), feedText({ version, files, date: '2026-01-02T03:04:05.000Z' }));
+  fs.writeFileSync(path.join(folder, FEEDS[process.platform]), feedText({ version, files, date: '2026-01-02T03:04:05.000Z' }));
 }
 
 /** Gives out the files of a folder. `asked` has each question, with what it got. */

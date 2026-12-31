@@ -53,8 +53,8 @@ cargo run -p kangentic-app -- package
 
 It builds the installer of the system it runs on (`crates/app/src/package.rs`): with Tauri's bundler an NSIS installer on
 Windows and a dmg on macOS, and with `dpkg-deb` and `rpmbuild` a deb and an rpm on Linux. Then it opens the installer and compares every file in it with the list
-in `crates/main/program/src/shipped.rs`, and fails on one that is missing, changed or too many. Without `--signed` it signs with nobody's name. It installs nothing. With `--signed` a server of Microsoft is asked for the time
-([Who signs on Windows](../platforms/packaging-and-security.md#who-signs-on-windows)).
+in `crates/main/program/src/shipped.rs`, and fails on one that is missing, changed or too many. Without `--signed` it signs with nobody's name. It installs nothing. With `--signed` a server of Microsoft or Apple is asked for the time
+([Who signs](../platforms/packaging-and-security.md#who-signs)). On macOS that leaves a zip beside the dmg, which an installed app updates itself with.
 
 On Windows it adds Microsoft's C++ runtime and refuses to go on when the computer it runs on has none that is new enough. `--without-runtime`
 builds all the same, for that computer only. What is in each package, and what its installer does, is in

@@ -15,6 +15,7 @@ sources:
   - resource: crates/app/src/package/windows.rs
   - resource: crates/app/src/package/signing.rs
   - resource: scripts/port-sign-windows.mjs
+  - resource: scripts/port-sign-mac.mjs
   - resource: scripts/port-check-signed.mjs
   - resource: crates/app/tauri.conf.json
   - resource: crates/app/tauri.linux.conf.json
@@ -76,18 +77,24 @@ Tauri's bundler makes the installers of Windows and macOS from `crates/app/tauri
 | macOS | DMG | macOS 13 or newer, with the hardened runtime and the four rights of `crates/app/installer/entitlements.plist`. |
 | Linux | deb, rpm | Runs one short script after the files are there. It puts the link in `/usr/bin` back, which the removal script of the Electron app takes away. `chrome-sandbox` lies in the package as root's file that runs as root, which Chromium needs to shut its pages in. |
 
-**Nobody signs an installer that this repository gives out.** On a Mac the app gets a signature that counts on that Mac alone, because an app with parts of Chromium does not start without one.
+**Nobody whom a system trusts signs an installer that this repository gives out.** Without `--signed` an app on a Mac gets a signature that counts on that Mac alone,
+because an app with parts of Chromium does not start without one.
 
-### Who signs on Windows
+### Who signs
 
-`package --signed` signs every program and library: the files beside the program first, and then, by Tauri's bundler, the program, the uninstaller, the parts of
-the installer and the installer itself. Both call `scripts/port-sign-windows.mjs`. A library that Microsoft signed keeps its signature.
+`package --signed` signs every program and library. The names of the app decide who does. Those of a release take the accounts that sign 0.74.0, and such a build is
+refused without `--signed`. The names of this repository take a certificate that a computer of GitHub makes for a trial and that nobody else trusts.
 
-The names of the app decide who signs. Those of a release take the account that signs 0.74.0, and such a build is refused without `--signed`. The names of
-this repository take a certificate that a computer of GitHub makes for a trial and that nobody else trusts.
+- **On Windows** `scripts/port-sign-windows.mjs` signs the files beside the program first. Then Tauri's bundler calls it for the program, the uninstaller, the parts of
+  the installer and the installer itself. A library that Microsoft signed keeps its signature.
+- **On macOS** `scripts/port-sign-mac.mjs` signs the files beside the program, and after the bundler all of the app, from the inside out: each library, the helper apps
+  of Chromium, its framework, and the app last. Each part keeps its rights. The bundler could sign the app too, but it leaves out the files beside the program, asks for no timestamp, and goes on
+  without a word when nobody set the account of Apple. From the signed app the script makes the zip that an update takes, and the dmg once more. For a release it has
+  Apple look at the app and at the dmg, and puts Apple's ticket on both.
 
 At the end `scripts/port-check-signed.mjs` reads the signature of the installer and of every file in it. It fails on a file without a valid one, on one
-without a timestamp and on a signer that is neither we nor Microsoft. A timestamp keeps a signature good after its certificate has ended, which for ours is after three days.
+without a timestamp and on a signer that is neither we nor, on Windows, Microsoft. A timestamp keeps a signature good after its certificate has ended, which for ours on Windows is
+after three days. On macOS it also fails on a program without the hardened runtime and on another team than ours.
 
 0.74.0 was one archive (`app.asar`) with an unpacked half for native modules, and its installer gave all Windows app containers the right to read the folder, which
 Electron 44.5 needs to start. Neither is needed here, so there is no list of unpacked files and no such grant.
