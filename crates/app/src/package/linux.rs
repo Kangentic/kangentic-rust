@@ -71,8 +71,9 @@ impl Package {
 
     /// Makes both in `bundles`, out of `tree`, which has every file where it is installed.
     pub fn make(&self, tree: &Path, bundles: &Path, processor: &str) -> Result<(), AppError> {
-        set_modes(tree).map_err(AppError::io("cannot set the modes of the package"))?;
+        say_kind(tree, "rpm")?;
         self.make_rpm(tree, &bundles.join("rpm"), processor)?;
+        say_kind(tree, "deb")?;
         self.make_deb(tree, &bundles.join("deb"), processor)
     }
 
@@ -185,6 +186,13 @@ impl Package {
     }
 }
 
+/// An update has to be of the kind that is installed, and the app reads here which one that is.
+fn say_kind(tree: &Path, kind: &str) -> Result<(), AppError> {
+    fs::write(tree.join(kind_place()), kind)
+        .and_then(|()| set_modes(tree))
+        .map_err(AppError::io("cannot say which kind of package it is"))
+}
+
 /// The entry of the menu. The window has the name of the program for its class, so the desktop shows it with this icon.
 fn menu_entry() -> String {
     format!(
@@ -196,6 +204,11 @@ fn menu_entry() -> String {
 /// The app's program lies with its files, as the Electron app's does.
 pub fn program_place() -> String {
     format!("usr/lib/{PRODUCT}/{COMMAND}")
+}
+
+/// The file that names the kind of the package.
+pub fn kind_place() -> String {
+    format!("usr/lib/{PRODUCT}/package-type")
 }
 
 /// What a person types, a link to the program.
@@ -468,6 +481,22 @@ mod tests {
         assert!(!is_sandbox_whole(&deb("-rwsr-xr-x", "dev/dev")));
         assert!(!is_sandbox_whole(&rpm("-rwsr-xr-x", "dev      dev")));
         assert!(!is_sandbox_whole(""));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn each_package_says_which_kind_it_is() {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join(kind_place());
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        for kind in ["rpm", "deb"] {
+            say_kind(folder.path(), kind).unwrap();
+            assert_eq!(fs::read_to_string(&file).unwrap(), kind);
+            let mode = fs::metadata(&file).unwrap().permissions().mode();
+            assert_eq!(mode & 0o7777, 0o644);
+        }
     }
 
     #[cfg(unix)]

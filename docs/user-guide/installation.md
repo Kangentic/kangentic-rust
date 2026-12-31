@@ -55,7 +55,7 @@ screens, and `npm install` run once in the checkout, so it needs Node.js where t
 | Fedora, RHEL | `.rpm` | `sudo dnf install ./<file>.rpm` |
 | openSUSE | `.rpm` | `sudo zypper install ./<file>.rpm` |
 
-**The app does not update itself yet.** To move to a newer version, install it over the old one.
+**An app built from this repository does not update itself.** To move to a newer version, install it over the old one.
 The Updates page shows the release history.
 
 ### Windows

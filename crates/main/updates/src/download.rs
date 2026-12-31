@@ -1,0 +1,241 @@
+//! Keeps the package of one release on the disk, so that a restart of the app does not download it again.
+//!
+//! The folder is the one the Electron app uses, with the same files in it: the package under its name once it is whole and has
+//! the hash of the feed, and `update-info.json` beside it.
+
+use std::io;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest as _, Sha512};
+use tokio::io::AsyncWriteExt as _;
+
+use crate::choice::Wanted;
+use crate::fault::Fault;
+use crate::net::Net;
+
+const ABOUT: &str = "update-info.json";
+
+/// How long a new file may be held by another program, such as a virus scanner that looks at it.
+const BUSY_TRIES: u32 = 60;
+const BUSY_PAUSE: Duration = Duration::from_millis(500);
+
+/// A package on the disk whose hash is the one of the feed. Only [`Cache::get`] makes one, and only one of these is installed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CheckedFile(PathBuf);
+
+impl CheckedFile {
+    #[must_use]
+    pub fn path(&self) -> &Path {
+        &self.0
+    }
+
+    /// For a test of what comes after the download.
+    #[cfg(test)]
+    pub(crate) fn of_test(path: &Path) -> Self {
+        Self(path.to_owned())
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct About {
+    file_name: String,
+    sha512: String,
+    #[serde(default)]
+    is_admin_rights_required: bool,
+}
+
+/// The folder for downloads.
+#[derive(Debug, Clone)]
+pub struct Cache {
+    folder: PathBuf,
+}
+
+impl Cache {
+    /// `name` is the folder of this app below the user's folder for caches.
+    #[must_use]
+    pub fn new(caches: &Path, name: &str) -> Self {
+        Self {
+            folder: caches.join(name).join("pending"),
+        }
+    }
+
+    #[must_use]
+    pub fn folder(&self) -> &Path {
+        &self.folder
+    }
+
+    /// The package, from the disk when it is there and whole, and else from the network.
+    ///
+    /// # Errors
+    /// When it does not arrive, has another hash or does not fit on the disk. Nothing of it stays then.
+    pub async fn get(&self, net: &dyn Net, wanted: &Wanted) -> Result<CheckedFile, Fault> {
+        if let Some(kept) = self.kept(wanted).await {
+            return Ok(kept);
+        }
+        self.empty().await?;
+        let got = self.fetch(net, wanted).await;
+        if got.is_err() {
+            // The first failure is the one to tell. What is left is emptied before the next download.
+            let _ = self.empty().await;
+        }
+        got
+    }
+
+    async fn kept(&self, wanted: &Wanted) -> Option<CheckedFile> {
+        let about = tokio::fs::read(self.folder.join(ABOUT)).await.ok()?;
+        let about: About = serde_json::from_slice(&about).ok()?;
+        if about.file_name != wanted.name || about.sha512 != wanted.sha512 {
+            return None;
+        }
+        let file = self.folder.join(&wanted.name);
+        let hashed = file.clone();
+        let hash = tokio::task::spawn_blocking(move || hash_of(&hashed)).await;
+        let is_whole = hash.is_ok_and(|hash| hash.is_ok_and(|hash| hash == wanted.sha512));
+        is_whole.then_some(CheckedFile(file))
+    }
+
+    async fn empty(&self) -> Result<(), Fault> {
+        let failed =
+            |error: &io::Error| Fault::of_system("Cannot empty the folder of updates", error);
+        match tokio::fs::remove_dir_all(&self.folder).await {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(failed(&error)),
+            _ => {}
+        }
+        tokio::fs::create_dir_all(&self.folder)
+            .await
+            .map_err(|error| failed(&error))
+    }
+
+    async fn fetch(&self, net: &dyn Net, wanted: &Wanted) -> Result<CheckedFile, Fault> {
+        let failed = |error: &io::Error| Fault::of_system("Cannot keep the update", error);
+        let mut answer = net.get(&wanted.url, None).await?;
+        if !(200..300).contains(&answer.status) {
+            let (url, status) = (&wanted.url, answer.status);
+            let message = format!("Cannot download \"{url}\", status {status}: ");
+            return Err(Fault::new(message));
+        }
+        let unfinished = self.folder.join(format!("temp-{}", wanted.name));
+        let created = tokio::fs::File::create(&unfinished).await;
+        let mut to = created.map_err(|error| failed(&error))?;
+        let mut hash = Sha512::new();
+        while let Some(piece) = answer.body.piece().await? {
+            hash.update(&piece);
+            to.write_all(&piece).await.map_err(|error| failed(&error))?;
+        }
+        // The file has to be on the disk before its name says that it is whole.
+        to.sync_all().await.map_err(|error| failed(&error))?;
+        drop(to);
+        let hash = STANDARD.encode(hash.finalize());
+        if hash != wanted.sha512 {
+            let expected = &wanted.sha512;
+            let message = format!("sha512 checksum mismatch, expected {expected}, got {hash}");
+            return Err(Fault::coded("ERR_CHECKSUM_MISMATCH", message));
+        }
+        let file = self.folder.join(&wanted.name);
+        while_busy(|| tokio::fs::rename(unfinished.clone(), file.clone()))
+            .await
+            .map_err(|error| failed(&error))?;
+        let about = About {
+            file_name: wanted.name.clone(),
+            sha512: wanted.sha512.clone(),
+            is_admin_rights_required: false,
+        };
+        let about = serde_json::to_vec(&about).unwrap_or_default();
+        if let Err(error) = tokio::fs::write(self.folder.join(ABOUT), about).await {
+            // The next run of the app downloads it again.
+            tracing::warn!("[UPDATER] The download is not noted: {error}");
+        }
+        Ok(CheckedFile(file))
+    }
+}
+
+/// Tries again while another program holds the file.
+async fn while_busy<Trying>(mut work: impl FnMut() -> Trying) -> io::Result<()>
+where
+    Trying: Future<Output = io::Result<()>>,
+{
+    let mut tries = 0;
+    loop {
+        match work().await {
+            Err(error) if is_busy(&error) && tries < BUSY_TRIES => tries += 1,
+            ended => return ended,
+        }
+        tokio::time::sleep(BUSY_PAUSE).await;
+    }
+}
+
+fn is_busy(error: &io::Error) -> bool {
+    const SHARING_VIOLATION: i32 = 32;
+    let of_windows = cfg!(windows) && error.raw_os_error() == Some(SHARING_VIOLATION);
+    of_windows || error.kind() == io::ErrorKind::ResourceBusy
+}
+
+fn hash_of(file: &Path) -> io::Result<String> {
+    let mut hash = Sha512::new();
+    io::copy(&mut std::fs::File::open(file)?, &mut HashWriter(&mut hash))?;
+    Ok(STANDARD.encode(hash.finalize()))
+}
+
+struct HashWriter<'hash>(&'hash mut Sha512);
+
+impl io::Write for HashWriter<'_> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.0.update(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::future::ready;
+
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn waits_for_a_file_that_somebody_holds_but_not_for_ever() {
+        let mut tries = 0;
+        let freed = while_busy(|| {
+            tries += 1;
+            let is_free = tries >= 4;
+            ready(if is_free {
+                Ok(())
+            } else {
+                Err(io::ErrorKind::ResourceBusy.into())
+            })
+        });
+        assert!(freed.await.is_ok());
+        assert_eq!(tries, 4);
+
+        let mut tries = 0;
+        let held = while_busy(|| {
+            tries += 1;
+            ready(Err(io::ErrorKind::ResourceBusy.into()))
+        });
+        assert!(held.await.is_err());
+        assert_eq!(tries, BUSY_TRIES + 1);
+
+        let mut tries = 0;
+        let refused = while_busy(|| {
+            tries += 1;
+            ready(Err(io::ErrorKind::NotFound.into()))
+        });
+        assert!(refused.await.is_err());
+        assert_eq!(tries, 1);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_file_that_windows_holds_is_busy() {
+        assert!(is_busy(&io::Error::from_raw_os_error(32)));
+        assert!(!is_busy(&io::Error::from_raw_os_error(5)));
+    }
+}

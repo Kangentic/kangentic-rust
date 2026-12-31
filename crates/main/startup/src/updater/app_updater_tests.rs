@@ -466,6 +466,7 @@ fn updater_of(
             platform,
             resources_path: resources.to_owned(),
             executable: executable.to_owned(),
+            apple_team: "AF8KY83RAF",
         },
         engine: world.clone(),
         outside: world.clone(),

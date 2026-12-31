@@ -1,0 +1,179 @@
+//! The real computer. Nothing is decided here but where a program lies.
+
+use std::ffi::OsString;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use kangentic_core_link::start_detached;
+
+use crate::install::{Ended, NoSigner, Programs};
+
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "macos")]
+mod mac;
+#[cfg(unix)]
+mod unix;
+#[cfg(windows)]
+mod windows;
+
+#[cfg(target_os = "linux")]
+use self::linux as platform;
+#[cfg(target_os = "macos")]
+use self::mac as platform;
+#[cfg(windows)]
+use self::windows as platform;
+
+/// Whether the user may write into a folder.
+#[must_use]
+pub fn can_write(folder: &Path) -> bool {
+    platform::can_write(folder)
+}
+
+/// How long ago somebody touched the keyboard or the mouse, in seconds.
+#[must_use]
+pub fn idle_seconds() -> f64 {
+    platform::idle_seconds()
+}
+
+/// The version of the system's kernel, which is what a release names as the oldest one it runs on.
+#[must_use]
+pub fn kernel_version() -> String {
+    let version = sysinfo::System::kernel_version().unwrap_or_default();
+    if cfg!(windows) {
+        format!("10.0.{version}")
+    } else {
+        version
+    }
+}
+
+/// The processor of this computer, as Rust calls it. A program for Intel can run on a Mac that has another one, and the
+/// update is for that one.
+#[must_use]
+pub fn processor() -> &'static str {
+    if platform::is_translated() {
+        "aarch64"
+    } else {
+        std::env::consts::ARCH
+    }
+}
+
+/// See the module.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct InstallPrograms;
+
+impl Programs for InstallPrograms {
+    fn run(&self, name: &str, arguments: &[String]) -> io::Result<Ended> {
+        let program = found(name, &search_path()).ok_or(io::ErrorKind::NotFound)?;
+        let ended = Command::new(program)
+            .args(arguments)
+            .env("PATH", joined(&search_path()))
+            .stdin(Stdio::null())
+            .output()?;
+        let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+        Ok(Ended {
+            code: ended.status.code(),
+            output: text(&ended.stdout),
+            errors: text(&ended.stderr),
+        })
+    }
+
+    fn start(&self, program: &Path, arguments: &[String]) -> io::Result<()> {
+        // Not in a folder that the installer replaces.
+        let mut command = Command::new(program);
+        command.args(arguments).current_dir(std::env::temp_dir());
+        let started = start_detached(&mut command)?;
+        if !started.free_of_job {
+            tracing::warn!("[UPDATER] The installer may end with the app");
+        }
+        Ok(())
+    }
+
+    fn has(&self, name: &str) -> bool {
+        found(name, &search_path()).is_some()
+    }
+
+    fn signer_of(&self, program: &Path) -> Result<String, NoSigner> {
+        platform::signer_of(program)
+    }
+
+    fn can_write(&self, folder: &Path) -> bool {
+        can_write(folder)
+    }
+
+    fn is_read_only(&self, place: &Path) -> bool {
+        platform::is_read_only(place)
+    }
+
+    fn user(&self) -> u32 {
+        platform::user()
+    }
+
+    fn variable(&self, name: &str) -> Option<String> {
+        std::env::var(name).ok()
+    }
+}
+
+/// The folders of `PATH`. One that depends on the folder of the app could hold another program under a known name.
+fn search_path() -> Vec<PathBuf> {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    std::env::split_paths(&path)
+        .filter(|folder| folder.is_absolute())
+        .collect()
+}
+
+fn joined(folders: &[PathBuf]) -> OsString {
+    // It fails only for a folder with the sign between two in its name, and none of these has it.
+    std::env::join_paths(folders).unwrap_or_default()
+}
+
+/// A name with a path in it is that program.
+fn found(name: &str, folders: &[PathBuf]) -> Option<PathBuf> {
+    if Path::new(name).is_absolute() {
+        return Some(PathBuf::from(name));
+    }
+    let mut places = folders.iter().map(|folder| folder.join(name));
+    places.find(|place| platform::is_program(place))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_program_is_looked_for_in_whole_folders_alone() {
+        assert!(search_path().iter().all(|folder| folder.is_absolute()));
+        let folder = tempfile::tempdir().unwrap();
+        let program = folder.path().join("one");
+        std::fs::write(&program, "").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            let folders = [folder.path().to_owned()];
+            assert_eq!(found("one", &folders), None, "nobody may run it");
+            std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let folders = [folder.path().join("none"), folder.path().to_owned()];
+        assert_eq!(found("one", &folders), Some(program.clone()));
+        assert_eq!(found("two", &folders), None);
+        assert_eq!(found(&program.to_string_lossy(), &[]), Some(program));
+    }
+
+    #[test]
+    // runs-here: it asks what may be written, and starts nothing.
+    fn a_folder_of_the_user_can_be_written_and_a_missing_one_cannot() {
+        let folder = tempfile::tempdir().unwrap();
+        assert!(can_write(folder.path()));
+        assert!(!can_write(&folder.path().join("none")));
+        assert!(!InstallPrograms.is_read_only(folder.path()));
+    }
+
+    #[test]
+    fn the_kernel_has_a_version_that_can_be_compared() {
+        let version = kernel_version();
+        assert!(version.split('.').count() >= 3, "{version}");
+        assert!(idle_seconds() >= 0.0);
+        assert!(["x86_64", "aarch64"].contains(&processor()));
+    }
+}

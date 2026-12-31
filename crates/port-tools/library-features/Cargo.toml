@@ -86,7 +86,7 @@ regex-syntax = { version = "0.8", default-features = false, features = ["default
 ryu = { version = "1", default-features = false, features = ["small"] }
 semver = { version = "1", default-features = false, features = ["default"] }
 serde = { workspace = true, features = ["alloc"] }
-serde_core = { version = "1", default-features = false, features = ["alloc", "rc", "result", "std"] }
+serde_core = { version = "1", default-features = false, features = ["alloc", "default", "rc"] }
 serde_json.workspace = true
 sha2.workspace = true
 signature = { version = "3", default-features = false, features = ["alloc", "digest", "rand_core"] }
@@ -259,7 +259,7 @@ rustix = { version = "1", default-features = false, features = [
 ryu = { version = "1", default-features = false, features = ["small"] }
 semver = { version = "1", default-features = false, features = ["default"] }
 serde = { workspace = true, features = ["alloc"] }
-serde_core = { version = "1", default-features = false, features = ["alloc", "rc", "result", "std"] }
+serde_core = { version = "1", default-features = false, features = ["alloc", "default", "rc"] }
 serde_json.workspace = true
 sha2.workspace = true
 signature = { version = "3", default-features = false, features = ["alloc", "digest", "rand_core"] }

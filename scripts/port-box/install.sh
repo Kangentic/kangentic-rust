@@ -7,6 +7,8 @@
 #   install.sh play deb|rpm    without a network: installs it again, drives its window and its panes, and takes it away
 #   install.sh move deb|rpm    without a network, for `port-box.mjs moves`: installs the 0.74.0 of /box/in/old, which then updates
 #                              itself to the package as it does at a person, and takes that away
+#   install.sh update deb|rpm  without a network, for the same: installs the version of /box/in/before, which then updates itself to the
+#                              package, and takes that away
 set -euo pipefail
 
 what=$1 kind=$2
@@ -133,27 +135,8 @@ version_of_installed() {
   if [ "$kind" = deb ]; then dpkg-query --show --showformat '${Version}' "$name"; else rpm --query --queryformat '%{VERSION}' "$name"; fi
 }
 
-if [ "$what" = move ]; then
-  [ -f "$old" ] || fail "there is not one package of 0.74.0: $old"
-  if [ "$kind" = deb ]; then
-    version=$(dpkg-deb --field "$package" Version)
-    dpkg --install "$old" > /dev/null
-  else
-    version=$(rpm --query --package --queryformat '%{VERSION}' "$package")
-    rpm --install --nosignature "$old"
-    # An update asks every source of packages for news, and there is no network.
-    sed -i 's/^enabled=1/enabled=0/' /etc/yum.repos.d/*.repo
-  fi
-  before=$(version_of_installed)
-  [ "$before" != "$version" ] || fail "both packages have the version $version, and nobody updates to the one that is there"
-  mapfile -t places < <(files | grep -E '^/opt/[^/]+$')
-  [ "${#places[@]}" = 1 ] || fail "0.74.0 is not in one folder of /opt: ${places[*]}"
-  place=${places[0]}
-  say "installed $before in $place"
-  # A plain Ubuntu lets the app shut its pages in through a profile of AppArmor, which no container has.
-  chmod 4755 "$place/chrome-sandbox"
-
-  # The dialog that asks for a password, answered.
+# The dialog that asks for a password, answered.
+answer_passwords() {
   echo 'dev ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/dev
   chmod 440 /etc/sudoers.d/dev
   install -m 666 /dev/null /box/work/asked.txt
@@ -164,16 +147,76 @@ echo "$*" >> /box/work/asked.txt
 exec sudo --non-interactive "$@"
 PKEXEC
   chmod 755 /usr/local/bin/pkexec
+}
 
-  cat > /tmp/move.sh <<'MOVE'
+# An update asks every source of packages for news, and there is no network.
+forget_sources() {
+  [ "$kind" = deb ] || sed -i 's/^enabled=1/enabled=0/' /etc/yum.repos.d/*.repo
+}
+
+version_of() {
+  if [ "$kind" = deb ]; then dpkg-deb --field "$1" Version; else rpm --query --package --queryformat '%{VERSION}' "$1"; fi
+}
+
+# As a person has it: a desktop with a bus, and somebody in front of it.
+on_a_desktop() {
+  cat > /tmp/drive.sh <<'DRIVE'
 set -eu
 cd /box/in/checkout
 openbox > /dev/null 2>&1 &
-exec node scripts/port-box/move.mjs "$@"
-MOVE
-  status=0
+exec node "$@"
+DRIVE
   runuser -u dev -- env HOME=/home/dev XDG_CURRENT_DESKTOP=GNOME xvfb-run -a -s '-screen 0 1920x1200x24' dbus-run-session -- \
-    bash /tmp/move.sh "$place/$name" "$version" || status=$?
+    bash /tmp/drive.sh "$@"
+}
+
+if [ "$what" = update ]; then
+  before=$(find /box/in/before -name "*.$kind")
+  [ -f "$before" ] || fail "there is not one package of the version before: $before"
+  from=$(version_of "$before") to=$(version_of "$package")
+  [ "$from" != "$to" ] || fail "both packages have the version $to, and nobody updates to the one that is there"
+  answer_passwords
+  forget_sources
+  feed=$(cd /box/in/checkout && node --input-type=module -e "import { FEED_PORT } from './scripts/port-old-app.mjs'; console.log(FEED_PORT);")
+  if [ "$kind" = deb ]; then dpkg --install "$before" > /dev/null; else rpm --install --nosignature "$before"; fi
+  find_folder
+  [ ! -e "$folder/app-update.yml" ] || fail 'the package says where its updates are, and a package of the port never does'
+  [ "$(cat "$folder/package-type")" = "$kind" ] || fail "the package says that it is $(cat "$folder/package-type")"
+  printf 'provider: generic\nurl: http://127.0.0.1:%s/\nupdaterCacheDirName: %s-updater\n' "$feed" "$name" > "$folder/app-update.yml"
+  status=0
+  on_a_desktop scripts/port-box/update.mjs "$program" "$from" "$to" || status=$?
+  say "what asked for a password: $(cat /box/work/asked.txt)"
+  [ "$status" = 0 ] || fail "the update ended with $status"
+  [ "$(version_of_installed)" = "$to" ] || fail "the system has $(version_of_installed), and not $to"
+  [ "$(wc -l < /box/work/asked.txt)" = 1 ] || fail 'it did not ask for the password once'
+  find_folder
+  check_sandbox
+  say "$from updated itself to $to"
+  rm "$folder/app-update.yml"
+  files > /tmp/files.txt
+  if [ "$kind" = deb ]; then dpkg --remove "$name" > /dev/null; else rpm --erase "$name"; fi
+  check_gone
+  echo "== $kind: passed"
+  exit 0
+fi
+
+if [ "$what" = move ]; then
+  [ -f "$old" ] || fail "there is not one package of 0.74.0: $old"
+  version=$(version_of "$package")
+  if [ "$kind" = deb ]; then dpkg --install "$old" > /dev/null; else rpm --install --nosignature "$old"; fi
+  forget_sources
+  before=$(version_of_installed)
+  [ "$before" != "$version" ] || fail "both packages have the version $version, and nobody updates to the one that is there"
+  mapfile -t places < <(files | grep -E '^/opt/[^/]+$')
+  [ "${#places[@]}" = 1 ] || fail "0.74.0 is not in one folder of /opt: ${places[*]}"
+  place=${places[0]}
+  say "installed $before in $place"
+  # A plain Ubuntu lets the app shut its pages in through a profile of AppArmor, which no container has.
+  chmod 4755 "$place/chrome-sandbox"
+
+  answer_passwords
+  status=0
+  on_a_desktop scripts/port-box/move.mjs "$place/$name" "$version" || status=$?
   say "what asked for a password: $(cat /box/work/asked.txt)"
   [ "$status" = 0 ] || fail "the update ended with $status"
 

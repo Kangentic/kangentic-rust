@@ -1,0 +1,504 @@
+//! A whole update with a server in memory, real files and programs that only note what they were asked.
+
+use std::collections::HashMap;
+use std::path::Path;
+use std::sync::Mutex;
+
+use async_trait::async_trait;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use kangentic_pty_lifecycle::main_thread::TokioTasks;
+use sha2::{Digest as _, Sha512};
+use tokio::task::LocalSet;
+use url::Url;
+
+use super::*;
+use crate::install::Ended;
+use crate::install::fake::FakePrograms;
+use crate::net::{Answer, Body, Lost, REFUSED};
+
+/// Files by their address, without the query. What is not there answers 404.
+#[derive(Default)]
+struct Server {
+    files: Mutex<HashMap<String, (u16, Vec<u8>)>>,
+    asked: Mutex<Vec<String>>,
+    /// How often nobody listens yet.
+    refuses: Mutex<u32>,
+}
+
+impl Server {
+    fn has(&self, url: &str, body: impl Into<Vec<u8>>) {
+        self.answers(url, 200, body);
+    }
+
+    fn answers(&self, url: &str, status: u16, body: impl Into<Vec<u8>>) {
+        let mut files = self.files.lock().unwrap();
+        files.insert(url.to_owned(), (status, body.into()));
+    }
+
+    fn asked(&self) -> Vec<String> {
+        std::mem::take(&mut *self.asked.lock().unwrap())
+    }
+}
+
+struct Pieces(Vec<Vec<u8>>);
+
+#[async_trait]
+impl Body for Pieces {
+    async fn piece(&mut self) -> Result<Option<Vec<u8>>, Lost> {
+        Ok((!self.0.is_empty()).then(|| self.0.remove(0)))
+    }
+}
+
+#[async_trait]
+impl Net for Server {
+    async fn get(&self, url: &Url, _accept: Option<&str>) -> Result<Answer, Lost> {
+        {
+            let mut refuses = self.refuses.lock().unwrap();
+            if *refuses > 0 {
+                *refuses -= 1;
+                return Err(REFUSED);
+            }
+        }
+        let mut plain = url.clone();
+        plain.set_query(None);
+        self.asked.lock().unwrap().push(plain.to_string());
+        let found = self.files.lock().unwrap().get(plain.as_str()).cloned();
+        let (status, body) = found.unwrap_or((404, Vec::new()));
+        let pieces = body.chunks(3).map(<[u8]>::to_vec).collect();
+        Ok(Answer {
+            status,
+            body: Box::new(Pieces(pieces)),
+        })
+    }
+}
+
+const PLACE: &str = "http://127.0.0.1:1/";
+const PACKAGE: &[u8] = b"the new package";
+
+fn hash(bytes: &[u8]) -> String {
+    STANDARD.encode(Sha512::digest(bytes))
+}
+
+fn feed(version: &str, name: &str, bytes: &[u8]) -> String {
+    let hash = hash(bytes);
+    format!(
+        "version: {version}\nfiles:\n  - url: '{name}'\n    sha512: '{hash}'\n    size: 1\nreleaseNotes: 'New'\nreleaseDate: '2027-01-02T00:00:00.000Z'\n"
+    )
+}
+
+struct World {
+    folder: tempfile::TempDir,
+    server: Arc<Server>,
+    programs: Arc<FakePrograms>,
+    system: Platform,
+    events: Rc<RefCell<Vec<String>>>,
+    ends: Rc<RefCell<Vec<After>>>,
+}
+
+impl World {
+    fn new(system: Platform, programs: FakePrograms) -> Self {
+        let folder = tempfile::tempdir().unwrap();
+        let place = format!("provider: generic\nurl: {PLACE}\nupdaterCacheDirName: app-updater\n");
+        std::fs::write(folder.path().join(PLACE_FILE), place).unwrap();
+        std::fs::write(folder.path().join(KIND_FILE), "deb").unwrap();
+        Self {
+            folder,
+            server: Arc::default(),
+            programs: Arc::new(programs),
+            system,
+            events: Rc::default(),
+            ends: Rc::default(),
+        }
+    }
+
+    /// Linux with everything it needs, and version 2 on the server.
+    fn with_update() -> Self {
+        let programs = FakePrograms {
+            has: ["pkexec", "dpkg"].into(),
+            user: 1000,
+            ..FakePrograms::default()
+        };
+        let world = Self::new(Platform::Linux, programs);
+        world.release("latest-linux.yml", "app_2_amd64.deb");
+        world
+    }
+
+    fn release(&self, feed_name: &str, name: &str) {
+        let text = feed("2.0.0", name, PACKAGE);
+        self.server.has(&format!("{PLACE}{feed_name}"), text);
+        self.server.has(&format!("{PLACE}{name}"), PACKAGE);
+    }
+
+    fn pending(&self) -> PathBuf {
+        self.folder.path().join("caches/app-updater/pending")
+    }
+
+    fn program(&self) -> PathBuf {
+        self.folder.path().join("App.app/Contents/MacOS/app")
+    }
+
+    fn engine(&self) -> Rc<Engine> {
+        let engine = Engine::new(EngineParts {
+            here: Here {
+                version: "1.0.0".to_owned(),
+                system: self.system,
+                processor: "x86_64",
+                kernel: "22.0.0".to_owned(),
+                program: self.program(),
+                resources: self.folder.path().to_owned(),
+                caches: Some(self.folder.path().join("caches")),
+                title: "The App".to_owned(),
+            },
+            net: Arc::clone(&self.server) as Arc<dyn Net>,
+            programs: Arc::clone(&self.programs) as Arc<dyn Programs>,
+            runtime: Handle::current(),
+            tasks: Rc::new(TokioTasks),
+        });
+        let events = Rc::clone(&self.events);
+        engine.tells(Rc::new(move |event| {
+            let event = match event {
+                UpdateEvent::Checking => "checking".to_owned(),
+                UpdateEvent::NotAvailable => "none".to_owned(),
+                UpdateEvent::Available { version, .. } => format!("available {version}"),
+                UpdateEvent::Downloaded {
+                    version,
+                    release_notes,
+                    ..
+                } => format!("downloaded {version} {release_notes:?}"),
+                UpdateEvent::Unpacked => "unpacked".to_owned(),
+                UpdateEvent::Error(error) => format!("error {}", error.error().message),
+            };
+            events.borrow_mut().push(event);
+        }));
+        let ends = Rc::clone(&self.ends);
+        engine.ends_with(Rc::new(move |after| ends.borrow_mut().push(after)));
+        engine
+    }
+
+    fn events(&self) -> Vec<String> {
+        std::mem::take(&mut *self.events.borrow_mut())
+    }
+
+    async fn ended(&self) -> Vec<After> {
+        for _ in 0..200 {
+            if !self.ends.borrow().is_empty() || !self.events.borrow().is_empty() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        std::mem::take(&mut *self.ends.borrow_mut())
+    }
+}
+
+const GOT: &str = "downloaded 2.0.0 Some(Text(\"New\"))";
+
+async fn updated(engine: &Rc<Engine>) -> Result<(), String> {
+    engine.check_for_updates().await?;
+    engine.download_update().await
+}
+
+#[tokio::test]
+async fn an_update_is_found_downloaded_once_and_installed() {
+    LocalSet::new()
+        .run_until(async {
+            let world = World::with_update();
+            let engine = world.engine();
+            assert!(!engine.waits_for_the_end());
+            updated(&engine).await.unwrap();
+            assert_eq!(world.events(), ["checking", "available 2.0.0", GOT]);
+            let kept = world.pending().join("app_2_amd64.deb");
+            assert_eq!(std::fs::read(&kept).unwrap(), PACKAGE);
+
+            // The next run of the app has it already.
+            let asked = world.server.asked();
+            assert_eq!(asked.len(), 2);
+            let again = world.engine();
+            updated(&again).await.unwrap();
+            assert_eq!(world.server.asked().len(), 1);
+            world.events();
+
+            again.quit_and_install();
+            // A second click while the password is asked for changes nothing.
+            again.quit_and_install();
+            assert_eq!(world.ended().await, [After::StartsAgain]);
+            let asked = world.programs.asked();
+            assert_eq!(asked.len(), 1);
+            assert!(asked[0].contains("dpkg -i "), "{asked:?}");
+        })
+        .await;
+}
+
+#[tokio::test]
+async fn an_older_or_the_same_version_is_none() {
+    LocalSet::new()
+        .run_until(async {
+            for version in ["1.0.0", "0.9.0"] {
+                let world = World::with_update();
+                let text = feed(version, "app.deb", PACKAGE);
+                world.server.has(&format!("{PLACE}latest-linux.yml"), text);
+                let engine = world.engine();
+                engine.check_for_updates().await.unwrap();
+                assert_eq!(world.events(), ["checking", "none"]);
+                let refused = engine.download_update().await.unwrap_err();
+                assert_eq!(refused, "Please check update first");
+            }
+        })
+        .await;
+}
+
+#[tokio::test]
+async fn a_package_with_another_hash_is_thrown_away() {
+    LocalSet::new()
+        .run_until(async {
+            let world = World::with_update();
+            world
+                .server
+                .has(&format!("{PLACE}app_2_amd64.deb"), "another");
+            let engine = world.engine();
+            let refused = updated(&engine).await.unwrap_err();
+            let expected = format!(
+                "sha512 checksum mismatch, expected {}, got {}",
+                hash(PACKAGE),
+                hash(b"another")
+            );
+            assert_eq!(refused, expected);
+            assert_eq!(std::fs::read_dir(world.pending()).unwrap().count(), 0);
+            engine.quit_and_install();
+            let events = world.events();
+            assert!(events[2].starts_with("error sha512 checksum mismatch"));
+            assert!(events[3].starts_with("error No update filepath provided"));
+            assert!(!engine.waits_for_the_end());
+            assert_eq!(world.programs.asked(), [""; 0]);
+        })
+        .await;
+}
+
+/// Another program of the user can write into that folder.
+#[tokio::test]
+async fn a_kept_package_that_was_changed_is_downloaded_again() {
+    LocalSet::new()
+        .run_until(async {
+            let world = World::with_update();
+            updated(&world.engine()).await.unwrap();
+            let kept = world.pending().join("app_2_amd64.deb");
+            std::fs::write(&kept, "changed").unwrap();
+            updated(&world.engine()).await.unwrap();
+            assert_eq!(std::fs::read(&kept).unwrap(), PACKAGE);
+            assert_eq!(world.server.asked().len(), 4);
+        })
+        .await;
+}
+
+#[tokio::test]
+async fn a_denied_password_leaves_the_app_and_can_be_tried_again() {
+    LocalSet::new()
+        .run_until(async {
+            let denied = Ended {
+                code: Some(126),
+                ..Ended::default()
+            };
+            let world = World::new(
+                Platform::Linux,
+                FakePrograms {
+                    has: ["pkexec", "dpkg"].into(),
+                    user: 1000,
+                    ends: [("pkexec", denied)].into(),
+                    ..FakePrograms::default()
+                },
+            );
+            world.release("latest-linux.yml", "app_2_amd64.deb");
+            let engine = world.engine();
+            updated(&engine).await.unwrap();
+            for _ in 0..2 {
+                world.events();
+                engine.quit_and_install();
+                assert_eq!(world.ended().await, []);
+                let known = "error Command pkexec exited with code 126";
+                assert_eq!(world.events(), [known]);
+            }
+        })
+        .await;
+}
+
+fn signed(world: &World, new: &str) -> HashMap<PathBuf, String> {
+    [
+        (world.program(), "One".to_owned()),
+        (world.pending().join("App-Setup-2.exe"), new.to_owned()),
+    ]
+    .into()
+}
+
+fn on_windows(new: &str) -> World {
+    let world = World::new(Platform::Windows, FakePrograms::default());
+    let programs = FakePrograms {
+        signers: signed(&world, new),
+        ..FakePrograms::default()
+    };
+    world.release("latest.yml", "App-Setup-2.exe");
+    World {
+        programs: Arc::new(programs),
+        ..world
+    }
+}
+
+#[tokio::test]
+async fn windows_never_offers_a_package_of_another_signer() {
+    LocalSet::new()
+        .run_until(async {
+            let world = on_windows("Two");
+            let engine = world.engine();
+            let refused = updated(&engine).await.unwrap_err();
+            assert!(refused.contains("not signed by the application owner"));
+            let events = world.events();
+            assert!(!events.contains(&GOT.to_owned()), "{events:?}");
+            engine.install_at_the_end();
+            assert_eq!(world.programs.asked(), [""; 0]);
+        })
+        .await;
+}
+
+#[tokio::test]
+async fn the_end_of_the_app_installs_what_waits_when_the_setting_says_so() {
+    LocalSet::new()
+        .run_until(async {
+            let world = on_windows("One");
+            let engine = world.engine();
+            updated(&engine).await.unwrap();
+            engine.set_installs_on_quit(false);
+            engine.install_at_the_end();
+            assert_eq!(world.programs.asked(), [""; 0]);
+            engine.set_installs_on_quit(true);
+            assert!(engine.waits_for_the_end());
+            engine.install_at_the_end();
+            // The app does not come back, and the installer starts once.
+            engine.install_at_the_end();
+            let asked = world.programs.asked();
+            assert_eq!(asked.len(), 1, "{asked:?}");
+            let installer = asked[0].strip_prefix("start ").unwrap();
+            let installer = installer.strip_suffix("|--updated|/S").unwrap();
+            // As paths, because a test may write the parts of one another way.
+            let expected = world.pending().join("App-Setup-2.exe");
+            assert_eq!(Path::new(installer), expected);
+        })
+        .await;
+}
+
+#[tokio::test]
+async fn a_restart_on_macos_waits_until_the_update_is_unpacked() {
+    LocalSet::new()
+        .run_until(async {
+            let own = Ended {
+                code: Some(0),
+                output: "designated => identifier \"com.example.app\"".to_owned(),
+                errors: String::new(),
+            };
+            let world = World::new(
+                Platform::MacOs,
+                FakePrograms {
+                    ends: [("/usr/bin/codesign", own)].into(),
+                    leaves: Some(Box::new(|name, words| {
+                        if name == "/usr/bin/ditto" {
+                            std::fs::create_dir(Path::new(&words[3]).join("App.app")).unwrap();
+                        }
+                    })),
+                    ..FakePrograms::default()
+                },
+            );
+            world.release("latest-mac.yml", "App-2-x64-mac.zip");
+            let engine = world.engine();
+            engine.check_for_updates().await.unwrap();
+            // The updater offers the restart as soon as it hears of the download.
+            let clicks = Rc::downgrade(&engine);
+            let download = engine.download_update();
+            let click = async {
+                loop {
+                    if world.events.borrow().iter().any(|event| event == GOT) {
+                        clicks.upgrade().unwrap().quit_and_install();
+                        break;
+                    }
+                    tokio::task::yield_now().await;
+                }
+            };
+            let (ended, ()) = tokio::join!(download, click);
+            ended.unwrap();
+            assert_eq!(world.events().last().map(String::as_str), Some("unpacked"));
+            assert_eq!(world.ended().await, [After::Ends]);
+            let started = world.programs.asked().pop().unwrap();
+            assert!(started.starts_with("start /bin/sh|"), "{started}");
+        })
+        .await;
+}
+
+#[tokio::test]
+async fn two_questions_for_a_download_get_one() {
+    LocalSet::new()
+        .run_until(async {
+            let world = World::with_update();
+            let engine = world.engine();
+            engine.check_for_updates().await.unwrap();
+            let (one, two) = tokio::join!(engine.download_update(), engine.download_update());
+            assert_eq!((one, two), (Ok(()), Ok(())));
+            assert_eq!(world.server.asked().len(), 2);
+        })
+        .await;
+}
+
+#[tokio::test]
+async fn a_server_that_fails_is_told_apart_from_a_release_without_a_feed() {
+    LocalSet::new()
+        .run_until(async {
+            let world = World::new(Platform::Linux, FakePrograms::default());
+            let engine = world.engine();
+            let missing = engine.check_for_updates().await.unwrap_err();
+            let known = "Cannot find channel \"latest-linux.yml\" update info: HttpError: 404 ";
+            assert!(missing.starts_with(known), "{missing}");
+            assert!(!missing.contains("noCache"), "{missing}");
+            let url = format!("{PLACE}latest-linux.yml");
+            world.server.answers(&url, 503, "");
+            let down = engine.check_for_updates().await.unwrap_err();
+            assert!(down.starts_with("503 "), "{down}");
+        })
+        .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_server_that_just_starts_is_asked_again() {
+    let net = Server::default();
+    net.has(&format!("{PLACE}latest.yml"), feed("2.0.0", "a.exe", b"a"));
+    let place = crate::feed::Place::Folder(Url::parse(PLACE).unwrap());
+    *net.refuses.lock().unwrap() = 3;
+    let found = latest(&net, &place, "latest.yml", "1").await.unwrap();
+    assert_eq!(found.release.version, "2.0.0");
+    *net.refuses.lock().unwrap() = 4;
+    let refused = latest(&net, &place, "latest.yml", "1").await.unwrap_err();
+    assert_eq!(refused, Fault::from(REFUSED));
+}
+
+#[tokio::test]
+async fn github_names_the_release_that_counts() {
+    let net = Server::default();
+    let releases = "https://github.com/somebody/app/releases";
+    let place = crate::feed::Place::GitHub {
+        owner: "somebody".to_owned(),
+        repo: "app".to_owned(),
+    };
+    let asked = || latest(&net, &place, "latest.yml", "1");
+    let missing = asked().await.unwrap_err();
+    let code = Some("ERR_UPDATER_LATEST_VERSION_NOT_FOUND");
+    assert_eq!(missing.code.as_deref(), code);
+    assert!(missing.message.contains("HttpError: 404"), "{missing}");
+
+    net.has(&format!("{releases}/latest"), r#"{"tag_name":"v2.0.0"}"#);
+    net.has(
+        &format!("{releases}/download/v2.0.0/latest.yml"),
+        feed("2.0.0", "a.exe", b"a"),
+    );
+    let found = asked().await.unwrap();
+    assert_eq!(found.release.version, "2.0.0");
+    assert_eq!(found.base.as_str(), format!("{releases}/download/v2.0.0/"));
+    for broken in [r#"{"tag_name":"../../x"}"#, r#"{"tag_name":""}"#, "<html>"] {
+        net.has(&format!("{releases}/latest"), broken);
+        assert_eq!(asked().await.unwrap_err().code.as_deref(), code);
+    }
+}

@@ -196,6 +196,7 @@ kangentic-library-features = { workspace = true, features = ["tests"] }
 # The page's link to the core is tested without a browser.
 kangentic-ui-kit.workspace = true
 kangentic-ui-stores-board.workspace = true
+kangentic-updates.workspace = true
 # As the crates of the browser have it, or all above `tauri` is compiled again.
 tauri = { workspace = true, features = ["test"] }
 tempfile.workspace = true

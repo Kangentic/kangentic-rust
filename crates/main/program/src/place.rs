@@ -140,7 +140,7 @@ pub fn runs_from_copies() -> bool {
 /// This program, or the one it is a copy of. A program in a checkout is no copy: it can run in a terminal of a core,
 /// which hands its environment down.
 pub fn original_program() -> std::io::Result<PathBuf> {
-    let program = env::current_exe()?;
+    let program = as_installed(env::current_exe()?, Path::is_file);
     let named = env::var_os(COPIED_FROM).filter(|value| !value.is_empty());
     Ok(match named {
         Some(named) if runs_from_copies() && checkout_around(&program).is_none() => {
@@ -148,6 +148,17 @@ pub fn original_program() -> std::io::Result<PathBuf> {
         }
         _ => program,
     })
+}
+
+/// Linux names a program whose file was replaced while it runs by its old path and this ending. The new one has that path.
+fn as_installed(program: PathBuf, is_file: impl Fn(&Path) -> bool) -> PathBuf {
+    let plain = program
+        .to_str()
+        .and_then(|name| name.strip_suffix(" (deleted)"));
+    match plain.map(Path::new) {
+        Some(plain) if cfg!(target_os = "linux") && is_file(plain) => plain.to_owned(),
+        _ => program,
+    }
 }
 
 /// The checkout that the program at `program` was built in.
@@ -215,6 +226,16 @@ mod tests {
 
     fn root() -> PathBuf {
         PathBuf::from(if cfg!(windows) { r"C:\work" } else { "/work" })
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_program_that_was_replaced_while_it_runs_is_the_new_one() {
+        let gone = PathBuf::from("/usr/lib/App/app (deleted)");
+        let new = Path::new("/usr/lib/App/app");
+        assert_eq!(as_installed(gone.clone(), |file| file == new), new);
+        assert_eq!(as_installed(gone.clone(), |_| false), gone);
+        assert_eq!(as_installed(new.to_owned(), |_| true), new);
     }
 
     #[test]

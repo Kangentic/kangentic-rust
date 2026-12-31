@@ -27,7 +27,8 @@
 //                                             ubuntu-22.04, debian-12, ubuntu-24.04 and fedora
 //   node scripts/port-box.mjs moves [deb|rpm|system]
 //                                             updates an installed 0.74.0 to those packages, as the old app does it by itself. The
-//                                             old packages of scripts/port-old-app.mjs lie in dist/port-box/old
+//                                             old packages of scripts/port-old-app.mjs lie in dist/port-box/old. Then it
+//                                             updates the packages in dist/port-box/before, of an earlier version of this app
 //   node scripts/port-box.mjs bench [8,20,40]  counts how many busy agents the original and the port carry
 //       [--rounds=3]                          climbs of each, in turns: the middle and the spread
 //       [--profile]                           the port alone, and in which functions its page spends the time
@@ -195,18 +196,20 @@ export function containers({ image, base = BASE, commit, wishes, files }) {
 }
 
 /**
- * The two containers that try a package on one system. The first has a network, and its image is thrown away after a run
- * that passed. `files` are on this computer.
+ * The containers that try a package on one system. The first has a network, and its image is thrown away after a run
+ * that passed. With `isMove` there is one for the update from 0.74.0, and one for that from an earlier version. `files` are on this computer.
  */
 export function installContainers({ system, image, files, isMove = false }) {
   const { kind, base } = INSTALL_BASES[system];
   const takes = [[files.script, '/install.sh'], [files.input, '/box']];
+  const again = [[files.script, '/install.sh'], [`${files.input}/in`, '/box']];
   return {
     fetch: { image: base, isSetup: true, hasNetwork: true, command: ['bash', '/install.sh', 'fetch', kind], takes, saveAs: image },
     // An image stays after a run that failed, so the package and the scripts of now go over the ones it has.
     play: {
-      image, isInstall: true, isMove, command: ['bash', '/install.sh', isMove ? 'move' : 'play', kind], takes: [[files.script, '/install.sh'], [`${files.input}/in`, '/box']],
+      image, isInstall: true, isMove, command: ['bash', '/install.sh', isMove ? 'move' : 'play', kind], takes: again,
     },
+    ...(isMove ? { update: { image, isInstall: true, isMove, command: ['bash', '/install.sh', 'update', kind], takes: again } } : {}),
   };
 }
 
@@ -403,7 +406,7 @@ function packageIn(folder, kind, maker) {
 
 const DRIVEN_BY = ['scripts/port-bench', 'scripts/port-spec', 'crates/app/drive.mjs', 'crates/app/drive-panes.mjs', 'crates/app/drive-installed.mjs'];
 const MOVED_BY = [
-  ...DRIVEN_BY, 'scripts/port-box/move.mjs', 'scripts/port-box/keyring.mjs', 'scripts/port-tools/relay.mjs', 'scripts/port-old-app.mjs', 'scripts/port-release-files.mjs',
+  ...DRIVEN_BY, 'scripts/port-box/move.mjs', 'scripts/port-box/update.mjs', 'scripts/port-box/feed.mjs', 'scripts/port-box/keyring.mjs', 'scripts/port-tools/relay.mjs', 'scripts/port-old-app.mjs', 'scripts/port-release-files.mjs',
   'crates/main/program/identity.json', 'tests/fixtures/mock-claude.js',
 ];
 
@@ -423,8 +426,11 @@ async function install(docker, systems, { folder, output, isMove }) {
     fs.mkdirSync(checkout, { recursive: true });
     fs.copyFileSync(one, path.join(input, 'in', path.basename(one)));
     if (old) {
-      fs.mkdirSync(path.join(input, 'in', 'old'));
-      fs.copyFileSync(old, path.join(input, 'in', 'old', path.basename(old)));
+      const before = packageIn(path.join(output, 'before'), kind, 'Put the packages of an earlier version there');
+      for (const [name, file] of [['old', old], ['before', before]]) {
+        fs.mkdirSync(path.join(input, 'in', name));
+        fs.copyFileSync(file, path.join(input, 'in', name, path.basename(file)));
+      }
       // It needs npm packages, and all else here plays without them.
       const { buildProtocol } = await import('./port-tools/relay.mjs');
       await buildProtocol(path.join(checkout, 'protocol.mjs'));
@@ -442,14 +448,17 @@ async function install(docker, systems, { folder, output, isMove }) {
     if (before !== image) docker.removeImage(before);
     fs.writeFileSync(kept, image);
     const asked = installContainers({ system, image, files: { script, input }, isMove });
-    console.log(`== ${isMove ? 'updating 0.74.0 to' : 'trying'} ${path.basename(one)} on ${system}`);
+    console.log(`== ${isMove ? 'updating 0.74.0 and an earlier version to' : 'trying'} ${path.basename(one)} on ${system}`);
     const status = docker.hasImage(image) ? 0 : await docker.inContainer(asked.fetch);
-    const ended = status === 0 ? await docker.inContainer(asked.play) : status;
-    if (ended !== 0) failed += 1;
+    // The second one says something also when the first one failed.
+    const plays = status === 0 ? [asked.play, asked.update].filter(Boolean) : [];
+    let hasFailed = status !== 0;
+    for (const play of plays) hasFailed = await docker.inContainer(play) !== 0 || hasFailed;
+    if (hasFailed) failed += 1;
     // After a failure it stays, so the next try starts at the failure.
     else docker.removeImage(image);
   }
-  console.log(`${isMove ? 'Moves from 0.74.0' : 'Packages installed'}: ${failed > 0 ? 'failed' : 'passed'}`);
+  console.log(`${isMove ? 'Updates' : 'Packages installed'}: ${failed > 0 ? 'failed' : 'passed'}`);
   return failed > 0 ? 1 : 0;
 }
 

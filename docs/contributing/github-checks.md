@@ -153,6 +153,9 @@ Linux packages are built once more with the next version. Then `node scripts/por
 fills it with a paused task, a sign-in and a paired phone, and lets it update itself. The Rust app has to open by itself with all of that, and
 nothing of the old app may be left. No agent and no link to a phone starts there, so the files of the phone are only compared.
 
+The same run installs the packages of this version and lets them update themselves to the next one. No package of the port says where its updates
+are, so the script writes that file beside the installed app, with an address of the container itself.
+
 It asks for whom they are:
 
 - **`trial`** builds from any commit.

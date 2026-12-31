@@ -1,6 +1,6 @@
 //! What the app hears from its makers: new versions with their notes, and announcements.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -9,17 +9,21 @@ use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_boards_shared::outside::Http;
 use kangentic_config::config::app_config;
 use kangentic_config::disk::LocalDisk;
+use kangentic_program::place::original_program;
+use kangentic_program::{identity, shipped};
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_startup::announcements::{
     ANNOUNCEMENTS_URL_VARIABLE, Announcements, AnnouncementsSettings,
 };
-use kangentic_startup::news::{Feed, NoFeed, NobodyWorks, Outside};
+use kangentic_startup::news::{Feed, NobodyWorks, Outside};
 use kangentic_startup::quit::QuitCause;
 use kangentic_startup::running::updates::updater_deps;
 use kangentic_startup::updater::{
     UpdateEngine, Updater, UpdaterDeps, UpdaterParts, UpdaterSettings,
 };
 use kangentic_transition_engine::spawn_progress::SpawnProgress;
+use kangentic_updates::net::SystemNet;
+use kangentic_updates::{Engine, EngineParts, Here, InstallPrograms};
 
 use super::app_program::{DeskTasks, is_test};
 use crate::desk::Desk;
@@ -29,6 +33,7 @@ use crate::outside::Log;
 /// See the module.
 pub struct News {
     pub updater: Rc<Updater>,
+    pub engine: Rc<Engine>,
     pub announcements: Rc<Announcements>,
 }
 
@@ -54,7 +59,8 @@ impl News {
         } = from;
         let platform = Platform::current();
         let version = env!("CARGO_PKG_VERSION").to_owned();
-        let executable = std::env::current_exe().unwrap_or_default();
+        let executable = original_program().unwrap_or_default();
+        let resources = shipped::folder(&executable, std::env::consts::OS);
         let text = |path: &Path| path.to_string_lossy().into_owned();
         let configs = desk.configs.clone();
         let deps = match sessions {
@@ -65,20 +71,38 @@ impl News {
                 agents: Rc::new(NobodyWorks),
             },
         };
-        let engine = Rc::new(NoFeed::default());
+        let engine = Engine::new(EngineParts {
+            here: Here {
+                version: version.clone(),
+                system: platform,
+                processor: kangentic_updates::processor(),
+                kernel: kangentic_updates::kernel_version(),
+                program: executable.clone(),
+                resources: resources.clone(),
+                caches: caches_folder(|name| std::env::var_os(name).map(PathBuf::from)),
+                title: identity::TITLE.to_owned(),
+            },
+            net: Arc::new(SystemNet),
+            programs: Arc::new(InstallPrograms),
+            runtime: desk.runtime.clone(),
+            tasks: Rc::new(DeskTasks),
+        });
         let updater = Updater::new(
             UpdaterParts {
                 settings: UpdaterSettings {
                     is_packaged: !cfg!(debug_assertions),
                     version: version.clone(),
                     platform,
-                    resources_path: executable.parent().map(text).unwrap_or_default(),
+                    resources_path: text(&resources),
                     executable: text(&executable),
+                    apple_team: identity::APPLE_TEAM,
                 },
                 engine: Rc::clone(&engine) as Rc<dyn UpdateEngine>,
                 outside: Rc::new(Outside {
                     http: Arc::clone(&http),
                     off_main,
+                    can_write: kangentic_updates::can_write,
+                    idle_seconds: kangentic_updates::idle_seconds,
                 }),
                 timers: Rc::clone(&desk.timers),
                 tasks: Rc::new(DeskTasks),
@@ -88,7 +112,12 @@ impl News {
             },
             Some(deps),
         );
-        engine.tells(&updater);
+        let hears = Rc::downgrade(&updater);
+        engine.tells(Rc::new(move |event| {
+            if let Some(updater) = hears.upgrade() {
+                updater.on_event(event);
+            }
+        }));
         let announcements = Announcements::new(
             AnnouncementsSettings {
                 archive_file: Path::new(desk.databases.paths().config_dir())
@@ -105,8 +134,21 @@ impl News {
         );
         Self {
             updater,
+            engine,
             announcements,
         }
+    }
+}
+
+/// Where this user's programs keep what they can make or fetch again.
+fn caches_folder(variable: impl Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
+    let folder = |name| variable(name).filter(|folder| folder.is_absolute());
+    if cfg!(windows) {
+        folder("LOCALAPPDATA")
+    } else if cfg!(target_os = "macos") {
+        folder("HOME").map(|home| home.join("Library").join("Caches"))
+    } else {
+        folder("XDG_CACHE_HOME").or_else(|| folder("HOME").map(|home| home.join(".cache")))
     }
 }
 
@@ -212,5 +254,26 @@ mod tests {
             assert!(kept.join("announcements-archive.json").is_file());
         };
         LocalSet::new().run_until(asks).await;
+    }
+
+    /// The download of an update that began before this app came lies there too.
+    #[test]
+    fn what_can_be_fetched_again_lies_in_the_folder_the_system_has_for_it() {
+        let home = std::env::temp_dir();
+        let only = |known: &'static str| {
+            let home = home.clone();
+            move |name: &str| (name == known).then(|| home.clone())
+        };
+        if cfg!(windows) {
+            assert_eq!(caches_folder(only("LOCALAPPDATA")), Some(home.clone()));
+        } else if cfg!(target_os = "macos") {
+            let caches = home.join("Library").join("Caches");
+            assert_eq!(caches_folder(only("HOME")), Some(caches));
+        } else {
+            assert_eq!(caches_folder(only("HOME")), Some(home.join(".cache")));
+            assert_eq!(caches_folder(only("XDG_CACHE_HOME")), Some(home.clone()));
+        }
+        assert_eq!(caches_folder(|_| Some(PathBuf::from("caches"))), None);
+        assert_eq!(caches_folder(|_| None), None);
     }
 }

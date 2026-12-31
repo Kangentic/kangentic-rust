@@ -1,0 +1,228 @@
+//! Hands a checked package over to the system.
+//!
+//! Windows and macOS replace the app once it has ended, and start it again. On Linux the package manager replaces it while it
+//! runs, and the app starts itself again afterwards.
+
+use std::io;
+use std::path::{Path, PathBuf};
+
+use crate::download::CheckedFile;
+use crate::fault::Fault;
+
+mod linux;
+mod mac;
+mod windows;
+
+pub use self::linux::LinuxPackage;
+
+/// How a program ended that was waited for.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Ended {
+    /// None when a signal ended it.
+    pub code: Option<i32>,
+    pub output: String,
+    pub errors: String,
+}
+
+/// Why nobody can say who signed a program.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum NoSigner {
+    #[error("it has no valid signature ({0:#010x})")]
+    Invalid(u32),
+    #[error("its signature names nobody")]
+    Nameless,
+}
+
+/// The programs and the files of this computer, as far as an install needs them.
+pub trait Programs: Send + Sync {
+    /// Runs a program to its end. `name` is looked for in the folders of the system.
+    ///
+    /// # Errors
+    /// When it does not start.
+    fn run(&self, name: &str, arguments: &[String]) -> io::Result<Ended>;
+
+    /// Starts a program that goes on when the app ends.
+    ///
+    /// # Errors
+    /// When it does not start.
+    fn start(&self, program: &Path, arguments: &[String]) -> io::Result<()>;
+
+    /// Whether the system finds a program by this name.
+    fn has(&self, name: &str) -> bool;
+
+    /// Who signed a program of Windows, when the signature is valid and Windows trusts it.
+    ///
+    /// # Errors
+    /// When nobody did.
+    fn signer_of(&self, program: &Path) -> Result<String, NoSigner>;
+
+    fn can_write(&self, folder: &Path) -> bool;
+
+    fn is_read_only(&self, place: &Path) -> bool;
+
+    /// The number of the user of Unix.
+    fn user(&self) -> u32;
+
+    fn variable(&self, name: &str) -> Option<String>;
+}
+
+/// How this system takes an update.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Installer {
+    /// The program that runs, whose signer the update has to have.
+    Windows { program: PathBuf },
+    /// The folder of the app that runs, and one to unpack in.
+    Mac { app: PathBuf, unpacks_in: PathBuf },
+    /// `title` is what a prompt for the password says.
+    Linux {
+        package: LinuxPackage,
+        title: String,
+    },
+}
+
+/// A package that can be installed at once.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Prepared(PathBuf);
+
+/// What the app does once an install has begun, or is over.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum After {
+    /// It ends, so that the installer can go on. That one starts the new version.
+    Ends,
+    /// The new version is there. The app starts itself again.
+    StartsAgain,
+}
+
+impl Installer {
+    /// How the names of its packages end.
+    #[must_use]
+    pub const fn ending(&self) -> &'static str {
+        match self {
+            Self::Windows { .. } => "exe",
+            Self::Mac { .. } => "zip",
+            Self::Linux { package, .. } => package.ending(),
+        }
+    }
+
+    /// Whether the package is unpacked after it was downloaded, which macOS tells by itself.
+    #[must_use]
+    pub const fn unpacks(&self) -> bool {
+        matches!(self, Self::Mac { .. })
+    }
+
+    /// Checks who signed it, and unpacks it where the system takes no package. It can take a while.
+    ///
+    /// # Errors
+    /// When somebody else signed it, or it does not fit on the disk.
+    pub fn prepare(&self, programs: &dyn Programs, file: &CheckedFile) -> Result<Prepared, Fault> {
+        match self {
+            Self::Windows { program } => windows::prepare(programs, program, file),
+            Self::Mac { app, unpacks_in } => mac::prepare(programs, app, unpacks_in, file),
+            Self::Linux { .. } => Ok(Prepared(file.path().to_owned())),
+        }
+    }
+
+    /// Installs it. On Linux it returns when that is done, and elsewhere once the installer waits for the app to end.
+    /// `starts_again` is false when the user has closed the app.
+    ///
+    /// # Errors
+    /// When the installer does not start, or the user gives no password.
+    pub fn install(
+        &self,
+        programs: &dyn Programs,
+        Prepared(prepared): &Prepared,
+        starts_again: bool,
+    ) -> Result<After, Fault> {
+        match self {
+            Self::Windows { .. } => {
+                windows::install(programs, prepared, starts_again).map(|()| After::Ends)
+            }
+            Self::Mac { app, .. } => {
+                mac::install(programs, app, prepared, starts_again).map(|()| After::Ends)
+            }
+            Self::Linux { package, title } => {
+                linux::install(programs, *package, title, prepared).map(|()| After::StartsAgain)
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod fake {
+    //! Programs that only note what they were asked.
+
+    use std::collections::{HashMap, HashSet};
+    use std::sync::Mutex;
+
+    use super::*;
+
+    #[derive(Default)]
+    pub struct FakePrograms {
+        /// How a program ends, by its name. All others end well.
+        pub ends: HashMap<&'static str, Ended>,
+        pub has: HashSet<&'static str>,
+        pub signers: HashMap<PathBuf, String>,
+        pub read_only: bool,
+        pub locked: bool,
+        pub user: u32,
+        pub variables: HashMap<&'static str, &'static str>,
+        /// What a program that ran leaves behind.
+        pub leaves: Option<Box<dyn Fn(&str, &[String]) + Send + Sync>>,
+        pub asked: Mutex<Vec<String>>,
+    }
+
+    impl FakePrograms {
+        pub fn asked(&self) -> Vec<String> {
+            std::mem::take(&mut *self.asked.lock().unwrap())
+        }
+
+        fn note(&self, name: &str, arguments: &[String]) {
+            let line = format!("{name}|{}", arguments.join("|"));
+            self.asked.lock().unwrap().push(line);
+        }
+    }
+
+    impl Programs for FakePrograms {
+        fn run(&self, name: &str, arguments: &[String]) -> io::Result<Ended> {
+            self.note(name, arguments);
+            if let Some(leaves) = &self.leaves {
+                leaves(name, arguments);
+            }
+            let well = Ended {
+                code: Some(0),
+                ..Ended::default()
+            };
+            Ok(self.ends.get(name).cloned().unwrap_or(well))
+        }
+
+        fn start(&self, program: &Path, arguments: &[String]) -> io::Result<()> {
+            self.note(&format!("start {}", program.display()), arguments);
+            Ok(())
+        }
+
+        fn has(&self, name: &str) -> bool {
+            self.has.contains(name)
+        }
+
+        fn signer_of(&self, program: &Path) -> Result<String, NoSigner> {
+            let signer = self.signers.get(program).cloned();
+            signer.ok_or(NoSigner::Invalid(0x800B_0100))
+        }
+
+        fn can_write(&self, _folder: &Path) -> bool {
+            !self.locked
+        }
+
+        fn is_read_only(&self, _place: &Path) -> bool {
+            self.read_only
+        }
+
+        fn user(&self) -> u32 {
+            self.user
+        }
+
+        fn variable(&self, name: &str) -> Option<String> {
+            self.variables.get(name).map(|value| (*value).to_owned())
+        }
+    }
+}

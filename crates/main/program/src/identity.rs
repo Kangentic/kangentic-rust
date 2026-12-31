@@ -26,6 +26,9 @@ pub const OLD_APP: &str = env!("KANGENTIC_IS_OLD_APP");
 /// The team that signs on macOS. The port has none.
 pub const APPLE_TEAM: &str = env!("KANGENTIC_IS_APPLE_TEAM");
 
+/// The repository on GitHub whose releases are its updates. The port has none, so no package of it ever looks for a version.
+pub const UPDATES: &str = env!("KANGENTIC_IS_UPDATES");
+
 /// The file name of the app's program in a package, without its ending. A checkout calls it `kangentic-app`.
 pub fn program_on(system: &str) -> &'static str {
     if system == "linux" { COMMAND } else { PRODUCT }
@@ -80,6 +83,13 @@ mod tests {
             let builder = format!("\n{}", builder.replace("\r\n", "\n"));
             assert!(builder.contains(&expected), "{expected}");
         }
+        let (owner, repo) = released["updates"]
+            .as_str()
+            .unwrap()
+            .split_once('/')
+            .unwrap();
+        let place = format!("\npublish:\n  provider: github\n  owner: {owner}\n  repo: {repo}\n");
+        assert!(builder.replace("\r\n", "\n").contains(&place), "{place}");
         let package: Value =
             serde_json::from_str(include_str!("../../../../package.json")).unwrap();
         assert_eq!(released["command"], package["name"]);

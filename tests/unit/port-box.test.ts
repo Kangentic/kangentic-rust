@@ -218,10 +218,14 @@ describe('the container of port-box', () => {
     // Both package managers are asked for by the kind of the package.
     expect(asked.fetch.command).toEqual(['bash', '/install.sh', 'fetch', 'rpm']);
     // An update asks for a password, which the check of a package never does.
-    const moves = createArguments(installContainers({ system: 'fedora', image: IMAGE, files: { script: 'script', input: 'input' }, isMove: true }).play);
-    expect(moves.slice(-3)).toEqual(['/install.sh', 'move', 'rpm']);
-    expect(moves.filter((word) => !args.includes(word))).toEqual(['AUDIT_WRITE', 'IPC_LOCK', 'move']);
-    expect(moves[moves.indexOf('--network') + 1]).toBe('none');
+    expect(asked).not.toHaveProperty('update');
+    const { play: move, update } = installContainers({ system: 'fedora', image: IMAGE, files: { script: 'script', input: 'input' }, isMove: true });
+    for (const [step, name] of [[move, 'move'], [update, 'update']] as const) {
+      const words = createArguments(step);
+      expect(words.slice(-3)).toEqual(['/install.sh', name, 'rpm']);
+      expect(words.filter((word) => !args.includes(word))).toEqual(['AUDIT_WRITE', 'IPC_LOCK', name]);
+      expect(words[words.indexOf('--network') + 1]).toBe('none');
+    }
     for (const { base } of Object.values(INSTALL_BASES)) expect(base).toMatch(/^[a-z]+@sha256:[0-9a-f]{64}$/);
   });
 
