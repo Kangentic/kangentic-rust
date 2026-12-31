@@ -48,8 +48,13 @@ and `electron-builder.yml` belong to the releases of the Electron app. The secon
 ## Making an installer
 
 ```bash
-cargo run -p kangentic-app -- package
+npm ci
+node scripts/port-chromium.mjs get
+CEF_PATH=<folder> cargo run -p kangentic-app -- package
 ```
+
+The second command fetches Chromium and prints the folder for `CEF_PATH`. In PowerShell, set it with `$env:CEF_PATH = "<folder>"` first. The installer is
+written below `target/ship/bundle/`, and the command prints its path.
 
 It builds the installer of the system it runs on (`crates/app/src/package.rs`): with Tauri's bundler an NSIS installer on
 Windows and a dmg on macOS, and with `dpkg-deb` and `rpmbuild` a deb and an rpm on Linux. Then it opens the installer and compares every file in it with the list

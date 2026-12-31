@@ -143,7 +143,7 @@ Release builds send anonymous usage events (Umami) and error reports (Sentry) by
 
 ## Documentation
 
-Start with the [quickstart](https://www.kangentic.com/getting-started/), then the [documentation](https://www.kangentic.com/overview/) for columns, automations, workflows, the MCP server, and configuration.
+Start with the [quickstart](https://www.kangentic.com/getting-started/), then the [documentation](https://www.kangentic.com/overview/) for columns, automations, workflows, the MCP server, and configuration. How the app works inside is in [`docs/`](docs/index.md).
 
 ## Development
 
@@ -152,10 +152,12 @@ Building from source needs Rust 1.93 or later, and Node.js 22.14 or later, or 24
 ```bash
 git clone https://github.com/Kangentic/kangentic-rust.git
 cd kangentic-rust
-npm install
+npm ci
 node scripts/port-preview.mjs --live   # opens the app, and shows your edits in it
 cargo test -p kangentic-shared-domain  # the tests of one crate
 ```
+
+The first start stops twice, for `dx` and for Tailwind, and prints how to get each. An app built from source sends no usage events and no error reports.
 
 The app is in [`crates/`](crates/README.md): `app` is the program, `main` what runs behind the window, `renderer` the screens. `src/` is the Electron app it replaces, unchanged, to compare with. The [developer guide](docs/contributing/developer-guide.md) has the rest.
 
