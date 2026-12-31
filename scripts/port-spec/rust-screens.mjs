@@ -26,9 +26,9 @@ export const isRust = (spec) => spec.endsWith('.rs');
 /** What drives the browser. A change of it can change what any case says. */
 const ENGINE = ['crates/libraries/browser-page/src', 'crates/libraries/browser-page/tests', 'crates/libraries/browser-page/fixtures', 'vendor/rustwright-core/src'];
 
-/** The names in the list at the top of a file. Reading them takes no build, so a script on any computer can. */
+/** The names in the list at the top of a file. What the file needs can stand behind the list, such as `.with_tools()`. Reading them takes no build, so a script on any computer can. */
 export function casesIn(text) {
-  const list = /^pub const FILE: File = File::\w+\(&\[([\s\S]*?)\]\);$/m.exec(text);
+  const list = /^pub const FILE: File = File::\w+\(&\[([\s\S]*?)\]\)(?:;|\r?\n\.\w+\(.*\);)$/m.exec(text);
   if (!list) return [];
   // A list with one case begins on the line of its bracket. A comma ends each part of a case, so a name that has brackets or quotes in it does not end one.
   return [...list[1].matchAll(/\(\s*"((?:[^"\\]|\\.)*)",\s*[\w:]+,?\s*\)/g)].map((match) => JSON.parse(`"${match[1]}"`));

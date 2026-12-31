@@ -55,6 +55,7 @@ const FAILURES: &[&str] = &[
 /// One worker takes all of these at once, so they have what one of them made.
 static WRONG: File = File::sharing(CASES);
 static RIGHT: File = File::free(&[("passes", || {})]);
+static WITH_TOOLS: File = File::free(&[("asks for the tools", panics)]).with_tools();
 /// Two that a list makes, and a time that only one of them keeps.
 static MADE_CASES: File = File::made(made_cases).lasting(Duration::from_millis(300));
 
@@ -253,6 +254,14 @@ pub fn prove() {
         run(&RIGHT, output.join("right")),
         "a run with no failed case is a pass"
     );
+    let without = output.join("without");
+    assert!(
+        run(&WITH_TOOLS, without.clone()),
+        "a program without the tools fails no case that needs them"
+    );
+    let line = fs::read_to_string(without.join("cases.jsonl")).expect("the results");
+    let line: Value = serde_json::from_str(&line).expect("one line for the one file");
+    assert_eq!(line["cases"][0]["status"], "skipped");
     assert_eq!(MADE_CASES.names(), ["stays in its time", "takes longer"]);
     let made = output.join("made");
     assert!(!run(&MADE_CASES, made.clone()), "one of them is too late");

@@ -177,6 +177,10 @@ impl Windows {
             {
                 let _ = self.tell.send(json!({ "close": page }));
             }
+            // The page of the main window has the number 0 in the browser, and none here.
+            (Some("onWindow"), None) if with["act"] == "close" => {
+                let _ = self.tell.send(json!({ "close": 0 }));
+            }
             (Some("pane"), _) => {
                 let asked = PaneAsked::deserialize(with).map_err(|error| error.to_string())?;
                 self.panes.take(asked);

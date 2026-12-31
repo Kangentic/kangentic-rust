@@ -77,7 +77,7 @@ import { parseShardArgument } from './ui-shard-plan.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GIGABYTE = 1024 ** 3;
 
-const USAGE = 'port-box: use test [crate], ignored [crate or part such as 1/2], lines [crate], mutants <crate> [files] [--shard=0/20] [--re=<expression>], specs [groups or files] [--original] [--without-name] [--quick] [--small] [--screens] [--webkit], proof <files>, window [parts] [--rounds=3], package, install [deb|rpm|ubuntu-22.04|debian-12|ubuntu-24.04|fedora], image <file>, bench [steps] [--rounds=3] [--profile], tools [checks] or shell. test, ignored and specs take --devtools, and the first two --oldest-git or --newest-git';
+const USAGE = 'port-box: use test [crate], ignored [crate or part such as 1/2], lines [crate], mutants <crate> [files] [--shard=0/20] [--re=<expression>], specs [groups or files] [--original] [--without-name] [--quick] [--small] [--screens] [--webkit], proof <files>, window [parts] [--rounds=3], package, install [deb|rpm|ubuntu-22.04|debian-12|ubuntu-24.04|fedora], image <file>, bench [steps] [--rounds=3] [--profile], tools [checks] or shell. test, ignored, specs and proof take --devtools, and the first two --oldest-git or --newest-git';
 
 /** The tools for developers of the app, which any other build has none of. */
 const TOOLS = '--devtools';
@@ -95,7 +95,7 @@ const SCREENS = '--screens';
 const isPart = (word) => /^\d+\/\d+$/.test(word);
 
 export function readArguments([what, ...rest]) {
-  const known = { specs: [...SPEC_SWITCHES, SCREENS, '--small'], test: [TOOLS, ...GITS], ignored: [TOOLS, ...GITS], bench: ['--profile'] }[what] ?? [];
+  const known = { specs: [...SPEC_SWITCHES, SCREENS, '--small'], test: [TOOLS, ...GITS], ignored: [TOOLS, ...GITS], proof: [TOOLS], bench: ['--profile'] }[what] ?? [];
   const switches = rest.filter((word) => known.includes(word) || ((what === 'bench' || what === 'window') && /^--rounds=[1-9]$/.test(word)) || (what === 'mutants' && isChoiceOfBreaks(word)));
   const words = rest.filter((word) => !switches.includes(word));
   const option = words.find((word) => word.startsWith('-'));
@@ -117,7 +117,7 @@ export function readArguments([what, ...rest]) {
     if (hasScreens && isSmall) throw new Error(`port-box: ${SCREENS} has a page of its own, and --small is for the other one`);
     return { what, inside: [...words, ...passedOn], isOriginal, hasScreens, isSmall };
   }
-  if (what === 'proof' && words.length > 0) return { what, inside: words };
+  if (what === 'proof' && words.length > 0) return { what, inside: [...words, ...switches] };
   if (what === 'window' && words.every((word) => WINDOW_PARTS.includes(word))) {
     return { what, inside: [...words, ...switches] };
   }

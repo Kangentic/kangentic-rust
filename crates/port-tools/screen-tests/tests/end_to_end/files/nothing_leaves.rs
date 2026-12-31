@@ -13,7 +13,7 @@ use crate::expect::poll;
 use crate::folders::{Data, Project};
 use crate::program::{App, Start, is_port};
 use crate::runner::File;
-use crate::steps::{attempt, set_timeout};
+use crate::steps::{attempt, has_tools, set_timeout};
 
 pub const FILE: File = File::free(&[(
     "a first run adds no start with the system, no link scheme and no server for developers",
@@ -83,8 +83,7 @@ fn leaves_nothing() {
         let lock = project.path().join(".kangentic/preview.lock");
         // A server that must not come gets the time that a wanted one has.
         let came = attempt(|| poll(|| lock.exists()).timeout(5_000).to_be(true)).is_ok();
-        let has_tools = std::env::var("PORT_SPEC_TOOLS").is_ok_and(|tools| !tools.is_empty());
-        assert_eq!(came, has_tools);
+        assert_eq!(came, has_tools());
     }
 
     app.close_until_gone();

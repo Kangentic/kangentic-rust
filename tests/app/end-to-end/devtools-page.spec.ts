@@ -2,8 +2,8 @@
  * Each question of the inspection server that needs the app's page, and those that need nothing else. It starts no agent
  * and no shell. The original's `devtools-inspection.spec.ts` leaves them out.
  *
- * `node scripts/port-spec.mjs devtools-page --devtools` plays it against the port, and with `--original` against the
- * original. The port is played on Windows alone, because a window of the container stands in for the real one on Linux.
+ * `node scripts/port-box.mjs specs devtools-page --devtools` plays it against the port, and with `--original` against the
+ * original. There a stand-in for the port's window gives the server its page, and has no menu of the system.
  */
 import { expect, test } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
@@ -20,10 +20,10 @@ import { Asked, dataWithTools, hasNoTools, readLockfile } from './devtools-asks'
 
 const SUITE = 'devtools-page';
 const CARD = 'Looked at by a tool';
+const isOriginal = process.env.PORT_SPEC_PROGRAM === 'original';
 
 test('each question about the page has an answer', async () => {
   test.skip(hasNoTools(), 'the tools for developers are in no other build. Give --devtools');
-  test.skip(process.platform !== 'win32', 'the port asks the browser of its real window');
   const dataDir = dataWithTools(SUITE);
   const board = createTempProject(SUITE);
   let app: Awaited<ReturnType<typeof launchApp>>['app'] | undefined;
@@ -89,7 +89,7 @@ test('each question about the page has an answer', async () => {
     expect(await bodyOf('/drop-files', { selector: lane, paths: [dropped] })).toMatchObject({ dropped: 1 });
     // It opens a menu of the system, names it and closes it again.
     const menu = await asked.ask('/click', { selector: lane, button: 'right' });
-    expect(menu.body).toMatchObject({ nativeMenu: { opened: true, kind: 'edit', closed: true } });
+    expect(menu.body).toMatchObject({ nativeMenu: isOriginal ? { opened: true, kind: 'edit', closed: true } : { opened: false } });
 
     // `ok` is said before it ends, so what counts is that nobody answers afterwards and that no other app came up instead.
     const closed = page.waitForEvent('close', { timeout: 15_000 });
@@ -103,7 +103,7 @@ test('each question about the page has an answer', async () => {
     const refused = Object.entries(asked.statuses()).filter(([, status]) => status !== 200).map(([route]) => route);
     // The original's page has its stores for the tools under its dev server only, and the port has sessions only where
     // it may start agents.
-    const known = process.env.PORT_SPEC_PROGRAM === 'original'
+    const known = isOriginal
       ? ['/renderer-state', '/store-state']
       : ['/terminal-state', '/pty-pipeline', '/memory-census', '/engine-state'];
     expect(refused).toEqual(known);
