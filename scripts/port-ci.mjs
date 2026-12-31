@@ -70,7 +70,7 @@ import { dropUnused, makeFront } from './port-ci/before-sccache.mjs';
 import { desktopMerge } from './port-ci/desktop.mjs';
 import { brokenLibraries, librarySteps, makeRefuser, ownSteps } from './port-ci/libraries.mjs';
 import { macosSteps } from './port-ci/macos.mjs';
-import { addedLines, callsBrowser, chooseFiles, judge, shareOfNight } from './port-ci/mutants.mjs';
+import { addedLines, callsBrowser, chooseFiles, isInContainer, judge, shareOfNight } from './port-ci/mutants.mjs';
 import { computerLine, meterLine, openMeter } from './port-ci/meter.mjs';
 import { brokenCrates } from './port-ci/ours.mjs';
 import { installPackages, keepPackages } from './port-ci/packages.mjs';
@@ -419,7 +419,8 @@ function realWindow(words) {
 
 function breaks() {
   const added = addedLines(execFileSync('git', ['-C', ROOT, 'log', '--since=24.hours', '--numstat', '--format=', '--', 'crates'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }));
-  const canBreak = (file) => fs.existsSync(path.join(ROOT, file)) && !callsBrowser(fs.readFileSync(path.join(ROOT, file), 'utf8'));
+  const read = (file) => (fs.existsSync(path.join(ROOT, file)) ? fs.readFileSync(path.join(ROOT, file), 'utf8') : undefined);
+  const canBreak = (file) => read(file) !== undefined && !callsBrowser(read(file)) && isInContainer(file, read);
   const chosenFiles = chooseFiles({ added, crates: crates(), canBreak });
   if (!chosenFiles) {
     console.log('== no code landed in the last day whose own tests could notice a break');
@@ -433,7 +434,7 @@ function breaks() {
   const said = path.join(ROOT, 'dist', 'port-box', 'results.txt');
   const { passed, missed } = judge(status, fs.existsSync(said) ? fs.readFileSync(said, 'utf8') : '');
   annotate(`${name}: ${missed.length} breaks that no test noticed`, missed.join('\n'), { kind: 'notice' });
-  if (!passed) annotate(`${name}: nothing could be broken`, 'The container says why, in the log', {});
+  if (!passed) annotate(`${name}: nothing could be broken`, 'The container says why, in the log. When none of many breaks was noticed, it did not compile these files', {});
   return passed ? 0 : 1;
 }
 
