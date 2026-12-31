@@ -264,8 +264,8 @@ fn set_switches(command_line: &CommandLine) {
         "MediaRouter",
         "OptimizationHints",
         "RenderDocument",
-        // A process that waits for the next site. It would take the switch of [`FirstRenderer`], and no pane could use the
-        // one of the app's profile. Electron has none either.
+        // A process that waits for the next site. It starts before the one of the app's page and would take the switch of
+        // [`FirstRenderer`]. Without it the app needs less memory at rest, and a second pane takes two frames longer.
         "SpareRendererForSitePerProcess",
         "Translate",
     ]

@@ -60,7 +60,8 @@ page names these in a note, the section `metadata.code.compilation_priority`, an
 - **Who reads the note.** V8 calls it an experiment and needs the switch `--wasm-compilation-hints`. Only the first renderer gets it, and only when that one is for the app's own page
   (`compile_ahead.rs`). A Browser pane, a canvas and a page that was loaded again after a crash run without it.
 - **Nothing compiled is kept for the next start.** Chromium keeps code only for a page whose answers carry the time they were made, and those from our own files have none. So the note helps each start.
-- **No spare process.** Chromium likes to keep a renderer ready for the next site. That feature is off, as in Electron, because the spare one would take the switch.
+- **No spare process.** Chromium likes to keep a renderer ready for the next site. That feature is off, as in Electron, because the spare one starts before the page's own and would take the switch.
+  The app then holds some 65 MB less at rest. In return each Browser pane after the first waits for its own process, which is about 30 ms.
 
 ## A window that nobody sees
 
