@@ -89,14 +89,7 @@ export function countProblems(old, now) {
  * of assertions it is `COUNTS`, and `text` has both numbers, so an entry ends when one of them changes. Any other difference keeps the
  * old file. An entry goes with the old file.
  */
-const EXPLAINED = [
-  ['writes a lockfile under the project root', 'its file named another version'],
-  ['GET /info returns pid + port + kangenticVersion', 'it told another port than its file'],
-  ['POST /eval returns 403 when previewEvalEnabled is off', 'it ran a script with the switch off'],
-].map(([name, how]) => ({
-  spec: 'e2e/devtools_inspection.rs', broken: NO_BREAK, text: `Devtools inspection bridge > ${name}`,
-  why: `No break reaches the inspection server. It was broken by hand, so that ${how}, and both files failed at the same claim.`,
-}));
+const EXPLAINED = [];
 
 /** Why a difference is none between the cases, or nothing. */
 export function explained({ spec, broken, text }, known = EXPLAINED) {

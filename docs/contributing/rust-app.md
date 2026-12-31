@@ -288,7 +288,7 @@ starts. They are Rust, in `crates/port-tools/screen-tests/`. One is still TypeSc
 `tests/app/screens/`, because it opens the page of the canvas and not that of the app.
 
 The end to end tests have the real core with its terminals, worktrees and restarts, and mock agents. They are Rust too, in `tests/end_to_end/` of the same
-crate. What is left in `tests/app/end-to-end/` plays on 0.74.0 alone, or asks for the tools for developers. No new file goes there.
+crate. What is left in `tests/app/end-to-end/` plays on 0.74.0 alone. No new file goes there.
 
 | It proves | It goes to |
 |---|---|
@@ -372,6 +372,9 @@ It is written like a screen test, and has the same layer. These things are diffe
 - **Agents are mocks.** `mock` in `folders.rs` gives the path of one. `Recorder` writes down how the program started one.
 - **A case has 45 seconds.** Ask for more by `set_timeout` where a restart or a wait of the app needs it.
 - **It has the date of the computer,** so it names no day.
+- **A file that asks for the tools for developers says so** behind its list: `]).with_tools();`. Its cases are skipped, unless the play has `--devtools`. No job on GitHub
+  gives that, so play the `devtools_*` files after a change of the tools: `node scripts/port-box.mjs specs devtools_inspection devtools_page devtools_sessions --devtools`.
+  Their steps are in `devtools.rs`.
 
 #### A file that moves from TypeScript
 

@@ -941,11 +941,6 @@ export async function waitForRunningSession(page: Page, timeoutMs = 15000): Prom
   await pollSessions(page, 'some-running', timeoutMs);
 }
 
-/** Wait until no session reports status='running' (suspend/exit completion). */
-export async function waitForNoRunningSession(page: Page, timeoutMs = 15000): Promise<void> {
-  await pollSessions(page, 'none-running', timeoutMs);
-}
-
 /** Look up the task ID for a given title via IPC. */
 export async function getTaskIdByTitle(page: Page, title: string): Promise<string> {
   const taskId = await page.evaluate(async (taskTitle) => {

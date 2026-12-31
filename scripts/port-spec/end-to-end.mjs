@@ -13,10 +13,6 @@ import { isTestBox } from './box.mjs';
 
 /** Each starts the app, asks its window something, and closes it. */
 export const RUNS_HERE = new Set([
-  // A project of its own in the test folder, and requests to 127.0.0.1. Skips itself on a production build.
-  'e2e/devtools-inspection.spec.ts',
-  // The same, and it opens a dialog of its own window. The original never had it.
-  'e2e/devtools-page.spec.ts',
   'e2e/ipc-rejection-text.spec.ts',
   'e2e/local-font-list.spec.ts',
   // Skips itself everywhere but on Linux, where it writes GTK settings to a temporary folder for its own app.

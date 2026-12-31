@@ -47,13 +47,6 @@ export function givenBySpec(environment: LaunchOptions['env'], atStart: NodeJS.P
     .filter((entry): entry is [string, string] => entry[1] !== undefined && (entry[0] === 'NODE_ENV' || atStart[entry[0]] !== entry[1])));
 }
 
-/**
- * Both programs with their tools for developers open minimized outside the container, by the option each has for a
- * preview in the background.
- */
-const isMinimized = Boolean(process.env.PORT_SPEC_TOOLS) && !isTestBox();
-const MINIMIZED = { original: '--kangentic-background-launch', port: '--minimized' };
-
 interface Home {
   folder: string;
   data: string;
@@ -116,7 +109,7 @@ async function launchOriginal(options: LaunchOptions, home: Home, executablePath
     executablePath,
     // In the container it starts as its own CI starts it.
     args: isTestBox() ? options.args : [
-      ...KEEP_DRAWING, ...quiet, ...(options.args ?? []), ...(isMinimized ? [MINIMIZED.original] : []), `--user-data-dir=${path.join(home.folder, 'user-data')}`,
+      ...KEEP_DRAWING, ...quiet, ...(options.args ?? []), `--user-data-dir=${path.join(home.folder, 'user-data')}`,
     ],
     env: home.environment,
   }).catch((error: unknown) => {
@@ -170,7 +163,7 @@ async function launchPort(home: Home, executable: string, isVm: boolean): Promis
   };
   const folder = path.dirname(executable);
   // The window opens without taking the keyboard, because its data folder is named.
-  const child = spawn(executable, isMinimized ? [MINIMIZED.port] : [], { cwd: folder, env: environment, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(executable, [], { cwd: folder, env: environment, stdio: ['ignore', 'pipe', 'pipe'] });
   const ended = new Promise<void>((resolve) => { child.once('exit', () => resolve()); });
   let said = '';
   for (const stream of [child.stdout, child.stderr]) {
@@ -199,7 +192,7 @@ async function launchPort(home: Home, executable: string, isVm: boolean): Promis
   running.add(one);
   child.once('error', (error) => { said += error.message; });
   // Behind the others as soon as it shows, and not only when its page answers.
-  const hiding = isVm || isMinimized ? undefined : setInterval(() => {
+  const hiding = isVm ? undefined : setInterval(() => {
     if (child.pid && sendWindowsToBack([child.pid]) > 0) clearInterval(hiding);
   }, 50);
 
@@ -207,7 +200,7 @@ async function launchPort(home: Home, executable: string, isVm: boolean): Promis
     // Wait with the small client first: Playwright gives up on a port nobody listens on yet.
     const first = await attachToPage(port, { timeoutMs: PAGE_TIMEOUT_MS, isAlive: () => child.exitCode === null });
     first.close();
-    if (child.pid && !isVm && !isMinimized) sendWindowsToBack([child.pid]);
+    if (child.pid && !isVm) sendWindowsToBack([child.pid]);
     const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
     closeBrowser = () => browser.close();
     const [context] = browser.contexts();
@@ -257,11 +250,10 @@ function keepLogs(spec: string, { data }: Home): void {
 }
 
 /** A page for each window the core opens beside the main one, for as long as it wants it. The main one has the number 0. */
-function openFurtherPages(context: BrowserContext, window: Awaited<ReturnType<typeof startBoxWindow>>, server: number, closeMain: () => void): void {
+function openFurtherPages(context: BrowserContext, window: Awaited<ReturnType<typeof startBoxWindow>>, server: number): void {
   const pages = new Map<number, Promise<Page>>();
   window.onAsk((told: { open?: { page: number; arguments: string[] }; close?: number }) => {
     const { open, close } = told;
-    if (close === 0) closeMain();
     // One that fails does so because the browser is closing.
     if (close) void pages.get(close)?.then((page) => page.close()).catch(() => undefined);
     if (!open) return;
@@ -272,14 +264,6 @@ function openFurtherPages(context: BrowserContext, window: Awaited<ReturnType<ty
       await page.goto(pageAddress(server, open));
     }).catch(() => undefined);
   });
-}
-
-/** Where the tools for developers reach a page of the container's Chromium. */
-async function toolsAddress(context: BrowserContext, page: Page, port: number): Promise<string> {
-  const session = await context.newCDPSession(page);
-  const { targetInfo } = await session.send('Target.getTargetInfo');
-  await session.detach();
-  return `ws://127.0.0.1:${port}/devtools/page/${targetInfo.targetId}`;
 }
 
 /** The language of the settings, which the real window reads too before its page loads (`crates/shared/app-link/src/window_arguments.rs`). */
@@ -331,9 +315,7 @@ async function launchPortInBox(options: LaunchOptions, home: Home, executable: s
     window = await startBoxWindow(executable, home.environment);
     const server = await startServer({ folder: path.join(root, 'crates', 'app', 'screens') });
     closePage = () => server.close();
-    const toolsPort = process.env.PORT_SPEC_TOOLS ? await freePort() : null;
-    const switches = [...KEEP_DRAWING, ...(toolsPort ? [`--remote-debugging-port=${toolsPort}`] : [])];
-    const browser = await (process.env.PORT_SPEC_BROWSER === 'webkit' ? webkit.launch() : chromium.launch({ args: switches }));
+    const browser = await (process.env.PORT_SPEC_BROWSER === 'webkit' ? webkit.launch() : chromium.launch({ args: KEEP_DRAWING }));
     closePage = async () => {
       await browser.close();
       await server.close();
@@ -350,8 +332,7 @@ async function launchPortInBox(options: LaunchOptions, home: Home, executable: s
     for (const script of [boxPageScript(window.port), ...await specScripts(context, home)]) await context.addInitScript(script);
     const page = await context.newPage();
     main = page;
-    if (toolsPort) window.tools(await toolsAddress(context, page, toolsPort));
-    openFurtherPages(context, window, server.port, () => { void one.close(); });
+    openFurtherPages(context, window, server.port);
     const language = languageOf(home);
     await page.goto(language.length > 0 ? pageAddress(server.port, { page: 0, arguments: language }) : `http://localhost:${server.port}/`);
     return standIn({ page, context, child: window.child, isVm: true, close: () => one.close() });

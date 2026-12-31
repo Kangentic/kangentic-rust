@@ -263,7 +263,7 @@ export function failedTests(text) {
 }
 
 /**
- * What the tools for developers answered (`tests/app/end-to-end/devtools-asks.ts`) and those of an agent with a page: the name of
+ * What the tools for developers answered (`tests/end_to_end/devtools.rs` of the screen tests) and those of an agent with a page: the name of
  * each file, and the file on one line.
  */
 function keptAnswers(folder) {

@@ -464,7 +464,7 @@
       "tests/e2e/browser-popup-window.spec.ts",
       "tests/e2e/browser-send-roundtrip.spec.ts",
       "tests/e2e/browser-strict-selector.spec.ts",
-      "tests/e2e/devtools-inspection.spec.ts",
+      "tests/e2e/devtools_inspection.rs",
       "tests/e2e/local-artifacts-view.spec.ts",
       "tests/ui/agent_driven_invalidation.rs",
       "tests/ui/agent_open_pane_focus.rs",
