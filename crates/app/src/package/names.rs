@@ -264,6 +264,10 @@ mod tests {
             let given = given.unwrap().1.unwrap().to_str().unwrap();
             assert_eq!(given.contains(folder), !expected.is_empty(), "{given}");
             assert!(given.contains(expected), "{given}");
+            assert!(
+                given.ends_with("-Csymbol-mangling-version=v0"),
+                "names with their types: {given}"
+            );
         }
         let trimmed = trimmed_by_microsoft(Path::new(r"C:\Users\dev"));
         let expected = cfg!(target_env = "msvc").then_some(r"/d1trimfile:C:\Users\dev\");

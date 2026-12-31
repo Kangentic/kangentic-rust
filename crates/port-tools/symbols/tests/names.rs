@@ -30,6 +30,11 @@ fn has(page: &[u8], text: &str) -> bool {
 
 /// Two functions of its own behind one of the browser.
 fn small_page() -> Vec<u8> {
+    small_page_with(None)
+}
+
+/// The same with a name for the one of the browser.
+fn small_page_with(name_of_import: Option<&str>) -> Vec<u8> {
     let mut types = TypeSection::new();
     types.ty().function([], []);
     let mut imports = ImportSection::new();
@@ -46,6 +51,9 @@ fn small_page() -> Vec<u8> {
         code.function(&function);
     }
     let mut map = NameMap::new();
+    if let Some(name) = name_of_import {
+        map.append(0, name);
+    }
     map.append(1, "_ZN8the_page4draw17h0123456789abcdefE");
     map.append(2, "the_page::click");
     let mut names = NameSection::new();
@@ -152,11 +160,23 @@ fn a_page_says_which_functions_to_compile_ahead() {
 }
 
 #[test]
+fn a_function_of_the_browser_is_never_compiled_ahead() {
+    // Two functions can have one name. The one of the browser has no code in the page.
+    let page = small_page_with(Some("the_page::click"));
+    let functions = Functions::read(&page).unwrap();
+    assert_eq!(first::list(&functions, &[0]), "");
+    let noted = first::note(&page, &first::list(&functions, &[2])).unwrap();
+    assert_eq!(note_in(&noted.page), [1, 2, 0, 1, 0]);
+}
+
+#[test]
 fn a_page_with_many_functions_writes_long_numbers() {
+    // The first number that takes three bytes is the last one here. A real page has some 55,000.
+    const COUNT: u32 = 16_385;
     let mut functions = FunctionSection::new();
     let mut code = CodeSection::new();
     let mut map = NameMap::new();
-    for number in 0..200 {
+    for number in 0..COUNT {
         functions.function(0);
         let mut function = Function::new([]);
         function.instructions().end();
@@ -170,13 +190,15 @@ fn a_page_with_many_functions_writes_long_numbers() {
     let mut page = Module::new();
     page.section(&types).section(&functions);
     let page = page.section(&code).section(&names).clone().finish();
-    let numbers: Vec<u32> = (0..200).collect();
+    let numbers: Vec<u32> = (0..COUNT).collect();
     let list = first::list(&Functions::read(&page).unwrap(), &numbers);
     let noted = first::note(&page, &list).unwrap();
     let note = note_in(&noted.page);
-    // 200 and 199 take two bytes each, seven bits in the first.
-    assert_eq!(note[..2], [0xc8, 0x01]);
-    assert_eq!(note[note.len() - 5..], [0xc7, 0x01, 0, 1, 0]);
+    // Seven bits in each byte, the lowest first. 127 is the last number in one byte, and 128 the first in two.
+    assert_eq!(note[..3], [0x81, 0x80, 0x01]);
+    let one_byte = 3 + 127 * 4;
+    assert_eq!(note[one_byte..][..9], [0x7f, 0, 1, 0, 0x80, 0x01, 0, 1, 0]);
+    assert_eq!(note[note.len() - 6..], [0x80, 0x80, 0x01, 0, 1, 0]);
     wasmparser::Validator::new()
         .validate_all(&noted.page)
         .unwrap();
@@ -203,9 +225,15 @@ fn a_list_of_another_page_is_refused() {
     .unwrap();
     let refused = divide().unwrap_err().to_string();
     assert!(refused.contains("port-first-functions.mjs"), "{refused}");
+    fs::write(at("list"), "\n").unwrap();
+    let refused = divide().unwrap_err().to_string();
+    assert!(refused.contains("port-first-functions.mjs"), "{refused}");
     assert_eq!(fs::read(at("screens/app.wasm")).unwrap(), page);
     fs::write(at("list"), format!("{list}0000000000\n0000000001\n")).unwrap();
     divide().unwrap();
+    // The page has given its names away now. Another list would not help.
+    let refused = divide().unwrap_err().to_string();
+    assert!(refused.contains("no page with names"), "{refused}");
 
     fs::write(at("numbers.json"), "[0]").unwrap();
     fs::write(at("page.wasm"), &page).unwrap();

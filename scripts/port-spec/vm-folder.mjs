@@ -30,6 +30,7 @@ export const COPIED = [
   'scripts/port-spec',
   'scripts/port-actions',
   'scripts/port-bench',
+  'scripts/port-chromium/ready.mjs',
   'scripts/lib/build-environment.mjs',
   'scripts/port-libraries.mjs',
   'scripts/port-run-copy.mjs',
