@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { programsOfFolder } from '../../scripts/port-bench/app-window.mjs';
 import { pageOfProgram } from '../../scripts/port-bench/cdp.mjs';
 import {
@@ -16,7 +16,7 @@ import {
 import { readableName, whereTimeWent } from '../../scripts/port-bench/profile.mjs';
 import { buildEnvironment, homeFolders, liveDataFolders, refuseLiveFolder, refuseUpdatingPackage } from '../../scripts/port-bench/programs.mjs';
 import { cardsPerLane, copyHome } from '../../scripts/port-bench/seed.mjs';
-import { partOfStart, readMarks, startEntries } from '../../scripts/port-bench/start.mjs';
+import { partOfStart, readMarks, startEntries, stopWithCore } from '../../scripts/port-bench/start.mjs';
 import { programProcesses } from '../../scripts/port-bench/system.mjs';
 import { readRollup, readStat } from '../../scripts/port-bench/system-linux.mjs';
 import { firstProject, purposeOf, testProjectName, testProjectOfThisRun } from '../../scripts/port-bench/test-project.mjs';
@@ -153,6 +153,33 @@ describe('the start', () => {
     expect(total(100)).toBe(100);
     expect(total(500)).toBe(500);
     expect(() => cardsPerLane(30)).toThrow(/multiple of 20/);
+  });
+});
+
+describe('the end of a measured program', () => {
+  /** How the window was asked to stop, in order. The program file is not there, so no core can be asked. */
+  async function stopsOf(kind: string) {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'port-bench-stop-'));
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const asked: unknown[] = [];
+    try {
+      await stopWithCore({
+        program: { kind, executable: path.join(folder, 'no-such-program.exe') },
+        stop: async (how?: object) => { asked.push(how); },
+      }, path.join(folder, 'home'));
+    } finally {
+      log.mockRestore();
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
+    return asked;
+  }
+
+  it('closes the port\'s window before its core, and ends by force a core that cannot be asked', async () => {
+    expect(await stopsOf('port')).toEqual([{ keepCore: true }, { closes: false }]);
+  });
+
+  it('only stops a program that has no core of its own', async () => {
+    expect(await stopsOf('electron-build')).toEqual([undefined]);
   });
 });
 
