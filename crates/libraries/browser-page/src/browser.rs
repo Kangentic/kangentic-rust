@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use _rustwright::{
     RUSTWRIGHT_SENDS_TELEMETRY, RustwrightBrowser, RustwrightBrowserContext,
-    rustwright_launch_chromium,
+    rustwright_connect_as_it_is, rustwright_launch_chromium,
 };
 use serde_json::{Value, json};
 
@@ -153,6 +153,30 @@ impl Browser {
         Ok(Self {
             engine: std::sync::Arc::new(engine),
         })
+    }
+
+    /// Takes a browser that runs already, such as the one inside another program. `close` leaves it running.
+    pub fn connect(address: &str, limit: Duration) -> Result<Self> {
+        Ok(Self {
+            engine: std::sync::Arc::new(rustwright_connect_as_it_is(address, limit)?),
+        })
+    }
+
+    /// The pages that are open, for a browser that opens them itself. They are as it made them, and nothing is set in them. Each call
+    /// gives new handles, and `Page::id` says which page one is.
+    pub fn pages(&self, limit: Duration) -> Result<Vec<Page>> {
+        let open = self.engine.pages(limit)?;
+        Ok(open.into_iter().map(Page::found).collect())
+    }
+
+    /// Whether this page is still open, whoever closed it.
+    pub fn has(&self, page: &Page) -> Result<bool> {
+        let id = json!(page.id());
+        let known = self
+            .engine
+            .send_command("Target.getTargets", json!({}), COMMAND)?;
+        let known = known["targetInfos"].as_array();
+        Ok(known.is_some_and(|all| all.iter().any(|one| one["targetId"] == id)))
     }
 
     pub fn is_connected(&self) -> bool {

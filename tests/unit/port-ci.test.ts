@@ -652,6 +652,9 @@ describe('what a person asks for', () => {
     expect(chosenCommands({ RUN: 'crates', NAMES: 'app', PART: '2/3' })).toEqual([['scripts/port-ci.mjs', 'crates', '2/3', 'app']]);
     expect(chosenCommands({ RUN: 'container', NAMES: 'a b' })).toEqual([['scripts/port-box.mjs', 'ignored', 'a'], ['scripts/port-box.mjs', 'ignored', 'b']]);
     expect(chosenCommands({ RUN: 'end-to-end' })).toEqual([['scripts/port-box.mjs', 'specs', 'end-to-end']]);
+    const both = (...files: string[]) => [['scripts/port-box.mjs', 'specs', ...files], ['scripts/port-box.mjs', 'specs', ...files, '--original']];
+    expect(chosenCommands({ RUN: 'end-to-end', NAMES: 'original e2e/a.rs b' })).toEqual(both('e2e/a.rs', 'b'));
+    expect(chosenCommands({ RUN: 'end-to-end', NAMES: 'original' })).toEqual(both('end-to-end'));
   });
 
   it.each(['--ignored', 'a;b', '$(id)', '-x', 'a --config=x'])('refuses %j, which is no name', (names) => {

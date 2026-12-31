@@ -153,16 +153,25 @@ fn page_error(method: &str, event: &Value) -> String {
 }
 
 impl Page {
-    /// Sets the page up before it loads anything.
-    pub(crate) fn new(engine: RustwrightPage, options: &ContextOptions) -> Result<Self> {
-        let page = Self {
+    fn over(engine: RustwrightPage, scale: f64) -> Self {
+        Self {
             engine,
             hands: Arc::default(),
             ears: Arc::default(),
             clock: Arc::default(),
             routes: Arc::default(),
-            scale: options.device_scale_factor,
-        };
+            scale,
+        }
+    }
+
+    /// A page that somebody else opened.
+    pub(crate) fn found(engine: RustwrightPage) -> Self {
+        Self::over(engine, 1.0)
+    }
+
+    /// Sets the page up before it loads anything.
+    pub(crate) fn new(engine: RustwrightPage, options: &ContextOptions) -> Result<Self> {
+        let page = Self::over(engine, options.device_scale_factor);
         page.send("Page.setFontFamilies", fonts())?;
         page.set_viewport_size(options.viewport.0, options.viewport.1)?;
         page.emulate_media(&Media::default())?;
@@ -196,6 +205,11 @@ impl Page {
 
     pub(crate) fn weak_routes(&self) -> Weak<Mutex<Routes>> {
         Arc::downgrade(&self.routes)
+    }
+
+    /// The name that the browser has for the page, for as long as it is open.
+    pub fn id(&self) -> String {
+        self.engine.target_id()
     }
 
     /// Sends a command of the DevTools protocol, for what has no function here.

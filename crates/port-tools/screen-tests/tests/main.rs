@@ -19,6 +19,10 @@ mod gestures;
 #[expect(dead_code, reason = "the tests of the web demo need more of it")]
 mod locator;
 mod monitor_writes;
+#[expect(
+    dead_code,
+    reason = "the end to end tests need more of it, for the pages of a program"
+)]
 mod page;
 mod pane_scripts;
 mod steps;
@@ -40,6 +44,11 @@ mod workflow_seed;
 mod workflows_page;
 
 use std::process::ExitCode;
+use std::time::Duration;
+
+use screens::FILES;
+
+const CASE_TIME: Duration = Duration::from_secs(15);
 
 fn main() -> ExitCode {
     if std::env::var_os("PORT_SPEC_FILES").is_none() {

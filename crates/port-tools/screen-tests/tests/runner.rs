@@ -21,13 +21,12 @@ pub use proof::prove;
 
 use crate::counted::{take_counted, uncounted};
 use crate::page::{Said, are_browsers_well, close_browsers, picture_as, take_said};
-use crate::screens::FILES;
 use crate::steps::{
     Failure, apart, attempt, from_script, is_over, keep_failures, set_failing, start_limit,
 };
 
-/// What a case may take, and what may be made for all cases of a file.
-const CASE_TIME: Duration = Duration::from_secs(15);
+// `CASE_TIME` is what a case may take, and what may be made for all cases of a file.
+use crate::{CASE_TIME, FILES};
 
 /// A name and its test. The names of a group stand before it: `The board > opens a card`.
 pub type Case = (&'static str, fn());
@@ -175,18 +174,21 @@ impl Chosen {
     }
 }
 
+/// The name in the list for a file that the rig calls `ui/<name>.rs` or `e2e/<name>.rs`.
+fn name_of(spec: &str) -> &str {
+    let name = spec.split_once('/').map_or(spec, |(_, name)| name);
+    name.trim_end_matches(".rs")
+}
+
 pub fn chosen() -> Vec<Chosen> {
     let list = fs::read_to_string(from_script("PORT_SPEC_FILES")).expect("the list is there");
     let list: Vec<Wanted> = serde_json::from_str(&list).expect("it is a list of files");
     list.into_iter()
         .map(|wanted| {
-            let name = wanted
-                .spec
-                .trim_start_matches("ui/")
-                .trim_end_matches(".rs");
+            let name = name_of(&wanted.spec);
             let known = FILES.iter().find(|(known, _)| *known == name);
             let (_, file) = known.unwrap_or_else(|| {
-                panic!("{name} has no line in the list of screens.rs, or the program is an old one")
+                panic!("{name} has no line in the list of all files, or the program is an old one")
             });
             Chosen::new(wanted, file)
         })
@@ -275,10 +277,7 @@ impl Run<'_> {
             cases,
         } = &self.files[file];
         let MadeCase { name, test } = &cases[place];
-        let spec = wanted
-            .spec
-            .trim_start_matches("ui/")
-            .trim_end_matches(".rs");
+        let spec = name_of(&wanted.spec);
         let kept = self
             .output
             .join("failures")

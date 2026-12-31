@@ -8,6 +8,7 @@
 mod answers;
 mod browser;
 mod page;
+mod running_browser;
 
 use browser::{chromium, with_browser};
 use kangentic_browser_page::Text;
@@ -194,6 +195,14 @@ fn an_assertion_tells_what_it_saw_when_a_property_is_another_one() {
 fn a_browser_that_has_ended_answers_no_more() {
     if let Some(program) = chromium() {
         page::a_browser_that_has_ended_answers_no_more(program);
+    }
+}
+
+// runs-here: it ends only the Chromium that it started itself, by its handle.
+#[test]
+fn a_browser_that_runs_already_keeps_what_it_has() {
+    if let Some(program) = chromium() {
+        running_browser::keeps_what_it_has(program);
     }
 }
 

@@ -297,7 +297,7 @@ async function playAll({ screens, programs, results, wishes, output }) {
     }
   }
   if (programs.length > 0) {
-    const { programFor } = await import('./port-spec/programs.mjs');
+    const { playPrograms, programFor } = await import('./port-spec/programs.mjs');
     const program = await programFor(ROOT, {
       isOriginal: wishes.original,
       withTools: wishes.devtools,
@@ -308,7 +308,7 @@ async function playAll({ screens, programs, results, wishes, output }) {
     results.useBuild('e2e', runKey(program.key, mode));
     const left = wishes.again || wishes.whole ? programs : programs.filter((spec) => !results.isPlayed(ROOT, spec));
     results.forget(left);
-    if (left.length > 0) await play({ files: left, output, workers: 1, environment: { ...program.environment, ...mode } });
+    if (left.length > 0) await playPrograms({ root: ROOT, files: left, output, environment: { ...program.environment, ...mode }, play });
   }
   results.reload();
 }

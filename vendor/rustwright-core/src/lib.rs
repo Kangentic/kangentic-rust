@@ -66,7 +66,7 @@ mod user_session;
 use user_session::{UserCommand, UserSession, UserSessions};
 
 pub use native_locators::{
-    RustwrightAct, RustwrightAssertion, RustwrightListener, RustwrightPointer, RustwrightWeakPage,
+    rustwright_connect_as_it_is, RustwrightAct, RustwrightAssertion, RustwrightListener, RustwrightPointer, RustwrightWeakPage,
     RUSTWRIGHT_EVENTS_LOST, RUSTWRIGHT_SENDS_TELEMETRY,
 };
 pub use screenshot::ScreenshotOptions;
@@ -52734,7 +52734,7 @@ fn connect_over_cdp(
     let endpoint = endpoint.to_string();
     let inner = run_detached(move || {
         delivery::hand_over(None);
-        connect_browser_over_cdp_sanitized(endpoint, headers, timeout, None)
+        connect_browser_over_cdp_sanitized(endpoint, headers, timeout, None, true)
     })
     .map_err(py_err)?;
     Ok(PyBrowser { inner })
@@ -52771,7 +52771,7 @@ fn test_connect_over_cdp(
     let inner = py
         .detach(move || {
             install_connect_test_options(options);
-            connect_browser_over_cdp_sanitized(endpoint, headers, timeout, None)
+            connect_browser_over_cdp_sanitized(endpoint, headers, timeout, None, true)
         })
         .map_err(py_err)?;
     Ok(PyBrowser { inner })
@@ -52803,6 +52803,7 @@ fn connect_browser_over_cdp_cancelable(
     timeout: Duration,
     cancel: Option<CancelToken>,
     started: Instant,
+    stealth: bool,
     #[cfg(feature = "test-support")] test_options: Option<&ConnectTestOptions>,
 ) -> RwResult<Arc<BrowserInner>> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
@@ -52855,6 +52856,7 @@ fn connect_browser_over_cdp_cancelable(
     if let Some(options) = test_options {
         options.observe("Target.setAutoAttach", remaining);
     }
+    client.runtime_state.lock().unwrap().stealth = stealth;
     if let Err(error) =
         start_browser_auto_attach_cancelable(&runtime, Arc::clone(&client), remaining, cancel, None)
     {
@@ -53590,6 +53592,7 @@ fn connect_browser_over_cdp_sanitized(
     headers: Vec<(String, String)>,
     timeout: Duration,
     cancel: Option<CancelToken>,
+    stealth: bool,
 ) -> RwResult<Arc<BrowserInner>> {
     #[cfg(feature = "test-support")]
     let test_options = take_connect_test_options();
@@ -53622,10 +53625,12 @@ fn connect_browser_over_cdp_sanitized(
         timeout,
         cancel,
         started,
+        stealth,
         test_options.as_ref(),
     );
     #[cfg(not(feature = "test-support"))]
-    let result = connect_browser_over_cdp_cancelable(endpoint, headers, timeout, cancel, started);
+    let result =
+        connect_browser_over_cdp_cancelable(endpoint, headers, timeout, cancel, started, stealth);
     match result {
         Ok(inner) => Ok(inner),
         Err(
@@ -53652,6 +53657,7 @@ pub fn rustwright_connect_over_cdp_with_cancel(
         headers.to_vec(),
         timeout,
         cancel.cloned(),
+        true,
     )
     .map(RustwrightBrowser::from_inner)
 }
