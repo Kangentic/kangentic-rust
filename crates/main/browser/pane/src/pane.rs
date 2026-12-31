@@ -228,8 +228,8 @@ pub trait Pane: Send + Sync {
     /// Hide the pane. Its page keeps running, and an agent can still drive it.
     fn hide(&self) -> Reply<()>;
 
-    /// Let the page rest while nobody can see its window. It hears that it is hidden and draws nothing, and its scripts go on. A
-    /// browser that cannot do it leaves the page as it is.
+    /// Let the page rest while nobody can see its window. It hears that it is hidden and draws nothing, and its scripts go on. Its
+    /// last picture stays in the window. A browser that cannot do it leaves the page as it is.
     fn rest(&self, _rests: bool) -> Reply<()> {
         Reply::ready(Ok(()))
     }

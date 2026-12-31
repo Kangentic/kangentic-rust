@@ -289,6 +289,13 @@ fn debugging_port() -> Option<i32> {
     None
 }
 
+/// Whether pages draw on where nobody sees them. The benches and the scripts that work in the app's window ask for it, because the
+/// person at the computer has other windows over it.
+#[cfg(all(windows, feature = "driven"))]
+fn draws_always() -> bool {
+    std::env::var("KANGENTIC_DRIVEN_DRAWS").is_ok_and(|draws| draws == "1")
+}
+
 fn settings(data_dir: &Path, is_sandboxed: bool) -> Settings {
     Settings {
         remote_debugging_port: debugging_port().unwrap_or_default(),

@@ -77,6 +77,9 @@ pub fn display() -> RawDisplayHandle {
     RawDisplayHandle::AppKit(AppKitDisplayHandle::new())
 }
 
+/// Nobody has seen yet what Chromium does in a covered window here.
+pub fn follow_cover(_: &Window, _: impl Fn(bool) + 'static) {}
+
 /// What the pages of Chromium lie in.
 #[expect(clippy::unnecessary_wraps, reason = "it can fail on Linux")]
 pub fn handle_of(window: &Window) -> Result<WindowHandle> {

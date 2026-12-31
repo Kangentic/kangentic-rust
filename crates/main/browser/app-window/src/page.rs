@@ -56,14 +56,24 @@ pub fn draw_with(chromium: AppChromium, profile: ProfileName) {
     let _ = DRAWN_BY.set((chromium, profile));
 }
 
-/// From now on a page draws while its window is minimized too, for whoever works in it from outside.
+/// From now on a page draws while nobody can see its window too, for whoever works in it from outside.
 pub fn keep_drawing() {
     KEEPS_DRAWING.store(true, Ordering::Relaxed);
 }
 
-/// Whether a page rests in a window like this. Only Windows says that a window was minimized, and that it is back.
-fn may_rest(is_minimized: bool, keeps_drawing: bool) -> bool {
-    cfg!(windows) && is_minimized && !keeps_drawing
+/// Why nobody sees a page.
+#[derive(Debug, Default, Clone, Copy)]
+struct Unseen {
+    is_minimized: bool,
+    /// Other windows lie over all of it.
+    is_covered: bool,
+}
+
+impl Unseen {
+    /// Only Windows says that a window was minimized, and that it is back.
+    fn may_rest(self, keeps_drawing: bool) -> bool {
+        cfg!(windows) && (self.is_minimized || self.is_covered) && !keeps_drawing
+    }
 }
 
 /// The page in the window with this label. None for a window without one, and once the window is gone.
@@ -129,6 +139,7 @@ pub struct Page {
     failures: Arc<Failures>,
     followers: Followers,
     dragged: Arc<OnceLock<HearsFiles>>,
+    unseen: Mutex<Unseen>,
     rests: AtomicBool,
 }
 
@@ -230,6 +241,7 @@ impl Page {
             failures: Arc::clone(&failures),
             followers: Arc::clone(&followers),
             dragged,
+            unseen: Mutex::default(),
             rests: AtomicBool::new(false),
         });
         locked(&PAGES).insert(label.to_owned(), Arc::clone(&page));
@@ -350,8 +362,22 @@ impl Page {
     }
 
     /// The window was minimized, or is back. The page draws nothing in between.
-    pub(crate) fn rest(&self, is_minimized: bool) {
-        let rests = may_rest(is_minimized, KEEPS_DRAWING.load(Ordering::Relaxed));
+    pub(crate) fn minimized(&self, is_minimized: bool) {
+        self.rest(|unseen| unseen.is_minimized = is_minimized);
+    }
+
+    /// Other windows cover all of the window, or do not any more. The page draws nothing in between.
+    pub(crate) fn covered(&self, is_covered: bool) {
+        self.rest(|unseen| unseen.is_covered = is_covered);
+    }
+
+    fn rest(&self, change: impl FnOnce(&mut Unseen)) {
+        let unseen = {
+            let mut unseen = locked(&self.unseen);
+            change(&mut unseen);
+            *unseen
+        };
+        let rests = unseen.may_rest(KEEPS_DRAWING.load(Ordering::Relaxed));
         if self.rests.swap(rests, Ordering::Relaxed) != rests {
             // A page that is gone draws nothing.
             self.with(move |pane| drop(pane.rest(rests)));
@@ -564,10 +590,16 @@ mod tests {
     }
 
     #[test]
-    fn a_page_rests_in_a_minimized_window_unless_somebody_works_in_it() {
-        assert_eq!(may_rest(true, false), cfg!(windows));
-        assert!(!may_rest(true, true));
-        assert!(!may_rest(false, false));
+    fn a_page_rests_while_nobody_sees_its_window_unless_somebody_works_in_it() {
+        for (is_minimized, is_covered) in [(true, false), (false, true), (true, true)] {
+            let unseen = Unseen {
+                is_minimized,
+                is_covered,
+            };
+            assert_eq!(unseen.may_rest(false), cfg!(windows));
+            assert!(!unseen.may_rest(true));
+        }
+        assert!(!Unseen::default().may_rest(false));
     }
 
     #[test]

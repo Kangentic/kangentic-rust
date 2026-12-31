@@ -7,6 +7,7 @@
 //   starts   crates/app/drive-starts.mjs: the window that waits for the next start
 //   windows  crates/app/drive-windows.mjs: the windows beside the main one
 //   places   crates/app/drive-places.mjs: the place, the language and the theme after a new start
+//   covered  crates/app/drive-covered.mjs: what goes on while other windows lie over the app
 //   browser  the checks of the browser alone: each mode of `chromium_pane_check` that takes a minute, 
 //            `chromium_session_check` and `chromium_page_check`
 //   hand     window-hand.mjs: the title bar, the edges, the menus, the keyboard, files, dark mode and scaling, with the mouse and the keys
@@ -32,6 +33,7 @@ const PARTS = {
   starts: (pictures) => [driven('starts', 'drive-starts', path.join(pictures, 'starts'))],
   windows: () => [driven('windows beside the main one', 'drive-windows')],
   places: () => [driven('places', 'drive-places')],
+  covered: () => [driven('under other windows', 'drive-covered')],
   browser: () => [
     ...BROWSER_MODES.map((mode) => checked(`the browser, ${mode}`, 'chromium_pane_check', mode)),
     checked('the browser, sessions', 'chromium_session_check'),

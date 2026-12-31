@@ -23,6 +23,7 @@ use kangentic_browser_pane::{
     PopupRequest, ProcessFailure, ProcessFailureReason, ProcessKind, ProfileName, Rect, ReplyTo,
     Tint, WindowThread,
 };
+use serde_json::{Value, json};
 
 use super::devtools::{self, Message};
 #[cfg(windows)]
@@ -105,6 +106,17 @@ enum Client {
     },
 }
 
+/// How long the last picture of a page that rested stays, when the page does not say that it has drawn.
+const LONGEST_FIRST_FRAME: Duration = Duration::from_millis(500);
+
+/// Answers when the page has drawn once and begins its next frame.
+fn second_frame() -> Value {
+    json!({
+        "expression": "new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(() => drawn())))",
+        "awaitPromise": true,
+    })
+}
+
 struct LivePane {
     profile: ProfileName,
     client: Client,
@@ -120,6 +132,8 @@ struct LivePane {
     afterwards: HashMap<u64, Vec<u8>>,
     subscriptions: HashMap<u64, (HashSet<Arc<str>>, CdpEventSender)>,
     downloads: Vec<PathBuf>,
+    /// The number of the command that is answered once the page has drawn after a rest.
+    has_drawn: Option<u64>,
     /// Who hears that the pane is there, and whether it is shown then.
     opening: Option<(ReplyTo<Arc<dyn Pane>>, bool)>,
     /// The pane whose page opened this one, while the app has not taken it.
@@ -910,6 +924,34 @@ impl Desk {
         });
     }
 
+    /// Let a page rest behind its last picture, or draw again. The picture goes once the page has drawn, so that nobody sees the
+    /// empty window of a page that begins to draw. `has_drawn` is the number of the command that asks for that.
+    pub(super) fn rest(&mut self, pane: PaneId, rests: bool, has_drawn: u64, to: ReplyTo<()>) {
+        self.with_pane(pane, to, |desk, live, to| {
+            let host = live.host;
+            live.has_drawn = (!rests).then_some(has_drawn);
+            // Both ways go over the window's thread, so that they come to the browser in their order.
+            desk.ask_window(
+                move |windows| {
+                    if rests {
+                        windows.keep_picture(host);
+                    } else {
+                        windows.let_picture_go(host, LONGEST_FIRST_FRAME);
+                    }
+                },
+                move |desk, ()| {
+                    desk.tell_helper(&ToHelper::Rest { pane, rests });
+                    if !rests {
+                        let command =
+                            devtools::command(has_drawn, None, "Runtime.evaluate", &second_frame());
+                        desk.tell_helper_with(&ToHelper::DevTools { pane }, &command);
+                    }
+                    to.send(Ok(()));
+                },
+            );
+        });
+    }
+
     pub(super) fn raise(&mut self, pane: PaneId, to: ReplyTo<()>) {
         self.with_pane(pane, to, |desk, live, to| {
             let host = live.host;
@@ -1038,6 +1080,11 @@ impl Desk {
             return;
         };
         match message {
+            Message::Answer { id, .. } if live.has_drawn == Some(id) => {
+                live.has_drawn = None;
+                let host = live.host;
+                self.on_window(move |windows| windows.let_picture_go(host, Duration::ZERO));
+            }
             Message::Answer { id, answer } => {
                 // One that comes after a crash was answered already.
                 let to = live.waiting.remove(&id);
@@ -1650,6 +1697,7 @@ impl LivePane {
             afterwards: HashMap::new(),
             subscriptions: HashMap::new(),
             downloads: Vec::new(),
+            has_drawn: None,
             opening: None,
             held_by: None,
             own: None,

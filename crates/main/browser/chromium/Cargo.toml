@@ -82,6 +82,7 @@ features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
     "Win32_Security",
+    "Win32_Storage_Xps",
     "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_LibraryLoader",
     "Win32_System_Threading",
@@ -132,7 +133,7 @@ x11rb = { version = "0.14", features = ["cursor", "shape", "xinput", "xtest"] }
 
 [target.'cfg(windows)'.dev-dependencies]
 tauri = { workspace = true, features = ["test"] }
-windows = { version = "0.62", features = ["Win32_Storage_Xps", "Win32_System_ProcessStatus"] }
+windows = { version = "0.62", features = ["Win32_System_ProcessStatus"] }
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 objc2-app-kit = { workspace = true, features = ["NSGraphicsContext"] }

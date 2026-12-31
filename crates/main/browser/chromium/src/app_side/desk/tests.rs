@@ -45,6 +45,8 @@ enum Window {
     Framed(Host, Vec<(bool, Rect)>, f64),
     TakesInput(Host, bool),
     Tinted(Host, [u8; 3]),
+    KeepsPicture(Host),
+    LetsPictureGo(Host, Duration),
 }
 
 struct FakeWindows {
@@ -101,6 +103,12 @@ impl HostWindows for FakeWindows {
     fn tint(&self, host: Host, tint: Tint) -> Result<(), PaneError> {
         self.note(Window::Tinted(host, tint.color));
         Ok(())
+    }
+    fn keep_picture(&self, host: Host) {
+        self.note(Window::KeepsPicture(host));
+    }
+    fn let_picture_go(&self, host: Host, after: Duration) {
+        self.note(Window::LetsPictureGo(host, after));
     }
     fn set_parent(&self, _: Host, _: WindowHandle) -> Result<(), PaneError> {
         if self.refuses.load(Ordering::Relaxed) {

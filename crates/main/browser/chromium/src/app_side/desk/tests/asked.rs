@@ -182,8 +182,6 @@ async fn what_the_app_asks_of_a_page_reaches_the_browser_in_its_order() {
     pane.set_muted(true).await.unwrap();
     pane.set_user_agent("Agent/1").await.unwrap();
     pane.window_moved().await.unwrap();
-    pane.rest(true).await.unwrap();
-    pane.rest(false).await.unwrap();
     pane.focus().await.unwrap();
     for expected in [
         ToHelper::Navigate {
@@ -203,18 +201,70 @@ async fn what_the_app_asks_of_a_page_reaches_the_browser_in_its_order() {
             user_agent: "Agent/1".into(),
         },
         ToHelper::Moved { pane: id },
-        ToHelper::Rest {
-            pane: id,
-            rests: true,
-        },
-        ToHelper::Rest {
-            pane: id,
-            rests: false,
-        },
         ToHelper::Focus { pane: id },
     ] {
         assert_eq!(helper.hear(), expected);
     }
+}
+
+#[tokio::test]
+async fn a_page_rests_behind_its_picture_until_it_has_drawn_again() {
+    let rig = rig();
+    let (pane, helper, page) = opened(&rig, setup(false, None).0).await;
+    let (id, host) = (page.pane, Host(page.window));
+    let at_once = |host| Window::LetsPictureGo(host, Duration::ZERO);
+    // The number of the command that the page answers when it has drawn.
+    let wakes = || {
+        let rests = ToHelper::Rest {
+            pane: id,
+            rests: false,
+        };
+        assert_eq!(helper.hear(), rests);
+        let (message, body) = next(&helper.heard);
+        assert_eq!(message, ToHelper::DevTools { pane: id });
+        let command: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(command["method"], "Runtime.evaluate");
+        command["id"].as_u64().unwrap()
+    };
+    let draws = |number: u64| {
+        let answer = format!(r#"{{"id":{number},"result":{{}}}}"#);
+        (helper.said)(Said::Message(
+            ToApp::DevTools { pane: id },
+            answer.into_bytes(),
+        ));
+    };
+
+    assert_eq!(next(&rig.windows), Window::Shown(host, true));
+    // The picture is there before the window is empty.
+    pane.rest(true).await.unwrap();
+    assert_eq!(next(&rig.windows), Window::KeepsPicture(host));
+    assert_eq!(
+        helper.hear(),
+        ToHelper::Rest {
+            pane: id,
+            rests: true
+        }
+    );
+    pane.rest(false).await.unwrap();
+    let late = Window::LetsPictureGo(host, LONGEST_FIRST_FRAME);
+    assert_eq!(next(&rig.windows), late, "a page that hangs is seen too");
+    let first = wakes();
+
+    // It rests again before the page has drawn, and that answer takes no picture away.
+    pane.rest(true).await.unwrap();
+    assert_eq!(next(&rig.windows), Window::KeepsPicture(host));
+    assert_eq!(
+        helper.hear(),
+        ToHelper::Rest {
+            pane: id,
+            rests: true
+        }
+    );
+    draws(first);
+    pane.rest(false).await.unwrap();
+    assert_eq!(next(&rig.windows), late);
+    draws(wakes());
+    assert_eq!(next(&rig.windows), at_once(host));
 }
 
 #[tokio::test]

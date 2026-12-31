@@ -11,6 +11,7 @@ mod win32;
 mod x11;
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use kangentic_browser_pane::{PaneError, Rect, Tint, WindowHandle};
 
@@ -41,6 +42,11 @@ pub(crate) trait HostWindows: Send + Sync {
     fn tint(&self, _host: Host, _tint: Tint) -> Result<(), PaneError> {
         Ok(())
     }
+    /// Lay a picture of the page over it, because Chromium empties the window of a page that rests. X11 says itself what is
+    /// covered, and macOS keeps the last picture.
+    fn keep_picture(&self, _host: Host) {}
+    /// Take the picture away after this time. Nothing happens when there is none.
+    fn let_picture_go(&self, _host: Host, _after: Duration) {}
     fn set_parent(&self, host: Host, parent: WindowHandle) -> Result<(), PaneError>;
     /// Show the window everywhere except under these holes, measured from its own corner. The holes also let the
     /// mouse through.
