@@ -33,6 +33,17 @@ export function storyOf(changes, steps = []) {
   return all.map(({ at, text }) => `${String(at - all[0].at).padStart(8)} ms  ${text}`).join('\n');
 }
 
+/**
+ * The window that has the front now, by its handle, or null while none has it. It is `last` itself when nothing has changed, and `last` is
+ * undefined at the first look. Windows can name a window that nobody can describe yet. It counts as another one as soon as somebody can.
+ */
+export function inFrontNow(last, handle, describe) {
+  const isSame = last !== undefined && handle === (last?.handle ?? 0);
+  if (isSame && last?.pid !== 0) return last;
+  const now = handle === 0 ? null : describe(handle);
+  return isSame && now?.pid === 0 ? last : now;
+}
+
 /** Starts to look, and answers once the first look is done. The thread ends with the script. */
 export async function watchFront() {
   const worker = new Worker(new URL(import.meta.url), { workerData: { watchesFront: true } });
@@ -72,19 +83,13 @@ export async function watchFront() {
 }
 
 if (!isMainThread && workerData?.watchesFront) {
-  let window = null;
-  let isFirst = true;
+  let last;
   const look = () => {
-    const handle = frontHandle();
-    const isSame = !isFirst && handle === (window?.handle ?? 0);
-    // Windows can name a window that nobody can describe yet. It counts as another one as soon as somebody can.
-    if (isSame && window?.pid !== 0) return;
-    const now = handle === 0 ? null : describeWindow(handle);
-    if (isSame && (now === null || now.pid === 0)) return;
-    const before = window && { ...window, now: stateOf(window.handle) };
-    window = now;
-    parentPort.postMessage({ change: { at: Date.now(), window, before, isFirst } });
-    isFirst = false;
+    const window = inFrontNow(last, frontHandle(), describeWindow);
+    if (window === last) return;
+    const before = last ? { ...last, now: stateOf(last.handle) } : null;
+    parentPort.postMessage({ change: { at: Date.now(), window, before, isFirst: last === undefined } });
+    last = window;
   };
   parentPort.on('message', () => { look(); parentPort.postMessage({ looked: true }); });
   setInterval(look, EVERY_MS);

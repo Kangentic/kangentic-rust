@@ -49,13 +49,17 @@ let nameless = 0;
 const broken = [];
 const MOST_BROKEN = 4;
 
-/** One start: the board, and its page loaded again, as a preview does when a newer page is built. `before` prepares the front. */
-async function open(env, what, { before = async () => {}, loadsAgain = true, typeKey = null } = {}) {
-  await before();
+/**
+ * One start: the board, and its page loaded again, as a preview does when a newer page is built. `before` sees to it that no window has
+ * the front. A start shows nothing when another program took it before the board was there.
+ */
+async function open(env, what, { before = null, loadsAgain = true, typeKey = null } = {}) {
+  await before?.();
   const from = Date.now();
   front.step(`${what}: the program starts`);
   const app = await openWindow({ program, env, args: ['--minimized'] });
   opened.add(app.pid);
+  const boardAt = Date.now();
   front.step(`${what}: the board is there`);
   try {
     const shown = windowStatesOf(app.pid).filter((window) => window.isVisible && window.hasTitle);
@@ -84,9 +88,14 @@ async function open(env, what, { before = async () => {}, loadsAgain = true, typ
   }
   const own = (await front.changesTo(isOurs)).filter(({ at }) => at >= from);
   nameless += (await front.changesTo(({ pid }) => pid === 0)).filter(({ at }) => at >= from).length;
-  if (own.length === 0) return;
-  taken.push({ what, wasLeft: own.every(wasLeft) });
-  say(`${what}: the app had the front.\n${await front.story(from)}`);
+  if (own.length > 0) {
+    taken.push({ what, wasLeft: own.every(wasLeft) });
+    say(`${what}: the app had the front.\n${await front.story(from)}`);
+    return;
+  }
+  if (!before) return;
+  const others = (await front.changesTo((window) => window.pid !== 0 && !isOurs(window))).filter(({ at }) => at >= from && at <= boardAt);
+  assert.equal(others.length, 0, `${what}: another program took the front, so this start shows nothing`);
 }
 
 /** The core ends in between, as it does at a restart that a preview is asked for from outside. */
