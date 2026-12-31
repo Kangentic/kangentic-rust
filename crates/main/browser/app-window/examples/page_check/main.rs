@@ -2,7 +2,7 @@
 //! hand, as `chromium_pane_check` says. It takes under a minute:
 //!
 //! ```text
-//! cargo run -p kangentic-chromium-pane --example chromium_page_check
+//! cargo run -p kangentic-app-window --example chromium_page_check
 //! ```
 //!
 //! It opens pages of its own from this computer only, keeps its data in a temporary folder that it deletes, and exits with 1 when a

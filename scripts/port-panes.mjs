@@ -82,7 +82,7 @@ addEventListener('load', () => { const loaded = Date.now(); requestAnimationFram
   fetch('/told' + location.search, { method: 'POST', body: JSON.stringify({ loaded, shown: Date.now() }) }); })); });</script>`;
 const LIGHT = `<!doctype html><title>light</title><body style="margin:0;background:#1a7f37"><h1 id="head">A page</h1>
 <button id="go" style="width:120px;height:40px" onclick="this.textContent = 'pressed'">Press</button>${TELL}`;
-/** As \`busy\` of crates/main/browser/chromium/examples/pane_check/pages.rs, whose numbers for Electron are in the goals. */
+/** As \`busy\` of crates/main/browser/app-window/examples/pane_check/pages.rs, whose numbers for Electron are in the goals. */
 const HEAVY = `<!doctype html><title>busy</title><body style="font:12px sans-serif"><h3 id="count">0</h3><table id="rows"></table>${TELL}<script>
 const rows = document.getElementById('rows');
 rows.innerHTML = Array.from({ length: 3000 }, (_, i) => \`<tr><td>\${i}</td><td>row \${i}</td><td>\${'word '.repeat(8)}</td></tr>\`).join('');

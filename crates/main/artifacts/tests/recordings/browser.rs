@@ -1,4 +1,4 @@
-//! What the adapter asks of a browser that a test scripts. `examples/page_check` of `crates/main/browser/chromium` tries it on a real one.
+//! What the adapter asks of a browser that a test scripts. `examples/page_check` of `crates/main/browser/app-window` tries it on a real one.
 
 use std::future::ready;
 use std::sync::{Arc, Mutex};

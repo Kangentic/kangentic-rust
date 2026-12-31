@@ -14,6 +14,24 @@ sources = []
 [lints]
 workspace = true
 
+# The checks of the browser. They lie here and not beside it, because their window is this one: a link back from `chromium`, for its
+# examples too, would close a circle, and then no logic edit of a crate below it reaches an open preview (`cargo tools circles`).
+[[example]]
+name = "chromium_pane_check"
+path = "examples/pane_check/main.rs"
+
+[[example]]
+name = "chromium_session_check"
+path = "examples/session_check/main.rs"
+
+[[example]]
+name = "chromium_page_check"
+path = "examples/page_check/main.rs"
+
+[[example]]
+name = "chromium_media_check"
+path = "examples/media_check/main.rs"
+
 [dependencies]
 http.workspace = true
 kangentic-browser-pane.workspace = true
@@ -52,5 +70,33 @@ gtk = "0.19"
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-app-kit = { workspace = true, features = ["NSScreen"] }
 
+# All but the first are for the examples, which nothing starts by itself.
 [dev-dependencies]
 kangentic-library-features = { workspace = true, features = ["tests"] }
+base64.workspace = true
+jiff.workspace = true
+kangentic-artifacts.workspace = true
+kangentic-browser-cdp.workspace = true
+kangentic-browser-sessions.workspace = true
+kangentic-run-guard.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
+tempfile.workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+tauri = { workspace = true, features = ["test"] }
+x11rb = { version = "0.14", features = ["xtest"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+tauri = { workspace = true, features = ["test"] }
+windows = { version = "0.62", features = [
+    "Win32_Storage_Xps",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Threading",
+] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2.workspace = true
+objc2-app-kit = { workspace = true, features = ["NSGraphicsContext"] }
+objc2-foundation.workspace = true
+tauri = { workspace = true, features = ["test", "wry"] }

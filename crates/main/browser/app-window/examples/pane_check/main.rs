@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! node scripts/port-chromium.mjs ready
-//! cargo run -p kangentic-chromium-pane --example chromium_pane_check -- basics
+//! cargo run -p kangentic-app-window --example chromium_pane_check -- basics
 //! ```
 //!
 //! On Linux and macOS the first line is `cargo build -p kangentic-chromium-pane --features engine`. `main.rs` of `session_check`

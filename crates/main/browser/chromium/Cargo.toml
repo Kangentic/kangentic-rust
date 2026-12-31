@@ -32,22 +32,7 @@ name = "kangentic-chromium"
 path = "src/bin/kangentic-chromium.rs"
 required-features = ["engine"]
 
-[[example]]
-name = "chromium_pane_check"
-path = "examples/pane_check/main.rs"
-
-[[example]]
-name = "chromium_session_check"
-path = "examples/session_check/main.rs"
-
-[[example]]
-name = "chromium_page_check"
-path = "examples/page_check/main.rs"
-
-[[example]]
-name = "chromium_media_check"
-path = "examples/media_check/main.rs"
-
+# The checks that open a window lie in `app-window`, whose window it is.
 [[example]]
 name = "chromium_off_screen"
 path = "examples/off_screen.rs"
@@ -111,30 +96,6 @@ default-features = false
 features = ["std", "CALayer", "CAShapeLayer", "objc2-core-foundation", "objc2-core-graphics"]
 
 [dev-dependencies]
-base64.workspace = true
-jiff.workspace = true
-kangentic-artifacts.workspace = true
-kangentic-browser-cdp.workspace = true
-kangentic-browser-sessions.workspace = true
 kangentic-library-features = { workspace = true, features = ["tests"] }
-kangentic-run-guard.workspace = true
-kangentic-shared-types.workspace = true
 tempfile.workspace = true
 tokio.workspace = true
-
-# For the examples, which nothing starts by itself. Their window is the app's, which this crate draws.
-[target.'cfg(not(target_os = "macos"))'.dev-dependencies]
-kangentic-app-window.workspace = true
-
-[target.'cfg(target_os = "linux")'.dev-dependencies]
-raw-window-handle.workspace = true
-tauri = { workspace = true, features = ["test"] }
-x11rb = { version = "0.14", features = ["cursor", "shape", "xinput", "xtest"] }
-
-[target.'cfg(windows)'.dev-dependencies]
-tauri = { workspace = true, features = ["test"] }
-windows = { version = "0.62", features = ["Win32_System_ProcessStatus"] }
-
-[target.'cfg(target_os = "macos")'.dev-dependencies]
-objc2-app-kit = { workspace = true, features = ["NSGraphicsContext"] }
-tauri = { workspace = true, features = ["test", "wry"] }
