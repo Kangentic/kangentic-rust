@@ -99,7 +99,8 @@ fn check_cheap(typed: &str) -> Result<(), Caught> {
     Err(Caught::new(facts, None))
 }
 
-pub(crate) fn milliseconds(count: f64) -> Duration {
+/// A time that came as a count of milliseconds. One that is no time is none.
+pub fn milliseconds(count: f64) -> Duration {
     Duration::try_from_secs_f64(count / 1000.0).unwrap_or_default()
 }
 

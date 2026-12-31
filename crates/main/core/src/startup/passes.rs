@@ -27,26 +27,22 @@ use kangentic_ipc_helpers::app::{AppState as _, TaskLocks as _};
 use kangentic_ipc_task_handlers::projects::{AgentPasses, AppAgentPasses, AppStartup, HostAdopter};
 use kangentic_ipc_task_handlers::session_resume_controllers::ResumesInFlight;
 use kangentic_ipc_task_handlers::task_move::TaskMover;
-use kangentic_pty_lifecycle::spawn::spawn_failure_handler::SpawnRequest;
-use kangentic_pty_sessions::manager::StartInput;
-use kangentic_pty_sessions::registry::SuspendedPlaceholderInput;
 use kangentic_pty_sessions::reports::launch::{self, LaunchReporter};
 use kangentic_remote_hosts::report::RemoteReporters;
 use kangentic_retrieval_index::calls::RetrievalCalls;
-use kangentic_shared_types::{AppConfig, LaunchStartPath, OrUnknown, Session};
+use kangentic_shared_types::{AppConfig, LaunchStartPath};
 use kangentic_transition_engine::cleanup_outside::TaskLock;
 use kangentic_transition_engine::expired_recap_sources::ExpiredRecapSources;
 use kangentic_transition_engine::transition_engine::LaunchAgent;
 use kangentic_transition_engine_session_startup::{
-    ListedSession, McpEndpoint, PreflightFailure, StartedSession, StartupApp, StartupParts,
-    StartupSessions, StartupSettings, SuspendedPlaceholder, TurnRecords, recap_from,
+    McpEndpoint, PreflightFailure, StartupApp, StartupParts, StartupSessions, StartupSettings,
+    TurnRecords, recap_from,
 };
 
 use crate::agent::spawns::LiveStarts;
 use crate::git::{GitSide, NoUsage};
 use crate::outside::Log;
 use crate::pty::live::LiveAgents;
-use crate::pty::live_sessions::LiveSessions;
 use crate::remote::hosts::{HostsLater, TakesBack};
 use crate::shared::{AppSettings, Running, Shared};
 use crate::workflows::WorkflowSide;
@@ -152,70 +148,6 @@ fn parts_of(shared: &Shared, from: &PassesFrom<'_>) -> Rc<dyn Fn(&str) -> Startu
             is_packaged: !cfg!(debug_assertions),
         }
     })
-}
-
-impl StartupSessions for LiveSessions {
-    fn sessions(&self) -> Vec<ListedSession> {
-        let listed = self.terminals.0.list_sessions().into_iter();
-        let listed = listed.map(|session| ListedSession {
-            id: session.id,
-            task_id: session.task_id,
-            status: session.status,
-        });
-        listed.collect()
-    }
-
-    fn has_session_for_task(&self, task_id: &str) -> bool {
-        self.terminals.0.sessions().has_session_for_task(task_id)
-    }
-
-    fn has_live_session(&self, task_id: &str) -> bool {
-        self.terminals
-            .0
-            .find_live_session_by_task_id(task_id)
-            .is_some()
-    }
-
-    fn shell(&self) -> LocalBoxFuture<'_, Result<String, Caught>> {
-        self.terminals.0.shell().map(Ok).boxed_local()
-    }
-
-    fn spawn(&self, request: SpawnRequest) -> LocalBoxFuture<'_, Result<StartedSession, Caught>> {
-        let SpawnRequest { input, agent } = request;
-        let started = self.terminals.0.spawn(StartInput {
-            agent: agent.map(|agent| (self.agents.as_session_agent())(agent)),
-            ..input.into()
-        });
-        Box::pin(async move {
-            let Session { id, status, .. } = started.await.map_err(Caught::from)?;
-            Ok(StartedSession { id, status })
-        })
-    }
-
-    fn register_suspended_placeholder(
-        &self,
-        placeholder: SuspendedPlaceholder,
-    ) -> Result<(), Caught> {
-        // The app itself writes both reasons, so each is one it knows.
-        self.terminals
-            .0
-            .register_suspended_placeholder(SuspendedPlaceholderInput {
-                task_id: placeholder.task_id,
-                project_id: placeholder.project_id,
-                cwd: placeholder.cwd,
-                start_blocked_reason: placeholder
-                    .start_blocked_reason
-                    .as_ref()
-                    .and_then(OrUnknown::known),
-                suspended_by: placeholder.suspended_by.as_ref().and_then(OrUnknown::known),
-            });
-        Ok(())
-    }
-
-    fn reannounce_open_turn(&self, session_id: &str) -> Result<(), Caught> {
-        self.terminals.0.reannounce_open_turn(session_id);
-        Ok(())
-    }
 }
 
 impl StartupSettings for AppSettings {

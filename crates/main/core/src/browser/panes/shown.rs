@@ -15,6 +15,7 @@ use std::time::Duration;
 use jiff::Timestamp;
 use kangentic_agent_common::Platform;
 use kangentic_analytics::analytics::renderer_classification::BROWSER_GUEST_RENDERER_NAME;
+use kangentic_analytics::analytics::renderer_classification::RendererClassification;
 use kangentic_artifacts::board_pick::ViewerPages;
 use kangentic_artifacts::browser::PageFrames;
 use kangentic_artifacts::live_link_guests::LiveLinkGuests;
@@ -24,14 +25,24 @@ use kangentic_browser_pane::{
     KeyPress, NavigationError, NavigationRequest, PaneEvent, PaneState, Place, PopupRequest, Rect,
 };
 use kangentic_browser_pane_link::window_of_page;
+use kangentic_browser_sessions::agent_input::AgentInputSignal;
 use kangentic_browser_sessions::downloads::DownloadWindow;
+use kangentic_browser_sessions::guest_stores::GuestCrashes;
 use kangentic_browser_sessions::guest_stores::{GuestId, ViewportSize};
+use kangentic_browser_sessions::guests::Guests;
 use kangentic_browser_sessions::guests::{Guest, GuestKind, GuestPage};
 use kangentic_browser_sessions::hidden_pages::{FailedFrame, HiddenPage};
+use kangentic_browser_sessions::jar_seeder::JarSeeder;
+use kangentic_browser_sessions::lanes::LaneManager;
 use kangentic_browser_sessions::lanes::{DEFAULT_LANE_HEIGHT, DEFAULT_LANE_WIDTH, KeptPage};
+use kangentic_browser_sessions::pane_opener::PaneOpener;
 use kangentic_browser_sessions::pane_page::{PaneApp, PanePage};
+use kangentic_browser_sessions::pane_pages::PanePages;
 use kangentic_browser_sessions::pane_pages::{PageRequest, pixels};
+use kangentic_browser_sessions::pane_reasons::PaneReasons;
+use kangentic_browser_sessions::passkeys::PasskeyGuard;
 use kangentic_browser_sessions::passkeys::PasskeyGuardSurface;
+use kangentic_browser_sessions::registry::PaneRegistry;
 use kangentic_browser_sessions::registry::PaneUnregisterReason;
 use kangentic_browser_sessions::side_buttons::{PageInput, Side, hear_page_input};
 use kangentic_ipc_handlers::browser::PagesAhead;
@@ -50,17 +61,33 @@ use tokio::task::JoinHandle;
 
 use super::popups::Popups;
 use super::seat::Seat;
-use crate::browser::browsers::PartsOfPanes;
-use crate::messages::MAIN_PAGE;
-use crate::pane_messages::{OnPane, OpenPane, OpenedPane, PaneOwner, PaneTells};
+use super::windows::WindowsOfBrowser;
 use crate::pushes::{Pushes, gone_word};
 use crate::window::desktop::PageNumbers;
 use crate::window::window_link::WindowLink;
-use crate::window_messages::{WindowAct, WindowCall};
+use kangentic_app_link::messages::MAIN_PAGE;
+use kangentic_app_link::pane_messages::{OnPane, OpenPane, OpenedPane, PaneOwner, PaneTells};
+use kangentic_app_link::window_messages::{WindowAct, WindowCall};
 
 fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
     // Nothing under these locks can be left half written.
     lock.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// What a page of the app needs of the rest to show a pane. The last two know the panes themselves, so they come after.
+pub struct PartsOfPanes {
+    pub pages: Arc<PanePages>,
+    pub guests: Arc<Guests>,
+    pub registry: Arc<PaneRegistry>,
+    pub input: Arc<AgentInputSignal>,
+    pub crashes: Arc<GuestCrashes>,
+    pub passkeys: Arc<PasskeyGuard>,
+    pub classes: Arc<RendererClassification>,
+    pub seeder: Arc<JarSeeder>,
+    pub reasons: Arc<PaneReasons>,
+    pub windows: Arc<WindowsOfBrowser>,
+    pub lanes: OnceLock<Arc<LaneManager>>,
+    pub opener: OnceLock<Arc<PaneOpener>>,
 }
 
 /// The window of the app that a pane is in.

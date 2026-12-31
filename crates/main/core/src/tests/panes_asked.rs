@@ -22,12 +22,12 @@ use kangentic_window_api::messages::pop_out as pop_out_messages;
 use super::tool_server_asked::Agent;
 use super::*;
 use crate::messages::PageHears;
-use crate::pane_messages::{
-    ActOnPane, ExpectPane, LoadInPane, OnPane, OpenPane, OpenedPane, PageAct, PaneOwner, PaneTells,
-};
 use crate::window_messages::{
     ClaimPage, Desks, DisplayPlace, Happened, PanesSaid, Place, Standing, WindowAct, WindowAnswer,
     WindowAsks, WindowCall, WindowHappened, WindowStands,
+};
+use kangentic_app_link::pane_messages::{
+    ActOnPane, ExpectPane, LoadInPane, OnPane, OpenPane, OpenedPane, PageAct, PaneOwner, PaneTells,
 };
 
 mod kept;

@@ -29,7 +29,7 @@ use kangentic_browser_sessions::guest_stores::{GuestCrashes, ThrottleOwners, Vie
 use kangentic_browser_sessions::guests::{Guest, Guests};
 use kangentic_browser_sessions::idle_sweep::{IdleBrowserSweep, IdleSweepParts};
 use kangentic_browser_sessions::jar_seeder::JarSeeder;
-use kangentic_browser_sessions::jar_sweep::sweep_orphaned_jars;
+use kangentic_browser_sessions::jar_sweep::{JarOwners, read_task_ids, sweep_orphaned_jars};
 use kangentic_browser_sessions::lanes::{LaneManager, LaneManagerParts};
 use kangentic_browser_sessions::machine_state::WakeClock;
 use kangentic_browser_sessions::outside::{HostGap, HostSchedule, Reports};
@@ -62,33 +62,17 @@ use kangentic_transition_engine::session_lifecycle::BrowserPanes;
 use tokio::runtime::Handle;
 
 use super::panes::messages::{PaneMessages, answer};
-use super::panes::outside::{BrowserFiles, Downloads, HiddenInMain, OwnersOfJars};
+use super::panes::outside::{BrowserFiles, Downloads, HiddenInMain};
 use super::panes::popups::Popups;
-use super::panes::shown::{NewsOfGuests, PanesAhead, ShownPanes, ViewersInWindows};
+use super::panes::shown::{NewsOfGuests, PanesAhead, PartsOfPanes, ShownPanes, ViewersInWindows};
 use super::panes::windows::{Places, WindowsOfBrowser};
 use crate::desk::Desk;
 use crate::git::NoUsage;
 use crate::outside::Log;
 use crate::reports;
-use crate::shared::{OnTheDesk, Shared};
+use crate::shared::{AppProjects, OnTheDesk, Shared};
 use crate::thread::Registry;
 use crate::window_messages::Happened;
-
-/// What a page of the app needs of the rest to show a pane. The last two know the panes themselves, so they come after.
-pub struct PartsOfPanes {
-    pub pages: Arc<PanePages>,
-    pub guests: Arc<Guests>,
-    pub registry: Arc<PaneRegistry>,
-    pub input: Arc<AgentInputSignal>,
-    pub crashes: Arc<GuestCrashes>,
-    pub passkeys: Arc<PasskeyGuard>,
-    pub classes: Arc<RendererClassification>,
-    pub seeder: Arc<JarSeeder>,
-    pub reasons: Arc<PaneReasons>,
-    pub windows: Arc<WindowsOfBrowser>,
-    pub lanes: OnceLock<Arc<LaneManager>>,
-    pub opener: OnceLock<Arc<PaneOpener>>,
-}
 
 /// The one set of browser parts of the app.
 pub struct BrowserSide {
@@ -194,6 +178,7 @@ impl BrowserSide {
             &shared.desktop,
             &desk.pushes,
             &shared.pop_outs,
+            &OnTheDesk,
         ));
         let pop_outs: Arc<dyn PopOutWindows> = windows.clone();
 
@@ -296,7 +281,12 @@ impl BrowserSide {
         // Each is set once, here.
         let _ = of_panes.lanes.set(Arc::clone(&lanes));
         let _ = of_panes.opener.set(Arc::clone(&opener));
-        let popups = Popups::new(&shared.desktop, Arc::clone(&shown), policy);
+        let popups = Popups::new(
+            &shared.desktop,
+            Arc::clone(&shown),
+            policy,
+            Rc::new(OnTheDesk),
+        );
         let to_popups = MainThread::of(&popups, &OnTheDesk);
         shown.open_windows_with(to_popups.clone());
         // Set once, here.
@@ -526,5 +516,20 @@ impl PageHistory for OwnHistory {
 
     fn go(&self, guest: &Guest, direction: HistoryDirection) {
         guest.page.go(direction == HistoryDirection::Back);
+    }
+}
+
+/// Which projects and tasks still have browser data. It has no part of the desk, because it is asked on another thread.
+pub struct OwnersOfJars(pub AppProjects);
+
+impl JarOwners for OwnersOfJars {
+    fn projects(&self) -> Result<Vec<String>, String> {
+        let projects = self.0.rows(|projects| projects.list_including_hidden());
+        let projects = projects.map_err(|error| error.to_string())?;
+        Ok(projects.into_iter().map(|project| project.id).collect())
+    }
+
+    fn task_ids(&self, project: &str) -> Option<Vec<String>> {
+        read_task_ids(&self.0.databases.paths().project_database(project))
     }
 }

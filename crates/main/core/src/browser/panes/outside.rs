@@ -9,7 +9,6 @@ use kangentic_browser_pane::{PopupRequest, ProcessFailure};
 use kangentic_browser_pane_link::window_of_page;
 use kangentic_browser_sessions::annotation_drafts::AnnotationDrafts;
 use kangentic_browser_sessions::downloads::DownloadDisk;
-use kangentic_browser_sessions::jar_sweep::{JarOwners, read_task_ids};
 use kangentic_browser_sessions::pane_pages::{HiddenPageHost, HiddenPlace};
 use kangentic_browser_sessions::state_files::StateFiles;
 use kangentic_ipc_handlers::main_thread::MainThread;
@@ -20,7 +19,6 @@ use serde_json::Value;
 
 use super::popups::Popups;
 use crate::pushes::Pushes;
-use crate::shared::AppProjects;
 use crate::window::window_link::WindowLink;
 
 /// The small files of the browser in a project's folder.
@@ -62,21 +60,6 @@ impl DownloadDisk for Downloads {
 
     fn exists(&self, path: &Path) -> bool {
         path.exists()
-    }
-}
-
-/// Which projects and tasks still have browser data. It has no part of the desk, because it is asked on another thread.
-pub struct OwnersOfJars(pub AppProjects);
-
-impl JarOwners for OwnersOfJars {
-    fn projects(&self) -> Result<Vec<String>, String> {
-        let projects = self.0.rows(|projects| projects.list_including_hidden());
-        let projects = projects.map_err(|error| error.to_string())?;
-        Ok(projects.into_iter().map(|project| project.id).collect())
-    }
-
-    fn task_ids(&self, project: &str) -> Option<Vec<String>> {
-        read_task_ids(&self.0.databases.paths().project_database(project))
     }
 }
 

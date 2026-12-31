@@ -26,10 +26,9 @@ use tokio::process::Command;
 use tokio::runtime::Handle;
 use tokio::time::{Instant, timeout};
 
-use crate::place::DATA_DIR;
-use crate::startup::from_app::from_app;
-use crate::window_arguments::locale_argument;
-use crate::window_messages::{KeepOneReady, OpenKind, OpenWaiting};
+use kangentic_app_link::window_arguments::locale_argument;
+use kangentic_app_link::window_messages::{KeepOneReady, OpenKind, OpenWaiting};
+use kangentic_program::place::DATA_DIR;
 
 /// The word that lets it show itself, and its answer once it does.
 pub const OPEN: &str = "open";
@@ -124,10 +123,17 @@ pub struct WaitingWindow {
 }
 
 impl WaitingWindow {
-    pub fn new(guard: &RunGuard, build: String, runtime: Handle) -> Self {
+    /// `browser_arguments` says what the browser of a window would be started with now.
+    pub fn new(
+        guard: &RunGuard,
+        browser_arguments: Option<fn(&RunGuard) -> String>,
+        build: String,
+        runtime: Handle,
+    ) -> Self {
         Self::with(
             Box::new(ThisProgram {
                 guard: guard.clone(),
+                browser_arguments,
             }),
             build,
             runtime,
@@ -244,6 +250,8 @@ impl Shared {
 /// The real one.
 struct ThisProgram {
     guard: RunGuard,
+    /// What the browser of a window would be started with now.
+    browser_arguments: Option<fn(&RunGuard) -> String>,
 }
 
 impl Outside for ThisProgram {
@@ -273,7 +281,7 @@ impl Outside for ThisProgram {
 
     fn look(&self) -> Look {
         Look {
-            browser: from_app()
+            browser: self
                 .browser_arguments
                 .map_or_else(String::new, |now| now(&self.guard)),
             locale: locale_argument(&self.guard),
@@ -284,7 +292,6 @@ impl Outside for ThisProgram {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::startup::from_app::{FromApp, hand_in};
     use kangentic_core_link::{Role, Window, claim};
     use tokio::io::{DuplexStream, duplex, split};
     use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -295,7 +302,10 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let guard = RunGuard::new(folder.path()).unwrap();
         let settings = guard.data_dir().join("config.json");
-        let program = ThisProgram { guard };
+        let program = ThisProgram {
+            guard,
+            browser_arguments: None,
+        };
         std::fs::write(&settings, r#"{"displayLanguage":"en"}"#).unwrap();
         let before = program.look();
         assert_eq!(program.look(), before);
@@ -307,41 +317,21 @@ mod tests {
         assert_eq!(after.browser, "");
     }
 
-    /// Set in the program that plays the test below.
-    const PLAYED: &str = "KANGENTIC_TEST_LOOK_PLAYED";
-
     /// As an app would hand it in: here a file of the data folder says what the browser takes.
     fn as_the_file_says(guard: &RunGuard) -> String {
         std::fs::read_to_string(guard.data_dir().join("browser-words")).unwrap_or_default()
     }
 
-    // runs-here: It starts only this test program again, which ends by itself, and no window.
+    // runs-here: It only asks how a window would look now, and starts none.
     #[test]
     fn a_window_that_waits_is_out_of_date_once_its_browser_would_take_other_arguments() {
-        if std::env::var_os(PLAYED).is_none() {
-            // What an app hands in stays for the whole program, so another one plays this.
-            let (_, module) = module_path!().split_once("::").unwrap();
-            let name =
-                "a_window_that_waits_is_out_of_date_once_its_browser_would_take_other_arguments";
-            let ended = std::process::Command::new(std::env::current_exe().unwrap())
-                .args([&format!("{module}::{name}"), "--exact", "--nocapture"])
-                .env(PLAYED, "1")
-                .output()
-                .unwrap();
-            let said = String::from_utf8_lossy(&ended.stdout);
-            let errors = String::from_utf8_lossy(&ended.stderr);
-            assert!(ended.status.success(), "{said}{errors}");
-            assert!(said.contains("1 passed"), "{said}");
-            return;
-        }
-        hand_in(FromApp {
-            browser_arguments: Some(as_the_file_says),
-            ..FromApp::default()
-        });
         let folder = tempfile::tempdir().unwrap();
         let guard = RunGuard::new(folder.path()).unwrap();
         let words = guard.data_dir().join("browser-words");
-        let program = ThisProgram { guard };
+        let program = ThisProgram {
+            guard,
+            browser_arguments: Some(as_the_file_says),
+        };
         std::fs::write(&words, "--one").unwrap();
         assert_eq!(program.look().browser, "--one");
         std::fs::write(&words, "--one --disable-gpu").unwrap();

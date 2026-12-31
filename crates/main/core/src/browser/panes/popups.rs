@@ -20,7 +20,7 @@ use kangentic_browser_pane_link::window_of_page;
 use kangentic_browser_sessions::guest_page_script::guest_page_script;
 use kangentic_browser_sessions::guest_policy::GuestPolicy;
 use kangentic_browser_sessions::guest_stores::GuestId;
-use kangentic_ipc_handlers::app::Background as _;
+use kangentic_ipc_handlers::app::Background;
 use kangentic_ipc_handlers::main_thread::MainThread;
 use kangentic_ipc_session_handlers::system::shell::ExternalLinks as _;
 use kangentic_ipc_session_handlers::system::windows::AppWindow as _;
@@ -37,9 +37,8 @@ use tokio::sync::oneshot;
 use tokio::time::timeout;
 
 use super::shown::{ShownPanes, is_for_a_person};
-use crate::shared::OnTheDesk;
 use crate::window::desktop::Desktop;
-use crate::window_messages::{
+use kangentic_app_link::window_messages::{
     Happened, OpenedWindow, Place, PopupOver, ShownMessage, Standing, WindowAct, WindowCall,
 };
 
@@ -68,12 +67,18 @@ pub struct Popups {
     of_panes: RefCell<HashMap<GuestId, Rc<PanePopups>>>,
     /// By the numbers of their windows.
     open: RefCell<HashMap<u32, Rc<OpenPopup>>>,
+    background: Rc<dyn Background>,
     me: Weak<Self>,
 }
 
 impl Popups {
     /// Must be called on the desk's thread.
-    pub fn new(desktop: &Desktop, panes: Arc<ShownPanes>, policy: Arc<GuestPolicy>) -> Rc<Self> {
+    pub fn new(
+        desktop: &Desktop,
+        panes: Arc<ShownPanes>,
+        policy: Arc<GuestPolicy>,
+        background: Rc<dyn Background>,
+    ) -> Rc<Self> {
         let popups = Rc::new_cyclic(|me| Self {
             desktop: desktop.clone(),
             panes,
@@ -81,6 +86,7 @@ impl Popups {
             classes: Rc::default(),
             of_panes: RefCell::default(),
             open: RefCell::default(),
+            background,
             me: Weak::clone(me),
         });
         let heard = Rc::clone(&popups);
@@ -104,6 +110,7 @@ impl Popups {
                     desktop: self.desktop.clone(),
                     panes: Arc::clone(&self.panes),
                     guest,
+                    background: Rc::clone(&self.background),
                 })))
             });
             Rc::clone(of_pane)
@@ -126,7 +133,7 @@ impl Popups {
         let desktop = self.desktop.clone();
         let opening = open_external_window(url, |url| async move { desktop.open(&url).await });
         if let Some(opening) = opening {
-            OnTheDesk.spawn(Box::pin(opening));
+            self.background.spawn(Box::pin(opening));
         }
     }
 
@@ -174,7 +181,7 @@ impl Popups {
                 // Fails only while the core ends.
                 let _ = tell.send(is_there);
             });
-        OnTheDesk.spawn(Box::pin(async move {
+        self.background.spawn(Box::pin(async move {
             if there.await == Ok(true) {
                 this.fill(page, origin, request).await;
             } else {
@@ -199,7 +206,7 @@ impl Popups {
                 is_shown: true,
             },
             client: Arc::new(PopupClient {
-                popups: MainThread::of(&self, &OnTheDesk),
+                popups: MainThread::of(&self, &*self.background),
                 policy: Arc::clone(&self.policy),
                 panes: Arc::clone(&self.panes),
                 guest,
@@ -325,7 +332,7 @@ impl Popups {
         popup.of_pane.popup_closed(page);
         let this = self.me.upgrade();
         let window = Rc::clone(&popup.window);
-        OnTheDesk.spawn(Box::pin(async move {
+        self.background.spawn(Box::pin(async move {
             let Some(this) = this else { return };
             this.take_down(window).await;
         }));
@@ -525,6 +532,7 @@ struct AppOfPopups {
     desktop: Desktop,
     panes: Arc<ShownPanes>,
     guest: GuestId,
+    background: Rc<dyn Background>,
 }
 
 impl PopupApp for AppOfPopups {
@@ -570,7 +578,7 @@ impl PopupApp for AppOfPopups {
     }
 
     fn spawn(&self, task: LocalBoxFuture<'static, ()>) {
-        OnTheDesk.spawn(task);
+        self.background.spawn(task);
     }
 }
 

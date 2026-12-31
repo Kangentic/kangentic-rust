@@ -33,7 +33,7 @@ mod workflows;
 
 // What the page, the window and the core share, and what each program knows of itself.
 use kangentic_app_link::{
-    dev, messages, page_logged, pane_messages, start_list, window_arguments, window_messages,
+    dev, messages, page_logged, start_list, window_arguments, window_messages,
 };
 use kangentic_program::{failures, marks, place, shipped};
 
@@ -112,7 +112,12 @@ pub fn run(
             .inspect_err(|_| records.end())?;
         mark("core-databases-open");
         #[cfg(windows)]
-        desk.keep_one_ready(WaitingWindow::new(guard, build.clone(), Handle::current()));
+        desk.keep_one_ready(WaitingWindow::new(
+            guard,
+            from_app.browser_arguments,
+            build.clone(),
+            Handle::current(),
+        ));
         let served = serve(claim, &desk, build).await;
         records.end();
         served?;

@@ -11,26 +11,26 @@ use kangentic_artifacts::artifacts::design_agent::DesignAgents;
 use kangentic_ipc_handlers::command_terminals::CommandTerminals;
 use kangentic_ipc_helpers::app::Failure;
 use kangentic_ipc_helpers::program_update_sessions::{
-    self as desk, HostedSessions, ProgramUpdateSessions, RestartEnd, SessionRestarts, SystemPause,
+    self as desk, ProgramUpdateSessions, RestartEnd, SessionRestarts, SystemPause,
 };
 use kangentic_ipc_session_handlers::app_thread::AppThread;
 use kangentic_ipc_task_handlers::projects::ProjectMessages;
 use kangentic_ipc_task_handlers::session_pause::{PauseOptions, SessionPauses};
 use kangentic_pty_sessions::events::{EventKind, Events};
-use kangentic_pty_sessions::typing::safe_point::{QuickSafePoint, quick_safe_point};
-use kangentic_remote_hosts::error::Result;
+use kangentic_remote_hosts::error::{HostError, Result};
 use kangentic_remote_hosts::program_update::{
     EndedTerminal, HeldRemoteSession, Release, Restartability, SessionsByProject, StillEligible,
     SuspendOutcome, TerminalEnd, UpdateSessions,
 };
 use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::RemoteSessionRoute;
+use kangentic_shared_content::error_reporting::refusal::RefusalError;
+use kangentic_shared_content::error_reporting::user_configuration_error::UserConfigurationError;
 use kangentic_shared_types::SuspendedBy;
 use kangentic_workflows::service_app::PauseOutcome;
 use tokio::sync::oneshot;
 
-use super::{app_is_gone, host_error};
-use crate::pty::live_sessions::{LiveSessions, SessionsAfar};
+use crate::pty::live_sessions::SessionsAfar;
 
 /// The desk's end.
 pub struct UpdatesOnDesk {
@@ -288,30 +288,6 @@ pub fn live_remote_ptys(sessions: &SessionsAfar, host_id: &str) -> Vec<RemoteSes
     routes.unwrap_or_default()
 }
 
-impl HostedSessions for LiveSessions {
-    fn live_on_host(&self, host_id: &str) -> Vec<String> {
-        let routes = self
-            .terminals
-            .0
-            .host()
-            .live_remote_ptys(host_id)
-            .into_iter();
-        routes.map(|route| route.session_id).collect()
-    }
-
-    fn is_idle_at_safe_point(&self, session_id: &str) -> bool {
-        quick_safe_point(&*self.terminals.0, session_id) == Some(QuickSafePoint::Idle)
-    }
-
-    fn read_pending_draft(
-        &self,
-        session_id: &str,
-    ) -> LocalBoxFuture<'static, std::result::Result<Option<String>, Failure>> {
-        let draft = self.terminals.0.read_pending_draft(session_id);
-        Box::pin(async move { Ok(draft.await) })
-    }
-}
-
 /// How the app stops its sessions and brings them back.
 pub struct Restarts {
     pub pauses: Rc<SessionPauses>,
@@ -380,15 +356,33 @@ impl SessionRestarts for Restarts {
     }
 }
 
+/// What a question gets while the app closes.
+pub fn app_is_gone() -> HostError {
+    HostError::refusal("The app is closing.")
+}
+
+/// The error of a host, which a report tells from a refusal by its kind.
+pub fn host_error(error: Failure) -> HostError {
+    match error.downcast::<HostError>() {
+        Ok(error) => *error,
+        Err(error) if error.is::<RefusalError>() => HostError::refusal(error.to_string()),
+        Err(error) if error.is::<UserConfigurationError>() => {
+            HostError::user_configuration(error.to_string())
+        }
+        Err(error) => HostError::new(error.to_string()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use kangentic_ipc_helpers::app::{SessionPathContext, Sessions};
-    use kangentic_ipc_helpers::program_update_sessions::{EndedRestart, PendingWork};
+    use kangentic_ipc_helpers::program_update_sessions::{
+        EndedRestart, HostedSessions, PendingWork,
+    };
     use kangentic_ipc_session_handlers::app_thread::app_thread;
     use kangentic_pty_sessions::events::{ManagerEvent, TurnEnded};
-    use kangentic_remote_hosts::error::HostError;
     use kangentic_remote_hosts::program_update::HeldSessionKind;
     use kangentic_shared_types::{ActivityState, Session, StoredCliTarget};
     use serde_json::json;
@@ -755,5 +749,17 @@ mod tests {
         }
         let failed = outcome_for_update(PauseOutcome::Declined, Some("no answer".into()));
         assert_eq!(failed.unwrap_err().to_string(), "no answer");
+    }
+
+    #[test]
+    fn an_error_of_the_app_keeps_its_kind_on_the_way_to_a_host() {
+        let own = HostError::named("HelperGoneError", "it is gone");
+        assert_eq!(host_error(own.clone().into()), own);
+        let refusal = host_error(RefusalError::new("not now").into());
+        assert_eq!(refusal, HostError::refusal("not now"));
+        let setup = host_error(UserConfigurationError::new("no key").into());
+        assert_eq!(setup, HostError::user_configuration("no key"));
+        let other = host_error("it broke".into());
+        assert_eq!(other, HostError::new("it broke"));
     }
 }

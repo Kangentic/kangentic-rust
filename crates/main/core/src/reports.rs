@@ -31,6 +31,7 @@ use kangentic_analytics::analytics::run_state::{
 use kangentic_analytics::analytics::run_uptime::{PreviousRun, RunUptime};
 use kangentic_analytics::analytics::usage::{BackgroundFlagWriter, UsageAnalytics};
 use kangentic_analytics::outside::{self as analytics, Clock as _};
+use kangentic_browser_pane::{ProcessFailure, ProcessKind};
 use kangentic_browser_sessions::machine_state::{CpuSpeedLimits, WakeClock};
 use kangentic_config::config::atomic_write_json;
 use kangentic_config::databases::SoftDatabase;
@@ -159,7 +160,7 @@ fn look_at_records() {
 }
 
 /// The browser of the panes has ended by itself, and all of its pages with it. Each of them tells.
-pub fn browser_of_panes_gone(code: Option<i32>) {
+fn browser_of_panes_gone(code: Option<i32>) {
     // On Windows it is the browser of the windows too, and the window's program has written its end down.
     if !cfg!(windows) && !was_asked_to_end(code) {
         let code = code.map_or(-1, i64::from);
@@ -177,6 +178,15 @@ fn was_asked_to_end(code: Option<i32>) -> bool {
     const TERMINATE: i32 = 128 + 15;
 
     matches!(code, Some(0 | HANGUP | INTERRUPT | KILL | TERMINATE))
+}
+
+/// A page of a pane or of a saved artifact is gone, by itself or with its browser.
+pub fn page_of_others_gone(whose: &'static str, reason: &str, failure: &ProcessFailure) {
+    if failure.kind == ProcessKind::Browser {
+        browser_of_panes_gone(failure.exit_code);
+    } else {
+        page_gone(whose, reason, failure.exit_code.map(i64::from));
+    }
 }
 
 /// A page, or a process of the browser, is gone. `reason` is Chromium's word, and one that says all was well is no failure.

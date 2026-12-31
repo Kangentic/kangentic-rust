@@ -14,8 +14,7 @@ use kangentic_window_api::messages::{Push, PushShape, board_config, config, push
 use serde_json::Value;
 use tokio::sync::watch;
 
-use super::reports;
-use crate::messages::{AppPushes, AppStarted, SentPush};
+use kangentic_app_link::messages::{AppPushes, AppStarted, SentPush};
 
 /// By their channels.
 static SHAPES: LazyLock<HashMap<&str, PushShape>> = LazyLock::new(|| {
@@ -68,6 +67,9 @@ pub fn gone_word(failure: &ProcessFailure) -> Option<&'static str> {
     }
 }
 
+/// Reports a page that is not the app's and is gone: whose it is, Electron's word for why, and what the browser said.
+pub type ReportsGone = fn(&'static str, &str, &ProcessFailure);
+
 /// The line to the windows. A copy is the same line.
 #[derive(Clone)]
 pub struct Pushes {
@@ -76,19 +78,26 @@ pub struct Pushes {
     records: Arc<OnceLock<Arc<Diagnostics>>>,
     /// Changes with each page of the main window whose board can be used.
     boards: watch::Sender<()>,
+    reports_gone: ReportsGone,
 }
 
+/// Nobody reports a page that is gone.
 impl Default for Pushes {
     fn default() -> Self {
-        Self {
-            line: Arc::new(SharedState::new(AppStarted::default())),
-            records: Arc::default(),
-            boards: watch::Sender::default(),
-        }
+        Self::new(|_, _, _| {})
     }
 }
 
 impl Pushes {
+    pub fn new(reports_gone: ReportsGone) -> Self {
+        Self {
+            line: Arc::new(SharedState::new(AppStarted::default())),
+            records: Arc::default(),
+            boards: watch::Sender::default(),
+            reports_gone,
+        }
+    }
+
     /// What the windows follow.
     pub fn state(&self) -> Arc<SharedState<AppPushes>> {
         Arc::clone(&self.line)
@@ -105,11 +114,7 @@ impl Pushes {
         let Some(reason) = gone_word(failure) else {
             return;
         };
-        if failure.kind == ProcessKind::Browser {
-            reports::browser_of_panes_gone(failure.exit_code);
-        } else {
-            reports::page_gone(whose, reason, failure.exit_code.map(i64::from));
-        }
+        (self.reports_gone)(whose, reason, failure);
         if let Some(records) = self.records.get() {
             let exit_code = failure.exit_code.map_or(Number::ZERO, Number::from);
             records

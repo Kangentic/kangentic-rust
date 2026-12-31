@@ -56,7 +56,17 @@ use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
 use kangentic_agent_bridge::BridgedAgents;
+use kangentic_boards_import_script::UsersShell;
+use kangentic_boards_shared::error::BoardError;
+use kangentic_ipc_helpers::program_update_sessions::HostedSessions;
+use kangentic_pty_lifecycle::spawn::spawn_failure_handler::SpawnRequest;
+use kangentic_pty_sessions::registry::SuspendedPlaceholderInput;
 use kangentic_pty_sessions::typing::automated_keys::AutomatedKeys;
+use kangentic_pty_sessions::typing::safe_point::{QuickSafePoint, quick_safe_point};
+use kangentic_shared_types::OrUnknown;
+use kangentic_transition_engine_session_startup::{
+    ListedSession, StartedSession, StartupSessions, SuspendedPlaceholder,
+};
 
 /// The sessions of this thread. A copy is the same one.
 #[derive(Clone)]
@@ -750,6 +760,111 @@ impl IndexedSessions for SessionsAfar {
                 std::mem::forget(listening);
             }
         });
+    }
+}
+
+#[async_trait]
+impl UsersShell for SessionsAfar {
+    async fn shell(&self) -> Result<String, BoardError> {
+        let (answer, answered) = tokio::sync::oneshot::channel();
+        self.0.tell(move |manager| {
+            let shell = manager.shell();
+            tokio::task::spawn_local(async move {
+                // Nobody waits any more when this fails.
+                let _ = answer.send(shell.await);
+            });
+        });
+        answered
+            .await
+            .map_err(|error| BoardError::Other(error.to_string()))
+    }
+}
+
+impl StartupSessions for LiveSessions {
+    fn sessions(&self) -> Vec<ListedSession> {
+        let listed = self.terminals.0.list_sessions().into_iter();
+        let listed = listed.map(|session| ListedSession {
+            id: session.id,
+            task_id: session.task_id,
+            status: session.status,
+        });
+        listed.collect()
+    }
+
+    fn has_session_for_task(&self, task_id: &str) -> bool {
+        self.terminals.0.sessions().has_session_for_task(task_id)
+    }
+
+    fn has_live_session(&self, task_id: &str) -> bool {
+        self.terminals
+            .0
+            .find_live_session_by_task_id(task_id)
+            .is_some()
+    }
+
+    fn shell(&self) -> LocalBoxFuture<'_, Result<String, Caught>> {
+        self.terminals.0.shell().map(Ok).boxed_local()
+    }
+
+    fn spawn(&self, request: SpawnRequest) -> LocalBoxFuture<'_, Result<StartedSession, Caught>> {
+        let SpawnRequest { input, agent } = request;
+        let started = self.terminals.0.spawn(StartInput {
+            agent: agent.map(|agent| (self.agents.as_session_agent())(agent)),
+            ..input.into()
+        });
+        Box::pin(async move {
+            let Session { id, status, .. } = started.await.map_err(Caught::from)?;
+            Ok(StartedSession { id, status })
+        })
+    }
+
+    fn register_suspended_placeholder(
+        &self,
+        placeholder: SuspendedPlaceholder,
+    ) -> Result<(), Caught> {
+        // The app itself writes both reasons, so each is one it knows.
+        self.terminals
+            .0
+            .register_suspended_placeholder(SuspendedPlaceholderInput {
+                task_id: placeholder.task_id,
+                project_id: placeholder.project_id,
+                cwd: placeholder.cwd,
+                start_blocked_reason: placeholder
+                    .start_blocked_reason
+                    .as_ref()
+                    .and_then(OrUnknown::known),
+                suspended_by: placeholder.suspended_by.as_ref().and_then(OrUnknown::known),
+            });
+        Ok(())
+    }
+
+    fn reannounce_open_turn(&self, session_id: &str) -> Result<(), Caught> {
+        self.terminals.0.reannounce_open_turn(session_id);
+        Ok(())
+    }
+}
+
+impl HostedSessions for LiveSessions {
+    fn live_on_host(&self, host_id: &str) -> Vec<String> {
+        let routes = self
+            .terminals
+            .0
+            .host()
+            .live_remote_ptys(host_id)
+            .into_iter();
+        routes.map(|route| route.session_id).collect()
+    }
+
+    fn is_idle_at_safe_point(&self, session_id: &str) -> bool {
+        quick_safe_point(&*self.terminals.0, session_id) == Some(QuickSafePoint::Idle)
+    }
+
+    fn read_pending_draft(
+        &self,
+        session_id: &str,
+    ) -> LocalBoxFuture<'static, Result<Option<String>, Failure>> {
+        let draft = self.terminals.0.read_pending_draft(session_id);
+        Box::pin(async move { Ok(draft.await) })
     }
 }
 
