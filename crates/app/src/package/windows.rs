@@ -34,14 +34,36 @@ mod tests {
     fn the_browser_may_read_its_folder_after_each_installation() {
         let script = include_str!("../../installer/one-click.nsh");
         let original = include_str!("../../../../build/installer.nsh");
-        let grant = r#"nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$INSTDIR" /grant *S-1-15-2-1:(OI)(CI)(RX)'"#;
-        assert!(script.contains(grant) && original.contains(grant));
+        let given = r#""$INSTDIR" /grant *S-1-15-2-1:(OI)(CI)(RX)'"#;
+        assert!(original.contains(given));
+        let grant = format!(r#"ExecShellWait "open" "$SYSDIR\icacls.exe" '{given} SW_HIDE"#);
+        assert!(script.contains(&grant), "{grant}");
         let after = script.split("!macro NSIS_HOOK_POSTINSTALL").nth(1).unwrap();
         let first = after.lines().find(|line| !line.trim().is_empty()).unwrap();
         assert_eq!(first.trim(), "Call LetTheBrowserRead");
         let function = script.split("Function LetTheBrowserRead").nth(1).unwrap();
         let function = function.split("FunctionEnd").next().unwrap();
         assert!(!function.contains("Abort") && !function.contains("Quit"));
+    }
+
+    /// The bundler signs the plugins it knows and no other, and a signed package with an unsigned file in it goes nowhere.
+    #[test]
+    fn the_scripts_call_only_plugins_that_get_signed() {
+        for text in [
+            include_str!("../../installer/one-click.nsh"),
+            include_str!("../../installer/end-programs.nsh"),
+        ] {
+            // A call of a plugin begins its line. What stands behind a `System::Call` names functions of Windows.
+            for line in text.lines() {
+                let first = line.split_whitespace().next().unwrap_or_default();
+                if let Some((plugin, _)) = first.split_once("::") {
+                    assert!(
+                        ["System", "nsis_tauri_utils"].contains(&plugin),
+                        "{plugin} in {line}"
+                    );
+                }
+            }
+        }
     }
 
     /// A silent installer leaves out a file that somebody keeps, and goes on.
