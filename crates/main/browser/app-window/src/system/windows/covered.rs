@@ -21,15 +21,15 @@ use windows::Win32::System::StationsAndDesktops::{
 };
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EVENT_OBJECT_CLOAKED, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_SHOW,
+    EVENT_OBJECT_CLOAKED, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_REORDER, EVENT_OBJECT_SHOW,
     EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_DESKTOPSWITCH, EVENT_SYSTEM_FOREGROUND,
     EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND, EnumWindows,
-    GA_ROOT, GWL_EXSTYLE, GWL_STYLE, GetAncestor, GetClassNameW, GetForegroundWindow,
-    GetLayeredWindowAttributes, GetSystemMetrics, GetWindowLongPtrW, GetWindowThreadProcessId,
-    IsIconic, IsWindow, IsWindowVisible, KillTimer, LAYERED_WINDOW_ATTRIBUTES_FLAGS, LWA_ALPHA,
-    LWA_COLORKEY, OBJID_WINDOW, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
-    SM_YVIRTUALSCREEN, SetTimer, WINEVENT_OUTOFCONTEXT, WS_EX_LAYERED, WS_EX_TOOLWINDOW,
-    WS_EX_TRANSPARENT, WS_POPUP,
+    GA_ROOT, GWL_EXSTYLE, GWL_STYLE, GetAncestor, GetClassNameW, GetDesktopWindow,
+    GetForegroundWindow, GetLayeredWindowAttributes, GetSystemMetrics, GetWindowLongPtrW,
+    GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, KillTimer,
+    LAYERED_WINDOW_ATTRIBUTES_FLAGS, LWA_ALPHA, LWA_COLORKEY, OBJID_WINDOW, SM_CXVIRTUALSCREEN,
+    SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SetTimer, WINEVENT_OUTOFCONTEXT,
+    WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_POPUP,
 };
 use windows::core::BOOL;
 
@@ -48,7 +48,8 @@ const DONE: [(u32, u32); 4] = [
 ];
 /// What a program can do all the time. Where a window lies is only asked of those with one in front of ours.
 const BUSY: [(u32, u32); 2] = [
-    (EVENT_OBJECT_SHOW, EVENT_OBJECT_HIDE),
+    // With the one between them, that a window comes before or behind another one.
+    (EVENT_OBJECT_SHOW, EVENT_OBJECT_REORDER),
     (EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED),
 ];
 /// The first and the last event, and the program that they are heard of. 0 is all programs.
@@ -107,8 +108,14 @@ extern "system" fn told(
     _: u32,
 ) {
     let is_of_a_window = || {
-        // SAFETY: the call only reads, and takes any handle.
-        object == OBJID_WINDOW.0 && unsafe { GetAncestor(window, GA_ROOT) } == window
+        // SAFETY: the calls only read, and take any handle.
+        unsafe {
+            match event {
+                // The desktop has the order of all windows. In another one it is about the parts of a window.
+                EVENT_OBJECT_REORDER => window == GetDesktopWindow(),
+                _ => object == OBJID_WINDOW.0 && GetAncestor(window, GA_ROOT) == window,
+            }
+        }
     };
     let now = Instant::now();
     let looked = LOOKED_AT.get().map(|at| now.duration_since(at));
@@ -665,10 +672,19 @@ mod tests {
                 (all.len(), all.values().flatten().count())
             })
         };
-        let tells = |event| {
-            let (handle, whole) = (HWND(window.hwnd() as *mut _), OBJID_WINDOW.0);
-            told(HWINEVENTHOOK::default(), event, handle, whole, 0, 0, 0);
+        let ours = HWND(window.hwnd() as *mut _);
+        let tells_of = |event, handle| {
+            told(
+                HWINEVENTHOOK::default(),
+                event,
+                handle,
+                OBJID_WINDOW.0,
+                0,
+                0,
+                0,
+            );
         };
+        let tells = |event| tells_of(event, ours);
         look();
         let (all, hears) = heard();
         assert!(all >= BUSY.len());
@@ -684,6 +700,13 @@ mod tests {
         let (all, hears) = heard();
         assert_eq!(hears, all);
         assert!(all >= BUSY.len());
+        // The parts of a window took another order, and that is nothing. Then the windows themselves did.
+        tells(EVENT_OBJECT_REORDER);
+        assert!(RINGS_AT.get().is_none());
+        // SAFETY: the call only reads.
+        tells_of(EVENT_OBJECT_REORDER, unsafe { GetDesktopWindow() });
+        assert!(RINGS_AT.get().is_some());
+        assert_eq!(heard().1, 0);
     }
 
     /// What a look costs on this computer, with the windows that are open on it.
