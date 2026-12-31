@@ -374,7 +374,7 @@
       "tests/e2e/session-rapid-moves.spec.ts",
       "tests/e2e/session-reconciliation.spec.ts",
       "tests/e2e/session-resume-expired.spec.ts",
-      "tests/e2e/session-resume-os-killed.spec.ts",
+      "tests/e2e/session_resume_os_killed.rs",
       "tests/e2e/session-resume.spec.ts",
       "tests/e2e/shell-pane.spec.ts",
       "tests/e2e/task-process-reap.spec.ts",
