@@ -7,6 +7,8 @@ use sha2::{Digest as _, Sha256};
 use uuid::Uuid;
 use wasmparser::{BinaryReader, KnownCustom, Name, NameSectionReader, Parser, Payload};
 
+use crate::first;
+
 /// The section in which the server looks for a page's number.
 const NUMBER_SECTION: &str = "build_id";
 const CUSTOM: u8 = 0;
@@ -80,6 +82,21 @@ impl Functions {
         !self.names.is_empty()
     }
 
+    /// Whether its code is in the page. The browser brings the others.
+    pub fn has_code(&self, number: u32) -> bool {
+        let at = number
+            .checked_sub(self.first)
+            .and_then(|at| usize::try_from(at).ok());
+        at.is_some_and(|at| at < self.code.len())
+    }
+
+    /// Every function that has a name, in the order of their numbers.
+    pub fn named(&self) -> impl Iterator<Item = (u32, &str)> {
+        self.names
+            .iter()
+            .map(|(number, name)| (*number, name.as_str()))
+    }
+
     pub fn at_number(&self, number: u32) -> Option<&str> {
         self.names.get(&number).map(String::as_str)
     }
@@ -148,8 +165,8 @@ pub struct Divided {
     pub with_names: Vec<u8>,
 }
 
-/// Takes all out of a page that only tools read, and gives both copies a number that comes from their code. None when it is no
-/// page, or has no names to keep.
+/// Takes all out of a page that only tools read, and gives both copies a number that comes from their code. The note of
+/// [`first`] stays. None when it is no page, or has no names to keep.
 pub fn divide(page: &[u8]) -> Option<Divided> {
     if !Functions::read(page).ok()?.has_names() {
         return None;
@@ -157,7 +174,7 @@ pub fn divide(page: &[u8]) -> Option<Divided> {
     let mut shipped = page.get(..HEADER)?.to_vec();
     let mut for_tools = Vec::new();
     for section in sections(page)? {
-        if section.kind == CUSTOM {
+        if section.kind == CUSTOM && !section.is_named(first::NOTE) {
             for_tools.extend(section.whole);
         } else {
             shipped.extend(section.whole);
@@ -191,6 +208,16 @@ fn number_section(id: Uuid) -> Vec<u8> {
 struct Section<'a> {
     kind: u8,
     whole: &'a [u8],
+    /// What stands behind its kind and its length.
+    content: &'a [u8],
+}
+
+impl Section<'_> {
+    fn is_named(&self, name: &str) -> bool {
+        BinaryReader::new(self.content, 0)
+            .read_string()
+            .is_ok_and(|own| own == name)
+    }
 }
 
 fn sections(page: &[u8]) -> Option<Vec<Section<'_>>> {
@@ -201,9 +228,13 @@ fn sections(page: &[u8]) -> Option<Vec<Section<'_>>> {
         let start = reader.current_position();
         let kind = reader.read_u8().ok()?;
         let length = reader.read_var_u32().ok()?;
-        reader.read_bytes(length as usize).ok()?;
+        let content = reader.read_bytes(length as usize).ok()?;
         let whole = body.get(start..reader.current_position())?;
-        found.push(Section { kind, whole });
+        found.push(Section {
+            kind,
+            whole,
+            content,
+        });
     }
     Some(found)
 }

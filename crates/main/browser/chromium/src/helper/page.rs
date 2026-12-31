@@ -520,6 +520,7 @@ pub(super) fn window_info(window: isize, width: i32, height: i32) -> Option<Wind
 fn create(new: NewPage) {
     let pane = new.pane;
     let is_own = new.own.is_some();
+    super::FIRST_RENDERER.page_begins(is_own);
     let origin = new.url.as_deref().map(origin_of).unwrap_or_default();
     let own = new.own.map(|own| Own {
         bridge: own.bridge,

@@ -6,12 +6,13 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use kangentic_symbols::error::SymbolsError;
+use kangentic_symbols::first;
 use kangentic_symbols::linker_map::functions_at;
 use kangentic_symbols::list::{PAGE, Symbols, check};
 use kangentic_symbols::number::number_of;
 use kangentic_symbols::page::{Functions, blank_folder, divide};
 use kangentic_symbols::report::name_all;
-use kangentic_symbols::take::{begin, divide_page, take};
+use kangentic_symbols::take::{begin, divide_page, list_first, take};
 use kangentic_symbols::whole::names_at;
 use serde_json::json;
 use tempfile::TempDir;
@@ -95,6 +96,125 @@ fn a_page_is_divided_into_two_with_one_number_and_one_code() {
     assert!(divide(b"no page").is_none());
 }
 
+/// The lines for functions of the small page.
+fn list_of(numbers: &[u32]) -> String {
+    first::list(&Functions::read(&small_page()).unwrap(), numbers)
+}
+
+/// The note before the code as V8 reads it: how many, and for each function its number, place 0, one byte, priority 0.
+fn note_in(page: &[u8]) -> Vec<u8> {
+    let mut note = None;
+    for part in wasmparser::Parser::new(0).parse_all(page) {
+        match part.unwrap() {
+            wasmparser::Payload::CustomSection(section) if section.name() == first::NOTE => {
+                note = Some(section.data().to_vec());
+            }
+            wasmparser::Payload::CodeSectionStart { .. } => break,
+            _ => {}
+        }
+    }
+    note.unwrap_or_default()
+}
+
+#[test]
+fn a_page_says_which_functions_to_compile_ahead() {
+    let whole = small_page();
+    // The one of the browser has no code here, and nobody knows a ninth.
+    assert_eq!(list_of(&[0, 1, 9]), list_of(&[1]));
+    assert_eq!(list_of(&[2, 1, 2]).lines().count(), 2);
+    let noted = first::note(&whole, &list_of(&[2])).unwrap();
+    assert_eq!((noted.functions, noted.lines, noted.found), (1, 1, 1));
+    assert_eq!(note_in(&noted.page), [1, 2, 0, 1, 0]);
+    let both = first::note(&whole, &list_of(&[2, 1])).unwrap();
+    assert_eq!(note_in(&both.page), [2, 1, 0, 1, 0, 2, 0, 1, 0]);
+    wasmparser::Validator::new()
+        .validate_all(&noted.page)
+        .unwrap();
+
+    // Both copies keep it, so a place in one is the same place in the other.
+    let page = divide(&noted.page).unwrap();
+    for copy in [&page.shipped, &page.with_names] {
+        assert_eq!(note_in(copy), [1, 2, 0, 1, 0]);
+        assert_eq!(bodies(copy), bodies(&whole));
+    }
+    assert!(!has(&page.shipped, "the_page"));
+    assert_ne!(page.number, divide(&whole).unwrap().number);
+    let functions = Functions::read(&page.with_names).unwrap();
+    let place = page
+        .shipped
+        .windows(5)
+        .position(|part| part == [0, 1, 1, 1, 0x0b]);
+    assert_eq!(
+        functions.at_place(place.unwrap() as u64),
+        Some(("the_page::draw", 0))
+    );
+    assert!(first::note(b"no page", "").is_none());
+}
+
+#[test]
+fn a_page_with_many_functions_writes_long_numbers() {
+    let mut functions = FunctionSection::new();
+    let mut code = CodeSection::new();
+    let mut map = NameMap::new();
+    for number in 0..200 {
+        functions.function(0);
+        let mut function = Function::new([]);
+        function.instructions().end();
+        code.function(&function);
+        map.append(number, &format!("one::number_{number}"));
+    }
+    let mut types = TypeSection::new();
+    types.ty().function([], []);
+    let mut names = NameSection::new();
+    names.functions(&map);
+    let mut page = Module::new();
+    page.section(&types).section(&functions);
+    let page = page.section(&code).section(&names).clone().finish();
+    let numbers: Vec<u32> = (0..200).collect();
+    let list = first::list(&Functions::read(&page).unwrap(), &numbers);
+    let noted = first::note(&page, &list).unwrap();
+    let note = note_in(&noted.page);
+    // 200 and 199 take two bytes each, seven bits in the first.
+    assert_eq!(note[..2], [0xc8, 0x01]);
+    assert_eq!(note[note.len() - 5..], [0xc7, 0x01, 0, 1, 0]);
+    wasmparser::Validator::new()
+        .validate_all(&noted.page)
+        .unwrap();
+}
+
+#[test]
+fn a_list_of_another_page_is_refused() {
+    let folder = tempfile::tempdir().unwrap();
+    let at = |name: &str| folder.path().join(name);
+    let page = small_page();
+    fs::create_dir(at("screens")).unwrap();
+    fs::write(at("screens/app.wasm"), &page).unwrap();
+    fs::write(at("numbers.json"), "[0, 1, 2]").unwrap();
+    list_first(&at("screens/app.wasm"), &at("numbers.json"), &at("list")).unwrap();
+    let list = fs::read_to_string(at("list")).unwrap();
+    assert_eq!(list, list_of(&[1, 2]));
+    let divide = || divide_page(&at("screens"), &at("names"), Path::new(HOME), &at("list"));
+
+    // Some functions always go when the code changes. Half of them is another page.
+    fs::write(
+        at("list"),
+        format!("{list}0000000000\n0000000001\n0000000002\n"),
+    )
+    .unwrap();
+    let refused = divide().unwrap_err().to_string();
+    assert!(refused.contains("port-first-functions.mjs"), "{refused}");
+    assert_eq!(fs::read(at("screens/app.wasm")).unwrap(), page);
+    fs::write(at("list"), format!("{list}0000000000\n0000000001\n")).unwrap();
+    divide().unwrap();
+
+    fs::write(at("numbers.json"), "[0]").unwrap();
+    fs::write(at("page.wasm"), &page).unwrap();
+    let write = || list_first(&at("page.wasm"), &at("numbers.json"), &at("list"));
+    assert!(write().unwrap_err().to_string().contains("a name for none"));
+    fs::write(at("numbers.json"), "no list").unwrap();
+    assert!(write().is_err());
+}
+
 #[test]
 fn a_page_names_no_folder_of_its_builder() {
     let mut text = br"C:\Users\dev\a.svg C:/Users/dev/b.svg C:\Users\dev".to_vec();
@@ -159,7 +279,10 @@ impl Build {
         fs::create_dir_all(&screens).unwrap();
         fs::write(screens.join("app.wasm"), small_page()).unwrap();
         let names = build.folder.path().join("names");
-        let number = divide_page(screens.parent().unwrap(), &names, Path::new(HOME)).unwrap();
+        let list = build.folder.path().join("first.txt");
+        fs::write(&list, list_of(&[1])).unwrap();
+        let screens = screens.parent().unwrap();
+        let number = divide_page(screens, &names, Path::new(HOME), &list).unwrap();
         let kept = fs::read(names.join(format!("{number}.wasm"))).unwrap();
         assert!(!has(&kept, HOME) && has(&kept, "____________/secret"));
         take(&names.join(format!("{number}.wasm")), &build.kept(), None).unwrap();
@@ -222,7 +345,8 @@ fn a_build_is_whole_only_with_each_file_and_its_own() {
     fs::write(&page, other).unwrap();
     assert_eq!(build.faults().len(), 1, "{:?}", build.faults());
     // The right number, and no names behind it.
-    fs::write(&page, divide(&small_page()).unwrap().shipped).unwrap();
+    let noted = first::note(&small_page(), &list_of(&[1])).unwrap();
+    fs::write(&page, divide(&noted.page).unwrap().shipped).unwrap();
     assert_eq!(build.faults(), ["page.wasm has no names in it"]);
 }
 

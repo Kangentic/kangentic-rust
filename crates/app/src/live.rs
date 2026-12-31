@@ -110,6 +110,10 @@ pub const PAGE_NUMBER: &str = "page-number.txt";
 /// Where a small page is kept with its names, below Cargo's folder.
 pub const PAGE_NAMES: &str = "page-names";
 
+/// The functions of the page that a start runs, below the folder of this crate. The browser compiles them ahead.
+/// `scripts/port-first-functions.mjs` records it.
+const FIRST_FUNCTIONS: &str = "first-functions.txt";
+
 /// Takes the names out of what people install (`crates/port-tools/symbols`).
 pub const SYMBOLS_TOOL: &str = "kangentic-symbols";
 
@@ -477,6 +481,7 @@ pub fn build_screens(
         let mut divide = cargo(checkout);
         divide.args(["run", "-p", SYMBOLS_TOOL, "--", "page"]);
         divide.arg(&built).arg(target.join(PAGE_NAMES));
+        divide.arg(checkout.join("crates").join("app").join(FIRST_FUNCTIONS));
         finish(divide, SYMBOLS_TOOL)?;
     }
 
