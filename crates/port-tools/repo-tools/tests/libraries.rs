@@ -94,7 +94,15 @@ impl Port {
         target
     }
 
+    /// Keeps it as one that was built with this key from the start.
     fn keep(&self, key: &str, target: &Path) -> Done {
+        if target.exists() {
+            fs::write(target.join("libraries-of-page.txt"), key).unwrap();
+        }
+        self.keep_as_it_is(key, target)
+    }
+
+    fn keep_as_it_is(&self, key: &str, target: &Path) -> Done {
         let libraries = Libraries::of(LOCK);
         let kept = self.shelf().keep("page", &PAGE, key, target, &libraries);
         kept.unwrap()
@@ -201,41 +209,35 @@ fn nothing_is_copied_while_a_build_runs() {
 }
 
 #[test]
-fn without_the_right_copy_the_newest_is_taken_and_never_a_half_one() {
+fn only_a_whole_copy_with_the_right_key_is_taken() {
     let port = Port::new();
-    assert_eq!(
-        port.take("a", "two"),
-        Done::Nothing("nobody has kept any yet")
-    );
-    assert!(!port.at("two").exists());
+    let none = Done::Nothing("nobody has kept any for these versions yet");
+    assert_eq!(port.take("a", "two"), none);
+    port.keep("a", &port.built("one"));
+    assert_eq!(port.take("b", "two"), none);
+    fs::remove_file(port.at("shelf/page-a/made-from.json")).unwrap();
+    assert_eq!(port.take("a", "two"), none);
+    assert!(!port.at("two").join(PAGE[0]).exists());
+}
+
+/// After a change of the versions both kinds lie in one `target`. The one of the second mark has the same version as the first.
+#[test]
+fn a_worktree_keeps_only_what_it_began_with() {
+    let port = Port::new();
+    let refused =
+        Done::Nothing("this worktree did not begin with these versions, so another one keeps them");
     let built = port.built("one");
-    port.keep("a", &built);
-    port.keep("b", &built);
-    let list = |key: &str| port.at("shelf").join(format!("page-{key}/made-from.json"));
-    let age = |key: &str, second: u64| {
-        let file = File::options().write(true).open(list(key)).unwrap();
-        file.set_modified(time(second)).unwrap();
-    };
-    age("a", 1);
-    age("b", 2);
-    // So that one can see whose it was.
-    let mark = |key: &str| {
-        let into = port
-            .at("shelf")
-            .join(format!("page-{key}/{}/deps", PAGE[0]));
-        fs::write(into.join(format!("from-{key}")), "").unwrap();
-    };
-    mark("a");
-    mark("b");
-    let took = |key: &str, worktree: &str, from: &str| {
-        port.take(key, worktree);
-        let deps = port.at(worktree).join(PAGE[0]).join("deps");
-        deps.join(format!("from-{from}")).exists()
-    };
-    assert!(took("a", "right", "a"));
-    assert!(took("c", "newest", "b"));
-    fs::remove_file(list("b")).unwrap();
-    assert!(took("b", "half", "a"));
+    assert_eq!(port.keep_as_it_is("a", &built), refused);
+    // One that asked before its first build, and found none.
+    port.take("a", "two");
+    let two = port.built("two");
+    assert!(matches!(port.keep_as_it_is("a", &two), Done::Copied { .. }));
+    // One that took a copy.
+    port.take("a", "three");
+    let three = port.at("three");
+    port.unit(&three.join(PAGE[0]), "serde", "1.0.2", MARKS[4]);
+    assert_eq!(port.keep_as_it_is("b", &three), refused);
+    assert_eq!(port.copies(), ["page-a"]);
 }
 
 #[test]
@@ -296,10 +298,6 @@ fn a_worktree_without_a_build_of_the_page_keeps_none() {
 fn the_command_keeps_and_takes() {
     let port = Port::new();
     let built = port.at("one").join("debug");
-    port.unit(&built, "serde_json", "0.0.0", MARKS[0]);
-    port.unit(&built, "kangentic-app", "0.74.0", MARKS[1]);
-    // Of a version that `Cargo.lock` really has, whichever that is.
-    fs::remove_file(built.join(format!("deps/libserde_json-{}.d", MARKS[0]))).unwrap();
     let run = |word: &str, worktree: &str| {
         let mut command = std::process::Command::new(crate::PROGRAM);
         let homes = ["LOCALAPPDATA", "HOME", "XDG_DATA_HOME"];
@@ -320,6 +318,17 @@ fn the_command_keeps_and_takes() {
         }
         ended(&mut command, "")
     };
+    // Before anything is built, as the scripts do.
+    let asked = run("take", "one");
+    assert!(
+        asked
+            .stdout
+            .contains("nobody has kept any for these versions yet")
+    );
+    port.unit(&built, "serde_json", "0.0.0", MARKS[0]);
+    port.unit(&built, "kangentic-app", "0.74.0", MARKS[1]);
+    // Of a version that `Cargo.lock` really has, whichever that is.
+    fs::remove_file(built.join(format!("deps/libserde_json-{}.d", MARKS[0]))).unwrap();
     let kept = run("keep", "one");
     assert_eq!(kept.code, 0, "{}", kept.stderr);
     assert!(

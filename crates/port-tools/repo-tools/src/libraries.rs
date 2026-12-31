@@ -1,12 +1,14 @@
 //! `cargo tools libraries take` gives a new worktree the outside libraries that another one has compiled, and
 //! `cargo tools libraries keep` puts those of this worktree on the shelf that all share.
 //!
-//! What is on the shelf is a copy of what Cargo left for them in one `target`. Nothing here decides whether a copy is still
-//! right. Cargo does: the name of each file holds the version, the features, the profile and the compiler, so of an old copy
-//! it takes what still fits and compiles the rest. The key of a copy only says when it is time for a new one.
+//! What is on the shelf is a copy of what Cargo left for them in one `target`. A copy is taken only for the compiler, the
+//! versions and the profiles it was made with, which are its key. Cargo looks at each file again: its name holds the same, so
+//! one that does not fit is compiled.
 //!
 //! - A copy comes from one `target` as a whole and is never added to. Two builds of one library fit each other's names and
 //!   not always each other.
+//! - A `target` that began with another key is never kept. It has the libraries from before beside the new ones, and each
+//!   copy would hand on all that the last one had.
 //! - The times of the files stay, because Cargo compares them.
 //! - Our own crates stay out. Their names hold the path of the worktree, so no other one could use them.
 //! - A profile in which something was built takes nothing.
@@ -174,12 +176,10 @@ impl Shelf {
             return Ok(Done::Nothing("this worktree has its own"));
         }
         let copies = self.copies(group);
-        let exact = copies
-            .iter()
-            .find(|copy| copy.folder == self.place(group, key));
-        // Of an older one Cargo takes what still fits.
-        let Some(copy) = exact.or(copies.first()) else {
-            return Ok(Done::Nothing("nobody has kept any yet"));
+        let place = self.place(group, key);
+        let Some(copy) = copies.iter().find(|copy| copy.folder == place) else {
+            begin(target, group, key)?;
+            return Ok(Done::Nothing("nobody has kept any for these versions yet"));
         };
         let folders: Vec<PathBuf> = profiles.iter().map(|one| target.join(one)).collect();
         for folder in &folders {
@@ -210,6 +210,7 @@ impl Shelf {
             let (notes, unfinished) = (folder.join(NOTES), folder.join(UNFINISHED));
             fs::rename(unfinished, &notes).map_err(of_file(&notes))?;
         }
+        begin(target, group, key)?;
         Ok(done)
     }
 
@@ -225,6 +226,15 @@ impl Shelf {
         let folders: Vec<PathBuf> = profiles.iter().map(|one| target.join(one)).collect();
         if !folders.iter().all(|folder| folder.join(NOTES).is_dir()) {
             return Ok(Done::Nothing("nothing of it was built here"));
+        }
+        if fs::read_to_string(began_with(target, group))
+            .ok()
+            .as_deref()
+            != Some(key)
+        {
+            return Ok(Done::Nothing(
+                "this worktree did not begin with these versions, so another one keeps them",
+            ));
         }
         let Some(_locks) = locked(&folders)? else {
             return Ok(Done::Nothing("a build runs here"));
@@ -331,6 +341,17 @@ struct Copy {
     written: SystemTime,
     /// How much was compiled for it.
     units: usize,
+}
+
+/// Where a `target` says which key it had before anything was built in it.
+fn began_with(target: &Path, group: &str) -> PathBuf {
+    target.join(format!("libraries-of-{group}.txt"))
+}
+
+fn begin(target: &Path, group: &str, key: &str) -> Result<(), ToolError> {
+    fs::create_dir_all(target).map_err(of_file(target))?;
+    let file = began_with(target, group);
+    fs::write(&file, key).map_err(of_file(&file))
 }
 
 /// Its list goes first, so nobody takes a half one.
