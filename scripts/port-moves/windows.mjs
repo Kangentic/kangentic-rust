@@ -20,37 +20,30 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { environmentOf, until } from '../port-bench/app-window.mjs';
 import { attachToPage, freePort, sleep } from '../port-bench/cdp.mjs';
-import { executableOf, hasShownWindow, readProcesses, sendToWindow, windowStatesOf } from '../port-bench/system.mjs';
-import { FEED_PORT, namesOfThePort } from '../port-old-app.mjs';
+import { readProcesses, sendToWindow, windowStatesOf } from '../port-bench/system.mjs';
+import { FEED_PORT } from '../port-old-app.mjs';
 import { releaseFile } from '../port-release-files.mjs';
 import { powershell, quote, THROWAWAY } from '../port-sign-windows.mjs';
 import { loadProtocol, startRelay } from '../port-tools/relay.mjs';
 import { makeFeed, startFeed, tellLogs } from './feed.mjs';
+import { installedApp, LONGEST_INSTALL_MS, only, onWindowsOfGitHubOnly } from './installed.mjs';
 import { fillOldApp, installUpdate, LONGEST_UPDATE_MS, loadUpdate, makeFolders, OLD_VERSION, openOldApp, PAUSED, phoneConnects, startGitLab, WAITS } from './old-app.mjs';
 import { hasAll } from './what-stays.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PAGE_BY_NAMES = path.join(ROOT, 'scripts', 'port-ci', 'window-hand', 'page-by-names.ps1');
-const WM_CLOSE = 0x0010;
 const WM_COMMAND = 0x0111;
 /** The buttons of a question of Windows, by the numbers it gives them. */
 const [OK, CANCEL] = [1, 2];
-const LONGEST_INSTALL_MS = 180_000;
 /** The app looks for an update five seconds after its start. */
 const LONGEST_LOAD_MS = 120_000;
 /** How long nothing may open after an app that was closed for good. */
 const QUIET_MS = 15_000;
 
-if (process.env.GITHUB_ACTIONS !== 'true' || process.platform !== 'win32') throw new Error('port-moves: this installs programs, so it runs on a Windows computer of GitHub only');
+onWindowsOfGitHubOnly();
 const [oldFolder, thisFolder, nextFolder, opener, home] = process.argv.slice(2).map((word) => path.resolve(word));
 if (!home) throw new Error('port-moves: use <folder of 0.74.0> <folder of this version> <folder of the next one> <phone_after_update.exe> with watched.mjs');
 
-const names = namesOfThePort();
-const { product, command, old_app: oldApp } = names;
-const local = process.env.LOCALAPPDATA;
-const place = path.join(local, 'Programs', command);
-const program = path.join(place, `${product}.exe`);
-const loaded = path.join(local, `${command}-updater`, 'pending');
 const [data, feed] = [path.join(home, 'data'), path.join(home, 'feed')];
 const pictures = path.join(ROOT, 'dist', 'port-moves', 'pictures');
 const UNINSTALL = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall';
@@ -60,20 +53,11 @@ const say = (text) => fs.writeSync(1, `== ${time()} ${text}\n`);
 /** For who watches from outside: what comes next, in case it does not come back. */
 const doing = (what) => fs.writeFileSync(path.join(home, 'doing'), `${what}, since ${time()}`);
 
-const only = (folder, ending) => {
-  const found = fs.readdirSync(folder, { recursive: true }).filter((name) => name.endsWith(ending));
-  assert.equal(found.length, 1, `one ${ending} in ${folder}: ${found.join(', ')}`);
-  return path.join(folder, found[0]);
-};
+const { names, place, program, running, shown, handleOf, close, stop, runInstaller, versionIn } = installedApp({ doing });
+const { product, command, old_app: oldApp } = names;
+const loaded = path.join(process.env.LOCALAPPDATA, `${command}-updater`, 'pending');
 const installers = { old: only(oldFolder, '.exe'), this: only(thisFolder, '.exe'), next: only(nextFolder, '.exe') };
-const versionIn = (file) => releaseFile(path.basename(file), names).version;
 const versions = { this: versionIn(installers.this), next: versionIn(installers.next) };
-
-/** Every process that runs a file of the installed app. */
-const running = () => readProcesses().filter(({ pid }) => pid !== 0 && executableOf(pid)?.toLowerCase().startsWith(place.toLowerCase() + path.sep));
-/** The app keeps a window ready for its next start, which nobody sees. */
-const shown = () => running().filter(({ pid, name }) => name === path.basename(program).toLowerCase() && hasShownWindow(pid));
-const handleOf = (pid) => windowStatesOf(pid).find((one) => one.isVisible && one.hasTitle)?.handle;
 
 const byNames = (handle, ...words) => execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', PAGE_BY_NAMES, String(handle), ...words], { encoding: 'utf8', timeout: 60_000 }).trim();
 const namesIn = (handle) => JSON.parse(byNames(handle) || '[]');
@@ -110,7 +94,6 @@ const start = () => {
   // As the start menu does it, and with the variables of the user.
   powershell(`Start-Process -FilePath ${quote(program)}`);
 };
-const close = ({ handle }) => sendToWindow(handle, WM_CLOSE, 0);
 const versionOfProgram = () => powershell(`(Get-Item -LiteralPath ${quote(program)}).VersionInfo.ProductVersion`);
 
 /**
@@ -189,21 +172,6 @@ async function doubleClicked() {
   await boardShows();
   isInstalled(versions.next);
   say('the installer asked before it ended the app: Cancel left it running, and OK installed and opened it');
-}
-
-/** The windows first, because one whose core has gone starts another. */
-async function stop() {
-  doing('stops the app');
-  for (const { pid } of shown()) close({ handle: handleOf(pid) });
-  await until('the window to close', () => shown().length === 0, 60_000);
-  execFileSync(program, ['stop'], { encoding: 'utf8', timeout: 60_000 });
-  await until('the app to end', () => running().length === 0, 60_000);
-}
-
-function runInstaller(file, ...words) {
-  doing(`runs ${path.basename(file)}`);
-  const { status, error } = spawnSync(file, ['/S', ...words], { timeout: LONGEST_INSTALL_MS });
-  assert.equal(status, 0, `${path.basename(file)} ended with ${error?.message ?? status}`);
 }
 
 const registry = (key) => JSON.parse(powershell(`if (Test-Path ${quote(key)}) { Get-ItemProperty ${quote(key)} | Select-Object * -Exclude PS* | ConvertTo-Json -Compress } else { 'null' }`));

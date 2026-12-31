@@ -186,6 +186,13 @@ is always all three.
 A trial with `-f packages_of=<number of a run>` builds nothing. It takes the packages of that run, which GitHub keeps for a week, and updates to them. So take it while you
 mend a script that updates: it answers in about ten minutes, and a build takes one to two hours. An installer for users never comes from another run.
 
+A trial with `-f starts=all` measures how long the installed app takes from its start to its board, beside 0.74.0, and updates nothing. Each program
+gets eight new computers with Windows, because only a computer that never ran the app shows its first start. `-f starts=pilot` takes one for each. Give it
+`packages_of` too, or it builds all packages first. One job fills a board of 100 tasks, and the others open it: after the install, again, with nothing of it in the
+memory of Windows, and after an install over it. No installed app says when its board shows, so the clock is the screen. The computers have no graphics card. So the
+numbers compare the two programs, and say nothing of how long a person waits. `gh run download` gets the numbers and the pictures, and
+`node scripts/port-moves/starts.mjs table <folder>` makes the tables.
+
 It asks for whom they are:
 
 - **`trial`** builds from any commit.

@@ -21,6 +21,10 @@ run-name: ${{ format('Installers for {0} ({1})', inputs.whom, inputs.whom == 'us
 # The packages for Linux on ARM and for a Mac with Intel are only built and opened. A release has them, and each has other libraries.
 #
 # It costs seventeen computers, and five of them are Macs, four at once.
+#
+# With `starts` it updates nothing. It measures how long the installed app takes from its start to its board on Windows, beside 0.74.0: each
+# program on eight new computers, or on one for `pilot`. Only a computer that never ran the app shows its first start. Take it with
+# `packages_of`. Nobody waits for it, so it is no part of a release.
 on:
   workflow_dispatch:
     inputs:
@@ -38,6 +42,11 @@ on:
         description: 'The number of a run whose packages a trial takes, in place of building them.'
         type: string
         default: ''
+      starts:
+        description: 'Measures starts on Windows in place of the updates: on one computer for each program, or on eight.'
+        type: choice
+        options: [none, pilot, all]
+        default: none
 
 # Nothing here writes, and there is no secret.
 permissions:
@@ -68,6 +77,7 @@ jobs:
         env:
           WHOM: ${{ inputs.whom }}
           PACKAGES_OF: ${{ inputs.packages_of }}
+          STARTS: ${{ inputs.starts }}
           GITHUB_TOKEN: ${{ github.token }}
 
   # The page is the same on every system, and what builds it is fetched for one processor only. The names of its functions go along, for
@@ -254,7 +264,7 @@ jobs:
   moves-linux:
     name: Update from 0.74.0 and from this version (${{ matrix.kind }})
     needs: [allowed, linux, old-app]
-    if: ${{ !cancelled() && needs.allowed.result == 'success' && (inputs.packages_of != '' || (needs.linux.result == 'success' && needs.old-app.result == 'success')) && (inputs.whom == 'users' || inputs.system == 'all' || inputs.system == 'linux') }}
+    if: ${{ !cancelled() && needs.allowed.result == 'success' && (inputs.packages_of != '' || (needs.linux.result == 'success' && needs.old-app.result == 'success')) && inputs.starts == 'none' && (inputs.whom == 'users' || inputs.system == 'all' || inputs.system == 'linux') }}
     permissions:
       actions: read
       contents: read
@@ -307,7 +317,7 @@ jobs:
   moves-windows:
     name: Update from 0.74.0 and from this version (Windows)
     needs: [allowed, others, old-app]
-    if: ${{ !cancelled() && needs.allowed.result == 'success' && (inputs.packages_of != '' || (needs.others.result == 'success' && needs.old-app.result == 'success')) && (inputs.whom == 'users' || inputs.system == 'all' || inputs.system == 'windows') }}
+    if: ${{ !cancelled() && needs.allowed.result == 'success' && (inputs.packages_of != '' || (needs.others.result == 'success' && needs.old-app.result == 'success')) && inputs.starts == 'none' && (inputs.whom == 'users' || inputs.system == 'all' || inputs.system == 'windows') }}
     permissions:
       actions: read
       contents: read
@@ -362,7 +372,7 @@ jobs:
   moves-macos:
     name: Update from 0.74.0 and from this version (macOS)
     needs: [allowed, others, old-app]
-    if: ${{ !cancelled() && needs.allowed.result == 'success' && (inputs.packages_of != '' || (needs.others.result == 'success' && needs.old-app.result == 'success')) && (inputs.whom == 'users' || inputs.system == 'all' || inputs.system == 'macos') }}
+    if: ${{ !cancelled() && needs.allowed.result == 'success' && (inputs.packages_of != '' || (needs.others.result == 'success' && needs.old-app.result == 'success')) && inputs.starts == 'none' && (inputs.whom == 'users' || inputs.system == 'all' || inputs.system == 'macos') }}
     permissions:
       actions: read
       contents: read
@@ -404,6 +414,100 @@ jobs:
         with:
           name: moves-macos
           path: dist/port-moves/pictures
+          retention-days: 7
+          if-no-files-found: warn
+          overwrite: true
+
+  starts-seed:
+    name: A board for the starts
+    needs: [allowed, others, old-app]
+    if: ${{ !cancelled() && needs.allowed.result == 'success' && inputs.starts != 'none' && (inputs.packages_of != '' || (needs.others.result == 'success' && needs.old-app.result == 'success')) }}
+    permissions:
+      actions: read
+      contents: read
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up
+        uses: ./.github/actions/rust-setup
+      - name: Get 0.74.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: old-app-Windows
+          path: dist/port-moves/old
+          run-id: ${{ inputs.packages_of || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Fill it
+        run: node scripts/port-moves/starts.mjs seed dist/port-moves/old dist/port-moves/board/board.tar
+      - name: Hand it over
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: board-of-the-starts
+          path: dist/port-moves/board
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
+
+  starts-windows:
+    name: Starts of ${{ matrix.program }} (${{ matrix.computer }})
+    needs: [allowed, starts-seed]
+    if: ${{ !cancelled() && needs.allowed.result == 'success' && needs.starts-seed.result == 'success' }}
+    permissions:
+      actions: read
+      contents: read
+    runs-on: windows-2025
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        program: [port, old]
+        computer: ${{ fromJSON(inputs.starts == 'all' && '[1, 2, 3, 4, 5, 6, 7, 8]' || '[1]') }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up
+        uses: ./.github/actions/rust-setup
+      # Of this run, also when the packages are of another.
+      - name: Get the board
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: board-of-the-starts
+          path: dist/port-moves/board
+      - name: Get this version
+        if: matrix.program == 'port'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer-windows-2025-this-${{ inputs.whom }}
+          path: dist/port-moves/this
+          run-id: ${{ inputs.packages_of || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Get the next one
+        if: matrix.program == 'port'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer-windows-2025-next-${{ inputs.whom }}
+          path: dist/port-moves/next
+          run-id: ${{ inputs.packages_of || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Get 0.74.0
+        if: matrix.program == 'old'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: old-app-Windows
+          path: dist/port-moves/old
+          run-id: ${{ inputs.packages_of || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Measure
+        timeout-minutes: 25
+        run: node scripts/port-moves/starts.mjs measure ${{ matrix.program }} dist/port-moves/board/board.tar ${{ matrix.program == 'port' && 'dist/port-moves/this dist/port-moves/next' || 'dist/port-moves/old' }}
+      - name: Keep the numbers and the pictures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: starts-${{ matrix.program }}-${{ matrix.computer }}
+          path: dist/port-moves/starts
           retention-days: 7
           if-no-files-found: warn
           overwrite: true
