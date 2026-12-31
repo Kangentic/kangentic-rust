@@ -328,8 +328,9 @@ export async function startProgram(program, home, { environment = {}, logFile, l
   const port = ownPort ?? await freePort();
   const inFront = foregroundPid();
   const log = fs.openSync(logFile, 'a');
-  const spawnedAt = Date.now();
   const env = buildEnvironment(home, { ...program.environmentFor(home, port), ...environment });
+  // Not before the environment, which takes some 65 ms because it looks for Git.
+  const spawnedAt = Date.now();
   const inBox = isTestBox() && program.kind === 'port'
     ? await (await import('./box-window.mjs')).startPortInBox(program, env, port, log)
     : null;
