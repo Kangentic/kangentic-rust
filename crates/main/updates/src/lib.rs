@@ -22,5 +22,5 @@ mod system;
 
 pub use engine::{AppEnd, Engine, EngineParts, Here, Listener};
 pub use fault::Fault;
-pub use news::{News, NewsParts};
+pub use news::{News, NewsParts, ThisProgram};
 pub use system::{InstallPrograms, can_write, idle_seconds, kernel_version, processor};

@@ -27,7 +27,6 @@ kangentic-analytics.workspace = true
 kangentic-boards-shared.workspace = true
 kangentic-config.workspace = true
 kangentic-core-link.workspace = true
-kangentic-program.workspace = true
 kangentic-pty-lifecycle.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
