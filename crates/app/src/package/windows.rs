@@ -47,6 +47,7 @@ mod tests {
     }
 
     /// The bundler signs the plugins it knows and no other, and a signed package with an unsigned file in it goes nowhere.
+    // runs-here: it reads two scripts. Its two colons are how they name a plugin, and no address.
     #[test]
     fn the_scripts_call_only_plugins_that_get_signed() {
         for text in [
