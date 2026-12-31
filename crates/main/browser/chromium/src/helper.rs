@@ -265,7 +265,7 @@ fn set_switches(command_line: &CommandLine) {
         "OptimizationHints",
         "RenderDocument",
         // A process that waits for the next site. It starts before the one of the app's page and would take the switch of
-        // [`FirstRenderer`]. Without it the app needs less memory at rest, and a second pane takes two frames longer.
+        // [`FirstRenderer`]. Without it the app needs less memory at rest. Only a further pane in the same cookie jar takes longer.
         "SpareRendererForSitePerProcess",
         "Translate",
     ]
