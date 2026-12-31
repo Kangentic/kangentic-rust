@@ -214,6 +214,7 @@ cargo test -p <crate> <name>
 
 GitHub checks the rest for your pull request. For a change over many crates, `node scripts/port-check.mjs main --own` finds most of it
 before that. It plays the lints and all tests of the crates you changed, and ends on `Rust checks: passed`.
+When you changed a recording or its `record.ts`, run `node scripts/port-record.mjs <record.ts> --check`. No job on GitHub compares it with the original.
 
 ### Commit Messages
 

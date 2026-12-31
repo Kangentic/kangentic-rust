@@ -1,5 +1,5 @@
-// Remembers on which files scripts/port-check.mjs passed. A card runs it before its last commit, and Code Review
-// starts with it on the same files. For a card that reaches most crates that was an hour for a known answer.
+// Remembers on which files scripts/port-check.mjs passed. A large card runs it with --own before its last commit, and Code Review
+// starts with --short on the same files. Then the answer is known, and nothing runs again. A pass of --short is never kept.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';

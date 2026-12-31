@@ -53,7 +53,7 @@ env:
 jobs:
   # Says which of the jobs below run, and for which crates. scripts/port-ci/plan.mjs has the rules. A pull request plays what its
   # change can break. A push to `main` plays nothing when the pull request behind it was up to date, because that tested these very
-  # files. All else plays everything.
+  # files. All else plays everything. Only `new-lines` is left out on `main`, which it would compare with itself.
   plan:
     name: Plan
     runs-on: ubuntu-24.04

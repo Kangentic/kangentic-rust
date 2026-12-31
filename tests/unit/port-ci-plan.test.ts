@@ -116,7 +116,11 @@ describe('what a pull request plays', () => {
   });
 
   it('is everything outside a pull request', () => {
-    expect(wholeRun()).toMatchObject({ answer: 'everything', jobs: ALL_JOBS });
+    expect(wholeRun('workflow_dispatch')).toMatchObject({ answer: 'everything', jobs: ALL_JOBS });
+  });
+
+  it('leaves out the new lines on main, which would be compared with itself', () => {
+    for (const event of ['push', 'schedule']) expect(wholeRun(event), event).toMatchObject({ answer: 'everything', jobs: ALL_JOBS.filter((job) => job !== 'new-lines') });
   });
 
   it('compiles for macOS only when a changed file has code for it, or makes that job', () => {
@@ -141,6 +145,14 @@ describe('what a pull request plays', () => {
     expect(left(library('1.0.0') + own(), library('1.0.1') + own())).toContain('Cargo.lock');
     expect(left(own(), library('1.0.0') + own('serde'))).toContain('Cargo.lock');
     expect(left(library('1.0.0') + own('serde'), own())).toContain('Cargo.lock');
+    // Both versions stay, and a library goes from one to the other.
+    const user = (version: string) => `${library('1.0.0')}${library('2.0.0')}[[package]]\nname = "url"\nversion = "1.0.0"\nsource = "registry"\ndependencies = [\n "serde ${version}",\n]\n\n`;
+    expect(left(user('1.0.0') + own(), user('2.0.0') + own())).toContain('Cargo.lock');
+  });
+
+  it('counts the list of libraries when it changed alone, because nothing else says what moved', () => {
+    expect(withoutOwnLock(['Cargo.lock', 'docs/index.md'], () => '')).toContain('Cargo.lock');
+    expect(withoutOwnLock(['docs/index.md'], () => { throw new Error('nobody asks'); })).toEqual(['docs/index.md']);
   });
 
   it('names at least one crate, because no name means all of them', () => {

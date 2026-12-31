@@ -125,9 +125,9 @@ the dirty paths, say which carry changes you did not write, and summarize what t
 `git add -A` and proceed. If the extra work looks half-finished (a test that does not compile, a
 dangling edit), say so and fix it as part of your commit rather than stopping.
 
-## Step 0 - Local gate (format only)
+## Step 0 - Local gate (format and TypeScript)
 
-GitHub compiles and plays everything in a moment, so nothing of that is done here first. Here only what would waste a round:
+GitHub compiles and plays the Rust code in a moment, so do none of that here first. Do only what would waste a round:
 
 1. If `node_modules` is missing (a fresh worktree - worktrees do not share it with the main repo), run `npm install`
    first. If it fails with EBUSY, a file is locked by a running process; report it and stop.

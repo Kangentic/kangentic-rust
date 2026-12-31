@@ -58,9 +58,10 @@ export function toCountAgain({ open, members, counted }) {
   return [...members].filter(([name, { dependsOn }]) => !counted.includes(name) && (own.includes(name) || dependsOn.some((dependency) => own.includes(dependency)))).map(([name]) => name);
 }
 
-const libraries = (lock) => new Set([...lock.replaceAll('\r', '').matchAll(/\[\[package\]\]\nname = "([^"]+)"\nversion = "([^"]+)"\nsource = /g)].map(([, name, version]) => `${name} ${version}`));
+/** Each library with all that the list says of it. What it uses can move from one version to another while both stay in the list. */
+const libraries = (lock) => new Set(lock.replaceAll('\r', '').split(/\n(?=\[)/).filter((block) => /^source = /m.test(block)).map((block) => block.trim()));
 
-/** Whether a library that was there has gone or has another version now. A new one is used only by the crate that names it. */
+/** Whether a library that was there has gone or is another one now. A new one is used only by the crate that names it. */
 export function changesALibrary(before, after) {
   const now = libraries(after);
   return [...libraries(before)].some((library) => !now.has(library));

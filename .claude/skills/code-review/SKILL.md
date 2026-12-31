@@ -19,7 +19,7 @@ Review what this branch adds, fix what holds up, commit, and end on the verdict 
 
 ## 1. See the change
 
-1. Run `node scripts/port-check.mjs <base> --short`. It takes a minute or two and compiles nothing of the app: the pull request plays clippy and the tests. It is the only check that a changed recording is still what the Electron code answers. A step it reports as failed is a Critical finding.
+1. Run `node scripts/port-check.mjs <base> --short` with a timeout of ten minutes, because a run that was cut off is no result. It takes one to three, and compiles nothing of the app. The pull request plays clippy and the tests. It is the only check that a changed recording is still what the Electron code answers. A step it reports as failed is a Critical finding.
 2. Run `git diff <base>...HEAD --stat`, `git status --porcelain`, and `git log --format="%H%n%B" <base>..HEAD`. In the last one, a commit with `(review)` shows an earlier pass and what it settled. Do not raise a settled point again without new evidence. The line `Checked here: ...` says what the author compiled and played.
    Only for a large or risky change without such a line, start `node scripts/port-check.mjs <base> --own` in the background and read meanwhile. The skill `port-module` (section 5) says what large and risky mean.
 3. With no commit and no open file, run `node scripts/review-verdict.mjs --no-changes <base>`, paste its output as your whole last message, and stop.
@@ -45,13 +45,13 @@ Each prompt holds: what the change does in three neutral lines, the pack's path 
 Wait for all of them. Then check each finding against the original and the code, and drop what does not hold. Never take a finder's word for what the original does. Write `<reviewDir>/findings.json` as soon as you have settled them and keep it current, so a compaction loses nothing:
 
 ```json
-{ "checks": { "typecheck": "none", "hmrVitest": "none", "scopedTests": "pass" },
+{ "checks": { "typecheck": "pass", "hmrVitest": "none", "scopedTests": "pass" },
   "findings": [{ "id": 1, "severity": "high", "category": "Behavior", "location": "crates/a/src/b.rs:42",
     "file": "crates/a/src/b.rs", "symbol": "parse", "mechanism": "short phrase naming the defect",
     "status": "fixed" }] }
 ```
 
-`typecheck` is `none` when this pass compiled nothing, and else how that ended. `scopedTests` are the tests you played by name, or `none`. Every finding ends as one of these:
+`typecheck` is `none` when this pass compiled no crate, and else how that ended. A `cargo test` compiles too. `scopedTests` are the tests you played by name, or `none`. Every finding ends as one of these:
 
 - **`fixed`.** The default, for a Low too. When two answers are valid, take the one you would recommend and add `"decision": { "chosen": "...", "alternative": "..." }`.
 - **`refuted`,** with a `reason`.
@@ -62,7 +62,7 @@ A missing test is a recording first: add the input to `fixtures/record.ts`, reco
 
 One round. Every finding has its row, a test gap too, and any second look you ask for is done before you check.
 
-Then run `node scripts/port-format.mjs`, and play the tests of each place you mended, by name: `cargo test -p <crate> <name>`. After large fixes of your own, `node scripts/port-check.mjs <base> --own` takes their place. A part that stands in for a library, which `port-module` (section 5) lists, gets `node scripts/port-own-parts.mjs <part>` when you mended it, or when the branch changed it and `Checked here` does not name it: no pull request plays that. Run `--short` once more when you changed a recording or a page of the docs. When a fix breaks something, undo it and try another way once. After that the finding is `blocked`.
+Then run `node scripts/port-format.mjs`, and play the tests of each place you mended, by name: `cargo test -p <crate> <name>`. Run `cargo tools safety` before you play a test that you wrote or changed, because it finds one that would end a process here. After large fixes of your own, `node scripts/port-check.mjs <base> --own` takes their place. A part that stands in for a library, which `port-module` (section 5) lists, gets `node scripts/port-own-parts.mjs <part>` when you mended it, or when the branch changed it and `Checked here` does not say `port-own-parts` with its name. No pull request plays that, and tests of the part by name are not enough. Run `--short` once more when you changed a recording or a page of the docs. When a fix breaks something, undo it and try another way once. After that the finding is `blocked`.
 
 Start nothing else, here or on GitHub. The pull request plays the rest, and `/pull-request` fixes what it finds. Keep your turn open while a command runs in the background: when memory is short, Claude Code stops those of a session whose turn has ended.
 

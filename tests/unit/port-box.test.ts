@@ -678,7 +678,8 @@ describe('the steps inside', () => {
     expect(ofAgents.map(({ args }) => args[0])).toEqual(['build', 'test']);
     expect(ignoredSteps([...packages, app, agents], undefined, ({ name }: { name: string }) => name !== 'kangentic-core-link')[0].args.filter((word: string) => word === 'kangentic-app')).toHaveLength(1);
     expect(ignoredSteps([...packages, app, agents], 'app').flatMap(({ args }) => args)).not.toContain('--bins');
-    // Cargo refuses the app's feature there, so only the steps that build the app get it.
+    // Cargo refuses the app's feature in a build without the app, so only the steps that build it get it.
+    expect(featuresOfStep(['--devtools'], ['build', '-p', 'kangentic-agent-core'])).toEqual([]);
     const withTools = (steps: { args: string[] }[]) => steps.map(({ args }) => featuresOfStep(['--devtools'], args).length > 0);
     expect(withTools(ofAgents)).toEqual([true, true]);
     expect(withTools(testSteps(packages, undefined))).toEqual([true, true, true, true]);

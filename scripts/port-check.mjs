@@ -20,7 +20,7 @@
 // command, a setting or a message that a branch renames can be named in one.
 //
 // When the format, the test markers, a dropped error without its reason (port-dropped.mjs), the features of the libraries or clippy fail, it ends there. The fix changes a file, so the long steps would run
-// again anyway.
+// again anyway. With --short it goes on, because no step after them is long.
 //
 // A step that passes prints one line. Why the others failed comes after the last step, each compiler error
 // once, and target/port-check.log has everything, the result included. So a wait on that log for "^Rust checks:" ends too.

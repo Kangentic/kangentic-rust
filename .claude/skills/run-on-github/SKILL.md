@@ -23,8 +23,8 @@ check of a pull request.
 | The app's real window on Windows | `window`, with `-f system=windows` | none for all that ends in a few minutes, or parts such as `drive panes browser`. `hand` plays the title bar, the menus and files with a real mouse. `soak` plays only when it is named |
 | The proof that new screen files in Rust can take the place of the old ones | `proof` | about ten files that are there in both kinds, such as `toast-behavior board-search` |
 
-One end to end file takes 17 minutes, because its one computer first builds the app and both pages. The whole check takes 9 to 13, with 48
-computers. So take the part for a file when others need the computers, and the whole check when they do not.
+One end to end file takes 17 minutes, because its one computer first builds the app and both pages. The whole check takes 9 to 15, with 48
+computers, and up to 25 when over fifty crates changed. So take the part for a file when others need the computers, and the whole check when they do not.
 
 `crates` runs on Linux and Windows. `-f system=linux` or `-f system=windows` takes one of them. More than 10 crates take `-f parts=3`, and more
 than 30 `-f parts=6`: so many Windows computers share them, because one needs 39 minutes for 57.

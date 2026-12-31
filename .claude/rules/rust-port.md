@@ -123,8 +123,8 @@ The error, unsafe and trait rules follow Microsoft's
 
 - **Script:** `node scripts/port-check.mjs` runs format, clippy, the tests of every crate the branch
   touches, the recordings and the coverage claims. With `--own` it takes the changed crates alone, for a large or risky change in Executing. With
-  `--short` it compiles none of them: Code Review plays that. No job of a pull request or of the night asks the Electron code whether a
-  recording is still what it answers, so that is the place that does. After a pass it looks only at what changed since, a rebase
+  `--short` it compiles none of them, and Code Review plays that. No job of a pull request or of the night asks the Electron code whether a
+  recording is still what it answers, so Code Review is the place that does. After a pass it looks only at what changed since, a rebase
   included. Write reports and commit while it runs. A crate you edit meanwhile is looked at next time. Keep your turn open while it, or any long command, runs in the background: when
   memory is short, Claude Code stops the background commands of a session whose turn has ended. Wait with
   `node scripts/port-wait.mjs <output file> <pattern>`, again after ten minutes. The check goes on after an error and
