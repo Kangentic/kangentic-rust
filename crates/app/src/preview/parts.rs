@@ -19,7 +19,7 @@ use RunBy::{Core, Nobody, Preview, Window};
 
 /// The modules of `crates/app/src`. One with a `/` after it is `name.rs` and all in its folder. What it does not name fails the
 /// test below.
-const OF_THE_APP: [(&str, RunBy); 49] = [
+const OF_THE_APP: [(&str, RunBy); 50] = [
     ("bridge.rs", Window),
     ("clean/", Nobody),
     ("command.rs", Window),
@@ -55,6 +55,8 @@ const OF_THE_APP: [(&str, RunBy); 49] = [
     ("preview/agents.rs", Preview),
     ("preview/window.rs", Window),
     ("preview/", Preview),
+    // It opens an installed app again.
+    ("relauncher.rs", Nobody),
     ("root.rs", Nobody),
     ("screen/", Nobody),
     ("shell.rs", Window),

@@ -8660,6 +8660,7 @@ dependencies = [
  "kangentic-library-features",
  "kangentic-pty-lifecycle",
  "kangentic-shared-content",
+ "kangentic-shared-domain",
  "kangentic-startup",
  "libc",
  "reqwest 0.13.5",
