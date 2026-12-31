@@ -26,6 +26,10 @@ const SWITCHES: &str = "KANGENTIC_DRIVEN_SWITCHES";
 /// Our own server under a name that is not of this computer. Some of what Chromium asks others is left out for local pages.
 const SHOP: &str = "shop.test";
 
+/// A system that is set to find its proxy by itself has each browser look this name up in the local network. A page behind such
+/// a proxy needs it, and the user's setting asks for it.
+const PROXY: &str = "wpad";
+
 /// The last thing Chromium began by itself came five seconds after its start, and one second after a form was sent.
 const WAIT_MS: u64 = 10_000;
 
@@ -131,7 +135,7 @@ impl Asked {
             } else if kind == Some(name) {
                 if let Some(host) = params["host"]
                     .as_str()
-                    .filter(|host| !is_ours(host_of(host)))
+                    .filter(|host| !is_ours(host_of(host)) && host_of(host) != PROXY)
                 {
                     asked.others.insert(format!("the name {}", host_of(host)));
                 }
