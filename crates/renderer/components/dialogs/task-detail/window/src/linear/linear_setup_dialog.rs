@@ -1,8 +1,8 @@
 //! Connecting Linear: `LinearSetupDialog.tsx`.
 
 use dioxus::prelude::*;
+use kangentic_error_reporting::reported_failure_marker::rejection_message;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::reported_failure_marker::rejection_message;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::LinearSetApiKeyInput;
 use kangentic_ui_backlog::asking::{Host, Show, ask, ask_or_report, go_on, use_life};

@@ -11,7 +11,7 @@ use kangentic_analytics::analytics::error_reporting::{
 };
 use kangentic_analytics::outside::BoxError;
 use kangentic_crash_reports::{Build, Spool};
-use kangentic_shared_content::error_reporting::breadcrumbs::{Breadcrumb, filter_breadcrumb};
+use kangentic_error_reporting::breadcrumbs::{Breadcrumb, filter_breadcrumb};
 use sentry::protocol::{Context, DeviceContext, Event, OsContext, User};
 use sentry::types::Dsn;
 use sentry::{Client, ClientOptions, Envelope, Hub, Scope, Transport};

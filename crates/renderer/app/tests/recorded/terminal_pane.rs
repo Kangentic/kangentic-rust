@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{Number, TerminalCursorStyle};
 use kangentic_ui_app::hooks::use_terminal::page_terminal::{

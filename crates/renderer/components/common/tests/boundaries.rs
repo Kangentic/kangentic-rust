@@ -9,7 +9,7 @@ use dioxus_html::{
 };
 use futures_util::FutureExt;
 use kangentic_core_link::Failure;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_common::error_boundary::ErrorBoundary;
 use kangentic_ui_common::messages::{Restart, SetFocused, send};
 use kangentic_ui_common::outside::{Outside, use_outside_provider};

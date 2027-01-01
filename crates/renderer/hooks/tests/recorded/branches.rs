@@ -5,8 +5,8 @@ use std::rc::{Rc, Weak};
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::Message;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{GitResolveRefResult, ProjectPathProbe};
 use kangentic_ui_hooks::use_base_ref_kind::{
     BaseRefKind, BaseRefRow, BaseRefWindow, BaseRefs, short_ref_label, use_base_ref_kind,

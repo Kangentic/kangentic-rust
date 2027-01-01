@@ -38,7 +38,7 @@ workspace = true
 kangentic-agent-adapters-shared.workspace = true
 kangentic-agent-common.workspace = true
 kangentic-agent-launch.workspace = true
-kangentic-shared-content.workspace = true
+kangentic-error-reporting.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
 

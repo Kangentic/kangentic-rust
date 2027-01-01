@@ -11,11 +11,11 @@ use kangentic_config::platform::{
     StayAwakeHolder, TAIL, app_nap_reporter, attach_app_nap, stay_awake_reporter, system_app_nap,
     system_stay_awake_blocker,
 };
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_pty_host::client::transport::HostTransport;
 use kangentic_pty_sessions::events::Subscription;
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_retrieval_index::retrieval_client::RetrievalClient;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_startup::running::sessions::SessionMirror;
 use tokio::runtime::Handle;
 

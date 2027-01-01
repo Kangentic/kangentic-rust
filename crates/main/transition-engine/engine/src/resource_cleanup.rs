@@ -22,6 +22,7 @@ use kangentic_db_repositories::{
     SessionRepository, SwimlaneRepository, TaskMoveRepository, TaskRepository, WorkflowRepository,
     workflow_keeps_runs,
 };
+use kangentic_error_reporting::handled_error_copy::ErrorCode;
 use kangentic_git_core::task_worktree_folder::{
     candidate_worktree_paths_for, legacy_auto_branch_name_for,
 };
@@ -34,7 +35,6 @@ use kangentic_mobile_bridge_relay::uploads::sweep::{
     SweepOutside, VerifiedOwnership, sweep_expired_uploads,
 };
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
-use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
 use kangentic_shared_types::{
     LeftoverProcessOutcome, Swimlane, SwimlaneRole, Task, TaskMoveRecordOrigin, TaskUpdateInput,
     Workflow,

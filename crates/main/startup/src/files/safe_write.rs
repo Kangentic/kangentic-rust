@@ -205,8 +205,8 @@ impl SafeWrite for JsonFiles {
 mod tests {
     use super::*;
     use kangentic_config::outside::{ErrorReports, HandledReport, ReportLevel};
+    use kangentic_error_reporting::handled_error_copy::CaughtError;
     use kangentic_port_fixtures::load;
-    use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
     use serde_json::json;
     use std::collections::BTreeMap;
     use std::sync::Mutex;

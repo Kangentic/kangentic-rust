@@ -13,6 +13,7 @@ use futures_util::future::{BoxFuture, Either, LocalBoxFuture, select};
 use indexmap::{IndexMap, IndexSet};
 use kangentic_agent_common::files::EntryKind;
 use kangentic_agent_common::process::NodeError;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_git_core::GitError;
 use kangentic_git_core::diff_service::DiffService;
 use kangentic_git_core::diff_subscription_registry::DiffSubscriptionRegistry;
@@ -34,7 +35,6 @@ use kangentic_git_worktrees::task_changes::{
 use kangentic_ipc_helpers::task_report::{KnowledgeLimits, ReadTaskKnowledge};
 use kangentic_pr::registry::PullRequestRegistry;
 use kangentic_retrieval_index::calls::{CallTimeout, RetrievalCalls, call};
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{
     GitBlameInput, GitBlameResult, GitBranchSummaryInput, GitBranchSummaryResult,
     GitCommitGraphCommit, GitCommitGraphInput, GitCommitGraphResult, GitDiffFilesInput,

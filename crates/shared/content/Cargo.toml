@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
-description = "The shared rules for artifacts, automations, board prompts, error reports and shortcuts"
+description = "The shared rules for artifacts, automations, board prompts and shortcuts"
 
 [package.metadata.port]
 sources = [
@@ -36,14 +36,6 @@ sources = [
     "src/shared/board/task-description-limit.ts",
     "src/shared/board/task-move-origin.ts",
     "src/shared/board/ticket-query.ts",
-    "src/shared/error-reporting/benign-renderer-errors.ts",
-    "src/shared/error-reporting/handled-error-copy.ts",
-    "src/shared/error-reporting/ipc-rejection.ts",
-    "src/shared/error-reporting/refusal.ts",
-    "src/shared/error-reporting/reported-failure-marker.ts",
-    "src/shared/error-reporting/sentry-breadcrumbs.ts",
-    "src/shared/error-reporting/sentry-data-collection.ts",
-    "src/shared/error-reporting/user-configuration-error.ts",
     "src/shared/keybindings/keybindings.ts",
     "src/shared/keybindings/keyboard-combo-match.ts",
     "src/shared/retrieval/answer-agent.ts",

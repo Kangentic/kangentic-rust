@@ -1,7 +1,7 @@
 //! The board's columns and its profiles.
 
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     BoardProfile, Number, Swimlane, SwimlaneCreateInput, SwimlaneUpdateInput,
 };

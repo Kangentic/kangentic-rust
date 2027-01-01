@@ -10,8 +10,8 @@ use std::sync::LazyLock;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::terminal::{FINAL_LINES, final_lines_of};
 use kangentic_analytics::analytics::run_state::Tags;
+use kangentic_error_reporting::user_configuration_error::UserSetupFailure;
 use kangentic_pty_output::buffer::spawn_handoff::{find_spawn_handoff_clear, spawn_clear_shape_of};
-use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupFailure;
 
 use crate::agent::SessionAgent;
 use crate::words::words;

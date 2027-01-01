@@ -44,6 +44,9 @@ use kangentic_diagnostics::descriptor_table::{DescriptorTable, SystemDescriptors
 use kangentic_diagnostics::sqlite_busy::{
     PtyHostHeld, RetrievalWriteHolds, SQLITE_BUSY_LOOKBACK_MS, SQLITE_BUSY_REPORT_DELAY_MS,
 };
+use kangentic_error_reporting::handled_error_copy::{
+    CaughtError, HandledErrorContexts, error_name_of,
+};
 use kangentic_error_sender::{
     GonePage, Pace, PageError, PageFailure, Seen, Sender, SenderError, Setup, System, as_of,
 };
@@ -51,9 +54,6 @@ use kangentic_pty_host::host_transport::UtilityHostTransport;
 use kangentic_pty_host::protocol::PANIC;
 use kangentic_pty_host::scheduling_gap::SchedulingGap;
 use kangentic_run_guard::RunGuard;
-use kangentic_shared_content::error_reporting::handled_error_copy::{
-    CaughtError, HandledErrorContexts, error_name_of,
-};
 use kangentic_shared_types::CrashRecord;
 use kangentic_startup::quit::{HARD_SHUTDOWN_DEADLINE, QuitCause, ShutdownFlag};
 use kangentic_startup::running::outside::SettingsReports;

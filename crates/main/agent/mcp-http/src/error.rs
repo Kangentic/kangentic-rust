@@ -4,10 +4,10 @@ use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_artifacts::artifacts::ArtifactError;
 use kangentic_database::DatabaseError;
 use kangentic_db_repositories::RepositoryError;
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_git_worktrees::search_core::SearchError;
 use kangentic_mcp_server::ToolFailure;
 use kangentic_retrieval_index::calls::CallError;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 
 /// Something a tool needed failed. The agent reads the text, and the first of its kind is reported.
 ///

@@ -21,7 +21,7 @@ use kangentic_agent_launch::folders::shared_folder_key;
 use kangentic_agent_launch::hooks::{McpServerInput, kangentic_mcp_server, start_run_mcp_relay};
 use kangentic_agent_launch::launch::{RemoteFileDeclaration, standard_unix_fallback_paths};
 use kangentic_agent_launch::terminal::identify_login_failure;
-use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
+use kangentic_error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_domain::agent::{BackgroundCommandSource, BackgroundCommandSupport};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{

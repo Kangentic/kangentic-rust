@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use futures_util::future::{join, join4};
 use indexmap::{IndexMap, IndexSet};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::sessions::{SessionOwner as _, is_live_session_status};
 use kangentic_shared_types::{
     ACTIVITY_TAB, ActivityReason, ActivityState, AssistantMessageTrailEntry,

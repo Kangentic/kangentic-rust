@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use kangentic_agent_commands::MOVE_MESSAGE_MAX_CHARS;
 use kangentic_automations::held_messages::{HeldMessages, HoldOutcome, HoldTaskMessage};
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js;
 use kangentic_transition_engine::injection_plan::InjectionRestartReason;
 

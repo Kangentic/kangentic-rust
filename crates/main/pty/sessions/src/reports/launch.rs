@@ -22,6 +22,8 @@ use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails
 use kangentic_analytics::analytics::run_state::Tags;
 use kangentic_analytics::analytics::umami::{PropValue, UmamiProps};
 use kangentic_analytics::analytics::usage::UsageEvents;
+use kangentic_error_reporting::handled_error_copy::{CaughtError, path_free_copy};
+use kangentic_error_reporting::user_configuration_error::{AgentUserSetupError, UserSetupFailure};
 use kangentic_pty_host::processes::agent_presence::AgentProcessPresence;
 use kangentic_pty_host::scheduling_gap::GapSource;
 use kangentic_pty_lifecycle::launch_reports::{LaunchPlace, LaunchReports};
@@ -31,10 +33,6 @@ use kangentic_pty_lifecycle::lifecycle::agent_output_tracker::{
 use kangentic_pty_lifecycle::main_thread::MainThread;
 use kangentic_pty_lifecycle::session_row::SessionRow;
 use kangentic_remote_link::error::RemoteError;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, path_free_copy};
-use kangentic_shared_content::error_reporting::user_configuration_error::{
-    AgentUserSetupError, UserSetupFailure,
-};
 use kangentic_shared_types::{AgentStartupScreen, LaunchStartPath, StoredCliTarget};
 
 pub use preflight::{

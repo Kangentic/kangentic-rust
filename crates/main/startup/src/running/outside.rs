@@ -18,8 +18,8 @@ use kangentic_config::databases::OpenError;
 use kangentic_config::outside::{self as app_config, HandledReport, ReportTags, caught_error};
 use kangentic_database::{DatabaseKind, OpenFailure};
 use kangentic_db_repositories::RepositoryError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_remote_hosts::remote_hosting::system_host_name;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 
 use crate::lock;
 use crate::program::{Later, Program, ToolServerAddress};

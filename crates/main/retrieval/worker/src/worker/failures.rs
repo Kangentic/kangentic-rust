@@ -1,11 +1,11 @@
 //! What the worker says of a request that failed (`closed-projects.ts`, and `errorShapeOf` of `protocol.ts`).
 
 use kangentic_config::outside::caught_error;
-use kangentic_retrieval_index::calls::WorkerFailure;
-use kangentic_retrieval_index::connection::IndexError;
-use kangentic_shared_content::error_reporting::handled_error_copy::{
+use kangentic_error_reporting::handled_error_copy::{
     CaughtError, ErrorCode, error_code_of, error_name_of,
 };
+use kangentic_retrieval_index::calls::WorkerFailure;
+use kangentic_retrieval_index::connection::IndexError;
 use serde_json::Value;
 
 use crate::error::WorkerError;

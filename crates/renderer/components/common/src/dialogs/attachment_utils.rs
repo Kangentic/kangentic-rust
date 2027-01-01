@@ -1,8 +1,8 @@
 //! What a file attached to a task is called and looks like.
 
+use kangentic_error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::reported_failure_marker::rejection_message;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_content::error_reporting::reported_failure_marker::rejection_message;
 use kangentic_ui_kit::IconData;
 use kangentic_ui_kit::icon::{FILE, FILE_CODE, FILE_TEXT, IMAGE};
 use kangentic_ui_utils_board::open::{TimedToastInput, ToastVariant};

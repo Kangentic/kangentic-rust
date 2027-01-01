@@ -19,11 +19,11 @@ use kangentic_automations::{
     create_first_message_gate,
 };
 use kangentic_db_repositories::{OwedMessage, SessionRepository, TaskMoveRepository};
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_git_core::worktree_errors::worktree_failure_cause;
 use kangentic_ipc_helpers::owed_message_delivery::OwedDelivery;
 use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
 use kangentic_ipc_helpers::worktree_setup_error::WorktreeSetupError;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::sessions::resume_block_reason_for_task;
 use kangentic_shared_domain::templates::DEFAULT_SPAWN_PROMPT_TEMPLATE;

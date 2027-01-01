@@ -1,6 +1,6 @@
 //! The computers projects can be on, and the dialog that adds a project: `ssh-store.ts`.
 
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     ProjectFolderLeft, SshClearHostDataResult, SshClientStatus, SshConfigHost,
     SshDetectClientOptions, SshDirectoryListing, SshHostAddInput, SshHostKeyProbe, SshHostProgram,

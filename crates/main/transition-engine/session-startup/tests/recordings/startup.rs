@@ -36,6 +36,7 @@ use kangentic_db_repositories::{
     FailureLog, RepositoryError, SessionRepository, SoftAccess, SwimlaneRepository, TaskRepository,
     WorkflowRepository,
 };
+use kangentic_error_reporting::handled_error_copy::{error_code_of, error_name_of};
 use kangentic_port_fixtures::Case;
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
 use kangentic_pty_lifecycle::spawn::spawn_failure_handler::SpawnRequest;
@@ -60,7 +61,6 @@ use kangentic_remote_link::protocol::messages::{
     HostInfo, HostWriteResult, JsonPatchRequest, JsonPatchResult, PathPresence, ReadFileResult,
     RemoveFilesResult,
 };
-use kangentic_shared_content::error_reporting::handled_error_copy::{error_code_of, error_name_of};
 use kangentic_shared_types::{
     AppConfig, ProjectRemote, ResumeAccountMatch, Secret, Session, SessionRecord, Task, Workflow,
     WorkflowState,
@@ -172,7 +172,7 @@ const SESSIONS: &str = "/repo/.kangentic/sessions";
 /// What the user set up wrong is theirs to mend, so no report of it is sent.
 #[test]
 fn no_report_is_sent_of_a_wrong_setting() {
-    let wrong = kangentic_shared_content::error_reporting::user_configuration_error::UserConfigurationError::new(
+    let wrong = kangentic_error_reporting::user_configuration_error::UserConfigurationError::new(
         "No shell is set.",
     );
     let error = kangentic_transition_engine_session_startup::StartupError::Configuration(wrong);

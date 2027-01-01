@@ -13,6 +13,7 @@ use kangentic_agent_common::files::Files;
 use kangentic_agent_launch::conversation::session_start_of_line;
 use kangentic_agent_launch::hooks::HookNodeState;
 use kangentic_analytics::analytics::caught::Caught;
+use kangentic_error_reporting::user_configuration_error::{UserSetupFailure, UserSetupMatch};
 use kangentic_pty_lifecycle::Platform;
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_pty_lifecycle::lifecycle::session_id_manager::SessionIdStrategy;
@@ -21,9 +22,6 @@ use kangentic_pty_lifecycle::readers::session_history_reader::{
 };
 use kangentic_pty_lifecycle::readers::status_file_reader::StatusFileHook;
 use kangentic_pty_lifecycle::spawn::typed_launch::TypedLaunchRoute;
-use kangentic_shared_content::error_reporting::user_configuration_error::{
-    UserSetupFailure, UserSetupMatch,
-};
 use kangentic_shared_types::{
     AgentStartupScreen, Number, SessionEvent, SessionIdHookLoadEvidence, SessionIdLoginEvidence,
     SessionIdStoreEvidence, SessionStartReport, SessionUsage, SessionUsagePatch,

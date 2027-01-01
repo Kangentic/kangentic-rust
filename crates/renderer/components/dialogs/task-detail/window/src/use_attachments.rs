@@ -7,8 +7,8 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use futures_util::future::{LocalBoxFuture, join_all};
 use js_sys::Uint8Array;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{AttachmentsAddInput, TaskAttachment};
 use kangentic_ui_common::dialogs::attachment_utils::{
     MAX_ATTACHMENT_BYTES, is_image_media_type, media_type_extension, open_attachment_with_toast,

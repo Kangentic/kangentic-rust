@@ -21,7 +21,7 @@ devtools = ["kangentic-app/devtools"]
 [dependencies]
 futures-util.workspace = true
 kangentic-devtools-screens.workspace = true
-kangentic-shared-content.workspace = true
+kangentic-error-reporting.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
 kangentic-ui-stores.workspace = true

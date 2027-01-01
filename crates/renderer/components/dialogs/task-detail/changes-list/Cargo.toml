@@ -59,6 +59,7 @@ futures-util.workspace = true
 jiff.workspace = true
 js-sys.workspace = true
 kangentic-core-link.workspace = true
+kangentic-error-reporting.workspace = true
 kangentic-port-fixtures.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-ui-board.workspace = true

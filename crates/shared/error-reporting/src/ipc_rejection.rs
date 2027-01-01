@@ -1,6 +1,6 @@
 //! `src/shared/error-reporting/ipc-rejection.ts`: a failed call the main process has reported already.
 
-use crate::js::Pattern;
+use kangentic_shared_domain::js::Pattern;
 
 /// The text Electron puts before a handler's own error. The two endings left out are failures only the
 /// caller sees.

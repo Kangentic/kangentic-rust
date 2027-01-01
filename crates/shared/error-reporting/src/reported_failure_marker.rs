@@ -2,7 +2,7 @@
 //! reported already.
 
 use super::handled_error_copy::CaughtError;
-use crate::js::trim_end;
+use kangentic_shared_domain::js::trim_end;
 
 pub const REPORTED_FAILURE_MARKER: &str = " (kangentic:reported)";
 

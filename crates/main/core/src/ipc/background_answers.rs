@@ -25,6 +25,7 @@ use kangentic_automations::app::{
 };
 use kangentic_automations::{BackgroundCallMeta, BackgroundCalls};
 use kangentic_config::outside::Later;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ipc_handlers::ipc_context::IpcContext;
 use kangentic_ipc_helpers::app::ToolServer as _;
 use kangentic_ipc_session_handlers::app_thread::{AppThread, app_thread};
@@ -33,7 +34,6 @@ use kangentic_retrieval_index::answer_run::{
 };
 use kangentic_retrieval_index::app as search_app;
 use kangentic_retrieval_index::retrieval_service::{BackgroundCall, RecordCall, RunBackgroundCall};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{AgentCallUsage, AgentCapabilities, AnswerCapabilities};
 
 use crate::workflows::workflow_agents::{plain, secret};

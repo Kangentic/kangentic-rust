@@ -6,7 +6,7 @@ use kangentic_config::platform::{
     AppNapActivity, AppNapCalls, AppNapFailureStage, AppNapReporter, AppNapToken, NativeCallError,
     TAIL,
 };
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_types::{ActivityState, Number};
 
 use super::*;

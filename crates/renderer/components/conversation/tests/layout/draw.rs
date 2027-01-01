@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use dioxus::core::NoOpMutations;
 use dioxus::prelude::*;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{AgentDetectionInfo, AppConfigAutomation};
 use kangentic_ui_common::outside::{Outside, use_outside_provider};
 use kangentic_ui_hooks::input::{Handler, InputKind, InputPage, InputTarget};

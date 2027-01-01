@@ -6,8 +6,8 @@ use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
 
 use futures_util::future::{LocalBoxFuture, poll_fn};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_content::error_reporting::ipc_rejection::is_ipc_rejection_main_saw;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::ipc_rejection::is_ipc_rejection_main_saw;
 use kangentic_ui_stores::projects::Projects;
 use kangentic_ui_stores::sessions::{DetailOptions, SessionReplica};
 use kangentic_ui_stores::toasts::{Callback, NewToast, Toasts};

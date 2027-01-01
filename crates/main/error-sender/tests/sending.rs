@@ -21,11 +21,11 @@ use kangentic_analytics::analytics::run_state::{MachineReadings, RunState, Tags}
 use kangentic_analytics::analytics::run_uptime::{QuitBy, RunUptime};
 use kangentic_analytics::outside::{Platform, SystemClock, SystemFiles};
 use kangentic_crash_reports::{Build, Frame, Kind, Module, Place, ProgramName, Record, Spool};
+use kangentic_error_reporting::breadcrumbs::Breadcrumb;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_error_sender::{
     GonePage, Pace, PageError, PageFailure, Seen, Sender, Setup, System, as_of,
 };
-use kangentic_shared_content::error_reporting::breadcrumbs::Breadcrumb;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use sentry::Envelope;
 use sentry::protocol::{Attachment, EnvelopeItem, Event, Level};
 use sentry::protocol::{Context, DebugImage};

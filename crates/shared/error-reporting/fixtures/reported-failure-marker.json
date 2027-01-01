@@ -1,0 +1,15 @@
+{
+  "sources": ["src/shared/error-reporting/benign-renderer-errors.ts","src/shared/error-reporting/handled-error-copy.ts","src/shared/error-reporting/ipc-rejection.ts","src/shared/error-reporting/refusal.ts","src/shared/error-reporting/reported-failure-marker.ts","src/shared/error-reporting/sentry-breadcrumbs.ts","src/shared/error-reporting/sentry-data-collection.ts","src/shared/error-reporting/user-configuration-error.ts"],
+  "cases": [
+    {"input":["Disk full (kangentic:reported)"],"output":[true,"Disk full","Disk full","Disk full (kangentic:reported)"]},
+    {"input":["Disk full (kangentic:reported) \n"],"output":[true,"Disk full","Disk full","Disk full (kangentic:reported) \n"]},
+    {"input":["Disk full (kangentic:reported)﻿"],"output":[true,"Disk full","Disk full","Disk full (kangentic:reported)﻿"]},
+    {"input":["Disk full (kangentic:reported)."],"output":[false,"Disk full (kangentic:reported).","Disk full (kangentic:reported).","Disk full (kangentic:reported)."]},
+    {"input":[" (kangentic:reported)"],"output":[true,"",""," (kangentic:reported)"]},
+    {"input":["(kangentic:reported)"],"output":[false,"(kangentic:reported)","(kangentic:reported)","(kangentic:reported)"]},
+    {"input":["Disk full (kangentic:reported) (kangentic:reported)"],"output":[true,"Disk full (kangentic:reported)","Disk full (kangentic:reported)","Disk full (kangentic:reported) (kangentic:reported)"]},
+    {"input":["Disk full  "],"output":[false,"Disk full  ","Disk full  ","Disk full  "]},
+    {"input":[""],"output":[false,"","",""]},
+    {"input":["Disk full (kangentic:reported)"],"output":[false,"Disk full (kangentic:reported)","Disk full (kangentic:reported)","Disk full (kangentic:reported)"]}
+  ]
+}

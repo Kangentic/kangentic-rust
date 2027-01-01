@@ -17,9 +17,7 @@ use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
 use jiff::tz::TimeZone;
 use kangentic_core_link::Request;
-use kangentic_shared_content::error_reporting::handled_error_copy::{
-    CaughtError, HandledErrorContexts,
-};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use kangentic_ui_hooks::ipc_error;
 use kangentic_ui_kit::link::Core;
 use kangentic_ui_pop_out::app::Pushes;

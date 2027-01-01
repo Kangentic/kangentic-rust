@@ -55,6 +55,7 @@ indexmap.workspace = true
 jiff.workspace = true
 js-sys.workspace = true
 kangentic-core-link.workspace = true
+kangentic-error-reporting.workspace = true
 kangentic-i18n.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true

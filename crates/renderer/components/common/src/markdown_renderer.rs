@@ -8,6 +8,7 @@ use std::rc::Rc;
 use dioxus::core::{DynamicNode, Template, TemplateAttribute, TemplateNode, spawn_forever};
 use dioxus::prelude::*;
 use futures_util::future::{FutureExt, LocalBoxFuture};
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
 use kangentic_markdown::markdown_alert_kinds::MarkdownAlertKind;
 use kangentic_markdown::markdown_attributes::{attributes, text};
@@ -15,7 +16,6 @@ use kangentic_markdown::markdown_document_pipeline::{
     Element as MarkdownElement, ListItem, Node, PipelineError, PropertyValue, document_nodes,
 };
 use kangentic_markdown::markdown_nodes::markdown_nodes;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::git::image_kind_for_path;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{

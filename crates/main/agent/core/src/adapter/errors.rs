@@ -32,11 +32,11 @@ use kangentic_agent_ollama::OllamaRunError;
 use kangentic_agent_opencode::opencode::OpenCodeCommandError;
 use kangentic_agent_qwen_code as qwen_code;
 use kangentic_analytics::analytics::caught::{Caught, Facts};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
+use kangentic_error_reporting::refusal::RefusalError;
+use kangentic_error_reporting::user_configuration_error::UserConfigurationError;
 use kangentic_git_core::git_worktree_report;
 use kangentic_remote_link::node_error::code_of;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
-use kangentic_shared_content::error_reporting::user_configuration_error::UserConfigurationError;
 
 /// An error of an agent's crate.
 pub(super) trait Failure {

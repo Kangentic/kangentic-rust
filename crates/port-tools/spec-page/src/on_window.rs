@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 use js_sys::{Array, Function, JSON, Map as JsMap, Object, Promise, Proxy, Reflect, Set as JsSet};
 use kangentic_devtools_screens::renderer::store_state::StateValue;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_app::app_window::AppStores;
 use kangentic_ui_stores_board::screen::Screens;
 use serde_json::{Map, Value};

@@ -11,8 +11,8 @@ use std::sync::LazyLock;
 use dioxus::core::{queue_effect, use_hook};
 use dioxus::prelude::use_context;
 use futures_util::future::LocalBoxFuture;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::keybindings::registry::is_mouse_combo;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{

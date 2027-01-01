@@ -11,9 +11,9 @@ use std::time::Duration;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_analytics::analytics::caught::{Caught, Facts, PasteFacts};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_pty_lifecycle::main_thread::MainThread;
 use kangentic_pty_lifecycle::terminal_submit;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{ActivityState, SubmissionContext};
 use regex::Regex;

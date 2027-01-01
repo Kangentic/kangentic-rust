@@ -1,8 +1,8 @@
 //! Branches, worktrees, the Stop script and pull requests: `GitTab.tsx`.
 
 use dioxus::prelude::*;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::AppConfig;
 use kangentic_ui_backlog::asking::{Show as _, ask, go_on};

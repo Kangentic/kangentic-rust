@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, Shared as SharedWork};
-use kangentic_shared_content::error_reporting::reported_failure_marker::rejection_message;
+use kangentic_error_reporting::reported_failure_marker::rejection_message;
 use kangentic_shared_types::{
     ConfigPatch, OrUnknown, UsageCustomWindow, UsageDashboardStats, UsageDayDrill, UsageStatsScope,
     UsageStatsScopeKind, UsageTimePeriod,

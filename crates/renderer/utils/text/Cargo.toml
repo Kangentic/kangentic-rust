@@ -92,6 +92,7 @@ base64.workspace = true
 futures-channel.workspace = true
 futures-util.workspace = true
 indexmap.workspace = true
+kangentic-error-reporting.workspace = true
 kangentic-i18n.workspace = true
 kangentic-markdown.workspace = true
 kangentic-shared-content.workspace = true

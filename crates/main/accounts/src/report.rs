@@ -23,10 +23,10 @@ use kangentic_analytics::analytics::run_state::Tags;
 use kangentic_analytics::analytics::umami::{PropValue, UmamiProps};
 use kangentic_analytics::analytics::usage::UsageEvents;
 use kangentic_config::outside::caught_error;
-use kangentic_git_core::git_worktree_report;
-use kangentic_shared_content::error_reporting::handled_error_copy::{
+use kangentic_error_reporting::handled_error_copy::{
     CaughtError, HandledErrorContexts, error_code_of, error_name_of,
 };
+use kangentic_git_core::git_worktree_report;
 use kangentic_shared_domain::js;
 use serde_json::{Value, json};
 

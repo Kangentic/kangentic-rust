@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::AppConfig;
 use kangentic_ui_stores::project_cache::{BoardSnapshot, ProjectCache, ProjectSnapshot};
 use kangentic_ui_stores::session_lifecycle_hooks::SessionLifecycleHooks;

@@ -9,13 +9,13 @@ use std::sync::{Arc, Mutex};
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_remote_hosts::error::{HostError, Result as HostResult};
 use kangentic_remote_hosts::host_transfer::{HostAccess, HostCommandAccess, ProjectHosts};
 use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::{
     HostCommandRequest, HostCommandResult, PathPresence, RemoveFilesResult,
 };
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::ProjectRemote;
 use serde_json::{from_value, json};
 use tempfile::TempDir;

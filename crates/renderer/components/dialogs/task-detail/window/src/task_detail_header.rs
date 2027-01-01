@@ -3,8 +3,8 @@
 use dioxus::core::current_scope_id;
 use dioxus::prelude::*;
 use kangentic_core_link::Request;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::git::task_git_base;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::sessions::is_live_session_status;

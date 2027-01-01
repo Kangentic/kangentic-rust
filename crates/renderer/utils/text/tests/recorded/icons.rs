@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, ready};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_utils_board::page::Spawn;
 use kangentic_ui_utils_text::icon_registry::{
     CatalogIcon, ICON_CATALOG_TEXT, IconCatalog, IconCatalogSource, IconRegistry,

@@ -47,8 +47,8 @@ kangentic-agent-common.workspace = true
 kangentic-agent-launch.workspace = true
 kangentic-boards-shared.workspace = true
 kangentic-database.workspace = true
+kangentic-error-reporting.workspace = true
 kangentic-i18n.workspace = true
-kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
 

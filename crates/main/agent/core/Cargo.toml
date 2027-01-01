@@ -113,6 +113,7 @@ hyper-util.workspace = true
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-dev-ports.workspace = true
+kangentic-error-reporting.workspace = true
 # JavaScript's own regular expressions: a directive carries a pattern for them.
 regress.workspace = true
 rusqlite.workspace = true

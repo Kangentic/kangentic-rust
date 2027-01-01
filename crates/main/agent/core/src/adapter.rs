@@ -19,7 +19,7 @@ use kangentic_agent_launch::conversation::{
 };
 use kangentic_agent_launch::launch::{CreateSessionRequest, FreshLaunch};
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
+use kangentic_error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
     AgentCapabilities, AgentExecutionServer, AgentLaunchOptionInfo, AgentLiveTelemetryUnsupported,
     AgentRemoteExecutionInfo, AgentStartupScreen, Number, RemoteResumeSeed, RemoteServerStatus,

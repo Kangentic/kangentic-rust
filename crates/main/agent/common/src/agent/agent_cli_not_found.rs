@@ -1,6 +1,6 @@
 //! `agent-cli-not-found.ts`: the error of a start whose agent is not installed.
 
-use kangentic_shared_content::error_reporting::user_configuration_error::UserConfigurationError;
+use kangentic_error_reporting::user_configuration_error::UserConfigurationError;
 
 /// `agentCliNotFoundMessage(displayName)`
 #[must_use]
@@ -52,7 +52,7 @@ impl AgentCliNotFoundError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kangentic_shared_content::error_reporting::user_configuration_error::is_user_configuration_error;
+    use kangentic_error_reporting::user_configuration_error::is_user_configuration_error;
 
     #[test]
     fn has_the_message_and_the_kind_of_the_original() {

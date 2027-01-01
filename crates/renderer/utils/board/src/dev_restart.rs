@@ -10,8 +10,8 @@ use std::rc::{Rc, Weak};
 
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::activity_engine::is_active;
 use kangentic_shared_types::{ActivityState, Session, SessionStatus};
 use serde_json::Value;

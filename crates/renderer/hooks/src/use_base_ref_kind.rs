@@ -8,7 +8,7 @@ use dioxus::core::{queue_effect, use_hook};
 use dioxus::prelude::use_context;
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, Shared, ready};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{GitResolveRefResult, GitResolveRefResultOkKind};
 use kangentic_ui_stores::Subscription;

@@ -27,9 +27,9 @@ use kangentic_analytics::analytics::ipc_handler_report::{
 use kangentic_analytics::analytics::redact::{PathRedaction, UserFolders};
 use kangentic_analytics::analytics::run_state::Tags;
 use kangentic_analytics::outside::Clock;
+use kangentic_error_reporting::handled_error_copy::is_runtime_defect;
+use kangentic_error_reporting::reported_failure_marker::REPORTED_FAILURE_MARKER;
 use kangentic_port_fixtures::Case;
-use kangentic_shared_content::error_reporting::handled_error_copy::is_runtime_defect;
-use kangentic_shared_content::error_reporting::reported_failure_marker::REPORTED_FAILURE_MARKER;
 use serde_json::{Value, json};
 
 /// Stands in for the reporting itself.

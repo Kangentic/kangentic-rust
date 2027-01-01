@@ -4,7 +4,7 @@
 //! stays JavaScript: `pcm-worklet.js` beside this file is the original's, letter for letter.
 
 use js_sys::{Array, ArrayBuffer, Error, Uint8Array};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::Bytes;
 use kangentic_ui_stores::Subscription;
 use wasm_bindgen::prelude::Closure;

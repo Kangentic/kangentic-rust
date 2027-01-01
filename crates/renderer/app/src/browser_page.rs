@@ -2,7 +2,7 @@
 
 use futures_util::future::{LocalBoxFuture, ready};
 use js_sys::{Function, JSON, Promise, Reflect};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_common::page::{self, Listener};
 pub use kangentic_ui_hooks::search_as_typed::ScreenWork;
 use kangentic_ui_hooks::window::WindowFocus;

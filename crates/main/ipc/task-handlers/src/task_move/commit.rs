@@ -2,11 +2,11 @@
 
 use std::borrow::Cow;
 
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_ipc_helpers::idle_pause_lift::is_liftable_idle_pause;
 use kangentic_ipc_helpers::live_session_fate::{LiveMove, LiveSessionFate};
 use kangentic_ipc_helpers::move_ends_agent::{MoveEndsAgent, move_ends_agent};
 use kangentic_shared_content::board::task_move_origin::is_move_by_a_person;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{
     BoardProfile, Project, Swimlane, SwimlaneRole, Task, TaskMoveProvenance, TaskMoveRecordOrigin,

@@ -1,4 +1,4 @@
-import { BENIGN_RENDERER_ERRORS, isBenignRendererError } from '../../../../../src/shared/error-reporting/benign-renderer-errors';
+import { BENIGN_RENDERER_ERRORS, isBenignRendererError } from '../../../../src/shared/error-reporting/benign-renderer-errors';
 import {
   errnoTagOf,
   errorCodeOf,
@@ -7,15 +7,15 @@ import {
   pathFreeCopy,
   syscallOf,
   unnamedErrnoOf,
-} from '../../../../../src/shared/error-reporting/handled-error-copy';
-import { IPC_REJECTION_DUPLICATE_PATTERN, isIpcRejectionMainSaw } from '../../../../../src/shared/error-reporting/ipc-rejection';
-import { RefusalError, SIGN_IN_REFUSED_ERROR_NAME, SignInRefusedError } from '../../../../../src/shared/error-reporting/refusal';
+} from '../../../../src/shared/error-reporting/handled-error-copy';
+import { IPC_REJECTION_DUPLICATE_PATTERN, isIpcRejectionMainSaw } from '../../../../src/shared/error-reporting/ipc-rejection';
+import { RefusalError, SIGN_IN_REFUSED_ERROR_NAME, SignInRefusedError } from '../../../../src/shared/error-reporting/refusal';
 import {
   REPORTED_FAILURE_MARKER,
   hasReportedFailureMarker,
   rejectionMessage,
   withoutReportedFailureMarker,
-} from '../../../../../src/shared/error-reporting/reported-failure-marker';
+} from '../../../../src/shared/error-reporting/reported-failure-marker';
 import {
   CONSOLE_BREADCRUMB_TAGS,
   EXTERNAL_CONSOLE_BREADCRUMB_PREFIXES,
@@ -24,16 +24,16 @@ import {
   filterBreadcrumb,
   keepPowerMonitorBreadcrumb,
   redactPaths,
-} from '../../../../../src/shared/error-reporting/sentry-breadcrumbs';
-import type { BreadcrumbShape } from '../../../../../src/shared/error-reporting/sentry-breadcrumbs';
-import { SENTRY_DATA_COLLECTION } from '../../../../../src/shared/error-reporting/sentry-data-collection';
+} from '../../../../src/shared/error-reporting/sentry-breadcrumbs';
+import type { BreadcrumbShape } from '../../../../src/shared/error-reporting/sentry-breadcrumbs';
+import { SENTRY_DATA_COLLECTION } from '../../../../src/shared/error-reporting/sentry-data-collection';
 import {
   AgentUserSetupError,
   UserConfigurationError,
   isUserConfigurationError,
-} from '../../../../../src/shared/error-reporting/user-configuration-error';
-import type { UserSetupMatch } from '../../../../../src/shared/error-reporting/user-configuration-error';
-import { constant, each, samples } from './shared';
+} from '../../../../src/shared/error-reporting/user-configuration-error';
+import type { UserSetupMatch } from '../../../../src/shared/error-reporting/user-configuration-error';
+import { constant, each, samples } from '../../content/fixtures/record/shared';
 
 // An error is no JSON, so a recording describes one. With no name it is a thrown value that is no error.
 interface Caught {
@@ -172,7 +172,7 @@ const paths = [
 const marked = `Disk full${REPORTED_FAILURE_MARKER}`;
 const STACK = 'Error: secret C:\\Users\\dev\\x\nmore text\n    at open (app.js:1:2)\n    at later (app.js:3:4)';
 
-export const errorReporting = {
+export default {
   'benign-renderer-error-patterns': constant(BENIGN_RENDERER_ERRORS.map((pattern) => pattern.source)),
   'benign-renderer-error': {
     call: (message: string) => {

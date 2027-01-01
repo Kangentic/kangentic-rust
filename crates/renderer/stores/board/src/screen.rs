@@ -18,8 +18,8 @@ use dioxus::prelude::*;
 use futures_util::StreamExt;
 use futures_util::future::LocalBoxFuture;
 use kangentic_core_link::{Failure, Request};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 pub use kangentic_page::effects::{use_effect_after_children, use_effect_on};
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_ui_kit::link::Core;
 
 use crate::{BoardState, Running, SessionState, State, Store, Subscription, start};

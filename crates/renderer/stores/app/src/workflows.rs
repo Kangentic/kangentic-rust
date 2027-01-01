@@ -10,8 +10,8 @@ use std::collections::HashMap;
 use futures_util::FutureExt as _;
 use futures_util::future::{self, LocalBoxFuture, join_all};
 use indexmap::{IndexMap, IndexSet};
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::refusals;
 use kangentic_shared_types::{

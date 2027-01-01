@@ -57,6 +57,7 @@ kangentic-agent-launch.workspace = true
 kangentic-analytics.workspace = true
 kangentic-config.workspace = true
 kangentic-database.workspace = true
+kangentic-error-reporting.workspace = true
 kangentic-i18n.workspace = true
 kangentic-retrieval-index.workspace = true
 kangentic-shared-content.workspace = true

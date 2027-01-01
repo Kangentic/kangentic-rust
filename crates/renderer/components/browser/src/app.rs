@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_core_link::Request;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_kit::link::Core;
 use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_stores::agent_drive::AgentDriveState;

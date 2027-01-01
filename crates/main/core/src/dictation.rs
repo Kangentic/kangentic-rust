@@ -30,6 +30,7 @@ use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, is_network_failure,
 };
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ipc_helpers::app::Failure;
 use kangentic_ipc_helpers::task_write_announce::SenderPage;
 use kangentic_ipc_session_handlers::transcription::{
@@ -38,7 +39,6 @@ use kangentic_ipc_session_handlers::transcription::{
 use kangentic_program::ProgramError;
 #[cfg(not(test))]
 use kangentic_program::words::DICTATION_WORKER;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::ipc;
 use kangentic_transcription::client::{
     ClientParts, DictationClient, RestartPolicy, WorkerLauncher, WorkerMemory, WorkerRun,
@@ -525,7 +525,7 @@ mod tests {
         EVENT_LOOP_HELD_PHRASE, PROCESS_NOT_SCHEDULED_PHRASE,
     };
     use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
-    use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
+    use kangentic_error_reporting::handled_error_copy::ErrorCode;
     use kangentic_shared_types::{DictationEngineId, DictationStartResult};
     use kangentic_transcription::owners::{DictationSessions, SessionOwners};
 

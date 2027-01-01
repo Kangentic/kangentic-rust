@@ -6,7 +6,7 @@ use kangentic_shared_types::{Number, SeenByCore};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::js::Pattern;
+use kangentic_shared_domain::js::Pattern;
 
 /// What the original reads off a caught value.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]

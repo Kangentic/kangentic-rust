@@ -3,7 +3,7 @@
     "file": "e2e/ipc-rejection-text.spec.ts",
     "case": "*",
     "reason": "It pins the words Electron itself puts in front of a refusal. The port has no Electron, and the rig writes those words for the specs (scripts/port-spec/page-bridge.mjs), so a pass would prove the rig alone.",
-    "proof": "The recordings `ipc-rejection` and `ipc-rejection-pattern` in crates/shared/content/src/error_reporting/ipc_rejection.rs say which refusals are not reported twice."
+    "proof": "The recordings `ipc-rejection` and `ipc-rejection-pattern` in crates/shared/error-reporting/src/ipc_rejection.rs say which refusals are not reported twice."
   },
   {
     "file": "e2e/local-font-list.spec.ts",

@@ -5,8 +5,8 @@ use std::cell::RefCell;
 use futures_util::FutureExt as _;
 use futures_util::future::{LocalBoxFuture, Shared as SharedWork};
 use indexmap::IndexMap;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::compare_text;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::agent::{has_model_id_shape, parse_model_id};
 use kangentic_shared_domain::config::deep_merge_config;
 use kangentic_shared_types::{

@@ -10,6 +10,7 @@ use kangentic_agent_common::agent::npm_shim_target::{
     BatchShimVariableName, BatchShimVariableShape, TargetPresence,
 };
 use kangentic_analytics::analytics::caught::{Caught, Facts};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_git_core::git_command_error::{GitCommandError, WorktreeLeft};
 use kangentic_git_core::worktree_errors::{ScriptEnd, WorktreeSetupScriptError};
 use kangentic_pty_host::request_errors::{ExecQueue, LateAnswer, LateOutcome, TimeoutFacts};
@@ -21,7 +22,6 @@ use kangentic_remote_link::error::{RemoteError, YesNo};
 use kangentic_remote_link::link::host_request_unanswered::{
     HostRequestLinkState, HostRequestWait, UnansweredReason,
 };
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_types::Number;
 use serde::Deserialize;
 use serde_json::Value;

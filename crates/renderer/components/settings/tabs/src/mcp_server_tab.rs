@@ -5,8 +5,8 @@ use std::rc::Rc;
 
 use dioxus::core::schedule_update;
 use dioxus::prelude::*;
+use kangentic_error_reporting::reported_failure_marker::rejection_message;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::reported_failure_marker::rejection_message;
 use kangentic_shared_types::{AppConfig, Is, McpConnectionCheck, McpServerCheckConnectionOptions};
 use kangentic_ui_backlog::asking::{Show as _, ask, go_on};
 use kangentic_ui_common::Tooltip;

@@ -60,6 +60,7 @@ kangentic-database.workspace = true
 kangentic-db-repositories.workspace = true
 kangentic-design-serve.workspace = true
 kangentic-diagnostics.workspace = true
+kangentic-error-reporting.workspace = true
 kangentic-git-core.workspace = true
 kangentic-git-worktrees.workspace = true
 kangentic-i18n.workspace = true

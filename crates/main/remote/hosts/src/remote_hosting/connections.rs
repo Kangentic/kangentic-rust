@@ -6,14 +6,12 @@ use std::sync::{Arc, Mutex};
 use futures_util::FutureExt;
 use futures_util::future::join_all;
 use kangentic_agent_common::SharedAnswer;
+use kangentic_error_reporting::handled_error_copy::{CaughtError, is_runtime_defect};
 use kangentic_remote_link::Later;
 use kangentic_remote_link::link::host_installer::{
     HostInstallError, HostInstallErrorCode, HostInstallStep,
 };
 use kangentic_remote_link::link::remote_link::RemoteLinkState;
-use kangentic_shared_content::error_reporting::handled_error_copy::{
-    CaughtError, is_runtime_defect,
-};
 use kangentic_shared_types::SshHostConnectionState;
 
 use super::app_version;

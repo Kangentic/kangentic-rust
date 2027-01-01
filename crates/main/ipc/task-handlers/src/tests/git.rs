@@ -10,6 +10,7 @@ use futures_util::future::BoxFuture;
 use indexmap::{IndexMap, IndexSet};
 use kangentic_agent_common::files::EntryKind;
 use kangentic_agent_common::process::NodeError;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_git_core::GitError;
 use kangentic_git_core::diff_watcher::OnDiffChange;
 use kangentic_git_core::error::{GitDirectoryMissingError, PlainError};
@@ -26,7 +27,6 @@ use kangentic_git_worktrees::worktree_manager::{
 };
 use kangentic_ipc_helpers::task_write_announce::BoardEvents;
 use kangentic_pr::git_actions::action_target::{GitActionError, ResolvedGitTarget};
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{
     AppConfig, GitActionResult, GitActionTarget, GitBlameInput, GitBlameResult,
     GitBranchSummaryInput, GitBranchSummaryResult, GitCommitGraphInput, GitCommitGraphResult,

@@ -17,7 +17,7 @@ use std::rc::{Rc, Weak};
 use futures_channel::oneshot;
 use futures_util::future::LocalBoxFuture;
 use kangentic_core_link::{Failure, JoinFrom, SnapshotOf, TerminalId, TerminalSnapshot};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_ui_kit::link::{Core, Joined, TerminalUpdate};
 use kangentic_ui_stores_board::Subscription;

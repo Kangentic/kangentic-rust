@@ -28,8 +28,8 @@ use kangentic_agent_common::utility_process::off_main_pty::{
     OffMainPty, OffMainPtyOptions, OffMainPtySpawner, PtyArguments, PtyEvent,
 };
 use kangentic_agent_launch::launch::shim_sibling;
+use kangentic_error_reporting::breadcrumbs::redact_paths;
 use kangentic_pty_lifecycle::virtual_screen::VirtualScreen;
-use kangentic_shared_content::error_reporting::breadcrumbs::redact_paths;
 use kangentic_shared_domain::agent::{compare_model_version, parse_model_family, parse_model_id};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{ModelAliasOption, Number};

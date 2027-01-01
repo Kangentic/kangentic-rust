@@ -3,6 +3,7 @@
 use std::fmt;
 use std::rc::Rc;
 
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_ipc_helpers::session_file_delivery::SessionFiles;
 use kangentic_ipc_helpers::task_report::{TaskReportReadOptions, TaskReports};
 use kangentic_ipc_session_handlers::sessions::AppSessions;
@@ -12,7 +13,6 @@ use kangentic_ipc_session_handlers::task_branch::TaskBranchMessages;
 use kangentic_ipc_session_handlers::task_crud::TaskCrudMessages;
 use kangentic_ipc_session_handlers::workflows::{WorkflowMessages, WorkflowPlace};
 use kangentic_pty_sessions::manager::SessionManager;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{
     LaunchStartPath, PtyResizeOrigin, SessionsSpawnInput, SpawnSessionInput, Task,
     WorkflowDraftLink,

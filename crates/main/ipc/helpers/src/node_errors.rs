@@ -3,8 +3,8 @@
 use std::io;
 
 use kangentic_analytics::analytics::caught::{Caught, Facts};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_git_worktrees::disk::DiskError;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_types::Number;
 
 /// `ENOENT: no such file or directory, open '/x'`, as the reports take it.

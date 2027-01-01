@@ -10,7 +10,7 @@ use std::rc::{Rc, Weak};
 use futures_util::future::ready;
 use js_sys::{Date, Promise, Reflect};
 use kangentic_core_link::Request;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::Number;
 use kangentic_ui_browser::webview_types::{
     Answer, GuestImage, PanePlace, Rect, Webview, WebviewEvent, WebviewSetup, Webviews, WheelInput,

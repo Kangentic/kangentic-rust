@@ -14,7 +14,7 @@ use kangentic_artifacts::artifacts::detection::{
 use kangentic_artifacts::artifacts::domain_report::ArtifactDomainReports;
 use kangentic_artifacts::artifacts::first_design_agent::{HostPrograms, choose_first_design_agent};
 use kangentic_artifacts::artifacts::linking::{ArtifactLinks, ArtifactLinksParts, LinkArtifacts};
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_types::{
     ArtifactsConfig, LocalArtifactSummary, Task, TaskArtifact, TaskArtifactInput,
     TaskArtifactSource, ipc,

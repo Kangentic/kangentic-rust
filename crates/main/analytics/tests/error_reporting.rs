@@ -34,8 +34,8 @@ use kangentic_analytics::analytics::run_state::{
 };
 use kangentic_analytics::analytics::run_uptime::{PreviousRun, QuitBy, RunExit};
 use kangentic_analytics::outside::{BoxError, Clock, Platform};
-use kangentic_shared_content::error_reporting::breadcrumbs::Breadcrumb;
-use kangentic_shared_content::error_reporting::handled_error_copy::HandledErrorContexts;
+use kangentic_error_reporting::breadcrumbs::Breadcrumb;
+use kangentic_error_reporting::handled_error_copy::HandledErrorContexts;
 use kangentic_shared_types::{HostMemorySample, Number};
 use serde_json::{Map, Value, json};
 

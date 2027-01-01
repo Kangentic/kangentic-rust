@@ -6,11 +6,11 @@ use indexmap::IndexMap;
 use kangentic_agent_commands::retrieval::SessionSummaries;
 use kangentic_agent_common::terminal_links::resolve_link_path::SessionLinkFacts;
 use kangentic_agent_launch::launch::resolve_execution_target;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_pr::linking::LinkPrOptions;
 use kangentic_pr::shared::connector::PrLookupCaller;
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_retrieval_index::calls::{CallTimeout, call};
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::pty::ScrollbackInvokeResult;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, AssistantMessageTrailEntry, LaunchStartPath, Number,

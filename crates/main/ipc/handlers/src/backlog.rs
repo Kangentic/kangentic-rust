@@ -23,12 +23,12 @@ use kangentic_db_repositories::{
     AutomationRepository, BacklogAttachmentRepository, BacklogRepository, NewAttachment,
     RepositoryError, SwimlaneRepository, TaskRepository,
 };
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_ipc_helpers::app::TaskLocks;
 use kangentic_ipc_helpers::attachment_open::OpenableAttachment;
 use kangentic_ipc_helpers::project_repos::ProjectRepos;
 use kangentic_ipc_helpers::task_write_announce::{TaskBoardChange, TaskWriteAnnouncer};
 use kangentic_protocol::events::event::BoardChange;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{
     BacklogAttachment, BacklogAttachmentsAddInput, BacklogTask, BacklogTaskCreateInput,
     BacklogTaskUpdateInput, Number,

@@ -4,7 +4,7 @@
 //! database. It can name a host, a branch or a file of the user. So a message that begins like none of [`OWN_BEGINNINGS`] is
 //! replaced, and a new one that nobody put there is held back.
 
-use kangentic_shared_content::error_reporting::handled_error_copy::{
+use kangentic_error_reporting::handled_error_copy::{
     CaughtError, HandledErrorContexts, error_name_of,
 };
 use serde_json::Value;
@@ -211,7 +211,7 @@ mod tests {
             ),
             (
                 "Handled ",
-                "shared/content/src/error_reporting/handled_error_copy.rs",
+                "shared/error-reporting/src/handled_error_copy.rs",
             ),
             (
                 "Refused an orphan sweep ",

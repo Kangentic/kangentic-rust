@@ -1,7 +1,7 @@
 //! The page the stores really run in. Nothing here decides anything.
 
 use js_sys::{Function, Promise, Reflect};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::SeenByCore;
 use kangentic_ui_common::page::{self, Listener};
 use kangentic_ui_stores_board::Subscription;

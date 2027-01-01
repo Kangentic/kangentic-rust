@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use kangentic_agent_common::files::Files;
 use kangentic_config::config::{ConfigManager, app_config};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{AppConfig, Project};
 
 /// What went wrong in a part of the app, as the original would catch it.

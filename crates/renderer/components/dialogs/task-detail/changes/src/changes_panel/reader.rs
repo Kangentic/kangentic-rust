@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use futures_util::future::try_join;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     ChangesFileGroup, GitBranchSummaryInput, GitBranchSummaryResult, GitCommitGraphCommit,
     GitDiffFileEntry, GitDiffFilesInput, GitDiffRange, GitDiffScope, GitDiffStatus,

@@ -5,7 +5,7 @@
 //! and lengths count UTF-16 units, as the page does.
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

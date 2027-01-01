@@ -6,8 +6,8 @@
 use std::future::Future;
 use std::sync::Arc;
 
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_content::error_reporting::reported_failure_marker::{
+use kangentic_error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::reported_failure_marker::{
     REPORTED_FAILURE_MARKER, has_reported_failure_marker,
 };
 

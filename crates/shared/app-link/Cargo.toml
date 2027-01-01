@@ -21,7 +21,7 @@ devtools = []
 [dependencies]
 indexmap.workspace = true
 kangentic-core-link.workspace = true
-kangentic-shared-content.workspace = true
+kangentic-error-reporting.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
 kangentic-window-api.workspace = true

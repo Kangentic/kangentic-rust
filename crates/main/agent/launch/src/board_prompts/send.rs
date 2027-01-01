@@ -1,8 +1,8 @@
 //! A saved prompt on its way to an agent.
 
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_i18n::Locale;
 use kangentic_shared_content::board::prompts::resolve_board_prompts;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::BoardPromptSendResultOutcome;
 
 use super::store::{PromptFilesHost, read_project_prompt_files};

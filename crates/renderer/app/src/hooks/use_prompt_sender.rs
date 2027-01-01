@@ -1,7 +1,7 @@
 //! Sends a prompt of the board to an agent.
 
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::BoardPromptSendResultOutcome;
 use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
 use kangentic_ui_stores::toasts::NewToast;

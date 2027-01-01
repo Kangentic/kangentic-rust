@@ -1,8 +1,8 @@
 //! The teams of Linear to import from: `LinearTeamPicker.tsx`.
 
 use dioxus::prelude::*;
+use kangentic_error_reporting::reported_failure_marker::rejection_message;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::reported_failure_marker::rejection_message;
 use kangentic_shared_types::{ExternalSource, ImportSource, LinearTeamSummary, OrUnknown};
 use kangentic_ui_backlog::asking::{Show, ask, go_on, use_life};
 use kangentic_ui_backlog::import_providers::SourcePickerProps;

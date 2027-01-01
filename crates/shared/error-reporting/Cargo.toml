@@ -1,0 +1,40 @@
+[package]
+name = "kangentic-error-reporting"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "What a report of an error may say, and which errors are not worth one"
+
+[package.metadata.port]
+sources = [
+    "src/shared/error-reporting/benign-renderer-errors.ts",
+    "src/shared/error-reporting/handled-error-copy.ts",
+    "src/shared/error-reporting/ipc-rejection.ts",
+    "src/shared/error-reporting/refusal.ts",
+    "src/shared/error-reporting/reported-failure-marker.ts",
+    "src/shared/error-reporting/sentry-breadcrumbs.ts",
+    "src/shared/error-reporting/sentry-data-collection.ts",
+    "src/shared/error-reporting/user-configuration-error.ts",
+]
+
+[lints]
+workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+indexmap.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
+regress.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+proptest.workspace = true

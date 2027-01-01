@@ -11,6 +11,7 @@ use kangentic_agent_common::agent::answer_session::stdin_json_session::AnswerSes
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_analytics::analytics::handled_report::is_defect_or_environment_failure;
 use kangentic_config::outside::Later;
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_git_worktrees::search_core::{
     self, ConversationSearch, SearchConversations, SearchError, SearchEverythingInput,
 };
@@ -24,7 +25,6 @@ use kangentic_retrieval_index::memory_search::{ProjectRef, TranscriptSearchHit};
 use kangentic_retrieval_index::retrieval_queries::{ConversationSearchRequest, RetrievalQueries};
 use kangentic_retrieval_index::retrieval_service::{EmbeddingModels, RebuildError};
 use kangentic_retrieval_index::types::Embedder;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_content::retrieval::embedding_models::{
     EmbeddingModelDef, resolve_embedding_model,
 };

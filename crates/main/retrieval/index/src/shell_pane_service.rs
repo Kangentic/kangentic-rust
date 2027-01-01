@@ -125,7 +125,7 @@ async fn outcome_of(mut outcome: watch::Receiver<Option<Started>>) -> Started {
     };
     started.unwrap_or_else(|| {
         Err(ShellPaneError::Failed(Box::new(
-            kangentic_shared_content::error_reporting::handled_error_copy::CaughtError {
+            kangentic_error_reporting::handled_error_copy::CaughtError {
                 name: Some("Error".to_owned()),
                 message: "The start of the shell was given up.".to_owned(),
                 ..Default::default()

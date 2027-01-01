@@ -10,7 +10,7 @@ use std::task::Poll;
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use jiff::tz::TimeZone;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
 use kangentic_ui_dialogs::app::{
     DialogPieces, DialogsApp, DialogsParts, Elsewhere, Pieces, SelectField, TaskBoardFacts,

@@ -19,6 +19,7 @@ use kangentic_analytics::analytics::usage::AnalyticsFeature;
 use kangentic_automations::AbortController;
 use kangentic_config::config::app_config;
 use kangentic_db_repositories::RepositoryError;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_ipc_helpers::agent_spawn::ResumeControllers;
 use kangentic_ipc_helpers::queue_snapshot::empty_queue_snapshot;
 use kangentic_ipc_helpers::resume_miss::{FailedResume, ResumeMissOutcome};
@@ -31,7 +32,6 @@ use kangentic_pty_sessions::events::{Events, ManagerEvent, Subscription, TurnEnd
 use kangentic_pty_sessions::reports::launch::LaunchRetryOutcome;
 use kangentic_pty_sessions::reports::output_class::LaunchOutputClass;
 use kangentic_retrieval_index::remote_targets::collect_remote_targets;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::pty::ScrollbackInvokeResult;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, AppConfig, AssistantMessageTrailEntry, EventType, Number,

@@ -42,7 +42,7 @@ path = "tests/main.rs"
 
 [dependencies]
 indexmap.workspace = true
-kangentic-shared-content.workspace = true
+kangentic-error-reporting.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
 libloading = "0.9"

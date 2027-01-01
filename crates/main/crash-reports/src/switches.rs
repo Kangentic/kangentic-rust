@@ -3,7 +3,7 @@
 use std::env;
 use std::path::Path;
 
-use kangentic_shared_content::error_reporting::switch::resolve_error_reporting_enabled;
+use kangentic_error_reporting::switch::resolve_error_reporting_enabled;
 
 use crate::spool::Spool;
 

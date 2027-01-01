@@ -8,8 +8,8 @@ use std::task::{Context, Poll, Waker};
 use futures_util::FutureExt as _;
 use futures_util::future::{LocalBoxFuture, poll_fn};
 use indexmap::IndexMap;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_content::error_reporting::ipc_rejection::is_ipc_rejection_main_saw;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::ipc_rejection::is_ipc_rejection_main_saw;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::{
     BoardStopFacts, WorkflowMoveCheck, WorkflowMoveOrigin, is_stopped_on_board,

@@ -6,7 +6,7 @@ use dioxus::prelude::*;
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use kangentic_core_link::Request;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     TaskReportRouteColumn, TranscriptGetRequest, TranscriptLocateRequest, TranscriptLocateResponse,
     TranscriptPageRequest, TranscriptPageResponse, TranscriptTimelineRequest,

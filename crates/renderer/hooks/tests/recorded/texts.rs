@@ -1,8 +1,8 @@
 //! Errors, sizes, titles and what toasts say.
 
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::Message;
 use kangentic_port_fixtures::Case;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{SeenByCore, UpdatePhase};
 use kangentic_ui_hooks::commit_graph_layout::layout_commit_graph;
 use kangentic_ui_hooks::format_bytes::format_bytes;

@@ -4,6 +4,8 @@
 use std::io;
 
 use kangentic_config::disk::errno_name;
+use kangentic_error_reporting::refusal::RefusalError;
+use kangentic_error_reporting::user_configuration_error::UserConfigurationError;
 use kangentic_remote_link::error::RemoteError;
 use kangentic_remote_link::link::host_installer::{
     HostInstallError, HostInstallErrorCode, HostInstallStep, InstallHostError,
@@ -12,8 +14,6 @@ use kangentic_remote_link::link::host_unreachable::{
     HOST_UNREACHABLE_ERROR_NAME, HostUnreachableError,
 };
 use kangentic_remote_link::node_error::{file_error, text_of};
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
-use kangentic_shared_content::error_reporting::user_configuration_error::UserConfigurationError;
 use kangentic_shared_domain::file_call::system_error;
 
 /// What a report makes of an error.

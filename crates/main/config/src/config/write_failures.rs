@@ -148,8 +148,8 @@ impl WriteFailureNotices {
 mod tests {
     use super::*;
     use crate::outside::ReportLevel;
+    use kangentic_error_reporting::handled_error_copy::CaughtError;
     use kangentic_port_fixtures::load;
-    use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
     use std::io;
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicBool, Ordering};

@@ -13,11 +13,11 @@ use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_config::config::{
     BoardConfigManager, ConfigManager, RuntimeSettings, Values, app_config, apply_runtime_config,
 };
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_git_worktrees::git_fetch_scheduler::GitFetchScheduler;
 use kangentic_ipc_helpers::project_create::ProjectMcpConfig;
 use kangentic_pr::refresh_scheduler::PrRefreshScheduler;
 use kangentic_retrieval_index::retrieval_service::RetrievalService;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_content::keybindings::registry::combo_to_accelerator;
 use kangentic_shared_domain::config::deep_merge_config;
 use kangentic_shared_domain::mobile_bridge::resolve_relay_url;

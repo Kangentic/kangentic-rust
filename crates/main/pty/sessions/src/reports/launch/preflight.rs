@@ -12,6 +12,7 @@ use kangentic_analytics::analytics::handled_report::{
     git_cause_of, git_os_reason_of, git_subcommand_of,
 };
 use kangentic_analytics::analytics::run_state::Tags;
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_git_core::git_command_error::WorktreeLeft;
 use kangentic_pty_host::client::DescribeTimeout;
 use kangentic_pty_host::request_errors::{HOST_STDERR_SETTLE, TimeoutFacts};
@@ -24,7 +25,6 @@ use kangentic_remote_link::link::host_request_unanswered::{
     HOST_REQUEST_UNANSWERED_ERROR_NAME, UnansweredReason, host_request_wait_of,
 };
 use kangentic_remote_link::link::host_unreachable::HOST_UNREACHABLE_ERROR_NAME;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_types::LaunchStartPath;
 
 use super::facts::{PutTag, agent_tag, attempt_of, seconds_bucket};

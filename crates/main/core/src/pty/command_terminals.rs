@@ -20,6 +20,7 @@ use kangentic_automations::turn_app::{AgentMessage, AgentSessions, PasteOptions,
 use kangentic_automations::turn_end::{AgentMessages, OpeningPrompt};
 use kangentic_automations::{AbortController, ChokepointReports};
 use kangentic_database::SystemStamps;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_i18n::language;
 use kangentic_ipc_handlers::app::Windows;
 use kangentic_ipc_handlers::command_terminals::{
@@ -60,7 +61,6 @@ use kangentic_pty_sessions::events::{EventKind, ManagerEvent, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_pty_sessions::reports::task_reap::TaskReapReportHold;
 use kangentic_retrieval_index::retrieval_service::RetrievalService;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::sessions::is_command_terminal_session;
 use kangentic_shared_types::{
     AutoCommandMode, BoardPromptSendResult, BoardPromptSendResultOutcome,

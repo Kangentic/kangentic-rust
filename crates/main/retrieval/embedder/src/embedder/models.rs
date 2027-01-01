@@ -4,11 +4,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use kangentic_config::outside::Later;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_retrieval_index::app::Caught;
 use kangentic_retrieval_index::retrieval_service::{
     DownloadProgress, EmbeddingModels, OnDownloadProgress,
 };
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::retrieval::embedding_models::{
     EmbeddingModelDef, embedding_model_files,
 };

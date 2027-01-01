@@ -17,7 +17,7 @@ use kangentic_agent_core::agent_list::{AgentList, AgentListParts, BootSettle};
 use kangentic_agent_core::project_context::AppAgents;
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
+use kangentic_error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
     AgentCapabilities, AgentExecutionServer, AgentExecutionServerAuth, AgentPermissionEntry,
     AgentRemoteExecutionInfo, PermissionMode, RemoteServerStatus, ResolvedExecutionTarget,

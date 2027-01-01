@@ -9,7 +9,7 @@ use kangentic_agent_launch::conversation::{
     CallWindow, TranscriptPageRead, TranscriptPageReadRequest,
 };
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
+use kangentic_error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
     AgentCapabilities, AgentDetectionInfoKangenticMcp, SessionUsagePatch, SubmissionContextType,
     TranscriptToolCounts, TranscriptUsage,

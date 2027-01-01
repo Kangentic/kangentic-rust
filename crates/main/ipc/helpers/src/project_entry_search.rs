@@ -23,8 +23,8 @@ use kangentic_agent_common::shared::paths::to_forward_slash;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_launch::disk::Disk;
 use kangentic_analytics::analytics::caught::Caught;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_i18n::compare_text;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     ProjectSearchEntriesInput, ProjectSearchEntriesResult, ProjectSearchEntry,

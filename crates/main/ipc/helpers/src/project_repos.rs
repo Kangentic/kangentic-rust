@@ -9,7 +9,7 @@ use kangentic_db_repositories::{
     BackgroundCallRepository, FailureLog, RepositoryError, SessionRepository, SwimlaneRepository,
     TaskLinkRepository, TaskMoveRepository, TaskRepository, WorkflowRepository,
 };
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_transition_engine::project_rows::ProjectRows;
 use kangentic_workflows::WorkflowError;
 use kangentic_workflows::app::{Database, Databases, Projects};

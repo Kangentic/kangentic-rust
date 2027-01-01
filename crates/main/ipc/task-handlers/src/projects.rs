@@ -20,6 +20,7 @@ use kangentic_automations::held_messages::HeldMessages;
 use kangentic_automations::turn_app::InjectionVerifiers;
 use kangentic_config::config::Translate;
 use kangentic_config::databases::{SoftDatabase, SoftlyOptions};
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_git_core::git_checks::EnsureGitRepoResult;
 use kangentic_ipc_helpers::hide_project::{ProjectWork, PullRequestRefresh};
 use kangentic_ipc_helpers::pending_conversation_expired::PendingConversationExpired;
@@ -31,7 +32,6 @@ use kangentic_ipc_helpers::project_folder_removal::{
     ProjectDeletions, ProjectFolderRemover, SentReports,
 };
 use kangentic_ipc_helpers::task_windows::TaskWindows;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{
     Project, ProjectCreateInput, ProjectEnsureGitResult, ProjectGroup, ProjectPathProbe,
     ProjectRelocateOptions, ProjectRelocateResult, ProjectSearchEntriesInput,

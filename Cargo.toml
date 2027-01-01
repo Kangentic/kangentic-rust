@@ -180,6 +180,7 @@ kangentic-devtools-screens = { path = "crates/devtools/screens" }
 kangentic-diagnostics = { path = "crates/main/diagnostics" }
 kangentic-diff-editor = { path = "crates/libraries/diff-editor" }
 kangentic-drag = { path = "crates/libraries/drag" }
+kangentic-error-reporting = { path = "crates/shared/error-reporting" }
 kangentic-error-sender = { path = "crates/main/error-sender" }
 kangentic-flow-canvas = { path = "crates/libraries/flow-canvas" }
 kangentic-git-core = { path = "crates/main/git/core" }

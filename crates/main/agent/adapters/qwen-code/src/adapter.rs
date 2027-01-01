@@ -22,7 +22,7 @@ use kangentic_agent_launch::git_exclude::SettingsTrackingLedger;
 use kangentic_agent_launch::hooks::FileChangeTool;
 use kangentic_agent_launch::launch::{RemoteFileDeclaration, standard_unix_fallback_paths};
 use kangentic_agent_launch::prompt::{TemplateVars, interpolate_template};
-use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
+use kangentic_error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_domain::agent::{BackgroundCommandSource, BackgroundCommandSupport};
 use kangentic_shared_types::{
     AgentCapabilities, AgentPermissionEntry, AnswerCapabilities, Number, PermissionMode,

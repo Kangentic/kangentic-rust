@@ -14,8 +14,8 @@ use std::rc::Rc;
 
 use dioxus::prelude::Element;
 use futures_util::future::LocalBoxFuture;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::language;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     AgentSummarizeInput, AgentSummarizeResult, ArtifactPublishEndedEvent, ConfigPatch,
     ConversationExpiredNotice, DesignGuideChangedEvent, LocalArtifactsChangedEvent, Task,

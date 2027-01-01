@@ -41,6 +41,7 @@ use kangentic_automations::turn_end::{MoveFromRow, TextObserver, TurnOfSession};
 use kangentic_automations::{AbortController, AbortSignal};
 use kangentic_config::outside::Later;
 use kangentic_database::Stamps;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_git_core::worktree_head::{CommitSubject, CommitsSince};
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_pty_lifecycle::terminal_submit::{InjectionCommand, InjectionVerifyMode};
@@ -48,7 +49,6 @@ use kangentic_pty_lifecycle::turn_settled::SessionTurns;
 use kangentic_remote_hosts::host_script::{HostScriptRunner, host_script_runner};
 use kangentic_remote_hosts::host_transfer::ProjectHosts;
 use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls};
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{
     ActivityState, AgentCapabilities, AnswerCapabilities, AppConfig, NotificationInput, Number,

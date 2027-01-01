@@ -18,7 +18,7 @@ sources:
   - resource: crates/main/error-sender/src/post.rs
   - resource: crates/main/error-sender/src/unsent.rs
   - resource: crates/main/error-sender/src/words.rs
-  - resource: crates/shared/content/src/error_reporting/switch.rs
+  - resource: crates/shared/error-reporting/src/switch.rs
   - resource: crates/main/program/src/failures.rs
   - resource: crates/main/program/src/failures/on_purpose.rs
   - resource: crates/app/src/window/page_recovery.rs

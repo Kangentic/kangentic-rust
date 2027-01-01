@@ -6,7 +6,7 @@ use std::task::{Context, Poll, Waker};
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::pop_out::pop_out_instance_key;
 use kangentic_shared_types::{
     PopOutDescriptor, PopOutProjectParams, Project, ProjectGroup, Session,

@@ -1,8 +1,8 @@
 //! Where a terminal's program finds a file that is on this computer.
 
 use futures_util::future::LocalBoxFuture;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::terminal::convert_path_for_shell;
 use kangentic_ui_utils_board::open::{IpcFailureToastFields, Toasts};
 use serde::{Deserialize, Serialize};

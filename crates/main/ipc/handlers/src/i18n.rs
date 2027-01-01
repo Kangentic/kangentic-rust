@@ -4,9 +4,9 @@
 //! language is part of the program, so there is nothing to read. `translateText` is `LocalizedText::show`.
 
 use kangentic_config::config::Values;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_i18n::{Locale, language, set_language};
 use kangentic_ipc_helpers::app::Failure;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::i18n::{
     LOCALE_ARGUMENT_PREFIX, LanguageSuggestionInput, SHIPPED_LOCALES, app_locale,
     compute_language_suggestion, resolve_active_locale,

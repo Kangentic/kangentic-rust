@@ -5,15 +5,13 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
+use kangentic_error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use kangentic_i18n::{language, t};
 use kangentic_shared_content::artifacts::viewer_protocol::{
     ARTIFACT_VIEWER_PARTITION, VIEWER_GLOBAL, ViewerEvent, ViewerInsets, ViewerLabels, ViewerMark,
     ViewerMarkPlaces, ViewerPoint, ViewerPressedTool, ViewerShowFailure, ViewerShowRequest,
     ViewerShowResult, ViewerTheme, ViewerThemeColors, ViewerTool, ViewerToolKeys, ViewerViewKey,
     ViewerViewState, ViewerZoomKey,
-};
-use kangentic_shared_content::error_reporting::handled_error_copy::{
-    CaughtError, HandledErrorContexts,
 };
 use kangentic_shared_types::{
     ArtifactBoardSize, ArtifactPickedElement, Number, ViewerVersionRef, ViewerVersionRefOriginal,

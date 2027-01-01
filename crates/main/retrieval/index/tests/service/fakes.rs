@@ -13,6 +13,7 @@ use kangentic_agent_common::clock::Clock;
 use kangentic_analytics::analytics::caught::Caught as ReportedError;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_config::outside::Later;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_retrieval_index::answer_run::{
@@ -33,7 +34,6 @@ use kangentic_retrieval_index::retrieval_service::{
     SummaryScheduler, SummarySchedulerStatus, SummaryWork,
 };
 use kangentic_retrieval_index::types::Embedder;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::retrieval::embedding_models::EmbeddingModelDef;
 use kangentic_shared_types::{
     AgentCallUsage, AgentCapabilities, AnswerCapabilities, AppConfig, KnowledgeGraphCodeStatus,

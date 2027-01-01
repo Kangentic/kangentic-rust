@@ -1,0 +1,9 @@
+{
+  "sources": ["src/shared/error-reporting/benign-renderer-errors.ts","src/shared/error-reporting/handled-error-copy.ts","src/shared/error-reporting/ipc-rejection.ts","src/shared/error-reporting/refusal.ts","src/shared/error-reporting/reported-failure-marker.ts","src/shared/error-reporting/sentry-breadcrumbs.ts","src/shared/error-reporting/sentry-data-collection.ts","src/shared/error-reporting/user-configuration-error.ts"],
+  "cases": [
+    {"input":["Uncaught TextModel got disposed before DiffEditorWidget model got reset."],"output":true},
+    {"input":["trying to pop an empty stack"],"output":true},
+    {"input":["Trying to pop an empty stack"],"output":false},
+    {"input":[""],"output":false}
+  ]
+}

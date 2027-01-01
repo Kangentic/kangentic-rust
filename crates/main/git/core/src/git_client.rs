@@ -535,7 +535,7 @@ mod tests {
     use crate::worktree_errors::is_users_to_fix;
     use kangentic_agent_common::Platform;
     use kangentic_agent_common::utility_process::off_main_exec::ExecOutput;
-    use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
+    use kangentic_error_reporting::handled_error_copy::ErrorCode;
     use serde_json::{Value, json};
 
     fn stat_as_json(summary: &GitDiffSummary) -> Value {

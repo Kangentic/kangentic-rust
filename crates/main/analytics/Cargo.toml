@@ -42,6 +42,7 @@ path = "tests/main.rs"
 hmac = "0.13"
 indexmap.workspace = true
 jiff.workspace = true
+kangentic-error-reporting.workspace = true
 kangentic-protocol.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true

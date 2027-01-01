@@ -20,6 +20,7 @@ use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::process::NodeError;
 use kangentic_agent_common::{Platform, SharedAnswer};
 use kangentic_config::outside::Later;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_retrieval_index::answer_run::{
     AnswerAgent, AnswerRequest, AnswerRun, AnswerRunFor, AnswerRuns, AnswerSearch,
     AnswerSessionInput, BackgroundRunAccount, NoAnswerRun,
@@ -28,7 +29,6 @@ use kangentic_retrieval_index::answer_session_pool::{
     AnswerSessionPool, PooledAnswerSession, RunDirectories, TempRunDirectories,
 };
 use kangentic_retrieval_index::app::{Caught, KnownProjects, SearchSettings};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::retrieval::answer_agent::AgentJob;
 use kangentic_shared_types::{
     AgentCapabilities, AnswerCapabilities, AnswerSetupGap, AppConfig, Project,

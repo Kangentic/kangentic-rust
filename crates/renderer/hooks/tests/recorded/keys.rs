@@ -464,7 +464,7 @@ impl PopOutBrowsers for NoSessions {
         _url: &str,
     ) -> futures_util::future::LocalBoxFuture<
         'static,
-        Result<bool, kangentic_shared_content::error_reporting::handled_error_copy::CaughtError>,
+        Result<bool, kangentic_error_reporting::handled_error_copy::CaughtError>,
     > {
         Box::pin(async { Ok(false) })
     }

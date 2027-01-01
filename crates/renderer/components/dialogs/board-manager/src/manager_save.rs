@@ -5,9 +5,9 @@
 
 use std::collections::HashMap;
 
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::{ListForm, Locale, join_list, language, t, uppercase};
 use kangentic_shared_content::board::profile_references::prune_profile_references;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::BoardProfile;
 use kangentic_ui_hooks::ipc_error::{

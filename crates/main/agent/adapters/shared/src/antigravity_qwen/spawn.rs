@@ -12,7 +12,7 @@ use kangentic_agent_common::agent::hook_utils::AgentHook;
 use kangentic_agent_common::agent::wsl_distro::WslFactsError;
 use kangentic_agent_common::utility_process::off_main_pty::OffMainPtySpawner;
 use kangentic_agent_launch::disk::Disk;
-use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
+use kangentic_error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
     AgentCallUsage, Number, OrUnknown, PermissionMode, TranscriptEntry, TranscriptTurnUsage,
 };

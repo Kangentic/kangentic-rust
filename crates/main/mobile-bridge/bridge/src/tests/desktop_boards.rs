@@ -23,9 +23,9 @@ use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{
     BacklogRepository, FailureLog, LocalAttachmentFiles, ProjectGroupRepository, SoftAccess,
 };
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ipc_helpers::app::{ColumnSlots, OpenProject, QueuedStart};
 use kangentic_ipc_helpers::project_repos::ProjectRepos;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_domain::sessions::RunGroup;
 use kangentic_shared_types::{Project, ProjectGroupCreateInput, TaskMoveRecordOrigin};

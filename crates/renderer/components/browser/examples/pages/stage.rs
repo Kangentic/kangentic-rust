@@ -13,7 +13,7 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use js_sys::{Date, Object, Promise, Reflect};
 use kangentic_core_link::{Failure, Request};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
 use kangentic_ui_browser::app::{BrowserApp, BrowserParts, use_browser_app_provider};
 use kangentic_ui_browser::browser_pane::BrowserPane;

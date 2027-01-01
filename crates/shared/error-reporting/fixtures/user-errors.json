@@ -1,0 +1,6 @@
+{
+  "sources": ["src/shared/error-reporting/benign-renderer-errors.ts","src/shared/error-reporting/handled-error-copy.ts","src/shared/error-reporting/ipc-rejection.ts","src/shared/error-reporting/refusal.ts","src/shared/error-reporting/reported-failure-marker.ts","src/shared/error-reporting/sentry-breadcrumbs.ts","src/shared/error-reporting/sentry-data-collection.ts","src/shared/error-reporting/user-configuration-error.ts"],
+  "cases": [
+    {"input":[],"output":[["UserConfigurationError","No.",true,false,null],["AgentUserSetupError","Agent setup failure: login_required",true,false,null],["RefusalError","No.",true,true,null],["SignInRefusedError","No.",true,true,"why"]]}
+  ]
+}

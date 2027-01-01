@@ -1,6 +1,6 @@
 use indexmap::{IndexMap, IndexSet};
 use kangentic_agent_launch::terminal::*;
-use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
+use kangentic_error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{AgentStartupScreen, Number, PermissionWaitKind};
 use regex::Regex;
 use serde::Deserialize;

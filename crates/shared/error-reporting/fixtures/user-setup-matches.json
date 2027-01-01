@@ -1,0 +1,7 @@
+{
+  "sources": ["src/shared/error-reporting/benign-renderer-errors.ts","src/shared/error-reporting/handled-error-copy.ts","src/shared/error-reporting/ipc-rejection.ts","src/shared/error-reporting/refusal.ts","src/shared/error-reporting/reported-failure-marker.ts","src/shared/error-reporting/sentry-breadcrumbs.ts","src/shared/error-reporting/sentry-data-collection.ts","src/shared/error-reporting/user-configuration-error.ts"],
+  "cases": [
+    {"input":[{"failure":"login_required","line":"Please run /login"}],"output":{"failure":"login_required","line":"Please run /login"}},
+    {"input":[{"failure":"bad_configuration","line":""}],"output":{"failure":"bad_configuration","line":""}}
+  ]
+}

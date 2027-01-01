@@ -1,0 +1,10 @@
+{
+  "sources": ["src/shared/error-reporting/benign-renderer-errors.ts","src/shared/error-reporting/handled-error-copy.ts","src/shared/error-reporting/ipc-rejection.ts","src/shared/error-reporting/refusal.ts","src/shared/error-reporting/reported-failure-marker.ts","src/shared/error-reporting/sentry-breadcrumbs.ts","src/shared/error-reporting/sentry-data-collection.ts","src/shared/error-reporting/user-configuration-error.ts"],
+  "cases": [
+    {"input":["ipc",{"name":"TypeError","message":"secret","stack":"Error: secret C:\\Users\\dev\\x\nmore text\n    at open (app.js:1:2)\n    at later (app.js:3:4)"}],"output":{"name":"TypeError","message":"Handled ipc failure: TypeError","stack":"TypeError: Handled ipc failure: TypeError\n    at open (app.js:1:2)\n    at later (app.js:3:4)"}},
+    {"input":["ipc",{"name":"My error","message":"secret","stack":"Error\r\n\tat x"}],"output":{"name":"Error","message":"Handled ipc failure: Error","stack":"Error: Handled ipc failure: Error\n\tat x"}},
+    {"input":["mcp_tool",{"name":"Error","message":"secret","stack":"Error: no frames at all"}],"output":{"name":"Error","message":"Handled mcp_tool failure: Error","stack":"Error: Handled mcp_tool failure: Error\n    at here (own.ts:1:1)"}},
+    {"input":["mcp_tool",{"message":"a string with a title"}],"output":{"name":"NonError","message":"Handled mcp_tool failure: NonError","stack":"NonError: Handled mcp_tool failure: NonError\n    at here (own.ts:1:1)"}},
+    {"input":["mcp_tool",{"code":"EBUSY","stack":"Error: secret C:\\Users\\dev\\x\nmore text\n    at open (app.js:1:2)\n    at later (app.js:3:4)"}],"output":{"name":"NonError","message":"Handled mcp_tool failure: NonError","stack":"NonError: Handled mcp_tool failure: NonError\n    at here (own.ts:1:1)"}}
+  ]
+}

@@ -74,9 +74,9 @@ dioxus.workspace = true
 futures-util.workspace = true
 indexmap.workspace = true
 jiff.workspace = true
+kangentic-error-reporting.workspace = true
 kangentic-flow-canvas.workspace = true
 kangentic-i18n.workspace = true
-kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
 kangentic-ui-backlog.workspace = true
@@ -106,4 +106,5 @@ js-sys.workspace = true
 # What the app of the board's example page needs. `examples/pages` shows the workflows in it.
 kangentic-core-link.workspace = true
 kangentic-port-fixtures.workspace = true
+kangentic-shared-content.workspace = true
 wasm-bindgen-futures.workspace = true

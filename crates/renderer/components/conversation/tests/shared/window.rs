@@ -6,7 +6,7 @@ use std::task::Poll;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
 use kangentic_ui_hooks::use_command_bar::{CommandBarWindow, OpenPanel};
 use kangentic_ui_hooks::use_cycle_shortcuts::{CycleHost, CycleWindow, TerminalFocus};

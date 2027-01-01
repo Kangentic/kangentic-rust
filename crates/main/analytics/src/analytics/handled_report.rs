@@ -8,7 +8,7 @@ use std::panic::Location;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::ThreadId;
 
-use kangentic_shared_content::error_reporting::handled_error_copy::{
+use kangentic_error_reporting::handled_error_copy::{
     CaughtError, ErrorCode, HandledErrorContexts, errno_tag_of, error_code_of, error_name_of,
     frames_of, is_runtime_defect, path_free_copy, syscall_of,
 };

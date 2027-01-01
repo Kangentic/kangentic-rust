@@ -7,7 +7,7 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{AppConfig, SerializedWorkspace, Task, WindowLightDismiss};
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::link::Core;

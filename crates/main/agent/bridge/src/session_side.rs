@@ -9,6 +9,7 @@ use kangentic_activity_tracking::SessionParser;
 use kangentic_agent_core::adapter::{AgentAdapter, Feature, PromptDelivery, SessionAttachRequest};
 use kangentic_agent_launch::accounts::AgentAccountSupport;
 use kangentic_analytics::analytics::caught::Caught;
+use kangentic_error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_pty_lifecycle::Platform;
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::SessionContext;
@@ -19,7 +20,6 @@ use kangentic_pty_sessions::agent::{
     BackgroundMove, Conversation, HookLoadQuery, LoginQuery, LongPaste, Look, ReadScreen,
     SessionAgent, StoreQuery,
 };
-use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
     AgentStartupScreen, Number, RemoteResumeSeed, SessionIdHookLoadEvidence,
     SessionIdLoginEvidence, SessionIdStoreEvidence, SessionUsageModel, SessionUsagePatch,

@@ -7,12 +7,12 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_artifacts::artifacts::ArtifactError;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_git_core::{Git, GitError};
 use kangentic_git_worktrees::Worktrees;
 use kangentic_git_worktrees::git_queue::GitQueueClearedError;
 use kangentic_git_worktrees::work_state::GitWorkDetail;
 use kangentic_pty_lifecycle::turn_settled::{SessionTurns, is_turn_settled};
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::git::{task_git_base, task_pr_head};
 use kangentic_shared_domain::sessions::{
     find_live_command_terminal_session, is_design_agent_session,

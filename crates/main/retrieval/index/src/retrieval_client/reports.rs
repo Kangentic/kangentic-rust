@@ -8,7 +8,7 @@ use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports, ReportDetails, send_handled_failure,
 };
-use kangentic_shared_content::error_reporting::handled_error_copy::{
+use kangentic_error_reporting::handled_error_copy::{
     CaughtError, ErrorCode, error_code_of, error_name_of, is_runtime_defect,
 };
 

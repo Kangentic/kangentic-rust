@@ -5,8 +5,8 @@ use std::io;
 
 use kangentic_artifacts::error::ArtifactError;
 use kangentic_db_repositories::RepositoryError;
-use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
+use kangentic_error_reporting::handled_error_copy::ErrorCode;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_shared_types::Number;
 
 /// The name, the code, the message and whether it is the user's own doing.

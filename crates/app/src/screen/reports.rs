@@ -5,9 +5,7 @@ use std::cell::{OnceCell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
 
-use kangentic_shared_content::error_reporting::handled_error_copy::{
-    CaughtError, HandledErrorContexts,
-};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use kangentic_ui_app::browser_page::{PageWork, deep_stack};
 use kangentic_ui_app::error_reporting::{
     ErrorReport, ErrorReporting, ErrorService, ReportTags, ReportedError, ServiceOptions,

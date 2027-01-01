@@ -5,8 +5,8 @@
 
 use dioxus::core::{CapturedError, ErrorContext, provide_context};
 use dioxus::prelude::*;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{RendererErrorContext, RendererErrorContextBoundary};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{POWER, REFRESH_CW, ROTATE_CCW};

@@ -13,8 +13,8 @@ use kangentic_boards_shared::shared::adapter::{
 };
 use kangentic_boards_shared::shared::source_store::ImportSourceStore;
 use kangentic_db_repositories::{NewAttachment, RemoteItemCacheRepository};
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{

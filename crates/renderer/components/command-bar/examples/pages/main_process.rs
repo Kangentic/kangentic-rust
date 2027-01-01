@@ -12,7 +12,7 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use js_sys::Promise;
 use kangentic_core_link::Failure;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{GitBranchChoice, GitResolveRefResult, ProjectPathProbe, Session};
 use kangentic_ui_board::browser_page::{BrowserElement, BrowserPage};
 use kangentic_ui_command_bar::command_terminal_page::CommandTerminalPage;

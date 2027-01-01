@@ -1,7 +1,7 @@
 //! Reads the whole board from the main process.
 
 use futures_util::future::try_join3;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{BoardArchivedPreview, Swimlane, Task};
 
 use super::Board;

@@ -2169,7 +2169,7 @@ impl kangentic_config::outside::ErrorReports for NoWriteFailures {
     fn report(
         &self,
         _: &'static str,
-        _: &kangentic_shared_content::error_reporting::handled_error_copy::CaughtError,
+        _: &kangentic_error_reporting::handled_error_copy::CaughtError,
         _: kangentic_config::outside::ReportTags,
         _: kangentic_config::outside::ReportLevel,
     ) {

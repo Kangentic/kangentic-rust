@@ -9,7 +9,7 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexSet;
 use js_sys::{Date, Object, Promise, Reflect};
 use kangentic_core_link::Failure;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::git::GitActionsAvailable;
 use kangentic_shared_types::{
     GitCommitGraphCommit, GitDiffFileEntry, GitDiffScope, GitResolveRefResultOkKind, PRChecks,

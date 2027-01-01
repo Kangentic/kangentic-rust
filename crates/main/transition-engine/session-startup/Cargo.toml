@@ -34,6 +34,7 @@ kangentic-automations.workspace = true
 kangentic-config.workspace = true
 kangentic-database.workspace = true
 kangentic-db-repositories.workspace = true
+kangentic-error-reporting.workspace = true
 kangentic-git-worktrees.workspace = true
 kangentic-pty-lifecycle.workspace = true
 kangentic-remote-hosts.workspace = true

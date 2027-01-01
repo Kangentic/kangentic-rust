@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_artifacts::guest::{Guest, GuestEvent, GuestPage};
 use kangentic_ui_browser::app::use_browser_app;
 use kangentic_ui_browser::guest_capture::capture_guest_frame;

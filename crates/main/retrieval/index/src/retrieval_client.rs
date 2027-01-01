@@ -27,7 +27,7 @@ use kangentic_analytics::analytics::handled_report::ErrorReports;
 use kangentic_analytics::analytics::usage::FirstRunAfterUpdate;
 use kangentic_config::outside::Later;
 use kangentic_config::platform::AppNapCheckResult;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_types::KnowledgeGraphBuildProgress;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};

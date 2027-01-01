@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_transcription::engines::BoxFuture;
 use kangentic_transcription::models::registry::{MODELS, ModelDef, get_model};
 use kangentic_transcription::models::{DownloadHttp, HttpAnswer, HttpBody, ModelDisk, NextBytes};

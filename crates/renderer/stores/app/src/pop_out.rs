@@ -1,6 +1,6 @@
 //! Which parts of the app are in windows of their own: `pop-out-store.ts`.
 
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::pop_out::pop_out_instance_key;
 use kangentic_shared_types::PopOutDescriptor;
 

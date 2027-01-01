@@ -7,7 +7,7 @@ use std::rc::Rc;
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, Shared as SharedWork};
 use indexmap::{IndexMap, IndexSet};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, AppConfig, ConfigPatch, MonitorGroupBy, MonitorLayout,
     MonitorSessionRow, MonitorSnapshot, MonitorSort, MonitorView, OrUnknown,

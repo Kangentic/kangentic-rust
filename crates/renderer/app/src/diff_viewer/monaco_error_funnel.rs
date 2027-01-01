@@ -7,10 +7,8 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use indexmap::IndexMap;
-use kangentic_shared_content::error_reporting::benign_renderer_errors::is_benign_renderer_error;
-use kangentic_shared_content::error_reporting::handled_error_copy::{
-    CaughtError, HandledErrorContexts,
-};
+use kangentic_error_reporting::benign_renderer_errors::is_benign_renderer_error;
+use kangentic_error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_utils_board::page::Clock;
 use serde_json::{Value, json};

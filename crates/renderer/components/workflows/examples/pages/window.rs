@@ -6,7 +6,7 @@ use std::future::ready;
 use std::rc::Rc;
 
 use futures_util::future::{LocalBoxFuture, pending};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
 use kangentic_ui_stores::config::{ConfigWindow, Configs};
 use kangentic_ui_stores::features::FeatureWindow;

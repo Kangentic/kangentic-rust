@@ -19,7 +19,7 @@ workspace = true
 jiff.workspace = true
 kangentic-analytics.workspace = true
 kangentic-crash-reports.workspace = true
-kangentic-shared-content.workspace = true
+kangentic-error-reporting.workspace = true
 kangentic-shared-domain.workspace = true
 reqwest.workspace = true
 # Without its own transport, and without the parts that read the name of the computer.

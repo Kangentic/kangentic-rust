@@ -2,8 +2,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_board::browser_page::BrowserPage;
 use kangentic_ui_common::centered_spinner::CenteredSpinner;
 use kangentic_ui_common::page::{self, use_element_ref};

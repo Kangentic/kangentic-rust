@@ -13,7 +13,7 @@ use kangentic_devtools_screens::actions::{StoreActions, use_dev_actions_provider
 use kangentic_devtools_screens::app::use_devtools_app_provider;
 use kangentic_devtools_screens::renderer::install::DevtoolsBootstrap;
 use kangentic_devtools_screens::renderer::test_harness::TestHarness;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_app::app_window::AppStores;
 use kangentic_ui_artifacts::artifacts::artifacts_focus::open_artifacts_view;
 use kangentic_ui_common::messages::Restart;

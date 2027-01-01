@@ -1,11 +1,11 @@
 //! `pause-session`
 
 use kangentic_automations::app::Failure;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_protocol::capabilities::verbs::CapabilityVerb;
 use kangentic_protocol::wire::payloads::{
     CapabilityRequestPayload, PauseSessionResponse, parse_capability_request_payload,
 };
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js::first_units;
 use serde_json::Value;
 use tokio::sync::oneshot;

@@ -12,7 +12,7 @@ use kangentic_analytics::analytics::run_state::{MachineReadings, RunState, Tags}
 use kangentic_analytics::analytics::run_uptime::{QuitBy, RunUptime};
 use kangentic_analytics::outside::{BoxError, Clock, Platform, SystemFiles};
 use kangentic_artifacts::artifacts::domain_report::ArtifactDomainReports;
-use kangentic_shared_content::error_reporting::breadcrumbs::Breadcrumb;
+use kangentic_error_reporting::breadcrumbs::Breadcrumb;
 use kangentic_shared_types::TaskArtifactSource;
 use serde_json::{Map, Value};
 

@@ -8,7 +8,7 @@ use std::rc::Rc;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_core_link::Request;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
 use kangentic_ui_backlog::stores::BacklogStores;
 use kangentic_ui_hooks::ipc_error::{as_sentence, describe_ipc_error, ipc_failure_toast_fields_or};

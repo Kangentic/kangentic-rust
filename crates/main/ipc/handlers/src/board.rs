@@ -16,6 +16,7 @@ use kangentic_agent_launch::plan_approval::{PlanApprovalHost, PlanApprovalWriter
 use kangentic_config::config::{BoardConfigManager, BoardFile, Values};
 use kangentic_db_repositories::{AUTOMATION_RUNS_LISTED, NewAttachment, SwimlanePlacement};
 use kangentic_diagnostics::project_log::{ProjectLogTarget, run_with_project_log};
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_i18n::language;
 use kangentic_ipc_helpers::attachment_open::OpenableAttachment;
 use kangentic_ipc_helpers::automation_run_again::AutomationsAgain;
@@ -25,7 +26,6 @@ use kangentic_ipc_helpers::task_profile::BoardProfileList;
 use kangentic_ipc_helpers::task_write_announce::{SenderPage, TaskBoardChange, TaskWriteAnnouncer};
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_content::board::prompts::is_board_prompt_change;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{
     AttachmentsAddInput, AutomationRun, AutomationRunAgainResult, AutomationWriteInput,
     BoardConfigSetShortcutsTarget, BoardProfile, BoardProfileEntry, BoardPromptChangeResult,

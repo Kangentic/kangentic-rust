@@ -1,10 +1,10 @@
 //! `IPC.BACKLOG_DEMOTE`: a task goes back to the backlog.
 
 use kangentic_db_repositories::{ExternalOrigin, NewAttachment};
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_ipc_helpers::project_repos::Repos;
 use kangentic_ipc_helpers::task_write_announce::{SenderPage, TaskBoardChange};
 use kangentic_protocol::events::event::BoardChange;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::workflows::refusals;
 use kangentic_shared_types::{BacklogDemoteInput, BacklogTask, Task};
 

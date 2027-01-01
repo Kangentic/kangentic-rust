@@ -4,8 +4,8 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::keybindings::combo_match::ComboKeyState;
 use kangentic_shared_content::keybindings::registry::effective_combo;
 use kangentic_ui_kit::icon::{EYE, PAPERCLIP, PEN_LINE};

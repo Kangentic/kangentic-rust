@@ -15,7 +15,7 @@ use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ReportLevel,
 };
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_types::Number;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::AbortHandle;

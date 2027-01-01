@@ -6,11 +6,11 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use kangentic_config::outside::Later;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_retrieval_index::app::{Caught, KnownProjects};
 use kangentic_retrieval_index::shell_pane_service::{
     ShellPaneError, ShellPaneService, ShellPlaces, ShellSessions, ShellTask,
 };
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::sessions::find_live_shell_pane_session;
 use kangentic_shared_types::{Project, Session, ShellPaneOwner, SpawnRemote, SpawnSessionInput};
 use serde_json::{Value, json};

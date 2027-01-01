@@ -7,18 +7,12 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use indexmap::IndexMap;
-use kangentic_shared_content::error_reporting::benign_renderer_errors::BENIGN_RENDERER_ERRORS;
-use kangentic_shared_content::error_reporting::breadcrumbs::{
-    Breadcrumb, RELAY_DIAL_BREADCRUMB_CATEGORY,
-};
-use kangentic_shared_content::error_reporting::data_collection::{
-    DataCollection, SENTRY_DATA_COLLECTION,
-};
-use kangentic_shared_content::error_reporting::handled_error_copy::{
-    CaughtError, HandledErrorContexts,
-};
-use kangentic_shared_content::error_reporting::ipc_rejection::is_ipc_rejection_main_saw;
-pub use kangentic_shared_content::error_reporting::switch::resolve_error_reporting_enabled;
+use kangentic_error_reporting::benign_renderer_errors::BENIGN_RENDERER_ERRORS;
+use kangentic_error_reporting::breadcrumbs::{Breadcrumb, RELAY_DIAL_BREADCRUMB_CATEGORY};
+use kangentic_error_reporting::data_collection::{DataCollection, SENTRY_DATA_COLLECTION};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
+use kangentic_error_reporting::ipc_rejection::is_ipc_rejection_main_saw;
+pub use kangentic_error_reporting::switch::resolve_error_reporting_enabled;
 use kangentic_shared_types::HostMemorySample;
 use serde::Serialize;
 use serde_json::{Map, Value, json};

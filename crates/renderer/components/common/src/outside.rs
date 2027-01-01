@@ -12,7 +12,7 @@ use dioxus::prelude::*;
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::keybindings::registry::effective_combo;
 use kangentic_shared_types::{
     AgentDetectionInfo, AppConfigAutomation, AppConfigBacklogPriority, DEFAULT_PRIORITY_CONFIG,

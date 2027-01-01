@@ -74,6 +74,7 @@ kangentic-agent-launch.workspace = true
 kangentic-analytics.workspace = true
 kangentic-database.workspace = true
 kangentic-db-repositories.workspace = true
+kangentic-error-reporting.workspace = true
 kangentic-i18n.workspace = true
 kangentic-pty-lifecycle.workspace = true
 kangentic-pty-output.workspace = true

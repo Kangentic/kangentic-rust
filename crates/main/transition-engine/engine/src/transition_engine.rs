@@ -19,8 +19,8 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_config::disk::DiskError;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{AttachmentRepository, LocalAttachmentFiles, RepositoryError};
+use kangentic_error_reporting::user_configuration_error::UserConfigurationError;
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
-use kangentic_shared_content::error_reporting::user_configuration_error::UserConfigurationError;
 use kangentic_shared_domain::templates::DEFAULT_SPAWN_PROMPT_TEMPLATE;
 use kangentic_shared_types::{
     AgentExecutionServer, AgentProjectExecution, AutomationConfig, LaunchStartPath, Secret, Task,

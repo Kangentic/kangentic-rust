@@ -17,6 +17,7 @@ use kangentic_automations::held_messages::{
     HoldOutcome, HoldTaskMessage, TaskSendTarget, task_send_target,
 };
 use kangentic_automations::turn_app::{PasteOptions, PromptVariables};
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_i18n::language;
 use kangentic_ipc_handlers::register_all::messages::Answers;
 use kangentic_ipc_helpers::app::Failure;
@@ -25,7 +26,6 @@ use kangentic_ipc_session_handlers::app::TaskWriteAnnouncer;
 use kangentic_ipc_session_handlers::sessions::resolve_task_pull_request;
 use kangentic_pr::agent_delivery::AgentDelivery;
 use kangentic_pr::linking::PrLinks;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{BoardPromptSendResult, BoardPromptSendResultOutcome};
 use kangentic_window_api::messages::tasks as messages;
 

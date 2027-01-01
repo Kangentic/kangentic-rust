@@ -156,7 +156,7 @@ pub fn use_prompt_files(main: &Rc<MainProcess>, at_once: bool) -> Option<Shared<
 }
 
 fn failed<T: 'static>() -> Answer<T> {
-    let error = kangentic_shared_content::error_reporting::handled_error_copy::CaughtError {
+    let error = kangentic_error_reporting::handled_error_copy::CaughtError {
         message: "nothing answers here".to_owned(),
         ..Default::default()
     };
@@ -184,8 +184,7 @@ impl BoardWindow for Desk {
         Box::pin(async move {
             serde_json::from_value(answer.await?).map_err(|error| {
                 tracing::error!(%error, "the shortcuts could not be read");
-                kangentic_shared_content::error_reporting::handled_error_copy::CaughtError::default(
-                )
+                kangentic_error_reporting::handled_error_copy::CaughtError::default()
             })
         })
     }

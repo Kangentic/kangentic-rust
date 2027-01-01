@@ -6,13 +6,13 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::client::sanitize_error_message;
 use kangentic_analytics::analytics::handled_report::{ReportDetails, ran_for_bucket};
 use kangentic_analytics::analytics::run_state::Tags;
+use kangentic_error_reporting::breadcrumbs::redact_paths;
 use kangentic_remote_link::link::host_request_unanswered::{
     UnansweredReason, is_host_no_answer_error, is_host_reply_lost_error,
 };
 use kangentic_remote_link::protocol::messages::{
     SPAWN_REFUSED_LIVE_CODE, SPAWN_REFUSED_RETIRING_CODE,
 };
-use kangentic_shared_content::error_reporting::breadcrumbs::redact_paths;
 use serde::Serialize;
 
 use crate::launch_reports::FailureReports;

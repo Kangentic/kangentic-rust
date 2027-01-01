@@ -3,9 +3,7 @@
 use kangentic_agent_launch::terminal::{
     FINAL_LINES, StartupScreenWords, final_lines_of, identify_login_failure, named_startup_screen,
 };
-use kangentic_shared_content::error_reporting::user_configuration_error::{
-    UserSetupFailure, UserSetupMatch,
-};
+use kangentic_error_reporting::user_configuration_error::{UserSetupFailure, UserSetupMatch};
 use kangentic_shared_types::{AgentStartupScreen, SpawnHookTrust, StartupScreenFacts};
 
 use super::program_status_parser::codex_open_startup_dialog;

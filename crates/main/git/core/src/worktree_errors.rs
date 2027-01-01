@@ -5,8 +5,8 @@ use std::fmt;
 use std::sync::{Arc, LazyLock};
 
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
-use kangentic_shared_content::error_reporting::user_configuration_error::is_user_configuration_error;
+use kangentic_error_reporting::handled_error_copy::ErrorCode;
+use kangentic_error_reporting::user_configuration_error::is_user_configuration_error;
 
 use crate::error::{Cause, GitDirectoryMissingError, as_a, chain, source_of};
 use crate::git_client::GitNotOnPathError;

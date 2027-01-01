@@ -16,6 +16,7 @@ use kangentic_agent_common::agent::answer_session::{
 use kangentic_agent_common::process::NodeError;
 use kangentic_agent_mcp_http::answer_searches::AnswerSearchEvent;
 use kangentic_config::outside::Later;
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_git_worktrees::search_core::{
     ConversationSearchRequest, SearchError, SearchEverythingInput, TranscriptSearchHit,
 };
@@ -35,7 +36,6 @@ use kangentic_retrieval_index::retrieval_service::{
     EmbeddingModels, OnDownloadProgress, RebuildError,
 };
 use kangentic_retrieval_index::types::{EmbedError, EmbedOptions, Embedded, Embedder};
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_content::retrieval::embedding_models::EmbeddingModelDef;
 use kangentic_shared_types::{
     AgentCapabilities, AnswerCapabilities, AppConfig, KnowledgeGraphAnswerContext,

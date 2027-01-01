@@ -9,7 +9,7 @@ use dioxus::prelude::*;
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, Shared as SharedFuture, join};
 use js_sys::{Promise, Uint8Array};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_common::page;
 use kangentic_ui_hooks::read_as_data_url::read_as_data_url;
 use kangentic_ui_stores_board::Shared;

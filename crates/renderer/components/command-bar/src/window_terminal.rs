@@ -7,9 +7,9 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use dioxus::prelude::use_hook;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::command_terminal::COMMAND_TERMINAL_SLOT_TAKEN_ERROR_NAME;
 use kangentic_shared_domain::sessions::is_live_session_status;
 use kangentic_shared_types::{AppConfig, Session, SessionStatus, SpawnTransientSessionResult};

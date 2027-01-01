@@ -35,8 +35,8 @@ use kangentic_agent_launch::conversation::{
     CallWindow, TranscriptPageRead, TranscriptPageReadRequest,
 };
 use kangentic_analytics::analytics::caught::Caught;
+use kangentic_error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_pty_lifecycle::terminal_submit::InjectionVerifyMode;
-use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_domain::agent::{BackgroundCommandSource, BackgroundCommandSupport};
 use kangentic_shared_types::{
     AgentCapabilities, AgentStartupScreen, ExitSequenceStep, Number, ResumeTranscriptFacts,

@@ -8,13 +8,13 @@ use futures_util::FutureExt as _;
 use futures_util::future::{LocalBoxFuture, ready};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_automations::app::ErrorFacts;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_git_worktrees::local_only_commits::LocalBranch;
 use kangentic_ipc_task_handlers::app::Failure;
 use kangentic_ipc_task_handlers::git_diff::ProbeOptions;
 use kangentic_ipc_task_handlers::session_start::{TaskOpen, TaskStart};
 use kangentic_pr::git_actions::action_target::GitActionError;
 use kangentic_protocol::wire::payloads::StartSessionOutcome;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{GitPendingChangesResult, Number, PRChecks, PrChecksSendResult};
 

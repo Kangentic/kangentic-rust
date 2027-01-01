@@ -8,6 +8,9 @@ use kangentic_agent_common::agent::agent_detector::AgentInfo;
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, CliTargets};
 use kangentic_agent_launch::launch::RemoteFileDeclaration;
 use kangentic_analytics::analytics::caught::{Caught, Facts};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
+use kangentic_error_reporting::refusal::RefusalError;
+use kangentic_error_reporting::user_configuration_error::UserConfigurationError;
 use kangentic_remote_hosts::disk::Disk;
 use kangentic_remote_hosts::error::{ErrorKind, HostError};
 use kangentic_remote_hosts::host_attachments::with_attachments_on_host;
@@ -20,9 +23,6 @@ use kangentic_remote_hosts::remote_launch::{
 };
 use kangentic_remote_link::Later;
 use kangentic_remote_link::error::RemoteError;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
-use kangentic_shared_content::error_reporting::user_configuration_error::UserConfigurationError;
 use tokio_util::sync::CancellationToken;
 
 use super::outside::{LaunchAgent, PulledFiles, StartCli, StartHosts};

@@ -8,6 +8,8 @@ use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_artifacts::artifacts::design_agent::DesignAgents;
+use kangentic_error_reporting::refusal::RefusalError;
+use kangentic_error_reporting::user_configuration_error::UserConfigurationError;
 use kangentic_ipc_handlers::command_terminals::CommandTerminals;
 use kangentic_ipc_helpers::app::Failure;
 use kangentic_ipc_helpers::program_update_sessions::{
@@ -24,8 +26,6 @@ use kangentic_remote_hosts::program_update::{
 };
 use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::RemoteSessionRoute;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
-use kangentic_shared_content::error_reporting::user_configuration_error::UserConfigurationError;
 use kangentic_shared_types::SuspendedBy;
 use kangentic_workflows::service_app::PauseOutcome;
 use tokio::sync::oneshot;

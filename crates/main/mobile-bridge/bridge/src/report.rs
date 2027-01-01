@@ -10,14 +10,14 @@ use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports,
 };
 use kangentic_automations::app::{ErrorFacts, FixedTags};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_ipc_handlers::command_terminals::CommandTerminalStartError;
 use kangentic_mobile_bridge_relay::report::{BridgeReport, BridgeReports, Failure};
 use kangentic_mobile_bridge_relay::transport::relay_client::{RelayClientError, RelayDialError};
 use kangentic_protocol::wire::PayloadError;
 use kangentic_protocol::wire::framing::EncodeError;
 use kangentic_retrieval_index::calls::CallError;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 
 use crate::identity::IdentityError;
 

@@ -14,7 +14,7 @@ paths:
   - "crates/main/core/src/reports.rs"
   - "crates/main/core/src/reports/**"
   - "crates/app/src/screen/reports.rs"
-  - "crates/shared/content/src/error_reporting/**"
+  - "crates/shared/error-reporting/src/**"
   - "**/src/main.rs"
   - "**/src/bin/**"
   - "crates/main/ipc/handlers/src/message_failures.rs"

@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use kangentic_agent_common::files::{EntryKind, Files};
 use kangentic_agent_common::process::NodeError;
 use kangentic_agent_common::shared::map_with_concurrency::map_with_concurrency;
-use kangentic_shared_content::error_reporting::handled_error_copy::{error_code_of, error_name_of};
+use kangentic_error_reporting::handled_error_copy::{error_code_of, error_name_of};
 
 use crate::git::{node_error, on_disk};
 use crate::git_worktree_report::{code_of_error, facts_of};

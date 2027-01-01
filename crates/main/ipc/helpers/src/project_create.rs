@@ -16,11 +16,11 @@ use kangentic_artifacts::artifacts::ArtifactError;
 use kangentic_artifacts::artifacts::first_design_agent::{HostPrograms, choose_first_design_agent};
 use kangentic_artifacts::artifacts::outside as design;
 use kangentic_config::config::{ConfigManager, Values, pick_overridable_subset};
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_i18n::compare_text;
 use kangentic_remote_hosts::host_agent_probe::HostAgentStatus;
 use kangentic_remote_hosts::remote_hosting::RemoteHosting;
 use kangentic_remote_hosts::ssh_host_admin::SshHostAdmin;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::ipc::PROJECT_FOLDER_NOT_WRITABLE_PREFIX;
 use kangentic_shared_types::{

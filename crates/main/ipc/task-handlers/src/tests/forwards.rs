@@ -11,9 +11,9 @@ use kangentic_analytics::analytics::handled_report::{
     ChokepointReporter, ErrorReports, ReportDetails, ReportLevel,
 };
 use kangentic_boards_shared::error::BoardError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_monitor::{ManagedSession, MonitorPeekTracker, MonitorSessions, SessionSignal};
 use kangentic_pop_out::PREWARM_BUILD_DELAY;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, PopOutDescriptor, PopOutKind, SessionEvent, SessionUsage,
 };

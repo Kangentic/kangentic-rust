@@ -6,7 +6,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{Number, SessionResizeResult};
 use kangentic_ui_stores_board::Running;
 use kangentic_ui_utils_text::fit_addon::{

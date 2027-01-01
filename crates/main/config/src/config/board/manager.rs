@@ -22,8 +22,8 @@ use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use kangentic_db_repositories::{FailureLog, RepositoryError};
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::Text;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{BoardServeConfig, ShortcutConfig};
 use parking_lot::{Condvar, Mutex, MutexGuard};
 use tokio::runtime::Handle;

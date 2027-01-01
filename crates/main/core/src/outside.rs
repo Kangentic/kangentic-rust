@@ -18,12 +18,10 @@ use kangentic_artifacts::artifacts::domain_report::MessageReports;
 use kangentic_config::config::FileWatching;
 use kangentic_config::outside::{ErrorReports, HandledReport, ReportLevel, ReportTags};
 use kangentic_db_repositories::{FailureLog, ProjectRoots, SoftAccess};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use kangentic_ipc_handlers::main_thread::MainThread as DeskThread;
 use kangentic_pty_lifecycle::main_thread::MainThread;
 use kangentic_pty_lifecycle::readers::file_watcher::{FileWatcher, FileWatcherOptions};
-use kangentic_shared_content::error_reporting::handled_error_copy::{
-    CaughtError, HandledErrorContexts,
-};
 use kangentic_startup::quit::ShutdownFlag;
 use serde_json::{Map, Value};
 

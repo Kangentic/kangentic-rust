@@ -8,7 +8,7 @@ use std::ops::ControlFlow;
 use std::sync::Arc;
 
 use kangentic_agent_common::files::Files;
-use kangentic_shared_content::error_reporting::handled_error_copy::{
+use kangentic_error_reporting::handled_error_copy::{
     error_code_of, error_name_of, syscall_of, unnamed_errno_of,
 };
 use serde::de::DeserializeOwned;

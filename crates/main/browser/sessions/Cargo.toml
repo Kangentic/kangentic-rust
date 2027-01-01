@@ -62,6 +62,7 @@ jiff.workspace = true
 kangentic-analytics.workspace = true
 kangentic-browser-cdp.workspace = true
 kangentic-browser-pane.workspace = true
+kangentic-error-reporting.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true

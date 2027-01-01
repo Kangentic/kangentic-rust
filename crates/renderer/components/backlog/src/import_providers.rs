@@ -1,8 +1,8 @@
 //! Where tasks can be imported from, and how each place is connected, named and drawn.
 
 use dioxus::prelude::*;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::{Message, msg, t};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     BoardConnectPrefill, ExternalSource, ImportSource, ImportSourceScopeKind, JiraAuthStatusReason,
     OrUnknown,

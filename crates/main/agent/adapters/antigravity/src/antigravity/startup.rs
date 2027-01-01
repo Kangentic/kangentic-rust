@@ -6,7 +6,7 @@ use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::terminal::{
     StartupScreenWords, identify_login_failure, named_startup_screen,
 };
-use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
+use kangentic_error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::AgentStartupScreen;
 
 const STARTUP_SCREENS: [StartupScreenWords<'_>; 3] = [

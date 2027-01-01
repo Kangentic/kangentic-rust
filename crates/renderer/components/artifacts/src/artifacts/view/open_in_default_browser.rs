@@ -1,9 +1,9 @@
 //! A local artifact in the default browser, as a page with no message box.
 
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::artifacts::local_artifacts::{
     latest_version, shown_pdf, version_revision,
 };
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{LocalArtifact, ViewerVersionRef};
 use kangentic_ui_common::messages::OpenExternal;
 use kangentic_ui_stores::Running;
