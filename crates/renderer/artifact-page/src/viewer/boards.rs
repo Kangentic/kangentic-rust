@@ -43,6 +43,8 @@ pub(super) struct BoardFrame<Node> {
     pub heard: Cell<bool>,
     /// Its page has said that it painted.
     pub painted: Cell<bool>,
+    /// Its frame is a pixel too high, so that its page measures itself.
+    pub nudged: Cell<bool>,
 }
 
 /// What a title row's own style holds, so it is written only when it changes.
@@ -271,6 +273,7 @@ impl<P: Page> Viewer<P> {
             loaded: Cell::new(false),
             heard: Cell::new(false),
             painted: Cell::new(false),
+            nudged: Cell::new(false),
         }
     }
 
@@ -491,7 +494,7 @@ impl<P: Page> Viewer<P> {
             }
             let height = entry.page.sizing.get().height;
             self.page
-                .set_style(&entry.page.frame, "height", &px(height));
+                .set_style(&entry.page.frame, "height", &px(entry.page.frame_height()));
             content.height = top + BOARD_HEADER_HEIGHT + height;
         }
         if let Some(beside) = &self.beside {
@@ -500,7 +503,8 @@ impl<P: Page> Viewer<P> {
                 .set_style(&beside.element, "top", &px(CANVAS_PADDING));
             let left = CANVAS_PADDING + width + BOARD_GAP;
             self.page.set_style(&beside.element, "left", &px(left));
-            self.page.set_style(&beside.frame, "height", &px(height));
+            self.page
+                .set_style(&beside.frame, "height", &px(beside.frame_height()));
             content.width += BOARD_GAP + beside.width;
             content.height = js::max(
                 content.height,
@@ -576,7 +580,7 @@ impl<P: Page> Viewer<P> {
     // One version after another.
 
     /// Every frame of the shown version.
-    fn frames(&self) -> impl Iterator<Item = &BoardFrame<P::Node>> {
+    pub(super) fn frames(&self) -> impl Iterator<Item = &BoardFrame<P::Node>> {
         let boards = self.mounted.iter().map(|entry| &entry.page);
         boards.chain(self.beside.as_deref())
     }
@@ -628,6 +632,7 @@ impl<P: Page> Viewer<P> {
     pub(super) fn keep_shown_boards(&mut self) {
         self.mount_generation += 1;
         self.page.stop_timer(Timer::Leaving);
+        self.stop_asking();
         if !self.leaving.is_empty() {
             return;
         }
@@ -721,6 +726,7 @@ impl<P: Page> Viewer<P> {
         if self.drawing.loading.is_empty() {
             self.frames_loaded = true;
             self.mark_laid_out();
+            self.ask_silent_boards();
         } else {
             self.set_state("timed-out");
         }
@@ -898,20 +904,9 @@ impl<P: Page> Viewer<P> {
             return;
         }
         let height = data.get("kngBoardHeight").as_number();
-        let hear = |page: &BoardFrame<P::Node>| {
-            if height.is_some() {
-                page.heard.set(true);
-            }
-            let own_change = data.get("kngOwnChange").is_true();
-            let sizing = accept_board_height(&page.sizing.get(), height, own_change);
-            if let Some(sizing) = sizing {
-                page.sizing.set(sizing);
-            }
-            sizing.is_some()
-        };
         let is_source = |page: &BoardFrame<P::Node>| self.page.is_window_of(source, &page.frame);
         if let Some(beside) = self.beside.clone().filter(|beside| is_source(beside)) {
-            if hear(&beside) {
+            if self.hear_height(&beside, data) {
                 self.lay_out_boards();
             }
             self.mark_laid_out();
@@ -920,7 +915,7 @@ impl<P: Page> Viewer<P> {
         if height.is_some()
             && let Some(leaving) = self.leaving_board(source)
         {
-            hear(&leaving.page);
+            self.hear_height(&leaving.page, data);
             return;
         }
         let Some(index) = self.mounted.iter().position(|entry| is_source(&entry.page)) else {
@@ -934,7 +929,7 @@ impl<P: Page> Viewer<P> {
             }
             return;
         }
-        if hear(&entry.page) {
+        if self.hear_height(&entry.page, data) {
             self.lay_out_boards();
             self.announce_view();
         }
@@ -942,6 +937,22 @@ impl<P: Page> Viewer<P> {
             self.report_still(entry.page.heard.get());
         }
         self.mark_laid_out();
+    }
+
+    /// Whether the board takes another height.
+    fn hear_height(&self, page: &BoardFrame<P::Node>, data: &Loose) -> bool {
+        let height = data.get("kngBoardHeight").as_number();
+        let said = page.said_height(height);
+        let own_change = data.get("kngOwnChange").is_true();
+        let sizing = accept_board_height(&page.sizing.get(), said, own_change);
+        if let Some(sizing) = sizing {
+            page.sizing.set(sizing);
+        }
+        if height.is_some() {
+            page.heard.set(true);
+            self.stop_nudge(page);
+        }
+        sizing.is_some()
     }
 }
 

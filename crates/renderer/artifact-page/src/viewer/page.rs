@@ -57,6 +57,8 @@ pub enum Timer {
     Digests(u32),
     /// A picture's board has had its time to say its height.
     StillHeight,
+    /// The boards that said no height are asked once more.
+    SilentBoards,
 }
 
 /// A file the viewer fetches.

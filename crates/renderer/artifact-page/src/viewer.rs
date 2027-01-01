@@ -21,6 +21,7 @@ mod place;
 mod queue;
 mod requests;
 mod show;
+mod silent;
 mod still;
 mod tip;
 
@@ -149,6 +150,8 @@ pub struct Viewer<P: Page> {
     mount_generation: u32,
     drawing: Drawing<P::Node>,
     frames_loaded: bool,
+    /// How often the boards that said no height are still asked.
+    ask_turns: u32,
     /// The boards are hidden until they are drawn.
     waiting: bool,
     picture: Option<P::Node>,
@@ -242,6 +245,7 @@ impl<P: Page> Viewer<P> {
             mount_generation: 0,
             drawing: Drawing::default(),
             frames_loaded: false,
+            ask_turns: 0,
             waiting: false,
             picture: None,
             next_picture: None,
@@ -367,6 +371,7 @@ impl<P: Page> Viewer<P> {
             Timer::Leaving => self.boards_drawn(),
             Timer::Digests(generation) => self.finish_show(generation),
             Timer::StillHeight => self.report_still(true),
+            Timer::SilentBoards => self.ask_once_more(),
         }
     }
 }
