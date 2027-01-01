@@ -87,7 +87,7 @@ In `crates/main/git/worktrees/src/worktree_manager/tests.rs`.
 `a_checkout_that_has_to_be_clean_fails_when_the_hook_changed_a_file`,
 `a_worktree_git_does_not_know_or_that_is_locked_is_only_a_part`.
 
-`crates/main/ipc/helpers/src/tests/task_git.rs` plays how a task gets its worktree and branch
+`crates/main/ipc/lifecycle/src/tests/task_git.rs` plays how a task gets its worktree and branch
 (`replays_how_a_task_gets_its_worktree_and_branch`).
 
 ## Spare worktrees (`spare_worktree/tests.rs`)
@@ -105,7 +105,7 @@ In `crates/main/git/worktrees/src/worktree_manager/tests.rs`.
 - `a_record_that_is_not_whole_is_none`, `a_spare_that_stays_frees_its_branch`,
   `a_claim_that_is_called_off_during_the_fetch_leaves_the_spare_for_the_next`
 
-`task_git.rs` in `ipc/helpers` adds `a_project_without_a_script_takes_a_spare_too`.
+`task_git.rs` in `ipc/lifecycle` adds `a_project_without_a_script_takes_a_spare_too`.
 
 ## Removal
 
@@ -130,7 +130,7 @@ In `crates/main/git/worktrees/src/removal/worktree_removal/tests.rs`:
 open (`worktrees_of_finished_tasks_are_removed_again`, `orphaned_worktrees_are_told_apart`,
 `tasks_in_to_do_are_reset`).
 
-`crates/main/ipc/helpers/src/tests/task_cleanup.rs` plays the end of a task, the removal of its worktree
+`crates/main/ipc/lifecycle/src/tests/task_cleanup.rs` plays the end of a task, the removal of its worktree
 included (`replays_the_end_of_a_task`).
 
 ## Git queue (`git_queue.rs`)

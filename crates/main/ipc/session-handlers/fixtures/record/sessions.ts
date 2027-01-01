@@ -40,7 +40,7 @@ import { registerWorkflowSessionRefresh } from '../../../../../../src/main/workf
 import { deepMergeConfig } from '../../../../../../src/shared/config/object-utils';
 import { RefusalError } from '../../../../../../src/shared/error-reporting/refusal';
 import { DEFAULT_CONFIG, type AppConfig, type Session, type Task } from '../../../../../../src/shared/types';
-import { closeDatabase, contextOf, Fake, openDatabases, replace, reportsTo, type World } from '../../../helpers/fixtures/record/world';
+import { closeDatabase, contextOf, Fake, openDatabases, replace, reportsTo, type World } from '../../../lifecycle/fixtures/record/world';
 import { scenarios, type Call, type Log } from '../../../../automations/fixtures/record/steps';
 import { EXECUTING, PLANNING, session as record, task } from '../../../../db/repositories/fixtures/record/harness';
 import { Messages, provideElectron } from '../../../task-handlers/fixtures/record/messages';

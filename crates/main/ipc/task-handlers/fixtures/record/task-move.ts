@@ -61,7 +61,7 @@ import { readWorkflowPromptFacts } from '../../../../../../src/main/workflows/wo
 import { isUnderWorkflowRecovery } from '../../../../../../src/main/workflows/workflow-recovery-state';
 import { pauseForReopen, undoReopen } from '../../../../../../src/main/workflows/workflow-reopen';
 import type { ConversationExpiredNotice, Project, Session, Swimlane, Task } from '../../../../../../src/shared/types';
-import { closeDatabase, contextOf, Fake, openDatabases, replace, reportsTo, type World } from '../../../helpers/fixtures/record/world';
+import { closeDatabase, contextOf, Fake, openDatabases, replace, reportsTo, type World } from '../../../lifecycle/fixtures/record/world';
 import { scenarios, textOf, type Call, type Log, type Methods } from '../../../../automations/fixtures/record/steps';
 import { CODE_REVIEW, DONE, EXECUTING, PLANNING, row, session as record, task, TO_DO } from '../../../../db/repositories/fixtures/record/harness';
 import { Messages } from './messages';

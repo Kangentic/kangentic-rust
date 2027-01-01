@@ -17,7 +17,7 @@ import * as handlers from '../../../../../../src/main/ipc/handlers/local-artifac
 import { withTaskLock } from '../../../../../../src/main/ipc/task-lifecycle-lock';
 import { broadcast } from '../../../../../../src/main/pop-out/window-broadcast';
 import type { LocalArtifact } from '../../../../../../src/shared/types';
-import { contextOf, Fake, openDatabases, replace, type World } from '../../../helpers/fixtures/record/world';
+import { contextOf, Fake, openDatabases, replace, type World } from '../../../lifecycle/fixtures/record/world';
 import { scenarios, type Call, type Log } from '../../../../automations/fixtures/record/steps';
 import { task } from '../../../../db/repositories/fixtures/record/harness';
 import { Messages, provideElectron, type Page } from './messages';

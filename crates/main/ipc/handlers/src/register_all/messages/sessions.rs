@@ -4,8 +4,8 @@ use std::fmt;
 use std::rc::Rc;
 
 use kangentic_error_reporting::refusal::RefusalError;
-use kangentic_ipc_helpers::files::session_file_delivery::SessionFiles;
-use kangentic_ipc_helpers::tasks::task_report::{TaskReportReadOptions, TaskReports};
+use kangentic_ipc_lifecycle::files::session_file_delivery::SessionFiles;
+use kangentic_ipc_lifecycle::tasks::task_report::{TaskReportReadOptions, TaskReports};
 use kangentic_ipc_session_handlers::sessions::AppSessions;
 use kangentic_ipc_session_handlers::shell_pane::ShellPaneMessages;
 use kangentic_ipc_session_handlers::task_archive::TaskArchiveMessages;

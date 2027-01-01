@@ -9,7 +9,7 @@ import { GitReadPriority, viaGitRead } from '../../../../../../src/main/git/git-
 import { remoteGitRunnerFor } from '../../../../../../src/main/git/remote-git';
 import * as churn from '../../../../../../src/main/ipc/handlers/git-stats-capture';
 import type { Task } from '../../../../../../src/shared/types';
-import { contextOf, Fake, openDatabases, replace, type World } from '../../../helpers/fixtures/record/world';
+import { contextOf, Fake, openDatabases, replace, type World } from '../../../lifecycle/fixtures/record/world';
 import { scenarios, type Call, type Log } from '../../../../automations/fixtures/record/steps';
 import { row, session as sessionRow, task as taskRow } from '../../../../db/repositories/fixtures/record/harness';
 import { task } from '../../../../transition-engine/engine/fixtures/recordings/rows';

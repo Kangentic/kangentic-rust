@@ -10,7 +10,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_git_core::process::git_detector::GitInfo;
 use kangentic_git_worktrees::WorktreeError;
-use kangentic_ipc_helpers::files::clipboard_image::{
+use kangentic_ipc_lifecycle::files::clipboard_image::{
     Clipboard, ClipboardEntry, PastedImages, Picture,
 };
 use kangentic_ipc_session_handlers::system::clipboard::{ClipboardMessages, ClipboardText};

@@ -7,7 +7,7 @@ use kangentic_agent_launch::prompt::escape_xml;
 use kangentic_browser_sessions::pane::annotation_drafts::{
     is_annotation_capture_id, is_annotation_item,
 };
-use kangentic_ipc_helpers::files::session_captures::PayloadRules;
+use kangentic_ipc_lifecycle::files::session_captures::PayloadRules;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     BrowserAnnotationItem, BrowserAnnotationSendInput, BrowserAnnotationStroke,
@@ -153,7 +153,7 @@ pub fn is_cross_drive_path(relative_path: &str) -> bool {
     }
 }
 
-/// The two checks, for `kangentic-ipc-helpers`.
+/// The two checks, for `kangentic-ipc-lifecycle`.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CaptureRules;
 

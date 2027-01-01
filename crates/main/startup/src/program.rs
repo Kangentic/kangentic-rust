@@ -95,7 +95,7 @@ pub enum ProgramError {
     #[error("Graphics acceleration could not be saved")]
     AccelerationNotSaved,
     #[error("{0}")]
-    Language(kangentic_ipc_helpers::app::Failure),
+    Language(kangentic_ipc_lifecycle::app::Failure),
     #[error("{0}")]
     Restart(StepError),
 }

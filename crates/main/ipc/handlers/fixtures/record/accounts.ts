@@ -28,7 +28,7 @@ import { childProcessEnv } from '../../../../../../src/main/shared/child-env';
 import { spawnOffMainPty } from '../../../../../../src/main/utility-process/off-main-pty';
 import { restartWorkflowAgentOn } from '../../../../../../src/main/workflows/workflow-agent';
 import type { Session, SessionEvent } from '../../../../../../src/shared/types';
-import { contextOf, Fake, openDatabases, replace, type World } from '../../../helpers/fixtures/record/world';
+import { contextOf, Fake, openDatabases, replace, type World } from '../../../lifecycle/fixtures/record/world';
 import { scenarios, type Call, type Log } from '../../../../automations/fixtures/record/steps';
 import { provideElectron } from './electron';
 import { usage } from './metrics';

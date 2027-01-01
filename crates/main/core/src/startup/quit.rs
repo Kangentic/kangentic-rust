@@ -20,7 +20,7 @@ use kangentic_config::disk::LocalDisk;
 use kangentic_database::SystemStamps;
 use kangentic_git_worktrees::create::spare_worktree::SpareWorktreePool;
 use kangentic_ipc_handlers::sessions::session_metrics::SessionMetrics;
-use kangentic_ipc_helpers::app::OpenProject as _;
+use kangentic_ipc_lifecycle::app::OpenProject as _;
 use kangentic_ipc_task_handlers::search::AnswerSessions;
 use kangentic_pty_sessions::manager::PtyKillReport;
 use kangentic_pty_sessions::reports::abandoned::record_abandoned_launches;

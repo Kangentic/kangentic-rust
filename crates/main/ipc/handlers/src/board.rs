@@ -19,11 +19,11 @@ use kangentic_db_repositories::{AUTOMATION_RUNS_LISTED, NewAttachment, SwimlaneP
 use kangentic_diagnostics::logs::project_log::{ProjectLogTarget, run_with_project_log};
 use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_i18n::language;
-use kangentic_ipc_helpers::automations::automation_run_again::AutomationsAgain;
-use kangentic_ipc_helpers::projects::project_create::ProjectOverrides;
-use kangentic_ipc_helpers::projects::project_repos::ProjectRepos;
-use kangentic_ipc_helpers::tasks::task_profile::BoardProfileList;
-use kangentic_ipc_helpers::tasks::task_write_announce::{
+use kangentic_ipc_lifecycle::automations::automation_run_again::AutomationsAgain;
+use kangentic_ipc_lifecycle::projects::project_create::ProjectOverrides;
+use kangentic_ipc_lifecycle::projects::project_repos::ProjectRepos;
+use kangentic_ipc_lifecycle::tasks::task_profile::BoardProfileList;
+use kangentic_ipc_lifecycle::tasks::task_write_announce::{
     SenderPage, TaskBoardChange, TaskWriteAnnouncer,
 };
 use kangentic_protocol::events::event::BoardChange;

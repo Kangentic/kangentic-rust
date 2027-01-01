@@ -43,7 +43,7 @@ use kangentic_agent_launch::conversation::TranscriptTailCache;
 use kangentic_agent_warp::WarpAdapter;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_ipc_handlers::command_terminals::TerminalAgent as _;
-use kangentic_ipc_helpers::app::{Agents, ServiceAgent as _};
+use kangentic_ipc_lifecycle::app::{Agents, ServiceAgent as _};
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_pty_lifecycle::readers::session_history_reader::{HistoryLookup, HistoryRead};
 use kangentic_pty_sessions::agent::{BackgroundMove, Conversation, SessionAgent};

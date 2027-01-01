@@ -16,7 +16,7 @@ use kangentic_agent_launch::launch::{
 };
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_ipc_handlers::command_terminals::TerminalAgent;
-use kangentic_ipc_helpers::app::{BackgroundStop, BackgroundStopper, ServiceAgent};
+use kangentic_ipc_lifecycle::app::{BackgroundStop, BackgroundStopper, ServiceAgent};
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_pty_sessions::agent as sessions;
 use kangentic_shared_types::{

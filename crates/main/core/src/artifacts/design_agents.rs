@@ -28,7 +28,7 @@ use kangentic_design_serve::DesignServes;
 use kangentic_design_serve::app_deps::{DesignServeApp, register_design_serve};
 use kangentic_ipc_handlers::browser::browser_payload::CaptureRules;
 use kangentic_ipc_handlers::register_all::ipc_context::IpcContext;
-use kangentic_ipc_helpers::files::session_file_delivery::SessionFiles;
+use kangentic_ipc_lifecycle::files::session_file_delivery::SessionFiles;
 use kangentic_ipc_session_handlers::app_thread::app_thread;
 use kangentic_pty_lifecycle::lifecycle::agent_output_tracker::AGENT_READY_CEILING_MS;
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent, Subscription};

@@ -7,13 +7,13 @@ use std::sync::Arc;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::shared::abort_utils::AbortError;
-use kangentic_ipc_helpers::agents::resume_miss::{
+use kangentic_ipc_lifecycle::agents::resume_miss::{
     FailedResume, LaunchOutputs, ResumeMissOutcome, ResumeMisses,
 };
-use kangentic_ipc_helpers::agents::spawn_failure::SpawnFailureStep;
-use kangentic_ipc_helpers::app::{Agents, Failure};
-use kangentic_ipc_helpers::projects::pending_conversation_expired::PendingConversationExpired;
-use kangentic_ipc_helpers::worktrees::task_git::notices::SpawnNotices;
+use kangentic_ipc_lifecycle::agents::spawn_failure::SpawnFailureStep;
+use kangentic_ipc_lifecycle::app::{Agents, Failure};
+use kangentic_ipc_lifecycle::projects::pending_conversation_expired::PendingConversationExpired;
+use kangentic_ipc_lifecycle::worktrees::task_git::notices::SpawnNotices;
 use kangentic_shared_types::{LaunchStartPath, Task};
 use kangentic_transition_engine::sessions::session_disk::SessionDisk;
 use serde_json::json;
@@ -40,7 +40,7 @@ impl LaunchOutputs for Missing {
 struct NoAgents;
 
 impl Agents for NoAgents {
-    fn get(&self, _: &str) -> Option<Rc<dyn kangentic_ipc_helpers::app::ServiceAgent>> {
+    fn get(&self, _: &str) -> Option<Rc<dyn kangentic_ipc_lifecycle::app::ServiceAgent>> {
         None
     }
 
@@ -102,7 +102,7 @@ fn a_start_from_the_board_that_failed_is_told_on_the_card_of_its_project() {
         expired: Rc::new(PendingConversationExpired::default()),
         warned: RefCell::default(),
     };
-    let recorded = concat!(env!("CARGO_MANIFEST_DIR"), "/../helpers");
+    let recorded = concat!(env!("CARGO_MANIFEST_DIR"), "/../lifecycle");
     let task: Task = kangentic_port_fixtures::load(recorded, "running-work")[0].argument(0);
 
     StartNotices::blocked(

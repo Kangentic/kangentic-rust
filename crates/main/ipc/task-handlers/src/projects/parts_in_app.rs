@@ -16,7 +16,7 @@ use kangentic_config::databases::Databases;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{DevPortListeners, FailureLog, SshHostRepository};
 use kangentic_git_worktrees::git::git_fetch_scheduler::GitFetchScheduler;
-use kangentic_ipc_helpers::projects::project_setup::ensure_local_ignores;
+use kangentic_ipc_lifecycle::projects::project_setup::ensure_local_ignores;
 use kangentic_pr::refresh_scheduler::PrRefreshScheduler;
 use kangentic_remote_hosts::hosting::remote_host_service::EndSessions;
 use kangentic_remote_hosts::hosting::remote_hosting::RemoteHosting;

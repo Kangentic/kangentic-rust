@@ -37,8 +37,8 @@ use kangentic_git_worktrees::worktrees::DirectoryMoves as _;
 use kangentic_ipc_handlers::register_all::answers::connect_hosts;
 use kangentic_ipc_handlers::register_all::messages::{Answering, Answers};
 use kangentic_ipc_handlers::sessions::session_reconcile::SessionReconcile;
-use kangentic_ipc_helpers::agents::program_update_sessions::{AppWork, ProgramUpdateSessions};
-use kangentic_ipc_helpers::app::Failure;
+use kangentic_ipc_lifecycle::agents::program_update_sessions::{AppWork, ProgramUpdateSessions};
+use kangentic_ipc_lifecycle::app::Failure;
 use kangentic_ipc_session_handlers::app_thread::{AppThread, AppThreadJobs, app_thread};
 use kangentic_ipc_session_handlers::ssh_hosts::{
     AppHostProjects, HostProjects, remote_projects_root, remove_home_mirrors,

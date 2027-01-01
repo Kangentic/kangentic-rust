@@ -31,14 +31,14 @@ use kangentic_ipc_handlers::register_all::ipc_context::{AppWindow, IpcContext};
 use kangentic_ipc_handlers::register_all::messages::caught;
 use kangentic_ipc_handlers::register_all::send_to_renderer::Renderer;
 use kangentic_ipc_handlers::tasks::task_lifecycle_lock::TaskLifecycleLocks;
-use kangentic_ipc_helpers::agents::agent_spawn::OpenBoard;
-use kangentic_ipc_helpers::app::{AppState, Failure, MainWindow, OpenProject};
-use kangentic_ipc_helpers::projects::pending_conversation_expired::PendingConversationExpired;
-use kangentic_ipc_helpers::projects::project_repos::ProjectRepos;
-use kangentic_ipc_helpers::tasks::task_write_announce::{
+use kangentic_ipc_lifecycle::agents::agent_spawn::OpenBoard;
+use kangentic_ipc_lifecycle::app::{AppState, Failure, MainWindow, OpenProject};
+use kangentic_ipc_lifecycle::projects::pending_conversation_expired::PendingConversationExpired;
+use kangentic_ipc_lifecycle::projects::project_repos::ProjectRepos;
+use kangentic_ipc_lifecycle::tasks::task_write_announce::{
     BoardEvents, TaskBoardChange, TaskWriteAnnouncer,
 };
-use kangentic_ipc_helpers::worktrees::default_base_branch::resolve_project_default_base_branch;
+use kangentic_ipc_lifecycle::worktrees::default_base_branch::resolve_project_default_base_branch;
 use kangentic_ipc_session_handlers::task_parts::BulkDeletePage;
 use kangentic_ipc_task_handlers::projects::{ProjectWindow, ShownProject};
 use kangentic_ipc_task_handlers::sessions::session_resume_controllers::ResumesInFlight;

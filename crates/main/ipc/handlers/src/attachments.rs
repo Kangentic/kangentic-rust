@@ -9,7 +9,7 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::Files;
 use kangentic_error_reporting::refusal::RefusalError;
-use kangentic_ipc_helpers::files::open_path::PathOpener;
+use kangentic_ipc_lifecycle::files::open_path::PathOpener;
 use kangentic_shared_domain::js;
 
 use crate::app::Failure;

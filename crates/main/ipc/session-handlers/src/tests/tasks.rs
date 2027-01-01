@@ -17,15 +17,15 @@ use kangentic_git_core::process::fetch_throttle::{
     FetchFailureReason, FetchIfStaleOutcome, FetchedBranch,
 };
 use kangentic_git_core::process::git_client::{GitFileStatus, GitStatusSummary};
-use kangentic_ipc_helpers::agents::agent_spawn::SpawnRequest;
-use kangentic_ipc_helpers::agents::spawn_failure::{LaunchReports, PreflightFailure};
-use kangentic_ipc_helpers::cleanup::task_delete::{AskedTaskIds, WorkflowNews};
-use kangentic_ipc_helpers::projects::pending_conversation_expired::PendingConversationExpired;
-use kangentic_ipc_helpers::tasks::task_profile::BoardProfileList;
-use kangentic_ipc_helpers::tasks::task_write_announce::BoardEvents;
-use kangentic_ipc_helpers::worktrees::task_git::SharedTask;
-use kangentic_ipc_helpers::worktrees::task_git::notices::SpawnNotices;
-use kangentic_ipc_helpers::worktrees::task_git::outside::{Held, OnProgress};
+use kangentic_ipc_lifecycle::agents::agent_spawn::SpawnRequest;
+use kangentic_ipc_lifecycle::agents::spawn_failure::{LaunchReports, PreflightFailure};
+use kangentic_ipc_lifecycle::cleanup::task_delete::{AskedTaskIds, WorkflowNews};
+use kangentic_ipc_lifecycle::projects::pending_conversation_expired::PendingConversationExpired;
+use kangentic_ipc_lifecycle::tasks::task_profile::BoardProfileList;
+use kangentic_ipc_lifecycle::tasks::task_write_announce::BoardEvents;
+use kangentic_ipc_lifecycle::worktrees::task_git::SharedTask;
+use kangentic_ipc_lifecycle::worktrees::task_git::notices::SpawnNotices;
+use kangentic_ipc_lifecycle::worktrees::task_git::outside::{Held, OnProgress};
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{
     ActivityState, BoardProfile, ResolveIssueLinkResult, Task, TaskArtifact, TaskArtifactSource,

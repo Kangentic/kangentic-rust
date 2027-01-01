@@ -43,7 +43,7 @@ mod workflow_app;
 mod workflow_parts;
 mod worktrees;
 #[expect(dead_code, reason = "other crates use more of it")]
-#[path = "../../helpers/src/tests/world.rs"]
+#[path = "../../lifecycle/src/tests/world.rs"]
 mod world;
 
 use kangentic_port_fixtures::Case;

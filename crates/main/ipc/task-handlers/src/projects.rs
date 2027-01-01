@@ -13,7 +13,7 @@ mod recover_in_app;
 
 // The tests share stand-ins with this crate, which look for it here.
 #[cfg(test)]
-pub(crate) use kangentic_ipc_helpers::projects::project_repos;
+pub(crate) use kangentic_ipc_lifecycle::projects::project_repos;
 
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -29,16 +29,16 @@ use kangentic_config::config::Translate;
 use kangentic_config::databases::{SoftDatabase, SoftlyOptions};
 use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_git_core::process::git_checks::EnsureGitRepoResult;
-use kangentic_ipc_helpers::projects::hide_project::{ProjectWork, PullRequestRefresh};
-use kangentic_ipc_helpers::projects::pending_conversation_expired::PendingConversationExpired;
-use kangentic_ipc_helpers::projects::project_create::{
+use kangentic_ipc_lifecycle::projects::hide_project::{ProjectWork, PullRequestRefresh};
+use kangentic_ipc_lifecycle::projects::pending_conversation_expired::PendingConversationExpired;
+use kangentic_ipc_lifecycle::projects::project_create::{
     ProjectCreation, ProjectMcpConfig, find_project_at_path,
 };
-use kangentic_ipc_helpers::projects::project_entry_search::ProjectEntrySearch;
-use kangentic_ipc_helpers::projects::project_folder_removal::{
+use kangentic_ipc_lifecycle::projects::project_entry_search::ProjectEntrySearch;
+use kangentic_ipc_lifecycle::projects::project_folder_removal::{
     ProjectDeletions, ProjectFolderRemover, SentReports,
 };
-use kangentic_ipc_helpers::tasks::task_windows::TaskWindows;
+use kangentic_ipc_lifecycle::tasks::task_windows::TaskWindows;
 use kangentic_shared_types::{
     Project, ProjectCreateInput, ProjectEnsureGitResult, ProjectGroup, ProjectPathProbe,
     ProjectRelocateOptions, ProjectRelocateResult, ProjectSearchEntriesInput,

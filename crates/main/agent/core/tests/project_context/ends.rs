@@ -11,7 +11,7 @@ use kangentic_agent_commands::app::{
 use kangentic_agent_core::project_context::{ContextError, TaskEnds, TaskServices, WorktreeEnds};
 use kangentic_automations::stop_script::TerminalStopTask;
 use kangentic_git_worktrees::removal::worktree_removal::WorktreeRemovalOptions;
-use kangentic_ipc_helpers::cleanup::task_delete::TaskArtifacts;
+use kangentic_ipc_lifecycle::cleanup::task_delete::TaskArtifacts;
 use kangentic_shared_domain::sessions::RunGroup;
 use kangentic_shared_types::{AutomationRunAgainResult, Task, TaskReport};
 use serde_json::{Value, json};
@@ -225,7 +225,7 @@ impl TaskServices for World {
         self.step(question, |text| report_that_says(&text))
     }
 
-    /// The real one looks for the agent last, which `ipc-helpers` proves. The recording has the order of its
+    /// The real one looks for the agent last, which `ipc-lifecycle` proves. The recording has the order of its
     /// stand-in.
     fn running_work<'a>(
         &'a self,

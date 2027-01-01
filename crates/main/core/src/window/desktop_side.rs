@@ -19,8 +19,8 @@ use kangentic_ipc_handlers::notifications::design_agent_hold::DesignAgentHold;
 use kangentic_ipc_handlers::notifications::desktop_notifier::{
     DesktopNotifier, DesktopNotifierParts, NoticeApp,
 };
-use kangentic_ipc_helpers::app::{Failure, OpenProject as _};
-use kangentic_ipc_helpers::files::clipboard_image::PastedImages;
+use kangentic_ipc_lifecycle::app::{Failure, OpenProject as _};
+use kangentic_ipc_lifecycle::files::clipboard_image::PastedImages;
 use kangentic_ipc_session_handlers::system::clipboard::ClipboardMessages;
 use kangentic_ipc_session_handlers::system::dialogs::DialogMessages;
 use kangentic_ipc_session_handlers::system::notifications::{AppEventSounds, NotificationMessages};

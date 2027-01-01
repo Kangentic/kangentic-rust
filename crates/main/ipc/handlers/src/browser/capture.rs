@@ -15,7 +15,7 @@ use kangentic_automations::held_messages::AGENT_STARTING_REFUSAL;
 use kangentic_automations::turn_end::turn_app::PasteOptions;
 use kangentic_browser_sessions::pane::annotation_drafts::annotation_capture_path;
 use kangentic_error_reporting::refusal::RefusalError;
-use kangentic_ipc_helpers::files::session_captures::{path_for_agent, session_capture_dir};
+use kangentic_ipc_lifecycle::files::session_captures::{path_for_agent, session_capture_dir};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{BrowserCaptureAndSendResult, BrowserCaptureInput};
 use serde_json::Value;

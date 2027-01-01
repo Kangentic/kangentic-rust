@@ -14,7 +14,7 @@ import { graphService } from '../../../../../../src/main/retrieval/graph-facade'
 import { retrievalClient, RetrievalUnavailableError } from '../../../../../../src/main/retrieval/retrieval-client';
 import { retrievalService } from '../../../../../../src/main/retrieval/retrieval-service';
 import { runSearchEverything, type SearchEverythingInput } from '../../../../../../src/main/search/search-core';
-import { contextOf, Fake, openDatabases, replace, type World } from '../../../helpers/fixtures/record/world';
+import { contextOf, Fake, openDatabases, replace, type World } from '../../../lifecycle/fixtures/record/world';
 import { scenarios, type Call, type Log } from '../../../../automations/fixtures/record/steps';
 import { Messages } from './messages';
 

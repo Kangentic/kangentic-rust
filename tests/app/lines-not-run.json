@@ -1743,14 +1743,14 @@
     "reason": "The arm for a later reap that never ran: task_reap::hold_outcome_after_reap answers only done, failed or none due."
   },
   {
-    "file": "crates/main/ipc/helpers/src/files/session_file_delivery.rs",
+    "file": "crates/main/ipc/lifecycle/src/files/session_file_delivery.rs",
     "function": "SessionFiles::deliver_to",
     "kind": "library",
     "most": 8,
     "reason": "The function around an async closure has no counter of its own. keeps_the_files_the_host_took and several_files_share_one_copy_to_the_host of tests/session_files.rs run both ways through it."
   },
   {
-    "file": "crates/main/ipc/helpers/src/files/session_file_delivery.rs",
+    "file": "crates/main/ipc/lifecycle/src/files/session_file_delivery.rs",
     "function": "SessionFiles::copy_to_host",
     "kind": "cannot-happen",
     "most": 1,
@@ -2121,35 +2121,35 @@
     "reason": "The body of an async block and of the async closure in it, which the counter does not give a count of their own. src/tests/system.rs#a_sound_is_taken_from_the_chosen_file runs it: the chosen file is copied, and a dialog that fails is told."
   },
   {
-    "file": "crates/main/ipc/helpers/src/cleanup/task_cleanup/retries.rs",
+    "file": "crates/main/ipc/lifecycle/src/cleanup/task_cleanup/retries.rs",
     "function": "Schedule::arm",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "A schedule is armed at step 0 only with steps, and a later step only when it is not the last one, so the step is always there."
   },
   {
-    "file": "crates/main/ipc/helpers/src/cleanup/task_cleanup/background_stops.rs",
+    "file": "crates/main/ipc/lifecycle/src/cleanup/task_cleanup/background_stops.rs",
     "function": "TaskCleanup::stops_of",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The project was opened only when its database is open, and nothing runs between that check and this one that could close it."
   },
   {
-    "file": "crates/main/ipc/helpers/src/cleanup/task_cleanup/removed_worktrees.rs",
+    "file": "crates/main/ipc/lifecycle/src/cleanup/task_cleanup/removed_worktrees.rs",
     "function": "RemovedWorktrees::notify_removed",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The names come from the registry that is asked for them, and it has an agent for every name it lists."
   },
   {
-    "file": "crates/main/ipc/helpers/src/cleanup/task_cleanup/removed_worktrees.rs",
+    "file": "crates/main/ipc/lifecycle/src/cleanup/task_cleanup/removed_worktrees.rs",
     "function": "RemovedWorktrees::sweep_removed_folder_trust",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The names come from the registry that is asked for them, and it has an agent for every name it lists."
   },
   {
-    "file": "crates/main/ipc/helpers/src/automations/automation_run_again.rs",
+    "file": "crates/main/ipc/lifecycle/src/automations/automation_run_again.rs",
     "function": "AutomationsAgain::execute",
     "kind": "cannot-happen",
     "most": 1,
@@ -6104,14 +6104,14 @@
     "reason": "Only a process that opens and then does not give its command line gets here."
   },
   {
-    "file": "crates/main/ipc/helpers/src/command_terminals/command_terminal_history.rs",
+    "file": "crates/main/ipc/lifecycle/src/command_terminals/command_terminal_history.rs",
     "function": "CommandTerminalHistory::write_first_prompt",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The return for a terminal that is not held. One caller has just put it in the list, and what it calls in between asks about the session or writes to the database, neither of which takes it out. The other asks for it on the line before."
   },
   {
-    "file": "crates/main/ipc/helpers/src/agents/agent_spawn/engine.rs",
+    "file": "crates/main/ipc/lifecycle/src/agents/agent_spawn/engine.rs",
     "function": "RowRunner::apply_parked_revision",
     "kind": "cannot-happen",
     "most": 3,
@@ -6426,49 +6426,49 @@
     "reason": "The id was taken from the sessions just before. A session whose terminal has ended forgets itself and no other one."
   },
   {
-    "file": "crates/main/ipc/helpers/src/agents/agent_spawn/run.rs",
+    "file": "crates/main/ipc/lifecycle/src/agents/agent_spawn/run.rs",
     "function": "SpawnRun::message_to",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The failure of the look for a paste verifier. It reads the sessions of the task, which the same start has just read without a wait that could change the database."
   },
   {
-    "file": "crates/main/ipc/helpers/src/agents/agent_spawn/run.rs",
+    "file": "crates/main/ipc/lifecycle/src/agents/agent_spawn/run.rs",
     "function": "SpawnRun::deliver",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The guard against a suppressed message, which the original has too. With messages suppressed the rows of the column leave out their message, and no message of the task is set."
   },
   {
-    "file": "crates/main/ipc/helpers/src/agents/agent_spawn/run.rs",
+    "file": "crates/main/ipc/lifecycle/src/agents/agent_spawn/run.rs",
     "function": "SpawnRun::deliver_remainder",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The place an error would leave through. Both closures handed in answer Ok, so there is none to carry."
   },
   {
-    "file": "crates/main/ipc/helpers/src/agents/agent_spawn/handoff.rs",
+    "file": "crates/main/ipc/lifecycle/src/agents/agent_spawn/handoff.rs",
     "function": "SpawnRun::finish_handoff",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The arm for a task with no session record. It runs after a start, which has written one."
   },
   {
-    "file": "crates/main/ipc/helpers/src/worktrees/task_git/drift.rs",
+    "file": "crates/main/ipc/lifecycle/src/worktrees/task_git/drift.rs",
     "function": "TaskGit::note_commits_behind",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The return for a task without a worktree. The count runs only for a reused worktree, which git-worktrees answers only for a task that has a path. The original takes the path for granted there."
   },
   {
-    "file": "crates/main/ipc/helpers/src/command_terminals/command_terminal_history.rs",
+    "file": "crates/main/ipc/lifecycle/src/command_terminals/command_terminal_history.rs",
     "function": "CommandTerminalHistory::on_session_changed",
     "kind": "cannot-happen",
     "most": 1,
     "reason": "The return after the history is disposed. Disposing drops the listeners first, so nothing calls this afterwards."
   },
   {
-    "file": "crates/main/ipc/helpers/src/command_terminals/command_terminal_history.rs",
+    "file": "crates/main/ipc/lifecycle/src/command_terminals/command_terminal_history.rs",
     "function": "CommandTerminalHistory::on_agent_session_id",
     "kind": "cannot-happen",
     "most": 1,

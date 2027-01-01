@@ -23,7 +23,7 @@ use kangentic_diagnostics::install::{Diagnostics, DiagnosticsOptions};
 use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
 use kangentic_diagnostics::logs::log_mirror::print_to_terminal;
 use kangentic_diagnostics::memory::host_memory::{HostMemory, SystemHostMemory};
-use kangentic_ipc_helpers::app::OpenProject as _;
+use kangentic_ipc_lifecycle::app::OpenProject as _;
 use kangentic_run_guard::{RunGuard, TestBox};
 use kangentic_shared_types::CrashRecordVersions;
 use kangentic_startup::quit::ShutdownFlag;

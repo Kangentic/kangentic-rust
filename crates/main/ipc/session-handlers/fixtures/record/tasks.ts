@@ -32,7 +32,7 @@ import { checkWorkflowMove, isReopenMove, taskHoldRefusal } from '../../../../..
 import { pauseForReopen, undoReopen } from '../../../../../../src/main/workflows/workflow-reopen';
 import { wakeWorkflowEngine } from '../../../../../../src/main/workflows/workflow-wake';
 import type { Swimlane, Task, TaskArtifact } from '../../../../../../src/shared/types';
-import { closeDatabase, contextOf, Fake, openDatabases, replace, type World } from '../../../helpers/fixtures/record/world';
+import { closeDatabase, contextOf, Fake, openDatabases, replace, type World } from '../../../lifecycle/fixtures/record/world';
 import { scenarios, type Call, type Log, type Methods } from '../../../../automations/fixtures/record/steps';
 import { DONE, EXECUTING, id, PLANNING, row, session as sessionRow, task, TO_DO } from '../../../../db/repositories/fixtures/record/harness';
 import { Messages, type Page } from '../../../task-handlers/fixtures/record/messages';

@@ -11,7 +11,7 @@ use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{
     DevPortListeners, FailureLog, ProjectRepository, ProjectRoots, RepositoryError,
 };
-use kangentic_ipc_helpers::worktrees::default_base_branch::resolve_project_default_base_branch;
+use kangentic_ipc_lifecycle::worktrees::default_base_branch::resolve_project_default_base_branch;
 use kangentic_retrieval_index::types::Embedder;
 use kangentic_shared_types::{AppConfig, Project};
 use rusqlite::Connection;

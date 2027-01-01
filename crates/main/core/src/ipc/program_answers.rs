@@ -4,7 +4,7 @@
 use std::rc::Rc;
 
 use kangentic_ipc_handlers::register_all::messages::{Answering, Answers};
-use kangentic_ipc_helpers::app::Failure;
+use kangentic_ipc_lifecycle::app::Failure;
 use kangentic_startup::updater::CheckReason;
 use kangentic_updates::News;
 use kangentic_window_api::messages::{

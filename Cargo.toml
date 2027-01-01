@@ -191,7 +191,7 @@ kangentic-glob = { path = "crates/libraries/glob" }
 kangentic-graph-view = { path = "crates/libraries/graph-view" }
 kangentic-i18n = { path = "crates/shared/i18n" }
 kangentic-ipc-handlers = { path = "crates/main/ipc/handlers" }
-kangentic-ipc-helpers = { path = "crates/main/ipc/helpers" }
+kangentic-ipc-lifecycle = { path = "crates/main/ipc/lifecycle" }
 kangentic-ipc-session-handlers = { path = "crates/main/ipc/session-handlers" }
 kangentic-ipc-task-handlers = { path = "crates/main/ipc/task-handlers" }
 kangentic-library-features = { path = "crates/port-tools/library-features" }

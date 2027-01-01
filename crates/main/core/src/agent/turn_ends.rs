@@ -19,12 +19,12 @@ use kangentic_automations::{
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::SwimlaneRepository;
 use kangentic_ipc_handlers::board::AutomationReruns;
-use kangentic_ipc_helpers::agents::plan_exit_target::plan_exit_target_for;
-use kangentic_ipc_helpers::app::Failure;
-use kangentic_ipc_helpers::automations::automation_failures::report_automation_failures;
-use kangentic_ipc_helpers::automations::automation_run_again::AutomationsAgain;
-use kangentic_ipc_helpers::messages::auto_command_outcome::AutoCommandOutcomes;
-use kangentic_ipc_helpers::tasks::task_profile::BoardProfileList;
+use kangentic_ipc_lifecycle::agents::plan_exit_target::plan_exit_target_for;
+use kangentic_ipc_lifecycle::app::Failure;
+use kangentic_ipc_lifecycle::automations::automation_failures::report_automation_failures;
+use kangentic_ipc_lifecycle::automations::automation_run_again::AutomationsAgain;
+use kangentic_ipc_lifecycle::messages::auto_command_outcome::AutoCommandOutcomes;
+use kangentic_ipc_lifecycle::tasks::task_profile::BoardProfileList;
 use kangentic_ipc_task_handlers::task_move::TaskMover;
 use kangentic_pty_sessions::events::{self, EventKind, Events, ManagerEvent, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;

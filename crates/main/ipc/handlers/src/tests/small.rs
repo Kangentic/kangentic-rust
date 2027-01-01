@@ -9,7 +9,7 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_config::config::Values as Settings;
 use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_i18n::Locale;
-use kangentic_ipc_helpers::app::TaskLocks;
+use kangentic_ipc_lifecycle::app::TaskLocks;
 use kangentic_port_fixtures::Case;
 use kangentic_shared_domain::i18n::SHIPPED_LOCALES;
 use kangentic_shared_types::AppConfig;

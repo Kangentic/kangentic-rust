@@ -4,14 +4,14 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_commands::app::{RunGroupOf, TaskReportOptions, TaskRunningWork};
-use kangentic_ipc_helpers::agents::agent_spawn::{AutoSpawnOptions, AutoSpawns};
-use kangentic_ipc_helpers::agents::column_run_groups::RunGroups;
-use kangentic_ipc_helpers::app::ColumnSlots;
-use kangentic_ipc_helpers::automations::automation_run_again::AutomationsAgain;
-use kangentic_ipc_helpers::tasks::task_report::{
+use kangentic_ipc_lifecycle::agents::agent_spawn::{AutoSpawnOptions, AutoSpawns};
+use kangentic_ipc_lifecycle::agents::column_run_groups::RunGroups;
+use kangentic_ipc_lifecycle::app::ColumnSlots;
+use kangentic_ipc_lifecycle::automations::automation_run_again::AutomationsAgain;
+use kangentic_ipc_lifecycle::tasks::task_report::{
     TaskReportReadOptions, TaskReports as AppTaskReports,
 };
-use kangentic_ipc_helpers::tasks::task_running_work::{WorktreeLook, read_task_running_work};
+use kangentic_ipc_lifecycle::tasks::task_running_work::{WorktreeLook, read_task_running_work};
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_types::ipc::{TASK_CREATED_BY_AGENT, TASK_SESSION_RESYNC};
 use kangentic_shared_types::{AutomationRunAgainResult, Task, TaskReport};

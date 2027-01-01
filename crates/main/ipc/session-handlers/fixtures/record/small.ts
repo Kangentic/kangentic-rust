@@ -18,7 +18,7 @@ import {
   removeViewTask, setViewLink, setViewPlanApproval, setViewPositions, setViewRoute, setViewWait, updatePlannedTask,
 } from '../../../../../../src/main/workflows/workflow-view-service';
 import type { Session, SessionUsage } from '../../../../../../src/shared/types';
-import { contextOf, Fake, replace, reportsTo, type World } from '../../../helpers/fixtures/record/world';
+import { contextOf, Fake, replace, reportsTo, type World } from '../../../lifecycle/fixtures/record/world';
 import { scenarios, type Call, type Log } from '../../../../automations/fixtures/record/steps';
 import { Messages, provideElectron, type Page } from '../../../task-handlers/fixtures/record/messages';
 

@@ -12,7 +12,7 @@
 //! | `SESSION_OPEN_HISTORY_VIEW`, `SESSION_CLOSE_HISTORY_VIEW` | `SessionManager` |
 //! | `SESSION_GET_ACTIVITY_REASON`, `SESSION_GET_ACTIVITY_STATS`, `SESSION_GET_EVENTS` | `SessionManager` |
 //! | `SESSION_GET_TOOL_BREAKDOWN`, `SESSION_NOTIFY_USER_INTERRUPT` | `SessionManager` |
-//! | `SESSION_COPY_FILE_TO_HOST` | `kangentic_ipc_helpers`' `SessionFiles` |
+//! | `SESSION_COPY_FILE_TO_HOST` | `kangentic_ipc_lifecycle`' `SessionFiles` |
 //! | `SESSION_GET_TASK_REPORT`, `SESSION_GET_TASK_ROUTE`, `SESSION_GET_TASK_LAST_MESSAGE` | its `TaskReports` |
 //! | `TASK_PR_CHECKS`, `TASK_PR_SEND_CHECKS` | `kangentic_pr`' `PrLinks` and `AgentDelivery` |
 //! | `TASK_CHANGES_COMMENT` | `kangentic_automations`' `ChangesComments`, with the project of `ProjectRepos::context` |
@@ -42,7 +42,7 @@ use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::Timers;
-use kangentic_ipc_helpers::tasks::task_profile::BoardProfileList;
+use kangentic_ipc_lifecycle::tasks::task_profile::BoardProfileList;
 use kangentic_pty_sessions::events::{EventKind, Events, ManagerEvent, Subscription};
 use kangentic_retrieval_index::worker::calls::RetrievalCalls;
 use kangentic_transition_engine::sessions::session_lifecycle::BrowserHolds;

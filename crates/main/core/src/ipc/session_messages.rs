@@ -21,12 +21,12 @@ use kangentic_ipc_handlers::register_all::answers::{ClosedProjects, RecordsInApp
 use kangentic_ipc_handlers::register_all::messages::SessionMessages;
 use kangentic_ipc_handlers::sessions::session_reconcile::SessionReconcile;
 use kangentic_ipc_handlers::sessions::sessions_in_app::{AppRunMetrics, AppTaskSessions};
-use kangentic_ipc_helpers::agents::idle_pause_lift::WorkflowHolds;
-use kangentic_ipc_helpers::agents::resume_miss::{LaunchOutputs, ResumeMisses};
-use kangentic_ipc_helpers::app::Failure;
-use kangentic_ipc_helpers::command_terminals::command_terminal_history::CommandTerminalHistory;
-use kangentic_ipc_helpers::files::session_file_delivery::SessionFiles;
-use kangentic_ipc_helpers::tasks::task_report::TaskReports;
+use kangentic_ipc_lifecycle::agents::idle_pause_lift::WorkflowHolds;
+use kangentic_ipc_lifecycle::agents::resume_miss::{LaunchOutputs, ResumeMisses};
+use kangentic_ipc_lifecycle::app::Failure;
+use kangentic_ipc_lifecycle::command_terminals::command_terminal_history::CommandTerminalHistory;
+use kangentic_ipc_lifecycle::files::session_file_delivery::SessionFiles;
+use kangentic_ipc_lifecycle::tasks::task_report::TaskReports;
 use kangentic_ipc_session_handlers::app_thread::app_thread;
 use kangentic_ipc_session_handlers::sessions::in_app::{
     AppArtifactNews, AppLaunchAccounts, AppLinkPaths, AppQueue,

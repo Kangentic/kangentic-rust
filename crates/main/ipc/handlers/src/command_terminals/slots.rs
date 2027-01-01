@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::rc::Rc;
 
-use kangentic_ipc_helpers::command_terminals::command_terminal_browser::TerminalStarts;
+use kangentic_ipc_lifecycle::command_terminals::command_terminal_browser::TerminalStarts;
 use kangentic_shared_domain::command_terminal::{
     MAX_COMMAND_TERMINALS, command_terminal_slot_id, is_command_terminal_slot_id,
 };

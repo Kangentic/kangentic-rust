@@ -7,7 +7,7 @@ use indexmap::IndexMap;
 use kangentic_activity_tracking::{Clock, Timers};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_automations::app::Failure;
-use kangentic_ipc_helpers::agents::column_run_groups::RunGroups;
+use kangentic_ipc_lifecycle::agents::column_run_groups::RunGroups;
 use kangentic_shared_types::{
     AppConfig, ArchivedTasksPreview, BacklogTask, GitDiffFilesInput, GitDiffFilesResult,
     GitFileContentInput, GitFileContentResult, PRChecks, PrChecksSendResult, ProjectGroup,

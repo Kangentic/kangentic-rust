@@ -23,7 +23,7 @@ import { __resetSpawnProgressForTest } from '../../../../../../src/main/transiti
 import { workflowOfTask } from '../../../../../../src/main/workflows/workflow-home';
 import { isUnderWorkflowRecovery } from '../../../../../../src/main/workflows/workflow-recovery-state';
 import type { ColumnAutomation, LaunchStartPath, Project, Session, Swimlane, Task } from '../../../../../../src/shared/types';
-import { closeDatabase, contextOf, Fake, openDatabases, replace, reportsTo, type World } from '../../../helpers/fixtures/record/world';
+import { closeDatabase, contextOf, Fake, openDatabases, replace, reportsTo, type World } from '../../../lifecycle/fixtures/record/world';
 import { scenarios, textOf, type Call, type Log } from '../../../../automations/fixtures/record/steps';
 import { DONE, EXECUTING, PLANNING, row, session as record, task, TO_DO } from '../../../../db/repositories/fixtures/record/harness';
 import { live, rowsOf, Signals, taskSessions } from './sessions';

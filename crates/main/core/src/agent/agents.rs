@@ -418,7 +418,7 @@ mod tests {
     use kangentic_agent_bridge::runtime::AgentRuntime;
     use kangentic_agent_bridge::{BridgedAgents, agents_of_host};
     use kangentic_agent_claude_sessions::adapter::SettingsChangeSpec;
-    use kangentic_ipc_helpers::app::Agents as _;
+    use kangentic_ipc_lifecycle::app::Agents as _;
     use kangentic_pty_host::core::agent::TerminalAgent;
     use kangentic_run_guard::RunGuard;
 

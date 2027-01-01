@@ -1,4 +1,4 @@
-//! `AppLaunches`: what the messages here ask of a start reaches the real starts of `kangentic-ipc-helpers`, with
+//! `AppLaunches`: what the messages here ask of a start reaches the real starts of `kangentic-ipc-lifecycle`, with
 //! what was asked. The agents and terminals are stand-ins, and no program runs.
 
 use std::cell::RefCell;
@@ -34,17 +34,17 @@ use kangentic_automations::{
 use kangentic_git_core::history::base_ref::BaseRef;
 use kangentic_git_core::process::fetch_throttle::FetchedBranch;
 use kangentic_i18n::Locale;
-use kangentic_ipc_helpers::agents::spawn_failure::{
+use kangentic_ipc_lifecycle::agents::spawn_failure::{
     LaunchReports, PreflightFailure, SpawnFailureStep,
 };
-use kangentic_ipc_helpers::app::{TaskLock, TaskLocks};
-use kangentic_ipc_helpers::automations::background_call_sink::BackgroundCallSink;
-use kangentic_ipc_helpers::messages::auto_command_outcome::AutoCommandOutcomes;
-use kangentic_ipc_helpers::projects::pending_conversation_expired::PendingConversationExpired;
-use kangentic_ipc_helpers::tasks::task_profile::BoardProfileList;
-use kangentic_ipc_helpers::worktrees::task_git::TaskGit;
-use kangentic_ipc_helpers::worktrees::task_git::notices::SpawnNotices;
-use kangentic_ipc_helpers::worktrees::task_git::outside::{
+use kangentic_ipc_lifecycle::app::{TaskLock, TaskLocks};
+use kangentic_ipc_lifecycle::automations::background_call_sink::BackgroundCallSink;
+use kangentic_ipc_lifecycle::messages::auto_command_outcome::AutoCommandOutcomes;
+use kangentic_ipc_lifecycle::projects::pending_conversation_expired::PendingConversationExpired;
+use kangentic_ipc_lifecycle::tasks::task_profile::BoardProfileList;
+use kangentic_ipc_lifecycle::worktrees::task_git::TaskGit;
+use kangentic_ipc_lifecycle::worktrees::task_git::notices::SpawnNotices;
+use kangentic_ipc_lifecycle::worktrees::task_git::outside::{
     Creation, EarlyStart, Held, LockRequest, OnProgress, ProjectWorktrees, TaskWorktrees, Work,
 };
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;

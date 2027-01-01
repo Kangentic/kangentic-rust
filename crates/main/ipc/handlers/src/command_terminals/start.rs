@@ -19,12 +19,12 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::usage::AnalyticsFeature;
 use kangentic_db_repositories::CommandTerminalHistoryRow;
 use kangentic_error_reporting::refusal::{RefusalError, SignInRefusedError};
-use kangentic_ipc_helpers::agents::spawn_failure::PreflightFailure;
-use kangentic_ipc_helpers::app::AgentSessionReport;
-use kangentic_ipc_helpers::command_terminals::command_terminal_background_session::{
+use kangentic_ipc_lifecycle::agents::spawn_failure::PreflightFailure;
+use kangentic_ipc_lifecycle::app::AgentSessionReport;
+use kangentic_ipc_lifecycle::command_terminals::command_terminal_background_session::{
     CommandTerminalConversation, held_by_live_session, settle_command_terminal_resume,
 };
-use kangentic_ipc_helpers::command_terminals::remote_command_terminals::TerminalLaunch;
+use kangentic_ipc_lifecycle::command_terminals::remote_command_terminals::TerminalLaunch;
 use kangentic_pty_lifecycle::spawn::agent_start_refused::StartRefusal;
 use kangentic_pty_lifecycle::spawn::spawn_failure_handler::SpawnRequest;
 use kangentic_pty_lifecycle::spawn::typed_launch_input::TypedLaunchSource;

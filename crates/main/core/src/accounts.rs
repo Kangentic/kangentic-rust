@@ -27,7 +27,7 @@ use kangentic_ipc_handlers::accounts::{
     SavedAccounts, ThisComputer,
 };
 use kangentic_ipc_handlers::command_terminals::CommandTerminals;
-use kangentic_ipc_helpers::app::{Failure, SessionPathContext, Sessions};
+use kangentic_ipc_lifecycle::app::{Failure, SessionPathContext, Sessions};
 use kangentic_pty_host::scheduling_gap::HostSchedulingGap;
 use kangentic_pty_sessions::events::Events;
 use kangentic_pty_sessions::manager::AccountHome;

@@ -19,14 +19,14 @@ use kangentic_db_repositories::{NewAttachment, TaskRepository};
 use kangentic_diagnostics::lag::event_loop_lag::time_sync_work;
 use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_git_core::process::git_checks::is_auto_generated_branch;
-use kangentic_ipc_helpers::agents::agent_spawn::SpawnRequest;
-use kangentic_ipc_helpers::agents::spawn_failure::{
+use kangentic_ipc_lifecycle::agents::agent_spawn::SpawnRequest;
+use kangentic_ipc_lifecycle::agents::spawn_failure::{
     LaunchReports, PreflightFailure, SpawnFailureStep,
 };
-use kangentic_ipc_helpers::cleanup::task_delete::{AskedTaskIds, drain_auto_name_asked_ids};
-use kangentic_ipc_helpers::tasks::task_profile::{BoardProfileList, load_task_profile};
-use kangentic_ipc_helpers::worktrees::task_git::SharedTask;
-use kangentic_ipc_helpers::worktrees::task_git::notices::SpawnNotices;
+use kangentic_ipc_lifecycle::cleanup::task_delete::{AskedTaskIds, drain_auto_name_asked_ids};
+use kangentic_ipc_lifecycle::tasks::task_profile::{BoardProfileList, load_task_profile};
+use kangentic_ipc_lifecycle::worktrees::task_git::SharedTask;
+use kangentic_ipc_lifecycle::worktrees::task_git::notices::SpawnNotices;
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_content::board::task_description_limit::task_description_refusal;
 use kangentic_shared_domain::activity_engine::is_active;

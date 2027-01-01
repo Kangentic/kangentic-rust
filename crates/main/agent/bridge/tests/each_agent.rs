@@ -13,7 +13,7 @@ use kangentic_agent_claude::claude::background::background_task_output::claude_t
 use kangentic_agent_common::clock::{Clock as _, SystemClock};
 use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecFailure, ExecOutput};
 use kangentic_agent_gemini::Machine as HostMachine;
-use kangentic_ipc_helpers::app::ServiceAgent as _;
+use kangentic_ipc_lifecycle::app::ServiceAgent as _;
 use kangentic_pty_lifecycle::agent_parser::AgentParser as _;
 use kangentic_pty_lifecycle::readers::session_history_reader::{HistoryLookup, HistoryRead};
 use kangentic_pty_sessions::agent::{

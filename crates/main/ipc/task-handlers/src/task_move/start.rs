@@ -12,9 +12,9 @@ use kangentic_git_core::worktree::task_worktree_folder::{
 use kangentic_git_core::worktree::worktree_errors::is_project_folder_missing;
 use kangentic_git_worktrees::git::git_queue::GitWaitProgress;
 use kangentic_git_worktrees::git::remote_worktree::is_worktree_not_ours;
-use kangentic_ipc_helpers::worktrees::task_git::SharedTask;
-use kangentic_ipc_helpers::worktrees::task_git::outside::EarlyStart;
-use kangentic_ipc_helpers::worktrees::worktree_setup_error::WorktreeSetupError;
+use kangentic_ipc_lifecycle::worktrees::task_git::SharedTask;
+use kangentic_ipc_lifecycle::worktrees::task_git::outside::EarlyStart;
+use kangentic_ipc_lifecycle::worktrees::worktree_setup_error::WorktreeSetupError;
 use kangentic_shared_types::{
     Number, Swimlane, Task, TaskMoveInput, TaskMoveProvenance, TaskMoveRecordOrigin,
     TaskUpdateInput, WorkflowState,

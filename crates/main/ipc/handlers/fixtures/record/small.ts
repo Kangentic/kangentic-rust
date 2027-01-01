@@ -5,7 +5,7 @@ import { sendToRenderer } from '../../../../../../src/main/ipc/send-to-renderer'
 import { _taskLockCountForTesting, withTaskLock } from '../../../../../../src/main/ipc/task-lifecycle-lock';
 import type { AppLocale } from '../../../../../../src/shared/i18n/locales';
 import { DEFAULT_CONFIG } from '../../../../../../src/shared/types';
-import { Fake, replace, type World } from '../../../helpers/fixtures/record/world';
+import { Fake, replace, type World } from '../../../lifecycle/fixtures/record/world';
 import { scenarios, type Call, type Log } from '../../../../automations/fixtures/record/steps';
 
 function app(world: World, log: Log) {

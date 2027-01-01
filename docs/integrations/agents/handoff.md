@@ -6,7 +6,7 @@ tags: [handoff, agents, session-history, transcripts]
 sources:
   - resource: crates/main/agent/adapters/codex/src/handoff/session_history_reference.rs
   - resource: crates/main/agent/adapters/codex/src/handoff/transcript_cleanup.rs
-  - resource: crates/main/ipc/helpers/src/agents/agent_spawn/handoff.rs
+  - resource: crates/main/ipc/lifecycle/src/agents/agent_spawn/handoff.rs
   - resource: crates/main/db/repositories/src/handoffs.rs
   - resource: crates/main/db/database/src/schema.rs
     title: handoffs table
@@ -47,7 +47,7 @@ Task moves to column with different agent_override
 resolve_target_agent() detects isHandoff=true
     |
     v
-The spawn enters the handoff path (ipc/helpers, agent_spawn/handoff.rs)
+The spawn enters the handoff path (ipc/lifecycle, agent_spawn/handoff.rs)
     |
     v
 Locate source agent's native session file:

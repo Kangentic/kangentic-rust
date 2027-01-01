@@ -26,7 +26,7 @@ pub mod tasks;
 
 // The tests share stand-ins with this crate, which look for its modules here.
 #[cfg(test)]
-use kangentic_ipc_helpers::{cleanup, projects};
+use kangentic_ipc_lifecycle::{cleanup, projects};
 #[cfg(test)]
 mod tests;
 

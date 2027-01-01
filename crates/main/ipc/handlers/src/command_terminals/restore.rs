@@ -8,9 +8,9 @@ use std::time::Duration;
 
 use futures_util::future::{Either, select};
 use kangentic_db_repositories::CommandTerminalHistoryRow;
-use kangentic_ipc_helpers::command_terminals::command_terminal_background_session::EndedCommandTerminal;
-use kangentic_ipc_helpers::command_terminals::command_terminal_browser::TerminalStarts;
-use kangentic_ipc_helpers::command_terminals::command_terminal_leftovers::{
+use kangentic_ipc_lifecycle::command_terminals::command_terminal_background_session::EndedCommandTerminal;
+use kangentic_ipc_lifecycle::command_terminals::command_terminal_browser::TerminalStarts;
+use kangentic_ipc_lifecycle::command_terminals::command_terminal_leftovers::{
     COMMAND_TERMINAL_REAP_RETRY_DELAY, CommandTerminalLeftovers, LaterReapOutcome, ReapAttempt,
     ReapReportHold,
 };

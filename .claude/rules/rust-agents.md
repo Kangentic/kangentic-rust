@@ -27,7 +27,7 @@ reason.
 `crates/shared/domain/src/activity_engine.rs`. A permission question waits for the user, so `state == Idle` is the wrong test for "the
 agent waits", and `state != Idle` the wrong one for "it works". Compare with one state only when you mean that state.
 
-**One way to start an agent.** `spawnAgent` is `crates/main/ipc/helpers/src/agents/agent_spawn/`, and an agent that starts with the
+**One way to start an agent.** `spawnAgent` is `crates/main/ipc/lifecycle/src/agents/agent_spawn/`, and an agent that starts with the
 app goes through `prepare_agent_spawn` of `crates/main/transition-engine/session-startup/src/prepare.rs`. Both call `run_spawn_preamble` first, which settles
 the agent, model and effort that the first start locks. A new way to start one calls one of the two.
 
@@ -48,7 +48,7 @@ end or write gets its line there.
 ## Enforcement (self-maintaining)
 
 - **Test:** `crates/app/tests/rules.rs` fails on an agent's name outside its crate and on a second sorting of the activity states.
-- **Test:** the recordings of `transition-engine`, `transition-engine-session-startup` and `ipc-helpers` hold the first start's locks, and `quit/*_tests.rs` of
+- **Test:** the recordings of `transition-engine`, `transition-engine-session-startup` and `ipc-lifecycle` hold the first start's locks, and `quit/*/tests.rs` of
   `startup` the order of the end.
 - **Agent:** `session-debugger` finds the cause of one wrong session.
 - **Gap:** nothing sees a change of a task without its lock, a start past the preamble, or a tool that raises a window.

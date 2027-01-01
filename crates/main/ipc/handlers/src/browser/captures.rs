@@ -5,8 +5,8 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::{Files as _, SystemFiles};
 use kangentic_automations::turn_end::turn_app::CommentHost;
 use kangentic_git_core::process::remote_git::RemoteGitResolver;
-use kangentic_ipc_helpers::app::Failure;
-use kangentic_ipc_helpers::files::session_captures::{path_for_agent, session_capture_dir};
+use kangentic_ipc_lifecycle::app::Failure;
+use kangentic_ipc_lifecycle::files::session_captures::{path_for_agent, session_capture_dir};
 use kangentic_protocol::crypto::random::{SystemRandom, random_array};
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 

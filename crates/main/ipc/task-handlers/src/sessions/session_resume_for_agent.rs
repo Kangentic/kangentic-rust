@@ -9,7 +9,7 @@ use std::time::Duration;
 use futures_util::future::LocalBoxFuture;
 use kangentic_automations::held_messages::HoldOutcome;
 use kangentic_automations::turn_end::OwnerTurns;
-use kangentic_ipc_helpers::agents::idle_pause_lift::{WorkflowHolds, is_held_by_workflow};
+use kangentic_ipc_lifecycle::agents::idle_pause_lift::{WorkflowHolds, is_held_by_workflow};
 use kangentic_shared_domain::sessions::{
     ResumeBlockReason, is_task_paused, resume_block_reason_for_task,
 };

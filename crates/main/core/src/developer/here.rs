@@ -37,7 +37,7 @@ use kangentic_devtools_screens::install::{Launch, SystemMachinery, TerminalRecor
 use kangentic_diagnostics::clock::SystemMeasuringClock;
 use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
 use kangentic_diagnostics::memory::host_memory_census::CensusReports;
-use kangentic_ipc_helpers::cleanup::task_cleanup::outside::WorktreePreviews;
+use kangentic_ipc_lifecycle::cleanup::task_cleanup::outside::WorktreePreviews;
 use kangentic_ipc_session_handlers::app_thread::app_thread;
 use kangentic_pty_screen_grid::ScreenGrid;
 use kangentic_pty_sessions::terminal_trace::TerminalTrace;
