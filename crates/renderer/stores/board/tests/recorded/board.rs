@@ -3,10 +3,10 @@
 use std::collections::HashMap;
 
 use indexmap::IndexMap;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_content::automations::final_line_match::condition_kinds_as_stored;
 use kangentic_shared_content::automations::manifest::{AutomationColumnFacts, can_column_run};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::sessions::RunGroup;
 use kangentic_shared_types::{AutomationTrigger, ColumnAutomation, Swimlane, Task};
 use kangentic_ui_stores_board::board::*;

@@ -14,7 +14,7 @@ use std::time::Duration;
 
 pub use kangentic_agent_common::utility_process::restart_policy::ProcessAppNapState;
 pub use kangentic_analytics::analytics::run_state::AppNapActivityState;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, error_name_of};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, error_name_of};
 use kangentic_shared_domain::activity_engine::is_active;
 use kangentic_shared_types::ActivityState;
 use parking_lot::{Mutex, MutexGuard};

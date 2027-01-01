@@ -6,7 +6,7 @@ use std::pin::Pin;
 use std::rc::Rc;
 use std::task::{Context, Poll};
 
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 
 use crate::{Running, State, Store};
 

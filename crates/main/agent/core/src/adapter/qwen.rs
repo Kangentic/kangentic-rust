@@ -10,7 +10,7 @@ use kangentic_agent_launch::conversation::{
 use kangentic_agent_qwen_code::spawn::{self, AdapterServices};
 use kangentic_agent_qwen_code::{QwenAdapter, session_text};
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
+use kangentic_error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
     AgentCapabilities, AgentDetectionInfoKangenticMcp, Number, SubmissionContextType,
     TranscriptToolCounts, TranscriptUsage,

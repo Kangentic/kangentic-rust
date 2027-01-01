@@ -9,9 +9,7 @@ use dioxus::core::CapturedError;
 use dioxus::prelude::*;
 use kangentic_core_link::Request;
 use kangentic_diff_editor::page::Error;
-use kangentic_shared_content::error_reporting::handled_error_copy::{
-    CaughtError, HandledErrorContexts,
-};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use kangentic_ui_app::browser_page::deep_stack;
 use kangentic_ui_app::diff_viewer::monaco_error_funnel::MonacoErrorFunnel;
 use kangentic_ui_app::error_reporting::{BoundaryReportTags, ErrorReporting};

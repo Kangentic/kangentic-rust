@@ -3,7 +3,7 @@
 //! It is saved as a PNG beside the terminal's pasted images, and its row has a small picture.
 
 use js_sys::Reflect;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{Bytes, Number};
 use kangentic_ui_common::dialogs::image_compress::encode_image_file_as_png;
 use kangentic_ui_common::page;

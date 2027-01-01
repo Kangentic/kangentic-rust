@@ -24,6 +24,7 @@ use kangentic_automations::turn_app::{
 use kangentic_automations::turn_end::{self, TypedMessages};
 use kangentic_automations::{AbortListener, AbortSignal};
 use kangentic_database::SystemStamps;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ipc_helpers::exit_message_delivery::ExitMessages;
 use kangentic_ipc_helpers::owed_message_delivery::sent_report;
 use kangentic_ipc_helpers::paste_error_message::{
@@ -49,7 +50,6 @@ use kangentic_pty_sessions::typing::paste_engine::{
     self, PasteEngine, PasteError, PasteFailure, PasteHeldStage, PasteSubmitError,
     SubmissionVerifier,
 };
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     ActivityState, Session, SessionEvent, SessionStatus, SubmissionContext,
 };

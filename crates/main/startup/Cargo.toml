@@ -73,6 +73,7 @@ kangentic-db-repositories.workspace = true
 kangentic-devtools.workspace = true
 kangentic-devtools-screens.workspace = true
 kangentic-diagnostics.workspace = true
+kangentic-error-reporting.workspace = true
 kangentic-i18n.workspace = true
 kangentic-ipc-handlers.workspace = true
 kangentic-ipc-helpers.workspace = true

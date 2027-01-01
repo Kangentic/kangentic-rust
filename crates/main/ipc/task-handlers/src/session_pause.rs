@@ -4,7 +4,7 @@ use std::fmt;
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{Session, SuspendedBy};
 
 use crate::app::{

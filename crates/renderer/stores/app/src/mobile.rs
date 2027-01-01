@@ -1,6 +1,6 @@
 //! The phones paired with this computer: `mobile-store.ts`.
 
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     MobileBridgeStatus, MobileCapabilityVerb, MobilePairedDevice, MobilePairingConfirmedPayload,
     MobilePairingSasPayload, MobileStartPairingResult,

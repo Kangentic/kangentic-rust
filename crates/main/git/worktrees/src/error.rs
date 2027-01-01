@@ -211,7 +211,7 @@ pub(crate) fn report(
 mod tests {
     use std::time::Duration;
 
-    use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
+    use kangentic_error_reporting::handled_error_copy::ErrorCode;
 
     use kangentic_git_core::worktree_errors::ScriptEnd;
 

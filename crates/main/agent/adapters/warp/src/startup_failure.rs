@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::terminal::identify_login_failure;
-use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
+use kangentic_error_reporting::user_configuration_error::UserSetupMatch;
 
 /// Oz's own words for a login it lacks. Each is a whole line.
 static LOGIN_SENTENCES: LazyLock<Vec<JsRegex>> = LazyLock::new(|| {

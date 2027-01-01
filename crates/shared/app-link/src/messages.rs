@@ -5,9 +5,7 @@ use indexmap::IndexMap;
 #[cfg(not(target_family = "wasm"))]
 use kangentic_core_link::Failure;
 use kangentic_core_link::{Request, Topic};
-use kangentic_shared_content::error_reporting::handled_error_copy::{
-    CaughtError, HandledErrorContexts,
-};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use kangentic_window_api::messages::Push;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

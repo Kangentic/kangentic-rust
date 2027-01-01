@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use indexmap::IndexMap;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     AgentDetectionInfo, AppConfigAutomation, AppConfigBacklogPriority, PRMergeReadiness, PRState,
 };

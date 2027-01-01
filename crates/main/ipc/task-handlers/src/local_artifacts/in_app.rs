@@ -33,8 +33,8 @@ use kangentic_artifacts::store::{
     ArtifactFileInput, LocalArtifactStore, RetakenOriginal, SaveOriginalInput, SaveVersionInput,
     StagedOriginal,
 };
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_remote_hosts::disk::Disk;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     ArtifactNoteSender, ArtifactPublishing as PublishingNow, ArtifactSendResult, LocalArtifact,
     Project, ViewerVersionRef,

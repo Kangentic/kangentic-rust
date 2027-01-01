@@ -7,7 +7,7 @@ use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::terminal::{
     FINAL_OUTPUT_TAIL_CHARACTERS, final_lines_of, identify_login_failure,
 };
-use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
+use kangentic_error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_domain::terminal::readable_terminal_text;
 
 use crate::handoff::HandoffText;

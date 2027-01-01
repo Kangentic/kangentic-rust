@@ -10,7 +10,7 @@ use indexmap::IndexMap;
 use js_sys::Promise;
 use kangentic_core_link::Request;
 use kangentic_diff_editor::page::Side;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::git::{ImageKind, image_kind_for_path, image_mime_type_for_path};
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::pop_out::{

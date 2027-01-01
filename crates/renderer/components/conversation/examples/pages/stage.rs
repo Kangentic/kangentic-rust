@@ -8,7 +8,7 @@ use dioxus::prelude::*;
 use futures_util::FutureExt;
 use js_sys::{Array, Object, Promise, Reflect};
 use kangentic_core_link::Failure;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{AgentDetectionInfo, AppConfigAutomation, ipc};
 use kangentic_ui_common::outside::{KeybindingOptions, LinkOpener, Outside, use_outside_provider};
 use kangentic_ui_common::page;

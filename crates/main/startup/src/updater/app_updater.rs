@@ -20,10 +20,10 @@ use kangentic_analytics::analytics::handled_report::{
 };
 use kangentic_analytics::analytics::umami::PropValue;
 use kangentic_analytics::analytics::usage::UsageEvents;
+use kangentic_error_reporting::handled_error_copy::{error_code_of, error_name_of};
 use kangentic_i18n::t;
 use kangentic_pop_out::MessageTarget;
 use kangentic_pty_lifecycle::main_thread::Tasks;
-use kangentic_shared_content::error_reporting::handled_error_copy::{error_code_of, error_name_of};
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::release::{RELEASES_PAGE_URL, release_page_url};
 use kangentic_shared_types::{

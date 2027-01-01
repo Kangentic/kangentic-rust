@@ -14,7 +14,7 @@ use kangentic_analytics::analytics::run_state::{MachineReadings, RunState, Tags}
 use kangentic_analytics::analytics::run_uptime::{QuitBy, RunUptime};
 use kangentic_analytics::outside::{BoxError, Clock, Platform, SystemFiles};
 use kangentic_diagnostics::host_memory_census::{CensusReports, ReportedCensus};
-use kangentic_shared_content::error_reporting::breadcrumbs::Breadcrumb;
+use kangentic_error_reporting::breadcrumbs::Breadcrumb;
 use serde_json::{Map, Value};
 
 /// Stands in for the SDK.

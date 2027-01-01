@@ -15,8 +15,8 @@ use std::rc::Rc;
 
 use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::{Locale, set_language};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_app::error_reporting::{
     ErrorReport, ErrorReporting, ErrorService, ServiceOptions,
 };

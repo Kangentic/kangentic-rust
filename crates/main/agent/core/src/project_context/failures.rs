@@ -209,7 +209,7 @@ mod tests {
     #[test]
     fn what_the_project_could_not_do_is_declined_refused_or_a_failure() {
         use kangentic_config::disk::{DiskError, Syscall};
-        use kangentic_shared_content::error_reporting::refusal::RefusalError;
+        use kangentic_error_reporting::refusal::RefusalError;
 
         let unreadable = BoardFileError::Unreadable(RefusalError::new("No."));
         let refused = CommandError::from(ContextError::from(unreadable));

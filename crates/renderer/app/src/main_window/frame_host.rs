@@ -3,9 +3,7 @@
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_shared_content::error_reporting::handled_error_copy::{
-    CaughtError, HandledErrorContexts,
-};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use kangentic_shared_types::{
     ConfigPatch, ConfigSetResult, Number, ProjectRelocateOptions, ProjectRelocateResult,
 };

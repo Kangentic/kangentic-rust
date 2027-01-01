@@ -4,9 +4,9 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use indexmap::{IndexMap, IndexSet};
+use kangentic_error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::activity_engine::{is_active, requires_user_interaction};
 use kangentic_shared_domain::sessions::is_command_terminal_session;
 use kangentic_shared_types::{

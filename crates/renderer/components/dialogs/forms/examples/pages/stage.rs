@@ -9,7 +9,7 @@ use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use js_sys::{Date, Object, Promise, Reflect};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{AgentDetectionInfo, AppConfigAutomation, TaskRunMode};
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::outside::{

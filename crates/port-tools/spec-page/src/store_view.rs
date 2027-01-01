@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use futures_util::future::{FutureExt as _, LocalBoxFuture};
 use kangentic_devtools_screens::renderer::store_state::StateValue;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_stores::{Running, State, Store, Subscription};
 use serde::Serialize;
 use serde::de::DeserializeOwned;

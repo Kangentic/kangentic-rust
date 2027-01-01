@@ -10,7 +10,7 @@ use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use js_sys::Promise;
 use kangentic_core_link::Failure;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     ArtifactPublishEndedEvent, BoardConfigGetShortcutsResultItem, DesignGuideChangedEvent,
     LocalArtifactsChangedEvent, PopOutAdoption,

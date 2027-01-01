@@ -2,17 +2,17 @@
 
 use std::sync::LazyLock;
 
-use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_content::error_reporting::reported_failure_marker::{
+use kangentic_error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::reported_failure_marker::{
     has_reported_failure_marker, without_reported_failure_marker,
 };
+use kangentic_i18n::t;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::SeenByCore;
 use kangentic_ui_utils_board::open::FailureFields;
 use regex::Regex;
 
-pub use kangentic_shared_content::error_reporting::reported_failure_marker::rejection_message;
+pub use kangentic_error_reporting::reported_failure_marker::rejection_message;
 
 #[expect(
     clippy::expect_used,

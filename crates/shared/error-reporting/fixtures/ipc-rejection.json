@@ -1,0 +1,13 @@
+{
+  "sources": ["src/shared/error-reporting/benign-renderer-errors.ts","src/shared/error-reporting/handled-error-copy.ts","src/shared/error-reporting/ipc-rejection.ts","src/shared/error-reporting/refusal.ts","src/shared/error-reporting/reported-failure-marker.ts","src/shared/error-reporting/sentry-breadcrumbs.ts","src/shared/error-reporting/sentry-data-collection.ts","src/shared/error-reporting/user-configuration-error.ts"],
+  "cases": [
+    {"input":["Error invoking remote method 'task:move': Error: Worktree setup failed"],"output":true},
+    {"input":["Error invoking remote method 'x': "],"output":true},
+    {"input":["Error invoking remote method 'x': Error: No handler registered for 'x'"],"output":false},
+    {"input":["Error invoking remote method 'x': Error: An object could not be cloned."],"output":false},
+    {"input":["Error invoking remote method 'x': TypeError: No handler registered for 'x'"],"output":true},
+    {"input":[" Error invoking remote method 'x': Error: y"],"output":false},
+    {"input":["Error invoking remote method 'a\nb': Error: y"],"output":true},
+    {"input":["Error: y"],"output":false}
+  ]
+}

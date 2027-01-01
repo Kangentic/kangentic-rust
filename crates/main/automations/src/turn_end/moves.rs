@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{AutomationRunRepository, SwimlaneRepository, TaskRepository};
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{AutoCommandMode, Swimlane, Task};
 use kangentic_workflows::app::Databases;

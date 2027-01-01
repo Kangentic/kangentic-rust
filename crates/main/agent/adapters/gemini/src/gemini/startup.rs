@@ -5,9 +5,7 @@ use std::sync::LazyLock;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::terminal::{FINAL_LINES, final_lines_of, identify_login_failure};
-use kangentic_shared_content::error_reporting::user_configuration_error::{
-    UserSetupFailure, UserSetupMatch,
-};
+use kangentic_error_reporting::user_configuration_error::{UserSetupFailure, UserSetupMatch};
 
 use super::home::gemini_home_directory;
 use crate::Machine;

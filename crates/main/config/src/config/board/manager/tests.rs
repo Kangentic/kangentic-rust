@@ -6,8 +6,8 @@ use std::io;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_port_fixtures::{Case, load};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;

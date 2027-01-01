@@ -7,7 +7,7 @@ use dioxus::core::CapturedError;
 use dioxus::prelude::*;
 use futures_util::FutureExt;
 use indexmap::{IndexMap, IndexSet};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     AgentSummarizeResult, AppConfigBacklogPriority, Is, IssueTracker, Number, OrUnknown,
     PRMergeReadiness, PRState, SshConfigHost, SwimlaneRole, TaskIssueLink,

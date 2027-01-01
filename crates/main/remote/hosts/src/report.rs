@@ -7,10 +7,10 @@ use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports, RanForBucket,
 };
 use kangentic_analytics::analytics::run_state::Tags;
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
+use kangentic_error_reporting::refusal::RefusalError;
+use kangentic_error_reporting::user_configuration_error::UserConfigurationError;
 use kangentic_remote_link::error::RemoteError;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
-use kangentic_shared_content::error_reporting::user_configuration_error::UserConfigurationError;
 
 use crate::error::{ErrorKind, HostError};
 

@@ -20,7 +20,7 @@ use kangentic_agent_launch::accounts::{IdentityReadError, IdentityReadReason};
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_analytics::analytics::handled_report::ReportDetails;
 use kangentic_analytics::analytics::run_state::Tags;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use serde_json::{Value, json};
 
 use crate::script::Sent;

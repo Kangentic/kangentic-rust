@@ -68,8 +68,7 @@ pub fn is_user_configuration_error(error: &(dyn Error + 'static)) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::error_reporting::refusal::{RefusalError, SignInRefusedError};
-    use crate::samples::assert_round_trips;
+    use crate::refusal::{RefusalError, SignInRefusedError};
     use kangentic_port_fixtures::load;
 
     #[test]
@@ -102,6 +101,8 @@ mod tests {
 
     #[test]
     fn reads_a_setup_match() {
-        assert_round_trips::<UserSetupMatch>("user-setup-matches");
+        for case in load(env!("CARGO_MANIFEST_DIR"), "user-setup-matches") {
+            case.assert_returns(&case.argument::<UserSetupMatch>(0));
+        }
     }
 }

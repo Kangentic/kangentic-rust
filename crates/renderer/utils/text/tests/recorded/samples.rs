@@ -2,8 +2,8 @@
 
 use std::sync::LazyLock;
 
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_content::error_reporting::reported_failure_marker::{
+use kangentic_error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::reported_failure_marker::{
     has_reported_failure_marker, without_reported_failure_marker,
 };
 use kangentic_shared_types::{

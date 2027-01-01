@@ -5,8 +5,8 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use indexmap::IndexMap;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::ipc::{PROJECT_NOT_FOUND_PREFIX, PROJECT_PATH_MISSING_PREFIX};
 use kangentic_shared_types::{
     PausedTasksByProject, Project, ProjectCreateInput, ProjectDeleteResult, ProjectEnsureGitResult,

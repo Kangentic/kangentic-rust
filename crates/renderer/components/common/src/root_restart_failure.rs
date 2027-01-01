@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 
 use crate::outside::use_outside;
 

@@ -16,7 +16,7 @@ use kangentic_config::disk::LocalDisk;
 use kangentic_config::outside::{ErrorReports, HandledReport, Later, ReportLevel, ReportTags};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{FailureLog, SoftAccess};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{BoardPromptEntry, BoardPromptScope};
 use serde_json::{Value, json};
 use tokio::runtime::Handle;

@@ -9,7 +9,7 @@ use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_core_link::Request;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::GitActionStep;
 use kangentic_ui_common::page::{self, Frame};
 use kangentic_ui_hooks::knowledge_graph_support::Computer;

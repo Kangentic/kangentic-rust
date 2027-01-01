@@ -56,6 +56,7 @@ path = "tests/german.rs"
 [dependencies]
 dioxus.workspace = true
 indexmap.workspace = true
+kangentic-error-reporting.workspace = true
 kangentic-i18n.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true

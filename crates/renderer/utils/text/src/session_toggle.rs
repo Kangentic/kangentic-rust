@@ -1,8 +1,8 @@
 //! Pausing and resuming a task's agent from a menu: what the row says, and what a failure says.
 
 use futures_util::future::LocalBoxFuture;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::sessions::{
     ResumeBlockReason, SessionToggleOffer, session_toggle_offer,
 };

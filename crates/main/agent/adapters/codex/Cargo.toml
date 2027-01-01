@@ -49,10 +49,10 @@ kangentic-agent-adapters-shared.workspace = true
 kangentic-agent-aider.workspace = true
 kangentic-agent-common.workspace = true
 kangentic-agent-launch.workspace = true
+kangentic-error-reporting.workspace = true
 kangentic-i18n.workspace = true
 kangentic-pty-output.workspace = true
 kangentic-remote-link.workspace = true
-kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
 

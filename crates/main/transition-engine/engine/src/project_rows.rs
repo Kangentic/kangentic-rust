@@ -3,7 +3,7 @@
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_database::{Stamps, sqlite_code};
 use kangentic_db_repositories::{RepositoryError, SessionRepository};
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use rusqlite::Connection;
 
 type Work<'work> = &'work mut dyn FnMut(&Connection, &dyn Stamps) -> Result<(), RepositoryError>;

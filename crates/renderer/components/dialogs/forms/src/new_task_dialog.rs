@@ -8,9 +8,9 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use js_sys::Uint8Array;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
 use kangentic_shared_content::board::task_description_limit::task_description_overage;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::{default_run_settings, permission_modes, refusals};
 use kangentic_shared_types::{

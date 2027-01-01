@@ -25,7 +25,7 @@ use kangentic_config::outside::{
 };
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{FailureLog, ProjectRoots, SoftAccess};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{BoardPromptChange, BoardPromptInput, BoardPromptScope};
 use serde_json::{Value, json};
 use tokio::runtime::Handle;

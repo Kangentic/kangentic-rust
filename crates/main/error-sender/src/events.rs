@@ -17,9 +17,7 @@ use kangentic_analytics::analytics::renderer_classification::{
 };
 use kangentic_analytics::analytics::run_state::Tags;
 use kangentic_crash_reports::{Build, Frame, Kept, Kind, Module, Place, ProgramName, Record};
-use kangentic_shared_content::error_reporting::handled_error_copy::{
-    CaughtError, HandledErrorContexts,
-};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use kangentic_shared_domain::js::to_iso_string;
 use sentry::protocol::{
     Addr, AppContext, Attachment, AttachmentType, Context, DebugImage, DebugMeta, Event, Exception,

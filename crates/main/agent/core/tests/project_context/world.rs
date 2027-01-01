@@ -22,6 +22,7 @@ use kangentic_artifacts::outside::TaskLocks;
 use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_config::config::{BoardFileError, PrunedReferences, Values};
 use kangentic_config::outside::Later;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_pr::linking::PrLinkRequest;
 use kangentic_remote_hosts::host_transfer::{HostAccess, HostCommandAccess};
@@ -29,7 +30,6 @@ use kangentic_remote_link::protocol::messages::{
     HostCommandRequest, HostCommandResult, PathPresence, RemoveFilesResult,
 };
 use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls};
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
 use kangentic_shared_types::{
     AppConfig, ArtifactsConfig, BoardPromptChange, BoardPromptChangeResult, BoardPromptFiles,

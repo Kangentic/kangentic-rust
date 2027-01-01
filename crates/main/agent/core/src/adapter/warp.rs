@@ -8,7 +8,7 @@ use kangentic_agent_warp::WarpAdapter;
 use kangentic_agent_warp::startup_failure::identify_warp_user_setup_failure;
 use kangentic_agent_warp::warp_adapter::{WARP, configured_model_from_command};
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
+use kangentic_error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{AgentCapabilities, AgentLiveTelemetryUnsupported};
 
 use super::convert::{model_by_id, permission_entries};

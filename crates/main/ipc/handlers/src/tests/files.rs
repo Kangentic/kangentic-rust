@@ -15,7 +15,7 @@ use kangentic_config::disk::{Disk, LocalDisk};
 use kangentic_config::outside::{
     ErrorReports, HandledReport, Later, OpenReads, ReportLevel, ReportTags, SafeWrite,
 };
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 

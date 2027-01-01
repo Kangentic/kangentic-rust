@@ -8,8 +8,8 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use indexmap::IndexSet;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::{ListForm, join_list, language, t};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     BacklogImportSourcesAddInput, BoardConnectPrefill, ExternalIssue, ExternalSource,

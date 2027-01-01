@@ -13,7 +13,7 @@ use kangentic_analytics::analytics::run_state::Tags;
 use kangentic_boards_shared::error::{BoardError, CommandCode, NetworkFailure};
 use kangentic_boards_shared::shared::reports::{HandledReport, ReportLevel, Reporter};
 use kangentic_boards_shared::shared::unclassified_defect::DefectReports;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_types::Number;
 
 use crate::shared::errors::PrError;

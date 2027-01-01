@@ -17,6 +17,7 @@ use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::OnboardingMilestone;
 use kangentic_db_repositories::{NewAttachment, TaskRepository};
 use kangentic_diagnostics::event_loop_lag::time_sync_work;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_git_core::git_checks::is_auto_generated_branch;
 use kangentic_ipc_helpers::agent_spawn::SpawnRequest;
 use kangentic_ipc_helpers::spawn_failure::{LaunchReports, PreflightFailure, SpawnFailureStep};
@@ -26,7 +27,6 @@ use kangentic_ipc_helpers::task_git::notices::SpawnNotices;
 use kangentic_ipc_helpers::task_profile::{BoardProfileList, load_task_profile};
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_content::board::task_description_limit::task_description_refusal;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::activity_engine::is_active;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{

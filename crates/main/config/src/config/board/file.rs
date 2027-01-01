@@ -4,8 +4,8 @@ use std::fmt::Write as _;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_protocol::wire::json_value::parse_json;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js::{
     are_members_written_the_same, stringify_members_pretty, stringify_pretty,
 };

@@ -8,9 +8,9 @@ use std::rc::Rc;
 use dioxus::core::CapturedError;
 use dioxus::prelude::*;
 use js_sys::Reflect;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::reported_failure_marker::rejection_message;
 use kangentic_i18n::{Locale, language};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_content::error_reporting::reported_failure_marker::rejection_message;
 use kangentic_shared_types::{
     PopOutDescriptor, PopOutKind, RendererErrorContext, RendererErrorContextBoundary,
 };

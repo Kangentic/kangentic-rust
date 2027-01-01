@@ -5,9 +5,7 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_shared_content::error_reporting::handled_error_copy::{
-    CaughtError, HandledErrorContexts,
-};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use kangentic_shared_types::*;
 use kangentic_ui_artifacts::artifacts::artifacts_first_save::handle_artifacts_changed;
 use kangentic_ui_browser::browser_pane::BrowserPane as BrowserPaneScreen;

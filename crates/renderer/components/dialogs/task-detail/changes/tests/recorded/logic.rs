@@ -11,8 +11,8 @@ use kangentic_diff_editor::compare::Algorithm;
 use kangentic_diff_editor::page::Side;
 use kangentic_diff_editor::ranges::LineRange;
 use kangentic_diff_editor::tokens::{Language, Theme};
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_port_fixtures::{Case, load};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::pop_out::{CHANGES_FILE_SEED_MAX_CHARS, PopOutChangesFileSeed};
 use kangentic_shared_types::{
     GitDiffRange, GitDiffScope, GitFileContentInput, GitFileContentResult,

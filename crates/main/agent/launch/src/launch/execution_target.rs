@@ -1,7 +1,7 @@
 //! The server a project runs an agent on.
 
 use indexmap::IndexMap;
-use kangentic_shared_content::error_reporting::user_configuration_error::UserConfigurationError;
+use kangentic_error_reporting::user_configuration_error::UserConfigurationError;
 use kangentic_shared_types::{
     AgentExecutionServer, AgentProjectExecution, AgentProjectExecutionMode, ResolvedExecutionTarget,
 };

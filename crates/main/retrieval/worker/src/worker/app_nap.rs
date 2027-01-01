@@ -10,8 +10,8 @@ use kangentic_config::platform::{
     AppNapActivity, AppNapActivityState, AppNapCheckResult, AppNapFailureStage, AppNapReporter,
     AppNapSwitch, ProcessAppNapState,
 };
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_retrieval_index::worker_messages::{FromWorkerMessage, HandledErrorMessage};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 
 use super::failures::name_and_code_of;
 use crate::lock;

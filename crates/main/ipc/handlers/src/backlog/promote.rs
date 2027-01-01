@@ -1,12 +1,12 @@
 //! `IPC.BACKLOG_PROMOTE`: items of the backlog become tasks of a column, and their agents start.
 
 use kangentic_db_repositories::NewAttachment;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_ipc_helpers::agent_spawn::SpawnRequest;
 use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
 use kangentic_ipc_helpers::task_git::SharedTask;
 use kangentic_ipc_helpers::task_write_announce::TaskBoardChange;
 use kangentic_protocol::events::event::BoardChange;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     BacklogPromoteInput, BacklogTask, Swimlane, Task, TaskCreateInput, TaskIssueLink,

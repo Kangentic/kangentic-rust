@@ -6,7 +6,7 @@ use std::rc::Rc;
 use dioxus::core::{Runtime, spawn_forever};
 use dioxus::prelude::*;
 use kangentic_core_link::Request;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_common::outside::Outside;
 use kangentic_ui_kit::link::Core;
 use kangentic_ui_stores_board::screen::{EndOfLife, Life, caught};

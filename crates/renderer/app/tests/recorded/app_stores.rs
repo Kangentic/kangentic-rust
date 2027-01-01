@@ -10,8 +10,8 @@ use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use jiff::tz::TimeZone;
 use kangentic_core_link::Failure;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_port_fixtures::Case;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::config::deep_merge_config;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, ArtifactPublishEndedEvent, BoardConfigGetShortcutsResultItem,

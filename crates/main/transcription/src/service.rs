@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use std::time::Duration;
 
 use indexmap::IndexMap;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{
     DictationConfig, DictationEngineTier, DictationHardwareProfile, DictationInfo,
     DictationModelProgress, DictationStartOptions, DictationStartResult,

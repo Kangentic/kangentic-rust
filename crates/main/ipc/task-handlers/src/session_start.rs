@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use futures_util::FutureExt;
 use futures_util::future::{Either, LocalBoxFuture, ready, select};
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::sessions::{is_task_paused, task_session_states_of};
 use kangentic_shared_types::{LaunchStartPath, Task};
 use tokio::sync::oneshot;

@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 use url::Url;
 
 use super::handled_error_copy::{CaughtError, ERROR_NAME, ErrorCode};
-use crate::js::Pattern;
+use kangentic_shared_domain::js::Pattern;
 
 /// One step before an error: a log line, a click, a request.
 #[derive(Debug, Clone, PartialEq, Default)]

@@ -96,8 +96,8 @@ fn prune(profiles: &mut [Values], column_id: &str, column_name: &str) -> PrunedR
 mod tests {
     use super::*;
     use crate::fakes::Reports;
+    use kangentic_error_reporting::refusal::RefusalError;
     use kangentic_port_fixtures::load;
-    use kangentic_shared_content::error_reporting::refusal::RefusalError;
     use serde_json::json;
 
     #[test]

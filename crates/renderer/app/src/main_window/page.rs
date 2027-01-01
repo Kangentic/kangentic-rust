@@ -6,7 +6,7 @@ use std::rc::Rc;
 use futures_util::FutureExt as _;
 use futures_util::future::{LocalBoxFuture, ready};
 use js_sys::{Array, Promise, Uint8Array};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::NotificationSound;
 use kangentic_ui_common::page::{self, Listener};
 use kangentic_ui_hooks::panel_drag::PanelCursor;

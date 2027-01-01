@@ -6,7 +6,7 @@ use std::time::Duration;
 use indexmap::IndexSet;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     GitDiscardFileInput, GitFileSnapshot, GitStageFilesInput, GitStageFilesInputPaths,

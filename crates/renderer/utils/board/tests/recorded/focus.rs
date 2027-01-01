@@ -4,7 +4,7 @@ use std::rc::Rc;
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, ready};
 use indexmap::IndexMap;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::sessions::prefer_session_for_task;
 use kangentic_shared_types::{ActivityState, Session};
 use kangentic_ui_utils_board::agent_input_focus_guard::*;

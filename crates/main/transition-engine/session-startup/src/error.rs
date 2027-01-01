@@ -4,8 +4,8 @@ use std::io;
 
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_db_repositories::RepositoryError;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_content::error_reporting::user_configuration_error::UserConfigurationError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::user_configuration_error::UserConfigurationError;
 
 use kangentic_accounts::report::caught_of;
 

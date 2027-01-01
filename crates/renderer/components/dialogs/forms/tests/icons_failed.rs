@@ -8,7 +8,7 @@ use dioxus::core::NoOpMutations;
 use dioxus::prelude::*;
 use dioxus_html::SerializedFormData;
 use futures_util::FutureExt as _;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_common::outside::{Outside, use_outside_provider};
 use kangentic_ui_dialogs::icon_picker_dialog::IconPickerDialog;
 

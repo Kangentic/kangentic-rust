@@ -7,7 +7,7 @@ use std::task::{Context, Poll, Waker};
 
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, poll_fn};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_utils_board::page::{Clock, Spawn};
 
 pub fn failure(message: &str) -> CaughtError {

@@ -12,12 +12,12 @@ use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails
 use kangentic_analytics::analytics::run_state::Tags;
 use kangentic_analytics::analytics::umami::{PropValue, UmamiProps};
 use kangentic_analytics::analytics::usage::UsageEvents;
+use kangentic_error_reporting::breadcrumbs::redact_paths;
 use kangentic_pty_host::request_errors::{HostRequestError, RequestCause};
 use kangentic_pty_host::scheduling_gap::{GapMark, GapSource, SchedulingGap};
 use kangentic_pty_lifecycle::main_thread::MainThread;
 use kangentic_pty_output::process_tag::reap::{ReapFailureCode, ReapPass};
 use kangentic_pty_output::process_tag::scan::ToolFailureCause;
-use kangentic_shared_content::error_reporting::breadcrumbs::redact_paths;
 use serde_json::json;
 
 use super::launch::facts::PutTag;

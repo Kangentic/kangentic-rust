@@ -10,7 +10,7 @@ use dioxus::prelude::*;
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use kangentic_core_link::Request;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::pop_out::task_detail_pop_out_key;
 use kangentic_shared_types::{SerializedWorkspace, Task};
 use kangentic_ui_browser::close_browser::close_browser_for_task;

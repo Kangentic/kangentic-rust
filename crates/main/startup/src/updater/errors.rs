@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_analytics::analytics::caught::{Caught, Facts};
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 
 macro_rules! pattern {
     ($name:ident, $source:expr) => {

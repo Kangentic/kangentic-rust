@@ -29,6 +29,7 @@ use kangentic_config::config::{HostTeamFile, HostTeamFiles, HostTeamRead, HostTe
 use kangentic_config::outside::Later as BoardLater;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{DevPortRepository, RepositoryError, SessionRepository};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_git_core::remote_git::RemoteGitResolver;
 use kangentic_git_worktrees::Worktrees;
 use kangentic_git_worktrees::remote_worktree::RemoteWorktreeResolver;
@@ -70,7 +71,6 @@ use kangentic_remote_hosts::ssh_setup::{SshSetup, run_program, system_user_name}
 use kangentic_remote_link::Later;
 use kangentic_remote_link::connection::system_clock;
 use kangentic_remote_link::link::remote_link::RemoteLinkState;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_types::{Project, ProjectRemote, ipc};
 use kangentic_transition_engine::spawn_progress::SpawnProgress;
 use kangentic_window_api::messages::ssh;

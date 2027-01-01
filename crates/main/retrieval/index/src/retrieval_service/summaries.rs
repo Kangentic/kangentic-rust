@@ -5,7 +5,7 @@ use std::sync::{Arc, Weak};
 
 use kangentic_agent_common::agent::answer_run_directory::AnswerDirectoryError;
 use kangentic_config::outside::Later;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::retrieval::answer_agent::{AgentJob, task_summaries_on};
 use kangentic_shared_content::retrieval::index_summary::SummaryActivity;
 use kangentic_shared_types::{

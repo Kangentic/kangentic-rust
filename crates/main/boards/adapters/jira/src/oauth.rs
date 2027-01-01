@@ -15,8 +15,8 @@ use kangentic_boards_shared::shared::loopback_sign_in::{
 use kangentic_boards_shared::shared::sealed_token::{
     JIRA_SEAL_INFO, SealedCallback, SealedSignInKeys, read_sealed_callback,
 };
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_i18n::{t, text};
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_domain::js::trim;
 use kangentic_shared_types::{JiraConnectMethod, JiraDeployment};
 use url::Url;

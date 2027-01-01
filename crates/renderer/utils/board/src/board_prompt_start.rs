@@ -2,10 +2,8 @@
 //! went. The panel's own window says the same when the terminal starts there.
 
 use futures_util::future::LocalBoxFuture;
+use kangentic_error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::{
-    CaughtError, HandledErrorContexts,
-};
 use kangentic_shared_domain::pop_out::pop_out_instance_key;
 use kangentic_shared_types::{
     PopOutDescriptor, PopOutProjectParams, Session, SpawnTransientSessionResult,

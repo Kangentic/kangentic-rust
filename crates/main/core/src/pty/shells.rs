@@ -8,12 +8,12 @@ use kangentic_analytics::analytics::caught::Caught as CaughtFailure;
 use kangentic_config::outside::Later;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ipc_handlers::register_all::messages::caught;
 use kangentic_retrieval_index::app::Caught;
 use kangentic_retrieval_index::shell_pane_service::{
     ShellPaneService, ShellPlaces, ShellSessions, ShellTask,
 };
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{Session, ShellPaneOwner, SpawnRemote, SpawnSessionInput};
 use kangentic_workflows::app::{Databases, Projects};
 use tokio::runtime::Handle;

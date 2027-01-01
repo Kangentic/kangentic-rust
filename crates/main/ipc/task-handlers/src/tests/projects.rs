@@ -25,6 +25,7 @@ use kangentic_config::outside::{
     ErrorReports, HandledReport, ReportLevel, ReportTags, ShutdownState,
 };
 use kangentic_db_repositories::{AttachmentFiles, RepositoryError};
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_git_core::git_checks::EnsureGitRepoResult;
 use kangentic_git_worktrees::remote_git_probe::HostGitProbe;
 use kangentic_git_worktrees::rm_with_retry::RemoveWithRetryOptions;
@@ -43,7 +44,6 @@ use kangentic_ipc_helpers::project_folder_removal::{
 };
 use kangentic_ipc_helpers::task_windows::{PopOutWindows, TaskBrowsers, TaskWindows};
 use kangentic_remote_link::protocol::messages::HelperSessionRecord;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     BoardProfile, ConversationExpiredNotice, LaunchStartPath, Project, ProjectCreateInput,
     ProjectFolderLeft, ProjectGroup, ProjectRelocateOptions, Task,

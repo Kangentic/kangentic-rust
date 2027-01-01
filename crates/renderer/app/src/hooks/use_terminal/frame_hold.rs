@@ -10,7 +10,7 @@ use std::rc::Rc;
 use futures_channel::oneshot;
 use futures_util::FutureExt;
 use futures_util::future::{Either, select, try_join};
-use kangentic_shared_content::error_reporting::handled_error_copy::HandledErrorContexts;
+use kangentic_error_reporting::handled_error_copy::HandledErrorContexts;
 use kangentic_shared_types::SessionResizeResult;
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_utils_text::terminal_layout_transition::{HiddenFrameCount, next_frame};

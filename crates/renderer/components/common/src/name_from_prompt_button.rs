@@ -1,6 +1,6 @@
 use dioxus::prelude::*;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::retrieval::answer_agent::naming_agent_ready;
 use kangentic_shared_domain::js::trim;
 use kangentic_shared_types::{AgentSummarizeInput, AgentSummarizeResult};

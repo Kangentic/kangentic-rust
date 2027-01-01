@@ -42,9 +42,9 @@ kangentic-agent-claude.workspace = true
 kangentic-agent-common.workspace = true
 kangentic-agent-launch.workspace = true
 kangentic-config.workspace = true
+kangentic-error-reporting.workspace = true
 kangentic-i18n.workspace = true
 kangentic-pty-lifecycle.workspace = true
-kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
 

@@ -22,6 +22,7 @@ use jiff::Timestamp;
 use kangentic_activity_tracking::{TimerId, Timers};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_automations::app::Failure;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_ipc_handlers::app::WatchedSessions;
 use kangentic_mobile_bridge_relay::pairing::service::sanitize_device_name;
 use kangentic_mobile_bridge_relay::push::registration_store::Registrations as _;
@@ -32,7 +33,6 @@ use kangentic_protocol::capabilities::verbs::{CapabilitySet, CapabilityVerb};
 use kangentic_protocol::crypto::primitives::bytes_to_hex;
 use kangentic_protocol::events::event::{BoardChange, BoardEventPayload, BridgeEvent};
 use kangentic_pty_sessions::manager::MobileTerminals;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js::to_iso_string;
 use kangentic_shared_types::{
     MobileBridgeStatus, MobileDeviceConnectionState, MobilePairedDevice,

@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use jiff::Timestamp;
 use kangentic_analytics::outside::{Clock, Files};
 use kangentic_boards_shared::outside::SecretFiles;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_mobile_bridge_relay::pairing::service::EnrolledDevice;
 use kangentic_mobile_bridge_relay::push::registration_store::GuardedWrites;
 use kangentic_mobile_bridge_relay::report::{BridgeReport, BridgeReports, Failure, system_code};
@@ -22,7 +23,6 @@ use kangentic_protocol::crypto::primitives::{
 };
 use kangentic_protocol::roster::entry::{RosterDevice, RosterDeviceEntry};
 use kangentic_protocol::wire::json_value::parse_json;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js::to_iso_string;
 use serde_json::{Map, Value, json};
 

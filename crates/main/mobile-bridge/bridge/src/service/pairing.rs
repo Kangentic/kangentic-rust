@@ -8,12 +8,12 @@ use std::sync::Arc;
 use futures_util::FutureExt;
 use jiff::Timestamp;
 use kangentic_automations::app::Failure;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_mobile_bridge_relay::pairing::service::{PairingEvent, PairingParts, PairingService};
 use kangentic_protocol::crypto::slot::derive_pairing_slot_id;
 use kangentic_protocol::pairing::qr::{PairingQrPayload, encode_pairing_qr_payload};
 use kangentic_protocol::transport::Transport;
 use kangentic_protocol::version::PROTOCOL_VERSION;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js::to_iso_string;
 use kangentic_shared_domain::mobile_bridge::validate_relay_url;
 use kangentic_shared_types::{

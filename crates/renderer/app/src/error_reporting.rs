@@ -7,11 +7,9 @@
 use std::rc::Rc;
 
 use indexmap::IndexMap;
-use kangentic_shared_content::error_reporting::breadcrumbs::{Breadcrumb, filter_breadcrumb};
-use kangentic_shared_content::error_reporting::data_collection::{
-    DataCollection, SENTRY_DATA_COLLECTION,
-};
-use kangentic_shared_content::error_reporting::handled_error_copy::{
+use kangentic_error_reporting::breadcrumbs::{Breadcrumb, filter_breadcrumb};
+use kangentic_error_reporting::data_collection::{DataCollection, SENTRY_DATA_COLLECTION};
+use kangentic_error_reporting::handled_error_copy::{
     CaughtError, HandledErrorContexts, HandledErrorCopy, error_name_of, path_free_copy,
 };
 use kangentic_shared_types::RendererErrorContext;

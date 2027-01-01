@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kangentic_browser_cdp::{CommandError, Subscription};
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_shared_content::artifacts::viewer_protocol::ARTIFACT_VIEWER_PARTITION;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::browser::{
     browser_partition_for_owner, is_design_agent_browser_owner,
 };

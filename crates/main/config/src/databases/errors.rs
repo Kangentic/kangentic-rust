@@ -5,7 +5,7 @@ use std::io;
 
 use kangentic_database::{DatabaseKind, OpenFailure, OpenStage};
 use kangentic_db_repositories::RepositoryError;
-use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
+use kangentic_error_reporting::handled_error_copy::ErrorCode;
 
 use crate::config::DataFolderError;
 use crate::outside::caught_error;

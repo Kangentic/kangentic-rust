@@ -4,9 +4,7 @@ use kangentic_agent_launch::terminal::{
     FINAL_LINES, FINAL_OUTPUT_TAIL_CHARACTERS, StartupScreenWords, final_lines_of,
     identify_login_failure, named_startup_screen, screen_ends_with_prompt,
 };
-use kangentic_shared_content::error_reporting::user_configuration_error::{
-    UserSetupFailure, UserSetupMatch,
-};
+use kangentic_error_reporting::user_configuration_error::{UserSetupFailure, UserSetupMatch};
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::terminal::readable_terminal_text;
 use kangentic_shared_types::AgentStartupScreen;

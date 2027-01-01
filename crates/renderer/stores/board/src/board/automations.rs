@@ -1,6 +1,6 @@
 //! The automations of the board's columns.
 
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     AutomationRunAgainResult, AutomationWriteInput, ColumnAutomation, Swimlane,
 };

@@ -43,6 +43,7 @@ chromium-in-app = ["dep:kangentic-app-window", "kangentic-chromium-pane/engine"]
 indexmap.workspace = true
 kangentic-app-link.workspace = true
 kangentic-core-link.workspace = true
+kangentic-error-reporting.workspace = true
 kangentic-i18n.workspace = true
 kangentic-library-features.workspace = true
 kangentic-shared-content.workspace = true

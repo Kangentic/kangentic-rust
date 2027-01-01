@@ -28,10 +28,10 @@ use kangentic_browser_sessions::registry::{
     BrowserSurfaceKind, MembershipSubscription, PaneUnregisterReason, RegisterSurface,
 };
 use kangentic_browser_sessions::state_files::to_command_terminal_browser_state;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_ipc_helpers::project_repos::ProjectRepos;
 use kangentic_ipc_helpers::task_write_announce::SenderPage;
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::browser::{
     browser_crash_kind, browser_partition_for_owner, is_design_agent_browser_owner,
     parse_command_terminal_browser_owner,

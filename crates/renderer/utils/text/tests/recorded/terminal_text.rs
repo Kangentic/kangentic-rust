@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, ready};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::pty::RoundTripInput;
 use kangentic_shared_types::PastedImageCapability;
 use kangentic_ui_utils_board::keybindings::ClickModifiers;

@@ -7,8 +7,8 @@ use std::task::{Context, Wake, Waker};
 
 use futures_util::future::LocalBoxFuture;
 use jiff::tz::TimeZone;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::Locale;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::keybindings::combo_match::ComboKeyState;
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::input::{Handler, InputEvent, InputKind, InputPage, InputTarget};

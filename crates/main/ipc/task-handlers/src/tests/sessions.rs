@@ -18,7 +18,7 @@ use kangentic_config::disk::LocalDisk;
 use kangentic_database::Stamps;
 use kangentic_diagnostics::clock::SystemMeasuringClock;
 use kangentic_diagnostics::event_loop_lag::LagMonitor;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     ActivityState, PtyResizeOrigin, Session, SessionRecord, SuspendedBy, Task,
 };

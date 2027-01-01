@@ -7,7 +7,7 @@ use dioxus::prelude::*;
 use kangentic_diff_editor::compare::Algorithm;
 use kangentic_diff_editor::page::{DiffEditor, Event, FindMemory, Options};
 use kangentic_diff_editor::tokens::LanguageId;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_app::app_window::{BrowserStorePage, StorePage as _};
 use kangentic_ui_app::browser_page::{BrowserPage, deep_stack};
 use kangentic_ui_app::diff_viewer::DiffViewers;

@@ -5,9 +5,9 @@ use std::io;
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_database::{sqlite_code, sqlite_message};
 use kangentic_db_repositories::RepositoryError;
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_mobile_bridge_relay::report::system_code;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 
 /// The text is what the app shows. A clone is the same error, so several waiters can have it.
 #[derive(Debug, Clone, thiserror::Error)]

@@ -10,7 +10,7 @@ use std::rc::Rc;
 
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::notifications::{
     BUILT_IN_SOUNDS, EVENT_SOUND_MAX_MS, effective_notification_config, resolve_event_sound,
 };

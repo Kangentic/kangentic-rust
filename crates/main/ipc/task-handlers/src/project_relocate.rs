@@ -15,6 +15,7 @@ use kangentic_config::databases::Databases;
 use kangentic_db_repositories::{
     AttachmentRepository, BacklogAttachmentRepository, SessionRepository, TaskRepository,
 };
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_git_core::diff_watcher::DiffWatcher;
 use kangentic_git_core::git_spawn::GitSpawnOptions;
 use kangentic_git_worktrees::Worktrees;
@@ -23,7 +24,6 @@ use kangentic_git_worktrees::project_ownership::ProjectDatabase;
 use kangentic_ipc_helpers::hide_project::ProjectWork;
 use kangentic_ipc_helpers::project_folder_removal::ProjectDeletions;
 use kangentic_ipc_helpers::spare_worktrees::SpareSweeps;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::sessions::{is_design_agent_session, is_live_session_status};
 use kangentic_shared_types::{

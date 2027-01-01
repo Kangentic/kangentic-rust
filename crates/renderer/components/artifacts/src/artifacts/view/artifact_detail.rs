@@ -8,6 +8,7 @@ use dioxus::prelude::*;
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, Shared as SharedFuture};
 use indexmap::IndexMap;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
 use kangentic_shared_content::artifacts::local_artifacts::{
     latest_version, shown_pdf, version_revision, versions_before,
@@ -17,7 +18,6 @@ use kangentic_shared_content::artifacts::viewer_protocol::{
     ViewerInsets, ViewerMarkPlaces, ViewerPoint, ViewerPressedTool, ViewerTheme, ViewerTool,
     ViewerToolKeys, ViewerViewState, ViewerZoomKey,
 };
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::keybindings::registry::effective_combo;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{

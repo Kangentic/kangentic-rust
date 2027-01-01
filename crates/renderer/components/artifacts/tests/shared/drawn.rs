@@ -8,7 +8,7 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use js_sys::{Array, Function, JSON, Promise, Reflect};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_artifacts::guest::{Guest, GuestEvent, GuestPage};
 use kangentic_ui_common::page::{self, Listener};
 use serde_json::Value;

@@ -7,7 +7,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::sessions::is_shell_pane_session;
 use kangentic_shared_types::{Session, SessionStatus};
 use parking_lot::Mutex;

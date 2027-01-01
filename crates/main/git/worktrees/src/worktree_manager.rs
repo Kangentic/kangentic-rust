@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_analytics::analytics::handled_report::ReportLevel;
+use kangentic_error_reporting::handled_error_copy::ErrorCode;
 use kangentic_git_core::GitError;
 use kangentic_git_core::base_branch::{WorktreeBaseResolution, describe_unresolvable_base};
 use kangentic_git_core::base_ref::{BaseRef, KnownTips, revisions_of_base};
@@ -29,7 +30,6 @@ use kangentic_git_core::worktree_errors::{
     is_repository_state_refusal,
 };
 use kangentic_git_core::zombie_reaper::{WorktreeHolder, describe_holder};
-use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
 use kangentic_shared_domain::git::{stored_worktree_choice, task_uses_worktree};
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::utils::{

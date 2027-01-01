@@ -6,9 +6,9 @@ use std::collections::{HashMap, HashSet};
 use futures_util::FutureExt as _;
 use futures_util::future::{self, LocalBoxFuture, try_join};
 use jiff::Timestamp;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
 use kangentic_shared_content::board::restore_lane_order::restored_lane_order;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     BoardArchivedPreview, Number, Swimlane, SwimlaneRole, Task, TaskBulkDeleteProgress,

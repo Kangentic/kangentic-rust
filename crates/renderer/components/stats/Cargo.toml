@@ -69,6 +69,7 @@ dioxus-ssr.workspace = true
 # For the answers of the window in the example pages, whose type it is.
 futures-util.workspace = true
 js-sys.workspace = true
+kangentic-error-reporting.workspace = true
 kangentic-port-fixtures.workspace = true
 # For the example page around the usage dashboard, whose header has a button for a window of its own.
 kangentic-window-api.workspace = true

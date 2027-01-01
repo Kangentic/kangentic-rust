@@ -91,6 +91,7 @@ workspace = true
 
 [dependencies]
 kangentic-agent-common.workspace = true
+kangentic-error-reporting.workspace = true
 kangentic-i18n.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true

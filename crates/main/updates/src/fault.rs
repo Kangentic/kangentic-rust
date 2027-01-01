@@ -3,7 +3,7 @@
 use std::io;
 
 use kangentic_analytics::analytics::caught::{Caught, Facts};
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 
 /// A failure of the engine. The updater knows a denied password, a full disk and a lost connection by its text and code.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

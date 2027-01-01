@@ -11,7 +11,7 @@ use indexmap::IndexMap;
 pub use kangentic_analytics::analytics::handled_report::ReportLevel;
 use kangentic_database::{DatabaseError, OpenFailure, sqlite_code, sqlite_message};
 use kangentic_db_repositories::RepositoryError;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_domain::file_call::system_error;
 use kangentic_shared_types::{ActivityState, Session};
 use serde_json::Value;

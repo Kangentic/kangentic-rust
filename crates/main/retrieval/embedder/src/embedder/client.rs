@@ -27,8 +27,8 @@ use kangentic_analytics::analytics::handled_report::{
     ErrorReports, ReportDetails, send_handled_failure,
 };
 use kangentic_config::outside::Later;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_retrieval_index::types::{EmbedOptions, Embedded, Embedder};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::retrieval::embedding_models::EmbeddingModelDef;
 use kangentic_shared_types::KnowledgeGraphAcceleration;
 use tokio::runtime::Handle;

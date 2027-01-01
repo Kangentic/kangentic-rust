@@ -7,8 +7,8 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use kangentic_shared_content::error_reporting::data_collection::SENTRY_DATA_COLLECTION;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::data_collection::SENTRY_DATA_COLLECTION;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{RendererErrorContext, RendererErrorContextBoundary};
 use kangentic_ui_app::diff_viewer::DiffViewers;
 use kangentic_ui_app::diff_viewer::monaco_diff_view_model::{

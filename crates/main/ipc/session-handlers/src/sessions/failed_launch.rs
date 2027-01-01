@@ -6,13 +6,13 @@ use std::rc::Rc;
 use kangentic_agent_common::agent::cli_target::place_of_record;
 use kangentic_agent_core::adapter::Conversation;
 use kangentic_automations::AbortController;
+use kangentic_error_reporting::refusal::is_refusal;
 use kangentic_ipc_helpers::resume_miss::{FailedResume, ResumeMissOutcome};
 use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
 use kangentic_pty_lifecycle::spawn::agent_start_refused::AgentStartRefusedError;
 use kangentic_pty_sessions::reports::launch::LaunchRetryOutcome;
 use kangentic_pty_sessions::reports::launch::facts::is_user_setup_failure_class;
 use kangentic_pty_sessions::reports::output_class::{LaunchOutputClass, line_too_long_sentence};
-use kangentic_shared_content::error_reporting::refusal::is_refusal;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     LaunchStartPath, Session, SessionStatus, StartBlockedReason, SuspendedBy,

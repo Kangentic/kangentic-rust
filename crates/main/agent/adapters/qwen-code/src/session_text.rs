@@ -7,7 +7,7 @@ use std::sync::LazyLock;
 pub use kangentic_agent_common::agent::hook_utils::parse_bridge_event_line as parse_event;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::terminal::identify_login_failure;
-use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
+use kangentic_error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{SessionStartReport, SessionUsage};
 use serde_json::Value;
 

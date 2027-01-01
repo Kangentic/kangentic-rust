@@ -1,8 +1,8 @@
 //! Commit, push, pull and create a pull request, for whoever shows a checkout: `useGitActions.tsx`.
 
 use dioxus::prelude::*;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_content::retrieval::answer_agent::automation_agent_ready;
 use kangentic_shared_domain::activity_engine::is_active;
 use kangentic_shared_domain::git::{

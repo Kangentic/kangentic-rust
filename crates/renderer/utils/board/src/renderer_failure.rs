@@ -8,10 +8,10 @@ use std::collections::HashSet;
 use std::fmt;
 use std::rc::Rc;
 
-use kangentic_shared_content::error_reporting::handled_error_copy::{
+use kangentic_error_reporting::handled_error_copy::{
     CaughtError, HandledErrorContexts, HandledErrorCopy, error_name_of, path_free_copy,
 };
-use kangentic_shared_content::error_reporting::ipc_rejection::is_ipc_rejection_main_saw;
+use kangentic_error_reporting::ipc_rejection::is_ipc_rejection_main_saw;
 use serde::Serialize;
 
 /// The most different failures one run reports.

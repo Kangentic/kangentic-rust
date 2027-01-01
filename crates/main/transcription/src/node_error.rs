@@ -3,7 +3,7 @@
 use std::io;
 use std::path::Path;
 
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_domain::missing_file::is_not_found;
 
 /// An error with the name, code and text Node gives it.

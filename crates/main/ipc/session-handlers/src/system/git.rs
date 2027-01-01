@@ -5,13 +5,13 @@ use std::fmt;
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_git_core::git_command_error::{
     dubious_ownership_refusal_text, is_not_a_repository_error,
 };
 use kangentic_git_core::git_detector::{GitDetector, GitInfo};
 use kangentic_git_worktrees::git_queue::GitLockOptions;
 use kangentic_git_worktrees::{WorktreeError, Worktrees};
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     GitBranchChoice, GitDetectResult, GitResolveRefFailure, GitResolveRefResult, Is,

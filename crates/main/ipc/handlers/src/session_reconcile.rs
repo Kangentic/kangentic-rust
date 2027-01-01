@@ -8,6 +8,7 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::shared::abort_utils::is_abort_error;
 use kangentic_automations::turn_app::AgentMessage;
 use kangentic_db_repositories::resolve_own_session_record;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_ipc_helpers::agent_spawn::{
     OpenBoard, ProjectEngines, ProjectVerifiers, resolve_spawn_overrides,
 };
@@ -18,7 +19,6 @@ use kangentic_ipc_helpers::task_profile::{BoardProfileList, load_task_profile};
 use kangentic_pty_sessions::registry::{
     SuspendDbAction, decide_suspend_db_action, is_live_session,
 };
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     AutoCommandMode, Project, Session, SuspendedBy, Task, TaskUpdateInput,

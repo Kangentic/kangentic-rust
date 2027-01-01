@@ -7,8 +7,8 @@ use std::rc::Rc;
 use futures_util::future::LocalBoxFuture;
 use kangentic_automations::AbortSignal;
 use kangentic_automations::turn_app::AgentMessage;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_pty_lifecycle::terminal_submit::{InjectionCommand, InjectionVerifyMode};
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_transition_engine::terminal_submit_scheduler::{
     InjectionReport, ReportOutcome, ScheduleKeystrokesOptions, TerminalSubmitScheduler,
 };

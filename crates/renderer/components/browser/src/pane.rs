@@ -5,8 +5,8 @@ use std::rc::{Rc, Weak};
 
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::browser::{
     MAX_ZOOM, MIN_ZOOM, ZoomDirection, browser_crash_kind, step_zoom,
 };

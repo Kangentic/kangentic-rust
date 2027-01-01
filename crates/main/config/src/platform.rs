@@ -22,7 +22,7 @@ mod tests;
 #[cfg(windows)]
 mod windows;
 
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use tokio::runtime::Handle;
 
 pub use app_nap::{

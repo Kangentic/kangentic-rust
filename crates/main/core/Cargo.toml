@@ -84,6 +84,7 @@ kangentic-dev-ports.workspace = true
 kangentic-devtools-screens.workspace = true
 kangentic-devtools.workspace = true
 kangentic-diagnostics.workspace = true
+kangentic-error-reporting.workspace = true
 kangentic-error-sender.workspace = true
 kangentic-git-core.workspace = true
 kangentic-git-worktrees.workspace = true

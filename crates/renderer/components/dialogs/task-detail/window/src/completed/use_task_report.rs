@@ -1,8 +1,8 @@
 //! What a finished task's window reads from the core: `useTaskReport.ts`.
 
 use dioxus::prelude::*;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{GitTaskChangesInput, TaskLastMessage, TaskReport};
 use kangentic_ui_hooks::ipc_error::{as_sentence_or, describe_ipc_error};
 use kangentic_ui_hooks::reactive::{Live, use_live};

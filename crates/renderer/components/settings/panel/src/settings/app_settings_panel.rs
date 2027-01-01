@@ -6,8 +6,8 @@ use std::rc::Rc;
 
 use dioxus::core::Runtime;
 use dioxus::prelude::*;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::config::deep_merge_config;
 use kangentic_shared_types::{
     AgentDetectionInfo, AppConfig, BoardPromptChange, BoardPromptChangeResult, ConfigPatch,

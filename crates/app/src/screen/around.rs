@@ -7,9 +7,7 @@ use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_core_link::Request;
-use kangentic_shared_content::error_reporting::handled_error_copy::{
-    CaughtError, HandledErrorContexts,
-};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use kangentic_shared_types::*;
 use kangentic_ui_app::browser_page::{BrowserElement, BrowserPage};
 use kangentic_ui_app::terminal_page::PageClipboard;

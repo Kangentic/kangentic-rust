@@ -14,6 +14,7 @@ use jiff::tz::TimeZone;
 use kangentic_agent_common::clock::Clock;
 use kangentic_config::outside::Later;
 use kangentic_database::Stamps;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_port_fixtures::Case;
 use kangentic_retrieval_embedder::summary::pass::{
     SummaryPass, SummaryPassResult, run_summary_pass, summary_passes,
@@ -39,7 +40,6 @@ use kangentic_retrieval_index::connection::{IndexDatabase, IndexError};
 use kangentic_retrieval_index::index_counts::SummaryCountSource;
 use kangentic_retrieval_index::retrieval_service::{SummaryScheduler, SummaryWork, SummaryWriter};
 use kangentic_retrieval_index::task_knowledge::{TaskKnowledgeLimits, read_task_knowledge};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{KnowledgeGraphSummaryCountsState, SummaryChoice};
 use rusqlite::Connection;

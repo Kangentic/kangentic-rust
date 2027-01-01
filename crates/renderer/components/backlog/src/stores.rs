@@ -9,7 +9,7 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_common::outside::Outside;
 use kangentic_ui_kit::link::Core;
 use kangentic_ui_stores::backlog::Backlog;

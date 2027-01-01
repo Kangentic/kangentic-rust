@@ -1,7 +1,7 @@
 //! `startup-failure.ts`: why Grok ended, when the user has to do something about it.
 
 use kangentic_agent_launch::terminal::identify_login_failure;
-use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
+use kangentic_error_reporting::user_configuration_error::UserSetupMatch;
 
 const LOGIN_SENTENCES: [&str; 5] = [
     "Not signed in. Run `grok login` to authenticate (or `grok login --device-code` if no browser is available).",

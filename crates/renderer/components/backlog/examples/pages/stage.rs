@@ -14,7 +14,7 @@ use std::task::{Context, Poll, Waker};
 use dioxus::prelude::*;
 use indexmap::IndexMap;
 use kangentic_core_link::Failure;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     AgentDetectionInfo, AppConfig, AppConfigAutomation, AppConfigBacklogPriority, BacklogTask,
     BoardConnectPrefill, ImportSource, LinkClickTarget, Swimlane, Task, TaskIssueLink,

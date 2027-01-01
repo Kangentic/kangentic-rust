@@ -1,7 +1,7 @@
 use dioxus::prelude::*;
 use futures_util::future::try_join3;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::PopOutProjectParams;
 use kangentic_window_api::messages::projects;
 use kangentic_window_api::messages::sessions::WaitForCommandTerminalRestore;

@@ -9,7 +9,7 @@ use kangentic_agent_launch::accounts::AgentAccountSupport;
 use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageReadRequest};
 use kangentic_agent_launch::launch::{CreateSessionRequest, FreshLaunch, FreshSessionAgent};
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
+use kangentic_error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
     AgentCapabilities, AgentDetectionInfoKangenticMcp, PermissionMode, SessionIdCreation,
     SessionUsagePatch,

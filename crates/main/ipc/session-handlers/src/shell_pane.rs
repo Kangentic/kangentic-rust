@@ -4,8 +4,8 @@ use std::fmt;
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_retrieval_index::shell_pane_service::ShellPaneService;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{Session, ShellPaneOwner};
 use serde_json::Value;
 

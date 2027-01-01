@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
 
 use dioxus::prelude::*;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{IssueTracker, TaskIssueLink};
 use kangentic_ui_backlog::connect::use_browser_sign_in::{
     BrowserSignIn, BrowserSignInAnswer, BrowserSignInOutcome, BrowserSignInProvider,

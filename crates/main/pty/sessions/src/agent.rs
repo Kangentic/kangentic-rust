@@ -5,8 +5,8 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
+use kangentic_error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
-use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
     AgentStartupScreen, Number, SessionIdHookLoadEvidence, SessionIdHookLoadPhase,
     SessionIdLoginEvidence, SessionIdStoreEvidence, SessionUsagePatch, StartupScreenFacts,

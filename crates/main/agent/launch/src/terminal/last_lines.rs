@@ -1,8 +1,6 @@
 //! The last lines of an agent that exited, which say why.
 
-use kangentic_shared_content::error_reporting::user_configuration_error::{
-    UserSetupFailure, UserSetupMatch,
-};
+use kangentic_error_reporting::user_configuration_error::{UserSetupFailure, UserSetupMatch};
 use kangentic_shared_domain::terminal::readable_terminal_text;
 
 use crate::js::{self, Pattern};

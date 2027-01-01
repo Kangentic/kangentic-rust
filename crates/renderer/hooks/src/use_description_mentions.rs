@@ -4,8 +4,8 @@ use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
 use dioxus::core::{queue_effect, use_hook};
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::{Message, msg};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     ProjectSearchEntriesInput, ProjectSearchEntriesResult, ProjectSearchEntry,
 };

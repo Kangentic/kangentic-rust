@@ -3,7 +3,7 @@
 
 use kangentic_diff_editor::page::{DiffEditor, Side};
 use kangentic_diff_editor::ranges::LineRange;
-use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, error_name_of};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, error_name_of};
 use serde_json::{Map, Value, json};
 
 /// What was read of the viewer, or how that failed.

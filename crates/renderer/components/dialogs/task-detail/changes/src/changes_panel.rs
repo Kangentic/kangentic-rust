@@ -327,7 +327,7 @@ fn held_toast(message: String) -> NewToast {
 
 fn failure_toast(
     title: String,
-    error: &kangentic_shared_content::error_reporting::handled_error_copy::CaughtError,
+    error: &kangentic_error_reporting::handled_error_copy::CaughtError,
 ) -> NewToast {
     let fields = ipc_failure_toast_fields(error);
     NewToast {

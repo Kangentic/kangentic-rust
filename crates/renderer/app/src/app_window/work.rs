@@ -4,9 +4,7 @@
 
 use super::AppWindow;
 use indexmap::IndexMap;
-use kangentic_shared_content::error_reporting::handled_error_copy::{
-    CaughtError, HandledErrorContexts,
-};
+use kangentic_error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
 use kangentic_shared_types::{
     ActivityReason, ActivityState, ArtifactImportFileInput, ArtifactLinkCopy, ArtifactPublishing,
     ArtifactSendInput, ArtifactSendResult, AssistantMessageTrailEntry, BacklogDemoteInput,

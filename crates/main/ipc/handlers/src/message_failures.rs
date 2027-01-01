@@ -9,7 +9,7 @@ use kangentic_analytics::analytics::handled_report::ErrorReports;
 use kangentic_analytics::analytics::ipc_handler_report::{Began, IpcHandlerReports};
 use kangentic_analytics::outside::SystemClock;
 use kangentic_core_link::Failure;
-use kangentic_shared_content::error_reporting::reported_failure_marker::{
+use kangentic_error_reporting::reported_failure_marker::{
     has_reported_failure_marker, without_reported_failure_marker,
 };
 use kangentic_shared_types::SeenByCore;
@@ -120,7 +120,7 @@ mod tests {
     use kangentic_analytics::analytics::handled_report::{
         ChokepointDetails, ChokepointReporter, ReportDetails,
     };
-    use kangentic_shared_content::error_reporting::refusal::RefusalError;
+    use kangentic_error_reporting::refusal::RefusalError;
 
     use super::*;
 

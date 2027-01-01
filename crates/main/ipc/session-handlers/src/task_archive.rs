@@ -4,6 +4,7 @@ use std::cell::RefCell;
 use std::fmt;
 use std::rc::Rc;
 
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_ipc_helpers::agent_spawn::SpawnRequest;
 use kangentic_ipc_helpers::spawn_failure::SpawnFailureStep;
 use kangentic_ipc_helpers::task_git::SharedTask;
@@ -11,7 +12,6 @@ use kangentic_ipc_helpers::task_git::notices::SpawnNotices;
 use kangentic_ipc_helpers::task_profile::{BoardProfileList, load_task_profile};
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_content::board::restore_lane_order::restored_lane_order;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{

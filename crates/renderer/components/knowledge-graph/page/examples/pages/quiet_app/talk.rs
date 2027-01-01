@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::task::{Poll, Waker};
 
 use kangentic_core_link::{Failure, Request};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::ipc;
 use kangentic_ui_common::page::Timeout;
 use kangentic_ui_kit::link::{Answer as RawAnswer, CoreLink, Following, RawUpdate};

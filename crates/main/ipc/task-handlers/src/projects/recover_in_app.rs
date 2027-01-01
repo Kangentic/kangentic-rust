@@ -6,12 +6,12 @@ use std::sync::Arc;
 
 use futures_util::future::{self, Either, LocalBoxFuture, select};
 use kangentic_analytics::analytics::caught::Caught;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_remote_hosts::error::HostError;
 use kangentic_remote_hosts::rejoin_sessions::{RecordAdopterHost, SnapshotOfHost};
 use kangentic_remote_hosts::remote_launch::RemoteLaunchResolver;
 use kangentic_remote_hosts::report::Reporter;
 use kangentic_remote_link::protocol::messages::HelperSnapshot;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{BoardProfile, Project};
 use kangentic_transition_engine_session_startup::{
     AutoSpawnOptions, McpEndpoint, RemoteRejoin, ResumeSuspendedOptions, StartupParts,

@@ -7,8 +7,8 @@
 use std::path::Path;
 use std::time::Duration;
 
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::{Text, text};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 
 use crate::outside::Later;
 

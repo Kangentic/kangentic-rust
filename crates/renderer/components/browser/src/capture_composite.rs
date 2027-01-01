@@ -3,8 +3,8 @@
 use std::rc::Rc;
 
 use futures_util::FutureExt;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_common::page::document;
 use kangentic_ui_utils_text::page::Timers;
 use wasm_bindgen::JsCast as _;

@@ -65,6 +65,7 @@ kangentic-agent-common.workspace = true
 kangentic-analytics.workspace = true
 kangentic-config.workspace = true
 kangentic-database.workspace = true
+kangentic-error-reporting.workspace = true
 kangentic-mobile-bridge-relay.workspace = true
 kangentic-protocol.workspace = true
 kangentic-shared-content.workspace = true

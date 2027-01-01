@@ -3,7 +3,7 @@
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use js_sys::{Object, Promise};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_app::app_window::AppStores;
 use kangentic_ui_kit::link::{Core, WindowLink};
 use kangentic_ui_utils_board::after_sign_in_saved::{SignInHost, after_sign_in_saved};

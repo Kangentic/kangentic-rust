@@ -5,7 +5,7 @@
 
 use std::rc::Rc;
 
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{ActivityReason, ActivityState};
 use kangentic_ui_utils_board::open::{TimedToastInput, Toasts};
 

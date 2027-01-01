@@ -1,9 +1,9 @@
 //! The pages and canvases a task has on this computer: `local-artifacts-store.ts`.
 
 use indexmap::IndexMap;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_i18n::compare_text;
 use kangentic_shared_content::artifacts::local_artifacts::{latest_version, link_key};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
     ArtifactBuildEndedEvent, ArtifactImportFileInput, ArtifactImportProgress, ArtifactLinkCopy,
     ArtifactPublishEndedEvent, ArtifactPublishing, ArtifactSendInput, ArtifactSendResult,

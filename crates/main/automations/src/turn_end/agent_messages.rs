@@ -9,7 +9,7 @@ use std::rc::Rc;
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, Shared, select};
 use kangentic_activity_tracking::Timers;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{AutoCommandMode, SessionStatus};
 use kangentic_workflows::agent_app::Background;

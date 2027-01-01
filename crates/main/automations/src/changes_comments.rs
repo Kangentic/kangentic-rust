@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use kangentic_agent_common::Platform;
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     ChangesCommentInput, ChangesCommentResult, ChangesCommentResultOutcome, SwimlaneRole,

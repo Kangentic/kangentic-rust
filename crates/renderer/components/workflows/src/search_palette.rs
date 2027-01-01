@@ -4,9 +4,9 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::reported_failure_marker::rejection_message;
 use kangentic_i18n::{Piece, pieces, t};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_content::error_reporting::reported_failure_marker::rejection_message;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     Number, PopOutDescriptor, SearchHit, SearchHitConversationMatchKind, SearchHitKind,

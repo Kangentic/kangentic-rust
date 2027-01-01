@@ -33,6 +33,7 @@ use kangentic_automations::{
 };
 use kangentic_db_repositories::{RepositoryError, SessionRepository};
 use kangentic_diagnostics::project_log::{ProjectLogTarget, with_project_log};
+use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_ipc_helpers::app::Agents;
 use kangentic_ipc_helpers::exit_message_carry::CarriedExitMessages;
 use kangentic_ipc_helpers::owed_message_delivery::BackgroundMessages;
@@ -40,7 +41,6 @@ use kangentic_ipc_helpers::pending_conversation_expired::{
     PendingConversationExpired, keep_notices_for_live_tasks,
 };
 use kangentic_protocol::events::event::BoardChange;
-use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::workflows::WorkflowMoveOrigin;
 use kangentic_shared_types::{ConversationExpiredNotice, Task, TaskMoveInput, WorkflowState};

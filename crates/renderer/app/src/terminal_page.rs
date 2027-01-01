@@ -8,7 +8,7 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use futures_channel::oneshot;
 use futures_util::future::LocalBoxFuture;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::Number;
 use kangentic_ui_common::faults::Faults;
 use kangentic_ui_common::page::{self, Listener};

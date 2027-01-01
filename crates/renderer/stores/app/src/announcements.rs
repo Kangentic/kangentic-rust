@@ -1,7 +1,7 @@
 //! The announcements page: `announcements-store.ts`.
 
 use jiff::Timestamp;
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 pub use kangentic_shared_domain::release::count_unread_announcements as select_unread_announcement_count;
 use kangentic_shared_domain::release::mark_archive_entry_read;
 use kangentic_shared_types::AnnouncementArchiveEntry;

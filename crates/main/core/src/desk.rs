@@ -391,7 +391,7 @@ fn test_project(paths: &AppPaths, named: Option<&str>) -> Result<ProjectCreateIn
 
 #[cfg(test)]
 mod tests {
-    use kangentic_shared_content::error_reporting::refusal::RefusalError;
+    use kangentic_error_reporting::refusal::RefusalError;
 
     use super::*;
     use crate::artifacts::design_app::gone::gone;

@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, ready};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_utils_board::page::{Element, GuestView, Page, Rect, StyledElement, ViewportSize};
 use serde::Deserialize;
 use serde_json::{Value, json};

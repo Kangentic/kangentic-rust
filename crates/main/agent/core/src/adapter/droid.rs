@@ -11,7 +11,7 @@ use kangentic_agent_droid::startup_failure::identify_droid_user_setup_failure;
 use kangentic_agent_launch::accounts::AgentAccountSupport;
 use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageReadRequest};
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
+use kangentic_error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{AgentCapabilities, AgentLiveTelemetryUnsupported};
 
 use super::convert::permission_entries;

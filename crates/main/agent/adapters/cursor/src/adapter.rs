@@ -36,8 +36,8 @@ use kangentic_agent_launch::launch::{
     SPAWN_DISCOVERY_SETTLE, SessionIdRead,
 };
 use kangentic_agent_launch::terminal::identify_login_failure;
+use kangentic_error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_i18n::t;
-use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     AgentCapabilities, AgentPermissionEntry, AnswerCapabilities, PermissionMode, SessionIdCreation,
