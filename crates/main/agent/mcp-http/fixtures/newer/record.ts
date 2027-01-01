@@ -5,7 +5,10 @@ import artifacts from '../record/artifacts';
 import { buildServerInstructions } from '../../../../../../src/main/agent/mcp-http/server-instructions';
 import { browserPaneRegistry } from '../../../../../../src/main/browser/browser-pane-registry';
 import type { DesignRole } from '../../../../../../src/main/artifacts/design-roles';
-import { open, OTHER, OWN, type World } from '../record/world';
+import { registerTaskTools } from '../../../../../../src/main/agent/mcp-http/task-tools';
+import { makeTaskCounter } from '../../../../../../src/main/agent/mcp-http/handler-helpers';
+import { BROKEN, called, task, type Input, type Request } from '../record/tasks';
+import { listTools, open, OTHER, OWN, type World } from '../record/world';
 import { withoutBoards } from './without-boards';
 
 takeAwayDisk();
@@ -22,8 +25,48 @@ const many = (count: number, name: (index: number) => string): World => ({
   projects: Array.from({ length: count }, (_, index) => ({ id: index === 1 ? OWN : `id-${index}`, name: name(index) })),
 });
 
+/** One tool as an agent reads it. What it says about several boards of a project comes with a change of its own. */
+async function moveTool(): Promise<unknown> {
+  const tools = await listTools((server) => registerTaskTools(server, {} as never, makeTaskCounter(), undefined, null, null)) as { name: string; description: string; inputSchema: { properties: Record<string, unknown> } }[];
+  const tool = tools.find(({ name }) => name === 'kangentic_move_task_to_project');
+  if (!tool?.inputSchema.properties.board) throw new Error('no board');
+  delete tool.inputSchema.properties.board;
+  for (const [from, to] of [['between boards or columns of one project', 'between columns of one project'], [' Pass `board` when the target project has several.', '']]) {
+    if (tool.description.split(from).length !== 2) throw new Error(`not there once: ${from}`);
+    tool.description = tool.description.replace(from, to);
+  }
+  return tool;
+}
+
+const moving = (args: Record<string, unknown>, world: World = {}, request: Request = {}): Input => ['kangentic_move_task_to_project', { taskId: '1', targetProject: 'website', ...args }, world, request];
+// The other project has a database of its own here, because a move writes to it.
+const ROWS = [task('t1', 1), task('t2', 2, 'Merge'), task('t3', 3, 'Done'), task('t4', 4, 'Merge'), `INSERT INTO sessions (id, task_id, session_type, command, cwd, status, started_at) VALUES ('s1', 't4', 'claude_agent', 'claude', '/repos/kangentic', 'suspended', '2026-01-01T00:00:00.000Z')`];
+const HERE: World = { sql: { [OWN]: ROWS, [OTHER]: [] } };
+const landed = (title: string, number: number, column: string): World => ({ ...HERE, moved: { message: `Moved "${title}" (was #${number}) to the ${column} column (now #1, id: ID).` } });
+const found = (...described: NonNullable<World['described']>): World => ({ ...HERE, described });
+const MOVES: Input[] = [
+  moving({ targetProject: 'nope', project: 'gone' }), moving({ project: 'nope' }), moving({ targetProject: ' ' }), moving({ project: 'Website' }), moving({}, { projectsFail: 'disk I/O error' }), moving({}, { gone: [OTHER] }),
+  moving({ column: 'nope' }, found({ error: 'Column "nope" not found. Available columns: To Do, Planning, Executing, Code Review, Testing, Merge, Done. (Backlog is not a board column - pass column: "Backlog" to create_task to create a backlog item.)' })),
+  moving({ taskId: '9' }, found({ error: 'Task "9" not found' })), moving({ taskId: '3' }, found({ error: 'Task #3 is Done and cannot be moved to another project. Move it to To Do first if it has more work.' })),
+  moving({ taskId: '#2' }, landed('Task 2', 2, 'To Do')), moving({ column: 'merge' }, landed('Task 1', 1, 'Merge')), moving({ taskId: 't1' }, landed('Task 1', 1, 'To Do')),
+  moving({}, { ...found({ error: 'Task #1 has local artifacts, which cannot move to another project. Keep the task here, or ask the owner to delete its artifacts first.' }), artifacts: 1 }),
+  moving({}, { ...found({ error: "Task #1's local artifacts could not be checked, so it was not moved: The host is away." }), artifacts: { refused: 'The host is away.' } }),
+  moving({}, { ...found({ throws: 'EIO: i/o error' }), artifacts: { throws: 'EIO: i/o error' } }), moving({}, { ...BROKEN, described: [{ throws: 'no such table: tasks' }] }),
+  // Started, and its agent is the caller, or nobody can be asked.
+  moving({ taskId: '4' }, found({ error: 'You are working on task #4, and the move would end your session. Ask the user to have a Command Terminal move it.' }), { taskId: 't4', sessionId: 'session-1' }),
+  moving({ taskId: '4' }, found({ deed: 'one' })), moving({ taskId: '4' }, found({ deed: 'one' }), { taskId: 'task-1', sessionId: '' }),
+];
+
+/** A new task's id is another one each time. The boards of one project come with a change of their own. */
+async function moved(...input: Input): Promise<unknown> {
+  const text = JSON.stringify(await called(...input));
+  return JSON.parse(text.replace(/(now #\d+, id: )[0-9a-f-]{36}/, '$1ID').replace('between columns or boards within', 'between columns within'));
+}
+
 export default {
   ...artifacts,
+  'move-tool': { call: moveTool, inputs: [[]] },
+  'task-relocations': { call: moved, inputs: MOVES },
   'server-instructions': {
     call: instructions,
     inputs: [

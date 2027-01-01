@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use indexmap::IndexMap;
 use kangentic_agent_common::platform::Platform;
 use kangentic_agent_common::shared::paths::is_same_path;
+use kangentic_agent_launch::running_work::ProjectInQuestion;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
 use kangentic_git_worktrees::state::worktree_list::WorktreeBaseRefInput;
@@ -270,6 +271,30 @@ impl RequestResolver {
         let loaded = Arc::new(self.app.projects()?);
         *projects = Some(Arc::clone(&loaded));
         Ok(loaded)
+    }
+
+    /// A project for a question that must not be read as one about another project of its name.
+    ///
+    /// # Errors
+    /// When the projects cannot be read.
+    pub fn in_question(&self, resolved: &ResolvedProject) -> Result<ProjectInQuestion, ToolError> {
+        let projects = self.load_projects()?;
+        let own = projects
+            .iter()
+            .find(|project| project.id == resolved.project_id);
+        let shares_its_name = |project: &&Project| {
+            let name = project.name.to_lowercase();
+            let mut others = projects.iter().filter(|other| other.id != project.id);
+            others.any(|other| other.name.to_lowercase() == name)
+        };
+        let folder = own.filter(shares_its_name).map(|project| {
+            let remote = project.remote.as_ref().and_then(Option::as_ref);
+            AgentPaths::for_project(&project.path, remote, Platform::current()).project_folder
+        });
+        Ok(ProjectInQuestion {
+            name: resolved.project_name.clone(),
+            folder_if_name_shared: folder,
+        })
     }
 
     /// Adds a project, and lets go of the list this request holds, so that it finds the new one.

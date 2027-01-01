@@ -90,7 +90,16 @@ async fn lists_the_tools_as_the_original_does() {
         let set: String = case.argument(0);
         let world = World::new(json!({}));
         agent.give(move || tools_of(&set, &world, &Who::default()));
-        case.assert_returns(&agent.list().await);
+        let mut tools = agent.list().await;
+        // What changed since 0.74.0 has a recording of its own.
+        tools.retain(|tool| {
+            let is_newer = tool["name"] == "kangentic_move_task_to_project";
+            if is_newer {
+                cases("newer/move-tool")[0].assert_returns(tool);
+            }
+            !is_newer
+        });
+        case.assert_returns(&tools);
     }
 }
 

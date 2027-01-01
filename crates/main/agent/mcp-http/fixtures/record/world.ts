@@ -39,8 +39,8 @@ export interface World {
   listing?: 'answers' | 'fails' | 'hangs';
   /** How many artifacts every task has, or why nobody can say. */
   artifacts?: number | { refused: string } | { throws: string };
-  /** What the commands that look at artifacts and move a task to another project answer. Only the port's app reads these, because the original's own code runs here. */
-  kept?: string | { throws: string };
+  /** What is found before a task goes to another project, one answer for each look, and what the move answers. Only the port's app reads these, because the original's own code runs here. */
+  described?: ({ error: string } | { throws: string } | { deed: string } | null)[];
   moved?: Partial<CommandResponse>;
   /** `artifact_picture` saves a picture of these bytes. */
   savesPicture?: string;
@@ -123,7 +123,9 @@ export function openDatabase(world: World, projectId: string): void {
 }
 
 /** What the app does for a new or deleted task, in its windows and to its sessions, is not a tool's work. */
-const withoutWindows = (context: CommandContext): CommandContext => Object.assign(context, { onTaskCreated: () => undefined, onTaskDeleted: () => undefined });
+const withoutWindows = (context: CommandContext): CommandContext => Object.assign(context, {
+  onTaskCreated: () => undefined, onTaskDeleted: () => undefined, hasLiveOrStartingSession: () => false, readTaskRunningWork: async () => ({ liveAgent: false, worktree: null }),
+});
 
 export function open(world: World): { resolver: RequestResolver; ipcContext: IpcContext; projects: Project[]; log: Log } {
   const log: Log = [];

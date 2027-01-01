@@ -348,8 +348,12 @@ impl TaskServices for AgentlessServices {
             &self.git,
             task,
             |task| self.starts.git.effective_base_branch(task, project_path),
-            |_| false,
+            |task_id| self.is_live_or_starting(task_id),
         ))
+    }
+
+    fn is_live_or_starting(&self, _task_id: &str) -> bool {
+        false
     }
 }
 

@@ -9,7 +9,12 @@ use futures_util::FutureExt;
 use futures_util::future::BoxFuture;
 use indexmap::IndexMap;
 use kangentic_agent_common::platform::Platform;
-use kangentic_agent_mcp_http::request::context::{Answering, Picture};
+use kangentic_agent_launch::running_work::{
+    ApprovalDeed, DeedVerb, NamedInQuestion, OwnerApproval, ProjectInQuestion,
+};
+use kangentic_agent_mcp_http::request::context::{
+    Answering, Picture, ProjectMove, ProjectMoveAsker,
+};
 use kangentic_agent_mcp_http::request::project_resolver::ToolApp;
 use kangentic_agent_mcp_http::tools::spawn_override_validation::AgentInventory;
 use kangentic_agent_mcp_http::{
@@ -148,6 +153,10 @@ pub struct Facts {
     projects: Mutex<Vec<Project>>,
     databases: Mutex<BTreeMap<String, Arc<Mutex<Connection>>>>,
     pub log: Log,
+    /// What was asked about a move to another project, in order. The recordings say nothing of it.
+    pub move_log: Log,
+    /// How many answers of each list the world has given.
+    given: Mutex<BTreeMap<String, usize>>,
 }
 
 impl Deref for FakeApp {
@@ -174,6 +183,8 @@ impl FakeApp {
             projects: Mutex::default(),
             world,
             log: Log::default(),
+            move_log: Log::default(),
+            given: Mutex::default(),
         }));
         for project in projects {
             app.add(project);
@@ -199,6 +210,16 @@ impl FakeApp {
 
     pub fn all_projects(&self) -> Vec<Project> {
         lock(&self.projects).clone()
+    }
+
+    /// The next answer of a list of the world. Its last one stays.
+    fn next_of(&self, name: &str) -> Value {
+        let mut given = lock(&self.given);
+        let given = given.entry(name.to_owned()).or_default();
+        let answers = self.world[name].as_array();
+        let answer = answers.and_then(|answers| answers.get(*given).or(answers.last()));
+        *given += 1;
+        answer.cloned().unwrap_or_default()
     }
 
     fn agents(&self) -> Vec<Value> {
@@ -431,21 +452,61 @@ impl CommandContext for FakeContext {
         format!("{column}{words}")
     }
 
-    fn local_artifacts_move_refusal(
+    fn describe_project_move(
         &self,
-        _: &str,
-    ) -> BoxFuture<'static, Result<Option<String>, ToolError>> {
-        let kept = &self.app.world["kept"];
-        let answer = match kept["throws"].as_str() {
-            Some(message) => Err(ToolError::new(message)),
-            None => Ok(kept.as_str().map(str::to_owned)),
+        asked: &ProjectMove,
+        asker: ProjectMoveAsker,
+    ) -> BoxFuture<'static, Result<Option<ApprovalDeed>, ToolError>> {
+        let shown =
+            |project: &ProjectInQuestion| json!([project.name, project.folder_if_name_shared]);
+        self.app.move_log.push(json!({
+            "describe": asked.task, "from": shown(&asker.source), "to": shown(&asker.target),
+            "caller": asker.task_id,
+        }));
+        let found = self.app.next_of("described");
+        let text = |name: &str| found[name].as_str();
+        let answer = if let Some(message) = text("throws") {
+            Err(ToolError::new(message))
+        } else if let Some(message) = text("error") {
+            Err(ToolError::refused(message.to_owned()))
+        } else {
+            Ok(text("deed").map(|key| ApprovalDeed {
+                verb: DeedVerb::Move,
+                subject: "the move".to_owned(),
+                key: key.to_owned(),
+                done_to: NamedInQuestion::Task {
+                    display_id: Number::new(4.0),
+                },
+                also_named: Vec::new(),
+                question: format!("Do you want {key}?"),
+            }))
         };
         async { answer }.boxed()
     }
 
-    fn move_task_to_project(&self, _: &str, _: Option<&str>, target_project_id: &str) -> Answering {
-        assert_ne!(target_project_id, self.project.id);
+    fn move_task_to_project(&self, asked: &ProjectMove, may_end_work: bool) -> Answering {
+        assert_ne!(asked.target_project_id, self.project.id);
+        self.app.move_log.push(json!({
+            "move": asked.task, "column": asked.column, "mayEndWork": may_end_work,
+        }));
         let answer = response(&self.app.world["moved"]);
+        async { Ok(answer) }.boxed()
+    }
+
+    fn deed_approval(
+        &self,
+        caller_session_id: &str,
+        deed: &ApprovalDeed,
+    ) -> BoxFuture<'static, Result<OwnerApproval, ToolError>> {
+        let asked = json!({ "ask": deed.key, "session": caller_session_id });
+        self.app.move_log.push(asked);
+        let answer = match self.app.next_of("approvals").as_str() {
+            Some("yes") => OwnerApproval::Approved,
+            Some(reply) => OwnerApproval::Unapproved {
+                reply: reply.to_owned(),
+            },
+            None => OwnerApproval::Refused,
+        };
         async { Ok(answer) }.boxed()
     }
 

@@ -111,7 +111,7 @@ tools! {
     Tasks "kangentic_reorder_tasks" "Reorder Tasks":
         "set the top-to-bottom order of tasks within one column";
     Tasks "kangentic_move_task_to_project" "Move Task to Project":
-        "relocate a To Do task to another project's board";
+        "move a task to another project, once you say yes if it was started";
     Tasks "kangentic_link_pr" "Link PR":
         "resolve and attach a task pull request by its URL, number, branch, commit, or pushed branch";
     Tasks "kangentic_link_issue" "Link Issue":

@@ -1,4 +1,5 @@
-//! Asks the owner before an agent resets tasks that run, and reads the answer out of the conversation.
+//! Asks the owner before an agent resets tasks that run, or does one thing only the owner may decide, and reads the answer
+//! out of the conversation.
 
 use std::fmt::Write as _;
 use std::future::Future;
@@ -10,7 +11,10 @@ use kangentic_shared_domain::sessions::is_command_terminal_session;
 use kangentic_shared_types::{Number, Session};
 use tokio::time::{Instant, sleep};
 
-use super::{ApprovalTask, PendingAsk, PendingAsks, ReplyVerdict, judge_owner_replies};
+use super::{
+    ApprovalDeed, ApprovalTask, PendingAsk, PendingAsks, ReplyVerdict, judge_deed_replies,
+    judge_owner_replies,
+};
 use crate::launch::{TurnMessageReading, can_read_turn_user_messages};
 
 /// How long a call waits for the owner's answer to reach the conversation.
@@ -22,7 +26,7 @@ pub enum OwnerApproval {
     Approved,
     /// This agent may not ask.
     Refused,
-    /// Nothing may be reset. The reply tells the agent what to do next.
+    /// Nothing was approved. The reply tells the agent what to do next.
     Unapproved {
         reply: String,
     },
@@ -176,10 +180,86 @@ fn question_text(
 }
 
 const ASK_FIRST: &str = "Nothing has changed yet. This resets running work, so the user has to say yes. If their request needs other calls that also reset running work, make those first. The last reply lists every task. Then ask once, in these words, with your question tool (options Yes and No), or as plain text if you have none:";
+const ASK_DEED_FIRST: &str = "Nothing has changed yet. The user has to say yes to this first. Ask about it alone, in these words, with your question tool (options Yes and No), or as plain text if you have none:";
 const ASK_AGAIN: &str = "Nothing has changed. What the user said last is not a yes or a no to this question. Answer them first. Then, if they still want it, ask in these words:";
 const NO_ANSWER: &str = "Nothing has changed. There is no answer to this question yet. If the user just answered it, call again in a few seconds. Otherwise ask it in these words:";
 const SAID_NO: &str =
     "Nothing has changed, because the user said no. Do not ask again unless they bring it up.";
+
+/// What a call asks about.
+#[derive(Clone, Copy)]
+enum Question<'a> {
+    Reset(&'a [ApprovalTask]),
+    Deed(&'a ApprovalDeed),
+}
+
+/// Whose question it is.
+#[derive(Clone, Copy)]
+struct Asker<'a> {
+    session_id: &'a str,
+    conversation: &'a str,
+}
+
+impl Question<'_> {
+    fn find(self, asks: &PendingAsks, asker: Asker<'_>) -> Option<PendingAsk> {
+        let (session_id, conversation) = (asker.session_id, asker.conversation);
+        match self {
+            Self::Reset(tasks) => asks.find(session_id, conversation, tasks),
+            Self::Deed(deed) => asks.find_deed(session_id, conversation, deed),
+        }
+        .cloned()
+    }
+
+    fn add(self, asks: &mut PendingAsks, asker: Asker<'_>, host: &impl ApprovalHost) -> PendingAsk {
+        let (session_id, conversation) = (asker.session_id, asker.conversation);
+        let new_marker = || new_marker(host.random_bytes());
+        match self {
+            Self::Reset(tasks) => {
+                asks.add(session_id, conversation, tasks, host.now_ms(), new_marker)
+            }
+            Self::Deed(deed) => {
+                asks.add_deed(session_id, conversation, deed, host.now_ms(), new_marker)
+            }
+        }
+    }
+
+    fn use_answer(self, asks: &mut PendingAsks, marker: &str) {
+        match self {
+            Self::Reset(tasks) => asks.use_answer(marker, tasks),
+            Self::Deed(_) => asks.use_deed_answer(marker),
+        }
+    }
+
+    fn judge(self, replies: &[OwnerReply]) -> ReplyVerdict {
+        match self {
+            Self::Reset(tasks) => {
+                let display_ids: Vec<Number> = tasks.iter().map(|task| task.display_id).collect();
+                judge_owner_replies(replies, &display_ids)
+            }
+            Self::Deed(deed) => judge_deed_replies(replies, deed),
+        }
+    }
+
+    fn text(
+        self,
+        host: &impl ApprovalHost,
+        ask: &PendingAsk,
+        home_project_id: Option<&str>,
+    ) -> String {
+        match self {
+            Self::Reset(_) => question_text(host, ask, home_project_id),
+            Self::Deed(deed) => deed.question.clone(),
+        }
+    }
+
+    /// What the first reply says before the question.
+    const fn opening(self) -> &'static str {
+        match self {
+            Self::Reset(_) => ASK_FIRST,
+            Self::Deed(_) => ASK_DEED_FIRST,
+        }
+    }
+}
 
 /// The questions that wait for their owner. The app has one, and a restart only means asking again.
 #[derive(Debug, Default)]
@@ -202,31 +282,46 @@ impl OwnerApprovals {
         caller_session_id: &str,
         tasks: &[ApprovalTask],
     ) -> OwnerApproval {
+        self.settle(host, caller_session_id, Question::Reset(tasks))
+            .await
+    }
+
+    /// Whether the owner said yes to this one deed, as its question states it.
+    pub async fn resolve_deed(
+        &self,
+        host: &impl ApprovalHost,
+        caller_session_id: &str,
+        deed: &ApprovalDeed,
+    ) -> OwnerApproval {
+        self.settle(host, caller_session_id, Question::Deed(deed))
+            .await
+    }
+
+    async fn settle(
+        &self,
+        host: &impl ApprovalHost,
+        caller_session_id: &str,
+        question: Question<'_>,
+    ) -> OwnerApproval {
         let Some(facts) = asking_conversation(host, caller_session_id).await else {
             return OwnerApproval::Refused;
         };
-        let conversation = facts.agent_session_id.as_str();
+        let asker = Asker {
+            session_id: caller_session_id,
+            conversation: &facts.agent_session_id,
+        };
         let home_project_id = host
             .session(caller_session_id)
             .map(|session| session.project_id);
         let reply = |ask: &PendingAsk, opening: &str| OwnerApproval::Unapproved {
             reply: format!(
                 "{opening}\n\n{}\n\nAfter they answer, make the same call again. Kangentic reads their answer from this conversation. ({})",
-                question_text(host, ask, home_project_id.as_deref()),
+                question.text(host, ask, home_project_id.as_deref()),
                 ask.marker,
             ),
         };
-        let find = |asks: &PendingAsks| asks.find(caller_session_id, conversation, tasks).cloned();
-        let add_to_ask = |asks: &mut PendingAsks| {
-            let new_marker = || new_marker(host.random_bytes());
-            asks.add(
-                caller_session_id,
-                conversation,
-                tasks,
-                host.now_ms(),
-                new_marker,
-            )
-        };
+        let find = |asks: &PendingAsks| question.find(asks, asker);
+        let add_to_ask = |asks: &mut PendingAsks| question.add(asks, asker, host);
 
         let found = {
             let mut asks = self.asks();
@@ -235,10 +330,10 @@ impl OwnerApprovals {
         };
         let found = match found {
             Ok(found) => found,
-            Err(asked) => return reply(&asked, ASK_FIRST),
+            Err(asked) => return reply(&asked, question.opening()),
         };
         let verdict = self
-            .read_verdict(host, caller_session_id, &facts, &found.marker, tasks)
+            .read_verdict(host, caller_session_id, &facts, &found.marker, question)
             .await;
         let (ask, opening) = {
             // Held from the look at the question to the use of its answer, so one yes approves one call.
@@ -246,10 +341,10 @@ impl OwnerApprovals {
             // A call beside this one may have used the answer, or moved the tasks to another question.
             let current = find(&asks).filter(|ask| ask.marker == found.marker);
             match (current, verdict) {
-                (None, _) => (add_to_ask(&mut asks), ASK_FIRST),
+                (None, _) => (add_to_ask(&mut asks), question.opening()),
                 (Some(ask), Some(ReplyVerdict::None)) => (ask, NO_ANSWER),
                 (Some(ask), verdict) => {
-                    asks.use_answer(&ask.marker, tasks);
+                    question.use_answer(&mut asks, &ask.marker);
                     match verdict {
                         Some(ReplyVerdict::Approved) => return OwnerApproval::Approved,
                         Some(ReplyVerdict::Declined) => {
@@ -259,7 +354,7 @@ impl OwnerApprovals {
                         }
                         // A new question, so that nothing said until now answers it.
                         Some(_) => (add_to_ask(&mut asks), ASK_AGAIN),
-                        None => (add_to_ask(&mut asks), ASK_FIRST),
+                        None => (add_to_ask(&mut asks), question.opening()),
                     }
                 }
             }
@@ -274,13 +369,12 @@ impl OwnerApprovals {
         session_id: &str,
         facts: &ConversationFacts<Host::CliTarget>,
         marker: &str,
-        tasks: &[ApprovalTask],
+        question: Question<'_>,
     ) -> Option<ReplyVerdict> {
-        let display_ids: Vec<Number> = tasks.iter().map(|task| task.display_id).collect();
         let deadline = Instant::now() + APPROVAL_READ_WAIT;
         loop {
             let verdict = match read_replies(host, session_id, facts, marker).await {
-                Ok(replies) => replies.map(|replies| judge_owner_replies(&replies, &display_ids)),
+                Ok(replies) => replies.map(|replies| question.judge(&replies)),
                 Err(failure) => {
                     host.report(failure);
                     None

@@ -1,0 +1,7 @@
+{
+  "commit": "62d359c8251e471f0461117af797f0c1d86ee4a0",
+  "sources": ["src/renderer/components/settings/mcp-tool-manifest.ts","src/shared/docs-links.ts"],
+  "cases": [
+    {"input":["kangentic_move_task_to_project"],"output":["kangentic_move_task_to_project","Move Task to Project","move a task to another project, once you say yes if it was started","tasks","https://kangentic.com/mcp-server/#kangentic_move_task_to_project"]}
+  ]
+}

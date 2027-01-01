@@ -1,6 +1,7 @@
 import type { OwnerReply } from '../../../../../../src/main/agent/shared/agent-reply';
 import { judgeOwnerReplies } from '../../../../../../src/main/running-work-approval/judge-reply';
-import { ASK_JOIN_WINDOW_MS, PendingAsks, type ApprovalTask, type PendingAsk } from '../../../../../../src/main/running-work-approval/pending-asks';
+import { ASK_JOIN_WINDOW_MS, PendingAsks, type ApprovalDeed, type ApprovalTask, type PendingAsk } from '../../../../../../src/main/running-work-approval/pending-asks';
+import { board, move } from './deeds';
 
 const question = 'This resets 1 running task. Any progress will be lost.\n- Task #212\nDo you want to proceed?';
 const says = (text: string, shown = question): OwnerReply => ({ kind: 'message', text, shown });
@@ -52,8 +53,13 @@ type Step =
   | { do: 'add'; session: string; conversation: string; tasks: ApprovalTask[]; at: number }
   | { do: 'find'; session: string; conversation: string; tasks: ApprovalTask[] }
   | { do: 'use'; ask: number; tasks: ApprovalTask[] }
-  | { do: 'retain'; sessions: string[] };
+  | { do: 'retain'; sessions: string[] }
+  | { do: 'addDeed'; session: string; conversation: string; deed: ApprovalDeed; at: number }
+  | { do: 'findDeed'; session: string; conversation: string; deed: ApprovalDeed }
+  | { do: 'useDeed'; ask: number };
 const add = (tasks: ApprovalTask[], at: number, session = 's1', conversation = 'c1'): Step => ({ do: 'add', session, conversation, tasks, at });
+const addDeed = (deed: ApprovalDeed, at = 0, session = 's1', conversation = 'c1'): Step => ({ do: 'addDeed', session, conversation, deed, at });
+const findDeed = (deed: ApprovalDeed, session = 's1', conversation = 'c1'): Step => ({ do: 'findDeed', session, conversation, deed });
 const find = (tasks: ApprovalTask[], session = 's1', conversation = 'c1'): Step => ({ do: 'find', session, conversation, tasks });
 
 /** Runs the steps on one set of questions. Every step answers with the question it gave, as it was then. */
@@ -61,7 +67,7 @@ const runAsks = (steps: Step[]): unknown[] => {
   const asks = new PendingAsks();
   const given: PendingAsk[] = [];
   const view = (ask: PendingAsk | null): unknown => ask && {
-    ask: given.indexOf(ask), conversation: ask.agentSessionId, tasks: [...ask.tasks.values()], answered: ask.answered, lastAddedAt: ask.lastAddedAt,
+    ask: given.indexOf(ask), conversation: ask.agentSessionId, tasks: [...ask.tasks.values()], answered: ask.answered, lastAddedAt: ask.lastAddedAt, deed: ask.deed?.key ?? null,
   };
   const now = Date.now;
   try {
@@ -72,8 +78,16 @@ const runAsks = (steps: Step[]): unknown[] => {
         if (!given.includes(ask)) given.push(ask);
         return view(ask);
       }
-      if (step.do === 'find') return view(asks.find(step.session, step.conversation, step.tasks));
-      if (step.do === 'use') asks.use(given[step.ask], step.tasks);
+      if (step.do === 'addDeed') {
+        Date.now = () => step.at;
+        const ask = asks.addDeed(step.session, step.conversation, step.deed);
+        given.push(ask);
+        return view(ask);
+      }
+      if (step.do === 'findDeed') return view(asks.findDeed(step.session, step.conversation, step.deed));
+      if (step.do === 'useDeed') asks.useDeed(given[step.ask]);
+      else if (step.do === 'find') return view(asks.find(step.session, step.conversation, step.tasks));
+      else if (step.do === 'use') asks.use(given[step.ask], step.tasks);
       else asks.retain((session) => step.sessions.includes(session));
       return null;
     });
@@ -93,6 +107,16 @@ const askRuns: Step[][] = [
   [add([one], 0), add([two], 0, 's2'), { do: 'retain', sessions: ['s2'] }, find([one]), find([two], 's2')],
   [add([one], 0), { do: 'retain', sessions: [] }, { do: 'use', ask: 0, tasks: [one] }, find([one])],
   [add([], 0), add([one], 1), find([one])],
+  // A deed is a question of its own, whichever came first.
+  [add([one], 0), addDeed(board(), 1), add([two], 2), find([one]), find([two]), findDeed(board()), find([])],
+  [addDeed(board()), findDeed(board()), findDeed(move), findDeed(board(), 's2'), findDeed(board(), 's1', 'c2'), { do: 'useDeed', ask: 0 }, findDeed(board()), addDeed(board(), 5), findDeed(board())],
+  // What goes has changed, and the older yes is worth nothing.
+  [addDeed(board()), addDeed(board('Bug', 3)), findDeed(board()), findDeed(board('Bug', 3))],
+  // Two boards whose questions read the same.
+  [addDeed(board()), addDeed(board('Bug', 2, 'board:other')), findDeed(board()), findDeed(board('Bug', 2, 'board:other'))],
+  [addDeed(board()), addDeed(move), findDeed(board()), findDeed(move), { do: 'useDeed', ask: 0 }, add([one], 1), findDeed(move), find([one])],
+  [addDeed(board()), addDeed(move, 1, 's1', 'c2'), findDeed(board()), findDeed(move, 's1', 'c2')],
+  [addDeed(board()), { do: 'retain', sessions: [] }, { do: 'useDeed', ask: 0 }, findDeed(board())],
 ];
 
 export default {

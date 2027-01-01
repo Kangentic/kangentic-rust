@@ -66,6 +66,9 @@ pub trait TaskServices {
         task: &'a Task,
         project_path: &'a str,
     ) -> LocalBoxFuture<'a, TaskRunningWork>;
+
+    /// `hasLiveOrStartingSession`
+    fn is_live_or_starting(&self, task_id: &str) -> bool;
 }
 
 impl ProjectContext {
@@ -242,8 +245,12 @@ impl TaskServices for AppTaskServices {
             &*self.worktrees,
             task,
             |task| git.effective_base_branch(task, project_path),
-            |task_id| self.sessions.has_live_or_starting(task_id),
+            |task_id| self.is_live_or_starting(task_id),
         ))
+    }
+
+    fn is_live_or_starting(&self, task_id: &str) -> bool {
+        self.sessions.has_live_or_starting(task_id)
     }
 }
 

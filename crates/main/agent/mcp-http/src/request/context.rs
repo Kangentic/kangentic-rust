@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
+use kangentic_agent_launch::running_work::{ApprovalDeed, OwnerApproval, ProjectInQuestion};
 use kangentic_artifacts::artifacts::design_roles::DesignRole;
 use kangentic_artifacts::originals::brought::OriginalInput;
 use kangentic_artifacts::originals::pane::PaneKit;
@@ -59,6 +60,25 @@ pub struct CallFacts {
 /// The answer to a command, once it is there.
 pub type Answering = BoxFuture<'static, Result<CommandResponse, ToolError>>;
 
+/// A task of one project that is to go to another.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProjectMove {
+    /// Its number or its id.
+    pub task: String,
+    /// The column it lands in. To Do without one.
+    pub column: Option<String>,
+    pub target_project_id: String,
+}
+
+/// What the question about such a move names, and who asks it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProjectMoveAsker {
+    pub source: ProjectInQuestion,
+    pub target: ProjectInQuestion,
+    /// The task whose agent calls. It cannot move its own.
+    pub task_id: Option<String>,
+}
+
 /// One project, as the tools see it.
 pub trait CommandContext: Send + Sync {
     /// Starts `commandHandlers[command]`, or `None` when no command has that name.
@@ -86,19 +106,23 @@ pub trait CommandContext: Send + Sync {
     /// `columnWithAgentState`: a column's name, with what the task's agent does when that is known.
     fn column_with_agent_state(&self, column: &str, agent_state: Option<&str>) -> String;
 
-    /// `localArtifactsMoveRefusal`: why the task's artifacts keep it in this project, if they do.
-    fn local_artifacts_move_refusal(
+    /// What the user has to say yes to before the task goes, or `None` for one that loses nothing. An error says why it
+    /// may not go at all.
+    fn describe_project_move(
         &self,
-        task: &str,
-    ) -> BoxFuture<'static, Result<Option<String>, ToolError>>;
+        asked: &ProjectMove,
+        asker: ProjectMoveAsker,
+    ) -> BoxFuture<'static, Result<Option<ApprovalDeed>, ToolError>>;
 
-    /// `handleMoveTaskToProject`: moves a task of this project to another one.
-    fn move_task_to_project(
+    /// Moves a task of this project to another one. `may_end_work` says that the user agreed to what it loses.
+    fn move_task_to_project(&self, asked: &ProjectMove, may_end_work: bool) -> Answering;
+
+    /// Whether the user said yes to this in the conversation of this session.
+    fn deed_approval(
         &self,
-        task: &str,
-        column: Option<&str>,
-        target_project_id: &str,
-    ) -> Answering;
+        caller_session_id: &str,
+        deed: &ApprovalDeed,
+    ) -> BoxFuture<'static, Result<OwnerApproval, ToolError>>;
 
     /// `agentPathsOf(context)`: where the project's agents find its files.
     fn agent_paths(&self) -> AgentPaths;

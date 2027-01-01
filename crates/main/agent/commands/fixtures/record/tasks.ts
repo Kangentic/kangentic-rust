@@ -1,14 +1,14 @@
 // Tasks that agents create, change, link, move and delete.
 import { computeUpdatedDescription } from '../../../../../../src/main/agent/commands/task-commands';
 import type { BoardProfile, ResolveIssueLinkResult } from '../../../../../../src/shared/types';
-import { B_EXECUTING, B_TO_DO, CODE_REVIEW, DONE, EXECUTING, PLANNING, TESTING, TO_DO, type Step, type Values, type World, issueLink, row, scenarios, session, task } from './world';
+import { CODE_REVIEW, DONE, EXECUTING, PLANNING, TESTING, TO_DO, type Step, type Values, type World, issueLink, row, scenarios, session, task } from './world';
 
 export const long = (length: number, text = 'x') => text.repeat(length);
 export const HOST = { hostId: 'host-1', path: '/home/dev/a' };
 const SCALE = [{ label: 'None', color: '#1' }, { label: 'Low', color: '#2' }, { label: 'High', color: '#3' }];
 const PROFILES = [{ id: 'p1', name: 'Careful', columns: {} }, { id: 'p2', name: 'Fast', columns: {} }] as unknown as BoardProfile[];
 const PR = 'https://github.com/a/b/pull/12';
-const FIGMA = 'https://www.figma.com/design/abc/Checkout';
+export const FIGMA = 'https://www.figma.com/design/abc/Checkout';
 /** A task that another agent calls about. */
 const byAgent = (taskId: string | null, more: Values = {}): World => ({ caller: { callerTaskId: taskId, callerKind: 'agent', ...more } });
 const NOBODY: World = { caller: {} };
@@ -44,7 +44,7 @@ const hostSteps = (command: string, params: Values): Step[] => [
 ];
 
 /** Lets a row name one that is not there. */
-const LOOSE = 'PRAGMA foreign_keys = OFF';
+export const LOOSE = 'PRAGMA foreign_keys = OFF';
 const describedBy = (description: string): string[] => [task('t1', 1, { description }), task('t2', 2, { swimlane_id: EXECUTING }), task('t3', 3)];
 const update = (params: Values, changes?: World): Step => ['update_task', { taskId: 't1', ...params }, changes];
 const updateSteps: Step[] = [
@@ -137,7 +137,7 @@ const reorder = (params: Values): Step => ['reorder_tasks', { column: 'Executing
 const limited: Step[] = [
   ...[0, 1, 2, 3, 9].map((position) => move({ column: 'Executing', position })), ...[0, 1, 2, 3].map((position) => move({ taskId: 'e4', column: 'Executing', position })), move({ taskId: 'e2', column: 'Executing', position: 3 }), ...[undefined, 0, 1, 2].map((position) => move({ column: 'Code Review', position })), reorder({ taskIds: ['e4', 'e2'] }), reorder({ taskIds: ['t1'] }),
 ];
-const work = (liveAgent: boolean, worktree: Values | null = null) => ({ liveAgent, worktree }) as unknown as NonNullable<World['work']>[string];
+export const work = (liveAgent: boolean, worktree: Values | null = null) => ({ liveAgent, worktree }) as unknown as NonNullable<World['work']>[string];
 const dirty = { readable: true, branch: 'x', baseBranch: 'main', commitsNotOnBase: 2, uncommittedFiles: 3 };
 const guarded = (more: World): World => ({ ...byAgent('x1', { callerSessionId: 's7' }), ...more });
 const guard: Step[] = [
@@ -161,19 +161,6 @@ const deleteSteps: Step[] = [
 ];
 const detach = (attachmentId: unknown): Step => ['remove_attachment', { attachmentId }];
 
-const relocate = (params: Values, changes?: World): Step => ['move_task_to_project', params, changes];
-const RELOCATED: World = {
-  disk: { '/a/.kangentic/tasks/t1/a.txt': 'one', '/a/w/.git': 'x', '/a/.kangentic/tasks/t10/kept.txt': 'kept' },
-  rows: { b: [task('b1', 1, { swimlane_id: B_TO_DO })], a: [LOOSE,
-    task('t1', 4, { description: 'What', labels: '["ui"]', priority: 2, automations_disabled: 1, created_at: '2026-01-01T00:00:00.000Z', worktree_path: '/a/gone', artifacts: JSON.stringify([{ url: FIGMA, name: 'Flow', source: 'publish', name_from: 'publish', account_id: 'acc', added_at: 't' }, { url: 'https://a.dev/x', name: null, source: 'user', added_at: 't' }]), dismissed_artifacts: '["https://b.dev/"]' }),
-    taskFile('f1', 't1', 'a.txt'), session('s1', 't1'), issueLink('t1', 0, { url: 'https://github.com/a/b/issues/2', display_id: '#2' }), task('t2', 5), task('t3', 6), taskFile('f2', 't3', 'lost.txt'), task('t4', 7, { swimlane_id: EXECUTING }), task('t5', 8, { swimlane_id: 'gone' }), task('t6', 9, { session_id: 's1' }), task('t7', 10, { worktree_path: '/a/w' }),
-    task('t8', 11, { local_artifacts: JSON.stringify([{ id: 'x', name: 'X', kind: 'canvas', latestVersion: 1, originalKind: null, originalUrl: null, published: null, createdAt: 't', updatedAt: 't' }]) }), task('t9', 12), task('t10', 13), taskFile('f3', 't10', 'kept.txt'), taskFile('f4', 't10', 'one.txt'), taskFile('f5', 't10', 'two.txt'),
-  ] },
-};
-const relocateSteps: Step[] = [
-  relocate({ taskId: '' }), relocate({ taskId: 'nope' }), relocate({ taskId: 't9' }, { inWorkflow: ['t9'] }), ...['t4', 't5', 't6', 't7', 't8', 't3'].map((taskId) => relocate({ taskId })), relocate({ taskId: 't2', column: 'Nowhere' }), relocate({ taskId: 't2', column: 'Done' }), relocate({ taskId: 't2', column: 'executing' }), relocate({ taskId: '#4', column: null }), relocate({ taskId: 't10' }),
-];
-
 const edit = (find: string, replace: string) => ({ find, replace });
 type Options = Parameters<typeof computeUpdatedDescription>[1];
 const descriptions: Array<[string, Options]> = [
@@ -195,10 +182,5 @@ export const tasks = {
   'tasks-move': scenarios([[{ rows: { a: BOARD } }, within], [{ rows: { a: BOARD } }, across], [{ ...OWN, rows: { a: BOARD } }, own], [STALE, stale], [STALE, [['sql', `UPDATE swimlanes SET position = 99 WHERE id = '${PLANNING}'`], move({ taskId: 'w1', column: 'next' })]], [LIMITED, limited], [{ rows: { a: BOARD } }, [19_999, 19_998].map((units) => move({ column: 'Testing', message: long(units) + '\u{1F600}' }))], [{ rows: { a: BOARD } }, guard]]),
   'tasks-reorder': scenarios([[{ rows: { a: [...BOARD, ...MANY] } }, reorderSteps]]),
   'tasks-delete': scenarios([[DELETED, deleteSteps], [DELETED, [['remove_attachment', {}], detach(''), detach('nope'), detach('f1'), detach('f3'), detach('g1'), detach('f1'), detach(5), detach(0), detach(null)]]]),
-  'tasks-to-project': scenarios([[RELOCATED, relocateSteps], [{ rows: { a: [task('t1', 1)], b: [`UPDATE swimlanes SET name = 'Later' WHERE id = '${B_EXECUTING}'`] } }, [relocate({ taskId: 't1', column: 'later' })]],
-    // The other project takes no task.
-    [{ rows: { a: [task('t1', 1)], b: ["CREATE TRIGGER takes_none BEFORE INSERT ON tasks BEGIN SELECT RAISE(ABORT, 'The disk is full.'); END"] } }, [relocate({ taskId: 't1' })]],
-    // A task that still lists an artifact of its own stays.
-    [{ rows: { a: [task('t1', 1, { local_artifacts: JSON.stringify([{ id: 'abcdefabcdef', name: 'X', kind: 'canvas', latestVersion: 1, originalKind: null, originalUrl: null, published: null, createdAt: 't', updatedAt: 't' }]) })], b: [] } }, [relocate({ taskId: 't1' })]]]),
   'updated-description': { call: computeUpdatedDescription, inputs: descriptions },
 };

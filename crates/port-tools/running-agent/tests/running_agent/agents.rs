@@ -48,6 +48,14 @@ pub(super) const fn runs(_: u64) -> bool {
     false
 }
 
+/// How many of all the agents that were ever started still run.
+pub(super) fn agents_that_run(core: &AgentRun) -> usize {
+    let started = fs::read_to_string(core.folder.path().join(PROCESSES));
+    let started = started.unwrap_or_default();
+    let started = started.lines().map(|line| line.parse().unwrap());
+    started.filter(|process| runs(*process)).count()
+}
+
 /// The state of a task's newest session, and who paused it.
 fn session_of(
     core: &AgentRun,

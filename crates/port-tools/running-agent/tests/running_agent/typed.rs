@@ -1,12 +1,14 @@
 //! What the app types into an agent, and what it refuses to type: a message to an agent that is
 //! still starting, one that is called off, one beside the owner's draft, one at a permission
 //! prompt, and one that the agent shows no sign of. Then what counts as the owner's word: a plan
-//! that may approve itself, and a yes to the reset of running work. Last, what decides when a turn
-//! is over and whose it is: a command in the background, an agent that left plan
+//! that may approve itself, and a yes to the reset of running work or to a move to another project.
+//! Last, what decides when a turn is over and whose it is: a command in the background, an agent that left plan
 //! mode by itself, a row that has used up its limit, and one that waits for the owner's words.
 //! Tools for a project end the file.
 
-use super::agents::{also_in_the_agent, conversation_file, found, type_in_terminal};
+use super::agents::{
+    agents_that_run, also_in_the_agent, conversation_file, found, type_in_terminal,
+};
 use super::between_agents::tell_hooks;
 use super::by_itself::{Plan, plan};
 use super::columns::{TURN_OVER, heard, row};
@@ -458,6 +460,71 @@ async fn a_yes_that_another_agent_sends_resets_nothing_and_the_owners_does() {
     say_in(&conversation, 5, "user", "Yes, do it.");
     let moved = asks().await;
     assert!(core.is_in(&working.task, "To Do").await, "{moved}");
+    core.finish_run().await;
+}
+
+/// The move to another project deletes the worktree with all that is in it, so it waits for the owner.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_started_task_goes_to_another_project_after_the_owners_yes_and_leaves_no_agent() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let project = core.project().await;
+    start_repository_beside(&project.path);
+    let own_folders = json!({ "overrides": { "git": { "worktreesEnabled": true } } });
+    core.send::<config::SetProjectOverrides>(own_folders).await;
+    let guard = RunGuard::new(&core.folder.path().join("data")).unwrap();
+    let garden = guard.test_projects_dir().join("garden");
+    fs::create_dir_all(&garden).unwrap();
+    let path = garden.to_str().unwrap();
+    start_repository_beside(path);
+
+    let working = agent_at_rest(&core, "Fix the door").await;
+    let number = number_of(&core, &working.task).await.to_string();
+    let ours = async || {
+        let tasks = core.ask("task:list", json!({ "swimlaneId": null })).await;
+        let mut tasks = tasks.as_array().unwrap().iter();
+        tasks.find(|one| one["id"] == json!(working.task)).cloned()
+    };
+    let worktree = ours().await.unwrap();
+    let worktree = PathBuf::from(worktree["worktree_path"].as_str().unwrap());
+    assert_ne!(worktree, Path::new(&project.path));
+    fs::write(worktree.join("hinge.txt"), "made of brass").unwrap();
+
+    let (terminal, conversation) = core.command_terminal(&project.id, &project.path).await;
+    let in_terminal = Caller::of(Path::new(&project.path), Some(&terminal)).await;
+    in_terminal
+        .does("kangentic_register_project", json!({ "path": path }))
+        .await;
+    until("both agents run", LIMIT, || agents_that_run(&core) == 2).await;
+    let asks = async || {
+        let there = json!({ "taskId": number, "targetProject": "garden" });
+        let answer = in_terminal.call("kangentic_move_task_to_project", there);
+        answer.await.unwrap_or_else(|refusal| refusal)
+    };
+
+    let question = asks().await;
+    for lost in ["a live agent", "1 uncommitted file"] {
+        assert!(question.contains(lost), "{question}");
+    }
+    assert!(ours().await.is_some(), "{question}");
+    assert!(worktree.join("hinge.txt").exists(), "{question}");
+    assert_eq!(agents_that_run(&core), 2);
+
+    add_answer_of_a_tool(&conversation, &question);
+    let asked = format!(
+        "This moves task #{number} \"Fix the door\" from {} to garden.\nDo you want to move it?",
+        project.name
+    );
+    say_in(&conversation, 2, "assistant", &asked);
+    say_in(&conversation, 3, "user", "Yes, move it.");
+    let moved = asks().await;
+    assert!(moved.contains("Moved \"Fix the door\""), "{moved}");
+    assert!(ours().await.is_none(), "{moved}");
+    until("its worktree is gone", LIMIT, || !worktree.exists()).await;
+    until("its agent has ended", LIMIT, || agents_that_run(&core) == 1).await;
+    let there = json!({ "project": "garden" });
+    let there = in_terminal.does("kangentic_list_tasks", there).await;
+    assert!(there.contains("Fix the door"), "{there}");
     core.finish_run().await;
 }
 

@@ -19,7 +19,7 @@ use futures_util::future::{BoxFuture, LocalBoxFuture};
 use indexmap::IndexMap;
 use kangentic_accounts::moves::task_switch::{SwitchRefusal, TaskAccountSwitchResult};
 use kangentic_agent_common::Platform;
-use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
+use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval, ProjectInQuestion};
 use kangentic_analytics::analytics::handled_report::RanForBucket;
 use kangentic_artifacts::listeners::Listening;
 use kangentic_automations::turn_end::turn_app::TaskAgentState;
@@ -72,8 +72,8 @@ use crate::app::{
     TaskRunningWork, TaskWorktreeRead,
 };
 use crate::{
-    Caller, CommandContext, CommandError, Values, local_artifacts_move_refusal,
-    move_task_to_project, run,
+    Caller, CommandContext, CommandError, ProjectInMove, Values, describe_project_move,
+    local_artifacts_move_refusal, move_task_to_project, run,
 };
 
 use artifacts::{IndexWrites, artifact_caller, artifact_tools};
@@ -653,6 +653,11 @@ impl RunningWork for World {
         })
     }
 
+    fn is_live_or_starting(&self, task_id: &str) -> bool {
+        let live: Vec<String> = self.part("live");
+        live.iter().any(|live| live == task_id)
+    }
+
     fn approval<'a>(
         &'a self,
         caller_session_id: &'a str,
@@ -865,6 +870,46 @@ impl TestApp {
         }
     }
 
+    /// The other project.
+    fn other_context(&self) -> CommandContext {
+        CommandContext {
+            project_id: "b".to_owned(),
+            app: self.other.clone(),
+            ..self.context()
+        }
+    }
+
+    /// What the user is asked before a task goes, as the original writes it.
+    async fn describe_move(&self, params: &Map<String, Value>) -> Result<Value, CommandError> {
+        let text = |name: &str| params.get(name).and_then(Value::as_str);
+        let shown = |name: &str, folder| ProjectInQuestion {
+            name: name.to_owned(),
+            folder_if_name_shared: text(folder).map(str::to_owned),
+        };
+        let (source, target) = (self.context(), self.other_context());
+        let source = ProjectInMove {
+            context: &source,
+            shown: &shown("Shop", "sourceFolder"),
+        };
+        let target = ProjectInMove {
+            context: &target,
+            shown: &shown("Mobile", "targetFolder"),
+        };
+        let task_id = text("taskId").unwrap_or_default();
+        match describe_project_move(task_id, text("column"), source, target).await {
+            Ok(None) => Ok(json!({ "deed": null })),
+            Ok(Some(deed)) => {
+                let names = std::iter::once(&deed.done_to).chain(&deed.also_named);
+                Ok(json!({ "deed": {
+                    "verb": deed.verb, "subject": deed.subject, "key": deed.key,
+                    "names": names.collect::<Vec<_>>(), "question": deed.question,
+                } }))
+            }
+            Err(CommandError::Declined(error)) => Ok(json!({ "error": error })),
+            Err(error) => Err(error),
+        }
+    }
+
     /// One command, and what it left behind.
     async fn step(&self, command: &str, params: &Map<String, Value>) -> Map<String, Value> {
         let mut entry = Map::new();
@@ -874,14 +919,13 @@ impl TestApp {
             let refusal = local_artifacts_move_refusal(task, &self.context()).await;
             refusal.map(|refusal| json!(refusal))
         } else if command == "move_task_to_project" {
-            let target = CommandContext {
-                project_id: "b".to_owned(),
-                app: self.other.clone(),
-                ..self.context()
-            };
             let task_id = text("taskId").unwrap_or_default();
-            move_task_to_project(task_id, text("column"), &self.context(), &target)
+            let (source, target) = (self.context(), self.other_context());
+            let may_end_work = params.get("mayEndWork") == Some(&json!(true));
+            move_task_to_project(task_id, text("column"), may_end_work, &source, &target)
                 .map(|answer| json!(answer))
+        } else if command == "describe_project_move" {
+            self.describe_move(params).await
         } else {
             let mut params = params.clone();
             // The version that is in effect then, which a recording cannot write down ahead.

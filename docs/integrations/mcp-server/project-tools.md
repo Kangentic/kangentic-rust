@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: Project tools
-description: How the optional project parameter routes any MCP tool call to another registered project, the response prefix that confirms where a call landed and its exceptions, kangentic_list_projects, kangentic_register_project (an existing git folder, local or on the caller's SSH host, its kangentic.json applied at registration, the base branch it picks), and kangentic_move_task_to_project (To Do tasks only, rolled back if an attachment fails to copy).
+description: How the optional project parameter routes any MCP tool call to another registered project, the response prefix that confirms where a call landed and its exceptions, kangentic_list_projects, kangentic_register_project (an existing git folder, local or on the caller's SSH host, its kangentic.json applied at registration, the base branch it picks), and kangentic_move_task_to_project (a started task needs the user's yes, rolled back if an attachment fails to copy).
 tags: [mcp, projects, routing]
 sources:
   - resource: crates/main/agent/mcp-http/src/tools/project_tools.rs
@@ -9,6 +9,9 @@ sources:
   - resource: crates/main/agent/mcp-http/src/request/register_project.rs
   - resource: crates/main/agent/mcp-http/src/tools/task_tools.rs
     title: kangentic_move_task_to_project registration
+  - resource: crates/main/agent/mcp-http/src/request/owner_deed.rs
+  - resource: crates/main/agent/commands/src/tasks/project_move.rs
+  - resource: crates/main/agent/commands/src/tasks/other_project.rs
 ---
 # Project tools
 
@@ -75,11 +78,19 @@ The new project routes on the very next call, because every request reads the pr
 
 ### kangentic_move_task_to_project
 
-Relocate a task from the To Do column of one project's board to a different project's board. Only tasks in To Do can be moved - a task outside To Do may have a live session or worktree that cannot cross projects, so move it to To Do first (the tool also rejects a nominally-To-Do task that still has a live `session_id` or an on-disk worktree, as a defensive check). It also refuses a task that is still in a workflow, and names [kangentic_remove_from_workflow](workflow-tools.md#kangentic_remove_from_workflow) as the way out; a task whose workflow was deleted is not in one, so it moves. It also refuses a task that has local artifacts, because they stay in this project's folder under this task's ID. Preserves title, description, labels, priority, creation time, attachments, and whether its column automations are disabled; assigns a new task ID and display number in the target project. The source task's session records and their session folders are removed with it, so an earlier or paused session leaves nothing behind. Lands in the target board's To Do column by default. Landing in an `auto_spawn`-enabled `column` on the destination board spawns an agent there, the same as `kangentic_create_task`. `targetProject` must differ from the resolved source project - a same-project call is rejected with a pointer to `kangentic_move_task` instead. If any attachment fails to copy to the destination, the whole move is rolled back (the newly-created target task and its copied attachments are removed) and the source task is left untouched, so a partial-copy failure never duplicates or loses a task.
+Move a task to a different project. It becomes a new task there, with a new ID and number, and the old one is deleted. To move a task between columns of one project, use [kangentic_move_task](task-tools.md#kangentic_move_task), which keeps the task, its worktree and its conversation. A same-project call is rejected with a pointer to it.
+
+Title, description, labels, priority, creation time, attachments, links, and whether its column automations are disabled go with it. The link to its pull request stays behind, because that belongs to the old project's repository, and the question and the answer say so. The task lands in the target board's To Do column by default. Landing in an `auto_spawn`-enabled `column` spawns an agent there, the same as `kangentic_create_task`.
+
+**A started task needs the user's yes.** An agent, a conversation and a worktree belong to the project they were made in, so they do not go along, as with a delete. For a task that has any of them, the first call changes nothing and returns the question to ask, naming the live agent, the commits not on the base branch and the uncommitted files. The answer is read as for [a reset](task-tools.md#approving-a-reset), and the question has to name the task and both projects. When the task does more work before the yes is used, the agent has to ask again. A task that was never started moves at once.
+
+**What it refuses.** A Done task, the task the calling agent works on, and a task still in a workflow, naming [kangentic_remove_from_workflow](workflow-tools.md#kangentic_remove_from_workflow) as the way out. A task whose workflow was deleted is not in one, so it moves. It also refuses a task that has local artifacts, because they stay in this project's folder under this task's ID.
+
+The new task and its attachments are made first and the old one is deleted last. If any attachment fails to copy, the new task is removed again and the old one keeps its agent and worktree. Afterwards the old task's session records and their session folders are removed with it.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `taskId` | string | Yes | Task ID (numeric display ID or full UUID) of the To Do task in the source project |
+| `taskId` | string | Yes | Task ID (numeric display ID or full UUID) in the source project |
 | `targetProject` | string | Yes | Destination project name (case-insensitive) or UUID. Must differ from the source project. |
 | `column` | string | No | Target column on the destination board (case-insensitive). Defaults to the destination board's To Do column. The destination's done-role column is refused, the same way [kangentic_create_task](task-tools.md#kangentic_create_task) refuses it. |
 | `project` | string | No | Source project name (case-insensitive) or UUID - not the destination. Omit to target the active project. |

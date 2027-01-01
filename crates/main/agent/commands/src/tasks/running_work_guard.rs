@@ -47,7 +47,8 @@ pub(crate) fn counted<Count: Display + PartialEq + From<u8>>(count: Count, noun:
     format!("{count} {noun}{ending}")
 }
 
-fn work_at_risk(work: &TaskRunningWork, teardown: &RunningWorkTeardown) -> Vec<String> {
+/// What would be lost, each in words: `2 uncommitted files`.
+pub(super) fn work_at_risk(work: &TaskRunningWork, teardown: &RunningWorkTeardown) -> Vec<String> {
     const UNREADABLE: &str = "a worktree that could not be read";
     let mut items = Vec::new();
     if work.live_agent {

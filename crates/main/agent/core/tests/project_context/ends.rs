@@ -225,6 +225,10 @@ impl TaskServices for World {
         self.step(question, |text| report_that_says(&text))
     }
 
+    fn is_live_or_starting(&self, task_id: &str) -> bool {
+        is_yes(&self.ask(json!(["live session", task_id])).unwrap())
+    }
+
     /// The real one looks for the agent last, which `ipc-lifecycle` proves. The recording has the order of its
     /// stand-in.
     fn running_work<'a>(
@@ -232,7 +236,7 @@ impl TaskServices for World {
         task: &'a Task,
         project_path: &'a str,
     ) -> LocalBoxFuture<'a, TaskRunningWork> {
-        let live = self.ask(json!(["live session", task.id])).unwrap();
+        let live_agent = self.is_live_or_starting(&task.id);
         let is_there = |text: &&String| !text.is_empty();
         let worktree = task.worktree_path.as_ref().filter(is_there).map(|_| {
             let own = task
@@ -253,7 +257,7 @@ impl TaskServices for World {
             }
         });
         Box::pin(ready(TaskRunningWork {
-            live_agent: is_yes(&live),
+            live_agent,
             worktree,
         }))
     }

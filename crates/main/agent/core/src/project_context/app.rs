@@ -9,7 +9,7 @@ use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_agent_commands::app::MovedSettings;
 use kangentic_agent_common::Platform;
-use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
+use kangentic_agent_launch::running_work::{ApprovalDeed, ApprovalTask, OwnerApproval};
 use kangentic_app_traits::{Announcements, PartError, Projects, Settings};
 use kangentic_artifacts::outside::TaskLocks;
 use kangentic_automations::turn_end::turn_app::TaskAgentState;
@@ -208,6 +208,13 @@ pub trait Approvals {
         &'a self,
         caller_session_id: &'a str,
         tasks: &'a [ApprovalTask],
+    ) -> LocalBoxFuture<'a, OwnerApproval>;
+
+    /// `resolveDeedApproval`
+    fn resolve_deed<'a>(
+        &'a self,
+        caller_session_id: &'a str,
+        deed: &'a ApprovalDeed,
     ) -> LocalBoxFuture<'a, OwnerApproval>;
 }
 

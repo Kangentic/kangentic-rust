@@ -71,7 +71,8 @@ fn answer_tools(world: &World) -> Toolbox {
     tools
 }
 
-/// `crates/libraries/mcp-server` has the recording of the app's own three servers.
+/// `crates/libraries/mcp-server` has the recording of the app's own three servers in 0.74.0. What changed since has one
+/// of its own.
 #[tokio::test]
 async fn every_agent_gets_the_list_the_app_gives_it() {
     let recorded = std::fs::read_to_string(concat!(
@@ -79,13 +80,19 @@ async fn every_agent_gets_the_list_the_app_gives_it() {
         "/../../../libraries/mcp-server/fixtures/app-servers.json"
     ));
     let recorded: Value = serde_json::from_str(&recorded.unwrap()).unwrap();
-    let newer = kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "newer/artifact-lists");
-    let guide_tools: Vec<String> = newer
+    let lists = kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "newer/artifact-lists");
+    let guide_tools: Vec<String> = lists
         .iter()
         .flat_map(|case| serde_json::from_value::<Vec<Value>>(case.returned().unwrap()).unwrap())
         .filter(|tool| tool["name"] == "kangentic_design_guide")
         .map(|tool| tool.to_string())
         .collect();
+    let newer = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/fixtures/newer/move-tool.json"
+    ));
+    let newer: Value = serde_json::from_str(&newer.unwrap()).unwrap();
+    let newer = &newer["cases"][0]["output"];
     let agent = Agent::start().await;
     let mut counts = Vec::new();
     for case in recorded["cases"].as_array().unwrap() {
@@ -113,6 +120,8 @@ async fn every_agent_gets_the_list_the_app_gives_it() {
                 assert!(guide_tools.contains(&tool.to_string()), "{tool}");
                 continue;
             }
+            let is_newer = expected["name"] == newer["name"];
+            let expected = if is_newer { newer } else { expected };
             assert_eq!(tool.to_string(), expected.to_string());
         }
         counts.push(listed.len());

@@ -3,14 +3,16 @@ import type { OwnerReply } from '../../../../../../src/main/agent/shared/agent-r
 import { recordKangenticTyped, resetTypedMessageLedgerForTest } from '../../../../../../src/main/automations/turn-end/typed-message-ledger';
 import { retrievalClient } from '../../../../../../src/main/retrieval/retrieval-client';
 import {
-  resetOwnerApprovalForTest, resolveOwnerApproval, type ApprovalSessions, type ApprovalTask,
+  resetOwnerApprovalForTest, resolveDeedApproval, resolveOwnerApproval, type ApprovalDeed, type ApprovalSessions, type ApprovalTask,
 } from '../../../../../../src/main/running-work-approval/owner-approval';
+
+import { board, move } from './deeds';
 
 /** What one read of the conversation gives: replies, no marker in it, or a failure. */
 type Read = OwnerReply[] | null | 'fails';
 interface Step {
-  /** Calls made side by side, each with its tasks. */
-  calls: ApprovalTask[][];
+  /** Calls made side by side, each with its tasks or its deed. */
+  calls: (ApprovalTask[] | ApprovalDeed)[];
   /** One answer for each read, the last one for every later read. */
   reads?: Read[];
   /** The conversation the session has from now on. */
@@ -35,6 +37,9 @@ const stops: OwnerReply = { kind: 'interrupt', shown: one };
 const ask: Step = { calls: [[first]] };
 const askBoth: Step = { calls: [[first, second]] };
 const answered = (...replies: OwnerReply[]): Step => ({ calls: [[first]], reads: [replies] });
+
+const bug = board();
+const asking = (...replies: OwnerReply[]): Step => ({ calls: [bug], ...(replies.length > 0 ? { reads: [replies] } : {}) });
 
 const runs: Step[][] = [
   [ask],
@@ -72,6 +77,15 @@ const runs: Step[][] = [
   [ask, answered(says('yes... no, cancel that')), answered(says('yes, reset it'))],
   // A question is never found for no tasks, so no yes answers it.
   [ask, { calls: [[]], reads: [[says('yes')]] }],
+  [asking(), asking(picks('Yes', bug.question)), asking()],
+  [asking(), asking(picks('No', bug.question)), asking()],
+  [asking(), asking(says('yes, but keep #12', bug.question)), asking(says('yes', bug.question))],
+  [asking(), { calls: [bug], reads: [[]] }, { calls: [bug], reads: ['fails'] }],
+  // More would go by the time the owner has said yes.
+  [asking(), { calls: [board('Bug', 3)], reads: [[picks('Yes', bug.question)]] }, asking(picks('Yes', bug.question))],
+  [ask, { calls: [move] }, { calls: [[second]] }, { calls: [move], reads: [[picks('Yes', one)]] }, { calls: [move], reads: [[picks('Yes', move.question)]] }],
+  [asking(), { calls: [bug, bug], reads: [[picks('Yes', bug.question)]] }],
+  [asking(), { calls: [bug], reads: [[says('yes', bug.question)]], typed: 'yes' }],
 ];
 
 /** Runs the steps on one app. Its clock moves only while something waits, and its markers count up. */
@@ -116,7 +130,7 @@ const run = async (steps: Step[]) => {
       readCount = 0;
       const start = clock;
       const projectNameOf = (id: string) => ({ home: 'kangentic', mobile: 'kangentic-mobile' })[id] ?? null;
-      const approvals = await Promise.all(step.calls.map((tasks) => resolveOwnerApproval({ sessions, projectNameOf }, 's1', tasks)));
+      const approvals = await Promise.all(step.calls.map((asked) => (Array.isArray(asked) ? resolveOwnerApproval({ sessions, projectNameOf }, 's1', asked) : resolveDeedApproval(sessions, 's1', asked))));
       results.push({ approvals, reads: readCount, waited: clock - start });
     }
     const markers: string[] = [];

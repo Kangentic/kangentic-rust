@@ -22,12 +22,15 @@ use serde_json::{Map, Value, json};
 
 use crate::error::ToolError;
 use crate::js::{Arguments, cut, filled, limit};
-use crate::request::context::{CallFacts, CommandContext, in_database};
+use crate::request::context::{
+    CallFacts, CommandContext, ProjectMove, ProjectMoveAsker, in_database,
+};
 use crate::request::forward::{Forward, failed, project_selector};
 use crate::request::handler_helpers::{
     Annotate, TaskCounter, append_notice_line, detect_cross_project_mention, sanitize_project_name,
     with_project,
 };
+use crate::request::owner_deed::{DeedCaller, owners_yes};
 use crate::request::project_mention::{MentionSource, MentionStrength, ProjectMention};
 use crate::request::project_resolver::{RequestResolver, ResolvedProject, Unresolved};
 use crate::request::tool_call_logging::{InspectedTool, ToolArgumentNotices};
@@ -860,7 +863,11 @@ async fn search_tasks(call: ToolCall, project: ResolvedProject) -> Answer {
     Ok(ToolResult::text(sections.join("\n")))
 }
 
-async fn move_to_project(resolver: &RequestResolver, call: ToolCall) -> Answer {
+async fn move_to_project(
+    resolver: &RequestResolver,
+    (caller_task, caller_session): (Option<String>, Option<String>),
+    call: ToolCall,
+) -> Answer {
     let given = &call.arguments;
     let project = |name| resolver.resolve_project(given.text(name));
     let (target, source) =
@@ -875,15 +882,34 @@ async fn move_to_project(resolver: &RequestResolver, call: ToolCall) -> Answer {
             columns within a project.",
         ));
     }
-    let task = given.text("taskId").unwrap_or_default();
+    let asked = ProjectMove {
+        task: given.text("taskId").unwrap_or_default().to_owned(),
+        column: given.text("column").map(str::to_owned),
+        target_project_id: target.project_id.clone(),
+    };
     let moved = async {
-        if let Some(refusal) = source.context.local_artifacts_move_refusal(task).await? {
-            return Ok(ToolResult::error(refusal));
+        let asker = ProjectMoveAsker {
+            source: resolver.in_question(&source)?,
+            target: resolver.in_question(&target)?,
+            task_id: caller_task,
+        };
+        let describe = || source.context.describe_project_move(&asked, asker.clone());
+        let is_started = describe().await?.is_some();
+        if is_started {
+            let caller = DeedCaller {
+                context: &*source.context,
+                session_id: caller_session.as_deref(),
+                otherwise: "Tell them they can ask for this move in a Command Terminal.",
+            };
+            let changed = || {
+                let words = "The task changed, so it was not moved. Make the same call again.";
+                ToolError::refused(words.to_owned())
+            };
+            let still_started = || async { describe().await?.ok_or_else(changed) };
+            owners_yes(caller, still_started).await?;
         }
-        let response = source
-            .context
-            .move_task_to_project(task, given.text("column"), &target.project_id)
-            .await?;
+        let moving = source.context.move_task_to_project(&asked, is_started);
+        let response = moving.await?;
         if !response.success {
             let error = response.error;
             return Ok(ToolResult::error(
@@ -1948,16 +1974,18 @@ fn add_changes(tools: &mut Toolbox, resolver: &Arc<RequestResolver>, app: &TaskT
         Forward::to("reorder_tasks", "Failed to reorder tasks").pass(["column", "taskIds"]),
     );
     let own_resolver = Arc::clone(resolver);
+    let caller = (app.task_id.clone(), app.session_id.clone());
     tools.add(
         Definition::new("kangentic_move_task_to_project")
             .description(
-                "Relocate a task from the To Do column of one project's board to a different project's \
-                board. Only tasks in To Do can be moved (a task outside To Do may have a live session or \
-                worktree that cannot cross projects - move it to To Do first). Preserves title, \
-                description, labels, priority, creation time, attachments, and whether its column \
-                automations are disabled; assigns a new task ID and display number in the target project. \
-                Lands in the target board's To Do column by default, or pass `column` to land in a \
-                different target column. `targetProject` is required - use kangentic_list_projects to find \
+                "Move a task to a different project. To move it between columns of one project, use \
+                kangentic_move_task. It becomes a new task there, with a new ID and number, and the old one \
+                is deleted. Title, description, labels, priority, creation time, attachments and links go \
+                with it. An agent, its conversation and a worktree do not, so for a task that was started \
+                the user has to say yes first: the first call changes nothing and returns the question to \
+                ask them, and the same call after their yes moves it. Refused for a Done task, a workflow \
+                task, and the task you are working on. Lands in the target board's To Do column by default, \
+                or pass `column` to land in a different target column. `targetProject` is required - use kangentic_list_projects to find \
                 valid names. `project` optionally selects the source project (defaults to the active one) \
                 the same way it does on other tools.",
             )
@@ -1966,8 +1994,7 @@ fn add_changes(tools: &mut Toolbox, resolver: &Arc<RequestResolver>, app: &TaskT
                     .field(
                         "taskId",
                         string().describe(
-                            "Task ID (numeric display ID like \"42\" or full UUID) of the To Do task \
-                            in the source project.",
+                            "Task ID (numeric display ID like \"42\" or full UUID) in the source project.",
                         ),
                     )
                     .field(
@@ -1995,7 +2022,8 @@ fn add_changes(tools: &mut Toolbox, resolver: &Arc<RequestResolver>, app: &TaskT
             .access(Access::Mutating),
         move |call| {
             let resolver = Arc::clone(&own_resolver);
-            async move { move_to_project(&resolver, call).await }
+            let caller = caller.clone();
+            async move { move_to_project(&resolver, caller, call).await }
         },
     );
 }

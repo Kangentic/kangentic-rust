@@ -285,6 +285,9 @@ pub trait RunningWork {
         project_id: &'a str,
     ) -> LocalBoxFuture<'a, Result<TaskRunningWork, CommandError>>;
 
+    /// `hasLiveOrStartingSession`: whether the task has an agent, or one on its way that its row does not name yet.
+    fn is_live_or_starting(&self, task_id: &str) -> bool;
+
     /// `resolveOwnerApproval`: whether the owner said yes to this in the caller's conversation.
     ///
     /// # Errors
