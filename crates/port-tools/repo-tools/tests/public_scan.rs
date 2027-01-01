@@ -78,6 +78,17 @@ mod what_a_line_may_not_show {
     #[test]
     fn only_the_home_folder_of_this_computer_in_a_test_which_makes_up_names() {
         at("crates/app/fixtures/paths.json", "/home/pat/code", &[]);
+        at("crates/main/git/src/queue/tests.rs", "/home/pat/code", &[]);
+        at(
+            "crates/main/git/src/queue/tests.rs",
+            "/home/casey/code",
+            &[Kind::Home],
+        );
+        at(
+            "crates/main/git/src/contests.rs",
+            "/home/pat/code",
+            &[Kind::Home],
+        );
         at(
             "crates/app/fixtures/paths.json",
             "/home/Casey/code",
