@@ -10,7 +10,9 @@ use std::time::Duration;
 use indexmap::{IndexMap, IndexSet};
 use kangentic_agent_common::SharedAnswer;
 use kangentic_remote_link::Later;
-use kangentic_remote_link::link::host_installer::{HostAsset, InstalledHost, install_host};
+use kangentic_remote_link::link::host_installer::{
+    HostAsset, HostInstallErrorCode, InstalledHost, install_host,
+};
 use kangentic_remote_link::link::host_request_unanswered::{
     HostRequestLinkState, HostRequestWait, note_host_request_wait,
 };
@@ -38,6 +40,7 @@ use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
 use crate::error::{HostError, Result};
+use crate::files::host_assets::HostProgramRead;
 use crate::files::host_transfer::command;
 use crate::ssh::ssh_client::assert_safe_destination;
 use crate::{Clock, begin, lock, share};
@@ -51,7 +54,6 @@ const COMMAND_ANSWER_GRACE_MS: f64 = 10_000.0;
 /// How long a request waits for a host that is connecting.
 pub const HOST_READY_WAIT: Duration = Duration::from_secs(30);
 
-pub const HOST_PROGRAM_MISSING_ERROR_NAME: &str = "HostProgramMissingError";
 pub const HOST_PROGRAM_TOO_OLD_ERROR_NAME: &str = "HostProgramTooOldError";
 
 /// The arguments of every `ssh` to the host, without the command.
@@ -86,7 +88,8 @@ pub type InstallProgram =
 /// What a host asks for at sign-in, for `ssh` arguments that were refused. `None` when it cannot be told.
 pub type CaptureKeyPrompt = Arc<dyn Fn(Vec<String>) -> Later<Option<String>> + Send + Sync>;
 
-pub type ListAssets = Arc<dyn Fn() -> Vec<HostAsset> + Send + Sync>;
+/// Looks for the archives of the host's program that this app carries.
+pub type ReadHostProgram = Arc<dyn Fn() -> HostProgramRead + Send + Sync>;
 pub type LiveSessions = Arc<dyn Fn(&str) -> Vec<RemoteSessionRoute> + Send + Sync>;
 
 /// How many bytes a raw write put in the file.
@@ -115,8 +118,7 @@ pub struct RemoteHostServiceDeps {
     pub ssh_path: String,
     pub hosts: HostLookup,
     pub send: SendToLinks,
-    /// The archives of the host's program that this build knows of.
-    pub assets: ListAssets,
+    pub program: ReadHostProgram,
     pub install_id: String,
     /// This computer's name, for a host that another installation holds.
     pub label: String,
@@ -133,6 +135,13 @@ pub fn ssh_install(env: ProgramEnv, programs: Arc<dyn ProgramStarter>) -> Instal
     Arc::new(move |target, assets| {
         let run = create_ssh_runner(target, env.clone(), programs.clone());
         Box::pin(async move { Ok(install_host(&run, &assets).await?) })
+    })
+}
+
+/// Whether the app has a program for the host's kind of CPU, and its archive was not there.
+fn is_archive_missing(error: &HostError) -> bool {
+    error.install.is_some_and(|install| {
+        install.code == HostInstallErrorCode::UnsupportedArch && install.host_arch.is_some()
     })
 }
 
@@ -388,12 +397,9 @@ impl RemoteHostService {
             .filter(|host| host.removed_at.as_deref().unwrap_or_default().is_empty())
             .ok_or_else(|| HostError::refusal("That host is not set up in Kangentic."))?;
         let args = ssh_args_for(&host.destination, host.key_path.as_deref())?;
-        let assets = (deps.assets)();
+        let HostProgramRead { assets, problem } = (deps.program)();
         if assets.is_empty() {
-            return Err(HostError::named(
-                HOST_PROGRAM_MISSING_ERROR_NAME,
-                "This build of Kangentic does not include the program to install on a host. A development build makes it with npm run build:host.",
-            ));
+            return Err(HostError::program_missing(problem));
         }
         let target = SshTarget {
             ssh_path: deps.ssh_path.clone(),
@@ -401,6 +407,10 @@ impl RemoteHostService {
         };
         let installed = match (deps.install)(target, assets).await {
             Ok(installed) => installed,
+            // With nothing wrong in the look, it is a host the app has no program for.
+            Err(error) if problem.is_some() && is_archive_missing(&error) => {
+                return Err(HostError::program_missing(problem));
+            }
             Err(error) => return Err(self.with_key_prompt(&host, &args, error).await),
         };
         if self.was_dropped(&host_id) {

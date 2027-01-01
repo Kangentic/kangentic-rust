@@ -138,7 +138,7 @@ export async function runSshStream(args: string[], steps: StreamStep[]): Promise
 type Answers = Partial<Record<'probe' | 'present' | 'upload', Partial<SshRunResult>>>;
 
 /** Installs on a host that answers with `answers`. A `prepare` of null is an asset with nothing to prepare. */
-export async function runInstall(assets: Array<Omit<HostAsset, 'prepare'> & { prepare: string | null }>, one: boolean, answers: Answers): Promise<unknown> {
+export async function runInstall(assets: Array<Omit<HostAsset, 'prepare'> & { prepare: string | null }>, one: boolean, answers: Answers, more: (error: HostInstallError) => object = () => ({})): Promise<unknown> {
   const runs: unknown[] = [];
   const given = assets.map(({ prepare, ...asset }): HostAsset => (prepare === null ? asset : {
     ...asset,
@@ -156,7 +156,7 @@ export async function runInstall(assets: Array<Omit<HostAsset, 'prepare'> & { pr
     return { runs, installed: await installHost(run, one ? given[0] : given) };
   } catch (error) {
     if (!(error instanceof HostInstallError)) return { runs, error: (error as Error).message };
-    return { runs, refused: { code: error.code, message: error.message, step: error.step, exitCode: error.exitCode } };
+    return { runs, refused: { code: error.code, message: error.message, step: error.step, exitCode: error.exitCode, ...more(error) } };
   }
 }
 
@@ -319,6 +319,18 @@ export const INSTALLS: Array<Parameters<typeof runInstall>> = [
   ...["1.0'; rm -rf ~; '", '', '-1', '1.0\n', '1.0-beta_2'].map((version): Parameters<typeof runInstall> => [[asset({ version })], true, {}]),
   ...['not a checksum', 'A'.repeat(64), `${SHA}\n`].map((sha256): Parameters<typeof runInstall> => [[asset(), { ...ARM, sha256 }], false, {}]),
 ];
+
+/** What a refused install says of the host's CPU. An app that carries one program less than it should reads it. */
+export const INSTALLS_BY_ARCH = {
+  call: (...[assets, one, answers]: Parameters<typeof runInstall>) => runInstall(assets, one, answers, (error) => ({ hostArch: (error as { hostArch?: string | null }).hostArch })),
+  inputs: [
+    [[asset()], true, probed('Linux\naarch64\n/home/dev\nglibc 2.39\n')],
+    [[ARM], true, probed('Linux\nx86_64\n/home/dev\nglibc 2.39\n')],
+    [[asset(), ARM], false, probed('Linux\nriscv64\n/home/dev\nglibc 2.39\n')],
+    [[asset()], true, probed('Linux\nx86_64\n/home/dev\nnone\n')],
+    [[asset()], true, { upload: { code: 1, stderr: 'no space left' } }],
+  ] as Array<Parameters<typeof runInstall>>,
+};
 
 const add: ForwardStep = { do: 'addHost' };
 const up: ForwardStep = { do: 'link', state: 'connected' };

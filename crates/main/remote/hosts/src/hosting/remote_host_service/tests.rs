@@ -281,7 +281,7 @@ impl Run {
                     hold(&requests)
                 })
             },
-            assets: Arc::new(move || {
+            program: Arc::new(move || {
                 let asset = HostAsset {
                     version: "1.0.0".to_owned(),
                     sha256: "a".to_owned(),
@@ -289,7 +289,10 @@ impl Run {
                     file_path: PathBuf::from("/x"),
                     prepare: None,
                 };
-                vec![asset; setting.assets.unwrap_or(1)]
+                HostProgramRead {
+                    assets: vec![asset; setting.assets.unwrap_or(1)],
+                    problem: None,
+                }
             }),
             install_id: "install-a".to_owned(),
             label: "a test computer".to_owned(),

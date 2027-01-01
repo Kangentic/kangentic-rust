@@ -53,7 +53,9 @@ use kangentic_pty_host::request_errors::HostRequestError;
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent};
 use kangentic_remote_hosts::disk::Disk;
 use kangentic_remote_hosts::error::{HostError, Result};
-use kangentic_remote_hosts::files::host_assets::{Download, DownloadAnswer, HostPrograms};
+use kangentic_remote_hosts::files::host_assets::{
+    Download, DownloadAnswer, HostProgramRead, HostPrograms,
+};
 use kangentic_remote_hosts::files::host_file_sync::{HostFileSyncDeps, HostFileSyncs};
 use kangentic_remote_hosts::files::host_transfer::{HostAccess, ProjectHosts, ServiceAccess};
 use kangentic_remote_hosts::git::host_git::{HostGitLookup, RemoteProjectFolder};
@@ -553,13 +555,18 @@ impl HostSide {
                 &disk,
                 temporary_directory.clone(),
             ),
-            assets: Arc::new(move || {
+            program: Arc::new(move || {
                 let found = programs.read(&folder, env!("CARGO_PKG_VERSION"));
-                if let Some(problem) = found.problem {
-                    tracing::warn!("[remote] {problem}");
+                let (problem, text) = found.problem.unzip();
+                if let Some(text) = text {
+                    tracing::warn!("[remote] {text}");
                 }
-                found.assets
+                HostProgramRead {
+                    assets: found.assets,
+                    problem,
+                }
             }),
+            program_may_arrive: !cfg!(debug_assertions),
             rows: rows.clone(),
             projects: Arc::new(ProjectsOnHosts(projects.clone())),
             leases: leases(projects),

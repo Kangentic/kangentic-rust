@@ -106,7 +106,11 @@ pub struct HostInstallError {
     pub code: HostInstallErrorCode,
     pub message: String,
     pub step: HostInstallStep,
+    /// How the `ssh` of that step ended. 1 to 254 is what its script exited with, 255 is ssh's own failure, and any
+    /// other number is an `ssh` that died.
     pub exit_code: Option<i64>,
+    /// The kind of CPU of a host for which no archive was there, when it is one the app has a program for.
+    pub host_arch: Option<HostArch>,
 }
 
 impl HostInstallError {
@@ -142,6 +146,7 @@ fn refuse(
         message: message.into(),
         step,
         exit_code,
+        host_arch: None,
     }
 }
 
@@ -281,7 +286,14 @@ async fn probe<'a>(
         };
         let message =
             format!("This host is {machine}, and this build carries the helper for {carried}.");
-        return refuse(HostInstallErrorCode::UnsupportedArch, message);
+        return Err(HostInstallError {
+            code: HostInstallErrorCode::UnsupportedArch,
+            message,
+            step: HostInstallStep::Probe,
+            exit_code: None,
+            host_arch: arch,
+        }
+        .into());
     };
     if !is_new_enough_glibc(libc) {
         let libc = match libc {

@@ -40,8 +40,8 @@ use crate::hosting::program_update::{
     ProgramUpdateTiming, ProgramUpdater, ProgramUpdaterDeps, Release, UpdateHost, UpdateSessions,
 };
 use crate::hosting::remote_host_service::{
-    CaptureKeyPrompt, EndSessions, InstallProgram, ListAssets, LiveSessions, RemoteHostService,
-    RemoteHostServiceDeps, SendToLinks, ssh_install,
+    CaptureKeyPrompt, EndSessions, InstallProgram, LiveSessions, ReadHostProgram,
+    RemoteHostService, RemoteHostServiceDeps, SendToLinks, ssh_install,
 };
 use crate::report::Reporter;
 use crate::sessions::host_agent_probe::{
@@ -146,8 +146,10 @@ pub struct RemoteHostingDeps {
     /// This computer's name, which a host shows to another installation.
     pub label: String,
     pub ssh: SshPrograms,
-    /// The archives of the host's program that this build knows of.
-    pub assets: ListAssets,
+    pub program: ReadHostProgram,
+    /// Whether a host program that is missing may still arrive, because an update can be putting the files of an
+    /// installed app in place. Without it nobody looks again until a person presses Reconnect.
+    pub program_may_arrive: bool,
     pub rows: Arc<dyn HostRows>,
     pub projects: Arc<dyn HostedProjects>,
     /// `devPortRepository.listAll`. After each change of them, call [`PortForwardPlan::schedule`].
@@ -165,8 +167,8 @@ pub struct RemoteHostingDeps {
 }
 
 /// The app's version of the host's program. Every archive has the same one.
-fn app_version(assets: &ListAssets) -> Option<String> {
-    let first = assets().into_iter().next();
+fn app_version(program: &ReadHostProgram) -> Option<String> {
+    let first = program().assets.into_iter().next();
     first
         .map(|asset| asset.version)
         .filter(|version| !version.is_empty())
@@ -376,7 +378,8 @@ impl RemoteHosting {
             config_directory,
             label,
             ssh,
-            assets,
+            program,
+            program_may_arrive,
             rows,
             projects,
             leases,
@@ -402,7 +405,7 @@ impl RemoteHosting {
                 Arc::new(move |host_id| rows.get_by_id(host_id))
             },
             send: send.clone(),
-            assets: assets.clone(),
+            program: program.clone(),
             install_id,
             label,
             install: ssh.install,
@@ -430,14 +433,14 @@ impl RemoteHosting {
         let probe = Arc::new(SpawnAgentProbe::new(run_command.clone()));
         let (removing, updating) = (HeldHosts::default(), HeldHosts::default());
         let updater = update_sessions.map(|sessions| {
-            let assets = assets.clone();
+            let program = program.clone();
             ProgramUpdater::new(ProgramUpdaterDeps {
                 host: Arc::new(Updates {
                     service: service.clone(),
                     updating: updating.clone(),
                 }),
                 sessions,
-                app_version: Arc::new(move || app_version(&assets)),
+                app_version: Arc::new(move || app_version(&program)),
                 reporter: reporter.clone(),
                 log: log.clone(),
                 clock: clock.clone(),
@@ -518,7 +521,9 @@ impl RemoteHosting {
             updater,
             forwards: forwards.clone(),
             probe,
-            assets,
+            program,
+            program_may_arrive,
+            clock: clock.clone(),
             events,
             reporter,
             log,

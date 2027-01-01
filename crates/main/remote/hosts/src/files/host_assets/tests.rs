@@ -13,8 +13,8 @@ fn no_download() -> Download {
 #[test]
 fn reads_what_the_manifest_lists() {
     for (fixture, platform) in [
-        ("host-assets-win32", Platform::Windows),
-        ("host-assets-linux", Platform::Linux),
+        ("newer/host-assets-win32", Platform::Windows),
+        ("newer/host-assets-linux", Platform::Linux),
     ] {
         for case in load(env!("CARGO_MANIFEST_DIR"), fixture) {
             let disk = Arc::new(MemoryDisk::new(case.files()));
@@ -28,7 +28,11 @@ fn reads_what_the_manifest_lists() {
                 })
             };
             let assets: Vec<_> = found.assets.iter().map(shown).collect();
-            case.assert_returns(&json!({ "assets": assets, "problem": found.problem }));
+            let (kind, problem) = found.problem.unzip();
+            case.assert_returns(&json!({
+                "assets": assets, "problem": problem,
+                "problemKind": kind.map(HostProgramProblem::as_str),
+            }));
         }
     }
 }
@@ -47,12 +51,9 @@ fn a_manifest_that_is_no_json_is_a_problem() {
     );
     let found = programs.read("/app/host", "1.0.0");
     assert!(found.assets.is_empty());
-    assert!(
-        found
-            .problem
-            .unwrap()
-            .starts_with("The host program's manifest could not be read: ")
-    );
+    let (kind, problem) = found.problem.unwrap();
+    assert_eq!(kind, HostProgramProblem::ManifestUnreadable);
+    assert!(problem.starts_with("The host program's manifest could not be read: "));
 }
 
 // From `tests/unit/host-assets.test.ts`, because the recorder has no open files.
@@ -221,7 +222,8 @@ fn a_manifest_that_cannot_be_opened_is_a_problem() {
     let programs = HostPrograms::new(disk, Platform::Linux, None, no_download());
     let found = programs.read("/app/host", "1.0.0");
     assert!(found.assets.is_empty());
-    let problem = found.problem.unwrap();
+    let (kind, problem) = found.problem.unwrap();
+    assert_eq!(kind, HostProgramProblem::ManifestUnreadable);
     assert!(
         problem.starts_with("The host program's manifest could not be read: "),
         "{problem}"

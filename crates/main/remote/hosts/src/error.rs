@@ -8,13 +8,17 @@ use kangentic_error_reporting::refusal::RefusalError;
 use kangentic_error_reporting::user_configuration_error::UserConfigurationError;
 use kangentic_remote_link::error::RemoteError;
 use kangentic_remote_link::link::host_installer::{
-    HostInstallError, HostInstallErrorCode, HostInstallStep, InstallHostError,
+    HostArch, HostInstallError, HostInstallErrorCode, HostInstallStep, InstallHostError,
 };
 use kangentic_remote_link::link::host_unreachable::{
     HOST_UNREACHABLE_ERROR_NAME, HostUnreachableError,
 };
 use kangentic_remote_link::node_error::{file_error, text_of};
 use kangentic_shared_domain::file_call::system_error;
+
+use crate::files::host_assets::HostProgramProblem;
+
+pub const HOST_PROGRAM_MISSING_ERROR_NAME: &str = "HostProgramMissingError";
 
 /// What a report makes of an error.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -33,6 +37,8 @@ pub struct InstallFailure {
     pub code: HostInstallErrorCode,
     pub step: HostInstallStep,
     pub exit_code: Option<i64>,
+    /// The kind of CPU of a host for which no archive was there, when it is one the app has a program for.
+    pub host_arch: Option<HostArch>,
 }
 
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
@@ -42,6 +48,8 @@ pub struct HostError {
     pub error: Box<RemoteError>,
     pub kind: ErrorKind,
     pub install: Option<InstallFailure>,
+    /// What the look at this app's host program found wrong, when it is the program that is missing.
+    pub program_problem: Option<HostProgramProblem>,
     /// `error.syscall`: the file call that failed.
     pub syscall: Option<String>,
 }
@@ -95,6 +103,18 @@ impl HostError {
         Self {
             kind: ErrorKind::UserConfiguration,
             ..RemoteError::named(name, message).into()
+        }
+    }
+
+    /// `new HostProgramMissingError(problem)`
+    #[must_use]
+    pub fn program_missing(problem: Option<HostProgramProblem>) -> Self {
+        Self {
+            program_problem: problem,
+            ..Self::named(
+                HOST_PROGRAM_MISSING_ERROR_NAME,
+                "This build of Kangentic does not include the program to install on a host. A development build makes it with npm run build:host.",
+            )
         }
     }
 
@@ -160,6 +180,7 @@ impl From<RemoteError> for HostError {
             error: Box::new(error),
             kind: ErrorKind::Plain,
             install: None,
+            program_problem: None,
             syscall: None,
         }
     }
@@ -181,6 +202,7 @@ impl From<InstallHostError> for HostError {
                     code: refused.code,
                     step: refused.step,
                     exit_code: refused.exit_code,
+                    host_arch: refused.host_arch,
                 }),
                 ..RemoteError::named(HostInstallError::NAME, refused.message)
                     .with_code(refused.code.as_str())
@@ -203,6 +225,7 @@ mod tests {
             message: "The upload is damaged".to_owned(),
             step: HostInstallStep::Install,
             exit_code: Some(65),
+            host_arch: Some(HostArch::Arm64),
         };
         let error = HostError::from(InstallHostError::Refused(refused));
         assert_eq!(
@@ -217,6 +240,7 @@ mod tests {
             code: HostInstallErrorCode::Checksum,
             step: HostInstallStep::Install,
             exit_code: Some(65),
+            host_arch: Some(HostArch::Arm64),
         };
         assert_eq!(error.install, Some(failure));
 
