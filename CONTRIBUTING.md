@@ -74,19 +74,20 @@ node scripts/port-preview.mjs --live
 
 That opens the app and shows your edits in the open window. The first time it stops and names a tool that is missing,
 first `dx` and then Tailwind, and prints how to get it. Tailwind is one file: download the one of your system from the page it
-names, and save it under the path and the name it prints. Then run the command again. The first build takes minutes and the
-next ones seconds. `The window is process <number>` in the output means that the window is open. It ends with Ctrl+C, or when
-you close the window.
+names, and save it under the path and the name it prints. On macOS and Linux, make it executable with `chmod +x`. Then run the
+command again. The first build takes minutes and the next ones seconds. `The window is process <number>` in the output means
+that the window is open. The command ends with Ctrl+C, or when you close the window.
 
-The tests of one crate are `cargo test -p <name>`. The name is in the `Cargo.toml` of its folder: `crates/main/git/core` is
-`kangentic-git-core`.
-
-On Linux, build the program that draws the window once before that. The first command prints the folder for `CEF_PATH`:
+On Linux, build the program that draws the window once before you first run `node scripts/port-preview.mjs --live`. The first
+command prints the folder for `CEF_PATH`:
 
 ```bash
 node scripts/port-chromium.mjs get
 CEF_PATH=<folder> cargo build -p kangentic-chromium-pane --features engine --bin kangentic-chromium
 ```
+
+The tests of one crate are `cargo test -p <name>`. The name is in the `Cargo.toml` of its folder: `crates/main/git/core` is
+`kangentic-git-core`.
 
 Do not run `npm start` here. It starts the Electron reference on the data of the Kangentic you have installed.
 

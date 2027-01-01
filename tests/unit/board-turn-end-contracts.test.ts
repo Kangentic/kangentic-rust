@@ -32,7 +32,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { renderClosingBlock, renderSummary } from '../../scripts/review-verdict.mjs';
-import { lastLineMeets, questionForOwner } from './helpers/board-last-line';
+import { lastLineMeets, lastLineOf, questionForOwner } from './helpers/board-last-line';
 
 const REPOSITORY_ROOT = path.resolve(__dirname, '../..');
 
@@ -116,9 +116,9 @@ function sectionOf(source: string, sourceName: string, heading: string): string 
   return source.slice(start, end === -1 ? undefined : end);
 }
 
-function lastLineOf(text: string): string {
-  const lines = text.trimEnd().split('\n');
-  return lines[lines.length - 1];
+/** A line as the app's Text match may read it: without capitals, punctuation and Markdown. */
+function plainWordsOf(line: string): string {
+  return line.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, ' ').trim();
 }
 
 /**
@@ -317,6 +317,7 @@ describe('board turn-end contracts: row shape', () => {
       for (const { columnName: otherColumn, row: otherRow, finalLine: otherFinalLine } of agentLineRows) {
         if (otherColumn !== columnName || otherRow === row || everyPatternNegated(otherFinalLine)) continue;
         expect(lastLineMeets(otherFinalLine, finalLine), `${columnName}: "${finalLine}" matches "${otherRow.name}"`).toBe(false);
+        expect(plainWordsOf(finalLine), `${columnName}: the app reads "${row.name}" and "${otherRow.name}" as one line`).not.toBe(plainWordsOf(otherFinalLine));
       }
     }
   });

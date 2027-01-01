@@ -156,7 +156,7 @@ export function pictureSize(purpose: StillPurpose, drawnHeight: number | null, b
  * The pages that `convertFile` of the original (`src/main/artifacts/local/file-originals.ts`) makes of the files the
  * spec gives it. That function needs the readers of every file type, so its pages are recorded and not copied.
  * `canvas-page-files.json` holds each file's bytes in base64 and the text of its `index.html`, as the original wrote it.
- * It was written once by running the original's `convertFile` over these three files in a unit test.
+ * `tests/unit/original-canvas-parts.test.ts` compares it with what the original's `convertFile` makes of these three files.
  */
 export const RECORDED_FILES = path.join(__dirname, 'canvas-page-files.json');
 

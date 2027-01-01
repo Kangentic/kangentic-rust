@@ -192,7 +192,7 @@ Applies to every project (Settings > Changes, not a per-project override). These
 | Model | The model for new sessions when no column or task sets one. |
 | Effort | The reasoning effort for new sessions when no column or task sets one. |
 | CLI path | Path to agent CLI binary (auto-detected if empty) |
-| Execution (remote) | For agents that support it (today OpenCode), attach to a server you run instead of spawning a local process: **Server URL**, **Authentication**, and the **Server working directory**. Shown only when the selected agent declares remote execution. OpenCode's remote mode needs the same major on both ends, and OpenCode 2.2.5 or later for OpenCode 2. Test connection reports a server of the other major as a version mismatch. |
+| Execution (remote) | For agents that support it (today OpenCode and Kilo), attach to a server you run instead of spawning a local process: **Server URL**, **Authentication**, and the **Server working directory**. Shown only when the selected agent declares remote execution. OpenCode's remote mode needs the same major on both ends, and OpenCode 2.2.5 or later for OpenCode 2. Test connection reports a server of the other major as a version mismatch. |
 | Launch options | Agent-specific startup toggles (today Codex's "Disable ChatGPT Apps", which skips the optional cloud ChatGPT Apps connector that can hang startup). Shown only for agents that declare options. |
 | Permissions | Default permission mode for all sessions. Options vary by agent (e.g., Claude Code has Plan, Don't Ask, Default, Accept Edits, Auto, and Bypass; Aider has Ask, Code, Architect, and Auto Yes) |
 

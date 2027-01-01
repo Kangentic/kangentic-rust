@@ -372,7 +372,8 @@ npm run test:demo
   `npm run typecheck:demo`, a second program (`tsconfig.demo.json`)
   over `tests/demo/`, `tests/captures/`, and `demo/*.ts`, then a third (`tsconfig.demo-build.json`)
   over the web build (`demo/build.mts` and what it loads, and the Vite config of `--original`), ES modules
-  that the second program's CommonJS settings cannot resolve. No workflow of this repo runs `typecheck:demo`. The
+  that the second program's CommonJS settings cannot resolve. No workflow of this repo runs `typecheck:demo`, so `/pull-request` runs
+  `npm run typecheck` before it pushes a change of a script or a test. The
   rest of `tests/` is typechecked only where those files import it (`tests/ui/helpers.ts`), so
   `tests/unit/` and the UI specs are not.
 

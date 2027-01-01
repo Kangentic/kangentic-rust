@@ -11,9 +11,10 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 /** The language the README is written in. */
 export const SOURCE_LOCALE = 'en';
 
-/** Each `Name => "text"` of the function with this name. */
+/** Each `Name => "text"` of the function with this name, up to the brace that stands below its first letter. */
 function namesIn(code, functionName) {
-  const body = code.split(`fn ${functionName}(`)[1]?.split('\n}')[0] ?? '';
+  const [, indent, rest] = new RegExp(`^( *)[^\\n/]*\\bfn ${functionName}\\(([^]*)`, 'm').exec(code) ?? ['', '', ''];
+  const body = rest.split(`\n${indent}}`)[0];
   return new Map([...body.matchAll(/(?:Self|Locale)::(\w+) => "([^"]+)"/g)].map((match) => [match[1], match[2]]));
 }
 

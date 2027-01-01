@@ -24,7 +24,7 @@ sources:
 ---
 # Usage analytics
 
-**The app in `crates/` sends none of this.** Its core drops every count (`NoUsage` in `crates/main/core/src/diagnostics.rs`). This page says what
+**The app in `crates/` sends none of this.** Its core drops every count (`NoUsage` in `crates/main/core/src/git.rs`). This page says what
 0.74.0 sends.
 
 Kangentic collects usage statistics to understand adoption and improve the product.

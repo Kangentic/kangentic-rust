@@ -9,6 +9,7 @@ Everything about the command line programs that do the work: Claude Code, Codex,
 - `mcp-http` describes the tools an agent can call, and `commands` does what they say.
 - `bridge` hands one adapter to the terminals, the starts and the messages, each in the form it asks for.
 
-Outside of this folder the code asks an adapter what it can do and never compares its name. A test holds that (`crates/app/tests/rules.rs`).
+Only `adapters`, `bridge`, `common`, `core` and `launch` may know an agent by its name. All other code, `mcp-http` and `commands` included, asks an adapter what it can do. A test
+holds that (`crates/app/tests/rules.rs`).
 
 More: [Agents](../../../docs/integrations/agents/index.md) and [MCP server](../../../docs/integrations/mcp-server/index.md).

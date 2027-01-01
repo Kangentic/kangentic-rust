@@ -14,7 +14,7 @@ Everything the app is made of, one Rust crate for each subject.
 | [`devtools`](devtools/README.md) | The server that lets an agent look into a running app, in development builds only |
 | [`port-tools`](port-tools/README.md) | What tests, measures and checks. Nobody installs any of it |
 
-A folder with a `Cargo.toml` is a crate, and its `description` says what it does. Tests lie in the crate they test.
+A folder with a `Cargo.toml` is a crate, and its `description` says what it does. Most tests lie in the crate they test. Those of the whole program are in `port-tools`.
 
 To follow the app from its start, read [System overview](../docs/architecture/system-overview.md), then `app/src/main.rs` and `main/core/src/lib.rs`.
 The [developer guide](../docs/contributing/developer-guide.md) has every folder, and [Working on the Rust app](../docs/contributing/rust-app.md) how to build and test.

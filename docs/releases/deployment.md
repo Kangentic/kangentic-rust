@@ -52,7 +52,8 @@ node scripts/port-chromium.mjs get
 CEF_PATH=<folder> cargo run -p kangentic-app -- package
 ```
 
-It packs libraries out of `node_modules`, so [install the packages of npm](../contributing/rust-app.md#from-a-clean-checkout-to-a-preview) first. The first command fetches Chromium and prints the folder for `CEF_PATH`. In PowerShell, set it with `$env:CEF_PATH = "<folder>"` first. The installer is
+`package` takes libraries out of `node_modules`, so [install the packages of npm](../contributing/rust-app.md#from-a-clean-checkout-to-a-preview) before you run these. The first command
+fetches Chromium and prints the folder for `CEF_PATH`. In PowerShell, run `$env:CEF_PATH = "<folder>"`, then the `cargo` command without the part before `cargo`. The installer is
 written below `target/ship/bundle/`, and the command prints its path.
 
 It builds the installer of the system it runs on (`crates/app/src/package.rs`): with Tauri's bundler an NSIS installer on

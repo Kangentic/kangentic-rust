@@ -8,6 +8,7 @@ paths:
   - "crates/main/boards/**"
   - "crates/main/pr/**"
   - "crates/renderer/components/settings/panel/src/settings/mcp_tool_manifest.rs"
+  - "crates/shared/content/src/automations/**"
 ---
 # Rule: what a new board service, automation, tool or model brings with it
 
@@ -19,14 +20,14 @@ needs works on the day it is written. The rest is missed weeks later by a user: 
 **A board service** (`crates/main/boards/adapters/`).
 
 - Its row in the table of `docs/integrations/boards.md` says how one signs in.
-- A sign-in in the browser stands beside a pasted key or token, never in its place. Its id is one constant. While that is empty the sign-in is hidden, and nothing is
-  sent. No secret is in the app.
+- A sign-in in the browser stands beside a pasted key or token, never in its place. Its id is one constant. No secret is in the app.
 - **A sign-in that can run out answers `keep_sign_in_alive`.** The daily pass (`crates/main/boards/registry/src/sign_in_keep_alive.rs`) skips an adapter
   without it and says nothing, and the user is signed out after some weeks. Only a token that never ends needs none.
-- `scripts/check-integrations.mjs` asks each service whether it still knows our ids. It has a check for each sign-in in the browser.
+- A new sign-in in the browser gets a check in `scripts/check-integrations.mjs`, which asks each service whether it still knows our ids. The script reads them from
+  the Electron code below `src/main/boards/`, so an id that was changed in `crates/` alone is not asked about.
 
-**No service by name elsewhere.** Only `crates/main/pr` and `crates/main/boards` know that a remote is GitHub or Azure DevOps. A connector turns the words of its
-service into our types. What differs is asked of the connector.
+**A service's own words stay with it.** What asks a service about issues and pull requests, or reads its answers, belongs in `crates/main/pr` and `crates/main/boards`. What reads
+a link to an issue is `crates/shared/domain/src/issue_links.rs`. A connector turns the words of its service into our types, and what differs is asked of the connector.
 
 **An automation** (`crates/main/automations`).
 

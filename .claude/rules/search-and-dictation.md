@@ -1,6 +1,7 @@
 ---
 paths:
   - "crates/main/core/src/dictation*"
+  - "crates/main/core/src/retrieval*"
   - "crates/main/core/src/retrieval/**"
   - "crates/main/retrieval/**"
   - "crates/main/transcription/**"
@@ -18,8 +19,8 @@ can reach anyway makes it easy to call the work directly, and it even works in a
   thread, so one long query there stops the whole app.
 - **One engine embeds:** `CentralEmbedEngine`, made in `crates/main/core/src/retrieval/search.rs`. Whoever adds something to the index marks it as changed. The engine
   decides when, how much, and on which processor. Embedding at the place of the change makes a click cost seconds of a graphics card.
-- **Only the dictation worker loads the speech library** (`crates/main/transcription`). The core speaks with it through its messages. Every call into C is in
-  `speech/sherpa.rs`.
+- **Only the dictation worker loads the speech library** (`crates/main/transcription`). The core speaks with it through its messages. The calls into C are in
+  `speech/sherpa.rs`, and `speech/ffi.rs` loads the library and checks its version.
 - **That worker leaves with `process::exit`.** Threads of the library can still run then, and an ordinary return takes the library apart under them.
 - **A worker gets its work as a message and answers with one.** A new job is a new message, never a function that the core calls from the worker's crate.
 - **A project that is closed for deletion stops its jobs in the worker first.** Windows deletes no file that somebody holds open.

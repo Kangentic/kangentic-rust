@@ -21,4 +21,4 @@ their own, which the core starts.
 `core` connects all of it and answers the page. `program` is what each process knows of itself, such as its data folder. `run-guard` keeps the app away from the
 data of an installed Kangentic. The other folders are one crate each, and the `description` in its `Cargo.toml` says what it does.
 
-No other folder than `agent` decides anything by the name of an agent.
+Only some crates in `agent` may decide anything by the name of an agent. [`agent`](agent/README.md) names them.

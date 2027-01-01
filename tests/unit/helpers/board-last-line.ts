@@ -3,7 +3,7 @@
  * and Markdown, and its own tests show that (`crates/shared/domain/tests/`). A script and a skill have to print the exact line.
  */
 
-function lastLineOf(message: string): string {
+export function lastLineOf(message: string): string {
   return message.trimEnd().split('\n').at(-1) ?? '';
 }
 

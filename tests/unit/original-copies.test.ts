@@ -29,6 +29,24 @@ describe('what the app has from the original', () => {
     for (const file of files) expect(read(`${copy}${file}`)).toBe(read(`${original}${file}`));
   });
 
+  /** The Rust tests ask the app for each of these names, and take the list for what 0.74.0 has. */
+  it('the recorded names are those of the Electron app', () => {
+    const namesAfter = (file: string, start: string): string[] => read(file).split(start).slice(1).map((rest) => /^\w*/.exec(rest)?.[0] ?? '');
+    const channels = new Map([...read('src/shared/ipc-channels.ts').matchAll(/^\s*(\w+): '([^']+)'/gm)].map((match) => [match[1], match[2]]));
+    const messages = ['invoke', 'send', 'sendSync'].flatMap((call) => namesAfter('src/preload/preload.ts', `ipcRenderer.${call}(IPC.`));
+    const original = {
+      messages: messages.map((name) => channels.get(name) ?? `${name} has no channel`),
+      developerTools: namesAfter('src/devtools/mcp/preview-tools.ts', "'kangentic_devtools_"),
+      settingsTools: namesAfter('src/renderer/components/settings/mcp-tool-manifest.ts', "name: '"),
+    };
+    const recorded = JSON.parse(read('crates/main/core/src/tests/names-of-0.74.0.json')) as Record<string, string[]>;
+    expect(Object.keys(recorded).sort()).toEqual(Object.keys(original).sort());
+    for (const [list, names] of Object.entries(original)) {
+      expect(names.length, list).toBeGreaterThan(0);
+      expect([...recorded[list]].sort(), list).toEqual([...new Set(names)].sort());
+    }
+  });
+
   /** A person's macOS updates an app only to one with this ID and this team. */
   it('the names of the released app are those of the Electron app', () => {
     const { released } = JSON.parse(read('crates/main/program/identity.json')) as { released: Record<string, string> };

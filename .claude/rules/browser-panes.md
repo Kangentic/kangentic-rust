@@ -1,7 +1,11 @@
 ---
 paths:
   - "crates/app/src/*.rs"
+  - "crates/main/agent/mcp-http/src/browser_tools*"
+  - "crates/main/agent/mcp-http/src/browser_tools/**"
   - "crates/main/browser/**"
+  - "crates/main/core/src/browser*"
+  - "crates/main/core/src/browser/**"
   - "crates/main/pop-out/**"
   - "crates/main/task-detail/**"
   - "crates/renderer/components/browser/**"
@@ -18,25 +22,27 @@ something that has one place, and no test sees a second way.
 **Driving a page.**
 
 - **Each `kangentic_browser_*` tool that touches a page goes through `with_guest`** (`crates/main/browser/sessions/src/pane_driver.rs`). It checks what the
-  settings allow, that the pane belongs to the caller's project, and that one call runs at a time, and it shows the user that an agent is at work. A call past it
-  has none of that.
-- **Only `crates/main/browser/cdp` speaks the debugging protocol,** and a function there that acts on the page asks `assert_may_act_on_page` first. That is
-  what keeps a call that only watches from clicking, typing or scrolling.
+  settings allow, that the pane belongs to the caller's project, and that one call runs at a time. For a call that does more than watch it also shows the user that an
+  agent is at work. A call past it has none of that.
+- **What an agent's call does on a page goes through a function of `crates/main/browser/cdp`,** and one that acts on the page asks `assert_may_act_on_page` first.
+  That is what keeps a call that only watches from clicking, typing or scrolling. The app itself also sends messages of the debugging protocol elsewhere, for the user's
+  clicks and for the pane.
 - **Work that a call starts on the side goes through `start` of that crate.** It keeps what the call may do. A plain `tokio::spawn` loses it.
 - **No call takes the keyboard or raises a window.** `rust-agents.md` has the rule.
 
 **Sign-ins.**
 
 - **Cookies are copied by `jar_seeder.rs` and `cookies.rs` alone** (`crates/main/browser/sessions/src/`). Each task has a jar of its own, and a project's sign-ins are
-  shared through one more. A cookie of this computer's own servers goes neither way, because two tasks run two dev servers on one name.
+  shared through one more. A cookie of this computer's own servers goes neither way, because two tasks run two dev servers on one name. The cookie tool for developers
+  (`crates/devtools/main/src/cookie_jars.rs`) uses the same `copy_cookies`, and takes such cookies only when asked.
 
 **A window keeps its page.**
 
-- **A window with an open Browser pane is hidden with `opacity-0`** and stays in the page, on the Backlog, after a project switch and when it is closed.
-  `display: none`, `visibility` or taking it out ends the page or its picture, and what the user had typed there.
+- **A window with an open Browser pane is hidden with `opacity-0`** and stays in the page while the Backlog shows, after a project switch and after the window is closed.
+  `display: none`, `visibility: hidden` or removing it ends the page or its picture, and loses what the user had typed there.
 - **Which task is open where is one complete list from each host,** compared with the last one (`use_detail_ownership_sync`). The board's is reported by
-  `BoardBridges` (`crates/renderer/window-manager/src/components/window_layer.rs`), the others by the page's layout. Each stands once, and stays as long as its windows do. Two reporters, or one
-  that goes first, leave a task that does not open, or opens twice.
+  `BoardBridges` (`crates/renderer/window-manager/src/components/window_layer.rs`), the others by the page's layout. Each reporter is mounted once and stays
+  mounted as long as its windows exist. Two reporters for one host, or one that is unmounted before its windows, leave a task that does not open or opens twice.
 
 **Windows of their own.**
 
@@ -47,7 +53,8 @@ something that has one place, and no test sees a second way.
 
 - A button, a link, a field and whatever shows the hand as its pointer are left out. A handle to drag or resize shows another pointer, so it carries
   `data-no-dismiss`.
-- What lies over the page (a dialog, a menu, a toast) is mounted outside of the element with `data-dismiss-layer`. Inside, a click on it closes the window behind.
+- What lies over the page (a dialog, a menu, a toast) is mounted outside of the element with `data-dismiss-layer`. Inside of it, it needs `data-dismissable-layer` or
+  `use_register_open_overlay`, or a click on it closes the window behind.
 
 ## Enforcement (self-maintaining)
 

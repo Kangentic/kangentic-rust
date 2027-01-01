@@ -6,6 +6,7 @@ paths:
   - "crates/main/git/worktrees/src/project_ownership/**"
   - "crates/main/ipc/**"
   - "crates/main/mobile-bridge/relay/src/uploads/**"
+  - "crates/main/transition-engine/engine/src/*cleanup*"
 ---
 # Rule: what is saved, where, and whose it is
 
@@ -21,7 +22,8 @@ write shows on another computer or weeks later. The worst ones deleted folders w
 - **A new thing in `kangentic.json` gets a new format number** in `crates/main/config/src/config/board/format.rs`, and the file says the lowest number that holds what it has. An older
   app then reads the file and leaves it alone. Without the number it writes the file back without your field, for the whole team.
 - **Only a proven owner deletes in `.kangentic/`.** `verify_project_ownership` compares a mark in the folder with the database, and gives a `VerifiedOwnership`. Whatever
-  deletes what no row names takes one. `sweep::VerifiedOwnership` is a public trait, because its crate lies below: nobody else implements it.
+  deletes what no row names takes one. `sweep::VerifiedOwnership` is a public trait only because its crate lies below. Outside of tests, `project_ownership.rs` alone implements it.
+  Never add another implementation.
 - **What seems to belong to nobody is set aside and not deleted,** and a missing worktree never deletes a card.
 - **Reading a project writes nothing into it.** A default that was only shown stays out of its `config.json`.
 - **A change of a task, a session or a board names its project.** The page sends the project it showed when the user acted, and the core uses that one. The open project can be another one by
