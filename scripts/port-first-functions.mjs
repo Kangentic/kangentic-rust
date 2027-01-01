@@ -27,7 +27,7 @@ import { copyHome, seedHome } from './port-bench/seed.mjs';
 import { stopWithCore } from './port-bench/start.mjs';
 
 /** `tracedSeconds` counts from the start of the browser on, with room for a computer that is busy. */
-const STARTS = [{ count: 100, opens: true, tracedSeconds: 30 }, { count: 500, opens: false, tracedSeconds: 20 }];
+const STARTS = [{ count: 100, opens: true, tracedSeconds: 40 }, { count: 500, opens: false, tracedSeconds: 20 }];
 /** The services begin after the board, and the page then hears of them. */
 const SETTLE_MS = 4000;
 /** The trace is written when its seconds are over, and the window has to be there until then. */
