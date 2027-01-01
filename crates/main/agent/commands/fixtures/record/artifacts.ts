@@ -163,6 +163,8 @@ const drawnSteps: Step[] = [
   saved({}, { picture: { width: 1280, height: 900, shown: { base64: 'c21hbGw=', mimeType: 'image/jpeg', width: 640, height: 450 }, failedFrames: ['frames/a.html'] } }), saved({}, { picture: { width: 1280, height: 900, shown: null, failedFrames: ['a', 'b', 'c', 'd', 'e'] } }), saved({}, { picture: { width: 1280, height: 900, failedFrames: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }, captures: { location: 'host', local: 'C:\\captures\\1.png' } }), saved({}, { captures: { location: 'local', fails: 'No folder.' } }),
   saved({}, { picture: { width: 100, height: 50 }, ...CAPTURES, ...by('task_agent') }), saved({}, by('outside')), saved({}, by('drawer')), saved({ steps: STEPS }, { picture: { width: 300, height: 200, frames: FRAMES, failedFrames: ['x'] } }), saved({ steps: [{ picture: 'One' }], selector: '.a' }, { picture: { width: 300, height: 200, frames: [FRAMES[0]], shown: null } }), saved({ steps: STEPS, crop: { x: 0, y: 0, width: 5, height: 5 } }, { ...by('task_agent'), picture: { width: 300, height: 200, frames: FRAMES }, captures: { location: 'host', local: 'C:\\captures\\1.png' } }),
 ];
+const LATE_FRAMES = [FRAMES[0], { ...FRAMES[1], lateMs: 300 }];
+const lateSteps: Step[] = [saved({ steps: STEPS }, { picture: { width: 300, height: 200, frames: LATE_FRAMES } }), saved({ steps: STEPS }, { ...by('task_agent'), picture: { width: 300, height: 200, frames: LATE_FRAMES, failedFrames: ['x'] } })];
 const seenDraft = (...reads: string[]): World => ({ picture: { width: 100, height: 50, reads } });
 const draftSteps: Step[] = [
   draft({}, { ...CAPTURES, ...by(undefined, { callerTaskId: null }), ...seenDraft('canvas.json', 'a.html', 'b.html', 'kangentic-canvas.css', 'none.html') }), draft({ board: 1, selector: '.x' }), draft({ board: 2 }), draft({ file: 'b.html' }), draft({ file: 'b.html', width: 700 }), draft({ file: 'parts/header.html' }), draft({ file: 'none.html' }), draft({ path: '/src/loose' }), draft({ path: '/src/loose', file: 'a.html', steps: STEPS }), draft({ path: '/src/loose', file: 'q.html' }), draft({ path: '/src/css', file: 'q.html' }), draft({ path: '/src/css' }),
@@ -196,8 +198,11 @@ export const artifacts = {
   'artifacts-notes': scenarios([[{ ...WORLD, disk: { ...HELD, ...held(A, {}, {}, 't2') } }, noteSteps]]),
   'artifacts-original': scenarios([[{ ...WORLD, disk: { ...PAGES, 'C:/src/Big Shot.JPEG': 'jpeg', [`/src/${'long '.repeat(9)}.png`]: 'png', '/src/.png': 'png' } }, originalSteps], [{ ...WORLD, disk: { ...held(A, { name: 'Board' }), ...held(B, {}, {}, 't2') } }, intoSteps], [{ ...WORLD, disk: { ...PAGES, ...held(A, {}) }, noWrite: 'kangentic-canvas.css' }, [taken({ path: '/src/pic.png' }), taken({ artifactId: A }, pane())]]]),
   'artifacts-kit': scenarios([[WORLD, kitSteps], [{ ...WORLD, disk: checkoutThere }, servedSteps]]),
-  'artifacts-picture': scenarios([[{ ...WORLD, disk: HELD }, askSteps], [{ ...WORLD, disk: HELD, ...CAPTURES }, drawnSteps], [{ ...WORLD, disk: { ...HELD, ...PAGES, ...TWO, '/src/css/q.css': 'a' } }, draftSteps], [{ ...WORLD, ...CAPTURES, disk: LARGE_FILES }, [draft({ path: '/src/large' }, seenDraft('film.mp4', 'long.mp4'))]]]),
   'artifacts-remote': scenarios([[{ ...WORLD, remote: REMOTE as World['remote'] }, hostSteps]]),
+};
+/** Recorded below `newer/`: a failed picture is a warning with its cause, and a late one says so. */
+export const pictures = {
+  'artifacts-picture': scenarios([[{ ...WORLD, disk: HELD }, askSteps], [{ ...WORLD, disk: HELD, ...CAPTURES }, [...drawnSteps, ...lateSteps]], [{ ...WORLD, disk: { ...HELD, ...PAGES, ...TWO, '/src/css/q.css': 'a' } }, draftSteps], [{ ...WORLD, ...CAPTURES, disk: LARGE_FILES }, [draft({ path: '/src/large' }, seenDraft('film.mp4', 'long.mp4'))]]]),
 };
 export { A as ARTIFACT, by, files, held, TASKS, version };
 

@@ -23,6 +23,8 @@ interface Page {
   frames?: { url: string; answers: unknown[] }[];
   /** For each picture that is taken: its size, or a failure. */
   pictures?: ([width: number, height: number] | { throws: string })[];
+  /** The app ends with the first picture. */
+  closes?: boolean;
 }
 
 function answered(answers: unknown[]): unknown {
@@ -41,6 +43,7 @@ function guestOf(page: Page, log: unknown[]): unknown {
   const pictures = [...(page.pictures ?? [])];
   return {
     mainFrame,
+    isDestroyed: () => page.closes === true && log.some((entry) => Array.isArray(entry) && entry[0] === 'picture'),
     executeJavaScript: mainFrame.executeJavaScript,
     capturePage: async (rect?: unknown) => {
       log.push(['picture', rect ?? null]);
@@ -56,7 +59,7 @@ type Ask =
   | ['rect', target: unknown]
   | ['steps', steps: MotionStep[], target: unknown];
 
-interface Taken { label: string; image: { getSize: () => { width: number; height: number } } }
+interface Taken { label: string; image: { getSize: () => { width: number; height: number } }; lateMs?: number }
 
 /** Asks the page one thing, and tells what was run on it on the way. */
 async function pageTalk(page: Page, ask: Ask): Promise<unknown> {
@@ -69,15 +72,17 @@ async function pageTalk(page: Page, ask: Ask): Promise<unknown> {
       case 'rect': return hidden.pictureRect(guest, ask[1] ?? undefined);
       case 'steps': {
         const taken = await hidden.runSteps(guest, ask[1], ask[2] ?? undefined) as Taken[] | object;
-        return Array.isArray(taken) ? taken.map(({ label, image }: Taken) => ({ label, ...image.getSize() })) : taken;
+        // How late is real time here, so only that it was late is kept.
+        return Array.isArray(taken) ? taken.map(({ label, image, lateMs }: Taken) => ({ label, ...image.getSize(), ...(lateMs ? { late: true } : {}) })) : taken;
       }
     }
   };
   try {
     return { answer: (await run()) ?? null, log };
   } catch (error) {
+    // The word for a failed picture is made from Electron's texts. Ours come from the protocol, and are other ones.
     const { name, message, stepIndex, reason } = error as Error & { stepIndex?: number; reason?: string };
-    return { error: { name, message, ...(stepIndex === undefined ? {} : { stepIndex }), ...(reason === undefined ? {} : { reason }) }, log };
+    return { error: { name, message, ...(stepIndex === undefined ? {} : { stepIndex }), ...(reason === undefined || name === 'PictureCaptureFailed' ? {} : { reason }) }, log };
   }
 }
 
@@ -132,7 +137,9 @@ const TALKS: [Page, Ask][] = [
   [{ main: [SIZE, true], frames: board() }, ['steps', steps({ picture: 'after' }), { x: 5000, y: 0, width: 1, height: 1 }]],
   [{ main: [true], pictures: [[0, 0]] }, ['steps', steps({ picture: 'after' }, { picture: 'more' }), null]],
   [{ main: [true], pictures: [{ throws: 'UnknownVizError' }, [10, 10]] }, ['steps', steps({ picture: 'again' }), null]],
-  [{ main: [true], pictures: [{ throws: 'UnknownVizError' }, { throws: 'UnknownVizError' }] }, ['steps', steps({ picture: 'never' }), null]],
+  [{ main: [true], pictures: Array.from({ length: 5 }, () => ({ throws: 'UnknownVizError' })) }, ['steps', steps({ picture: 'never' }), null]],
+  [{ main: [true, true, true], pictures: [[10, 10], { throws: 'UnknownVizError' }, { throws: 'UnknownVizError' }, [20, 10], [30, 10]] }, ['steps', steps({ picture: 'first' }, { picture: 'late' }, { picture: 'after' }), null]],
+  [{ main: [true], pictures: [{ throws: 'UnknownVizError' }, [10, 10]], closes: true }, ['steps', steps({ picture: 'closing' }), null]],
 ];
 
 const many = (count: number, step: unknown): unknown[] => Array.from({ length: count }, () => step);
@@ -206,5 +213,6 @@ export const pictures = {
     call: (url: string) => hidden.frameName(url),
     inputs: ['http://127.0.0.1:53245/a/token/v1.r/frames/plan%20card.html', 'http://127.0.0.1/a/t/v1/a/b.html?x=1#y', 'http://127.0.0.1/a/t/v1/', 'http://127.0.0.1/viewer/index.html', 'http://127.0.0.1/a/t/v1/%ff', 'http://127.0.0.1/a/t/v1/%C3%A9%2Fx', 'http://127.0.0.1/a//v1/x', 'https://example.com/a/b/c/d', 'http://localhost/a/t/v1/x', 'not a url', 'about:srcdoc'].map((url) => [url]),
   },
-  'page-talks': { call: pageTalk, inputs: TALKS },
 };
+/** Recorded below `newer/`: a failed picture was asked for twice in 0.74.0. */
+export const pageTalks = { 'page-talks': { call: pageTalk, inputs: TALKS } };

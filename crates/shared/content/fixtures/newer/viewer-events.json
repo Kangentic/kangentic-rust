@@ -1,6 +1,6 @@
 {
   "commit": "62d359c8251e471f0461117af797f0c1d86ee4a0",
-  "sources": ["src/shared/artifacts/designer-sign.ts","src/shared/board/board-profile-references.ts"],
+  "sources": ["src/shared/artifacts/artifact-platforms.ts","src/shared/artifacts/designer-sign.ts","src/shared/board/board-profile-references.ts"],
   "cases": [
     {"input":[{"type":"view","x":1,"y":2,"zoom":1,"fitBoard":"a.html"}],"output":{"type":"view","x":1,"y":2,"zoom":1,"fitBoard":"a.html"}},
     {"input":[{"type":"view","x":1,"y":2,"zoom":1,"restBoard":"a.html"}],"output":{"type":"view","x":1,"y":2,"zoom":1,"restBoard":"a.html"}},

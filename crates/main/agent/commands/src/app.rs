@@ -790,4 +790,7 @@ pub trait CommandReports {
 
     /// `artifactToolsReporter.report`, which is `createChokepointReporter('artifact_tools')`.
     fn report_artifacts(&self, error: &CommandError, stage: &'static str, is_warning: bool);
+
+    /// A picture the browser failed on every try, as a warning. `cause` is the browser's reason as a fixed word.
+    fn report_picture(&self, error: &CommandError, cause: &'static str);
 }

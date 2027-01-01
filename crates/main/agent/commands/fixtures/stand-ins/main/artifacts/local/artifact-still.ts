@@ -9,6 +9,8 @@ export class PictureSelectorMiss extends Error {
   }
 }
 export class PictureCaptureFailed extends Error {
+  /** The word after 0.74.0. The two apps read other texts of Chromium, and both know none of this world's. */
+  readonly reason = 'other';
   constructor(cause: unknown) {
     super('The picture could not be drawn.', { cause });
     this.name = 'PictureCaptureFailed';
@@ -25,7 +27,7 @@ function drawn() {
     if ('capture' in fails) throw new PictureCaptureFailed(new Error(fails.capture));
     throw new Error(fails.other);
   }
-  return { image: image(width, height), failedFrames, ...(frames ? { frames: frames.map((frame) => ({ label: frame.label, image: image(frame.width, frame.height) })) } : {}) };
+  return { image: image(width, height), failedFrames, ...(frames ? { frames: frames.map((frame) => ({ label: frame.label, image: image(frame.width, frame.height), ...(frame.lateMs ? { lateMs: frame.lateMs } : {}) })) } : {}) };
 }
 export async function artifactPicture(_artifact: unknown, viewerUrl: () => Promise<(query: object) => string>, version: unknown, board: number, _for: string, target?: unknown, steps?: unknown) {
   globalThis.recordedCalls.note('picture', (await viewerUrl())({}), version, board, target ?? null, steps ?? null);

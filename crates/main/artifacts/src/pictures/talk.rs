@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::pictures::picture::RgbaPicture;
+use kangentic_app_traits::PartError;
 use serde::Deserialize;
 use serde_json::Value;
 use tokio::time::{Instant, sleep, sleep_until};
@@ -24,6 +25,15 @@ const RESIZE_POLL: Duration = Duration::from_millis(30);
 /// How long a board that does not say it is drawn is given.
 const BOARD_DRAWN_MAX: Duration = Duration::from_millis(700);
 const VIDEOS_LOADED_MAX: Duration = Duration::from_secs(3);
+/// The wait before each further try at a picture the browser failed.
+pub const CAPTURE_RETRY_WAITS: [Duration; 4] = [
+    Duration::from_millis(100),
+    Duration::from_millis(200),
+    Duration::from_millis(400),
+    Duration::from_millis(800),
+];
+/// After the first retry, no further try starts later than this after the first ask. The next picture waits behind this one.
+pub const CAPTURE_RETRY_BOUND: Duration = Duration::from_secs(2);
 
 // The pages of agents run these, so they stay JavaScript.
 /// Puts every animation that ends at its end.
@@ -213,15 +223,38 @@ pub async fn picture_part(
     Ok(crop_on_page(crop, page_size).map_or(Part::OffBoard, Part::Crop))
 }
 
-/// `capturedPage(guest, rect)`: asks a second time when the first fails, as it can on a busy computer.
+/// `capturedPage(guest, rect)`: asks again while the browser fails it, as it can on a busy computer. Each try
+/// waits longer, because two asks in a row can land in the same short stall. The first retry always happens,
+/// however slowly the first ask failed. The bound stops the tries after it, and cuts none off.
+///
+/// The time is how long after the first ask the answered one was made, and nothing when the first answered.
 pub(super) async fn captured_page(
     page: &dyn LivePage,
     part: Option<PictureCrop>,
-) -> Result<RgbaPicture, DrawError> {
-    if let Ok(picture) = page.capture(part).await {
-        return Ok(picture);
+) -> Result<(RgbaPicture, Duration), DrawError> {
+    let began = Instant::now();
+    let mut waits = CAPTURE_RETRY_WAITS.into_iter();
+    let mut late = Duration::ZERO;
+    loop {
+        let error = match page.capture(part).await {
+            Ok(picture) => return Ok((picture, late)),
+            Err(error) => error,
+        };
+        if page.is_destroyed() {
+            // Only the end of the app closes this page, so there is nothing to ask again or to report.
+            let closing = "Kangentic is closing its windows. Try again.";
+            return Err(PartError::Refused(closing.to_owned()).into());
+        }
+        let is_first = waits.len() == CAPTURE_RETRY_WAITS.len();
+        let wait = waits
+            .next()
+            .filter(|wait| is_first || began.elapsed() + *wait <= CAPTURE_RETRY_BOUND);
+        let Some(wait) = wait else {
+            return Err(DrawError::Capture(error));
+        };
+        sleep(wait).await;
+        late = began.elapsed();
     }
-    page.capture(part).await.map_err(DrawError::Capture)
 }
 
 pub(super) fn is_empty(picture: &RgbaPicture) -> bool {
@@ -240,12 +273,15 @@ async fn pictured(
         Part::Whole => None,
         Part::Crop(crop) => Some(crop),
     };
-    let image = captured_page(page, part).await?;
+    let (image, late) = captured_page(page, part).await?;
     if is_empty(&image) {
         return Ok(Taken::Not(NotDrawn::Empty));
     }
-    let (label, image) = (label.to_owned(), Arc::new(image));
-    Ok(Taken::Drawn(LabeledFrame { label, image }))
+    Ok(Taken::Drawn(LabeledFrame {
+        label: label.to_owned(),
+        image: Arc::new(image),
+        late_ms: u64::try_from(late.as_millis()).unwrap_or(u64::MAX),
+    }))
 }
 
 /// `runSteps(guest, steps, target)`: does the steps on the board, and gives the pictures they took.

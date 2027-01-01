@@ -6,6 +6,7 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports, ReportLevel,
 };
+use kangentic_app_traits::PartError;
 use kangentic_shared_content::artifacts::viewer_protocol::ViewerShowFailure;
 
 use crate::pictures::picture_size::StillPurpose;
@@ -84,6 +85,25 @@ pub enum NotDrawn {
     Failed(PictureFailureReason),
     TimedOut,
     Empty,
+}
+
+/// What Chromium answers a `Page.captureScreenshot` it could not do, as the word a report may hold. Electron's own
+/// capture has other words for the same failures.
+const CAPTURE_CAUSES: [(&str, &str); 6] = [
+    ("Unable to capture screenshot", "unable_to_capture"),
+    ("Cannot take screenshot with 0 width.", "no_size"),
+    ("Cannot take screenshot with 0 height.", "no_size"),
+    ("Not attached to an active page", "page_not_active"),
+    ("target closed while handling command", "page_closed"),
+    ("Object has been destroyed", "page_closed"),
+];
+
+/// Why the browser gave no picture, in one of a few fixed words. Its own text is never sent.
+#[must_use]
+pub fn capture_cause(error: &PartError) -> &'static str {
+    let text = error.to_string();
+    let known = CAPTURE_CAUSES.iter().find(|(words, _)| *words == text);
+    known.map_or("other", |(_, cause)| cause)
 }
 
 pub(super) struct PictureReports(ChokepointReporter);

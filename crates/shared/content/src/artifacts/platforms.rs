@@ -39,6 +39,8 @@ text_enum! {
 pub struct ArtifactLinkPattern {
     pub host: &'static str,
     path: Option<Pattern>,
+    /// Tested against the query, with its `?`.
+    search: Option<Pattern>,
     hash: Option<Pattern>,
 }
 
@@ -47,31 +49,38 @@ impl ArtifactLinkPattern {
         Self {
             host,
             path: None,
+            search: None,
             hash: None,
         }
     }
 
-    const fn path(host: &'static str, path: &'static str) -> Self {
+    fn path(host: &'static str, path: &'static str) -> Self {
         Self {
-            host,
             path: Some(Pattern::new(path)),
-            hash: None,
+            ..Self::host(host)
         }
     }
 
-    const fn hash(host: &'static str, hash: &'static str) -> Self {
+    fn path_and_search(host: &'static str, path: &'static str, search: &'static str) -> Self {
         Self {
-            host,
-            path: None,
-            hash: Some(Pattern::new(hash)),
+            path: Some(Pattern::new(path)),
+            search: Some(Pattern::new(search)),
+            ..Self::host(host)
         }
     }
 
-    const fn path_and_hash(host: &'static str, path: &'static str, hash: &'static str) -> Self {
+    fn hash(host: &'static str, hash: &'static str) -> Self {
         Self {
-            host,
+            hash: Some(Pattern::new(hash)),
+            ..Self::host(host)
+        }
+    }
+
+    fn path_and_hash(host: &'static str, path: &'static str, hash: &'static str) -> Self {
+        Self {
             path: Some(Pattern::new(path)),
             hash: Some(Pattern::new(hash)),
+            ..Self::host(host)
         }
     }
 
@@ -86,6 +95,10 @@ impl ArtifactLinkPattern {
                 .path
                 .as_ref()
                 .is_none_or(|path| path.matches(url.path()))
+            && self
+                .search
+                .as_ref()
+                .is_none_or(|search| search.matches(&search_of(url)))
             && self
                 .hash
                 .as_ref()
@@ -104,6 +117,9 @@ pub struct ArtifactPlatform {
     name_from_url: Option<fn(&Url) -> Option<String>>,
     /// The part after `#` only points at a place inside the artifact, so it is not part of its key.
     pub fragment_is_anchor: bool,
+    /// The parts of the query that say which page a link opens, when the path is the same for every page. The short
+    /// link keeps the first one the link has.
+    pub identity_parameters: &'static [&'static str],
 }
 
 /// `url.hostname` in lower case, with no `www.`.
@@ -200,7 +216,7 @@ fn jira_name(url: &Url) -> Option<String> {
 }
 
 /// Every platform, in the order a link is tried against them.
-pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(|| {
+pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 52]> = LazyLock::new(|| {
     [
         ArtifactPlatform {
             id: "figma",
@@ -209,6 +225,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: Some(figma_name),
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![
                 ArtifactLinkPattern::path(
                     "figma.com",
@@ -224,6 +241,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::hash(
                 "design.penpot.app",
                 r"^#\/(view|workspace)",
@@ -236,6 +254,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::path("sketch.com", r"^\/(s|preview)\/")],
         },
         ArtifactPlatform {
@@ -245,6 +264,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![
                 ArtifactLinkPattern::path("framer.com", r"^\/(projects|share)\/"),
                 ArtifactLinkPattern::host("*.framer.app"),
@@ -258,6 +278,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![
                 ArtifactLinkPattern::path("app.zeplin.io", r"^\/(project|styleguide)\/"),
                 ArtifactLinkPattern::path("zpl.io", r"^\/\w+"),
@@ -270,6 +291,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![
                 ArtifactLinkPattern::path("canva.com", r"^\/design\/[^/]+"),
                 ArtifactLinkPattern::path("canva.link", r"^\/\w+"),
@@ -282,6 +304,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::path("preview.uxpin.com", r"^\/\w+")],
         },
         ArtifactPlatform {
@@ -291,6 +314,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![
                 ArtifactLinkPattern::host("*.axshare.com"),
                 ArtifactLinkPattern::path("app.axure.cloud", r"^\/\w+"),
@@ -303,6 +327,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::path("cloud.protopie.io", r"^\/p\/")],
         },
         ArtifactPlatform {
@@ -312,6 +337,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::path("balsamiq.cloud", r"^\/\w+")],
         },
         ArtifactPlatform {
@@ -321,6 +347,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::path("app.uizard.io", r"^\/p\/")],
         },
         ArtifactPlatform {
@@ -330,6 +357,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::path(
                 "stitch.withgoogle.com",
                 r"^\/(projects|preview)\/",
@@ -342,6 +370,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::path("xd.adobe.com", r"^\/view\/")],
         },
         ArtifactPlatform {
@@ -351,6 +380,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: true,
+            identity_parameters: &[],
             patterns: vec![
                 ArtifactLinkPattern::path(
                     "claude.ai",
@@ -366,6 +396,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::path(
                 "chatgpt.com",
                 r"^\/canvas\/shared\/",
@@ -378,6 +409,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![
                 ArtifactLinkPattern::path("g.co", r"^\/gemini\/share\/"),
                 ArtifactLinkPattern::path("gemini.google.com", r"^\/share\/"),
@@ -390,6 +422,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![
                 ArtifactLinkPattern::path("v0.app", r"^\/chat\/"),
                 ArtifactLinkPattern::path("v0.dev", r"^\/(chat|t)\/"),
@@ -402,6 +435,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![
                 ArtifactLinkPattern::path("lovable.dev", r"^\/projects\/"),
                 ArtifactLinkPattern::host("*.lovable.app"),
@@ -414,6 +448,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![
                 ArtifactLinkPattern::path("bolt.new", r"^\/~\/"),
                 ArtifactLinkPattern::host("*.bolt.host"),
@@ -426,6 +461,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::path(
                 "miro.com",
                 r"^\/app\/(board|live-embed)\/",
@@ -438,6 +474,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![
                 ArtifactLinkPattern::hash("excalidraw.com", r"^#(json|room)="),
                 ArtifactLinkPattern::path("link.excalidraw.com", r"^\/p\/readonly\/"),
@@ -450,6 +487,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::path(
                 "tldraw.com",
                 r"^\/(f|p|r|ro|v|s)\/",
@@ -462,6 +500,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: Some(slug_before_id),
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::path(
                 "whimsical.com",
                 r"-[A-Za-z0-9]{22}$",
@@ -474,6 +513,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![
                 ArtifactLinkPattern::path("lucid.app", r"^\/(lucidchart|publicSegments)\/"),
                 ArtifactLinkPattern::path(
@@ -489,6 +529,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![
                 ArtifactLinkPattern::hash("app.diagrams.net", r"^#[GWHAUR]"),
                 ArtifactLinkPattern::hash("app.draw.io", r"^#[GWHAUR]"),
@@ -502,12 +543,15 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::path_and_hash(
                 "mermaid.live",
                 r"^\/(edit|view)",
                 r"^#(pako|base64):",
             )],
         },
+        // Google: never `*.google.com`, which would make every help page and console link in a description an
+        // artifact. `/u/<n>/` names one of several accounts that are signed in.
         ArtifactPlatform {
             id: "googledocs",
             name: "Google Docs",
@@ -515,9 +559,10 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Description,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::path(
                 "docs.google.com",
-                r"^\/document\/d\/",
+                r"^\/document\/(u\/\d+\/)?d\/",
             )],
         },
         ArtifactPlatform {
@@ -527,9 +572,10 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Description,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::path(
                 "docs.google.com",
-                r"^\/presentation\/d\/",
+                r"^\/presentation\/(u\/\d+\/)?d\/",
             )],
         },
         ArtifactPlatform {
@@ -539,11 +585,13 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Description,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::path(
                 "docs.google.com",
-                r"^\/spreadsheets\/d\/",
+                r"^\/spreadsheets\/(u\/\d+\/)?d\/",
             )],
         },
+        // Nothing of Google shows a form's own link with an account number, so that one is left out.
         ArtifactPlatform {
             id: "googleforms",
             name: "Google Forms",
@@ -551,9 +599,23 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Description,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::path(
                 "docs.google.com",
                 r"^\/forms\/d\/",
+            )],
+        },
+        ArtifactPlatform {
+            id: "googledrawings",
+            name: "Google Drawings",
+            kind: ArtifactPlatformKind::Document,
+            detection: ArtifactDetection::Description,
+            name_from_url: None,
+            fragment_is_anchor: false,
+            identity_parameters: &[],
+            patterns: vec![ArtifactLinkPattern::path(
+                "docs.google.com",
+                r"^\/drawings\/(u\/\d+\/)?d\/",
             )],
         },
         ArtifactPlatform {
@@ -563,10 +625,20 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Description,
             name_from_url: None,
             fragment_is_anchor: false,
-            patterns: vec![ArtifactLinkPattern::path(
-                "drive.google.com",
-                r"^\/file\/d\/",
-            )],
+            identity_parameters: &["id"],
+            // A file, a folder, and the older link that has its id in the query.
+            patterns: vec![
+                ArtifactLinkPattern::path("drive.google.com", r"^\/file\/d\/"),
+                ArtifactLinkPattern::path(
+                    "drive.google.com",
+                    r"^\/drive\/(u\/\d+\/)?folders\/[\w-]+",
+                ),
+                ArtifactLinkPattern::path_and_search(
+                    "drive.google.com",
+                    r"^\/open$",
+                    r"[?&]id=[\w-]+",
+                ),
+            ],
         },
         ArtifactPlatform {
             id: "notion",
@@ -575,6 +647,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Description,
             name_from_url: Some(slug_before_id),
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![
                 ArtifactLinkPattern::path("app.notion.com", r"^\/p\/"),
                 ArtifactLinkPattern::path("notion.so", r"^\/.+"),
@@ -588,6 +661,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Description,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::path("*.atlassian.net", r"^\/wiki\/")],
         },
         ArtifactPlatform {
@@ -597,6 +671,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Description,
             name_from_url: Some(outline_name),
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![
                 ArtifactLinkPattern::path(
                     "*.getoutline.com",
@@ -612,6 +687,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Description,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![
                 ArtifactLinkPattern::path("*.sharepoint.com", r"^\/:[wxpbf]:\/"),
                 ArtifactLinkPattern::path("1drv.ms", r"^\/\w"),
@@ -624,6 +700,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Description,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::path("loom.com", r"^\/(share|embed)\/")],
         },
         ArtifactPlatform {
@@ -633,6 +710,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Description,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &["v", "list"],
             patterns: vec![
                 ArtifactLinkPattern::path(
                     "youtube.com",
@@ -652,6 +730,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Description,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![
                 ArtifactLinkPattern::path("coda.io", r"^\/d\/"),
                 ArtifactLinkPattern::path("docs.superhuman.com", r"^\/d\/"),
@@ -664,6 +743,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Description,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::path(
                 "publish.obsidian.md",
                 r"^\/[^/]+",
@@ -676,6 +756,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Description,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::path(
                 "notes.granola.ai",
                 r"^\/d\/[\w-]+",
@@ -688,6 +769,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Description,
             name_from_url: Some(substack_name),
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![
                 ArtifactLinkPattern::path("open.substack.com", r"^\/pub\/[^/]+\/p\/[^/]+"),
                 ArtifactLinkPattern::path("*.substack.com", r"^\/p\/[^/]+"),
@@ -700,6 +782,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::host("*.chromatic.com")],
         },
         ArtifactPlatform {
@@ -709,6 +792,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Messages,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![
                 ArtifactLinkPattern::path("zeroheight.com", r"^\/\w+\/(v|p)\/"),
                 ArtifactLinkPattern::path("*.zeroheight.com", r"^\/\w+\/(v|p)\/"),
@@ -721,6 +805,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Manual,
             name_from_url: Some(github_name),
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![
                 ArtifactLinkPattern::path(
                     "github.com",
@@ -744,6 +829,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Manual,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::path(
                 "dev.azure.com",
                 r"\/_(workitems|boards|wiki)\/",
@@ -756,6 +842,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Manual,
             name_from_url: Some(jira_name),
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::path(
                 "*.atlassian.net",
                 r"^\/browse\/[A-Z][A-Z0-9]*-\d+",
@@ -768,6 +855,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Manual,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::path(
                 "linear.app",
                 r"^\/[^/]+\/(issue|project)\/",
@@ -780,6 +868,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Manual,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![
                 ArtifactLinkPattern::path(
                     "*.sentry.io",
@@ -798,6 +887,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Manual,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::path("trello.com", r"^\/[bc]\/")],
         },
         ArtifactPlatform {
@@ -807,6 +897,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Manual,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::path(
                 "gitlab.com",
                 r"^\/.+\/-\/(issues|work_items|boards|merge_requests)\/\d+",
@@ -819,6 +910,7 @@ pub static ARTIFACT_PLATFORMS: LazyLock<[ArtifactPlatform; 51]> = LazyLock::new(
             detection: ArtifactDetection::Manual,
             name_from_url: None,
             fragment_is_anchor: false,
+            identity_parameters: &[],
             patterns: vec![ArtifactLinkPattern::path(
                 "bitbucket.org",
                 r"^\/[^/]+\/[^/]+\/pull-requests\/\d+",
@@ -894,7 +986,8 @@ pub fn artifact_name_from_url(link: &str) -> Option<String> {
         .and_then(|read| read(&url))
 }
 
-/// The link cut down to its host and path, for a row with no name: `docs.google.com/document/d/1xR4`.
+/// The link cut down to its host and path, for a row with no name: `docs.google.com/document/d/1xR4`. What names
+/// the page in the query stays, or every open link of Drive would read `drive.google.com/open`.
 #[must_use]
 pub fn artifact_short_link(link: &str) -> String {
     let Some(url) = parse_artifact_url(link) else {
@@ -902,7 +995,23 @@ pub fn artifact_short_link(link: &str) -> String {
     };
     let host = url.host_str().unwrap_or_default();
     let path = if url.path() == "/" { "" } else { url.path() };
-    format!("{}{path}", host.strip_prefix("www.").unwrap_or(host))
+    let short = format!("{}{path}", host.strip_prefix("www.").unwrap_or(host));
+    let parameters = platform_of_url(&url).map_or(&[][..], |platform| platform.identity_parameters);
+    let identity = parameters.iter().find_map(|parameter| {
+        // As it is written: a decoded value could put a new line in a name that an agent reads.
+        let value = url.query()?.split(['?', '&']).find_map(|part| {
+            let value = part.strip_prefix(parameter)?.strip_prefix('=')?;
+            let end = value.bytes().position(|byte| !may_end_id(byte));
+            js::filled(Some(&value[..end.unwrap_or(value.len())]))
+        })?;
+        Some(format!("?{parameter}={value}"))
+    });
+    short + &identity.unwrap_or_default()
+}
+
+/// A letter, a digit, an underscore or a dash, which the id of a page can hold.
+const fn may_end_id(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-')
 }
 
 /// The characters that end a link are spaces, quotes, angle brackets and control characters, which a
@@ -910,15 +1019,193 @@ pub fn artifact_short_link(link: &str) -> String {
 static URL_IN_TEXT: Pattern =
     Pattern::with_flags(r#"https?:\/\/(?:[^\s<>"'`\p{Cc}\]]|\](?!\())+"#, "u");
 
+/// A text as units of one size, so that a place in it is found at once: bytes, or UTF-16 as the original counts.
+trait Units {
+    /// The unit at a place. Each part of a character that is not ASCII is above 127.
+    fn unit(&self, at: usize) -> Option<u32>;
+
+    /// The character that ends right before a place.
+    fn before(&self, at: usize) -> Option<char>;
+
+    /// The character that begins at a place.
+    fn after(&self, at: usize) -> Option<char>;
+}
+
+/// What the original sees of a character that is two units of UTF-16: neither a letter nor a space.
+const HALF: char = char::REPLACEMENT_CHARACTER;
+
+impl Units for str {
+    fn unit(&self, at: usize) -> Option<u32> {
+        self.as_bytes().get(at).map(|byte| u32::from(*byte))
+    }
+
+    fn before(&self, at: usize) -> Option<char> {
+        let character = self.get(..at)?.chars().next_back()?;
+        Some(if character.len_utf16() == 1 {
+            character
+        } else {
+            HALF
+        })
+    }
+
+    fn after(&self, at: usize) -> Option<char> {
+        let character = self.get(at..)?.chars().next()?;
+        Some(if character.len_utf16() == 1 {
+            character
+        } else {
+            HALF
+        })
+    }
+}
+
+impl Units for [u16] {
+    fn unit(&self, at: usize) -> Option<u32> {
+        self.get(at).map(|unit| u32::from(*unit))
+    }
+
+    fn before(&self, at: usize) -> Option<char> {
+        self.after(at.checked_sub(1)?)
+    }
+
+    fn after(&self, at: usize) -> Option<char> {
+        Some(char::from_u32(self.unit(at)?).unwrap_or(HALF))
+    }
+}
+
+/// Reads how many underscores of emphasis are open at a place: 1 inside `_see https://...`, and 0 where none
+/// opened or the last was closed.
+///
+/// It goes forward only, so a text full of links is read once, and it is asked in the order of the text. The
+/// answer depends on the text and the place alone, so each reader of one text cuts a link the same way.
+struct OpenUnderscores<'text, Text: Units + ?Sized> {
+    text: &'text Text,
+    read: usize,
+    open: usize,
+}
+
+impl<'text, Text: Units + ?Sized> OpenUnderscores<'text, Text> {
+    const fn new(text: &'text Text) -> Self {
+        Self {
+            text,
+            read: 0,
+            open: 0,
+        }
+    }
+
+    fn holds(&self, at: usize, character: char) -> bool {
+        self.text.unit(at) == Some(u32::from(character))
+    }
+
+    /// The first place from `at` on that is no space and no tab.
+    fn past_blanks(&self, mut at: usize) -> usize {
+        while self.holds(at, ' ') || self.holds(at, '\t') {
+            at += 1;
+        }
+        at
+    }
+
+    /// Where the blank line ends that a new line at `at` begins. It ends a paragraph, and all emphasis in it.
+    fn blank_line_end(&self, at: usize) -> Option<usize> {
+        let end = self.past_blanks(at + 1);
+        let end = end + usize::from(self.holds(end, '\r'));
+        self.holds(end, '\n').then_some(end + 1)
+    }
+
+    fn at(&mut self, place: usize) -> usize {
+        while self.read < place {
+            let start = self.read;
+            self.read += 1;
+            if self.holds(start, '\n') {
+                if let Some(end) = self.blank_line_end(start) {
+                    (self.read, self.open) = (end, 0);
+                }
+            } else if self.holds(start, '_') {
+                while self.holds(self.read, '_') {
+                    self.read += 1;
+                }
+                let before = self.text.before(start).unwrap_or(' ');
+                let after = self.text.after(self.read).unwrap_or(' ');
+                if !is_space(after) && !is_before_no_emphasis(before) {
+                    self.open = self.read - start;
+                } else if !is_space(before) && !is_letter_or_digit(after) {
+                    self.open = 0;
+                }
+            }
+        }
+        if self.is_markdown_address(place) {
+            0
+        } else {
+            self.open
+        }
+    }
+
+    /// The address of a Markdown link begins here: after `](`, and a space or a `<` at most. Emphasis cannot
+    /// close inside of it.
+    fn is_markdown_address(&self, place: usize) -> bool {
+        let ends_with = |at: usize, character| at > 0 && self.holds(at - 1, character);
+        let mut at = place - usize::from(ends_with(place, '<'));
+        while ends_with(at, ' ') || ends_with(at, '\t') {
+            at -= 1;
+            // The original looks at four characters, and two of them are the brackets.
+            if place - at > 2 {
+                return false;
+            }
+        }
+        ends_with(at, '(') && ends_with(at - 1, ']')
+    }
+}
+
+fn is_letter_or_digit(character: char) -> bool {
+    static LETTER_OR_DIGIT: Pattern = Pattern::with_flags(r"[\p{L}\p{N}]", "u");
+    if character.is_ascii() {
+        return character.is_ascii_alphanumeric();
+    }
+    LETTER_OR_DIGIT.matches(character.encode_utf8(&mut [0; 4]))
+}
+
+/// Underscores that open emphasis never follow a word or the middle of an address.
+fn is_before_no_emphasis(character: char) -> bool {
+    "/=&?#%+.-".contains(character) || is_letter_or_digit(character)
+}
+
 /// The link without the punctuation that ends a sentence or wraps it. A closing bracket stays when the link
-/// opened it. One pass to count and one to cut, because agent output can hold a link of many kilobytes.
-fn trim_link_tail(candidate: &str) -> &str {
+/// opened it. An underscore can be the last character of an id, and a link without it opens another page. So
+/// after a character that an id can hold, only those go that close emphasis opened before `start`, where the link
+/// stands in its text.
+///
+/// One pass to count and one to cut, because agent output can hold a link of many kilobytes.
+fn trim_link_tail<'link>(
+    candidate: &'link str,
+    start: usize,
+    open_underscores: &mut OpenUnderscores<'_, impl Units + ?Sized>,
+) -> &'link str {
+    let mut closable = if candidate.contains('_') {
+        open_underscores.at(start)
+    } else {
+        0
+    };
     let count = |bracket: u8| candidate.bytes().filter(|byte| *byte == bracket).count();
     let mut unopened = [(b')', b'('), (b']', b'['), (b'}', b'{')]
         .map(|(close, open)| (close, count(close).saturating_sub(count(open))));
     let mut end = candidate.len();
     while let Some(&last) = candidate.as_bytes()[..end].last() {
-        if !b".,;:!?*_~".contains(&last) {
+        if last == b'_' {
+            let rest = candidate[..end].trim_end_matches('_');
+            let underscores = end - rest.len();
+            let ends_an_id = rest.bytes().next_back().is_some_and(may_end_id);
+            let trimmed = if ends_an_id {
+                underscores.min(closable)
+            } else {
+                underscores
+            };
+            closable = closable.saturating_sub(trimmed);
+            end -= trimmed;
+            if trimmed < underscores {
+                break;
+            }
+            continue;
+        }
+        if !b".,;:!?*~".contains(&last) {
             let stray = unopened
                 .iter_mut()
                 .find(|(close, left)| *close == last && *left > 0);
@@ -932,10 +1219,10 @@ fn trim_link_tail(candidate: &str) -> &str {
 
 /// Every run of text that has the shape of a link, in the order written.
 fn link_candidates(text: &str) -> impl Iterator<Item = &str> {
-    URL_IN_TEXT
-        .regex()
-        .find_iter(text)
-        .map(|found| trim_link_tail(&text[found.range()]))
+    let mut open_underscores = OpenUnderscores::new(text);
+    URL_IN_TEXT.regex().find_iter(text).map(move |found| {
+        trim_link_tail(&text[found.range()], found.start(), &mut open_underscores)
+    })
 }
 
 /// The artifact links in a text, in the order written, each once.
@@ -1049,22 +1336,27 @@ impl MarkdownText {
 
     fn mentions(&self) -> Vec<Mention> {
         let mut mentions = Vec::new();
-        let address = |found: &Match| {
+        // Cut as `link_candidates` cuts it, or a name would be kept for a link that nobody found.
+        let address = |found: &Match, open_underscores: &mut OpenUnderscores<'_, [u16]>| {
             let url = self.group(found, 2).unwrap_or_default();
-            trim_link_tail(&url).to_owned()
+            let start = found.group(2).unwrap_or_default().start;
+            trim_link_tail(&url, start, open_underscores).to_owned()
         };
         if holds(&self.blanked, "](") {
+            let mut open_underscores = OpenUnderscores::new(&*self.written);
             mentions.extend(self.matches(&MARKDOWN_LINK).map(|found| Mention {
                 index: found.start(),
                 text: self.written_text(&found),
-                url: address(&found),
+                url: address(&found, &mut open_underscores),
             }));
         }
         if holds(&self.blanked, "]:") {
+            let mut open_underscores = OpenUnderscores::new(&*self.written);
             let mut definitions = HashMap::new();
             for found in self.matches(&LINK_DEFINITION) {
                 let label = normalize_link_label(&self.group(&found, 1).unwrap_or_default());
-                definitions.entry(label).or_insert_with(|| address(&found));
+                let url = || address(&found, &mut open_underscores);
+                definitions.entry(label).or_insert_with(url);
             }
             if !definitions.is_empty() {
                 mentions.extend(self.matches(&REFERENCE_LINK).filter_map(|found| {
@@ -1191,7 +1483,7 @@ const GENERIC_LINK_TEXT: [&str; 17] = [
     "the page",
 ];
 
-const PLATFORM_NOUNS: [&str; 15] = [
+const PLATFORM_NOUNS: [&str; 16] = [
     "board",
     "canvas",
     "deck",
@@ -1200,6 +1492,7 @@ const PLATFORM_NOUNS: [&str; 15] = [
     "doc",
     "document",
     "file",
+    "folder",
     "link",
     "page",
     "project",
@@ -1342,7 +1635,7 @@ mod tests {
 
     #[test]
     fn has_the_same_platforms() {
-        for case in load(CRATE, "artifact-platforms") {
+        for case in load(CRATE, "newer/artifact-platforms") {
             let source =
                 |pattern: &Option<Pattern>| pattern.as_ref().map(|pattern| pattern.source());
             let platforms: Vec<_> = ARTIFACT_PLATFORMS
@@ -1355,8 +1648,9 @@ mod tests {
                         "detection": platform.detection,
                         "readsName": platform.name_from_url.is_some(),
                         "fragmentIsAnchor": platform.fragment_is_anchor,
+                        "identityParameters": platform.identity_parameters,
                         "patterns": platform.patterns.iter().map(|pattern| {
-                            json!([pattern.host, source(&pattern.path), source(&pattern.hash)])
+                            json!([pattern.host, source(&pattern.path), source(&pattern.search), source(&pattern.hash)])
                         }).collect::<Vec<_>>(),
                     })
                 })
@@ -1377,7 +1671,7 @@ mod tests {
 
     #[test]
     fn reads_a_link() {
-        for case in load(CRATE, "artifact-link") {
+        for case in load(CRATE, "newer/artifact-link") {
             let link: String = case.argument(0);
             case.assert_returns(&json!({
                 "href": parse_artifact_url(&link).map(String::from),
@@ -1391,7 +1685,7 @@ mod tests {
 
     #[test]
     fn finds_the_links_in_a_text() {
-        for case in load(CRATE, "artifact-links-in-text") {
+        for case in load(CRATE, "newer/artifact-links-in-text") {
             let text: String = case.argument(0);
             case.assert_returns(&json!({
                 "messages": find_named_artifact_links(&text, false),
@@ -1417,6 +1711,8 @@ mod tests {
             format!("{}]({figma})", "[a [b] ".repeat(30_000)),
             format!("{}[1]: {figma}\n[x][1]", "> ".repeat(100_000)),
             format!("{figma}{}", ")".repeat(200_000)),
+            format!("{}see {figma}{}", "_".repeat(200_000), "_".repeat(200_000)),
+            format!("{}{figma}_", "\n \t".repeat(200_000)),
         ] {
             assert_eq!(find_named_artifact_links(&text, false).len(), 1);
         }
@@ -1452,6 +1748,27 @@ mod tests {
         }
     }
 
+    /// Twenty thousand links that end in an underscore are read in one go, by name and without. A reader that began
+    /// again for each link would read the text as often as there are links.
+    #[test]
+    fn eight_times_the_links_that_end_in_an_underscore_take_about_eight_times_as_long() {
+        let folder = "https://drive.google.com/drive/folders/1xR4abc";
+        let bare = |index: usize| format!("{folder}{index}_ ");
+        let named = |index: usize| format!("[Assets {index}]({folder}{index}_) ");
+        let took = |text: &str, count: usize| {
+            let started = std::time::Instant::now();
+            assert_eq!(find_named_artifact_links(text, true).len(), count);
+            started.elapsed()
+        };
+        for link in [&bare as &dyn Fn(usize) -> String, &named] {
+            let text = |count: usize| (0..count).map(link).collect::<String>();
+            let (short, long) = (text(2_500), text(20_000));
+            let short = (0..3).map(|_| took(&short, 2_500)).min().unwrap();
+            let is_linear = (0..3).any(|_| took(&long, 20_000) < short * 24);
+            assert!(is_linear, "{:?}: {short:?} before", link(0));
+        }
+    }
+
     #[test]
     fn knows_a_private_host() {
         for case in load(CRATE, "is-private-host") {
@@ -1466,6 +1783,17 @@ mod tests {
             prop_assume!(!link.contains(":443"));
             let key = artifact_key(&link);
             prop_assert_eq!(artifact_key(&key), key);
+        }
+
+        /// Bytes and UTF-16 are two ways to count, and both cut a link at the same place.
+        #[test]
+        fn a_link_is_cut_the_same_in_bytes_and_in_utf16(before in "[_ \\n\\ta.é\u{1d504}😀<(\\]-]{0,12}", tail in "[_.a)]{0,6}") {
+            let text = format!("{before}https://example.org/a{tail}");
+            let units: Vec<u16> = text.encode_utf16().collect();
+            let link = format!("https://example.org/a{tail}");
+            let in_bytes = trim_link_tail(&link, before.len(), &mut OpenUnderscores::new(&*text));
+            let place = before.encode_utf16().count();
+            prop_assert_eq!(in_bytes, trim_link_tail(&link, place, &mut OpenUnderscores::new(&*units)));
         }
 
         #[test]

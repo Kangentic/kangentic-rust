@@ -104,6 +104,11 @@ The message trail read (`crates/main/agent/core/src/transcripts/turns.rs`, in th
 the artifact links in the agent's own text blocks. A link in a tool result or in what the user
 typed is not read. The tracker announces each link once per session.
 
+A link found in text loses the punctuation after it (`trim_link_tail`). An underscore after a letter,
+a digit or a dash goes only when it closes emphasis opened earlier in
+the paragraph (`_see https://..._`), because a Drive folder id can end in one. Inside a Markdown
+link's parentheses it always stays.
+
 Two agents have no transcript reader. For those, `crates/main/artifacts/src/artifacts/detection.rs` scans
 the newest 262,144 characters of the session's own output at each turn end.
 
@@ -147,11 +152,12 @@ the newest 262,144 characters of the session's own output at each turn end.
 | Mermaid | messages | `mermaid.live/edit#pako:` and `/view#base64:` |
 | Storybook | messages | `*.chromatic.com` |
 | zeroheight | messages | `zeroheight.com/<id>/v/` and `/p/` |
-| Google Docs | description | `docs.google.com/document/d/` |
-| Google Slides | description | `docs.google.com/presentation/d/` |
-| Google Sheets | description | `docs.google.com/spreadsheets/d/` |
+| Google Docs | description | `docs.google.com/document/d/` and `/document/u/<n>/d/` |
+| Google Slides | description | `docs.google.com/presentation/d/` and `/presentation/u/<n>/d/` |
+| Google Sheets | description | `docs.google.com/spreadsheets/d/` and `/spreadsheets/u/<n>/d/` |
 | Google Forms | description | `docs.google.com/forms/d/` |
-| Google Drive | description | `drive.google.com/file/d/` |
+| Google Drawings | description | `docs.google.com/drawings/d/` and `/drawings/u/<n>/d/` |
+| Google Drive | description | `drive.google.com/file/d/`, `/drive/folders/<id>` and `/drive/u/<n>/folders/<id>`, `/open?id=<id>` |
 | Notion | description | `app.notion.com/p/`, `notion.so/`, `*.notion.site/` |
 | Confluence | description | `<site>.atlassian.net/wiki/` |
 | Outline | description | `<team>.getoutline.com/doc/<slug>-<10-character id>`, `<team>.getoutline.com/s/<share>` |
@@ -172,8 +178,8 @@ the newest 262,144 characters of the session's own output at each turn end.
 | Bitbucket | manual | `bitbucket.org/<workspace>/<repo>/pull-requests/<n>` |
 
 Not matched, because no share link shape could be confirmed: Cursor shared canvases, Mural,
-Microsoft Loop's own links, Lucidspark paths and Google Drawings. InVision and Abstract have shut
-down.
+Microsoft Loop's own links, Lucidspark paths and a Google Forms link with an account number
+(`/forms/u/<n>/d/`). InVision and Abstract have shut down.
 
 Any other link can still be added by hand or by an agent. It shows the plain link icon and its host
 where a tool's logo and name would be.
@@ -183,22 +189,24 @@ where a tool's logo and name would be.
 `ARTIFACT_PLATFORM_MARKS` (`crates/renderer/components/common/src/marks.rs`) holds one mark per platform,
 drawn by `ArtifactPlatformLogo` (`vendor_mark.rs`) in `currentColor`. 38 platforms have one, from Simple
 Icons and lobehub/lobe-icons. Zeplin, Canva, UXPin, Axure, ProtoPie, Balsamiq, Uizard, Stitch,
-Bolt, Whimsical, zeroheight, Granola and Azure DevOps have none in either set and draw the link icon.
+Bolt, Whimsical, zeroheight, Google Drawings, Granola and Azure DevOps have none in either set and
+draw the link icon.
 
 ### Adding a platform
 
 Add one entry to `ARTIFACT_PLATFORMS` in `platforms.rs`, a mark keyed by its `id` in the marks data,
 and its row in the table above. `cargo tools docs` compares the table, the number of logos and the list of
-platforms without one with the lists in the code. `tests/unit/artifact-platforms.test.ts` compares the table
-and the number of logos with the lists of 0.74.0.
+platforms without one with the lists in the code.
 
 ## Names
 
 An artifact shows the first of these that exists (`artifact_display_name`): its stored name, then a
 name read from the link (Figma's file name, a Notion, Whimsical, Substack or Outline slug, a GitHub issue,
 pull request or discussion as `owner/repo #12`, a Jira key), then the link cut down to host and
-path. Two links that share a name, such as two frames of one Figma file, are told apart in a list:
-the second adds its `node-id`, or its place (`list_artifacts`).
+path. A platform that names the page in the query lists that parameter in `identity_parameters`, and
+the short link keeps it (`drive.google.com/open?id=<id>`, `youtube.com/watch?v=<id>`). Two links that
+share a name, such as two frames of one Figma file, are told apart in a list: the second adds its
+`node-id`, or its place (`list_artifacts`).
 
 The stored name comes from one of four places, and the row records the last three in `name_from`:
 

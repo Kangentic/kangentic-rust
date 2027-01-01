@@ -119,7 +119,7 @@ export interface World {
   /** What comes of drawing a picture, and the files of a draft the page asks for. Null is a page with no picture. */
   picture?: {
     width: number; height: number; failedFrames?: string[]; reads?: string[];
-    frames?: Array<{ label: string; width: number; height: number }>;
+    frames?: Array<{ label: string; width: number; height: number; lateMs?: number }>;
     shown?: { base64: string; mimeType: string; width: number; height: number } | null;
     fails?: { selector: 'invalid' | 'missing' } | { step: number; reason: 'invalid' | 'missing' | 'left_board' } | { capture: string } | { other: string };
   } | null;
@@ -381,7 +381,7 @@ function answerForArtifacts(world: World, note: (...entry: unknown[]) => void) {
 
 /** Connects what the modules around artifacts hold for the whole app to this world. */
 function connectArtifacts(world: World, note: (...entry: unknown[]) => void) {
-  artifactToolsReporter.report = (error: Error, { tags, level }: { tags: { stage: string }; level?: string }) => { note('reported-artifacts', error.message, tags.stage, level === 'warning'); };
+  artifactToolsReporter.report = (error: Error, { tags, level }: { tags: { stage: string; capture_cause?: string }; level?: string }) => { note('reported-artifacts', error.message, tags.stage, level === 'warning', ...(tags.capture_cause ? [tags.capture_cause] : [])); };
   localArtifactEvents.removeAllListeners();
   localArtifactEvents.on('changed', (event) => note('artifacts-changed', event));
   LocalArtifactStore.prototype.deleteTask = async function (this: { fileSystem: { root: string } }, taskId: string) {

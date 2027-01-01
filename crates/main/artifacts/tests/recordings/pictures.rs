@@ -9,8 +9,10 @@ use std::time::Duration;
 use async_trait::async_trait;
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
+use futures_util::future::join_all;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
+use kangentic_app_traits::PartError;
 use kangentic_artifacts::canvas::motion_steps::{
     MotionStep, click_script, motion_steps_of, strip_picture, wheel_script,
 };
@@ -22,13 +24,14 @@ use kangentic_artifacts::pictures::picture::{
 };
 use kangentic_artifacts::pictures::picture_size::{PictureCrop, PictureSize, StillPurpose};
 use kangentic_artifacts::pictures::talk::{
-    BOARD_DRAWN_SCRIPT, END_ENTRANCES_SCRIPT, HOLD_LOOPS_SCRIPT, Part, PictureTarget,
-    VIDEOS_LOADED_SCRIPT, board_drawn, picture_part, run_steps, settled_script, show_whole_board,
+    BOARD_DRAWN_SCRIPT, CAPTURE_RETRY_BOUND, CAPTURE_RETRY_WAITS, END_ENTRANCES_SCRIPT,
+    HOLD_LOOPS_SCRIPT, Part, PictureTarget, VIDEOS_LOADED_SCRIPT, board_drawn, picture_part,
+    run_steps, settled_script, show_whole_board,
 };
 use kangentic_artifacts::pictures::{
     ArtifactPictures, CaptureOrder, DrawError, DrawnPicture, KeptStills, LabeledFrame, NotDrawn,
-    PictureFor, PicturePngs, PicturePurpose, Taken, ViewerUrl, drawn_version, frame_name,
-    motion_strip, shown_picture,
+    PictureFor, PicturePngs, PicturePurpose, Taken, ViewerUrl, capture_cause, drawn_version,
+    frame_name, motion_strip, shown_picture,
 };
 use kangentic_shared_types::{LocalArtifact, Number, ViewerVersionRef};
 use serde_json::{Value, json};
@@ -92,6 +95,8 @@ impl PageFrame for ScriptedFrame {
 struct ScriptedPage {
     main: Arc<ScriptedFrame>,
     pictures: Mutex<VecDeque<Value>>,
+    /// The app ends with the first picture.
+    closes: bool,
     log: Log,
 }
 
@@ -120,6 +125,7 @@ impl ScriptedPage {
         Self {
             main: frame("main", page.get("main"), frames.collect()),
             pictures: answers(page.get("pictures")),
+            closes: page["closes"] == true,
             log: Arc::clone(&log),
         }
     }
@@ -133,7 +139,13 @@ fn shown_crop(crop: PictureCrop) -> Value {
 #[async_trait]
 impl LivePage for ScriptedPage {
     fn is_destroyed(&self) -> bool {
-        false
+        self.closes
+            && self
+                .log
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|entry| entry[0] == "picture")
     }
 
     fn url(&self) -> String {
@@ -208,8 +220,12 @@ async fn asked(page: &ScriptedPage, ask: &Value) -> std::result::Result<Value, D
             return Ok(match taken {
                 Taken::Drawn(frames) => frames
                     .iter()
-                    .map(|LabeledFrame { label, image }| {
-                        json!({ "label": label, "width": image.width, "height": image.height })
+                    .map(|LabeledFrame { label, image, late_ms }| {
+                        let mut frame = json!({ "label": label, "width": image.width, "height": image.height });
+                        if *late_ms > 0 {
+                            frame["late"] = json!(true);
+                        }
+                        frame
                     })
                     .collect(),
                 Taken::Not(NotDrawn::OffBoard) => json!({ "notDrawn": "off_board" }),
@@ -230,13 +246,16 @@ fn shown_error(error: &DrawError) -> Value {
             "name": "PictureSelectorMiss", "message": message, "reason": format!("{miss:?}").to_lowercase(),
         }),
         DrawError::Capture(_) => json!({ "name": "PictureCaptureFailed", "message": message }),
+        DrawError::Other(PartError::Refused(_)) => {
+            json!({ "name": "RefusalError", "message": message })
+        }
         DrawError::Other(_) => json!({ "name": "Error", "message": message }),
     }
 }
 
 #[tokio::test(start_paused = true)]
 async fn asks_a_page_what_the_original_asks_it() {
-    for case in load("page-talks") {
+    for case in load("newer/page-talks") {
         let page = ScriptedPage::new(case.raw_argument(0).unwrap());
         let answer = asked(&page, case.raw_argument(1).unwrap()).await;
         let log = page.log.lock().unwrap().clone();
@@ -337,6 +356,7 @@ fn puts_the_pictures_of_a_motion_check_side_by_side() {
     let frame = |width, height| LabeledFrame {
         label: "rest".to_owned(),
         image: Arc::new(blank(width, height)),
+        late_ms: 0,
     };
     let size =
         |frames: &[LabeledFrame]| motion_strip(frames).map(|strip| (strip.width, strip.height));
@@ -350,7 +370,14 @@ fn puts_the_pictures_of_a_motion_check_side_by_side() {
     broken.rgba.pop();
     let image = Arc::new(broken);
     let label = "broken".to_owned();
-    assert_eq!(size(&[LabeledFrame { label, image }]), None);
+    assert_eq!(
+        size(&[LabeledFrame {
+            label,
+            image,
+            late_ms: 0
+        }]),
+        None
+    );
 }
 
 const BOARD: &str = "http://127.0.0.1/a/token/v1/index.html";
@@ -368,6 +395,14 @@ struct Stage {
     videos_after: Duration,
     empty: bool,
     failures: usize,
+    /// How long a picture that fails takes to do so.
+    fails_after: Duration,
+    /// When each picture was asked for, whatever came of it.
+    asked_at: Vec<Instant>,
+    /// The app closes its windows with the next picture that fails.
+    closes: bool,
+    /// How long a picture takes.
+    takes: Duration,
     hangs: usize,
     refused: Option<&'static str>,
     failed_frames: Vec<String>,
@@ -394,6 +429,10 @@ impl Default for Stage {
             videos_after: Duration::ZERO,
             empty: false,
             failures: 0,
+            fails_after: Duration::ZERO,
+            asked_at: Vec::new(),
+            closes: false,
+            takes: Duration::ZERO,
             hangs: 0,
             refused: None,
             failed_frames: Vec::new(),
@@ -482,7 +521,7 @@ struct StagePage(Browser);
 #[async_trait]
 impl LivePage for StagePage {
     fn is_destroyed(&self) -> bool {
-        false
+        self.0.with(|stage| stage.closes)
     }
 
     fn url(&self) -> String {
@@ -502,10 +541,15 @@ impl LivePage for StagePage {
 
     async fn capture(&self, part: Option<PictureCrop>) -> Result<RgbaPicture> {
         let take = |count: &mut usize| std::mem::replace(count, count.saturating_sub(1)) > 0;
+        self.0.with(|stage| stage.asked_at.push(Instant::now()));
         if self.0.with(|stage| take(&mut stage.hangs)) {
             std::future::pending::<()>().await;
         }
+        let takes = self.0.with(|stage| stage.takes);
+        sleep(takes).await;
         if self.0.with(|stage| take(&mut stage.failures)) {
+            let after = self.0.with(|stage| stage.fails_after);
+            sleep(after).await;
             return Err(plain_error("UnknownVizError"));
         }
         let size = self.0.with(|stage| {
@@ -840,14 +884,97 @@ async fn pictures_are_drawn_one_at_a_time_in_the_order_they_were_asked_for() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_capture_is_tried_twice_and_one_that_hangs_holds_the_next_for_a_minute() {
-    let rig = rig(|stage| stage.failures = 1);
-    assert!(rig.copy().await.is_some());
-    rig.browser.with(|stage| stage.failures = 2);
-    let error = rig.copy_named("copy", None, None).await.unwrap_err();
+async fn a_picture_that_failed_is_asked_for_again_after_longer_and_longer_waits() {
+    // How long each ask came after the one before it, and whether there was a picture at the end.
+    let asked = |failures: usize, fails_after: Duration| async move {
+        let rig = rig(|stage| {
+            stage.failures = failures;
+            stage.fails_after = fails_after;
+        });
+        let drawn = rig.copy_named("copy", None, None).await;
+        let asked_at = rig.browser.seen().asked_at;
+        let gaps: Vec<Duration> = asked_at.windows(2).map(|pair| pair[1] - pair[0]).collect();
+        (gaps, drawn)
+    };
+    let (gaps, drawn) = asked(2, Duration::ZERO).await;
+    assert!(drawn.unwrap().is_some());
+    assert_eq!(gaps, CAPTURE_RETRY_WAITS[..2]);
+
+    let (gaps, drawn) = asked(usize::MAX, Duration::ZERO).await;
+    assert_eq!(gaps, [100, 200, 400, 800].map(Duration::from_millis));
+    let error = drawn.unwrap_err();
     assert_eq!(error.to_string(), "The picture could not be drawn.");
     assert!(matches!(error, DrawError::Capture(cause) if cause.to_string() == "UnknownVizError"));
 
+    // One slow failure still gets its retry, and the bound stops the tries after it.
+    let (gaps, drawn) = asked(usize::MAX, CAPTURE_RETRY_BOUND + Duration::from_secs(1)).await;
+    assert_eq!((gaps.len(), drawn.is_err()), (1, true));
+    // The third failure ends after 1.65 s, and its wait of 0.4 s would pass the bound.
+    let (gaps, drawn) = asked(usize::MAX, Duration::from_millis(450)).await;
+    assert_eq!(gaps, [550, 650].map(Duration::from_millis));
+    assert!(drawn.is_err() && gaps.iter().sum::<Duration>() <= CAPTURE_RETRY_BOUND);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_page_that_the_app_closed_is_not_asked_again_and_no_defect() {
+    let rig = rig(|stage| {
+        stage.failures = usize::MAX;
+        stage.closes = true;
+    });
+    let error = rig.copy_named("copy", None, None).await.unwrap_err();
+    assert!(
+        matches!(&error, DrawError::Other(PartError::Refused(words)) if words == "Kangentic is closing its windows. Try again."),
+        "{error:?}"
+    );
+    assert_eq!(rig.browser.seen().asked_at.len(), 1);
+    assert_eq!(rig.sent(), Vec::<Value>::new());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_picture_of_a_motion_check_says_how_late_it_is() {
+    let steps: Vec<MotionStep> =
+        serde_json::from_value(json!([{ "picture": "rest" }, { "picture": "after" }])).unwrap();
+    for (failures, late) in [(0, 0), (1, 100), (2, 300)] {
+        let rig = rig(|stage| stage.failures = failures);
+        let drawn = rig.copy_named("copy", None, Some(&steps)).await;
+        let frames = drawn.unwrap().unwrap().frames.unwrap();
+        let late_ms: Vec<u64> = frames.iter().map(|frame| frame.late_ms).collect();
+        assert_eq!(late_ms, [late, 0]);
+    }
+}
+
+#[test]
+fn a_report_names_the_cause_of_a_failed_picture_by_a_fixed_word() {
+    let causes = [
+        ("Unable to capture screenshot", "unable_to_capture"),
+        ("Cannot take screenshot with 0 width.", "no_size"),
+        ("Cannot take screenshot with 0 height.", "no_size"),
+        ("Not attached to an active page", "page_not_active"),
+        ("target closed while handling command", "page_closed"),
+        ("Object has been destroyed", "page_closed"),
+        ("https://acme.example is down", "other"),
+    ];
+    for (words, cause) in causes {
+        assert_eq!(capture_cause(&plain_error(words)), cause, "{words}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_line_of_slow_pictures_still_draws_one_at_a_time() {
+    // The last one waits for two minutes, which is longer than a picture that hangs holds up the next.
+    let rig = rig(|stage| stage.takes = Duration::from_secs(40));
+    let names = ["a", "b", "c", "d"];
+    let pictures = names.map(|name| rig.copy_named(name, None, None));
+    for drawn in join_all(pictures).await {
+        assert!(drawn.unwrap().is_some());
+    }
+    let seen = rig.browser.seen();
+    assert_eq!((seen.opened.len(), seen.most_open), (4, 1));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_picture_that_hangs_holds_the_next_for_a_minute() {
+    let rig = rig(|_| {});
     rig.browser.with(|stage| stage.hangs = 1);
     let started = Instant::now();
     let hung = async {
@@ -882,6 +1009,24 @@ async fn a_capture_that_is_given_up_lets_nobody_past_the_running_one() {
     let ((), given_up, waited) = tokio::join!(running, given_up, last);
     assert!(given_up.is_err());
     assert_eq!(waited, 10);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_minute_counts_from_when_a_picture_began_and_not_from_when_the_next_was_asked_for() {
+    let order = CaptureOrder::default();
+    let started = Instant::now();
+    let hung = timeout(
+        Duration::from_secs(300),
+        order.run(std::future::pending::<()>()),
+    );
+    let next = async {
+        sleep(Duration::from_secs(50)).await;
+        order.run(ready(())).await;
+        started.elapsed().as_secs()
+    };
+    let (hung, waited) = tokio::join!(hung, next);
+    assert!(hung.is_err());
+    assert_eq!(waited, 60);
 }
 
 #[tokio::test(start_paused = true)]

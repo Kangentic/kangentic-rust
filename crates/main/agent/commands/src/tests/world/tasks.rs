@@ -443,4 +443,14 @@ impl CommandReports for World {
             is_warning
         ]));
     }
+
+    fn report_picture(&self, error: &CommandError, cause: &'static str) {
+        self.note(json!([
+            "reported-artifacts",
+            error.to_string(),
+            "picture_capture",
+            true,
+            cause
+        ]));
+    }
 }

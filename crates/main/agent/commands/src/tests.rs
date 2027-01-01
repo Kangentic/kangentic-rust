@@ -202,7 +202,7 @@ fn notes_go_to_the_design_agent() {
 
 #[test]
 fn boards_are_pictured() {
-    world::replay("artifacts-picture");
+    world::replay("newer/artifacts-picture");
 }
 
 #[test]

@@ -241,6 +241,15 @@ impl CommandReports for AppCommandReports {
         let details = details([Some(("stage", stage))], is_warning);
         self.artifacts.report(&caught_of(error), details);
     }
+
+    fn report_picture(&self, error: &CommandError, cause: &'static str) {
+        let tags = [
+            Some(("stage", "picture_capture")),
+            Some(("capture_cause", cause)),
+        ];
+        self.artifacts
+            .report(&caught_of(error), details(tags, true));
+    }
 }
 
 #[cfg(test)]
@@ -365,9 +374,11 @@ mod tests {
         reports.report(&error(), "create_task", Some("notify"), false);
         reports.report(&error(), "move_task", None, true);
         reports.report_artifacts(&error(), "save", true);
+        reports.report_picture(&error(), "no_size");
         let sent = std::mem::take(&mut *sent.0.lock().unwrap());
         let of = |index: usize, tag: &str| sent[index].0[tag].as_str().map(str::to_owned);
         let tags = |index| ["source", "command", "stage"].map(|tag| of(index, tag));
+        let picture = ["source", "stage", "capture_cause"].map(|tag| of(3, tag));
         let some = |text: &str| Some(text.to_owned());
         assert_eq!(
             tags(0),
@@ -375,10 +386,22 @@ mod tests {
         );
         assert_eq!(tags(1), [some("mcp_command"), some("move_task"), None]);
         assert_eq!(tags(2), [some("artifact_tools"), None, some("save")]);
+        assert_eq!(
+            picture,
+            [
+                some("artifact_tools"),
+                some("picture_capture"),
+                some("no_size")
+            ]
+        );
         assert!(matches!(sent[0].1, ReportLevel::Error));
         assert!(matches!(
-            (&sent[1].1, &sent[2].1),
-            (ReportLevel::Warning, ReportLevel::Warning)
+            (&sent[1].1, &sent[2].1, &sent[3].1),
+            (
+                ReportLevel::Warning,
+                ReportLevel::Warning,
+                ReportLevel::Warning
+            )
         ));
     }
 

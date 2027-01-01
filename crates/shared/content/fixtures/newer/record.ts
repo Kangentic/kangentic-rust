@@ -3,6 +3,7 @@ import { DESIGNER_BREATH_MS, DESIGNER_FADE_OUT_MS, anchorDesignerBreath } from '
 import type { ViewerEvent, ViewerShowRequest } from '../../../../../src/shared/artifacts/artifact-viewer-protocol';
 import { pruneProfileReferencesForColumn } from '../../../../../src/shared/board/board-profile-references';
 import type { BoardProfile } from '../../../../../src/shared/types';
+import { newerArtifactLinks } from '../record/artifact-links';
 import { samples } from '../record/shared';
 
 class Breath { startTime = 0; }
@@ -52,6 +53,7 @@ const requests: ViewerShowRequest[] = [
 ];
 
 export default {
+  ...newerArtifactLinks,
   'viewer-events': samples<ViewerEvent>(events),
   'viewer-show-requests': samples<ViewerShowRequest>(requests),
   'designer-sign-times': { call: (): number[] => [DESIGNER_BREATH_MS, DESIGNER_FADE_OUT_MS], inputs: [[]] },

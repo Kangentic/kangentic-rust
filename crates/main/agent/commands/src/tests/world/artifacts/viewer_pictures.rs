@@ -225,6 +225,7 @@ async fn an_answer_holds_the_pictures_of_a_motion_check_side_by_side() {
     let frames = ["before", "after"].map(|label| LabeledFrame {
         label: label.to_owned(),
         image: picture(30, 20),
+        late_ms: 0,
     });
     let strip = viewer.shown_strip(&frames, false).await.unwrap().unwrap();
     assert!(strip.width >= 60, "{}", strip.width);
