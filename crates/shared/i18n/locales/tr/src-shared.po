@@ -142,6 +142,11 @@ msgstr "{state, select, open {PR {number} açık} draft {PR {number} taslak} mer
 msgid "{workflowTitle} has tasks on {boards}, whose SSH host was removed. Add the host again to resume it."
 msgstr "{workflowTitle} iş akışının, SSH ana bilgisayarı kaldırılan {boards} panolarında görevleri var. Sürdürmek için ana bilgisayarı yeniden ekleyin."
 
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "A board named \"{name}\" already exists."
+msgstr "\"{name}\" adlı bir pano zaten var."
+
 #: src/shared/workflows/workflow-refusals.ts
 #, fuzzy
 msgid "A task cannot wait for itself."

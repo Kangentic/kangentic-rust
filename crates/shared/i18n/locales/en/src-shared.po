@@ -115,6 +115,10 @@ msgstr "{state, select, open {PR {number} open} draft {PR {number} draft} merged
 msgid "{workflowTitle} has tasks on {boards}, whose SSH host was removed. Add the host again to resume it."
 msgstr "{workflowTitle} has tasks on {boards}, whose SSH host was removed. Add the host again to resume it."
 
+#: src/shared/board/project-boards.ts
+msgid "A board named \"{name}\" already exists."
+msgstr "A board named \"{name}\" already exists."
+
 #: src/shared/workflows/workflow-refusals.ts
 msgid "A task cannot wait for itself."
 msgstr "A task cannot wait for itself."

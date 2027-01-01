@@ -105,6 +105,39 @@ impl BoardConfigManager {
         failed.map_or(Ok(()), |error| Err(error.into()))
     }
 
+    /// The columns of a board as [`Self::import_board_columns`] takes them, each with a new id, and which column each one
+    /// came from. This computer's own settings are among them, so they are for a copy in the same project.
+    ///
+    /// # Errors
+    /// When the database fails.
+    pub fn copy_of_columns(
+        &self,
+        project_id: &str,
+        board_id: &str,
+    ) -> Result<(Vec<CopiedColumn>, Vec<Values>), RepositoryError> {
+        self.inner.turn(|turn| {
+            let outside = &turn.inner.outside;
+            let connection = outside.databases.project(project_id)?;
+            let stamps = outside.databases.stamps();
+            let levels = turn.priority_levels(project_id);
+            let stored = StoredBoards::read(&connection, stamps, &*outside.log, levels)?;
+            let board = stored.board(board_id);
+            let name_of = |id: &str| board.lane(id).map(|lane| lane.name.clone());
+            let copies = board.lanes.iter().map(|lane| {
+                let id = stamps.new_id();
+                let mut column = board.column(lane, None, name_of);
+                column.insert("id".to_owned(), id.as_str().into());
+                let copied = CopiedColumn {
+                    source_id: lane.id.clone(),
+                    source_name: lane.name.clone(),
+                    id,
+                };
+                (copied, column)
+            });
+            Ok(copies.unzip())
+        })
+    }
+
     /// Fills a new, empty board with columns that are written the way the team's file writes them. The answer is what
     /// could not be carried over, in English.
     ///

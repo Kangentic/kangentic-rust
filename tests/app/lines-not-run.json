@@ -673,6 +673,27 @@
   },
   {
     "file": "crates/main/core/src/projects.rs",
+    "function": "boards_of",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The end of the wait for applied files. The files' side holds its sender for as long as the core runs, so the thread drops the wait and it never ends by itself."
+  },
+  {
+    "file": "crates/main/core/src/startup/upkeep.rs",
+    "function": "UpkeepSide::count_boards",
+    "kind": "container",
+    "most": 8,
+    "reason": "The core makes this side only when it runs agents, so each end to end file runs it in the container. What the two events do is sessions_changed, which has its tests in ipc/handlers/src/tests/project_boards.rs."
+  },
+  {
+    "file": "crates/main/core/src/transition_engine/parts.rs",
+    "function": "PartsOfCore::start",
+    "kind": "container",
+    "most": 40,
+    "reason": "These steps are the ones that only a core with agents has. Each end to end file runs them in the container."
+  },
+  {
+    "file": "crates/main/core/src/projects.rs",
     "function": "AppProjects::last_opened",
     "kind": "cannot-happen",
     "most": 3,

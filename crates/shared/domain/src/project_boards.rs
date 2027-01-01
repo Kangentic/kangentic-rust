@@ -1,6 +1,7 @@
 //! The names of a project's boards, and the columns of one of them (`project-boards.ts` and `columns-on-board.ts` in
 //! `shared/board/` of 0.77.0).
 
+use kangentic_i18n::{Text, text};
 use kangentic_shared_types::{ProjectBoard, Swimlane};
 
 use crate::js::trim;
@@ -19,6 +20,24 @@ pub fn board_name_of(board: &ProjectBoard) -> &str {
 #[must_use]
 pub fn is_same_board_name(left: &str, right: &str) -> bool {
     trim(left).to_lowercase() == trim(right).to_lowercase()
+}
+
+/// The board that already has this name. `except` is the one that is being renamed, which may keep its own.
+#[must_use]
+pub fn board_with_name<'a>(
+    boards: &'a [ProjectBoard],
+    name: &str,
+    except: Option<&str>,
+) -> Option<&'a ProjectBoard> {
+    boards.iter().find(|board| {
+        Some(board.id.as_str()) != except && is_same_board_name(board_name_of(board), name)
+    })
+}
+
+/// What the dialog shows, and what an agent is refused with, for a name another board has.
+#[must_use]
+pub fn board_name_taken_message(name: &str) -> Text {
+    text!("A board named \"{name}\" already exists.", name = name)
 }
 
 /// The columns of the board that this column is on. A search by role, by name or by order means these, because another
@@ -80,15 +99,35 @@ mod tests {
         assert!(!is_same_board_name("Bug fixes", "Bugfixes"));
     }
 
+    fn board(id: &str, name: Option<&str>) -> ProjectBoard {
+        ProjectBoard {
+            id: id.to_owned(),
+            name: name.map(str::to_owned),
+            position: 0.into(),
+            is_home: id == "home",
+            created_at: String::new(),
+        }
+    }
+
+    #[test]
+    fn a_name_is_taken_by_every_board_but_the_one_that_gets_it() {
+        let boards = [board("home", None), board("bugs", Some("Bugfix"))];
+        let taken_by = |name: &str, except: Option<&str>| {
+            board_with_name(&boards, name, except).map(|board| board.id.as_str())
+        };
+        assert_eq!(taken_by(" BUGFIX ", None), Some("bugs"));
+        assert_eq!(taken_by("BUGFIX", Some("bugs")), None);
+        assert_eq!(taken_by("default", Some("bugs")), Some("home"));
+        assert_eq!(taken_by("Spike", None), None);
+        assert_eq!(
+            board_name_taken_message("Bugfix").english(),
+            "A board named \"Bugfix\" already exists."
+        );
+    }
+
     #[test]
     fn a_board_without_a_name_has_the_first_ones() {
-        let mut board = ProjectBoard {
-            id: "home".to_owned(),
-            name: None,
-            position: 0.into(),
-            is_home: true,
-            created_at: String::new(),
-        };
+        let mut board = board("home", None);
         assert_eq!(board_name_of(&board), "Default");
         board.name = Some("Work".to_owned());
         assert_eq!(board_name_of(&board), "Work");

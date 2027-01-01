@@ -224,8 +224,9 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
     ),
     (
         "main/core/src/projects.rs",
-        2,
-        "what brings an open project in order, which `SERVICES` starts",
+        3,
+        "what brings an open project in order, which `SERVICES` starts, and the word of another thread that a board's \
+         file was applied, which reads nothing before a window asked for the boards",
     ),
     (
         "main/core/src/git/removed_worktrees.rs",

@@ -9,6 +9,7 @@ use std::sync::Arc;
 use kangentic_analytics::analytics::handled_report::ChokepointReporter;
 use kangentic_artifacts::artifacts::design_agent_usage::DesignAgentUsage;
 use kangentic_diagnostics::lag::event_loop_lag::LagMonitor;
+use kangentic_ipc_handlers::project_boards::ProjectBoardMessages;
 use kangentic_ipc_handlers::register_all::answers::OpenTaskWindows;
 use kangentic_ipc_handlers::sessions::session_metrics::SessionMetrics;
 use kangentic_ipc_handlers::sessions::sessions_in_app::AppUsageCaptures;
@@ -100,6 +101,16 @@ impl UpkeepSide {
             EventKind::Exit,
         ]
         .map(hear);
+        move || drop(heard)
+    }
+
+    /// The sidebar shows which board an agent is on. What it gives back stops it.
+    pub fn count_boards(&self, boards: &ProjectBoardMessages) -> impl FnOnce() + use<> {
+        let heard = [EventKind::SessionChanged, EventKind::SessionRemoved].map(|kind| {
+            let boards = boards.clone();
+            let events = self.manager.events();
+            events.on(kind, move |_| boards.sessions_changed())
+        });
         move || drop(heard)
     }
 

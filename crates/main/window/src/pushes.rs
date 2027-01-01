@@ -26,12 +26,13 @@ static SHAPES: LazyLock<HashMap<&str, PushShape>> = LazyLock::new(|| {
 
 /// What the original sends with `webContents.send` itself. Its log of messages has only what goes through
 /// `sendToRenderer` and `broadcast`.
-const NOT_WRITTEN_DOWN: [&str; 27] = [
+const NOT_WRITTEN_DOWN: [&str; 28] = [
     ipc::PROJECT_AUTO_OPENED,
     ipc::PROJECT_MOVE_PROGRESS,
     ipc::PROJECT_PATH_MISSING,
     ipc::PROJECT_LIST_CHANGED,
     ipc::PROJECT_PAUSED_TASKS_CHANGED,
+    ipc::PROJECT_BOARDS_CHANGED,
     ipc::TASK_BULK_DELETE_PROGRESS,
     ipc::ARTIFACTS_IMPORT_PROGRESS,
     ipc::ARTIFACTS_SETTINGS_REQUESTED,

@@ -142,6 +142,11 @@ msgstr "{state, select, open {PR {number} otevřený} draft {PR {number} koncept
 msgid "{workflowTitle} has tasks on {boards}, whose SSH host was removed. Add the host again to resume it."
 msgstr "Pracovní postup {workflowTitle} má úlohy na nástěnkách {boards}, jejichž hostitel SSH byl odebrán. Pro obnovení postupu hostitele znovu přidejte."
 
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "A board named \"{name}\" already exists."
+msgstr "Nástěnka s názvem „{name}“ již existuje."
+
 #: src/shared/workflows/workflow-refusals.ts
 #, fuzzy
 msgid "A task cannot wait for itself."

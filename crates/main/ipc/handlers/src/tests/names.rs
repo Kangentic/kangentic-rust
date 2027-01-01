@@ -22,12 +22,13 @@ use kangentic_ipc_task_handlers::projects::directory_move::MoveError;
 use kangentic_ipc_task_lifecycle::tasks::task_write_announce::SenderPage;
 use kangentic_ipc_task_lifecycle::worktrees::worktree_setup_error::WorktreeSetupError;
 use kangentic_pr::git_actions::action_target::GitActionError;
+use kangentic_project_boards::ProjectBoardError;
 use kangentic_pty_host::request_errors::HostRequestError;
 use kangentic_pty_lifecycle::lifecycle::session_spawn_flow::SpawnError;
 use kangentic_pty_lifecycle::spawn::agent_start_refused::{AgentStartRefusedError, StartRefusal};
 use kangentic_pty_sessions::manager::StartError as TerminalStartError;
 use kangentic_remote_hosts::error::HostError;
-use kangentic_shared_types::ipc::SESSION_READY_TRANSIENT;
+use kangentic_shared_types::ipc::{self, SESSION_READY_TRANSIENT};
 use kangentic_transition_engine::transition_engine::{GroupError, StartError};
 use kangentic_window_api::messages::analytics;
 use kangentic_workflows::WorkflowError;
@@ -123,6 +124,20 @@ fn every_message_of_the_original_has_its_handler() {
     }
 }
 
+/// 0.74.0 has none of them, so they are in no recording of it.
+#[test]
+fn each_message_of_a_projects_boards_has_its_handler() {
+    let mut names = Names::default();
+    messages::project_boards(&mut names, &NoPart);
+    let all = [
+        ipc::PROJECT_BOARDS_LIST,
+        ipc::PROJECT_BOARDS_CREATE,
+        ipc::PROJECT_BOARDS_RENAME,
+        ipc::PROJECT_BOARDS_REORDER,
+    ];
+    assert_eq!(names.0, all);
+}
+
 #[test]
 fn a_failure_keeps_its_class_and_who_can_put_it_right() {
     for case in cases("failure-classes") {
@@ -142,18 +157,25 @@ fn a_failure_keeps_its_class_and_who_can_put_it_right() {
                 HostError::refusal(&text).into(),
                 GroupError::Rows(RepositoryError::Refused(text.clone())).into(),
                 StartError::Rows(RepositoryError::Refused(text.clone())).into(),
+                ProjectBoardError::NameTaken(text.clone()).into(),
+                ProjectBoardError::ProjectGone(text.clone()).into(),
+                ProjectBoardError::Database(RepositoryError::Refused(text.clone())).into(),
             ],
             "sign-in" => vec![SignInRefusedError::new(&text).into()],
             "artifact" => vec![
                 PartError::Refused(text.clone()).into(),
                 GitActionError::from(PartError::Refused(text.clone())).into(),
+                ProjectBoardError::Project(PartError::Refused(text.clone())).into(),
             ],
             "user-configuration" => vec![
                 UserConfigurationError::new(&text).into(),
                 HostError::user_configuration(&text).into(),
                 StartError::Configuration(UserConfigurationError::new(&text)).into(),
             ],
-            "board-file" => vec![BoardFileError::Unreadable(no()).into()],
+            "board-file" => vec![
+                BoardFileError::Unreadable(no()).into(),
+                ProjectBoardError::File(BoardFileError::Unreadable(no())).into(),
+            ],
             "no-program" => vec![
                 AgentCliNotFoundError::new("claude", "Why").into(),
                 StartError::CliNotFound(AgentCliNotFoundError::new("claude", "Why")).into(),
@@ -197,6 +219,14 @@ fn a_failure_of_a_start_keeps_the_name_the_original_gives_it() {
         (&*setup.name, &*setup.message),
         ("Error", "Worktree setup failed: Why")
     );
+}
+
+/// The user did nothing wrong, so it is reported.
+#[test]
+fn a_board_that_was_not_made_because_of_a_defect_is_no_refusal() {
+    let read = caught(&ProjectBoardError::NotDone);
+    assert_eq!(read.error().name.as_deref(), Some("Error"));
+    assert!(!read.facts().is_user_configuration);
 }
 
 /// The page shows the name and the text of an error, so both have to come through whatever it is wrapped in.

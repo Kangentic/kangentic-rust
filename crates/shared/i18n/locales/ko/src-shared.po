@@ -142,6 +142,11 @@ msgstr "{state, select, open {PR {number} 열림} draft {PR {number} 초안} mer
 msgid "{workflowTitle} has tasks on {boards}, whose SSH host was removed. Add the host again to resume it."
 msgstr "{workflowTitle}에 SSH 호스트가 제거된 {boards}의 작업이 있습니다. 다시 시작하려면 호스트를 다시 추가하세요."
 
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "A board named \"{name}\" already exists."
+msgstr "이름이 \"{name}\"인 보드가 이미 있습니다."
+
 #: src/shared/workflows/workflow-refusals.ts
 #, fuzzy
 msgid "A task cannot wait for itself."

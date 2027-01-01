@@ -30,6 +30,7 @@ use kangentic_ipc_task_lifecycle::worktrees::worktree_setup_error::WorktreeSetup
 use kangentic_pr::PrError;
 use kangentic_pr::git_actions::action_target::GitActionError;
 use kangentic_pr::report::caught as caught_of_pull_request;
+use kangentic_project_boards::ProjectBoardError;
 use kangentic_pty_host::request_errors::HostRequestError;
 use kangentic_pty_sessions::manager::StartError as TerminalStartError;
 use kangentic_remote_hosts::error::{ErrorKind, HostError};
@@ -102,6 +103,15 @@ pub fn caught(error: &(dyn Error + 'static)) -> Caught {
                 Caught::new(reset.facts().clone(), Some(caught(&**cause)))
             }
             WorkflowError::App(error) => caught(&**error),
+        };
+    }
+    if let Some(error) = error.downcast_ref::<ProjectBoardError>() {
+        return match error {
+            ProjectBoardError::Project(error) => caught(error),
+            ProjectBoardError::File(error) => caught(error),
+            ProjectBoardError::Database(error) => caught(error),
+            _ if error.is_refusal() => refused(&error.to_string()),
+            _ => Caught::named("Error", &error.to_string()),
         };
     }
     if let Some(error) = error.downcast_ref::<StartError>() {

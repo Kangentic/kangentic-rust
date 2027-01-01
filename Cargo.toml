@@ -59,6 +59,7 @@ members = [
     "crates/main/pop-out",
     "crates/main/pr",
     "crates/main/program",
+    "crates/main/project-boards",
     "crates/main/pty/*",
     "crates/main/remote/*",
     "crates/main/retrieval/*",
@@ -210,6 +211,7 @@ kangentic-port-fixtures = { path = "crates/port-tools/port-fixtures" }
 kangentic-pr = { path = "crates/main/pr" }
 kangentic-preview = { path = "crates/port-tools/preview" }
 kangentic-program = { path = "crates/main/program" }
+kangentic-project-boards = { path = "crates/main/project-boards" }
 kangentic-protocol = { path = "crates/protocol" }
 kangentic-pty-host = { path = "crates/main/pty/host" }
 kangentic-pty-lifecycle = { path = "crates/main/pty/lifecycle" }

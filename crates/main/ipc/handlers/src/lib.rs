@@ -20,6 +20,7 @@ pub mod i18n;
 pub mod issue_links;
 pub mod main_thread;
 pub mod notifications;
+pub mod project_boards;
 pub mod register_all;
 pub mod sessions;
 pub mod tasks;

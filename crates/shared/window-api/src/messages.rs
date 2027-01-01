@@ -274,8 +274,19 @@ mod tests {
             assert_eq!(one.kind, None, "{method}");
             assert_eq!(one.channel, output["channel"], "{method}");
         }
-        assert_eq!(left.into_keys().collect::<Vec<_>>(), Vec::<&str>::new());
+        let mut left: Vec<&str> = left.into_keys().collect();
+        left.sort_unstable();
+        assert_eq!(left, NEW_SINCE_0_74);
     }
+
+    /// The messages of a later version of the original. The recordings are of 0.74.0.
+    const NEW_SINCE_0_74: [&str; 5] = [
+        "projectBoards.create",
+        "projectBoards.list",
+        "projectBoards.onChanged",
+        "projectBoards.rename",
+        "projectBoards.reorder",
+    ];
 
     /// A recorded type in Rust, or `None` for one that is written out in place, which has a name here.
     fn rust_type(recorded: &Value) -> Option<String> {

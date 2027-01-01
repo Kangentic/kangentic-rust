@@ -59,6 +59,75 @@ pub struct ProjectBoard {
     pub created_at: String,
 }
 
+/// A board that was just made.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreatedProjectBoard {
+    pub board: ProjectBoard,
+    /// The project's home board had no name and was named for this.
+    pub named_first_board: bool,
+    /// What a copy left out or may not run, in English for an agent's reply.
+    pub notes: Vec<String>,
+    /// Why `kangentic.json` was not written. The board exists either way.
+    #[serde(deserialize_with = "required")]
+    pub not_saved_reason: Option<String>,
+}
+
+/// What a new board is made from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectBoardCreateInput {
+    pub name: String,
+    /// The board to copy. Without one the new board has a To Do and a Done column.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_board_id: Option<String>,
+}
+
+/// A board with its new name.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RenamedProjectBoard {
+    pub board: ProjectBoard,
+    /// Why `kangentic.json` was not written. The board has its name either way.
+    #[serde(deserialize_with = "required")]
+    pub not_saved_reason: Option<String>,
+}
+
+/// The boards have their new order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReorderedProjectBoards {
+    /// Why `kangentic.json` was not written. The boards have the order either way.
+    #[serde(deserialize_with = "required")]
+    pub not_saved_reason: Option<String>,
+}
+
+/// A board as the project sidebar lists it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectBoardSummary {
+    pub id: String,
+    /// Null for a lone board nobody named.
+    #[serde(deserialize_with = "required")]
+    pub name: Option<String>,
+    /// The board a task or column goes to when nothing names one. Reordering the boards never changes it.
+    pub is_home: bool,
+    /// Every task on it, the ones in Done included: what deleting the board deletes.
+    pub task_count: Number,
+}
+
+/// One project's boards in order, and which board each task with a session is on.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectBoards {
+    pub boards: Vec<ProjectBoardSummary>,
+    /// Empty while the project has one board.
+    pub board_id_by_task_id: IndexMap<String, String>,
+}
+
+/// Every registered project's boards, keyed by project id. One whose database cannot be read is absent.
+pub type BoardsByProject = IndexMap<String, ProjectBoards>;
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Swimlane {
     pub id: String,

@@ -80,6 +80,14 @@ impl TaskWriteAnnouncer {
         if self.window.is_destroyed() || is_own_write() {
             return;
         }
+        self.reload_in_main_window(project_id);
+    }
+
+    /// Has the main window read a project again, for a write that it did not make or cannot have shown.
+    pub fn reload_in_main_window(&self, project_id: &str) {
+        if self.app.is_shutting_down() || self.window.is_destroyed() {
+            return;
+        }
         if let Err(error) = self.window.task_changed_in_other_window(project_id) {
             let tags = [("area", "announce"), ("step", "renderer_send")];
             self.reports.report(HANDLER_STEP, &*error, &tags, &[]);

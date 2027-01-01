@@ -121,6 +121,11 @@ msgstr "{state, select, open {PR {number} 開啟中} draft {PR {number} 草稿} 
 msgid "{workflowTitle} has tasks on {boards}, whose SSH host was removed. Add the host again to resume it."
 msgstr "{workflowTitle} 在 {boards} 上有任務，其 SSH 主機已被移除。請再次新增該主機以恢復。"
 
+#: src/shared/board/project-boards.ts
+#, fuzzy
+msgid "A board named \"{name}\" already exists."
+msgstr "名為「{name}」的看板已存在。"
+
 #: src/shared/workflows/workflow-refusals.ts
 msgid "A task cannot wait for itself."
 msgstr "任務不能等待自己。"
