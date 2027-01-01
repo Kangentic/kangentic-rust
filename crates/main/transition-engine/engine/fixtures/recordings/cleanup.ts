@@ -1,10 +1,8 @@
 // What the cleanup of a project ends, resets and keeps. A folder it deletes or moves goes through `original-fs`,
 // which cannot be recorded, so those cases are in tests/recordings/pruning.rs, from the original's own tests.
-import { EventEmitter } from 'node:events';
 import Database from 'better-sqlite3';
 import type { LeftoverProcessEntry } from '../../../../../../src/main/pty/process-tag/tagged-reap';
 import type { SessionManager } from '../../../../../../src/main/pty/session-manager';
-import type { Task } from '../../../../../../src/shared/types';
 import { projectDbs } from '../../../../../../src/main/db/database';
 import { runProjectMigrations } from '../../../../../../src/main/db/migrations';
 import { AutomationRunRepository } from '../../../../../../src/main/db/repositories/automation-run-repository';
@@ -12,10 +10,8 @@ import { SessionRepository } from '../../../../../../src/main/db/repositories/se
 import { SwimlaneRepository } from '../../../../../../src/main/db/repositories/swimlane-repository';
 import { TaskMoveRepository } from '../../../../../../src/main/db/repositories/task-move-repository';
 import { TaskRepository } from '../../../../../../src/main/db/repositories/task-repository';
-import { setRemoteGitResolver, type RemoteGitRunner } from '../../../../../../src/main/git/remote-git';
 import { tryHoldWorktreeCreation } from '../../../../../../src/main/git/worktree-creation-registry';
 import { WorktreeManager } from '../../../../../../src/main/git/worktree-manager';
-import { createOrphanWorktreeFacts } from '../../../../../../src/main/transition-engine/orphan-worktree-facts';
 import {
   _resetTerminalTaskSweepForTests,
   cleanBacklogTaskResources,
@@ -23,17 +19,12 @@ import {
   sweepAutomationRuns,
   sweepTerminalTaskLeftovers,
 } from '../../../../../../src/main/transition-engine/resource-cleanup';
-import { setOffMainCliSpawner, type CliChildProcess } from '../../../../../../src/main/utility-process/off-main-cli';
-import { setOffMainExecutor } from '../../../../../../src/main/utility-process/off-main-exec';
 import { DONE, EXECUTING, NOW, TO_DO, row, session, task as unnumberedTask } from '../../../../db/repositories/fixtures/record/harness';
-import { task } from './rows';
+import { HEAD, PROJECT, WORKTREES, fakeGit, markFiles } from './worktree-folders';
 
-const PROJECT = '/repo';
-const WORKTREES = `${PROJECT}/.kangentic/worktrees`;
 let nextNumber = 100;
 /** A task's row, with a number as every real one has. */
 const taskRow = (id: string, values: object = {}) => unnumberedTask(id, { display_id: nextNumber++, ...values });
-const HEAD = { [`${PROJECT}/.git/HEAD`]: 'ref: refs/heads/main\n' };
 
 export function openProject(statements: string[]): Database.Database {
   const db = new Database(':memory:');
@@ -47,95 +38,6 @@ const tasksLeft = (db: Database.Database) =>
   db.prepare('SELECT id, worktree_path, branch_name, resolved_base_branch, session_id, head_sha FROM tasks ORDER BY id').all();
 const idsLeft = (db: Database.Database, table: string) =>
   (db.prepare(`SELECT id FROM ${table} ORDER BY id`).all() as Array<{ id: string }>).map(({ id }) => id);
-
-/** Git as `answer` says. Null is a run that fails. */
-function fakeGit(answer: (args: readonly string[]) => string | null): void {
-  setOffMainExecutor(async (request) => {
-    const stdout = answer((request as { args: string[] }).args);
-    return stdout === null
-      ? { ok: false, error: { message: 'git failed', exitCode: 1, killed: false, signal: null, stdout: '', stderr: 'fatal' } } as never
-      : { ok: true, stdout, stderr: '' } as never;
-  });
-  setOffMainCliSpawner((_command, args) => {
-    const child = Object.assign(new EventEmitter(), {
-      pid: 1, exitCode: null, signalCode: null, stdout: new EventEmitter(), stderr: new EventEmitter(),
-      stdin: Object.assign(new EventEmitter(), { write: () => true, end: () => undefined }), kill: () => true,
-    });
-    const stdout = answer(args);
-    setImmediate(() => {
-      child.emit('spawn');
-      child.stdout.emit('data', Buffer.from(stdout ?? ''));
-      child.emit('exit', stdout === null ? 128 : 0, null);
-      child.emit('close', stdout === null ? 128 : 0, null);
-    });
-    return child as unknown as CliChildProcess;
-  });
-}
-
-// ---------------------------------------------------------------- the facts of orphaned worktrees
-
-interface FactsScenario {
-  tasks: Task[];
-  /** The mark of each folder that is asked about. Null is none, and false is one that cannot be read. */
-  marks: Record<string, string | null | false>;
-  orphans: string[];
-  /** What git lists, and null when it cannot. */
-  listing: string | null;
-  onHost?: boolean;
-}
-
-const markFiles = (folder: string, mark: string | null | false): Record<string, string> => {
-  const admin = `${PROJECT}/.git/worktrees/${folder.split('/').pop()}`;
-  if (mark === false) return { [`${folder}/.git`]: 'gitdir: C:/repo/.git/worktrees/x\n' };
-  return { [`${folder}/.git`]: `gitdir: ${admin}\n`, ...(mark === null ? {} : { [`${admin}/kangentic-task`]: `${mark}\n` }) };
-};
-
-async function askFacts({ tasks, marks, orphans, listing, onHost }: FactsScenario) {
-  const asked: string[] = [];
-  const answer = (args: readonly string[]) => { asked.push(args.join(' ')); return listing; };
-  fakeGit(answer);
-  setRemoteGitResolver(onHost ? () => ({
-    run: async (args: readonly string[]) => {
-      const stdout = answer(args);
-      return { code: stdout === null ? 128 : 0, stdout: Buffer.from(stdout ?? ''), stderr: 'fatal' };
-    },
-  }) as unknown as RemoteGitRunner : null);
-  try {
-    const facts = createOrphanWorktreeFacts(PROJECT, tasks);
-    const keeps: boolean[] = [];
-    for (const name of Object.keys(marks)) keeps.push(await facts.keepsForMark(`${WORKTREES}/${name}`, name));
-    return { keeps, kept: facts.keptForMarkCount(), counts: await facts.refusalCounts(orphans), asked };
-  } finally {
-    setRemoteGitResolver(null);
-  }
-}
-
-const listed = (...paths: string[]) => paths.map((path) => `worktree ${path}\nHEAD ${'a'.repeat(40)}\ndetached\n\n`).join('');
-
-const FACTS: FactsScenario[] = [
-  { tasks: [], marks: {}, orphans: [], listing: '' },
-  {
-    tasks: [
-      task({ id: 'known', worktree_folder: '1' }),
-      task({ id: 'live', worktree_path: `${WORKTREES}/900` }),
-      task({ id: 'unnamed', worktree_path: '/' }),
-      task({ id: 'empty', worktree_path: '', worktree_folder: '' }),
-    ],
-    marks: { 1: null, 2: 'known', 3: 'elsewhere', 4: false, 5: '  ', 6: ' known ', 7: 'KNOWN' },
-    orphans: ['1', '2', '5', '6', 'fix-login', '12a', '\u0663', '007'],
-    listing: listed(PROJECT, `${WORKTREES}/1`, `${WORKTREES}/6`, `${WORKTREES}/gone`),
-  },
-  { tasks: [], marks: { a: null, b: null }, orphans: ['a', 'b'], listing: null },
-  {
-    tasks: [], marks: { a: null, b: null, c: null, d: null }, orphans: ['a', 'b', 'c', 'd', 'missing'],
-    listing: `worktree ${WORKTREES}/a\r\nworktree ${WORKTREES}/b\u2028worktree ${WORKTREES}/c\n worktree ${WORKTREES}/d\nworktree \nworktree\n`,
-  },
-  {
-    tasks: [], marks: {}, orphans: ['1', '2', '3', '4'], onHost: true,
-    listing: listed('/home/dev/project', '/home/dev/project/.kangentic/worktrees/2', '/home/dev/other/3', '/home/dev/.kangentic/worktrees/14'),
-  },
-  { tasks: [], marks: {}, orphans: ['1'], onHost: true, listing: null },
-];
 
 // ---------------------------------------------------------------- processes that finished tasks left
 
@@ -454,12 +356,6 @@ const BACKLOGS: BacklogScenario[] = [
 ];
 
 export const recordings = {
-  'orphan-worktree-facts': {
-    call: askFacts,
-    inputs: FACTS.map((scenario) => [scenario]),
-    files: ({ marks }: FactsScenario) => ({ ...HEAD, ...Object.assign({}, ...Object.entries(marks).map(([name, mark]) => markFiles(`${WORKTREES}/${name}`, mark))) }),
-    platform: 'linux',
-  },
   'left-process-sweeps': { call: sweepLeftProcesses, inputs: SWEEPS.map((scenario) => [scenario]), now: NOW },
   'automation-run-sweeps': { call: sweepRuns, inputs: RUN_SWEEPS.map((scenario) => [scenario]), files: HEAD, now: NOW },
   'done-removal-retries': { call: retryRemovals, inputs: RETRIES.map((scenario) => [scenario]), files: HEAD, platform: 'linux', now: NOW },

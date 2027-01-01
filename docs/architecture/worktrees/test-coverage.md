@@ -128,7 +128,11 @@ In `crates/main/git/worktrees/src/removal/worktree_removal/tests.rs`:
 
 `crates/main/transition-engine/engine/tests/recordings/cleanup.rs` covers the clean-up at a project
 open (`worktrees_of_finished_tasks_are_removed_again`, `orphaned_worktrees_are_told_apart`,
-`tasks_in_to_do_are_reset`).
+`tasks_in_to_do_are_reset`). `pruning.rs` beside it has which folders the sweep takes, and `worktrees.rs` plays it on
+a real git: a worktree somebody made by hand stays with its uncommitted file
+(`a_worktree_that_somebody_made_by_hand_stays_with_its_work`), and so do one nested in a folder, another repository's
+checkout and the worktree of a project that moved. A leftover with a name Kangentic makes is set aside though git lists
+it (`a_leftover_with_a_name_of_ours_goes_though_git_lists_it`).
 
 `crates/main/ipc/task-lifecycle/src/tests/task_cleanup.rs` plays the end of a task, the removal of its worktree
 included (`replays_the_end_of_a_task`).

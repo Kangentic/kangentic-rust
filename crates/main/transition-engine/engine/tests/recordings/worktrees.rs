@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use futures_util::future::BoxFuture;
 use kangentic_agent_common::Platform;
@@ -24,7 +24,7 @@ use kangentic_git_core::process::spawn_with_abort::ShellLaunch;
 use kangentic_git_core::process::zombie_reaper::{ReapedProcess, WorktreeHolder};
 use kangentic_git_core::{Git, GitParts};
 use kangentic_git_worktrees::create::worktree_task_mark::TASK_MARK_FILE;
-use kangentic_git_worktrees::disk::{DiskError, WorktreeDisk};
+use kangentic_git_worktrees::disk::{DiskError, LinkKind, WorktreeDisk};
 use kangentic_git_worktrees::git::local_only_commits::PullRequests;
 use kangentic_git_worktrees::removal::project_ownership::set_aside::{
     SET_ASIDE_RETENTION_MS, SetAsideKind,
@@ -45,11 +45,14 @@ use kangentic_transition_engine::cleanup::cleanup_outside::{
     CleanupGit, CleanupWorktrees, DoneRemovals,
 };
 use kangentic_transition_engine::cleanup::cleanup_worktrees::ProjectWorktrees;
+use kangentic_transition_engine::cleanup::resource_cleanup::ResourceCleanup;
 use kangentic_transition_engine::resume::expired_recap_sources::GitRuns;
+use kangentic_transition_engine::sessions::session_disk::SessionDisk;
 use serde_json::{Map, Value};
 
 use super::cases;
-use super::cleanup_world::{NOW_MS, SentReports};
+use super::cleanup_world::{NOW_MS, SentReports, World};
+use super::harness::{TestThread, Written, assert_written};
 
 const REMOVAL_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -482,4 +485,173 @@ fn git_answers_for_the_project_it_is_asked_about() {
         assert!(failed.is_err());
     });
     assert_eq!(project.git(&["branch", "--list", "extra"]).trim(), "extra");
+}
+
+const UNCOMMITTED: &str = "uncommitted.ts";
+const HAS_GIT_ENTRY: &str = "it has a .git, and Kangentic does not use that name";
+const HOLDS_WORKTREE: &str = "it holds a git worktree Kangentic did not make";
+
+impl Project {
+    /// A worktree that somebody made with git alone, holding a file nobody committed.
+    fn add_by_hand(&self, name: &str) -> String {
+        let path = self.at(&format!("worktrees/{name}"));
+        self.git(&["worktree", "add", "-q", "--detach", &path]);
+        std::fs::write(Path::new(&path).join(UNCOMMITTED), "real work").unwrap();
+        path
+    }
+
+    /// Sweeps the folders that no task names, two days from now. The lines it wrote to the log come back.
+    fn sweep(&self, project_path: &str) -> Vec<String> {
+        // What was just made would be too young to go.
+        let in_two_days = SystemTime::now() + Duration::from_secs(2 * 24 * 60 * 60);
+        let in_two_days = in_two_days.duration_since(UNIX_EPOCH).unwrap().as_millis();
+        let thread = TestThread::starting_at(u64::try_from(in_two_days).unwrap());
+        let made_up = World::with_rows(&[]).cleanup();
+        let cleanup = ResourceCleanup {
+            main: thread.main.clone(),
+            rows: made_up.rows,
+            disk: SessionDisk {
+                files: Arc::new(SystemFiles),
+                platform: Platform::current(),
+            },
+            worktrees: self.app.clone(),
+            git: self.runs.clone(),
+            sessions: made_up.sessions,
+            app: made_up.app,
+            leftovers: made_up.leftovers,
+            uploads: made_up.uploads,
+            workflows: made_up.workflows,
+            reports: made_up.reports,
+            memory: made_up.memory,
+        };
+        let written = Written::listen();
+        run(cleanup.prune_orphaned_folders(project_path, &HashSet::new())).unwrap();
+        written.take()
+    }
+}
+
+fn assert_untouched(worktree: &str) {
+    let file = Path::new(worktree).join(UNCOMMITTED);
+    let text = std::fs::read_to_string(&file);
+    assert_eq!(text.ok().as_deref(), Some("real work"), "{worktree}");
+}
+
+/// Other guards keep a folder too, so the log has to name this one.
+fn assert_kept_because(lines: &[String], name: &str, reason: &str) {
+    assert_written(
+        lines,
+        &format!("INFO [RESOURCE_CLEANUP] Kept worktree directory {name}: {reason}"),
+    );
+}
+
+/// An agent's `git worktree add ../name` lies beside the worktrees of the tasks, and no row names it.
+// runs-here: the only process is git, in a temp folder
+#[test]
+fn a_worktree_that_somebody_made_by_hand_stays_with_its_work() {
+    let project = Project::new();
+    let worktree = project.add_by_hand("spike-login");
+    let lines = project.sweep(&project.path);
+    assert_untouched(&worktree);
+    assert_kept_because(&lines, "spike-login", HAS_GIT_ENTRY);
+    assert!(project.names_in("set-aside/worktrees").is_empty());
+    let listed = project.git(&["worktree", "list", "--porcelain"]);
+    assert!(listed.contains("/worktrees/spike-login"), "{listed}");
+    // Git goes on listing a worktree that was moved away, and says so with this word.
+    assert!(!listed.contains("prunable"), "{listed}");
+}
+
+/// `git worktree add ../fix/login` puts one into a folder that is no worktree itself.
+// runs-here: the only process is git, in a temp folder
+#[test]
+fn a_folder_with_a_worktree_inside_it_stays() {
+    let project = Project::new();
+    let nested = ["fix-ups/login", "it's für/log in"].map(|name| project.add_by_hand(name));
+    // `fix` begins the name of one that holds a worktree, and holds none.
+    for name in ["notes", "fix"] {
+        std::fs::create_dir_all(project.at(&format!("worktrees/{name}"))).unwrap();
+    }
+    let lines = project.sweep(&project.path);
+    for worktree in &nested {
+        assert_untouched(worktree);
+    }
+    assert_kept_because(&lines, "fix-ups", HOLDS_WORKTREE);
+    assert_kept_because(&lines, "it's für", HOLDS_WORKTREE);
+    assert_eq!(project.names_in("worktrees").len(), 2);
+    assert_eq!(project.names_in("set-aside/worktrees").len(), 2);
+}
+
+/// Git lists what a deleted task left too, so only the name tells it from somebody else's.
+// runs-here: the only process is git, in a temp folder
+#[test]
+fn a_leftover_with_a_name_of_ours_goes_though_git_lists_it() {
+    let project = Project::new();
+    for name in ["7", "7-1a2b3c4d", "fix-login-1a2b3c4d"] {
+        project.add_by_hand(name);
+    }
+    project.sweep(&project.path);
+    assert!(project.names_in("worktrees").is_empty());
+    assert_eq!(project.names_in("set-aside/worktrees").len(), 3);
+}
+
+// runs-here: the only process is git, in a temp folder
+#[test]
+fn a_checkout_of_another_repository_stays() {
+    let project = Project::new();
+    let other = project.at("worktrees/other-repo");
+    std::fs::create_dir_all(&other).unwrap();
+    std::fs::write(Path::new(&other).join(UNCOMMITTED), "real work").unwrap();
+    project.git(&["-C", &other, "init", "-q"]);
+    let lines = project.sweep(&project.path);
+    assert_untouched(&other);
+    assert_kept_because(&lines, "other-repo", HAS_GIT_ENTRY);
+}
+
+/// Git fails on the settings of the repository. What has a `.git` of its own needs no answer, and a folder
+/// without one cannot be a worktree.
+// runs-here: the only process is git, in a temp folder
+#[test]
+fn a_worktree_stays_when_git_cannot_answer() {
+    let project = Project::new();
+    let worktree = project.add_by_hand("spike-login");
+    std::fs::create_dir_all(project.at("worktrees/notes")).unwrap();
+    let settings = Path::new(&project.path).join(".git/config");
+    std::fs::write(settings, "[not a config").unwrap();
+    let lines = project.sweep(&project.path);
+    assert_untouched(&worktree);
+    assert_kept_because(&lines, "spike-login", HAS_GIT_ENTRY);
+    assert_eq!(project.names_in("worktrees"), ["spike-login"]);
+}
+
+/// Git lists the real path, and the project has the one of the link.
+// runs-here: the only process is git, in a temp folder
+#[test]
+fn a_worktree_stays_when_the_project_is_opened_through_a_link() {
+    let project = Project::new();
+    let worktree = project.add_by_hand("fix/login");
+    let elsewhere = tempfile::tempdir().unwrap();
+    let link = elsewhere.path().join("linked-project");
+    let link = link.to_str().unwrap();
+    let disk: &dyn WorktreeDisk = &SystemFiles;
+    disk.make_link(&project.path, link, LinkKind::Junction)
+        .unwrap();
+    let lines = project.sweep(link);
+    disk.unlink(link).unwrap();
+    assert_untouched(&worktree);
+    assert_kept_because(&lines, "fix", HOLDS_WORKTREE);
+}
+
+/// Git lists the worktree where it was before.
+// runs-here: the only process is git, in a temp folder
+#[test]
+fn a_worktree_stays_after_its_project_moved() {
+    let project = Project::new();
+    project.add_by_hand("fix/login");
+    let elsewhere = tempfile::tempdir().unwrap();
+    let moved = elsewhere.path().join("moved");
+    std::fs::rename(&project.path, &moved).unwrap();
+    let moved = moved.to_str().unwrap();
+    let lines = project.sweep(moved);
+    let platform = Platform::current();
+    assert_untouched(&platform.join(&[moved, ".kangentic", "worktrees", "fix", "login"]));
+    assert_kept_because(&lines, "fix", HOLDS_WORKTREE);
 }

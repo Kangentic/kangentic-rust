@@ -19,11 +19,12 @@ use kangentic_transition_engine::cleanup::resource_cleanup::Uploads;
 use serde_json::{Value, json};
 
 use crate::cleanup_world::{NOW_MS, PROJECT, World, owned};
-use crate::harness::{Written, wait_for};
+use crate::harness::{Written, assert_written, wait_for};
 
 const HOUR_MS: u64 = 60 * 60_000;
 const DAY_MS: u64 = 24 * HOUR_MS;
-const FIVE: [&str; 5] = ["a", "b", "c", "d", "e"];
+/// Numbers, as the app names a worktree. A folder with another name could be somebody's own checkout.
+const FIVE: [&str; 5] = ["1", "2", "3", "4", "5"];
 
 fn path_of(kind: &str, name: &str) -> String {
     format!("{PROJECT}/.kangentic/{kind}/{name}")
@@ -92,14 +93,14 @@ fn session(id: &str, task_id: &str) -> Session {
 fn each_kind_of_orphan_goes_its_own_way() {
     let world = World::with_rows(&[]);
     for kind in ["worktrees", "sessions", "tasks", "artifacts"] {
-        add_folders(&world, kind, &["old"], DAY_MS);
+        add_folders(&world, kind, &["7"], DAY_MS);
     }
     let expected = [
-        cleared("old"),
-        set_aside("worktrees", "old"),
-        deleted("old"),
-        set_aside("tasks", "old"),
-        set_aside("artifacts", "old"),
+        cleared("7"),
+        set_aside("worktrees", "7"),
+        deleted("7"),
+        set_aside("tasks", "7"),
+        set_aside("artifacts", "7"),
     ];
     assert_eq!(prune(&world), expected);
     // There is nothing to read the second time.
@@ -108,13 +109,10 @@ fn each_kind_of_orphan_goes_its_own_way() {
 
 #[test]
 fn a_folder_that_cannot_be_moved_is_not_deleted() {
-    let world = world_with(&[], "worktrees", &["held-open"]);
+    let world = world_with(&[], "worktrees", &["7"]);
     world.is_move_refused.set(true);
-    assert_eq!(
-        prune(&world),
-        [cleared("held-open"), set_aside("worktrees", "held-open")]
-    );
-    assert!(world.disk.holds(&path_of("worktrees", "held-open")));
+    assert_eq!(prune(&world), [cleared("7"), set_aside("worktrees", "7")]);
+    assert!(world.disk.holds(&path_of("worktrees", "7")));
 }
 
 #[test]
@@ -138,7 +136,7 @@ fn a_link_among_the_folders_stays_and_does_not_count() {
         // Five orphans would be refused and reported.
         assert_eq!(prune(&world), Vec::<Value>::new());
         assert!(world.reports.take().is_empty());
-        assert!(world.disk.holds(&path_of(kind, "a")));
+        assert!(world.disk.holds(&path_of(kind, "1")));
     }
 }
 
@@ -224,7 +222,7 @@ fn a_report_says_how_old_the_newest_orphan_is() {
     }
     let world = World::with_rows(&[]);
     add_folders(&world, "tasks", &FIVE, 40 * DAY_MS);
-    add_folders(&world, "tasks", &["c"], 2 * HOUR_MS);
+    add_folders(&world, "tasks", &["3"], 2 * HOUR_MS);
     assert_eq!(reported_sweep(&world)["newest_orphan_age"], "1-24h");
 }
 
@@ -293,12 +291,13 @@ fn a_report_says_what_the_orphaned_worktrees_are() {
     let world = world_with(&rows, "worktrees", &names);
     mark(&world, "2", "task-known");
     mark(&world, "4", "task-of-another-board");
-    let listed = ["1", "2", "4"].map(|name| format!("worktree {}\n", path_of("worktrees", name)));
+    let listed = ["1", "2", "4"].map(|name| format!("worktree {}\n\n", path_of("worktrees", name)));
     world.listing.replace(Some(listed.concat()));
     let expected = json!({
         "orphans": 5, "directories": 7, "newest_orphan_age": "1-7d", "tasks": "1-4", "rows_with_path": 2,
         "rows_unnamed": 1, "orphans_in_worktree_folder": 1, "orphans_numbered": 3, "orphans_named": 2,
         "orphans_listed_by_git": 2, "orphans_marked": 1, "kept_marked_elsewhere": 1, "kept_mark_unreadable": 0,
+        "kept_foreign": 0,
     });
     assert_eq!(reported_sweep(&world).to_string(), expected.to_string());
     for name in names {
@@ -328,12 +327,118 @@ fn worktrees_marked_for_another_board_count_on_neither_side() {
     );
 
     // With no more of them than that, the marked ones stay and the rest goes.
-    let world = world_with(&[], "worktrees", &["mine", "theirs"]);
-    mark(&world, "theirs", "task-of-another-board");
+    let world = world_with(&[], "worktrees", &["7", "8"]);
+    mark(&world, "8", "task-of-another-board");
+    assert_eq!(prune(&world), [cleared("7"), set_aside("worktrees", "7")]);
+}
+
+/// The question for the list of worktrees.
+fn listed() -> Value {
+    json!(["git", "worktree", "list", "--porcelain"])
+}
+
+/// A checkout that somebody made.
+fn add_checkout(world: &World, name: &str) {
+    add_folders(world, "worktrees", &[name], DAY_MS);
+    let pointer = format!("{}/.git", path_of("worktrees", name));
+    let text = format!("gitdir: {PROJECT}/.git/worktrees/{name}\n");
+    world.disk.add_files(&BTreeMap::from([(pointer, text)]));
+}
+
+#[test]
+fn checkouts_that_somebody_made_count_on_neither_side() {
+    let others = ["o-0", "o-1", "o-2", "o-3", "o-4", "o-5"];
+    let world = world_with(&[], "worktrees", &["1", "2"]);
+    for name in others {
+        add_checkout(&world, name);
+    }
+    let expected = [
+        cleared("1"),
+        set_aside("worktrees", "1"),
+        cleared("2"),
+        set_aside("worktrees", "2"),
+    ];
+    assert_eq!(prune(&world), expected);
+
+    // Five of five are refused, and would be fewer than half with the six counted in.
+    add_folders(&world, "worktrees", &FIVE, DAY_MS);
+    let sweep = reported_sweep(&world);
     assert_eq!(
-        prune(&world),
-        [cleared("mine"), set_aside("worktrees", "mine")]
+        (
+            &sweep["orphans"],
+            &sweep["directories"],
+            &sweep["kept_foreign"]
+        ),
+        (&json!(5), &json!(11), &json!(6))
     );
+    for name in others.into_iter().chain(FIVE) {
+        assert!(world.disk.holds(&path_of("worktrees", name)), "{name}");
+    }
+}
+
+/// One slow git must not hold an open once for each folder.
+#[test]
+fn git_is_asked_once_for_a_sweep_and_only_about_names_that_are_not_ours() {
+    let of_ours = world_with(&[], "worktrees", &["7", "7-1a2b3c4d", "fix-1a2b3c4d"]);
+    assert!(!prune(&of_ours).contains(&listed()));
+
+    // The report of a refused sweep needs the list too.
+    for listing in [Some(String::new()), None] {
+        let world = world_with(&[], "worktrees", &["a", "b", "c", "d", "e"]);
+        world.listing.replace(listing.clone());
+        assert_eq!(prune(&world), [listed()]);
+        let counts = json!(world.reports.take()[0].1.contexts["orphan_sweep"]);
+        let expected = listing.map_or_else(|| json!("unknown"), |_| json!(0));
+        assert_eq!(counts["orphans_listed_by_git"], expected);
+    }
+}
+
+/// Nobody can say that such a folder is empty of work, so it stays.
+#[test]
+fn a_folder_the_system_lets_nobody_ask_about_stays() {
+    let written = Written::listen();
+    let world = world_with(&[], "worktrees", &["fix", "notes", "spike"]);
+    world
+        .disk
+        .forbid(&format!("{}/.git", path_of("worktrees", "spike")));
+    // Git lists this one, and its real path cannot be read.
+    world.disk.forbid(&path_of("worktrees", "fix/login"));
+    let listing = format!("worktree {}\n\n", path_of("worktrees", "fix/login"));
+    world.listing.replace(Some(listing));
+    let expected = [listed(), cleared("notes"), set_aside("worktrees", "notes")];
+    assert_eq!(prune(&world), expected);
+    let lines = written.take();
+    for kept in [
+        "fix: it holds a git worktree Kangentic did not make",
+        "spike: it has a .git, and Kangentic does not use that name",
+    ] {
+        let line = format!("INFO [RESOURCE_CLEANUP] Kept worktree directory {kept}");
+        assert_written(&lines, &line);
+    }
+}
+
+/// The folders here only stand in for the ones of the host.
+#[test]
+fn a_project_on_a_host_keeps_what_git_lists_there_or_cannot_say() {
+    let names = ["7", "fix", "notes", "spike"];
+    let world = world_with(&[], "worktrees", &names);
+    world.is_on_host.set(true);
+    let on_host = ["7", "spike", "fix/login"]
+        .map(|name| format!("worktree /home/dev/project/.kangentic/worktrees/{name}\n\n"));
+    world.listing.replace(Some(on_host.concat()));
+    let expected = [
+        listed(),
+        cleared("7"),
+        set_aside("worktrees", "7"),
+        cleared("notes"),
+        set_aside("worktrees", "notes"),
+    ];
+    assert_eq!(prune(&world), expected);
+
+    let world = world_with(&[], "worktrees", &names);
+    world.is_on_host.set(true);
+    let expected = [listed(), cleared("7"), set_aside("worktrees", "7")];
+    assert_eq!(prune(&world), expected);
 }
 
 #[test]
@@ -355,7 +460,7 @@ fn a_folder_that_something_names_stays() {
             ", '/repo/.kangentic/worktrees/archived-task', 't'",
         ),
         // Only a recorded folder does not keep it.
-        task("task-3", ", worktree_folder", ", 'left-behind'"),
+        task("task-3", ", worktree_folder", ", 'left-behind-1a2b3c4d'"),
         "INSERT INTO sessions (id, task_id, session_type, command, cwd, started_at) \
          VALUES ('recorded', 'task-1', 'claude_agent', 'claude', '/repo', 't')"
             .to_owned(),
@@ -364,7 +469,7 @@ fn a_folder_that_something_names_stays() {
     let worktrees = [
         "42",
         "archived-task",
-        "left-behind",
+        "left-behind-1a2b3c4d",
         "my-task-abcd1234",
         "spare_0a1b2c3d",
         "spelled-differently",
@@ -387,8 +492,8 @@ fn a_folder_that_something_names_stays() {
     let keep = HashSet::from(["kept-on-host".to_owned()]);
     wait_for(world.cleanup().prune_orphaned_folders(PROJECT, &keep)).unwrap();
     let expected = [
-        cleared("left-behind"),
-        set_aside("worktrees", "left-behind"),
+        cleared("left-behind-1a2b3c4d"),
+        set_aside("worktrees", "left-behind-1a2b3c4d"),
         deleted("dead"),
         set_aside("tasks", "gone"),
         set_aside("artifacts", "gone"),
@@ -398,18 +503,18 @@ fn a_folder_that_something_names_stays() {
 
 #[test]
 fn a_worktree_that_is_claimed_or_linked_stays() {
-    let world = world_with(&[], "worktrees", &["claimed", "other", "stuck"]);
-    let claimed = path_of("worktrees", "claimed");
+    let world = world_with(&[], "worktrees", &["1", "2", "3"]);
+    let claimed = path_of("worktrees", "1");
     world.held_while_clearing.borrow_mut().insert(claimed);
     world
         .stuck_links
         .borrow_mut()
-        .insert(path_of("worktrees", "stuck"));
+        .insert(path_of("worktrees", "3"));
     let expected = [
-        cleared("claimed"),
-        cleared("other"),
-        set_aside("worktrees", "other"),
-        cleared("stuck"),
+        cleared("1"),
+        cleared("2"),
+        set_aside("worktrees", "2"),
+        cleared("3"),
     ];
     assert_eq!(prune(&world), expected);
 }
@@ -507,11 +612,11 @@ fn an_upload_that_is_still_held_survives_the_cleanup() {
 #[test]
 fn a_folder_that_cannot_be_taken_away_is_named_in_the_log() {
     let written = Written::listen();
-    let world = world_with(&[], "worktrees", &["stuck"]);
+    let world = world_with(&[], "worktrees", &["7"]);
     world
         .stuck_links
         .borrow_mut()
-        .insert(path_of("worktrees", "stuck"));
+        .insert(path_of("worktrees", "7"));
     add_folders(&world, "sessions", &["vanished", "locked"], DAY_MS);
     world.disk.refuse_stat(&path_of("sessions", "vanished"));
     world
@@ -521,7 +626,7 @@ fn a_folder_that_cannot_be_taken_away_is_named_in_the_log() {
     prune(&world);
     let lines = written.take();
     for start in [
-        "WARN [RESOURCE_CLEANUP] Kept worktree directory stuck: a linked folder would not come out",
+        "WARN [RESOURCE_CLEANUP] Kept worktree directory 7: a linked folder would not come out",
         "WARN [RESOURCE_CLEANUP] Skipping orphaned session directory (stat failed): vanished (code=",
         "WARN [RESOURCE_CLEANUP] Could not remove orphaned session directory: locked (code=",
     ] {

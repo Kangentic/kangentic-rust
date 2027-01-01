@@ -864,18 +864,21 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
                 continue;
             }
             if let Some(facts) = &mut swept.worktrees
-                && facts.keeps_for_mark(&path, &name).await
+                && (facts.keeps_for_mark(&path, &name).await
+                    || facts.keeps_foreign_worktree(&path, &name).await)
             {
                 continue;
             }
             newest_age_ms = newest_age_ms.min(age_ms);
             orphans.push(name);
         }
-        let kept_for_mark = swept
+        // What stays as another board's or somebody else's says nothing about this database, so it counts on
+        // neither side.
+        let kept = swept
             .worktrees
             .as_ref()
-            .map_or(0, OrphanWorktreeFacts::kept_for_mark_count);
-        let own_count = folder_count - kept_for_mark;
+            .map_or(0, OrphanWorktreeFacts::kept_count);
+        let own_count = folder_count - kept;
         if orphans.len() >= ORPHAN_REFUSAL_MINIMUM && orphans.len() * 2 > own_count {
             tracing::warn!(
                 "[RESOURCE_CLEANUP] Refused to clear {} of {own_count} {label} directories: that is most of the folder, and this database may not be the one that made them",

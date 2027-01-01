@@ -25,6 +25,9 @@ write shows on another computer or weeks later. The worst ones deleted folders w
   deletes what no row names takes one. `sweep::VerifiedOwnership` is a public trait only because its crate lies below. Outside of tests, `project_ownership.rs` alone implements it.
   Never add another implementation.
 - **What seems to belong to nobody is set aside and not deleted,** and a missing worktree never deletes a card.
+- **A checkout that Kangentic did not make is no orphan.** A folder below `worktrees/` whose name is none of ours stays when it has a `.git`, when git lists a worktree inside it,
+  or when its `.git` cannot be looked at. On a host it also stays when git lists it or cannot answer. A folder with another name and none of these, such as one named after a date, is set aside.
+  A new kind of folder name joins `is_kangentic_worktree_folder` (`crates/main/git/core/src/worktree/task_worktree_folder.rs`), or its leftovers stay for ever.
 - **Reading a project writes nothing into it.** A default that was only shown stays out of its `config.json`.
 - **A change of a task, a session or a board names its project.** The page sends the project it showed when the user acted, and the core uses that one. The open project can be another one by
   then. Without the name the change lands on the wrong board, and the screen says that it worked.
@@ -33,6 +36,7 @@ write shows on another computer or weeks later. The worst ones deleted folders w
 
 - **Test:** `crates/main/git/worktrees/src/removal/project_ownership.rs` holds that an empty database owns nothing, and `pruning.rs` of the recordings of `transition-engine` that a
   sweep of most of a folder is refused.
+- **Test:** `worktrees.rs` beside it sweeps real worktrees that were made by hand, nested, moved and through a link, and `pruning.rs` the ones on a host and the failed looks.
 - **Test:** the recordings of `config` hold which number the file gets for what it has today.
 - **Agent:** `migration-safety` compares schema, types, file and tools.
 - **Gap:** nothing sees a time from another clock, a new write that says nothing when it fails, a new field without a number, or a message without its project.
