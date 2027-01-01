@@ -19,9 +19,10 @@ use RunBy::{Core, Nobody, Preview, Window};
 
 /// The modules of `crates/app/src`. One with a `/` after it is `name.rs` and all in its folder. What it does not name fails the
 /// test below.
-const OF_THE_APP: [(&str, RunBy); 15] = [
+const OF_THE_APP: [(&str, RunBy); 16] = [
     ("command.rs", Window),
     ("error.rs", Window),
+    ("for_specs.rs", Nobody),
     ("lib.rs", Nobody),
     ("main.rs", Window),
     ("menu_click.rs", Window),

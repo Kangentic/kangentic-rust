@@ -3,8 +3,6 @@
 #[cfg(target_family = "wasm")]
 pub mod first_board;
 pub mod first_link;
-#[cfg(feature = "spec-page")]
-pub mod for_specs;
 // The screens call into it. Only the app starts the page's lines and reports, so the rest stands idle in a page without a window.
 #[cfg(target_family = "wasm")]
 #[cfg_attr(

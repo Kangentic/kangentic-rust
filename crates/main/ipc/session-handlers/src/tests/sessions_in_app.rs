@@ -97,7 +97,7 @@ fn the_live_session_of_a_task_is_the_one_that_was_reconciled() {
         let quiet = QuietSessions::new().await.unwrap();
         let input = quiet.input("s-1", "task-1", "project-1").unwrap();
         let session = quiet.start(input).await.unwrap();
-        let recorded = concat!(env!("CARGO_MANIFEST_DIR"), "/../lifecycle");
+        let recorded = concat!(env!("CARGO_MANIFEST_DIR"), "/../task-lifecycle");
         let task: Task = kangentic_port_fixtures::load(recorded, "running-work")[0].argument(0);
         let refs = AppTaskSessionRefs(Rc::new(Reconciled(task, session)));
         let live = refs.reconcile("project-1", "task-1").unwrap();

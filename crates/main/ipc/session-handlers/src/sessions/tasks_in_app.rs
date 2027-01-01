@@ -306,7 +306,7 @@ mod tests {
         assert!(matches!(options.start_path, Some(LaunchStartPath::Board)));
         assert!(options.on_accepted.is_none() && options.plain.is_none());
 
-        let recorded = concat!(env!("CARGO_MANIFEST_DIR"), "/../lifecycle");
+        let recorded = concat!(env!("CARGO_MANIFEST_DIR"), "/../task-lifecycle");
         let task: Task = kangentic_port_fixtures::load(recorded, "running-work")[0].argument(0);
         let on_nothing_started = options.on_nothing_started.unwrap();
         on_nothing_started(ResumeWithoutStart::StartFailed).unwrap();

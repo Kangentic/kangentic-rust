@@ -87,7 +87,7 @@ SOFTWARE.
 ================================================================================
 @tanstack/virtual-core 3.22.2 (MIT)
     crates/libraries/virtual-list
-    crates/renderer/components/terminal/panes/src/event_rows.rs
+    crates/renderer/components/terminal/panes/src/activity_log/event_rows.rs
 --------------------------------------------------------------------------------
 MIT License
 
@@ -629,9 +629,9 @@ software or this license, under any kind of legal claim._**
 monaco-editor 0.58.0 (MIT)
     crates/libraries/diff-editor
 unicode-utils, by Alex Dima (MIT, says its package.json), a table of monaco-editor. https://github.com/alexdima/unicode-utils
-    crates/libraries/diff-editor/src/view/graphemes/table.rs
+    crates/libraries/diff-editor/src/view/text/graphemes/table.rs
 vscode-unicode-data, a table of monaco-editor. https://github.com/hediet/vscode-unicode-data
-    crates/libraries/diff-editor/src/view/unusual.rs
+    crates/libraries/diff-editor/src/view/notices/unusual.rs
 --------------------------------------------------------------------------------
 The MIT License (MIT)
 
@@ -1183,7 +1183,7 @@ SOFTWARE.
 ================================================================================
 react-markdown 10.1.0 (MIT)
     crates/libraries/markdown/src
-    crates/renderer/components/common/src/markdown_renderer.rs
+    crates/renderer/components/common/src/text/markdown_renderer.rs
 --------------------------------------------------------------------------------
 The MIT License (MIT)
 
@@ -1395,7 +1395,7 @@ SOFTWARE.
 
 ================================================================================
 which 7.0.0 (ISC)
-    crates/main/agent/common/src/agent/which.rs
+    crates/main/agent/common/src/agent/cli/which.rs
 --------------------------------------------------------------------------------
 The ISC License
 

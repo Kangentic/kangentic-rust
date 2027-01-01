@@ -757,11 +757,19 @@ describe('the real window by hand', () => {
     expect([computers(true), computers(false)]).toEqual([2, Number(/ and (\d+) others/.exec(nightlyWorkflow)![1])]);
   });
 
+  it('names only crates that are there, also in what no pull request starts', () => {
+    const folders = fs.readdirSync(path.join(ROOT, 'crates'), { recursive: true, encoding: 'utf8' }).filter((file) => path.basename(file) === 'Cargo.toml');
+    const there = new Set(folders.map((file) => /^name = "(.*)"$/m.exec(read(path.join('crates', file)))?.[1]));
+    const named = workflows.flatMap((text) => [...text.matchAll(/ -p (kangentic-[\w-]+)/g)].map((match) => match[1]));
+    expect(named.length).toBeGreaterThan(2);
+    expect(named.filter((name) => !there.has(name))).toEqual([]);
+  });
+
   it('gets its page without the program, which Linux would compile for minutes and nobody opens there', () => {
     for (const text of [partWorkflow, nightlyWorkflow]) {
       const { body } = jobsIn(text).find(({ id }) => id === 'window-page')!;
       const built = [...body.matchAll(/run: (.*(?:page\.mjs|build-page).*)$/gm)].map((match) => match[1]);
-      expect(built).toEqual(['node scripts/port-ci/page.mjs app crates/app/screens', 'cargo run -p kangentic-artifact-viewer --example build-page -- target/debug/artifact-viewer']);
+      expect(built).toEqual(['node scripts/port-ci/page.mjs app crates/app/screens', 'cargo run -p kangentic-artifact-page --example build-page -- target/debug/artifact-viewer']);
       expect(body).not.toContain('-p kangentic-app ');
       // Both folders go on to Windows, where the program looks for them.
       expect(body).toContain('            crates/app/screens\n            target/debug/artifact-viewer\n');

@@ -39,6 +39,7 @@ js-sys.workspace = true
 kangentic-app = { workspace = true, features = ["element-panes", "spec-page"] }
 kangentic-diff-editor.workspace = true
 kangentic-ui-app.workspace = true
+kangentic-ui-backlog.workspace = true
 kangentic-ui-changes = { workspace = true, features = ["spec-page"] }
 kangentic-ui-common.workspace = true
 kangentic-ui-kit.workspace = true
