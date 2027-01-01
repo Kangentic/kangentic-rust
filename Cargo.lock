@@ -5086,6 +5086,7 @@ dependencies = [
  "kangentic-window-api",
  "kangentic-window-link",
  "libc",
+ "libm",
  "notify",
  "notify-rust",
  "objc2",

@@ -171,6 +171,8 @@ gtk = "0.19"
 kangentic-app-window.workspace = true
 kangentic-chromium-pane.workspace = true
 libc.workspace = true
+# The function of C that `own_hypot.rs` brings.
+libm.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # The versions of Tauri. WebKit draws the window of a checkout.

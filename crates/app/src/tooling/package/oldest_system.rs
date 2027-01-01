@@ -3,6 +3,7 @@
 //! A program asks for the C library of the system it was built on, and the libraries we ship were built on others. Nobody writes that
 //! number down here: a package that said too little would install on a system where the app does not start.
 
+use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{self, Read as _};
 use std::path::Path;
@@ -26,6 +27,8 @@ pub struct OldestSystem {
     pub glibc: String,
     /// Of the C++ library. `None` when nothing in the package uses it.
     pub glibcxx: Option<String>,
+    /// Of each library of the system by itself, such as `GLIBC_2.29` of `libm.so.6`.
+    pub libraries: BTreeMap<String, String>,
 }
 
 impl OldestSystem {
@@ -55,9 +58,25 @@ impl OldestSystem {
 
     /// Out of what `readelf` says of each file.
     fn read(said: &str) -> Option<Self> {
+        let mut libraries = BTreeMap::new();
+        for (file, version) in asked_for(said) {
+            if !["GLIBC_", "GLIBCXX_"]
+                .iter()
+                .any(|beginning| number(version, beginning).is_some())
+            {
+                continue;
+            }
+            let newest = libraries
+                .entry(file.to_owned())
+                .or_insert_with(|| version.to_owned());
+            if compare_versions(after_name(version), after_name(newest)).is_gt() {
+                version.clone_into(newest);
+            }
+        }
         Some(Self {
-            glibc: newest(said, "GLIBC_")?,
-            glibcxx: newest(said, "GLIBCXX_"),
+            glibc: newest(&libraries, "GLIBC_")?,
+            glibcxx: newest(&libraries, "GLIBCXX_"),
+            libraries,
         })
     }
 
@@ -76,12 +95,13 @@ impl OldestSystem {
         Ok(format!("{c}, libstdc++6 (>= {compiler})"))
     }
 
-    /// As `Requires`.
+    /// As `Requires`, one for each library. The `libc.so.6` of RHEL 9 has the name `GLIBC_2.35` for some functions that its makers took from
+    /// there, and its `libm.so.6` has not. With one name for all, a program that needs the second is installed and does not start.
     pub fn for_rpm(&self) -> Vec<String> {
-        let c = format!("libc.so.6(GLIBC_{})(64bit)", self.glibc);
-        let cxx = self.glibcxx.as_ref();
-        let cxx = cxx.map(|version| format!("libstdc++.so.6(GLIBCXX_{version})(64bit)"));
-        [c].into_iter().chain(cxx).collect()
+        let libraries = self.libraries.iter();
+        libraries
+            .map(|(file, version)| format!("{file}({version})(64bit)"))
+            .collect()
     }
 }
 
@@ -95,25 +115,47 @@ fn is_elf(file: &Path) -> io::Result<bool> {
     Ok(head == ELF)
 }
 
-/// The newest version with this beginning among those that are asked for. What a library offers itself is listed too, before them.
-fn newest(said: &str, beginning: &str) -> Option<String> {
+/// Each version that is asked for, with the library it is asked of. What a library offers itself is listed too, before them.
+fn asked_for(said: &str) -> Vec<(&str, &str)> {
     let mut is_asked_for = false;
-    let mut newest: Option<&str> = None;
+    let mut file = None;
+    let mut found = Vec::new();
     for line in said.lines() {
         if line.starts_with("Version ") {
             is_asked_for = line.starts_with("Version needs section");
+            file = None;
         }
-        let name = line.split_once("Name: ").map(|(_, rest)| rest);
-        let name = name.and_then(|rest| rest.split_whitespace().next());
-        let Some(version) = name.and_then(|name| name.strip_prefix(beginning)) else {
-            continue;
+        let word = |before: &str| {
+            let (_, rest) = line.split_once(before)?;
+            rest.split_whitespace().next()
         };
-        let is_number = version.starts_with(|first: char| first.is_ascii_digit());
-        let is_newer = newest.is_none_or(|newest| compare_versions(version, newest).is_gt());
-        if is_asked_for && is_number && is_newer {
-            newest = Some(version);
+        file = word("File: ").or(file);
+        if let (true, Some(file), Some(name)) = (is_asked_for, file, word("Name: ")) {
+            found.push((file, name));
         }
     }
+    found
+}
+
+/// The number in a name such as `GLIBC_2.35`. `GLIBC_PRIVATE` has none.
+fn number<'a>(version: &'a str, beginning: &str) -> Option<&'a str> {
+    let number = version.strip_prefix(beginning)?;
+    number
+        .starts_with(|first: char| first.is_ascii_digit())
+        .then_some(number)
+}
+
+fn after_name(version: &str) -> &str {
+    version
+        .split_once('_')
+        .map_or(version, |(_, number)| number)
+}
+
+/// The newest version with this beginning that any library is asked for.
+fn newest(libraries: &BTreeMap<String, String>, beginning: &str) -> Option<String> {
+    let numbers = libraries.values();
+    let numbers = numbers.filter_map(|version| number(version, beginning));
+    let newest = numbers.max_by(|one, other| compare_versions(one, other));
     newest.map(str::to_owned)
 }
 
@@ -139,9 +181,15 @@ Version needs section '.gnu.version_r' contains 2 entries:
   0x0050:   Name: GLIBCXX_3.4.22  Flags: none  Version: 2
 
 Version symbols section '.gnu.version' contains 1 entry:
-Version needs section '.gnu.version_r' contains 1 entry:
-  0x0010:   Name: GLIBC_2.28  Flags: none  Version: 5
-  0x0020:   Name: GLIBCXX_3.4.9  Flags: none  Version: 2
+Version needs section '.gnu.version_r' contains 2 entries:
+  000000: Version: 1  File: libc.so.6  Cnt: 2
+  0x0010:   Name: GLIBC_2.9  Flags: none  Version: 5
+  0x0020:   Name: GLIBC_2.28  Flags: none  Version: 5
+  0x0030: Version: 1  File: libstdc++.so.6  Cnt: 2
+  0x0040:   Name: GLIBCXX_3.4.9  Flags: none  Version: 2
+  0x0050:   Name: CXXABI_1.3.11  Flags: none  Version: 2
+  0x0060: Version: 1  File: libours.so  Cnt: 1
+  0x0070:   Name: OURS_1.2  Flags: none  Version: 2
 ";
 
     /// What a package says too little of is a system where the app is installed and does not start.
@@ -150,8 +198,10 @@ Version needs section '.gnu.version_r' contains 1 entry:
         let oldest = OldestSystem::read(SAID).unwrap();
         let deb = "libc6 (>= 2.35), libstdc++6 (>= 6)";
         assert_eq!(oldest.for_deb().unwrap(), deb);
+        // Each library by itself: one system has the name `GLIBC_2.35` in the first and not in the second.
         let rpm = [
-            "libc.so.6(GLIBC_2.35)(64bit)",
+            "libc.so.6(GLIBC_2.28)(64bit)",
+            "libm.so.6(GLIBC_2.35)(64bit)",
             "libstdc++.so.6(GLIBCXX_3.4.22)(64bit)",
         ];
         assert_eq!(oldest.for_rpm(), rpm);
@@ -163,9 +213,9 @@ Version needs section '.gnu.version_r' contains 1 entry:
         let of = |glibcxx: Option<&str>| OldestSystem {
             glibc: "2.35".to_owned(),
             glibcxx: glibcxx.map(str::to_owned),
+            libraries: BTreeMap::new(),
         };
         assert_eq!(of(None).for_deb().unwrap(), "libc6 (>= 2.35)");
-        assert_eq!(of(None).for_rpm().len(), 1);
         let error = of(Some("3.4.99")).for_deb().unwrap_err();
         assert!(error.to_string().contains("3.4.99"), "{error}");
     }

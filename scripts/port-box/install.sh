@@ -106,8 +106,10 @@ if [ "$what" = fetch ]; then
   else
     dnf remove -y -q --setopt=clean_requirements_on_remove=False "$name" > /dev/null
     check_gone
+    # RHEL and its rebuilds have some of these only in EPEL, and a smaller package with curl. The package above needed none of it.
+    (. /etc/os-release && [ "$ID" = fedora ]) || dnf install -y -q epel-release > /dev/null
     dnf install -y -q --setopt=install_weak_deps=False \
-      binutils ca-certificates curl git xz tar procps-ng util-linux xorg-x11-server-Xvfb xorg-x11-xauth dbus-daemon openbox \
+      binutils ca-certificates /usr/bin/curl git xz tar procps-ng util-linux xorg-x11-server-Xvfb xorg-x11-xauth dbus-daemon openbox \
       xwininfo xdotool > /dev/null
   fi
   if [ -n "$old" ]; then
