@@ -75,6 +75,13 @@ The packages of npm are needed for the scripts that compare with the original an
 clone of its own, where `npm install` can take the digests of some packages out of `package-lock.json`. In a worktree take `npm install`:
 when its `node_modules` is a link, `npm ci` empties the folder behind it.
 
+Two lines of a first build look like faults and are none:
+
+- "only one of the screens and the program has the tools for developers": the page and the program are built one after the other, and one of
+  them is still from before. Only a release build stops there, when the page has the tools and the program has not.
+- A folder such as `cef/156.0.31` that "has 156.0.35 already": the folder has the version of the `cef` crate, and the files in it are a newer
+  Chromium of the same line. `crates/main/browser/chromium/chromium.json` names those.
+
 ### The first build of a new worktree
 
 Most of it is libraries from outside, which another worktree has compiled already. A new worktree takes a copy of them, in about
@@ -113,7 +120,7 @@ none of them, so a build without the feature is the one to compare. Cargo keeps 
 minutes the first time. `.claude/rules/rust-dev-tools.md` has the rest.
 
 Add `--unfocused` to the window, `live` included, when somebody else is using the computer. The app that keeps up with its checkout opens
-minimized then. A preview never takes the keyboard and needs no flag for it.
+minimized then. Only a start knows the flag, so `--status`, `--stop` and `--restart` go without it. A preview never takes the keyboard and needs no flag for it.
 
 ## The app you work in
 

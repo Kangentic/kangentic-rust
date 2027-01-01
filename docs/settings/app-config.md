@@ -151,7 +151,7 @@ PermissionMode values:
 - `default` -- uses `--settings` (project-settings behavior)
 - `plan` -- `--permission-mode plan` (read-only tools auto-approved)
 - `acceptEdits` -- `--permission-mode acceptEdits` (edits auto-approved)
-- `dontAsk` -- `--permission-mode dontAsk` (all tools auto-approved except dangerous ones)
+- `dontAsk` -- `--permission-mode dontAsk` (denies every tool that no allow rule permits)
 - `auto` -- `--permission-mode auto` (classifier-based auto-approval)
 - `bypassPermissions` -- `--dangerously-skip-permissions` (no prompts at all)
 
@@ -426,6 +426,6 @@ Not every id in `settings_registry.rs` is a key in this file. These seven rows w
 
 The other ids that are not keys fall into three groups:
 
-- **A row that writes other keys.** Each `notifications.on*` row is one table row that writes the event's key under `notifications.desktop`, `notifications.toasts` and `notifications.sounds`. The four `agent.execution*` rows write `agent.execution` and `agent.executionServers`, and `hotkeys` writes `hotkeyOverrides`. `accounts.orderMode` and `accounts.autoSwitchAtLimit` write `agent.accounts.orderMode` and `agent.accounts.autoSwitchAtLimit`.
+- **A row that writes other keys.** Each `notifications.on*` row is one table row that writes the event's key under `notifications.desktop`, `notifications.toasts` and `notifications.sounds`. The four `agent.execution*` rows write `agent.execution` and `agent.executionServers`, and `hotkeys` writes `hotkeyOverrides`. `accounts.orderMode` and `accounts.autoSwitchAtLimit` write `agent.accounts.orderMode` and `agent.accounts.autoSwitchAtLimit`. `artifacts.designModel`, `artifacts.designEffort` and `artifacts.designPermission` write `model`, `effort` and `permissionMode` of `artifacts.designAgent`, and `artifacts.designGuide` writes `artifacts.designGuideChanges`.
 - **A row stored outside this file.** `project.defaultAgent`, `project.defaultModel` and `project.defaultEffort` are columns on the project's row in the global database. `accounts.list` is the account cards, whose accounts are rows in the global database's `agent_accounts` table (see [Storage model](../database/storage-model.md#agent_accounts-table)).
-- **An action, a notice or a card.** `browser.clearStorage`, `mobileBridge.pairing`, `mobileBridge.devices`, `mobileBridge.getApp`, `developer.crashReports` and `developer.devTriggers` store nothing in `AppConfig`. `workflows.agentCard` and `automation.agentCard` name a card, and its rows write `workflows.*` and `automation.*`.
+- **An action, a notice or a card.** `browser.clearStorage`, `mobileBridge.pairing`, `mobileBridge.devices`, `mobileBridge.getApp`, `developer.crashReports` and `developer.devTriggers` store nothing in `AppConfig`. `workflows.agentCard`, `automation.agentCard` and `artifacts.designAgentCard` name a card, and its rows write `workflows.*`, `automation.*` and `artifacts.designAgent.*`.

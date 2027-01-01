@@ -151,6 +151,10 @@ These settings appear only in App Settings and cannot be overridden per-project:
 - `mobileBridge.*` (mobile companion app pairing/relay, in the Mobile Devices tab)
 - `devServer.*` (dev-server port reservation range; global-only because the ledger is machine-wide, and not exposed in Settings UI)
 - `hotkeyOverrides`
+- `agent.accounts.orderMode`, `agent.accounts.autoSwitchAtLimit` (the Account switching card, in the Accounts tab)
+- `displayLanguage` (the Language tab)
+- `artifacts.designAgent.*`, `artifacts.designGuideChanges`, `artifacts.onDone` (the Artifacts tab)
+- `mcpServer.enabled` (the MCP Server tab)
 
 ## Per-Project Overridable Settings
 
@@ -311,6 +315,9 @@ Valid values: `default`, `plan`, `acceptEdits`, `dontAsk`, `bypassPermissions`, 
 | `boardConfig:boardProfilesChanged` | Event: an agent (MCP) rewrote this project's Board Profiles |
 | `boardConfig:getShortcuts` | Get task detail dialog [shortcuts](board-config.md#shortcuts) |
 | `boardConfig:setShortcuts` | Update task detail dialog shortcuts |
+| `boardConfig:getPrompts` | Get the saved [prompts](board-config.md#prompts) |
+| `boardConfig:applyPromptChange` | Apply one change to the saved prompts |
+| `boardConfig:promptsChanged` | Event: the saved prompts changed |
 | `boardConfig:localApplied` | Event: a `kangentic.local.json` change, or a remote project's open-time apply, reached the board; reload the board and shortcuts |
 | `boardConfig:setDefaultBaseBranch` | Update the default base branch in `kangentic.json` |
 | `boardConfig:setStopScript` | Update a project's Stop script in `kangentic.json`, or in `kangentic.local.json` when that holds the key |

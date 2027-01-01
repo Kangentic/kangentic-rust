@@ -268,7 +268,7 @@ What no queue solves: worker A can still navigate away from the page that worker
 
 The case is played by `scripts/rigs/browser-contention/` against 0.74.0, with three callers on ONE session: without the queue 40 of 120 keystrokes arrived, and with it all 120. Look WHICH way it fails. Input is LOST, not mixed, so a check that only looks for mixed text passes without the queue. In the app `crates/main/browser/sessions/tests/sessions/turns.rs` holds the order.
 
-Also measured on 0.74.0 (Electron 45.1.0, Windows): a screenshot of a minimized, hidden or covered window hung for its 5 s, and the page's other commands answered meanwhile. The app draws its pages differently, and a pane that is hidden or covered gives its picture in 13 to 29 ms.
+Also measured on 0.74.0 (Electron 45.1.0, Windows): a screenshot of a minimized, hidden or covered window hung for its 5 s, and the page's other commands answered meanwhile. The app draws its pages differently, and a pane that is hidden or covered gives its picture in 26 to 34 ms.
 
 ## 27. A subagent gets its own offscreen LANE, and a lane is not a pane
 
