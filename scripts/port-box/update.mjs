@@ -145,8 +145,12 @@ async function throughHome(app, task) {
   assert.deepEqual(unpackedIn(SMALL_DISK), [], 'nothing of it is on the full disk');
   say(`the disk had no room for ${after}, and the app said so: ${blocked.blocked.message}`);
 
+  // A running app keeps the disk that it found behind the link, so it ends before the folder gets one with room.
+  await app.close();
+  stop();
   fs.unlinkSync(versions);
   fs.rmSync(FILLER);
+  app = await openWindow({ program, env });
   await check(app);
   const ready = await reaches(app, 'ready');
   assert.equal(ready.version, after);
